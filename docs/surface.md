@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:837e655f965416a320de7617ddcdd9120835aa77c36f623ae9875be48a777d9e`
+Listing digest: `sha256:0b0632175c2ff12c542f946ef2589e259ed1a029356f34f9e8b1bcc75b5e8e25`
 
-Listing sum: `7c1bf4de0d2d405d55e126910eafd941cc68f9993c5de5b027bf4a229b80b2f3`
+Listing sum: `d7dd276ecdaf69990299947cb9d7ca2fe746d3c1589bc8bb45fa2a5ec2dceeb4`
 
 ## internal/port
 
@@ -160,7 +160,7 @@ Listing sum: `7c1bf4de0d2d405d55e126910eafd941cc68f9993c5de5b027bf4a229b80b2f3`
 
 ## internal/model
 
-557 exported names.
+558 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -581,6 +581,7 @@ Listing sum: `7c1bf4de0d2d405d55e126910eafd941cc68f9993c5de5b027bf4a229b80b2f3`
 - `ResolvedEntry` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Binding Binding `json:"binding"`; Layer string `json:"layer"`; How Resolution `json:"how"`; Decision string `json:"decision,omitempty"`} `` - ResolvedEntry is one binding of the effective rulebook and where it came from.
 - `ResolvedExcluded` (const) **experimental**: `Resolution = "excluded"` - ResolvedExcluded is a parent's entry an overlay dropped with a decision.
 - `ResolvedSet` (const) **experimental**: `Resolution = "set"` - ResolvedSet is an entry the layer set.
+- `RestartHistory` (type) **experimental**: `struct{Reason string; Why Why; Files PlanFiles}` - RestartHistory is the request of history restart: history.jsonl begins again at one restart entry that names the last entry it replaces, on a reason and a decision, so a book's history goes public with none of the old lines.
 - `Restoration` (type) **experimental**: `` struct{Schema int `json:"schema"`; Run string `json:"run"`; Root string `json:"root"`; Files []RestoreFile `json:"files"`; Moved []Moved `json:"moved"`; Damaged []Damaged `json:"damaged"`; Lines []string `json:"lines"`} `` - Restoration is what a restore of one run says.
 - `RestoreAsk` (type) **experimental**: `struct{Run, StateDir string}` - RestoreAsk is the run to restore and the state folder the journal keeps its copies in.
 - `RestoreFile` (type) **experimental**: `` struct{Path string `json:"path"`; Op string `json:"op"`; From string `json:"from"`; Digest string `json:"digest"`} `` - RestoreFile is one file a restore puts back: "restore" its copy, or "remove" the file the run made.
@@ -1593,3 +1594,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `40f7f4308577b73942342aefcf3be32a33e9406cde1e725f16af4ec2623c4936` port.Remote gains Fetched, the releases cache's copy of a tag read with no fetch, and Sum, a tree's content hash as a pin's content_hash holds it; port gains ErrNotFetched, a tag the cache holds no copy of, so a reading command reads a pinned release without reaching the network. Experimental, before release 1 ships.
 - step `c73608bc0df7c32fe14116befe04e31d6631ba9ca1b64cd7621a46a77ceeadcc` model.RemoveSource, the request of gragas source remove, and model.DemoteRule, the request of gragas rule demote, whose reason the history line keeps in the command it records; model.ExplainedRule gains Demoted (json demoted, omitempty), the reason of a proposed rule's last demote, which explain prints. Experimental, before release 1 ships.
 - step `5cf1c16264c6ac78e8362a629c82702ac28b742a454bc8f3fbbbc526d9316cfa` model.HistoryEntry gains Restarts, Tree and IDsLock (json restarts, tree, ids_lock, omitempty), the digests a restart entry records of the history it replaced, the book's files and ids.lock, and Engine and Reason (json engine, reason, omitempty); the history line's after is absent on a restart alone. Experimental, before release 1 ships.
+- step `5bc13290c082293bacb86debab27f0ee1addda281c3de30b1e3ae03c275c3bc1` model.RestartHistory, the request of gragas history restart: the reason the restart entry records, the decision it cites or makes, and the files it writes. Experimental, before release 1 ships.

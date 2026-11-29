@@ -58,6 +58,29 @@ func TestARestartBeginsAChainThatGoesOnFromIt(t *testing.T) {
 	}
 }
 
+// TestARestartThatDoesNotNameWhatItReplacedIsSkipped (gragas#2603): a restart
+// line with no restarts, tree, ids_lock or reason is not an entry.
+// Risk: a restart that names nothing cannot be checked against the old chain.
+func TestARestartThatDoesNotNameWhatItReplacedIsSkipped(t *testing.T) {
+	t.Parallel()
+	for _, key := range []string{"restarts", "tree", "ids_lock", "reason"} {
+		line, _ := restartLine(t, 1, "", fmt.Sprintf("sha256:%064x", 5))
+		v, err := canon.Decode(line)
+		if err != nil {
+			t.Fatal(err)
+		}
+		o := v.(canon.Object)
+		delete(o, key)
+		b, err := canon.Encode(o, canon.Canonical)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c := lifecycle.ReadHistory([][]byte{b}); len(c.Skipped) != 1 || len(c.Entries) != 0 {
+			t.Errorf("a restart with no %s: skipped %v, entries %d, want it skipped", key, c.Skipped, len(c.Entries))
+		}
+	}
+}
+
 // TestARestartAppendedToAHistoryIsRefused (gragas#2603): a restart anywhere
 // but first, as a hand-made second restart is, is a finding of its own, and a
 // chain with no restart first has none.

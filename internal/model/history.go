@@ -82,3 +82,16 @@ type HistoryEntry struct {
 	// line, so it is never written.
 	Digest Digest `json:"-"`
 }
+
+// RestartHistory is the request of history restart: history.jsonl begins again
+// at one restart entry that names the last entry it replaces, on a reason and
+// a decision, so a book's history goes public with none of the old lines.
+type RestartHistory struct {
+	// Reason says why the history begins again, on one line.
+	Reason string
+	// Why is the decision the restart stands on.
+	Why Why
+	// Files are the paths the plan writes to: the history, and the decisions
+	// when the decision is new.
+	Files PlanFiles
+}

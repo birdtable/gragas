@@ -133,16 +133,8 @@ func composeTo(ctx context.Context, p port.Ports, ask model.ChangeAsk, to filesO
 	// The first reading only asks whether the request can be planned at all,
 	// so a bad request ends "refused" with its hint and not as a failed plan.
 	first, err := reading(ctx, p, ask, to, plan)
-	if ref, ok := errors.AsType[*lifecycle.Refusal](err); ok {
-		w := ref.Word
-		if w == "" {
-			w = model.Refused
-		}
-		r, nerr := model.NewRefusal(w, ref.Msg, nil, ref.Hint)
-		return nil, &r, nerr
-	}
-	if err != nil {
-		return nil, nil, err
+	if r, refused, err := refusalOf(err); refused || err != nil {
+		return nil, r, err
 	}
 	var cur made
 	spec := Spec{
@@ -175,6 +167,22 @@ func composeTo(ctx context.Context, p port.Ports, ask model.ChangeAsk, to filesO
 	ch := NewChange(p, ask.Root, spec)
 	ch.unwritten = func() []string { return cur.presets.unserved }
 	return ch, nil, nil
+}
+
+// refusalOf is a first reading's error as the change answers it: a refusal of
+// the lifecycle context with its word (refused when it names none) and hint,
+// or the error itself.
+func refusalOf(err error) (*model.Refusal, bool, error) {
+	ref, ok := errors.AsType[*lifecycle.Refusal](err)
+	if !ok {
+		return nil, false, err
+	}
+	w := ref.Word
+	if w == "" {
+		w = model.Refused
+	}
+	r, nerr := model.NewRefusal(w, ref.Msg, nil, ref.Hint)
+	return &r, true, nerr
 }
 
 // reading loads the book as it is now and plans against it, into the files

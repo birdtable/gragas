@@ -270,11 +270,17 @@ func entryOf(line []byte) (Entry, error) {
 	if e.Command, err = textField(o, "command", false); err != nil {
 		return Entry{}, err
 	}
+	// A restart names what it replaced; any other entry may not carry it.
+	restart := e.Kind == RestartKind
 	for _, s := range []struct {
-		key string
-		to  *string
-	}{{"restarts", (*string)(&e.Restarts)}, {"tree", (*string)(&e.Tree)}, {"ids_lock", (*string)(&e.IDsLock)}, {"engine", &e.Engine}, {"reason", &e.Reason}} {
-		if *s.to, err = textField(o, s.key, false); err != nil {
+		key      string
+		to       *string
+		required bool
+	}{
+		{"restarts", (*string)(&e.Restarts), restart}, {"tree", (*string)(&e.Tree), restart},
+		{"ids_lock", (*string)(&e.IDsLock), restart}, {"engine", &e.Engine, false}, {"reason", &e.Reason, restart},
+	} {
+		if *s.to, err = textField(o, s.key, s.required); err != nil {
 			return Entry{}, err
 		}
 	}

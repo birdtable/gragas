@@ -337,3 +337,5 @@ changes:
     reason: "model.RemoveSource, the request of gragas source remove, and model.DemoteRule, the request of gragas rule demote, whose reason the history line keeps in the command it records; model.ExplainedRule gains Demoted (json demoted, omitempty), the reason of a proposed rule's last demote, which explain prints. Experimental, before release 1 ships."
   - step: "5cf1c16264c6ac78e8362a629c82702ac28b742a454bc8f3fbbbc526d9316cfa"
     reason: "model.HistoryEntry gains Restarts, Tree and IDsLock (json restarts, tree, ids_lock, omitempty), the digests a restart entry records of the history it replaced, the book's files and ids.lock, and Engine and Reason (json engine, reason, omitempty); the history line's after is absent on a restart alone. Experimental, before release 1 ships."
+  - step: "5bc13290c082293bacb86debab27f0ee1addda281c3de30b1e3ae03c275c3bc1"
+    reason: "model.RestartHistory, the request of gragas history restart: the reason the restart entry records, the decision it cites or makes, and the files it writes. Experimental, before release 1 ships."
