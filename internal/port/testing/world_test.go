@@ -444,7 +444,15 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			w.Instant(time.Date(2026, 11, 8, 6, 0, 0, 0, time.UTC))
 			root, other := w.Seed("/work/a", nil), w.Seed("/work/b", nil)
 			l := w.Ports().Lock
-			return contracttest.LockSetup{A: l, B: l, Root: root, Other: other, Since: porttest.HeldSince}
+			// A and B are this world's one run, so another run's hold is
+			// the world's HoldLock.
+			elsewhere := func(t *testing.T, root model.Root, which model.Lock) (int64, func()) {
+				t.Helper()
+				const since = 1794100000
+				w.HoldLock(root, which, since)
+				return since, func() { w.FreeLock(root, which) }
+			}
+			return contracttest.LockSetup{A: l, B: l, Root: root, Other: other, Since: porttest.HeldSince, Elsewhere: elsewhere}
 		})
 	})
 	t.Run("Trust", func(t *testing.T) {
