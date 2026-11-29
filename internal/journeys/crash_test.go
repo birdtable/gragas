@@ -2,6 +2,7 @@ package journeys
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/binary"
@@ -273,6 +274,65 @@ func TestACrashInsideTheRollBackIsRolledBackAgain(t *testing.T) {
 	if !slices.Contains(rolled, true) {
 		t.Errorf("seed %d: no point drawn left a run to roll back, so no roll-back was killed", seed)
 	}
+}
+
+// TestACrashCutsAnAppendAtEveryByte: the record of the yes, one short line,
+// is cut part way by a kill, at every byte boundary of the line and its
+// newline, from none of it to all of it: the child leaves the file holding
+// what it held and that much of the append, says so, and is killed with
+// SIGKILL. The recovery reads each cut as the run's own torn write, never a
+// person's edit: it ends done, settling run-1, and the checker holds the root
+// to before the plan with no run open. Its control is a cut a person then
+// changed, a byte the line does not have, which the recovery refuses to
+// overwrite, ending failed with run-1 still open. Risk: a crash inside an
+// append that leaves the root for a person to copy back by hand.
+func TestACrashCutsAnAppendAtEveryByte(t *testing.T) {
+	t.Parallel()
+	whole := newCrashRoot(t, 1)
+	whole.crash(t, "apply", "-run", "run-1", "-files", "1")
+	line, err := os.ReadFile(filepath.Join(whole.root, crashRecord))
+	if err != nil || len(line) < 2 || len(line) > 128 {
+		t.Fatalf("the whole run's record is %q (%v): want one short line", line, err)
+	}
+	torn := func(t *testing.T, n int) *crashRoot {
+		t.Helper()
+		w := newCrashRoot(t, 1)
+		w.stage = "before-record"
+		w.kill(t, fmt.Sprintf("the record cut at %d", n), fmt.Sprintf("stopped torn %d\n", n),
+			"apply", "-run", "run-1", "-files", "1", "-tear", strconv.Itoa(n))
+		return w
+	}
+	for n := range len(line) + 1 {
+		t.Run(fmt.Sprintf("cut at %d of %d", n, len(line)), func(t *testing.T) {
+			t.Parallel()
+			w := torn(t, n)
+			if !w.openAtKill {
+				t.Fatalf("the kill inside the append left run-1 closed")
+			}
+			w.recoverAfter(t)
+			if bad := w.check(t); len(bad) > 0 {
+				t.Errorf("the record cut at %d of %d: after the recovery:\n%s", n, len(line), strings.Join(bad, "\n"))
+			}
+		})
+	}
+	t.Run("a cut a person changed", func(t *testing.T) {
+		t.Parallel()
+		w := torn(t, 3)
+		edited := append(slices.Clone(line[:3]), '#')
+		if err := os.WriteFile(filepath.Join(w.root, crashRecord), edited, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		res := w.recoverRun(t)
+		if rep := reportOf(t, res); res.code == 0 || rep.Word == "done" || !strings.Contains(res.stderr, crashRecord+" changed since run run-1") {
+			t.Errorf("the recovery over a person's edit exited %d with %+v, stderr %q; want it refused, naming %s", res.code, rep, res.stderr, crashRecord)
+		}
+		if got, err := os.ReadFile(filepath.Join(w.root, crashRecord)); err != nil || !bytes.Equal(got, edited) {
+			t.Errorf("%s holds %q (%v), want the person's %q kept", crashRecord, got, err, edited)
+		}
+		if open := w.openRuns(t); !slices.Contains(open, "run-1") {
+			t.Errorf("open runs %v, want run-1 still open", open)
+		}
+	})
 }
 
 // crashSettings reads the seed and the count from the environment, drawing
