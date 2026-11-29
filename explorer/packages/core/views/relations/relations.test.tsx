@@ -144,11 +144,11 @@ describe("the default story", () => {
         },
       }),
     );
-    shown.container
-      .querySelector(
-        `[data-part="relations-entity"][data-key="${key ?? ""}"] button`,
-      )
-      ?.click();
+    const control = shown.container.querySelector<HTMLButtonElement>(
+      `[data-part="relations-entity"][data-key="${key ?? ""}"] button`,
+    );
+    expect(control).not.toBeNull();
+    control?.click();
     expect(written).toEqual([]);
   });
 });
