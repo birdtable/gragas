@@ -17,7 +17,7 @@ import (
 // stepOn is a Tool with the PATH path, the settings' tool-paths paths and the
 // tools file's tools machine, and no adapter.
 func stepOn(path string, paths map[string]map[string]string, machine map[string]string) *tool.Tool {
-	return tool.New(tool.Config{Paths: paths, Machine: machine, Path: path, Lang: "C"})
+	return tool.New(tool.Config{Paths: paths, Machine: machine, Path: path, Lang: "C", VersionWait: versionWait})
 }
 
 // stepOver is stepOn with a PATH of one folder outside every project.

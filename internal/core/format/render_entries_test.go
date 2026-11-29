@@ -260,3 +260,84 @@ func TestASourceEditThatIsNotAFieldOfItOrNotWhatTheFileHoldsIsRefused(t *testing
 		}
 	}
 }
+
+const effectiveGo = "slug: effective-go\nkind: guide\ntitle: Effective Go\nlocator: https://go.dev/doc/effective_go\nattribution: The Go authors\nverified: \"2026-11-01\"\n"
+
+func remove(entity, before string) model.Change {
+	return model.Change{Entity: entity, Before: before}
+}
+
+// TestASourceIsTakenOutWholeAndAListLeftEmptyIsWrittenEmpty: source remove
+// takes the entry's lines and no other, and the last one leaves "sources: []",
+// which the schema reads and a later add writes after.
+// Planted failure: the entry's lines stay, or an emptied list is left as a
+// bare key the schema refuses.
+func TestASourceIsTakenOutWholeAndAListLeftEmptyIsWrittenEmpty(t *testing.T) {
+	t.Parallel()
+	_, render := entryWorld(t)
+	ts, err := render(model.Delta{Changes: []model.Change{remove("source:effective-go", effectiveGo)}})
+	if err != nil || len(ts) != 1 || ts[0].Path != SourcesFile {
+		t.Fatalf("targets %v, err %v", ts, err)
+	}
+	if got, want := string(ts[0].Data), "format: 3\nsources: []\n"; got != want {
+		t.Fatalf("sources.yaml\n%s\nwant\n%s", got, want)
+	}
+	ts, err = render(model.Delta{Changes: []model.Change{{Entity: "source:rfc-9110", After: newSource}, remove("source:effective-go", effectiveGo)}})
+	if err != nil || len(ts) != 1 {
+		t.Fatalf("targets %v, err %v", ts, err)
+	}
+	want := "format: 3\nsources:\n  - slug: rfc-9110\n    kind: standard\n    title: HTTP Semantics\n    locator: https://www.rfc-editor.org/rfc/rfc9110\n"
+	if got := string(ts[0].Data); got != want {
+		t.Fatalf("sources.yaml\n%s\nwant\n%s", got, want)
+	}
+}
+
+// TestARemoveOfAnEntryThatIsNotAsReadOrNotASourceIsRefused: an entry whose
+// fields moved since the plan read it, or that is gone, is a moved tree, and a
+// decision or a term is never taken out.
+func TestARemoveOfAnEntryThatIsNotAsReadOrNotASourceIsRefused(t *testing.T) {
+	t.Parallel()
+	_, render := entryWorld(t)
+	for name, tc := range map[string]struct {
+		c    model.Change
+		is   error
+		want string
+	}{
+		"a moved title":  {remove("source:effective-go", strings.Replace(effectiveGo, "Effective Go\n", "Other\n", 1)), ErrMoved, "not as the plan read it"},
+		"a field less":   {remove("source:effective-go", strings.Replace(effectiveGo, "attribution: The Go authors\n", "", 1)), ErrMoved, "not as the plan read it"},
+		"an unknown one": {remove("source:nope", strings.Replace(effectiveGo, "effective-go", "nope", 1)), ErrMoved, "not in the file"},
+		"a decision":     {remove("decision:wrap-errors", newDecision), ErrUnsupported, "takes out a source only"},
+	} {
+		_, err := render(model.Delta{Changes: []model.Change{tc.c}})
+		if err == nil || !strings.Contains(err.Error(), tc.want) || !errors.Is(err, tc.is) {
+			t.Errorf("%s: err %v, want %q", name, err, tc.want)
+		}
+	}
+}
+
+// TestARemovedEntryTakesOneBlankLineThatPartsItFromItsNeighbour: in a list
+// whose entries are parted by a blank line, the first, a middle and the last
+// entry each go with one blank line, so the list keeps its layout.
+func TestARemovedEntryTakesOneBlankLineThatPartsItFromItsNeighbour(t *testing.T) {
+	t.Parallel()
+	entry := func(s string) string { return "slug: " + s + "\nkind: guide\ntitle: T\nlocator: l\n" }
+	item := func(s string) string { return "  - slug: " + s + "\n    kind: guide\n    title: T\n    locator: l\n" }
+	file := "format: 3\nsources:\n" + item("a") + "\n" + item("b") + "\n" + item("c")
+	k := entryKind{what: "source", list: "sources", key: "slug"}
+	for _, tc := range []struct{ slug, want string }{
+		{"a", "format: 3\nsources:\n" + item("b") + "\n" + item("c")},
+		{"b", "format: 3\nsources:\n" + item("a") + "\n" + item("c")},
+		{"c", "format: 3\nsources:\n" + item("a") + "\n" + item("b")},
+	} {
+		tx, err := newText(SourcesFile, []byte(file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := tx.removeEntry(k, tc.slug, entry(tc.slug)); err != nil {
+			t.Fatalf("%s: %v", tc.slug, err)
+		}
+		if got := string(tx.bytes()); got != tc.want {
+			t.Errorf("without %s\n%s\nwant\n%s", tc.slug, got, tc.want)
+		}
+	}
+}

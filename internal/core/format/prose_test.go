@@ -48,7 +48,7 @@ func loadStatementWith(t *testing.T, statement string, names *Names, budget int,
 	w := porttest.NewWorld(t)
 	w.SeedSchemas(schemaNames()...)
 	p := w.Ports()
-	got, err := LoadWith(p.Tree, p.Schema, w.Seed("repo", files), Options{Names: names})
+	got, err := LoadWith(t.Context(), p.Tree, p.Schema, w.Seed("repo", files), Options{Names: names})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestTheNamesCheckReadsTheReasoningToo(t *testing.T) {
 	w := porttest.NewWorld(t)
 	w.SeedSchemas(schemaNames()...)
 	p := w.Ports()
-	got, err := LoadWith(p.Tree, p.Schema, w.Seed("repo", files), Options{Names: standInNames(t)})
+	got, err := LoadWith(t.Context(), p.Tree, p.Schema, w.Seed("repo", files), Options{Names: standInNames(t)})
 	if err != nil || len(got.Findings) != 1 || got.Findings[0].Msg != NamesMsg || got.Findings[0].Line != 18 {
 		t.Fatalf("Load = %v, %v", got.Findings, err)
 	}

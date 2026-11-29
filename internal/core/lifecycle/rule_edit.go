@@ -120,12 +120,12 @@ func notFound(b model.Book, id string) error {
 }
 
 func checkEdit(b model.Book, rule model.Rule, r model.EditRule) error {
-	asked := r.Owner != nil || r.ReviewBy != nil || r.ZeroBy != nil || len(r.AddParts)+len(r.AddPaths)+len(r.AddKinds) > 0 ||
-		len(r.Relates)+len(r.Conflicts)+len(r.Depends)+len(r.Covers)+len(r.Cite)+len(r.Uncite) > 0
+	other := r.Owner != nil || r.ReviewBy != nil || r.ZeroBy != nil || len(r.AddParts)+len(r.AddPaths)+len(r.AddKinds) > 0 ||
+		len(r.Relates)+len(r.Conflicts)+len(r.Depends)+len(r.Covers)+len(r.Cite) > 0
 	switch {
-	case rule.Status == model.Retired:
-		return refuse("restore it first with gragas rule restore "+r.ID, "%s is retired, and a retired rule is not edited", r.ID)
-	case !asked:
+	case rule.Status == model.Retired && other:
+		return refuse("restore it first with gragas rule restore "+r.ID+"; a retired rule takes --uncite alone", "%s is retired, and a retired rule is not edited but to uncite a source", r.ID)
+	case !other && len(r.Uncite) == 0:
 		return refuse("pass a flag for the field to change, such as --rule-owner", "nothing is asked for, so there is nothing to change")
 	}
 	for name, v := range map[string]*string{"owner": r.Owner} {
@@ -219,7 +219,8 @@ func citedByAnother(b model.Book, id model.RuleID, slug string) bool {
 // source that is both cited and uncited, of one neither the rule nor the book
 // holds, and of the last source of a rule past proposed: S24 lets a rule
 // leave proposed only with one, so it keeps one for as long as it is trial or
-// active.
+// active. A retired rule may lose its last: it is not live, and nothing counts
+// its sources.
 func checkSources(b model.Book, rule model.Rule, r model.EditRule) error {
 	for _, s := range r.Cite {
 		if !hasSource(b, s) {
@@ -247,9 +248,9 @@ func checkSources(b model.Book, rule model.Rule, r model.EditRule) error {
 		}
 	}
 	added, _ := citeChanges(rule, r.Cite, "")
-	if len(r.Uncite) == 0 || rule.Status == model.Proposed || left+len(added) > 0 {
+	if len(r.Uncite) == 0 || rule.Status == model.Proposed || rule.Status == model.Retired || left+len(added) > 0 {
 		return nil
 	}
-	return refuse("cite another source first with gragas rule edit "+string(rule.ID)+" --cite <source slug>, or move the rule back to proposed",
+	return refuse("cite another source first with gragas rule edit "+string(rule.ID)+" --cite <source slug>, or move the rule back to proposed with gragas rule demote "+string(rule.ID)+" --reason <text>",
 		"%s is %s, and the edit takes away its last source; a rule past proposed keeps one (S24)", rule.ID, rule.Status)
 }

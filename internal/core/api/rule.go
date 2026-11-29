@@ -184,7 +184,7 @@ func reading(ctx context.Context, p port.Ports, ask model.ChangeAsk, to filesOf,
 	if err != nil {
 		return made{}, err
 	}
-	l, err := format.LoadWith(p.Tree, p.Schema, ask.Root, format.Options{Names: names})
+	l, err := format.LoadWith(ctx, p.Tree, p.Schema, ask.Root, format.Options{Names: names})
 	if nr, ok := errors.AsType[*format.NotReady](err); ok {
 		return made{}, fmt.Errorf("%w: %w", ErrNotReady, nr)
 	}

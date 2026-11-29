@@ -202,3 +202,56 @@ func TestTheRefusalsOfASourceNameTheFlagsThereAre(t *testing.T) {
 		}
 	}
 }
+
+// TestASourceNoRuleCitesIsTakenOutWithOneEntryThatKeepsItsLocator: the change
+// names the entry whole, as the file holds it, and goes to nothing; the one
+// history entry goes from active to retired with the locator kept, so the
+// trail says what went.
+// Planted failure: the change leaves a field of the entry out, or the record
+// holds no locator.
+func TestASourceNoRuleCitesIsTakenOutWithOneEntryThatKeepsItsLocator(t *testing.T) {
+	t.Parallel()
+	b := book()
+	b.Sources[0].Attribution, b.Sources[0].Verified = "The Go authors", "2026-11-01"
+	p, err := lifecycle.PlanSourceRemove(b, model.RemoveSource{Slug: "effective-go", Files: sourceFiles()}, moment())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := changeFor(t, p, "source:effective-go", "")
+	want := "slug: effective-go\nkind: guide\ntitle: Effective Go\nlocator: \"https://go.dev/doc/effective_go\"\nattribution: The Go authors\nverified: \"2026-11-01\"\n"
+	if c.After != "" || c.Before != want || len(p.Delta.Changes) != 1 {
+		t.Errorf("changes = %+v, want the one entry, before %q", p.Delta.Changes, want)
+	}
+	lc := model.Lifecycle{Status: model.Active, Literal: "https://go.dev/doc/effective_go"}
+	if p.Record.Kind != "remove" || p.Record.Entity != "source:effective-go" || p.Record.Before == nil || *p.Record.Before != lc ||
+		p.Record.After != (model.Lifecycle{Status: model.Retired, Literal: lc.Literal}) || len(p.Also) != 0 {
+		t.Errorf("record = %+v, also %+v", p.Record, p.Also)
+	}
+	for _, want := range []string{"remove source effective-go", "rulebook/sources.yaml: takes out source effective-go", "rulebook/history.jsonl: appends one entry (remove)"} {
+		if !strings.Contains(screenOf(p), want) {
+			t.Errorf("the plan screen lacks %q:\n%s", want, screenOf(p))
+		}
+	}
+}
+
+// TestASourceARuleCitesIsRefusedNamingEachRuleAndAnUnknownOneIsRefused: every
+// rule that cites the source is named once, retired ones included, and the hint
+// names --uncite; a slug the book does not hold is refused, and neither plans a
+// change.
+// Planted failure: a retired rule's citation is not counted, so the source
+// goes and the rule cites nothing.
+func TestASourceARuleCitesIsRefusedNamingEachRuleAndAnUnknownOneIsRefused(t *testing.T) {
+	t.Parallel()
+	p, err := lifecycle.PlanSourceRemove(sourceBook(), model.RemoveSource{Slug: "effective-go", Files: sourceFiles()}, moment())
+	var ref *lifecycle.Refusal
+	if !errors.As(err, &ref) || len(p.Delta.Changes) != 0 {
+		t.Fatalf("plan %+v, err %v; want a refusal", p, err)
+	}
+	if !strings.Contains(ref.Error(), "cited by 2 rule(s): go.errors.1, go.errors.2") || !strings.Contains(ref.Hint, "--uncite effective-go") {
+		t.Errorf("refusal %q, hint %q", ref.Error(), ref.Hint)
+	}
+	p, err = lifecycle.PlanSourceRemove(sourceBook(), model.RemoveSource{Slug: "nope", Files: sourceFiles()}, moment())
+	if !errors.As(err, &ref) || len(p.Delta.Changes) != 0 || !strings.Contains(ref.Error(), "not in the book") {
+		t.Errorf("an unknown source: plan %+v, err %v", p, err)
+	}
+}

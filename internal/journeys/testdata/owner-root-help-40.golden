@@ -248,8 +248,8 @@ $ gragas --help
     rule [command]       Add or change a
                          rule, with its
                          history
-    source [command]     Record or
-                         change a
+    source [command]     Record, change
+                         or remove a
                          source, with
                          its history
     term [command]       Add, change or

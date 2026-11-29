@@ -1,6 +1,6 @@
 package coreapi
 
-// source new and edit: the two plans of the source family. Each is one
+// source new, edit and remove: the three plans of the source family. Each is one
 // composition of rule.go's steps, with no rule's file: a source plan writes
 // sources.yaml and the history. An edit also notes itself in the history of
 // each rule that cites the source, which is more lines of the one history
@@ -28,4 +28,10 @@ func SourceNew(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model
 // that cites it.
 func SourceEdit(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.EditSource) (*Change, *model.Refusal, error) {
 	return compose(ctx, p, ask, sourcePlan, withFiles(&req, &req.Files, lifecycle.PlanSourceEdit))
+}
+
+// SourceRemove is the change that takes a source no rule cites out of the
+// rulebook.
+func SourceRemove(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.RemoveSource) (*Change, *model.Refusal, error) {
+	return compose(ctx, p, ask, sourcePlan, withFiles(&req, &req.Files, lifecycle.PlanSourceRemove))
 }

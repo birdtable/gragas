@@ -31,7 +31,7 @@ rule new seeds them once and never rewrites them.
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error { return c.Help() },
 	}
-	rule.AddCommand(s.ruleNew(ctx), s.ruleEdit(ctx), s.ruleReplace(ctx), s.ruleRetire(ctx), s.ruleRestore(ctx), s.ruleConfirm(ctx))
+	rule.AddCommand(s.ruleNew(ctx), s.ruleEdit(ctx), s.ruleReplace(ctx), s.ruleRetire(ctx), s.ruleRestore(ctx), s.ruleDemote(ctx), s.ruleConfirm(ctx))
 	rule.AddCommand(s.ruleDecided(ctx)...)
 	rule.AddCommand(s.ruleExclusions(ctx)...)
 	return rule
@@ -118,9 +118,9 @@ review and zero dates, what its scope covers, the rules it
 relates to and the sources it cites. The statement and the
 reasoning are prose: edit the file. A hand edit of a field
 this command does not touch is left as it is. An empty value
-takes a field away. A rule past proposed keeps one source, so
-its last one is not uncited; a source no rule cites any more
-stays in the book.
+takes a field away. A trial or active rule keeps one source,
+so its last one is not uncited; a retired rule takes --uncite
+alone. A source no rule cites any more stays in the book.
 
   gragas rule edit <id> --rule-owner <name>
   gragas rule edit <id> --uncite <source slug> --apply`,

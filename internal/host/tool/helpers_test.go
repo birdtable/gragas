@@ -140,10 +140,16 @@ func chainOfScripts(t *testing.T, root string, scripts int) (tool, path string, 
 // says is echo, saying version v for --version.
 func says(v string) string { return strings.Replace(echo, "lint-a 1.2.3", "lint-a "+v, 1) }
 
+// versionWait is the version run's wait in every Tool these tests make but
+// TestAStepsVersionRunIsHeldToTheDeadlineTheConfigGives's: Deadline, the
+// recorder's. No other row claims the version deadline, and on a loaded
+// machine starting a fake tool under -race can spend the default ten seconds.
+const versionWait = tool.Deadline
+
 // over is a Tool over paths as the settings' tool-paths and machine as the
 // tools file's tools, on a PATH of one folder.
 func over(paths map[string]map[string]string, machine map[string]string) *tool.Tool {
-	return tool.New(tool.Config{Paths: paths, Machine: machine, Path: pathFolder(), Lang: "C"})
+	return tool.New(tool.Config{Paths: paths, Machine: machine, Path: pathFolder(), Lang: "C", VersionWait: versionWait})
 }
 
 // node is a stand-in for node: it takes the script as its first argument, and
@@ -170,5 +176,5 @@ func pkg(t *testing.T, body string) (string, *tool.Tool) {
 		}
 	}
 	program(t, root+"/runtime/node", node())
-	return root, tool.New(tool.Config{Path: root + "/runtime", Lang: "C"})
+	return root, tool.New(tool.Config{Path: root + "/runtime", Lang: "C", VersionWait: versionWait})
 }

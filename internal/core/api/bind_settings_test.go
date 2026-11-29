@@ -46,7 +46,7 @@ func settingsWorld(t *testing.T) (ctx context.Context, explain func(id string) e
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
 	ctx = context.Background()
 	explain = func(id string) error {
-		_, err := coreapi.ExplainRule(ctx, w.Ports(), root, id)
+		_, err := coreapi.ExplainRule(ctx, w.Ports(), root, id, nil)
 		return err
 	}
 	bind = func() (string, error) {

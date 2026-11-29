@@ -124,7 +124,7 @@ func fixtureFiles(t *testing.T) map[string]string {
 func load(t *testing.T, w *porttest.World, root model.Root) (Loaded, error) {
 	t.Helper()
 	p := w.Ports()
-	return Load(p.Tree, p.Schema, root)
+	return Load(t.Context(), p.Tree, p.Schema, root)
 }
 
 // docOf is the JSON the loader hands the Schema port for a YAML document, so

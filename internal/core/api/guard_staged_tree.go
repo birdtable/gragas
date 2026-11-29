@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io/fs"
 
@@ -15,8 +16,8 @@ import (
 // file. They are a move out of guard_staged.go, which holds the judgement.
 
 // loadBook is the book of tree, an empty one where the tree holds none.
-func loadBook(tree port.Tree, schema port.Schema, root model.Root) (model.Book, error) {
-	l, err := format.Load(tree, schema, root)
+func loadBook(ctx context.Context, tree port.Tree, schema port.Schema, root model.Root) (model.Book, error) {
+	l, err := format.Load(ctx, tree, schema, root)
 	if errors.Is(err, ErrNoBook) {
 		return model.Book{}, nil
 	}

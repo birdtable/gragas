@@ -23,6 +23,11 @@ import (
 // Beyond adding, a source's title, locator and attribution and a decision's
 // superseded_by are set from their Before value: the source family's edit and the
 // decision family's supersede (S59). Any other field of one is refused here.
+//
+// A source:<slug> with no Field, Before the entry as the YAML mapping of its
+// fields and After "" takes the entry out of the list: source remove. An
+// entry whose fields are not Before's is refused with ErrMoved, and a list
+// left empty is written []. No other kind of entry is taken out.
 
 // entryFile is where an entity kind's entries live: the file below the book's
 // folder, the schema that holds it and the list in it.
@@ -84,11 +89,20 @@ func editable(what string) []string {
 	return nil
 }
 
+// removable are the kinds of entry a plan takes out of their file.
+func removable(what string) bool { return what == "source" }
+
 // applyEntry makes one change to the entries of a file: a new entry added at the
-// end of the list, or a field set from its before value: a term's literal or
-// status, a source's title, locator or attribution.
+// end of the list, a field set from its before value (a term's literal or
+// status, a source's title, locator or attribution), or a source taken out.
 func applyEntry(t *text, file string, k entryKind, c model.Change) error {
 	_, slug, _ := strings.Cut(c.Entity, ":")
+	if c.Field == "" && c.Before != "" && c.After == "" {
+		if !removable(k.what) {
+			return unsupported(file, 1, fmt.Sprintf("a change to %s takes out a source only; a %s stays in its file", c.Entity, k.what))
+		}
+		return t.removeEntry(k, slug, c.Before)
+	}
 	if c.Field != "" || c.Before != "" {
 		if !slices.Contains(editable(k.what), c.Field) {
 			return unsupported(file, 1, fmt.Sprintf("a change to %s adds an entry only; editing %s of one is not a %s command's", c.Entity, c.Field, k.what))

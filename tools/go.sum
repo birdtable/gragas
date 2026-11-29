@@ -121,8 +121,8 @@ github.com/bgentry/go-netrc v0.0.0-20140422174119-9fd32a8b3d3d h1:xDfNPAt8lFiC1U
 github.com/bgentry/go-netrc v0.0.0-20140422174119-9fd32a8b3d3d/go.mod h1:6QX/PXZ00z/TKoufEY6K/a0k6AhaJrQKdFe6OfVXsa4=
 github.com/birdtable/go-files v0.17.0 h1:gULeyf86/Cy/883Y6qmuvH+p4R9PyPt6TuSvMfuBFDk=
 github.com/birdtable/go-files v0.17.0/go.mod h1:Shx2v2nWwFH711+HctoTSjSDfIW9xnGooob2uZrml+o=
-github.com/birdtable/go-proc v0.17.0 h1:rswlUygpYSuqZ8RRfJ+dzRMa0srNhDuokl+wg4+QXpM=
-github.com/birdtable/go-proc v0.17.0/go.mod h1:U6Z/Sg30UrLzTn9TCM7PxXFo3nTpP5+y3HSSnx4eQrA=
+github.com/birdtable/go-proc v0.22.0 h1:FidLq8wr+mJ7+kh+5ZNxwQ9CVR4HExFRn8KVg8zpN7g=
+github.com/birdtable/go-proc v0.22.0/go.mod h1:ORix4PVjQXjd+qopCPWY5y6hllMhR8ZrC4jnDMgSRTw=
 github.com/birdtable/go-testkit v0.3.1 h1:ochpuiBPj29SIwpVeYqNWOfkxef0nlWREzKcgM3N6DU=
 github.com/birdtable/go-testkit v0.3.1/go.mod h1:4NZgsg8gJU/2MwyYv8MyJO9sh2j+rjGyPmcYfVS0Lz8=
 github.com/birdtable/hatch v0.9.0 h1:vncc64uBPjvEnizTSpsCoDHEaX3//g6JSolcAHqbrsE=
