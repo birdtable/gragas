@@ -116,7 +116,7 @@ func loadWithNames(t *testing.T, files map[string]string, n *Names) Loaded {
 	w := porttest.NewWorld(t)
 	w.SeedSchemas(schemaNames()...)
 	p := w.Ports()
-	got, err := LoadWith(p.Tree, p.Schema, w.Seed("repo", files), Options{Names: n})
+	got, err := LoadWith(t.Context(), p.Tree, p.Schema, w.Seed("repo", files), Options{Names: n})
 	if err != nil {
 		t.Fatal(err)
 	}

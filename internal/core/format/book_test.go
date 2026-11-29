@@ -224,7 +224,7 @@ func TestEachFileIsReadOnce(t *testing.T) {
 	root := w.Seed("repo", files)
 	p := w.Ports()
 	c := counter{Tree: p.Tree, reads: map[string]int{}}
-	if _, err := Load(c, p.Schema, root); err != nil {
+	if _, err := Load(t.Context(), c, p.Schema, root); err != nil {
 		t.Fatal(err)
 	}
 	if len(c.reads) != len(files) {
@@ -258,7 +258,7 @@ func BenchmarkLoadTenThousandRules(b *testing.B) {
 	p := w.Ports()
 	b.ResetTimer()
 	for range b.N {
-		got, err := Load(p.Tree, p.Schema, root)
+		got, err := Load(b.Context(), p.Tree, p.Schema, root)
 		if err != nil || len(got.Findings) != 0 || len(got.Book.Rules) != 10000 {
 			b.Fatalf("Load = %d rules, %v, %v", len(got.Book.Rules), got.Findings, err)
 		}

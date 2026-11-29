@@ -8,6 +8,7 @@
 package format
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"path"
@@ -178,15 +179,28 @@ func Find(tree port.Tree, root model.Root) (string, error) {
 // Load finds the rulebook in the repository at root and reads its identity and
 // structure. An error is a repository that cannot be read as a rulebook at all
 // (ErrNoBook, ErrTwoBooks, *NotReady, a port failure); a file with something
-// wrong in it is a finding, and the other file is still read.
-func Load(tree port.Tree, schema port.Schema, root model.Root) (Loaded, error) {
-	return LoadWith(tree, schema, root, Options{})
+// wrong in it is a finding, and the other file is still read. A ctx that ends
+// stops the read before its next file, and the load answers ctx's error,
+// never what it read up to then.
+func Load(ctx context.Context, tree port.Tree, schema port.Schema, root model.Root) (Loaded, error) {
+	return LoadWith(ctx, tree, schema, root, Options{})
 }
 
 // LoadWith is Load with the options. With a names list, every line of every
 // file the load read, and each one's path, is held to it (NamesIn): a load
 // that ends in an error has read no rulebook, so it holds nothing.
-func LoadWith(tree port.Tree, schema port.Schema, root model.Root, opts Options) (Loaded, error) {
+func LoadWith(ctx context.Context, tree port.Tree, schema port.Schema, root model.Root, opts Options) (Loaded, error) {
+	out, err := loadAll(heeding(ctx, tree), schema, root, opts)
+	if cerr := ctx.Err(); cerr != nil {
+		// A refused read may have been read as a finding of its file: the
+		// load stopped, so it answers the stop.
+		return Loaded{}, cerr
+	}
+	return out, err
+}
+
+// loadAll is LoadWith past the context: the load, then the names check.
+func loadAll(tree port.Tree, schema port.Schema, root model.Root, opts Options) (Loaded, error) {
 	if opts.Names == nil {
 		return loadBook(tree, schema, root, opts)
 	}
@@ -202,7 +216,31 @@ func LoadWith(tree port.Tree, schema port.Schema, root model.Root, opts Options)
 	return out, nil
 }
 
-// loadBook is LoadWith past the names check: it reads the files.
+// heeded is a tree that reads and lists nothing once its ctx has ended: the
+// load looks at its context before each file, as a person's interrupt during a
+// long read asks.
+type heeded struct {
+	port.Tree
+	ctx context.Context
+}
+
+func heeding(ctx context.Context, tree port.Tree) heeded { return heeded{Tree: tree, ctx: ctx} }
+
+func (h heeded) Read(root model.Root, p string) ([]byte, error) {
+	if err := h.ctx.Err(); err != nil {
+		return nil, err
+	}
+	return h.Tree.Read(root, p)
+}
+
+func (h heeded) List(root model.Root, dir string, scope model.Scope) ([]model.Entry, error) {
+	if err := h.ctx.Err(); err != nil {
+		return nil, err
+	}
+	return h.Tree.List(root, dir, scope)
+}
+
+// loadBook is loadAll past the names check: it reads the files.
 func loadBook(tree port.Tree, schema port.Schema, root model.Root, opts Options) (Loaded, error) {
 	dir, err := Find(tree, root)
 	if err != nil {

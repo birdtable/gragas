@@ -22,12 +22,12 @@ func Undo(ctx context.Context, p port.Ports, ask model.ChangeAsk, entry string, 
 // UndoEntry is the reference (a number, or a digest when a number is shared) of the entry undo would take back now in the
 // rulebook of root, for the apply line a dry run ends on; false when there is
 // none or the book cannot be read (the plan says why).
-func UndoEntry(p port.Ports, root model.Root, namesFile string) (string, bool) {
+func UndoEntry(ctx context.Context, p port.Ports, root model.Root, namesFile string) (string, bool) {
 	names, _, err := readBookNames(p.Owned, namesFile)
 	if err != nil {
 		return "", false
 	}
-	l, err := format.LoadWith(p.Tree, p.Schema, root, format.Options{Names: names})
+	l, err := format.LoadWith(ctx, p.Tree, p.Schema, root, format.Options{Names: names})
 	if err != nil {
 		return "", false
 	}
