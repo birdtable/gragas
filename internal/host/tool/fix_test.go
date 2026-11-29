@@ -60,7 +60,7 @@ func TestBindsVersionRefusalCarriesTheFixOfTheConfigsDialect(t *testing.T) {
 			t.Parallel()
 			root := private(t)
 			prog := program(t, private(t)+"/lint-a", printing("lint-a 1.2.3\n", 1))
-			tl := tool.New(tool.Config{Paths: map[string]map[string]string{root: {"lint-a@1.2.3": prog}}, Path: pathFolder(), Lang: "C", Dialect: d})
+			tl := tool.New(tool.Config{Paths: map[string]map[string]string{root: {"lint-a@1.2.3": prog}}, Path: pathFolder(), Lang: "C", Dialect: d, VersionWait: versionWait})
 			_, err := tl.Bind(t.Context(), stepScope(t, root, false))
 			r, ok := errors.AsType[*tool.Refused](err)
 			if !ok || !errors.Is(err, port.ErrRefused) {

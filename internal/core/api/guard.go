@@ -72,7 +72,7 @@ func GuardEdit(ctx context.Context, p port.Ports, ask GuardAsk) (model.Guard, *m
 func guardEdit(ctx context.Context, p port.Ports, ask GuardAsk) (g model.Guard, why, hint string, err error) {
 	const readHook = "the hook gives one Write, Edit or MultiEdit as JSON on standard input"
 	asked := map[string]bool{}
-	before, err := format.Load(asking{Tree: p.Tree, root: ask.Root, asked: asked}, p.Schema, ask.Root)
+	before, err := format.Load(ctx, asking{Tree: p.Tree, root: ask.Root, asked: asked}, p.Schema, ask.Root)
 	if err != nil {
 		return model.Guard{}, "", "", guardLoadErr(err)
 	}
@@ -125,7 +125,7 @@ func guardEdit(ctx context.Context, p port.Ports, ask GuardAsk) (g model.Guard, 
 	if err != nil {
 		return g, "the edit cannot be made: " + err.Error(), "read the file again and make the edit on what it holds", nil
 	}
-	after, err := format.Load(proposed{Tree: p.Tree, root: ask.Root, path: rel, data: now}, p.Schema, ask.Root)
+	after, err := format.Load(ctx, proposed{Tree: p.Tree, root: ask.Root, path: rel, data: now}, p.Schema, ask.Root)
 	if err != nil {
 		return g, "the rulebook could not be read with the edit made: " + err.Error(), "gragas validate", nil
 	}

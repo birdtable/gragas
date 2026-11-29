@@ -57,7 +57,7 @@ func engineMissingDecision(t *testing.T) []string {
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
 		"v3/proposals.schema.json", "v3/block.schema.json", "v3/translations.schema.json")
 	p := w.Ports()
-	loaded, err := format.Load(p.Tree, p.Schema, w.Seed("repo", filesBelow(t, fixtureBase)))
+	loaded, err := format.Load(t.Context(), p.Tree, p.Schema, w.Seed("repo", filesBelow(t, fixtureBase)))
 	if err != nil || len(loaded.Findings) != 0 || len(loaded.Book.Rules) == 0 {
 		t.Fatalf("the base fixture: %d rules, findings %v, %v", len(loaded.Book.Rules), loaded.Findings, err)
 	}

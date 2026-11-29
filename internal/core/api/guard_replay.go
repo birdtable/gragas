@@ -58,7 +58,7 @@ func (s *staged) replay(g model.Guard) (model.Guard, string, string, error) {
 	}
 	// No rulebook as the commands leave it is the first commit's tree before
 	// its init, whose every field is then a change with no line of its own.
-	replayed, err := loadBook(tree, s.p.Schema, s.ask.Root)
+	replayed, err := loadBook(s.ctx, tree, s.p.Schema, s.ask.Root)
 	if err != nil {
 		return g, "the rulebook could not be read as its commands leave it: " + err.Error(), replayAgain, nil
 	}

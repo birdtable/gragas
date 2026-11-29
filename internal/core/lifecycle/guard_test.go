@@ -90,13 +90,13 @@ func TestAHandChangeOfASourceOrATermIsALifecycleChange(t *testing.T) {
 		{"title", func(b *model.Book) { b.Sources[1].Title = "The Go FAQ" }, "source:go-faq", "title", "gragas source edit go-faq --title"},
 		{"attribution", func(b *model.Book) { b.Sources[0].Attribution = "The Go Authors" }, "source:effective-go", "attribution", "gragas source edit effective-go --attribution"},
 		{"kind", func(b *model.Book) { b.Sources[0].Kind = model.SourceStandard }, "source:effective-go", "kind", ""},
-		{"a source renamed is one gone", func(b *model.Book) { b.Sources[1].Slug = "faq" }, "source:go-faq", "slug", ""},
+		{"a source renamed is one gone", func(b *model.Book) { b.Sources[1].Slug = "faq" }, "source:go-faq", "slug", "gragas source remove go-faq"},
 		{"a source renamed is one added", func(b *model.Book) { b.Sources[1].Slug = "faq" }, "source:faq", "slug", "gragas source new"},
 		{"a new source", func(b *model.Book) {
 			b.Sources = append(b.Sources, model.Source{Slug: "rfc-9110", Kind: model.SourceStandard, Title: "HTTP", Locator: "RFC 9110"})
 		}, "source:rfc-9110", "slug", "gragas source new"},
 		{"a source held twice", func(b *model.Book) { b.Sources = append(b.Sources, b.Sources[0]) }, "source:effective-go", "slug", "gragas source new"},
-		{"a source gone", func(b *model.Book) { b.Sources = b.Sources[:1] }, "source:go-faq", "slug", ""},
+		{"a source gone", func(b *model.Book) { b.Sources = b.Sources[:1] }, "source:go-faq", "slug", "gragas source remove go-faq"},
 		{"literal", func(b *model.Book) { b.Terms[1].Literal = "spare-tyre" }, "term:spare", "literal", "gragas term edit spare --literal"},
 		{"retired by hand", func(b *model.Book) { b.Terms[1].Status = model.Retired }, "term:spare", "status", "gragas term retire spare"},
 		{"a new term", func(b *model.Book) { b.Terms = append(b.Terms, model.Term{Slug: "span", Definition: "A timed step."}) }, "term:span", "slug", "gragas term new"},

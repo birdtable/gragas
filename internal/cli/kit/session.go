@@ -61,6 +61,8 @@ type Operations interface {
 	// the error is a folder with no one rulebook, or one not ready to read.
 	CheckRulebook(ctx context.Context) (model.RulebookCheck, *model.Refusal, error)
 	Plans
+	// Sources are the plans of the sources a rule cites.
+	Sources
 	// Fixes is the menu of corrections over the findings.
 	Fixes
 	// Projects are the operations of check below a pin.
@@ -177,12 +179,6 @@ type Plans interface {
 	// which takes --apply; the line a declined run ends on is made from its flags.
 	// A form the move refuses ends usage. It returns the code the run ends with.
 	Migrate(ctx context.Context, cmd Cmd, form model.InitForm) int
-	// SourceNew plans the record of a source. A field the request leaves empty
-	// is asked at a terminal and, off one, ends the run on usage naming its flag.
-	SourceNew(ctx context.Context, cmd Cmd, req model.NewSource) int
-	// SourceEdit plans a change of a source's title, locator or attribution, and
-	// a note on each rule that cites it.
-	SourceEdit(ctx context.Context, cmd Cmd, req model.EditSource) int
 	// Import plans the rules of a guide and the entries of the configs the
 	// request names: a rule whose name is an entry enters active, the rest
 	// proposed. A field the request leaves empty is asked at a terminal and,
@@ -214,6 +210,20 @@ type Fixes interface {
 	// printed and the run ends on usage. The decision flags of cmd are asked
 	// for when a renumber is picked.
 	Fix(ctx context.Context, cmd Cmd, picks []string) int
+}
+
+// Sources are the plans of the sources a rule cites, each through the one
+// form every plan command ends in.
+type Sources interface {
+	// SourceNew plans the record of a source. A field the request leaves empty
+	// is asked at a terminal and, off one, ends the run on usage naming its flag.
+	SourceNew(ctx context.Context, cmd Cmd, req model.NewSource) int
+	// SourceEdit plans a change of a source's title, locator or attribution, and
+	// a note on each rule that cites it.
+	SourceEdit(ctx context.Context, cmd Cmd, req model.EditSource) int
+	// SourceRemove plans taking out a source no rule cites; one that a rule cites
+	// is refused, naming each such rule.
+	SourceRemove(ctx context.Context, cmd Cmd, req model.RemoveSource) int
 }
 
 // Presets is the write of the tools' presets, one operation.

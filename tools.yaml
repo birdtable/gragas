@@ -227,8 +227,8 @@ tools:
       windows/amd64: {sha256: 431922407e757473b119072da41ce471254969228956ab1097a399ae80b07363}
 
   # Our own module: a release tag of github.com/birdtable/ is no young release. hatch is a go tool of tools/go.mod, which
-  # carries its own go-proc (v0.17.0; hatch v0.9.0 requires v0.16.0) apart from the root module's. It prints no version through a flag, so the build info is the read-back.
-  # v0.9.0's four sums were built on darwin/arm64 with the stated build, twice for each platform, the two alike; no Linux run
+  # carries its own go-proc (v0.22.0, the root module's; hatch v0.9.0 requires v0.16.0). It prints no version through a flag, so the build info is the read-back.
+  # v0.9.0's four sums, with go-proc v0.22.0, were built on darwin/arm64 with the stated build, twice for each platform, the two alike; no Linux run
   # measured its own, so linux/amd64 is built across here as linux/arm64 and darwin/amd64 are.
   # hatch and go-proc come from their public tags, so tools/go.mod has no replace by a private repository for either.
   - id: hatch
@@ -240,10 +240,10 @@ tools:
     run: [budget, --load, --window, "1"]
     no-windows: "the sha256 of a GOOS=windows build with the flags task tools builds with, which waits for a Windows run of task tools"
     platforms:
-      darwin/arm64: {sha256: a44ae216bc79394e77754cf920df23acf561c25e96609927a7097368fc223662}
-      darwin/amd64: {sha256: f5b785f54b6e315597d37e20a601e87cb3eb8defbeb02bfb1bdd0ad79984667a}
-      linux/amd64: {sha256: 672acd00ac2dffd34c7e603d5ef5878fccab410b1c4010d9cec6e19e191bf1c5}
-      linux/arm64: {sha256: aaf49316d0dd61758d44dddd6fff61e80fa305a0241f623af8275a47fb35b344}
+      darwin/arm64: {sha256: 75efd7dad7693af9a4fbb85264bbbe6ca46804f492a0db6332c1d5d6886d09f1}
+      darwin/amd64: {sha256: 9cf69edb1dbad4a4101e6b79c5406c41b9a6e12f3f1ae13a1f2d984881b2d617}
+      linux/amd64: {sha256: 2b86cf32c16fad7f636a98e0daa052cd6b48cec1b7579c943fc18b4448b72436}
+      linux/arm64: {sha256: ae8aba6ba92b7187b58d185af1643686ddc0d60b711fea218edbb9398bb91f98}
 
   - id: changie
     why: the changelog writer, which loads the changie preset and batches a fixture, and the changelog and the next version, .changie.yaml

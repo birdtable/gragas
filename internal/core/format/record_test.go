@@ -244,7 +244,7 @@ func FuzzHistoryRecord(f *testing.F) {
 		w.SeedSchemas(schemaNames()...)
 		root := w.Seed("repo", files)
 		p := w.Ports()
-		got, err := Load(p.Tree, p.Schema, root)
+		got, err := Load(t.Context(), p.Tree, p.Schema, root)
 		if err != nil {
 			return
 		}

@@ -303,53 +303,60 @@ func TestNewRefusesANegativeTimeLimit(t *testing.T) {
 	}
 }
 
-// ownLimit is the time limit of the rows' host that sets its own, and
-// ownLimitWait how long its caller waits: past ownLimit, and well short of
-// the product's TimeLimit.
-const (
-	ownLimit     = 200 * time.Millisecond
-	ownLimitWait = 2 * time.Second
-)
+// ownLimit is the time limit of the rows' host that sets its own: well short
+// of the product's TimeLimit.
+const ownLimit = 200 * time.Millisecond
 
 // TestAHostsOwnTimeLimitHoldsItsCalls: a host made with a TimeLimit of its
-// own ends an endless loop over the time limit at that limit, both a typed
-// call of a plugin it opened and a raw call of a module under trial, before a
-// caller that waits ownLimitWait, far short of the product's TimeLimit, ends
-// it. Risk: the field set and a call still held to the product's limit, so a
-// test that sets it waits, and fails, as before. Planted red: either call
-// made with callContext in place of the host's limit ends on the caller's own
-// deadline.
+// own runs both a typed call of a plugin it opened and a raw call of a module
+// under trial under a deadline that limit from the call (atStart.heldTo), and
+// an endless loop of either ends over the time limit. The caller's context
+// has no deadline, so the call can end only on its own, and how long the loop
+// takes to stop decides nothing. That a context ending stops an endless loop
+// is C24's. Each call has a host of its own (atStart). Risk: the field set
+// and a call still held to the product's limit, so a test that sets it waits,
+// and fails, as before. Planted red: either call made with callContext in
+// place of the host's limit starts under a deadline TimeLimit away.
 func TestAHostsOwnTimeLimitHoldsItsCalls(t *testing.T) {
 	t.Parallel()
 	loop := spinning().bytes()
-	r := newRigWithin(t, manifestOf(t, loop), loop, []string{}, ownLimit)
-	p, err := r.open(t)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tr, err := r.host.Try(t.Context(), plugin.Manifest{}, loop)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = tr.Close() })
-	calls := map[string]func(context.Context) error{
-		"a typed call": func(ctx context.Context) error {
-			_, err := p.Entries(ctx, plugin.EntriesRequest{})
-			return err
+	calls := map[string]func(t *testing.T, r *rig, compiling context.Context) func(context.Context) error{
+		"a typed call": func(t *testing.T, r *rig, compiling context.Context) func(context.Context) error {
+			t.Helper()
+			p, err := r.host.Open(compiling, root, standinRef())
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = p.Close() })
+			return func(ctx context.Context) error {
+				_, err := p.Entries(ctx, plugin.EntriesRequest{})
+				return err
+			}
 		},
-		"a raw call": func(ctx context.Context) error {
-			_, err := tr.Raw(ctx, nil)
-			return err
+		"a raw call": func(t *testing.T, r *rig, compiling context.Context) func(context.Context) error {
+			t.Helper()
+			tr, err := r.host.Try(compiling, plugin.Manifest{}, loop)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = tr.Close() })
+			return func(ctx context.Context) error {
+				_, err := tr.Raw(ctx, nil)
+				return err
+			}
 		},
 	}
-	for name, call := range calls {
+	for name, made := range calls {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ctx, cancel := context.WithTimeout(t.Context(), ownLimitWait)
-			defer cancel()
-			if err := call(ctx); limitOf(err) != plugin.LimitTime {
-				t.Errorf("%s of an endless loop = %v; want over the host's own time limit of %s, before its caller's %s", name, err, ownLimit, ownLimitWait)
+			at := watchStart(ownLimit)
+			r := newRigWithin(t, manifestOf(t, loop), loop, []string{}, ownLimit)
+			call := made(t, r, at.on(t.Context()))
+			limitAtCall := limitFrom(t.Context(), ownLimit)
+			if err := call(t.Context()); limitOf(err) != plugin.LimitTime {
+				t.Errorf("%s of an endless loop = %v; want over the time limit", name, err)
 			}
+			at.heldTo(t, name, limitAtCall)
 		})
 	}
 }

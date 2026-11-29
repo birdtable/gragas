@@ -47,9 +47,9 @@ Every command gragas has decided on, from one registry. Only the ones marked yes
 |---|---|---|
 | `gragas validate` | Check a rulebook and list what is wrong in it | yes |
 | `gragas migrate` | Move a rulebook to the format this build reads | yes |
-| `gragas rule` | Add or change a rule, with its history. Takes new, edit, replace, retire, restore, renumber, promote, confirm, exclude, include | yes |
+| `gragas rule` | Add or change a rule, with its history. Takes new, edit, replace, retire, restore, renumber, promote, demote, confirm, exclude, include | yes |
 | `gragas term` | Define, change or retire a term. Takes new, edit, retire | yes |
-| `gragas source` | Record or change a source a rule cites. Takes new, edit | yes |
+| `gragas source` | Record, change or remove a source a rule cites. Takes new, edit, remove | yes |
 | `gragas decision` | Record a decision or supersede one. Takes new, supersede | yes |
 | `gragas undo` | Take back the last change the history records | yes |
 | `gragas guard` | Refuse a hand edit of a lifecycle field. Takes edit, staged | yes |

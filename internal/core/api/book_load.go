@@ -106,7 +106,7 @@ func loadBookComposed(ctx context.Context, p port.Ports, root model.Root, namesF
 	if err != nil {
 		return BookReport{}, err
 	}
-	l, err := format.LoadWith(p.Tree, p.Schema, root, format.Options{Names: names, Statements: statements})
+	l, err := format.LoadWith(ctx, p.Tree, p.Schema, root, format.Options{Names: names, Statements: statements})
 	if nr, ok := errors.AsType[*format.NotReady](err); ok {
 		return BookReport{Dir: l.Dir}, maskErr(names, fmt.Errorf("%w: %w", ErrNotReady, nr))
 	}

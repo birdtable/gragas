@@ -38,7 +38,7 @@ func (k kitSession) Undo(ctx context.Context, cmd kit.Cmd) int {
 		// the dry run's closing line carries the digest of the entry it showed, whatever
 		// was typed: a number is input only, never printed back (the entry typed still
 		// goes to Undo below, so one that is not the target is refused first)
-		if ref, has := coreapi.UndoEntry(s.p.World, root, s.p.Config.NamesFile); has {
+		if ref, has := coreapi.UndoEntry(ctx, s.p.World, root, s.p.Config.NamesFile); has {
 			if err := c.Flags().Set("entry", ref); err != nil {
 				return s.die("undo could not name the entry: %v", err)
 			}

@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -109,5 +110,57 @@ func TestSourceEditToWhatItHoldsIsNothingToDoAndAnUnknownSourceIsRefused(t *test
 	}
 	if read(t, w, root, "book/history.jsonl") != "" || read(t, w, root, "book/sources.yaml") != promoteSources {
 		t.Error("a run with nothing to do wrote")
+	}
+}
+
+// TestSourceRemoveRefusesACitedSourceAndTakesOutOneNoRuleCites: effective-go,
+// which three rules cite, is refused, naming them, and nothing is written; a
+// source recorded and then removed leaves sources.yaml as it was, with one
+// history line for each, and validate finds nothing it did not find before.
+// Planted failure: a cited source is taken out, leaving citations that name
+// nothing, or the remove writes no history line.
+func TestSourceRemoveRefusesACitedSourceAndTakesOutOneNoRuleCites(t *testing.T) {
+	t.Parallel()
+	w, root := promoteWorld(t)
+	ctx := context.Background()
+	before, err := coreapi.Validate(ctx, w.Ports(), root, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, ref, err := coreapi.SourceRemove(ctx, w.Ports(), changeAsk(root, "gragas source remove effective-go"), model.RemoveSource{Slug: "effective-go"})
+	if err != nil || ref == nil || ref.Word() != model.Refused || !strings.Contains(ref.Observed(), "go.errors.1, go.errors.2, go.errors.3") || !strings.Contains(ref.Hint(), "--uncite effective-go") {
+		t.Fatalf("a cited source: ref = %v, err = %v; want refused naming the three rules", ref, err)
+	}
+	if read(t, w, root, "book/history.jsonl") != "" || read(t, w, root, "book/sources.yaml") != promoteSources {
+		t.Fatal("the refused remove wrote")
+	}
+	add, ref, err := coreapi.SourceNew(ctx, w.Ports(), changeAsk(root, "gragas source new"),
+		model.NewSource{Slug: "house-rule", Kind: model.SourceOwnDecision, Title: "House rule", Locator: "decisions.yaml#house-rule"})
+	if err != nil || ref != nil {
+		t.Fatal(ref, err)
+	}
+	if out := add.Apply(ctx, ""); out.Word != model.Done {
+		t.Fatalf("source new ended %q (%v)", out.Word, out.Cause)
+	}
+	rm, ref, err := coreapi.SourceRemove(ctx, w.Ports(), runTwo(changeAsk(root, "gragas source remove house-rule")), model.RemoveSource{Slug: "house-rule"})
+	if err != nil || ref != nil {
+		t.Fatal(ref, err)
+	}
+	if _, ok := rm.Preview(ctx); !ok || !strings.Contains(read(t, w, root, "book/sources.yaml"), "house-rule") {
+		t.Fatal("the dry run took the source out")
+	}
+	if out := rm.Apply(ctx, ""); out.Word != model.Done || out.Nothing {
+		t.Fatalf("source remove ended %q (%v)", out.Word, out.Cause)
+	}
+	if got := read(t, w, root, "book/sources.yaml"); got != promoteSources {
+		t.Errorf("sources file:\n%s\nwant:\n%s", got, promoteSources)
+	}
+	lines := strings.Split(strings.TrimSuffix(read(t, w, root, "book/history.jsonl"), "\n"), "\n")
+	if len(lines) != 2 || !strings.Contains(lines[1], `"kind":"remove"`) || !strings.Contains(lines[1], `"entity":"source:house-rule"`) ||
+		!strings.Contains(lines[1], `"literal":"decisions.yaml#house-rule"`) {
+		t.Errorf("history:\n%s", strings.Join(lines, "\n"))
+	}
+	if v, err := coreapi.Validate(ctx, w.Ports(), root, ""); err != nil || !slices.Equal(v.Findings, before.Findings) {
+		t.Errorf("validate after the remove = %+v, %v; want the findings of before, %+v", v.Findings, err, before.Findings)
 	}
 }

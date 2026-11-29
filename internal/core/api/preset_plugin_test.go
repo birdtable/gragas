@@ -525,7 +525,7 @@ func TestExplainNamesTheFileOfThePluginsManifestAndNoneForAnUnservedTool(t *test
 	w, root, p := presetPluginWorld(t, false)
 	p.Facts.Preset = &plugin.ManifestPreset{Path: "named-in-manifest.conf", Mark: true}
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
-	e, err := coreapi.ExplainRule(ctx, w.Ports(), root, "go.errors.1")
+	e, err := coreapi.ExplainRule(ctx, w.Ports(), root, "go.errors.1", nil)
 	if err != nil || len(e.Rules) != 1 || len(e.Rules[0].Bindings) != 1 {
 		t.Fatalf("explained %+v, %v", e, err)
 	}
@@ -533,7 +533,7 @@ func TestExplainNamesTheFileOfThePluginsManifestAndNoneForAnUnservedTool(t *test
 		t.Errorf("the entry ships to %q, want the manifest's named-in-manifest.conf", got)
 	}
 	none, nroot := otherToolWorld(t, presetRulesActive())
-	e, err = coreapi.ExplainRule(ctx, none.Ports(), nroot, "go.errors.1")
+	e, err = coreapi.ExplainRule(ctx, none.Ports(), nroot, "go.errors.1", nil)
 	if err != nil || len(e.Rules) != 1 || len(e.Rules[0].Bindings) != 1 {
 		t.Fatalf("explained %+v, %v", e, err)
 	}

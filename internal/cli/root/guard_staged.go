@@ -104,8 +104,8 @@ func replays() []string {
 		"gragas fix",
 		"gragas init", "gragas migrate",
 		"gragas rule confirm", "gragas rule edit", "gragas rule exclude", "gragas rule include", "gragas rule new",
-		"gragas rule promote", "gragas rule renumber", "gragas rule replace", "gragas rule restore", "gragas rule retire",
-		"gragas source edit", "gragas source new",
+		"gragas rule demote", "gragas rule promote", "gragas rule renumber", "gragas rule replace", "gragas rule restore", "gragas rule retire",
+		"gragas source edit", "gragas source new", "gragas source remove",
 		"gragas term edit", "gragas term new", "gragas term retire",
 	}
 }
