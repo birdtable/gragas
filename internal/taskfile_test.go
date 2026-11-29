@@ -339,11 +339,10 @@ func landingProblems(landing, goldens, pushGoldens, flags string) []string {
 // entry so the landing ends at 0 having run nothing (gragas#2600). landing is the landing task's text.
 func landingMembersEntryProblems(landing string) []string {
 	const entry = "      - cmd: '{{.GATE}} landing members "
-	i := strings.Index(landing, entry)
-	if i < 0 {
+	_, rest, ok := strings.Cut(landing, entry)
+	if !ok {
 		return nil // landingProblems names a landing with no members entry
 	}
-	rest := landing[i+len(entry):]
 	_, rest, _ = strings.Cut(rest, "\n")
 	var out []string
 	for line := range strings.SplitSeq(rest, "\n") {
