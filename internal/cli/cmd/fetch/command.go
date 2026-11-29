@@ -114,6 +114,7 @@ func fetched(s kit.Session, f model.Fetch) int {
 		return s.End(kit.Ending{Word: model.Done,
 			What: fmt.Sprintf("%s has the content hash %s, and nothing was kept: add the line above to %s, below version, and run %s", release(f), f.Sum, f.Pin, applyLine),
 			Lead: []model.Block{model.Note{Text: fmt.Sprintf("content_hash: %q", f.Sum)}}})
+	case model.FetchFolder, model.FetchMissing, model.FetchHeld, model.FetchChanged:
 	}
 	return s.End(kit.Ending{Word: model.Done, What: nothing(f)})
 }

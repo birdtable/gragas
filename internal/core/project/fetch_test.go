@@ -12,7 +12,7 @@ import (
 )
 
 // releaseFiles are the files of the release v1.0.0 the fetch tests seed.
-var releaseFiles = map[string]string{"parts.yaml": "layers: []\n"}
+func releaseFiles() map[string]string { return map[string]string{"parts.yaml": "layers: []\n"} }
 
 // firstPin pins the release v1.0.0 by its version alone, with no content
 // hash: a first pin, which fetch reads and Load refuses.
@@ -30,7 +30,7 @@ func releaseSum(t *testing.T) string {
 func fetchWorld(t *testing.T, pin string) *porttest.World {
 	t.Helper()
 	w := porttest.NewWorld(t)
-	w.SeedRelease(releaseFrom, "v1.0.0", releaseFiles)
+	w.SeedRelease(releaseFrom, "v1.0.0", releaseFiles())
 	w.Seed(repoDir, git(map[string]string{pinName: pin}))
 	return w
 }
@@ -112,7 +112,7 @@ func TestFetchReplacesACopyChangedOnTheDisk(t *testing.T) {
 	if err != nil || got.State != model.FetchPlaced || !got.Again || got.Sum != sum {
 		t.Fatalf("Fetch = %+v, %v, want it placed again with the sum %s", got, err, sum)
 	}
-	if c, _ := w.File(cachedCopy(t, w), "parts.yaml"); c != releaseFiles["parts.yaml"] {
+	if c, _ := w.File(cachedCopy(t, w), "parts.yaml"); c != releaseFiles()["parts.yaml"] {
 		t.Errorf("after Fetch parts.yaml is %q, want the release's", c)
 	}
 	if _, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().Remote, repoDir, pinName); err != nil {
