@@ -8,6 +8,7 @@
 package check
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 
@@ -151,13 +152,14 @@ func failed(s kit.Session, err error) int {
 	return s.End(kit.Ending{Word: model.Failed, What: "the working folder could not be checked: " + err.Error()})
 }
 
-// notReady ends the run on a rulebook that cannot be read, as validate's.
+// notReady ends the run on a rulebook that cannot be read, as validate's, or
+// on a project whose pin did not load, with the edit to make as its line.
 func notReady(s kit.Session, err error) int {
 	switch {
 	case coreapi.IsOpenRecord(err):
 		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: coreapi.RecoverLine})
 	case errors.Is(err, coreapi.ErrNotReady):
-		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: "gragas version"})
+		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, "gragas check"), "gragas version")})
 	}
 	return s.End(kit.Ending{Word: model.Failed, What: "the rulebook could not be checked: " + err.Error()})
 }

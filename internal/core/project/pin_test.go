@@ -78,8 +78,9 @@ func TestPinRefusesAnUnknownKey(t *testing.T) {
 		"version: 1.2.0\n" + cleanPin:   pinFile + ":1: version is not a key of the pin: pin format 1 holds rulebook, source, parts and format, and pin format 2 adds version and content_hash",
 		cleanPin + "content_hash: x\n":  pinFile + ":5: content_hash is not a key of the pin: pin format 1 holds rulebook, source, parts and format, and pin format 2 adds version and content_hash",
 		// The clean fixture project's pin, as the spec writes one, with no
-		// format key, so judged by the newest: its version is read, and its
-		// kinds and key are refused by name, the first first.
+		// format key, so judged by the newest: its version is read, and the
+		// spec's kinds, which this reader does not read yet, is refused by
+		// name. The signing key it once held is gone from the format.
 		string(fixture): pinFile + ":4: kinds is not a key of the pin: pin format 2 holds rulebook, source, parts and format, and version and content_hash",
 	} {
 		refused(t, doc, want)

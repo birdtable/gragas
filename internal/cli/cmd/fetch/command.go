@@ -6,6 +6,7 @@
 package fetch
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 
@@ -133,7 +134,9 @@ func release(f model.Fetch) string {
 }
 
 // ended ends a run whose fetch did not answer: a release refused, a project
-// not ready, or a read or fetch that failed.
+// not ready, or a read or fetch that failed. A project not ready names the
+// line to type, as every refusing word must: the edit for a pin that did not
+// load, else gragas version.
 func ended(s kit.Session, err error) int {
 	if ref, ok := coreapi.AsRefusal(err); ok {
 		return s.End(kit.Ending{Word: ref.Word(), What: ref.Observed(), Next: ref.Hint()})
@@ -142,7 +145,11 @@ func ended(s kit.Session, err error) int {
 		return s.End(kit.Ending{Word: model.Failed, What: said.What})
 	}
 	if errors.Is(err, coreapi.ErrNotReady) {
-		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err)})
+		again := "gragas fetch"
+		if s.Applying() {
+			again = applyLine
+		}
+		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, again), "gragas version")})
 	}
 	return s.End(kit.Ending{Word: model.Failed, What: "the release could not be fetched: " + err.Error()})
 }
