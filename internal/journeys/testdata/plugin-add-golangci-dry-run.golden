@@ -90,5 +90,6 @@ This was a dry run and nothing was changed. Add --apply to make these changes.
 
   declined   nothing was changed
     gragas plugin add
-<bundles>/golangci-lint/1.0.2 --apply
+<bundles>/golangci-lint/1.0.2
+--apply
 --- stderr

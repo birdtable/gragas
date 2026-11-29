@@ -45,7 +45,11 @@ func TestInstallingTheRealGolangciLintPluginAddsLocksApprovesAndListsIt(t *testi
 	pin := toolsPin(t, key)
 	dir := rulebookFrom(t, fixtureCopy(t, "base"))
 	env := ruleEnv(t)
-	bundle := golangciBundle("1.0.2")
+	// The bundle is added from a copy below a test folder, as the other add
+	// journeys' bundles are: the closing hint breaks the path by its length,
+	// so a path that is long on every system breaks the same way everywhere.
+	bundle := filepath.Join(t.TempDir(), "golangci-lint", "1.0.2")
+	copyTree(t, golangciBundle("1.0.2"), bundle)
 	for _, s := range []struct {
 		name string
 		args []string
