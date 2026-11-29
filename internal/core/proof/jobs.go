@@ -27,7 +27,8 @@ type Tool struct {
 // version that a binding of the rules names, holding a case for every binding
 // of that tool, with the pair the binding names from pairs, or the zero Pair
 // for a binding that names none. A binding Run would place whose pair pairs
-// does not hold (one that did not load) is in no job, and nor is a binding of
+// does not hold (one that did not load, or a pair path with no pair number,
+// which Place would lay out as two empty files) is in no job, and nor is a binding of
 // a tool not in tools: it has no cell and reads as not run, and the load's
 // finding names the missing pair. Handed on, it would stop the whole run at
 // Place, which refuses a pair of another number. A review, or a binding with
@@ -58,7 +59,7 @@ func Jobs(rules []model.Rule, pairs []Pair, tools []Tool) ([]Job, error) {
 			c := Case{Rule: r.ID, Binding: b}
 			if p, ok := byNumber[key{r.ID, b.Pair}]; ok {
 				c.Pair = p
-			} else if b.Pair != 0 && places(c) {
+			} else if places(c) {
 				continue
 			}
 			casesOf[b.Tool] = append(casesOf[b.Tool], c)
