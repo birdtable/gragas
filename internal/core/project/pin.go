@@ -71,29 +71,36 @@ func (e *PinNotReady) Error() string {
 // one name, and source a folder of the repository (sourceFault), or, with a
 // version, where the release is fetched from (releaseValues).
 func ParsePin(file string, data []byte) (model.Pin, error) {
+	pin, _, err := parsePin(file, data)
+	return pin, err
+}
+
+// parsePin is ParsePin, answering the reader too, so a caller can name the
+// line of a key the pin holds.
+func parsePin(file string, data []byte) (model.Pin, pinReader, error) {
 	r := pinReader{file: file}
 	v, err := ordered.ParseStrict(data)
 	if se, ok := errors.AsType[*ordered.SyntaxError](err); ok {
-		return model.Pin{}, r.refuse(se.Line, "%s", strings.TrimPrefix(se.Detail, fmt.Sprintf("line %d: ", se.Line)))
+		return model.Pin{}, r, r.refuse(se.Line, "%s", strings.TrimPrefix(se.Detail, fmt.Sprintf("line %d: ", se.Line)))
 	} else if err != nil {
-		return model.Pin{}, r.refuse(0, "%v", err)
+		return model.Pin{}, r, r.refuse(0, "%v", err)
 	}
 	if v == nil {
-		return model.Pin{}, r.refuse(0, "is empty: a pin holds %s", keyList())
+		return model.Pin{}, r, r.refuse(0, "is empty: a pin holds %s", keyList())
 	}
 	doc, ok := v.(*ordered.Map)
 	if !ok {
-		return model.Pin{}, r.refuse(1, "is not a mapping: a pin holds %s", keyList())
+		return model.Pin{}, r, r.refuse(1, "is not a mapping: a pin holds %s", keyList())
 	}
 	r.doc = doc
 	if err := r.keys(); err != nil {
-		return model.Pin{}, err
+		return model.Pin{}, r, err
 	}
 	pin, err := r.values()
 	if err != nil {
-		return model.Pin{}, err
+		return model.Pin{}, r, err
 	}
-	return pin, nil
+	return pin, r, nil
 }
 
 // pinReader is one pin being read: its path, for the refusals, and its

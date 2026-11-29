@@ -36,7 +36,7 @@ func TestAZeroScopeRunsItsStepOnThePinnedPath(t *testing.T) {
 			prog := program(t, private(t)+"/lint-a", answering(configtest.Vars("PATH")))
 			tl := tool.New(tool.Config{
 				Paths: map[string]map[string]string{root: {"lint-a@1.2.3": prog}},
-				Path:  pathList(inside, outside), Lang: "C",
+				Path:  pathList(inside, outside), Lang: "C", VersionWait: versionWait,
 			})
 			s := plugin.Scope{Manifest: stepManifest(), Root: model.Root(root), OwnPlace: c.ownPlace, Floor: plugin.LevelIsolated, Note: (&notes{}).note,
 				Scratch: model.Scratch{Dir: private(t), Level: model.Isolated, Seconds: 60}}

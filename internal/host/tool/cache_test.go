@@ -37,7 +37,7 @@ func cacheTool(cache, prog string, roots ...string) *tool.Tool {
 	for _, r := range roots {
 		paths[r] = map[string]string{"lint-a@1.2.3": prog}
 	}
-	return tool.New(tool.Config{Paths: paths, Path: pathFolder(), Lang: "C", Cache: cache})
+	return tool.New(tool.Config{Paths: paths, Path: pathFolder(), Lang: "C", Cache: cache, VersionWait: versionWait})
 }
 
 // cacheVars is the values of cacheNames one step of s on tl was given.

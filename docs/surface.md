@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:f25d6a5d5203363a75b1c253769c69bc73ebfabf8feb244e7a81cd1cde6ddd52`
+Listing digest: `sha256:cbf98f3ae3c94f24f8100a2eadd73bec1427182540667f0a387c1fab6b75bb12`
 
-Listing sum: `16fc368f14f7197b4a35ba7fa4eca2cf6fc28a65773d5d85b339ef91e3244ef7`
+Listing sum: `1f2a337ba86693e46daafc2e722d691709dd856ef7121cbc2c0384fbc24f45f9`
 
 ## internal/port
 
-130 exported names.
+133 exported names.
 
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
 - `Assets.List` (method) **experimental**: `func(dir string) ([]string, error)` - List answers the paths of the embedded files below dir, "" being the whole folder, sorted.
@@ -46,6 +46,7 @@ Listing sum: `16fc368f14f7197b4a35ba7fa4eca2cf6fc28a65773d5d85b339ef91e3244ef7`
 - `ErrNoRev` (var) **experimental** - ErrNoRev is what History's error matches when the revision asked for does not exist: a repository with no commit has no HEAD, and one with no merge in progress no MERGE_HEAD.
 - `ErrNotApproved` (var) **experimental** - ErrNotApproved is what Open's error matches for a plugin its digest has not been approved for.
 - `ErrNotClean` (var) **experimental** - ErrNotClean is what Tree.Within's and Tree.Written's error matches when the host path it is given is not clean, with a part that is one dot or two, or a separator doubled or at the end.
+- `ErrNotFetched` (var) **experimental** - ErrNotFetched is what Remote.Fetched's error matches when the releases cache holds no copy of the tag asked for: the release was never fetched.
 - `ErrNotHeld` (var) **experimental** - ErrNotHeld is what a step's run matches, beside ErrRefused, when the step is held to a memory limit that this system can neither hold the run's tree to while it runs nor read the run's peak against after it: Linux with no cgroup delegated to the program.
 - `ErrNotInstalled` (var) **experimental** - ErrNotInstalled is what Open's error matches for a ref no plugin is installed under: the caller's mistake, never a plugin's answer.
 - `ErrNotOwned` (var) **experimental** - ErrNotOwned is a file outside the roots that the owned read refuses: another account owns it or can write it, or it is not a regular file this account may read whole.
@@ -106,6 +107,8 @@ Listing sum: `16fc368f14f7197b4a35ba7fa4eca2cf6fc28a65773d5d85b339ef91e3244ef7`
 - `Remote` (type) **experimental**: `interface{}` - Remote reads releases from elsewhere and makes the two writes a release makes.
 - `Remote.Commit` (method) **experimental**: `func(ctx context.Context, root model.Root, paths []string, message string) (string, error)` - Commit commits the named paths, relative to root and slash-separated, with message, and answers the full object name of the new commit.
 - `Remote.Fetch` (method) **experimental**: `func(ctx context.Context, from, tag string) (model.Root, error)` - Fetch brings the tag of the repository at from, a host, a path or a mirror, into the releases cache and answers the root of what it fetched, an absolute folder under a root.
+- `Remote.Fetched` (method) **experimental**: `func(ctx context.Context, from, tag string) (model.Root, error)` - Fetched answers the root Fetch answered for the tag of from, an absolute folder, reading the releases cache alone: it never reaches from, and never writes.
+- `Remote.Sum` (method) **experimental**: `func(ctx context.Context, root model.Root) (string, error)` - Sum answers go-files' treesum digest of the tree at root, a folder Fetch or Fetched answered, as treesum gives it ("t2:" and 64 lowercase hex digits): every folder, file and link but .git, by path, in path order, a file by the sha256 of its bytes.
 - `Remote.Tag` (method) **experimental**: `func(ctx context.Context, root model.Root, name, commit, message string) error` - Tag creates the annotated tag name on commit, holding message, one text of lines.
 - `Sandbox` (type) **experimental**: `interface{}` - Sandbox prepares a folder for a run at a named level.
 - `Sandbox.Left` (method) **experimental**: `func() (int, error)` - Left answers how many folders Sweep would remove now (each an absolute folder Prepare could have made), by the same rule, and removes nothing: the count a clear's plan shows.
@@ -157,7 +160,7 @@ Listing sum: `16fc368f14f7197b4a35ba7fa4eca2cf6fc28a65773d5d85b339ef91e3244ef7`
 
 ## internal/model
 
-555 exported names.
+557 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -275,6 +278,7 @@ Listing sum: `16fc368f14f7197b4a35ba7fa4eca2cf6fc28a65773d5d85b339ef91e3244ef7`
 - `Decision` (type) **experimental**: `` struct{Slug string `json:"slug"`; Title string `json:"title"`; Text string `json:"text"`; Rejected []string `json:"rejected,omitempty"`; Cites *Cites `json:"cites,omitempty"`; Who string `json:"who"`; Date string `json:"date"`; Supersedes string `json:"supersedes,omitempty"`; SupersededBy string `json:"superseded_by,omitempty"`} `` - Decision is something decided, with its reasons.
 - `Declined` (const) **experimental**: `Word = "declined"` - The eight closing words.
 - `Delta` (type) **experimental**: `struct{Changes []Change}` - A Delta is what a plan changes, in the order a person reads it.
+- `DemoteRule` (type) **experimental**: `struct{ID string; Reason string; Files PlanFiles}` - DemoteRule is the request of rule demote: an active or trial rule goes back to proposed, its id kept.
 - `Diagnostic` (type) **experimental**: `struct{Key string; Message string; Path string; Line int; Column int; Severity string; URL string}` - Diagnostic is one finding an enforcer printed over fixtures.
 - `DiffOptions` (const) **experimental**: `= "options"` - What two bindings of an entry can differ in.
 - `DiffSeverity` (const) **experimental**: `= "severity"` - What two bindings of an entry can differ in.
@@ -318,7 +322,7 @@ Listing sum: `16fc368f14f7197b4a35ba7fa4eca2cf6fc28a65773d5d85b339ef91e3244ef7`
 - `Exemption` (type) **experimental**: `` struct{Paths []string `json:"paths,omitempty"`; Kinds []string `json:"kinds,omitempty"`; Reason string `json:"reason"`} `` - Exemption is a scope exception by path or kind.
 - `Explained` (type) **experimental**: `` struct{Asked string `json:"asked"`; Alias RuleID `json:"alias,omitempty"`; Tool string `json:"tool,omitempty"`; Entry string `json:"entry,omitempty"`; Rules []ExplainedRule `json:"rules"`; Unmapped bool `json:"unmapped"`} `` - Explained is the answer to one explain: the rules that hold what was asked.
 - `ExplainedBinding` (type) **experimental**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Severity Severity `json:"severity"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Proof Truth `json:"proof"`; Preset string `json:"preset,omitempty"`} `` - ExplainedBinding is one binding of an explained rule.
-- `ExplainedRule` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Status Status `json:"status"`; Standing Standing `json:"standing"`; Marks []Mark `json:"marks"`; Bindings []ExplainedBinding `json:"bindings"`; Page string `json:"page,omitempty"`; Explorer string `json:"explorer,omitempty"`} `` - ExplainedRule is one rule as explain tells it.
+- `ExplainedRule` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Status Status `json:"status"`; Standing Standing `json:"standing"`; Marks []Mark `json:"marks"`; Bindings []ExplainedBinding `json:"bindings"`; Page string `json:"page,omitempty"`; Explorer string `json:"explorer,omitempty"`; Demoted string `json:"demoted,omitempty"`} `` - ExplainedRule is one rule as explain tells it.
 - `Extends` (type) **experimental**: `` struct{Rulebook string `json:"rulebook"`; Version string `json:"version"`; Source string `json:"source,omitempty"`; ContentHash Digest `json:"content_hash,omitempty"`} `` - Extends is a parent rulebook at a pin.
 - `Failed` (const) **experimental**: `Word = "failed"` - The eight closing words.
 - `Failure` (type) **experimental**: `struct{}` - A Failure is the engine itself failing: an unreadable settings file, a child that dies, a torn journal.
@@ -566,6 +570,7 @@ Listing sum: `16fc368f14f7197b4a35ba7fa4eca2cf6fc28a65773d5d85b339ef91e3244ef7`
 - `Refusal.Word` (method) **experimental**: `func() Word` - Word is the closing word the refusal ends on.
 - `Refused` (const) **experimental**: `Word = "refused"` - The eight closing words.
 - `Relations` (type) **experimental**: `` struct{Relates []RuleID `json:"relates,omitempty"`; Conflicts []RuleID `json:"conflicts,omitempty"`; Depends []RuleID `json:"depends,omitempty"`; Covers []RuleID `json:"covers,omitempty"`} `` - Relations are a rule's links to other rules, by id.
+- `RemoveSource` (type) **experimental**: `struct{Slug string; Files PlanFiles}` - RemoveSource is the request of source remove: a source no rule cites, taken out of sources.yaml.
 - `RenumberRule` (type) **experimental**: `struct{ID string; Why Why; Files PlanFiles}` - RenumberRule is the request of rule renumber: the rule gets the next free number of its concern as its id, and keeps the id it had as an alias for good.
 - `ReplaceRule` (type) **experimental**: `struct{ID string; Successor NewRule; Why Why; Files PlanFiles}` - ReplaceRule is the request of rule replace: a successor rule in the same concern, a draft like any new rule, and the old rule retired with the successor named.
 - `Resolution` (type) **experimental**: `string` - Resolution is the provenance word of a resolved entry: what its layer did to it.
@@ -1585,3 +1590,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `7322bc9f6ff586e30471aef2180145a58cea5f2e25f3b6e0de700aef3a615bc8` model.Entry gains Object, git's object name of a listed file, and History gains WorkObjects, the name of each work-tree file's bytes hashed with no filter, so the count check takes a file as unchanged only when its base and its bytes now are one object. Experimental, after release 1.
 - step `9144f9bbb38d28a49435083658ed405d7a15de44501e69f380b9c4e23906228a` model.Column loses Sentence: term.Strip escapes each ESC and every character the screen does not show as written, one rule for every field, so a column no longer needs a flag to send a cell of several outside values down a second path. Experimental, before release 1 ships.
 - step `0441578ff017c076681eb9eda30326dce64a005a69c8deb758b354fca279f893` model.Pin gains Version and ContentHash, pin format 2's release a project follows and the hash its tree must have, both or neither, and Source with a Version is where the release is fetched from; model gains VersionWhole, a semver version written whole with no build, so one release has one spelling, experimental
+- step `40f7f4308577b73942342aefcf3be32a33e9406cde1e725f16af4ec2623c4936` port.Remote gains Fetched, the releases cache's copy of a tag read with no fetch, and Sum, a tree's content hash as a pin's content_hash holds it; port gains ErrNotFetched, a tag the cache holds no copy of, so a reading command reads a pinned release without reaching the network. Experimental, before release 1 ships.
+- step `c73608bc0df7c32fe14116befe04e31d6631ba9ca1b64cd7621a46a77ceeadcc` model.RemoveSource, the request of gragas source remove, and model.DemoteRule, the request of gragas rule demote, whose reason the history line keeps in the command it records; model.ExplainedRule gains Demoted (json demoted, omitempty), the reason of a proposed rule's last demote, which explain prints. Experimental, before release 1 ships.

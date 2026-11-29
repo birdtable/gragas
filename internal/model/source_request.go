@@ -2,8 +2,9 @@ package model
 
 // The requests of the source commands: what a person asked for, in the words of
 // the command, before the lifecycle context makes a plan of it. A source is
-// recorded and edited, never replaced or retired (S15): a rule that cites it
-// keeps citing it, and an edit is noted in the history of every such rule.
+// recorded, edited and, once no rule cites it, removed; never replaced or
+// retired: a rule that cites it keeps citing it, and an edit is noted in the
+// history of every such rule.
 
 // NewSource is the request of source new: a thing a rule can cite.
 type NewSource struct {
@@ -34,6 +35,15 @@ type EditSource struct {
 	Locator *string
 	// Attribution is the new attribution.
 	Attribution *string
+	// Files are the paths the plan writes to.
+	Files PlanFiles
+}
+
+// RemoveSource is the request of source remove: a source no rule cites, taken
+// out of sources.yaml.
+type RemoveSource struct {
+	// Slug is the source's key.
+	Slug string
 	// Files are the paths the plan writes to.
 	Files PlanFiles
 }

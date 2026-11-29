@@ -8,5 +8,6 @@ gragas  v1.2.3 (abc1234) go<version>
     cite another source first with
 gragas rule edit go.errors.1 --cite
 <source slug>, or move the rule back to
-proposed
+proposed with gragas rule demote
+go.errors.1 --reason <text>
 --- stderr

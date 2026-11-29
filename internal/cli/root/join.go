@@ -121,7 +121,11 @@ func (k kitSession) CheckProject(ctx context.Context) (model.ProjectCheck, *mode
 	if err != nil {
 		return model.ProjectCheck{}, nil, fmt.Errorf("the working folder could not be opened: %w", err)
 	}
-	got, err := coreapi.CheckProjectAt(ctx, k.s.p.World, string(here), pinPath, k.projectAsk(string(here)))
+	world, err := k.withRemote("check")
+	if err != nil {
+		return model.ProjectCheck{}, nil, err
+	}
+	got, err := coreapi.CheckProjectAt(ctx, world, string(here), pinPath, k.projectAsk(string(here)))
 	if ref, ok := coreapi.AsRefusal(err); ok {
 		return got, ref, nil
 	}
@@ -279,14 +283,14 @@ func (k kitSession) ContractFixture(ctx context.Context, out string, apply bool)
 // ExplainRule says what the rulebook of the working folder holds of a rule.
 func (k kitSession) ExplainRule(ctx context.Context, asked string) (model.Explained, error) {
 	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.Explained, error) {
-		return coreapi.ExplainRule(ctx, p, r, asked)
+		return coreapi.ExplainRule(ctx, p, r, asked, splitLine)
 	})
 }
 
 // ExplainEntry says which rules of the working folder's rulebook hold an entry.
 func (k kitSession) ExplainEntry(ctx context.Context, tool, key string) (model.Explained, error) {
 	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.Explained, error) {
-		return coreapi.ExplainEntry(ctx, p, r, tool, key)
+		return coreapi.ExplainEntry(ctx, p, r, tool, key, splitLine)
 	})
 }
 
@@ -336,4 +340,21 @@ func (s *session) staleGenerated(ctx context.Context, dir string) ([]coreapi.Out
 		return nil, fmt.Errorf("the folder %s could not be opened: %w", dir, err)
 	}
 	return coreapi.StaleGenerated(ctx, s.p.World, root)
+}
+
+// withRemote is the world of this run with the Remote port made from the git
+// the settings name, which reads a pinned release from the releases cache.
+// With no git named, or in a build with none, the Remote is NoRemote, and a
+// pinned release is not ready (project.Load).
+func (k kitSession) withRemote(run string) (port.Ports, error) {
+	world := k.s.p.World
+	r, err := k.s.p.Remote(run)
+	if errors.Is(err, ErrNoGit) {
+		world.Remote = NoRemote{}
+		return world, nil
+	} else if err != nil {
+		return world, fmt.Errorf("the git the settings name could not be made ready to read the releases cache: %w", err)
+	}
+	world.Remote = r
+	return world, nil
 }

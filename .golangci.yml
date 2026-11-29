@@ -1730,6 +1730,7 @@ linters:
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/host/assets$
+            - github.com/birdtable/gragas/internal/host/treepin$
             - github.com/birdtable/gragas/internal/host/trust$
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
@@ -1754,6 +1755,7 @@ linters:
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/host/fs$
+            - github.com/birdtable/gragas/internal/host/treepin$
             - github.com/birdtable/gragas/internal/host/trust$
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
@@ -1778,6 +1780,7 @@ linters:
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/host/git$
+            - github.com/birdtable/gragas/internal/host/treepin$
             - github.com/birdtable/gragas/internal/host/trust$
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
@@ -1802,6 +1805,7 @@ linters:
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/host/jsonschema$
+            - github.com/birdtable/gragas/internal/host/treepin$
             - github.com/birdtable/gragas/internal/host/trust$
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
@@ -1826,6 +1830,7 @@ linters:
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/host/sandbox$
+            - github.com/birdtable/gragas/internal/host/treepin$
             - github.com/birdtable/gragas/internal/host/trust$
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
@@ -1850,6 +1855,7 @@ linters:
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/host/term$
+            - github.com/birdtable/gragas/internal/host/treepin$
             - github.com/birdtable/gragas/internal/host/trust$
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
@@ -1874,6 +1880,7 @@ linters:
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/host/toml$
+            - github.com/birdtable/gragas/internal/host/treepin$
             - github.com/birdtable/gragas/internal/host/trust$
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
@@ -1898,6 +1905,7 @@ linters:
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/host/tool$
+            - github.com/birdtable/gragas/internal/host/treepin$
             - github.com/birdtable/gragas/internal/host/trust$
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$

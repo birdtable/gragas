@@ -90,6 +90,7 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 		Lock:      lock,
 		Journal:   hostfs.Journal{Tree: tree, Writer: writer, Clock: clock.Clock{}, Dir: cfg.StateDir, Mounts: cfg.Mounts, Age: age, Lock: lock, Roots: judged},
 		Sandbox:   sandbox.New(sandbox.Config{Dir: cfg.CacheDir, Mounts: cfg.Mounts}),
+		Remote:    root.NoRemote{}, // a run's own is made by remoteFor
 		Clock:     clock.Clock{},
 		Schema:    jsonschema.Embedded(a, formatSchemas, contractSchemas),
 		Assets:    a,
@@ -252,6 +253,7 @@ func main() {
 		Tiers:       coreapi.LoadTiers(w.Assets),
 		Diagnostics: diag,
 		History:     historyFor(cfg),
+		Remote:      remoteFor(cfg),
 		Draw:        out.Execute,
 		Stopped:     term.Stopped,
 		Dialect:     d,
@@ -296,6 +298,20 @@ func accountHome(h string) string {
 // historyFor makes the History port for a run from the git the settings name,
 // and only from there: a program found on PATH skips the trust walk (A48,
 // cli.config.12). Home is the account's, so git reads its own config.
+// remoteFor makes the Remote port for a run from the git the settings name,
+// over the releases cache, releases in the cache folder.
+func remoteFor(cfg config.Config) func(run string) (port.Remote, error) {
+	return func(run string) (port.Remote, error) {
+		if cfg.Settings.Programs.Git == "" {
+			return nil, root.ErrNoGit
+		}
+		return git.New(git.Config{Git: cfg.Settings.Programs.Git, Releases: filepath.Join(cfg.CacheDir, releasesDir), Home: accountHome(config.AccountHome(os.Getenv)), Run: run, Mounts: cfg.Mounts})
+	}
+}
+
+// releasesDir is the releases cache's folder in the cache folder.
+const releasesDir = "releases"
+
 func historyFor(cfg config.Config) func(run string) (port.History, error) {
 	return func(run string) (port.History, error) {
 		if cfg.Settings.Programs.Git == "" {

@@ -129,6 +129,8 @@ func TestUndoTakesBackEveryKindOfEntryInItsClass(t *testing.T) {
 			field: "status", before: "active", after: "retired"},
 		{kind: "promote", book: bookWith(lc(model.Trial), histEntry(1, "promote", rule, new(lc(model.Proposed)), lc(model.Trial))),
 			field: "status", before: "trial", after: "proposed"},
+		{kind: "demote", book: bookWith(lc(model.Proposed), histEntry(1, "demote", rule, new(lc(model.Active)), lc(model.Proposed))),
+			field: "status", before: "proposed", after: "active"},
 		{kind: "confirm", book: bookWith(lc(model.Active, func(l *model.Lifecycle) { l.ReviewBy = "2027-02-01" }),
 			histEntry(1, "confirm", rule, new(lc(model.Active, func(l *model.Lifecycle) { l.ReviewBy = "2026-11-01" })), lc(model.Active, func(l *model.Lifecycle) { l.ReviewBy = "2027-02-01" }))),
 			field: "review_by", before: "2027-02-01", after: "2026-11-01"},
@@ -144,6 +146,7 @@ func TestUndoTakesBackEveryKindOfEntryInItsClass(t *testing.T) {
 			hint: "gragas decision supersede"},
 		{kind: "decision-superseded", book: bookWith(lc(model.Active), histEntry(1, "decision-superseded", rule, new(lc(model.Active)), lc(model.Active))), hint: "gragas decision supersede"},
 		{kind: "source-edit", book: bookWith(lc(model.Active), histEntry(1, "source-edit", rule, new(lc(model.Active)), lc(model.Active))), hint: "gragas source edit"},
+		{kind: "remove", book: bookWith(lc(model.Active), histEntry(1, "remove", "source:gone", new(lc(model.Active)), lc(model.Retired))), hint: "gragas source new"},
 		{kind: "undo", book: bookWith(lc(model.Active), histEntry(1, "undo", rule, new(lc(model.Active)), lc(model.Active))), hint: "go.style.1"},
 		{kind: "bind", book: bookWith(lc(model.Active), histEntry(1, "bind", rule, new(lc(model.Active)), lc(model.Active))), hint: "gragas unbind"},
 		{kind: "rebind", book: bookWith(lc(model.Active), histEntry(1, "rebind", rule, new(lc(model.Active)), lc(model.Active))), hint: "gragas rebind"},
@@ -200,14 +203,15 @@ func TestUndoOfATermMadeRetiresIt(t *testing.T) {
 	}
 }
 
-// TestUndoOfASourceOrADecisionMadeIsRefused: neither can be removed, so the
-// refusal says to edit or supersede.
+// TestUndoOfASourceOrADecisionMadeIsRefused: undo takes out neither, so the
+// refusal names the command that does: source remove for a source, and for a
+// decision, which is never removed, its own command.
 func TestUndoOfASourceOrADecisionMadeIsRefused(t *testing.T) {
 	t.Parallel()
-	for _, e := range []string{"source:effective-go", "decision:wrap"} {
+	for e, hint := range map[string]string{"source:effective-go": "gragas source remove effective-go", "decision:wrap": "never removed"} {
 		b := bookWith(lc(model.Active), histEntry(1, "new", e, nil, lc(model.Active)))
 		_, err := lifecycle.PlanUndo(b, model.PlanFiles{}, moment())
-		refusal(t, err, "never removed", "made something no entry can remove")
+		refusal(t, err, hint, "made something undo does not take out")
 	}
 }
 

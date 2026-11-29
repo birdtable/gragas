@@ -50,7 +50,7 @@ func TestAHandEditOfASourceOrATermIsRefusedNamingTheFieldAndTheCommand(t *testin
 			edit(t, guardSourcesAt, "https://go.dev/doc/effective_go", "https://example.org/effective_go")},
 		{"title", "source:effective-go", "title", "gragas source edit effective-go --title",
 			edit(t, guardSourcesAt, "title: Effective Go", "title: Effective Go, 2nd")},
-		{"slug", "source:effective-go", "slug", "",
+		{"slug", "source:effective-go", "slug", "gragas source remove effective-go",
 			edit(t, guardSourcesAt, "slug: effective-go", "slug: effective")},
 		{"a new source", "source:go-faq", "slug", "gragas source new",
 			hook(t, "Write", map[string]any{"file_path": guardSourcesAt, "content": promoteSources +

@@ -1,6 +1,8 @@
 package contracttest
 
 import (
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -19,6 +21,9 @@ type RemoteSetup struct {
 	From string
 	// Read answers the file at the slash path p of a fetched root.
 	Read func(root model.Root, p string) (string, error)
+	// Plant sets the file at the slash path p of a fetched root to c, as a
+	// hand on the disk would, past the adapter.
+	Plant func(root model.Root, p, c string)
 }
 
 // RemoteMaker makes the setup for one subtest.
@@ -37,6 +42,8 @@ func Remote(t *testing.T, build RemoteMaker) {
 	t.Helper()
 	t.Run("a fetched tag is a root holding its files", func(t *testing.T) { remoteFetch(t, build(t)) })
 	t.Run("a fetch with no source, no tag or a tag not there is an error", func(t *testing.T) { remoteFetchRefuses(t, build(t)) })
+	t.Run("a tag is fetched only once Fetch has fetched it", func(t *testing.T) { remoteFetched(t, build(t)) })
+	t.Run("a fetched tree's sum is t2: and 64 hex digits, and a byte planted in the cached copy moves it", func(t *testing.T) { remoteSum(t, build(t)) })
 	t.Run("a commit of a change answers its name, and the same again is an error", func(t *testing.T) { remoteCommit(t, build(t)) })
 	t.Run("a commit with no path or no message is an error", func(t *testing.T) { remoteCommitRefuses(t, build(t)) })
 	t.Run("a tag is made once, and one with no message is an error", func(t *testing.T) { remoteTag(t, build(t)) })
@@ -65,6 +72,47 @@ func remoteFetchRefuses(t *testing.T, s RemoteSetup) {
 		if got, err := s.R.Fetch(t.Context(), c[0], c[1]); err == nil || got != "" {
 			t.Errorf("Fetch(%q, %q) = %q, %v; want an error and no root", c[0], c[1], got, err)
 		}
+	}
+}
+
+func remoteFetched(t *testing.T, s RemoteSetup) {
+	t.Helper()
+	if got, err := s.R.Fetched(t.Context(), s.From, "v1"); !errors.Is(err, port.ErrNotFetched) || got != "" {
+		t.Errorf("Fetched(v1) before a Fetch = %q, %v; want port.ErrNotFetched and no root", got, err)
+	}
+	root, err := s.R.Fetch(t.Context(), s.From, "v1")
+	if err != nil {
+		t.Fatalf("Fetch(v1): %v", err)
+	}
+	if got, err := s.R.Fetched(t.Context(), s.From, "v1"); err != nil || got != root {
+		t.Errorf("Fetched(v1) after a Fetch = %q, %v; want %q", got, err, root)
+	}
+	if got, err := s.R.Fetched(t.Context(), s.From, "v9"); !errors.Is(err, port.ErrNotFetched) || got != "" {
+		t.Errorf("Fetched(v9), a tag never fetched, = %q, %v; want port.ErrNotFetched and no root", got, err)
+	}
+}
+
+func remoteSum(t *testing.T, s RemoteSetup) {
+	t.Helper()
+	root, err := s.R.Fetch(t.Context(), s.From, "v1")
+	if err != nil {
+		t.Fatalf("Fetch(v1): %v", err)
+	}
+	sum, err := s.R.Sum(t.Context(), root)
+	hex, ok := strings.CutPrefix(sum, "t2:")
+	if err != nil || !ok || len(hex) != 64 || strings.Trim(hex, "0123456789abcdef") != "" {
+		t.Fatalf("Sum of the fetched tree = %q, %v; want t2: and 64 lowercase hex digits", sum, err)
+	}
+	if again, err := s.R.Sum(t.Context(), root); err != nil || again != sum {
+		t.Errorf("Sum again = %q, %v; want %q", again, err, sum)
+	}
+	s.Plant(root, "rules.yaml", "r: 2\n")
+	cached, err := s.R.Fetched(t.Context(), s.From, "v1")
+	if err != nil {
+		t.Fatalf("Fetched(v1) after a planted byte: %v", err)
+	}
+	if planted, err := s.R.Sum(t.Context(), cached); err != nil || planted == sum {
+		t.Errorf("Sum of the cached copy after a planted byte = %q, %v; want a sum other than %q", planted, err, sum)
 	}
 }
 

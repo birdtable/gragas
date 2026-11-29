@@ -179,6 +179,18 @@ type ReplaceRule struct {
 	Files PlanFiles
 }
 
+// DemoteRule is the request of rule demote: an active or trial rule goes back to
+// proposed, its id kept. The reason is required and is kept in the history
+// line, as the command that made it holds it.
+type DemoteRule struct {
+	// ID is the rule's current id.
+	ID string
+	// Reason says why the rule goes back, on one line.
+	Reason string
+	// Files are the paths the plan writes to.
+	Files PlanFiles
+}
+
 // PromoteRule is the request of rule promote: a rule moves up one step of its
 // life, proposed to trial for a must or a should, trial to active once a
 // release has gone by, proposed to active for a may. It stands on a decision.

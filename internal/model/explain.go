@@ -39,6 +39,10 @@ type ExplainedRule struct {
 	// address, "" otherwise (S72). Display only.
 	Page     string `json:"page,omitempty"`
 	Explorer string `json:"explorer,omitempty"`
+	// Demoted is the reason of the last demote of a proposed rule, as the
+	// command of its history line holds it; "" for a rule never demoted, or
+	// not proposed now. Display only.
+	Demoted string `json:"demoted,omitempty"`
 }
 
 // Explained is the answer to one explain: the rules that hold what was asked.
