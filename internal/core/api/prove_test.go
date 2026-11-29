@@ -1,0 +1,367 @@
+package coreapi_test
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"maps"
+	"os"
+	"path"
+	"strings"
+	"testing"
+	"time"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
+)
+
+// proveGrid is where the prove world's grid is: its rulebook is in book/.
+const proveGrid = "book/proof/grid.json"
+
+// proveRules is the preset rules with go.errors.1 active and its binding
+// naming pair 1, its examples placed at errors.go.
+func proveRules() string {
+	return strings.Replace(presetRulesActive(), "        severity: error\n", "        severity: error\n        pair: 1\n        pair_path: errors.go\n", 1)
+}
+
+// proveWorld is a repository at /repo whose rulebook, in book/, tests lint-a
+// at 2.5.0, with pair 1 of go.errors.1 and rules; lint-a 2.5.0 is on the
+// machine and served by the stand-in, whose run is the one step lint-a with
+// the placed examples. Its Steps answer the bad side of a batch with bad and
+// the good side with nothing, and count the runners bound.
+type proveWorld struct {
+	w     *porttest.World
+	root  model.Root
+	ports port.Ports
+	steps *sidedSteps
+}
+
+func newProveWorld(t *testing.T, rules string, more map[string]string) proveWorld {
+	t.Helper()
+	w := porttest.NewWorld(t)
+	w.SeedSchemas(append(allSchemas(), "v1/document-grid.schema.json")...)
+	seedGridAssets(t, w)
+	w.Instant(time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC))
+	files := map[string]string{
+		"book/rulebook.yaml":                 bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n  min_engine: 0.1.0\n",
+		"book/structure.yaml":                ruleStructure,
+		"book/sources.yaml":                  promoteSources,
+		"book/language/go/rules/errors.yaml": rules,
+		"book/language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n",
+		"book/pairs/go.errors.1/1/good.go":   "package x\n",
+		"book/pairs/go.errors.1/1/bad.go":    "package x // bad\n",
+	}
+	maps.Copy(files, more)
+	root := w.Seed("/repo", files)
+	w.SeedRepo(root, porttest.Repo{Who: &model.Identity{Name: "Ada", Email: "ada@example.org"}})
+	p := porttest.NewStandinPlugin()
+	p.Facts.Tool = "lint-a"
+	p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
+	p.Facts.Extends = true
+	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
+	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=2.0.0 <3.0.0", VersionArgv: []string{"--version"}}}}
+	plan := p.OnPlan
+	p.OnPlan = func(in plugin.PlanRequest) (plugin.PlanResponse, error) {
+		if in.For != plugin.ForRun {
+			return plan(in)
+		}
+		return plugin.PlanResponse{Final: true, Steps: []plugin.Step{{Run: &plugin.Run{Program: "lint-a", Argv: in.Fixtures}}}}, nil
+	}
+	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
+	w.SeedTool("lint-a", model.Found{Path: "/tools/lint-a", Version: "2.5.0"})
+	w.SeedStep("lint-a", plugin.Result{Kind: plugin.KindRun, Exit: new(0), Cut: new(false), Files: []plugin.File{}, Stdout: &plugin.Bytes{Text: new("")}, Stderr: &plugin.Bytes{Text: new("")}})
+	ports := w.Ports()
+	s := &sidedSteps{Steps: ports.Steps, bad: "errors.go:1:wrap-errors:wrap the error\n"}
+	ports.Steps = s
+	return proveWorld{w: w, root: root, ports: ports, steps: s}
+}
+
+// seedGridAssets seeds the contract's schemas, which the grid is read with.
+func seedGridAssets(t *testing.T, w *porttest.World) {
+	t.Helper()
+	entries, err := os.ReadDir(gridSchemas)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assets := map[string]string{}
+	for _, e := range entries {
+		b, err := os.ReadFile(path.Join(gridSchemas, e.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		assets[contract.SchemaDir+"/v1/"+e.Name()] = string(b)
+	}
+	w.SeedAssets(assets)
+}
+
+// sidedSteps is the world's Steps with the run's output by side: proof.Run
+// prepares the good side of a batch first and the bad side second, so an odd
+// runner bound is a good side, answered with nothing, and an even one a bad
+// side, answered with bad.
+type sidedSteps struct {
+	port.Steps
+	bad   string
+	bound int
+}
+
+func (s *sidedSteps) Bind(ctx context.Context, sc plugin.Scope) (port.StepRunner, error) {
+	r, err := s.Steps.Bind(ctx, sc)
+	if err != nil {
+		return nil, err
+	}
+	s.bound++
+	out := ""
+	if s.bound%2 == 0 {
+		out = s.bad
+	}
+	return sidedRunner{StepRunner: r, out: out}, nil
+}
+
+type sidedRunner struct {
+	port.StepRunner
+	out string
+}
+
+func (r sidedRunner) Run(ctx context.Context, round, step int, st plugin.Step) (plugin.Result, error) {
+	res, err := r.StepRunner.Run(ctx, round, step, st)
+	if err == nil && res.Kind == plugin.KindRun {
+		res.Stdout = &plugin.Bytes{Text: new(r.out)}
+	}
+	return res, err
+}
+
+func proveAsk(root model.Root, apply bool) coreapi.ProveAsk {
+	return coreapi.ProveAsk{Root: root, Command: "gragas prove", Engine: "0.1.0", Run: "run-1", Level: model.Isolated, Apply: apply}
+}
+
+// TestProveWithoutApplyPlansAndWritesNothing: a dry run plans the one case of
+// the book's one binding, runs no tool, writes no grid and journals nothing.
+func TestProveWithoutApplyPlansAndWritesNothing(t *testing.T) {
+	t.Parallel()
+	pw := newProveWorld(t, proveRules(), nil)
+	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Word != model.Done || got.File != proveGrid || got.Run != 1 || got.Kept != 0 || got.Wrote {
+		t.Fatalf("got %+v, want done, a plan of one case for %s, nothing written", got, proveGrid)
+	}
+	if pw.steps.bound != 0 {
+		t.Errorf("a dry run bound %d step runners, want none", pw.steps.bound)
+	}
+	if read(t, pw.w, pw.root, proveGrid) != "" || len(pw.w.JournalBytes(pw.root)) != 0 {
+		t.Errorf("a dry run wrote the grid or the journal")
+	}
+}
+
+// TestProveApplyWritesTheGridAndASecondRunChangesNothing: the apply runs both
+// sides, the cell passes, the grid is written with the tested set it
+// proposes, and the journal holds the run's intent, the copy of the grid as
+// it was (none), the step that replaces it, and a close naming the file's
+// digests before and after, as the write path journals a file. A second
+// apply on the same tree runs nothing, writes nothing and journals nothing; a
+// forced one runs the case again and, the cell the same, writes nothing.
+func TestProveApplyWritesTheGridAndASecondRunChangesNothing(t *testing.T) {
+	t.Parallel()
+	pw := newProveWorld(t, proveRules(), nil)
+	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Word != model.Done || !got.Wrote || len(got.Cells) != 1 || got.Cells[0].Result != model.TruthPass {
+		t.Fatalf("got %+v, want done with one passing cell written", got)
+	}
+	if pw.steps.bound != 2 {
+		t.Errorf("bound %d step runners, want 2, one a side", pw.steps.bound)
+	}
+	grid := read(t, pw.w, pw.root, proveGrid)
+	if grid == "" || !strings.Contains(grid, `"lint-a"`) {
+		t.Fatalf("the grid is %q, want the cell of lint-a", grid)
+	}
+	journal := pw.w.JournalBytes(pw.root)
+	all, _, err := pw.ports.Journal.Records(t.Context(), pw.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Each step the sides ran journals its own start; the rest is the write's.
+	var recs []model.Record
+	for _, r := range all {
+		if r.Kind != model.KindStart {
+			recs = append(recs, r)
+		}
+	}
+	after := journalDigestOf(grid)
+	want := []struct{ kind, detail string }{
+		{model.KindIntent, `"write":"` + proveGrid + `"`},
+		{model.KindCopy, `{"before":"","existed":false,"path":"` + proveGrid + `"}`},
+		{model.KindStep, `{"after":"` + after + `","op":"replace","path":"` + proveGrid + `"}`},
+		{model.KindClose, `"files":[{"after":"` + after + `","before":"","path":"` + proveGrid + `"}],"outcome":"done"`},
+	}
+	if len(recs) != len(want) {
+		t.Fatalf("the journal holds %d records but the starts, want %d:\n%s", len(recs), len(want), journal)
+	}
+	for i, w := range want {
+		if recs[i].Kind != w.kind || !strings.Contains(string(recs[i].Detail), w.detail) {
+			t.Errorf("record %d = %s %s, want %s holding %s", i, recs[i].Kind, recs[i].Detail, w.kind, w.detail)
+		}
+	}
+
+	ask := proveAsk(pw.root, true)
+	ask.Run = "run-2"
+	again, err := coreapi.Prove(t.Context(), pw.ports, ask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Word != model.Done || again.Run != 0 || again.Kept != 1 || again.Wrote || pw.steps.bound != 2 {
+		t.Fatalf("a second run is %+v with %d runners bound, want done, nothing run or written", again, pw.steps.bound)
+	}
+	if read(t, pw.w, pw.root, proveGrid) != grid || !bytes.Equal(pw.w.JournalBytes(pw.root), journal) {
+		t.Errorf("a second run changed the grid or the journal")
+	}
+
+	ask.Run, ask.Force = "run-3", true
+	forced, err := coreapi.Prove(t.Context(), pw.ports, ask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if forced.Run != 1 || forced.Wrote || pw.steps.bound != 4 || read(t, pw.w, pw.root, proveGrid) != grid {
+		t.Errorf("a forced run is %+v with %d runners bound, want the case run again and the same grid not written", forced, pw.steps.bound)
+	}
+}
+
+// TestProveOfACellThatFailsEndsWithFindings: the bad example draws no finding,
+// so the cell fails; the grid is written with it and the word is findings.
+func TestProveOfACellThatFailsEndsWithFindings(t *testing.T) {
+	t.Parallel()
+	pw := newProveWorld(t, proveRules(), nil)
+	pw.steps.bad = ""
+	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Word != model.Findings || !got.Wrote || len(got.Cells) != 1 || got.Cells[0].Result != model.TruthFail {
+		t.Fatalf("got %+v, want findings with one failing cell written", got)
+	}
+}
+
+// TestProveOfARootAnotherRunHoldsIsBusy: the root lock is held, so prove ends
+// busy, runs nothing and writes nothing.
+func TestProveOfARootAnotherRunHoldsIsBusy(t *testing.T) {
+	t.Parallel()
+	pw := newProveWorld(t, proveRules(), nil)
+	pw.w.HoldLock(pw.root, model.RootLock, time.Date(2026, 11, 29, 9, 59, 0, 0, time.UTC).Unix())
+	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Word != model.Busy || pw.steps.bound != 0 || read(t, pw.w, pw.root, proveGrid) != "" {
+		t.Fatalf("got %+v with %d runners bound, want busy, nothing run or written", got, pw.steps.bound)
+	}
+}
+
+// TestProveWithNoToolOfTheTestedSetIsNotReady: the tested set names lint-a at
+// a version no plugin serves, so no job can be built: not ready, lint-a named.
+func TestProveWithNoToolOfTheTestedSetIsNotReady(t *testing.T) {
+	t.Parallel()
+	pw := newProveWorld(t, proveRules(), map[string]string{
+		"book/rulebook.yaml": bookIdentity + "tested:\n  tools:\n    - {name: lint-b, version: 1.0.0}\n  min_engine: 0.1.0\n",
+	})
+	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Word != model.NotReady || len(got.Unserved) != 1 || got.Unserved[0] != "lint-a" || read(t, pw.w, pw.root, proveGrid) != "" {
+		t.Fatalf("got %+v, want not ready naming lint-a, nothing written", got)
+	}
+}
+
+// TestProveOfABookWithNoBindingHasNothingToProve: done, nothing run or written.
+func TestProveOfABookWithNoBindingHasNothingToProve(t *testing.T) {
+	t.Parallel()
+	rules := "format: 3\npart: go\nconcern: errors\nrules: []\n"
+	pw := newProveWorld(t, rules, nil)
+	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Word != model.Done || !got.Nothing || pw.steps.bound != 0 || read(t, pw.w, pw.root, proveGrid) != "" {
+		t.Fatalf("got %+v, want done with nothing to prove", got)
+	}
+}
+
+// TestProveOfAFolderWithNoRulebookIsErrNoBook.
+func TestProveOfAFolderWithNoRulebookIsErrNoBook(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	root := w.Seed("/empty", map[string]string{"a.txt": "a"})
+	if _, err := coreapi.Prove(t.Context(), w.Ports(), proveAsk(root, true)); !errors.Is(err, coreapi.ErrNoBook) {
+		t.Fatalf("err = %v, want ErrNoBook", err)
+	}
+}
+
+// shortWriter writes one byte less than asked: a write the goal's re-read
+// must catch.
+type shortWriter struct{ port.Writer }
+
+func (s shortWriter) Replace(root model.Root, p string, data []byte) error {
+	return s.Writer.Replace(root, p, data[:len(data)-1])
+}
+
+// TestProveRefusesAGridThatDoesNotReadBackAsWritten: the goal reads the file
+// again, and bytes other than the grid's are the run's error; the run is
+// left open, as the write path leaves a run whose goal does not hold.
+func TestProveRefusesAGridThatDoesNotReadBackAsWritten(t *testing.T) {
+	t.Parallel()
+	pw := newProveWorld(t, proveRules(), nil)
+	pw.ports.Writer = shortWriter{pw.ports.Writer}
+	_, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+	if err == nil || !strings.Contains(err.Error(), "does not hold the grid just written") {
+		t.Fatalf("err = %v, want the re-read to refuse the grid", err)
+	}
+	if bytes.Contains(pw.w.JournalBytes(pw.root), []byte(`"`+model.KindClose+`"`)) {
+		t.Errorf("the run closed, want it left open:\n%s", pw.w.JournalBytes(pw.root))
+	}
+}
+
+// failingWriter makes the replace and then says it failed: a grid written
+// that the run cannot know was, as a crash after the rename leaves it.
+type failingWriter struct{ port.Writer }
+
+func (f failingWriter) Replace(root model.Root, p string, data []byte) error {
+	if err := f.Writer.Replace(root, p, data); err != nil {
+		return err
+	}
+	return errors.New("the disk went away")
+}
+
+// TestAProveWhoseWriteFailsIsLeftOpenAndRecoverTakesTheGridAway: a replace
+// that fails after the copy is journalled leaves the run open, never closed
+// "failed" over a file it may have changed, and the next recover rolls it
+// back from the copy: the grid did not exist, so it is removed. Risk: a
+// half-written proof run that no recovery can see.
+func TestAProveWhoseWriteFailsIsLeftOpenAndRecoverTakesTheGridAway(t *testing.T) {
+	t.Parallel()
+	pw := newProveWorld(t, proveRules(), nil)
+	pw.ports.Writer = failingWriter{pw.ports.Writer}
+	_, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+	if err == nil || !strings.Contains(err.Error(), "the disk went away") {
+		t.Fatalf("err = %v, want the replace's error", err)
+	}
+	if read(t, pw.w, pw.root, proveGrid) == "" {
+		t.Fatal("the grid was not written, so the roll-back below proves nothing")
+	}
+	if bytes.Contains(pw.w.JournalBytes(pw.root), []byte(`"`+model.KindClose+`"`)) {
+		t.Fatalf("the run closed, want it left open:\n%s", pw.w.JournalBytes(pw.root))
+	}
+	got, err := coreapi.JournalRecover(t.Context(), pw.ports, pw.root, coreapi.RecoverAsk{Run: "rec1", Engine: "t"})
+	if err != nil || got.Word != model.Done || len(got.Recovered) != 1 || got.Recovered[0].Completed {
+		t.Fatalf("recover = %+v, %v; want done, the prove run rolled back", got, err)
+	}
+	if _, there := pw.w.File(pw.root, proveGrid); there {
+		t.Error("the grid is still there after the roll-back, want it removed")
+	}
+}
