@@ -78,6 +78,10 @@ var ErrNoRev = errors.New("the revision does not exist")
 // merge, where none is picked.
 var ErrNoBase = errors.New("no one merge base")
 
+// ErrNotFetched is what Remote.Fetched's error matches when the releases
+// cache holds no copy of the tag asked for: the release was never fetched.
+var ErrNotFetched = errors.New("the release has not been fetched")
+
 // ErrNotOwner is what Writer.Replace's and Lock.Take's error matches when the
 // folder they write in by its path, the root or the state folder, is owned by
 // another account than the one this process runs as, root included: its
@@ -557,6 +561,17 @@ type Remote interface {
 	// error. A tag that is not there, or a source that cannot be reached, is an
 	// error; nothing already in the cache changes.
 	Fetch(ctx context.Context, from, tag string) (model.Root, error)
+	// Fetched answers the root Fetch answered for the tag of from, an
+	// absolute folder, reading the releases cache alone: it never reaches
+	// from, and never writes. A tag the cache holds no copy of is an error
+	// matching ErrNotFetched; a from Fetch would refuse is refused the same way.
+	Fetched(ctx context.Context, from, tag string) (model.Root, error)
+	// Sum answers go-files' treesum digest of the tree at root, a folder
+	// Fetch or Fetched answered, as treesum gives it ("t2:" and 64 lowercase
+	// hex digits): every folder, file and link but .git, by path, in path
+	// order, a file by the sha256 of its bytes. An empty tree has a sum of its
+	// own. A tree treesum refuses, or one past the adapter's caps, is an error.
+	Sum(ctx context.Context, root model.Root) (string, error)
 	// Commit commits the named paths, relative to root and slash-separated,
 	// with message, and answers the full object name of the new commit. No
 	// path, or a path with no change, is an error and makes no commit; an

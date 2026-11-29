@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -36,6 +37,8 @@ func attach(t *testing.T, p Process) (Process, screens) {
 		seedGenBook(s.out, "some dir")
 	}
 	p.World = s.out.Ports()
+	remote := p.World.Remote
+	p.Remote = func(string) (port.Remote, error) { return remote, nil }
 	p.Diagnostics = s.diag.Ports().Terminal
 	return p, s
 }

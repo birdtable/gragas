@@ -424,11 +424,31 @@ func digestOf(parts ...string) string {
 	return digest.HexOf(h)
 }
 
+// RemoteMissing makes every Remote method answer ErrUnavailable, as the
+// Remote of a run whose settings name no git does.
+func (w *World) RemoteMissing() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.unready = true
+}
+
+// unreadyRemote is the error of a Remote method under RemoteMissing, or nil.
+// The caller holds w.mu.
+func (w *World) unreadyRemote(call string) error {
+	if !w.unready {
+		return nil
+	}
+	return fmt.Errorf("%s: no git here: %w", call, port.ErrUnavailable)
+}
+
 type remotePort struct{ w *World }
 
 func (x remotePort) Fetch(_ context.Context, from, tag string) (model.Root, error) {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
+	if err := x.w.unreadyRemote("Remote.Fetch"); err != nil {
+		return "", err
+	}
 	if from == "" || tag == "" {
 		return "", errors.New("a fetch names a source and a tag")
 	}
@@ -443,9 +463,58 @@ func (x remotePort) Fetch(_ context.Context, from, tag string) (model.Root, erro
 	return x.w.seed("/cache/releases/"+digestOf(from, tag)[:16], files), nil
 }
 
+// Fetched answers the root Fetch placed for the tag of from, while the
+// world holds it, and port.ErrNotFetched when no Fetch placed it. A source
+// with no seeded release is a call the test did not seed.
+func (x remotePort) Fetched(_ context.Context, from, tag string) (model.Root, error) {
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	if err := x.w.unreadyRemote("Remote.Fetched"); err != nil {
+		return "", err
+	}
+	if from == "" || tag == "" {
+		return "", errors.New("a fetched release is named by a source and a tag")
+	}
+	if _, ok := x.w.releases[from]; !ok {
+		return "", x.w.unseeded("Remote.Fetched", "the source %q has no seeded release; call SeedRelease", from)
+	}
+	root := model.Root("/cache/releases/" + digestOf(from, tag)[:16])
+	if x.w.roots[root] == nil {
+		return "", fmt.Errorf("%w: the tag %q of %q was not fetched", port.ErrNotFetched, tag, from)
+	}
+	return root, nil
+}
+
+// Sum is the fake's digest of the tree at root: "t2:" and the hex of each
+// file's path and bytes, in path order, .git and what is beneath it left out.
+// It is not treesum's listing, which the host adapter's own test holds; it
+// moves with any byte or path of the tree, which is what a core test reads.
+func (x remotePort) Sum(_ context.Context, root model.Root) (string, error) {
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	if err := x.w.unreadyRemote("Remote.Sum"); err != nil {
+		return "", err
+	}
+	t := x.w.roots[root]
+	if t == nil {
+		return "", x.w.unseeded("Remote.Sum", "the root %q is not seeded", root)
+	}
+	var parts []string
+	for _, p := range slices.Sorted(maps.Keys(t.files)) {
+		if p == ".git" || strings.HasPrefix(p, ".git/") {
+			continue
+		}
+		parts = append(parts, p, t.files[p])
+	}
+	return "t2:" + digestOf(parts...), nil
+}
+
 func (x remotePort) Commit(_ context.Context, root model.Root, paths []string, message string) (string, error) {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
+	if err := x.w.unreadyRemote("Remote.Commit"); err != nil {
+		return "", err
+	}
 	t, err := x.w.rootOf("Remote.Commit", root)
 	if err != nil {
 		return "", err
@@ -487,6 +556,9 @@ func (x remotePort) Commit(_ context.Context, root model.Root, paths []string, m
 func (x remotePort) Tag(_ context.Context, root model.Root, name, commit, message string) error {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
+	if err := x.w.unreadyRemote("Remote.Tag"); err != nil {
+		return err
+	}
 	if _, err := x.w.rootOf("Remote.Tag", root); err != nil {
 		return err
 	}

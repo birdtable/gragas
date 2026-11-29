@@ -108,6 +108,14 @@ func unseededTable() []unseededCase {
 			_, err := p.Remote.Fetch(ctx, "example.com/r", "v1")
 			return err
 		}},
+		{method: "Remote.Fetched", call: func(ctx context.Context, p port.Ports) error {
+			_, err := p.Remote.Fetched(ctx, "example.com/r", "v1")
+			return err
+		}},
+		{method: "Remote.Sum", call: func(ctx context.Context, p port.Ports) error {
+			_, err := p.Remote.Sum(ctx, root)
+			return err
+		}},
 		{method: "Remote.Commit", call: func(ctx context.Context, p port.Ports) error {
 			_, err := p.Remote.Commit(ctx, root, []string{"a"}, "m")
 			return err

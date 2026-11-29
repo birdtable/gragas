@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:f25d6a5d5203363a75b1c253769c69bc73ebfabf8feb244e7a81cd1cde6ddd52`
+Listing digest: `sha256:ae40d20e6b329fc681c963cec63764375b503554b7fb95f56615a1d9f26848de`
 
-Listing sum: `16fc368f14f7197b4a35ba7fa4eca2cf6fc28a65773d5d85b339ef91e3244ef7`
+Listing sum: `57f42abf9a6ed0b48c69e56f742885f9a3abcad2555bcfe4c9e93e544560982d`
 
 ## internal/port
 
-130 exported names.
+133 exported names.
 
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
 - `Assets.List` (method) **experimental**: `func(dir string) ([]string, error)` - List answers the paths of the embedded files below dir, "" being the whole folder, sorted.
@@ -46,6 +46,7 @@ Listing sum: `16fc368f14f7197b4a35ba7fa4eca2cf6fc28a65773d5d85b339ef91e3244ef7`
 - `ErrNoRev` (var) **experimental** - ErrNoRev is what History's error matches when the revision asked for does not exist: a repository with no commit has no HEAD, and one with no merge in progress no MERGE_HEAD.
 - `ErrNotApproved` (var) **experimental** - ErrNotApproved is what Open's error matches for a plugin its digest has not been approved for.
 - `ErrNotClean` (var) **experimental** - ErrNotClean is what Tree.Within's and Tree.Written's error matches when the host path it is given is not clean, with a part that is one dot or two, or a separator doubled or at the end.
+- `ErrNotFetched` (var) **experimental** - ErrNotFetched is what Remote.Fetched's error matches when the releases cache holds no copy of the tag asked for: the release was never fetched.
 - `ErrNotHeld` (var) **experimental** - ErrNotHeld is what a step's run matches, beside ErrRefused, when the step is held to a memory limit that this system can neither hold the run's tree to while it runs nor read the run's peak against after it: Linux with no cgroup delegated to the program.
 - `ErrNotInstalled` (var) **experimental** - ErrNotInstalled is what Open's error matches for a ref no plugin is installed under: the caller's mistake, never a plugin's answer.
 - `ErrNotOwned` (var) **experimental** - ErrNotOwned is a file outside the roots that the owned read refuses: another account owns it or can write it, or it is not a regular file this account may read whole.
@@ -106,6 +107,8 @@ Listing sum: `16fc368f14f7197b4a35ba7fa4eca2cf6fc28a65773d5d85b339ef91e3244ef7`
 - `Remote` (type) **experimental**: `interface{}` - Remote reads releases from elsewhere and makes the two writes a release makes.
 - `Remote.Commit` (method) **experimental**: `func(ctx context.Context, root model.Root, paths []string, message string) (string, error)` - Commit commits the named paths, relative to root and slash-separated, with message, and answers the full object name of the new commit.
 - `Remote.Fetch` (method) **experimental**: `func(ctx context.Context, from, tag string) (model.Root, error)` - Fetch brings the tag of the repository at from, a host, a path or a mirror, into the releases cache and answers the root of what it fetched, an absolute folder under a root.
+- `Remote.Fetched` (method) **experimental**: `func(ctx context.Context, from, tag string) (model.Root, error)` - Fetched answers the root Fetch answered for the tag of from, an absolute folder, reading the releases cache alone: it never reaches from, and never writes.
+- `Remote.Sum` (method) **experimental**: `func(ctx context.Context, root model.Root) (string, error)` - Sum answers go-files' treesum digest of the tree at root, a folder Fetch or Fetched answered, as treesum gives it ("t2:" and 64 lowercase hex digits): every folder, file and link but .git, by path, in path order, a file by the sha256 of its bytes.
 - `Remote.Tag` (method) **experimental**: `func(ctx context.Context, root model.Root, name, commit, message string) error` - Tag creates the annotated tag name on commit, holding message, one text of lines.
 - `Sandbox` (type) **experimental**: `interface{}` - Sandbox prepares a folder for a run at a named level.
 - `Sandbox.Left` (method) **experimental**: `func() (int, error)` - Left answers how many folders Sweep would remove now (each an absolute folder Prepare could have made), by the same rule, and removes nothing: the count a clear's plan shows.
@@ -1585,3 +1588,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `7322bc9f6ff586e30471aef2180145a58cea5f2e25f3b6e0de700aef3a615bc8` model.Entry gains Object, git's object name of a listed file, and History gains WorkObjects, the name of each work-tree file's bytes hashed with no filter, so the count check takes a file as unchanged only when its base and its bytes now are one object. Experimental, after release 1.
 - step `9144f9bbb38d28a49435083658ed405d7a15de44501e69f380b9c4e23906228a` model.Column loses Sentence: term.Strip escapes each ESC and every character the screen does not show as written, one rule for every field, so a column no longer needs a flag to send a cell of several outside values down a second path. Experimental, before release 1 ships.
 - step `0441578ff017c076681eb9eda30326dce64a005a69c8deb758b354fca279f893` model.Pin gains Version and ContentHash, pin format 2's release a project follows and the hash its tree must have, both or neither, and Source with a Version is where the release is fetched from; model gains VersionWhole, a semver version written whole with no build, so one release has one spelling, experimental
+- step `40f7f4308577b73942342aefcf3be32a33e9406cde1e725f16af4ec2623c4936` port.Remote gains Fetched, the releases cache's copy of a tag read with no fetch, and Sum, a tree's content hash as a pin's content_hash holds it; port gains ErrNotFetched, a tag the cache holds no copy of, so a reading command reads a pinned release without reaching the network. Experimental, before release 1 ships.

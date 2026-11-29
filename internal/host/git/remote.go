@@ -21,8 +21,10 @@ import (
 	"github.com/birdtable/go-proc/gitenv"
 
 	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/host/treepin"
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // The Remote methods. Each checks what the caller hands it on its
@@ -121,6 +123,88 @@ func (g *Git) Fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 		return "", err
 	}
 	return model.Root(folder), nil
+}
+
+// Fetched answers the folder Fetch placed for the tag of from, from the
+// releases cache alone: the source is judged as Fetch judges it, and its
+// cache repository is asked which commit the tag names, a local read that
+// reaches no host. A cache with no repository of from, no such tag or no
+// folder of its commit is port.ErrNotFetched. Nothing is made or written.
+func (g *Git) Fetched(ctx context.Context, from, tag string) (model.Root, error) {
+	src, err := parseSource(from)
+	if err != nil {
+		return "", err
+	}
+	t, err := parseTag(tag)
+	if err != nil {
+		return "", err
+	}
+	if g.cfg.Releases == "" {
+		return "", errors.New("the adapter was made with no releases cache, so nothing was fetched into one")
+	}
+	rels, err := parsePath(g.cfg.Releases)
+	if err != nil {
+		return "", fmt.Errorf("the releases cache: %w", err)
+	}
+	sum := digest.Sum([]byte(src.text))
+	name := hex.EncodeToString(sum[:16])
+	repo := filepath.Join(rels.text, name+".git")
+	if _, err := os.Lstat(filepath.Join(repo, "HEAD")); errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("%w: no release of %s is in the cache", port.ErrNotFetched, clip([]byte(from)))
+	}
+	cache, err := g.openCache(rels.text)
+	if err != nil {
+		return "", err
+	}
+	if err := cache.Close(); err != nil {
+		return "", g.failed("the releases cache could not be read", err)
+	}
+	ref, err := parseRev("refs/tags/" + t.text)
+	if err != nil {
+		return "", err
+	}
+	// a run that reads the cache another run filled reads the git's band
+	// here, before the first verb that reads objects
+	if err := g.ready(ctx, repo); err != nil {
+		return "", err
+	}
+	commit, err := g.resolve(ctx, repo, ref)
+	if _, ok := errors.AsType[*Missing](err); ok {
+		return "", fmt.Errorf("%w: the tag %s of %s is not in the cache", port.ErrNotFetched, tag, clip([]byte(from)))
+	}
+	if err != nil {
+		return "", err
+	}
+	folder := filepath.Join(rels.text, name, commit.text)
+	info, err := os.Lstat(folder)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return "", fmt.Errorf("%w: the tag %s of %s has no folder in the cache", port.ErrNotFetched, tag, clip([]byte(from)))
+	case err != nil:
+		return "", g.failed("the releases cache could not be read", err)
+	case !info.IsDir():
+		return "", g.failed("the releases cache holds what it does not hold", fmt.Errorf("%s is not a folder", folder))
+	}
+	return model.Root(folder), nil
+}
+
+// The caps of a release's tree for Sum: a rulebook is some hundreds of
+// files and a few MB, and a tree past either cap is refused, so a hostile
+// release cannot make the walk run without end.
+const (
+	releaseEntries = 20_000
+	releaseBytes   = 256 << 20
+)
+
+// Sum answers the treesum digest of the folder at root, through treepin,
+// the one package that links treesum. root is held to an absolute, clean
+// path first.
+func (g *Git) Sum(_ context.Context, root model.Root) (string, error) {
+	dir, err := parsePath(string(root))
+	if err != nil {
+		return "", err
+	}
+	return treepin.Tree(dir.text, releaseEntries, releaseBytes)
 }
 
 // parseSource checks where a release is fetched from: an absolute, clean
