@@ -124,8 +124,10 @@ func standinTask() int {
 		line += " " + k + "=" + os.Getenv(k)
 	}
 	// A task the settings hang waits past any run's timeout a test gives it, so the
-	// run is ended, its tree killed (gragas#2263); it logs nothing.
+	// run is ended, its tree killed (gragas#2263); it logs nothing. It says on its output that it waits, the signal
+	// a test that ends the run while it waits waits on (gragas#2600).
 	if slices.Contains(strings.Fields(cfg["hang"]), args[0]) {
+		_, _ = os.Stdout.WriteString("standin: " + args[0] + " waits\n")
 		time.Sleep(time.Hour)
 		return 9
 	}

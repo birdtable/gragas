@@ -380,6 +380,17 @@ tasks:
       - cmd: '{{.BUDGET}} --tier warm --since {{.START}} -- {{.TASK_EXE}} warm-members'
         timeout: 16m
 
+  # warm's one public door. landing members starts each member as its own task command line, and go-task refuses an
+  # internal task named there (gragas#2600), so the landing starts this. tools-check is first and alone, as in
+  # pre-push-run and full-run, so warm's budget line never runs a hatch nothing has checked.
+  landing-warm:
+    desc: "tools-check, then warm: the landing's door to warm, not a task to run alone"
+    cmds:
+      - task: tools-check
+        timeout: 1m
+      - task: warm
+        timeout: 17m
+
   # The compile alone: go list -export -test builds a test package's archive and its imports', never the test
   # binary, so nothing links and nothing runs. The journeys' TestMain builds go build -trimpath ./cmd/gragas, and
   # -trimpath is in every compile's cache key, so that closure is compiled with it too;
@@ -435,6 +446,9 @@ tasks:
   # over a broken gragas. Neither ever passes -update.
   # It begins with gragas-dev landing begin: the tree is merged with a main it names, and the lander runs landing check
   # right before the merge, which refuses when origin/main is no longer that main.
+  # gragas-dev landing members runs the four, each under its own timeout and every one whatever the one before it
+  # ended, and ends failed, naming each red member, when any was red (gragas#2600): go-task's cmds stop at the first
+  # red, and a known red early on hid the goldens' result.
   landing:
     desc: "The lander's merged-tree check: the push tier, warm, full, the golden journeys afresh"
     cmds:
@@ -442,14 +456,8 @@ tasks:
         timeout: 5m
       - cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main"}}'
         timeout: 1m
-      - task: pre-push
-        timeout: 15m
-      - task: warm
-        timeout: 17m
-      - task: full
-        timeout: 60m
-      - task: landing-goldens
-        timeout: 15m
+      - cmd: '{{.GATE}} landing members pre-push:15m landing-warm:18m full:60m landing-goldens:15m'
+        timeout: 110m
 
   release:
     desc: "What a tree must pass before a tag: the guard, the push tier and what moved out of it"
@@ -1181,6 +1189,10 @@ tasks:
   landing-goldens:
     desc: The golden journeys again at landing, compared afresh and never rewritten (no -update)
     cmds:
+      # tools-check first and alone: landing members runs this whatever the members before it ended, so it can't count on
+      # their tools-check to have refused a stale tool (gragas#2600).
+      - task: tools-check
+        timeout: 1m
       - cmd: |
           {{.STABLE_TMP}}
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -count=1 -timeout {{.TEST_TIMEOUT}} -run '{{.GOLDEN_RUN}}' ./internal/journeys
