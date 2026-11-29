@@ -42,11 +42,13 @@ func historyLines(t *testing.T, dir string) (string, []map[string]any) {
 // no word of the old lines: the names gate, given a list of the old lines'
 // plans, finds them before the restart and nothing after it, and the file
 // holds nothing public text refuses (a home path, a session link, a tracker
-// reference). guard staged allows the staged restart, validate and check end
-// done over it, a second restart changes nothing, and a branch made before
-// the restart is the one check finding that says to make it again.
-// Risk: a public history that still carries the private one, or a branch made
-// before the restart merged back over it.
+// reference). guard staged allows the staged restart, though the book's
+// folder holds a file git ignores and one it did not track, validate and
+// check end done over it, a second restart changes nothing, and a branch made
+// before the restart is the one check finding that says to make it again.
+// Risk: a public history that still carries the private one, a restart that
+// digests files that are none of the book's and is refused at its own commit,
+// or a branch made before the restart merged back over it.
 func TestARestartedHistoryGoesPublicAndABranchMadeBeforeItIsRefused(t *testing.T) {
 	t.Parallel()
 	dir, env := gateRepo(t)
@@ -83,6 +85,26 @@ func TestARestartedHistoryGoesPublicAndABranchMadeBeforeItIsRefused(t *testing.T
 	}
 	if r := gateCheck(t, dir, withNames()); r.code != 1 || !strings.Contains(flat(r.stdout), "history.jsonl") {
 		t.Fatalf("the control: check with the old plans listed exits %d, want a names finding in history.jsonl (1)\n%s%s", r.code, r.stdout, r.stderr)
+	}
+
+	// files in the book's folder that are none of the book's: one git ignores,
+	// which the commit never holds, and one it does not track yet
+	if _, err := os.Stat(filepath.Join(dir, "rulebook.yaml")); err != nil {
+		t.Fatalf("the book is not at the repository's root: %v", err)
+	}
+	exclude := filepath.Join(dir, ".git", "info", "exclude")
+	ignored, err := os.ReadFile(exclude)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	for name, data := range map[string]string{
+		exclude:                         string(ignored) + "local.txt\n",
+		filepath.Join(dir, "local.txt"): "a person's own file, which git ignores\n",
+		filepath.Join(dir, "notes.md"):  "a note git does not track yet\n",
+	} {
+		if err := os.WriteFile(name, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	if r := run(t, dir, env, restartArgs("--apply")...); r.code != 0 {

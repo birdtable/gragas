@@ -106,6 +106,11 @@ type Loaded struct {
 	// Held is how many migrated rules the prose lint holds: each statement
 	// that still has the digest its conversion recorded.
 	Held int
+	// Files are the book's own files: each file the load read, from the
+	// root, in the order it first read each. A file in the book's folder
+	// that the load never reads (a person's notes, build output, a file git
+	// ignores) is not one of them.
+	Files []string
 	// at is where the subjects of the contract checks stand, for Contracts.
 	at *positions
 }
@@ -124,11 +129,10 @@ type Options struct {
 	Statements map[model.RuleID]model.Digest
 }
 
-// Skipped is whether a file's path lies where the go tool does not look for
+// skipped is whether a file's path lies where the go tool does not look for
 // packages: below a folder named testdata, or one whose name starts with "."
-// or "_". A rulebook.yaml there is a fixture or a hidden copy, never the book,
-// and a file there, .git's among them, is none of the book's files.
-func Skipped(file string) bool {
+// or "_". A rulebook.yaml there is a fixture or a hidden copy, never the book.
+func skipped(file string) bool {
 	folders := strings.Split(file, "/")
 	for _, f := range folders[:len(folders)-1] {
 		if f == "testdata" || strings.HasPrefix(f, ".") || strings.HasPrefix(f, "_") {
@@ -153,7 +157,7 @@ func Find(tree port.Tree, root model.Root) (string, error) {
 	var found []string
 	depth := 0
 	for _, e := range entries {
-		if e.Dir || path.Base(e.Path) != IdentityFile || Skipped(e.Path) {
+		if e.Dir || path.Base(e.Path) != IdentityFile || skipped(e.Path) {
 			continue
 		}
 		d := strings.Count(e.Path, "/")
@@ -202,13 +206,16 @@ func LoadWith(ctx context.Context, tree port.Tree, schema port.Schema, root mode
 
 // loadAll is LoadWith past the context: the load, then the names check.
 func loadAll(tree port.Tree, schema port.Schema, root model.Root, opts Options) (Loaded, error) {
-	if opts.Names == nil {
-		return loadBook(tree, schema, root, opts)
-	}
 	s := seeing(tree)
 	out, err := loadBook(s, schema, root, opts)
 	if err != nil {
 		return out, err
+	}
+	for _, f := range s.read() {
+		out.Files = append(out.Files, f.Path)
+	}
+	if opts.Names == nil {
+		return out, nil
 	}
 	literals := Literals(out.Book.Terms)
 	for _, f := range s.read() {

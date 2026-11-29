@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"path"
 	"slices"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/canon"
@@ -129,7 +128,7 @@ func restartOf(p port.Ports, ask model.ChangeAsk, req model.RestartHistory, m ma
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, format.Entry{}, nil, fmt.Errorf("%s could not be read: %w", lockFile, err)
 	}
-	tree, read, err := bookTree(p, ask.Root, m.l.Dir, m.files.History)
+	tree, read, err := bookTree(p, ask.Root, m.l.Files, m.files.History)
 	if err != nil {
 		return nil, format.Entry{}, nil, err
 	}
@@ -145,28 +144,26 @@ func restartOf(p port.Ports, ask model.ChangeAsk, req model.RestartHistory, m ma
 	return old, e, read, nil
 }
 
-// bookTree is the digest of the book's files below dir, history left out: the
+// bookTree is the digest of the book's own files, history left out: the
 // canonical digest of one object that maps each file's path to the digest of
-// its bytes. A file below a folder Find passes over, .git's when the book is
-// the repository's root, is none of the book's. The paths are the files it
-// read.
-func bookTree(p port.Ports, root model.Root, dir, history string) (model.Digest, []string, error) {
-	all, err := p.Tree.List(root, dir, model.Every)
-	if err != nil {
-		return "", nil, fmt.Errorf("the rulebook could not be listed: %w", err)
-	}
+// its bytes. The book's files are the ones its load read (format.Loaded's
+// Files), never every file in its folder: a file the load does not read, an
+// untracked note, build output or one git ignores, is none of the book's,
+// and guard staged's replay over the commit, which loads the book the same
+// way, digests the same set. The paths are the files it read.
+func bookTree(p port.Ports, root model.Root, book []string, history string) (model.Digest, []string, error) {
 	files := canon.Object{}
 	var read []string
-	for _, e := range all {
-		if e.Dir || e.Path == history || format.Skipped(strings.TrimPrefix(e.Path, dir+"/")) {
+	for _, f := range book {
+		if f == history {
 			continue
 		}
-		b, err := p.Tree.Read(root, e.Path)
+		b, err := p.Tree.Read(root, f)
 		if err != nil {
-			return "", nil, fmt.Errorf("%s could not be read: %w", e.Path, err)
+			return "", nil, fmt.Errorf("%s could not be read: %w", f, err)
 		}
-		files[e.Path] = canon.String(string(apply.DigestBytes(b)))
-		read = append(read, e.Path)
+		files[f] = canon.String(string(apply.DigestBytes(b)))
+		read = append(read, f)
 	}
 	d, err := canon.DigestOf(files)
 	if err != nil {

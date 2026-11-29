@@ -41,7 +41,7 @@ Schema: [history.schema.json](../../internal/host/assets/format/schema/v3/histor
 | `reverts` | no | The digest of the entry an undo takes back, as `previous` names one; written on undo entries only |
 | `statements` | no | The digest of each rule's statement as the conversion wrote it, by rule id; written on migrate entries, and an empty object when the rulebook held no rule. A restart carries the digests forward from the history it replaced. The prose lint holds a migrated rule whose statement still has its recorded digest |
 | `restarts` | no | The canon digest of the last entry of the history a restart replaced; written on restart entries only |
-| `tree` | no | The digest of each of the rulebook's files when it restarted, by path, history.jsonl left out; written on restart entries only |
+| `tree` | no | The digest of each of the rulebook's files when it restarted, by path, history.jsonl left out: the files a load of the book reads, never another file in its folder; written on restart entries only |
 | `ids_lock` | no | The digest of ids.lock when it restarted, which the restart keeps as it is; written on restart entries only |
 | `engine` | no | The engine that wrote the restart, by its version; written on restart entries only |
 | `reason` | no | Why the history began again, on one line; written on restart entries only |
