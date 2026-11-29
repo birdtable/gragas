@@ -25,6 +25,11 @@ type GateIn struct {
 	Base        model.Book
 	BaseHistory []byte
 	NoBase      bool
+	// TipRef is the base ref, and TipHistory history.jsonl at its tip, where
+	// the rulebook stands now: a base whose history began again at a restart
+	// since the merge base holds the branch to the restart (gragas#2603).
+	TipRef     string
+	TipHistory []byte
 	// Unrecorded is what judging each commit since the merge base found, as
 	// guard staged judges a commit a merge brings in: each against its own
 	// parent, its lines' commands made again over that parent's tree. A
@@ -65,10 +70,16 @@ func Gate(in GateIn) []model.GateFinding {
 			"put back the one rulebook.yaml the merge base holds, and remove any other")}
 	}
 	now := ReadFile(in.History)
-	out := rewritten(in)
-	out = append(out, chainFindings(in.HistoryFile, now)...)
-	out = append(out, in.Unrecorded...)
 	since := entriesSince(in, now)
+	var out []model.GateFinding
+	if f, ok := restartedSince(in, now, since); ok {
+		// the restart explains each line the branch keeps that the base no
+		// longer has: it is the one finding of the history.
+		out = append(out, f)
+	} else {
+		out = append(rewritten(in, now), chainFindings(in.HistoryFile, now)...)
+	}
+	out = append(out, in.Unrecorded...)
 	out = append(out, pins(in, since)...)
 	out = append(out, governance(in)...)
 	out = append(out, trials(in, now)...)
@@ -82,13 +93,18 @@ func Gate(in GateIn) []model.GateFinding {
 // rewritten lists each line of the merge base's history.jsonl that is not
 // the same line, at the same place, now (store.state-files.5). git merges
 // history.jsonl by putting the lines of both sides after the lines they
-// share, so the merge base's lines are always the first ones.
-func rewritten(in GateIn) []model.GateFinding {
+// share, so the merge base's lines are always the first ones. A history that
+// begins again at a restart of the merge base's keeps none of its lines, and
+// is held to the restart naming the merge base's last entry.
+func rewritten(in GateIn, c Chain) []model.GateFinding {
 	if in.NoBase {
 		return nil
 	}
 	base, at := split(in.BaseHistory)
 	now, _ := split(in.History)
+	if r, ok := c.Restart(); ok && (len(base) == 0 || len(now) == 0 || !bytes.Equal(now[0], base[0])) {
+		return restartOfBase(in, r)
+	}
 	var out []model.GateFinding
 	for i, line := range base {
 		if i < len(now) && bytes.Equal(now[i], line) {

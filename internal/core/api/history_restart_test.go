@@ -14,10 +14,10 @@ import (
 
 // restartCheck is the check a restart asks of the book: the world's history
 // against origin/main, with nothing to replay.
-func restartCheck(t *testing.T, w *porttest.World, root model.Root) coreapi.CheckAsk {
+func restartCheck(t *testing.T, w *porttest.World, root model.Root) *coreapi.CheckAsk {
 	t.Helper()
 	p := w.Ports()
-	return coreapi.CheckAsk{Root: root, BaseRef: "origin/main", Replay: noReplay(t),
+	return &coreapi.CheckAsk{Root: root, BaseRef: "origin/main", Replay: noReplay(t),
 		OpenHistory: func() (port.History, error) { return p.History, nil }}
 }
 

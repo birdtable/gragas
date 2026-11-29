@@ -133,6 +133,9 @@ func (s *staged) sideBook(tree port.Tree, name string) (model.Book, string, stri
 // that ours lacks, in that side's order and each ended by a newline; ""
 // when it is.
 func (s *staged) mergedLines(baseHist, theirHist []byte) string {
+	if s.restart {
+		return fmt.Sprintf("%s after the merge begins again at a restart: gragas history restart is made in a commit of its own, never in a merge", s.hist)
+	}
 	for _, h := range []struct {
 		name string
 		data []byte

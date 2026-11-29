@@ -901,6 +901,84 @@
         {
           "word": "not ready",
           "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "history"
+    },
+    {
+      "path": "gragas history restart",
+      "state": "built",
+      "positionals": "",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "decision",
+          "type": "string",
+          "default": "",
+          "usage": "The slug of a decision the book holds"
+        },
+        {
+          "name": "decision-slug",
+          "type": "string",
+          "default": "",
+          "usage": "The slug of the new decision"
+        },
+        {
+          "name": "decision-text",
+          "type": "string",
+          "default": "",
+          "usage": "What was decided and why"
+        },
+        {
+          "name": "decision-title",
+          "type": "string",
+          "default": "",
+          "usage": "The title of the decision"
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "default": "",
+          "usage": "Why it is done, on one line, as the history line keeps it"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
         }
       ],
       "json_kind": "history"
@@ -1955,7 +2033,7 @@
           "name": "reason",
           "type": "string",
           "default": "",
-          "usage": "Why the rule goes back to proposed, on one line"
+          "usage": "Why it is done, on one line, as the history line keeps it"
         }
       ],
       "exits": [

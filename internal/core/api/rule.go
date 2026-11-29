@@ -169,22 +169,6 @@ func composeTo(ctx context.Context, p port.Ports, ask model.ChangeAsk, to filesO
 	return ch, nil, nil
 }
 
-// refusalOf is a first reading's error as the change answers it: a refusal of
-// the lifecycle context with its word (refused when it names none) and hint,
-// or the error itself.
-func refusalOf(err error) (*model.Refusal, bool, error) {
-	ref, ok := errors.AsType[*lifecycle.Refusal](err)
-	if !ok {
-		return nil, false, err
-	}
-	w := ref.Word
-	if w == "" {
-		w = model.Refused
-	}
-	r, nerr := model.NewRefusal(w, ref.Msg, nil, ref.Hint)
-	return &r, true, nerr
-}
-
 // reading loads the book as it is now and plans against it, into the files
 // to names.
 func reading(ctx context.Context, p port.Ports, ask model.ChangeAsk, to filesOf, plan planOf) (made, error) {

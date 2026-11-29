@@ -24,15 +24,11 @@ import (
 // the digest of the book's files with the history left out, of ids.lock, which
 // it keeps as it is, the engine and the reason, and carries forward the
 // statement digests the migrate entries recorded, so the prose hold stands.
-func HistoryRestart(ctx context.Context, p port.Ports, ask model.ChangeAsk, check CheckAsk, req model.RestartHistory) (*Change, *model.Refusal, error) {
-	c, ref, err := CheckRulebook(ctx, p, check)
-	if ref != nil || err != nil {
+// check nil is guard staged's replay of the line over a commit's tree, which
+// reads no repository: the run that wrote the line was held to check.
+func HistoryRestart(ctx context.Context, p port.Ports, ask model.ChangeAsk, check *CheckAsk, req model.RestartHistory) (*Change, *model.Refusal, error) {
+	if ref, err := checkedClean(ctx, p, check); ref != nil || err != nil {
 		return nil, ref, err
-	}
-	if n := len(c.Validation.Findings) + len(c.Gate); n > 0 {
-		r, err := model.NewRefusal(model.Refused, fmt.Sprintf("check lists %s, and a history begins again only from a book check ends done on", model.Plural(n, "finding")),
-			nil, "run gragas check, and correct what it lists")
-		return nil, &r, err
 	}
 	to := func(l format.Loaded) (model.PlanFiles, error) {
 		return model.PlanFiles{History: path.Join(l.Dir, format.HistoryFile), Decisions: path.Join(l.Dir, format.DecisionsFile)}, nil
@@ -59,15 +55,7 @@ func HistoryRestart(ctx context.Context, p port.Ports, ask model.ChangeAsk, chec
 			if old, restart, read, err = restartOf(p, ask, req, m); err != nil {
 				return model.Plan{}, err
 			}
-			// inputs takes the written files and the two roots itself
-			taken := append(written(m.files), path.Join(m.l.Dir, format.IdentityFile), path.Join(m.l.Dir, format.StructureFile))
-			more := []string{}
-			for _, f := range append(read, path.Join(m.l.Dir, format.LockFile)) {
-				if !slices.Contains(taken, f) && !slices.Contains(more, f) {
-					more = append(more, f)
-				}
-			}
-			in, err := inputs(p, ask.Root, m.l, m.files, more...)
+			in, err := inputs(p, ask.Root, m.l, m.files, beyond(m, read)...)
 			if err != nil {
 				return model.Plan{}, err
 			}
@@ -90,6 +78,38 @@ func HistoryRestart(ctx context.Context, p port.Ports, ask model.ChangeAsk, chec
 		},
 	}
 	return NewChange(p, ask.Root, spec), nil, nil
+}
+
+// checkedClean refuses a restart while check lists a finding of validate's or
+// of the gate's; check nil is a replay, which is not held to check again.
+func checkedClean(ctx context.Context, p port.Ports, check *CheckAsk) (*model.Refusal, error) {
+	if check == nil {
+		return nil, nil
+	}
+	c, ref, err := CheckRulebook(ctx, p, *check)
+	if ref != nil || err != nil {
+		return ref, err
+	}
+	if n := len(c.Validation.Findings) + len(c.Gate); n > 0 {
+		r, err := model.NewRefusal(model.Refused, fmt.Sprintf("check lists %s, and a history begins again only from a book check ends done on", model.Plural(n, "finding")),
+			nil, "run gragas check, and correct what it lists")
+		return &r, err
+	}
+	return nil, nil
+}
+
+// beyond are the files a restart's plan reads past the ones inputs takes
+// itself (the written files and the two roots): the book's files the entry's
+// digests read, and ids.lock, each once.
+func beyond(m made, read []string) []string {
+	taken := append(written(m.files), path.Join(m.l.Dir, format.IdentityFile), path.Join(m.l.Dir, format.StructureFile))
+	more := []string{}
+	for _, f := range append(read, path.Join(m.l.Dir, format.LockFile)) {
+		if !slices.Contains(taken, f) && !slices.Contains(more, f) {
+			more = append(more, f)
+		}
+	}
+	return more
 }
 
 // restartOf is the history as it is now, the restart entry that replaces it,
@@ -150,4 +170,20 @@ func bookTree(p port.Ports, root model.Root, dir, history string) (model.Digest,
 		return "", nil, err
 	}
 	return model.Digest(d.String()), read, nil
+}
+
+// refusalOf is a first reading's error as the change answers it: a refusal of
+// the lifecycle context with its word (refused when it names none) and hint,
+// or the error itself.
+func refusalOf(err error) (*model.Refusal, bool, error) {
+	ref, ok := errors.AsType[*lifecycle.Refusal](err)
+	if !ok {
+		return nil, false, err
+	}
+	w := ref.Word
+	if w == "" {
+		w = model.Refused
+	}
+	r, nerr := model.NewRefusal(w, ref.Msg, nil, ref.Hint)
+	return &r, true, nerr
 }

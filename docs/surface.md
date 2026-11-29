@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:0b0632175c2ff12c542f946ef2589e259ed1a029356f34f9e8b1bcc75b5e8e25`
+Listing digest: `sha256:7ea3c3bab380094b3c68430b46375d7a580b99d7e89b8914ca69299c8a9b0b92`
 
-Listing sum: `d7dd276ecdaf69990299947cb9d7ca2fe746d3c1589bc8bb45fa2a5ec2dceeb4`
+Listing sum: `80ba5b4718b7a8196172f548b1349b0c8bfcb12c2aad7fba807daf890bbd2577`
 
 ## internal/port
 
@@ -160,7 +160,7 @@ Listing sum: `d7dd276ecdaf69990299947cb9d7ca2fe746d3c1589bc8bb45fa2a5ec2dceeb4`
 
 ## internal/model
 
-558 exported names.
+559 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -359,6 +359,7 @@ Listing sum: `d7dd276ecdaf69990299947cb9d7ca2fe746d3c1589bc8bb45fa2a5ec2dceeb4`
 - `GateKinds` (func) **experimental**: `func() []GateKind` - GateKinds are the kinds in the order a listing groups them.
 - `GateNames` (const) **experimental**: `GateKind = "names"` - GateNames is a name of the private names list in a tracked file, in its path, in a commit message of the range or in a text handed in.
 - `GatePin` (const) **experimental**: `GateKind = "pin changed without its upgrade entry"` - GatePin is a parent or import pin that changed since the merge base with no upgrade entry (S64).
+- `GateRestarted` (const) **experimental**: `GateKind = "branch made before a restart"` - GateRestarted is a branch made before the base ref's history began again at a restart: its lines hold to a history the base no longer has, and it is made again from the restart.
 - `GateRewritten` (const) **experimental**: `GateKind = "history rewritten"` - GateRewritten is a line of the merge base's history.jsonl that is no longer where it was, byte for byte: removed, rewritten or moved.
 - `GateTierContract` (const) **experimental**: `GateKind = "tier-contract"` - GateTierContract is a finding of the tier contract: a tier that does not run what the rules say it runs.
 - `GateToolConfig` (const) **experimental**: `GateKind = "tool-config"` - GateToolConfig is a tool's config that holds a rule's binding weaker than the rule says, or does not hold it at all.
@@ -1595,3 +1596,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `c73608bc0df7c32fe14116befe04e31d6631ba9ca1b64cd7621a46a77ceeadcc` model.RemoveSource, the request of gragas source remove, and model.DemoteRule, the request of gragas rule demote, whose reason the history line keeps in the command it records; model.ExplainedRule gains Demoted (json demoted, omitempty), the reason of a proposed rule's last demote, which explain prints. Experimental, before release 1 ships.
 - step `5cf1c16264c6ac78e8362a629c82702ac28b742a454bc8f3fbbbc526d9316cfa` model.HistoryEntry gains Restarts, Tree and IDsLock (json restarts, tree, ids_lock, omitempty), the digests a restart entry records of the history it replaced, the book's files and ids.lock, and Engine and Reason (json engine, reason, omitempty); the history line's after is absent on a restart alone. Experimental, before release 1 ships.
 - step `5bc13290c082293bacb86debab27f0ee1addda281c3de30b1e3ae03c275c3bc1` model.RestartHistory, the request of gragas history restart: the reason the restart entry records, the decision it cites or makes, and the files it writes. Experimental, before release 1 ships.
+- step `a8dd33d84b083e805ed960cbf75cd0dca4b5dd6ad211b6ff3a83852a48e036c3` model.GateRestarted, the gate's finding on a branch made before the base ref's history began again at a restart, listed after the book's findings and before history rewritten. Experimental, before release 1 ships.

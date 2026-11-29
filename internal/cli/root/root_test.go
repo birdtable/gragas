@@ -164,8 +164,8 @@ func TestTheWritingCommandsComeFromTheCode(t *testing.T) {
 		}
 	}
 	walk(s.newRoot(t.Context()))
-	if !slices.Equal(writing, []string{"bind", "clear", "fixture", "new", "supersede", "gen", "import", "init", "recover", "migrate", "add", "approve", "record", "upgrade", "preset", "rebind", "confirm", "demote", "edit", "exclude", "include", "new", "promote", "renumber", "replace", "restore", "retire", "edit", "new", "remove", "edit", "new", "retire", "unbind", "undo"}) {
-		t.Errorf("writing commands = %v, want [bind clear fixture new supersede gen import init recover migrate add approve record upgrade preset rebind confirm demote edit exclude include new promote renumber replace restore retire edit new remove edit new retire unbind undo]", writing)
+	if !slices.Equal(writing, []string{"bind", "clear", "fixture", "new", "supersede", "gen", "restart", "import", "init", "recover", "migrate", "add", "approve", "record", "upgrade", "preset", "rebind", "confirm", "demote", "edit", "exclude", "include", "new", "promote", "renumber", "replace", "restore", "retire", "edit", "new", "remove", "edit", "new", "retire", "unbind", "undo"}) {
+		t.Errorf("writing commands = %v, want [bind clear fixture new supersede gen restart import init recover migrate add approve record upgrade preset rebind confirm demote edit exclude include new promote renumber replace restore retire edit new remove edit new retire unbind undo]", writing)
 	}
 }
 

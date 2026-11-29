@@ -114,6 +114,13 @@
       "seed": "unwritten",
       "args": ["preset", "--apply"],
       "points": 6
+    },
+    {
+      "command": "history",
+      "covers": ["history restart"],
+      "seed": "history",
+      "args": ["history", "restart", "--reason", "the book goes public", "--decision-slug", "go-public", "--decision-title", "Go public", "--decision-text", "The history begins again at one line.", "--apply"],
+      "points": 6
     }
   ]
 }

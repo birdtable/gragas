@@ -26,7 +26,7 @@ Schema: [history.schema.json](../../internal/host/assets/format/schema/v3/histor
 | `before.zero_by` | no | The zero-by date before |
 | `before.replaced_by` | no | The replacing rule's id before |
 | `before.literal` | no | A term's literal before |
-| `after` | yes | The lifecycle fields after the change |
+| `after` | no | The lifecycle fields after the change. Required on every entry but a restart, where it is absent |
 | `after.status` | no | The status after |
 | `after.owner` | no | The owner after |
 | `after.review_by` | no | The review date after |
@@ -39,12 +39,18 @@ Schema: [history.schema.json](../../internal/host/assets/format/schema/v3/histor
 | `decision` | no | The slug of the decision the entry records, when the command takes one |
 | `command` | no | The command line the yes agreed to, every answer as a flag and never `--apply`, so `guard staged` can make the plan again from the line |
 | `reverts` | no | The digest of the entry an undo takes back, as `previous` names one; written on undo entries only |
-| `statements` | no | The digest of each rule's statement as the conversion wrote it, by rule id; written on migrate entries only, and an empty object when the rulebook held no rule. The prose lint holds a migrated rule whose statement still has its recorded digest |
+| `statements` | no | The digest of each rule's statement as the conversion wrote it, by rule id; written on migrate entries, and an empty object when the rulebook held no rule. A restart carries the digests forward from the history it replaced. The prose lint holds a migrated rule whose statement still has its recorded digest |
+| `restarts` | no | The canon digest of the last entry of the history a restart replaced; written on restart entries only |
+| `tree` | no | The digest of each of the rulebook's files when it restarted, by path, history.jsonl left out; written on restart entries only |
+| `ids_lock` | no | The digest of ids.lock when it restarted, which the restart keeps as it is; written on restart entries only |
+| `engine` | no | The engine that wrote the restart, by its version; written on restart entries only |
+| `reason` | no | Why the history began again, on one line; written on restart entries only |
 
 ## Rules the fields come with
 
 - The lifecycle fields are the ones a history entry guards: `status`, `owner`, `review_by`, `zero_by` and `replaced_by` of a rule, and `status` and `literal` of a term. A change to one of them is made only with its entry, and the object holds at least one.
 - The lines form a chain. Each line after the first names the canon digest of the line before it in `previous`, so a line that is edited or removed breaks every line after it.
+- `gragas history restart` replaces the whole file with one line of kind `restart`, number 1, from a rulebook `gragas check` ends done on, so a history can go public with none of its old lines. It is the one change that does not append, and it is made in a commit of its own: a branch made before it is refused by check, and made again from the restart.
 - The first line of a file has number 1 and no `previous`. The number of a new line is the highest number in the file plus one.
 - The same file, entry and yes give the same bytes.
 

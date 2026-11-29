@@ -23,6 +23,7 @@ type entry struct {
 	before       model.Status
 	number       int
 	previous     string
+	command      string
 }
 
 // historyOf writes es as history.jsonl, each line numbered by its place and
@@ -56,6 +57,9 @@ func historyOf(t testing.TB, es ...entry) ([]byte, []model.Digest) {
 		}
 		if e.before != "" {
 			o["before"] = canon.Object{"status": canon.String(string(e.before))}
+		}
+		if e.command != "" {
+			o["command"] = canon.String(e.command)
 		}
 		line, err := canon.Encode(o, canon.Canonical)
 		if err != nil {

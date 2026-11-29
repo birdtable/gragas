@@ -23,7 +23,7 @@ Every command gragas has decided on, from the one registry the program is built 
 | guard (edit, staged) | R | listing | nothing | done, refused | guard |
 | import | R | plan | the rules file of the concern it fills, sources.yaml, decisions.yaml, history.jsonl | done, declined | plan |
 | attention | R | listing | nothing | done | attention |
-| history | R | listing | nothing | done | history |
+| history | R | listing | history.jsonl, replaced by one restart entry (restart), decisions.yaml (restart, with a new decision) | done, declined, refused | history |
 | bind | R | plan | the concern's rules file, or a record in bindings/ for a borrowed rule, history.jsonl | done, declined, refused, not ready | plan |
 | rebind | R | plan | the concern's rules file, or a record in bindings/ for a borrowed rule, history.jsonl | done, declined, refused, not ready | plan |
 | unbind | R | plan | the concern's rules file, history.jsonl | done, declined, refused, not ready | plan |
