@@ -299,7 +299,7 @@ func landingProblems(landing, goldens, pushGoldens, flags string) []string {
 	if got, want := taskCmds(landing), []string{"task: gate-build", `cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main"}}'`, landingMembers}; !slices.Equal(got, want) {
 		out = append(out, fmt.Sprintf("landing runs %q, want %q: landing begin, then landing members with the push tier, warm, full, and then the goldens afresh, each to its end whatever the one before it ended (gragas#2600), and nothing else", got, want))
 	}
-	out = append(out, landingMembersEntryProblems(landing)...)
+	out = append(out, landingEntryProblems(landing)...)
 	for name, text := range map[string]string{"landing-goldens": goldens, "journeys-goldens": pushGoldens} {
 		for line := range strings.SplitSeq(text, "\n") {
 			// The description says "(no -update)"; every other line, a var's
@@ -333,27 +333,36 @@ func landingProblems(landing, goldens, pushGoldens, flags string) []string {
 	return out
 }
 
-// landingMembersEntryProblems holds the landing's landing members entry to its cmd and a timeout, and nothing else.
-// docs/self-check.md carries the audit's land-rule findings on this task as known rows, so the audit no longer reads the
-// entry's keys; this does. ignore_error ends task landing at 0 over a red member, and platforms or if can skip the
-// entry so the landing ends at 0 having run nothing (gragas#2600). landing is the landing task's text.
-func landingMembersEntryProblems(landing string) []string {
-	const entry = "      - cmd: '{{.GATE}} landing members "
-	_, rest, ok := strings.Cut(landing, entry)
+// landingEntryProblems holds every entry of the landing task: a command entry to its cmd and a timeout, and nothing else,
+// a task: entry to none of the keys that skip a task. docs/self-check.md carries the audit's land-rule findings on this
+// task as known rows, so the audit no longer reads the entries' keys; this does. ignore_error ends task landing at 0 over
+// a red entry (landing begin's refusal of a tree that does not hold origin/main, or a red member), and platforms, if,
+// status, sources or generates can skip an entry so the landing ends at 0 having run nothing (gragas#2600, gragas#2619).
+// landing is the landing task's text.
+func landingEntryProblems(landing string) []string {
+	_, rest, ok := strings.Cut(landing, "\n    cmds:\n")
 	if !ok {
-		return nil // landingProblems names a landing with no members entry
+		return nil // landingProblems names a landing with no cmds
 	}
-	_, rest, _ = strings.Cut(rest, "\n")
+	skipping := []string{"ignore_error", "platforms", "if", "status", "sources", "generates"}
 	var out []string
+	entry, isTask := "", false
 	for line := range strings.SplitSeq(rest, "\n") {
-		if strings.TrimSpace(line) == "" {
-			continue
-		}
-		if !strings.HasPrefix(line, "        ") {
-			break // the next entry, or the end of the task
-		}
-		if !strings.HasPrefix(line, "        timeout: ") {
-			out = append(out, fmt.Sprintf("the landing members entry holds %q: it may hold its cmd and a timeout alone, as a key like ignore_error, platforms or if can end task landing at 0 over a red or unrun member", strings.TrimSpace(line)))
+		switch {
+		case strings.TrimSpace(line) == "", strings.HasPrefix(line, "      # "):
+		case strings.HasPrefix(line, "      - "):
+			entry = strings.TrimSpace(strings.TrimPrefix(line, "      - "))
+			isTask = strings.HasPrefix(entry, "task:")
+			if !isTask && !strings.HasPrefix(entry, "cmd:") {
+				out = append(out, fmt.Sprintf("the landing entry %q is neither a cmd nor a task call", entry))
+			}
+		case strings.HasPrefix(line, "        "):
+			key, _, _ := strings.Cut(strings.TrimSpace(line), ":")
+			if (isTask && slices.Contains(skipping, key)) || (!isTask && key != "timeout") {
+				out = append(out, fmt.Sprintf("the landing entry %q holds %q: a cmd entry may hold its cmd and a timeout alone and a task entry no key that skips it, as a key like ignore_error, platforms or if can end task landing at 0 over a red or unrun entry", entry, strings.TrimSpace(line)))
+			}
+		default:
+			return out // the next task, or the end of this one
 		}
 	}
 	return out
@@ -388,6 +397,12 @@ func TestLandingRunsThePushTierThenTheGoldensAfreshAndNeverRewritesThem(t *testi
 		{"ignore_error on the members entry", strings.Replace(landing, "        timeout: 110m\n", "        timeout: 110m\n        ignore_error: true\n", 1), goldens, push, flags},
 		{"platforms on the members entry", strings.Replace(landing, "        timeout: 110m\n", "        platforms: [windows]\n        timeout: 110m\n", 1), goldens, push, flags},
 		{"if on the members entry", strings.Replace(landing, "        timeout: 110m\n", "        timeout: 110m\n        if: 'false'\n", 1), goldens, push, flags},
+		{"ignore_error on the landing begin entry", strings.Replace(landing, "        timeout: 1m\n", "        timeout: 1m\n        ignore_error: true\n", 1), goldens, push, flags},
+		{"platforms on the landing begin entry", strings.Replace(landing, "        timeout: 1m\n", "        timeout: 1m\n        platforms: [windows]\n", 1), goldens, push, flags},
+		{"if on the landing begin entry", strings.Replace(landing, "        timeout: 1m\n", "        timeout: 1m\n        if: 'false'\n", 1), goldens, push, flags},
+		{"ignore_error on the gate-build entry", strings.Replace(landing, "        timeout: 5m\n", "        timeout: 5m\n        ignore_error: true\n", 1), goldens, push, flags},
+		{"platforms on the gate-build entry", strings.Replace(landing, "        timeout: 5m\n", "        timeout: 5m\n        platforms: [windows]\n", 1), goldens, push, flags},
+		{"if on the gate-build entry", strings.Replace(landing, "        timeout: 5m\n", "        timeout: 5m\n        if: 'false'\n", 1), goldens, push, flags},
 		{"-update added", landing, strings.Replace(goldens, "./internal/journeys", "./internal/journeys -update", 1), push, flags},
 		{"-update in the environment", landing, strings.Replace(goldens, "{{.TOOLS}}/hatch{{exeExt}} tests", "GOFLAGS=-update {{.TOOLS}}/hatch{{exeExt}} tests", 1), push, flags},
 		{"-update in a var", landing, strings.Replace(goldens, "    cmds:\n", "    vars:\n      ARGS: -update\n    cmds:\n", 1), push, flags},
