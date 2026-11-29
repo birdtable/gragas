@@ -131,17 +131,7 @@ func offered(menu model.FixMenu, r model.FixRequest) error {
 	concerns := map[string]model.FixPick{}
 	renumbers := 0
 	for _, p := range r.Picks {
-		var names []string
-		var hit *model.FixOffer
-		for i, o := range menu.Offers {
-			if o.Rule != p.Rule {
-				continue
-			}
-			names = append(names, string(o.Correction))
-			if o.Correction == p.Correction {
-				hit = &menu.Offers[i]
-			}
-		}
+		names, hit := offersFor(menu, p)
 		switch {
 		case len(names) == 0:
 			return refuseAs(model.Usage, "gragas fix at a terminal lists what is offered", "no fix is offered for %s", p.Rule)
@@ -171,6 +161,21 @@ func offered(menu model.FixMenu, r model.FixRequest) error {
 		return refuseAs(model.Usage, "leave out the decision flags, or pick a renumber", "a decision is given, and only a renumber stands on one")
 	}
 	return nil
+}
+
+// offersFor is the corrections the menu offers for the rule p picks, in the
+// menu's order, and the offer p picks among them, nil when it is not one.
+func offersFor(menu model.FixMenu, p model.FixPick) (names []string, hit *model.FixOffer) {
+	for i, o := range menu.Offers {
+		if o.Rule != p.Rule {
+			continue
+		}
+		names = append(names, string(o.Correction))
+		if o.Correction == p.Correction {
+			hit = &menu.Offers[i]
+		}
+	}
+	return names, hit
 }
 
 // valueOf refuses a pick whose value is not one the offer takes.

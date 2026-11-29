@@ -31,7 +31,10 @@ func fixReq(why *model.NewDecision, picks ...model.FixPick) model.FixRequest {
 	return model.FixRequest{Picks: picks, Why: model.Why{New: why}}
 }
 
-var clashWhy = &model.NewDecision{Title: "Two branches took one id", Text: "Give the later rule a number of its own."}
+// clashWhy is the new decision the renumber of the clash stands on.
+func clashWhy() *model.NewDecision {
+	return &model.NewDecision{Title: "Two branches took one id", Text: "Give the later rule a number of its own."}
+}
 
 // TestFixMenuOffersFromStructureAndListsTheRestWithTheirHandCommand: the clash
 // is offered its renumber alone, go.errors.2 its cite and its owner, and what
@@ -78,7 +81,7 @@ func TestFixMenuOffersFromStructureAndListsTheRestWithTheirHandCommand(t *testin
 func TestFixFoldsTheCorrectionsIntoOnePlanWithAHistoryLineForEach(t *testing.T) {
 	t.Parallel()
 	w, root := fixWorld(t)
-	req := fixReq(clashWhy,
+	req := fixReq(clashWhy(),
 		model.FixPick{Rule: "go.errors.1", Correction: model.CorrectRenumber},
 		model.FixPick{Rule: "go.errors.2", Correction: model.CorrectCite, Value: "effective-go"})
 	c, ref, err := coreapi.Fix(context.Background(), w.Ports(), changeAsk(root, "gragas fix"), req)
@@ -124,7 +127,7 @@ func TestFixRefusesBeforeAnyPlan(t *testing.T) {
 			"other is not a source the book holds"},
 		{"a value it needs", fixReq(nil, model.FixPick{Rule: "go.errors.2", Correction: model.CorrectOwner}),
 			"go.errors.2:owner needs a value: <name>"},
-		{"a decision with nothing to stand on it", fixReq(clashWhy, cite("go.errors.2", "effective-go")),
+		{"a decision with nothing to stand on it", fixReq(clashWhy(), cite("go.errors.2", "effective-go")),
 			"a decision is given, and only a renumber stands on one"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

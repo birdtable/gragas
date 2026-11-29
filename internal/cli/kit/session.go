@@ -61,6 +61,8 @@ type Operations interface {
 	// the error is a folder with no one rulebook, or one not ready to read.
 	CheckRulebook(ctx context.Context) (model.RulebookCheck, *model.Refusal, error)
 	Plans
+	// Fixes is the menu of corrections over the findings.
+	Fixes
 	// Projects are the operations of check below a pin.
 	Projects
 	// Presets is the write of the tools' presets.
@@ -187,12 +189,6 @@ type Plans interface {
 	// off one, ends the run on usage naming its flag; an import with no guide
 	// and no entries ends "done, nothing to import".
 	Import(ctx context.Context, cmd Cmd, in model.ImportInput) int
-	// Fix plans the corrections picked over the rulebook's findings, as one
-	// plan with one history entry for each. picks are the --pick values; with
-	// none, a person at a terminal picks from the menu, and off one the help is
-	// printed and the run ends on usage. The decision flags of cmd are asked
-	// for when a renumber is picked.
-	Fix(ctx context.Context, cmd Cmd, picks []string) int
 	// DecisionNew plans the record of a decision. A field the request leaves
 	// empty is asked at a terminal and, off one, ends the run on usage naming
 	// its flag.
@@ -208,6 +204,16 @@ type Plans interface {
 	Rebind(ctx context.Context, cmd Cmd, req model.RebindRule) int
 	// Unbind plans the removal of a binding of a rule.
 	Unbind(ctx context.Context, cmd Cmd, req model.UnbindRule) int
+}
+
+// Fixes is the menu of corrections over a rulebook's findings, one operation.
+type Fixes interface {
+	// Fix plans the corrections picked over the rulebook's findings, as one
+	// plan with one history entry for each. picks are the --pick values; with
+	// none, a person at a terminal picks from the menu, and off one the help is
+	// printed and the run ends on usage. The decision flags of cmd are asked
+	// for when a renumber is picked.
+	Fix(ctx context.Context, cmd Cmd, picks []string) int
 }
 
 // Presets is the write of the tools' presets, one operation.

@@ -45,22 +45,9 @@ func (k kitSession) Fix(ctx context.Context, cmd kit.Cmd, picks []string) int {
 		s.dieSaying("gragas fix --pick <rule>:<correction>", "%s", "no fix is picked, and nobody to ask which\nsee `gragas help fix`")
 		return exit.Usage
 	}
-	root, ok := s.folder()
+	menu, code, ok := s.fixMenuRead(ctx)
 	if !ok {
-		return exit.Failed
-	}
-	menu, err := coreapi.FixMenu(ctx, s.p.World, root, s.p.Config.NamesFile)
-	switch {
-	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):
-		return s.end(ending{word: model.NotReady, what: "this folder holds no one rulebook, so there is nothing to fix. Run it in a rulebook's repository", next: "gragas help fix"})
-	case errors.Is(err, coreapi.ErrNotReady):
-		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: "gragas validate"})
-	case err != nil:
-		return s.end(ending{word: model.Failed, what: "the findings could not be read: " + err.Error()})
-	}
-	for _, u := range menu.Unoffered {
-		s.say("no fix offered  " + u.What)
-		s.say("                by hand: " + u.Fix)
+		return code
 	}
 	if len(picks) == 0 {
 		if len(menu.Offers) == 0 {
@@ -70,7 +57,6 @@ func (k kitSession) Fix(ctx context.Context, cmd kit.Cmd, picks []string) int {
 			}
 			return s.end(ending{word: model.Done, what: what})
 		}
-		var code int
 		if picks, code, ok = s.fixMenu(ctx, c, menu); !ok {
 			return code
 		}
@@ -79,35 +65,61 @@ func (k kitSession) Fix(ctx context.Context, cmd kit.Cmd, picks []string) int {
 	if err != nil {
 		return s.end(ending{word: model.Usage, what: err.Error(), next: helpLine(c)})
 	}
+	d, err := fixDecision(c)
+	if err != nil {
+		return s.die("the decision flags could not be read: %v", err)
+	}
+	// Only a renumber stands on a decision, so only then is one asked for;
+	// flags given without one are refused by the plan.
 	if slices.ContainsFunc(req.Picks, func(p model.FixPick) bool { return p.Correction == model.CorrectRenumber }) {
-		var d decision
-		for _, f := range []struct {
-			name string
-			to   *string
-		}{{"decision", &d.cite}, {"decision-slug", &d.slug}, {"decision-title", &d.title}, {"decision-text", &d.text}} {
-			*f.to, _ = c.Flags().GetString(f.name)
-		}
 		if code, ok := s.asked(ctx, c, d.questions()); !ok {
 			return code
 		}
-		req.Why = d.why()
-	} else {
-		req.Why = fixWhy(c)
 	}
+	req.Why = d.why()
 	return s.ruleChange(ctx, c, nil, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
 		return coreapi.Fix(ctx, w, ask, req)
 	})
 }
 
-// fixWhy is the decision the flags give when no renumber is picked: none, or
-// one the plan refuses as standing on nothing.
-func fixWhy(c *cobra.Command) model.Why {
+// fixMenuRead reads what fix offers over the working folder's rulebook and
+// lists each finding it offers nothing for, with the command that mends it by
+// hand. A folder with no one rulebook, or one not ready, ends the run.
+func (s *session) fixMenuRead(ctx context.Context) (menu model.FixMenu, code int, ok bool) {
+	root, ok := s.folder()
+	if !ok {
+		return menu, exit.Failed, false
+	}
+	menu, err := coreapi.FixMenu(ctx, s.p.World, root, s.p.Config.NamesFile)
+	switch {
+	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):
+		return menu, s.end(ending{word: model.NotReady, what: "this folder holds no one rulebook, so there is nothing to fix. Run it in a rulebook's repository", next: "gragas help fix"}), false
+	case errors.Is(err, coreapi.ErrNotReady):
+		return menu, s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: "gragas validate"}), false
+	case err != nil:
+		return menu, s.end(ending{word: model.Failed, what: "the findings could not be read: " + err.Error()}), false
+	}
+	for _, u := range menu.Unoffered {
+		s.say("no fix offered  " + u.What)
+		s.say("                by hand: " + u.Fix)
+	}
+	return menu, 0, true
+}
+
+// fixDecision is the decision the flags of c give.
+func fixDecision(c *cobra.Command) (decision, error) {
 	var d decision
-	d.cite, _ = c.Flags().GetString("decision")
-	d.slug, _ = c.Flags().GetString("decision-slug")
-	d.title, _ = c.Flags().GetString("decision-title")
-	d.text, _ = c.Flags().GetString("decision-text")
-	return d.why()
+	for _, f := range []struct {
+		name string
+		to   *string
+	}{{"decision", &d.cite}, {"decision-slug", &d.slug}, {"decision-title", &d.title}, {"decision-text", &d.text}} {
+		v, err := c.Flags().GetString(f.name)
+		if err != nil {
+			return d, err
+		}
+		*f.to = v
+	}
+	return d, nil
 }
 
 // fixMenu is the picking at a terminal: one correction at a time, each taken
@@ -140,24 +152,12 @@ func (s *session) fixMenu(ctx context.Context, c *cobra.Command, menu model.FixM
 			return nil, s.die("the menu answered %q, which is no row of it", v), false
 		}
 		o := left[i]
-		value := ""
-		switch {
-		case len(o.Values) > 0:
-			var rows []model.Choice
-			for _, v := range o.Values {
-				rows = append(rows, model.Choice{Label: v, Value: v})
-			}
-			if value, picked = s.p.World.Terminal.Pick(fmt.Sprintf("Which source does %s cite? (%s %s answers it in a script)", o.Rule, fixFlag, o.Pick(o.Takes)), rows, fixFlag); !picked {
+		value, end, picked := s.fixValue(ctx, o)
+		if !picked {
+			if end < 0 {
 				return declined()
 			}
-		case o.Takes != "":
-			answer, err := s.p.World.Terminal.Ask(ctx, fmt.Sprintf("Who owns %s? (%s %s answers it in a script)", o.Rule, fixFlag, o.Pick(o.Takes)))
-			if err != nil && !errors.Is(err, io.EOF) {
-				return nil, s.end(ending{word: model.Failed, what: "the answer could not be read: " + err.Error()}), false
-			}
-			if value = strings.TrimSpace(answer); value == "" {
-				return declined()
-			}
+			return nil, end, false
 		}
 		pick := o.Pick(value)
 		if err := c.Flags().Set(strings.TrimPrefix(fixFlag, "--"), pick); err != nil {
@@ -167,6 +167,31 @@ func (s *session) fixMenu(ctx context.Context, c *cobra.Command, menu model.FixM
 		left = slices.Delete(left, i, i+1)
 	}
 	return picks, 0, true
+}
+
+// fixValue asks for the value the offer o takes, naming the pick that gives it
+// in a script: a source from those the book holds, or an owner's name. An
+// offer that takes none answers "". Backing out is not ok with a code below
+// zero, for the caller to end declined; an answer that cannot be read ends the
+// run, its code answered.
+func (s *session) fixValue(ctx context.Context, o model.FixOffer) (value string, code int, ok bool) {
+	switch {
+	case len(o.Values) > 0:
+		var rows []model.Choice
+		for _, v := range o.Values {
+			rows = append(rows, model.Choice{Label: v, Value: v})
+		}
+		value, picked := s.p.World.Terminal.Pick(fmt.Sprintf("Which source does %s cite? (%s %s answers it in a script)", o.Rule, fixFlag, o.Pick(o.Takes)), rows, fixFlag)
+		return value, -1, picked
+	case o.Takes != "":
+		answer, err := s.p.World.Terminal.Ask(ctx, fmt.Sprintf("Who owns %s? (%s %s answers it in a script)", o.Rule, fixFlag, o.Pick(o.Takes)))
+		if err != nil && !errors.Is(err, io.EOF) {
+			return "", s.end(ending{word: model.Failed, what: "the answer could not be read: " + err.Error()}), false
+		}
+		value = strings.TrimSpace(answer)
+		return value, -1, value != ""
+	}
+	return "", 0, true
 }
 
 // fixPicks reads each --pick, <rule>:<correction>[=<value>], into the request.
