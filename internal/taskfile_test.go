@@ -399,7 +399,7 @@ func landingMemberTaskProblems(taskfile string) []string {
 		return []string{"the Taskfile has no landing members call"}
 	}
 	var out []string
-	for _, member := range strings.Fields(line[1]) {
+	for member := range strings.FieldsSeq(line[1]) {
 		name, _, _ := strings.Cut(member, ":")
 		i := strings.Index(taskfile, "\n  "+name+":\n")
 		if i < 0 {
