@@ -717,6 +717,42 @@
       "json_kind": "explain"
     },
     {
+      "path": "gragas fetch",
+      "state": "built",
+      "positionals": "",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        }
+      ],
+      "json_kind": "fetch"
+    },
+    {
       "path": "gragas gen",
       "state": "legacy",
       "positionals": "",

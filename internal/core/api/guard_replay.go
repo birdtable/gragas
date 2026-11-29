@@ -274,6 +274,7 @@ func (noRemote) Fetched(context.Context, string, string) (model.Root, error) {
 	return "", reached("Remote")
 }
 func (noRemote) Sum(context.Context, model.Root) (string, error) { return "", reached("Remote") }
+func (noRemote) Discard(context.Context, model.Root) error       { return reached("Remote") }
 func (noRemote) Commit(context.Context, model.Root, []string, string) (string, error) {
 	return "", reached("Remote")
 }

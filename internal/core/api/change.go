@@ -120,6 +120,11 @@ func (c *Change) WaitFor(d time.Duration) { c.lockWait = d }
 // then one Take more, so a lock still held answers what Take answers and the
 // busy that follows says the same words as a run that never waited. A wait
 // of zero is Take.
+//
+// A part whose own time ran out is a part that found the lock held, whatever
+// the lock answers: a Wait that begins after its deadline, as a loaded machine
+// may have it, answers the context's error alone, and
+// that is no failure of this run. Only the caller's ctx ending ends the take.
 func waitForRoot(wait time.Duration, waiting func()) func(context.Context, port.Lock, model.Root) (model.Hold, error) {
 	return func(ctx context.Context, l port.Lock, root model.Root) (model.Hold, error) {
 		hold, err := l.Take(ctx, root, model.RootLock)
@@ -133,8 +138,9 @@ func waitForRoot(wait time.Duration, waiting func()) func(context.Context, port.
 			}
 			wctx, cancel := context.WithTimeout(ctx, limit)
 			hold, err = l.Wait(wctx, root, model.RootLock)
+			held := errors.Is(err, port.ErrHeld) || wctx.Err() != nil
 			cancel()
-			if err == nil || ctx.Err() != nil || !errors.Is(err, port.ErrHeld) {
+			if err == nil || ctx.Err() != nil || !held {
 				return hold, err
 			}
 		}
