@@ -17,5 +17,6 @@ Not available yet
   trial findings against a release: no release tag was read, so no trial is
   judged: fetch the tags with git fetch --tags, then run check again
 
-  done       0 findings, 0 gate findings against base, 1 commit, 0 release tags
+  done       0 findings, 0 proof findings, 0 gate findings against base, 1
+  commit, 0 release tags
 --- stderr

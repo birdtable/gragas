@@ -24,11 +24,16 @@ import (
 //     checker_proof. An empty reached level is below any requirement, never
 //     taken as isolated (fail closed).
 //
-// A binding with no cell and no tested set is not a finding here: nothing was
-// run and nothing was asked of it, and its standing says unproven. A rung-6
+// A book with no tested set and no cell has no proof findings, no pair
+// included: nothing was run and nothing was asked of it, and its standing
+// says unproven. In a book with either, a binding with
+// a pair, no cell and no tested set is not a finding either. A rung-6
 // binding runs no tool and has nothing to prove. Each finding's entity is the
 // rule (rule:<id>); its file and line are the caller's to fill.
 func Classify(book model.Book, cells []model.Cell) []model.GateFinding {
+	if len(cells) == 0 && book.Identity.Tested == nil {
+		return nil
+	}
 	byText := index(cells)
 	var out []model.GateFinding
 	for _, r := range book.Rules {

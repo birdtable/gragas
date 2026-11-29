@@ -166,7 +166,7 @@ func TestACleanRulebookEndsDone(t *testing.T) {
 	s := newInBook()
 	s.res = model.RulebookCheck{BaseRef: "origin/main", Validation: model.Validation{Rules: 3}}
 	runCheck(t, s)
-	if e := *s.ended; e.Word != model.Done || !strings.HasPrefix(e.What, "0 findings, 0 gate findings") {
+	if e := *s.ended; e.Word != model.Done || !strings.HasPrefix(e.What, "0 findings, 0 proof findings, 0 gate findings") {
 		t.Errorf("ended %+v; want done", e)
 	}
 }
