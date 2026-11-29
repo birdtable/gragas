@@ -131,7 +131,7 @@ func TestSweepHomesRemovesTheHomesNoRunHolds(t *testing.T) {
 	}
 	// Another test's sweep may take the left Home first, so only the Home's
 	// own state is claimed, not the count.
-	if _, err := SweepHomes(nil, time.Hour); err != nil {
+	if err := SweepHomes(nil, time.Hour); err != nil {
 		t.Fatalf("SweepHomes = %v", err)
 	}
 	if _, err := os.Stat(left); !errors.Is(err, fs.ErrNotExist) {
@@ -189,7 +189,7 @@ func TestAFreshFolderIsNeverSwept(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := SweepHomes(nil, time.Hour); err != nil {
+	if err := SweepHomes(nil, time.Hour); err != nil {
 		t.Fatalf("SweepHomes = %v", err)
 	}
 	if _, err := os.Stat(home); !errors.Is(err, fs.ErrNotExist) {
@@ -239,7 +239,7 @@ func TestAWorkTreeInATreeFolderLeavesTheTempFolderTrusted(t *testing.T) {
 			t.Errorf("RunHome = %s, kept apart from %s, and is not", home, tree)
 		}
 	}
-	if _, err := SweepHomes(apart, time.Hour); err != nil {
+	if err := SweepHomes(apart, time.Hour); err != nil {
 		t.Errorf("SweepHomes(a tree in a TreeFolder) = %v: want a sweep", err)
 	}
 	fresh, removeFresh, err := FreshFolder(apart, "gragas-test-")
@@ -384,8 +384,8 @@ func TestARunHomeRemovalLeavesWhatALinkInItPointsAt(t *testing.T) {
 
 // TestTwoSweepsAtOnceOverTheSameOldHomesBothEndWithoutAnError: two gragas runs
 // on one machine sweep at once, and each lists the same old Homes, so the
-// slower meets a Home the other has taken. A Home that is gone is swept by the
-// other: no error, and not counted twice. Risk: a step fails, and the push
+// slower meets a Home the other has taken. Each sweep ends without an error,
+// and no old Home is there after them. Risk: a step fails, and the push
 // with it, for a sweep that did its work.
 func TestTwoSweepsAtOnceOverTheSameOldHomesBothEndWithoutAnError(t *testing.T) {
 	t.Parallel()
@@ -416,7 +416,7 @@ func TestTwoSweepsAtOnceOverTheSameOldHomesBothEndWithoutAnError(t *testing.T) {
 	for range sweepers {
 		go func() {
 			<-start
-			_, err := SweepHomes(nil, time.Hour)
+			err := SweepHomes(nil, time.Hour)
 			errs <- err
 		}()
 	}
