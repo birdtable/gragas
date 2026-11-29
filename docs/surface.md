@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:ed5434d516be6a9c20dfcd3aa87a93715964ef8fa3965b1a0a715a6e39874cad`
+Listing digest: `sha256:5fec22738ac5ce76cc3c45fecbc7581a4d111f12e0db99ac5fb300a8d8d46008`
 
-Listing sum: `b6cebb97f0e58353719efa2ff7cb1591c3ca7c6258c173e222c4509bbd7bcb94`
+Listing sum: `11551ff6cf3c04e0a58b52e5f56f868cb55e0068d17d5203692434fac2d9f608`
 
 ## internal/port
 
@@ -161,7 +161,7 @@ Listing sum: `b6cebb97f0e58353719efa2ff7cb1591c3ca7c6258c173e222c4509bbd7bcb94`
 
 ## internal/model
 
-568 exported names.
+569 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -322,7 +322,8 @@ Listing sum: `b6cebb97f0e58353719efa2ff7cb1591c3ca7c6258c173e222c4509bbd7bcb94`
 - `Exclusion` (type) **experimental**: `` struct{Overlay string `json:"overlay"`; Rule RuleID `json:"rule"`; Number int `json:"number"`; Decision string `json:"decision"`; Who string `json:"who"`; When string `json:"when"`; Lifted *Lifted `json:"lifted,omitempty"`} `` - Exclusion is an overlay dropping a parent's rule, with a decision.
 - `Exemption` (type) **experimental**: `` struct{Paths []string `json:"paths,omitempty"`; Kinds []string `json:"kinds,omitempty"`; Reason string `json:"reason"`} `` - Exemption is a scope exception by path or kind.
 - `Explained` (type) **experimental**: `` struct{Asked string `json:"asked"`; Alias RuleID `json:"alias,omitempty"`; Tool string `json:"tool,omitempty"`; Entry string `json:"entry,omitempty"`; Rules []ExplainedRule `json:"rules"`; Unmapped bool `json:"unmapped"`} `` - Explained is the answer to one explain: the rules that hold what was asked.
-- `ExplainedBinding` (type) **experimental**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Severity Severity `json:"severity"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Proof Truth `json:"proof"`; Preset string `json:"preset,omitempty"`} `` - ExplainedBinding is one binding of an explained rule.
+- `ExplainedBinding` (type) **experimental**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Severity Severity `json:"severity"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Proof Truth `json:"proof"`; Cells []ExplainedCell `json:"cells,omitempty"`; Untested []string `json:"untested,omitempty"`; OutsideTested bool `json:"outside_tested,omitempty"`; Preset string `json:"preset,omitempty"`} `` - ExplainedBinding is one binding of an explained rule.
+- `ExplainedCell` (type) **experimental**: `` struct{ToolVersion string `json:"tool_version"`; Result Truth `json:"result"`; Rung int `json:"rung"`; Level RunLevel `json:"level"`; Reason Reason `json:"reason,omitempty"`} `` - ExplainedCell is one cell of the proof grid as explain tells it: the result of a binding under one tool version.
 - `ExplainedRule` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Status Status `json:"status"`; Standing Standing `json:"standing"`; Marks []Mark `json:"marks"`; Bindings []ExplainedBinding `json:"bindings"`; Page string `json:"page,omitempty"`; Explorer string `json:"explorer,omitempty"`; Demoted string `json:"demoted,omitempty"`} `` - ExplainedRule is one rule as explain tells it.
 - `Extends` (type) **experimental**: `` struct{Rulebook string `json:"rulebook"`; Version string `json:"version"`; Source string `json:"source,omitempty"`; ContentHash Digest `json:"content_hash,omitempty"`} `` - Extends is a parent rulebook at a pin.
 - `Failed` (const) **experimental**: `Word = "failed"` - The eight closing words.
@@ -1608,3 +1609,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `5cf1c16264c6ac78e8362a629c82702ac28b742a454bc8f3fbbbc526d9316cfa` model.HistoryEntry gains Restarts, Tree and IDsLock (json restarts, tree, ids_lock, omitempty), the digests a restart entry records of the history it replaced, the book's files and ids.lock, and Engine and Reason (json engine, reason, omitempty); the history line's after is absent on a restart alone. Experimental, before release 1 ships.
 - step `5bc13290c082293bacb86debab27f0ee1addda281c3de30b1e3ae03c275c3bc1` model.RestartHistory, the request of gragas history restart: the reason the restart entry records, the decision it cites or makes, and the files it writes. Experimental, before release 1 ships.
 - step `a8dd33d84b083e805ed960cbf75cd0dca4b5dd6ad211b6ff3a83852a48e036c3` model.GateRestarted, the gate's finding on a branch made before the base ref's history began again at a restart, listed after the book's findings and before history rewritten. Experimental, before release 1 ships.
+- step `3d14f01569e18c92d8f4255c6094e3113959a94d40c8832341837d50be621da1` model.ExplainedBinding gains Cells (json cells, omitempty), the proof grid's cells of a binding, and Untested (json untested, omitempty), the tested versions it has no cell for, which read as not run; model gains ExplainedCell, one cell as explain tells it. explain reads the rulebook's proof grid and shows what made each binding's proof. Display only. Experimental, before release 1 ships.
+- step `1d7174497474f4fa5af833599d0f8de9b839dab937f35afe04dc670e46fc0cd3` model.ExplainedBinding gains OutsideTested (json outside_tested, omitempty): a tested set that names no version of the binding's tool, which reads the binding not run whatever its cells (fail closed, the ruling on the proof grid's partial proof). Display only. Experimental, before release 1 ships.
