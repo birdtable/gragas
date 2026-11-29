@@ -329,3 +329,5 @@ changes:
     reason: "model.Entry gains Object, git's object name of a listed file, and History gains WorkObjects, the name of each work-tree file's bytes hashed with no filter, so the count check takes a file as unchanged only when its base and its bytes now are one object. Experimental, after release 1."
   - step: "9144f9bbb38d28a49435083658ed405d7a15de44501e69f380b9c4e23906228a"
     reason: "model.Column loses Sentence: term.Strip escapes each ESC and every character the screen does not show as written, one rule for every field, so a column no longer needs a flag to send a cell of several outside values down a second path. Experimental, before release 1 ships."
+  - step: "0441578ff017c076681eb9eda30326dce64a005a69c8deb758b354fca279f893"
+    reason: "model.Pin gains Version and ContentHash, pin format 2's release a project follows and the hash its tree must have, both or neither, and Source with a Version is where the release is fetched from; model gains VersionWhole, a semver version written whole with no build, so one release has one spelling, experimental"

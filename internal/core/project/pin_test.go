@@ -74,11 +74,13 @@ func TestPinRefusesAnUnknownKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	for doc, want := range map[string]string{
-		cleanPin + "kinds: [service]\n": pinFile + ":5: kinds is not a key of the pin: pin format 1 holds rulebook, source, parts and format",
-		"version: 1.2.0\n" + cleanPin:   pinFile + ":1: version is not a key of the pin: pin format 1 holds rulebook, source, parts and format",
-		// The clean fixture project's pin, as the spec writes one: release 1's
-		// reader refuses its version, kinds and key by name, the first first.
-		string(fixture): pinFile + ":2: version is not a key of the pin: pin format 1 holds rulebook, source, parts and format",
+		cleanPin + "kinds: [service]\n": pinFile + ":5: kinds is not a key of the pin: pin format 1 holds rulebook, source, parts and format, and pin format 2 adds version and content_hash",
+		"version: 1.2.0\n" + cleanPin:   pinFile + ":1: version is not a key of the pin: pin format 1 holds rulebook, source, parts and format, and pin format 2 adds version and content_hash",
+		cleanPin + "content_hash: x\n":  pinFile + ":5: content_hash is not a key of the pin: pin format 1 holds rulebook, source, parts and format, and pin format 2 adds version and content_hash",
+		// The clean fixture project's pin, as the spec writes one, with no
+		// format key, so judged by the newest: its version is read, and its
+		// kinds and key are refused by name, the first first.
+		string(fixture): pinFile + ":4: kinds is not a key of the pin: pin format 2 holds rulebook, source, parts and format, and version and content_hash",
 	} {
 		refused(t, doc, want)
 	}
@@ -88,12 +90,12 @@ func TestPinRefusesAKeyOfTheWrongType(t *testing.T) {
 	t.Parallel()
 	for doc, want := range map[string]string{
 		with("rulebook", "[a]"):    pinFile + ":1: rulebook must be the rulebook's name, a string, and it is ['a']",
-		with("source", "3"):        pinFile + ":2: source must be a folder of the repository, a string, and it is 3",
+		with("source", "3"):        pinFile + ":2: source must be a folder of the repository or where a release is fetched from, a string, and it is 3",
 		with("parts", "base"):      pinFile + ":3: parts must be a list of part names, and it is 'base'",
 		with("parts", "[base, 1]"): pinFile + ":3: part 2 must be a part's name, a string, and it is 1",
-		with("format", "one"):      pinFile + ":4: format must be a whole number, 1, and it is 'one'",
-		with("format", "1.5"):      pinFile + ":4: format must be a whole number, 1, and it is 1.5",
-		with("format", "\"1\""):    pinFile + ":4: format must be a whole number, 1, and it is '1'",
+		with("format", "one"):      pinFile + ":4: format must be a whole number, 2, and it is 'one'",
+		with("format", "1.5"):      pinFile + ":4: format must be a whole number, 2, and it is 1.5",
+		with("format", "\"1\""):    pinFile + ":4: format must be a whole number, 2, and it is '1'",
 	} {
 		refused(t, doc, want)
 	}
@@ -110,9 +112,9 @@ func TestPinRefusesASourceThatIsNoFolderOfTheRepository(t *testing.T) {
 	t.Parallel()
 	for doc, want := range map[string]string{
 		with("source", "\"\""):                                 pinFile + ":2: source \"\" is empty: write the folder of the repository that holds the rulebook, or . for this one",
-		with("source", "/books/rulebook"):                      pinFile + ":2: source \"/books/rulebook\" is absolute: write the folder relative to the project, inside the repository",
-		with("source", "https://example.com/fixture-base.git"): pinFile + ":2: source \"https://example.com/fixture-base.git\" is a git host or a mirror, not a path: release 1 reads a folder of the repository",
-		with("source", "\"git@example.com:fixture-base.git\""): pinFile + ":2: source \"git@example.com:fixture-base.git\" is a git host or a mirror, not a path: release 1 reads a folder of the repository",
+		with("source", "/books/rulebook"):                      pinFile + ":2: source \"/books/rulebook\" is absolute: write the folder relative to the project, inside the repository, or pin a release with version and content_hash",
+		with("source", "https://example.com/fixture-base.git"): pinFile + ":2: source \"https://example.com/fixture-base.git\" is a git host or a mirror: pin a release of it with version and content_hash, or write a folder of the repository",
+		with("source", "\"git@example.com:fixture-base.git\""): pinFile + ":2: source \"git@example.com:fixture-base.git\" is a git host or a mirror: pin a release of it with version and content_hash, or write a folder of the repository",
 		with("source", "books//main"):                          pinFile + ":2: source \"books//main\" is not a clean path: write it slash-separated, with no empty or . step and no slash at the end",
 		with("source", "./rulebook"):                           pinFile + ":2: source \"./rulebook\" is not a clean path: write it slash-separated, with no empty or . step and no slash at the end",
 		with("source", "rulebook/"):                            pinFile + ":2: source \"rulebook/\" is not a clean path: write it slash-separated, with no empty or . step and no slash at the end",
@@ -156,18 +158,18 @@ func TestPinRefusesAnEmptyRulebookName(t *testing.T) {
 
 func TestPinFormatNewerIsNotReadyNamingBoth(t *testing.T) {
 	t.Parallel()
-	pin, err := project.ParsePin(pinFile, []byte(with("format", "2")+"kinds: [service]\n"))
+	pin, err := project.ParsePin(pinFile, []byte(with("format", "3")+"kinds: [service]\n"))
 	var nr *project.PinNotReady
-	want := pinFile + ":4: the pin is format 2, and this gragas reads pin format 1: install a gragas that reads pin format 2"
+	want := pinFile + ":4: the pin is format 3, and this gragas reads pin format 2: install a gragas that reads pin format 3"
 	if !errors.As(err, &nr) || err.Error() != want || !reflect.DeepEqual(pin, model.Pin{}) {
-		t.Errorf("ParsePin of a format 2 pin = %+v, %v; want not ready: %s", pin, err, want)
+		t.Errorf("ParsePin of a format 3 pin = %+v, %v; want not ready: %s", pin, err, want)
 	}
 }
 
 func TestPinFormatOlderIsRefusedByAStatedLine(t *testing.T) {
 	t.Parallel()
 	for _, n := range []string{"0", "-1"} {
-		refused(t, with("format", n), pinFile+":4: format "+n+" is not a pin format: write format: 1")
+		refused(t, with("format", n), pinFile+":4: format "+n+" is not a pin format: write format: 2")
 	}
 }
 
@@ -193,7 +195,7 @@ func FuzzPin(f *testing.F) {
 		}
 		f.Add(data)
 	}
-	for _, doc := range []string{cleanPin, with("source", ".."), with("format", "2"), with("parts", "[]"), "", "- a\n", "format: 1\n"} {
+	for _, doc := range []string{cleanPin, with("source", ".."), with("format", "3"), releasePin, with("parts", "[]"), "", "- a\n", "format: 1\n"} {
 		f.Add([]byte(doc))
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
@@ -206,8 +208,131 @@ func FuzzPin(f *testing.F) {
 			}
 			return
 		}
-		if pin.Rulebook == "" || len(pin.Parts) == 0 || pin.Format != project.PinFormat || !fs.ValidPath(pin.Source) || strings.Contains(pin.Source, ":") {
-			t.Fatalf("ParsePin of %q = %+v with no error; want every key set and a clean source", data, pin)
+		if pin.Rulebook == "" || len(pin.Parts) == 0 || pin.Format < 1 || pin.Format > project.PinFormat {
+			t.Fatalf("ParsePin of %q = %+v with no error; want every key set", data, pin)
+		}
+		folder := fs.ValidPath(pin.Source) && !strings.Contains(pin.Source, ":")
+		switch {
+		case pin.Version == "" && (pin.ContentHash != "" || !folder):
+			t.Fatalf("ParsePin of %q = %+v with no error; with no version, want no hash and a clean folder", data, pin)
+		case pin.Version != "" && (pin.Format < 2 || !strings.HasPrefix(pin.ContentHash, "t2:") || folder || pin.Source == ""):
+			t.Fatalf("ParsePin of %q = %+v with no error; with a version, want format 2, a hash and a source that is no folder", data, pin)
 		}
 	})
+}
+
+// hash is a content hash of the right form.
+const hash = "t2:" + "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+// releasePin is a format 2 pin of a release, a key a line: rulebook at 1,
+// source at 2, parts at 3, format at 4, version at 5, content_hash at 6.
+const releasePin = "rulebook: rulebook\nsource: https://example.com/rulebook.git\nparts: [base]\nformat: 2\nversion: 1.0.0\ncontent_hash: " + hash + "\n"
+
+// release is releasePin with key's line written as value, or taken out when
+// value is "".
+func release(key, value string) string {
+	lines := strings.SplitAfter(releasePin, "\n")
+	for i, l := range lines {
+		if strings.HasPrefix(l, key+":") {
+			lines[i] = ""
+			if value != "" {
+				lines[i] = key + ": " + value + "\n"
+			}
+		}
+	}
+	return strings.Join(lines, "")
+}
+
+func TestPinReadsARelease(t *testing.T) {
+	t.Parallel()
+	for _, source := range []string{"https://example.com/rulebook.git", "ssh://git@example.com/rulebook.git", "/mirrors/rulebook.git"} {
+		doc := release("source", "'"+source+"'")
+		pin, err := project.ParsePin(pinFile, []byte(doc))
+		want := model.Pin{Rulebook: "rulebook", Source: source, Parts: []string{"base"}, Format: 2, Version: "1.0.0", ContentHash: hash}
+		if err != nil || !reflect.DeepEqual(pin, want) {
+			t.Errorf("ParsePin of %q = %+v, %v; want %+v", doc, pin, err, want)
+		}
+	}
+}
+
+func TestPinReadsAFormat1PinAsItIs(t *testing.T) {
+	t.Parallel()
+	pin, err := project.ParsePin(pinFile, []byte(cleanPin))
+	want := model.Pin{Rulebook: "fixture-base", Source: "rulebook", Parts: []string{"base", "go", "web"}, Format: 1}
+	if err != nil || !reflect.DeepEqual(pin, want) {
+		t.Errorf("ParsePin of a format 1 pin = %+v, %v; want %+v", pin, err, want)
+	}
+}
+
+func TestPinRefusesAReleaseByName(t *testing.T) {
+	t.Parallel()
+	for doc, want := range map[string]string{
+		release("content_hash", ""):                      pinFile + ":5: has version and no content_hash: a pinned release names the hash of its tree, t2: and 64 hex digits",
+		release("version", ""):                           pinFile + ":5: has content_hash and no version: write the version of the release the hash is of",
+		release("version", "v1.0.0"):                     pinFile + ":5: version \"v1.0.0\" starts with v: write the version alone, as 1.0.0; its tag is v and the version",
+		release("version", "'1.0'"):                      pinFile + ":5: version \"1.0\" is not a semantic version: write it as major.minor.patch, as 1.0.0",
+		release("version", "1.0.0+b1"):                   pinFile + ":5: version \"1.0.0+b1\" is not a semantic version: write it as major.minor.patch, as 1.0.0",
+		release("version", "[1]"):                        pinFile + ":5: version must be a semantic version, a string, and it is [1]",
+		release("content_hash", "t2:ABC"):                pinFile + ":6: content_hash \"t2:ABC\" is not t2: and 64 lowercase hex digits",
+		release("content_hash", "'sha256:"+hash[3:]+"'"): pinFile + ":6: content_hash \"sha256:" + hash[3:] + "\" is not t2: and 64 lowercase hex digits",
+		release("content_hash", hash+"0"):                pinFile + ":6: content_hash \"" + hash + "0\" is not t2: and 64 lowercase hex digits",
+		release("content_hash", hash[:len(hash)-1]):      pinFile + ":6: content_hash \"" + hash[:len(hash)-1] + "\" is not t2: and 64 lowercase hex digits",
+		release("content_hash", "[a]"):                   pinFile + ":6: content_hash must be t2: and 64 hex digits, a string, and it is ['a']",
+		release("source", "rulebook"):                    pinFile + ":2: source \"rulebook\" is a folder of the repository, which has no release to fetch: write the rulebook's git host, mirror or path, or take version and content_hash out",
+		release("source", "."):                           pinFile + ":2: source \".\" is a folder of the repository, which has no release to fetch: write the rulebook's git host, mirror or path, or take version and content_hash out",
+		release("source", "\"\""):                        pinFile + ":2: source is empty: write where the release is fetched from, a git host, a mirror or a path",
+		release("format", "1"):                           pinFile + ":5: version is not a key of the pin: pin format 1 holds rulebook, source, parts and format, and pin format 2 adds version and content_hash",
+	} {
+		refused(t, doc, want)
+	}
+}
+
+func TestPinRefusesAReleaseFromWhereNoneIsFetched(t *testing.T) {
+	t.Parallel()
+	for _, source := range []string{
+		"../rulebook",
+		"rulebook/",
+		"a//b",
+		"http://example.com/r.git",
+		"file:///mirrors/r.git",
+		"ext::sh -c x",
+		"example.com:r.git",
+		"/mirrors/../etc/r.git",
+		"/mirrors/r.git/",
+		"/",
+		"/.",
+		"https://",
+		"ssh:///r.git",
+	} {
+		refused(t, release("source", "'"+source+"'"), pinFile+":2: source \""+source+"\" is not where a release is fetched from: write an https:// or ssh:// URL, or an absolute, clean path with no .. step and no ::")
+	}
+}
+
+// TestPinNeverShowsASecret holds that a source with a secret in its URL is
+// refused at its line, naming the part, and that no refusal shows the
+// secret, with a version or without one.
+func TestPinNeverShowsASecret(t *testing.T) {
+	t.Parallel()
+	const marker = "planted-word"
+	for source, why := range map[string]string{
+		"https://u:" + marker + "@example.com/r.git":        "holds a password in its URL's user part",
+		"ssh://git:" + marker + "@example.com/r.git":        "holds a password in its URL's user part",
+		"http://u:" + marker + "@example.com/r.git":         "holds a password in its URL's user part",
+		"https://example.com/r.git?private_token=" + marker: "holds a query, a fragment or a percent sign in its URL, which a release URL never does",
+		"https://example.com/r.git#" + marker:               "holds a query, a fragment or a percent sign in its URL, which a release URL never does",
+		"https://example.com/" + marker + "%40x/r.git":      "holds a query, a fragment or a percent sign in its URL, which a release URL never does",
+		"https://" + marker + "@example.com/r.git":          "names a user in an https:// URL, which only an ssh:// URL may",
+		"https://u:" + marker + "@example.com:443/r":        "holds a password in its URL's user part",
+	} {
+		want := pinFile + ":2: source " + why + ": the pin names where a secret is asked for, never the secret, so source is not shown"
+		for _, doc := range []string{release("source", "'"+source+"'"), with("source", "'"+source+"'")} {
+			_, err := project.ParsePin(pinFile, []byte(doc))
+			if err == nil || err.Error() != want {
+				t.Errorf("ParsePin of %q = %v; want %s", doc, err, want)
+			}
+			if err != nil && strings.Contains(err.Error(), marker) {
+				t.Errorf("the refusal of %q shows the secret: %v", doc, err)
+			}
+		}
+	}
 }
