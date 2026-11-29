@@ -279,14 +279,14 @@ func (k kitSession) ContractFixture(ctx context.Context, out string, apply bool)
 // ExplainRule says what the rulebook of the working folder holds of a rule.
 func (k kitSession) ExplainRule(ctx context.Context, asked string) (model.Explained, error) {
 	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.Explained, error) {
-		return coreapi.ExplainRule(ctx, p, r, asked)
+		return coreapi.ExplainRule(ctx, p, r, asked, splitLine)
 	})
 }
 
 // ExplainEntry says which rules of the working folder's rulebook hold an entry.
 func (k kitSession) ExplainEntry(ctx context.Context, tool, key string) (model.Explained, error) {
 	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.Explained, error) {
-		return coreapi.ExplainEntry(ctx, p, r, tool, key)
+		return coreapi.ExplainEntry(ctx, p, r, tool, key, splitLine)
 	})
 }
 

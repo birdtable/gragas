@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/birdtable/go-console/shell"
-
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -54,9 +52,14 @@ func rulebookHere(ctx context.Context, p port.Ports, root model.Root) (model.Boo
 	return in.rep.Book, in.rep.Dir, shipped, held, nil
 }
 
+// Words splits the command a history line records back into its words, as
+// the line was quoted; the CLI gives its own splitter.
+type Words func(line string) ([]string, error)
+
 // ExplainRule is what the rulebook at root says of the rule asked for, by id or
-// alias. It reads and writes nothing else.
-func ExplainRule(ctx context.Context, p port.Ports, root model.Root, asked string) (model.Explained, error) {
+// alias, with words splitting the history's commands for a demote's reason. It
+// reads and writes nothing else.
+func ExplainRule(ctx context.Context, p port.Ports, root model.Root, asked string, words Words) (model.Explained, error) {
 	if err := ctx.Err(); err != nil {
 		return model.Explained{}, err
 	}
@@ -68,12 +71,12 @@ func ExplainRule(ctx context.Context, p port.Ports, root model.Root, asked strin
 	if !ok {
 		return model.Explained{}, &UnknownRule{Asked: asked}
 	}
-	return withDemotions(book, out), nil
+	return withDemotions(book, out, words), nil
 }
 
 // ExplainEntry is the rules of the rulebook at root that hold the entry key of
-// tool; none is the unmapped answer, not an error.
-func ExplainEntry(ctx context.Context, p port.Ports, root model.Root, tool, key string) (model.Explained, error) {
+// tool; none is the unmapped answer, not an error. words is as ExplainRule's.
+func ExplainEntry(ctx context.Context, p port.Ports, root model.Root, tool, key string, words Words) (model.Explained, error) {
 	if err := ctx.Err(); err != nil {
 		return model.Explained{}, err
 	}
@@ -81,31 +84,34 @@ func ExplainEntry(ctx context.Context, p port.Ports, root model.Root, tool, key 
 	if err != nil {
 		return model.Explained{}, err
 	}
-	return withDemotions(book, link.ExplainEntry(book, held, shipped, tool, key)), nil
+	return withDemotions(book, link.ExplainEntry(book, held, shipped, tool, key), words), nil
 }
 
-// withDemotions gives each proposed rule of e the reason of its last demote.
-func withDemotions(book model.Book, e model.Explained) model.Explained {
+// withDemotions gives each proposed rule of e the reason of its last demote. A
+// nil words gives none.
+func withDemotions(book model.Book, e model.Explained, words Words) model.Explained {
+	if words == nil {
+		return e
+	}
 	for i, r := range e.Rules {
 		if r.Status == model.Proposed {
-			e.Rules[i].Demoted = demotedFor(book.History, r.Rule)
+			e.Rules[i].Demoted = demotedFor(book.History, r.Rule, words)
 		}
 	}
 	return e
 }
 
 // demotedFor is the --reason of the last demote line of the rule id: the
-// history holds the reason in the command it records, as Quote wrote it. A
-// line Split refuses, or one with no reason, gives "".
-func demotedFor(history []model.HistoryEntry, id model.RuleID) string {
-	for i := len(history) - 1; i >= 0; i-- {
-		h := history[i]
+// history holds the reason in the command it records. A line words refuses,
+// or one with no reason, gives "".
+func demotedFor(history []model.HistoryEntry, id model.RuleID, words Words) string {
+	for _, h := range slices.Backward(history) {
 		if h.Kind != "demote" || h.Entity != "rule:"+string(id) {
 			continue
 		}
-		words, err := shell.Split(shell.POSIX, h.Command)
-		if j := slices.Index(words, "--reason"); err == nil && j >= 0 && j+1 < len(words) {
-			return words[j+1]
+		w, err := words(h.Command)
+		if j := slices.Index(w, "--reason"); err == nil && j >= 0 && j+1 < len(w) {
+			return w[j+1]
 		}
 		return ""
 	}

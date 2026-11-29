@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-console/shell"
+
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -73,7 +75,7 @@ func TestDemoteTakesAnActiveRuleBackSoItMayLoseItsLastSource(t *testing.T) {
 	if got := findings(); got != before {
 		t.Errorf("validate after demote:\n%s\nbefore:\n%s", got, before)
 	}
-	if e, err := coreapi.ExplainRule(ctx, w.Ports(), root, "go.errors.2"); err != nil || len(e.Rules) != 1 || e.Rules[0].Demoted != "its only source is private" {
+	if e, err := coreapi.ExplainRule(ctx, w.Ports(), root, "go.errors.2", posixWords); err != nil || len(e.Rules) != 1 || e.Rules[0].Demoted != "its only source is private" {
 		t.Errorf("explain after demote: %+v, %v; want the reason in demoted", e, err)
 	}
 	c, ref, err = coreapi.RuleEdit(ctx, w.Ports(), at("run-5", "gragas rule edit go.errors.2 --uncite effective-go"), uncite)
@@ -88,3 +90,6 @@ func TestDemoteTakesAnActiveRuleBackSoItMayLoseItsLastSource(t *testing.T) {
 		t.Errorf("a second demote: %+v, want done with nothing to do", out)
 	}
 }
+
+// posixWords splits a recorded command as the CLI's line splitter does.
+func posixWords(line string) ([]string, error) { return shell.Split(shell.POSIX, line) }
