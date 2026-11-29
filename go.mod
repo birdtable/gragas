@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	github.com/birdtable/go-console v0.18.0
 	github.com/birdtable/go-files v0.18.0
-	github.com/birdtable/go-proc v0.21.0
+	github.com/birdtable/go-proc v0.22.0
 	github.com/birdtable/go-run v0.9.1
 	github.com/birdtable/go-socket v0.6.3
 	github.com/birdtable/go-testkit v0.8.1

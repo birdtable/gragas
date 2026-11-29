@@ -116,7 +116,7 @@ func (s *staged) threeWay(g model.Guard, ours, theirs string) (model.Guard, stri
 // folder while its rulebook stands elsewhere would read as empty, and every
 // change on it would pass as the merge base's.
 func (s *staged) sideBook(tree port.Tree, name string) (model.Book, string, string) {
-	l, err := format.Load(tree, s.p.Schema, s.ask.Root)
+	l, err := format.Load(s.ctx, tree, s.p.Schema, s.ask.Root)
 	switch {
 	case errors.Is(err, ErrNoBook):
 		return model.Book{}, "", ""

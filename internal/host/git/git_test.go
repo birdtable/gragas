@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -159,7 +160,8 @@ func TestEachRunIsOneRecordedCallOfTheTable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{resolved, "--no-replace-objects", "-c", "core.commitGraph=false", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "advice.graftFileDeprecated=false", "config", "-z", "--get-regexp", `^user\.(name|email)$`}
+	want := slices.Concat([]string{resolved, "--no-replace-objects", "-c", "core.commitGraph=false", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "advice.graftFileDeprecated=false"},
+		git.WantPins(), []string{"config", "-z", "--get-regexp", `^user\.(name|email)$`})
 	if r := ran[0]; r.Verb != "config-identity" || strings.Join(r.Argv, " ") != strings.Join(want, " ") || r.Dir != string(root) || r.Code != 0 {
 		t.Errorf("the run: %s, want verb config-identity, argv %q, dir %s, code 0", git.Shown([]git.Ran{r}), want, root)
 	}

@@ -13,7 +13,7 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// The source family's two plans reach the core through the one form every
+// The source family's three plans reach the core through the one form every
 // rule change ends in (ruleChange): the questions, the dry run, the question
 // at a terminal and the apply. The words live in internal/cli/cmd/source.
 
@@ -44,14 +44,31 @@ func (k kitSession) SourceNew(ctx context.Context, cmd kit.Cmd, req model.NewSou
 
 // SourceEdit plans a change of the source the request names.
 func (k kitSession) SourceEdit(ctx context.Context, cmd kit.Cmd, req model.EditSource) int {
+	return k.sourceChange(ctx, cmd, req.Slug, req)
+}
+
+// SourceRemove plans taking out the source the request names.
+func (k kitSession) SourceRemove(ctx context.Context, cmd kit.Cmd, req model.RemoveSource) int {
+	return k.sourceChange(ctx, cmd, req.Slug, req)
+}
+
+// sourceChange plans req, an edit or a removal of the source slug, through the
+// plan form: slug is the argument the apply line keeps.
+func (k kitSession) sourceChange(ctx context.Context, cmd kit.Cmd, slug string, req any) int {
 	s := k.s
 	c, ok := cmd.(*cobra.Command)
 	if !ok {
 		return s.die("the source command was run with %T, not a cobra command", cmd)
 	}
 	s.applied = applyGiven(c)
-	return s.ruleChange(ctx, c, []string{req.Slug}, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
-		return coreapi.SourceEdit(ctx, w, ask, req)
+	return s.ruleChange(ctx, c, []string{slug}, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
+		switch r := req.(type) {
+		case model.EditSource:
+			return coreapi.SourceEdit(ctx, w, ask, r)
+		case model.RemoveSource:
+			return coreapi.SourceRemove(ctx, w, ask, r)
+		}
+		return nil, nil, fmt.Errorf("a source change was asked with %T, not an edit or a removal", req)
 	})
 }
 

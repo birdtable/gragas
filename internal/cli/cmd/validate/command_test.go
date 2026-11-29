@@ -214,6 +214,7 @@ func (s *session) Aside(string) {}
 func (s *session) Migrate(context.Context, kit.Cmd, model.InitForm) int                    { return 0 }
 func (s *session) SourceNew(context.Context, kit.Cmd, model.NewSource) int                 { return 0 }
 func (s *session) SourceEdit(context.Context, kit.Cmd, model.EditSource) int               { return 0 }
+func (s *session) SourceRemove(context.Context, kit.Cmd, model.RemoveSource) int           { return 0 }
 func (s *session) Import(context.Context, kit.Cmd, model.ImportInput) int                  { return 0 }
 func (s *session) DecisionNew(context.Context, kit.Cmd, model.NewDecisionRecord) int       { return 0 }
 func (s *session) DecisionSupersede(context.Context, kit.Cmd, model.SupersedeDecision) int { return 0 }

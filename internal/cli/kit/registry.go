@@ -147,10 +147,10 @@ func Refused() []string { return []string{"get", "make", "destroy"} }
 func BaseVerbs() []string {
 	return []string{
 		"add", "agents", "approve", "archive", "attention", "baseline", "bind", "cache", "changelog", "check",
-		"clear", "confirm", "conflicts", "coverage", "diff", "docs", "edit", "exclude", "explain",
+		"clear", "confirm", "conflicts", "coverage", "demote", "diff", "docs", "edit", "exclude", "explain",
 		"explorer", "fetch", "fields", "find", "fix", "fixture", "gen", "guard", "handbook", "health", "help",
 		"history", "import", "include", "index", "init", "journal", "list", "migrate", "new", "preset", "promote",
-		"propose", "prove", "rebind", "record", "recover", "release", "renumber", "replace", "report", "resolve",
+		"propose", "prove", "rebind", "record", "recover", "release", "remove", "renumber", "replace", "report", "resolve",
 		"restore", "retire", "review", "rules", "sarif", "show", "signals", "staged", "status", "supersede",
 		"switch", "test", "tools", "unbind", "undo", "upgrade", "validate", "verify", "version", "waive",
 		"withdraw",

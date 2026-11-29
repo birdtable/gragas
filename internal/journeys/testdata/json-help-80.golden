@@ -95,7 +95,7 @@
     },
     {
       "name": "source",
-      "summary": "Record or change a source, with its history"
+      "summary": "Record, change or remove a source, with its history"
     },
     {
       "name": "term",

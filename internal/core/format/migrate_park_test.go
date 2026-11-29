@@ -106,7 +106,7 @@ func TestMigrateWritesOneParkedFileInTheOldOrder(t *testing.T) {
 		w := porttest.NewWorld(t)
 		w.SeedSchemas(schemaNames()...)
 		p := w.Ports()
-		got, err := LoadWith(p.Tree, p.Schema, w.Seed("repo", files), Options{Names: standInNames(t)})
+		got, err := LoadWith(t.Context(), p.Tree, p.Schema, w.Seed("repo", files), Options{Names: standInNames(t)})
 		if err != nil {
 			t.Fatal(err)
 		}

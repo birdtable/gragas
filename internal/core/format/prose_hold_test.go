@@ -42,7 +42,7 @@ func holdCase(t *testing.T, statement string, origin model.Origin, history strin
 	w := porttest.NewWorld(t)
 	w.SeedSchemas(schemaNames()...)
 	p := w.Ports()
-	got, err := LoadWith(p.Tree, p.Schema, w.Seed("repo", files), Options{Names: standInNames(t), Statements: given})
+	got, err := LoadWith(t.Context(), p.Tree, p.Schema, w.Seed("repo", files), Options{Names: standInNames(t), Statements: given})
 	if err != nil {
 		t.Fatal(err)
 	}

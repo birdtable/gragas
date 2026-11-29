@@ -227,8 +227,8 @@ tools:
       windows/amd64: {sha256: 431922407e757473b119072da41ce471254969228956ab1097a399ae80b07363}
 
   # Our own module: a release tag of github.com/birdtable/ is no young release. hatch is a go tool of tools/go.mod, which
-  # carries its own go-proc (v0.17.0; hatch v0.9.0 requires v0.16.0) apart from the root module's. It prints no version through a flag, so the build info is the read-back.
-  # v0.9.0's four sums were built on darwin/arm64 with the stated build, twice for each platform, the two alike; no Linux run
+  # carries its own go-proc (v0.22.0, the root module's; hatch v0.9.0 requires v0.16.0). It prints no version through a flag, so the build info is the read-back.
+  # v0.9.0's four sums, with go-proc v0.22.0, were built on darwin/arm64 with the stated build, twice for each platform, the two alike; no Linux run
   # measured its own, so linux/amd64 is built across here as linux/arm64 and darwin/amd64 are.
   # hatch and go-proc come from their public tags, so tools/go.mod has no replace by a private repository for either.
   - id: hatch
@@ -240,10 +240,10 @@ tools:
     run: [budget, --load, --window, "1"]
     no-windows: "the sha256 of a GOOS=windows build with the flags task tools builds with, which waits for a Windows run of task tools"
     platforms:
-      darwin/arm64: {sha256: a44ae216bc79394e77754cf920df23acf561c25e96609927a7097368fc223662}
-      darwin/amd64: {sha256: f5b785f54b6e315597d37e20a601e87cb3eb8defbeb02bfb1bdd0ad79984667a}
-      linux/amd64: {sha256: 672acd00ac2dffd34c7e603d5ef5878fccab410b1c4010d9cec6e19e191bf1c5}
-      linux/arm64: {sha256: aaf49316d0dd61758d44dddd6fff61e80fa305a0241f623af8275a47fb35b344}
+      darwin/arm64: {sha256: 75efd7dad7693af9a4fbb85264bbbe6ca46804f492a0db6332c1d5d6886d09f1}
+      darwin/amd64: {sha256: 9cf69edb1dbad4a4101e6b79c5406c41b9a6e12f3f1ae13a1f2d984881b2d617}
+      linux/amd64: {sha256: 2b86cf32c16fad7f636a98e0daa052cd6b48cec1b7579c943fc18b4448b72436}
+      linux/arm64: {sha256: ae8aba6ba92b7187b58d185af1643686ddc0d60b711fea218edbb9398bb91f98}
 
   - id: changie
     why: the changelog writer, which loads the changie preset and batches a fixture, and the changelog and the next version, .changie.yaml
@@ -588,7 +588,8 @@ browsers:
 # RELEASES, gragas plugin add the bundle from the tag's commit, and change its
 # line here.
 plugins:
-  golangci-lint@1.0.1: {tag: golangci-lint/v1.0.1, object: 8adf8bd03e4d2d4be7f29ee44af2a8869b693ee8, commit: bf6ce7a3d3e9f21c6ab7dc4af60eaa4e5e76a69e, digest: "sha256:6a11c13105016f4ae034373c8d379a582d4bec94b3d3044a2484d930a0d1f923"}
-  ast-grep@1.1.0: {tag: ast-grep/v1.1.0, object: 1b422d7d6b35ca52a9bd0284bb0e00d472211bc0, commit: bf6ce7a3d3e9f21c6ab7dc4af60eaa4e5e76a69e, digest: "sha256:c1eef2baae51c0db88d04b17280dbd312b439dd709e31dc268c85c9277079558"}
-  eslint@1.0.0: {tag: eslint/v1.0.0, object: ec7cb941db11199d08a87e3bc67dd36a7bba90aa, commit: bf6ce7a3d3e9f21c6ab7dc4af60eaa4e5e76a69e, digest: "sha256:6f8e3468308b64fa7410875d173ef09f491fe09d66e222bed4ae84c419922627"}
-  tsc@1.0.0: {tag: tsc/v1.0.0, object: 6884b7c916e6779da7bbce71eb6e15873404ec8c, commit: bf6ce7a3d3e9f21c6ab7dc4af60eaa4e5e76a69e, digest: "sha256:86e424e3236bc6e5c27ad0247986bcaf3f25484c490e791994e1fc56eca4300f"}
+  golangci-lint@1.0.2: {tag: golangci-lint/v1.0.2, object: 34e3cf1cd72b191a4f126d530b9c1dda062161d7, commit: 45254c19683ba1a548e6c71bd51f8874138796fa, digest: "sha256:4f4a86c3f0bbe017410d5b7535aeb4f62f3e091b0f32db4d8fed567c00811570"}
+  ast-grep@1.1.1: {tag: ast-grep/v1.1.1, object: 1a9a304f3916d12b47627e7286f22b6a9ef2822f, commit: 45254c19683ba1a548e6c71bd51f8874138796fa, digest: "sha256:95c17f0e080aad7ecf6eb1567398c88a2651d363d8b53ce4862b4db314841a75"}
+  eslint@1.0.1: {tag: eslint/v1.0.1, object: 51e6d209532f74d315c05fcc01d783ed66d197a7, commit: 45254c19683ba1a548e6c71bd51f8874138796fa, digest: "sha256:9849879a00e664feec2c3cd86e0997e35a8aab80b7f24acce5d080a601b8c9a2"}
+  tsc@1.0.1: {tag: tsc/v1.0.1, object: 3b62c1694a13042b40ad95641045d15c3277c943, commit: 45254c19683ba1a548e6c71bd51f8874138796fa, digest: "sha256:297616fee07aacbecee372d22c9b4cf241ac6cb4aa3c6ce1b5323fa142dac1a7"}
+  conftest@1.0.0: {tag: conftest/v1.0.0, object: bddd3e960a0154bc00202cf12c8bdf2845631916, commit: 8ec5f67a6d8cadbdd15e4251149c3a28ac2a20fb, digest: "sha256:32a4e18f674bed7c166c2aeb947b2a78ccde58c40fdcda4e867a29cffa09df2d"}

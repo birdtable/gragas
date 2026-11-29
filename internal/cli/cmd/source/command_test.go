@@ -23,6 +23,7 @@ type session struct {
 	kit.Session // every other method is the run's, which these tests never reach
 	gotNew      *model.NewSource
 	gotEdit     *model.EditSource
+	gotRemove   *model.RemoveSource
 }
 
 func (s *session) SourceNew(_ context.Context, _ kit.Cmd, r model.NewSource) int {
@@ -34,6 +35,11 @@ func (s *session) Import(context.Context, kit.Cmd, model.ImportInput) int { retu
 
 func (s *session) SourceEdit(_ context.Context, _ kit.Cmd, r model.EditSource) int {
 	s.gotEdit = &r
+	return 0
+}
+
+func (s *session) SourceRemove(_ context.Context, _ kit.Cmd, r model.RemoveSource) int {
+	s.gotRemove = &r
 	return 0
 }
 
@@ -133,5 +139,30 @@ func TestSourceNewNamesEveryKindTheFlagTakes(t *testing.T) {
 	}
 	if f := c.Flags().Lookup("source-kind"); f == nil || !strings.Contains(f.Usage, "named above") {
 		t.Errorf("--source-kind does not point at the kinds the help names: %+v", f)
+	}
+}
+
+// TestSourceRemoveHandsTheRunTheSlugAndTakesOneArgument: the slug lands in the
+// request, a word with no slug or two is refused by its arguments before the
+// run is reached, and the word carries the writes annotation.
+// Risk: a remove reached with no slug, or one that writes without --apply.
+func TestSourceRemoveHandsTheRunTheSlugAndTakesOneArgument(t *testing.T) {
+	t.Parallel()
+	s := &session{}
+	if err := exec(t, s, "remove", "rfc-9110"); err != nil {
+		t.Fatal(err)
+	}
+	if s.gotRemove == nil || *s.gotRemove != (model.RemoveSource{Slug: "rfc-9110"}) {
+		t.Errorf("request %+v, want the slug rfc-9110", s.gotRemove)
+	}
+	for _, args := range [][]string{{"remove"}, {"remove", "a", "b"}} {
+		none := &session{}
+		if err := exec(t, none, args...); err == nil || none.gotRemove != nil {
+			t.Errorf("%v: err %v, request %+v; want refused before the run", args, err, none.gotRemove)
+		}
+	}
+	c, _, err := source.New(&session{}).Find([]string{"remove"})
+	if err != nil || c.Annotations["writes"] != "with --apply" || c.Flags().Lookup("apply") == nil {
+		t.Errorf("source remove: %v, annotations %v; want the writes annotation and --apply", err, c.Annotations)
 	}
 }

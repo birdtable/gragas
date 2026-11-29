@@ -20,7 +20,7 @@ import (
 // stepHomed is a Tool whose Home is home, with a PATH of one folder outside
 // every project and the settings' paths, and no adapter.
 func stepHomed(home string, paths map[string]map[string]string) *tool.Tool {
-	return tool.New(tool.Config{Paths: paths, Path: pathFolder(), Lang: "C", Home: home})
+	return tool.New(tool.Config{Paths: paths, Path: pathFolder(), Lang: "C", Home: home, VersionWait: versionWait})
 }
 
 // stepEnvNames is the names of the variables a step run printed with EnvOut,
@@ -104,7 +104,7 @@ func TestAStepsEnvironmentIsPathLangAndTheHomeAlone(t *testing.T) {
 	t.Setenv("LANG", "planted-lang")
 	root = private(t)
 	prog := program(t, private(t)+"/lint-a", answering(configtest.Vars("PATH", "LANG", "GRAGAS_PLANTED_SECRET", "USER")))
-	bare := tool.New(tool.Config{Paths: map[string]map[string]string{root: {"lint-a@1.2.3": prog}}})
+	bare := tool.New(tool.Config{Paths: map[string]map[string]string{root: {"lint-a@1.2.3": prog}}, VersionWait: versionWait})
 	res, err = stepRunOf(t, bind(t, bare, stepScope(t, root, true)))
 	// A system may give a program a PATH of its own when it has none; LANG
 	// and the rest it never makes up.

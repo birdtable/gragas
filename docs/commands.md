@@ -15,9 +15,9 @@ Every command gragas has decided on, from the one registry the program is built 
 |---|---|---|---|---|---|
 | validate | R | listing | nothing | done, findings | validate |
 | migrate | R | plan | every file of the rulebook that changes format, history.jsonl | done, declined, not ready | plan |
-| rule (new, edit, replace, retire, restore, renumber, promote, confirm, exclude, include) | R | plan | the concern's rules file, history.jsonl | done, declined, refused | plan |
+| rule (new, edit, replace, retire, restore, renumber, promote, demote, confirm, exclude, include) | R | plan | the concern's rules file, history.jsonl | done, declined, refused | plan |
 | term (new, edit, retire) | R | plan | terms.yaml, history.jsonl | done, declined, refused | plan |
-| source (new, edit) | R | plan | sources.yaml, history.jsonl | done, declined, refused | plan |
+| source (new, edit, remove) | R | plan | sources.yaml, history.jsonl | done, declined, refused | plan |
 | decision (new, supersede) | R | plan | decisions.yaml, the rules files of the rules that move (supersede), history.jsonl | done, declined, refused | plan |
 | undo | R | plan | the file of the entity the entry changed, history.jsonl | done, declined, refused, not ready | plan |
 | guard (edit, staged) | R | listing | nothing | done, refused | guard |
