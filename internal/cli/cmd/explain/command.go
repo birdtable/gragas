@@ -166,6 +166,9 @@ func cells(bs []model.ExplainedBinding) (model.Table, bool) {
 		for _, v := range b.Untested {
 			t.Rows = append(t.Rows, []string{entry, v, string(model.TruthNotRun), "-", "-", "not in the grid"})
 		}
+		if b.OutsideTested {
+			t.Rows = append(t.Rows, []string{entry, "-", string(model.TruthNotRun), "-", "-", "tool not in the tested set"})
+		}
 	}
 	return t, len(t.Rows) > 0
 }

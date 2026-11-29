@@ -123,10 +123,12 @@ func BindingText(ref model.BindingRef) string {
 //
 // Partial proof is unproven (S32): each version of the binding's tool that
 // the book's tested set names and no cell of the binding has reads as a cell
-// not run, so a pass on one version of two is not run. A binding at rung 6
-// runs no tool, and the tested set asks nothing of it. A tool the tested set
-// does not name, or a book with no tested set, has its versions taken as the
-// cells name them. A binding with neither is not in the grid, and reads as
+// not run, so a pass on one version of two is not run. A tested set that
+// names no version of the binding's tool reads as one more not run, whatever
+// cells there are: the binding was proven on nothing the rulebook is tested
+// on, and a pass of it is never enforced (fail closed, #210). A binding at
+// rung 6 runs no tool, and the tested set asks nothing of it. A book with no
+// tested set has its versions taken as the cells name them. A binding with neither is not in the grid, and reads as
 // not run. A cell for a binding the book no longer holds matches none, and
 // changes nothing.
 func Truths(book model.Book, cells []model.Cell) model.Grid {
@@ -150,6 +152,9 @@ func Truths(book model.Book, cells []model.Cell) model.Grid {
 			for range got.Missing {
 				results = append(results, model.TruthNotRun)
 			}
+			if got.OutsideTested {
+				results = append(results, model.TruthNotRun)
+			}
 			grid[ref] = reduce(results)
 		}
 	}
@@ -160,9 +165,13 @@ func Truths(book model.Book, cells []model.Cell) model.Grid {
 // cells, in the grid's order, and each version of its tool the book's tested
 // set names that no cell of it has, in the tested set's order. Display only:
 // what decides is the truth Truths makes of it.
+//
+// OutsideTested is a book whose tested set names no version of the binding's
+// tool: the binding reads not run, because its tool is not in the tested set.
 type Behind struct {
-	Cells   []model.Cell
-	Missing []string
+	Cells         []model.Cell
+	Missing       []string
+	OutsideTested bool
 }
 
 // Behinds is what the grid holds of each binding of the book that Truths
@@ -195,6 +204,7 @@ func index(cells []model.Cell) map[string][]model.Cell {
 func behind(book model.Book, byText map[string][]model.Cell, r model.Rule, b model.Binding) (Behind, bool) {
 	got := Behind{Cells: byText[BindingText(b.Ref(r.ID))]}
 	if b.Rung < model.MaxRung && book.Identity.Tested != nil {
+		got.OutsideTested = !slices.ContainsFunc(book.Identity.Tested.Tools, func(v model.Version) bool { return v.Name == b.Tool })
 		for _, v := range book.Identity.Tested.Tools {
 			if v.Name != b.Tool || slices.Contains(got.Missing, v.Version) {
 				continue
@@ -204,7 +214,7 @@ func behind(book model.Book, byText map[string][]model.Cell, r model.Rule, b mod
 			}
 		}
 	}
-	return got, len(got.Cells) > 0 || len(got.Missing) > 0
+	return got, len(got.Cells) > 0 || len(got.Missing) > 0 || got.OutsideTested
 }
 
 // reduce is the one truth of the results one binding has under its tool

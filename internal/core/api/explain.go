@@ -163,6 +163,7 @@ func withCells(l listing, e model.Explained) model.Explained {
 					model.ExplainedCell{ToolVersion: c.ToolVersion, Result: c.Result, Rung: c.Rung, Level: c.Level, Reason: c.Reason})
 			}
 			e.Rules[i].Bindings[k].Untested = slices.Clone(got.Missing)
+			e.Rules[i].Bindings[k].OutsideTested = got.OutsideTested
 		}
 	}
 	return e

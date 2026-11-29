@@ -266,3 +266,38 @@ func TestTheGridIsReadInTheRulebooksFolder(t *testing.T) {
 		t.Errorf("Read of the root = %v, want the root's own file refused by name", err)
 	}
 }
+
+// TestABindingWhoseToolTheTestedSetLeavesOutIsNotRun: a tested set that names
+// no version of a binding's tool reads the binding not run, its tool outside
+// the set, however its cells pass (fail closed, #210). A set that names the
+// tool, and no set at all, are as before; a review asks no tool of the set.
+// Plant: a set without the tool and a passing cell, which read pass before.
+func TestABindingWhoseToolTheTestedSetLeavesOutIsNotRun(t *testing.T) {
+	t.Parallel()
+	b := book()
+	ref := func(i int) model.BindingRef { return b.Rules[0].Bindings[i].Ref(b.Rules[0].ID) }
+	pass := []model.Cell{cellFor(b, 0, "1", model.TruthPass), cellFor(b, 1, "1", model.TruthReviewed)}
+	for name, tc := range map[string]struct {
+		tested  *model.Tested
+		want    model.Truth
+		outside bool
+	}{
+		"the set leaves the tool out": {&model.Tested{Tools: []model.Version{{Name: "other", Version: "9"}}}, model.TruthNotRun, true},
+		"an empty set":                {&model.Tested{}, model.TruthNotRun, true},
+		"the set names the tool":      {&model.Tested{Tools: []model.Version{{Name: "lint", Version: "1"}}}, model.TruthPass, false},
+		"no set":                      {nil, model.TruthPass, false},
+	} {
+		b.Identity.Tested = tc.tested
+		if got := proof.Truths(b, pass); got[ref(0)] != tc.want || got[ref(1)] != model.TruthReviewed {
+			t.Errorf("%s: Truths = %v, want %s and the review reviewed", name, got, tc.want)
+		}
+		behind := proof.Behinds(b, pass)
+		if behind[ref(0)].OutsideTested != tc.outside || behind[ref(1)].OutsideTested {
+			t.Errorf("%s: Behinds outside = %v, %v, want %v and false for the review", name, behind[ref(0)].OutsideTested, behind[ref(1)].OutsideTested, tc.outside)
+		}
+	}
+	b.Identity.Tested = &model.Tested{Tools: []model.Version{{Name: "other", Version: "9"}}}
+	if got, ok := proof.Behinds(b, nil)[ref(0)]; !ok || !got.OutsideTested || proof.Truths(b, nil)[ref(0)] != model.TruthNotRun {
+		t.Errorf("no cell, the tool outside the set: Behinds %+v, %v, want it held and not run", got, ok)
+	}
+}

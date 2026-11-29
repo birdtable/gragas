@@ -86,4 +86,12 @@ func TestTheLeadShowsTheCellsBehindTheProof(t *testing.T) {
 			t.Errorf("row %d = %q, want %q", i, row, want[i])
 		}
 	}
+	outside := model.ExplainedBinding{Tool: "lint-a", Target: model.TargetSource, Key: "wrap", Proof: model.TruthNotRun,
+		Cells:         []model.ExplainedCell{{ToolVersion: "1.4.0", Result: model.TruthPass, Rung: 3, Level: model.RunPair}},
+		OutsideTested: true}
+	got = tables(outside)
+	if len(got) != 2 || len(got[1].Rows) != 2 ||
+		strings.Join(got[1].Rows[1], "|") != "lint-a source: wrap|-|not run|-|-|tool not in the tested set" {
+		t.Errorf("a tool outside the tested set: %v, want its pass and a not-run row with the reason", got)
+	}
 }

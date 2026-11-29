@@ -27,6 +27,10 @@ type ExplainedBinding struct {
 	// names and no cell of it has, in the tested set's order: each reads as
 	// not run (S32). Display only.
 	Untested []string `json:"untested,omitempty"`
+	// OutsideTested is a tested set that names no version of the binding's
+	// tool: the binding reads not run, its tool outside the set, whatever its
+	// cells (fail closed). Display only.
+	OutsideTested bool `json:"outside_tested,omitempty"`
 	// Preset is the preset file the entry is written to, "" where the binding
 	// is not shipped. Display only.
 	Preset string `json:"preset,omitempty"`
