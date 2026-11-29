@@ -65,7 +65,7 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 	if err != nil {
 		return model.RulebookCheck{}, nil, err
 	}
-	out := model.RulebookCheck{Validation: v, BaseRef: ask.BaseRef, Unavailable: lifecycle.NotAvailable()}
+	out := model.RulebookCheck{Validation: withUnionNotice(p.Tree, ask.Root, v), BaseRef: ask.BaseRef, Unavailable: lifecycle.NotAvailable()}
 	if ask.BaseRef == "" {
 		r, err := model.NewRefusal(model.NotReady,
 			"no base ref is named, so there is no merge base to hold the history to: set "+BaseRefKey+" in the settings file, or "+BaseRefVar, nil,

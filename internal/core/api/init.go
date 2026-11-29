@@ -57,8 +57,9 @@ func InitDoc(f model.InitForm, ignore string) Init {
 }
 
 // InitRulebook is the rulebook form of init (S67): the change that writes
-// identity and structure from the form and adds the first history entry as its
-// yes. l is the command's two lines, run the run id. A form with something
+// identity and structure from the form, gives history.jsonl git's union merge
+// in the folder's .gitattributes, every line it held kept, and adds the first
+// history entry as its yes. l is the command's two lines, run the run id. A form with something
 // wrong in it is an error that names the flag.
 func InitRulebook(p port.Ports, root model.Root, f model.InitForm, l Lines, run, engine string) (*Change, error) {
 	command := l.Command
@@ -80,6 +81,11 @@ func InitRulebook(p port.Ports, root model.Root, f model.InitForm, l Lines, run,
 			return model.Plan{}, err
 		}
 		pl := model.Plan{Inputs: inputs}
+		attrs, err := p.Tree.Read(root, format.AttributesFile)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return model.Plan{}, fmt.Errorf("%s could not be read: %w", format.AttributesFile, err)
+		}
+		want = append(want, model.Target{Path: format.AttributesFile, Data: format.WithHistoryUnion(attrs)})
 		targets = nil
 		for _, t := range want {
 			have, err := p.Tree.Read(root, t.Path)
@@ -106,14 +112,17 @@ func InitRulebook(p port.Ports, root model.Root, f model.InitForm, l Lines, run,
 	render := func(model.Delta) ([]model.Target, error) { return targets, nil }
 	return NewChange(p, root, Spec{
 		Command: command, Applies: l.Applies, Engine: engine, Run: run,
-		Scope: append(format.InitFiles(), format.HistoryFile),
+		Scope: append(format.InitFiles(), format.AttributesFile, format.HistoryFile),
 		Plan:  plan, Render: render, Record: format.InitRecord(p.Tree, p.Schema, root, f),
 	}), nil
 }
 
 func summary(f model.InitForm, file string) string {
-	if file == format.IdentityFile {
+	switch file {
+	case format.IdentityFile:
 		return "who the rulebook is: " + f.Name + " " + f.Version
+	case format.AttributesFile:
+		return "git merges " + format.HistoryFile + " by union: " + format.HistoryUnion
 	}
 	return "its layers and parts"
 }
