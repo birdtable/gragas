@@ -77,7 +77,9 @@ type Proved struct {
 // that a binding names, with the config set the tool's plugin generates from
 // the book, and plans the run against the grid at proof.Path.
 //
-// Without Apply it plans, runs nothing and writes nothing (cli.commands.1).
+// Without Apply it plans, runs no case and writes nothing (cli.commands.1);
+// with no tested set it still asks each tool its version, as below, each ask
+// journalled under a read run closed at once.
 // With Apply it is a report write (architecture §391): under one hold of the
 // root lock and the scratch lock, taken before the grid is read and given back
 // after it is written, so no other run writes the grid between the read and

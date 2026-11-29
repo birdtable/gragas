@@ -415,16 +415,62 @@ func TestProveKeepsTheCellsOfAToolThisMachineDoesNotServe(t *testing.T) {
 	if !strings.Contains(written, `"lint-a"`) || !strings.Contains(written, `"lint-b"`) {
 		t.Errorf("the grid written is %s, want the cells of both tools", written)
 	}
+}
 
+// TestProveDropsTheCellOfABindingTheBookDropped: the grid holds lint-a's cell
+// from another machine, and the tested set still names lint-a 2.5.0, but the
+// book's one binding is now lint-b's. The cell's binding is gone, so the cell
+// is too, though no job here is for lint-a and its version is tested.
+func TestProveDropsTheCellOfABindingTheBookDropped(t *testing.T) {
+	t.Parallel()
+	first := newProveWorld(t, proveRules(), nil)
+	if _, err := coreapi.Prove(t.Context(), first.ports, proveAsk(first.root, true)); err != nil {
+		t.Fatal(err)
+	}
+	grid := read(t, first.w, first.root, proveGrid)
+	both := bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n    - {name: lint-b, version: 2.5.0}\n  min_engine: 0.1.0\n"
 	dropped := strings.Replace(proveRules(), "tool: lint-a", "tool: lint-b", 1)
-	onlyB := bookIdentity + "tested:\n  tools:\n    - {name: lint-b, version: 2.5.0}\n  min_engine: 0.1.0\n"
-	gone := newProveWorldServing(t, "lint-b", dropped, map[string]string{"book/rulebook.yaml": onlyB, proveGrid: grid})
-	got, err = coreapi.Prove(t.Context(), gone.ports, proveAsk(gone.root, true))
+	pw := newProveWorldServing(t, "lint-b", dropped, map[string]string{"book/rulebook.yaml": both, proveGrid: grid})
+	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Cells) != 1 || got.Cells[0].Tool != "lint-b" {
-		t.Errorf("with lint-a's binding gone the cells are %+v, want lint-b's alone", got.Cells)
+	if got.Kept != 0 || len(got.Cells) != 1 || got.Cells[0].Tool != "lint-b" {
+		t.Fatalf("with lint-a's binding gone the run is %+v, want lint-b's cell alone", got)
+	}
+	if written := read(t, pw.w, pw.root, proveGrid); strings.Contains(written, `"lint-a"`) {
+		t.Errorf("the grid written is %s, want no cell of lint-a", written)
+	}
+}
+
+// TestProveDropsTheCellOfAVersionTheTestedSetDropped: the grid holds lint-a
+// 2.4.0's cell, failing, written while the tested set named 2.4.0. The set now
+// names 2.5.0 alone, which this machine runs and passes. The 2.4.0 cell goes:
+// kept, it would fail the binding on every later run, as Truths reads every
+// version's cell.
+func TestProveDropsTheCellOfAVersionTheTestedSetDropped(t *testing.T) {
+	t.Parallel()
+	old := bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.4.0}\n  min_engine: 0.1.0\n"
+	first := newProveWorld(t, proveRules(), map[string]string{"book/rulebook.yaml": old})
+	first.w.SeedTool("lint-a", model.Found{Path: "/tools/lint-a", Version: "2.4.0"})
+	first.steps.bad = ""
+	was, err := coreapi.Prove(t.Context(), first.ports, proveAsk(first.root, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(was.Cells) != 1 || was.Cells[0].ToolVersion != "2.4.0" || was.Cells[0].Result != model.TruthFail {
+		t.Fatalf("the first grid's cells are %+v, want lint-a 2.4.0 failing", was.Cells)
+	}
+	pw := newProveWorld(t, proveRules(), map[string]string{proveGrid: read(t, first.w, first.root, proveGrid)})
+	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Word != model.Done || got.Kept != 0 || len(got.Cells) != 1 || got.Cells[0].ToolVersion != "2.5.0" || got.Cells[0].Result != model.TruthPass {
+		t.Fatalf("got %+v, want done with lint-a 2.5.0's passing cell alone", got)
+	}
+	if written := read(t, pw.w, pw.root, proveGrid); strings.Contains(written, `"2.4.0"`) {
+		t.Errorf("the grid written is %s, want no cell of 2.4.0", written)
 	}
 }
 
