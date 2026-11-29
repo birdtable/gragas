@@ -9,7 +9,6 @@ import (
 	"path"
 
 	"github.com/birdtable/gragas/internal/core/generate"
-	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -17,8 +16,7 @@ import (
 // StaleGenerated is the generated files of the format-3 rulebook at root that
 // are missing or differ from what its sources make: rules.json and ids.lock,
 // in that order, each an Output, or none when both are what the sources make.
-// The proof grid is not read, so a standing is the one a book with no proof
-// has, as the coverage listing derives it. bindings.json and coverage.json
+// rules.json holds no standing, so the proof grid is not read. bindings.json and coverage.json
 // have no reader and are not made (docs/format/README.md).
 //
 // A folder with no rulebook is ErrNoBook. A book with findings is the
@@ -35,17 +33,13 @@ func StaleGenerated(ctx context.Context, p port.Ports, root model.Root) ([]Outpu
 	if n := len(rep.Findings); n > 0 {
 		return nil, &FindingsError{Count: n}
 	}
-	held, err := link.Derive(rep.Book, model.Grid{}, model.Chain{})
-	if err != nil {
-		return nil, err
-	}
 	lockPath := path.Join(rep.Dir, "ids.lock")
 	lock, err := readGenerated(p, root, lockPath)
 	if err != nil {
 		return nil, err
 	}
 	made := []Output{
-		{Path: path.Join(rep.Dir, generate.RulesJSON), Data: generate.RulesJSONOf(rep.Book, held)},
+		{Path: path.Join(rep.Dir, generate.RulesJSON), Data: generate.RulesJSONOf(rep.Book)},
 		{Path: lockPath, Data: generate.IDsLock(rep.Book, lock)},
 	}
 	var stale []Output

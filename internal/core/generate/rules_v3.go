@@ -14,15 +14,11 @@ const SchemaVersion3 = 3
 
 // RulesJSONOf is the rules.json of a format-3 book: its parts and kinds from
 // structure.yaml, its sources from sources.yaml, and every rule with the part
-// and concern it is filed under and the standing held says. A rule held has
-// no row in held when its status or strength is refused; it is written with
-// no standing, and the book's own check refuses it. The bytes are the same for
-// the same book.
-func RulesJSONOf(b model.Book, held []model.Held) []byte {
-	standing := make(map[model.RuleID]model.Standing, len(held))
-	for _, h := range held {
-		standing[h.Rule] = h.Standing
-	}
+// and concern it is filed under. A rule's standing is not written: it is
+// derived from the proof grid where it is read, and a file written with no
+// grid would say no rule is enforced. The bytes are the same for the same
+// book.
+func RulesJSONOf(b model.Book) []byte {
 	var parts, kinds, sources, rules []any
 	for _, l := range b.Structure.Layers {
 		for _, p := range l.Parts {
@@ -40,7 +36,7 @@ func RulesJSONOf(b model.Book, held []model.Held) []byte {
 		sources = append(sources, sourceRowOf(s))
 	}
 	for _, r := range b.Rules {
-		rules = append(rules, ruleRowOf(r, standing[r.ID]))
+		rules = append(rules, ruleRowOf(r))
 	}
 	top := ordered.NewMap(0)
 	top.Set("generated_by", GeneratedBy, 0)
@@ -111,8 +107,8 @@ func sourceRowOf(s model.Source) *ordered.Map {
 }
 
 // ruleRowOf is one rule: its id, where it is filed, then every field it
-// carries, in the order of the model, then its standing.
-func ruleRowOf(r model.Rule, s model.Standing) *ordered.Map {
+// carries, in the order of the model.
+func ruleRowOf(r model.Rule) *ordered.Map {
 	m := ordered.NewMap(0)
 	m.Set("id", string(r.ID), 0)
 	part, concern, _ := splitID(r.ID)
@@ -177,9 +173,6 @@ func ruleRowOf(r model.Rule, s model.Standing) *ordered.Map {
 	}
 	if r.ReplacedBy != "" {
 		m.Set("replaced_by", string(r.ReplacedBy), 0)
-	}
-	if s != "" {
-		m.Set("standing", string(s), 0)
 	}
 	return m
 }
