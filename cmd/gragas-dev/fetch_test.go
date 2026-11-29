@@ -137,7 +137,7 @@ func TestAToolThatIsNotAReleaseHasNoPinToFetch(t *testing.T) {
 // TestTheRealToolsFilePinsGolangciLintForThisPlatform: tools.yaml, the one
 // pin, names a complete release program of golangci-lint for each platform
 // the fetch runs on, and of ast-grep, which ships as a zip, of node and
-// pnpm, windows/amd64 among them (gragas#1088), and of vale (#1119).
+// pnpm, windows/amd64 among them, and of vale.
 func TestTheRealToolsFilePinsGolangciLintForThisPlatform(t *testing.T) {
 	t.Parallel()
 	data, err := os.ReadFile(filepath.Join("..", "..", "tools.yaml"))
@@ -311,8 +311,8 @@ func windowsGaps(data []byte) []string {
 	return gaps
 }
 
-// TestEveryToolPinsWindowsOrSaysWhyNot (gragas#1088): node, pnpm and the
-// release shelf, goreleaser, changie and vale (#1119) among it, each pin a complete windows/amd64 zip, and every other tool
+// TestEveryToolPinsWindowsOrSaysWhyNot: node, pnpm and the
+// release shelf, goreleaser, changie and vale among it, each pin a complete windows/amd64 zip, and every other tool
 // says in no-windows why it has none. A copy of tools.yaml with a windows pin
 // cut and no reason put in, or with a reason beside a pin, is red.
 func TestEveryToolPinsWindowsOrSaysWhyNot(t *testing.T) {
@@ -324,17 +324,17 @@ func TestEveryToolPinsWindowsOrSaysWhyNot(t *testing.T) {
 	if gaps := windowsGaps(data); len(gaps) > 0 {
 		t.Errorf("tools.yaml: %s", strings.Join(gaps, "; "))
 	}
-	for _, id := range []string{"node", "pnpm", "golangci-lint", "ast-grep", "goreleaser", "changie", "vale"} {
+	for _, id := range []string{"node", "pnpm", "golangci-lint", "ast-grep", "goreleaser", "changie", "vale", "actionlint", "zizmor"} {
 		if _, err := readToolPin(data, id, "windows/amd64"); err != nil {
 			t.Errorf("%s: %v", id, err)
 		}
 	}
 	cut := regexp.MustCompile(`(?m)^      windows/amd64:\n(?:        [^\n]*\n){4}`)
-	if len(cut.FindAll(data, -1)) != 7 {
-		t.Fatalf("tools.yaml holds %d windows/amd64 release pins, want 7", len(cut.FindAll(data, -1)))
+	if len(cut.FindAll(data, -1)) != 9 {
+		t.Fatalf("tools.yaml holds %d windows/amd64 release pins, want 9", len(cut.FindAll(data, -1)))
 	}
-	if gaps := windowsGaps(cut.ReplaceAll(data, nil)); len(gaps) != 7 {
-		t.Errorf("a copy with every windows release pin cut: %v, want the seven tools red", gaps)
+	if gaps := windowsGaps(cut.ReplaceAll(data, nil)); len(gaps) != 9 {
+		t.Errorf("a copy with every windows release pin cut: %v, want the nine tools red", gaps)
 	}
 	reason := []byte("    no-windows: \"a reason\"\n    platforms:\n")
 	planted := bytes.Replace(data, []byte("    platforms:\n"), reason, 1)

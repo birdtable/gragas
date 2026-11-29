@@ -106,7 +106,7 @@ Every command gragas has decided on, from one registry. Only the ones marked yes
 
 ## The checks
 
-`task pre-push` runs the commit-level checks on the machine that pushes, and the pre-push hook runs it before every push. There is no CI on a push or a pull request. Each check is a task of `Taskfile.yml`, in one of four tiers: `pre-commit` (the staged change reads and never rewrites, and holds no secret), `pre-push` (the pushed tree passes the commit-level members), `full` (every member the push leaves out, which landing runs on the merged tree) and `release` (a fresh clone of the tag passes, with what only a release proves). A tier's wall time is judged against a number in `gate/budgets.yaml`, printed with each run, and this page does not repeat it. `docs/checks.md` has the setup, the tiers and the gate.
+`task pre-push` runs the commit-level checks on the machine that pushes, and the pre-push hook runs it before every push. The one workflow, `.github/workflows/test.yml`, runs `go vet` and `go test` on GitHub's hosted runners as the proof on other systems, and it is no part of the gate. Each check is a task of `Taskfile.yml`, in one of four tiers: `pre-commit` (the staged change reads and never rewrites, and holds no secret), `pre-push` (the pushed tree passes the commit-level members), `full` (every member the push leaves out, which landing runs on the merged tree) and `release` (a fresh clone of the tag passes, with what only a release proves). A tier's wall time is judged against a number in `gate/budgets.yaml`, printed with each run, and this page does not repeat it. `docs/checks.md` has the setup, the tiers and the gate.
 
 The shared Go plumbing, the lock and the atomic write, comes from a private module.
 
@@ -124,7 +124,7 @@ tini is a minimal init, the one Docker's `--init` uses. gragas needs it on Linux
 | `rulebook/<layer>/<part>/tools.yaml` | the tools each part uses |
 | `rulebook/parts.yaml` | the parts, their layers and what each builds on |
 | `rulebook/schema/` | JSON Schemas for the YAML |
-| `rulebook/rules.json`, `bindings.json` | generated from the YAML |
+| `rulebook/rules.json`, `ids.lock` | generated from the YAML |
 | `presets/` | the presets: written by hand, except the Go lint file presets/golangci-lint/.golangci.yml, which is generated from the bindings in the rule files and presets/golangci-lint/settings.yml |
 | `cmd/gragas/` | the CLI's entry point |
 | `internal/` | the CLI's packages, in layers: `docs/layers.md` |
