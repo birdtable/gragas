@@ -17,9 +17,13 @@ func restartOfBase(in GateIn, r Entry) []model.GateFinding {
 	if r.Restarts == last {
 		return nil
 	}
+	base := "the merge base's last entry is " + short(last)
+	if last == "" {
+		base = "the merge base has no history"
+	}
 	return []model.GateFinding{gateFinding(model.GateRewritten, in.HistoryFile, r.Line, "history:"+in.HistoryFile,
-		fmt.Sprintf("line %d of %s begins the history again at a restart that names the entry %s, and the merge base's last entry is %s: a restart replaces the history of the merge base, and names its last entry",
-			r.Line, in.HistoryFile, short(r.Restarts), short(last)),
+		fmt.Sprintf("line %d of %s begins the history again at a restart that names the entry %s, and %s: a restart replaces the history of the merge base, and names its last entry",
+			r.Line, in.HistoryFile, short(r.Restarts), base),
 		"put back the merge base's lines as they are, then run gragas history restart over them")}
 }
 

@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-files/filestest"
 )
 
 // restartArgs is gragas history restart with its reason and a new decision.
@@ -49,22 +51,25 @@ func TestARestartedHistoryGoesPublicAndABranchMadeBeforeItIsRefused(t *testing.T
 	dir, env := gateRepo(t)
 	promoteApplied(t, dir, env, "go.errors.2")
 	commitAll(t, dir, env)
+	// the base ref holds the history the restart replaces, as main would
+	gitIn(t, dir, env, "branch", "--force", gateBase)
 	oldText, old := historyLines(t, dir)
-	if len(old) < 2 {
+	if len(old) < 1 {
 		t.Fatalf("the history before the restart has %d lines:\n%s", len(old), oldText)
 	}
 
-	// the names list is the old lines' plans: words only the old history holds
+	// the names list is the old lines' plans, words only the old history holds:
+	// a prefix of each, since a line of 64 hex digits is a hashed name
 	var plans []string
 	for _, l := range old {
 		p, _ := l["plan"].(string)
 		_, hex, _ := strings.Cut(p, ":")
-		if hex == "" {
+		if len(hex) < 24 {
 			t.Fatalf("an old line has no plan: %v", l)
 		}
-		plans = append(plans, hex)
+		plans = append(plans, hex[:24])
 	}
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(filestest.Private(t), "names")
 	if err := os.WriteFile(names, []byte(strings.Join(plans, "\n")+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +125,7 @@ func TestARestartedHistoryGoesPublicAndABranchMadeBeforeItIsRefused(t *testing.T
 	if r := gateCheck(t, dir, withNames()); r.code != 0 {
 		t.Fatalf("check after the restart, the old plans listed: exit %d, want done (0)\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	if r := run(t, dir, env, restartArgs("--apply")...); r.code != 0 {
+	if r := run(t, dir, env, "history", "restart", "--reason", "the book goes public", "--decision", "go-public", "--apply"); r.code != 0 {
 		t.Fatalf("a second restart: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	if again, _ := historyLines(t, dir); again != nowText {
@@ -130,7 +135,7 @@ func TestARestartedHistoryGoesPublicAndABranchMadeBeforeItIsRefused(t *testing.T
 	// a branch made before the restart, with a change of its own
 	gitIn(t, dir, env, "branch", "public")
 	gitIn(t, dir, env, "switch", "--quiet", "--create", "late", gateBase)
-	promoteApplied(t, dir, env, "go.errors.2")
+	promoteApplied(t, dir, env, "go.errors.1")
 	commitAll(t, dir, env)
 	late := withNames()
 	late["GRAGAS_BASE_REF"], late["GRAGAS_NAMES_FILE"] = "public", ""
@@ -138,7 +143,7 @@ func TestARestartedHistoryGoesPublicAndABranchMadeBeforeItIsRefused(t *testing.T
 	if r.code != 1 {
 		t.Fatalf("a branch made before the restart: exit %d, want findings (1)\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	for _, w := range []string{"branch made before a restart", "git switch --create <branch>-2 public", "gragas rule promote go.errors.2"} {
+	for _, w := range []string{"branch made before a restart", "git switch --create <branch>-2 public", "gragas rule promote go.errors.1"} {
 		if !strings.Contains(flat(r.stdout), flat(w)) {
 			t.Errorf("the finding does not name %q:\n%s%s", w, r.stdout, r.stderr)
 		}

@@ -124,10 +124,11 @@ type Options struct {
 	Statements map[model.RuleID]model.Digest
 }
 
-// skipped is whether a file's path lies where the go tool does not look for
+// Skipped is whether a file's path lies where the go tool does not look for
 // packages: below a folder named testdata, or one whose name starts with "."
-// or "_". A rulebook.yaml there is a fixture or a hidden copy, never the book.
-func skipped(file string) bool {
+// or "_". A rulebook.yaml there is a fixture or a hidden copy, never the book,
+// and a file there, .git's among them, is none of the book's files.
+func Skipped(file string) bool {
 	folders := strings.Split(file, "/")
 	for _, f := range folders[:len(folders)-1] {
 		if f == "testdata" || strings.HasPrefix(f, ".") || strings.HasPrefix(f, "_") {
@@ -152,7 +153,7 @@ func Find(tree port.Tree, root model.Root) (string, error) {
 	var found []string
 	depth := 0
 	for _, e := range entries {
-		if e.Dir || path.Base(e.Path) != IdentityFile || skipped(e.Path) {
+		if e.Dir || path.Base(e.Path) != IdentityFile || Skipped(e.Path) {
 			continue
 		}
 		d := strings.Count(e.Path, "/")

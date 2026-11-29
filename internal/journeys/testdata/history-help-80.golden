@@ -19,18 +19,23 @@ $ gragas history --help
   USAGE
 
 
-    gragas history [id] [--flags]
+    gragas history [id] [command] [--flags]
 
+
+  COMMANDS
+
+    restart [--flags]  Begin the history again at one restart entry
 
   FLAGS
 
-    --accessible  Plain questions (ACCESSIBLE)
-    --at          Read the history as it is at this tag, commit or branch
-    --config      The settings file (GRAGAS_CONFIG)
-    --entity      List only the rows about this entity, as the history names it
-    -h --help     Help for history
-    --json        Answer in one JSON document
-    --no-color    No colour (NO_COLOR)
-    --plain       Print plainly: nothing moves
+    --accessible       Plain questions (ACCESSIBLE)
+    --at               Read the history as it is at this tag, commit or branch
+    --config           The settings file (GRAGAS_CONFIG)
+    --entity           List only the rows about this entity, as the history
+                       names it
+    -h --help          Help for history
+    --json             Answer in one JSON document
+    --no-color         No colour (NO_COLOR)
+    --plain            Print plainly: nothing moves
 
 --- stderr

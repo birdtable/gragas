@@ -38,6 +38,12 @@ func TestARestartOfTheMergeBasesHistoryIsNoFinding(t *testing.T) {
 	if len(got) != 1 || got[0].Kind != model.GateRewritten || got[0].Line != 1 || !strings.Contains(got[0].Msg, "a restart replaces the history of the merge base") {
 		t.Errorf("a restart of another entry: %+v, want one rewritten finding at line 1", got)
 	}
+
+	in.BaseHistory = nil
+	got = lifecycle.Gate(in)
+	if len(got) != 1 || got[0].Kind != model.GateRewritten || !strings.Contains(got[0].Msg, "the merge base has no history") {
+		t.Errorf("a restart over a merge base with no history: %+v, want one rewritten finding that says so", got)
+	}
 }
 
 // TestABranchMadeBeforeARestartIsOneFinding (gragas#2603): the base ref's

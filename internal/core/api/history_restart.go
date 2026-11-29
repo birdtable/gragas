@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"path"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/canon"
@@ -146,7 +147,9 @@ func restartOf(p port.Ports, ask model.ChangeAsk, req model.RestartHistory, m ma
 
 // bookTree is the digest of the book's files below dir, history left out: the
 // canonical digest of one object that maps each file's path to the digest of
-// its bytes. The paths are the files it read.
+// its bytes. A file below a folder Find passes over, .git's when the book is
+// the repository's root, is none of the book's. The paths are the files it
+// read.
 func bookTree(p port.Ports, root model.Root, dir, history string) (model.Digest, []string, error) {
 	all, err := p.Tree.List(root, dir, model.Every)
 	if err != nil {
@@ -155,7 +158,7 @@ func bookTree(p port.Ports, root model.Root, dir, history string) (model.Digest,
 	files := canon.Object{}
 	var read []string
 	for _, e := range all {
-		if e.Dir || e.Path == history {
+		if e.Dir || e.Path == history || format.Skipped(strings.TrimPrefix(e.Path, dir+"/")) {
 			continue
 		}
 		b, err := p.Tree.Read(root, e.Path)
