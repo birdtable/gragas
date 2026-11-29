@@ -6,6 +6,9 @@ gragas  v1.2.3 (abc1234) go<version>
 Notices
   names check: the names check did not run: no names list was given; set the
   names-file key or GRAGAS_NAMES_FILE
+  history.jsonl: git merges it line by line, so two branches that each add
+  entries conflict on it: add the line /history.jsonl merge=union to
+  .gitattributes
 
 Not available yet
   link findings: entry conflicts, coverage and the zero-by budgets: check does

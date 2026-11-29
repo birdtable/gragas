@@ -20,7 +20,12 @@ const (
 // history file git's union merge: a line whose pattern names history.jsonl in
 // this folder, anchored or not, and which sets merge=union. A later line
 // that names the file again with another merge setting takes it back, as git
-// reads the lines.
+// reads the lines. It reads only the patterns history.jsonl and
+// /history.jsonl in this one file: a later line git would also apply, such
+// as `* -merge`, `*.jsonl merge=text` or the binary macro, or a line in
+// .git/info/attributes, leaves it answering true while git does not merge
+// by union. It changes only a notice; the guard and check judge the merge
+// either way.
 func HoldsHistoryUnion(attrs []byte) bool {
 	held := false
 	for line := range strings.SplitSeq(string(attrs), "\n") {

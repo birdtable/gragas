@@ -1,7 +1,8 @@
 $ gragas init --kind rulebook --name demo --owner team-a --apply
 --- before
 --- after
-5ccc5fb495e474b44df0b329844fcbd57614e31d37a21bd7716c8134e3975a34 history.jsonl
+5e3096604a282e5e0b4e59e2755440bca7fe8afaf6b21a4f8127f5638e3c9bf9 .gitattributes
+fa030cb93da0cd6c088c42dd7ee2347dd37df8d35944484d4a72581302c53e0a history.jsonl
 90e4a46e3dc3f6d6d2267fd47a69a8cafa79c65855ede4d15a8d97fb6034b8f3 rulebook.yaml
 bc873a2328bb727c92ec889864373140cf7e40e91d1d7ee3d2f3946298e26cf7 structure.yaml
 --- boundaries
@@ -14,6 +15,14 @@ after-intent
 after-intent
 after-intent
 after-intent
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
 between-files
 between-files
 between-files
