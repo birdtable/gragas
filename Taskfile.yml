@@ -163,7 +163,7 @@ vars:
   # A caller's go environment reaches every go command of a member (GOFLAGS -run, -skip or -short empties a run; GOWORK,
   # GOTOOLCHAIN and GOPROXY change what is built and from where), and go-task 3.54.0 lets the caller's value win over env:. So
   # the env: below sets the four, and the first step of each tier refuses a caller's value that is not the Taskfile's (GOPROXY
-  # may also be off, as pre-commit sets it), before any member runs. GOTOOLCHAIN is go.mod's toolchain line, named (a test holds the two
+  # may also be off, as pre-commit sets it), before any member runs. GOTOOLCHAIN is the toolchain go.mod asks for, named (a test holds the two
   # together): auto is no pin, and local would run the machine's older go (govulncheck found go1.27.3's net/http fault where
   # go1.27.4 is clean). A variable the caller sets empty is refused too: it beats env:.
   GOFLAGS_GUARD: |
