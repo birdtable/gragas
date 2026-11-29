@@ -101,7 +101,7 @@ every exception is listed in `suppressions.txt`.
 Read on 9 Nov 2026 against the gates, supply, agents, ts and cli parts. The rules the
 three stack and cycle PRs (671, 672, 674) added are all Lens: none is Hard, so none is listed
 for them. A row here is an active Hard rule of one of these parts that no resolved check
-holds (its standing is planned in `rulebook/rules.json`). It does not say gragas breaks the
+holds (its standing is planned in `gragas coverage`). It does not say gragas breaks the
 rule: gragas may meet it by hand, and a check that holds it is what is missing. A Hard rule
 with a resolved check is in no row, and a test (`internal/repo/rulebook/selfcheck_test.go`) fails an active
 Hard rule of these parts that is neither held by a check nor a row of this page.

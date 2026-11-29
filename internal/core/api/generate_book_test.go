@@ -37,10 +37,13 @@ func TestStaleGeneratedMakesTheFilesFromTheSourcesAndComparesThem(t *testing.T) 
 		t.Fatalf("missing generated files: %+v, %v", made, err)
 	}
 	want, lock := string(made[0].Data), string(made[1].Data)
-	for _, has := range []string{`"schema": 3`, `"id": "go.errors.1"`, `"statement": "Wrap an error."`, `"standing": "proposed"`} {
+	for _, has := range []string{`"schema": 3`, `"id": "go.errors.1"`, `"statement": "Wrap an error."`} {
 		if !strings.Contains(want, has) {
 			t.Errorf("rules.json lacks %s:\n%s", has, want)
 		}
+	}
+	if strings.Contains(want, `"standing"`) {
+		t.Errorf("rules.json writes a standing, which is derived where it is read:\n%s", want)
 	}
 	if !strings.HasSuffix(lock, "\ngo.errors.1\n") {
 		t.Errorf("ids.lock lacks the book's id:\n%s", lock)
@@ -69,11 +72,13 @@ func TestStaleGeneratedMakesTheFilesFromTheSourcesAndComparesThem(t *testing.T) 
 	}
 }
 
-// TestTheIDsLockKeepsEveryIDEverIssued: an id the old lock holds stays when no
-// rules file holds it any more, and the ids are sorted, each once.
+// TestTheIDsLockKeepsEveryIDEverIssued: an id the old lock holds stays when
+// the book holds it only as an alias, after a renumber, and the ids are
+// sorted, each once.
 func TestTheIDsLockKeepsEveryIDEverIssued(t *testing.T) {
 	t.Parallel()
-	w, root := generatedWorld(t, "kept", bookRules, "", "# old\ngo.errors.9\ngo.errors.1\n")
+	renumbered := strings.Replace(bookRules, "  - id: go.errors.1\n", "  - id: go.errors.1\n    aliases: [go.errors.9]\n", 1)
+	w, root := generatedWorld(t, "kept", renumbered, "", "# old\ngo.errors.9\ngo.errors.1\n")
 	made, err := coreapi.StaleGenerated(t.Context(), w.Ports(), root)
 	if err != nil || len(made) != 2 {
 		t.Fatalf("%+v, %v", made, err)
