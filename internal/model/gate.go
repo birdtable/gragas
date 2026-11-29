@@ -82,8 +82,8 @@ type RulebookCheck struct {
 	Releases int
 	// Gate is the gate's findings, in the order of GateKinds.
 	Gate []GateFinding
-	// Proof is the proof findings of the rulebook's proof grid, in the order
-	// of its rules and bindings (proof.Findings).
+	// Proof is the proof findings of the rulebook's proof grid, ordered by
+	// kind and then by rule and binding (proof.Classify).
 	Proof []GateFinding
 	// Unavailable are the gate's values this build cannot give yet.
 	Unavailable []Unavailable
@@ -131,7 +131,7 @@ func ProjectKinds() []GateKind {
 }
 
 // The kinds of a proof finding of check in a rulebook (S13, S32): a closed
-// set, declared once here and listed by ProofKinds. proof.Findings sets them,
+// set, declared once here and listed by ProofKinds. proof.Classify sets them,
 // from the book and the cells of its proof grid.
 const (
 	// GateProofFailing is a cell of a binding that failed under a tool

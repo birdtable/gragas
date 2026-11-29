@@ -81,6 +81,30 @@ func TestClassifyNamesABindingWithNoPairFromTheBook(t *testing.T) {
 	}
 }
 
+// TestClassifyLeavesAnUnprovenBookSilent: a book with no tested set and no
+// cell has no proof findings, no pair included; once the book has a grid or a
+// tested set, the binding with no pair is named, cell or none of its own.
+func TestClassifyLeavesAnUnprovenBookSilent(t *testing.T) {
+	t.Parallel()
+	b := book()
+	b.Rules[0].Bindings[0].Pair = 0
+	if got := proof.Classify(b, nil); len(got) > 0 {
+		t.Errorf("no pair, no cell, no set: Classify = %+v, want none", got)
+	}
+	noPairOnly := []model.GateKind{model.GateProofNoPair}
+	if got := kinds(proof.Classify(b, []model.Cell{cellFor(b, 0, "1", model.TruthPass)})); !slices.Equal(got, noPairOnly) {
+		t.Errorf("no pair, a cell: Classify kinds = %q, want one no pair", got)
+	}
+	if got := kinds(proof.Classify(b, []model.Cell{cellFor(b, 1, "1", model.TruthReviewed)})); !slices.Equal(got, noPairOnly) {
+		t.Errorf("no pair, a grid but no cell of its own: Classify kinds = %q, want one no pair", got)
+	}
+	b.Identity.Tested = &model.Tested{Tools: []model.Version{{Name: "lint", Version: "1"}}}
+	got := kinds(proof.Classify(b, nil))
+	if !slices.Contains(got, model.GateProofNoPair) {
+		t.Errorf("no pair, a tested set: Classify kinds = %q, want a no pair among them", got)
+	}
+}
+
 // TestClassifyHoldsTheTestedSet: a version of the set with no cell, and a set
 // that leaves the binding's tool out, are not runs, each named; a set the
 // cells cover is clean.
@@ -161,14 +185,14 @@ func TestMeetsFailsClosed(t *testing.T) {
 		got, need model.ProofLevel
 		want      bool
 	}{
-		{"", "", true},
-		{model.ProofIsolated, "", true},
-		{model.ProofIsolated, model.ProofIsolated, true},
-		{model.ProofSandboxed, model.ProofIsolated, true},
-		{model.ProofIsolated, model.ProofSandboxed, false},
-		{"", model.ProofIsolated, false},
-		{"jailed", model.ProofIsolated, false},
-		{model.ProofSandboxed, "jailed", false},
+		{got: "", need: "", want: true},
+		{got: model.ProofIsolated, need: "", want: true},
+		{got: model.ProofIsolated, need: model.ProofIsolated, want: true},
+		{got: model.ProofSandboxed, need: model.ProofIsolated, want: true},
+		{got: model.ProofIsolated, need: model.ProofSandboxed, want: false},
+		{got: "", need: model.ProofIsolated, want: false},
+		{got: "jailed", need: model.ProofIsolated, want: false},
+		{got: model.ProofSandboxed, need: "jailed", want: false},
 	} {
 		if got := proof.Meets(tc.got, tc.need); got != tc.want {
 			t.Errorf("Meets(%q, %q) = %v, want %v", tc.got, tc.need, got, tc.want)

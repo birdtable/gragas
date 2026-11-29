@@ -8,7 +8,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/lifecycle"
-	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -97,28 +96,6 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 	}
 	out.Gate = lifecycle.Gate(in)
 	return out, nil, ctx.Err()
-}
-
-// proofFindings judges the proof grid of the rulebook rep read, at the
-// working folder (proof.Classify), and places each finding at its rule's
-// line. A rulebook with findings is partial, so its grid is not judged, and
-// the proof findings are said to be unavailable with why (cli.output.9).
-func proofFindings(p port.Ports, ask CheckAsk, rep BookReport, out *model.RulebookCheck) error {
-	if len(rep.Findings) > 0 {
-		out.Unavailable = append(out.Unavailable, model.Unavailable{Name: "proof findings", Reason: "the rulebook has findings, so its proof grid is not judged"})
-		return nil
-	}
-	g, err := proof.Read(p.Tree, ask.Root, rep.Dir, gridDecoder(p, ask.Contracts))
-	if err != nil {
-		return err
-	}
-	for _, f := range proof.Classify(rep.Book, g.Cells) {
-		if at, ok := rep.sites[f.Entity]; ok {
-			f.File, f.Line = at.File, at.Line
-		}
-		out.Proof = append(out.Proof, f)
-	}
-	return nil
 }
 
 // gateIn reads what the gate judges: the books and history.jsonl at HEAD and
@@ -293,39 +270,4 @@ func gitRefusal(err error, ref string) (*model.Refusal, bool) {
 	}
 	out, nerr := model.NewRefusal(model.NotReady, why, nil, hint)
 	return &out, nerr == nil
-}
-
-// CheckSchema is the schema number of Check, the document check in a
-// rulebook writes under --json.
-const CheckSchema = 1
-
-// Check is check's document under --json in a rulebook. Validate is
-// validate's own document of the working folder; Gate the gate's findings,
-// in the order of their kinds; NotAvailable each value this build cannot
-// give, null with the ticket that adds it. Base is the merge base's full
-// name, "" when the run ended before it was found.
-type Check struct {
-	Schema       int                 `json:"schema"`
-	Contract     string              `json:"contract"`
-	Command      string              `json:"command"`
-	Word         string              `json:"word"`
-	BaseRef      string              `json:"base_ref"`
-	Base         string              `json:"base"`
-	Commits      int                 `json:"commits"`
-	Releases     int                 `json:"releases"`
-	Validate     Validation          `json:"validate"`
-	Gate         []model.GateFinding `json:"gate"`
-	Proof        []model.GateFinding `json:"proof"`
-	NotAvailable []model.Unavailable `json:"not_available"`
-}
-
-// CheckDoc is c as the document, listing at most limit of validate's
-// findings. Every gate finding is listed: a gate finding is a commit's or a
-// line's, and there are as many as the branch made.
-func CheckDoc(c model.RulebookCheck, limit int) Check {
-	v := ValidationDoc(c.Validation, limit, "")
-	v.Command = "check"
-	return Check{Schema: CheckSchema, Contract: model.ContractVersion, Command: "check", Word: string(c.Word()),
-		BaseRef: c.BaseRef, Base: c.Base, Commits: c.Commits, Releases: c.Releases, Validate: v,
-		Gate: append([]model.GateFinding{}, c.Gate...), Proof: append([]model.GateFinding{}, c.Proof...), NotAvailable: append([]model.Unavailable{}, c.Unavailable...)}
 }

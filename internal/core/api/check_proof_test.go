@@ -59,7 +59,8 @@ func proofCheck(t *testing.T, w *porttest.World, root model.Root, contracts bool
 // rulebook's own grid with proof.Classify and places each finding at its
 // rule's line in the rule file, so SARIF can point at it. A pass on a paired
 // binding is clean; a fail and a not run are each one finding; a binding with
-// no pair is named with no grid at all. The proof findings end the check on
+// no pair is named once the book has a grid, and a book with no grid and no
+// tested set has no proof findings. The proof findings end the check on
 // findings, and "proof marks" is no longer said to be unavailable.
 func TestCheckInARulebookListsTheProofFindingsAtTheirRule(t *testing.T) {
 	t.Parallel()
@@ -73,10 +74,11 @@ func TestCheckInARulebookListsTheProofFindingsAtTheirRule(t *testing.T) {
 		cell  func(string, int) model.Cell
 		want  []model.GateKind
 	}{
-		"clean: a pass":        {proveRules(), at(model.TruthPass, ""), nil},
-		"a fail":               {proveRules(), at(model.TruthFail, ""), []model.GateKind{model.GateProofFailing}},
-		"a not run":            {proveRules(), at(model.TruthNotRun, model.ReasonToolMissing), []model.GateKind{model.GateProofNotRun}},
-		"no pair, and no grid": {presetRulesActive(), nil, []model.GateKind{model.GateProofNoPair}},
+		"clean: a pass":           {proveRules(), at(model.TruthPass, ""), nil},
+		"a fail":                  {proveRules(), at(model.TruthFail, ""), []model.GateKind{model.GateProofFailing}},
+		"a not run":               {proveRules(), at(model.TruthNotRun, model.ReasonToolMissing), []model.GateKind{model.GateProofNotRun}},
+		"clean: no pair, no grid": {presetRulesActive(), nil, nil},
+		"no pair, and a grid":     {presetRulesActive(), at(model.TruthPass, ""), []model.GateKind{model.GateProofNoPair}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
