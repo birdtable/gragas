@@ -1,6 +1,8 @@
 package fs_test
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -28,16 +30,14 @@ func TestNoWriterWritesOutsideTheRoot(t *testing.T) {
 	}
 }
 
-// TestAPathInTheSystemsFormIsWritten: a path made with the system's own
-// separator and turned to the slash form every Writer path is in, sub/f, is
-// written, appended to and removed by the Writer. The separator is never
-// part of a name: the path with the backslash itself is refused on every
-// system (TestABackslashInANameIsRefusedOnEverySystem).
-func TestAPathInTheSystemsFormIsWritten(t *testing.T) {
+// TestAPathInAFolderIsWrittenAppendedToAndRemoved: sub/f, a path in the slash
+// form with a folder the root does not hold yet, is written by Replace, grows
+// by Append, reads back as both, and is gone after Remove.
+func TestAPathInAFolderIsWrittenAppendedToAndRemoved(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	_, w, root := opened(t, dir)
-	p := filepath.ToSlash(filepath.Join("sub", "f"))
+	const p = "sub/f"
 	if err := w.Replace(root, p, []byte("x\n")); err != nil {
 		t.Fatalf("Replace of %s = %v", p, err)
 	}
@@ -49,6 +49,9 @@ func TestAPathInTheSystemsFormIsWritten(t *testing.T) {
 	}
 	if err := w.Remove(root, p); err != nil {
 		t.Errorf("Remove of %s = %v", p, err)
+	}
+	if _, err := os.Lstat(filepath.Join(dir, p)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("%s after Remove: %v, want it gone", p, err)
 	}
 }
 
