@@ -96,7 +96,7 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		dir = v2Folder(t)
 	case "history":
 		dir = historyRepo(t, "")
-	case "undo":
+	case "undo", "restart":
 		dir = promoteRepo(t)
 	case "import":
 		dir = importRepo(t)
@@ -110,7 +110,12 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	env := ruleEnv(t)
 	env["COLUMNS"], env["GRAGAS_NAMES_FILE"] = "80", ""
 	root := &commandRoot{dir: dir, state: appFolders(t, env).State, env: env}
-	if w.Seed == "undo" {
+	if w.Seed == "restart" {
+		// a restart runs from a book check ends done on, and check needs a
+		// base ref: the crash child's one commit is every rev it names
+		env["GRAGAS_BASE_REF"] = gateBase
+	}
+	if w.Seed == "undo" || w.Seed == "restart" {
 		// the undo journeys' fixture: one promote recorded, entry 1, the last.
 		// It runs in the crash child, whose clock is fixed, so each root holds
 		// the same history.jsonl: a promote through the real binary would
