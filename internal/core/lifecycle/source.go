@@ -8,11 +8,12 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// The two plans of the source family: a thing a rule can cite, recorded once,
-// and its title, locator or attribution changed. A source is never replaced or
-// retired (S15): the rules that cite it keep their citation. An edit notes
-// itself in the history of each rule that cites the source, so a reader of a
-// rule's trail sees the change, and the notes are one plan with the edit.
+// The three plans of the source family: a thing a rule can cite, recorded once,
+// its title, locator or attribution changed, and, once no rule cites it, taken
+// out. A source is never replaced or retired: the rules that cite it keep
+// their citation, so it goes only when none is left. An edit notes itself in
+// the history of each rule that cites the source, so a reader of a rule's
+// trail sees the change, and the notes are one plan with the edit.
 
 // PlanSourceNew plans a new source. A source the book holds with the same
 // words plans nothing, so the second run ends "done, nothing to do".
@@ -119,6 +120,46 @@ func PlanSourceEdit(b model.Book, r model.EditSource, m Moment) (Plan, error) {
 		written[1] = r.Files.History + ": appends one entry (edit)"
 	}
 	return Plan{Delta: d, Record: rec, Also: also, Sections: sections(changes, written, consumer)}, nil
+}
+
+// PlanSourceRemove plans taking a source out of sources.yaml. It is refused
+// while any rule cites it, retired rules included, and the refusal names each
+// one: a citation would name nothing. A slug the book does not hold is
+// refused too, as no later run can tell a removal done from a typo. The
+// history line keeps what the source was found at.
+func PlanSourceRemove(b model.Book, r model.RemoveSource, m Moment) (Plan, error) {
+	s, ok := sourceOf(b, r.Slug)
+	if !ok {
+		return Plan{}, refuse("list the sources in sources.yaml", "the source %s is not in the book", r.Slug)
+	}
+	var cited []string
+	for _, rule := range b.Rules {
+		if slices.ContainsFunc(rule.Sources, func(c model.Citation) bool { return c.Ref == r.Slug }) {
+			cited = append(cited, string(rule.ID))
+		}
+	}
+	if len(cited) > 0 {
+		return Plan{}, refuse(fmt.Sprintf("drop each citation first with gragas rule edit <id> --uncite %s, then remove it", r.Slug),
+			"the source %s is cited by %d rule(s): %s", r.Slug, len(cited), strings.Join(cited, ", "))
+	}
+	var body strings.Builder
+	fmt.Fprintf(&body, "slug: %s\nkind: %s\ntitle: %s\nlocator: %s\n", s.Slug, s.Kind, scalar(s.Title), scalar(s.Locator))
+	if s.Attribution != "" {
+		fmt.Fprintf(&body, "attribution: %s\n", scalar(s.Attribution))
+	}
+	if s.Verified != "" {
+		fmt.Fprintf(&body, "verified: %s\n", scalar(s.Verified))
+	}
+	entity := "source:" + r.Slug
+	before := sourceLifecycle(s)
+	after := before
+	after.Status = model.Retired
+	written := []string{r.Files.Sources + ": takes out source " + r.Slug, r.Files.History + ": appends one entry (remove)"}
+	return Plan{
+		Delta:    model.Delta{Changes: []model.Change{{Entity: entity, Before: body.String()}}},
+		Record:   Record{Kind: "remove", Entity: entity, Before: &before, After: after},
+		Sections: sections([]string{fmt.Sprintf("remove source %s: %s (%s), found at %s", r.Slug, s.Title, s.Kind, s.Locator)}, written, "none: no rule cites it"),
+	}, nil
 }
 
 func sourceOf(b model.Book, slug string) (model.Source, bool) {

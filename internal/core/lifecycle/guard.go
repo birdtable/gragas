@@ -59,9 +59,9 @@ func ruleFields() []ruleField {
 }
 
 // statusCommand is the command a status change is made with: retire to
-// retired, restore from it, and promote up between the others. A lowering
-// (active to trial or proposed, trial to proposed) has no command, so its hint
-// is empty rather than a command that leaves the rule as it is.
+// retired, restore from it, promote up between the others and demote down to
+// proposed. Active to trial has no command, so its hint is empty rather than a
+// command that leaves the rule as it is.
 func statusCommand(id string, before, after model.Rule) string {
 	switch {
 	case after.Status == model.Retired:
@@ -70,6 +70,8 @@ func statusCommand(id string, before, after model.Rule) string {
 		return "gragas rule restore " + id
 	case rank(after.Status) > rank(before.Status):
 		return "gragas rule promote " + id
+	case after.Status == model.Proposed && rank(before.Status) > 0:
+		return "gragas rule demote " + id
 	}
 	return ""
 }
@@ -104,7 +106,7 @@ func GuardCommands() []string {
 		out = append(out, f.command(probe, live, live))
 	}
 	up := model.Rule{Status: model.Proposed}
-	out = append(out, statusCommand(probe, live, retired), statusCommand(probe, retired, live), statusCommand(probe, up, live))
+	out = append(out, statusCommand(probe, live, retired), statusCommand(probe, retired, live), statusCommand(probe, up, live), statusCommand(probe, live, up))
 	out = append(out, bindingsCommand, exclusionsCommand, newCommand)
 	out = append(out, entriesCommands(sourceEntries(), model.Source{}, model.Source{})...)
 	return append(out, entriesCommands(termEntries(), model.Term{}, model.Term{Status: model.Retired})...)
@@ -214,8 +216,8 @@ type entries[T any] struct {
 }
 
 // sourceEntries are sources.yaml's: a source's kind, title, locator and
-// attribution change only through source new and source edit, which write the
-// history entry. verified is the day someone last read it, set by
+// attribution change only through source new and source edit, and a source
+// goes only through source remove, each of which writes the history entry. verified is the day someone last read it, set by
 // hand, and no command writes it.
 func sourceEntries() entries[model.Source] {
 	edit := func(flag string) func(string, model.Source, model.Source) string {
@@ -231,7 +233,7 @@ func sourceEntries() entries[model.Source] {
 			{"attribution", func(s model.Source) any { return s.Attribution }, edit("--attribution")},
 		},
 		added: func(string) string { return "gragas source new" },
-		gone:  func(string) string { return "" },
+		gone:  func(slug string) string { return "gragas source remove " + slug },
 	}
 }
 

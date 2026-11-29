@@ -122,6 +122,9 @@ func lead(e model.Explained) []model.Block {
 	}
 	for _, r := range e.Rules {
 		out = append(out, model.Heading{Text: fmt.Sprintf("%s: %s (%s)", r.Rule, standing(r), r.Status)})
+		if r.Demoted != "" {
+			out = append(out, model.Note{Text: "demoted to proposed: " + r.Demoted})
+		}
 		if len(r.Bindings) == 0 {
 			out = append(out, model.Note{Text: "bound to no tool entry"})
 		} else {

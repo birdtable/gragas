@@ -202,9 +202,10 @@ func TestARulebookThatIsNotThereOrNotReadableEndsNotReady(t *testing.T) {
 }
 
 // The plan forms are the changes of a run, which this command never makes.
-func (s *session) Migrate(context.Context, kit.Cmd, model.InitForm) int      { return 0 }
-func (s *session) SourceNew(context.Context, kit.Cmd, model.NewSource) int   { return 0 }
-func (s *session) SourceEdit(context.Context, kit.Cmd, model.EditSource) int { return 0 }
+func (s *session) Migrate(context.Context, kit.Cmd, model.InitForm) int          { return 0 }
+func (s *session) SourceNew(context.Context, kit.Cmd, model.NewSource) int       { return 0 }
+func (s *session) SourceEdit(context.Context, kit.Cmd, model.EditSource) int     { return 0 }
+func (s *session) SourceRemove(context.Context, kit.Cmd, model.RemoveSource) int { return 0 }
 
 // GuardEdit and Aside are the guard's, which this command never runs.
 func (s *session) GuardEdit(context.Context) (model.Guard, *model.Refusal, error) {
