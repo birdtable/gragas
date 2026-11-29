@@ -2,7 +2,8 @@ package rulebook
 
 // What gragas's own check is excused is one list, not two: gate/exemptions.yaml holds
 // the whole row, and the table "What `gragas check` finds in gragas" of docs/self-check.md keeps its prose and
-// names the exemption's id in its last cell. The test reads the two files and needs no binary.
+// names the exemption's id in its last cell, and in its Retired when cell the words that follow "retired when" in
+// the exemption's reason. The test reads the two files and needs no binary.
 
 import (
 	"fmt"
@@ -16,16 +17,17 @@ import (
 
 const selfCheckSection = "## What `gragas check` finds in gragas"
 
-// tableRow is one row of that table: the rule, the issue and the exemption id its last cell names.
-type tableRow struct{ rule, issue, id string }
+// tableRow is one row of that table: the rule, what retires it and the exemption id its last cell names.
+type tableRow struct{ rule, retired, id string }
 
-// exemptionRow is one row of gate/exemptions.yaml: its id, the rule and the issue its exit names.
-type exemptionRow struct{ id, rule, issue string }
+// exemptionRow is one row of gate/exemptions.yaml: its id, the rule, its exit and what its reason says retires it.
+type exemptionRow struct{ id, rule, exit, retired string }
 
-var (
-	issueCell = regexp.MustCompile(`^#([1-9][0-9]*)$`)
-	exitIssue = regexp.MustCompile(`#([1-9][0-9]*)$`)
-)
+// selfCheckExit is the exit of each exemption the table cites: the document that holds the table.
+const selfCheckExit = "docs/self-check.md"
+
+// retiredWhen is the words that follow "retired when " in an exemption's reason, to the end of the reason.
+var retiredWhen = regexp.MustCompile(`retired when (.+)$`)
 
 // tableRows reads the rows of the section of the document, and each row that is not six cells.
 func tableRows(doc string) (rows []tableRow, bad []string) {
@@ -45,16 +47,17 @@ func tableRows(doc string) (rows []tableRow, bad []string) {
 			bad = append(bad, "a table row is not six cells: "+line)
 			continue
 		}
-		rows = append(rows, tableRow{rule: cells[0], issue: strings.TrimPrefix(cells[3], "#"), id: strings.Trim(cells[5], "` ")})
-		if !issueCell.MatchString(cells[3]) {
-			bad = append(bad, "a table row names no issue as #N: "+line)
+		rows = append(rows, tableRow{rule: cells[0], retired: cells[3], id: strings.Trim(cells[5], "` ")})
+		if cells[3] == "" || strings.HasPrefix(cells[3], "#") {
+			bad = append(bad, "a table row does not say in words what retires it: "+line)
 		}
 	}
 	return rows, bad
 }
 
-// exemptionRows reads the id, the rule and the exit's issue of each row of the exemptions file. The file is one
-// block of "  - id:" rows with "    rule:" and "    exit:" lines (gate/exemptions.yaml's own header).
+// exemptionRows reads the id, the rule, the exit and the reason's "retired when" words of each row of the
+// exemptions file. The file is one block of "  - id:" rows with "    rule:", "    reason:" and "    exit:" lines
+// (gate/exemptions.yaml's own header).
 func exemptionRows(text string) []exemptionRow {
 	var rows []exemptionRow
 	for line := range strings.SplitSeq(text, "\n") {
@@ -63,18 +66,20 @@ func exemptionRows(text string) []exemptionRow {
 			rows = append(rows, exemptionRow{id: strings.TrimSpace(strings.TrimPrefix(line, "  - id: "))})
 		case len(rows) > 0 && strings.HasPrefix(line, "    rule: "):
 			rows[len(rows)-1].rule = strings.TrimSpace(strings.TrimPrefix(line, "    rule: "))
-		case len(rows) > 0 && strings.HasPrefix(line, "    exit: "):
-			if m := exitIssue.FindStringSubmatch(strings.Trim(strings.TrimSpace(strings.TrimPrefix(line, "    exit: ")), `"`)); m != nil {
-				rows[len(rows)-1].issue = m[1]
+		case len(rows) > 0 && strings.HasPrefix(line, "    reason: "):
+			if m := retiredWhen.FindStringSubmatch(strings.Trim(strings.TrimSpace(strings.TrimPrefix(line, "    reason: ")), `"`)); m != nil {
+				rows[len(rows)-1].retired = m[1]
 			}
+		case len(rows) > 0 && strings.HasPrefix(line, "    exit: "):
+			rows[len(rows)-1].exit = strings.Trim(strings.TrimSpace(strings.TrimPrefix(line, "    exit: ")), `"`)
 		}
 	}
 	return rows
 }
 
 // listProblems is every way the table and the exemptions are two lists: a table row whose id no exemption has,
-// an exemption of a rule the table judges that no row cites (or two rows cite), and a pair that differs in its
-// rule or its issue. A table with no row, and an exemptions file with no row, are problems, never "equal".
+// an exemption of a rule the table judges that no row cites (or two rows cite), a pair that differs in its
+// rule or in what retires it, and a cited exemption whose exit is not the table's document. A table with no row, and an exemptions file with no row, are problems, never "equal".
 func listProblems(table []tableRow, exemptions []exemptionRow) []string {
 	var bad []string
 	if len(table) == 0 {
@@ -98,8 +103,10 @@ func listProblems(table []tableRow, exemptions []exemptionRow) []string {
 			bad = append(bad, fmt.Sprintf("the table row of %s cites %q, which gate/exemptions.yaml has no row for", r.rule, r.id))
 		case e.rule != r.rule:
 			bad = append(bad, fmt.Sprintf("%s: the table says rule %s and the exemption says %s", r.id, r.rule, e.rule))
-		case e.issue != r.issue:
-			bad = append(bad, fmt.Sprintf("%s: the table says issue #%s and the exemption's exit says #%s", r.id, r.issue, e.issue))
+		case e.retired != r.retired:
+			bad = append(bad, fmt.Sprintf("%s: the table says it is retired when %q and the exemption's reason says %q", r.id, r.retired, e.retired))
+		case e.exit != selfCheckExit:
+			bad = append(bad, fmt.Sprintf("%s: the exemption's exit is %q, not %s, the table that excuses it", r.id, e.exit, selfCheckExit))
 		}
 	}
 	for _, e := range exemptions {
@@ -140,10 +147,11 @@ func TestTheSelfCheckTableAndTheExemptionsAreOneList(t *testing.T) {
 		ex    []exemptionRow
 		want  string
 	}{
-		{"a table row with no exemption", append(slices.Clone(table), tableRow{rule: table[0].rule, issue: table[0].issue, id: "no-such-row"}), exemptions, "has no row for"},
+		{"a table row with no exemption", append(slices.Clone(table), tableRow{rule: table[0].rule, retired: table[0].retired, id: "no-such-row"}), exemptions, "has no row for"},
 		{"an exemption with no table row", table[1:], exemptions, "table rows cite it, want 1"},
-		{"a row whose issue differs", table, differingIssue(exemptions, table[0].id), "the exemption's exit says"},
-		{"a row whose rule differs", table, differingRule(exemptions, table[0].id), "the exemption says"},
+		{"a row whose retirement differs", table, differing(exemptions, table[0].id, func(e *exemptionRow) { e.retired += " later" }), "the exemption's reason says"},
+		{"an exemption whose exit is elsewhere", table, differing(exemptions, table[0].id, func(e *exemptionRow) { e.exit = "docs/other.md" }), "not docs/self-check.md"},
+		{"a row whose rule differs", table, differing(exemptions, table[0].id, func(e *exemptionRow) { e.rule += "x" }), "the exemption says"},
 		{"two rows for one exemption", append(slices.Clone(table), table[0]), exemptions, "table rows cite it, want 1"},
 		{"a table with no row", nil, exemptions, "the table has no row"},
 		{"an exemptions file with no row", table, nil, "the exemptions file has no row"},
@@ -159,23 +167,12 @@ func TestTheSelfCheckTableAndTheExemptionsAreOneList(t *testing.T) {
 	}
 }
 
-// differingIssue is the exemptions with the row of id given another issue.
-func differingIssue(ex []exemptionRow, id string) []exemptionRow {
+// differing is the exemptions with the row of id changed by change.
+func differing(ex []exemptionRow, id string, change func(*exemptionRow)) []exemptionRow {
 	out := slices.Clone(ex)
 	for i := range out {
 		if out[i].id == id {
-			out[i].issue += "0"
-		}
-	}
-	return out
-}
-
-// differingRule is the exemptions with the row of id given another rule.
-func differingRule(ex []exemptionRow, id string) []exemptionRow {
-	out := slices.Clone(ex)
-	for i := range out {
-		if out[i].id == id {
-			out[i].rule += "x"
+			change(&out[i])
 		}
 	}
 	return out

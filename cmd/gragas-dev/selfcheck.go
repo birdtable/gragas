@@ -19,15 +19,16 @@ const selfCheckUsage = `usage: gragas-dev self-check issues [--repo owner/name] 
 `
 
 // selfCheckHead is the section of docs/self-check.md whose rows excuse the findings of gragas check on
-// gragas (gragas#1294): the Issue column of its table names the open issue that closes each.
+// gragas: the fourth column of its table says what retires each, in words or as an issue #N.
 const selfCheckHead = "## What `gragas check` finds in gragas"
 
 // rowIssue is a cell that is an issue number: #N.
 var rowIssue = regexp.MustCompile(`^#([1-9][0-9]*)$`)
 
-// runSelfCheck is the self-check command. issues reads the Issue column of the table of docs/self-check.md
-// and asks GitHub, through gh, whether each issue is open: it is red on a closed one, on one GitHub does
-// not have, on a row that names none, and on a document with no table. It is the release tier's member:
+// runSelfCheck is the self-check command. issues reads the fourth column of the table of docs/self-check.md
+// and asks GitHub, through gh, whether each issue a row names as #N is open: it is red on a closed one, on
+// one GitHub does not have, on a row that is not six cells, and on a document with no table or no row. A row
+// that says in words what retires it asks nothing. It is the release tier's member:
 // the commit and the push read no network, and the offline half of the same rule, that findings and rows
 // are equal, is TestGragasAuditsItself.
 func runSelfCheck(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -56,16 +57,16 @@ func runSelfCheck(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	if len(problems) > 0 {
 		return exitFailed
 	}
-	(&say.Speaker{W: stdout}).Text(fmt.Sprintf("self-check: the %d issues the rows of docs/self-check.md name are open\n", n))
+	(&say.Speaker{W: stdout}).Text(fmt.Sprintf("self-check: each of the %d issues the rows of docs/self-check.md name as #N is open\n", n))
 	return exitDone
 }
 
 // issueState answers the state of an issue, "open" or "closed", or an error when GitHub has none.
 type issueState func(ctx context.Context, n int) (string, error)
 
-// openIssues reads the Issue column of the table in doc and answers each problem and how many distinct
-// issues the rows name. A problem is a closed issue, an issue the state call cannot answer, a row whose
-// issue cell is not #N, and a document with no table or no row.
+// openIssues reads the fourth column of the table in doc and answers each problem and how many distinct
+// issues the rows name as #N. A problem is a closed issue, an issue the state call cannot answer, a row that
+// is not six cells, and a document with no table or no row. A cell that is not #N names no issue.
 func openIssues(ctx context.Context, doc string, state issueState) (problems []string, issues int) {
 	_, section, ok := strings.Cut(doc, selfCheckHead+"\n")
 	if !ok {
@@ -75,17 +76,19 @@ func openIssues(ctx context.Context, doc string, state issueState) (problems []s
 		section = section[:i]
 	}
 	seen := map[int]bool{}
+	rows := 0
 	for line := range strings.SplitSeq(section, "\n") {
 		if !strings.HasPrefix(line, "| ") || strings.HasPrefix(line, "| Rule |") || strings.HasPrefix(line, "|---") {
 			continue
 		}
 		cells := strings.Split(strings.Trim(line, "| "), " | ")
-		var m []string
-		if len(cells) == 6 {
-			m = rowIssue.FindStringSubmatch(cells[3])
+		if len(cells) != 6 {
+			problems = append(problems, "a row is not six cells: "+line)
+			continue
 		}
+		rows++
+		m := rowIssue.FindStringSubmatch(cells[3])
 		if m == nil {
-			problems = append(problems, "a row names no issue as #N: "+line)
 			continue
 		}
 		n, err := strconv.Atoi(m[1])
@@ -104,7 +107,7 @@ func openIssues(ctx context.Context, doc string, state issueState) (problems []s
 			problems = append(problems, fmt.Sprintf("#%d is %s, so its rows go with the gap it closed, or the issue is opened again", n, got))
 		}
 	}
-	if len(seen) == 0 && len(problems) == 0 {
+	if rows == 0 && len(problems) == 0 {
 		problems = append(problems, "the table of "+selfCheckHead+" has no row")
 	}
 	return problems, len(seen)
