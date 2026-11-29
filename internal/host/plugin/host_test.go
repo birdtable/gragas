@@ -358,9 +358,8 @@ func TestAHostsOwnTimeLimitHoldsItsCalls(t *testing.T) {
 	// runtime under the module's bytes and whether a listener is set, not
 	// which one, so a second compile of loop in one runtime would answer the
 	// first's listener.
-	calls := map[string]func(t *testing.T, compiling context.Context) func(context.Context) error{
-		"a typed call": func(t *testing.T, compiling context.Context) func(context.Context) error {
-			r := newRigWithin(t, manifestOf(t, loop), loop, []string{}, ownLimit)
+	calls := map[string]func(t *testing.T, r *rig, compiling context.Context) func(context.Context) error{
+		"a typed call": func(t *testing.T, r *rig, compiling context.Context) func(context.Context) error {
 			p, err := r.host.Open(compiling, root, standinRef())
 			if err != nil {
 				t.Fatal(err)
@@ -371,8 +370,7 @@ func TestAHostsOwnTimeLimitHoldsItsCalls(t *testing.T) {
 				return err
 			}
 		},
-		"a raw call": func(t *testing.T, compiling context.Context) func(context.Context) error {
-			r := newRigWithin(t, manifestOf(t, loop), loop, []string{}, ownLimit)
+		"a raw call": func(t *testing.T, r *rig, compiling context.Context) func(context.Context) error {
 			tr, err := r.host.Try(compiling, plugin.Manifest{}, loop)
 			if err != nil {
 				t.Fatal(err)
@@ -388,7 +386,8 @@ func TestAHostsOwnTimeLimitHoldsItsCalls(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			at := &deadlineAtStart{}
-			call := made(t, experimental.WithFunctionListenerFactory(t.Context(), at))
+			r := newRigWithin(t, manifestOf(t, loop), loop, []string{}, ownLimit)
+			call := made(t, r, experimental.WithFunctionListenerFactory(t.Context(), at))
 			before := time.Now()
 			if err := call(t.Context()); limitOf(err) != plugin.LimitTime {
 				t.Errorf("%s of an endless loop = %v; want over the time limit", name, err)
