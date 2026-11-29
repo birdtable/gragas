@@ -242,10 +242,13 @@ const sweepTries = 5
 
 // sweepOne removes the Home name below root.
 // Another sweep, in a second run of gragas, may remove the same old Home at the
-// same time, and the walk of the slower says so as "not exist" or as a
-// refusal ("a component changed") while the Home is half there. So an error
-// is met with another pass; a Home that is gone by then was swept by the other,
-// which is no error. A Home still there after the passes keeps the last error.
+// same time, and the walk of the slower says so, while the Home is half there,
+// as a part that does not exist or as a refusal (confine.ErrOutside: "a
+// component changed"). A Home that is gone after an error was swept by the
+// other, which is no error. Only those two are met with another pass, and only
+// a few, so a link or a swap that stays is still refused; any other error is
+// answered at once. The loop is a stopgap: it goes once go-files handles a concurrent
+// remove itself.
 func sweepOne(root *os.Root, name string) (err error) {
 	for range sweepTries {
 		if err = confine.RemoveAllOwned(root, name); err == nil {
@@ -253,6 +256,9 @@ func sweepOne(root *os.Root, name string) (err error) {
 		}
 		if _, serr := root.Lstat(name); errors.Is(serr, fs.ErrNotExist) {
 			return nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, confine.ErrOutside) {
+			return err
 		}
 	}
 	return err
