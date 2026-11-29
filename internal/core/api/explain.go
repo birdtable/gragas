@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
@@ -102,16 +103,25 @@ func withDemotions(book model.Book, e model.Explained, words Words) model.Explai
 }
 
 // demotedFor is the --reason of the last demote line of the rule id: the
-// history holds the reason in the command it records. A line words refuses,
-// or one with no reason, gives "".
+// history holds the reason in the command it records, as one word after the
+// flag or, in a line written by hand, as --reason=<text>. A line words
+// refuses, or one with no reason, gives "".
 func demotedFor(history []model.HistoryEntry, id model.RuleID, words Words) string {
 	for _, h := range slices.Backward(history) {
 		if h.Kind != "demote" || h.Entity != "rule:"+string(id) {
 			continue
 		}
 		w, err := words(h.Command)
-		if j := slices.Index(w, "--reason"); err == nil && j >= 0 && j+1 < len(w) {
-			return w[j+1]
+		if err != nil {
+			return ""
+		}
+		for j, word := range w {
+			if reason, ok := strings.CutPrefix(word, "--reason="); ok {
+				return reason
+			}
+			if word == "--reason" && j+1 < len(w) {
+				return w[j+1]
+			}
 		}
 		return ""
 	}

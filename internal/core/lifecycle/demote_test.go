@@ -86,3 +86,33 @@ func TestOnceDemotedARuleMayLoseItsLastSource(t *testing.T) {
 		t.Errorf("uncite change = %+v, want effective-go taken out", c)
 	}
 }
+
+// TestARetiredRuleTakesAnUnciteAloneEvenOfItsLastSource: a retired rule is
+// not live, so it may lose a source, its last one too, to free that source
+// for removal; any other change is still refused with a hint at restore.
+// Risk: a retired citation that pins a source no live rule needs, or a
+// retired rule edited back to life by the back door.
+func TestARetiredRuleTakesAnUnciteAloneEvenOfItsLastSource(t *testing.T) {
+	t.Parallel()
+	uncite := model.EditRule{ID: "go.errors.9", Uncite: []string{"effective-go"}, Files: files()}
+	p, err := lifecycle.PlanRuleEdit(ready(model.Must, model.Retired), uncite, moment())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := changeFor(t, p, "rule:go.errors.9", "sources{}"); !strings.Contains(c.Before, "effective-go") {
+		t.Errorf("uncite change = %+v, want effective-go taken out", c)
+	}
+	owner := "team-b"
+	for name, r := range map[string]model.EditRule{
+		"an owner":           {ID: "go.errors.9", Owner: &owner, Files: files()},
+		"an uncite and more": {ID: "go.errors.9", Uncite: []string{"effective-go"}, Owner: &owner, Files: files()},
+		"a cite":             {ID: "go.errors.9", Cite: []string{"effective-go"}, Files: files()},
+	} {
+		_, err := lifecycle.PlanRuleEdit(ready(model.Must, model.Retired), r, moment())
+		if err == nil {
+			t.Errorf("%s on a retired rule was planned, want refused", name)
+			continue
+		}
+		refusal(t, err, "gragas rule restore go.errors.9", "retired")
+	}
+}
