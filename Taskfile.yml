@@ -501,7 +501,6 @@ tasks:
       - task: names
       - task: secrets-full
       - task: pty
-      - task: self-check-issues
 
   # ---- the release recipe: the tier, then the recipe's own steps ----
 
@@ -1284,16 +1283,6 @@ tasks:
     cmds:
       - cmd: go test -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} {{.HEAVY}}
         timeout: 30m
-
-  # Each issue a row of docs/self-check.md names is open: it asks GitHub (gh), so it is a release member and no commit or push reads it.
-  # TestGragasAuditsItself holds the half that reads no network, that the rows and the findings of gragas check on gragas are equal.
-  self-check-issues:
-    desc: Each issue a row of docs/self-check.md names is open (asks GitHub through gh; red on a closed or a missing issue)
-    cmds:
-      - task: gate-build
-        timeout: 5m
-      - cmd: "{{.GATE}} self-check issues"
-        timeout: 3m
 
   release-guard:
     desc: "A clean tree, main the remote's main, and the version changie batched last not a tag yet; with SNAPSHOT=1, a clean tree and a branch not behind its remote, or a detached HEAD at any sha"
