@@ -220,6 +220,8 @@ entry or a `deps` entry holds it (go-task ignores one on the task itself).
 | go.cycle.2 | pre-push lint darwin/arm64 | 1 | the push tier has a lint member for each declared system | the push has no lint member for this system | self-go-cycle-2-lint-darwin-arm64 |
 | go.cycle.2 | pre-push lint windows/amd64 | 1 | the push tier has a lint member for each declared system | the push has no lint member for this system | self-go-cycle-2-lint-windows-amd64 |
 | go.cycle.2 | pre-push lint freebsd/amd64 | 1 | the push tier has a lint member for each declared system | the push has no lint member for this system | self-go-cycle-2-lint-freebsd-amd64 |
+| gates.command.1 | land landing pre-push | 1 | the land rule holds a member runner that runs every member past a red one and ends red | the landing runs pre-push by gragas-dev landing members, not as a task call | self-gates-command-1-land-pre-push |
+| gates.command.1 | land landing full | 1 | the land rule holds a member runner that runs every member past a red one and ends red | the landing runs full by gragas-dev landing members, not as a task call | self-gates-command-1-land-full |
 
 ## Releases
 

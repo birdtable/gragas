@@ -132,3 +132,17 @@ exemptions:
     exit: docs/self-check.md
     owner: gate
     expires: "2027-06-30"
+  - id: self-gates-command-1-land-pre-push
+    rule: gates.command.1
+    path: Taskfile.yml
+    reason: "the landing runs pre-push by gragas-dev landing members, past a red member, and not as a task call; gragas check finds it in gragas (docs/self-check.md); retired when the land rule holds a member runner that runs every member past a red one and ends red"
+    exit: docs/self-check.md
+    owner: gate
+    expires: "2027-06-30"
+  - id: self-gates-command-1-land-full
+    rule: gates.command.1
+    path: Taskfile.yml
+    reason: "the landing runs full by gragas-dev landing members, past a red member, and not as a task call; gragas check finds it in gragas (docs/self-check.md); retired when the land rule holds a member runner that runs every member past a red one and ends red"
+    exit: docs/self-check.md
+    owner: gate
+    expires: "2027-06-30"
