@@ -1,0 +1,13 @@
+$ gragas prove --apply
+--- exit 1
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+rule         entry                   version  result
+go.errors.1  standin source: no-bad  1.4.2    ! fail
+
+  findings   1 of 1 cell failed or did not run; 1 case run, 0 cells kept; wrote
+  proof/grid.json (run <id>)
+    gragas prove --show
+--- stderr
+proving: 1 of 1 case judged

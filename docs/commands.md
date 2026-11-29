@@ -34,6 +34,7 @@ Every command gragas has decided on, from the one registry the program is built 
 | resolve | B | listing | nothing | done, not ready | resolve |
 | explain | B | listing | nothing | done | explain |
 | preset | R | plan | presets/<tool>/ files | done, findings, declined, refused, not ready | plan |
+| prove | R | report | proof/grid.json | done, findings, declined, not ready, busy | report |
 | init | A | plan | the pin and the presets of a project, rulebook.yaml, structure.yaml and the first line of history.jsonl for a rulebook | done, declined, refused, not ready | plan |
 | check | B | listing | nothing | done, findings | check |
 | fetch | P | plan | the releases cache | done, refused, not ready | fetch |
@@ -52,7 +53,6 @@ Every command gragas has decided on, from the one registry the program is built 
 | fix | B | plan | the files the findings name | done, declined | plan |
 | signals | R | listing | nothing | done, not ready | signals |
 | verify | P | report | nothing | done, findings, not ready | report |
-| prove | R | report | proof/grid.json | done, findings, not ready, busy | report |
 | release | R | plan | release/, rulebook.yaml, history.jsonl | done, declined, refused, findings | plan |
 | diff | B | listing | nothing | done | diff |
 | changelog | B | listing | nothing | done | changelog |
@@ -76,6 +76,6 @@ Every command gragas has decided on, from the one registry the program is built 
 | rules | P | listing | nothing | done | rules |
 | review | P | listing, and in the opt-in form a plan | the review file | done, declined | review |
 
-Not built, as typed: propose, fix, signals, verify, prove, release, diff, changelog, health, archive, withdraw, index, docs, show, find, handbook, sarif, explorer, status, waive, baseline, upgrade, switch, report, agents, rules, review.
+Not built, as typed: propose, fix, signals, verify, release, diff, changelog, health, archive, withdraw, index, docs, show, find, handbook, sarif, explorer, status, waive, baseline, upgrade, switch, report, agents, rules, review.
 
 Context: R a rulebook's repository, P a project, B both, A anywhere.

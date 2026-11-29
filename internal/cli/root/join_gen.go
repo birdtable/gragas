@@ -20,6 +20,7 @@ import (
 	migratecmd "github.com/birdtable/gragas/internal/cli/cmd/migrate"
 	plugincmd "github.com/birdtable/gragas/internal/cli/cmd/plugin"
 	presetcmd "github.com/birdtable/gragas/internal/cli/cmd/preset"
+	provecmd "github.com/birdtable/gragas/internal/cli/cmd/prove"
 	rebindcmd "github.com/birdtable/gragas/internal/cli/cmd/rebind"
 	resolvecmd "github.com/birdtable/gragas/internal/cli/cmd/resolve"
 	sourcecmd "github.com/birdtable/gragas/internal/cli/cmd/source"
@@ -51,6 +52,7 @@ func built() []builtCommand {
 		{Row: migratecmd.Row(), New: migratecmd.New},
 		{Row: plugincmd.Row(), New: plugincmd.New},
 		{Row: presetcmd.Row(), New: presetcmd.New},
+		{Row: provecmd.Row(), New: provecmd.New},
 		{Row: rebindcmd.Row(), New: rebindcmd.New},
 		{Row: resolvecmd.Row(), New: resolvecmd.New},
 		{Row: sourcecmd.Row(), New: sourcecmd.New},

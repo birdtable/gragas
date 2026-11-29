@@ -114,6 +114,14 @@ func TestThePtyDecisionPrompt(t *testing.T) {
 	runJourney(t, "prompt")
 }
 
+// TestThePtyProve: prove --apply at a terminal runs the standin's case, tells
+// its progress and ends done, the grid written. Risk: progress that runs past
+// the screen or is left on it over the ending.
+func TestThePtyProve(t *testing.T) {
+	t.Parallel()
+	runJourney(t, "prove")
+}
+
 // TestEveryPtyJourneyFailsOnAPlantedExtraLine: each journey's transcript, with
 // one line added, no longer matches its golden at 80 columns, and the clean
 // transcript does. The plant is the extra line; the control is the clean run.

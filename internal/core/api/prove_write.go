@@ -13,6 +13,57 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
+// judged is the count of judged cases of a run of of cases, told to the ask's
+// Judged; nil when it has none.
+func (w proveWriting) judged(of int) func(proof.Job, int) {
+	if w.ask.Judged == nil {
+		return nil
+	}
+	done := 0
+	return func(_ proof.Job, n int) {
+		done += n
+		w.ask.Judged(done, of)
+	}
+}
+
+// plan reads the grid and plans the run against it: the held jobs' stale
+// cases run, and kept are their fresh cells, every cell of a case outside the
+// filter as it stands, and the cells proved elsewhere (provedElsewhere, over
+// every job, so a cell of a tool version this machine runs is not kept twice).
+// On a dry run out holds the grid's cells, and Current says whether an apply
+// would change nothing (cli.commands.2).
+func (w *proveWriting) plan(jobs, held []proof.Job, outside map[model.CellKey]bool, out *Proved) error {
+	old, grid, err := proveGridAt(w.p, w.ask.Root, out.File)
+	if err != nil {
+		return err
+	}
+	w.old = old
+	w.planned = proof.Plan(held, grid.Cells, w.ask.Force)
+	w.planned.Kept = append(w.planned.Kept, provedElsewhere(w.book, jobs, grid.Cells)...)
+	w.planned.Kept = append(w.planned.Kept, cellsAt(grid.Cells, outside)...)
+	for _, j := range w.planned.Jobs {
+		out.Run += len(j.Cases)
+		for _, c := range j.Cases {
+			out.Planned = append(out.Planned, ProveCase{Binding: proof.BindingText(c.Binding.Ref(c.Rule)),
+				Rule: string(c.Rule), Entry: entryOf(c.Binding), Tool: j.Tool, Version: j.Version})
+		}
+	}
+	out.Kept = len(w.planned.Kept)
+	if w.ask.Apply {
+		return nil
+	}
+	out.Cells, out.Word = grid.Cells, model.Done
+	if out.Run == 0 {
+		var would Proved
+		data, err := w.gridBytes(proof.Join(w.planned.Kept, nil), &would)
+		if err != nil {
+			return err
+		}
+		out.Current = bytes.Equal(old, data)
+	}
+	return nil
+}
+
 // proveWriting is an apply of Prove, under the hold Prove took: the plan,
 // the book it was made from, the plugins that serve its tools, and the bytes
 // of the grid the plan read.
@@ -37,7 +88,7 @@ type proveWriting struct {
 func (w proveWriting) write(ctx context.Context, out Proved) (_ Proved, err error) {
 	if out.Run == 0 {
 		cells := proof.Join(w.planned.Kept, nil)
-		data, err := gridBytes(w.book, w.ask.Engine, cells, &out)
+		data, err := w.gridBytes(cells, &out)
 		if err != nil {
 			return out, err
 		}
@@ -67,12 +118,12 @@ func (w proveWriting) write(ctx context.Context, out Proved) (_ Proved, err erro
 	}()
 	r := proveRead{p: w.p, root: w.ask.Root, served: w.served, level: w.ask.Level, note: StartNote(w.p.Journal, w.ask.Root, run, w.ask.Command, w.ask.Engine)}
 	ran, err := proof.RunHeld(ctx, w.p, proof.Request{Root: w.ask.Root, Run: run, Engine: w.ask.Engine, Level: w.ask.Level,
-		Jobs: w.planned.Jobs, Findings: r.findings, Hint: w.ask.Hint})
+		Jobs: w.planned.Jobs, Findings: r.findings, Hint: w.ask.Hint, Judged: w.judged(out.Run)})
 	if err != nil {
 		return out, err
 	}
 	cells := proof.Join(w.planned.Kept, ran)
-	data, err := gridBytes(w.book, w.ask.Engine, cells, &out)
+	data, err := w.gridBytes(cells, &out)
 	if err != nil {
 		return out, err
 	}
@@ -133,20 +184,20 @@ func goalHolds(p port.Ports, root model.Root, file string, data []byte) error {
 }
 
 // gridBytes is the grid document of cells with the tested set they propose,
-// and sets both on out.
-func gridBytes(book model.Book, engine string, cells []model.Cell, out *Proved) ([]byte, error) {
+// the minimum engine the ask's, and sets both on out. The bytes are decoded
+// as the grid's reader decodes them before they are compared or written, so
+// no run writes a grid that explain and the next run refuse to read.
+func (w proveWriting) gridBytes(cells []model.Cell, out *Proved) ([]byte, error) {
 	out.Cells = cells
-	out.Proposal = testedProposal(proof.ProposeTestedSet(cells, book.Identity.Tested, engine))
-	return contract.EncodeGrid(model.ProofGrid{Cells: cells, TestedSet: &out.Proposal.Set})
-}
-
-// testedProposal is proof's proposal as Prove answers it.
-func testedProposal(pr proof.Proposal) TestedProposal {
-	out := TestedProposal{Set: pr.Set, Unknown: pr.Unknown}
-	for _, f := range pr.Findings {
-		out.Findings = append(out.Findings, TestedNote{Says: string(f.Kind), Of: f.Of, Name: f.Name, Version: f.Version})
+	out.Proposal = testedProposal(proof.ProposeTestedSet(cells, w.book.Identity.Tested, w.ask.MinimumEngine))
+	data, err := contract.EncodeGrid(model.ProofGrid{Cells: cells, TestedSet: &out.Proposal.Set})
+	if err != nil {
+		return nil, err
 	}
-	return out
+	if _, err := gridDecoder(w.p, w.p.Schema)(data); err != nil {
+		return nil, fmt.Errorf("the grid the run made is not one it could read back: %w", err)
+	}
+	return data, nil
 }
 
 // proveRecord appends one record of the prove run to the journal.
@@ -159,4 +210,13 @@ func proveRecord(ctx context.Context, p port.Ports, ask ProveAsk, run, kind stri
 		return fmt.Errorf("the prove run could not be journalled: %w", err)
 	}
 	return nil
+}
+
+// testedProposal is proof's proposal as Prove answers it.
+func testedProposal(pr proof.Proposal) TestedProposal {
+	out := TestedProposal{Set: pr.Set, Unknown: pr.Unknown}
+	for _, f := range pr.Findings {
+		out.Findings = append(out.Findings, TestedNote{Says: string(f.Kind), Of: f.Of, Name: f.Name, Version: f.Version})
+	}
+	return out
 }

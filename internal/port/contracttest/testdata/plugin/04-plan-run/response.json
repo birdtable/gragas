@@ -1,1 +1,1 @@
-{"ok":{"final":true,"steps":[{"argv":["--list"],"kind":"run","program":"standin"}]}}
+{"ok":{"final":true,"steps":[{"argv":["check","a.go"],"kind":"run","program":"standin"}]}}

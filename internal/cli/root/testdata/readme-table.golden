@@ -25,7 +25,7 @@
 | `gragas explain` | Explain a rule or a tool entry by what holds it | yes |
 | `gragas preset` | Write every tool's preset from the rulebook's bindings | yes |
 | `gragas verify` | Prove that the tools hold the rules this project took | not yet |
-| `gragas prove` | Run every rule's pairs through its tool and write the proof grid | not yet |
+| `gragas prove` | Run every rule's pairs through its tool and write the proof grid | yes |
 | `gragas release` | Cut a release of the rulebook | not yet |
 | `gragas diff` | List what changed between two releases | not yet |
 | `gragas changelog` | List the changes of a release, each with what a consumer does | not yet |

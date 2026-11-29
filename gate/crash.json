@@ -120,6 +120,13 @@
       "seed": "unwritten",
       "args": ["preset", "--apply"],
       "points": 6
+    },
+    {
+      "command": "prove",
+      "covers": ["prove"],
+      "seed": "proved",
+      "args": ["prove", "--apply"],
+      "points": 6
     }
   ]
 }

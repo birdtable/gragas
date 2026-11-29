@@ -48,6 +48,8 @@ $ gragas
     gragas explain <tool> <key>                  say which rules hold it
     gragas preset                                show the preset files that are new or differ
     gragas preset --check                        name each file that differs, writing nothing
+    gragas prove                                 show the cases that would run and the file
+    gragas prove --show                          print the last proof grid, running nothing
     gragas init --kind rulebook                  show the plan for a rulebook
     gragas init --kind rulebook --apply          write it
     gragas check                                 list the findings
@@ -104,6 +106,7 @@ $ gragas
     migrate [--flags]             Move a rulebook to the format this build reads
     plugin [command]              Prove, list, approve, add or upgrade a plugin, or say which contract this gragas speaks
     preset [--flags]              Write every tool's preset from the rulebook's bindings
+    prove [<id> ...] [--flags]    Run every rule's pairs through its tool and write the proof grid
     rebind <id> [--flags]         Move a rule's binding to another tool setting
     resolve                       List the rulebook a chain resolves to, and where each entry came from
     rule [command]                Add or change a rule, with its history
