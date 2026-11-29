@@ -200,7 +200,7 @@ func TestTheCheckGoldens(t *testing.T) {
 // person who reads the diff (tests.generated.5). The plant is not committed,
 // so the gate's history finds nothing and no commit's digits are listed.
 // Risk: a binding that reaches no preset passing the gate; the listing's
-// shape for #195's bind journey changing unseen.
+// shape the bind journey reads changing unseen.
 func TestTheCheckLinkFindingsGoldens(t *testing.T) {
 	t.Parallel()
 	for _, cols := range []string{"80", "40"} {

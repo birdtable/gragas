@@ -185,7 +185,7 @@ func TestTheLinkListingNamesNoToolOfItsOwn(t *testing.T) {
 	}
 }
 
-// TestTheLinkFindingTextsAreStable: #195's bind journey reads these texts,
+// TestTheLinkFindingTextsAreStable: the bind journey reads these texts,
 // so each kind's message is pinned here, word for word.
 func TestTheLinkFindingTextsAreStable(t *testing.T) {
 	t.Parallel()
