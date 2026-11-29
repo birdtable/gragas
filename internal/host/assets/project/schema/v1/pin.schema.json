@@ -54,8 +54,8 @@
     },
     "content_hash": {
       "type": "string",
-      "pattern": "^sha256:[0-9a-f]{64}$",
-      "description": "the hash the release's tree must have: every file but .git's, by path and bytes, in path order"
+      "pattern": "^t2:[0-9a-f]{64}$",
+      "description": "the hash the release's tree must have: go-files' treesum digest as it gives it, t2: and the sha256 of the tree's listing"
     }
   },
   "allOf": [

@@ -215,14 +215,14 @@ func FuzzPin(f *testing.F) {
 		switch {
 		case pin.Version == "" && (pin.ContentHash != "" || !folder):
 			t.Fatalf("ParsePin of %q = %+v with no error; with no version, want no hash and a clean folder", data, pin)
-		case pin.Version != "" && (pin.Format < 2 || !strings.HasPrefix(pin.ContentHash, "sha256:") || folder || pin.Source == ""):
+		case pin.Version != "" && (pin.Format < 2 || !strings.HasPrefix(pin.ContentHash, "t2:") || folder || pin.Source == ""):
 			t.Fatalf("ParsePin of %q = %+v with no error; with a version, want format 2, a hash and a source that is no folder", data, pin)
 		}
 	})
 }
 
 // hash is a content hash of the right form.
-const hash = "sha256:" + "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+const hash = "t2:" + "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 // releasePin is a format 2 pin of a release, a key a line: rulebook at 1,
 // source at 2, parts at 3, format at 4, version at 5, content_hash at 6.
@@ -267,19 +267,19 @@ func TestPinReadsAFormat1PinAsItIs(t *testing.T) {
 func TestPinRefusesAReleaseByName(t *testing.T) {
 	t.Parallel()
 	for doc, want := range map[string]string{
-		release("content_hash", ""):                   pinFile + ":5: has version and no content_hash: a pinned release names the hash of its tree, sha256: and 64 hex digits",
-		release("version", ""):                        pinFile + ":5: has content_hash and no version: write the version of the release the hash is of",
-		release("version", "v1.0.0"):                  pinFile + ":5: version \"v1.0.0\" starts with v: write the version alone, as 1.0.0; its tag is v and the version",
-		release("version", "'1.0'"):                   pinFile + ":5: version \"1.0\" is not a semantic version: write it as major.minor.patch, as 1.0.0",
-		release("version", "1.0.0+b1"):                pinFile + ":5: version \"1.0.0+b1\" is not a semantic version: write it as major.minor.patch, as 1.0.0",
-		release("version", "[1]"):                     pinFile + ":5: version must be a semantic version, a string, and it is [1]",
-		release("content_hash", "sha256:ABC"):         pinFile + ":6: content_hash \"sha256:ABC\" is not sha256: and 64 lowercase hex digits",
-		release("content_hash", "'md5:"+hash[7:]+"'"): pinFile + ":6: content_hash \"md5:" + hash[7:] + "\" is not sha256: and 64 lowercase hex digits",
-		release("content_hash", "[a]"):                pinFile + ":6: content_hash must be sha256: and 64 hex digits, a string, and it is ['a']",
-		release("source", "rulebook"):                 pinFile + ":2: source \"rulebook\" is a folder of the repository, which has no release to fetch: write the rulebook's git host, mirror or path, or take version and content_hash out",
-		release("source", "."):                        pinFile + ":2: source \".\" is a folder of the repository, which has no release to fetch: write the rulebook's git host, mirror or path, or take version and content_hash out",
-		release("source", "\"\""):                     pinFile + ":2: source is empty: write where the release is fetched from, a git host, a mirror or a path",
-		release("format", "1"):                        pinFile + ":5: version is not a key of the pin: pin format 1 holds rulebook, source, parts and format, and pin format 2 adds version and content_hash",
+		release("content_hash", ""):                      pinFile + ":5: has version and no content_hash: a pinned release names the hash of its tree, t2: and 64 hex digits",
+		release("version", ""):                           pinFile + ":5: has content_hash and no version: write the version of the release the hash is of",
+		release("version", "v1.0.0"):                     pinFile + ":5: version \"v1.0.0\" starts with v: write the version alone, as 1.0.0; its tag is v and the version",
+		release("version", "'1.0'"):                      pinFile + ":5: version \"1.0\" is not a semantic version: write it as major.minor.patch, as 1.0.0",
+		release("version", "1.0.0+b1"):                   pinFile + ":5: version \"1.0.0+b1\" is not a semantic version: write it as major.minor.patch, as 1.0.0",
+		release("version", "[1]"):                        pinFile + ":5: version must be a semantic version, a string, and it is [1]",
+		release("content_hash", "t2:ABC"):                pinFile + ":6: content_hash \"t2:ABC\" is not t2: and 64 lowercase hex digits",
+		release("content_hash", "'sha256:"+hash[3:]+"'"): pinFile + ":6: content_hash \"sha256:" + hash[3:] + "\" is not t2: and 64 lowercase hex digits",
+		release("content_hash", "[a]"):                   pinFile + ":6: content_hash must be t2: and 64 hex digits, a string, and it is ['a']",
+		release("source", "rulebook"):                    pinFile + ":2: source \"rulebook\" is a folder of the repository, which has no release to fetch: write the rulebook's git host, mirror or path, or take version and content_hash out",
+		release("source", "."):                           pinFile + ":2: source \".\" is a folder of the repository, which has no release to fetch: write the rulebook's git host, mirror or path, or take version and content_hash out",
+		release("source", "\"\""):                        pinFile + ":2: source is empty: write where the release is fetched from, a git host, a mirror or a path",
+		release("format", "1"):                           pinFile + ":5: version is not a key of the pin: pin format 1 holds rulebook, source, parts and format, and pin format 2 adds version and content_hash",
 	} {
 		refused(t, doc, want)
 	}

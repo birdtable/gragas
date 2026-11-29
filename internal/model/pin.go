@@ -23,8 +23,9 @@ type Pin struct {
 	// v; its tag is v and the version. Empty when the rulebook is a folder of
 	// the repository.
 	Version string
-	// ContentHash is the hash the release's tree must have, "sha256:" and 64
-	// lowercase hex digits: every file but .git's, by path and bytes, in path
-	// order. Set exactly when Version is.
+	// ContentHash is the hash the release's tree must have, go-files'
+	// treesum digest: "t2:" and 64 lowercase hex digits, the sha256 of the
+	// tree's listing, every folder, file and link but .git, by path, in path
+	// order, a file by the sha256 of its bytes. Set exactly when Version is.
 	ContentHash string
 }

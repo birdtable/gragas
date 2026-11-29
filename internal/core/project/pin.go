@@ -29,8 +29,11 @@ func keysOf(n int64) []string {
 	return append(pinKeys(), releaseKeys()...)
 }
 
-// hashPrefix starts a content hash: sha256, the one algorithm a pin names.
-const hashPrefix = "sha256:"
+// hashPrefix starts a content hash: t2, the format of go-files' treesum,
+// whose digest a pin holds as treesum gives it (the sha256 of the tree's
+// listing). A digest of another format is refused, so a newer treesum format
+// is a pin format of its own.
+const hashPrefix = "t2:"
 
 // PinError is a pin refused: a Finding, its file, the line (0 for the whole
 // file) and what is wrong.
@@ -173,7 +176,7 @@ func (r pinReader) values() (model.Pin, error) {
 // that come both or neither. With neither, source is a folder of the
 // repository (sourceFault). With both, version is a semantic version written
 // whole, major.minor.patch with no build and no v (the tag is v and the
-// version), content_hash is sha256: and 64 lowercase
+// version), content_hash is treesum's digest, t2: and 64 lowercase
 // hex digits, and source is not a folder of the repository: a release is
 // fetched from a git host, a mirror or a path on this machine, whose form
 // the Remote adapter judges when it fetches (port.Remote.Fetch).

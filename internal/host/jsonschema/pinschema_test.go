@@ -35,8 +35,8 @@ func TestPinSchema(t *testing.T) {
 		`{"rulebook": "fixture-base", "source": "books/main", "parts": ["base"], "format": 1}`,
 		`{"rulebook": "fixture-base", "source": ".hidden/...x", "parts": ["base"], "format": 1}`,
 		`{"rulebook": "fixture-base", "source": "rulebook", "parts": ["base"], "format": 2}`,
-		`{"rulebook": "rulebook", "source": "https://example.com/r.git", "parts": ["base"], "format": 2, "version": "1.0.0", "content_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}`,
-		`{"rulebook": "rulebook", "source": "ssh://git@example.com/r.git", "parts": ["base"], "format": 2, "version": "1.0.0-rc.1", "content_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}`,
+		`{"rulebook": "rulebook", "source": "https://example.com/r.git", "parts": ["base"], "format": 2, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000"}`,
+		`{"rulebook": "rulebook", "source": "ssh://git@example.com/r.git", "parts": ["base"], "format": 2, "version": "1.0.0-rc.1", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000"}`,
 	} {
 		if probs, err := s.Check(pinSchema, []byte(doc)); err != nil || len(probs) != 0 {
 			t.Errorf("the pin schema refuses %s: %v, %v", doc, probs, err)
@@ -63,13 +63,13 @@ func TestPinSchema(t *testing.T) {
 		"format zero":           `{"rulebook": "fixture-base", "source": "rulebook", "parts": ["base"], "format": 0}`,
 		"format a string":       `{"rulebook": "fixture-base", "source": "rulebook", "parts": ["base"], "format": "1"}`,
 		"a key it lacks":        `{"rulebook": "fixture-base", "source": "rulebook", "parts": ["base"], "format": 2, "kinds": ["service"]}`,
-		"a release in format 1": `{"rulebook": "r", "source": "https://example.com/r.git", "parts": ["base"], "format": 1, "version": "1.0.0", "content_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}`,
+		"a release in format 1": `{"rulebook": "r", "source": "https://example.com/r.git", "parts": ["base"], "format": 1, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000"}`,
 		"version with no hash":  `{"rulebook": "r", "source": "https://example.com/r.git", "parts": ["base"], "format": 2, "version": "1.0.0"}`,
-		"hash with no version":  `{"rulebook": "r", "source": "rulebook", "parts": ["base"], "format": 2, "content_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}`,
-		"version with a v":      `{"rulebook": "r", "source": "https://example.com/r.git", "parts": ["base"], "format": 2, "version": "v1.0.0", "content_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}`,
-		"version cut short":     `{"rulebook": "r", "source": "https://example.com/r.git", "parts": ["base"], "format": 2, "version": "1.0", "content_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}`,
-		"hash upper case":       `{"rulebook": "r", "source": "https://example.com/r.git", "parts": ["base"], "format": 2, "version": "1.0.0", "content_hash": "sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}`,
-		"a release of a folder": `{"rulebook": "r", "source": "rulebook", "parts": ["base"], "format": 2, "version": "1.0.0", "content_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}`,
+		"hash with no version":  `{"rulebook": "r", "source": "rulebook", "parts": ["base"], "format": 2, "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000"}`,
+		"version with a v":      `{"rulebook": "r", "source": "https://example.com/r.git", "parts": ["base"], "format": 2, "version": "v1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000"}`,
+		"version cut short":     `{"rulebook": "r", "source": "https://example.com/r.git", "parts": ["base"], "format": 2, "version": "1.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000"}`,
+		"hash upper case":       `{"rulebook": "r", "source": "https://example.com/r.git", "parts": ["base"], "format": 2, "version": "1.0.0", "content_hash": "t2:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}`,
+		"a release of a folder": `{"rulebook": "r", "source": "rulebook", "parts": ["base"], "format": 2, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000"}`,
 	} {
 		if probs, err := s.Check(pinSchema, []byte(doc)); err != nil || len(probs) == 0 {
 			t.Errorf("the pin schema accepts a pin with its %s: %s (%v)", name, doc, err)
