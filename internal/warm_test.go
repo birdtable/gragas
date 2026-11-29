@@ -106,9 +106,10 @@ func TestWarmCompilesEveryTestPackageAndRunsNone(t *testing.T) {
 		t.Error("warm is not internal: run alone, it would call a hatch no tools-check has held to its pin")
 	}
 	// the release calls warm inside its budgeted body (gragas#1779)
-	for _, s := range []string{"landing", "release-body"} {
-		if !strings.Contains(taskSection(t, s), "\n      - task: warm\n") {
-			t.Errorf("%s does not call warm", s)
+	// landing runs its members through landing members, which starts landing-warm, warm's public door (gragas#2600)
+	for s, call := range map[string]string{"landing-warm": "\n      - task: tools-check\n        timeout: 1m\n      - task: warm\n", "release-body": "\n      - task: warm\n"} {
+		if !strings.Contains(taskSection(t, s), call) {
+			t.Errorf("%s does not call warm (landing-warm after tools-check alone)", s)
 		}
 	}
 	if !strings.Contains(taskSection(t, "warm"), "BUDGET}} --tier warm ") {

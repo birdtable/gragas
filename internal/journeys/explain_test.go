@@ -101,3 +101,65 @@ func TestAnOverlayWhoseParentIsNotFetchedEndsNotReadyNamingThePin(t *testing.T) 
 	}
 	uitest.Golden(t, "resolve-overlay-80", transcript([]string{"resolve"}, r))
 }
+
+// explainGrid is a proof grid of explainRules' two bindings, as the contract
+// writes it: go.errors.1's errorlint passes under golangci-lint 2.1.0, and
+// go.errors.2's recommended was not run, having no pair. Each cell names its
+// binding by the rule's id and the digest of what decides the binding
+// (proof.BindingText), so a change to what a binding's text is made of
+// matches no cell here, and the goldens below show it.
+const explainGrid = `{
+  "cells": [
+    {
+      "adapter_version": "1.0.0",
+      "binding": "go.errors.1#63fae9b5288613070dfddb549beb9a50fc11bf8e15e42b2aae0d729809d245de",
+      "result": "pass",
+      "run_level": "pair",
+      "rung": 1,
+      "tool": "golangci-lint",
+      "tool_version": "2.1.0"
+    },
+    {
+      "binding": "go.errors.2#22aafc53a793bae7456bd3d5ab45985cc463d0e8a05cbd386fc4fad6ed7751d6",
+      "reason": "no pair",
+      "result": "not run",
+      "run_level": "pair",
+      "tool": "golangci-lint",
+      "tool_version": "2.1.0"
+    }
+  ],
+  "contract": "1.3"
+}
+`
+
+// TestExplainShowsTheProofGridsCells: explain reads proof/grid.json and shows
+// the cells behind each binding's proof. A passing cell makes go.errors.1
+// enforced; with a tested set that names a second version of the tool, that
+// version has no cell, reads not run, and the rule is planned and unproven
+// again (S32). A not-run cell names its reason. Risk: an explain that still
+// reads the empty grid, or a truth shown with no cell behind it.
+func TestExplainShowsTheProofGridsCells(t *testing.T) {
+	t.Parallel()
+	tested := vIdentity + "tested:\n  tools:\n    - {name: golangci-lint, version: 2.1.0}\n    - {name: golangci-lint, version: 2.2.0}\n  min_engine: 0.1.0\n"
+	cases := []struct {
+		name     string
+		identity string
+		args     []string
+		wants    string
+	}{
+		{"explain-grid-pass", vIdentity, []string{"explain", "go.errors.1"}, "go.errors.1: enforced"},
+		{"explain-grid-untested", tested, []string{"explain", "go.errors.1"}, "not in the grid"},
+		{"explain-grid-not-run", vIdentity, []string{"explain", "go.errors.2"}, "no pair"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir := rulebook(t, map[string]string{"rulebook.yaml": tc.identity, "language/go/rules/errors.yaml": explainRules(), "proof/grid.json": explainGrid})
+			r := explainRun(t, dir, tc.args...)
+			if r.code != 0 || !strings.Contains(r.stdout, tc.wants) {
+				t.Errorf("exit %d, want 0 naming %q\n%s%s", r.code, tc.wants, r.stdout, r.stderr)
+			}
+			uitest.Golden(t, tc.name+"-80", transcript(tc.args, r))
+		})
+	}
+}

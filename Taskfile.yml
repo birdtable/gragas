@@ -150,7 +150,7 @@ vars:
   # list's own change, which is in the tree, always does. TestTheToolListsDifferByTheLeftOut holds the names file to
   # source.tools of layers.yaml here too: a tool added to one list alone is red
   # at push, not at landing.
-  LISTS_RUN: ^(TestTheSmokeListHoldsTheCommandsOfTheTree|TestTheSerialPackagesAreTheLintsExclusion|TestAListedPackageStillHasASerialTest|TestEveryClassLeftHasItsCatch|TestTheGoldensListNamesEveryTestThatReadsAGolden|TestGateListsRunsAtPushAndRunsRealTests|TestNoToolIsNamedInGragasGo|TestAToolNameIsRedInEachPlace|TestTheToolListsDifferByTheLeftOut|TestTheTreesSuppressionsAreTheListsOwn)$
+  LISTS_RUN: ^(TestTheSmokeListHoldsTheCommandsOfTheTree|TestTheSerialPackagesAreTheLintsExclusion|TestAListedPackageStillHasASerialTest|TestEveryClassLeftHasItsCatch|TestTheGoldensListNamesEveryTestThatReadsAGolden|TestGateListsRunsAtPushAndRunsRealTests|TestNoToolIsNamedInGragasGo|TestAToolNameIsRedInEachPlace|TestTheToolListsDifferByTheLeftOut|TestTheTreesSuppressionsAreTheListsOwn|TestHooksHoldToTheAllowlist|TestAChangedHookIsRedAgainstTheAllowlist)$
   # t.TempDir reads TMPDIR, and Go's test cache keys a package on the value of every variable its tests
   # read: a run with a fresh temp folder misses for every package that makes a temp file. The cached
   # members export one folder in the commands (a task's env: does not override the caller's TMPDIR).
@@ -380,6 +380,17 @@ tasks:
       - cmd: '{{.BUDGET}} --tier warm --since {{.START}} -- {{.TASK_EXE}} warm-members'
         timeout: 16m
 
+  # warm's one public door. landing members starts each member as its own task command line, and go-task refuses an
+  # internal task named there (gragas#2600), so the landing starts this. tools-check is first and alone, as in
+  # pre-push-run and full-run, so warm's budget line never runs a hatch nothing has checked.
+  landing-warm:
+    desc: "tools-check, then warm: the landing's door to warm, not a task to run alone"
+    cmds:
+      - task: tools-check
+        timeout: 1m
+      - task: warm
+        timeout: 17m
+
   # The compile alone: go list -export -test builds a test package's archive and its imports', never the test
   # binary, so nothing links and nothing runs. The journeys' TestMain builds go build -trimpath ./cmd/gragas, and
   # -trimpath is in every compile's cache key, so that closure is compiled with it too;
@@ -435,6 +446,9 @@ tasks:
   # over a broken gragas. Neither ever passes -update.
   # It begins with gragas-dev landing begin: the tree is merged with a main it names, and the lander runs landing check
   # right before the merge, which refuses when origin/main is no longer that main.
+  # gragas-dev landing members runs the four, each under its own timeout and every one whatever the one before it
+  # ended, and ends failed, naming each red member, when any was red (gragas#2600): go-task's cmds stop at the first
+  # red, and a known red early on hid the goldens' result.
   landing:
     desc: "The lander's merged-tree check: the push tier, warm, full, the golden journeys afresh"
     cmds:
@@ -442,14 +456,8 @@ tasks:
         timeout: 5m
       - cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main"}}'
         timeout: 1m
-      - task: pre-push
-        timeout: 15m
-      - task: warm
-        timeout: 17m
-      - task: full
-        timeout: 60m
-      - task: landing-goldens
-        timeout: 15m
+      - cmd: '{{.GATE}} landing members pre-push:15m landing-warm:18m full:60m landing-goldens:15m'
+        timeout: 110m
 
   release:
     desc: "What a tree must pass before a tag: the guard, the push tier and what moved out of it"
@@ -693,13 +701,11 @@ tasks:
           [ -z "$bad" ]
         timeout: 1m
 
-  # The six generated-file checks read the tree and write nothing, so they run side by side as deps: the
+  # The seven generated-file checks read the tree and write nothing, so they run side by side as deps: the
   # commit's longest member was seven commands in a row. A red check does not stop the others, and each names itself.
-  # generated-presets is not a member for now: it needs the plugins that write the bound presets installed in
-  # the tree, and this tree holds none for golangci-lint. It returns to this list when they are installed;
-  # task generated-presets still runs by hand.
+  # The seventh, generated-presets, writes only a temp folder of its own run, never the tree.
   generated-files:
-    desc: Every generated file is current, the six checks side by side
+    desc: Every generated file is current, the seven checks side by side
     deps:
       - task: generated-commands
         vars: {NO_NETWORK: "{{.NO_NETWORK}}"}
@@ -712,6 +718,8 @@ tasks:
       - task: generated-surface
         vars: {NO_NETWORK: "{{.NO_NETWORK}}"}
       - task: generated-docs
+        vars: {NO_NETWORK: "{{.NO_NETWORK}}"}
+      - task: generated-presets
         vars: {NO_NETWORK: "{{.NO_NETWORK}}"}
 
   generated-commands:
@@ -757,8 +765,8 @@ tasks:
   # gragas preset --check through them. A plugin missing, a digest off its pin and a changed bundle are red. A plant
   # sets PRESET_ROOT on the command line to a copy holding tools.yaml, plugins/, rulebook/ and presets/. changie,
   # goreleaser and gragas are hand_written_presets, so preset --check names them and compares golangci-lint's file
-  # alone. It is not a member of generated-files for now (see there); it ran as one once golangci-lint's plugin
-  # made the committed file byte for byte. A pinned plugin's manifest that asks for the mark has its file open with
+  # alone. It is a member of generated-files since golangci-lint@1.0.1
+  # makes the committed file byte for byte. A pinned plugin's manifest that asks for the mark has its file open with
   # it: the mark taken away would make a copy-once file the project's, and this gate refuses that.
   generated-presets:
     desc: The presets are what the plugins tools.yaml pins make, approved in a state folder of this run alone
@@ -1181,6 +1189,10 @@ tasks:
   landing-goldens:
     desc: The golden journeys again at landing, compared afresh and never rewritten (no -update)
     cmds:
+      # tools-check first and alone: landing members runs this whatever the members before it ended, so it can't count on
+      # their tools-check to have refused a stale tool (gragas#2600).
+      - task: tools-check
+        timeout: 1m
       - cmd: |
           {{.STABLE_TMP}}
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -count=1 -timeout {{.TEST_TIMEOUT}} -run '{{.GOLDEN_RUN}}' ./internal/journeys

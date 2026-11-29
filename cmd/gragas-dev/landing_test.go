@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -266,6 +267,106 @@ func TestLandingIsNotRefusedForTheEnvironmentLandingRunBuilds(t *testing.T) {
 	} {
 		if _, out := landingUnder(t, environ, g.gh(), args...); strings.Contains(out, "which a tool of the landing obeys") {
 			t.Errorf("%s was refused for the environment landing run builds:\n%s", args[0], out)
+		}
+	}
+}
+
+// TestLandingMembersRunsEveryMemberPastARedOne (gragas#2600): task landing's run of its members runs each in order
+// whatever the one before it ended, names each red one as it ends and in the closing line, and ends failed when any
+// was red, done when none was. The plant is a known red early on, pre-push, and a red goldens after it: the goldens
+// still run, and both reds are named. Planted failure: a run that stops at the first red member, as go-task's cmds
+// did, and landing-goldens is never called, so a known red hides the goldens' own.
+func TestLandingMembersRunsEveryMemberPastARedOne(t *testing.T) {
+	t.Parallel()
+	members := []string{"members", "pre-push:1m", "warm:1m", "full:1m", "landing-goldens:1m"}
+	all := []string{"pre-push @here", "warm @here", "full @here", "landing-goldens @here"}
+	for _, c := range []struct {
+		name string
+		fail []string
+		code int
+		says []string
+	}{
+		{"green", nil, exitDone, []string{"  done   every member of the landing is green, 4 of 4\n"}},
+		{"an early red", []string{"pre-push"}, exitFailed, []string{"landing: pre-push is red, exit 1; the members after it run all the same\n", "  failed   1 of 4 members of the landing red: pre-push\n"}},
+		{"an early red and the goldens red", []string{"pre-push", "landing-goldens"}, exitFailed, []string{"landing: pre-push is red", "  failed   2 of 4 members of the landing red: pre-push, landing-goldens\n"}},
+		{"the last member alone red", []string{"landing-goldens"}, exitFailed, []string{"  failed   1 of 4 members of the landing red: landing-goldens\n"}},
+	} {
+		dir, log, _, _ := hookClone(t, fakeTaskConfig{Fail: c.fail}, "")
+		code, out := landingRunOf(t, landingGH{}, append([]string{members[0], "-C", dir}, members[1:]...)...)
+		if code != c.code || !slices.Equal(taskCalls(t, log), all) {
+			t.Errorf("%s: landing members = %d, task called as %q, want %d and every member in order %q\n%s", c.name, code, taskCalls(t, log), c.code, all, out)
+		}
+		for _, s := range c.says {
+			if !strings.Contains(out, s) {
+				t.Errorf("%s: the run does not say %q:\n%s", c.name, s, out)
+			}
+		}
+	}
+}
+
+// stopOnWords is the output of a run that calls stop once words have been written to it: the signal a test that
+// ends a run while a member waits waits on. Its writes come from the run's own goroutines, so a lock guards them.
+type stopOnWords struct {
+	mu    sync.Mutex
+	buf   bytes.Buffer
+	words string
+	stop  context.CancelFunc
+}
+
+func (s *stopOnWords) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n, err := s.buf.Write(p)
+	if strings.Contains(s.buf.String(), s.words) {
+		s.stop()
+	}
+	return n, err
+}
+
+func (s *stopOnWords) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.buf.String()
+}
+
+// TestLandingMembersStopsWhenItIsStopped (gragas#2600): when the context ends (Ctrl+C or SIGTERM) while a member
+// runs, landing members starts no member after it and names those not run, never red, in a closing line of their
+// own; the member it cut is red, and the run ends failed. The plant is warm hanging, the context ended once warm has
+// started. Planted failure: the loop goes on, go-proc starts nothing on the ended context and answers an error,
+// and full and landing-goldens are named red though neither ran.
+func TestLandingMembersStopsWhenItIsStopped(t *testing.T) {
+	t.Parallel()
+	dir, log, _, _ := hookClone(t, fakeTaskConfig{Hang: []string{"warm"}}, "")
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	out := &stopOnWords{words: "standin: warm waits\n", stop: cancel}
+	code := withinAMinute(t, "landing members, stopped in warm", func() int {
+		return runLanding(ctx, []string{"members", "-C", dir, "pre-push:1m", "warm:1m", "full:1m", "landing-goldens:1m"},
+			slices.DeleteFunc(configtest.Inherited(), isSwitch), landingGH{}, out, out)
+	})
+	said := out.String()
+	// the hung warm logs nothing; full and landing-goldens are never started
+	if want := []string{"pre-push @here"}; code != exitFailed || !slices.Equal(taskCalls(t, log), want) {
+		t.Errorf("landing members, stopped in warm = %d, task called as %q, want %d and %q\n%s", code, taskCalls(t, log), exitFailed, want, said)
+	}
+	for _, s := range []string{"  failed   the landing was stopped, 2 of 4 members not run: full, landing-goldens\n", "  failed   1 of 4 members of the landing red: warm\n"} {
+		if !strings.Contains(said, s) {
+			t.Errorf("the stopped run does not say %q:\n%s", s, said)
+		}
+	}
+	if strings.Contains(said, "the members after it run all the same") {
+		t.Errorf("the stopped run says the members after the cut one run:\n%s", said)
+	}
+}
+
+// TestLandingMembersRefusesWhatIsNoMemberList: landing members with no member, a name that is no task name, a member
+// named twice or a timeout that is no positive duration is a usage error, and no task is called.
+func TestLandingMembersRefusesWhatIsNoMemberList(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{{}, {"pre-push"}, {"pre-push:"}, {"pre-push:0s"}, {"pre-push:-1m"}, {"pre-push:soon"}, {"-x:1m"}, {"Pre-push:1m"}, {"a b:1m"}, {"full:1m", "full:1m"}} {
+		dir, log, _, _ := hookClone(t, fakeTaskConfig{}, "")
+		if code, out := landingRunOf(t, landingGH{}, append([]string{"members", "-C", dir}, args...)...); code != exitUsage || len(taskCalls(t, log)) != 0 {
+			t.Errorf("landing members %q = %d, task called as %q, want usage and no call\n%s", args, code, taskCalls(t, log), out)
 		}
 	}
 }

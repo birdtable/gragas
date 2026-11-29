@@ -92,6 +92,9 @@ $ gragas help
   findings
     gragas check --json                          as one JSON
   document
+    gragas fetch                                 say what it
+  would fetch
+    gragas fetch --apply                         fetch it
     gragas contract validate <file>              check a
   document
     gragas contract fields rule                  list the
@@ -151,6 +154,8 @@ $ gragas help
                                   change
     explain <id> | <tool> <key>   Explain a rule or a tool
                                   entry by what holds it
+    fetch [--flags]               Fetch the rulebook release
+                                  the project's pin names
     gen [--flags]                 Regenerate the generated
                                   files
     guard [command]               Refuse a hand edit of a

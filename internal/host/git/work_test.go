@@ -53,7 +53,7 @@ func TestFilesRunsNoNewVerb(t *testing.T) {
 	}
 	last := after.Ran()[len(after.Ran())-1]
 	pre := []string{"--no-replace-objects", "-c", "core.commitGraph=false", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "advice.graftFileDeprecated=false"}
-	argv := slices.Concat(pre, []string{"hash-object", "--no-filters", "--stdin-paths"})
+	argv := slices.Concat(pre, git.WantPins(), []string{"hash-object", "--no-filters", "--stdin-paths"})
 	if !slices.Equal(last.Argv[1:], argv) || last.Dir != string(root) || last.Code != 0 {
 		t.Errorf("the run %+v; want git %q in the root, exit 0", last, argv)
 	}

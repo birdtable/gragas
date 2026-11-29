@@ -106,15 +106,26 @@ type Request struct {
 // The tool's exit code is not the verdict, and the tool's text never runs: the
 // examples are placed as bytes, and only the findings' key and path decide.
 func Run(ctx context.Context, ports port.Ports, req Request) (cells []model.Cell, err error) {
-	if req.Level != model.Isolated && req.Level != model.Sandboxed {
-		return nil, fmt.Errorf("%w: %q is neither isolated nor sandboxed", ErrLevel, req.Level)
+	if err := asked(req.Level); err != nil {
+		return nil, err
 	}
-	req.Hint = once(req.Hint)
-	release, err := hold(ctx, ports.Lock, req.Root)
+	release, err := Hold(ctx, ports.Lock, req.Root)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { err = errors.Join(err, release()) }()
+	return RunHeld(ctx, ports, req)
+}
+
+// RunHeld is Run for a caller that holds both locks already, by Hold: prove
+// keeps one hold across the grid's read, the plan, the run and the grid's
+// write, so no other run writes the grid between them. It takes and gives
+// back no lock.
+func RunHeld(ctx context.Context, ports port.Ports, req Request) (cells []model.Cell, err error) {
+	if err := asked(req.Level); err != nil {
+		return nil, err
+	}
+	req.Hint = once(req.Hint)
 	for _, j := range req.Jobs {
 		got, jerr := runJob(ctx, ports, req, j)
 		if jerr != nil {
@@ -123,6 +134,14 @@ func Run(ctx context.Context, ports port.Ports, req Request) (cells []model.Cell
 		cells = append(cells, got...)
 	}
 	return cells, nil
+}
+
+// asked refuses a level a proof is not run at.
+func asked(l model.Level) error {
+	if l != model.Isolated && l != model.Sandboxed {
+		return fmt.Errorf("%w: %q is neither isolated nor sandboxed", ErrLevel, l)
+	}
+	return nil
 }
 
 // once is hint, given at most one call.
@@ -139,9 +158,10 @@ func once(hint func(string)) func(string) {
 	}
 }
 
-// hold takes the root lock and then the scratch lock and answers the call
-// that puts both back, the scratch lock first.
-func hold(ctx context.Context, l port.Lock, root model.Root) (func() error, error) {
+// Hold takes the root lock and then the scratch lock and answers the call
+// that puts both back, the scratch lock first. Another run that holds either
+// is an error matching port.ErrHeld, and nothing is left held.
+func Hold(ctx context.Context, l port.Lock, root model.Root) (func() error, error) {
 	r, err := l.Take(ctx, root, model.RootLock)
 	if err != nil {
 		return nil, fmt.Errorf("the root lock could not be taken: %w", err)

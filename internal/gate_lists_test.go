@@ -25,7 +25,7 @@ func gateListsProblems(checks, member, taskfile, tests string) []string {
 		return append(bad, "the Taskfile has no LISTS_RUN of the form ^(TestA|TestB)$")
 	}
 	names := strings.Split(m[1], "|")
-	for _, want := range []string{"TestTheSmokeListHoldsTheCommandsOfTheTree", "TestEveryClassLeftHasItsCatch", "TestTheGoldensListNamesEveryTestThatReadsAGolden", "TestNoToolIsNamedInGragasGo", "TestTheToolListsDifferByTheLeftOut", "TestTheTreesSuppressionsAreTheListsOwn"} {
+	for _, want := range []string{"TestTheSmokeListHoldsTheCommandsOfTheTree", "TestEveryClassLeftHasItsCatch", "TestTheGoldensListNamesEveryTestThatReadsAGolden", "TestNoToolIsNamedInGragasGo", "TestTheToolListsDifferByTheLeftOut", "TestTheTreesSuppressionsAreTheListsOwn", "TestHooksHoldToTheAllowlist", "TestAChangedHookIsRedAgainstTheAllowlist"} {
 		found := false
 		for _, n := range names {
 			found = found || n == want

@@ -282,19 +282,24 @@ func hatchFlagsProblems(flags string) []string {
 	return bad
 }
 
+// landingMembers is the landing's run of its members: each in order under its own timeout, every one run whatever the one
+// before it ended, so a known red early on hides no later member's result (gragas#2600).
+const landingMembers = "cmd: '{{.GATE}} landing members pre-push:15m landing-warm:18m full:60m landing-goldens:15m'"
+
 // landingProblems is what is wrong with the landing task, the goldens run it
 // adds and the push's own goldens member, given their texts and the flags every
 // test member passes hatch tests. task landing is
 // the lander's one proof on the merged tree (gates.land.1): it runs the push
-// tier, then full (gragas#1619), then landing-goldens, nothing before, between or after them.
+// tier, then warm and full (gragas#1619), then landing-goldens, by one landing members, nothing before, between or after them.
 // landing-goldens is compared afresh, never served from the test cache (a
 // cached journeys run replays green over a broken gragas, gragas#1222), and
 // neither goldens run is ever rewritten.
 func landingProblems(landing, goldens, pushGoldens, flags string) []string {
 	var out []string
-	if got, want := taskCmds(landing), []string{"task: gate-build", `cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main"}}'`, "task: pre-push", "task: warm", "task: full", "task: landing-goldens"}; !slices.Equal(got, want) {
-		out = append(out, fmt.Sprintf("landing runs %q, want %q: landing begin, the push tier, warm, full, and then the goldens afresh, and nothing else", got, want))
+	if got, want := taskCmds(landing), []string{"task: gate-build", `cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main"}}'`, landingMembers}; !slices.Equal(got, want) {
+		out = append(out, fmt.Sprintf("landing runs %q, want %q: landing begin, then landing members with the push tier, warm, full, and then the goldens afresh, each to its end whatever the one before it ended (gragas#2600), and nothing else", got, want))
 	}
+	out = append(out, landingMembersEntryProblems(landing)...)
 	for name, text := range map[string]string{"landing-goldens": goldens, "journeys-goldens": pushGoldens} {
 		for line := range strings.SplitSeq(text, "\n") {
 			// The description says "(no -update)"; every other line, a var's
@@ -328,6 +333,32 @@ func landingProblems(landing, goldens, pushGoldens, flags string) []string {
 	return out
 }
 
+// landingMembersEntryProblems holds the landing's landing members entry to its cmd and a timeout, and nothing else.
+// docs/self-check.md carries the audit's land-rule findings on this task as known rows, so the audit no longer reads the
+// entry's keys; this does. ignore_error ends task landing at 0 over a red member, and platforms or if can skip the
+// entry so the landing ends at 0 having run nothing (gragas#2600). landing is the landing task's text.
+func landingMembersEntryProblems(landing string) []string {
+	const entry = "      - cmd: '{{.GATE}} landing members "
+	_, rest, ok := strings.Cut(landing, entry)
+	if !ok {
+		return nil // landingProblems names a landing with no members entry
+	}
+	_, rest, _ = strings.Cut(rest, "\n")
+	var out []string
+	for line := range strings.SplitSeq(rest, "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		if !strings.HasPrefix(line, "        ") {
+			break // the next entry, or the end of the task
+		}
+		if !strings.HasPrefix(line, "        timeout: ") {
+			out = append(out, fmt.Sprintf("the landing members entry holds %q: it may hold its cmd and a timeout alone, as a key like ignore_error, platforms or if can end task landing at 0 over a red or unrun member", strings.TrimSpace(line)))
+		}
+	}
+	return out
+}
+
 // TestLandingRunsThePushTierThenTheGoldensAfreshAndNeverRewritesThem holds
 // task landing as text: with the judge and
 // scripts/land gone, nothing else turns red when landing loses the push tier,
@@ -344,14 +375,19 @@ func TestLandingRunsThePushTierThenTheGoldensAfreshAndNeverRewritesThem(t *testi
 		name                          string
 		landing, goldens, push, flags string
 	}{
-		{"pre-push dropped", strings.Replace(landing, "      - task: pre-push\n", "", 1), goldens, push, flags},
-		{"full dropped", regexp.MustCompile(`(?m)^      - task: full\n        timeout: \S+\n`).ReplaceAllString(landing, ""), goldens, push, flags},
-		{"full before pre-push", strings.Replace(strings.Replace(landing, "task: pre-push", "task: X", 1), "task: full", "task: pre-push", 1), goldens, push, flags},
-		{"the goldens before pre-push", strings.Replace(strings.Replace(landing, "task: pre-push", "task: X", 1), "task: landing-goldens", "task: pre-push", 1), goldens, push, flags},
+		{"pre-push dropped", strings.Replace(landing, " pre-push:15m", "", 1), goldens, push, flags},
+		{"warm dropped", strings.Replace(landing, " landing-warm:18m", "", 1), goldens, push, flags},
+		{"full dropped", strings.Replace(landing, " full:60m", "", 1), goldens, push, flags},
+		{"full before pre-push", strings.Replace(landing, "pre-push:15m landing-warm:18m full:60m", "full:60m landing-warm:18m pre-push:15m", 1), goldens, push, flags},
+		{"the goldens before pre-push", strings.Replace(landing, "pre-push:15m landing-warm:18m full:60m landing-goldens:15m", "landing-goldens:15m landing-warm:18m full:60m pre-push:15m", 1), goldens, push, flags},
 		{"--base dropped", strings.Replace(landing, ` --base {{.LANDING_BASE | default "main"}}`, "", 1), goldens, push, flags},
 		{"a member after the goldens", landing + "      - task: gen\n", goldens, push, flags},
-		{"the goldens dropped", strings.Replace(landing, "      - task: landing-goldens\n", "", 1), goldens, push, flags},
-		{"the push's cached goldens in place of the fresh ones", strings.Replace(landing, "task: landing-goldens", "task: journeys-goldens", 1), goldens, push, flags},
+		{"the goldens dropped", strings.Replace(landing, " landing-goldens:15m", "", 1), goldens, push, flags},
+		{"the push's cached goldens in place of the fresh ones", strings.Replace(landing, "landing-goldens:15m", "journeys-goldens:15m", 1), goldens, push, flags},
+		{"back to task calls, which stop at the first red", strings.Replace(landing, "      - cmd: '{{.GATE}} landing members pre-push:15m landing-warm:18m full:60m landing-goldens:15m'\n", "      - task: pre-push\n      - task: warm\n      - task: full\n      - task: landing-goldens\n", 1), goldens, push, flags},
+		{"ignore_error on the members entry", strings.Replace(landing, "        timeout: 110m\n", "        timeout: 110m\n        ignore_error: true\n", 1), goldens, push, flags},
+		{"platforms on the members entry", strings.Replace(landing, "        timeout: 110m\n", "        platforms: [windows]\n        timeout: 110m\n", 1), goldens, push, flags},
+		{"if on the members entry", strings.Replace(landing, "        timeout: 110m\n", "        timeout: 110m\n        if: 'false'\n", 1), goldens, push, flags},
 		{"-update added", landing, strings.Replace(goldens, "./internal/journeys", "./internal/journeys -update", 1), push, flags},
 		{"-update in the environment", landing, strings.Replace(goldens, "{{.TOOLS}}/hatch{{exeExt}} tests", "GOFLAGS=-update {{.TOOLS}}/hatch{{exeExt}} tests", 1), push, flags},
 		{"-update in a var", landing, strings.Replace(goldens, "    cmds:\n", "    vars:\n      ARGS: -update\n    cmds:\n", 1), push, flags},
@@ -376,6 +412,63 @@ func TestLandingRunsThePushTierThenTheGoldensAfreshAndNeverRewritesThem(t *testi
 		}
 		if len(landingProblems(p.landing, p.goldens, p.push, p.flags)) == 0 {
 			t.Errorf("%s: planted, and the check found nothing", p.name)
+		}
+	}
+}
+
+// landingMembersLine is the member list of the landing's landing members call.
+var landingMembersLine = regexp.MustCompile(`\{\{\.GATE\}\} landing members ([^'\n]*)'`)
+
+// landingMemberTaskProblems names each member of the landing members line that a command line cannot start: a name
+// that is no task of the Taskfile, or an internal task. landing members starts each as `task <name>`, and go-task
+// refuses both with its own code, so that member is red on every landing: a known red (gragas#2600). taskfile is
+// Taskfile.yml's text.
+func landingMemberTaskProblems(taskfile string) []string {
+	line := landingMembersLine.FindStringSubmatch(taskfile)
+	if line == nil {
+		return []string{"the Taskfile has no landing members call"}
+	}
+	var out []string
+	for member := range strings.FieldsSeq(line[1]) {
+		name, _, _ := strings.Cut(member, ":")
+		i := strings.Index(taskfile, "\n  "+name+":\n")
+		if i < 0 {
+			out = append(out, fmt.Sprintf("landing member %s is no task of the Taskfile: go-task refuses it on every landing", name))
+			continue
+		}
+		body := taskfile[i+1:]
+		if j := regexp.MustCompile(`\n  [a-z][a-z0-9-]*:\n`).FindStringIndex(body); j != nil {
+			body = body[:j[0]+1]
+		}
+		if strings.Contains(body, "\n    internal: true\n") {
+			out = append(out, fmt.Sprintf("landing member %s is internal: go-task refuses it from a command line, so it is red on every landing; give it a public door whose first command is tools-check", name))
+		}
+	}
+	return out
+}
+
+// TestEveryLandingMemberIsATaskACommandLineCanStart holds the real Taskfile's landing members line to tasks go-task
+// starts from a command line. The stand-in task of gragas-dev's landing tests knows nothing of internal:, and the
+// landing's shape check compares the line as text, so warm, internal, sat on the line red on every landing with
+// every test green (gragas#2600).
+func TestEveryLandingMemberIsATaskACommandLineCanStart(t *testing.T) {
+	t.Parallel()
+	text := read(t, "Taskfile.yml")
+	for _, p := range landingMemberTaskProblems(text) {
+		t.Error(p)
+	}
+	for name, planted := range map[string]string{
+		"warm itself, internal":    strings.Replace(text, " landing-warm:18m ", " warm:17m ", 1),
+		"a member that is no task": strings.Replace(text, " full:60m ", " full-tier:60m ", 1),
+		"the door made internal":   strings.Replace(text, "\n  landing-warm:\n", "\n  landing-warm:\n    internal: true\n", 1),
+		"no landing members call":  landingMembersLine.ReplaceAllString(text, "true'"),
+	} {
+		if planted == text {
+			t.Errorf("%s: the plant changed nothing; the Taskfile's text moved under it", name)
+			continue
+		}
+		if len(landingMemberTaskProblems(planted)) == 0 {
+			t.Errorf("%s: planted, and the check found nothing", name)
 		}
 	}
 }
@@ -2290,22 +2383,21 @@ func noRacePushProblems(times string, groups, list []string) []string {
 	return problems
 }
 
-// TestGeneratedFilesRunsItsSixChecksSideBySideAndARedOneStillTurnsItRed (gragas#1348): the commit's
-// generated-files member is deps alone, one task whose one step has a timeout for each check, so the six run
-// side by side. Each is internal. generated-presets is not one of them for now: it needs the plugins that write
-// the bound presets installed in the tree, and it returns to the member, and this test to seven, when they are.
-// Planted: the same texts in a Taskfile whose third check fails turn the member red, and
+// TestGeneratedFilesRunsItsSevenChecksSideBySideAndARedOneStillTurnsItRed (gragas#1348): the commit's
+// generated-files member is deps alone, one task whose one step has a timeout for each check, so the seven run
+// side by side. Each is internal but generated-presets, whose plants run it by name with PRESET_ROOT
+// (gragas#2340). Planted: the same texts in a Taskfile whose third check fails turn the member red, and
 // the checks after it still ran (a red dep stops none of the others).
-func TestGeneratedFilesRunsItsSixChecksSideBySideAndARedOneStillTurnsItRed(t *testing.T) {
+func TestGeneratedFilesRunsItsSevenChecksSideBySideAndARedOneStillTurnsItRed(t *testing.T) {
 	t.Parallel()
 	task := pinnedTask(t)
 	member := taskSection(t, "generated-files")
 	calls := regexp.MustCompile(`(?m)^      - task: (generated-[a-z]+)$`).FindAllStringSubmatch(member, -1)
-	if !depsAlone(member) || len(calls) != 6 {
-		t.Fatalf("generated-files is not six deps alone (gragas#1348):\n%s", member)
+	if !depsAlone(member) || len(calls) != 7 {
+		t.Fatalf("generated-files is not seven deps alone (gragas#1348, gragas#2340):\n%s", member)
 	}
-	if slices.ContainsFunc(calls, func(c []string) bool { return c[1] == "generated-presets" }) {
-		t.Errorf("generated-files runs generated-presets, which is out of the member until its plugins are installed:\n%s", member)
+	if !slices.ContainsFunc(calls, func(c []string) bool { return c[1] == "generated-presets" }) {
+		t.Errorf("generated-files does not run generated-presets (gragas#2340):\n%s", member)
 	}
 	file := "version: \"3\"\ntasks:\n  generated-files:\n" + strings.SplitN(member, "\n", 2)[1]
 	for i, c := range calls {
@@ -2313,8 +2405,8 @@ func TestGeneratedFilesRunsItsSixChecksSideBySideAndARedOneStillTurnsItRed(t *te
 		if !strings.Contains(section, "\n        timeout: ") {
 			t.Errorf("%s has no timeout:\n%s", c[1], section)
 		}
-		if !strings.Contains(section, "internal: true") {
-			t.Errorf("%s is not internal:\n%s", c[1], section)
+		if internal := strings.Contains(section, "internal: true"); internal == (c[1] == "generated-presets") {
+			t.Errorf("%s: internal is %v, and every check is internal but generated-presets, whose plants run it by name:\n%s", c[1], internal, section)
 		}
 		cmd := "echo ran " + c[1]
 		if i == 2 {
@@ -2423,7 +2515,7 @@ func TestAnUnverifiedHatchNeverRunsBeforeToolsCheckRefusesIt(t *testing.T) {
 	stub := build("stub", "package main\n\nimport \"os\"\n\nfunc main() { _ = os.WriteFile(os.Getenv(\"HATCH_RAN\"), []byte(\"ran\"), 0o600) }\n")
 	// The tiers, and every public door the Taskfile gives hatch to start: a command line can
 	// start each, so each ends red at tools-check with the stub unrun, and the release's door is given the --force it needs.
-	for _, tier := range []string{"pre-commit", "pre-push", "pre-commit-run", "pre-push-run", "full-run", "warm-members", "release-body --force"} {
+	for _, tier := range []string{"pre-commit", "pre-push", "pre-commit-run", "pre-push-run", "full-run", "warm-members", "landing-warm", "landing-goldens", "release-body --force"} {
 		dir := t.TempDir()
 		// The folder holds no go.mod to build the gate's program from: the tier's first step, gate-build (gragas#2367), is left
 		// out, and the claim is that no tier runs the unverified hatch before tools-check refuses it.
