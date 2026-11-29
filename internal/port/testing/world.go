@@ -65,13 +65,17 @@ type World struct {
 	missing  map[model.Level]bool
 	unready  bool // every Remote method answers ErrUnavailable
 	scratch  int
-	schemas  map[string]bool
-	plants   []plant
-	clock    *clock
-	assets   map[string]string
-	term     *term
-	trust    *trust
-	steps    map[string]plugin.Result
+	// stopped are the scratch folders Prepare made whose run StopScratch
+	// stopped: no run holds them, so a Sweep removes them. Every other folder
+	// Prepare made and Release has not is held, as the adapter's are.
+	stopped map[model.Root]bool
+	schemas map[string]bool
+	plants  []plant
+	clock   *clock
+	assets  map[string]string
+	term    *term
+	trust   *trust
+	steps   map[string]plugin.Result
 	// caches is how many folders of a grant's caches the Steps keeps, which
 	// KeepCaches sets and SweepCaches removes.
 	caches  int

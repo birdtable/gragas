@@ -107,14 +107,20 @@ func TestEveryExitCodeIsTheOneTheTableNames(t *testing.T) {
 func TestARunThatFindsTheLockHeldIsBusy(t *testing.T) {
 	t.Parallel()
 	repo := genFixture(t, true)
-	filestest.WriteFile(t, filepath.Join(repo, "rulebook/rules.json"), []byte("{}\n"))
-	// go-files' lock.Take makes no folder; gragas makes its state folder
-	// before it takes the lock, and so does this test.
-	if err := os.MkdirAll(stateDir(t), 0o700); err != nil {
-		t.Fatal(err)
+	// A first run in the folder leaves the run lock of its root in the state
+	// folder, released: the file stays and its note goes. The test holds that
+	// file, so it names no lock file of its own and reads none of gragas's
+	// naming.
+	if r := run(t, repo, nil, "gen", "--apply"); r.code != 0 {
+		t.Fatalf("the first run: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
+	runLocks, err := filepath.Glob(filepath.Join(stateDir(t), "*.run.lock"))
+	if err != nil || len(runLocks) != 1 {
+		t.Fatalf("the first run left run locks %q (%v), want the one of its root", runLocks, err)
+	}
+	filestest.WriteFile(t, filepath.Join(repo, "rulebook/rules.json"), []byte("{}\n"))
 	// The holder writes its note, as gragas does, beside the lock.
-	held := filepath.Join(stateDir(t), "gragas.lock")
+	held := runLocks[0]
 	l, err := lock.Take(held, held+".holder")
 	if err == nil {
 		err = l.Note(nil)

@@ -70,8 +70,8 @@ func TestTheFolderTheRunsAreMadeInIsThisAccountsAlone(t *testing.T) {
 			if err := s.Release(sc); !errors.Is(err, port.ErrRefused) {
 				t.Errorf("Release in a base %s = %v; want refused", name(tc.who), err)
 			}
-			if left := runs(t, dir); len(left) != 1 {
-				t.Errorf("a base %s holds %v, want the one run folder", name(tc.who), left)
+			if left := runs(t, dir); len(left) != 2 {
+				t.Errorf("a base %s holds %v, want the one run folder and its lock", name(tc.who), left)
 			}
 		})
 	}
@@ -389,7 +389,7 @@ func TestReleaseIsRefusedOnceTheCacheFolderIsNotTrusted(t *testing.T) {
 	if err := s.Release(sc); !errors.Is(err, port.ErrRefused) || !strings.Contains(err.Error(), dir+", the cache folder") {
 		t.Errorf("Release in a cache folder its group may write = %v; want refused by its name", err)
 	}
-	if left := runs(t, dir); len(left) != 1 {
-		t.Errorf("the base holds %v after a refused Release, want the one run folder", left)
+	if left := runs(t, dir); len(left) != 2 {
+		t.Errorf("the base holds %v after a refused Release, want the one run folder and its lock", left)
 	}
 }

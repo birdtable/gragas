@@ -1303,7 +1303,7 @@ external:
     # owners of their own, as a host adapter may not import host/fs.
     also:
       - {owner: internal/host/trust, why: "trust-walk: the stable temp folder's tmp is made in the folder go-files's appdirs.Temp answers, by confine.Mkdir, with no link followed and nothing made through one; and Private makes a private folder below a path not judged yet through go-files's trust.MkdirPrivate (private-dir)"}
-      - {owner: internal/host/sandbox, why: "link-folder: the sandbox links the resolve-from folder into its scratch folder through confine.LinkFolder, makes its scratch folders fresh through confine.MkdirFresh and the folders in them through confine.MkdirPrivate, its scratch folders' parents through host/trust's Private, opens through confine.Open and removes through confine.RemoveAll (go-files v0.11.0); an adapter may not import another, host/fs among them, and host/link, the carve it went through, is gone, so the call is its own", files: [sandbox.go]}
+      - {owner: internal/host/sandbox, why: "link-folder: the sandbox links the resolve-from folder into its scratch folder through confine.LinkFolder, makes its scratch folders fresh through confine.MkdirFresh and the folders in them through confine.MkdirPrivate, its scratch folders' parents through host/trust's Private, opens through confine.Open and removes through confine.RemoveAll (go-files v0.11.0), and each scratch folder's lock file through confine.Remove once the lock is dropped; an adapter may not import another, host/fs among them, and host/link, the carve it went through, is gone, so the call is its own", files: [sandbox.go, inuse.go]}
       - {owner: internal/host/git, why: "a fetch makes the releases cache through host/trust's Private, the folders in it private by confine.MkdirPrivate and its run's folders fresh by confine.MkdirFresh, removes them by confine.RemoveAll, and moves its files in by confine.RenameNoReplace, which never replaces a folder the race made first; and WorkObjects hands git only a path confine.NoLinks finds a regular file, reached through no link; an adapter may not import another, host/fs among them, so the calls are its own; and the MERGE_HEAD file is read through confine.ReadCapped, at its cap with no link followed", files: [remote.go, merging.go, work.go, tests]}
       - {owner: cmd/gragas-new, why: "link-folder: check links the pinned tools folder into its copy of the tree through confine.LinkFolder"}
       - {owner: cmd/gragas-release, why: "an archive member's name is held to confine.Local, the one reading of a path inside a root, before the release check reads the member", files: [archive.go]}
@@ -1333,6 +1333,8 @@ external:
       - {owner: internal/config/testing, why: "isolate_test reads appdirs.HomeVar and appdirs.Sources to check the run's home is go-testkit's and that the sources are the system's own, so no name of either is written there", files: [tests]}
   - path: github.com/birdtable/go-files/lock
     owner: internal/host/fs
+    also:
+      - {owner: internal/host/sandbox, why: "each scratch folder holds its own lock for its life, taken in Prepare inside the folder's parent, and cache clear takes it without waiting to skip a folder in use; the lock is the folder's, not a root's, so it is not a kind of port.Lock", files: [sandbox.go, inuse.go]}
   - path: github.com/birdtable/go-run/runlog
     owner: internal/host/fs
   - path: github.com/santhosh-tekuri/jsonschema
@@ -1415,7 +1417,7 @@ ports:
       subject: "one file replaced whole, or one line appended, inside a root"
       adapter: internal/host/fs
     - port: Lock
-      subject: "one writer per root at a time, and proof's scratch lock"
+      subject: "one writing run and one writer per root at a time, and one line of the runs log at a time"
       adapter: internal/host/fs
     - port: Journal
       subject: "the record of a run that writes: intent before effect, the plan, the copies, the close"

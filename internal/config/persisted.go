@@ -19,7 +19,6 @@ type File int
 const (
 	FileSettings File = iota
 	FileTools
-	FileLock
 	FileRunLog
 )
 
@@ -37,8 +36,6 @@ func (c Config) Path(f File) string {
 			return c.Settings.Tools
 		}
 		return under(c.ConfigDir, "tools.yaml")
-	case FileLock:
-		return under(c.StateDir, "gragas.lock")
 	case FileRunLog:
 		return under(c.StateDir, "runs.jsonl")
 	}
@@ -100,9 +97,10 @@ func Persisted() []Kept {
 		{Names: []string{"rulebook/rules.json", "rulebook/bindings.json", "rulebook/coverage.json", "rulebook/ids.lock"},
 			Place: InRepository, WrittenBy: "gen --apply", Rebuilt: "yes, by gen --apply from the rulebook's YAML",
 			Durability: "replaced whole: a reader sees the old file or the new one", Built: true},
-		{Names: []string{"gragas.lock"}, Place: InState, WrittenBy: "gen --apply; apply and proof.Run (M0b)",
-			Rebuilt: "not state", Durability: "a kernel advisory lock, no content that matters", Built: true},
-		{Names: []string{"runs.jsonl"}, Place: InState, WrittenBy: "gen --apply, and every run that writes",
+		{Names: []string{"*.run.lock", "*.root.lock", "log.lock", "*.lock.holder"}, Place: InState,
+			WrittenBy: "every run that writes: the run lock of its root for its life, the root lock of a root around apply, prove and cache clear, and the log lock around one line of runs.jsonl",
+			Rebuilt:   "not state", Durability: "a kernel advisory lock, and a note of the holder's start time, read for a message alone", Built: true},
+		{Names: []string{"runs.jsonl"}, Place: InState, WrittenBy: "gen --apply, and every run that writes, one line at a time under the log lock",
 			Rebuilt: "no, but it is a record, not a source", Durability: "append, one JSON line per run", Built: true},
 		{Names: []string{"settings.yaml", "tools.yaml"}, Place: InConfig, WrittenBy: "nothing: a person writes them",
 			Rebuilt: "no", Durability: "not written by gragas"},

@@ -413,19 +413,31 @@ func (x lockPort) Wait(ctx context.Context, root model.Root, which model.Lock) (
 }
 
 // holder is the start time of the hold in held that k contends with: the
-// root lock of k's root, or the scratch lock of any root, which is one for
-// the machine as the adapter's is (model.ScratchLock).
+// lock which of k's root, or the log lock of any root, which is one for
+// the account as the adapter's is (model.LogLock).
 func holder(held map[lockKey]int64, k lockKey) (int64, bool) {
-	if k.which != model.ScratchLock {
+	if k.which != model.LogLock {
 		since, ok := held[k]
 		return since, ok
 	}
 	for h, since := range held {
-		if h.which == model.ScratchLock {
+		if h.which == model.LogLock {
 			return since, true
 		}
 	}
 	return 0, false
+}
+
+// lockRank is which's place in the order, as the adapter's.
+func lockRank(which model.Lock) int {
+	switch which {
+	case model.RunLock:
+		return 0
+	case model.RootLock:
+		return 1
+	default:
+		return 2
+	}
 }
 
 func (x lockPort) Take(ctx context.Context, root model.Root, which model.Lock) (model.Hold, error) {
@@ -444,11 +456,9 @@ func (x lockPort) Take(ctx context.Context, root model.Root, which model.Lock) (
 	if since, mine := holder(x.w.taken, k); mine {
 		return model.Hold{}, &HeldError{Root: root, Which: which, Since: since}
 	}
-	if which == model.RootLock {
-		for held := range x.w.taken {
-			if held.which == model.ScratchLock {
-				return model.Hold{}, fmt.Errorf("the root lock is taken before the scratch lock, and this run holds the scratch lock of %q", held.root)
-			}
+	for held := range x.w.taken {
+		if lockRank(held.which) > lockRank(which) {
+			return model.Hold{}, fmt.Errorf("the run lock is taken first, the root lock next and the log lock last, and this run holds the %s lock of %q", held.which, held.root)
 		}
 	}
 	now, err := x.w.now("Lock.Take")

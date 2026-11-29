@@ -145,7 +145,7 @@ func unseededTable() []unseededCase {
 			return errAnswered
 		}},
 		{method: "Sandbox.Sweep", answers: errAnswered, call: func(_ context.Context, p port.Ports) error {
-			if _, err := p.Sandbox.Sweep(); err != nil {
+			if _, _, err := p.Sandbox.Sweep(); err != nil {
 				return err
 			}
 			return errAnswered
