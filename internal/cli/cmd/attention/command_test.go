@@ -56,6 +56,7 @@ func (s *session) Tools(context.Context) (model.ToolsListing, error) {
 	return model.ToolsListing{}, nil
 }
 func (s *session) Import(context.Context, kit.Cmd, model.ImportInput) int { return 0 }
+func (s *session) Fix(context.Context, kit.Cmd, []string) int             { return 0 }
 func (s *session) Attention(context.Context) (model.AttentionListing, error) {
 	return s.got, s.err
 }

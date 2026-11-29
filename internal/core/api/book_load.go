@@ -67,6 +67,9 @@ type BookReport struct {
 	// names is the private list the load read, nil for none: the project check
 	// hands the same list to its repository checks, and reads none again.
 	names *format.Names
+	// clashed is where the later rule of each id two rules took is written:
+	// the place of the finding the clash made, which fix offers a renumber for.
+	clashed map[model.RuleID]format.Site
 }
 
 // LoadBook finds the one rulebook.yaml in the repository at root and reads its
@@ -110,7 +113,7 @@ func loadBookComposed(ctx context.Context, p port.Ports, root model.Root, namesF
 	if err != nil {
 		return BookReport{}, maskErr(names, err)
 	}
-	r := BookReport{Dir: l.Dir, Book: l.Book, Held: l.Held, Resolve: format.NewTable(l.Book.Rules).Resolve, names: names}
+	r := BookReport{Dir: l.Dir, Book: l.Book, Held: l.Held, Resolve: format.NewTable(l.Book.Rules).Resolve, names: names, clashed: l.Clashed}
 	// A parent or an import not handed in is a notice that names the checks
 	// it skipped.
 	found, notices, err := format.Contracts(l, composed)

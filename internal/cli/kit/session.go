@@ -187,6 +187,12 @@ type Plans interface {
 	// off one, ends the run on usage naming its flag; an import with no guide
 	// and no entries ends "done, nothing to import".
 	Import(ctx context.Context, cmd Cmd, in model.ImportInput) int
+	// Fix plans the corrections picked over the rulebook's findings, as one
+	// plan with one history entry for each. picks are the --pick values; with
+	// none, a person at a terminal picks from the menu, and off one the help is
+	// printed and the run ends on usage. The decision flags of cmd are asked
+	// for when a renumber is picked.
+	Fix(ctx context.Context, cmd Cmd, picks []string) int
 	// DecisionNew plans the record of a decision. A field the request leaves
 	// empty is asked at a terminal and, off one, ends the run on usage naming
 	// its flag.
