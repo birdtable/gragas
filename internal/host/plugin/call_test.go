@@ -209,6 +209,15 @@ func TestAnAnswerPastItsLimitIsOverTheLimit(t *testing.T) {
 // pastPages is the pages of one page past MemoryLimit.
 const pastPages = MemoryLimit/pageSize + 1
 
+// growTime is the time limit of the memory rows' calls: 2 min. A grow to
+// MemoryLimit a page at a time takes the allocator a fraction of a second on
+// its own, and more than the product's TimeLimit under -race on a hosted
+// runner that tests every package at once, where the call ended over time
+// before it reached the memory limit. Under growTime the grow reaches
+// MemoryLimit first, so the rows are judged by memory and not by the
+// runner's load.
+const growTime = 2 * time.Minute
+
 // growingStep is a command that grows its memory one page at a time and exits
 // with code 0 when a grow is refused or when it holds pastPages.
 func growingStep() mod {
@@ -244,17 +253,18 @@ func overMemory(err error, mem *memory) error {
 	return nil
 }
 
-// bare is a call's context with the time limit and no allocator, a runtime of
-// the kind the memory rows are planted against.
+// bare is a call's context with the memory rows' time limit and no
+// allocator, a runtime of the kind the memory rows are planted against.
 func bare(ctx context.Context) (context.Context, context.CancelFunc, *memory) {
-	ctx, cancel := context.WithTimeout(ctx, TimeLimit)
+	ctx, cancel := context.WithTimeout(ctx, growTime)
 	return ctx, cancel, &memory{}
 }
 
 // TestAGrowPastTheMemoryLimitIsOverMemory: a module that grows its memory past
 // MemoryLimit, a page at a time or in one grow, ends over the memory limit
 // although it exits with code 0, and its memory never held more than the
-// limit. Planted red: a call without the
+// limit. Its calls run within growTime, not TimeLimit, so the row is judged
+// by memory. Planted red: a call without the
 // allocator lets the module hold the page past the limit and answer.
 func TestAGrowPastTheMemoryLimitIsOverMemory(t *testing.T) {
 	t.Parallel()
@@ -267,7 +277,7 @@ func TestAGrowPastTheMemoryLimitIsOverMemory(t *testing.T) {
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			t.Parallel()
-			_, mem, err := callOf(t, callContext, row.m, nil)
+			_, mem, err := callOf(t, callsWithin(growTime), row.m, nil)
 			if err := overMemory(err, mem); err != nil {
 				t.Error(err)
 			}
