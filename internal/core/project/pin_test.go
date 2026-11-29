@@ -315,11 +315,14 @@ func TestPinNeverShowsASecret(t *testing.T) {
 	t.Parallel()
 	const marker = "planted-word"
 	for source, why := range map[string]string{
-		"https://u:" + marker + "@example.com/r.git": "holds a password in its URL's user part",
-		"ssh://git:" + marker + "@example.com/r.git": "holds a password in its URL's user part",
-		"http://u:" + marker + "@example.com/r.git":  "holds a password in its URL's user part",
-		"https://" + marker + "@example.com/r.git":   "names a user in an https:// URL, which only an ssh:// URL may",
-		"https://u:" + marker + "@example.com:443/r": "holds a password in its URL's user part",
+		"https://u:" + marker + "@example.com/r.git":        "holds a password in its URL's user part",
+		"ssh://git:" + marker + "@example.com/r.git":        "holds a password in its URL's user part",
+		"http://u:" + marker + "@example.com/r.git":         "holds a password in its URL's user part",
+		"https://example.com/r.git?private_token=" + marker: "holds a query, a fragment or a percent sign in its URL, which a release URL never does",
+		"https://example.com/r.git#" + marker:               "holds a query, a fragment or a percent sign in its URL, which a release URL never does",
+		"https://example.com/" + marker + "%40x/r.git":      "holds a query, a fragment or a percent sign in its URL, which a release URL never does",
+		"https://" + marker + "@example.com/r.git":          "names a user in an https:// URL, which only an ssh:// URL may",
+		"https://u:" + marker + "@example.com:443/r":        "holds a password in its URL's user part",
 	} {
 		want := pinFile + ":2: source " + why + ": the pin names where a secret is asked for, never the secret, so source is not shown"
 		for _, doc := range []string{release("source", "'"+source+"'"), with("source", "'"+source+"'")} {

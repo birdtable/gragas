@@ -251,14 +251,19 @@ func releaseSource(source string) bool {
 }
 
 // secretFault is which part of a URL in source holds what only a secret
-// would, "" when none does: a user part in an https:// URL, a password in an
-// ssh:// one, or a user and password in a URL of any other scheme. It is
+// would, "" when none does: a user part in an https:// URL, a password in a
+// URL of any scheme, or a query, a fragment or a percent sign in a URL
+// (where a token is written, or a secret is spelled out of sight), which no
+// release URL holds, as the Remote adapter's own parse refuses. It is
 // judged before any refusal quotes source, and its answer names the part,
 // never the text, so no line ever shows the secret.
 func secretFault(source string) string {
 	scheme, rest, ok := strings.Cut(source, "://")
 	if !ok {
 		return ""
+	}
+	if strings.ContainsAny(rest, "?#%") {
+		return "holds a query, a fragment or a percent sign in its URL, which a release URL never does"
 	}
 	authority, _, _ := strings.Cut(rest, "/")
 	user, _, has := strings.Cut(authority, "@")
