@@ -81,6 +81,9 @@ func (e *loadNotReady) Unwrap() []error { return []error{ErrNotReady, e.err} }
 //
 // It reads nothing of the old engine: not the old Loaded, not .gragas/parts.
 func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.ProjectCheck, error) {
+	if err := refuseOpenRun(ctx, p, l.Rulebook); err != nil {
+		return model.ProjectCheck{}, err
+	}
 	rep, err := LoadBookNamed(ctx, p, l.Rulebook, ask.NamesFile)
 	if err != nil {
 		return model.ProjectCheck{}, err

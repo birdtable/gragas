@@ -79,6 +79,8 @@ func run(c *cobra.Command, s kit.Session, ask model.HistoryAsk) int {
 		return s.End(kit.Ending{Word: model.Failed, What: said.What})
 	case errors.Is(err, coreapi.ErrNoBook):
 		return s.End(kit.Ending{Word: model.NotReady, What: "this folder holds no rulebook, so it has no history. Run it in a rulebook's repository", Next: "gragas help history"})
+	case coreapi.IsOpenRecord(err):
+		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):
 		return s.End(kit.Ending{Word: model.NotReady, What: err.Error()})
 	case err != nil:

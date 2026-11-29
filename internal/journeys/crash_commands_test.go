@@ -564,9 +564,22 @@ func recovered(t *testing.T, r *commandRoot, w whole, stage string) []string {
 	case stage == "after-record" && len(held) > 1:
 		bad = append(bad, fmt.Sprintf("killed after the record, the journal holds %v open, want the run or none", held))
 	}
+	if len(held) > 0 {
+		bad = append(bad, r.readRefused(t, stage, held)...)
+	}
 	rec := r.runTo(t, nil, "journal", "recover", "--apply")
 	if rec.code != 0 {
 		bad = append(bad, fmt.Sprintf("journal recover --apply exited %d after the kill (a lock still held ends it busy)\n%s%s", rec.code, rec.stdout, rec.stderr))
+	}
+	if len(held) > 0 {
+		read := r.runTo(t, nil, reader)
+		said := read.stdout + read.stderr
+		// a root put back before init or migrate holds no rulebook to read:
+		// the reader says so, and names no open run
+		noBook := read.code == 4 && strings.Contains(said, "holds no rulebook") && !strings.Contains(said, "journal recover")
+		if read.code != 0 && !noBook {
+			bad = append(bad, fmt.Sprintf("killed %s and recovered, gragas %s exited %d, want it read\n%s", stage, reader, read.code, said))
+		}
 	}
 	if end := endState(r.snapshot(t), w); end != "before" && end != "after" {
 		bad = append(bad, "after the kill and the recovery the root is neither before nor after the command: "+end)
@@ -584,6 +597,32 @@ func recovered(t *testing.T, r *commandRoot, w whole, stage string) []string {
 		}
 	}
 	return bad
+}
+
+// reader is the reading command a killed root is read with, before and
+// after its recovery: history reads the rulebook and its history file, which
+// every writing command's run may have left half written.
+const reader = "history"
+
+// readRefused is what is wrong with a reading command over a root whose
+// journal holds the runs held open, none when it holds, and reads nothing
+// (A37, architecture 5.2). Killed, the run left no lock held: it was
+// interrupted, and the reader ends not ready (exit 4), naming the first run
+// and journal recover. Stopped with its lock still held (stage "held"), the
+// run is writing now, and the reader ends busy (exit 3) and names no
+// recovery.
+func (r *commandRoot) readRefused(t *testing.T, stage string, held []string) []string {
+	t.Helper()
+	read := r.runTo(t, nil, reader)
+	said := read.stdout + read.stderr
+	code, word, next, want := 4, "not ready", "gragas journal recover --apply", "not ready naming the run and journal recover"
+	if stage == "held" {
+		code, word, next, want = 3, "busy", "wait for the other run to end", "busy naming the run, and to wait"
+	}
+	if read.code == code && strings.Contains(said, word) && strings.Contains(said, held[0]) && strings.Contains(said, next) {
+		return nil
+	}
+	return []string{fmt.Sprintf("%s with %v open, gragas %s exited %d; want %s\n%s", stage, held, reader, read.code, want, said)}
 }
 
 // checkRecovered fails the test with what recovered finds.
@@ -628,6 +667,9 @@ func TestTheCommandCrashCheckerGoesRedOnItsPlants(t *testing.T) {
 		holder.end(t)
 		if !slices.ContainsFunc(bad, func(b string) bool { return strings.Contains(b, "journal recover --apply exited") }) {
 			t.Errorf("a recovery under a lock still held passed the checker: %q", bad)
+		}
+		if slices.ContainsFunc(bad, func(b string) bool { return strings.HasPrefix(b, "held with ") }) {
+			t.Errorf("a reader beside a run still writing did not end busy: %q", bad)
 		}
 	})
 	t.Run("the control", func(t *testing.T) {

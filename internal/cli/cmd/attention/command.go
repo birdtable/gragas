@@ -65,6 +65,8 @@ func run(c *cobra.Command, s kit.Session) int {
 	switch {
 	case errors.Is(err, coreapi.ErrNoBook):
 		return s.End(kit.Ending{Word: model.NotReady, What: "this folder holds no rulebook, so there is nothing to attend to. Run it in a rulebook's repository", Next: "gragas help attention"})
+	case coreapi.IsOpenRecord(err):
+		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):
 		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: "gragas version"})
 	case err != nil:

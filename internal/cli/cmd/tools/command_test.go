@@ -223,6 +223,7 @@ func TestAFolderThatCannotBeListedEndsOnTheRightWordWithTheRightNextLine(t *test
 		"two rulebooks": {coreapi.ErrTwoBooks, model.NotReady, "gragas init"},
 		"findings":      {&coreapi.FindingsError{Count: 3}, model.NotReady, "gragas validate"},
 		"an open run":   {&coreapi.OpenRecordError{Run: "r1"}, model.NotReady, coreapi.RecoverLine},
+		"a run writing": {&coreapi.OpenRecordError{Run: "r1", Busy: "held: run r1 (gragas x) is writing this root now"}, model.Busy, coreapi.WaitLine},
 		"an unapproved plugin": {&coreapi.UnapprovedPlugin{Ref: model.PluginRef{Name: "a-lint", Version: "1.0.0"}, Err: errors.New("not approved")},
 			model.NotReady, "gragas plugin approve a-lint@1.0.0"},
 		"anything else": {errors.New("disk"), model.Failed, ""},

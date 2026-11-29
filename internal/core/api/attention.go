@@ -36,6 +36,9 @@ type AttentionDocument struct {
 // were read, and the findings come with it. No rulebook is ErrNoBook, and one
 // in a newer format is ErrNotReady.
 func Attention(ctx context.Context, p port.Ports, root model.Root) (model.AttentionListing, error) {
+	if err := refuseOpenRun(ctx, p, root); err != nil {
+		return model.AttentionListing{}, err
+	}
 	book, err := LoadBook(ctx, p, root)
 	if err != nil {
 		return model.AttentionListing{}, err
