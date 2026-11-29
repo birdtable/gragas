@@ -572,6 +572,13 @@ type Remote interface {
 	// order, a file by the sha256 of its bytes. An empty tree has a sum of its
 	// own. A tree treesum refuses, or one past the adapter's caps, is an error.
 	Sum(ctx context.Context, root model.Root) (string, error)
+	// Discard removes from the releases cache the folder at root, an absolute
+	// folder Fetch or Fetched answered, and everything in it, so a later Fetch
+	// places the tag's files afresh and Fetched answers ErrNotFetched until
+	// then. A root Fetch placed that is no longer there is nil. A root outside
+	// the releases cache, or one in it that is not a folder Fetch placed, is
+	// refused by name, matching ErrOutside, and nothing is removed.
+	Discard(ctx context.Context, root model.Root) error
 	// Commit commits the named paths, relative to root and slash-separated,
 	// with message, and answers the full object name of the new commit. No
 	// path, or a path with no change, is an error and makes no commit; an
