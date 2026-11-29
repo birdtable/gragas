@@ -22,7 +22,10 @@ import (
 //
 // Beyond adding, a source's title, locator and attribution and a decision's
 // superseded_by are set from their Before value: the source family's edit and the
-// decision family's supersede (S59). Any other field of one is refused here.
+// decision family's supersede (S59). The slug of either is set the same way,
+// by rule renumber, on the later of two entries a merge left with one slug:
+// that entry is pinned by the load's Doubled, and every change of the delta
+// to the slug lands on it. Any other field of one is refused here.
 //
 // A source:<slug> with no Field, Before the entry as the YAML mapping of its
 // fields and After "" takes the entry out of the list: source remove. An
@@ -52,7 +55,7 @@ type entryTarget struct {
 
 // renderEntries adds the entries of changes to one sources or decisions file
 // and checks the result still passes the file's schema.
-func renderEntries(schema port.Schema, target entryTarget, old []byte, exists bool, changes []model.Change) ([]byte, error) {
+func renderEntries(schema port.Schema, target entryTarget, old []byte, exists bool, pins map[string]int, changes []model.Change) ([]byte, error) {
 	file, schemaName, k := target.file, target.schema, target.kind
 	if !exists {
 		old = fmt.Appendf(nil, "format: %d\n%s:\n", model.FormatVersion, k.list)
@@ -61,6 +64,7 @@ func renderEntries(schema port.Schema, target entryTarget, old []byte, exists bo
 	if err != nil {
 		return nil, err
 	}
+	t.pin = pins
 	for _, c := range changes {
 		if err := applyEntry(t, file, k, c); err != nil {
 			return nil, err
@@ -82,9 +86,9 @@ func editable(what string) []string {
 	case "term":
 		return []string{"literal", "status"}
 	case "source":
-		return []string{"title", "locator", "attribution"}
+		return []string{"title", "locator", "attribution", "slug"}
 	case "decision":
-		return []string{"superseded_by"}
+		return []string{"superseded_by", "slug"}
 	}
 	return nil
 }
