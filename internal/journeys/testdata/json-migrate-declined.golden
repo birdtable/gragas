@@ -7,6 +7,7 @@
   "next": "gragas migrate --name demo --owner team-a --apply",
   "changes": [
     "would replace base/arch/rules/layers.yaml",
+    "would make base/arch/rules/gone.yaml",
     "would replace sources.yaml",
     "would make rulebook.yaml",
     "would make structure.yaml",
@@ -36,7 +37,7 @@
       },
       {
         "item": "id arch.gone.1",
-        "reason": "the lock holds it and no rule does, so no rule can keep it as an alias"
+        "reason": "the lock holds it and no rule does: it is written as a retired rule, issued and not carried, so no new rule takes it"
       }
     ],
     "strengths": [
