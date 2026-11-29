@@ -31,10 +31,11 @@ func spinning() mod {
 }
 
 // beside is one host over standin, which echoes, and hostile, whose module is
-// m, both opened, so both are compiled in the host's one runtime.
-func beside(t *testing.T, m mod) (echoing, hostile port.Plugin) {
+// m, both opened, so both are compiled in the host's one runtime. The host's
+// calls run within limit, its Config.TimeLimit: zero is the product's.
+func beside(t *testing.T, m mod, limit time.Duration) (echoing, hostile port.Plugin) {
 	t.Helper()
-	r := newRig(t, manifestOf(t, echo().bytes()), echo().bytes())
+	r := newRigWithin(t, manifestOf(t, echo().bytes()), echo().bytes(), []string{}, limit)
 	r.bundles.Put(root, hostileRef(), manifestOf(t, m.bytes(), "name: standin", "name: hostile"), m.bytes())
 	echoing, err := r.open(t)
 	if err != nil {
@@ -113,10 +114,10 @@ func goesOn(t *testing.T, echoing port.Plugin, hostileEnded *atomic.Bool) {
 // limit again. Planted red: a runtime that does not close a module when its
 // context ends never ends the loop; a time limit 2 s longer ends it late;
 // a host that runs one call at a time answers the other call only after the
-// loop's.
+// loop's. Its host keeps the product's TimeLimit, which is what the row proves.
 func TestC24AnEndlessLoopEndsWithinTheTimeLimit(t *testing.T) {
 	t.Parallel()
-	echoing, hostile := beside(t, spinning())
+	echoing, hostile := beside(t, spinning(), 0)
 	var ended atomic.Bool
 	loop := inTime(t, hostile)
 	go func() {
@@ -144,17 +145,19 @@ func TestC24AnEndlessLoopEndsWithinTheTimeLimit(t *testing.T) {
 // (the grow is over in a fraction of a second, so the endless loop's row is
 // the one that holds two calls at once).
 // Once it has ended, the next call of each plugin answers as usual: the
-// other's answer, and the grow's own limit again. Planted red: a runtime with
-// no allocator lets the grow hold the page past the limit and exit 0.
+// other's answer, and the grow's own limit again. Its host's calls run within
+// growTime, not TimeLimit, so the row is judged by memory. Planted red: a
+// runtime with no allocator lets the grow hold the page past the limit and
+// exit 0.
 func TestC24AnAllocationLoopEndsAtTheMemoryLimit(t *testing.T) {
 	t.Parallel()
-	echoing, hostile := beside(t, growingStep())
+	echoing, hostile := beside(t, growingStep(), growTime)
 	grow := callAway(t.Context(), hostile)
-	meanwhile := callAway(t.Context(), echoing).wait(t, TimeLimit, "a call made at the same moment")
+	meanwhile := callAway(t.Context(), echoing).wait(t, growTime, "a call made at the same moment")
 	if meanwhile.err != nil {
 		t.Errorf("a call made while the grow ran = %v; want it to answer as usual", meanwhile.err)
 	}
-	grow.wait(t, TimeLimit+time.Second, "an allocation loop")
+	grow.wait(t, growTime+time.Second, "an allocation loop")
 	over := func(err error) bool {
 		le, ok := errors.AsType[*plugin.LimitError](err)
 		return ok && le.What == plugin.LimitMemory && le.Size == pastPages*pageSize && le.Cap == MemoryLimit
