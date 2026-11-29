@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -12,10 +13,14 @@ import (
 // LockSetup is the Lock under test as two views that contend, as two runs of
 // gragas do: A and B over one state folder, two roots they may lock, both
 // opened, and Since, which reads from a busy answer the start time it names.
+// Elsewhere, when set, makes a lock held by another run than B and answers
+// its start time and the way to free it, for a setup whose A and B are one
+// run; when nil, A's Take is that other run.
 type LockSetup struct {
 	A, B        port.Lock
 	Root, Other model.Root
 	Since       func(err error) (since int64, named bool)
+	Elsewhere   func(t *testing.T, root model.Root, which model.Lock) (since int64, free func())
 }
 
 // LockMaker makes the setup for one subtest.
@@ -28,6 +33,7 @@ func Lock(t *testing.T, build LockMaker) {
 	lockSeparate(t, build)
 	lockOrder(t, build)
 	lockReleasing(t, build)
+	lockWaiting(t, build)
 }
 
 // takeFor takes a lock and fails the test when it is not given.
@@ -167,5 +173,61 @@ func lockReleasing(t *testing.T, build LockMaker) {
 		giveBack(t, a, h)
 		giveBack(t, b, takeFor(t, b, root, model.RootLock))
 		giveBack(t, b, takeFor(t, b, other, model.RootLock))
+	})
+}
+
+// holdElsewhere makes the lock which of root held by another run than B:
+// by Elsewhere when the setup gives it, by A's Take when not. It answers
+// the start time the hold records and the way to free it.
+func holdElsewhere(t *testing.T, s LockSetup, root model.Root, which model.Lock) (since int64, free func()) {
+	t.Helper()
+	if s.Elsewhere != nil {
+		return s.Elsewhere(t, root, which)
+	}
+	h := takeFor(t, s.A, root, which)
+	return h.Since, func() { giveBack(t, s.A, h) }
+}
+
+func lockWaiting(t *testing.T, build LockMaker) {
+	t.Helper()
+	// A context that has ended before Wait begins is the caller's error,
+	// not the lock's: no lock is looked at, so none is called held, whether
+	// another run holds it or not.
+	t.Run("a wait on an ended context answers its error alone and takes nothing", func(t *testing.T) {
+		s := build(t)
+		b, root, other := s.B, s.Root, s.Other
+		_, free := holdElsewhere(t, s, root, model.RootLock)
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		for _, r := range []model.Root{root, other} {
+			got, err := b.Wait(ctx, r, model.RootLock)
+			if !errors.Is(err, context.Canceled) || errors.Is(err, port.ErrHeld) || got != (model.Hold{}) {
+				t.Errorf("Wait(%s) on an ended context = %+v, %v, want context.Canceled alone and no hold", r, got, err)
+			}
+		}
+		free()
+		giveBack(t, b, takeFor(t, b, root, model.RootLock))
+		giveBack(t, b, takeFor(t, b, other, model.RootLock))
+	})
+	// A context that ends while Wait waits on another run's hold ends the
+	// wait as held, and as the context's end: both are true.
+	t.Run("a wait on a held lock ends at its context, held and with the context's error", func(t *testing.T) {
+		s := build(t)
+		b, root := s.B, s.Root
+		since, free := holdElsewhere(t, s, root, model.RootLock)
+		ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+		defer cancel()
+		got, err := b.Wait(ctx, root, model.RootLock)
+		if !errors.Is(err, port.ErrHeld) || !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("Wait on a held lock until its context ends = %v, want ErrHeld and context.DeadlineExceeded", err)
+		}
+		if named, ok := s.Since(err); !ok || named != since {
+			t.Errorf("Wait on a held lock = %v, want it to name since %d", err, since)
+		}
+		if got != (model.Hold{}) {
+			t.Errorf("Wait on a held lock answered the hold %+v, want the zero hold", got)
+		}
+		free()
+		giveBack(t, b, takeFor(t, b, root, model.RootLock))
 	})
 }
