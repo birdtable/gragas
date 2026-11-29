@@ -52,8 +52,8 @@ In a script, name each pick as <rule>:<correction>, with
 Off a terminal, a run with no pick prints this help.
 
   gragas fix
-  gragas fix --pick go.errors.3:cite=rfc-9110 --pick go.errors.4:confirm
-  gragas fix --pick go.errors.1:renumber --decision <slug> --apply`,
+  gragas fix --pick <rule>:cite=<source> --pick <rule>:confirm
+  gragas fix --pick <rule>:renumber --decision <slug> --apply`,
 		Args:        cobra.NoArgs,
 		Annotations: map[string]string{"writes": "with --apply"},
 	}
