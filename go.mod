@@ -1,8 +1,6 @@
 module github.com/birdtable/gragas
 
-go 1.27.2
-
-toolchain go1.27.4
+go 1.27.4
 
 require (
 	github.com/birdtable/go-console v0.18.0

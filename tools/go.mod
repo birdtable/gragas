@@ -1,8 +1,6 @@
 module github.com/birdtable/gragas/tools
 
-go 1.27.2
-
-toolchain go1.27.4
+go 1.27.4
 
 tool (
 	github.com/birdtable/hatch/cmd/hatch
