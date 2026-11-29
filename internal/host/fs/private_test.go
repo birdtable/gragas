@@ -2,13 +2,13 @@ package fs_test
 
 import (
 	"errors"
-	"github.com/birdtable/go-files/confine"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-files/trust/trusttest"
 	testenv "github.com/birdtable/go-testkit"
 

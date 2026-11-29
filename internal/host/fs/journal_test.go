@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/birdtable/go-files/confine"
 	"go/parser"
 	"go/token"
 	"io/fs"
@@ -20,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-files/lock"
 	"github.com/birdtable/go-run/runlog"
 	testenv "github.com/birdtable/go-testkit"
