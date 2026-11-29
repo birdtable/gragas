@@ -121,8 +121,10 @@ func (r reader) exclusionKeys() func(*ordered.Map) model.Exclusion {
 // twice: two branches that each ran rule new took one id, and each wrote the
 // source and decision slugs rule new makes from it. The later entry's place
 // is kept, by entity, for the renumber that gives it a slug of its own. A
-// slug that is not one rule new makes is no id's, and is the person's to
-// change: the finding names it and says so.
+// slug written three times keeps the second entry here, while the renumber
+// reads the third as the later: its change is then refused on Before, and
+// never written to the wrong entry. A slug that is not one rule new makes is
+// no id's, and is the person's to change: the finding names it and says so.
 func doubled[T any](r reader, what, name string, conv func(*ordered.Map) T) func(*ordered.Map) T {
 	first := map[string]int{}
 	file := join(r.dir, name)
