@@ -247,17 +247,35 @@ func TestAChangedHookIsRedAgainstTheAllowlist(t *testing.T) {
 		})
 	}
 
-	for name, list := range map[string]string{
-		"no line":        "# only a comment\n",
-		"one field":      first + "\n",
-		"a short digest": first + " " + digest.Prefix + "abcd\n",
-		"no prefix":      first + " " + strings.TrimPrefix(digest.Prefixed(tree[first]), digest.Prefix) + "\n",
-		"upper-case hex": first + " " + digest.Prefix + strings.ToUpper(digest.Hex(tree[first])) + "\n",
-		"a path twice":   allow + first + " " + digest.Prefixed(tree[first]) + "\n",
-		"three fields":   first + " " + digest.Prefixed(tree[first]) + " extra\n",
+	// Each malformed list is the whole list for the copy, every hook named rightly, with one line broken:
+	// so the parser's own line is what makes it red, and each case asserts that line.
+	whole := func(broken string) string {
+		var b strings.Builder
+		for _, n := range names {
+			if n == first {
+				b.WriteString(broken + "\n")
+				continue
+			}
+			b.WriteString(n + " " + digest.Prefixed(tree[n]) + "\n")
+		}
+		return b.String()
+	}
+	line := first + " " + digest.Prefixed(tree[first])
+	if got := check(t, copyTo(t), whole(line)); got != "" {
+		t.Fatalf("the whole list, unbroken, is red:\n%s", got)
+	}
+	notDigest := "not " + digest.Prefix + " and 64 lower-case hex digits"
+	for name, c := range map[string]struct{ list, want string }{
+		"no line":        {"# only a comment\n", hooksAllowFile + " names no file"},
+		"one field":      {whole(first), "is not a path and a digest"},
+		"a short digest": {whole(first + " " + digest.Prefix + "abcd"), notDigest},
+		"no prefix":      {whole(first + " " + digest.Hex(tree[first])), notDigest},
+		"upper-case hex": {whole(first + " " + digest.Prefix + strings.ToUpper(digest.Hex(tree[first]))), notDigest},
+		"a path twice":   {whole(line) + line + "\n", "names " + first + " a second time"},
+		"three fields":   {whole(line + " extra"), "is not a path and a digest"},
 	} {
-		if check(t, copyTo(t), list) == "" {
-			t.Errorf("an allowlist with %s is green", name)
+		if got := check(t, copyTo(t), c.list); !strings.Contains(got, c.want) {
+			t.Errorf("an allowlist with %s says:\n%s\nwant %q in it", name, got, c.want)
 		}
 	}
 }
