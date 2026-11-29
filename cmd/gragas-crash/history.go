@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/model"
@@ -24,7 +23,7 @@ import (
 type oneCommit struct{ tree port.Tree }
 
 // theCommit is the one commit's name, of a full object name's length.
-var theCommit = strings.Repeat("c", 40)
+const theCommit = "cccccccccccccccccccccccccccccccccccccccc"
 
 func (oneCommit) Who(context.Context, model.Root) (model.Identity, error) {
 	return model.Identity{Name: "Test Person", Email: "test@example.test"}, nil

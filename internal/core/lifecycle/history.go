@@ -251,25 +251,6 @@ func entryOf(line []byte) (Entry, error) {
 			return Entry{}, err
 		}
 	}
-	plan, err := textField(o, "plan", true)
-	if err != nil {
-		return Entry{}, err
-	}
-	previous, err := textField(o, "previous", false)
-	if err != nil {
-		return Entry{}, err
-	}
-	if e.Decision, err = textField(o, "decision", false); err != nil {
-		return Entry{}, err
-	}
-	reverts, err := textField(o, "reverts", false)
-	if err != nil {
-		return Entry{}, err
-	}
-	e.Reverts = model.Digest(reverts)
-	if e.Command, err = textField(o, "command", false); err != nil {
-		return Entry{}, err
-	}
 	// A restart names what it replaced; any other entry may not carry it.
 	restart := e.Kind == RestartKind
 	for _, s := range []struct {
@@ -277,6 +258,8 @@ func entryOf(line []byte) (Entry, error) {
 		to       *string
 		required bool
 	}{
+		{"plan", (*string)(&e.Plan), true}, {"previous", (*string)(&e.Previous), false},
+		{"decision", &e.Decision, false}, {"reverts", (*string)(&e.Reverts), false}, {"command", &e.Command, false},
 		{"restarts", (*string)(&e.Restarts), restart}, {"tree", (*string)(&e.Tree), restart},
 		{"ids_lock", (*string)(&e.IDsLock), restart}, {"engine", &e.Engine, false}, {"reason", &e.Reason, restart},
 	} {
@@ -284,7 +267,6 @@ func entryOf(line []byte) (Entry, error) {
 			return Entry{}, err
 		}
 	}
-	e.Plan, e.Previous = model.Digest(plan), model.Digest(previous)
 	if e.After, err = lifecycleField(o, "after", e.Kind != RestartKind); err != nil {
 		return Entry{}, err
 	}
