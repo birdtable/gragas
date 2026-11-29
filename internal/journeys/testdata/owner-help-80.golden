@@ -58,6 +58,8 @@ $ gragas help
     gragas init --kind rulebook --apply          write it
     gragas check                                 list the findings
     gragas check --json                          as one JSON document
+    gragas fetch                                 say what it would fetch
+    gragas fetch --apply                         fetch it
     gragas contract validate <file>              check a document
     gragas contract fields rule                  list the rule entity's fields
     gragas version                               say which build this is
@@ -102,6 +104,8 @@ $ gragas help
                                   history entry for each change
     explain <id> | <tool> <key>   Explain a rule or a tool entry by what holds
                                   it
+    fetch [--flags]               Fetch the rulebook release the project's pin
+                                  names
     fix [--flags]                 Offer a fix for each finding and apply the
                                   ones you pick
     gen [--flags]                 Regenerate the generated files

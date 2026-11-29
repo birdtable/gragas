@@ -4,7 +4,7 @@ $ gragas plugin list
 gragas  v1.2.3 (abc1234) go<version>
 
 plugin               tool           approved  note
-golangci-lint@1.0.1  golangci-lint  no
+golangci-lint@1.0.2  golangci-lint  no
 1 column not shown: digest
 
   done       1 plugin, 0 approved

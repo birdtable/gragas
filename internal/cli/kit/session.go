@@ -67,6 +67,8 @@ type Operations interface {
 	Fixes
 	// Projects are the operations of check below a pin.
 	Projects
+	// Releases are the operations of fetch.
+	Releases
 	// Presets is the write of the tools' presets.
 	Presets
 	// Records are the operations of the history, the cache and the journal.

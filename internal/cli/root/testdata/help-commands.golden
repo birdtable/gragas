@@ -46,6 +46,8 @@
   gragas init --kind rulebook --apply          write it
   gragas check                                 list the findings
   gragas check --json                          as one JSON document
+  gragas fetch                                 say what it would fetch
+  gragas fetch --apply                         fetch it
   gragas contract validate <file>              check a document
   gragas contract fields rule                  list the rule entity's fields
   gragas version                               say which build this is

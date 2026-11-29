@@ -447,7 +447,7 @@ func (v value) ok() bool {
 // agent socket, when it was given one, and a verb that runs on the run's own
 // index is handed it.
 func (g *Git) env(v verb, in input) ([]string, error) {
-	add := []string{"GIT_GRAFT_FILE=" + os.DevNull, "LC_ALL=C"}
+	add := append([]string{"GIT_GRAFT_FILE=" + os.DevNull, "LC_ALL=C"}, pinnedEnv()...)
 	var home []string
 	var err error
 	switch {
@@ -514,7 +514,8 @@ var errEscaped = errors.New("git ended, and a process outside its tree still hol
 
 // run is the one place git is started, through go-proc's proc.Run: verb
 // from the table, its slots filled by vals, in dir, at the checked path,
-// with the prefix, the bare environment, the verb's cap and the deadline,
+// with the prefix and the pins (pins.go), the bare environment, a refused
+// word or include refused before it starts, the verb's cap and the deadline,
 // in a tree of its own that is killed whole when the run ends, so an ssh or
 // a helper git started ends with it. Every run that starts is recorded in
 // g.ran.
@@ -544,6 +545,17 @@ func (g *Git) runWith(ctx context.Context, name, dir string, in input, vals ...v
 	if err != nil {
 		return nil, fmt.Errorf("%w: %q", err, name)
 	}
+	var own []string
+	if v.writes {
+		own = append(own, "-c", "core.hooksPath="+in.hooks.text)
+	}
+	if ca := g.testCA(); v.tls && ca != "" {
+		own = append(own, "-c", "http.sslCAInfo="+ca)
+	}
+	args := slices.Concat(prefix(v.objects && g.band == bandNoLazy), pinned(), own, rest)
+	if err := checkArgs(args); err != nil {
+		return nil, fmt.Errorf("%w: %q", err, name)
+	}
 	path, err := g.program(ctx)
 	if err != nil {
 		return nil, err
@@ -552,17 +564,12 @@ func (g *Git) runWith(ctx context.Context, name, dir string, in input, vals ...v
 	if v.long {
 		wait *= 12
 	}
-	var own []string
-	if v.writes {
-		own = append(own, "-c", "core.hooksPath="+in.hooks.text)
-	}
-	if ca := g.testCA(); v.tls && ca != "" {
-		own = append(own, "-c", "http.sslCAInfo="+ca)
-	}
-	args := slices.Concat(prefix(v.objects && g.band == bandNoLazy), own, rest)
 	env, err := g.env(v, in)
 	if err != nil {
 		return nil, err
+	}
+	if g.cacheDir(dir) {
+		env = append(env, "GIT_DIR=.")
 	}
 	c := proc.Cmd{Path: path, Args: args, Dir: dir, Env: env, Timeout: wait, MaxOutput: v.max, Drain: drain}
 	if v.stdin {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -47,7 +48,7 @@ func read(t *testing.T, files map[string]string, decode proof.Decode) (model.Pro
 	t.Helper()
 	w := porttest.NewWorld(t)
 	root := w.Seed("repo", files)
-	return proof.Read(w.Ports().Tree, root, decode)
+	return proof.Read(w.Ports().Tree, root, "", decode)
 }
 
 func TestAnAbsentGridFileIsTheEmptyGrid(t *testing.T) {
@@ -172,6 +173,56 @@ func TestTruthsReducesTheCellsOfABindingAndIgnoresWhatTheBookLacks(t *testing.T)
 	}
 }
 
+// TestTruthsHoldsAPassToEveryVersionOfTheTestedSet: partial proof is
+// unproven. A version of the binding's tool that the tested set names and no
+// cell has reads as not run, and Behinds names it; a fail still beats it; a
+// version of another tool, a cell of a version the set does not name, and a
+// rung-6 binding are as the cells say.
+func TestTruthsHoldsAPassToEveryVersionOfTheTestedSet(t *testing.T) {
+	t.Parallel()
+	b := book()
+	b.Identity.Tested = &model.Tested{Tools: []model.Version{
+		{Name: "lint", Version: "1"}, {Name: "lint", Version: "2"}, {Name: "lint", Version: "2"}, {Name: "other", Version: "9"},
+	}}
+	ref := func(i int) model.BindingRef { return b.Rules[0].Bindings[i].Ref(b.Rules[0].ID) }
+	for name, tc := range map[string]struct {
+		cells   []model.Cell
+		want    model.Grid
+		missing []string
+	}{
+		"no cell":              {nil, model.Grid{ref(0): model.TruthNotRun}, []string{"1", "2"}},
+		"a pass on one of two": {[]model.Cell{cellFor(b, 0, "1", model.TruthPass)}, model.Grid{ref(0): model.TruthNotRun}, []string{"2"}},
+		"a pass on both":       {[]model.Cell{cellFor(b, 0, "1", model.TruthPass), cellFor(b, 0, "2", model.TruthPass)}, model.Grid{ref(0): model.TruthPass}, nil},
+		"a fail beats a gap":   {[]model.Cell{cellFor(b, 0, "1", model.TruthFail)}, model.Grid{ref(0): model.TruthFail}, []string{"2"}},
+		"a version beside the set": {[]model.Cell{cellFor(b, 0, "1", model.TruthPass), cellFor(b, 0, "2", model.TruthPass), cellFor(b, 0, "3", model.TruthPass)},
+			model.Grid{ref(0): model.TruthPass}, nil},
+		"a review asks no version": {[]model.Cell{cellFor(b, 0, "1", model.TruthPass), cellFor(b, 0, "2", model.TruthPass), cellFor(b, 1, "1", model.TruthReviewed)},
+			model.Grid{ref(0): model.TruthPass, ref(1): model.TruthReviewed}, nil},
+	} {
+		if got := proof.Truths(b, tc.cells); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: Truths = %v, want %v", name, got, tc.want)
+		}
+		behind := proof.Behinds(b, tc.cells)
+		if got := behind[ref(0)]; !slices.Equal(got.Missing, tc.missing) {
+			t.Errorf("%s: Behinds missing = %q, want %q", name, got.Missing, tc.missing)
+		}
+		if got := behind[ref(0)].Cells; !reflect.DeepEqual(got, cellsOf(tc.cells, proof.BindingText(ref(0)))) {
+			t.Errorf("%s: Behinds cells = %v, want the binding's own", name, got)
+		}
+	}
+}
+
+// cellsOf is the cells that name the binding text, in their order.
+func cellsOf(cells []model.Cell, text string) []model.Cell {
+	var out []model.Cell
+	for _, c := range cells {
+		if c.Binding == text {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // TestTheBindingTextIsFixedAndHoldsNoPath: a change to it moves every cell of
 // every grid already written, so it is held to its form.
 func TestTheBindingTextIsFixedAndHoldsNoPath(t *testing.T) {
@@ -196,4 +247,57 @@ func FuzzValidate(f *testing.F) {
 		}
 		_ = proof.Truths(book(), []model.Cell{c})
 	})
+}
+
+// TestTheGridIsReadInTheRulebooksFolder: a rulebook below a folder has its
+// grid at proof/grid.json in that folder, and one at the root of the tree is
+// not its grid.
+func TestTheGridIsReadInTheRulebooksFolder(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	cell := "r.a.1#x|1.0.0|pass|3|pair|\n"
+	root := w.Seed("repo", map[string]string{"book/rulebook.yaml": "x", "book/" + proof.Path: cell, proof.Path: "not|a|cell\n"})
+	grid, err := proof.Read(w.Ports().Tree, root, "book", lines)
+	if err != nil || len(grid.Cells) != 1 || grid.Cells[0].ToolVersion != "1.0.0" {
+		t.Errorf("Read of book = %+v, %v, want the one cell in book/%s", grid, err, proof.Path)
+	}
+	_, err = proof.Read(w.Ports().Tree, root, "", lines)
+	if err == nil || !strings.Contains(err.Error(), "read "+proof.Path) {
+		t.Errorf("Read of the root = %v, want the root's own file refused by name", err)
+	}
+}
+
+// TestABindingWhoseToolTheTestedSetLeavesOutIsNotRun: a tested set that names
+// no version of a binding's tool reads the binding not run, its tool outside
+// the set, however its cells pass (fail closed, #210). A set that names the
+// tool, and no set at all, are as before; a review asks no tool of the set.
+// Plant: a set without the tool and a passing cell, which read pass before.
+func TestABindingWhoseToolTheTestedSetLeavesOutIsNotRun(t *testing.T) {
+	t.Parallel()
+	b := book()
+	ref := func(i int) model.BindingRef { return b.Rules[0].Bindings[i].Ref(b.Rules[0].ID) }
+	pass := []model.Cell{cellFor(b, 0, "1", model.TruthPass), cellFor(b, 1, "1", model.TruthReviewed)}
+	for name, tc := range map[string]struct {
+		tested  *model.Tested
+		want    model.Truth
+		outside bool
+	}{
+		"the set leaves the tool out": {&model.Tested{Tools: []model.Version{{Name: "other", Version: "9"}}}, model.TruthNotRun, true},
+		"an empty set":                {&model.Tested{}, model.TruthNotRun, true},
+		"the set names the tool":      {&model.Tested{Tools: []model.Version{{Name: "lint", Version: "1"}}}, model.TruthPass, false},
+		"no set":                      {nil, model.TruthPass, false},
+	} {
+		b.Identity.Tested = tc.tested
+		if got := proof.Truths(b, pass); got[ref(0)] != tc.want || got[ref(1)] != model.TruthReviewed {
+			t.Errorf("%s: Truths = %v, want %s and the review reviewed", name, got, tc.want)
+		}
+		behind := proof.Behinds(b, pass)
+		if behind[ref(0)].OutsideTested != tc.outside || behind[ref(1)].OutsideTested {
+			t.Errorf("%s: Behinds outside = %v, %v, want %v and false for the review", name, behind[ref(0)].OutsideTested, behind[ref(1)].OutsideTested, tc.outside)
+		}
+	}
+	b.Identity.Tested = &model.Tested{Tools: []model.Version{{Name: "other", Version: "9"}}}
+	if got, ok := proof.Behinds(b, nil)[ref(0)]; !ok || !got.OutsideTested || proof.Truths(b, nil)[ref(0)] != model.TruthNotRun {
+		t.Errorf("no cell, the tool outside the set: Behinds %+v, %v, want it held and not run", got, ok)
+	}
 }

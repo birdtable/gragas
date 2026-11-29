@@ -75,7 +75,7 @@ func TestDemoteTakesAnActiveRuleBackSoItMayLoseItsLastSource(t *testing.T) {
 	if got := findings(); got != before {
 		t.Errorf("validate after demote:\n%s\nbefore:\n%s", got, before)
 	}
-	if e, err := coreapi.ExplainRule(ctx, w.Ports(), root, "go.errors.2", posixWords); err != nil || len(e.Rules) != 1 || e.Rules[0].Demoted != "its only source is private" {
+	if e, err := coreapi.ExplainRule(ctx, w.Ports(), root, "go.errors.2", coreapi.ExplainAsk{Words: posixWords}); err != nil || len(e.Rules) != 1 || e.Rules[0].Demoted != "its only source is private" {
 		t.Errorf("explain after demote: %+v, %v; want the reason in demoted", e, err)
 	}
 	c, ref, err = coreapi.RuleEdit(ctx, w.Ports(), at("run-5", "gragas rule edit go.errors.2 --uncite effective-go"), uncite)

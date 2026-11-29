@@ -1,0 +1,13 @@
+$ gragas explain go.errors.1
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+go.errors.1: enforced (active)
+entry                            severity  rung  proof  preset
+golangci-lint config: errorlint  error     1     pass   not shipped
+entry                            version  result  level  rung  reason
+golangci-lint config: errorlint  2.1.0    pass    pair   1     -
+
+  done       go.errors.1: enforced
+--- stderr
