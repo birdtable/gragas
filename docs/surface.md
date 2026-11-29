@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:c0ba1d2c54514e538e1b8ccb4cc5e793898017b33b03ed8545204e6e28653bbc`
+Listing digest: `sha256:dce93c842e80ac032f52e4f0c04638a9af1be60267bd4c858b75091cc4a84f58`
 
-Listing sum: `137109cbcecb70a67fae1079b0544060b05bda9f74b8f40be80bb0ff626dcfd7`
+Listing sum: `8c1bcbd0b2ae49813cbedeb9ee21b3dfdc01f7e66c2be0f99f995feb52c7f6b9`
 
 ## internal/port
 
@@ -161,7 +161,7 @@ Listing sum: `137109cbcecb70a67fae1079b0544060b05bda9f74b8f40be80bb0ff626dcfd7`
 
 ## internal/model
 
-573 exported names.
+574 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -173,7 +173,7 @@ Listing sum: `137109cbcecb70a67fae1079b0544060b05bda9f74b8f40be80bb0ff626dcfd7`
 - `Approval` (type) **experimental**: `struct{Digest Digest; Ref string; Grants Digest; Held []GrantHeld}` - Approval is what a person said yes to when they approved a plugin to run on this machine: the digest of its bundle, the reference it was shown by, and the digest of the grants it asks for, as they were shown at the yes.
 - `AttentionComplete` (const) **experimental**: `AttentionKind = "nothing missing"` - AttentionComplete is a rule that misses nothing; only a book of proposed rules lists it, so that the whole book is listed.
 - `AttentionItem` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Kind AttentionKind `json:"kind"`; Status Status `json:"status"`; Why string `json:"why"`; Fix string `json:"fix"`} `` - AttentionItem is one rule in one kind of attention.
-- `AttentionKind` (type) **experimental**: `string` - AttentionKind is one way a rule needs its maintainer, read from the book alone.
+- `AttentionKind` (type) **experimental**: `string` - AttentionKind is one way a rule needs its maintainer, read from the book and the standing its proof grid derives.
 - `AttentionKinds` (func) **experimental**: `func() []AttentionKind` - AttentionKinds are the kinds a listing is made of, in the order it groups them.
 - `AttentionListing` (type) **experimental**: `` struct{Today string `json:"today"`; AllProposed bool `json:"all_proposed"`; Items []AttentionItem `json:"items"`; Findings []Finding `json:"findings"`} `` - AttentionListing is what needs the maintainer, as of one day.
 - `AttentionNoDecision` (const) **experimental**: `AttentionKind = "missing decision"` - AttentionNoDecision is a rule whose reasoning names no decision where the governance asks for one.
@@ -181,6 +181,7 @@ Listing sum: `137109cbcecb70a67fae1079b0544060b05bda9f74b8f40be80bb0ff626dcfd7`
 - `AttentionNoPair` (const) **experimental**: `AttentionKind = "missing example pair"` - AttentionNoPair is a rule that has no example pair where it needs one.
 - `AttentionNoSource` (const) **experimental**: `AttentionKind = "missing source"` - AttentionNoSource is a rule that cites no source.
 - `AttentionOverdue` (const) **experimental**: `AttentionKind = "overdue review-by"` - AttentionOverdue is an active rule whose review-by date has passed.
+- `AttentionUnproven` (const) **experimental**: `AttentionKind = "unproven binding"` - AttentionUnproven is a rule held with the unproven mark: a binding of it whose proof is missing, failing or not run (S13, S32).
 - `Authored` (const) **experimental**: `Origin = "authored"` - The three origins.
 - `Backing` (type) **experimental**: `string` - Backing is what a citation of a source backs.
 - `Backings` (func) **experimental**: `func() []Backing` - Backings is the closed set.
@@ -1620,3 +1621,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `1d7174497474f4fa5af833599d0f8de9b839dab937f35afe04dc670e46fc0cd3` model.ExplainedBinding gains OutsideTested (json outside_tested, omitempty): a tested set that names no version of the binding's tool, which reads the binding not run whatever its cells (fail closed, the ruling on the proof grid's partial proof). Display only. Experimental, before release 1 ships.
 - step `97c65bc820ac1796958f01366805c1d349d3d53c3a20b1ce05b9dedd8b74df30` The contract goes 1.3 to 1.4, a minor: a proof result gains reached_level (isolated or sandboxed, null by default), the proof level the sandbox reported as reached, marked decides for the governance finding. model.Cell gains Reached, model.ContractVersion is 1.4, and the generated ProofResult gains ReachedLevel. A 1.3 grid still reads, its cells with no reached level, which is below any requirement (fail closed, as ruled on the proof grid). Experimental, before release 1 ships.
 - step `cbe5b5d84f346864385bb57791e629f6334930b79cb65338cda7c7b45d8cda1d` check in a rulebook judges its proof grid: model gains the four proof GateKinds (GateProofFailing, GateProofNotRun, GateProofNoPair, GateProofBelow), ProofKinds and ProofCheck, and RulebookCheck gains Proof; proof gains Classify, the one classifier, and Meets; contract gains ProofChecks and ProofResults; coreapi gains CheckSARIF and GateCheck, CheckAsk gains Contracts, and Check gains Proof (json proof). check takes --sarif in a rulebook. Experimental, before release 1 ships.
+- step `78aac204e3e2d8dabd10ce403dcd737f2ba61d46f772ecedb78daeebf05a26e2` attention lists the unproven: model gains AttentionUnproven ("unproven binding", S13), a rule held with the unproven mark, grouped after missing source; lifecycle.Attend takes the held rows its caller derived, and coreapi.Attention takes the contracts and reads the rulebook's proof grid as explain does. Experimental, before release 1 ships.

@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -32,15 +34,29 @@ type AttentionDocument struct {
 }
 
 // Attention lists what needs the maintainer of the rulebook at root, as of the
-// day the Clock says. A rulebook with findings is listed from the rules that
-// were read, and the findings come with it. No rulebook is ErrNoBook, and one
-// in a newer format is ErrNotReady.
-func Attention(ctx context.Context, p port.Ports, root model.Root) (model.AttentionListing, error) {
+// day the Clock says. The standing comes from the rulebook's proof grid
+// (proof.Path), read through the Tree port and decoded by contracts, as
+// explain reads it, so a rule held unproven is listed as an unproven binding.
+// A rulebook with findings is listed from the rules that were read, with the
+// findings and no proof judged, as check leaves its grid. No rulebook is
+// ErrNoBook, one in a newer format is ErrNotReady, and a grid that cannot be
+// read is its error.
+func Attention(ctx context.Context, p port.Ports, root model.Root, contracts port.Schema) (model.AttentionListing, error) {
 	book, err := LoadBook(ctx, p, root)
 	if err != nil {
 		return model.AttentionListing{}, err
 	}
-	out := lifecycle.Attend(book.Book, p.Clock.Now().UTC().Format(time.DateOnly))
+	var held []model.Held
+	if len(book.Findings) == 0 {
+		g, err := proof.Read(p.Tree, root, book.Dir, gridDecoder(p, contracts))
+		if err != nil {
+			return model.AttentionListing{}, err
+		}
+		if held, err = link.Derive(book.Book, proof.Truths(book.Book, g.Cells), model.Chain{}); err != nil {
+			return model.AttentionListing{}, err
+		}
+	}
+	out := lifecycle.Attend(book.Book, held, p.Clock.Now().UTC().Format(time.DateOnly))
 	out.Findings = append(out.Findings, book.Findings...)
 	return out, nil
 }
