@@ -83,6 +83,9 @@ func Load(tree port.Tree, start, pinFile string) (Loaded, error) {
 	if err != nil {
 		return Loaded{}, err
 	}
+	if pin.Version != "" {
+		return Loaded{}, &NotReady{Why: fmt.Sprintf("%s: the pin follows release %s of %s from %s, and this gragas reads only a rulebook in a folder of the repository: pin that folder in source, with no version", pinPath, pin.Version, pin.Rulebook, pin.Source)}
+	}
 	book, err := openSource(tree, root, pinPath, path.Join(folder, pin.Source))
 	if err != nil {
 		return Loaded{}, err

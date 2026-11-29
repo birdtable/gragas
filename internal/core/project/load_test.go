@@ -266,3 +266,18 @@ func TestLoadRefusesASourceThatIsAFile(t *testing.T) {
 	}
 	notReady(t, err, "rulebook", "is a file")
 }
+
+// TestLoadOfAPinnedReleaseIsNotReady: a pin of a release parses, and Load,
+// which reads only a folder of the repository, answers not ready naming the
+// release and opens nothing.
+func TestLoadOfAPinnedReleaseIsNotReady(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	pin := "rulebook: rulebook\nsource: https://example.com/rulebook.git\nparts: [base]\nformat: 2\nversion: 1.0.0\ncontent_hash: sha256:" + strings.Repeat("0", 64) + "\n"
+	w.Seed(repoDir, git(map[string]string{".gragas/pin.yaml": pin}))
+	got, err := project.Load(w.Ports().Tree, repoDir, pinName)
+	if got.Rulebook != "" {
+		t.Errorf("Load's rulebook = %q, want none", got.Rulebook)
+	}
+	notReady(t, err, ".gragas/pin.yaml", "release 1.0.0 of rulebook from https://example.com/rulebook.git", "pin that folder in source")
+}

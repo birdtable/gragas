@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:22ea31e8c07459ddb194778242faf77964e0b1a151a23a72ffdf48c8608172a9`
+Listing digest: `sha256:f25d6a5d5203363a75b1c253769c69bc73ebfabf8feb244e7a81cd1cde6ddd52`
 
-Listing sum: `12badeff24df5904e217009201e97bf289788a0b0d747ece5a869a9540aa5664`
+Listing sum: `16fc368f14f7197b4a35ba7fa4eca2cf6fc28a65773d5d85b339ef91e3244ef7`
 
 ## internal/port
 
@@ -157,7 +157,7 @@ Listing sum: `12badeff24df5904e217009201e97bf289788a0b0d747ece5a869a9540aa5664`
 
 ## internal/model
 
-554 exported names.
+555 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -488,7 +488,7 @@ Listing sum: `12badeff24df5904e217009201e97bf289788a0b0d747ece5a869a9540aa5664`
 - `Pair` (type) **experimental**: `` struct{Number int `json:"number"`; Target TargetType `json:"target"`} `` - Pair is a rule's example pair: a good and a bad example in the folder pairs/<rule id>/<number>/.
 - `ParseRange` (func) **experimental**: `func(s string) (VersionRange, error)` - ParseRange parses a tool version range.
 - `Part` (type) **experimental**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Aliases []string `json:"aliases,omitempty"`; Owners []string `json:"owners,omitempty"`; Concerns []Concern `json:"concerns"`} `` - Part is a group of concerns with one guide.
-- `Pin` (type) **experimental**: `struct{Rulebook string; Source string; Parts []string; Format int}` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.yaml).
+- `Pin` (type) **experimental**: `struct{Rulebook string; Source string; Parts []string; Format int; Version string; ContentHash string}` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.yaml).
 - `PlaceConfig` (const) **experimental**: `Placeholder = "{config}"` - PlaceConfig is the config path.
 - `PlaceFixtures` (const) **experimental**: `Placeholder = "{fixtures}"` - PlaceFixtures is the fixture paths, one element each.
 - `PlaceOutput` (const) **experimental**: `Placeholder = "{output}"` - PlaceOutput is the path the tool writes its output to.
@@ -708,6 +708,7 @@ Listing sum: `12badeff24df5904e217009201e97bf289788a0b0d747ece5a869a9540aa5664`
 - `VersionBound` (type) **experimental**: `struct{Version string; Included bool}` - VersionBound is one side of a VersionRange.
 - `VersionOrdered` (func) **experimental**: `func(v string) bool` - VersionOrdered is whether CompareVersions orders v: a semver version, so no part has a leading zero.
 - `VersionRange` (type) **experimental**: `struct{Lower VersionBound; Upper VersionBound}` - VersionRange is a tool version range parsed: a lower bound, an upper bound, or both.
+- `VersionWhole` (func) **experimental**: `func(v string) bool` - VersionWhole is whether v is a semver version written whole, as major.minor.patch with any prerelease and no build: what semver's shorthand 1.0 or 1 is not, so one release has one spelling.
 - `Why` (type) **experimental**: `struct{Cite string; New *NewDecision}` - Why is the decision a change of a rule's life stands on: one already in the book, cited by its slug, or a new one taken with the change.
 - `Wiring` (type) **experimental**: `` struct{Import *ImportAt `json:"import,omitempty"`; Install []string `json:"install,omitempty"`} `` - Wiring is how a project comes to use a preset.
 - `Word` (type) **experimental**: `string` - A Word is how a run ends, one of eight and nothing else (cli.look.5, S19).
@@ -1583,3 +1584,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `942eece7cf66bc6d4138260ef87cfa560ec18b3a882059f8566afadd8d14fc0b` port.Steps gains SweepCaches and CachesLeft, which remove and count the folders the step runner keeps a grant's caches in, read-only folders and links among them, so cache clear sweeps the tools cache; model.ClearPlan and model.Cleared gain Tools (json tools), the folders a clear would remove and removed. Experimental, before release 1 ships.
 - step `7322bc9f6ff586e30471aef2180145a58cea5f2e25f3b6e0de700aef3a615bc8` model.Entry gains Object, git's object name of a listed file, and History gains WorkObjects, the name of each work-tree file's bytes hashed with no filter, so the count check takes a file as unchanged only when its base and its bytes now are one object. Experimental, after release 1.
 - step `9144f9bbb38d28a49435083658ed405d7a15de44501e69f380b9c4e23906228a` model.Column loses Sentence: term.Strip escapes each ESC and every character the screen does not show as written, one rule for every field, so a column no longer needs a flag to send a cell of several outside values down a second path. Experimental, before release 1 ships.
+- step `0441578ff017c076681eb9eda30326dce64a005a69c8deb758b354fca279f893` model.Pin gains Version and ContentHash, pin format 2's release a project follows and the hash its tree must have, both or neither, and Source with a Version is where the release is fetched from; model gains VersionWhole, a semver version written whole with no build, so one release has one spelling, experimental
