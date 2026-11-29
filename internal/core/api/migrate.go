@@ -192,8 +192,8 @@ func readBack(ctx context.Context, p port.Ports, root model.Root, m format.Migra
 		// ready, so the plan says so with the typed error; apply maps it.
 		return 0, 0, &apply.NotReadyError{Reason: fmt.Sprintf("the migrated rulebook does not read back clean, and nothing was written: %s: %s", f.Entity, f.Msg)}
 	}
-	if got := len(r.Book.Rules); got != m.Carried.Rules {
-		return 0, 0, fmt.Errorf("the migrated rulebook holds %d rules and %d were carried, and nothing was written", got, m.Carried.Rules)
+	if got := len(r.Book.Rules); got != m.Carried.Rules+m.Carried.Retired {
+		return 0, 0, fmt.Errorf("the migrated rulebook holds %d rules and %d were carried, with %d ids retired, and nothing was written", got, m.Carried.Rules, m.Carried.Retired)
 	}
 	if got := len(r.Book.Sources); got != m.Carried.Sources {
 		return 0, 0, fmt.Errorf("the migrated rulebook holds %d sources and %d were carried, and nothing was written", got, m.Carried.Sources)

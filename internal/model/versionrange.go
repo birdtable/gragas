@@ -120,3 +120,10 @@ func CompareVersions(a, b string) int {
 func VersionOrdered(v string) bool {
 	return semver.IsValid("v" + v)
 }
+
+// VersionWhole is whether v is a semver version written whole, as
+// major.minor.patch with any prerelease and no build: what semver's
+// shorthand 1.0 or 1 is not, so one release has one spelling.
+func VersionWhole(v string) bool {
+	return VersionOrdered(v) && semver.Canonical("v"+v) == "v"+v
+}

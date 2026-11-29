@@ -689,6 +689,7 @@ layers:
       - internal/canon
       - internal/digest
       - internal/exit
+      - internal/host/treepin
       - internal/host/trust
       - internal/model
       - internal/model/plugin

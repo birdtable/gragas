@@ -3,5 +3,5 @@ $ gragas migrate --name demo --owner team-a --apply
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 
-  done       6 files written, run <id>
+  done       7 files written, run <id>
 --- stderr

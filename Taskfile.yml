@@ -163,7 +163,7 @@ vars:
   # A caller's go environment reaches every go command of a member (GOFLAGS -run, -skip or -short empties a run; GOWORK,
   # GOTOOLCHAIN and GOPROXY change what is built and from where), and go-task 3.54.0 lets the caller's value win over env:. So
   # the env: below sets the four, and the first step of each tier refuses a caller's value that is not the Taskfile's (GOPROXY
-  # may also be off, as pre-commit sets it), before any member runs. GOTOOLCHAIN is go.mod's toolchain line, named (a test holds the two
+  # may also be off, as pre-commit sets it), before any member runs. GOTOOLCHAIN is the toolchain go.mod asks for, named (a test holds the two
   # together): auto is no pin, and local would run the machine's older go (govulncheck found go1.27.3's net/http fault where
   # go1.27.4 is clean). A variable the caller sets empty is refused too: it beats env:.
   GOFLAGS_GUARD: |
@@ -501,7 +501,6 @@ tasks:
       - task: names
       - task: secrets-full
       - task: pty
-      - task: self-check-issues
 
   # ---- the release recipe: the tier, then the recipe's own steps ----
 
@@ -930,10 +929,13 @@ tasks:
           {{.GATE}} place "$out" bin/gragas
         timeout: 5m
 
+  # The member names its own base ref, origin/main, in its command: check in a rulebook holds HEAD's history against it,
+  # and with none named it is not ready. GRAGAS_BASE_REF outranks the settings file's base-ref key, and set in the command
+  # it also beats a caller's value, so no person's settings or environment decides the member, in any tier.
   rulebook:
-    desc: Validate the rulebook with gragas check
+    desc: Validate the rulebook with gragas check, its history held to origin/main
     cmds:
-      - cmd: go run ./cmd/gragas check
+      - cmd: GRAGAS_BASE_REF=origin/main go run ./cmd/gragas check
         timeout: 30m
 
   # Only the release machine holds the private list, and only its release run is asked to read it. A release
@@ -1284,16 +1286,6 @@ tasks:
     cmds:
       - cmd: go test -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} {{.HEAVY}}
         timeout: 30m
-
-  # Each issue a row of docs/self-check.md names is open: it asks GitHub (gh), so it is a release member and no commit or push reads it.
-  # TestGragasAuditsItself holds the half that reads no network, that the rows and the findings of gragas check on gragas are equal.
-  self-check-issues:
-    desc: Each issue a row of docs/self-check.md names is open (asks GitHub through gh; red on a closed or a missing issue)
-    cmds:
-      - task: gate-build
-        timeout: 5m
-      - cmd: "{{.GATE}} self-check issues"
-        timeout: 3m
 
   release-guard:
     desc: "A clean tree, main the remote's main, and the version changie batched last not a tag yet; with SNAPSHOT=1, a clean tree and a branch not behind its remote, or a detached HEAD at any sha"

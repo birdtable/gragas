@@ -593,6 +593,11 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 					b, err := p.Tree.Read(r, path)
 					return string(b), err
 				},
+				Plant: func(r model.Root, path, c string) {
+					if err := p.Writer.Replace(r, path, []byte(c)); err != nil {
+						t.Fatal(err)
+					}
+				},
 			}
 		})
 	})

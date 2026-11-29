@@ -71,7 +71,7 @@ func TestLoadFindsThePinNearestTheWorkingFolder(t *testing.T) {
 				"sub/inner/b.go":       "package b\n",
 			}))
 			tree := w.Ports().Tree
-			got, err := project.Load(tree, c.start, pinName)
+			got, err := project.Load(t.Context(), tree, w.Ports().Remote, c.start, pinName)
 			if err != nil {
 				t.Fatalf("Load(%s) = %v", c.start, err)
 			}
@@ -98,7 +98,7 @@ func TestLoadNeverReadsAPinAboveTheRepository(t *testing.T) {
 			w := porttest.NewWorld(t)
 			w.Seed("/w", map[string]string{".gragas/pin.yaml": cleanPin, "rulebook/parts.yaml": "above\n"})
 			w.Seed(repoDir, git(map[string]string{"src/a.go": "package a\n"}))
-			got, err := project.Load(w.Ports().Tree, start, pinName)
+			got, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().Remote, start, pinName)
 			if err == nil {
 				t.Fatalf("Load(%s) = %+v, nil: the pin above the repository was read", start, got)
 			}
@@ -113,7 +113,7 @@ func TestLoadOutsideARepositoryIsNotReady(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
 	w.Seed("/w", map[string]string{".gragas/pin.yaml": cleanPin, "rulebook/parts.yaml": "x\n", "src/a.go": "package a\n"})
-	_, err := project.Load(w.Ports().Tree, "/w/src", pinName)
+	_, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().Remote, "/w/src", pinName)
 	notReady(t, err, ".git", "/w/src")
 }
 
@@ -127,7 +127,7 @@ func TestLoadWithNoPinIsNotReady(t *testing.T) {
 			t.Parallel()
 			w := porttest.NewWorld(t)
 			w.Seed(repoDir, git(map[string]string{"src/a.go": "package a\n", "rulebook/parts.yaml": "x\n"}))
-			_, err := project.Load(w.Ports().Tree, start, pinName)
+			_, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().Remote, start, pinName)
 			notReady(t, err, pinName, from)
 		})
 	}
@@ -159,7 +159,7 @@ func TestLoadRefusesAPinItCannotRead(t *testing.T) {
 			if c.link != "" {
 				w.Link(root, c.link, "../real")
 			}
-			got, err := project.Load(w.Ports().Tree, repoDir+"/sub", pinName)
+			got, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().Remote, repoDir+"/sub", pinName)
 			if err == nil {
 				t.Fatalf("Load = %+v, nil: the pin at %s was passed over", got, near)
 			}
@@ -194,7 +194,7 @@ func TestLoadRefusesAPinItCannotStat(t *testing.T) {
 	const near = "sub/.gragas/pin.yaml"
 	w := porttest.NewWorld(t)
 	w.Seed(repoDir, git(map[string]string{".gragas/pin.yaml": cleanPin, near: cleanPin, "rulebook/parts.yaml": "x\n", "sub/rulebook/y.yaml": "y\n"}))
-	got, err := project.Load(statRefused{w.Ports().Tree, near}, repoDir+"/sub", pinName)
+	got, err := project.Load(t.Context(), statRefused{w.Ports().Tree, near}, w.Ports().Remote, repoDir+"/sub", pinName)
 	if err == nil {
 		t.Fatalf("Load = %+v, nil: the pin at %s was passed over", got, near)
 	}
@@ -216,7 +216,7 @@ func TestLoadRefusesASourceThroughALinkOut(t *testing.T) {
 		w.Seed("/w", map[string]string{"outside/parts.yaml": "outside\n"})
 		root := w.Seed(repoDir, git(map[string]string{".gragas/pin.yaml": with("source", "book"), "rulebook/parts.yaml": "x\n"}))
 		w.Link(root, "book", target)
-		got, err := project.Load(w.Ports().Tree, repoDir, pinName)
+		got, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().Remote, repoDir, pinName)
 		return got, root, w.Ports().Tree, err
 	}
 	t.Run("out", func(t *testing.T) {
@@ -247,7 +247,7 @@ func TestLoadRefusesASourceThatIsNotThere(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
 	w.Seed(repoDir, git(map[string]string{".gragas/pin.yaml": cleanPin, "src/a.go": "package a\n"}))
-	got, err := project.Load(w.Ports().Tree, repoDir, pinName)
+	got, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().Remote, repoDir, pinName)
 	if got.Rulebook != "" {
 		t.Errorf("Load's rulebook = %q, want none", got.Rulebook)
 	}
@@ -260,9 +260,133 @@ func TestLoadRefusesASourceThatIsAFile(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
 	w.Seed(repoDir, git(map[string]string{".gragas/pin.yaml": cleanPin, "rulebook": "a file\n"}))
-	got, err := project.Load(w.Ports().Tree, repoDir, pinName)
+	got, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().Remote, repoDir, pinName)
 	if got.Rulebook != "" {
 		t.Errorf("Load's rulebook = %q, want none", got.Rulebook)
 	}
 	notReady(t, err, "rulebook", "is a file")
+}
+
+// releaseFrom is where the release a pin names is fetched from, and
+// pinOfRelease pins its version 1.0.0 by the content hash hash.
+const releaseFrom = "https://example.com/rulebook.git"
+
+func pinOfRelease(hash string) string {
+	return "rulebook: rulebook\nsource: " + releaseFrom + "\nparts: [base]\nformat: 2\nversion: 1.0.0\ncontent_hash: " + hash + "\n"
+}
+
+// fetchedRelease seeds the release v1.0.0 of releaseFrom, fetches it into
+// the world's releases cache, and answers its root and its tree's sum.
+func fetchedRelease(t *testing.T, w *porttest.World) (model.Root, string) {
+	t.Helper()
+	w.SeedRelease(releaseFrom, "v1.0.0", map[string]string{"parts.yaml": "layers: []\n"})
+	r := w.Ports().Remote
+	book, err := r.Fetch(t.Context(), releaseFrom, "v1.0.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum, err := r.Sum(t.Context(), book)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return book, sum
+}
+
+// TestLoadOfAReleaseNotFetchedIsNotReady: a pin of a release whose tag the
+// releases cache holds no copy of is not ready, naming the pin's version line
+// and the line that fetches it, and nothing is fetched: the release is there
+// to fetch, and the cache still holds no copy after Load.
+func TestLoadOfAReleaseNotFetchedIsNotReady(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	w.SeedRelease(releaseFrom, "v1.0.0", map[string]string{"parts.yaml": "layers: []\n"})
+	w.Seed(repoDir, git(map[string]string{pinName: pinOfRelease("t2:" + strings.Repeat("0", 64))}))
+	got, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().Remote, repoDir, pinName)
+	if got.Rulebook != "" {
+		t.Errorf("Load's rulebook = %q, want none", got.Rulebook)
+	}
+	notReady(t, err, pinName+":5:", "rulebook not fetched", "release 1.0.0 of rulebook from "+releaseFrom, project.FetchLine)
+	if !errors.Is(err, port.ErrNotFetched) {
+		t.Errorf("Load = %v, want it to wrap port.ErrNotFetched", err)
+	}
+	if _, err := w.Ports().Remote.Fetched(t.Context(), releaseFrom, "v1.0.0"); !errors.Is(err, port.ErrNotFetched) {
+		t.Errorf("after Load, Fetched = %v, want port.ErrNotFetched: Load fetched", err)
+	}
+}
+
+// TestLoadOfAFetchedReleaseReadsTheCachedCopy: a pin whose content_hash is
+// the cached copy's sum loads that copy as the rulebook.
+func TestLoadOfAFetchedReleaseReadsTheCachedCopy(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	book, sum := fetchedRelease(t, w)
+	w.Seed(repoDir, git(map[string]string{pinName: pinOfRelease(sum)}))
+	got, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().Remote, repoDir, pinName)
+	if err != nil {
+		t.Fatalf("Load = %v", err)
+	}
+	if got.Rulebook != book || got.Pin.Version != "1.0.0" || got.PinPath != pinName {
+		t.Errorf("Load = %+v, want the rulebook %s at version 1.0.0 from %s", got, book, pinName)
+	}
+}
+
+// TestLoadRefusesACachedReleaseWhoseHashDiffers: a byte planted in the cached
+// copy after its fetch, and a pin naming another hash, are each refused at
+// the content_hash line, naming both hashes, and the copy is not read.
+func TestLoadRefusesACachedReleaseWhoseHashDiffers(t *testing.T) {
+	t.Parallel()
+	other := "t2:" + strings.Repeat("a", 64)
+	cases := []struct {
+		name  string
+		plant bool
+		pin   func(sum string) string
+	}{
+		{"a byte planted in the copy", true, func(sum string) string { return sum }},
+		{"a pin naming another tree", false, func(string) string { return other }},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			w := porttest.NewWorld(t)
+			book, sum := fetchedRelease(t, w)
+			if c.plant {
+				w.Seed(string(book), map[string]string{"parts.yaml": "layers: [x]\n"})
+			}
+			r := w.Ports().Remote
+			now, err := r.Sum(t.Context(), book)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := c.pin(sum)
+			w.Seed(repoDir, git(map[string]string{pinName: pinOfRelease(want)}))
+			got, err := project.Load(t.Context(), w.Ports().Tree, r, repoDir, pinName)
+			if got.Rulebook != "" {
+				t.Errorf("Load's rulebook = %q, want none", got.Rulebook)
+			}
+			pe, ok := errors.AsType[*project.PinError](err)
+			if !ok {
+				t.Fatalf("Load = %v, want a *project.PinError", err)
+			}
+			for _, s := range []string{pinName + ":6:", "content hash " + now, "content_hash is " + want} {
+				if !strings.Contains(pe.Error(), s) {
+					t.Errorf("Load = %q, want it to name %q", pe, s)
+				}
+			}
+		})
+	}
+}
+
+// TestLoadOfAReleaseWithNoGitIsNotReady: with a Remote that answers
+// ErrUnavailable, a run whose settings name no git, a pinned release is not
+// ready, naming programs.git.
+func TestLoadOfAReleaseWithNoGitIsNotReady(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	w.Seed(repoDir, git(map[string]string{pinName: pinOfRelease("t2:" + strings.Repeat("0", 64))}))
+	w.RemoteMissing()
+	got, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().Remote, repoDir, pinName)
+	if got.Rulebook != "" {
+		t.Errorf("Load's rulebook = %q, want none", got.Rulebook)
+	}
+	notReady(t, err, pinName+":5:", "release 1.0.0 of rulebook", "programs.git")
 }

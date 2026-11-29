@@ -397,20 +397,30 @@ func buildGragas(ctx context.Context, environ []string, src, tmp string) (string
 	return gragas, nil
 }
 
-// goToolchainPin is the toolchain the module at src pins: the name on its
-// go.mod's toolchain line, which the Taskfile's GOTOOLCHAIN is held to. A
-// module with no such line pins none, and the answer is "local".
+// goToolchainPin is the toolchain the module at src pins, which the
+// Taskfile's GOTOOLCHAIN is held to: by Go's own rule, the name on its
+// go.mod's toolchain line, or else go and its go line's version, since go mod
+// tidy drops a toolchain line that names the go line's own release. A module
+// with neither pins none, and the answer is "local".
 func goToolchainPin(src string) (string, error) {
 	raw, err := os.ReadFile(filepath.Join(src, "go.mod"))
 	if err != nil {
 		return "", fmt.Errorf("the toolchain pin could not be read: %w", err)
 	}
+	pin := "local"
 	for l := range strings.SplitSeq(string(raw), "\n") {
-		if f := strings.Fields(l); len(f) == 2 && f[0] == "toolchain" {
+		f := strings.Fields(l)
+		if len(f) != 2 {
+			continue
+		}
+		switch f[0] {
+		case "toolchain":
 			return f[1], nil
+		case "go":
+			pin = "go" + f[1]
 		}
 	}
-	return "local", nil
+	return pin, nil
 }
 
 // goPinned runs a go command over the module at dir as goOver does, but under

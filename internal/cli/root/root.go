@@ -68,6 +68,11 @@ type Process struct {
 	// a failure, and a run has its id only once the root claims it. It answers
 	// ErrNoGit when the settings name none; nil in a build with no git.
 	History func(run string) (port.History, error)
+	// Remote makes the Remote port for a run, as History is made: from the
+	// git the settings name, over the releases cache in the cache folder. It
+	// answers ErrNoGit when the settings name none, and a build with no git
+	// fills it with NoGitRemote. It is never nil.
+	Remote func(run string) (port.Remote, error)
 	// Draw draws the command tree; nil runs it on cobra alone, as the subset
 	// build and the tests do.
 	Draw Draw

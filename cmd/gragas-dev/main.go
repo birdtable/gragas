@@ -59,7 +59,6 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev pnpm [-C dir] [--tools dir] [--program pnpm|node] [--env K=V]... -- args
        gragas-dev lap [--dir folder] reset | begin name | end name | report
        gragas-dev secrets --scan staged|tree|revisions --gitleaks file --config file... [-C dir]
-       gragas-dev self-check issues [--repo owner/name] [-C dir]
        gragas-dev names hash < names.txt > hashes.txt
        gragas-dev landing run | begin | check --tested sha | merge N --head sha --tested sha [-C dir]
        gragas-dev hook pre-commit | pre-push [remote url] < refs
@@ -126,11 +125,6 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            commits' addresses against the no-reply ones; it proves itself on
            plants first and fails closed; no tier runs it until #432, and
            task scan-names runs it by hand
-  self-check  issues: read the Issue column of the table in docs/self-check.md that
-           lists what gragas check finds in gragas, and ask GitHub (through gh, which
-           holds its own login) whether each issue is open; red on a closed or a missing
-           one, and on a row that names none; the release tier runs it, the commit and
-           the push read no network
   names    hash: read names on stdin, one a line of 1 to 4 words, and print
            the lines of the list the names scan reads, a SHA-256 each; it
            never prints a name
@@ -222,8 +216,6 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runBoards(ctx, args[1:], stdout, stderr)
 		case "licences":
 			return runLicences(ctx, args[1:], stdout, stderr)
-		case "self-check":
-			return runSelfCheck(ctx, args[1:], stdout, stderr)
 		case "gate":
 			return runGate(ctx, m, args[1:], stdout, stderr)
 		case "census":

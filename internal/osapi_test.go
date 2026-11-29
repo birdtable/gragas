@@ -60,18 +60,38 @@ func takeCensus(ctx context.Context) (*census.Census, error) {
 	return census.Take(ctx, goTool, os.DirFS(strings.TrimSpace(string(goroot))))
 }
 
-// goModToolchain is the release go.mod's toolchain line names.
+// goModToolchain is the release go.mod names: its toolchain line, or else go
+// and its go line's version (modToolchain).
 func goModToolchain() (string, error) {
 	data, err := os.ReadFile(filepath.Join(root, "go.mod"))
 	if err != nil {
 		return "", err
 	}
-	for line := range strings.Lines(string(data)) {
-		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "toolchain "); ok {
-			return strings.TrimSpace(v), nil
+	if v, ok := modToolchain(string(data)); ok {
+		return v, nil
+	}
+	return "", errors.New("go.mod has neither a toolchain line nor a go line, so the census has no release to be taken at")
+}
+
+// modToolchain is the toolchain a go.mod's text asks for, by Go's own rule:
+// the toolchain line, or else go and the go line's version, since go mod tidy
+// drops a toolchain line that names the go line's own release. A go.mod with
+// neither asks for none.
+func modToolchain(mod string) (string, bool) {
+	var goLine string
+	for line := range strings.Lines(mod) {
+		f := strings.Fields(line)
+		if len(f) != 2 {
+			continue
+		}
+		switch f[0] {
+		case "toolchain":
+			return f[1], true
+		case "go":
+			goLine = "go" + f[1]
 		}
 	}
-	return "", errors.New("go.mod has no toolchain line, so the census has no release to be taken at")
+	return goLine, goLine != ""
 }
 
 // lintRows is what of a lint config a ban is held to: every forbidigo row,

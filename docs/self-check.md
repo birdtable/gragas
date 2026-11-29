@@ -198,27 +198,28 @@ gragas takes its own parts and builds for the five systems of the Taskfile's `CR
 `.gragas` folder at the root, so `gragas check` over gragas stays the rulebook check, and a change to either
 file takes the gate team's review: narrowing them would hide a finding). `TestGragasAuditsItself` reads
 gragas's own Taskfile, hooks and tool configs with them, as the check reads a project's. Each finding it still makes is a row below, with the rule, the finding's key, how many
-there are, and the open issue that closes it. `TestGragasAuditsItself` (`cmd/gragas`) runs the check
+there are, and what retires it, in the words of its exemption's reason. `TestGragasAuditsItself` (`cmd/gragas`) runs the check
 in process and is red when a finding has no row, when a row's count is not the finding's, and when a
-row has no finding: a new gap is red, and a fixed gap whose row stays is red. The release tier reads
-each `#N` and asks GitHub whether it is open (`gragas-dev self-check issues`): a row of a closed or a
-missing issue is red there. A row is an excuse, so a change to this file takes the gate team's review, who read
+row has no finding: a new gap is red, and a fixed gap whose row stays is red. Each row names its
+exemption in `gate/exemptions.yaml`, whose exit is this file, and says what retires it as that
+exemption's reason does (`TestTheSelfCheckTableAndTheExemptionsAreOneList`). A Retired when cell that
+names an issue as `#N` is red at the push, so no tier asks GitHub about a row. A row is an excuse, so a change to this file takes the gate team's review, who read
 every new row. Where the audit misread gragas, the audit was fixed and no row was made: a `status:`
 that is the declared CLI_FORCE guard is a skip at the commit and the push, and a `timeout:` on a `cmds`
 entry or a `deps` entry holds it (go-task ignores one on the task itself).
 
-| Rule | Key | Count | Issue | What is unmet | Exemption |
+| Rule | Key | Count | Retired when | What is unmet | Exemption |
 |---|---|---|---|---|---|
-| gates.command.1 | pre-push build linux/amd64 | 1 | #1376 | the push has no build member for this system | self-gates-command-1-build-linux-amd64 |
-| gates.command.1 | pre-push build linux/arm64 | 1 | #1376 | the push has no build member for this system | self-gates-command-1-build-linux-arm64 |
-| gates.command.1 | pre-push build darwin/arm64 | 1 | #1376 | the push has no build member for this system | self-gates-command-1-build-darwin-arm64 |
-| gates.command.1 | pre-push build windows/amd64 | 1 | #1376 | the push has no build member for this system | self-gates-command-1-build-windows-amd64 |
-| gates.command.1 | pre-push build freebsd/amd64 | 1 | #1376 | the push has no build member for this system | self-gates-command-1-build-freebsd-amd64 |
-| go.cycle.2 | pre-push lint linux/amd64 | 1 | #1377 | the push has no lint member for this system | self-go-cycle-2-lint-linux-amd64 |
-| go.cycle.2 | pre-push lint linux/arm64 | 1 | #1377 | the push has no lint member for this system | self-go-cycle-2-lint-linux-arm64 |
-| go.cycle.2 | pre-push lint darwin/arm64 | 1 | #1377 | the push has no lint member for this system | self-go-cycle-2-lint-darwin-arm64 |
-| go.cycle.2 | pre-push lint windows/amd64 | 1 | #1377 | the push has no lint member for this system | self-go-cycle-2-lint-windows-amd64 |
-| go.cycle.2 | pre-push lint freebsd/amd64 | 1 | #1377 | the push has no lint member for this system | self-go-cycle-2-lint-freebsd-amd64 |
+| gates.command.1 | pre-push build linux/amd64 | 1 | the push tier has a build member for each declared system | the push has no build member for this system | self-gates-command-1-build-linux-amd64 |
+| gates.command.1 | pre-push build linux/arm64 | 1 | the push tier has a build member for each declared system | the push has no build member for this system | self-gates-command-1-build-linux-arm64 |
+| gates.command.1 | pre-push build darwin/arm64 | 1 | the push tier has a build member for each declared system | the push has no build member for this system | self-gates-command-1-build-darwin-arm64 |
+| gates.command.1 | pre-push build windows/amd64 | 1 | the push tier has a build member for each declared system | the push has no build member for this system | self-gates-command-1-build-windows-amd64 |
+| gates.command.1 | pre-push build freebsd/amd64 | 1 | the push tier has a build member for each declared system | the push has no build member for this system | self-gates-command-1-build-freebsd-amd64 |
+| go.cycle.2 | pre-push lint linux/amd64 | 1 | the push tier has a lint member for each declared system | the push has no lint member for this system | self-go-cycle-2-lint-linux-amd64 |
+| go.cycle.2 | pre-push lint linux/arm64 | 1 | the push tier has a lint member for each declared system | the push has no lint member for this system | self-go-cycle-2-lint-linux-arm64 |
+| go.cycle.2 | pre-push lint darwin/arm64 | 1 | the push tier has a lint member for each declared system | the push has no lint member for this system | self-go-cycle-2-lint-darwin-arm64 |
+| go.cycle.2 | pre-push lint windows/amd64 | 1 | the push tier has a lint member for each declared system | the push has no lint member for this system | self-go-cycle-2-lint-windows-amd64 |
+| go.cycle.2 | pre-push lint freebsd/amd64 | 1 | the push tier has a lint member for each declared system | the push has no lint member for this system | self-go-cycle-2-lint-freebsd-amd64 |
 
 ## Releases
 

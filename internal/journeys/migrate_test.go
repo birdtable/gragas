@@ -264,6 +264,31 @@ func TestMigrateTheFixtureListsWhatItLeavesAndValidatesClean(t *testing.T) {
 	}
 }
 
+// TestNoNewRuleTakesAnIDTheMigrateRetired: the planted lock holds
+// arch.gone.1 and no rule does; migrate writes it as a retired rule, issued
+// and not carried, and the next rule of arch.gone is arch.gone.2. Risk: an id
+// the lock held issued again to another rule.
+func TestNoNewRuleTakesAnIDTheMigrateRetired(t *testing.T) {
+	t.Parallel()
+	dir := v2Folder(t)
+	if r := migrateRun(t, dir, "80", append(migrateFlags(), "--apply")...); r.code != 0 {
+		t.Fatalf("migrate --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	if r := run(t, dir, ruleEnv(t), "rule", "new", "--concern", "arch.gone", "--statement", "Name the layer a package is in.", "--strength", "may", "--source", "one-book", "--apply"); r.code != 0 {
+		t.Fatalf("rule new: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	gone := read(t, dir, "base/arch/rules/gone.yaml")
+	if strings.Count(gone, "id: arch.gone.1\n") != 1 || !strings.Contains(gone, "id: arch.gone.2\n") {
+		t.Errorf("the new rule is not arch.gone.2 beside the one retired arch.gone.1:\n%s", gone)
+	}
+	if lock := read(t, dir, "ids.lock"); !strings.Contains(lock, "arch.gone.1\n") {
+		t.Errorf("the lock no longer holds arch.gone.1:\n%s", lock)
+	}
+	if v := validateRun(t, dir, "80"); v.code != 0 {
+		t.Errorf("validate after the new rule: exit %d\n%s%s", v.code, v.stdout, v.stderr)
+	}
+}
+
 // TestMigrateGoldens: the plan and the apply over the planted v2 rulebook at
 // 80, 60 and 40 columns, and the carry-over report as JSON. Risk: a carry-over
 // report that moves unseen (tests.generated.5).

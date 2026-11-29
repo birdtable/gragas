@@ -196,6 +196,35 @@ func TestWaitTakesALockOnceAnotherProcessLetsItGo(t *testing.T) {
 	e.ended(t)
 }
 
+// takingEnds is a context with no deadline of its own that ends as one past
+// its deadline when a lock begins to take: past every check Wait makes before
+// it waits, and with nothing left to a clock, so a loaded machine changes
+// neither when it ends nor what it answers.
+type takingEnds struct {
+	context.Context
+	done chan struct{}
+	once sync.Once
+}
+
+// endsOnTaking is a takingEnds that l's next take ends.
+func endsOnTaking(t *testing.T, l *hostfs.Lock) *takingEnds {
+	t.Helper()
+	c := &takingEnds{Context: t.Context(), done: make(chan struct{})}
+	hostfs.LockTaking(l, func(string) { c.once.Do(func() { close(c.done) }) })
+	return c
+}
+
+func (c *takingEnds) Done() <-chan struct{} { return c.done }
+
+func (c *takingEnds) Err() error {
+	select {
+	case <-c.done:
+		return context.DeadlineExceeded
+	default:
+		return nil
+	}
+}
+
 // TestWaitPastItsDeadlineIsHeldAndTheDeadline: a scratch lock another process
 // holds past the Wait's deadline ends in an error that is both port.ErrHeld,
 // a HeldError with the holder's start time, and context.DeadlineExceeded.
@@ -206,9 +235,7 @@ func TestWaitPastItsDeadlineIsHeldAndTheDeadline(t *testing.T) {
 	e := holdElsewhere(t, a.Dir, root, model.ScratchLock)
 	defer e.ended(t)
 	defer e.letGo(t)
-	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
-	defer cancel()
-	h, err := a.Wait(ctx, root, model.ScratchLock)
+	h, err := a.Wait(endsOnTaking(t, a), root, model.ScratchLock)
 	if err == nil {
 		t.Fatalf("Wait took a lock another process holds: %+v", h)
 	}
@@ -234,8 +261,9 @@ func TestWaitNeverWaitsForThisAdapter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
+	// A Wait that reaches the take has skipped the check of its own holds;
+	// the take ends ctx at its deadline, so that Wait fails at once.
+	ctx := endsOnTaking(t, a)
 	_, err = a.Wait(ctx, root, model.RootLock)
 	var held *hostfs.HeldError
 	switch {

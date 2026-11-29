@@ -569,8 +569,8 @@ type kept struct{ name, why string }
 // table leaves out turns its tier red, never green. Not here, as they are set,
 // not kept: GOFLAGS, GOTOOLCHAIN, GOWORK and GOPROXY, which the Taskfile sets for
 // every member; GIT_OPTIONAL_LOCKS and GOENV, which the hook sets; the pnpm store
-// pair, which away sets. No member of these tiers runs gh: names and
-// self-check-issues are release members. Nor is GIT_INDEX_FILE, which git names
+// pair, which away sets. No member of these tiers runs gh: names is a release
+// member. Nor is GIT_INDEX_FILE, which git names
 // to pre-commit alone and preCommit alone hands on (indexOf).
 func hookKept() []kept {
 	const fetch = "a fetch by go, git or govulncheck: "
