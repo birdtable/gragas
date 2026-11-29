@@ -18,6 +18,13 @@ import (
 func wantPins() []string {
 	return []string{
 		"-c", "protocol.allow=never",
+		"-c", "protocol.ext.allow=never",
+		"-c", "protocol.fd.allow=never",
+		"-c", "protocol.file.allow=never",
+		"-c", "protocol.git.allow=never",
+		"-c", "protocol.ssh.allow=never",
+		"-c", "protocol.http.allow=never",
+		"-c", "protocol.https.allow=never",
 		"-c", "safe.bareRepository=explicit",
 		"-c", "gpg.program=" + os.DevNull,
 		"-c", "gpg.openpgp.program=" + os.DevNull,

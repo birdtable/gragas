@@ -21,22 +21,34 @@ import (
 // signing program as its own default.
 const noProgram = os.DevNull
 
+// protocols are the transports git names. protocol.allow is only the
+// default of a protocol no config gives a policy of its own, and git reads
+// protocol.<name>.allow first, from any config file a run reads, so each is
+// pinned to never too.
+func protocols() []string {
+	return []string{"ext", "fd", "file", "git", "ssh", "http", "https"}
+}
+
 // pinned is what every run puts before the verb, after the prefix: no
-// protocol is allowed (a fetch row allows its own after this), a bare
+// protocol is allowed, neither by default nor by name (a fetch row allows
+// its own after this, and the later -c of a key wins), a bare
 // repository is used only when the run names it (cacheDir), no signing
 // program and no editor runs, and the account's attributes file is the
 // empty one.
 func pinned() []string {
-	return []string{
-		"-c", "protocol.allow=never",
-		"-c", "safe.bareRepository=explicit",
-		"-c", "gpg.program=" + noProgram,
-		"-c", "gpg.openpgp.program=" + noProgram,
-		"-c", "gpg.ssh.program=" + noProgram,
-		"-c", "gpg.x509.program=" + noProgram,
-		"-c", "core.editor=" + noProgram,
-		"-c", "core.attributesFile=" + os.DevNull,
+	p := []string{"-c", "protocol.allow=never"}
+	for _, name := range protocols() {
+		p = append(p, "-c", "protocol."+name+".allow=never")
 	}
+	return append(p,
+		"-c", "safe.bareRepository=explicit",
+		"-c", "gpg.program="+noProgram,
+		"-c", "gpg.openpgp.program="+noProgram,
+		"-c", "gpg.ssh.program="+noProgram,
+		"-c", "gpg.x509.program="+noProgram,
+		"-c", "core.editor="+noProgram,
+		"-c", "core.attributesFile="+os.DevNull,
+	)
 }
 
 // pinnedEnv is what every run's environment adds: the editors git reads
