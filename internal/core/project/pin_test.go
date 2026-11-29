@@ -299,6 +299,8 @@ func TestPinRefusesAReleaseFromWhereNoneIsFetched(t *testing.T) {
 		"example.com:r.git",
 		"/mirrors/../etc/r.git",
 		"/mirrors/r.git/",
+		"/",
+		"/.",
 		"https://",
 		"ssh:///r.git",
 	} {

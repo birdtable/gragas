@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"path"
 	"slices"
 	"strings"
 	"unicode"
@@ -230,8 +229,10 @@ func (r pinReader) releaseValues(source string) (version, hash string, err error
 
 // releaseSource is whether source has one of the three forms a release is
 // fetched from, the forms the Remote adapter takes (port.Remote.Fetch): an
-// https:// or ssh:// URL, or a slash-rooted path that is clean, with no ..
-// step, and holds no :: (a transport helper's name) and no control character.
+// https:// or ssh:// URL, or a slash-rooted path whose rest is a clean
+// slash path (fs.ValidPath: no empty, . or .. step, no slash at the end) with
+// no colon. No form holds :: (a transport helper's name) or a control
+// character.
 // Anything else, http://, file://, a <name>:: helper, host:path or a relative
 // path, is refused here at the pin's line. The adapter stays the full judge of
 // a URL's parts when it fetches.
@@ -245,7 +246,8 @@ func releaseSource(source string) bool {
 			return host != ""
 		}
 	}
-	return strings.HasPrefix(source, "/") && path.Clean(source) == source && !strings.Contains(source, ":")
+	rest, rooted := strings.CutPrefix(source, "/")
+	return rooted && rest != "." && fs.ValidPath(rest) && !strings.Contains(rest, ":")
 }
 
 // secretFault is which part of a URL in source holds what only a secret
