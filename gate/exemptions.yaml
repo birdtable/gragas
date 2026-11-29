@@ -1,10 +1,10 @@
 # One format for every exception: the rule, where it holds, why, the artifact
 # whose change retires it, an owner and an expiry (gates.exemptions.2,
-# gates.exemptions.4; A45). Each exit here is docs/self-check.md, the page of
-# the rules gragas does not meet yet, and the reason says in words what
-# retires the row. The gate fails an expired row, and a row for a rule that is
-# not an active rule of the rulebook, since that exception is unused. These
-# are the recorded waivers of A42, each until what retires it lands.
+# gates.exemptions.4; A45). Each exit here is a page of this repository that
+# names the rule, and the reason says in words what retires the row. The gate
+# fails an expired row, and a row for a rule that is not an active rule of the
+# rulebook, since that exception is unused. These are the recorded waivers of
+# A42, each until what retires it lands.
 exemptions:
   - id: cli-look-5
     rule: cli.look.5
@@ -16,29 +16,29 @@ exemptions:
   - id: react-routing-7
     rule: react.routing.7
     path: explorer/
-    reason: "no sign-in exists, so a deep link has nothing to survive; the rule waits for the no-identity facet, and the row is retired when the kinds no-identity, static-data, cli and web-app are defined"
-    exit: docs/self-check.md
+    reason: "no sign-in exists, so a deep link has nothing to survive; the row is retired when the rulebook defines the no-identity facet"
+    exit: docs/architecture.md
     owner: engine-gate
     expires: "2027-06-30"
   - id: arch-ports-18
     rule: arch.ports.18
     path: .
-    reason: "there is no server to publish a capability list; the rule waits for the no-http facet, and the row is retired when the kinds no-identity, static-data, cli and web-app are defined"
+    reason: "there is no server to publish a capability list; the row is retired when the rulebook defines the no-http facet"
     exit: docs/self-check.md
     owner: engine-gate
     expires: "2027-06-30"
   - id: web-delivery-11
     rule: web.delivery.11
     path: explorer/
-    reason: "the explorer has no address of its own, so no one listens for it; the rule waits for the static-data facet, and the row is retired when the kinds no-identity, static-data, cli and web-app are defined"
-    exit: docs/self-check.md
+    reason: "the explorer has no address of its own, so no one listens for it; the row is retired when the rulebook defines the static-data facet"
+    exit: docs/architecture.md
     owner: engine-gate
     expires: "2027-06-30"
   - id: react-client-state-2
     rule: react.client-state.2
     path: explorer/
     reason: "the explorer has filter controls bound to the URL and no form element; web.forms.8's count reopens it; retired when the engine pins the migrated rulebook"
-    exit: docs/self-check.md
+    exit: docs/architecture.md
     owner: engine-gate
     expires: "2027-06-30"
   - id: cli-environment-8-yes
@@ -59,7 +59,7 @@ exemptions:
     rule: pages.cycle.3
     path: docs/explorer-boards/
     reason: "the boards' shots are review aids and not baselines (web.testing.9), and no browser run holds a rendered golden, a narrow-width overflow property or the accessibility engine over the pages; retired when the accessibility sweeps run on every view and its packaging, which gives each page its run"
-    exit: docs/self-check.md
+    exit: docs/architecture.md
     owner: engine-gate
     expires: "2027-06-30"
   - id: self-gates-command-1-build-linux-amd64

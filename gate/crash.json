@@ -71,7 +71,7 @@
       "command": "plugin",
       "covers": ["plugin add", "plugin approve", "plugin record", "plugin upgrade"],
       "outside": "plugin approve records the approval through port.Trust, a record of this machine kept outside every root and replaced whole under its own lock, with no journal record; plugin add writes through the journalled path but reads its source folder from the host, so no workload seeds it yet and it rides this row until the row has a workload; plugin upgrade is plugin add's write with the replaced version's files removed after the lock, through the same path and reading its source folder from the host the same way, and rides this row with it; plugin record writes through the journalled path too, but its steps run the tool and journal their starts under a run of their own (<run>-steps) before the change's intent, so a crash between them leaves starts of an unbegun run, which the row's workload is to prove",
-      "exit": "when port.Trust's approval write is crash-tested"
+      "exit": "when port.Trust's approval write is crash-tested and the row has a workload for plugin add, upgrade and record"
     },
     {
       "command": "undo",
