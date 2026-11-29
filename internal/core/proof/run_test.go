@@ -196,13 +196,18 @@ func TestCellsAreJudgedOnTheBadExampleFlaggedAndTheGoodOneNot(t *testing.T) {
 	}
 }
 
+// notRun says the cell is not run for the reason why, and reached no level.
+func notRun(c model.Cell, why model.Reason) bool {
+	return c.Result == model.TruthNotRun && c.Reason == why && c.Reached == ""
+}
+
 func TestACellThatIsNotRunSaysWhy(t *testing.T) {
 	t.Parallel()
 	t.Run("a binding with no pair path is not run, no pair", func(t *testing.T) {
 		t.Parallel()
 		r := newRig(t)
 		got, err := r.run(model.Isolated, theCase(3, ""))
-		if err != nil || got[0].Result != model.TruthNotRun || got[0].Reason != model.ReasonNoPair || got[0].Reached != "" {
+		if err != nil || !notRun(got[0], model.ReasonNoPair) {
 			t.Errorf("Run = %+v, %v, want not run, no pair, no level reached", got, err)
 		}
 		if len(r.w.Prepared) != 0 {
@@ -232,8 +237,7 @@ func TestACellThatIsNotRunSaysWhy(t *testing.T) {
 		if err != nil || len(got) != 2 {
 			t.Fatalf("Run = %v, %v, want two cells", got, err)
 		}
-		if got[0].Result != model.TruthNotRun || got[0].Reason != model.ReasonToolMissing || got[0].Reached != "" ||
-			got[1].Result != model.TruthPass || got[1].Reached != model.ProofIsolated {
+		if !notRun(got[0], model.ReasonToolMissing) || got[1].Result != model.TruthPass || got[1].Reached != model.ProofIsolated {
 			t.Errorf("cells = %+v, want not run, tool missing, no level reached, then pass, isolated reached", got)
 		}
 		if len(r.calls) != 3 {
