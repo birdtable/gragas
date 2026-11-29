@@ -126,11 +126,11 @@ func BindingText(ref model.BindingRef) string {
 // not run, so a pass on one version of two is not run. A tested set that
 // names no version of the binding's tool reads as one more not run, whatever
 // cells there are: the binding was proven on nothing the rulebook is tested
-// on, and a pass of it is never enforced (fail closed, #210). A binding at
-// rung 6 runs no tool, and the tested set asks nothing of it. A book with no
-// tested set has its versions taken as the cells name them. A binding with neither is not in the grid, and reads as
-// not run. A cell for a binding the book no longer holds matches none, and
-// changes nothing.
+// on, and a pass of it is never enforced (fail closed). A binding at rung 6
+// runs no tool, and the tested set asks nothing of it. A book with no tested
+// set has its versions taken as the cells name them. A binding with neither
+// is not in the grid, and reads as not run. A cell for a binding the book no
+// longer holds matches none, and changes nothing.
 func Truths(book model.Book, cells []model.Cell) model.Grid {
 	byText := index(cells)
 	grid := model.Grid{}

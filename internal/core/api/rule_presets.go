@@ -59,7 +59,7 @@ func presetsOf(ctx context.Context, p port.Ports, root model.Root, l format.Load
 			err = cerr
 		}
 	}()
-	after, err := bookAfter(p, root, l, names, pl)
+	after, err := bookAfter(ctx, p, root, l, names, pl)
 	if err != nil {
 		return presetChange{}, err
 	}
@@ -68,7 +68,7 @@ func presetsOf(ctx context.Context, p port.Ports, root model.Root, l format.Load
 
 // bookAfter is the book after plan pl, read back from the plan's own rendered
 // files through an overlay.
-func bookAfter(p port.Ports, root model.Root, l format.Loaded, names *format.Names, pl lifecycle.Plan) (model.Book, error) {
+func bookAfter(ctx context.Context, p port.Ports, root model.Root, l format.Loaded, names *format.Names, pl lifecycle.Plan) (model.Book, error) {
 	rendered, err := format.Render(p.Tree, p.Schema, root, l, pl.Delta)
 	if err != nil {
 		return model.Book{}, err
@@ -79,7 +79,7 @@ func bookAfter(p port.Ports, root model.Root, l format.Loaded, names *format.Nam
 			files[t.Path] = t.Data
 		}
 	}
-	after, err := format.LoadWith(overlay{Tree: p.Tree, files: files}, p.Schema, root, format.Options{Names: names})
+	after, err := format.LoadWith(ctx, overlay{Tree: p.Tree, files: files}, p.Schema, root, format.Options{Names: names})
 	if err != nil {
 		return model.Book{}, fmt.Errorf("the book after the change could not be read to generate its presets: %w", err)
 	}

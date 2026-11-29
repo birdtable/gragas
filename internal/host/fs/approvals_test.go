@@ -2,6 +2,7 @@ package fs_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-files/trust/trusttest"
 
@@ -556,6 +558,69 @@ func TestAWriteThatFailsLeavesTheOldRecordWhole(t *testing.T) {
 		})
 		held(t, m, x, before)
 	})
+}
+
+// TestAnApproveWaitingOnAnotherRunEndsWithItsContext: an Approve that finds the
+// state folder's lock held by another run says once that it waits (OnWaiting),
+// then waits; when its context ends there, it ends with the lock still the
+// other run's, its error the context's in the trust: wrap of the wait (Lock.Wait
+// joins it with the held lock's when it ends mid-wait), and the record as it
+// was. An Approve over a free lock says
+// nothing. Risk: a run stopped while it waits on another approver that never
+// ends, or one that waits without a word.
+func TestAnApproveWaitingOnAnotherRunEndsWithItsContext(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	x := m.trust(t)
+	said := 0
+	x.OnWaiting(func() { said++ })
+	if err := x.Approve(t.Context(), standin(1)); err != nil {
+		t.Fatal(err)
+	}
+	if said != 0 {
+		t.Fatalf("an Approve over a free lock said it waits %d times", said)
+	}
+	before, err := os.ReadFile(m.record())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The other run: a Lock of its own over the same state folder, as a
+	// second process holds it.
+	root, err := newTree(t).Open(m.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := &hostfs.Lock{Dir: m.dir, Clock: lockInstant()}
+	h, err := other.Take(t.Context(), root, model.RootLock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := other.Release(h); err != nil {
+			t.Error(err)
+		}
+	}()
+	// The context ends only once the run says it waits, so the end lands in
+	// the wait and nowhere before it.
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	x.OnWaiting(func() { said++; cancel() })
+	done := make(chan error, 1)
+	go func() { done <- x.Approve(ctx, standin(2)) }()
+	select {
+	case err = <-done:
+	case <-time.After(30 * time.Second):
+		t.Fatal("an Approve whose context ended in the wait did not end")
+	}
+	switch {
+	case said != 1:
+		t.Errorf("the run said it waits %d times, want once", said)
+	case !errors.Is(err, context.Canceled) || !strings.HasPrefix(err.Error(), "trust: "):
+		t.Errorf("Approve = %v, want the context's end in the trust: wrap of the wait", err)
+	}
+	if after, err := os.ReadFile(m.record()); err != nil || !bytes.Equal(after, before) {
+		t.Errorf("the record is %q, %v, want it as it was: %q", after, err, before)
+	}
 }
 
 // TestApprovalsMadeAtOnceAllHold: eight runs approve at once on a machine

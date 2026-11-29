@@ -325,9 +325,15 @@ func withRef[T any](ref string, f func(context.Context, port.Ports, model.Root, 
 }
 
 // PluginApprove records the approval of one installed plugin, for the digest
-// shown.
+// shown. While another run holds the state folder's lock, the run says it
+// waits, in the words an apply waiting on a project's lock uses.
 func (k kitSession) PluginApprove(ctx context.Context, ref string, d model.Digest) (model.PluginApproval, error) {
 	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.PluginApproval, error) {
+		if w, ok := p.Trust.(interface{ OnWaiting(func()) }); ok {
+			w.OnWaiting(func() {
+				k.s.diag("waiting: ", "another gragas run holds the lock on the state folder; waiting for it to end")
+			})
+		}
 		return coreapi.PluginApprove(ctx, p, r, ref, d)
 	})
 }

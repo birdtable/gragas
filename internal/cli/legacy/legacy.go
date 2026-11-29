@@ -349,9 +349,16 @@ func (c *commands) gen(ctx context.Context, dir string, check bool) int {
 	c.h.Say("reading rulebook/ in " + dir)
 	var lead []model.Block
 	stale, err := c.d.Stale(ctx, dir)
+	if cerr := ctx.Err(); cerr != nil {
+		// The book's load reads on past a signal and answers what it read,
+		// findings say. A signal heard before the closing word still ends
+		// the run on the stop, whatever the load answered: nothing is
+		// written yet.
+		err = cerr
+	}
 	switch {
 	case errors.Is(err, context.Canceled):
-		return c.h.End(Ending{Word: model.Failed, What: c.h.WithRun("stopped by a signal before the rulebook was read; nothing was written. Run it again: `" + again + "`"), Said: again})
+		return c.h.End(Ending{Word: model.Failed, What: c.h.WithRun("stopped by a signal; nothing was written. Run it again: `" + again + "`"), Said: again})
 	case errors.Is(err, coreapi.ErrNoBook):
 		return c.h.End(Ending{Word: model.NotReady, What: dir + " is not a rulebook repository: it has no rulebook.yaml",
 			Next: "gragas gen -C <the gragas repository>"})
