@@ -34,8 +34,8 @@ func tornRun(t *testing.T, data string) *fixture {
 // back as they were, ends done naming run-0 as recovered, and leaves no record
 // open. Its controls are files the append could not have left, each still a
 // person's version that is not overwritten: a byte the line does not have,
-// the whole line and more after it, and a cut whose lines before are not the
-// ones the run kept. Risk: a crash mid-append that leaves the root needing a
+// the whole line and more after it, a cut whose lines before are not the
+// ones the run kept, and a file cut short into the lines the run kept. Risk: a crash mid-append that leaves the root needing a
 // person to copy files back by hand (gragas's own torn write read as a
 // person's edit), or a person's edit that is overwritten because it begins as
 // the line does.
@@ -68,6 +68,7 @@ func TestAnAppendCutAtEveryByteIsRolledBackAsTheRunsOwn(t *testing.T) {
 		"a byte the line does not have": before + `{"m`,
 		"the line and more":             before + whole + "{",
 		"other lines before":            `{"n":9}` + "\n" + whole[:3],
+		"a cut into the lines before":   before[:3],
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
