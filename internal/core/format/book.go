@@ -85,6 +85,9 @@ func (r reader) loadRest(st model.Structure) error {
 	if err := r.translations(); err != nil {
 		return err
 	}
+	if err := r.lockedIDs(); err != nil {
+		return err
+	}
 	r.checkTranslations()
 	r.checkRefs()
 	r.lint()

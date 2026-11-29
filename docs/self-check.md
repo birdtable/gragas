@@ -94,14 +94,14 @@ every exception is listed in `suppressions.txt`.
 | tests.journeys.1 to .4, .6 | no journey map or per-command journey test; journeys share one state folder and no scan holds the binary to the contract package; a stale or unstamped binary is not refused and no leftover scan follows a run | not placed |
 | tests.measures.2, .6 | no tier budgets, floors or comparison helper | not placed |
 | tests.runners.2, .3 | the test flags live in gragas's Taskfile, not a shared preset, and no `-p` comes from a slot variable | M4, with the presets |
-| supply.workflows.5 | gragas's one workflow, `test.yml`, runs on a pull request, where the rule asks for a workflow on a tag and by hand only; the rule is the rulebook owner's to amend | not placed |
+| supply.workflows.5 | gragas's one workflow, `.github/workflows/test.yml`, runs on a pull request, where the rule asks for a workflow on a tag and by hand only; the rule is the rulebook owner's to amend | not placed |
 
 ## The cycle's parts: held by no check yet
 
 Read on 9 Nov 2026 against the gates, supply, agents, ts and cli parts. The rules the
 three stack and cycle PRs (671, 672, 674) added are all Lens: none is Hard, so none is listed
 for them. A row here is an active Hard rule of one of these parts that no resolved check
-holds (its standing is planned in `rulebook/rules.json`). It does not say gragas breaks the
+holds (its standing is planned in `gragas coverage`). It does not say gragas breaks the
 rule: gragas may meet it by hand, and a check that holds it is what is missing. A Hard rule
 with a resolved check is in no row, and a test (`internal/repo/rulebook/selfcheck_test.go`) fails an active
 Hard rule of these parts that is neither held by a check nor a row of this page.

@@ -3,6 +3,7 @@ package trust
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -193,35 +194,34 @@ func fresh(app string, apart []string, prefix string) (dir string, remove func()
 	}, nil
 }
 
-// SweepHomes removes every Home of RunHome that no live run can hold, and
-// answers how many: each run-* folder in the account's temp
-// folder not written in for older, the longest a step lives. A younger one is
+// SweepHomes removes every Home of RunHome that no live run can hold: each
+// run-* folder in the account's temp folder not written in for older, the longest a step lives. A younger one is
 // held, and left; so is any name RunHome could not have made. Every removal is
 // made through the folder as a root, so no link is followed.
-func SweepHomes(apart []string, older time.Duration) (n int, err error) {
+func SweepHomes(apart []string, older time.Duration) (err error) {
 	kept, err := workTrees(apart)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	parent, err := accountTemp(homeApp, gotrust.Who{Apart: kept})
 	if err != nil {
-		return 0, refusal(err)
+		return refusal(err)
 	}
 	root, err := os.OpenRoot(parent)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	dir, err := root.Open(".")
 	if err != nil {
-		return 0, err
+		return err
 	}
 	entries, err := dir.ReadDir(-1)
 	if cerr := dir.Close(); err == nil {
 		err = cerr
 	}
 	if err != nil {
-		return 0, err
+		return err
 	}
 	for _, e := range entries {
 		name := e.Name()
@@ -231,11 +231,35 @@ func SweepHomes(apart []string, older time.Duration) (n int, err error) {
 		if info, ierr := e.Info(); ierr != nil || time.Since(info.ModTime()) < older {
 			continue
 		}
-		if rerr := confine.RemoveAllOwned(root, name); rerr != nil {
-			err = errors.Join(err, rerr)
-			continue
-		}
-		n++
+		err = errors.Join(err, sweepOne(root, name))
 	}
-	return n, err
+	return err
+}
+
+// sweepTries is how often sweepOne goes at a Home another sweep is also
+// removing: each pass finds less of it, so a few end it.
+const sweepTries = 5
+
+// sweepOne removes the Home name below root.
+// Another sweep, in a second run of gragas, may remove the same old Home at the
+// same time, and the walk of the slower says so, while the Home is half there,
+// as a part that does not exist or as a refusal (confine.ErrOutside: "a
+// component changed"). A Home that is gone after an error was swept by the
+// other, which is no error. Only those two are met with another pass, and only
+// a few, so a link or a swap that stays is still refused; any other error is
+// answered at once. The loop is a stopgap: it goes once go-files handles a concurrent
+// remove itself.
+func sweepOne(root *os.Root, name string) (err error) {
+	for range sweepTries {
+		if err = confine.RemoveAllOwned(root, name); err == nil {
+			return nil
+		}
+		if _, serr := root.Lstat(name); errors.Is(serr, fs.ErrNotExist) {
+			return nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, confine.ErrOutside) {
+			return err
+		}
+	}
+	return err
 }

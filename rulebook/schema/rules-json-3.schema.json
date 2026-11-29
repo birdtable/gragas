@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "rules-json-3.schema.json",
-  "title": "The generated rulebook/rules.json (schema 3): the format-3 book as the loader read it, each rule with its derived standing",
+  "title": "The generated rulebook/rules.json (schema 3): the format-3 book as the loader read it; standing is derived where it is read, with the proof grid, and is not written here",
   "type": "object",
   "additionalProperties": false,
   "required": ["generated_by", "schema", "parts", "kinds", "sources", "rules"],
@@ -172,8 +172,7 @@
             }
           }
         },
-        "replaced_by": { "$ref": "#/$defs/text" },
-        "standing": { "enum": ["proposed", "enforced", "reviewed", "planned", "advisory", "retired"] }
+        "replaced_by": { "$ref": "#/$defs/text" }
       }
     }
   }

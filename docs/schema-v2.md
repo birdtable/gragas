@@ -118,8 +118,8 @@ enforced, 842 planned, 118 advisory, 10 later, 7 retired.
   a check's key can be resolved against it. golangci-lint (go part, preset
   `presets/golangci-lint/settings.yml` since gragas#1743) and gragas (gates part) were added.
 - Generated: `rulebook/rules.json` (its shape in `rulebook/schema/rules-json.schema.json`,
-  validated by `gragas check`), `rulebook/bindings.json` (enforced rules only, with
-  the checks that hold them), `rulebook/coverage.json` and `rulebook/ids.lock`.
+  validated by `gragas check`), a bindings file (enforced rules only, with
+  the checks that hold them), a coverage file and `rulebook/ids.lock`.
 
 ## Locator and source kinds added
 
@@ -127,7 +127,7 @@ enforced, 842 planned, 118 advisory, 10 later, 7 retired.
   (decisions 64 and 65).
 - `rule:<rulebook>/<id>`, with source kind `external-rule`: a rule
   of another rulebook. A citation of it may say `covers: equal | stricter`.
-  None is populated yet; `rulebook/coverage.json` counts them as `external_equal`
+  None is populated yet; the coverage file counts them as `external_equal`
   and `external_stricter`.
 - Source kind `target`: a product's documented target state.
 
@@ -182,5 +182,5 @@ so the commit that closes a gap lowers the number. A test holds this.
 
 Since the move to format 3, `gragas gen` writes `rulebook/rules.json` in schema 3 (see
 `docs/format/README.md`, The generated rules.json). It still writes `rulebook/ids.lock`, and no longer
-writes `bindings.json` or `coverage.json`. `rulebook/schema/rules-json.schema.json` describes schema 2
+writes the bindings or coverage file. `rulebook/schema/rules-json.schema.json` describes schema 2
 only; `rulebook/schema/rules-json-3.schema.json` describes what gen writes now.
