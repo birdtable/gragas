@@ -78,7 +78,11 @@ func ParsePin(file string, data []byte) (model.Pin, error) {
 // parsePin is ParsePin, answering the reader too, so a caller can name the
 // line of a key the pin holds.
 func parsePin(file string, data []byte) (model.Pin, pinReader, error) {
-	r := pinReader{file: file}
+	return pinReader{file: file}.parse(data)
+}
+
+// parse reads data as a pin, with r's file and its first-pin leave.
+func (r pinReader) parse(data []byte) (model.Pin, pinReader, error) {
 	v, err := ordered.ParseStrict(data)
 	if se, ok := errors.AsType[*ordered.SyntaxError](err); ok {
 		return model.Pin{}, r, r.refuse(se.Line, "%s", strings.TrimPrefix(se.Detail, fmt.Sprintf("line %d: ", se.Line)))
@@ -104,10 +108,12 @@ func parsePin(file string, data []byte) (model.Pin, pinReader, error) {
 }
 
 // pinReader is one pin being read: its path, for the refusals, and its
-// mapping once parsed.
+// mapping once parsed. first is whether a version with no content_hash is
+// read, as a first pin, whose hash fetch says: only fetch reads one so.
 type pinReader struct {
-	file string
-	doc  *ordered.Map
+	file  string
+	doc   *ordered.Map
+	first bool
 }
 
 func (r pinReader) refuse(line int, format string, args ...any) error {
@@ -197,7 +203,7 @@ func (r pinReader) releaseValues(source string) (version, hash string, err error
 	_, hasVersion := r.doc.Get("version")
 	_, hasHash := r.doc.Get("content_hash")
 	switch {
-	case hasVersion && !hasHash:
+	case hasVersion && !hasHash && !r.first:
 		return "", "", r.refuse(r.line("version"), "has version and no content_hash: a pinned release names the hash of its tree, %s and 64 hex digits", hashPrefix)
 	case hasHash && !hasVersion:
 		return "", "", r.refuse(r.line("content_hash"), "has content_hash and no version: write the version of the release the hash is of")
@@ -216,12 +222,14 @@ func (r pinReader) releaseValues(source string) (version, hash string, err error
 	case !model.VersionWhole(version):
 		return "", "", r.refuse(r.line("version"), "version %q is not a semantic version: write it as major.minor.patch, as 1.0.0", version)
 	}
-	hash, ok = r.doc.Val("content_hash").(string)
-	if !ok {
-		return "", "", r.refuse(r.line("content_hash"), "content_hash must be %s and 64 hex digits, a string, and it is %s", hashPrefix, ordered.Repr(r.doc.Val("content_hash")))
-	}
-	if !contentHash(hash) {
-		return "", "", r.refuse(r.line("content_hash"), "content_hash %q is not %s and 64 lowercase hex digits", hash, hashPrefix)
+	if hasHash {
+		hash, ok = r.doc.Val("content_hash").(string)
+		if !ok {
+			return "", "", r.refuse(r.line("content_hash"), "content_hash must be %s and 64 hex digits, a string, and it is %s", hashPrefix, ordered.Repr(r.doc.Val("content_hash")))
+		}
+		if !contentHash(hash) {
+			return "", "", r.refuse(r.line("content_hash"), "content_hash %q is not %s and 64 lowercase hex digits", hash, hashPrefix)
+		}
 	}
 	switch {
 	case source == "":
