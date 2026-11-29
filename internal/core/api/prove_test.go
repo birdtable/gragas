@@ -42,6 +42,13 @@ type proveWorld struct {
 
 func newProveWorld(t *testing.T, rules string, more map[string]string) proveWorld {
 	t.Helper()
+	return newProveWorldServing(t, "lint-a", rules, more)
+}
+
+// newProveWorldServing is the prove world with tool, in place of lint-a, the
+// one the stand-in serves and the machine has at 2.5.0.
+func newProveWorldServing(t *testing.T, tool, rules string, more map[string]string) proveWorld {
+	t.Helper()
 	w := porttest.NewWorld(t)
 	w.SeedSchemas(append(allSchemas(), "v1/document-grid.schema.json")...)
 	seedGridAssets(t, w)
@@ -59,21 +66,21 @@ func newProveWorld(t *testing.T, rules string, more map[string]string) proveWorl
 	root := w.Seed("/repo", files)
 	w.SeedRepo(root, porttest.Repo{Who: &model.Identity{Name: "Ada", Email: "ada@example.org"}})
 	p := porttest.NewStandinPlugin()
-	p.Facts.Tool = "lint-a"
+	p.Facts.Tool = tool
 	p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
 	p.Facts.Extends = true
 	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
-	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=2.0.0 <3.0.0", VersionArgv: []string{"--version"}}}}
+	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=2.0.0 <3.0.0", VersionArgv: []string{"--version"}}}}
 	plan := p.OnPlan
 	p.OnPlan = func(in plugin.PlanRequest) (plugin.PlanResponse, error) {
 		if in.For != plugin.ForRun {
 			return plan(in)
 		}
-		return plugin.PlanResponse{Final: true, Steps: []plugin.Step{{Run: &plugin.Run{Program: "lint-a", Argv: in.Fixtures}}}}, nil
+		return plugin.PlanResponse{Final: true, Steps: []plugin.Step{{Run: &plugin.Run{Program: tool, Argv: in.Fixtures}}}}, nil
 	}
-	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
-	w.SeedTool("lint-a", model.Found{Path: "/tools/lint-a", Version: "2.5.0"})
-	w.SeedStep("lint-a", plugin.Result{Kind: plugin.KindRun, Exit: new(0), Cut: new(false), Files: []plugin.File{}, Stdout: &plugin.Bytes{Text: new("")}, Stderr: &plugin.Bytes{Text: new("")}})
+	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin-" + tool, Version: "1.0.0"}, p)
+	w.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "2.5.0"})
+	w.SeedStep(tool, plugin.Result{Kind: plugin.KindRun, Exit: new(0), Cut: new(false), Files: []plugin.File{}, Stdout: &plugin.Bytes{Text: new("")}, Stderr: &plugin.Bytes{Text: new("")}})
 	ports := w.Ports()
 	s := &sidedSteps{Steps: ports.Steps, bad: "errors.go:1:wrap-errors:wrap the error\n"}
 	ports.Steps = s
@@ -363,5 +370,97 @@ func TestAProveWhoseWriteFailsIsLeftOpenAndRecoverTakesTheGridAway(t *testing.T)
 	}
 	if _, there := pw.w.File(pw.root, proveGrid); there {
 		t.Error("the grid is still there after the roll-back, want it removed")
+	}
+}
+
+// lintBBinding is a second binding of go.errors.1, of lint-b, on the same pair.
+const lintBBinding = `      - tool: lint-b
+        target: source
+        key: wrap-errors
+        value: true
+        severity: error
+        pair: 1
+        pair_path: errors.go
+`
+
+// TestProveKeepsTheCellsOfAToolThisMachineDoesNotServe: a grid written where
+// lint-a is served is proved again where only lint-b is. The cell of lint-a,
+// whose binding the book still has, is kept as it was beside the new cell of
+// lint-b; once the book drops lint-a's binding, its cell goes.
+func TestProveKeepsTheCellsOfAToolThisMachineDoesNotServe(t *testing.T) {
+	t.Parallel()
+	first := newProveWorld(t, proveRules(), nil)
+	if _, err := coreapi.Prove(t.Context(), first.ports, proveAsk(first.root, true)); err != nil {
+		t.Fatal(err)
+	}
+	grid := read(t, first.w, first.root, proveGrid)
+	both := bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n    - {name: lint-b, version: 2.5.0}\n  min_engine: 0.1.0\n"
+	rules := strings.Replace(proveRules(), "        pair_path: errors.go\n", "        pair_path: errors.go\n"+lintBBinding, 1)
+	pw := newProveWorldServing(t, "lint-b", rules, map[string]string{"book/rulebook.yaml": both, proveGrid: grid})
+	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Word != model.Done || !got.Wrote || got.Run != 1 || got.Kept != 1 || len(got.Unserved) != 1 || got.Unserved[0] != "lint-a" {
+		t.Fatalf("got %+v, want lint-b's case run, lint-a's cell kept and lint-a unserved", got)
+	}
+	tools := map[string]bool{}
+	for _, c := range got.Cells {
+		tools[c.Tool] = true
+	}
+	if len(got.Cells) != 2 || !tools["lint-a"] || !tools["lint-b"] {
+		t.Fatalf("the grid's cells are %+v, want one of lint-a and one of lint-b", got.Cells)
+	}
+	written := read(t, pw.w, pw.root, proveGrid)
+	if !strings.Contains(written, `"lint-a"`) || !strings.Contains(written, `"lint-b"`) {
+		t.Errorf("the grid written is %s, want the cells of both tools", written)
+	}
+
+	dropped := strings.Replace(proveRules(), "tool: lint-a", "tool: lint-b", 1)
+	onlyB := bookIdentity + "tested:\n  tools:\n    - {name: lint-b, version: 2.5.0}\n  min_engine: 0.1.0\n"
+	gone := newProveWorldServing(t, "lint-b", dropped, map[string]string{"book/rulebook.yaml": onlyB, proveGrid: grid})
+	got, err = coreapi.Prove(t.Context(), gone.ports, proveAsk(gone.root, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Cells) != 1 || got.Cells[0].Tool != "lint-b" {
+		t.Errorf("with lint-a's binding gone the cells are %+v, want lint-b's alone", got.Cells)
+	}
+}
+
+// TestProveOfABookWithNoTestedSetRunsTheVersionFoundAndProposesIt: the book
+// names no tested set, so lint-a is run at the version found on the machine,
+// 2.5.0, and the grid proposes it. Finding it binds one runner, whose version
+// ask is journalled under a read run closed at once, so the dry run leaves no
+// open run; the apply binds one more to find it and one for each side.
+func TestProveOfABookWithNoTestedSetRunsTheVersionFoundAndProposesIt(t *testing.T) {
+	t.Parallel()
+	pw := newProveWorld(t, proveRules(), map[string]string{"book/rulebook.yaml": bookIdentity})
+	dry, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dry.Word != model.Done || dry.Run != 1 || dry.Wrote || len(dry.Unserved) != 0 || pw.steps.bound != 1 {
+		t.Fatalf("a dry run is %+v with %d runners bound, want one case planned at the version found", dry, pw.steps.bound)
+	}
+	recs, _, err := pw.ports.Journal.Records(t.Context(), pw.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recs) == 0 || recs[len(recs)-1].Kind != model.KindClose {
+		t.Fatalf("the dry run's journal is %s, want the find's read run closed", pw.w.JournalBytes(pw.root))
+	}
+	// The dry run's find was bound first, so the apply's find is even and its
+	// good side odd, as sidedSteps reads the sides.
+	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Word != model.Done || !got.Wrote || len(got.Cells) != 1 || got.Cells[0].ToolVersion != "2.5.0" || pw.steps.bound != 4 {
+		t.Fatalf("got %+v with %d runners bound, want one passing cell of lint-a 2.5.0", got, pw.steps.bound)
+	}
+	set := got.Proposal.Set
+	if len(set.Tools) != 1 || set.Tools[0].Name != "lint-a" || set.Tools[0].Version != "2.5.0" {
+		t.Errorf("the proposed tested set is %+v, want lint-a 2.5.0", set)
 	}
 }

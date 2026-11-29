@@ -44,7 +44,7 @@ type ProveAsk struct {
 
 // Proved is what Prove came to. Word is its closing word: done (every cell
 // passes or is reviewed, or there was nothing to prove), findings (a cell
-// failed or was not run), not ready (no tool of the tested set can be run),
+// failed or was not run), not ready (no tool the book binds can be run here),
 // or busy (another run holds the root or the scratch lock).
 type Proved struct {
 	Word model.Word
@@ -88,7 +88,13 @@ type Proved struct {
 // record.
 //
 // The tested set is the identity's (S7): a version the machine does not have
-// makes its cells not run, a finding, and nothing is installed or guessed.
+// makes its cells not run, a finding, and nothing is installed or guessed. A
+// book with no tested set yet is how its first one is found: each tool
+// is run at the version the step runner finds on this machine (the settings'
+// tool-paths, the grant's path, the tools file), and the grid proposes the set
+// from the cells. A cell this machine has no job for, of a tool it does not
+// serve or a version it does not run, is kept while its binding is in the
+// book: one machine's lack does not erase another machine's evidence.
 func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err error) {
 	book, dir, err := proveBook(ctx, p, ask.Root, &out)
 	if err != nil {
@@ -118,16 +124,6 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	if err != nil {
 		return out, err
 	}
-	tools, unserved := proveTools(book, served, gen)
-	out.Unserved = unserved
-	jobs, err := proof.Jobs(book.Rules, pairs.Pairs, tools)
-	if err != nil {
-		return out, err
-	}
-	if len(jobs) == 0 {
-		out.Word, out.Why = model.NotReady, "no tool of the tested set can be run: "+joinNames(unserved)
-		return out, nil
-	}
 	release, err := proof.Hold(ctx, p.Lock, ask.Root)
 	if errors.Is(err, port.ErrHeld) {
 		out.Word, out.Why = model.Busy, err.Error()
@@ -141,11 +137,26 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 			err = fmt.Errorf("the locks could not be put back: %w", rerr)
 		}
 	}()
+	versions, err := proveVersions(ctx, p, ask, book, served)
+	if err != nil {
+		return out, err
+	}
+	tools, unserved := proveTools(book, served, gen, versions)
+	out.Unserved = unserved
+	jobs, err := proof.Jobs(book.Rules, pairs.Pairs, tools)
+	if err != nil {
+		return out, err
+	}
+	if len(jobs) == 0 {
+		out.Word, out.Why = model.NotReady, "no tool the book binds can be run on this machine: "+joinNames(unserved)
+		return out, nil
+	}
 	old, grid, err := proveGridAt(p, ask.Root, out.File)
 	if err != nil {
 		return out, err
 	}
 	planned := proof.Plan(jobs, grid.Cells, ask.Force)
+	planned.Kept = append(planned.Kept, provedElsewhere(book, jobs, grid.Cells)...)
 	for _, j := range planned.Jobs {
 		out.Run += len(j.Cases)
 	}
@@ -366,24 +377,118 @@ func allProven(cells []model.Cell) bool {
 	})
 }
 
-// proveTools is a proof tool for every version of the tested set of each tool
-// the book binds and a plugin serves: the plugin's version as the adapter, and
-// the preset the plugin generates from the book as the config set, at the
-// path its manifest names. A tool the book binds that no plugin serves, or
-// that the tested set names no version of, is answered by name, in order.
-func proveTools(book model.Book, served map[string]port.Plugin, gen link.Generated) ([]proof.Tool, []string) {
+// proveVersions is the versions each tool is proved at: the tested set's,
+// when the book has one. With none it is, for each tool the book binds and a
+// plugin serves, the one version the step runner finds for it on this
+// machine, asked as every run asks it: a runner bound in a scratch folder at
+// the run level, its version ask journalled under a read run of its own,
+// closed when the ask is answered, so a dry run leaves no open run. A tool
+// not found at a version its plugin serves, or a level the machine cannot
+// reach, has no version, and the tool is unserved.
+func proveVersions(ctx context.Context, p port.Ports, ask ProveAsk, book model.Book, served map[string]port.Plugin) (map[string][]string, error) {
+	versions := map[string][]string{}
+	if t := book.Identity.Tested; t != nil {
+		for _, v := range t.Tools {
+			versions[v.Name] = append(versions[v.Name], v.Version)
+		}
+		return versions, nil
+	}
+	bound := boundTools(book)
+	for _, name := range canon.SortedKeys(served) {
+		if !bound[name] {
+			continue
+		}
+		v, err := foundVersion(ctx, p, ask, name, served[name])
+		if errors.Is(err, port.ErrStepNotReady) || errors.Is(err, port.ErrUnavailable) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		versions[name] = []string{v}
+	}
+	return versions, nil
+}
+
+// foundVersion is the version of tool the step runner finds on this machine
+// for pl's manifest, its ask journalled under a read run of its own.
+func foundVersion(ctx context.Context, p port.Ports, ask ProveAsk, tool string, pl port.Plugin) (_ string, err error) {
+	run, err := beginReadRun(ctx, p.Journal, p.Clock, model.ChangeAsk{Root: ask.Root, Command: ask.Command, Engine: ask.Engine}, tool)
+	if err != nil {
+		return "", err
+	}
+	defer func() { err = run.end(context.WithoutCancel(ctx), err) }()
+	floor := plugin.LevelIsolated
+	if ask.Level == model.Sandboxed {
+		floor = plugin.LevelSandboxed
+	}
+	sc, err := p.Sandbox.Prepare(ctx, model.Prepare{Level: ask.Level, Seconds: lintersSeconds})
+	if err != nil {
+		return "", fmt.Errorf("the scratch folder to find %s in could not be made: %w", tool, err)
+	}
+	defer func() {
+		if rerr := p.Sandbox.Release(sc); rerr != nil && err == nil {
+			err = fmt.Errorf("the scratch folder %s was found in could not be released: %w", tool, rerr)
+		}
+	}()
+	steps, err := p.Steps.Bind(ctx, plugin.Scope{Manifest: pl.Manifest(), Root: ask.Root, Scratch: sc, Floor: floor, Note: run.note})
+	if err != nil {
+		return "", fmt.Errorf("%s could not be found: %w", tool, err)
+	}
+	return steps.Tool().Version, nil
+}
+
+// provedElsewhere is the cells of grid no job of jobs is for, kept as they
+// are: a cell of a tool this machine does not serve, or of a version it does
+// not run, whose binding the book still has. With a tested set, only a cell of
+// a version the set names is kept, as a cell of a version the set dropped is
+// no evidence the book counts; a cell of a binding the book dropped goes.
+func provedElsewhere(book model.Book, jobs []proof.Job, grid []model.Cell) []model.Cell {
+	ran := map[string]bool{}
+	for _, j := range jobs {
+		ran[j.Tool+"@"+j.Version] = true
+	}
+	tested := map[string]bool{}
+	if t := book.Identity.Tested; t != nil {
+		for _, v := range t.Tools {
+			tested[v.Name+"@"+v.Version] = true
+		}
+	}
+	bindings := map[string]bool{}
+	for _, r := range book.Rules {
+		for _, b := range r.Bindings {
+			bindings[proof.BindingText(b.Ref(r.ID))] = true
+		}
+	}
+	var out []model.Cell
+	for _, c := range grid {
+		at := c.Tool + "@" + c.ToolVersion
+		if ran[at] || !bindings[c.Binding] || (book.Identity.Tested != nil && !tested[at]) {
+			continue
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+// boundTools is the tools the book's bindings name.
+func boundTools(book model.Book) map[string]bool {
 	bound := map[string]bool{}
 	for _, r := range book.Rules {
 		for _, b := range r.Bindings {
 			bound[b.Tool] = true
 		}
 	}
-	versions := map[string][]string{}
-	if t := book.Identity.Tested; t != nil {
-		for _, v := range t.Tools {
-			versions[v.Name] = append(versions[v.Name], v.Version)
-		}
-	}
+	return bound
+}
+
+// proveTools is a proof tool for every version of each tool the book binds
+// and a plugin serves: the plugin's version as the adapter, and the preset
+// the plugin generates from the book as the config set, at the path its
+// manifest names. A tool the book binds that no plugin serves, or that has no
+// version, is answered by name, in order.
+func proveTools(book model.Book, served map[string]port.Plugin, gen link.Generated, versions map[string][]string) ([]proof.Tool, []string) {
+	bound := boundTools(book)
 	var tools []proof.Tool
 	var unserved []string
 	for _, name := range canon.SortedKeys(bound) {
