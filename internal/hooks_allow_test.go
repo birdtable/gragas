@@ -9,9 +9,9 @@ package internal
 
 import (
 	"fmt"
-	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -89,36 +89,35 @@ func hooksAllowProblems(files map[string][]byte, odd []string, allow string) []s
 
 // hooksInTree is every file under dir by its slash path under it, with its bytes, and every entry that
 // is neither a regular file nor a folder. It reads the disk, not git's index: core.hooksPath runs what
-// the checkout holds, an untracked file included.
+// the checkout holds, an untracked file included. It reads hooks/ alone and skips no folder in it, not
+// even one named node_modules: a file anywhere under hooks/ is one a hook can run.
 func hooksInTree(t *testing.T, dir string) (map[string][]byte, []string) {
 	t.Helper()
 	files := map[string][]byte{}
 	var odd []string
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+	var under func(rel string)
+	under = func(rel string) {
+		entries, err := os.ReadDir(filepath.Join(dir, filepath.FromSlash(rel)))
 		if err != nil {
-			return err
+			t.Fatal(err)
 		}
-		rel, rerr := filepath.Rel(dir, p)
-		if rerr != nil {
-			return rerr
-		}
-		rel = filepath.ToSlash(rel)
-		switch {
-		case d.IsDir():
-		case d.Type().IsRegular():
-			data, rerr := os.ReadFile(p)
-			if rerr != nil {
-				return rerr
+		for _, e := range entries {
+			name := path.Join(rel, e.Name())
+			switch {
+			case e.IsDir():
+				under(name)
+			case e.Type().IsRegular():
+				data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(name)))
+				if err != nil {
+					t.Fatal(err)
+				}
+				files[name] = data
+			default:
+				odd = append(odd, name)
 			}
-			files[rel] = data
-		default:
-			odd = append(odd, rel)
 		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
+	under(".")
 	return files, odd
 }
 
@@ -175,12 +174,12 @@ func TestAChangedHookIsRedAgainstTheAllowlist(t *testing.T) {
 	}{
 		"a new file": {
 			edit: func(t *testing.T, dir string) {
-				if err := os.WriteFile(filepath.Join(dir, "post-checkout"), []byte("#!/bin/sh\n"), 0o600); err != nil {
+				if err := os.WriteFile(filepath.Join(dir, "post-checkout"), []byte("echo planted\n"), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			},
-			want: []string{"hooks/post-checkout is added", digest.Prefixed([]byte("#!/bin/sh\n"))},
-			line: "post-checkout " + digest.Prefixed([]byte("#!/bin/sh\n")),
+			want: []string{"hooks/post-checkout is added", digest.Prefixed([]byte("echo planted\n"))},
+			line: "post-checkout " + digest.Prefixed([]byte("echo planted\n")),
 		},
 		"a changed byte": {
 			edit: func(t *testing.T, dir string) {
