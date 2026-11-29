@@ -27,7 +27,7 @@ func explainBook() model.Book {
 func TestExplainRuleReadsAnAliasAsItsRuleAndLinksOnlyWhereTheIdentityGivesABase(t *testing.T) {
 	t.Parallel()
 	b := explainBook()
-	e, ok := link.ExplainRule(b, nil, nil, "go.errors.7")
+	e, ok := link.ExplainRule(b, nil, nil, nil, "go.errors.7")
 	if !ok || e.Alias != "go.errors.2" || len(e.Rules) != 1 || e.Rules[0].Rule != "go.errors.2" {
 		t.Fatalf("explained %+v, %v", e, ok)
 	}
@@ -38,7 +38,7 @@ func TestExplainRuleReadsAnAliasAsItsRuleAndLinksOnlyWhereTheIdentityGivesABase(
 	if len(r.Bindings) != 2 || r.Bindings[0].Proof != model.TruthNotRun || r.Bindings[1].Proof != model.TruthReviewed {
 		t.Errorf("bindings %+v", r.Bindings)
 	}
-	if _, ok := link.ExplainRule(b, nil, nil, "go.errors.99"); ok {
+	if _, ok := link.ExplainRule(b, nil, nil, nil, "go.errors.99"); ok {
 		t.Error("an id no rule holds was explained")
 	}
 }
@@ -47,11 +47,36 @@ func TestExplainRuleReadsAnAliasAsItsRuleAndLinksOnlyWhereTheIdentityGivesABase(
 func TestExplainEntryNamesTheRulesAndNoRuleIsUnmapped(t *testing.T) {
 	t.Parallel()
 	b := explainBook()
-	if e := link.ExplainEntry(b, nil, nil, "lint-a", "wrap"); e.Unmapped || len(e.Rules) != 1 {
+	if e := link.ExplainEntry(b, nil, nil, nil, "lint-a", "wrap"); e.Unmapped || len(e.Rules) != 1 {
 		t.Errorf("held entry: %+v", e)
 	}
-	e := link.ExplainEntry(b, nil, nil, "lint-a", "other")
+	e := link.ExplainEntry(b, nil, nil, nil, "lint-a", "other")
 	if !e.Unmapped || e.Tool != "lint-a" || e.Rules == nil || len(e.Rules) != 0 {
 		t.Errorf("unmapped entry: %+v", e)
+	}
+}
+
+// TestExplainRuleTellsTheProofTheGridGives: a binding the grid holds reads its
+// truth there, a pass or a fail as much as a not run, and one the grid holds
+// nothing of reads as before: not run below rung 6, reviewed at it.
+func TestExplainRuleTellsTheProofTheGridGives(t *testing.T) {
+	t.Parallel()
+	b := explainBook()
+	r := b.Rules[0]
+	for name, truth := range map[string]model.Truth{"pass": model.TruthPass, "fail": model.TruthFail, "not run": model.TruthNotRun} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			grid := model.Grid{r.Bindings[0].Ref(r.ID): truth}
+			e, ok := link.ExplainRule(b, grid, nil, nil, "go.errors.2")
+			if !ok || len(e.Rules[0].Bindings) != 2 {
+				t.Fatalf("explained %+v, %v", e, ok)
+			}
+			if got := e.Rules[0].Bindings[0].Proof; got != truth {
+				t.Errorf("held binding: proof %s, want %s", got, truth)
+			}
+			if got := e.Rules[0].Bindings[1].Proof; got != model.TruthReviewed {
+				t.Errorf("binding the grid holds nothing of: proof %s, want reviewed", got)
+			}
+		})
 	}
 }

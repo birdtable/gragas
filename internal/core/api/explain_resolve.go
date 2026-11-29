@@ -25,10 +25,11 @@ func ResolveChain(ctx context.Context, p port.Ports, root model.Root, ask ChainA
 	if err := ctx.Err(); err != nil {
 		return model.ResolveReport{}, err
 	}
-	book, dir, _, _, err := rulebookHere(ctx, p, root)
+	l, err := rulebookHere(ctx, p, root, false, nil)
 	if err != nil {
 		return model.ResolveReport{}, err
 	}
+	book, dir := l.book, l.dir
 	var parents []model.ChainLayer
 	doc, err := parentBundle(p, ask.Contracts, ask.Cache, book)
 	if err != nil {

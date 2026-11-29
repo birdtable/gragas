@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 	"slices"
 	"strings"
 
@@ -27,26 +28,28 @@ const Path = "proof/grid.json"
 // version, and any other refusal, pass through Read unchanged.
 type Decode func(data []byte) (model.ProofGrid, error)
 
-// Read is the cells of the proof grid at Path below root. A file that is not
-// there is the empty grid, not an error: a rulebook that has proved nothing has
-// no grid. A file that is there is decoded, and then held to the invariant of
-// Validate, so a grid with a blank cell is refused whole, never used in part.
-// An error from decode, such as a grid in a newer contract version, is
-// returned wrapped, and errors.As finds it.
-func Read(tree port.Tree, root model.Root, decode Decode) (model.ProofGrid, error) {
-	data, err := tree.Read(root, Path)
+// Read is the proof grid at Path in the rulebook's folder dir, slash-separated
+// and relative to root ("" for a rulebook at the root), read through the Tree
+// port. A file that is not there is the empty grid, not an error: a rulebook
+// that has proved nothing has no grid. A file that is there is decoded, and
+// then held to the invariant of Validate, so a grid with a blank cell is
+// refused whole, never used in part. An error from decode, such as a grid in
+// a newer contract version, is returned wrapped, and errors.As finds it.
+func Read(tree port.Tree, root model.Root, dir string, decode Decode) (model.ProofGrid, error) {
+	file := path.Join(dir, Path)
+	data, err := tree.Read(root, file)
 	if errors.Is(err, fs.ErrNotExist) {
 		return model.ProofGrid{}, nil
 	}
 	if err != nil {
-		return model.ProofGrid{}, fmt.Errorf("read %s: %w", Path, err)
+		return model.ProofGrid{}, fmt.Errorf("read %s: %w", file, err)
 	}
 	grid, err := decode(data)
 	if err != nil {
-		return model.ProofGrid{}, fmt.Errorf("read %s: %w", Path, err)
+		return model.ProofGrid{}, fmt.Errorf("read %s: %w", file, err)
 	}
 	if err := Validate(grid.Cells); err != nil {
-		return model.ProofGrid{}, fmt.Errorf("read %s: %w", Path, err)
+		return model.ProofGrid{}, fmt.Errorf("read %s: %w", file, err)
 	}
 	return grid, nil
 }
@@ -120,12 +123,14 @@ func BindingText(ref model.BindingRef) string {
 //
 // Partial proof is unproven (S32): each version of the binding's tool that
 // the book's tested set names and no cell of the binding has reads as a cell
-// not run, so a pass on one version of two is not run. A binding at rung 6
-// runs no tool, and the tested set asks nothing of it. A tool the tested set
-// does not name, or a book with no tested set, has its versions taken as the
-// cells name them. A binding with neither is not in the grid, and reads as
-// not run. A cell for a binding the book no longer holds matches none, and
-// changes nothing.
+// not run, so a pass on one version of two is not run. A tested set that
+// names no version of the binding's tool reads as one more not run, whatever
+// cells there are: the binding was proven on nothing the rulebook is tested
+// on, and a pass of it is never enforced (fail closed). A binding at rung 6
+// runs no tool, and the tested set asks nothing of it. A book with no tested
+// set has its versions taken as the cells name them. A binding with neither
+// is not in the grid, and reads as not run. A cell for a binding the book no
+// longer holds matches none, and changes nothing.
 func Truths(book model.Book, cells []model.Cell) model.Grid {
 	byText := index(cells)
 	grid := model.Grid{}
@@ -147,6 +152,9 @@ func Truths(book model.Book, cells []model.Cell) model.Grid {
 			for range got.Missing {
 				results = append(results, model.TruthNotRun)
 			}
+			if got.OutsideTested {
+				results = append(results, model.TruthNotRun)
+			}
 			grid[ref] = reduce(results)
 		}
 	}
@@ -157,9 +165,13 @@ func Truths(book model.Book, cells []model.Cell) model.Grid {
 // cells, in the grid's order, and each version of its tool the book's tested
 // set names that no cell of it has, in the tested set's order. Display only:
 // what decides is the truth Truths makes of it.
+//
+// OutsideTested is a book whose tested set names no version of the binding's
+// tool: the binding reads not run, because its tool is not in the tested set.
 type Behind struct {
-	Cells   []model.Cell
-	Missing []string
+	Cells         []model.Cell
+	Missing       []string
+	OutsideTested bool
 }
 
 // Behinds is what the grid holds of each binding of the book that Truths
@@ -192,6 +204,7 @@ func index(cells []model.Cell) map[string][]model.Cell {
 func behind(book model.Book, byText map[string][]model.Cell, r model.Rule, b model.Binding) (Behind, bool) {
 	got := Behind{Cells: byText[BindingText(b.Ref(r.ID))]}
 	if b.Rung < model.MaxRung && book.Identity.Tested != nil {
+		got.OutsideTested = !slices.ContainsFunc(book.Identity.Tested.Tools, func(v model.Version) bool { return v.Name == b.Tool })
 		for _, v := range book.Identity.Tested.Tools {
 			if v.Name != b.Tool || slices.Contains(got.Missing, v.Version) {
 				continue
@@ -201,7 +214,7 @@ func behind(book model.Book, byText map[string][]model.Cell, r model.Rule, b mod
 			}
 		}
 	}
-	return got, len(got.Cells) > 0 || len(got.Missing) > 0
+	return got, len(got.Cells) > 0 || len(got.Missing) > 0 || got.OutsideTested
 }
 
 // reduce is the one truth of the results one binding has under its tool
