@@ -63,8 +63,6 @@ type Operations interface {
 	Plans
 	// Sources are the plans of the sources a rule cites.
 	Sources
-	// Fixes is the menu of corrections over the findings.
-	Fixes
 	// Projects are the operations of check below a pin.
 	Projects
 	// Releases are the operations of fetch.
@@ -202,10 +200,6 @@ type Plans interface {
 	Rebind(ctx context.Context, cmd Cmd, req model.RebindRule) int
 	// Unbind plans the removal of a binding of a rule.
 	Unbind(ctx context.Context, cmd Cmd, req model.UnbindRule) int
-}
-
-// Fixes is the menu of corrections over a rulebook's findings, one operation.
-type Fixes interface {
 	// Fix plans the corrections picked over the rulebook's findings, as one
 	// plan with one history entry for each. picks are the --pick values; with
 	// none, a person at a terminal picks from the menu, and off one the help is
