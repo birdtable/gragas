@@ -118,3 +118,6 @@ func WantGlobal(t *testing.T) string {
 	t.Helper()
 	return wantGlobal(t)
 }
+
+// WantPins is what every run puts after the prefix, as pins_test.go writes it out.
+func WantPins() []string { return wantPins() }

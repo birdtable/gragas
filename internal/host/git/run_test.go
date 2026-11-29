@@ -182,7 +182,7 @@ func TestTheChildsEnvironmentIsBare(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want = append(append(append(want, system...), "GIT_CONFIG_NOSYSTEM=1", "GIT_GRAFT_FILE="+os.DevNull, "GIT_TERMINAL_PROMPT=0", "LC_ALL=C"), home...)
+	want = append(append(append(want, system...), "GIT_CONFIG_NOSYSTEM=1", "GIT_GRAFT_FILE="+os.DevNull, "GIT_TERMINAL_PROMPT=0", "LC_ALL=C"), slices.Concat(wantPinnedEnv(), home)...)
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Errorf("the child's environment differs from the bare one: %s", envDiff(got, want))
