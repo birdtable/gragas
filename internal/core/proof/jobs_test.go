@@ -2,7 +2,6 @@ package proof_test
 
 import (
 	"errors"
-	"math/rand/v2"
 	"reflect"
 	"slices"
 	"testing"
@@ -97,11 +96,11 @@ func TestJobsAreTheSameWhateverOrderTheTreeIsReadIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	for seed := range uint64(64) {
-		r := rand.New(rand.NewPCG(seed, 211))
+		r := &draw{state: seed}
 		rs, ps, ts := slices.Clone(rules), slices.Clone(pairs), slices.Clone(tools)
-		r.Shuffle(len(rs), func(i, j int) { rs[i], rs[j] = rs[j], rs[i] })
-		r.Shuffle(len(ps), func(i, j int) { ps[i], ps[j] = ps[j], ps[i] })
-		r.Shuffle(len(ts), func(i, j int) { ts[i], ts[j] = ts[j], ts[i] })
+		shuffle(r, rs)
+		shuffle(r, ps)
+		shuffle(r, ts)
 		got, err := proof.Jobs(rs, ps, ts)
 		if err != nil {
 			t.Fatal(err)
@@ -116,6 +115,14 @@ func TestJobsAreTheSameWhateverOrderTheTreeIsReadIn(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// shuffle puts xs in an order r draws, by Fisher and Yates.
+func shuffle[T any](r *draw, xs []T) {
+	for i := len(xs) - 1; i > 0; i-- {
+		j := r.IntN(i + 1)
+		xs[i], xs[j] = xs[j], xs[i]
 	}
 }
 
