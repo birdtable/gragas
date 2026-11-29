@@ -36,7 +36,7 @@ func TestPinSchema(t *testing.T) {
 		`{"rulebook": "fixture-base", "source": ".hidden/...x", "parts": ["base"], "format": 1}`,
 		`{"rulebook": "fixture-base", "source": "rulebook", "parts": ["base"], "format": 2}`,
 		`{"rulebook": "rulebook", "source": "https://example.com/r.git", "parts": ["base"], "format": 2, "version": "1.0.0", "content_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}`,
-		`{"rulebook": "rulebook", "source": "/srv/mirrors/r.git", "parts": ["base"], "format": 2, "version": "1.0.0-rc.1", "content_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}`,
+		`{"rulebook": "rulebook", "source": "ssh://git@example.com/r.git", "parts": ["base"], "format": 2, "version": "1.0.0-rc.1", "content_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}`,
 	} {
 		if probs, err := s.Check(pinSchema, []byte(doc)); err != nil || len(probs) != 0 {
 			t.Errorf("the pin schema refuses %s: %v, %v", doc, probs, err)

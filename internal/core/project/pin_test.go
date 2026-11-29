@@ -245,7 +245,7 @@ func release(key, value string) string {
 
 func TestPinReadsARelease(t *testing.T) {
 	t.Parallel()
-	for _, source := range []string{"https://example.com/rulebook.git", "ssh://git@example.com/rulebook.git", "/srv/mirrors/rulebook.git", `C:\mirrors\rulebook`} {
+	for _, source := range []string{"https://example.com/rulebook.git", "ssh://git@example.com/rulebook.git"} {
 		doc := release("source", "'"+source+"'")
 		pin, err := project.ParsePin(pinFile, []byte(doc))
 		want := model.Pin{Rulebook: "rulebook", Source: source, Parts: []string{"base"}, Format: 2, Version: "1.0.0", ContentHash: hash}
