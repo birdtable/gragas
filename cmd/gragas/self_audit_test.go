@@ -19,17 +19,23 @@ import (
 )
 
 // selfRow is one row of the table of docs/self-check.md that lists what gragas check finds in gragas: the
-// rule and the key of the finding, how many there are, and the open issue that closes them.
+// rule and the key of the finding, how many there are, and what retires them, in words.
 type selfRow struct {
 	rule, key string
 	count     int
-	issue     int
+	retired   string
 	exemption string
 }
 
+// inWords is a Retired when cell that says what retires the row: it holds a letter and names no issue as #N,
+// so no tracker number stands in for the words.
+func inWords(cell string) bool {
+	return regexp.MustCompile(`[a-z]`).MatchString(cell) && !regexp.MustCompile(`#[0-9]`).MatchString(cell)
+}
+
 // selfRows reads the rows of the section "What `gragas check` finds in gragas" of the document text, and
-// the problems with them: a row that is not six cells, a count that is not a number above 0, an issue
-// that is not #N, and a rule and key that two rows give.
+// the problems with them: a row that is not six cells, a count that is not a number above 0, a Retired when
+// cell that is not words, and a rule and key that two rows give.
 func selfRows(text string) ([]selfRow, []string) {
 	const head = "## What `gragas check` finds in gragas"
 	_, section, ok := strings.Cut(text, head+"\n")
@@ -52,18 +58,16 @@ func selfRows(text string) ([]selfRow, []string) {
 			continue
 		}
 		count, err := strconv.Atoi(cells[2])
-		m := regexp.MustCompile(`^#([1-9][0-9]*)$`).FindStringSubmatch(cells[3])
 		switch {
 		case err != nil || count < 1:
 			problems = append(problems, "a row's count is not a number above 0: "+line)
-		case m == nil:
-			problems = append(problems, "a row names no open issue as #N: "+line)
+		case !inWords(cells[3]):
+			problems = append(problems, "a row does not say in words what retires it: "+line)
 		case seen[cells[0]+" "+cells[1]]:
 			problems = append(problems, "two rows for "+cells[0]+" "+cells[1])
 		default:
 			seen[cells[0]+" "+cells[1]] = true
-			n, _ := strconv.Atoi(m[1])
-			rows = append(rows, selfRow{rule: cells[0], key: cells[1], count: count, issue: n, exemption: cells[5]})
+			rows = append(rows, selfRow{rule: cells[0], key: cells[1], count: count, retired: cells[3], exemption: cells[5]})
 		}
 	}
 	return rows, problems
@@ -186,13 +190,13 @@ func TestGragasAuditsItself(t *testing.T) {
 		all = append(all, e.ConfigFinding)
 	}
 	for _, f := range all {
-		issue := "no row"
+		row := "no row"
 		for _, r := range rows {
 			if r.rule == f.Rule && r.key == f.Key {
-				issue = fmt.Sprintf("row for #%d", r.issue)
+				row = "a row, retired when " + r.retired
 			}
 		}
-		t.Logf("%s %s: %s (%s)", f.Rule, f.Key, f.Missing, issue)
+		t.Logf("%s %s: %s (%s)", f.Rule, f.Key, f.Missing, row)
 	}
 	for _, p := range problems {
 		t.Error(p)
@@ -218,24 +222,26 @@ func TestGragasAuditsItself(t *testing.T) {
 }
 
 // TestTheRowsOfTheSelfCheckAreReadStrictly: a row with the wrong number of cells, a count that is not a
-// number, an issue that is not #N and a key given twice are each a problem, so a row cannot excuse by being
+// number, a Retired when cell that is not words and a key given twice are each a problem, so a row cannot excuse by being
 // misread.
 func TestTheRowsOfTheSelfCheckAreReadStrictly(t *testing.T) {
 	t.Parallel()
 	doc := func(rows ...string) string {
-		return "## What `gragas check` finds in gragas\n\n| Rule | Key | Count | Issue | What is unmet | Exemption |\n|---|---|---|---|---|---|\n" + strings.Join(rows, "\n") + "\n\n## Releases\n"
+		return "## What `gragas check` finds in gragas\n\n| Rule | Key | Count | Retired when | What is unmet | Exemption |\n|---|---|---|---|---|---|\n" + strings.Join(rows, "\n") + "\n\n## Releases\n"
 	}
-	good := "| gates.command.1 | pre-push empty | 1 | #1378 | x | e |"
-	if rows, problems := selfRows(doc(good)); len(problems) != 0 || len(rows) != 1 || rows[0].issue != 1378 || rows[0].count != 1 {
+	const words = "the push tier has its first member"
+	good := "| gates.command.1 | pre-push empty | 1 | " + words + " | x | e |"
+	if rows, problems := selfRows(doc(good)); len(problems) != 0 || len(rows) != 1 || rows[0].retired != words || rows[0].count != 1 {
 		t.Errorf("a good row = %+v, %v", rows, problems)
 	}
 	for name, bad := range map[string]string{
-		"five cells":     "| gates.command.1 | pre-push empty | #1378 | x | e |",
-		"count zero":     "| gates.command.1 | pre-push empty | 0 | #1378 | x | e |",
-		"count text":     "| gates.command.1 | pre-push empty | one | #1378 | x | e |",
-		"issue no hash":  "| gates.command.1 | pre-push empty | 1 | 1378 | x | e |",
-		"issue unnamed":  "| gates.command.1 | pre-push empty | 1 | later | x | e |",
-		"issue gragas#N": "| gates.command.1 | pre-push empty | 1 | gragas#1378 | x | e |",
+		"five cells":          "| gates.command.1 | pre-push empty | " + words + " | x | e |",
+		"count zero":          "| gates.command.1 | pre-push empty | 0 | " + words + " | x | e |",
+		"count text":          "| gates.command.1 | pre-push empty | one | " + words + " | x | e |",
+		"retired as #N":       "| gates.command.1 | pre-push empty | 1 | #1378 | x | e |",
+		"retired as a number": "| gates.command.1 | pre-push empty | 1 | 1378 | x | e |",
+		"retired as repo#N":   "| gates.command.1 | pre-push empty | 1 | gragas#1378 | x | e |",
+		"words with a #N":     "| gates.command.1 | pre-push empty | 1 | " + words + " (#1378) | x | e |",
 	} {
 		if _, problems := selfRows(doc(bad)); len(problems) != 1 {
 			t.Errorf("%s: problems %v, want one", name, problems)
