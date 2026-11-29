@@ -1,7 +1,6 @@
 package tool_test
 
 import (
-	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -151,20 +150,22 @@ func TestAStepsRunInAScratchFolderWithNoMemoryLimitRunsOnEveryHost(t *testing.T)
 // ends is ended by the deadline, a real process killed, as the host's wait ends
 // it (Bound) or as the scratch folder's, lower than the host's, does; the end is
 // an *Ended at the deadline with no output taken as a result, the cell names the
-// deadline "not run: the deadline of 1s was hit", the record says so, and the
-// run does not go on to this test's own deadline. The output cap's half is
+// deadline "not run: the deadline of 1s was hit", and the record says so. The
+// test gives its runs no deadline of its own, so the verdict never rests on a
+// race between its clock and the step's. The output cap's half is
 // TestAStreamIsCutAtItsCap's, which holds a step.
 // Planted: bound.run starting the step with a deadline of an hour (the first
-// half red), and the scratch folder's seconds never lowering it (the second
-// half red).
+// half red, at the package's timeout), and the scratch folder's seconds never
+// lowering it (the second half red after the host's minute, the cell naming
+// it).
 func TestAStepPastItsDeadlineIsEndedAndTheRunSaysSo(t *testing.T) {
 	t.Parallel()
 	tl, root := stepFound(t, answering(configtest.Spin()))
 	tl.Bound(300*time.Millisecond, 1024)
-	// The step's own deadline ends it, long before this test's.
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
-	_, err := stepBoundTo(t, tl, root, 60, 0).Run(ctx, 1, 1, runOf())
+	// The test's own ctx has no deadline, so only the host's or the scratch
+	// folder's can end the step, however long a loaded machine takes to
+	// start it.
+	_, err := stepBoundTo(t, tl, root, 60, 0).Run(t.Context(), 1, 1, runOf())
 	var e *tool.Ended
 	if !errors.As(err, &e) || e.Why != tool.EndedDeadline {
 		t.Fatalf("past the host's deadline: %v, want ended at the deadline", err)
@@ -174,16 +175,13 @@ func TestAStepPastItsDeadlineIsEndedAndTheRunSaysSo(t *testing.T) {
 	}
 	tl, root = stepFound(t, answering(configtest.Spin()))
 	tl.Bound(time.Minute, 1024)
-	ctx, cancel = context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
-	_, err = stepBoundTo(t, tl, root, 1, 0).Run(ctx, 1, 1, runOf())
+	_, err = stepBoundTo(t, tl, root, 1, 0).Run(t.Context(), 1, 1, runOf())
 	if !errors.As(err, &e) || e.Why != tool.EndedDeadline {
 		t.Fatalf("past the scratch deadline: %v, want ended at the deadline", err)
 	}
+	// The host's minute would name a minute: the second the cell names is
+	// the scratch folder's.
 	if cell, ok := e.NotRun(); !ok || cell != "not run: the deadline of 1s was hit" {
-		t.Errorf("the cell is %q, %v", cell, ok)
-	}
-	if ctx.Err() != nil {
-		t.Error("the step went on to this test's deadline: the scratch folder's was not applied")
+		t.Errorf("the cell is %q, %v; want the scratch folder's second, not the host's minute", cell, ok)
 	}
 }
