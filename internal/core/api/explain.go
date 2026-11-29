@@ -2,11 +2,14 @@ package coreapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -22,70 +25,148 @@ type UnknownRule struct{ Asked string }
 
 func (e *UnknownRule) Error() string { return fmt.Sprintf("no rule has the id or alias %s", e.Asked) }
 
-// rulebookHere reads the rulebook at root for a read-only listing: the book,
-// its folder, and the generated presets' shipped bindings.
-func rulebookHere(ctx context.Context, p port.Ports, root model.Root) (model.Book, string, []link.Shipped, []model.Held, error) {
+// listing is what a read-only listing reads of the rulebook at root: the
+// book, its folder, the generated presets' shipped bindings, the standing,
+// and, for a listing that reads the proof grid, the truth of each binding and
+// the cells behind it.
+type listing struct {
+	book    model.Book
+	dir     string
+	shipped []link.Shipped
+	held    []model.Held
+	grid    model.Grid
+	behind  map[model.BindingRef]proof.Behind
+}
+
+// rulebookHere reads the rulebook at root for a read-only listing. With
+// readGrid it reads the rulebook's proof grid (proof.Path) through the Tree
+// port, decoded by contracts, and derives the standing from it; without, the
+// standing is derived from the empty grid, as for a rulebook that has proved
+// nothing. The grid is read only once the folder holds a rulebook with no
+// findings, so a folder with none is refused as before.
+func rulebookHere(ctx context.Context, p port.Ports, root model.Root, readGrid bool, contracts port.Schema) (listing, error) {
 	in, err := readBook(ctx, p, root)
 	if err != nil {
-		return model.Book{}, "", nil, nil, err
+		return listing{}, err
 	}
 	if !in.hasBook {
-		return model.Book{}, "", nil, nil, ErrNoBook
+		return listing{}, ErrNoBook
 	}
 	if n := len(in.rep.Findings); n > 0 {
-		return model.Book{}, "", nil, nil, &FindingsError{Count: n}
+		return listing{}, &FindingsError{Count: n}
 	}
-	held, err := link.Derive(in.rep.Book, model.Grid{}, model.Chain{})
-	if err != nil {
-		return model.Book{}, "", nil, nil, err
+	l := listing{book: in.rep.Book, dir: in.rep.Dir, grid: model.Grid{}}
+	if readGrid {
+		g, err := proof.Read(p.Tree, root, l.dir, gridDecoder(p, contracts))
+		if err != nil {
+			return listing{}, err
+		}
+		l.grid, l.behind = proof.Truths(l.book, g.Cells), proof.Behinds(l.book, g.Cells)
+	}
+	if l.held, err = link.Derive(l.book, l.grid, model.Chain{}); err != nil {
+		return listing{}, err
 	}
 	// What ships is what the installed plugins' presets would write: the
 	// bindings link.Shippable gives, at the file each manifest names. A tool
 	// no plugin serves ships nothing.
-	served, err := presetPlugins(ctx, p, root, in.rep.Book.Identity.Tested)
+	served, err := presetPlugins(ctx, p, root, l.book.Identity.Tested)
 	if err != nil {
-		return model.Book{}, "", nil, nil, err
+		return listing{}, err
 	}
-	shipped := shippedBy(in.rep.Book, served)
+	l.shipped = shippedBy(l.book, served)
 	if err := closePresetPlugins(served); err != nil {
-		return model.Book{}, "", nil, nil, err
+		return listing{}, err
 	}
-	return in.rep.Book, in.rep.Dir, shipped, held, nil
+	return l, nil
+}
+
+// gridDecoder is the contract's reader of a proof grid document, by the
+// contract's schemas. A nil contracts reads none: a grid that is there is
+// refused, never taken as empty.
+func gridDecoder(p port.Ports, contracts port.Schema) proof.Decode {
+	return func(data []byte) (model.ProofGrid, error) {
+		if contracts == nil {
+			return model.ProofGrid{}, errors.New("this build reads no contract document, so the proof grid cannot be read")
+		}
+		return contract.ReadGrid(data, contract.Schemas{Check: contracts, Files: p.Assets})
+	}
 }
 
 // Words splits the command a history line records back into its words, as
 // the line was quoted; the CLI gives its own splitter.
 type Words func(line string) ([]string, error)
 
-// ExplainRule is what the rulebook at root says of the rule asked for, by id or
-// alias, with words splitting the history's commands for a demote's reason. It
-// reads and writes nothing else.
-func ExplainRule(ctx context.Context, p port.Ports, root model.Root, asked string, words Words) (model.Explained, error) {
+// ExplainAsk is what an explanation reads beyond the rulebook.
+type ExplainAsk struct {
+	// Words splits the history's commands for a demote's reason; nil gives
+	// no reason.
+	Words Words
+	// Contracts is the Schema port over the contract's schemas, which the
+	// proof grid is read by. A nil Contracts refuses a rulebook that holds a
+	// grid, and reads one that holds none as the empty grid.
+	Contracts port.Schema
+}
+
+// ExplainRule is what the rulebook at root says of the rule asked for, by id
+// or alias: its standing as the rulebook's proof grid makes it, and the cells
+// behind each binding's proof. A grid that cannot be read is refused with the
+// contract's error, which errors.As finds. It writes nothing.
+func ExplainRule(ctx context.Context, p port.Ports, root model.Root, asked string, ask ExplainAsk) (model.Explained, error) {
 	if err := ctx.Err(); err != nil {
 		return model.Explained{}, err
 	}
-	book, _, shipped, held, err := rulebookHere(ctx, p, root)
+	l, err := rulebookHere(ctx, p, root, true, ask.Contracts)
 	if err != nil {
 		return model.Explained{}, err
 	}
-	out, ok := link.ExplainRule(book, held, shipped, asked)
+	out, ok := link.ExplainRule(l.book, l.grid, l.held, l.shipped, asked)
 	if !ok {
 		return model.Explained{}, &UnknownRule{Asked: asked}
 	}
-	return withDemotions(book, out, words), nil
+	return withDemotions(l.book, withCells(l, out), ask.Words), nil
 }
 
 // ExplainEntry is the rules of the rulebook at root that hold the entry key of
-// tool; none is the unmapped answer, not an error. words is as ExplainRule's.
-func ExplainEntry(ctx context.Context, p port.Ports, root model.Root, tool, key string, words Words) (model.Explained, error) {
+// tool; none is the unmapped answer, not an error. ask is as ExplainRule's.
+func ExplainEntry(ctx context.Context, p port.Ports, root model.Root, tool, key string, ask ExplainAsk) (model.Explained, error) {
 	if err := ctx.Err(); err != nil {
 		return model.Explained{}, err
 	}
-	book, _, shipped, held, err := rulebookHere(ctx, p, root)
+	l, err := rulebookHere(ctx, p, root, true, ask.Contracts)
 	if err != nil {
 		return model.Explained{}, err
 	}
-	return withDemotions(book, link.ExplainEntry(book, held, shipped, tool, key), words), nil
+	return withDemotions(l.book, withCells(l, link.ExplainEntry(l.book, l.grid, l.held, l.shipped, tool, key)), ask.Words), nil
+}
+
+// withCells gives each binding of e the grid's cells of it and the tested
+// versions it has no cell for, as l read them. The bindings of an explained
+// rule are the rule's, in its order. Display only: the proof they made is
+// the one link already told.
+func withCells(l listing, e model.Explained) model.Explained {
+	for i, er := range e.Rules {
+		j := slices.IndexFunc(l.book.Rules, func(r model.Rule) bool { return r.ID == er.Rule })
+		if j < 0 {
+			continue
+		}
+		r := l.book.Rules[j]
+		for k, b := range r.Bindings {
+			if k >= len(er.Bindings) {
+				break
+			}
+			got, ok := l.behind[b.Ref(r.ID)]
+			if !ok {
+				continue
+			}
+			for _, c := range got.Cells {
+				e.Rules[i].Bindings[k].Cells = append(e.Rules[i].Bindings[k].Cells,
+					model.ExplainedCell{ToolVersion: c.ToolVersion, Result: c.Result, Rung: c.Rung, Level: c.Level, Reason: c.Reason})
+			}
+			e.Rules[i].Bindings[k].Untested = slices.Clone(got.Missing)
+			e.Rules[i].Bindings[k].OutsideTested = got.OutsideTested
+		}
+	}
+	return e
 }
 
 // withDemotions gives each proposed rule of e the reason of its last demote. A
