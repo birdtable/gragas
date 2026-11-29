@@ -102,8 +102,63 @@ func TestMigratingAV2RulebookCountsWhatItCarriesAndWhatItLeaves(t *testing.T) {
 	for _, tg := range m.Targets {
 		paths = append(paths, tg.Path)
 	}
-	if got := strings.Join(paths, ","); got != "base/arch/rules/layers.yaml,sources.yaml,"+IdentityFile+","+StructureFile+","+ParkedFile {
-		t.Errorf("targets = %q", got)
+	if got := strings.Join(paths, ","); got != "base/arch/rules/layers.yaml,base/arch/rules/gone.yaml,sources.yaml,"+IdentityFile+","+StructureFile+","+ParkedFile {
+		t.Errorf("targets = %q: the lock is never written, as it keeps every id", got)
+	}
+	if m.Carried.Retired != 1 {
+		t.Errorf("Carried.Retired = %d, want the one id no rule holds", m.Carried.Retired)
+	}
+	for _, tg := range m.Targets {
+		switch tg.Path {
+		case "base/arch/rules/gone.yaml":
+			want := "format: 3\npart: arch\nconcern: gone\nrules:\n  - id: arch.gone.1\n    statement: \"" + issuedNotCarried + "\"\n    strength: may\n    status: retired\n    origin: migrated\n"
+			if string(tg.Data) != want {
+				t.Errorf("gone.yaml = %q, want the id as a retired rule, issued and not carried: %q", tg.Data, want)
+			}
+		case StructureFile:
+			if !strings.Contains(string(tg.Data), "- slug: gone\n") {
+				t.Errorf("the structure names no concern gone, the new file's:\n%s", tg.Data)
+			}
+		}
+	}
+}
+
+// TestMigratingRetiresAGoneIDInTheFileOfItsConcern: an id the lock holds and
+// no rule does goes, as a retired rule, after the rules of the file of its
+// part and concern when there is one. Risk: a second file for one concern.
+func TestMigratingRetiresAGoneIDInTheFileOfItsConcern(t *testing.T) {
+	t.Parallel()
+	v2 := v2Fixture()
+	v2["ids.lock"] = []byte("arch.layers.1\narch.layers.2\narch.layers.7\n")
+	m, err := MigrateV2(v2, migrateForm())
+	if err != nil {
+		t.Fatalf("MigrateV2: %v", err)
+	}
+	var paths []string
+	for _, tg := range m.Targets {
+		paths = append(paths, tg.Path)
+		if tg.Path == "base/arch/rules/layers.yaml" && !strings.HasSuffix(string(tg.Data), "  - id: arch.layers.7\n    statement: \""+issuedNotCarried+"\"\n    strength: may\n    status: retired\n    origin: migrated\n") {
+			t.Errorf("layers.yaml does not end in arch.layers.7 retired:\n%s", tg.Data)
+		}
+	}
+	if got := strings.Join(paths, ","); strings.Contains(got, "gone.yaml") || strings.Contains(got, "ids.lock") {
+		t.Errorf("targets = %q, want the one layers file and no lock", got)
+	}
+}
+
+// TestMigratingRefusesAGoneIDNoFileCanHold: an id whose part is in no layer,
+// or that is no part.concern.number, has no rules file to be retired in: the
+// migration is refused, naming it. Risk: a lock the read-back refuses later
+// with less to go on.
+func TestMigratingRefusesAGoneIDNoFileCanHold(t *testing.T) {
+	t.Parallel()
+	for _, id := range []string{"web.gone.1", "arch.gone", "arch.gone.0", "arch.x.gone.1"} {
+		v2 := v2Fixture()
+		v2["ids.lock"] = []byte("arch.layers.1\n" + id + "\n")
+		_, err := MigrateV2(v2, migrateForm())
+		if err == nil || !strings.Contains(err.Error(), "id "+id+": the lock holds it and no rule does") {
+			t.Errorf("MigrateV2 with %s locked = %v, want it refused by name", id, err)
+		}
 	}
 }
 

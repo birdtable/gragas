@@ -12,8 +12,8 @@ what is carried over
   parked: 8 lines in parked.yaml, each value with no field in the format, by
   rule id, then field; no program reads it
   not carried: source a-poster: the kind poster has no kind at format 3
-  not carried: id arch.gone.1: the lock holds it and no rule does, so no rule
-  can keep it as an alias
+  not carried: id arch.gone.1: the lock holds it and no rule does: it is written
+  as a retired rule, issued and not carried, so no new rule takes it
   the history records 2 statement digests: the prose lint holds each migrated
   rule until its statement changes
   0 prose findings for validate to list on the result, to reword by hand
@@ -25,6 +25,7 @@ checked before any write
 
 what is written where
   replace base/arch/rules/layers.yaml
+  make base/arch/rules/gone.yaml
   replace sources.yaml
   make rulebook.yaml
   make structure.yaml

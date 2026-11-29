@@ -20,6 +20,9 @@ type V2 map[string][]byte
 // Carried is how many of each kind of thing the migration carries over.
 type Carried struct {
 	Rules, Bindings, Sources, Guides, Kinds int
+	// Retired is the ids the lock held and no rule did, each written as a
+	// retired rule (see retire): rules of the book, never counted as carried.
+	Retired int
 }
 
 // NotCarried is one thing of the old layout with no home in the new one nor
@@ -167,22 +170,27 @@ func MigrateV2(v2 V2, id model.InitForm) (Migration, error) {
 		}
 	}
 	slices.Sort(ruleFiles)
-	have := map[string]bool{}
+	docs := map[string]*ordered.Map{}
 	for _, f := range ruleFiles {
 		doc, err := g.doc(f)
 		if err != nil {
 			return Migration{}, err
 		}
-		g.unread(f, nil, doc, "part", "concern", "order", "title", "rules")
-		part, concern := doc.Str("part"), strings.TrimSuffix(path.Base(f), ".yaml")
-		concerns[part] = append(concerns[part], concernRef{slug: concern, name: doc.Str("title"), order: intOf(doc.Val("order"))})
-		out, ids, err := g.rules(doc, part, concern, f, kinds)
-		if err != nil {
-			return Migration{}, err
+		docs[f] = doc
+	}
+	retire, added, gone := g.retiring(parts, docs)
+	for _, f := range append(ruleFiles, added...) {
+		doc := docs[f]
+		part, concern := folderPart(f), strings.TrimSuffix(path.Base(f), ".yaml")
+		if doc != nil {
+			g.unread(f, nil, doc, "part", "concern", "order", "title", "rules")
+			part = doc.Str("part")
+			concerns[part] = append(concerns[part], concernRef{slug: concern, name: doc.Str("title"), order: intOf(doc.Val("order"))})
+		} else {
+			// A concern only a retired id names comes after the part's own.
+			concerns[part] = append(concerns[part], concernRef{slug: concern, name: concern, order: int(^uint(0) >> 1)})
 		}
-		for _, i := range ids {
-			have[i] = true
-		}
+		out := g.rules(doc, part, concern, retire[f])
 		g.m.Targets = append(g.m.Targets, model.Target{Path: f, Data: []byte(out)})
 	}
 	g.unparked("parts.yaml", parts, "layers", "parts")
@@ -190,7 +198,9 @@ func MigrateV2(v2 V2, id model.InitForm) (Migration, error) {
 	if err := g.sources(); err != nil {
 		return Migration{}, err
 	}
-	g.ids(have)
+	for _, id := range gone {
+		g.skip("id "+id, "the lock holds it and no rule does: it is written as a retired rule, issued and not carried, so no new rule takes it")
+	}
 	for _, p := range sortedKeys(v2) {
 		if strings.HasSuffix(p, "/guide.md") {
 			g.m.Carried.Guides++
@@ -354,37 +364,97 @@ func (g *migrator) sources() error {
 	return nil
 }
 
-// ids checks the ids the lock holds against the rules: an id that is a rule
-// stays that rule's id, one that is not has no rule to keep it as an alias of.
-func (g *migrator) ids(have map[string]bool) {
-	for line := range strings.SplitSeq(string(g.v2["ids.lock"]), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") || have[line] {
-			continue
-		}
-		g.skip("id "+line, "the lock holds it and no rule does, so no rule can keep it as an alias")
-	}
-}
-
 // rules writes one concern file at format 3.
-func (g *migrator) rules(doc *ordered.Map, part, concern, file string, kinds []kind) (string, []string, error) {
+func (g *migrator) rules(doc *ordered.Map, part, concern string, retire []string) string {
 	out := newDoc()
 	put(out, "format", model.FormatVersion)
 	put(out, "part", part)
 	put(out, "concern", concern)
 	var list []any
-	var ids []string
-	for _, r := range ordered.Maps(doc.List("rules")) {
-		id := r.Str("id")
-		ids = append(ids, id)
-		list = append(list, g.rule(r, id))
-		g.m.Carried.Rules++
+	if doc != nil {
+		for _, r := range ordered.Maps(doc.List("rules")) {
+			list = append(list, g.rule(r, r.Str("id")))
+			g.m.Carried.Rules++
+		}
+	}
+	for _, id := range retire {
+		list = append(list, g.retired(id))
 	}
 	put(out, "rules", orEmpty(list))
 	var b strings.Builder
 	emitYAML(&b, out, 0)
-	_ = file
-	return b.String(), ids, nil
+	return b.String()
+}
+
+// issuedNotCarried is the statement of the retired rule an id the lock held
+// and no rule did becomes.
+const issuedNotCarried = "Never issue this id again: issued, not carried, as the lock held it and no rule did."
+
+// retiring reads the lock against the rules of docs, each rules file by its
+// path. An id it holds and no rule does is issued and gone: format.Load
+// refuses a locked id no rule holds, and the lock keeps every id, so each
+// such id becomes a retired rule, and no rule new takes it again (nextNumber
+// counts a retired rule's id). It is the rules file of its part and concern
+// that takes it, by file in retire, and where the part has no file of that
+// concern, a new one, in added, beside the part's other concerns. An id whose
+// part is no part of parts.yaml, or that is no part.concern.number, has no
+// file to go to and is refused by name.
+func (g *migrator) retiring(parts *ordered.Map, docs map[string]*ordered.Map) (retire map[string][]string, added, gone []string) {
+	have := map[string]bool{}
+	file := map[[2]string]string{}
+	for f, doc := range docs {
+		for _, r := range ordered.Maps(doc.List("rules")) {
+			have[r.Str("id")] = true
+		}
+		file[[2]string{doc.Str("part"), strings.TrimSuffix(path.Base(f), ".yaml")}] = f
+	}
+	layer := map[string]string{}
+	for _, p := range ordered.Maps(parts.List("parts")) {
+		layer[p.Str("short")] = p.Str("layer")
+	}
+	retire = map[string][]string{}
+	for line := range strings.SplitSeq(string(g.v2["ids.lock"]), "\n") {
+		id := strings.TrimSpace(line)
+		if id == "" || strings.HasPrefix(id, "#") || have[id] {
+			continue
+		}
+		have[id] = true
+		bits := strings.Split(id, ".")
+		if n, err := strconv.Atoi(bits[len(bits)-1]); len(bits) != 3 || err != nil || n < 1 || layer[bits[0]] == "" {
+			g.bad = append(g.bad, fmt.Sprintf("id %s: the lock holds it and no rule does, and it is no part.concern.number of a part in parts.yaml, so no rules file can keep it as a retired rule", id))
+			continue
+		}
+		key := [2]string{bits[0], bits[1]}
+		f, ok := file[key]
+		if !ok {
+			f = layer[bits[0]] + "/" + bits[0] + "/rules/" + bits[1] + ".yaml"
+			file[key] = f
+			added = append(added, f)
+		}
+		retire[f] = append(retire[f], id)
+		gone = append(gone, id)
+	}
+	return retire, added, gone
+}
+
+// retired is the rule an id issued and gone becomes: retired, with no
+// replacement, its statement the note that it was issued and not carried.
+// That statement is migrate's, not one the conversion carried, so it is no
+// digest of Statements.
+func (g *migrator) retired(id string) *ordered.Map {
+	nr := newDoc()
+	put(nr, "id", id)
+	put(nr, "statement", issuedNotCarried)
+	put(nr, "strength", "may")
+	put(nr, "status", "retired")
+	put(nr, "origin", "migrated")
+	g.m.Carried.Retired++
+	return nr
+}
+
+// folderPart is the part folder of a rules file, <layer>/<part>/rules/<c>.yaml.
+func folderPart(f string) string {
+	return path.Base(path.Dir(path.Dir(f)))
 }
 
 // rule is one old rule as a rule of the format: the parts that map one to one
