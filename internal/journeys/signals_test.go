@@ -55,7 +55,8 @@ const signalWait = 30 * time.Second
 
 // TestAnInterruptStopsTheRunCleanly: the system's interrupt (go-proc's
 // Running.Interrupt: SIGINT on Unix, a break on Windows), sent once the run
-// holds the lock, stops it through its context: it ends on failed, says it
+// says it waits on another approver's lock, stops it through its context in
+// that wait: it ends on failed, says it
 // heard the signal, exits 1, and leaves the lock free and the approvals record
 // as it was (go.concurrency.4). Risk: a run that dies on the signal with a
 // torn record or a held lock, which no in-process test can send.
@@ -65,7 +66,7 @@ func TestAnInterruptStopsTheRunCleanly(t *testing.T) {
 }
 
 // TestATerminateStopsTheRunCleanly: SIGTERM (go-proc's Running.Terminate),
-// sent once the run holds the lock, stops it as the interrupt does: the kit
+// sent once the run says it waits, stops it as the interrupt does: the kit
 // cancels the run's context on either. A system with no SIGTERM,
 // Windows, answers Terminate with errors.ErrUnsupported and the test sends the
 // interrupt instead, on that answer and not on the system's name: a skip is
@@ -77,13 +78,19 @@ func TestATerminateStopsTheRunCleanly(t *testing.T) {
 	stoppedBy(t, (*testenv.Running).Terminate)
 }
 
+// waitingSaid is what an approve says on standard error once it finds the
+// state folder's lock held by another run, before it waits for it.
+const waitingSaid = "waiting: another gragas run holds the lock on the state folder"
+
 // stoppedBy starts an approve that waits on another approver (approverWaits),
-// waits until the run holds gragas.lock, ends it with send, and holds the run
-// to the stop the journeys above describe. The run holds gragas.lock only
-// once it listens for the signal, and ends only through its context while the
-// other approver holds on, so the signal lands in the wait on every run,
-// however loaded the host. A send that is errors.ErrUnsupported is made with
-// the interrupt.
+// reads its standard error until it says it waits (waitingSaid), ends it with
+// send, and holds the run to the stop the journeys above describe. The run
+// says it waits only after it holds gragas.lock and listens for the signal,
+// and the other approver holds on until the test ends, so the signal is
+// sent after the last step before the wait, on every run however loaded the
+// host; the trust: wrap of the failure shows the stop came from that wait. A
+// wait deaf to the context is killed at signalWait and fails the test. A send
+// that is errors.ErrUnsupported is made with the interrupt.
 func stoppedBy(t *testing.T, send func(*testenv.Running) error) {
 	t.Helper()
 	dir, env, state, args, record := approverWaits(t)
@@ -110,19 +117,16 @@ func stoppedBy(t *testing.T, send func(*testenv.Running) error) {
 	stuck := time.AfterFunc(signalWait, func() { _ = run.Kill() })
 	defer stuck.Stop()
 	held := filepath.Join(state, "gragas.lock")
-	for {
-		// The run writes its note beside the lock only once it holds the lock
-		// (host/fs's Lock.Take), so the note's presence is the hold. A Take of
-		// this test's own could land between the run's create and its flock and
-		// make the run exit busy, so none is made before the signal.
-		if _, err := os.Stat(held + ".holder"); err == nil {
-			break
+	// The run says it waits only once it has found the state folder's lock
+	// held by the other approver, the last step before the wait itself, so
+	// the signal is sent into the wait and nowhere before it.
+	sc := bufio.NewScanner(run.Stderr())
+	var before []string
+	for !slices.ContainsFunc(before, func(l string) bool { return strings.Contains(l, waitingSaid) }) {
+		if !sc.Scan() {
+			t.Fatalf("the run ended, or was killed at %s, before it said it waits on the other approver:\n%s", signalWait, strings.Join(before, "\n"))
 		}
-		select {
-		case <-ctx.Done():
-			t.Fatalf("the run never held the lock within %s", signalWait)
-		case <-time.After(2 * time.Millisecond):
-		}
+		before = append(before, sc.Text())
 	}
 	err = send(run)
 	if errors.Is(err, errors.ErrUnsupported) {
@@ -134,7 +138,7 @@ func stoppedBy(t *testing.T, send func(*testenv.Running) error) {
 		t.Fatal(err)
 	}
 	heard := false
-	for sc := bufio.NewScanner(run.Stderr()); sc.Scan(); {
+	for sc.Scan() {
 		if strings.Contains(sc.Text(), "stopping on a signal") {
 			heard = true
 			break
@@ -148,8 +152,10 @@ func stoppedBy(t *testing.T, send func(*testenv.Running) error) {
 	if res.Code != 1 {
 		t.Fatalf("ended %d, want exit 1 (killed at %s: a code of -1)\n%s", res.Code, signalWait, all)
 	}
-	if !strings.Contains(all, "failed     the plugin could not be approved") {
-		t.Errorf("the run did not end on failed, saying the approval was not made:\n%s", all)
+	// The trust: wrap is the wait's own (host/fs's Approvals.change): a stop
+	// from any read of the context before it carries none.
+	if !strings.Contains(all, "failed     the plugin could not be approved: trust: ") {
+		t.Errorf("the run did not end on failed in the wait for the other approver's lock:\n%s", all)
 	}
 	l, err := lock.Take(held, held+".holder")
 	if err != nil {

@@ -56,7 +56,15 @@ type Approvals struct {
 	// noClone is set by NewApprovalsOfNoClone alone: there is no clone to
 	// hold the state folder against.
 	noClone bool
+	// waiting is told, once a change finds the state folder's lock held by
+	// another run, before it waits for that run to put it back (OnWaiting).
+	waiting func()
 }
+
+// OnWaiting sets what a change calls once when another run holds the state
+// folder's lock, before it waits for it: the run says it waits, as an apply
+// does for a project's lock. A nil f says nothing.
+func (a *Approvals) OnWaiting(f func()) { a.waiting = f }
 
 // NewApprovals is the Trust of the record in dir, the state folder, written
 // through w, its time from clock, the folders above it judged with mounts.
@@ -307,8 +315,10 @@ func (a *Approvals) make(apart []string) error {
 // under it, and replaces it whole with what edit makes of it, unless edit
 // says nothing changed. The lock is a Lock of its own over the state folder,
 // which this call alone holds, so no lock of a project is held while it
-// waits. The state folder is made, or taken, held apart from the roots where
-// answered (make).
+// waits. It is taken first; only when another run holds it is waiting told,
+// and then the change waits until that run puts it back or ctx ends. The
+// state folder is made, or taken, held apart from the roots where answered
+// (make).
 func (a *Approvals) change(ctx context.Context, apart []string, edit func([]approval) ([]approval, bool)) (err error) {
 	if err := a.make(apart); err != nil {
 		return err
@@ -318,7 +328,13 @@ func (a *Approvals) change(ctx context.Context, apart []string, edit func([]appr
 		return fmt.Errorf("trust: the state folder could not be opened: %w", err)
 	}
 	l := &Lock{Dir: a.dir, Mounts: a.mounts, Clock: a.clock}
-	h, err := l.Wait(ctx, state, model.RootLock)
+	h, err := l.Take(ctx, state, model.RootLock)
+	if errors.Is(err, port.ErrHeld) {
+		if a.waiting != nil {
+			a.waiting()
+		}
+		h, err = l.Wait(ctx, state, model.RootLock)
+	}
 	if err != nil {
 		return fmt.Errorf("trust: %w", err)
 	}
