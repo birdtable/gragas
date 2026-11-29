@@ -187,10 +187,10 @@ func TestARefusalEndsOnItsWordWithItsLine(t *testing.T) {
 func TestAPluginNotApprovedHereEndsNotReadyOnItsApproval(t *testing.T) {
 	t.Parallel()
 	s := newInBook()
-	s.err = &coreapi.UnapprovedPlugin{Ref: model.PluginRef{Name: "ast-grep", Version: "1.1.1"}, Err: fmt.Errorf("the plugin is not approved: sha256:95c1")}
+	s.err = &coreapi.UnapprovedPlugin{Ref: model.PluginRef{Name: "demo-plugin", Version: "1.1.1"}, Err: fmt.Errorf("the plugin is not approved: sha256:95c1")}
 	runCheck(t, s)
-	if e := *s.ended; e.Word != model.NotReady || !strings.Contains(e.What, "ast-grep 1.1.1") || e.Next != "gragas plugin approve ast-grep@1.1.1" {
-		t.Errorf("ended %+v; want not ready on gragas plugin approve ast-grep@1.1.1", e)
+	if e := *s.ended; e.Word != model.NotReady || !strings.Contains(e.What, "demo-plugin 1.1.1") || e.Next != "gragas plugin approve demo-plugin@1.1.1" {
+		t.Errorf("ended %+v; want not ready on gragas plugin approve demo-plugin@1.1.1", e)
 	}
 }
 
