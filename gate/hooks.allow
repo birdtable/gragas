@@ -1,0 +1,8 @@
+# The files hooks/ may hold, each by its path under hooks/ and its sha256 in the prefixed form of internal/digest.
+# task hooks points core.hooksPath at hooks/, so a worktree add, a merge or a rebase at a pull request's sha runs
+# that pull request's own hooks. TestHooksHoldToTheAllowlist, which the push
+# member gate-lists runs, is red on a file of hooks/ this list lacks, a line whose file is gone and a file whose
+# bytes are not its line's, naming each. A change to hooks/ needs the gate lead's ruling (CONTRIBUTING.md), and
+# this list changes in the same pull request: write the digest the failing test names.
+pre-commit sha256:09385adc5d3b6368fed6a7825c589cb09b6b7ad0c283c177fd63c05d91818ddc
+pre-push sha256:61653a2b8235ec965295b9875710a27007c00fd7e217881cc00d2a0a8344787a
