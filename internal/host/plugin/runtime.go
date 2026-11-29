@@ -17,7 +17,10 @@ import (
 // The limits of one call. They are gragas's, and nothing a plugin sends moves them. The request's
 // 32 MiB is the codec's, which refuses a request over it before a call starts.
 const (
-	// TimeLimit is how long one call may run.
+	// TimeLimit is how long one call may run, from the start of its
+	// instance to the end of its run, measured by the wall clock; the
+	// module's compile at Open is outside it. It is the product's, and main
+	// sets no other: Config.TimeLimit sets one only for a test.
 	TimeLimit = 5 * time.Second
 	// MemoryLimit is the most linear memory one instance may hold, in bytes.
 	MemoryLimit = 256 << 20
@@ -110,13 +113,27 @@ func RuntimeConfig() wazero.RuntimeConfig {
 		WithCloseOnContextDone(true)
 }
 
-// callContext is the one place a call's context is made: ctx with TimeLimit,
-// and with the allocator of one instance's memory, through wazero's
+// callContext is a call's context under the product's TimeLimit (within).
+func callContext(ctx context.Context) (context.Context, context.CancelFunc, *memory) {
+	return within(ctx, TimeLimit)
+}
+
+// callsWithin is the limited of a host whose calls may run for limit: the
+// product's callContext when limit is zero.
+func callsWithin(limit time.Duration) limited {
+	if limit == 0 {
+		return callContext
+	}
+	return func(ctx context.Context) (context.Context, context.CancelFunc, *memory) { return within(ctx, limit) }
+}
+
+// within is the one place a call's context is made: ctx with limit, and with
+// the allocator of one instance's memory, through wazero's
 // experimental.WithMemoryAllocator, which a module of the call is instantiated
 // under. The allocator answers what it refused, so the call's end is read as
 // over memory.
-func callContext(ctx context.Context) (context.Context, context.CancelFunc, *memory) {
-	ctx, cancel := context.WithTimeout(ctx, TimeLimit)
+func within(ctx context.Context, limit time.Duration) (context.Context, context.CancelFunc, *memory) {
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	mem := &memory{}
 	ctx = experimental.WithMemoryAllocator(ctx, experimental.MemoryAllocatorFunc(func(_, _ uint64) experimental.LinearMemory { return mem }))
 	return ctx, cancel, mem

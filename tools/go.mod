@@ -1,6 +1,6 @@
 module github.com/birdtable/gragas/tools
 
-go 1.27.1
+go 1.27.2
 
 toolchain go1.27.4
 
@@ -60,7 +60,7 @@ require (
 	github.com/bgentry/go-netrc v0.0.0-20140422174119-9fd32a8b3d3d // indirect
 	github.com/birdtable/go-files v0.17.0 // indirect
 	github.com/birdtable/go-proc v0.17.0 // indirect
-	github.com/birdtable/hatch v0.7.0 // indirect
+	github.com/birdtable/hatch v0.9.0 // indirect
 	github.com/bitfield/gotestdox v0.2.2 // indirect
 	github.com/bodgit/plumbing v1.3.0 // indirect
 	github.com/bodgit/sevenzip v1.6.1 // indirect

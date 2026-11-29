@@ -76,7 +76,7 @@ func crashListProblems(rows []crashRow, writers []string, journeys string) []str
 	for _, w := range writers {
 		switch seen[w] {
 		case 0:
-			out = append(out, fmt.Sprintf("%s writes and the crash list has no row for it: give it a workload, or an outside row with the issue that moves it onto the write path", w))
+			out = append(out, fmt.Sprintf("%s writes and the crash list has no row for it: give it a workload, or an outside row that says in words what moves it onto the write path", w))
 		case 1:
 		default:
 			out = append(out, fmt.Sprintf("the crash list has %d rows for %s", seen[w], w))

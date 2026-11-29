@@ -59,12 +59,12 @@ type trial struct {
 var _ port.Trial = (*trial)(nil)
 
 // Raw runs one instance of the module on request as it is, by run with
-// callContext's limits, as a typed call does after its codec: the request is
+// the host's limits, as a typed call does after its codec: the request is
 // the caller's, written by its own codec, which holds its size. A raw call on
 // a closed trial, or on a ctx that ended, runs nothing.
 func (t *trial) Raw(ctx context.Context, request []byte) ([]byte, error) {
 	if t.closed.Load() {
 		return nil, errPluginClosed
 	}
-	return run(ctx, callContext, t.rt, t.cm, t.least, request)
+	return run(ctx, callsWithin(t.host.cfg.TimeLimit), t.rt, t.cm, t.least, request)
 }

@@ -22,7 +22,7 @@
           "scripted": {"type": "string", "pattern": "^TestACrash[A-Za-z]+$"},
           "why": {"type": "string", "minLength": 20},
           "outside": {"type": "string", "minLength": 20},
-          "exit": {"type": "string", "pattern": "^[a-z0-9-]+/[a-z0-9-]+#[1-9][0-9]*$"}
+          "exit": {"type": "string", "minLength": 20, "pattern": "^[a-z][^#]*$", "description": "what moves the command onto the write path, in plain words that name no issue by its number"}
         },
         "oneOf": [
           {"required": ["seed", "args", "points"], "not": {"anyOf": [{"required": ["scripted"]}, {"required": ["outside"]}]}},
