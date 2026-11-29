@@ -1021,9 +1021,9 @@ func fullMembers() []string {
 }
 
 // addedPushMembers are the members the push gained after the cut: gate-lists (gragas#1733), which runs the
-// list tests that hold the gate's own lists.
+// list tests that hold the gate's own lists, and workflows, which runs actionlint and zizmor over .github/workflows.
 func addedPushMembers() []string {
-	return []string{"gate-lists", "generated-files", "os-code", "standin"}
+	return []string{"gate-lists", "generated-files", "os-code", "standin", "workflows"}
 }
 
 // addedFullMembers are the members full gained after the cut: not in the old push, so the union test holds them as
