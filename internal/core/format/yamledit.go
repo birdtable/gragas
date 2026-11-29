@@ -352,6 +352,63 @@ func (t *text) addEntry(k entryKind, id, body string, has bool) error {
 	return nil
 }
 
+// removeEntry takes the entry of kind k keyed id out of its list, with the
+// blank line that parts it from its neighbour when the list parts them so.
+// before is the entry as the plan read it, the YAML mapping of its fields: an
+// entry with other fields, or none, is refused with ErrMoved. A list left with
+// no entry is written [], as the file's head writes it.
+func (t *text) removeEntry(k entryKind, id, before string) error {
+	v, err := ordered.ParseYAML([]byte(before))
+	want, ok := v.(*ordered.Map)
+	if err != nil || !ok || want.Str(k.key) != id {
+		if err == nil {
+			err = errors.New("it is not a mapping with that " + k.key)
+		}
+		return fmt.Errorf("the %s %s as the plan read it: %w", k.what, id, err)
+	}
+	it, err := t.entryItem(k, id)
+	if err != nil {
+		return err
+	}
+	if !sameScalars(it.m, want) {
+		return moved(t.file, it.m.Line, "the %s %s is not as the plan read it", k.what, id)
+	}
+	lo, hi := it.start, it.end
+	switch {
+	case lo > 0 && blank(t.lines[lo-1]):
+		lo--
+	case hi+1 < len(t.lines) && blank(t.lines[hi]) && indentOf(t.lines[hi+1]) == it.dash && strings.HasPrefix(strings.TrimSpace(t.lines[hi+1]), "- "):
+		hi++
+	}
+	t.splice(lo, hi, nil)
+	doc, err := t.doc()
+	if err != nil {
+		return err
+	}
+	if len(doc.List(k.list)) > 0 {
+		return nil
+	}
+	for i, s := range t.lines {
+		if strings.TrimRight(s, " ") == k.list+":" {
+			t.lines[i] = k.list + ": []"
+		}
+	}
+	return nil
+}
+
+// sameScalars is whether a and b hold the same keys with the same text.
+func sameScalars(a, b *ordered.Map) bool {
+	if len(a.Keys()) != len(b.Keys()) {
+		return false
+	}
+	for _, k := range a.Keys() {
+		if _, ok := b.Get(k); !ok || a.Str(k) != b.Str(k) {
+			return false
+		}
+	}
+	return true
+}
+
 // numeric are the fields of a rule that hold a number, a bool or records of
 // them (pairs[].number, bindings[].rung and .pair, in rule.schema.json). A
 // scalar written for one would be a string the schema then refuses.

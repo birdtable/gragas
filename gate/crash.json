@@ -17,7 +17,7 @@
     },
     {
       "command": "rule",
-      "covers": ["rule confirm", "rule edit", "rule exclude", "rule include", "rule new", "rule promote", "rule renumber", "rule replace", "rule restore", "rule retire"],
+      "covers": ["rule confirm", "rule demote", "rule edit", "rule exclude", "rule include", "rule new", "rule promote", "rule renumber", "rule replace", "rule restore", "rule retire"],
       "seed": "history",
       "args": ["rule", "new", "--concern", "go.errors", "--statement", "Return errors, do not panic.", "--strength", "must", "--own", "--decision-title", "Errors are returned", "--decision-text", "Panics hide failures from the caller.", "--apply"],
       "points": 6
@@ -31,7 +31,7 @@
     },
     {
       "command": "source",
-      "covers": ["source edit", "source new"],
+      "covers": ["source edit", "source new", "source remove"],
       "seed": "history",
       "args": ["source", "new", "--source-slug", "house-rule", "--source-kind", "own-decision", "--title", "What the owners decided", "--locator", "house-rule", "--apply"],
       "points": 6

@@ -83,7 +83,7 @@ func rows() []draft {
 		state(family(row("rule", kit.InRulebook, kit.EndsPlan, "Add or change a rule, with its history").
 			with(ex("gragas rule new", "add a draft rule"), ex("gragas rule retire <id>", "retire a rule and keep its id")).
 			says("done; declined; refused", "plan", "the concern's rules file", "history.jsonl"),
-			"new", "edit", "replace", "retire", "restore", "renumber", "promote", "confirm", "exclude", "include"),
+			"new", "edit", "replace", "retire", "restore", "renumber", "promote", "demote", "confirm", "exclude", "include"),
 			kit.Built, false).at(30),
 		state(family(row("term", kit.InRulebook, kit.EndsPlan, "Define, change or retire a term").
 			with(ex("gragas term new", "define a term"), ex("gragas term retire <slug>", "retire a term nothing uses")).

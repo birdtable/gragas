@@ -31,7 +31,7 @@ rule new seeds them once and never rewrites them.
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error { return c.Help() },
 	}
-	rule.AddCommand(s.ruleNew(ctx), s.ruleEdit(ctx), s.ruleReplace(ctx), s.ruleRetire(ctx), s.ruleRestore(ctx), s.ruleConfirm(ctx))
+	rule.AddCommand(s.ruleNew(ctx), s.ruleEdit(ctx), s.ruleReplace(ctx), s.ruleRetire(ctx), s.ruleRestore(ctx), s.ruleDemote(ctx), s.ruleConfirm(ctx))
 	rule.AddCommand(s.ruleDecided(ctx)...)
 	rule.AddCommand(s.ruleExclusions(ctx)...)
 	return rule

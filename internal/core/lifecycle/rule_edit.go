@@ -250,6 +250,6 @@ func checkSources(b model.Book, rule model.Rule, r model.EditRule) error {
 	if len(r.Uncite) == 0 || rule.Status == model.Proposed || left+len(added) > 0 {
 		return nil
 	}
-	return refuse("cite another source first with gragas rule edit "+string(rule.ID)+" --cite <source slug>, or move the rule back to proposed",
+	return refuse("cite another source first with gragas rule edit "+string(rule.ID)+" --cite <source slug>, or move the rule back to proposed with gragas rule demote "+string(rule.ID)+" --reason <text>",
 		"%s is %s, and the edit takes away its last source; a rule past proposed keeps one (S24)", rule.ID, rule.Status)
 }

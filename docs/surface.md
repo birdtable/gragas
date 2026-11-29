@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:22ea31e8c07459ddb194778242faf77964e0b1a151a23a72ffdf48c8608172a9`
+Listing digest: `sha256:208e533afe586e404682915a16592116e2a505577a130045cfc8a5167fbbe8af`
 
-Listing sum: `12badeff24df5904e217009201e97bf289788a0b0d747ece5a869a9540aa5664`
+Listing sum: `d9f0e7bb32d71c34c3581750ffee5f0fefaa44a7af2acba5bca0e13cbd990430`
 
 ## internal/port
 
@@ -157,7 +157,7 @@ Listing sum: `12badeff24df5904e217009201e97bf289788a0b0d747ece5a869a9540aa5664`
 
 ## internal/model
 
-554 exported names.
+556 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -275,6 +275,7 @@ Listing sum: `12badeff24df5904e217009201e97bf289788a0b0d747ece5a869a9540aa5664`
 - `Decision` (type) **experimental**: `` struct{Slug string `json:"slug"`; Title string `json:"title"`; Text string `json:"text"`; Rejected []string `json:"rejected,omitempty"`; Cites *Cites `json:"cites,omitempty"`; Who string `json:"who"`; Date string `json:"date"`; Supersedes string `json:"supersedes,omitempty"`; SupersededBy string `json:"superseded_by,omitempty"`} `` - Decision is something decided, with its reasons.
 - `Declined` (const) **experimental**: `Word = "declined"` - The eight closing words.
 - `Delta` (type) **experimental**: `struct{Changes []Change}` - A Delta is what a plan changes, in the order a person reads it.
+- `DemoteRule` (type) **experimental**: `struct{ID string; Reason string; Files PlanFiles}` - DemoteRule is the request of rule demote: an active or trial rule goes back to proposed, its id kept.
 - `Diagnostic` (type) **experimental**: `struct{Key string; Message string; Path string; Line int; Column int; Severity string; URL string}` - Diagnostic is one finding an enforcer printed over fixtures.
 - `DiffOptions` (const) **experimental**: `= "options"` - What two bindings of an entry can differ in.
 - `DiffSeverity` (const) **experimental**: `= "severity"` - What two bindings of an entry can differ in.
@@ -318,7 +319,7 @@ Listing sum: `12badeff24df5904e217009201e97bf289788a0b0d747ece5a869a9540aa5664`
 - `Exemption` (type) **experimental**: `` struct{Paths []string `json:"paths,omitempty"`; Kinds []string `json:"kinds,omitempty"`; Reason string `json:"reason"`} `` - Exemption is a scope exception by path or kind.
 - `Explained` (type) **experimental**: `` struct{Asked string `json:"asked"`; Alias RuleID `json:"alias,omitempty"`; Tool string `json:"tool,omitempty"`; Entry string `json:"entry,omitempty"`; Rules []ExplainedRule `json:"rules"`; Unmapped bool `json:"unmapped"`} `` - Explained is the answer to one explain: the rules that hold what was asked.
 - `ExplainedBinding` (type) **experimental**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Severity Severity `json:"severity"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Proof Truth `json:"proof"`; Preset string `json:"preset,omitempty"`} `` - ExplainedBinding is one binding of an explained rule.
-- `ExplainedRule` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Status Status `json:"status"`; Standing Standing `json:"standing"`; Marks []Mark `json:"marks"`; Bindings []ExplainedBinding `json:"bindings"`; Page string `json:"page,omitempty"`; Explorer string `json:"explorer,omitempty"`} `` - ExplainedRule is one rule as explain tells it.
+- `ExplainedRule` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Status Status `json:"status"`; Standing Standing `json:"standing"`; Marks []Mark `json:"marks"`; Bindings []ExplainedBinding `json:"bindings"`; Page string `json:"page,omitempty"`; Explorer string `json:"explorer,omitempty"`; Demoted string `json:"demoted,omitempty"`} `` - ExplainedRule is one rule as explain tells it.
 - `Extends` (type) **experimental**: `` struct{Rulebook string `json:"rulebook"`; Version string `json:"version"`; Source string `json:"source,omitempty"`; ContentHash Digest `json:"content_hash,omitempty"`} `` - Extends is a parent rulebook at a pin.
 - `Failed` (const) **experimental**: `Word = "failed"` - The eight closing words.
 - `Failure` (type) **experimental**: `struct{}` - A Failure is the engine itself failing: an unreadable settings file, a child that dies, a torn journal.
@@ -566,6 +567,7 @@ Listing sum: `12badeff24df5904e217009201e97bf289788a0b0d747ece5a869a9540aa5664`
 - `Refusal.Word` (method) **experimental**: `func() Word` - Word is the closing word the refusal ends on.
 - `Refused` (const) **experimental**: `Word = "refused"` - The eight closing words.
 - `Relations` (type) **experimental**: `` struct{Relates []RuleID `json:"relates,omitempty"`; Conflicts []RuleID `json:"conflicts,omitempty"`; Depends []RuleID `json:"depends,omitempty"`; Covers []RuleID `json:"covers,omitempty"`} `` - Relations are a rule's links to other rules, by id.
+- `RemoveSource` (type) **experimental**: `struct{Slug string; Files PlanFiles}` - RemoveSource is the request of source remove: a source no rule cites, taken out of sources.yaml.
 - `RenumberRule` (type) **experimental**: `struct{ID string; Why Why; Files PlanFiles}` - RenumberRule is the request of rule renumber: the rule gets the next free number of its concern as its id, and keeps the id it had as an alias for good.
 - `ReplaceRule` (type) **experimental**: `struct{ID string; Successor NewRule; Why Why; Files PlanFiles}` - ReplaceRule is the request of rule replace: a successor rule in the same concern, a draft like any new rule, and the old rule retired with the successor named.
 - `Resolution` (type) **experimental**: `string` - Resolution is the provenance word of a resolved entry: what its layer did to it.
@@ -1583,3 +1585,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `942eece7cf66bc6d4138260ef87cfa560ec18b3a882059f8566afadd8d14fc0b` port.Steps gains SweepCaches and CachesLeft, which remove and count the folders the step runner keeps a grant's caches in, read-only folders and links among them, so cache clear sweeps the tools cache; model.ClearPlan and model.Cleared gain Tools (json tools), the folders a clear would remove and removed. Experimental, before release 1 ships.
 - step `7322bc9f6ff586e30471aef2180145a58cea5f2e25f3b6e0de700aef3a615bc8` model.Entry gains Object, git's object name of a listed file, and History gains WorkObjects, the name of each work-tree file's bytes hashed with no filter, so the count check takes a file as unchanged only when its base and its bytes now are one object. Experimental, after release 1.
 - step `9144f9bbb38d28a49435083658ed405d7a15de44501e69f380b9c4e23906228a` model.Column loses Sentence: term.Strip escapes each ESC and every character the screen does not show as written, one rule for every field, so a column no longer needs a flag to send a cell of several outside values down a second path. Experimental, before release 1 ships.
+- step `c73608bc0df7c32fe14116befe04e31d6631ba9ca1b64cd7621a46a77ceeadcc` model.RemoveSource, the request of gragas source remove, and model.DemoteRule, the request of gragas rule demote, whose reason the history line keeps in the command it records; model.ExplainedRule gains Demoted (json demoted, omitempty), the reason of a proposed rule's last demote, which explain prints. Experimental, before release 1 ships.

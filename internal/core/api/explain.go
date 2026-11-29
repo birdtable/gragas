@@ -3,6 +3,9 @@ package coreapi
 import (
 	"context"
 	"fmt"
+	"slices"
+
+	"github.com/birdtable/go-console/shell"
 
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
@@ -65,7 +68,7 @@ func ExplainRule(ctx context.Context, p port.Ports, root model.Root, asked strin
 	if !ok {
 		return model.Explained{}, &UnknownRule{Asked: asked}
 	}
-	return out, nil
+	return withDemotions(book, out), nil
 }
 
 // ExplainEntry is the rules of the rulebook at root that hold the entry key of
@@ -78,7 +81,35 @@ func ExplainEntry(ctx context.Context, p port.Ports, root model.Root, tool, key 
 	if err != nil {
 		return model.Explained{}, err
 	}
-	return link.ExplainEntry(book, held, shipped, tool, key), nil
+	return withDemotions(book, link.ExplainEntry(book, held, shipped, tool, key)), nil
+}
+
+// withDemotions gives each proposed rule of e the reason of its last demote.
+func withDemotions(book model.Book, e model.Explained) model.Explained {
+	for i, r := range e.Rules {
+		if r.Status == model.Proposed {
+			e.Rules[i].Demoted = demotedFor(book.History, r.Rule)
+		}
+	}
+	return e
+}
+
+// demotedFor is the --reason of the last demote line of the rule id: the
+// history holds the reason in the command it records, as Quote wrote it. A
+// line Split refuses, or one with no reason, gives "".
+func demotedFor(history []model.HistoryEntry, id model.RuleID) string {
+	for i := len(history) - 1; i >= 0; i-- {
+		h := history[i]
+		if h.Kind != "demote" || h.Entity != "rule:"+string(id) {
+			continue
+		}
+		words, err := shell.Split(shell.POSIX, h.Command)
+		if j := slices.Index(words, "--reason"); err == nil && j >= 0 && j+1 < len(words) {
+			return words[j+1]
+		}
+		return ""
+	}
+	return ""
 }
 
 // ExplainDoc is an explanation as the document under --json.

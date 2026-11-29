@@ -9,8 +9,8 @@ import (
 )
 
 // TestAStatusChangeNamesACommandOnlyWhereOneMovesIt: promote moves a rule one
-// step up, so a lowering gets no hint rather than a command that leaves the
-// rule as it is.
+// step up and demote takes it back to proposed, so active to trial gets no
+// hint rather than a command that leaves the rule as it is.
 func TestAStatusChangeNamesACommandOnlyWhereOneMovesIt(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -21,8 +21,8 @@ func TestAStatusChangeNamesACommandOnlyWhereOneMovesIt(t *testing.T) {
 		{model.Proposed, model.Active, "gragas rule promote x"},
 		{model.Trial, model.Active, "gragas rule promote x"},
 		{model.Active, model.Trial, ""},
-		{model.Active, model.Proposed, ""},
-		{model.Trial, model.Proposed, ""},
+		{model.Active, model.Proposed, "gragas rule demote x"},
+		{model.Trial, model.Proposed, "gragas rule demote x"},
 		{model.Active, model.Retired, "gragas rule retire x"},
 		{model.Retired, model.Active, "gragas rule restore x"},
 	} {

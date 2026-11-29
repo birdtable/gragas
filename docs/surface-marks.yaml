@@ -329,3 +329,5 @@ changes:
     reason: "model.Entry gains Object, git's object name of a listed file, and History gains WorkObjects, the name of each work-tree file's bytes hashed with no filter, so the count check takes a file as unchanged only when its base and its bytes now are one object. Experimental, after release 1."
   - step: "9144f9bbb38d28a49435083658ed405d7a15de44501e69f380b9c4e23906228a"
     reason: "model.Column loses Sentence: term.Strip escapes each ESC and every character the screen does not show as written, one rule for every field, so a column no longer needs a flag to send a cell of several outside values down a second path. Experimental, before release 1 ships."
+  - step: "c73608bc0df7c32fe14116befe04e31d6631ba9ca1b64cd7621a46a77ceeadcc"
+    reason: "model.RemoveSource, the request of gragas source remove, and model.DemoteRule, the request of gragas rule demote, whose reason the history line keeps in the command it records; model.ExplainedRule gains Demoted (json demoted, omitempty), the reason of a proposed rule's last demote, which explain prints. Experimental, before release 1 ships."

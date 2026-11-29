@@ -181,6 +181,9 @@ type Plans interface {
 	// SourceEdit plans a change of a source's title, locator or attribution, and
 	// a note on each rule that cites it.
 	SourceEdit(ctx context.Context, cmd Cmd, req model.EditSource) int
+	// SourceRemove plans taking out a source no rule cites; one that a rule cites
+	// is refused, naming each such rule.
+	SourceRemove(ctx context.Context, cmd Cmd, req model.RemoveSource) int
 	// Import plans the rules of a guide and the entries of the configs the
 	// request names: a rule whose name is an entry enters active, the rest
 	// proposed. A field the request leaves empty is asked at a terminal and,

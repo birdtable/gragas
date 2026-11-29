@@ -35,8 +35,9 @@ const (
 // row is a bug a test finds (TestEveryKindOfEntryHasAnUndoClass). Import writes
 // one entry for each rule it drafts, born the way new's is (no before, a
 // proposed or grandfathered after), so undo retires that rule; the one entry
-// for the guide's source is a source made, which no entry can remove, and is
-// refused as a source made by new is. Bind, rebind and unbind move a binding,
+// for the guide's source is a source made, which undo does not take out, and is
+// refused as a source made by new is, naming source remove. A source removed
+// is refused too: source new records it again. Bind, rebind and unbind move a binding,
 // which is no lifecycle field, so the entry holds the same fields before and
 // after and undo refuses it, naming the command that puts the binding back.
 func undoKinds() map[string]UndoClass {
@@ -48,6 +49,7 @@ func undoKinds() map[string]UndoClass {
 		"retire":              UndoInverts,
 		"restore":             UndoInverts,
 		"promote":             UndoInverts,
+		"demote":              UndoInverts,
 		"confirm":             UndoInverts,
 		"renumber":            UndoRefuses,
 		"exclude":             UndoRefuses,
@@ -55,6 +57,7 @@ func undoKinds() map[string]UndoClass {
 		"supersede":           UndoRefuses,
 		"decision-superseded": UndoRefuses,
 		"source-edit":         UndoRefuses,
+		"remove":              UndoRefuses,
 		"undo":                UndoRefuses,
 		"bind":                UndoRefuses,
 		"rebind":              UndoRefuses,
@@ -225,7 +228,7 @@ func PlanUndo(b model.Book, _ model.PlanFiles, _ Moment) (Plan, error) {
 	kind, key, _ := strings.Cut(entity, ":")
 	if !undoable(entity) {
 		if class == UndoRetires {
-			return Plan{}, refuse(refusedHint(target), "entry %d (%s of %s) made something no entry can remove", target.Number, target.Kind, entity)
+			return Plan{}, refuse(refusedHint(target), "entry %d (%s of %s) made something undo does not take out", target.Number, target.Kind, entity)
 		}
 		return Plan{}, refuse(refusedHint(target), "entry %d (%s of %s) changed a %s, and undo returns only a rule or a term", target.Number, target.Kind, entity, kind)
 	}
@@ -312,6 +315,13 @@ func laterEntry(history []model.HistoryEntry, target model.HistoryEntry, field s
 
 // refusedHint says what takes back an entry undo has no inverse for.
 func refusedHint(e model.HistoryEntry) string {
+	kind, key, _ := strings.Cut(e.Entity, ":")
+	switch {
+	case kind == "source" && e.Kind == "remove":
+		return "record the source again with gragas source new"
+	case kind == "source" && e.Kind == "new":
+		return "take it out with gragas source remove " + key + ", once no rule cites it"
+	}
 	if e.Kind != "new" {
 		switch strings.SplitN(e.Entity, ":", 2)[0] {
 		case "source":
