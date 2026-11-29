@@ -21,7 +21,14 @@ import (
 // holds a module, with the least size of its memory.
 func compiled(t *testing.T, m mod) (wazero.Runtime, wazero.CompiledModule, int) {
 	t.Helper()
-	ctx := context.WithoutCancel(t.Context())
+	return compiledUnder(t, context.WithoutCancel(t.Context()), m)
+}
+
+// compiledUnder is compiled with m compiled under ctx, as a row that watches
+// its start (atStart) needs; ctx outlives the row, which closes the runtime
+// under it.
+func compiledUnder(t *testing.T, ctx context.Context, m mod) (wazero.Runtime, wazero.CompiledModule, int) {
+	t.Helper()
 	rt, wasi, err := (&Host{}).runtime(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -310,21 +317,27 @@ func TestADeclaredMemoryPastTheLimitIsRefusedBeforeItRuns(t *testing.T) {
 	}
 }
 
-// TestASpinEndsOnTime: a module that never yields ends over the time limit,
-// before a caller that waits a second more ends it. A caller's ctx that ends first is its own error, and
-// no limit.
+// TestASpinEndsOnTime: a module that never yields runs under a deadline
+// TimeLimit from its call (atStart.heldTo) and ends over the time limit. Its
+// caller sets no deadline, so the call can end only on its own, however long
+// the runtime takes to close the module. A caller's ctx that ends first is
+// its own error, and no limit. Planted red: a call made under a limit 2 s
+// longer starts under a deadline past the bracket; a runtime that does not
+// close a module when its context ends never ends the spin, and the test
+// binary's timeout is red.
 func TestASpinEndsOnTime(t *testing.T) {
 	t.Parallel()
-	spin := wasiMod(1, code(op(opLoop, blockEmpty), op(opBr, 0), op(opEnd)))
+	spin := spinning()
 	t.Run("the time limit", func(t *testing.T) {
 		t.Parallel()
-		rt, cm, least := compiled(t, spin)
-		ctx, cancel := context.WithTimeout(t.Context(), TimeLimit+time.Second)
-		defer cancel()
-		_, err := run(ctx, callContext, rt, cm, least, nil)
+		at := watchStart(TimeLimit)
+		rt, cm, least := compiledUnder(t, at.on(context.WithoutCancel(t.Context())), spin)
+		limitAtCall := limitFrom(t.Context(), TimeLimit)
+		_, err := run(t.Context(), callContext, rt, cm, least, nil)
 		if limitOf(err) != plugin.LimitTime {
-			t.Errorf("a spin = %v; want over the time limit of %s, before a caller that waits a second more", err, TimeLimit)
+			t.Errorf("a spin = %v; want over the time limit of %s", err, TimeLimit)
 		}
+		at.heldTo(t, "a spin", limitAtCall)
 	})
 	t.Run("the caller's end", func(t *testing.T) {
 		t.Parallel()

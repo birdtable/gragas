@@ -5,14 +5,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
-
-	"github.com/tetratelabs/wazero/api"
-	"github.com/tetratelabs/wazero/experimental"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -311,55 +307,22 @@ func TestNewRefusesANegativeTimeLimit(t *testing.T) {
 // of the product's TimeLimit.
 const ownLimit = 200 * time.Millisecond
 
-// deadlineAtStart is a wazero function listener, set on a module through the
-// context it is compiled under, that records, at the start of the module's
-// _start, the deadline of the context the call runs it under and the time it
-// was read.
-type deadlineAtStart struct {
-	deadline, read time.Time
-	set, seen      bool
-}
-
-func (d *deadlineAtStart) NewFunctionListener(def api.FunctionDefinition) experimental.FunctionListener {
-	if !slices.Contains(def.ExportNames(), "_start") {
-		return nil
-	}
-	return d
-}
-
-func (d *deadlineAtStart) Before(ctx context.Context, _ api.Module, _ api.FunctionDefinition, _ []uint64, _ experimental.StackIterator) {
-	if d.seen {
-		return
-	}
-	d.read = time.Now()
-	d.deadline, d.set = ctx.Deadline()
-	d.seen = true
-}
-
-func (*deadlineAtStart) After(context.Context, api.Module, api.FunctionDefinition, []uint64) {}
-
-func (*deadlineAtStart) Abort(context.Context, api.Module, api.FunctionDefinition, error) {}
-
 // TestAHostsOwnTimeLimitHoldsItsCalls: a host made with a TimeLimit of its
 // own runs both a typed call of a plugin it opened and a raw call of a module
-// under trial under a context whose deadline is that limit from the call, and
+// under trial under a deadline that limit from the call (atStart.heldTo), and
 // an endless loop of either ends over the time limit. The caller's context
-// has no deadline, so the limit read is the call's own, and how long the loop
-// takes to stop decides nothing: the deadline is read where the module starts
-// and bracketed by the clock read before the call and at the start. That a
-// context ending stops an endless loop is the C24 rows'. Risk: the field set
+// has no deadline, so the call can end only on its own, and how long the loop
+// takes to stop decides nothing. That a context ending stops an endless loop
+// is C24's. Each call has a host of its own (atStart). Risk: the field set
 // and a call still held to the product's limit, so a test that sets it waits,
 // and fails, as before. Planted red: either call made with callContext in
 // place of the host's limit starts under a deadline TimeLimit away.
 func TestAHostsOwnTimeLimitHoldsItsCalls(t *testing.T) {
 	t.Parallel()
 	loop := spinning().bytes()
-	// Each call has a host of its own: wazero caches a compiled module in its
-	// runtime under the module's bytes and whether a listener is set, not
-	// which one, so a second compile of loop in one runtime would answer the
-	// first's listener.
 	calls := map[string]func(t *testing.T, r *rig, compiling context.Context) func(context.Context) error{
 		"a typed call": func(t *testing.T, r *rig, compiling context.Context) func(context.Context) error {
+			t.Helper()
 			p, err := r.host.Open(compiling, root, standinRef())
 			if err != nil {
 				t.Fatal(err)
@@ -371,6 +334,7 @@ func TestAHostsOwnTimeLimitHoldsItsCalls(t *testing.T) {
 			}
 		},
 		"a raw call": func(t *testing.T, r *rig, compiling context.Context) func(context.Context) error {
+			t.Helper()
 			tr, err := r.host.Try(compiling, plugin.Manifest{}, loop)
 			if err != nil {
 				t.Fatal(err)
@@ -385,21 +349,14 @@ func TestAHostsOwnTimeLimitHoldsItsCalls(t *testing.T) {
 	for name, made := range calls {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			at := &deadlineAtStart{}
+			at := watchStart(ownLimit)
 			r := newRigWithin(t, manifestOf(t, loop), loop, []string{}, ownLimit)
-			call := made(t, r, experimental.WithFunctionListenerFactory(t.Context(), at))
-			before := time.Now()
+			call := made(t, r, at.on(t.Context()))
+			limitAtCall := limitFrom(t.Context(), ownLimit)
 			if err := call(t.Context()); limitOf(err) != plugin.LimitTime {
 				t.Errorf("%s of an endless loop = %v; want over the time limit", name, err)
 			}
-			switch {
-			case !at.seen:
-				t.Fatalf("%s never started the module's _start", name)
-			case !at.set:
-				t.Fatalf("%s started the module under no deadline; want the host's own time limit of %s", name, ownLimit)
-			case at.deadline.Before(before.Add(ownLimit)) || at.deadline.After(at.read.Add(ownLimit)):
-				t.Errorf("%s started the module under a deadline %s after the call began, %s after the module started; want the host's own time limit of %s, not the product's %s", name, at.deadline.Sub(before), at.deadline.Sub(at.read), ownLimit, TimeLimit)
-			}
+			at.heldTo(t, name, limitAtCall)
 		})
 	}
 }
