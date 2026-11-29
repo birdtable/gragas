@@ -119,12 +119,13 @@ func (o *opened) call(ctx context.Context, op plugin.Op, body canon.Value) ([]by
 	if err != nil {
 		return nil, err
 	}
-	return run(ctx, callContext, o.rt, o.cm, o.least, req)
+	return run(ctx, callsWithin(o.host.cfg.TimeLimit), o.rt, o.cm, o.least, req)
 }
 
-// limited is what makes one call's context: callContext, the one place the
-// limits are installed; run takes it as an argument so that a test can plant
-// a call without them and see its rows go red.
+// limited is what makes one call's context: within, the one place the
+// limits are installed, under the host's time limit; run takes it as an
+// argument so that a test can plant a call without them and see its rows go
+// red.
 type limited func(context.Context) (context.Context, context.CancelFunc, *memory)
 
 // run is one call: a fresh instance of cm, with

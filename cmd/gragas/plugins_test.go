@@ -96,7 +96,7 @@ func TestAFreshMachineOpensAPluginOnlyOnceApproved(t *testing.T) {
 	bundles.Put("/project", ref, standinManifest(wasm), wasm)
 	state := filepath.Join(t.TempDir(), "state") // not made: a fresh machine
 	w := world(nil, config.Config{StateDir: state})
-	host, ok := pluginsOf(w.FileNames, w.Trust, bundles).(*hostplugin.Host)
+	host, ok := pluginsOf(w.FileNames, w.Trust, bundles, 0).(*hostplugin.Host)
 	if !ok {
 		t.Fatal("pluginsOf makes no *plugin.Host")
 	}
@@ -146,7 +146,7 @@ func TestMainsPluginHostAsksTheTrustItIsGiven(t *testing.T) {
 	bundles.Put("/project", ref, standinManifest([]byte(emptyModule)), []byte(emptyModule))
 	trust := &refusing{}
 	names := world(nil, config.Config{StateDir: t.TempDir()}).FileNames
-	if _, err := pluginsOf(names, trust, bundles).Open(ctx, "/project", ref); !errors.Is(err, port.ErrNotApproved) {
+	if _, err := pluginsOf(names, trust, bundles, 0).Open(ctx, "/project", ref); !errors.Is(err, port.ErrNotApproved) {
 		t.Errorf("Open of a plugin nobody approved = %v, want port.ErrNotApproved", err)
 	}
 	if n := trust.asked.Load(); n != 1 {
@@ -156,7 +156,7 @@ func TestMainsPluginHostAsksTheTrustItIsGiven(t *testing.T) {
 	t.Run("a host over no bundles never asks", func(t *testing.T) {
 		t.Parallel()
 		quiet := &refusing{}
-		if _, err := pluginsOf(names, quiet, &porttest.Bundles{}).Open(ctx, "/project", ref); !errors.Is(err, port.ErrNotInstalled) {
+		if _, err := pluginsOf(names, quiet, &porttest.Bundles{}, 0).Open(ctx, "/project", ref); !errors.Is(err, port.ErrNotInstalled) {
 			t.Errorf("Open over no bundles = %v, want port.ErrNotInstalled", err)
 		}
 		if n := quiet.asked.Load(); n != 0 {

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -139,6 +140,12 @@ func reservedOfTheRows() []string { return []string{"PATH", "Xdg_Cache_Home"} }
 // newRigOf is newRig with the engine's features.
 func newRigOf(t *testing.T, manifest, module []byte, features []string) *rig {
 	t.Helper()
+	return newRigWithin(t, manifest, module, features, 0)
+}
+
+// newRigWithin is newRigOf with the host's time limit of one call.
+func newRigWithin(t *testing.T, manifest, module []byte, features []string, limit time.Duration) *rig {
+	t.Helper()
 	r := &rig{bundles: &porttest.Bundles{}, trust: &approvals{}, codec: &codec{}}
 	r.bundles.Put(root, standinRef(), manifest, module)
 	h, err := New(Config{
@@ -148,9 +155,10 @@ func newRigOf(t *testing.T, manifest, module []byte, features []string) *rig {
 			r.judged++
 			return r.judge
 		},
-		Codec:    r.codec,
-		Features: features,
-		Reserved: reservedOfTheRows(),
+		Codec:     r.codec,
+		Features:  features,
+		Reserved:  reservedOfTheRows(),
+		TimeLimit: limit,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -282,6 +290,67 @@ func TestNewRefusesAHostWithNoReservedNames(t *testing.T) {
 	h, err := New(Config{Bundles: &porttest.Bundles{}, Trust: &approvals{}, Judge: func(plugin.Manifest) error { return nil }, Codec: &codec{}, Features: []string{}})
 	if err == nil || h != nil || !strings.Contains(err.Error(), "the names a step's environment sets itself") {
 		t.Fatalf("New = %v, %v; want the refusal of a host with no reserved names", h, err)
+	}
+}
+
+// TestNewRefusesANegativeTimeLimit: a limit below zero would end every call
+// at once, so New refuses it. Planted failure: the check taken out of New.
+func TestNewRefusesANegativeTimeLimit(t *testing.T) {
+	t.Parallel()
+	h, err := New(Config{Bundles: &porttest.Bundles{}, Trust: &approvals{}, Judge: func(plugin.Manifest) error { return nil }, Codec: &codec{}, Features: []string{}, Reserved: reservedOfTheRows(), TimeLimit: -time.Second})
+	if err == nil || h != nil || !strings.Contains(err.Error(), "time limit") {
+		t.Fatalf("New = %v, %v; want the refusal of a negative time limit", h, err)
+	}
+}
+
+// ownLimit is the time limit of the rows' host that sets its own, and
+// ownLimitWait how long its caller waits: past ownLimit, and well short of
+// the product's TimeLimit.
+const (
+	ownLimit     = 200 * time.Millisecond
+	ownLimitWait = 2 * time.Second
+)
+
+// TestAHostsOwnTimeLimitHoldsItsCalls: a host made with a TimeLimit of its
+// own ends an endless loop over the time limit at that limit, both a typed
+// call of a plugin it opened and a raw call of a module under trial, before a
+// caller that waits ownLimitWait, far short of the product's TimeLimit, ends
+// it. Risk: the field set and a call still held to the product's limit, so a
+// test that sets it waits, and fails, as before. Planted red: either call
+// made with callContext in place of the host's limit ends on the caller's own
+// deadline.
+func TestAHostsOwnTimeLimitHoldsItsCalls(t *testing.T) {
+	t.Parallel()
+	loop := spinning().bytes()
+	r := newRigWithin(t, manifestOf(t, loop), loop, []string{}, ownLimit)
+	p, err := r.open(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr, err := r.host.Try(t.Context(), plugin.Manifest{}, loop)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tr.Close() })
+	calls := map[string]func(context.Context) error{
+		"a typed call": func(ctx context.Context) error {
+			_, err := p.Entries(ctx, plugin.EntriesRequest{})
+			return err
+		},
+		"a raw call": func(ctx context.Context) error {
+			_, err := tr.Raw(ctx, nil)
+			return err
+		},
+	}
+	for name, call := range calls {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx, cancel := context.WithTimeout(t.Context(), ownLimitWait)
+			defer cancel()
+			if err := call(ctx); limitOf(err) != plugin.LimitTime {
+				t.Errorf("%s of an endless loop = %v; want over the host's own time limit of %s, before its caller's %s", name, err, ownLimit, ownLimitWait)
+			}
+		})
 	}
 }
 
