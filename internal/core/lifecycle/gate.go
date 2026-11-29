@@ -127,16 +127,18 @@ func chainFindings(file string, c Chain) []model.GateFinding {
 }
 
 // change is what one entry does to an entity, as two entries are compared to
-// find one change made twice: its kind, the entity, and the fields before and
-// after.
+// find one change made twice: the entity, and the fields before and after.
+// The command is no part of it: a promote and an undo that each move a rule
+// from proposed to active make one change.
 type change struct {
-	kind, entity  string
+	entity        string
 	before, after model.Lifecycle
 }
 
 // twice lists each change two entries since the merge base both make when
-// neither is on the other's chain: one on each side of a merge, such as one
-// rule promoted on both (A38). On one branch the same change can come twice
+// neither is on the other's chain: the same field from the same value to the
+// same value, by any command, one on each side of a merge, such as one rule
+// promoted on both (A38). On one branch the same change can come twice
 // in turn (retire, restore, retire), and then the later entry's chain reaches
 // the earlier one, which is no finding. Only a change to an entity that was
 // there is compared: two entries that each make a new entity under one key are
@@ -153,8 +155,8 @@ func twice(file string, now Chain, since []Entry) []model.GateFinding {
 					continue
 				}
 				out = append(out, gateFinding(model.GateTwice, file, b.Line, c.entity,
-					fmt.Sprintf("%s is changed twice by %s since the merge base, on two branches: entry %d (line %d) and entry %d (line %d) each make %s, and the history then records one change twice",
-						c.entity, c.kind, a.Number, a.Line, b.Number, b.Line, fieldsChange(c.before, c.after)),
+					fmt.Sprintf("%s is changed twice since the merge base, on two branches: the %s entry %d (line %d) and the %s entry %d (line %d) each make %s, and the history then records one change twice",
+						c.entity, a.Kind, a.Number, a.Line, b.Kind, b.Number, b.Line, fieldsChange(c.before, c.after)),
 					"abort the merge, drop one side's commit that makes the change, then merge again: the other side's entry stands"))
 			}
 		}
@@ -200,7 +202,7 @@ func changesOf(since []Entry) ([]change, map[change][]Entry) {
 		if e.Before == nil {
 			continue
 		}
-		c := change{kind: e.Kind, entity: e.Entity, before: *e.Before, after: e.After}
+		c := change{entity: e.Entity, before: *e.Before, after: e.After}
 		if _, ok := seen[c]; !ok {
 			order = append(order, c)
 		}

@@ -25,9 +25,9 @@ const (
 	GateUnreadable GateKind = "history line unreadable"
 	// GateTwice is one lifecycle change made on two branches since the merge
 	// base: two entries, neither on the other's chain, that change the same
-	// entity from the same fields to the same fields, such as one rule
-	// promoted on each side. The merge keeps both lines, and the history then
-	// records the change twice (A38).
+	// entity's same field from the same value to the same value, by any
+	// command, such as one rule promoted on each side. The merge keeps both
+	// lines, and the history then records the change twice (A38).
 	GateTwice GateKind = "lifecycle change made twice"
 	// GateUnrecorded is a lifecycle field that differs from what the entries
 	// since the merge base leave it as: a change made with no entry, or an

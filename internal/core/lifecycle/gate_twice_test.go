@@ -72,6 +72,35 @@ func TestOneChangeMadeOnTwoBranchesIsListed(t *testing.T) {
 	}
 }
 
+// TestOneMoveTwoCommandsMakeOnTwoBranchesIsListed (A38, M2-17): a rule the
+// base demoted, promoted on one side and its demote undone on the other, is
+// moved from proposed to active twice. The command is no part of the change,
+// so that is one finding, and it names each entry's command.
+// Planted failure: a key that holds the command, as this change first had
+// it, finds nothing here.
+func TestOneMoveTwoCommandsMakeOnTwoBranchesIsListed(t *testing.T) {
+	t.Parallel()
+	es := []entry{
+		{kind: "init", entity: "rulebook:mine"},
+		{kind: "new", entity: "rule:go.errors.2", status: model.Active},
+		{kind: "demote", entity: "rule:go.errors.2", before: model.Active, status: model.Proposed},
+	}
+	base, ds := historyOf(t, es...)
+	parent := string(ds[2])
+	now, _ := historyOf(t, append(es,
+		entry{kind: "promote", entity: "rule:go.errors.2", before: model.Proposed, status: model.Active, number: 4, previous: parent},
+		entry{kind: "undo", entity: "rule:go.errors.2", before: model.Proposed, status: model.Active, number: 4, previous: parent})...)
+	got := twiceFindings(lifecycle.Gate(lifecycle.GateIn{Book: gateBook(), History: now, HistoryFile: "history.jsonl", Base: gateBook(), BaseHistory: base}))
+	if len(got) != 1 {
+		t.Fatalf("a promote on one side and an undo of the same move on the other: %+v, want one %q", got, model.GateTwice)
+	}
+	for _, want := range []string{"rule:go.errors.2", "the promote entry 4 (line 4)", "the undo entry 4 (line 5)", "status proposed to active"} {
+		if !strings.Contains(got[0].Msg, want) {
+			t.Errorf("the finding does not say %q: %s", want, got[0].Msg)
+		}
+	}
+}
+
 // TestAChangeOnlyOneSideMakesOrMakesInTurnIsNotListed: the controls of the
 // finding above. Two rules promoted one on each side; one rule retired,
 // restored and retired again on one branch, each entry on the chain of the
