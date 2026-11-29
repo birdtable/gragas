@@ -88,7 +88,9 @@ func innerFile(from, to, marker string) error {
 // asks for a folder. Systems answer a path below a file differently (Linux
 // says it is not a folder, Windows that it does not exist), so the walk asks
 // for each folder of the marker's path itself and says the same on every
-// system. It is nil when each one that is there is a folder.
+// system. It is nil when each one that is there is a folder. It is a stopgap,
+// kept here until go-files' confine.Nearest answers a start below a file the
+// same on every system.
 func fileOnTheWay(dir, marker string) error {
 	parts := strings.Split(marker, "/")
 	for i := 1; i < len(parts); i++ {
