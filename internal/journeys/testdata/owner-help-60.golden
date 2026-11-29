@@ -42,6 +42,10 @@ $ gragas help
   plan
     gragas import <folder> --apply               carry it
   out
+    gragas fix                                   show the
+  menu over the findings
+    gragas fix --pick <rule>:confirm --apply     carry out
+  the fixes picked
     gragas attention                             list it
     gragas attention --json                      as one JSON
   document
@@ -151,6 +155,9 @@ $ gragas help
                                   change
     explain <id> | <tool> <key>   Explain a rule or a tool
                                   entry by what holds it
+    fix [--flags]                 Offer a fix for each
+                                  finding and apply the ones
+                                  you pick
     gen [--flags]                 Regenerate the generated
                                   files
     guard [command]               Refuse a hand edit of a
