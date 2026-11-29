@@ -39,7 +39,7 @@ func demoteJournal(t *testing.T, files map[string]string, args ...string) *journ
 // Risk: a reason with a quote or a space replayed as other flags, or lost.
 func TestADemoteReasonWithSpacesAndQuotesSplitsBackFromItsHistoryLine(t *testing.T) {
 	t.Parallel()
-	const reason = `It's the team's "call": its only source is private -- see $HOME; not ours`
+	const reason = `It's the team's "call": its only source is private -- see $TEAM; not ours`
 	j := demoteJournal(t, demoteFiles(), "rule", "demote", "go.errors.2", "--reason", reason, "--apply")
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("exit %d, word %q, said %q; want done", code, j.sc.closing(), sayOf(j)+strings.Join(j.sc.out.Said, "\n"))
