@@ -112,12 +112,7 @@ func proofFindings(p port.Ports, ask CheckAsk, rep BookReport, out *model.Rulebo
 	if err != nil {
 		return err
 	}
-	for _, f := range proof.Classify(rep.Book, g.Cells) {
-		if at, ok := rep.sites[f.Entity]; ok {
-			f.File, f.Line = at.File, at.Line
-		}
-		out.Proof = append(out.Proof, f)
-	}
+	out.Proof = append(out.Proof, proofJudged(rep, g.Cells)...)
 	return nil
 }
 

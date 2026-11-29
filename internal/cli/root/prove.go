@@ -45,7 +45,7 @@ func (k kitSession) Prove(ctx context.Context, cmd kit.Cmd, req model.ProveReque
 		return s.proveFailed(c, err)
 	}
 	s.data = coreapi.ProofReport{File: got.File, Run: got.Run, Kept: got.Kept, Planned: got.Planned,
-		Unserved: got.Unserved, Cells: coreapi.ProofRows(got.Cells, got.Names), Wrote: got.Wrote}
+		Unserved: got.Unserved, Cells: coreapi.ProofRows(got.Cells, got.Names), Findings: append([]model.GateFinding{}, got.Findings...), Wrote: got.Wrote}
 	return s.proveEnded(c, req, got)
 }
 
@@ -75,7 +75,8 @@ func (s *session) proveEnded(c *cobra.Command, req model.ProveRequest, got corea
 		what += "; " + got.File + " is as it was"
 	}
 	if got.Word == model.Findings {
-		return s.end(ending{word: model.Findings, what: s.withRun(failedCells(got.Cells) + "; " + what), next: "gragas prove --show"}, lead...)
+		lead = append(lead, proofFindings(got.Findings)...)
+		return s.end(ending{word: model.Findings, what: s.withRun(got.Why + "; " + what), next: "gragas prove --show"}, lead...)
 	}
 	return s.end(ending{word: model.Done, what: s.withRun(what)}, lead...)
 }
@@ -114,14 +115,15 @@ func (s *session) proveShow(ctx context.Context, root model.Root) int {
 	if err != nil {
 		return s.proveNotReady(err)
 	}
-	s.data = coreapi.ProofReport{File: shown.File, Show: true, Cells: coreapi.ProofRows(shown.Cells, shown.Names)}
+	s.data = coreapi.ProofReport{File: shown.File, Show: true, Cells: coreapi.ProofRows(shown.Cells, shown.Names), Findings: append([]model.GateFinding{}, shown.Findings...)}
 	switch {
 	case !shown.Exists:
 		return s.end(ending{word: model.NotReady, what: shown.Why + " (" + shown.File + ")", next: "gragas prove --apply"})
 	case shown.Word == model.Findings:
-		return s.end(ending{word: model.Findings, what: failedCells(shown.Cells) + " in " + shown.File, next: "gragas prove --apply"}, proveTable(coreapi.ProofRows(shown.Cells, shown.Names))...)
+		lead := append(proveTable(coreapi.ProofRows(shown.Cells, shown.Names)), proofFindings(shown.Findings)...)
+		return s.end(ending{word: model.Findings, what: shown.Why + " in " + shown.File, next: "gragas prove --apply"}, lead...)
 	}
-	return s.end(ending{word: model.Done, what: fmt.Sprintf("%s in %s, each passing or reviewed", model.Plural(len(shown.Cells), "cell"), shown.File)}, proveTable(coreapi.ProofRows(shown.Cells, shown.Names))...)
+	return s.end(ending{word: model.Done, what: fmt.Sprintf("%s in %s, and no proof finding", model.Plural(len(shown.Cells), "cell"), shown.File)}, proveTable(coreapi.ProofRows(shown.Cells, shown.Names))...)
 }
 
 // proveTable is the grid's cells, a row each: the binding by its rule and
@@ -157,15 +159,24 @@ func cellMark(t model.Truth) string {
 	return "." // not run, and a result this build does not know
 }
 
-// failedCells says how many cells failed or were not run, of how many.
-func failedCells(cells []model.Cell) string {
-	n := 0
-	for _, c := range cells {
-		if c.Result != model.TruthPass && c.Result != model.TruthReviewed {
-			n++
-		}
+// proofFindings is what the classifier found wrong with the grid, a row
+// each, under the columns check lists the same findings in: the kind, and the
+// sentence, which names the rule and the binding, with its fix. The kind
+// always shows, as a table's first column does; the sentence, the last
+// column, wraps.
+func proofFindings(found []model.GateFinding) []model.Block {
+	if len(found) == 0 {
+		return nil
 	}
-	return fmt.Sprintf("%d of %s failed or did not run", n, model.Plural(len(cells), "cell"))
+	t := model.Table{Columns: []model.Column{{Title: "kind", Priority: 9}, {Title: "what is wrong, and the fix", Priority: 8}}}
+	for _, f := range found {
+		said := f.Msg
+		if f.Fix != "" {
+			said += " Fix: " + f.Fix
+		}
+		t.Rows = append(t.Rows, []string{string(f.Kind), said})
+	}
+	return []model.Block{model.Heading{Text: "Proof findings"}, t}
 }
 
 // proveFailed ends a run Prove could not make: usage for a filter word the

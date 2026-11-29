@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/proof"
@@ -47,9 +46,9 @@ type ProveAsk struct {
 	Judged func(done, of int)
 }
 
-// Proved is what Prove came to. Word is its closing word: done (every cell
-// passes or is reviewed, or there was nothing to prove), findings (a cell
-// failed or was not run), not ready (no tool the book binds can be run here),
+// Proved is what Prove came to. Word is its closing word: done (the grid
+// written has no proof finding, or there was nothing to prove), findings (the
+// classifier found something wrong with it, Findings), not ready (no tool the book binds can be run here),
 // or busy (another run holds the root or the scratch lock).
 type Proved struct {
 	Word model.Word
@@ -76,6 +75,10 @@ type Proved struct {
 	PairFindings []string
 	// Cells are the grid: as it stands on a dry run, as written on an apply.
 	Cells []model.Cell
+	// Findings are what is wrong with the proof of the book's bindings in the
+	// grid written, the one classifier's (proof.Classify), on an apply; they
+	// are why its word is findings.
+	Findings []model.GateFinding
 	// Names are the book's bindings as a person reads them, by the text a
 	// cell holds. Display only.
 	Names map[string]ProofName
@@ -128,10 +131,11 @@ type TestedNote struct {
 // book: one machine's lack does not erase another machine's evidence. A run
 // held to some rules (Only) keeps every other rule's cells as they stand.
 func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err error) {
-	book, dir, err := proveBook(ctx, p, ask.Root, &out)
+	rep, dir, err := proveBook(ctx, p, ask.Root, &out)
 	if err != nil {
 		return out, err
 	}
+	book := rep.Book
 	out.Names = proofNames(book)
 	chosen, err := proveChosen(book, ask.Only)
 	if err != nil {
@@ -184,7 +188,7 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	if err != nil {
 		return out, err
 	}
-	w := proveWriting{p: p, ask: ask, book: book, served: served}
+	w := proveWriting{p: p, ask: ask, rep: rep, served: served}
 	return w.run(ctx, jobs, chosen, out)
 }
 
@@ -207,27 +211,28 @@ func (w proveWriting) run(ctx context.Context, jobs []proof.Job, chosen map[mode
 }
 
 // proveBook reads the rulebook under root, refusing a root with none and a
-// book with findings, and sets out.File to the grid's path. The pairs are read
+// book with findings, and sets out.File to the grid's path. It hands back the
+// whole report, whose sites place the proof findings at their rules' lines. The pairs are read
 // in the rulebook's own folder, opened as a root of its own, which it returns;
 // the grid is read and written by the root and its path there, and the lock
 // and the journal are the root's, as for every other write of the rulebook's.
-func proveBook(ctx context.Context, p port.Ports, root model.Root, out *Proved) (model.Book, model.Root, error) {
+func proveBook(ctx context.Context, p port.Ports, root model.Root, out *Proved) (BookReport, model.Root, error) {
 	in, err := readBook(ctx, p, root)
 	if err != nil {
-		return model.Book{}, "", err
+		return BookReport{}, "", err
 	}
 	if !in.hasBook {
-		return model.Book{}, "", ErrNoBook
+		return BookReport{}, "", ErrNoBook
 	}
 	if n := len(in.rep.Findings); n > 0 {
-		return model.Book{}, "", &FindingsError{Count: n}
+		return BookReport{}, "", &FindingsError{Count: n}
 	}
 	out.File = path.Join(in.rep.Dir, proof.Path)
 	dir, err := p.Tree.OpenIn(root, in.rep.Dir)
 	if err != nil {
-		return model.Book{}, "", fmt.Errorf("the rulebook's folder could not be opened: %w", err)
+		return BookReport{}, "", fmt.Errorf("the rulebook's folder could not be opened: %w", err)
 	}
-	return in.rep.Book, dir, nil
+	return in.rep, dir, nil
 }
 
 // proveGridAt is the grid at file below root, proof.Path in a rulebook's
@@ -251,21 +256,28 @@ func proveGridAt(p port.Ports, root model.Root, file string) ([]byte, model.Proo
 	return data, grid, nil
 }
 
-// proveWord is the word a grid of cells ends with: done when every cell passes
-// or is reviewed, findings otherwise. Until the proof marks land (M4-11), any
-// other cell is a finding, as S23 says.
-func proveWord(cells []model.Cell) (model.Word, string) {
-	if allProven(cells) {
-		return model.Done, ""
+// proofJudged is what is wrong with the proof of rep's bindings in cells, by
+// the one classifier of the grid (proof.Classify), each finding placed at its
+// rule's line: check in a rulebook lists them, and prove ends on them.
+func proofJudged(rep BookReport, cells []model.Cell) []model.GateFinding {
+	found := proof.Classify(rep.Book, cells)
+	for i, f := range found {
+		if at, ok := rep.sites[f.Entity]; ok {
+			found[i].File, found[i].Line = at.File, at.Line
+		}
 	}
-	return model.Findings, "a cell failed or was not run"
+	return found
 }
 
-// allProven is whether every cell passes or is reviewed.
-func allProven(cells []model.Cell) bool {
-	return !slices.ContainsFunc(cells, func(c model.Cell) bool {
-		return c.Result != model.TruthPass && c.Result != model.TruthReviewed
-	})
+// proveWord is the word a grid of cells ends with, what it is about, and the
+// findings behind it: findings when the classifier finds any, done when it
+// finds none (S23).
+func proveWord(rep BookReport, cells []model.Cell) (model.Word, string, []model.GateFinding) {
+	found := proofJudged(rep, cells)
+	if len(found) == 0 {
+		return model.Done, "", nil
+	}
+	return model.Findings, model.Plural(len(found), "proof finding"), found
 }
 
 // joinNames is names, comma-separated, or "none".

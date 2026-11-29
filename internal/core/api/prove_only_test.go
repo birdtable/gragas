@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -198,6 +199,48 @@ func TestProveShowReadsTheLastGrid(t *testing.T) {
 	gone := "go.errors.9#" + strings.Repeat("ab", 32)
 	if r := coreapi.ProofRows([]model.Cell{{Binding: gone}}, got.Names)[0]; r.Rule != "go.errors.9" || r.Entry != "#abababababab" {
 		t.Errorf("a binding the book no longer has is named %q %q, want go.errors.9 #abababababab", r.Rule, r.Entry)
+	}
+}
+
+// TestProveJudgesItsGridByTheOneClassifier: the apply's passing cell under
+// lint-a 2.5.0 ends done with no finding. The book's tested set then gains
+// lint-a 2.6.0: every cell of the grid still passes, and the show ends
+// findings, the one proof.Classify gives, a version of the tested set with no
+// cell, placed at the rule's file and line as check places it. Risk: prove
+// calling done a grid that check in the same rulebook finds wrong.
+func TestProveJudgesItsGridByTheOneClassifier(t *testing.T) {
+	t.Parallel()
+	first := newProveWorld(t, proveRules(), nil)
+	done, err := coreapi.Prove(t.Context(), first.ports, proveAsk(first.root, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done.Word != model.Done || len(done.Findings) != 0 {
+		t.Fatalf("the apply is %+v, want done with no finding", done)
+	}
+	two := bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n    - {name: lint-a, version: 2.6.0}\n  min_engine: 0.1.0\n"
+	pw := newProveWorld(t, proveRules(), map[string]string{"book/rulebook.yaml": two, proveGrid: read(t, first.w, first.root, proveGrid)})
+	got, err := coreapi.ProveShow(t.Context(), pw.ports, pw.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Cells) != 1 || got.Cells[0].Result != model.TruthPass {
+		t.Fatalf("the grid shown holds %+v, want its one passing cell", got.Cells)
+	}
+	rep, err := coreapi.LoadBook(t.Context(), pw.ports, pw.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := proof.Classify(rep.Book, got.Cells)
+	if got.Word != model.Findings || len(got.Findings) != 1 || len(want) != 1 {
+		t.Fatalf("the show is %s with %+v, the classifier %+v; want findings, the one finding of both", got.Word, got.Findings, want)
+	}
+	f := got.Findings[0]
+	if f.Kind != model.GateProofNotRun || f.Msg != want[0].Msg || !strings.Contains(f.Msg, "lint-a 2.6.0") {
+		t.Errorf("the finding is %+v, want the classifier's not run of lint-a 2.6.0, %q", f, want[0].Msg)
+	}
+	if f.File != "book/language/go/rules/errors.yaml" || f.Line < 1 {
+		t.Errorf("the finding is at %s:%d, want the rule's line in book/language/go/rules/errors.yaml", f.File, f.Line)
 	}
 }
 
