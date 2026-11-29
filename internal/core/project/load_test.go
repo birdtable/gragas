@@ -328,6 +328,11 @@ func TestLoadOfAFetchedReleaseReadsTheCachedCopy(t *testing.T) {
 	if got.Rulebook != book || got.Pin.Version != "1.0.0" || got.PinPath != pinName {
 		t.Errorf("Load = %+v, want the rulebook %s at version 1.0.0 from %s", got, book, pinName)
 	}
+	// The copy is opened by the Tree, as host/fs's Tree reads only a root it
+	// opened: the world's refuses a fetched root until it is.
+	if b, err := w.Ports().Tree.Read(got.Rulebook, "parts.yaml"); err != nil || string(b) != "layers: []\n" {
+		t.Errorf("the loaded rulebook's parts.yaml = %q, %v; want the release's, read through the Tree", b, err)
+	}
 }
 
 // TestLoadRefusesACachedReleaseWhoseHashDiffers: a byte planted in the cached

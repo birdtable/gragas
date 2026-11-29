@@ -54,6 +54,11 @@ type World struct {
 	repos    map[model.Root]Repo
 	releases map[string]map[string]map[string]string
 	gone     map[model.Root]bool // roots Remote.Discard removed: gone, not unseeded
+	// unopened are the roots Remote.Fetch placed and no Tree.Open has opened
+	// since: the Tree, the Writer, the Journal and the Lock refuse them, as
+	// host/fs refuses a root its Tree did not open; Tree.Open, and the git
+	// ports, which reach a folder by its path, do not.
+	unopened map[model.Root]bool
 	commits  map[model.Root]*commitLog
 	tools    map[string]model.Found
 	reach    map[model.Level]model.Level
@@ -97,7 +102,7 @@ func NewWorld(t Reporter) *World {
 	return &World{
 		t: t, roots: map[model.Root]*tree{}, outside: map[string]string{}, refused: map[string]Refused{}, writeErr: map[string]error{},
 		locks: map[lockKey]int64{}, taken: map[lockKey]int64{}, journal: map[model.Root]*journal{},
-		repos: map[model.Root]Repo{}, releases: map[string]map[string]map[string]string{}, gone: map[model.Root]bool{},
+		repos: map[model.Root]Repo{}, releases: map[string]map[string]map[string]string{}, gone: map[model.Root]bool{}, unopened: map[model.Root]bool{},
 		commits: map[model.Root]*commitLog{}, tools: map[string]model.Found{},
 		reach: map[model.Level]model.Level{}, missing: map[model.Level]bool{},
 		schemas: map[string]bool{}, assets: map[string]string{},
@@ -298,6 +303,9 @@ func (w *World) File(root model.Root, p string) (string, bool) {
 // rootOf is the seeded root, or fails the test for call.
 func (w *World) rootOf(call string, r model.Root) (*tree, error) {
 	if t := w.roots[r]; t != nil {
+		if w.unopened[r] && call != "Tree.Open" && !strings.HasPrefix(call, "Remote.") && !strings.HasPrefix(call, "History.") {
+			return nil, fmt.Errorf("%s: root %q was not opened by this tree", call, r)
+		}
 		return t, nil
 	}
 	return nil, w.unseeded(call, "the root %q was never seeded", r)

@@ -63,11 +63,13 @@ func (e *NotReady) Word() model.Word { return model.NotReady }
 //
 // A pin of a release (a Version) is read from the releases cache alone,
 // through remote's Fetched for the tag v and the version, and never fetched:
-// a reading command does not reach the network. A nil remote, a run with no
-// git named, is not ready. A tag the cache holds no copy of is
+// a reading command does not reach the network. A remote that answers
+// port.ErrUnavailable, a run with no git named, is not ready. A tag the cache holds no copy of is
 // not ready, naming FetchLine. The copy's tree is summed by Remote.Sum, and a
 // sum other than the pin's content_hash is refused at that line, naming both
 // hashes: a copy changed on the disk since it was fetched is never read.
+// The copy the Remote names is then opened by Tree.Open, so the rulebook's
+// root is the Tree's own, held and confined as a folder source is.
 //
 // No .git at or above start, no pin up to the root, and a source that is
 // not there or is a file are each a *NotReady saying what was looked for.
@@ -77,9 +79,13 @@ func Load(ctx context.Context, tree port.Tree, remote port.Remote, start, pinFil
 		return Loaded{}, err
 	}
 	if pin.Version != "" {
-		book, err := cached(ctx, remote, r, pin)
+		copied, err := cached(ctx, remote, r, pin)
 		if err != nil {
 			return Loaded{}, err
+		}
+		book, err := tree.Open(string(copied))
+		if err != nil {
+			return Loaded{}, fmt.Errorf("%s: open the cached copy of release %s of %s: %w", pinPath, pin.Version, pin.Rulebook, err)
 		}
 		return Loaded{Root: root, Pin: pin, PinPath: pinPath, Rulebook: book}, nil
 	}

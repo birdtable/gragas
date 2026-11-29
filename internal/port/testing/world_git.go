@@ -460,7 +460,9 @@ func (x remotePort) Fetch(_ context.Context, from, tag string) (model.Root, erro
 	if !ok {
 		return "", fmt.Errorf("the tag %q is not in %q", tag, from)
 	}
-	return x.w.seed(releasesFolder+digestOf(from, tag)[:16], files), nil
+	root := x.w.seed(releasesFolder+digestOf(from, tag)[:16], files)
+	x.w.unopened[root] = true // the Tree reads it once it is opened, as host/fs's does
+	return root, nil
 }
 
 // Fetched answers the root Fetch placed for the tag of from, while the
@@ -527,6 +529,7 @@ func (x remotePort) Discard(_ context.Context, root model.Root) error {
 		return x.w.unseeded("Remote.Discard", "the root %s was never placed by Fetch", root)
 	}
 	delete(x.w.roots, root)
+	delete(x.w.unopened, root)
 	x.w.gone[root] = true
 	return nil
 }
