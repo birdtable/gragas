@@ -334,17 +334,19 @@ func landingProblems(landing, goldens, pushGoldens, flags string) []string {
 }
 
 // landingEntryProblems holds every entry of the landing task: a command entry to its cmd and a timeout, and nothing else,
-// a task: entry to none of the keys that skip a task. docs/self-check.md carries the audit's land-rule findings on this
+// a task: entry to the keys the audit's landCallKeys allows: task, silent and timeout. docs/self-check.md carries the audit's land-rule findings on this
 // task as known rows, so the audit no longer reads the entries' keys; this does. ignore_error ends task landing at 0 over
 // a red entry (landing begin's refusal of a tree that does not hold origin/main, or a red member), and platforms, if,
-// status, sources or generates can skip an entry so the landing ends at 0 having run nothing (gragas#2600, gragas#2619).
+// for, vars or any key go-task adds can skip or weaken an entry so the landing ends at 0 having run nothing (gragas#2600, gragas#2619).
 // landing is the landing task's text.
 func landingEntryProblems(landing string) []string {
 	_, rest, ok := strings.Cut(landing, "\n    cmds:\n")
 	if !ok {
 		return nil // landingProblems names a landing with no cmds
 	}
-	skipping := []string{"ignore_error", "platforms", "if", "status", "sources", "generates"}
+	// A call may carry what the audit's landCallKeys allows: no vars, which can replace the called task's commands, and no for,
+	// which can run it zero times.
+	allowed := []string{"task", "silent", "timeout"}
 	var out []string
 	entry, isTask := "", false
 	for line := range strings.SplitSeq(rest, "\n") {
@@ -358,8 +360,8 @@ func landingEntryProblems(landing string) []string {
 			}
 		case strings.HasPrefix(line, "        "):
 			key, _, _ := strings.Cut(strings.TrimSpace(line), ":")
-			if (isTask && slices.Contains(skipping, key)) || (!isTask && key != "timeout") {
-				out = append(out, fmt.Sprintf("the landing entry %q holds %q: a cmd entry may hold its cmd and a timeout alone and a task entry no key that skips it, as a key like ignore_error, platforms or if can end task landing at 0 over a red or unrun entry", entry, strings.TrimSpace(line)))
+			if (isTask && !slices.Contains(allowed, key)) || (!isTask && key != "timeout") {
+				out = append(out, fmt.Sprintf("the landing entry %q holds %q: a cmd entry may hold its cmd and a timeout alone and a task entry task, silent and timeout alone (the audit's landCallKeys), as a key like ignore_error, platforms or if can end task landing at 0 over a red or unrun entry", entry, strings.TrimSpace(line)))
 			}
 		default:
 			return out // the next task, or the end of this one
@@ -403,6 +405,8 @@ func TestLandingRunsThePushTierThenTheGoldensAfreshAndNeverRewritesThem(t *testi
 		{"ignore_error on the gate-build entry", strings.Replace(landing, "        timeout: 5m\n", "        timeout: 5m\n        ignore_error: true\n", 1), goldens, push, flags},
 		{"platforms on the gate-build entry", strings.Replace(landing, "        timeout: 5m\n", "        timeout: 5m\n        platforms: [windows]\n", 1), goldens, push, flags},
 		{"if on the gate-build entry", strings.Replace(landing, "        timeout: 5m\n", "        timeout: 5m\n        if: 'false'\n", 1), goldens, push, flags},
+		{"for on the gate-build entry", strings.Replace(landing, "        timeout: 5m\n", "        timeout: 5m\n        for: {var: NONE}\n", 1), goldens, push, flags},
+		{"vars on the gate-build entry", strings.Replace(landing, "        timeout: 5m\n", "        timeout: 5m\n        vars: {GUARD: 'true'}\n", 1), goldens, push, flags},
 		{"-update added", landing, strings.Replace(goldens, "./internal/journeys", "./internal/journeys -update", 1), push, flags},
 		{"-update in the environment", landing, strings.Replace(goldens, "{{.TOOLS}}/hatch{{exeExt}} tests", "GOFLAGS=-update {{.TOOLS}}/hatch{{exeExt}} tests", 1), push, flags},
 		{"-update in a var", landing, strings.Replace(goldens, "    cmds:\n", "    vars:\n      ARGS: -update\n    cmds:\n", 1), push, flags},
