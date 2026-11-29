@@ -34,17 +34,24 @@ const RecoverLine = "gragas journal recover --apply"
 // the engine is ErrNotReady, naming both versions; findings are in the value,
 // not the error. namesFile, when not empty, turns the names check on.
 func Validate(ctx context.Context, p port.Ports, root model.Root, namesFile string) (model.Validation, error) {
+	_, v, err := validated(ctx, p, root, namesFile)
+	return v, err
+}
+
+// validated is Validate with the report it read, which check judges the
+// proof grid of.
+func validated(ctx context.Context, p port.Ports, root model.Root, namesFile string) (BookReport, model.Validation, error) {
 	if err := ctx.Err(); err != nil {
-		return model.Validation{}, err
+		return BookReport{}, model.Validation{}, err
 	}
 	if err := refuseOpenRun(ctx, p, root); err != nil {
-		return model.Validation{}, err
+		return BookReport{}, model.Validation{}, err
 	}
 	rep, err := LoadBookNamed(ctx, p, root, namesFile)
 	if err != nil {
-		return model.Validation{}, err
+		return BookReport{}, model.Validation{}, err
 	}
-	return model.Validation{Dir: rep.Dir, Rules: len(rep.Book.Rules), Findings: rep.Findings, Notices: rep.Notices, Held: rep.Held}, nil
+	return rep, model.Validation{Dir: rep.Dir, Rules: len(rep.Book.Rules), Findings: rep.Findings, Notices: rep.Notices, Held: rep.Held}, nil
 }
 
 // IsOpenRecord is whether err is a root with an open run.

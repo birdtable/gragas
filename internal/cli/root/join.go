@@ -66,7 +66,7 @@ func (k kitSession) CheckRulebook(ctx context.Context) (model.RulebookCheck, *mo
 		return model.RulebookCheck{}, nil, fmt.Errorf("the working folder could not be opened: %w", err)
 	}
 	ask := coreapi.CheckAsk{Root: root, BaseRef: k.s.p.Config.BaseRef, NamesFile: k.s.p.Config.NamesFile, Replay: k.s.replayer(),
-		OpenHistory: func() (port.History, error) { return k.s.p.History("check") }}
+		OpenHistory: func() (port.History, error) { return k.s.p.History("check") }, Contracts: k.s.p.Contract}
 	return coreapi.CheckRulebook(ctx, k.s.p.World, ask)
 }
 

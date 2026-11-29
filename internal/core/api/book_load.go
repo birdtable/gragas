@@ -64,6 +64,9 @@ type BookReport struct {
 	// was named, the list is not there, or it holds no name. A caller whose
 	// whole job is the check ends not ready on it; the notice says the same.
 	NamesOff string
+	// sites is where each rule is written, by entity (rule:<id>), as the
+	// loader read it: check places a proof finding at its rule.
+	sites map[string]format.Site
 	// names is the private list the load read, nil for none: the project check
 	// hands the same list to its repository checks, and reads none again.
 	names *format.Names
@@ -110,7 +113,7 @@ func loadBookComposed(ctx context.Context, p port.Ports, root model.Root, namesF
 	if err != nil {
 		return BookReport{}, maskErr(names, err)
 	}
-	r := BookReport{Dir: l.Dir, Book: l.Book, Held: l.Held, Resolve: format.NewTable(l.Book.Rules).Resolve, names: names}
+	r := BookReport{Dir: l.Dir, Book: l.Book, Held: l.Held, Resolve: format.NewTable(l.Book.Rules).Resolve, names: names, sites: l.Sites}
 	// A parent or an import not handed in is a notice that names the checks
 	// it skipped.
 	found, notices, err := format.Contracts(l, composed)

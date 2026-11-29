@@ -14,11 +14,34 @@ const validateCheckText = "The validate check: the rulebook's files are written 
 // all of them. tag is the engine's release tag (v1.2.3): SARIF names its
 // version without the v, and none for a build past a tag or with no tag.
 func ValidationSARIF(v model.Validation, tag string) ([]byte, error) {
-	version := tag
-	if len(tag) > 1 && tag[0] == 'v' {
-		version = tag[1:]
+	tool := contract.Tool{Name: "gragas", Version: sarifVersion(tag), Checks: []contract.Check{{ID: model.ValidateCheck, Text: validateCheckText}}}
+	return contract.EncodeFindings(tool, validationResults(v))
+}
+
+// gateCheckText is the sentence SARIF shows beside GateCheck.
+const gateCheckText = "The rulebook's gate: its history, pins, governance and trials held to the merge base (not a rulebook rule)"
+
+// GateCheck is the id every finding of the rulebook's gate carries in SARIF,
+// whatever its kind: the kind is in the message's words.
+const GateCheck = model.EnginePart + ".gate.1"
+
+// CheckSARIF is check in a rulebook as one SARIF document of the contract
+// (cli.output.2): validate's findings and notices under the validate check,
+// the gate's under GateCheck, and the proof grid's under the check of each
+// proof kind (contract.ProofResults), each at the file and line it is about.
+// Every one is written, whatever the listing's limit.
+func CheckSARIF(c model.RulebookCheck, tag string) ([]byte, error) {
+	checks := append([]contract.Check{{ID: model.ValidateCheck, Text: validateCheckText}, {ID: GateCheck, Text: gateCheckText}}, contract.ProofChecks()...)
+	tool := contract.Tool{Name: "gragas", Version: sarifVersion(tag), Checks: checks}
+	results := validationResults(c.Validation)
+	for _, g := range c.Gate {
+		results = append(results, contract.Result{Check: GateCheck, File: g.File, Line: g.Line, Msg: string(g.Kind) + ": " + g.Msg, Fix: g.Fix})
 	}
-	tool := contract.Tool{Name: "gragas", Version: version, Checks: []contract.Check{{ID: model.ValidateCheck, Text: validateCheckText}}}
+	return contract.EncodeFindings(tool, append(results, contract.ProofResults(c.Proof)...))
+}
+
+// validationResults is every finding of v, then every notice at level note.
+func validationResults(v model.Validation) []contract.Result {
 	results := make([]contract.Result, 0, len(v.Findings)+len(v.Notices))
 	for _, f := range v.Findings {
 		results = append(results, contract.Result{Check: model.ValidateCheck, File: f.File, Line: f.Line, Msg: f.Msg, Fix: f.Fix})
@@ -26,5 +49,15 @@ func ValidationSARIF(v model.Validation, tag string) ([]byte, error) {
 	for _, n := range v.Notices {
 		results = append(results, contract.Result{Check: model.ValidateCheck, File: n.File, Line: n.Line, Msg: n.Msg, Notice: true})
 	}
-	return contract.EncodeFindings(tool, results)
+	return results
+}
+
+// sarifVersion is the engine's release tag (v1.2.3) as SARIF names it,
+// without the v; a build past a tag or with no tag is passed as is, and the
+// encoder writes no version that is not one.
+func sarifVersion(tag string) string {
+	if len(tag) > 1 && tag[0] == 'v' {
+		return tag[1:]
+	}
+	return tag
 }
