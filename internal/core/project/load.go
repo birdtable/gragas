@@ -196,14 +196,14 @@ func openSource(tree port.Tree, root model.Root, pinPath, dir string) (model.Roo
 const FetchLine = "gragas fetch --apply"
 
 // cached answers the cache's copy of the release pin names, read by r, once
-// its tree's sum is the pin's content_hash. It fetches nothing.
+// its tree's sum is the pin's content_hash. It fetches nothing. A Remote
+// that answers port.ErrUnavailable is a run whose settings name no git.
 func cached(ctx context.Context, remote port.Remote, r pinReader, pin model.Pin) (model.Root, error) {
-	if remote == nil {
-		return "", noGit(r, pin)
-	}
 	tag := "v" + pin.Version
 	book, err := remote.Fetched(ctx, pin.Source, tag)
-	if errors.Is(err, port.ErrNotFetched) {
+	if errors.Is(err, port.ErrUnavailable) {
+		return "", noGit(r, pin, err)
+	} else if errors.Is(err, port.ErrNotFetched) {
 		return "", &NotReady{Why: fmt.Sprintf("%s:%d: rulebook not fetched: release %s of %s from %s is not in the releases cache: fetch it with %s", r.file, r.line("version"), pin.Version, pin.Rulebook, pin.Source, FetchLine), Err: err}
 	} else if err != nil {
 		return "", fmt.Errorf("%s: read release %s of %s from the releases cache: %w", r.file, pin.Version, pin.Rulebook, err)

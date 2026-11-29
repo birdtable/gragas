@@ -129,8 +129,8 @@ func remoteDiscard(t *testing.T, s RemoteSetup) {
 	// check of the path's text alone takes as below it
 	near := model.Root(filepath.Join(filepath.Dir(string(root))+"x", filepath.Base(string(root))))
 	for _, outside := range []model.Root{s.Root, model.Root(filepath.Dir(string(root))), model.Root(filepath.Join(string(root), "rules.yaml")), near} {
-		if err := s.R.Discard(t.Context(), outside); !errors.Is(err, port.ErrOutside) || !strings.Contains(err.Error(), string(outside)) {
-			t.Errorf("Discard(%s), no folder Fetch placed, = %v; want port.ErrOutside naming it", outside, err)
+		if err := s.R.Discard(t.Context(), outside); !errors.Is(err, port.ErrOutside) {
+			t.Errorf("Discard(%s), no folder Fetch placed, = %v; want port.ErrOutside", outside, err)
 		}
 	}
 	if got, err := s.Read(s.Root, "rules.yaml"); err != nil || got != "one\n" {

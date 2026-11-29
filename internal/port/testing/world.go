@@ -58,6 +58,7 @@ type World struct {
 	tools    map[string]model.Found
 	reach    map[model.Level]model.Level
 	missing  map[model.Level]bool
+	unready  bool // every Remote method answers ErrUnavailable
 	scratch  int
 	schemas  map[string]bool
 	plants   []plant

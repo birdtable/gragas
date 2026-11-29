@@ -173,16 +173,17 @@ func TestFetchOfAFirstPinSaysTheHashAndKeepsNothing(t *testing.T) {
 }
 
 // TestFetchOfAFolderHasNothingToFetch: a pin of a folder of the repository
-// names no release, and neither run reaches the Remote, which is nil.
+// names no release, and neither run reaches the Remote, which answers
+// ErrUnavailable to any call.
 func TestFetchOfAFolderHasNothingToFetch(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
 	w.Seed(repoDir, git(map[string]string{pinName: cleanPin}))
+	w.RemoteMissing()
+	p := w.Ports()
 	for name, run := range map[string]func() (model.Fetch, error){
-		"FetchPlan": func() (model.Fetch, error) {
-			return project.FetchPlan(t.Context(), w.Ports().Tree, nil, repoDir, pinName)
-		},
-		"Fetch": func() (model.Fetch, error) { return project.Fetch(t.Context(), w.Ports().Tree, nil, repoDir, pinName) },
+		"FetchPlan": func() (model.Fetch, error) { return project.FetchPlan(t.Context(), p.Tree, p.Remote, repoDir, pinName) },
+		"Fetch":     func() (model.Fetch, error) { return project.Fetch(t.Context(), p.Tree, p.Remote, repoDir, pinName) },
 	} {
 		got, err := run()
 		if err != nil || got.State != model.FetchFolder || got.Rulebook != "fixture-base" {
@@ -191,14 +192,20 @@ func TestFetchOfAFolderHasNothingToFetch(t *testing.T) {
 	}
 }
 
-// TestFetchWithNoGitIsNotReady: a release with no Remote is not ready,
-// naming programs.git, in both runs.
+// TestFetchWithNoGitIsNotReady: with a Remote that answers ErrUnavailable,
+// a release is not ready, naming programs.git, in both runs, and a first
+// pin's fetch is too.
 func TestFetchWithNoGitIsNotReady(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
-	w.Seed(repoDir, git(map[string]string{pinName: firstPin}))
-	_, err := project.FetchPlan(t.Context(), w.Ports().Tree, nil, repoDir, pinName)
+	w.Seed(repoDir, git(map[string]string{pinName: pinOfRelease("t2:" + strings.Repeat("0", 64))}))
+	w.RemoteMissing()
+	p := w.Ports()
+	_, err := project.FetchPlan(t.Context(), p.Tree, p.Remote, repoDir, pinName)
 	notReady(t, err, pinName+":5:", "programs.git")
-	_, err = project.Fetch(t.Context(), w.Ports().Tree, nil, repoDir, pinName)
+	_, err = project.Fetch(t.Context(), p.Tree, p.Remote, repoDir, pinName)
+	notReady(t, err, pinName+":5:", "programs.git")
+	w.Seed(repoDir, git(map[string]string{pinName: firstPin}))
+	_, err = project.Fetch(t.Context(), p.Tree, p.Remote, repoDir, pinName)
 	notReady(t, err, pinName+":5:", "programs.git")
 }

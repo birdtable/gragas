@@ -37,8 +37,7 @@ type fetching struct {
 
 // readRelease finds the pin around start as Load does, reading a version
 // with no content_hash as a first pin, and answers what fetch reads. A pin
-// of a folder answers done with FetchFolder. A nil remote is not ready, as
-// Load's is.
+// of a folder answers done with FetchFolder, and reaches no Remote.
 func readRelease(tree port.Tree, remote port.Remote, start, pinFile string) (fetching, bool, error) {
 	_, pinPath, _, pin, r, err := readPin(tree, start, pinFile, pinReader{first: true})
 	if err != nil {
@@ -51,9 +50,6 @@ func readRelease(tree port.Tree, remote port.Remote, start, pinFile string) (fet
 		return f, true, nil
 	}
 	f.out.Version, f.out.Source, f.out.ContentHash = pin.Version, pin.Source, pin.ContentHash
-	if remote == nil {
-		return fetching{}, false, noGit(r, pin)
-	}
 	return f, false, nil
 }
 
@@ -145,6 +141,8 @@ func (f fetching) held(ctx context.Context) (model.Root, string, error) {
 	book, err := f.remote.Fetched(ctx, f.pin.Source, f.tag)
 	if errors.Is(err, port.ErrNotFetched) {
 		return "", "", nil
+	} else if errors.Is(err, port.ErrUnavailable) {
+		return "", "", noGit(f.r, f.pin, err)
 	} else if err != nil {
 		return "", "", fmt.Errorf("%s: read release %s of %s from the releases cache: %w", f.r.file, f.pin.Version, f.pin.Rulebook, err)
 	}
@@ -168,7 +166,8 @@ func (f fetching) discard(ctx context.Context, book model.Root) error {
 }
 
 // noGit is the release pin names, read by r, with no git to read the cache
-// through: not ready, naming the setting.
-func noGit(r pinReader, pin model.Pin) error {
-	return &NotReady{Why: fmt.Sprintf("%s:%d: release %s of %s is read from the releases cache through git, and the settings name no git: set programs.git in the settings file to the absolute path of git", r.file, r.line("version"), pin.Version, pin.Rulebook)}
+// through, a Remote that answered err, port.ErrUnavailable: not ready,
+// naming the setting.
+func noGit(r pinReader, pin model.Pin, err error) error {
+	return &NotReady{Why: fmt.Sprintf("%s:%d: release %s of %s is read from the releases cache through git, and the settings name no git: set programs.git in the settings file to the absolute path of git", r.file, r.line("version"), pin.Version, pin.Rulebook), Err: err}
 }

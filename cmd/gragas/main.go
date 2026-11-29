@@ -90,6 +90,7 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 		Lock:      lock,
 		Journal:   hostfs.Journal{Tree: tree, Writer: writer, Clock: clock.Clock{}, Dir: cfg.StateDir, Mounts: cfg.Mounts, Age: age, Lock: lock, Roots: judged},
 		Sandbox:   sandbox.New(sandbox.Config{Dir: cfg.CacheDir, Mounts: cfg.Mounts}),
+		Remote:    root.NoRemote{}, // a run's own is made by remoteFor
 		Clock:     clock.Clock{},
 		Schema:    jsonschema.Embedded(a, formatSchemas, contractSchemas),
 		Assets:    a,
