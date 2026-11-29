@@ -10,7 +10,7 @@
 import type * as z from "zod";
 
 export const CURRENT_MAJOR = 1;
-export const CURRENT_MINOR = 3;
+export const CURRENT_MINOR = 4;
 /** The contract version this reader writes and reads whole. */
 export const CONTRACT_VERSION = `${String(CURRENT_MAJOR)}.${String(CURRENT_MINOR)}`;
 

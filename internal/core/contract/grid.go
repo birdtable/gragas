@@ -48,8 +48,8 @@ func orElse[T any](p *T, d T) T {
 
 // EncodeGrid is the canonical bytes of a proof grid, its cells in the
 // order given and its tested set where it has one: Encode of a grid document, so the same cells are always the same
-// bytes. A cell is written whole, its level always and its reason only when it
-// has one; nothing in it is a time or a path.
+// bytes. A cell is written whole, its level always, and its reason and the
+// level it reached only when it has one; nothing in it is a time or a path.
 func EncodeGrid(g model.ProofGrid) ([]byte, error) {
 	doc := mc.GridDocument{Cells: make([]mc.ProofResult, 0, len(g.Cells)), TestedSet: testedSetOf(g.TestedSet)}
 	for _, c := range g.Cells {
@@ -76,6 +76,9 @@ func cellOf(r mc.ProofResult) model.Cell {
 		Inputs:      model.Digest(r.Inputs),
 		Tool:        string(r.Tool),
 	}
+	if r.ReachedLevel != nil {
+		c.Reached = model.ProofLevel(*r.ReachedLevel)
+	}
 	return c
 }
 
@@ -95,6 +98,10 @@ func resultOf(c model.Cell) mc.ProofResult {
 	if c.Reason != "" {
 		why := mc.ProofResultReason(c.Reason)
 		r.Reason = &why
+	}
+	if c.Reached != "" {
+		reached := mc.ProofResultReachedLevel(c.Reached)
+		r.ReachedLevel = &reached
 	}
 	return r
 }

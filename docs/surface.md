@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:ded3e25409b7a4cfc6c9cab64c37f6ec5a693883c4203730f8d6c01613816da9`
+Listing digest: `sha256:8de6767ae44d71845264e567a579a7398eabde611075a79317628953c953a31b`
 
-Listing sum: `79b097da86bd1571a19754e46fd1da11fb7109756fcdfadd7263695ac7ad706d`
+Listing sum: `1176f3a2a7692d083726561ad7d79be54544deb1a9eeacab781d483853224f9d`
 
 ## internal/port
 
@@ -204,7 +204,7 @@ Listing sum: `79b097da86bd1571a19754e46fd1da11fb7109756fcdfadd7263695ac7ad706d`
 - `Caused` (type) **experimental**: `struct{Failure; What string; Err error}` - Caused is a Failure with what was being done and the error behind it: the body of an adapter's Failed, which embeds it so that each adapter's type stays its own to errors.As (code.duplication.1: git's and the signer's were one copy).
 - `Caused.Error` (method) **experimental**: `func() string`
 - `Caused.Unwrap` (method) **experimental**: `func() error`
-- `Cell` (type) **experimental**: `struct{Binding string; ToolVersion string; Result Truth; Rung int; Level RunLevel; Adapter string; Reason Reason; Inputs Digest; Tool string}` - Cell is one cell of the proof grid: the result of one binding under one tool version.
+- `Cell` (type) **experimental**: `struct{Binding string; ToolVersion string; Result Truth; Rung int; Level RunLevel; Adapter string; Reason Reason; Inputs Digest; Tool string; Reached ProofLevel}` - Cell is one cell of the proof grid: the result of one binding under one tool version.
 - `Cell.Key` (method) **experimental**: `func() CellKey` - Key is the key of c.
 - `CellKey` (type) **experimental**: `struct{Binding string; ToolVersion string}` - CellKey is what a cell is found by: its binding and its tool version.
 - `Chain` (type) **experimental**: `` struct{Conflicts []Conflict `json:"conflicts"`} `` - Chain is the resolved chain as the standing of a rule reads it (S32's third input): the conflicts of the resolved rulebook, of which the open ones block the bindings they name.
@@ -261,7 +261,7 @@ Listing sum: `79b097da86bd1571a19754e46fd1da11fb7109756fcdfadd7263695ac7ad706d`
 - `ContractFixture` (type) **experimental**: `` struct{Schema int `json:"schema"`; Out string `json:"out"`; Files []string `json:"files"`; Wrote bool `json:"wrote"`} `` - ContractFixture is what `contract fixture` writes, or would write, to --out.
 - `ContractFixtureSchema` (const) **experimental**: `= 1` - ContractCheckSchema, ContractFieldsSchema and ContractFixtureSchema are the schema numbers of the documents the contract commands answer with under --json.
 - `ContractNotReady` (type) **experimental**: `` struct{Found string `json:"found"`; Reads string `json:"reads"`} `` - ContractNotReady names the two versions of a document in a newer major.
-- `ContractVersion` (const) **experimental**: `= "1.3"` - ContractVersion is the version of the contract, the documents gragas emits under --json: the one place it is written.
+- `ContractVersion` (const) **experimental**: `= "1.4"` - ContractVersion is the version of the contract, the documents gragas emits under --json: the one place it is written.
 - `Contribution` (type) **experimental**: `string` - Contribution is how a rulebook takes changes from others.
 - `ContributionClosed` (const) **experimental**: `Contribution = "closed"` - The three contribution modes of a governance.
 - `ContributionOpen` (const) **experimental**: `Contribution = "open"` - The three contribution modes of a governance.
@@ -723,7 +723,7 @@ Listing sum: `79b097da86bd1571a19754e46fd1da11fb7109756fcdfadd7263695ac7ad706d`
 
 ## internal/model/contract
 
-560 exported names.
+565 exported names.
 
 - `Baseline` (type) **experimental**: `` struct{Slug Slug `json:"slug"`; Rule ID `json:"rule"`; Tool Text `json:"tool"`; Count int `json:"count"`; Owner Text `json:"owner"`; ZeroBy Date `json:"zero_by"`; AgeDays int `json:"age_days,omitempty"`} `` - Baseline is Baseline as a report counts it (entity, spec 16.7).
 - `Baseline.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Baseline has no field for, under its exact name, is refused.
@@ -873,9 +873,14 @@ Listing sum: `79b097da86bd1571a19754e46fd1da11fb7109756fcdfadd7263695ac7ad706d`
 - `PresetExtends` (type) **experimental**: `` struct{Rulebook Text `json:"rulebook"`; Version Semver `json:"version"`} `` - PresetExtends is has the shape the schema gives it.
 - `PresetExtends.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member PresetExtends has no field for, under its exact name, is refused.
 - `PresetExtends.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote PresetExtends.
-- `ProofResult` (type) **experimental**: `` struct{Binding Text `json:"binding"`; ToolVersion Text `json:"tool_version"`; Result Result `json:"result"`; Rung Rung `json:"rung,omitempty"`; RunLevel *ProofResultRunLevel `json:"run_level,omitempty"`; AdapterVersion TextOrEmpty `json:"adapter_version,omitempty"`; Reason *ProofResultReason `json:"reason,omitempty"`; Inputs DigestOrEmpty `json:"inputs,omitempty"`; Tool TextOrEmpty `json:"tool,omitempty"`} `` - ProofResult is Proof result of one binding under one tool version (entity, spec 16.1).
+- `ProofResult` (type) **experimental**: `` struct{Binding Text `json:"binding"`; ToolVersion Text `json:"tool_version"`; Result Result `json:"result"`; Rung Rung `json:"rung,omitempty"`; RunLevel *ProofResultRunLevel `json:"run_level,omitempty"`; AdapterVersion TextOrEmpty `json:"adapter_version,omitempty"`; Reason *ProofResultReason `json:"reason,omitempty"`; Inputs DigestOrEmpty `json:"inputs,omitempty"`; Tool TextOrEmpty `json:"tool,omitempty"`; ReachedLevel *ProofResultReachedLevel `json:"reached_level,omitempty"`} `` - ProofResult is Proof result of one binding under one tool version (entity, spec 16.1).
 - `ProofResult.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ProofResult has no field for, under its exact name, is refused.
 - `ProofResult.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ProofResult.
+- `ProofResultReachedLevel` (type) **experimental**: `string` - ProofResultReachedLevel is has the shape the schema gives it.
+- `ProofResultReachedLevel.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ProofResultReachedLevel has no field for, under its exact name, is refused.
+- `ProofResultReachedLevel.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ProofResultReachedLevel.
+- `ProofResultReachedLevelIsolated` (const) **experimental**: `ProofResultReachedLevel = "isolated"` - The values of ProofResultReachedLevel.
+- `ProofResultReachedLevelSandboxed` (const) **experimental**: `ProofResultReachedLevel = "sandboxed"` - The values of ProofResultReachedLevel.
 - `ProofResultReason` (type) **experimental**: `string` - ProofResultReason is has the shape the schema gives it.
 - `ProofResultReason.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ProofResultReason has no field for, under its exact name, is refused.
 - `ProofResultReason.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ProofResultReason.
@@ -1288,7 +1293,7 @@ Listing sum: `79b097da86bd1571a19754e46fd1da11fb7109756fcdfadd7263695ac7ad706d`
 
 ## explorer/packages/contract
 
-144 exported names.
+145 exported names.
 
 - `Baseline` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Baseline as a report counts it (entity, spec 16.7)
 - `Binding` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Binding of a rule to a tool key (entity, spec 16.1)
@@ -1332,6 +1337,7 @@ Listing sum: `79b097da86bd1571a19754e46fd1da11fb7109756fcdfadd7263695ac7ad706d`
 - `Preset` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Preset by name and digest (entity, spec 16.1)
 - `PresetExtends` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `ProofResult` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Proof result of one binding under one tool version (entity, spec 16.1)
+- `ProofResultReachedLevel` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `ProofResultReason` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `ProofResultRunLevel` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `Proposal` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Proposal (entity, spec 16.1)
@@ -1595,3 +1601,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `c73608bc0df7c32fe14116befe04e31d6631ba9ca1b64cd7621a46a77ceeadcc` model.RemoveSource, the request of gragas source remove, and model.DemoteRule, the request of gragas rule demote, whose reason the history line keeps in the command it records; model.ExplainedRule gains Demoted (json demoted, omitempty), the reason of a proposed rule's last demote, which explain prints. Experimental, before release 1 ships.
 - step `3d14f01569e18c92d8f4255c6094e3113959a94d40c8832341837d50be621da1` model.ExplainedBinding gains Cells (json cells, omitempty), the proof grid's cells of a binding, and Untested (json untested, omitempty), the tested versions it has no cell for, which read as not run; model gains ExplainedCell, one cell as explain tells it. explain reads the rulebook's proof grid and shows what made each binding's proof. Display only. Experimental, before release 1 ships.
 - step `1d7174497474f4fa5af833599d0f8de9b839dab937f35afe04dc670e46fc0cd3` model.ExplainedBinding gains OutsideTested (json outside_tested, omitempty): a tested set that names no version of the binding's tool, which reads the binding not run whatever its cells (fail closed, the ruling on the proof grid's partial proof). Display only. Experimental, before release 1 ships.
+- step `97c65bc820ac1796958f01366805c1d349d3d53c3a20b1ce05b9dedd8b74df30` The contract goes 1.3 to 1.4, a minor: a proof result gains reached_level (isolated or sandboxed, null by default), the proof level the sandbox reported as reached, marked decides for the governance finding. model.Cell gains Reached, model.ContractVersion is 1.4, and the generated ProofResult gains ReachedLevel. A 1.3 grid still reads, its cells with no reached level, which is below any requirement (fail closed, as ruled on the proof grid). Experimental, before release 1 ships.

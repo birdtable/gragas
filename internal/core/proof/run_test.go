@@ -183,9 +183,10 @@ func TestCellsAreJudgedOnTheBadExampleFlaggedAndTheGoodOneNot(t *testing.T) {
 			if err != nil || len(got) != 1 {
 				t.Fatalf("Run = %v, %v, want one cell", got, err)
 			}
-			// The cell carries its tool and what it was proven on, which a later Plan compares.
+			// The cell carries its tool and what it was proven on, which a later Plan compares,
+			// and the level its run reached, which prepare held to the one asked.
 			inputs := proof.Inputs(r.request(model.Isolated, one).Jobs[0], one)
-			want := model.Cell{Binding: got[0].Binding, ToolVersion: lintVersion, Result: c.want, Rung: 3, Level: model.RunPair, Adapter: "1.0.0", Tool: "lint", Inputs: inputs}
+			want := model.Cell{Binding: got[0].Binding, ToolVersion: lintVersion, Result: c.want, Rung: 3, Level: model.RunPair, Adapter: "1.0.0", Tool: "lint", Inputs: inputs, Reached: model.ProofIsolated}
 			if got[0] != want || !strings.HasPrefix(got[0].Binding, "go.x.1#") {
 				t.Errorf("cell = %+v, want %+v", got[0], want)
 			}
@@ -201,8 +202,8 @@ func TestACellThatIsNotRunSaysWhy(t *testing.T) {
 		t.Parallel()
 		r := newRig(t)
 		got, err := r.run(model.Isolated, theCase(3, ""))
-		if err != nil || got[0].Result != model.TruthNotRun || got[0].Reason != model.ReasonNoPair {
-			t.Errorf("Run = %+v, %v, want not run, no pair", got, err)
+		if err != nil || got[0].Result != model.TruthNotRun || got[0].Reason != model.ReasonNoPair || got[0].Reached != "" {
+			t.Errorf("Run = %+v, %v, want not run, no pair, no level reached", got, err)
 		}
 		if len(r.w.Prepared) != 0 {
 			t.Errorf("a folder was prepared for a cell with no pair: %v", r.w.Prepared)
@@ -212,8 +213,8 @@ func TestACellThatIsNotRunSaysWhy(t *testing.T) {
 		t.Parallel()
 		r := newRig(t)
 		got, err := r.run(model.Isolated, theCase(model.MaxRung, "src/a.go"))
-		if err != nil || got[0].Result != model.TruthReviewed || got[0].Reason != "" || len(r.w.Prepared) != 0 {
-			t.Errorf("Run = %+v, %v, prepared %d, want reviewed with no run", got, err, len(r.w.Prepared))
+		if err != nil || got[0].Result != model.TruthReviewed || got[0].Reason != "" || got[0].Reached != "" || len(r.w.Prepared) != 0 {
+			t.Errorf("Run = %+v, %v, prepared %d, want reviewed with no run and no level reached", got, err, len(r.w.Prepared))
 		}
 	})
 	t.Run("a tool that is nowhere at the version is not run, tool missing, and the next job runs", func(t *testing.T) {
@@ -231,8 +232,9 @@ func TestACellThatIsNotRunSaysWhy(t *testing.T) {
 		if err != nil || len(got) != 2 {
 			t.Fatalf("Run = %v, %v, want two cells", got, err)
 		}
-		if got[0].Result != model.TruthNotRun || got[0].Reason != model.ReasonToolMissing || got[1].Result != model.TruthPass {
-			t.Errorf("cells = %+v, want not run, tool missing, then pass", got)
+		if got[0].Result != model.TruthNotRun || got[0].Reason != model.ReasonToolMissing || got[0].Reached != "" ||
+			got[1].Result != model.TruthPass || got[1].Reached != model.ProofIsolated {
+			t.Errorf("cells = %+v, want not run, tool missing, no level reached, then pass, isolated reached", got)
 		}
 		if len(r.calls) != 3 {
 			t.Errorf("%d reads, want 3: the missing job's good side only, then both sides of the next", len(r.calls))
