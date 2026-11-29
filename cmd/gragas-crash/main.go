@@ -125,8 +125,11 @@ func runWith(ctx context.Context, args []string, out, errs *say) int {
 		errs.line("gragas-crash: %v", err)
 		return exit.Failed
 	}
-	b := &bounds{stop: *at, out: out, data: DataPaths(*files), record: recordPath, tear: *tear,
+	b := &bounds{stop: *at, out: out, data: DataPaths(*files), record: recordPath,
 		read: func(path string) ([]byte, error) { return tree.Read(root, path) }}
+	if *tear >= 0 {
+		b.tear = tear
+	}
 	clk, w := clock.Clock{}, hostfs.Writer{Tree: tree}
 	lock := &hostfs.Lock{Dir: *state, Clock: clk, Tree: tree}
 	plugins, trust, bundles := pluginHost(tree, w, clk, *state, nil)
@@ -304,10 +307,11 @@ type bounds struct {
 	// heldIntent is that the intent was held back, so the run stops for the
 	// kill once its first file is written.
 	intentLate, heldIntent bool
-	// tear, when it is 0 or more, cuts the append of the record after that
-	// many bytes of its line and newline, and stops there for the kill;
-	// read is the file as the root holds it, for the cut to begin from.
-	tear int
+	// tear, when it is set, cuts the append of the record after that many
+	// bytes of its line and newline, and stops there for the kill: a bounds
+	// built without it, as every mode but apply -tear builds one, never
+	// cuts. read is the file as the root holds it, for the cut to begin from.
+	tear *int
 	read func(path string) ([]byte, error)
 }
 
@@ -376,11 +380,17 @@ func (c countingWriter) Replace(r model.Root, path string, data []byte) error {
 
 func (c countingWriter) Append(r model.Root, path string, line []byte) error {
 	return c.write(path, func() error {
-		if c.b.tear >= 0 && path == c.b.record {
+		if c.b.tears(path) {
 			return c.b.cut(path, line, func(data []byte) error { return c.Writer.Replace(r, path, data) })
 		}
 		return c.Writer.Append(r, path, line)
 	})
+}
+
+// tears is whether the append to path is cut: only the record's, and only
+// when -tear set a cut.
+func (b *bounds) tears(path string) bool {
+	return b.tear != nil && path == b.record
 }
 
 // cut is the append of line to path killed part way: the file is left
@@ -399,7 +409,7 @@ func (b *bounds) cut(path string, line []byte, put func(data []byte) error) erro
 		whole = append(whole, '\n')
 	}
 	whole = append(append(whole, line...), '\n')
-	n := min(b.tear, len(whole)-len(old))
+	n := min(*b.tear, len(whole)-len(old))
 	if err := put(whole[:len(old)+n]); err != nil {
 		return err
 	}
