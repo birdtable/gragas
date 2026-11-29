@@ -135,6 +135,7 @@ type nthCheck struct {
 }
 
 func cancelledAt(t *testing.T, n int64) *nthCheck {
+	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	return &nthCheck{Context: ctx, cancel: cancel, n: n}
