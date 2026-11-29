@@ -58,7 +58,7 @@ func TestInitWritesIdentityStructureAndTheFirstHistoryLine(t *testing.T) {
 	if got, _ := w.File(root, "rulebook.yaml"); !strings.Contains(got, "version: 1.0.0\n") || !strings.Contains(got, "kind: base\n") {
 		t.Fatalf("rulebook.yaml = %q", got)
 	}
-	l, err := format.Load(w.Ports().Tree, w.Ports().Schema, root)
+	l, err := format.Load(t.Context(), w.Ports().Tree, w.Ports().Schema, root)
 	if err != nil || len(l.Findings) != 0 {
 		t.Fatalf("Load = %+v, %v", l, err)
 	}
@@ -213,7 +213,7 @@ func TestEveryFormInitAcceptsIsARulebookTheSchemaAccepts(t *testing.T) {
 			t.Errorf("%s: apply = %+v", tc.name, out)
 			continue
 		}
-		loaded, err := format.Load(w.Ports().Tree, w.Ports().Schema, root)
+		loaded, err := format.Load(t.Context(), w.Ports().Tree, w.Ports().Schema, root)
 		if err != nil || len(loaded.Findings) != 0 {
 			t.Errorf("%s: the files init wrote load with err %v and findings %+v", tc.name, err, loaded.Findings)
 		}

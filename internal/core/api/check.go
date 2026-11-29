@@ -111,7 +111,7 @@ func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, out *model.Rulebook
 		return lifecycle.GateIn{}, nil, err
 	}
 	var in lifecycle.GateIn
-	was, err := format.Load(at, p.Schema, ask.Root)
+	was, err := format.Load(ctx, at, p.Schema, ask.Root)
 	switch {
 	case noOneBook(err):
 		// No book, or two (the old format, or two fixtures tying at one
@@ -125,7 +125,7 @@ func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, out *model.Rulebook
 			return in, nil, err
 		}
 	}
-	now, err := format.Load(head, p.Schema, ask.Root)
+	now, err := format.Load(ctx, head, p.Schema, ask.Root)
 	if noOneBook(err) && !in.NoBase {
 		// The working folder holds one, HEAD none or two: committed so.
 		in.Gone, in.GoneFile = "HEAD "+holds(err), join(was.Dir, format.IdentityFile)

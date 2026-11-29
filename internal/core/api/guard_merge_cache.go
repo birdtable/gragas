@@ -39,7 +39,7 @@ func (c *revCache) tree(ctx context.Context, p port.Ports, ask StagedAsk, rev st
 		if t, err = newRevTree(ctx, p.Tree, p.History, ask.Root, rev, none); err != nil {
 			return nil, format.Loaded{}, nil, err
 		}
-		l, loadErr = format.Load(t, p.Schema, ask.Root)
+		l, loadErr = format.Load(ctx, t, p.Schema, ask.Root)
 		return t, l, loadErr, nil
 	}
 	if t, err = c.listed(ctx, p, ask, rev); err != nil {
@@ -47,7 +47,7 @@ func (c *revCache) tree(ctx context.Context, p port.Ports, ask StagedAsk, rev st
 	}
 	b, ok := c.books[rev]
 	if !ok {
-		b.l, b.err = format.Load(t, p.Schema, ask.Root)
+		b.l, b.err = format.Load(ctx, t, p.Schema, ask.Root)
 		c.books[rev] = b
 	}
 	return t, b.l, b.err, nil
