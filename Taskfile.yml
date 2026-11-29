@@ -435,6 +435,9 @@ tasks:
   # over a broken gragas. Neither ever passes -update.
   # It begins with gragas-dev landing begin: the tree is merged with a main it names, and the lander runs landing check
   # right before the merge, which refuses when origin/main is no longer that main.
+  # gragas-dev landing members runs the four, each under its own timeout and every one whatever the one before it
+  # ended, and ends failed, naming each red member, when any was red (gragas#2600): go-task's cmds stop at the first
+  # red, and a known red early on hid the goldens' result.
   landing:
     desc: "The lander's merged-tree check: the push tier, warm, full, the golden journeys afresh"
     cmds:
@@ -442,14 +445,8 @@ tasks:
         timeout: 5m
       - cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main"}}'
         timeout: 1m
-      - task: pre-push
-        timeout: 15m
-      - task: warm
-        timeout: 17m
-      - task: full
-        timeout: 60m
-      - task: landing-goldens
-        timeout: 15m
+      - cmd: '{{.GATE}} landing members pre-push:15m warm:17m full:60m landing-goldens:15m'
+        timeout: 110m
 
   release:
     desc: "What a tree must pass before a tag: the guard, the push tier and what moved out of it"

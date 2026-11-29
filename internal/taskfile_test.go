@@ -282,18 +282,22 @@ func hatchFlagsProblems(flags string) []string {
 	return bad
 }
 
+// landingMembers is the landing's run of its members: each in order under its own timeout, every one run whatever the one
+// before it ended, so a known red early on hides no later member's result (gragas#2600).
+const landingMembers = "cmd: '{{.GATE}} landing members pre-push:15m warm:17m full:60m landing-goldens:15m'"
+
 // landingProblems is what is wrong with the landing task, the goldens run it
 // adds and the push's own goldens member, given their texts and the flags every
 // test member passes hatch tests. task landing is
 // the lander's one proof on the merged tree (gates.land.1): it runs the push
-// tier, then full (gragas#1619), then landing-goldens, nothing before, between or after them.
+// tier, then warm and full (gragas#1619), then landing-goldens, by one landing members, nothing before, between or after them.
 // landing-goldens is compared afresh, never served from the test cache (a
 // cached journeys run replays green over a broken gragas, gragas#1222), and
 // neither goldens run is ever rewritten.
 func landingProblems(landing, goldens, pushGoldens, flags string) []string {
 	var out []string
-	if got, want := taskCmds(landing), []string{"task: gate-build", `cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main"}}'`, "task: pre-push", "task: warm", "task: full", "task: landing-goldens"}; !slices.Equal(got, want) {
-		out = append(out, fmt.Sprintf("landing runs %q, want %q: landing begin, the push tier, warm, full, and then the goldens afresh, and nothing else", got, want))
+	if got, want := taskCmds(landing), []string{"task: gate-build", `cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main"}}'`, landingMembers}; !slices.Equal(got, want) {
+		out = append(out, fmt.Sprintf("landing runs %q, want %q: landing begin, then landing members with the push tier, warm, full, and then the goldens afresh, each to its end whatever the one before it ended (gragas#2600), and nothing else", got, want))
 	}
 	for name, text := range map[string]string{"landing-goldens": goldens, "journeys-goldens": pushGoldens} {
 		for line := range strings.SplitSeq(text, "\n") {
@@ -344,14 +348,16 @@ func TestLandingRunsThePushTierThenTheGoldensAfreshAndNeverRewritesThem(t *testi
 		name                          string
 		landing, goldens, push, flags string
 	}{
-		{"pre-push dropped", strings.Replace(landing, "      - task: pre-push\n", "", 1), goldens, push, flags},
-		{"full dropped", regexp.MustCompile(`(?m)^      - task: full\n        timeout: \S+\n`).ReplaceAllString(landing, ""), goldens, push, flags},
-		{"full before pre-push", strings.Replace(strings.Replace(landing, "task: pre-push", "task: X", 1), "task: full", "task: pre-push", 1), goldens, push, flags},
-		{"the goldens before pre-push", strings.Replace(strings.Replace(landing, "task: pre-push", "task: X", 1), "task: landing-goldens", "task: pre-push", 1), goldens, push, flags},
+		{"pre-push dropped", strings.Replace(landing, " pre-push:15m", "", 1), goldens, push, flags},
+		{"warm dropped", strings.Replace(landing, " warm:17m", "", 1), goldens, push, flags},
+		{"full dropped", strings.Replace(landing, " full:60m", "", 1), goldens, push, flags},
+		{"full before pre-push", strings.Replace(landing, "pre-push:15m warm:17m full:60m", "full:60m warm:17m pre-push:15m", 1), goldens, push, flags},
+		{"the goldens before pre-push", strings.Replace(landing, "pre-push:15m warm:17m full:60m landing-goldens:15m", "landing-goldens:15m warm:17m full:60m pre-push:15m", 1), goldens, push, flags},
 		{"--base dropped", strings.Replace(landing, ` --base {{.LANDING_BASE | default "main"}}`, "", 1), goldens, push, flags},
 		{"a member after the goldens", landing + "      - task: gen\n", goldens, push, flags},
-		{"the goldens dropped", strings.Replace(landing, "      - task: landing-goldens\n", "", 1), goldens, push, flags},
-		{"the push's cached goldens in place of the fresh ones", strings.Replace(landing, "task: landing-goldens", "task: journeys-goldens", 1), goldens, push, flags},
+		{"the goldens dropped", strings.Replace(landing, " landing-goldens:15m", "", 1), goldens, push, flags},
+		{"the push's cached goldens in place of the fresh ones", strings.Replace(landing, "landing-goldens:15m", "journeys-goldens:15m", 1), goldens, push, flags},
+		{"back to task calls, which stop at the first red", strings.Replace(landing, "      - cmd: '{{.GATE}} landing members pre-push:15m warm:17m full:60m landing-goldens:15m'\n", "      - task: pre-push\n      - task: warm\n      - task: full\n      - task: landing-goldens\n", 1), goldens, push, flags},
 		{"-update added", landing, strings.Replace(goldens, "./internal/journeys", "./internal/journeys -update", 1), push, flags},
 		{"-update in the environment", landing, strings.Replace(goldens, "{{.TOOLS}}/hatch{{exeExt}} tests", "GOFLAGS=-update {{.TOOLS}}/hatch{{exeExt}} tests", 1), push, flags},
 		{"-update in a var", landing, strings.Replace(goldens, "    cmds:\n", "    vars:\n      ARGS: -update\n    cmds:\n", 1), push, flags},

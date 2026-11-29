@@ -19,6 +19,7 @@ import (
 const landingTimeout = 3 * time.Hour
 
 const landingUsage = `usage: gragas-dev landing run [--base branch] [-C dir]
+       gragas-dev landing members [-C dir] task:timeout...
        gragas-dev landing begin [--base branch] [-C dir]
        gragas-dev landing check --tested sha [--base branch] [-C dir]
        gragas-dev landing merge N --head sha --tested sha [-C dir]
@@ -26,6 +27,9 @@ const landingUsage = `usage: gragas-dev landing run [--base branch] [-C dir]
   run    the clone's .tools/bin/task landing, as the hooks run their tiers: with the hooks' allowlist of
          the environment, so no variable that switches a tool of the tiers reaches it (TASK_DRY greens the
          run unrun; gragas#2169, gragas#2181). begin, check and merge refuse while one is set
+  members  task landing's run of its members: each task in order, under its timeout, every one whatever the
+         one before it ended, through the clone's task as run starts it; each red is named, and the run ends
+         failed when any member was red (gragas#2600)
   begin  print the base this tree was merged with (origin/<branch>, main unless --base says another) and
          refuse a tree that does not hold it: the landing runs on a tree merged with the base it names
   check  fetch the base and refuse, naming both, when its tip is not the sha --tested names
@@ -77,6 +81,9 @@ func ghOver(environ []string) landingGH {
 // switch, so a lander who
 // ran task landing under it, not run, is stopped before the merge.
 func runLanding(ctx context.Context, args, environ []string, gh landingGH, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "members" {
+		return runLandingMembers(ctx, args[1:], environ, stdout, stderr)
+	}
 	talk := &say.Speaker{W: stderr}
 	out := &say.Speaker{W: stdout}
 	a, ok := landingParse(args, stderr)
@@ -211,4 +218,72 @@ func landingRev(ctx context.Context, environ []string, dir, base string) (string
 		return "", fmt.Errorf("origin/%s is not known to this clone: %w", base, err)
 	}
 	return strings.TrimSpace(string(got)), nil
+}
+
+// landingMember is one member of task landing's run of every member: the task it runs and the timeout of that run.
+type landingMember struct {
+	name    string
+	timeout time.Duration
+}
+
+// landingTaskName is a member's task name as the Taskfile spells one: no option, no space, no variable.
+var landingTaskName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,60}$`)
+
+// landingMembersParse reads `members [-C dir] task:timeout...`, false when it is not that: no member, a name that is
+// no task name, a member named twice, or a timeout that is not a positive duration.
+func landingMembersParse(args []string, stderr io.Writer) (string, []landingMember, bool) {
+	fl := flag.NewFlagSet("landing members", flag.ContinueOnError)
+	fl.SetOutput(stderr)
+	dir := fl.String("C", ".", "the repository")
+	if err := fl.Parse(args); err != nil || fl.NArg() == 0 {
+		return "", nil, false
+	}
+	var ms []landingMember
+	for _, arg := range fl.Args() {
+		name, limit, ok := strings.Cut(arg, ":")
+		d, err := time.ParseDuration(limit)
+		if !ok || err != nil || d <= 0 || !landingTaskName.MatchString(name) ||
+			slices.ContainsFunc(ms, func(m landingMember) bool { return m.name == name }) {
+			return "", nil, false
+		}
+		ms = append(ms, landingMember{name, d})
+	}
+	return *dir, ms, true
+}
+
+// runLandingMembers is task landing's run of its members (gragas#2600): each member, in the order given, under its
+// own timeout, and every one of them whatever the one before it ended. A red member said a red that was ruled on
+// (a known red) and stopped the run there, so the goldens after it never ran; now each red is said as it ends and
+// again in the closing line, and the run ends failed when any member was red, done when none was. The members run
+// as landing run's task does: the clone's own task, given the environment cut to the hooks' allowlist (newHook).
+func runLandingMembers(ctx context.Context, args, environ []string, stdout, stderr io.Writer) int {
+	talk := &say.Speaker{W: stderr}
+	out := &say.Speaker{W: stdout}
+	dir, ms, ok := landingMembersParse(args, stderr)
+	if !ok {
+		talk.Text(landingUsage)
+		return exitUsage
+	}
+	h, err := newHook(ctx, dir, environ, stdout, stderr)
+	if err != nil {
+		talk.Text("gragas-dev landing: " + err.Error() + "\n")
+		return exitFailed
+	}
+	var red []string
+	for i, m := range ms {
+		code := h.runTask(ctx, h.root, h.env, m.timeout, m.name)
+		if code == exitDone {
+			continue
+		}
+		red = append(red, m.name)
+		if i < len(ms)-1 {
+			talk.Text(fmt.Sprintf("landing: %s is red, exit %d; the members after it run all the same\n", m.name, code))
+		}
+	}
+	if len(red) == 0 {
+		out.Text(fmt.Sprintf("  done   every member of the landing is green, %d of %d\n", len(ms), len(ms)))
+		return exitDone
+	}
+	out.Text(fmt.Sprintf("  failed   %d of %d members of the landing red: %s\n", len(red), len(ms), strings.Join(red, ", ")))
+	return exitFailed
 }

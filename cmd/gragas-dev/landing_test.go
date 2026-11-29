@@ -269,3 +269,48 @@ func TestLandingIsNotRefusedForTheEnvironmentLandingRunBuilds(t *testing.T) {
 		}
 	}
 }
+
+// TestLandingMembersRunsEveryMemberPastARedOne (gragas#2600): task landing's run of its members runs each in order
+// whatever the one before it ended, names each red one as it ends and in the closing line, and ends failed when any
+// was red, done when none was. The plant is a known red early on, pre-push, and a red goldens after it: the goldens
+// still run, and both reds are named. Planted failure: a run that stops at the first red member, as go-task's cmds
+// did, and landing-goldens is never called, so a known red hides the goldens' own.
+func TestLandingMembersRunsEveryMemberPastARedOne(t *testing.T) {
+	t.Parallel()
+	members := []string{"members", "pre-push:1m", "warm:1m", "full:1m", "landing-goldens:1m"}
+	all := []string{"pre-push @here", "warm @here", "full @here", "landing-goldens @here"}
+	for _, c := range []struct {
+		name string
+		fail []string
+		code int
+		says []string
+	}{
+		{"green", nil, exitDone, []string{"  done   every member of the landing is green, 4 of 4\n"}},
+		{"an early red", []string{"pre-push"}, exitFailed, []string{"landing: pre-push is red, exit 1; the members after it run all the same\n", "  failed   1 of 4 members of the landing red: pre-push\n"}},
+		{"an early red and the goldens red", []string{"pre-push", "landing-goldens"}, exitFailed, []string{"landing: pre-push is red", "  failed   2 of 4 members of the landing red: pre-push, landing-goldens\n"}},
+		{"the last member alone red", []string{"landing-goldens"}, exitFailed, []string{"  failed   1 of 4 members of the landing red: landing-goldens\n"}},
+	} {
+		dir, log, _, _ := hookClone(t, fakeTaskConfig{Fail: c.fail}, "")
+		code, out := landingRunOf(t, landingGH{}, append([]string{members[0], "-C", dir}, members[1:]...)...)
+		if code != c.code || !slices.Equal(taskCalls(t, log), all) {
+			t.Errorf("%s: landing members = %d, task called as %q, want %d and every member in order %q\n%s", c.name, code, taskCalls(t, log), c.code, all, out)
+		}
+		for _, s := range c.says {
+			if !strings.Contains(out, s) {
+				t.Errorf("%s: the run does not say %q:\n%s", c.name, s, out)
+			}
+		}
+	}
+}
+
+// TestLandingMembersRefusesWhatIsNoMemberList: landing members with no member, a name that is no task name, a member
+// named twice or a timeout that is no positive duration is a usage error, and no task is called.
+func TestLandingMembersRefusesWhatIsNoMemberList(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{{}, {"pre-push"}, {"pre-push:"}, {"pre-push:0s"}, {"pre-push:-1m"}, {"pre-push:soon"}, {"-x:1m"}, {"Pre-push:1m"}, {"a b:1m"}, {"full:1m", "full:1m"}} {
+		dir, log, _, _ := hookClone(t, fakeTaskConfig{}, "")
+		if code, out := landingRunOf(t, landingGH{}, append([]string{"members", "-C", dir}, args...)...); code != exitUsage || len(taskCalls(t, log)) != 0 {
+			t.Errorf("landing members %q = %d, task called as %q, want usage and no call\n%s", args, code, taskCalls(t, log), out)
+		}
+	}
+}
