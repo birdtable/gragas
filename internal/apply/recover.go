@@ -2,6 +2,7 @@ package apply
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
@@ -142,7 +143,43 @@ func (r *run) rollBack(o Interrupted) error {
 		lines = append(lines, jwrite.Line{Kind: rec.Kind, Detail: rec.Detail})
 	}
 	return jwrite.RollBack(seamJournal{r, run}, seamFiles{r},
-		jwrite.Back{Run: run, By: r.s.Run, Unsafe: r.unsafePath}, lines)
+		jwrite.Back{Run: run, By: r.s.Run, Unsafe: r.unsafePath, Appended: appendedOf(o.Records)}, lines)
+}
+
+// appendedOf is each line the run's intent appends to a file, by its path, in
+// the order the run writes them: the plan's files, then its record. An
+// intent that cannot be read appends nothing, so every file is held to the
+// digests its records name, as before.
+func appendedOf(recs []model.Record) map[string][][]byte {
+	out := map[string][][]byte{}
+	i := slices.IndexFunc(recs, func(rec model.Record) bool { return rec.Kind == model.KindIntent })
+	if i < 0 {
+		return out
+	}
+	v, err := canon.Decode(recs[i].Detail)
+	plan, ok := v.(canon.Object)
+	if err != nil || !ok {
+		return out
+	}
+	targets, _ := plan["files"].(canon.Array)
+	if rec, isRecord := plan["record"].(canon.Object); isRecord {
+		targets = append(slices.Clone(targets), rec)
+	}
+	for _, t := range targets {
+		o, _ := t.(canon.Object)
+		p, okP := o["path"].(canon.String)
+		app, _ := o["append"].(canon.Bool)
+		data, okD := o["data"].(canon.String)
+		if !okP || !okD || !bool(app) {
+			continue
+		}
+		line, err := hex.DecodeString(string(data))
+		if err != nil {
+			continue
+		}
+		out[string(p)] = append(out[string(p)], line)
+	}
+	return out
 }
 
 // A Check is the open-record check of one command (A37): the run id a
