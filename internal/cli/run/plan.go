@@ -124,7 +124,7 @@ func Run(ctx context.Context, h Host, p Plan) int {
 		return h.Die(err.Error())
 	}
 	if w, ok := p.Change.(interface{ OnWaiting(func()) }); ok {
-		w.OnWaiting(func() { h.Diag("waiting", "another gragas run holds the lock on this folder; waiting for it to end") })
+		w.OnWaiting(func() { h.Diag("waiting: ", "another gragas run holds the lock on this folder; waiting for it to end") })
 	}
 	if p.Applying {
 		return endApplied(h, p.Change, p.Change.Apply(ctx, ""))
