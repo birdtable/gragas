@@ -16,8 +16,8 @@ import (
 // StaleGenerated is the generated files of the format-3 rulebook at root that
 // are missing or differ from what its sources make: rules.json and ids.lock,
 // in that order, each an Output, or none when both are what the sources make.
-// rules.json holds no standing, so the proof grid is not read. bindings.json and coverage.json
-// have no reader and are not made (docs/format/README.md).
+// rules.json holds no standing, so the proof grid is not read. No bindings or
+// coverage file is made: nothing reads one (docs/format/README.md).
 //
 // A folder with no rulebook is ErrNoBook. A book with findings is the
 // FindingsError and nothing is generated from a book that does not load clean.
