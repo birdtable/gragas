@@ -161,16 +161,19 @@ func appendedOf(recs []model.Record) map[string][][]byte {
 	if err != nil || !ok {
 		return out
 	}
-	targets, _ := plan["files"].(canon.Array)
+	var targets canon.Array
+	if files, isFiles := plan["files"].(canon.Array); isFiles {
+		targets = slices.Clone(files)
+	}
 	if rec, isRecord := plan["record"].(canon.Object); isRecord {
-		targets = append(slices.Clone(targets), rec)
+		targets = append(targets, rec)
 	}
 	for _, t := range targets {
-		o, _ := t.(canon.Object)
+		o, okO := t.(canon.Object)
 		p, okP := o["path"].(canon.String)
-		app, _ := o["append"].(canon.Bool)
+		app, okA := o["append"].(canon.Bool)
 		data, okD := o["data"].(canon.String)
-		if !okP || !okD || !bool(app) {
+		if !okO || !okP || !okA || !okD || !bool(app) {
 			continue
 		}
 		line, err := hex.DecodeString(string(data))

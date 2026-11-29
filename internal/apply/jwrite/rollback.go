@@ -1,7 +1,6 @@
 package jwrite
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"slices"
@@ -83,22 +82,9 @@ func RollBack(j Store, fs Files, b Back, lines []Line) error {
 			left[p] = append(left[p], after)
 		}
 	}
-	var changed []changedFile
-	for _, c := range copies {
-		now, err := digestNow(fs, c.path)
-		if err != nil {
-			return err
-		}
-		if slices.Contains(left[c.path], now) {
-			continue
-		}
-		torn, err := b.torn(j, fs, c)
-		if err != nil {
-			return err
-		}
-		if !torn {
-			changed = append(changed, changedFile{c, now, left[c.path]})
-		}
+	changed, err := b.changedOf(j, fs, copies, left)
+	if err != nil {
+		return err
 	}
 	if len(changed) > 0 {
 		return b.changedSince(j, changed)
@@ -114,6 +100,29 @@ func RollBack(j Store, fs Files, b Back, lines []Line) error {
 	detail := CloseDetail("rolled back", "", back)
 	detail["by"] = b.By
 	return journal(j, b.Run, KindClose, detail)
+}
+
+// changedOf is each copied file that holds none of what the run could have
+// left there, by left, and is no append of the run's cut short.
+func (b Back) changedOf(j Store, fs Files, copies []copied, left map[string][]string) ([]changedFile, error) {
+	var changed []changedFile
+	for _, c := range copies {
+		now, err := digestNow(fs, c.path)
+		if err != nil {
+			return nil, err
+		}
+		if slices.Contains(left[c.path], now) {
+			continue
+		}
+		torn, err := b.torn(j, fs, c)
+		if err != nil {
+			return nil, err
+		}
+		if !torn {
+			changed = append(changed, changedFile{c, now, left[c.path]})
+		}
+	}
+	return changed, nil
 }
 
 // torn says the file c names holds what the run's own append left when it
@@ -148,7 +157,7 @@ func (b Back) torn(j Store, fs Files, c copied) (bool, error) {
 	for _, l := range lines {
 		want = Expected(want, File{Path: c.path, Data: l, Append: true})
 	}
-	return len(got) >= len(old) && bytes.HasPrefix(got, old) && bytes.HasPrefix(want, got), nil
+	return len(got) >= len(old) && strings.HasPrefix(string(got), string(old)) && strings.HasPrefix(string(want), string(got)), nil
 }
 
 // A changedFile is a copied file that holds neither its before nor the
