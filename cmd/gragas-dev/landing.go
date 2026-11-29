@@ -84,6 +84,11 @@ func runLanding(ctx context.Context, args, environ []string, gh landingGH, stdou
 	if len(args) > 0 && args[0] == "members" {
 		return runLandingMembers(ctx, args[1:], environ, stdout, stderr)
 	}
+	return runLandingWord(ctx, args, environ, gh, stdout, stderr)
+}
+
+// runLandingWord is runLanding for every word but members: run, begin, check and merge.
+func runLandingWord(ctx context.Context, args, environ []string, gh landingGH, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	out := &say.Speaker{W: stdout}
 	a, ok := landingParse(args, stderr)
