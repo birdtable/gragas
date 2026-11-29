@@ -132,6 +132,29 @@ func (k kitSession) CheckProject(ctx context.Context) (model.ProjectCheck, *mode
 	return got, nil, err
 }
 
+// FetchPlan is fetch's dry run for the project around the working folder.
+func (k kitSession) FetchPlan(ctx context.Context) (model.Fetch, error) {
+	return k.fetch(ctx, coreapi.FetchPlanAt)
+}
+
+// Fetch is fetch with --apply for the project around the working folder.
+func (k kitSession) Fetch(ctx context.Context) (model.Fetch, error) {
+	return k.fetch(ctx, coreapi.FetchAt)
+}
+
+// fetch runs op from the working folder with the run's Remote.
+func (k kitSession) fetch(ctx context.Context, op func(context.Context, port.Ports, string, string) (model.Fetch, error)) (model.Fetch, error) {
+	here, err := k.s.p.World.Tree.Open("")
+	if err != nil {
+		return model.Fetch{}, fmt.Errorf("the working folder could not be opened: %w", err)
+	}
+	world, err := k.withRemote("fetch")
+	if err != nil {
+		return model.Fetch{}, err
+	}
+	return op(ctx, world, string(here), pinPath)
+}
+
 // projectAsk is what the project check is asked with: the readers and the tiers,
 // the plugins of the world, for the folder here.
 func (k kitSession) projectAsk(here string) coreapi.ProjectAsk {

@@ -12,6 +12,7 @@ import (
 	coveragecmd "github.com/birdtable/gragas/internal/cli/cmd/coverage"
 	decisioncmd "github.com/birdtable/gragas/internal/cli/cmd/decision"
 	explaincmd "github.com/birdtable/gragas/internal/cli/cmd/explain"
+	fetchcmd "github.com/birdtable/gragas/internal/cli/cmd/fetch"
 	guardcmd "github.com/birdtable/gragas/internal/cli/cmd/guard"
 	historycmd "github.com/birdtable/gragas/internal/cli/cmd/history"
 	importercmd "github.com/birdtable/gragas/internal/cli/cmd/importer"
@@ -42,6 +43,7 @@ func built() []builtCommand {
 		{Row: coveragecmd.Row(), New: coveragecmd.New},
 		{Row: decisioncmd.Row(), New: decisioncmd.New},
 		{Row: explaincmd.Row(), New: explaincmd.New},
+		{Row: fetchcmd.Row(), New: fetchcmd.New},
 		{Row: guardcmd.Row(), New: guardcmd.New},
 		{Row: historycmd.Row(), New: historycmd.New},
 		{Row: importercmd.Row(), New: importercmd.New},

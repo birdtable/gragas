@@ -702,6 +702,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 8 | baseline | P | plan | done; declined |
 | 8 (or 2) | upgrade | B: the project's pin, or a rulebook's own parent, import and upstream pins | plan | done; declined; refused |
 | 8 | switch | P | plan | done; declined; refused |
+| 8 | fetch | P | plan (the release the pin names, into the releases cache) | done; refused; not ready |
 | 8 | report | P | report | done; not ready |
 | 9 | agents | P | listing of files written; with the opt-in form, a plan | done; declined |
 | 9 | rules | P | listing | done |
@@ -713,7 +714,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | all | journal (list, recover, restore) | A | listing; recover rolls an interrupted run back; restore prints the lines and runs nothing | done; refused |
 | all | cache (list, clear) | A | listing | done; refused |
 
-Fifty-five named commands and the bare menu, counting each family once. Twenty-four of them end in a plan: migrate, rule, term, source, decision, undo, import, propose, fix, bind, rebind, unbind, preset, release, archive, withdraw, init, waive, baseline, upgrade, switch, agents and review in their opt-in form, and docs in its accept form (S74). The rule family has ten subcommands; term has three; source and decision have two each; contract has three. Two commands run in both contexts with a different subject: upgrade (a project's pin, or a rulebook's own pins, S64) and propose (to the parent, or to the pinned rulebook, S65); init asks its first question in the "neither" context (S67). check runs in both contexts with a different listing: a project's fidelity findings, or a rulebook's gate listing (S14, S40). guard is the command the rulebook's hook line and gate rule call; it is not for a project.
+Fifty-six named commands and the bare menu, counting each family once. Twenty-five of them end in a plan: migrate, rule, term, source, decision, undo, import, propose, fix, bind, rebind, unbind, preset, release, archive, withdraw, init, waive, baseline, upgrade, switch, fetch, agents and review in their opt-in form, and docs in its accept form (S74). The rule family has ten subcommands; term has three; source and decision have two each; contract has three. Two commands run in both contexts with a different subject: upgrade (a project's pin, or a rulebook's own pins, S64) and propose (to the parent, or to the pinned rulebook, S65); init asks its first question in the "neither" context (S67). check runs in both contexts with a different listing: a project's fidelity findings, or a rulebook's gate listing (S14, S40). guard is the command the rulebook's hook line and gate rule call; it is not for a project.
 
 ### 15.2 The five reading commands in a project
 

@@ -2,6 +2,7 @@ package contracttest
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -44,6 +45,7 @@ func Remote(t *testing.T, build RemoteMaker) {
 	t.Run("a fetch with no source, no tag or a tag not there is an error", func(t *testing.T) { remoteFetchRefuses(t, build(t)) })
 	t.Run("a tag is fetched only once Fetch has fetched it", func(t *testing.T) { remoteFetched(t, build(t)) })
 	t.Run("a fetched tree's sum is t2: and 64 hex digits, and a byte planted in the cached copy moves it", func(t *testing.T) { remoteSum(t, build(t)) })
+	t.Run("a discarded copy is fetched afresh, and a root outside the cache is refused", func(t *testing.T) { remoteDiscard(t, build(t)) })
 	t.Run("a commit of a change answers its name, and the same again is an error", func(t *testing.T) { remoteCommit(t, build(t)) })
 	t.Run("a commit with no path or no message is an error", func(t *testing.T) { remoteCommitRefuses(t, build(t)) })
 	t.Run("a tag is made once, and one with no message is an error", func(t *testing.T) { remoteTag(t, build(t)) })
@@ -113,6 +115,49 @@ func remoteSum(t *testing.T, s RemoteSetup) {
 	}
 	if planted, err := s.R.Sum(t.Context(), cached); err != nil || planted == sum {
 		t.Errorf("Sum of the cached copy after a planted byte = %q, %v; want a sum other than %q", planted, err, sum)
+	}
+}
+
+func remoteDiscard(t *testing.T, s RemoteSetup) {
+	t.Helper()
+	root, err := s.R.Fetch(t.Context(), s.From, "v1")
+	if err != nil {
+		t.Fatalf("Fetch(v1): %v", err)
+	}
+	// the repository, the cache's folder above the copy, a file in the copy,
+	// and a folder whose name only begins as the cache's does, which a
+	// check of the path's text alone takes as below it
+	near := model.Root(filepath.Join(filepath.Dir(string(root))+"x", filepath.Base(string(root))))
+	for _, outside := range []model.Root{s.Root, model.Root(filepath.Dir(string(root))), model.Root(filepath.Join(string(root), "rules.yaml")), near} {
+		if err := s.R.Discard(t.Context(), outside); !errors.Is(err, port.ErrOutside) || !strings.Contains(err.Error(), string(outside)) {
+			t.Errorf("Discard(%s), no folder Fetch placed, = %v; want port.ErrOutside naming it", outside, err)
+		}
+	}
+	if got, err := s.Read(s.Root, "rules.yaml"); err != nil || got != "one\n" {
+		t.Errorf("the repository's rules.yaml after the refused Discard = %q, %v; want it as it was", got, err)
+	}
+	if got, err := s.Read(root, "rules.yaml"); err != nil || got != TheRelease()["rules.yaml"] {
+		t.Errorf("the copy's rules.yaml after the refused Discard = %q, %v; want the release's %q", got, err, TheRelease()["rules.yaml"])
+	}
+	if got, err := s.R.Fetched(t.Context(), s.From, "v1"); err != nil || got != root {
+		t.Errorf("Fetched(v1) after the refused Discard = %q, %v; want %q still there", got, err, root)
+	}
+	s.Plant(root, "rules.yaml", "r: 2\n")
+	if err := s.R.Discard(t.Context(), root); err != nil {
+		t.Fatalf("Discard of the fetched root: %v", err)
+	}
+	if got, err := s.R.Fetched(t.Context(), s.From, "v1"); !errors.Is(err, port.ErrNotFetched) || got != "" {
+		t.Errorf("Fetched(v1) after Discard = %q, %v; want port.ErrNotFetched", got, err)
+	}
+	if err := s.R.Discard(t.Context(), root); err != nil {
+		t.Errorf("Discard of a root already gone = %v; want nil", err)
+	}
+	again, err := s.R.Fetch(t.Context(), s.From, "v1")
+	if err != nil {
+		t.Fatalf("Fetch(v1) after Discard: %v", err)
+	}
+	if got, err := s.Read(again, "rules.yaml"); err != nil || got != TheRelease()["rules.yaml"] {
+		t.Errorf("rules.yaml fetched afresh = %q, %v; want the release's %q, not the planted byte", got, err, TheRelease()["rules.yaml"])
 	}
 }
 

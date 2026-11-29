@@ -163,6 +163,11 @@ func (g *Git) Fetched(ctx context.Context, from, tag string) (model.Root, error)
 	if err != nil {
 		return "", err
 	}
+	// a run that reads the cache another run filled reads the git's band
+	// here, before the first verb that reads objects
+	if err := g.ready(ctx, repo); err != nil {
+		return "", err
+	}
 	commit, err := g.resolve(ctx, repo, ref)
 	if _, ok := errors.AsType[*Missing](err); ok {
 		return "", fmt.Errorf("%w: the tag %s of %s is not in the cache", port.ErrNotFetched, tag, clip([]byte(from)))
@@ -200,6 +205,61 @@ func (g *Git) Sum(_ context.Context, root model.Root) (string, error) {
 		return "", err
 	}
 	return treepin.Tree(dir.text, releaseEntries, releaseBytes)
+}
+
+// Discard removes the folder Fetch placed at root from the releases cache,
+// by go-files' confine.RemoveAll in a root of the cache, so a link met in it
+// is removed as the link and never walked into. root is held first to the
+// form Fetch places, the source's folder and a commit's name below the
+// cache, and then by confine.Below to the cache itself, by file ID, so a
+// link or another spelling never leads the removal out. Anything else is
+// refused by name, matching port.ErrOutside, before anything is opened or
+// removed. A placed folder that is gone is nil; the cache's repository and
+// its tags are left, so a later Fetch places the files again.
+func (g *Git) Discard(_ context.Context, root model.Root) error {
+	dir, err := parsePath(string(root))
+	if err != nil {
+		return err
+	}
+	if g.cfg.Releases == "" {
+		return errors.New("the adapter was made with no releases cache, so nothing can be discarded from one")
+	}
+	rels, err := parsePath(g.cfg.Releases)
+	if err != nil {
+		return fmt.Errorf("the releases cache: %w", err)
+	}
+	outside := fmt.Errorf("%w: %s is not a folder Fetch placed in the releases cache %s, and nothing is removed", port.ErrOutside, dir.text, rels.text)
+	if rel, err := filepath.Rel(rels.text, dir.text); err != nil || !placed(rel) {
+		return outside
+	}
+	if _, err := os.Lstat(dir.text); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	name, err := confine.Below(rels.text, dir.text)
+	if err != nil || !placed(name) {
+		return outside
+	}
+	cache, err := g.openCache(rels.text)
+	if err != nil {
+		return err
+	}
+	if err := errors.Join(confine.RemoveAll(cache, name), cache.Close()); err != nil {
+		return g.failed("the folder "+dir.text+" could not be removed from the releases cache", err)
+	}
+	return nil
+}
+
+// placed says whether rel, a path below the releases cache, has the form of
+// a folder Fetch places: the source's folder, 32 lowercase hex digits, and
+// in it the commit's full name, 40 or 64 of them.
+func placed(rel string) bool {
+	src, commit, ok := strings.Cut(filepath.ToSlash(rel), "/")
+	return ok && len(src) == 32 && lowerHex(src) && (len(commit) == 40 || len(commit) == 64) && lowerHex(commit)
+}
+
+// lowerHex says whether s is lowercase hexadecimal digits alone.
+func lowerHex(s string) bool {
+	return strings.Trim(s, "0123456789abcdef") == ""
 }
 
 // parseSource checks where a release is fetched from: an absolute, clean

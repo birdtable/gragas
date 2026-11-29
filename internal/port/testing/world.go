@@ -53,6 +53,7 @@ type World struct {
 	journal  map[model.Root]*journal
 	repos    map[model.Root]Repo
 	releases map[string]map[string]map[string]string
+	gone     map[model.Root]bool // roots Remote.Discard removed: gone, not unseeded
 	commits  map[model.Root]*commitLog
 	tools    map[string]model.Found
 	reach    map[model.Level]model.Level
@@ -95,7 +96,7 @@ func NewWorld(t Reporter) *World {
 	return &World{
 		t: t, roots: map[model.Root]*tree{}, outside: map[string]string{}, refused: map[string]Refused{}, writeErr: map[string]error{},
 		locks: map[lockKey]int64{}, taken: map[lockKey]int64{}, journal: map[model.Root]*journal{},
-		repos: map[model.Root]Repo{}, releases: map[string]map[string]map[string]string{},
+		repos: map[model.Root]Repo{}, releases: map[string]map[string]map[string]string{}, gone: map[model.Root]bool{},
 		commits: map[model.Root]*commitLog{}, tools: map[string]model.Found{},
 		reach: map[model.Level]model.Level{}, missing: map[model.Level]bool{},
 		schemas: map[string]bool{}, assets: map[string]string{},

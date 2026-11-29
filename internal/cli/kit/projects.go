@@ -23,3 +23,16 @@ type Projects interface {
 	// a book that is not ready to read.
 	CheckProject(ctx context.Context) (model.ProjectCheck, *model.Refusal, error)
 }
+
+// Releases are the operations of fetch: the release a project's pin names,
+// read from the releases cache or fetched into it. The error of either is a
+// pin or a project not ready (coreapi.ErrNotReady), a release refused, which
+// has the Word refused, or a read or a fetch that failed.
+type Releases interface {
+	// FetchPlan says what a fetch would do, from the releases cache alone:
+	// it reaches no network and changes nothing.
+	FetchPlan(ctx context.Context) (model.Fetch, error)
+	// Fetch fetches the release into the releases cache and keeps it only
+	// on the pin's content hash. It never writes the pin.
+	Fetch(ctx context.Context) (model.Fetch, error)
+}

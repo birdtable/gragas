@@ -72,25 +72,7 @@ func (e *NotReady) Word() model.Word { return model.NotReady }
 // No .git at or above start, no pin up to the root, and a source that is
 // not there or is a file are each a *NotReady saying what was looked for.
 func Load(ctx context.Context, tree port.Tree, remote port.Remote, start, pinFile string) (Loaded, error) {
-	root, err := tree.Locate(start, gitMarker)
-	if errors.Is(err, fs.ErrNotExist) {
-		return Loaded{}, &NotReady{Why: fmt.Sprintf("no %s at or above %s: gragas reads a project in a git repository", gitMarker, start), Err: err}
-	} else if err != nil {
-		return Loaded{}, fmt.Errorf("find the repository around %s: %w", start, err)
-	}
-	here, err := place(tree, root, start)
-	if err != nil {
-		return Loaded{}, err
-	}
-	pinPath, folder, err := findPin(tree, root, here, pinFile)
-	if err != nil {
-		return Loaded{}, err
-	}
-	data, err := tree.Read(root, pinPath)
-	if err != nil {
-		return Loaded{}, &PinError{Finding{Path: pinPath, Msg: fmt.Sprintf("cannot be read: %v", err)}}
-	}
-	pin, r, err := parsePin(pinPath, data)
+	root, pinPath, folder, pin, r, err := readPin(tree, start, pinFile, pinReader{})
 	if err != nil {
 		return Loaded{}, err
 	}
@@ -106,6 +88,33 @@ func Load(ctx context.Context, tree port.Tree, remote port.Remote, start, pinFil
 		return Loaded{}, err
 	}
 	return Loaded{Root: root, Pin: pin, PinPath: pinPath, Rulebook: book}, nil
+}
+
+// readPin finds the repository around start and the nearest pin in it, as
+// Load says, and reads the pin with r, whose file it sets: the repository's
+// root, the pin's path, the folder that holds it, the pin and its reader.
+func readPin(tree port.Tree, start, pinFile string, r pinReader) (model.Root, string, string, model.Pin, pinReader, error) {
+	root, err := tree.Locate(start, gitMarker)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", "", "", model.Pin{}, r, &NotReady{Why: fmt.Sprintf("no %s at or above %s: gragas reads a project in a git repository", gitMarker, start), Err: err}
+	} else if err != nil {
+		return "", "", "", model.Pin{}, r, fmt.Errorf("find the repository around %s: %w", start, err)
+	}
+	here, err := place(tree, root, start)
+	if err != nil {
+		return "", "", "", model.Pin{}, r, err
+	}
+	pinPath, folder, err := findPin(tree, root, here, pinFile)
+	if err != nil {
+		return "", "", "", model.Pin{}, r, err
+	}
+	data, err := tree.Read(root, pinPath)
+	if err != nil {
+		return "", "", "", model.Pin{}, r, &PinError{Finding{Path: pinPath, Msg: fmt.Sprintf("cannot be read: %v", err)}}
+	}
+	r.file = pinPath
+	pin, r, err := r.parse(data)
+	return root, pinPath, folder, pin, r, err
 }
 
 // place answers where start is in root, "" for the root itself. Within
@@ -190,7 +199,7 @@ const FetchLine = "gragas fetch --apply"
 // its tree's sum is the pin's content_hash. It fetches nothing.
 func cached(ctx context.Context, remote port.Remote, r pinReader, pin model.Pin) (model.Root, error) {
 	if remote == nil {
-		return "", &NotReady{Why: fmt.Sprintf("%s:%d: release %s of %s is read from the releases cache through git, and the settings name no git: set programs.git in the settings file to the absolute path of git", r.file, r.line("version"), pin.Version, pin.Rulebook)}
+		return "", noGit(r, pin)
 	}
 	tag := "v" + pin.Version
 	book, err := remote.Fetched(ctx, pin.Source, tag)

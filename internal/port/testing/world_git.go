@@ -440,7 +440,7 @@ func (x remotePort) Fetch(_ context.Context, from, tag string) (model.Root, erro
 	if !ok {
 		return "", fmt.Errorf("the tag %q is not in %q", tag, from)
 	}
-	return x.w.seed("/cache/releases/"+digestOf(from, tag)[:16], files), nil
+	return x.w.seed(releasesFolder+digestOf(from, tag)[:16], files), nil
 }
 
 // Fetched answers the root Fetch placed for the tag of from, while the
@@ -455,7 +455,7 @@ func (x remotePort) Fetched(_ context.Context, from, tag string) (model.Root, er
 	if _, ok := x.w.releases[from]; !ok {
 		return "", x.w.unseeded("Remote.Fetched", "the source %q has no seeded release; call SeedRelease", from)
 	}
-	root := model.Root("/cache/releases/" + digestOf(from, tag)[:16])
+	root := model.Root(releasesFolder + digestOf(from, tag)[:16])
 	if x.w.roots[root] == nil {
 		return "", fmt.Errorf("%w: the tag %q of %q was not fetched", port.ErrNotFetched, tag, from)
 	}
@@ -482,6 +482,28 @@ func (x remotePort) Sum(_ context.Context, root model.Root) (string, error) {
 	}
 	return "t2:" + digestOf(parts...), nil
 }
+
+// Discard removes the root Fetch placed, a folder below /cache/releases/,
+// from the world. A root outside it matches port.ErrOutside and removes
+// nothing; a placed root this Discard removed before is nil, and one never
+// placed is a call the test did not seed.
+func (x remotePort) Discard(_ context.Context, root model.Root) error {
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	name, ok := strings.CutPrefix(string(root), releasesFolder)
+	if !ok || len(name) != 16 || strings.Trim(name, "0123456789abcdef") != "" {
+		return fmt.Errorf("%w: %s is not a folder Fetch placed in the releases cache, and nothing is removed", port.ErrOutside, root)
+	}
+	if x.w.roots[root] == nil && !x.w.gone[root] {
+		return x.w.unseeded("Remote.Discard", "the root %s was never placed by Fetch", root)
+	}
+	delete(x.w.roots, root)
+	x.w.gone[root] = true
+	return nil
+}
+
+// releasesFolder is the world's releases cache, the folder Fetch places in.
+const releasesFolder = "/cache/releases/"
 
 func (x remotePort) Commit(_ context.Context, root model.Root, paths []string, message string) (string, error) {
 	x.w.mu.Lock()

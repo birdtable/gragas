@@ -980,6 +980,23 @@ func TestATagMovedAtItsSourceIsNotFetchedOver(t *testing.T) {
 	}
 }
 
+// TestAReleaseFetchedByOneRunIsReadByTheNext: an adapter made after the
+// fetch, as the next run of gragas makes one, answers Fetched with the
+// folder the fetch placed: it reads the git's version before the verb that
+// reads objects, as no earlier call on it did. Planted failure: the ready
+// call taken out of Fetched, which then refuses every read of the cache.
+func TestAReleaseFetchedByOneRunIsReadByTheNext(t *testing.T) {
+	t.Parallel()
+	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
+	placed, err := w.adapter(t).Fetch(t.Context(), w.src, "v1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := w.adapter(t).Fetched(t.Context(), w.src, "v1"); err != nil || got != placed {
+		t.Errorf("Fetched by a new adapter = %q, %v; want %q", got, err, placed)
+	}
+}
+
 // TestATagIsAnnotatedAndNeverSigned: the tag is a tag object holding the
 // message and no signature, and no hook runs, though the repository's own
 // config asks for every tag signed with a signing program that leaves a mark
