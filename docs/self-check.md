@@ -202,9 +202,8 @@ there are, and what retires it, in the words of its exemption's reason. `TestGra
 in process and is red when a finding has no row, when a row's count is not the finding's, and when a
 row has no finding: a new gap is red, and a fixed gap whose row stays is red. Each row names its
 exemption in `gate/exemptions.yaml`, whose exit is this file, and says what retires it as that
-exemption's reason does (`TestTheSelfCheckTableAndTheExemptionsAreOneList`). The release tier's
-`gragas-dev self-check issues` asks GitHub whether an issue a row names as `#N` is open, and a row that
-says in words what retires it asks nothing. A row is an excuse, so a change to this file takes the gate team's review, who read
+exemption's reason does (`TestTheSelfCheckTableAndTheExemptionsAreOneList`). A Retired when cell that
+names an issue as `#N` is red at the push, so no tier asks GitHub about a row. A row is an excuse, so a change to this file takes the gate team's review, who read
 every new row. Where the audit misread gragas, the audit was fixed and no row was made: a `status:`
 that is the declared CLI_FORCE guard is a skip at the commit and the push, and a `timeout:` on a `cmds`
 entry or a `deps` entry holds it (go-task ignores one on the task itself).
