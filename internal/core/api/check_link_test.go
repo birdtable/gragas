@@ -173,3 +173,40 @@ func TestALinkFindingIsASARIFResultUnderItsKindsCheck(t *testing.T) {
 		t.Errorf("SARIF = %s, %v; want the one preset result", s, err)
 	}
 }
+
+// TestAPluginWhoseRankFailsEndsCheckOnTheError (fail closed): two active
+// rules set lint-a source: wrap-errors to values that differ as text, so
+// check asks the plugin to rank them; a rank that errors ends the run on the
+// plugin's error, naming it, where a rank of the same lists no finding. Risk:
+// a broken plugin read as an entry conflict, with the fix gragas rebind.
+func TestAPluginWhoseRankFailsEndsCheckOnTheError(t *testing.T) {
+	t.Parallel()
+	rules := strings.Replace(presetRulesActive(), "strength: may\n    status: proposed", "strength: may\n    status: active", 1) +
+		"    pairs:\n      - number: 1\n        target: source\n" +
+		"    bindings:\n      - tool: lint-a\n        target: source\n        key: wrap-errors\n        value: false\n        severity: error\n"
+	for _, broken := range []bool{false, true} {
+		w, root := linkCheckWorld(t, rules, true)
+		p := servedBy(w, root, "a-lint", "1.0.0", "lint-a")
+		p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
+		p.Facts.Extends = true
+		p.OnRank = func(plugin.RankRequest) (plugin.RankResponse, error) {
+			if broken {
+				return plugin.RankResponse{}, &plugin.CallError{Code: plugin.CodeUnsupported, Message: "no"}
+			}
+			return plugin.RankResponse{Words: []plugin.Word{plugin.WordSame}}, nil
+		}
+		ports := w.Ports()
+		ask := coreapi.CheckAsk{Root: root, BaseRef: "origin/main", Replay: noReplay(t),
+			OpenHistory: func() (port.History, error) { return ports.History, nil }}
+		out, ref, err := coreapi.CheckRulebook(context.Background(), ports, ask)
+		if broken {
+			if ref != nil || err == nil || !strings.Contains(err.Error(), "could not rank lint-a at wrap-errors") {
+				t.Errorf("a failed rank: check = %+v, %v, %v; want the plugin's error", out.Gate, ref, err)
+			}
+			continue
+		}
+		if ref != nil || err != nil || len(linkKinds(out.Gate)) != 0 {
+			t.Errorf("a rank of the same: check = %+v, %v, %v; want no link finding", out.Gate, ref, err)
+		}
+	}
+}
