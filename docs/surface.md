@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:0749fab0a0f393ec7043fc47124e64323bd42fbcc0927ac04987d35f12693685`
+Listing digest: `sha256:644167fd7fe2d46e7c12a4de35ed473d054a367ca2f3d46223de9ab0e4544c61`
 
-Listing sum: `fdf164af5b7cfcaa44d051306ce96f89ba4fa5c274e0748da69cd4aeccbb3798`
+Listing sum: `619d764fcb5d7ca512bb07de66d55b53376cabb64bb7799479fe7b40b5bcf0e5`
 
 ## internal/port
 
@@ -161,7 +161,7 @@ Listing sum: `fdf164af5b7cfcaa44d051306ce96f89ba4fa5c274e0748da69cd4aeccbb3798`
 
 ## internal/model
 
-569 exported names.
+575 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -205,7 +205,7 @@ Listing sum: `fdf164af5b7cfcaa44d051306ce96f89ba4fa5c274e0748da69cd4aeccbb3798`
 - `Caused` (type) **experimental**: `struct{Failure; What string; Err error}` - Caused is a Failure with what was being done and the error behind it: the body of an adapter's Failed, which embeds it so that each adapter's type stays its own to errors.As (code.duplication.1: git's and the signer's were one copy).
 - `Caused.Error` (method) **experimental**: `func() string`
 - `Caused.Unwrap` (method) **experimental**: `func() error`
-- `Cell` (type) **experimental**: `struct{Binding string; ToolVersion string; Result Truth; Rung int; Level RunLevel; Adapter string; Reason Reason; Inputs Digest; Tool string}` - Cell is one cell of the proof grid: the result of one binding under one tool version.
+- `Cell` (type) **experimental**: `struct{Binding string; ToolVersion string; Result Truth; Rung int; Level RunLevel; Adapter string; Reason Reason; Inputs Digest; Tool string; Reached ProofLevel}` - Cell is one cell of the proof grid: the result of one binding under one tool version.
 - `Cell.Key` (method) **experimental**: `func() CellKey` - Key is the key of c.
 - `CellKey` (type) **experimental**: `struct{Binding string; ToolVersion string}` - CellKey is what a cell is found by: its binding and its tool version.
 - `Chain` (type) **experimental**: `` struct{Conflicts []Conflict `json:"conflicts"`} `` - Chain is the resolved chain as the standing of a rule reads it (S32's third input): the conflicts of the resolved rulebook, of which the open ones block the bindings they name.
@@ -262,7 +262,7 @@ Listing sum: `fdf164af5b7cfcaa44d051306ce96f89ba4fa5c274e0748da69cd4aeccbb3798`
 - `ContractFixture` (type) **experimental**: `` struct{Schema int `json:"schema"`; Out string `json:"out"`; Files []string `json:"files"`; Wrote bool `json:"wrote"`} `` - ContractFixture is what `contract fixture` writes, or would write, to --out.
 - `ContractFixtureSchema` (const) **experimental**: `= 1` - ContractCheckSchema, ContractFieldsSchema and ContractFixtureSchema are the schema numbers of the documents the contract commands answer with under --json.
 - `ContractNotReady` (type) **experimental**: `` struct{Found string `json:"found"`; Reads string `json:"reads"`} `` - ContractNotReady names the two versions of a document in a newer major.
-- `ContractVersion` (const) **experimental**: `= "1.3"` - ContractVersion is the version of the contract, the documents gragas emits under --json: the one place it is written.
+- `ContractVersion` (const) **experimental**: `= "1.4"` - ContractVersion is the version of the contract, the documents gragas emits under --json: the one place it is written.
 - `Contribution` (type) **experimental**: `string` - Contribution is how a rulebook takes changes from others.
 - `ContributionClosed` (const) **experimental**: `Contribution = "closed"` - The three contribution modes of a governance.
 - `ContributionOpen` (const) **experimental**: `Contribution = "open"` - The three contribution modes of a governance.
@@ -371,6 +371,10 @@ Listing sum: `fdf164af5b7cfcaa44d051306ce96f89ba4fa5c274e0748da69cd4aeccbb3798`
 - `GateKinds` (func) **experimental**: `func() []GateKind` - GateKinds are the kinds in the order a listing groups them.
 - `GateNames` (const) **experimental**: `GateKind = "names"` - GateNames is a name of the private names list in a tracked file, in its path, in a commit message of the range or in a text handed in.
 - `GatePin` (const) **experimental**: `GateKind = "pin changed without its upgrade entry"` - GatePin is a parent or import pin that changed since the merge base with no upgrade entry (S64).
+- `GateProofBelow` (const) **experimental**: `GateKind = "proof below governance"` - GateProofBelow is a cell of a binding of checker code whose reached proof level is below the checker_proof the governance requires.
+- `GateProofFailing` (const) **experimental**: `GateKind = "proof failing"` - GateProofFailing is a cell of a binding that failed under a tool version: its bad example was not caught, or its good one was.
+- `GateProofNoPair` (const) **experimental**: `GateKind = "binding with no pair"` - GateProofNoPair is a binding below rung 6 with no example pair to be proven on.
+- `GateProofNotRun` (const) **experimental**: `GateKind = "proof not run"` - GateProofNotRun is a cell of a binding that was not run, with its reason, or a version of the tested set the binding has no cell for.
 - `GateRewritten` (const) **experimental**: `GateKind = "history rewritten"` - GateRewritten is a line of the merge base's history.jsonl that is no longer where it was, byte for byte: removed, rewritten or moved.
 - `GateTierContract` (const) **experimental**: `GateKind = "tier-contract"` - GateTierContract is a finding of the tier contract: a tier that does not run what the rules say it runs.
 - `GateToolConfig` (const) **experimental**: `GateKind = "tool-config"` - GateToolConfig is a tool's config that holds a rule's binding weaker than the rule says, or does not hold it at all.
@@ -546,8 +550,10 @@ Listing sum: `fdf164af5b7cfcaa44d051306ce96f89ba4fa5c274e0748da69cd4aeccbb3798`
 - `ProjectCheck.Word` (method) **experimental**: `func() Word` - Word is how check ends in a project, before --fail-on: not ready when a tool with bindings was not checked, whatever else was found, otherwise done.
 - `ProjectKinds` (func) **experimental**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
 - `PromoteRule` (type) **experimental**: `struct{ID string; Why Why; Releases int; PresetDiff string; Files PlanFiles}` - PromoteRule is the request of rule promote: a rule moves up one step of its life, proposed to trial for a must or a should, trial to active once a release has gone by, proposed to active for a may.
+- `ProofCheck` (func) **experimental**: `func(k GateKind) string` - ProofCheck is the id SARIF names a proof finding of kind k by, one for each kind, and "" for a kind that is not a proof kind.
 - `ProofGrid` (type) **experimental**: `struct{Cells []Cell; TestedSet *Tested}` - ProofGrid is the proof grid document: its cells, in the order it holds them, and the set of versions the rulebook was last proven on, where the grid names one.
 - `ProofIsolated` (const) **experimental**: `ProofLevel = "isolated"` - The two levels third-party checker code can be asked to reach.
+- `ProofKinds` (func) **experimental**: `func() []GateKind` - ProofKinds are the kinds of a proof finding, in the order a listing groups them.
 - `ProofLevel` (type) **experimental**: `string` - ProofLevel is how isolated a proof run is.
 - `ProofLevels` (func) **experimental**: `func() []ProofLevel` - ProofLevels is the closed set.
 - `ProofSandboxed` (const) **experimental**: `ProofLevel = "sandboxed"` - The two levels third-party checker code can be asked to reach.
@@ -608,8 +614,8 @@ Listing sum: `fdf164af5b7cfcaa44d051306ce96f89ba4fa5c274e0748da69cd4aeccbb3798`
 - `RuleBlock` (type) **experimental**: `` struct{Anchor string `json:"anchor"`; Rules []Rule `json:"rules"`} `` - RuleBlock is the YAML of one fenced gragas block of a Markdown guide: the section's anchor, once, and the rules the section's prose shares.
 - `RuleID` (type) **experimental**: `string` - RuleID is a rule's id, part.concern.number, frozen at birth and never reused.
 - `RuleScope` (type) **experimental**: `` struct{Parts []string `json:"parts,omitempty"`; Paths []string `json:"paths,omitempty"`; Kinds []string `json:"kinds,omitempty"`} `` - RuleScope is where a rule applies.
-- `RulebookCheck` (type) **experimental**: `struct{Validation Validation; BaseRef, Base string; Commits int; Releases int; Gate []GateFinding; Unavailable []Unavailable}` - RulebookCheck is gragas check in a rulebook (S14, S40): validate's findings of the working folder, then the gate's over HEAD's history against the merge base of HEAD and the base ref the settings name.
-- `RulebookCheck.Word` (method) **experimental**: `func() Word` - Word is how check ends in a rulebook: findings when validate or the gate found one, otherwise done.
+- `RulebookCheck` (type) **experimental**: `struct{Validation Validation; BaseRef, Base string; Commits int; Releases int; Gate []GateFinding; Proof []GateFinding; Unavailable []Unavailable}` - RulebookCheck is gragas check in a rulebook (S14, S40): validate's findings of the working folder, then the gate's over HEAD's history against the merge base of HEAD and the base ref the settings name.
+- `RulebookCheck.Word` (method) **experimental**: `func() Word` - Word is how check ends in a rulebook: findings when validate, the gate or the proof grid found one, otherwise done.
 - `RulebookIdentity` (type) **experimental**: `` struct{Format int `json:"format"`; Name string `json:"name"`; Version string `json:"version"`; Kind IdentityKind `json:"kind"`; Licences Licences `json:"licences"`; Language string `json:"language"`; DocsURL string `json:"docs_url,omitempty"`; ExplorerURL string `json:"explorer_url,omitempty"`; Extends *Extends `json:"extends,omitempty"`; Imports []Import `json:"imports,omitempty"`; Owners []string `json:"owners"`; Governance Governance `json:"governance"`; Tested *Tested `json:"tested,omitempty"`; Budgets *Budgets `json:"budgets,omitempty"`; HandWrittenPresets []string `json:"hand_written_presets,omitempty"`} `` - RulebookIdentity is rulebook.yaml: who the rulebook is, what it extends and imports, who may change it and what it was tested on.
 - `RunCommit` (const) **experimental**: `RunPoint = "commit"` - The seven run points.
 - `RunDeploy` (const) **experimental**: `RunPoint = "deploy"` - The seven run points.
@@ -735,7 +741,7 @@ Listing sum: `fdf164af5b7cfcaa44d051306ce96f89ba4fa5c274e0748da69cd4aeccbb3798`
 
 ## internal/model/contract
 
-560 exported names.
+565 exported names.
 
 - `Baseline` (type) **experimental**: `` struct{Slug Slug `json:"slug"`; Rule ID `json:"rule"`; Tool Text `json:"tool"`; Count int `json:"count"`; Owner Text `json:"owner"`; ZeroBy Date `json:"zero_by"`; AgeDays int `json:"age_days,omitempty"`} `` - Baseline is Baseline as a report counts it (entity, spec 16.7).
 - `Baseline.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Baseline has no field for, under its exact name, is refused.
@@ -885,9 +891,14 @@ Listing sum: `fdf164af5b7cfcaa44d051306ce96f89ba4fa5c274e0748da69cd4aeccbb3798`
 - `PresetExtends` (type) **experimental**: `` struct{Rulebook Text `json:"rulebook"`; Version Semver `json:"version"`} `` - PresetExtends is has the shape the schema gives it.
 - `PresetExtends.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member PresetExtends has no field for, under its exact name, is refused.
 - `PresetExtends.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote PresetExtends.
-- `ProofResult` (type) **experimental**: `` struct{Binding Text `json:"binding"`; ToolVersion Text `json:"tool_version"`; Result Result `json:"result"`; Rung Rung `json:"rung,omitempty"`; RunLevel *ProofResultRunLevel `json:"run_level,omitempty"`; AdapterVersion TextOrEmpty `json:"adapter_version,omitempty"`; Reason *ProofResultReason `json:"reason,omitempty"`; Inputs DigestOrEmpty `json:"inputs,omitempty"`; Tool TextOrEmpty `json:"tool,omitempty"`} `` - ProofResult is Proof result of one binding under one tool version (entity, spec 16.1).
+- `ProofResult` (type) **experimental**: `` struct{Binding Text `json:"binding"`; ToolVersion Text `json:"tool_version"`; Result Result `json:"result"`; Rung Rung `json:"rung,omitempty"`; RunLevel *ProofResultRunLevel `json:"run_level,omitempty"`; AdapterVersion TextOrEmpty `json:"adapter_version,omitempty"`; Reason *ProofResultReason `json:"reason,omitempty"`; Inputs DigestOrEmpty `json:"inputs,omitempty"`; Tool TextOrEmpty `json:"tool,omitempty"`; ReachedLevel *ProofResultReachedLevel `json:"reached_level,omitempty"`} `` - ProofResult is Proof result of one binding under one tool version (entity, spec 16.1).
 - `ProofResult.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ProofResult has no field for, under its exact name, is refused.
 - `ProofResult.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ProofResult.
+- `ProofResultReachedLevel` (type) **experimental**: `string` - ProofResultReachedLevel is has the shape the schema gives it.
+- `ProofResultReachedLevel.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ProofResultReachedLevel has no field for, under its exact name, is refused.
+- `ProofResultReachedLevel.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ProofResultReachedLevel.
+- `ProofResultReachedLevelIsolated` (const) **experimental**: `ProofResultReachedLevel = "isolated"` - The values of ProofResultReachedLevel.
+- `ProofResultReachedLevelSandboxed` (const) **experimental**: `ProofResultReachedLevel = "sandboxed"` - The values of ProofResultReachedLevel.
 - `ProofResultReason` (type) **experimental**: `string` - ProofResultReason is has the shape the schema gives it.
 - `ProofResultReason.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ProofResultReason has no field for, under its exact name, is refused.
 - `ProofResultReason.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ProofResultReason.
@@ -1300,7 +1311,7 @@ Listing sum: `fdf164af5b7cfcaa44d051306ce96f89ba4fa5c274e0748da69cd4aeccbb3798`
 
 ## explorer/packages/contract
 
-144 exported names.
+145 exported names.
 
 - `Baseline` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Baseline as a report counts it (entity, spec 16.7)
 - `Binding` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Binding of a rule to a tool key (entity, spec 16.1)
@@ -1344,6 +1355,7 @@ Listing sum: `fdf164af5b7cfcaa44d051306ce96f89ba4fa5c274e0748da69cd4aeccbb3798`
 - `Preset` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Preset by name and digest (entity, spec 16.1)
 - `PresetExtends` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `ProofResult` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Proof result of one binding under one tool version (entity, spec 16.1)
+- `ProofResultReachedLevel` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `ProofResultReason` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `ProofResultRunLevel` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `Proposal` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Proposal (entity, spec 16.1)
@@ -1610,3 +1622,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `1d7174497474f4fa5af833599d0f8de9b839dab937f35afe04dc670e46fc0cd3` model.ExplainedBinding gains OutsideTested (json outside_tested, omitempty): a tested set that names no version of the binding's tool, which reads the binding not run whatever its cells (fail closed, the ruling on the proof grid's partial proof). Display only. Experimental, before release 1 ships.
 - step `b97bfc63479849545ef74ac89df8984dcf6e2785ae43fe7876c38bf6ef5b6185` model.ProveRequest, the request of gragas prove: the rules or parts it is held to, the run level, whether fresh cells run again, and whether it only shows the last grid. Experimental, before release 1 ships.
 - step `94b07020b4f9c2aa3415ac9c188882a4b7a2a99128ba87101b2f3e4a63f3bf89` model.EngineRelease, the release a build's version names as a tested set's minimum engine holds it: major.minor.patch, without the v, the prerelease or the build, and 0.0.0 for an untagged build. prove proposes it as the grid's minimum engine. Experimental, before release 1 ships.
+- step `97c65bc820ac1796958f01366805c1d349d3d53c3a20b1ce05b9dedd8b74df30` The contract goes 1.3 to 1.4, a minor: a proof result gains reached_level (isolated or sandboxed, null by default), the proof level the sandbox reported as reached, marked decides for the governance finding. model.Cell gains Reached, model.ContractVersion is 1.4, and the generated ProofResult gains ReachedLevel. A 1.3 grid still reads, its cells with no reached level, which is below any requirement (fail closed, as ruled on the proof grid). Experimental, before release 1 ships.
+- step `cbe5b5d84f346864385bb57791e629f6334930b79cb65338cda7c7b45d8cda1d` check in a rulebook judges its proof grid: model gains the four proof GateKinds (GateProofFailing, GateProofNotRun, GateProofNoPair, GateProofBelow), ProofKinds and ProofCheck, and RulebookCheck gains Proof; proof gains Classify, the one classifier, and Meets; contract gains ProofChecks and ProofResults; coreapi gains CheckSARIF and GateCheck, CheckAsk gains Contracts, and Check gains Proof (json proof). check takes --sarif in a rulebook. Experimental, before release 1 ships.

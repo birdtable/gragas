@@ -39,6 +39,11 @@ type ProofResult struct {
 	// Since contract 1.0.
 	// Absent means "".
 	Tool TextOrEmpty `json:"tool,omitempty"`
+	// the proof level the sandbox reported as reached for the run that made this cell, beside run_level, which says what was run. Absent or null on a cell no run reached a level for (reviewed, no pair, a tool missing) and on a cell written before contract 1.4.
+	// Decides: whether the cell meets the checker proof level governance requires: a cell with no reached level is below any requirement, never taken as isolated.
+	// Since contract 1.4.
+	// Absent means null.
+	ReachedLevel *ProofResultReachedLevel `json:"reached_level,omitempty"`
 }
 
 // ToCanon is v as canon's value tree, as encoding/json wrote ProofResult.
@@ -53,6 +58,7 @@ func (v ProofResult) ToCanon() canon.Value {
 	keepPtr(o, "reason", v.Reason, ProofResultReason.ToCanon)
 	keep(o, "inputs", v.Inputs.ToCanon(), v.Inputs != "")
 	keep(o, "tool", v.Tool.ToCanon(), v.Tool != "")
+	keepPtr(o, "reached_level", v.ReachedLevel, ProofResultReachedLevel.ToCanon)
 	return o
 }
 
@@ -62,7 +68,7 @@ func (v *ProofResult) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *ProofResult) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "binding", "tool_version", "result", "rung", "run_level", "adapter_version", "reason", "inputs", "tool")
+	o, err := objectAt(c, at, "binding", "tool_version", "result", "rung", "run_level", "adapter_version", "reason", "inputs", "tool", "reached_level")
 	if o == nil {
 		return err
 	}
@@ -76,6 +82,7 @@ func (v *ProofResult) fromAt(c canon.Value, at string) error {
 		field(o, at, "reason", &v.Reason, ptrRead(readVia[ProofResultReason])),
 		field(o, at, "inputs", &v.Inputs, readVia[DigestOrEmpty]),
 		field(o, at, "tool", &v.Tool, readVia[TextOrEmpty]),
+		field(o, at, "reached_level", &v.ReachedLevel, ptrRead(readVia[ProofResultReachedLevel])),
 	)
 }
 
@@ -129,5 +136,30 @@ func (v *ProofResultReason) FromCanon(c canon.Value) error { return v.fromAt(c, 
 func (v *ProofResultReason) fromAt(c canon.Value, at string) error {
 	x, err := readText(c, at)
 	*v = ProofResultReason(x)
+	return err
+}
+
+// ProofResultReachedLevel is has the shape the schema gives it.
+type ProofResultReachedLevel string
+
+// The values of ProofResultReachedLevel.
+const (
+	ProofResultReachedLevelIsolated  ProofResultReachedLevel = "isolated"
+	ProofResultReachedLevelSandboxed ProofResultReachedLevel = "sandboxed"
+)
+
+// ToCanon is v as canon's value tree, as encoding/json wrote ProofResultReachedLevel.
+func (v ProofResultReachedLevel) ToCanon() canon.Value {
+	return textOf(string(v))
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member ProofResultReachedLevel has no
+// field for, under its exact name, is refused.
+func (v *ProofResultReachedLevel) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *ProofResultReachedLevel) fromAt(c canon.Value, at string) error {
+	x, err := readText(c, at)
+	*v = ProofResultReachedLevel(x)
 	return err
 }

@@ -43,5 +43,5 @@ translations         array        1.0    []
 trial_shipped        array        1.1    []
 zero_by                           1.0    null
 
-  done       rule, 37 fields, contract 1.3
+  done       rule, 37 fields, contract 1.4
 --- stderr

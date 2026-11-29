@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -33,6 +34,10 @@ type CheckAsk struct {
 	NamesFile   string
 	Replay      Replayer
 	OpenHistory func() (port.History, error)
+	// Contracts is the Schema port over the contract's schemas, which the
+	// proof grid is read by. A nil Contracts refuses a rulebook that holds a
+	// grid, and reads one that holds none as the empty grid.
+	Contracts port.Schema
 }
 
 // CheckRulebook is gragas check in a rulebook (S14, S40, A38): validate's
@@ -61,11 +66,14 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 		}
 		return checkGone(ctx, p, ask, err)
 	}
-	v, err := Validate(ctx, p, ask.Root, ask.NamesFile)
+	rep, v, err := validated(ctx, p, ask.Root, ask.NamesFile)
 	if err != nil {
 		return model.RulebookCheck{}, nil, err
 	}
 	out := model.RulebookCheck{Validation: v, BaseRef: ask.BaseRef, Unavailable: lifecycle.NotAvailable()}
+	if err := proofFindings(p, ask, rep, &out); err != nil {
+		return out, nil, err
+	}
 	if ask.BaseRef == "" {
 		r, err := model.NewRefusal(model.NotReady,
 			"no base ref is named, so there is no merge base to hold the history to: set "+BaseRefKey+" in the settings file, or "+BaseRefVar, nil,
@@ -89,6 +97,28 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 	}
 	out.Gate = lifecycle.Gate(in)
 	return out, nil, ctx.Err()
+}
+
+// proofFindings judges the proof grid of the rulebook rep read, at the
+// working folder (proof.Classify), and places each finding at its rule's
+// line. A rulebook with findings is partial, so its grid is not judged, and
+// the proof findings are said to be unavailable with why (cli.output.9).
+func proofFindings(p port.Ports, ask CheckAsk, rep BookReport, out *model.RulebookCheck) error {
+	if len(rep.Findings) > 0 {
+		out.Unavailable = append(out.Unavailable, model.Unavailable{Name: "proof findings", Reason: "the rulebook has findings, so its proof grid is not judged"})
+		return nil
+	}
+	g, err := proof.Read(p.Tree, ask.Root, rep.Dir, gridDecoder(p, ask.Contracts))
+	if err != nil {
+		return err
+	}
+	for _, f := range proof.Classify(rep.Book, g.Cells) {
+		if at, ok := rep.sites[f.Entity]; ok {
+			f.File, f.Line = at.File, at.Line
+		}
+		out.Proof = append(out.Proof, f)
+	}
+	return nil
 }
 
 // gateIn reads what the gate judges: the books and history.jsonl at HEAD and
@@ -285,6 +315,7 @@ type Check struct {
 	Releases     int                 `json:"releases"`
 	Validate     Validation          `json:"validate"`
 	Gate         []model.GateFinding `json:"gate"`
+	Proof        []model.GateFinding `json:"proof"`
 	NotAvailable []model.Unavailable `json:"not_available"`
 }
 
@@ -296,5 +327,5 @@ func CheckDoc(c model.RulebookCheck, limit int) Check {
 	v.Command = "check"
 	return Check{Schema: CheckSchema, Contract: model.ContractVersion, Command: "check", Word: string(c.Word()),
 		BaseRef: c.BaseRef, Base: c.Base, Commits: c.Commits, Releases: c.Releases, Validate: v,
-		Gate: append([]model.GateFinding{}, c.Gate...), NotAvailable: append([]model.Unavailable{}, c.Unavailable...)}
+		Gate: append([]model.GateFinding{}, c.Gate...), Proof: append([]model.GateFinding{}, c.Proof...), NotAvailable: append([]model.Unavailable{}, c.Unavailable...)}
 }

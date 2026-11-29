@@ -1,0 +1,137 @@
+package proof
+
+import (
+	"fmt"
+	"slices"
+
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// Classify is the one classifier of the proof grid (S13, S32): what is wrong
+// with the proof of each binding of the book below rung 6, in the four kinds
+// of model.ProofKinds, ordered by kind and then by rule and binding. check in
+// a rulebook lists them, and prove judges its own grid with the same call.
+//
+//   - Failing: a cell of the binding that failed, one finding a version.
+//   - Not run: a cell not run with its reason (no pair aside), a cell whose
+//     rung is not the binding's, a version of the tested set with no cell, and
+//     a tested set that names no version of the binding's tool. These are the
+//     not runs Truths reads, each with what made it.
+//   - No pair: a binding that names no pair or no pair path, or a cell not run
+//     for no pair; one finding a binding, never counted again as not run.
+//   - Below governance: a cell that ran (pass or fail) of a binding that names
+//     checker code, whose reached level is below the governance's
+//     checker_proof. An empty reached level is below any requirement, never
+//     taken as isolated (fail closed).
+//
+// A binding with no cell and no tested set is not a finding here: nothing was
+// run and nothing was asked of it, and its standing says unproven. A rung-6
+// binding runs no tool and has nothing to prove. Each finding's entity is the
+// rule (rule:<id>); its file and line are the caller's to fill.
+func Classify(book model.Book, cells []model.Cell) []model.GateFinding {
+	byText := index(cells)
+	var out []model.GateFinding
+	for _, r := range book.Rules {
+		for _, b := range r.Bindings {
+			if b.Rung < model.MaxRung {
+				out = append(out, ofBinding(book, byText, r, b)...)
+			}
+		}
+	}
+	kinds := model.ProofKinds()
+	slices.SortStableFunc(out, func(a, b model.GateFinding) int {
+		return slices.Index(kinds, a.Kind) - slices.Index(kinds, b.Kind)
+	})
+	return out
+}
+
+// ofBinding is the findings of the binding b of the rule r.
+func ofBinding(book model.Book, byText map[string][]model.Cell, r model.Rule, b model.Binding) []model.GateFinding {
+	got, _ := behind(book, byText, r, b)
+	f := finder{rule: r.ID, b: b}
+	noPair := b.Pair == 0 || b.PairPath == ""
+	need := book.Identity.Governance.CheckerProof
+	for _, c := range got.Cells {
+		at := clip(b.Tool) + " " + clip(c.ToolVersion)
+		switch {
+		case c.Rung != int(b.Rung):
+			f.add(model.GateProofNotRun, fmt.Sprintf("its cell under %s states rung %d, and the binding is rung %d", at, c.Rung, b.Rung),
+				"prove the binding again, so its cell is of its own rung")
+		case c.Result == model.TruthFail:
+			f.add(model.GateProofFailing, "it failed under "+at+": the tool did not catch the bad example, or caught the good one",
+				"mend the binding or the rule's pair until the bad example is caught and the good one passes, then prove it again")
+		case c.Result == model.TruthNotRun && c.Reason == model.ReasonNoPair:
+			noPair = true
+		case c.Result == model.TruthNotRun:
+			f.add(model.GateProofNotRun, fmt.Sprintf("it was not run under %s: %s", at, c.Reason), notRunFix(c.Reason))
+		}
+		ran := c.Rung == int(b.Rung) && (c.Result == model.TruthPass || c.Result == model.TruthFail)
+		if ran && b.Checker != "" && need != "" && !Meets(c.Reached, need) {
+			f.add(model.GateProofBelow, fmt.Sprintf("its checker code %s was proven under %s at %s, and the governance requires %s", clip(b.Checker), at, levelSaid(c.Reached), need),
+				"prove it again where the "+string(need)+" level can be reached")
+		}
+	}
+	for _, v := range got.Missing {
+		f.add(model.GateProofNotRun, "it has no cell under "+clip(b.Tool)+" "+clip(v)+", a version of the tested set",
+			"prove the binding under "+clip(b.Tool)+" "+clip(v))
+	}
+	if got.OutsideTested {
+		f.add(model.GateProofNotRun, "the tested set names no version of "+clip(b.Tool)+", so nothing it was proven on is tested",
+			"add the versions of "+clip(b.Tool)+" the rulebook is tested on to the tested set, then prove the binding")
+	}
+	if noPair {
+		f.add(model.GateProofNoPair, "it has no example pair to be proven on",
+			"add a pair under "+PairsDir+"/"+clip(string(r.ID))+"/<n>/ and name it, with its pair_path, in the binding")
+	}
+	return f.out
+}
+
+// finder gathers the findings of one binding, each naming the rule and the
+// binding.
+type finder struct {
+	rule model.RuleID
+	b    model.Binding
+	out  []model.GateFinding
+}
+
+// add is one finding of kind k: what, said of the binding, and its fix.
+func (f *finder) add(k model.GateKind, what, fix string) {
+	msg := fmt.Sprintf("%s: the binding of %s to %s: %s", clip(string(f.rule)), clip(f.b.Tool), clip(f.b.Key), what)
+	f.out = append(f.out, model.GateFinding{Kind: k, Entity: "rule:" + string(f.rule), Msg: msg, Fix: fix})
+}
+
+// notRunFix is the fix of a cell not run for why.
+func notRunFix(why model.Reason) string {
+	switch why {
+	case model.ReasonToolMissing:
+		return "install the tool at that version where the proof runs, then prove the binding again"
+	case model.ReasonSandboxMissing:
+		return "prove it again on a machine that gives the sandbox"
+	case model.ReasonLimitHit:
+		return "make the binding's run fit its limits, or raise them, then prove it again"
+	case model.ReasonNoPair:
+		return "add an example pair to the binding, then prove it again"
+	}
+	return "prove the binding again"
+}
+
+// Meets is whether a cell that reached the level got meets the level need:
+// sandboxed meets both, isolated meets isolated, and an empty or unknown
+// level meets none. No requirement (need "") is met by any cell, and a
+// requirement that is none of the levels by none.
+func Meets(got, need model.ProofLevel) bool {
+	if need == "" {
+		return true
+	}
+	levels := model.ProofLevels()
+	have, want := slices.Index(levels, got), slices.Index(levels, need)
+	return have >= 0 && want >= 0 && have >= want
+}
+
+// levelSaid is the level a cell reached, as a person reads it.
+func levelSaid(l model.ProofLevel) string {
+	if l == "" {
+		return "no recorded level"
+	}
+	return "the " + clip(string(l)) + " level"
+}

@@ -349,7 +349,6 @@ func orNone(v string) string {
 func NotAvailable() []model.Unavailable {
 	return []model.Unavailable{
 		{Name: "link findings: entry conflicts, coverage and the zero-by budgets", Reason: "check does not take them yet"},
-		{Name: "proof marks", Reason: "check does not take them yet"},
 		{Name: "the version bump's size", Reason: "check does not take it yet"},
 		{Name: "checker code without tests", Reason: "check does not take it yet"},
 		{Name: "a pin behind its parent's or import's release", Reason: "it needs the fetched release"},

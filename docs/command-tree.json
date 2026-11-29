@@ -282,6 +282,12 @@
           "type": "stringSlice",
           "default": "[]",
           "usage": "end on findings when one is of this kind, below a pin (the kinds are tool-config, tier-contract, exemption, names, tracked-files, counts)"
+        },
+        {
+          "name": "sarif",
+          "type": "bool",
+          "default": "false",
+          "usage": "Answer in one SARIF document"
         }
       ],
       "exits": [
