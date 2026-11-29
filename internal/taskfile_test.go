@@ -284,7 +284,7 @@ func hatchFlagsProblems(flags string) []string {
 
 // landingMembers is the landing's run of its members: each in order under its own timeout, every one run whatever the one
 // before it ended, so a known red early on hides no later member's result (gragas#2600).
-const landingMembers = "cmd: '{{.GATE}} landing members pre-push:15m warm:17m full:60m landing-goldens:15m'"
+const landingMembers = "cmd: '{{.GATE}} landing members pre-push:15m landing-warm:18m full:60m landing-goldens:15m'"
 
 // landingProblems is what is wrong with the landing task, the goldens run it
 // adds and the push's own goldens member, given their texts and the flags every
@@ -349,15 +349,15 @@ func TestLandingRunsThePushTierThenTheGoldensAfreshAndNeverRewritesThem(t *testi
 		landing, goldens, push, flags string
 	}{
 		{"pre-push dropped", strings.Replace(landing, " pre-push:15m", "", 1), goldens, push, flags},
-		{"warm dropped", strings.Replace(landing, " warm:17m", "", 1), goldens, push, flags},
+		{"warm dropped", strings.Replace(landing, " landing-warm:18m", "", 1), goldens, push, flags},
 		{"full dropped", strings.Replace(landing, " full:60m", "", 1), goldens, push, flags},
-		{"full before pre-push", strings.Replace(landing, "pre-push:15m warm:17m full:60m", "full:60m warm:17m pre-push:15m", 1), goldens, push, flags},
-		{"the goldens before pre-push", strings.Replace(landing, "pre-push:15m warm:17m full:60m landing-goldens:15m", "landing-goldens:15m warm:17m full:60m pre-push:15m", 1), goldens, push, flags},
+		{"full before pre-push", strings.Replace(landing, "pre-push:15m landing-warm:18m full:60m", "full:60m landing-warm:18m pre-push:15m", 1), goldens, push, flags},
+		{"the goldens before pre-push", strings.Replace(landing, "pre-push:15m landing-warm:18m full:60m landing-goldens:15m", "landing-goldens:15m landing-warm:18m full:60m pre-push:15m", 1), goldens, push, flags},
 		{"--base dropped", strings.Replace(landing, ` --base {{.LANDING_BASE | default "main"}}`, "", 1), goldens, push, flags},
 		{"a member after the goldens", landing + "      - task: gen\n", goldens, push, flags},
 		{"the goldens dropped", strings.Replace(landing, " landing-goldens:15m", "", 1), goldens, push, flags},
 		{"the push's cached goldens in place of the fresh ones", strings.Replace(landing, "landing-goldens:15m", "journeys-goldens:15m", 1), goldens, push, flags},
-		{"back to task calls, which stop at the first red", strings.Replace(landing, "      - cmd: '{{.GATE}} landing members pre-push:15m warm:17m full:60m landing-goldens:15m'\n", "      - task: pre-push\n      - task: warm\n      - task: full\n      - task: landing-goldens\n", 1), goldens, push, flags},
+		{"back to task calls, which stop at the first red", strings.Replace(landing, "      - cmd: '{{.GATE}} landing members pre-push:15m landing-warm:18m full:60m landing-goldens:15m'\n", "      - task: pre-push\n      - task: warm\n      - task: full\n      - task: landing-goldens\n", 1), goldens, push, flags},
 		{"-update added", landing, strings.Replace(goldens, "./internal/journeys", "./internal/journeys -update", 1), push, flags},
 		{"-update in the environment", landing, strings.Replace(goldens, "{{.TOOLS}}/hatch{{exeExt}} tests", "GOFLAGS=-update {{.TOOLS}}/hatch{{exeExt}} tests", 1), push, flags},
 		{"-update in a var", landing, strings.Replace(goldens, "    cmds:\n", "    vars:\n      ARGS: -update\n    cmds:\n", 1), push, flags},
@@ -382,6 +382,63 @@ func TestLandingRunsThePushTierThenTheGoldensAfreshAndNeverRewritesThem(t *testi
 		}
 		if len(landingProblems(p.landing, p.goldens, p.push, p.flags)) == 0 {
 			t.Errorf("%s: planted, and the check found nothing", p.name)
+		}
+	}
+}
+
+// landingMembersLine is the member list of the landing's landing members call.
+var landingMembersLine = regexp.MustCompile(`\{\{\.GATE\}\} landing members ([^'\n]*)'`)
+
+// landingMemberTaskProblems names each member of the landing members line that a command line cannot start: a name
+// that is no task of the Taskfile, or an internal task. landing members starts each as `task <name>`, and go-task
+// refuses both with its own code, so that member is red on every landing: a known red (gragas#2600). taskfile is
+// Taskfile.yml's text.
+func landingMemberTaskProblems(taskfile string) []string {
+	line := landingMembersLine.FindStringSubmatch(taskfile)
+	if line == nil {
+		return []string{"the Taskfile has no landing members call"}
+	}
+	var out []string
+	for _, member := range strings.Fields(line[1]) {
+		name, _, _ := strings.Cut(member, ":")
+		i := strings.Index(taskfile, "\n  "+name+":\n")
+		if i < 0 {
+			out = append(out, fmt.Sprintf("landing member %s is no task of the Taskfile: go-task refuses it on every landing", name))
+			continue
+		}
+		body := taskfile[i+1:]
+		if j := regexp.MustCompile(`\n  [a-z][a-z0-9-]*:\n`).FindStringIndex(body); j != nil {
+			body = body[:j[0]+1]
+		}
+		if strings.Contains(body, "\n    internal: true\n") {
+			out = append(out, fmt.Sprintf("landing member %s is internal: go-task refuses it from a command line, so it is red on every landing; give it a public door whose first command is tools-check", name))
+		}
+	}
+	return out
+}
+
+// TestEveryLandingMemberIsATaskACommandLineCanStart holds the real Taskfile's landing members line to tasks go-task
+// starts from a command line. The stand-in task of gragas-dev's landing tests knows nothing of internal:, and the
+// landing's shape check compares the line as text, so warm, internal, sat on the line red on every landing with
+// every test green (gragas#2600).
+func TestEveryLandingMemberIsATaskACommandLineCanStart(t *testing.T) {
+	t.Parallel()
+	text := read(t, "Taskfile.yml")
+	for _, p := range landingMemberTaskProblems(text) {
+		t.Error(p)
+	}
+	for name, planted := range map[string]string{
+		"warm itself, internal":    strings.Replace(text, " landing-warm:18m ", " warm:17m ", 1),
+		"a member that is no task": strings.Replace(text, " full:60m ", " full-tier:60m ", 1),
+		"the door made internal":   strings.Replace(text, "\n  landing-warm:\n", "\n  landing-warm:\n    internal: true\n", 1),
+		"no landing members call":  landingMembersLine.ReplaceAllString(text, "true'"),
+	} {
+		if planted == text {
+			t.Errorf("%s: the plant changed nothing; the Taskfile's text moved under it", name)
+			continue
+		}
+		if len(landingMemberTaskProblems(planted)) == 0 {
+			t.Errorf("%s: planted, and the check found nothing", name)
 		}
 	}
 }

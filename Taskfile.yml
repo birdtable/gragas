@@ -380,6 +380,17 @@ tasks:
       - cmd: '{{.BUDGET}} --tier warm --since {{.START}} -- {{.TASK_EXE}} warm-members'
         timeout: 16m
 
+  # warm's one public door. landing members starts each member as its own task command line, and go-task refuses an
+  # internal task named there (gragas#2600), so the landing starts this. tools-check is first and alone, as in
+  # pre-push-run and full-run, so warm's budget line never runs a hatch nothing has checked.
+  landing-warm:
+    desc: "tools-check, then warm: the landing's door to warm, not a task to run alone"
+    cmds:
+      - task: tools-check
+        timeout: 1m
+      - task: warm
+        timeout: 17m
+
   # The compile alone: go list -export -test builds a test package's archive and its imports', never the test
   # binary, so nothing links and nothing runs. The journeys' TestMain builds go build -trimpath ./cmd/gragas, and
   # -trimpath is in every compile's cache key, so that closure is compiled with it too;
@@ -445,7 +456,7 @@ tasks:
         timeout: 5m
       - cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main"}}'
         timeout: 1m
-      - cmd: '{{.GATE}} landing members pre-push:15m warm:17m full:60m landing-goldens:15m'
+      - cmd: '{{.GATE}} landing members pre-push:15m landing-warm:18m full:60m landing-goldens:15m'
         timeout: 110m
 
   release:

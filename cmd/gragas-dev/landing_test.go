@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -300,6 +301,61 @@ func TestLandingMembersRunsEveryMemberPastARedOne(t *testing.T) {
 				t.Errorf("%s: the run does not say %q:\n%s", c.name, s, out)
 			}
 		}
+	}
+}
+
+// stopOnWords is the output of a run that calls stop once words have been written to it: the signal a test that
+// ends a run while a member waits waits on. Its writes come from the run's own goroutines, so a lock guards them.
+type stopOnWords struct {
+	mu    sync.Mutex
+	buf   bytes.Buffer
+	words string
+	stop  context.CancelFunc
+}
+
+func (s *stopOnWords) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n, err := s.buf.Write(p)
+	if strings.Contains(s.buf.String(), s.words) {
+		s.stop()
+	}
+	return n, err
+}
+
+func (s *stopOnWords) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.buf.String()
+}
+
+// TestLandingMembersStopsWhenItIsStopped (gragas#2600): when the context ends (Ctrl+C or SIGTERM) while a member
+// runs, landing members starts no member after it and names those not run, never red, in a closing line of their
+// own; the member it cut is red, and the run ends failed. The plant is warm hanging, the context ended once warm has
+// started. Planted failure: the loop goes on, go-proc starts nothing on the ended context and answers an error,
+// and full and landing-goldens are named red though neither ran.
+func TestLandingMembersStopsWhenItIsStopped(t *testing.T) {
+	t.Parallel()
+	dir, log, _, _ := hookClone(t, fakeTaskConfig{Hang: []string{"warm"}}, "")
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	out := &stopOnWords{words: "standin: warm waits\n", stop: cancel}
+	code := withinAMinute(t, "landing members, stopped in warm", func() int {
+		return runLanding(ctx, []string{"members", "-C", dir, "pre-push:1m", "warm:1m", "full:1m", "landing-goldens:1m"},
+			slices.DeleteFunc(configtest.Inherited(), isSwitch), landingGH{}, out, out)
+	})
+	said := out.String()
+	// the hung warm logs nothing; full and landing-goldens are never started
+	if want := []string{"pre-push @here"}; code != exitFailed || !slices.Equal(taskCalls(t, log), want) {
+		t.Errorf("landing members, stopped in warm = %d, task called as %q, want %d and %q\n%s", code, taskCalls(t, log), exitFailed, want, said)
+	}
+	for _, s := range []string{"  failed   the landing was stopped, 2 of 4 members not run: full, landing-goldens\n", "  failed   1 of 4 members of the landing red: warm\n"} {
+		if !strings.Contains(said, s) {
+			t.Errorf("the stopped run does not say %q:\n%s", s, said)
+		}
+	}
+	if strings.Contains(said, "the members after it run all the same") {
+		t.Errorf("the stopped run says the members after the cut one run:\n%s", said)
 	}
 }
 

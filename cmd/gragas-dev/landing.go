@@ -274,21 +274,40 @@ func runLandingMembers(ctx context.Context, args, environ []string, stdout, stde
 		talk.Text("gragas-dev landing: " + err.Error() + "\n")
 		return exitFailed
 	}
-	var red []string
+	red, notRun := landingRunMembers(ctx, h, ms, talk)
+	if len(red) == 0 && len(notRun) == 0 {
+		out.Text(fmt.Sprintf("  done   every member of the landing is green, %d of %d\n", len(ms), len(ms)))
+		return exitDone
+	}
+	if len(notRun) > 0 {
+		out.Text(fmt.Sprintf("  failed   the landing was stopped, %d of %d members not run: %s\n", len(notRun), len(ms), strings.Join(notRun, ", ")))
+	}
+	if len(red) > 0 {
+		out.Text(fmt.Sprintf("  failed   %d of %d members of the landing red: %s\n", len(red), len(ms), strings.Join(red, ", ")))
+	}
+	return exitFailed
+}
+
+// landingRunMembers runs each member in order and answers the red ones and, when the context ended (Ctrl+C or
+// SIGTERM), the ones it never started. Once the context has ended no member is started: go-proc starts nothing on
+// an ended context and answers an error, which would name every member after the stop red when none of them ran.
+// The member running when the context ended is cut, and red.
+func landingRunMembers(ctx context.Context, h *hook, ms []landingMember, talk *say.Speaker) (red, notRun []string) {
 	for i, m := range ms {
+		if ctx.Err() != nil {
+			for _, rest := range ms[i:] {
+				notRun = append(notRun, rest.name)
+			}
+			return red, notRun
+		}
 		code := h.runTask(ctx, h.root, h.env, m.timeout, m.name)
 		if code == exitDone {
 			continue
 		}
 		red = append(red, m.name)
-		if i < len(ms)-1 {
+		if i < len(ms)-1 && ctx.Err() == nil {
 			talk.Text(fmt.Sprintf("landing: %s is red, exit %d; the members after it run all the same\n", m.name, code))
 		}
 	}
-	if len(red) == 0 {
-		out.Text(fmt.Sprintf("  done   every member of the landing is green, %d of %d\n", len(ms), len(ms)))
-		return exitDone
-	}
-	out.Text(fmt.Sprintf("  failed   %d of %d members of the landing red: %s\n", len(red), len(ms), strings.Join(red, ", ")))
-	return exitFailed
+	return red, nil
 }
