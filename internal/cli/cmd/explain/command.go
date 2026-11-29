@@ -133,6 +133,9 @@ func lead(e model.Explained) []model.Block {
 				t.Rows = append(t.Rows, []string{fmt.Sprintf("%s %s: %s", b.Tool, b.Target, b.Key), string(b.Severity), fmt.Sprint(int(b.Rung)), string(b.Proof), orNone(b.Preset)})
 			}
 			out = append(out, t)
+			if c, ok := cells(r.Bindings); ok {
+				out = append(out, c)
+			}
 		}
 		var links []string
 		if r.Page != "" {
@@ -146,6 +149,32 @@ func lead(e model.Explained) []model.Block {
 		}
 	}
 	return out
+}
+
+// cells is the table of the proof grid's cells behind the bindings' proof:
+// each cell of each binding, then each version of its tool the tested set
+// names and no cell has, which reads as not run. False when the grid holds
+// nothing of any of them, so a rulebook that has proved nothing shows no
+// table.
+func cells(bs []model.ExplainedBinding) (model.Table, bool) {
+	t := model.Table{Columns: []model.Column{{Title: "entry", Priority: 9}, {Title: "version", Priority: 8}, {Title: "result", Priority: 9}, {Title: "level", Priority: 5}, {Title: "rung", Priority: 4}, {Title: "reason", Priority: 7}}}
+	for _, b := range bs {
+		entry := fmt.Sprintf("%s %s: %s", b.Tool, b.Target, b.Key)
+		for _, c := range b.Cells {
+			t.Rows = append(t.Rows, []string{entry, c.ToolVersion, string(c.Result), string(c.Level), fmt.Sprint(c.Rung), orDash(string(c.Reason))})
+		}
+		for _, v := range b.Untested {
+			t.Rows = append(t.Rows, []string{entry, v, string(model.TruthNotRun), "-", "-", "not in the grid"})
+		}
+	}
+	return t, len(t.Rows) > 0
+}
+
+func orDash(s string) string {
+	if s == "" {
+		return "-"
+	}
+	return s
 }
 
 func orNone(s string) string {

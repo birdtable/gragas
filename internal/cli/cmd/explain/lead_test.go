@@ -1,6 +1,7 @@
 package explain
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -41,5 +42,48 @@ func TestTheLeadSaysWhyADemotedRuleIsProposed(t *testing.T) {
 	}
 	if got := notes(model.ExplainedRule{Rule: "go.errors.2", Status: model.Proposed}); len(got) != 1 || got[0] != "bound to no tool entry" {
 		t.Errorf("notes of a rule never demoted = %q", got)
+	}
+}
+
+// TestTheLeadShowsTheCellsBehindTheProof: a binding the grid holds cells of
+// gets a second table, one row a cell, with the reason of a not run, and one
+// row for each tested version it has no cell for, which reads not run. A rule
+// whose bindings the grid holds nothing of has only the bindings' table.
+func TestTheLeadShowsTheCellsBehindTheProof(t *testing.T) {
+	t.Parallel()
+	tables := func(bs ...model.ExplainedBinding) []model.Table {
+		var out []model.Table
+		for _, b := range lead(model.Explained{Rules: []model.ExplainedRule{{Rule: "go.errors.1", Bindings: bs}}}) {
+			if tbl, ok := b.(model.Table); ok {
+				out = append(out, tbl)
+			}
+		}
+		return out
+	}
+	if got := tables(model.ExplainedBinding{Tool: "lint-a", Key: "wrap", Proof: model.TruthNotRun}); len(got) != 1 {
+		t.Errorf("a binding with no cells: %d tables, want the bindings' one", len(got))
+	}
+	held := model.ExplainedBinding{Tool: "lint-a", Target: model.TargetSource, Key: "wrap", Proof: model.TruthNotRun,
+		Cells: []model.ExplainedCell{
+			{ToolVersion: "1.4.0", Result: model.TruthPass, Rung: 3, Level: model.RunPair},
+			{ToolVersion: "1.5.0", Result: model.TruthNotRun, Rung: 3, Level: model.RunPair, Reason: model.ReasonToolMissing},
+		},
+		Untested: []string{"2.0.0"}}
+	got := tables(held)
+	if len(got) != 2 {
+		t.Fatalf("%d tables, want the bindings' and the cells'", len(got))
+	}
+	want := [][]string{
+		{"lint-a source: wrap", "1.4.0", "pass", "pair", "3", "-"},
+		{"lint-a source: wrap", "1.5.0", "not run", "pair", "3", "tool missing"},
+		{"lint-a source: wrap", "2.0.0", "not run", "-", "-", "not in the grid"},
+	}
+	if len(got[1].Rows) != len(want) {
+		t.Fatalf("rows %q, want %q", got[1].Rows, want)
+	}
+	for i, row := range got[1].Rows {
+		if strings.Join(row, "|") != strings.Join(want[i], "|") {
+			t.Errorf("row %d = %q, want %q", i, row, want[i])
+		}
 	}
 }

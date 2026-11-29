@@ -73,7 +73,7 @@ func TestTheProofGridFileDecidesTheStandingOfARule(t *testing.T) {
 			}
 			root = w.Seed("repo2", map[string]string{"rulebook.yaml": "x", proof.Path: string(data)})
 		}
-		grid, err := proof.Read(w.Ports().Tree, root, decode)
+		grid, err := proof.Read(w.Ports().Tree, root, "", decode)
 		if err != nil {
 			t.Fatalf("%s: Read: %v", name, err)
 		}

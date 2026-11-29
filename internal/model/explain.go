@@ -16,12 +16,31 @@ type ExplainedBinding struct {
 	Severity Severity `json:"severity"`
 	Rung     Rung     `json:"rung"`
 	RunPoint RunPoint `json:"run_point"`
-	// Proof is what the proof says of the binding. The grid is not read yet,
-	// so a binding below rung 6 reads not run. Display only.
+	// Proof is the truth the proof grid gives the binding across its tool
+	// versions. A binding the grid holds nothing of reads not run below
+	// rung 6, and reviewed at rung 6 with a pair. Display only.
 	Proof Truth `json:"proof"`
+	// Cells are the grid's cells of the binding, in the grid's order: what
+	// made Proof. None for a binding the grid holds no cell of. Display only.
+	Cells []ExplainedCell `json:"cells,omitempty"`
+	// Untested are the versions of the binding's tool that the tested set
+	// names and no cell of it has, in the tested set's order: each reads as
+	// not run (S32). Display only.
+	Untested []string `json:"untested,omitempty"`
 	// Preset is the preset file the entry is written to, "" where the binding
 	// is not shipped. Display only.
 	Preset string `json:"preset,omitempty"`
+}
+
+// ExplainedCell is one cell of the proof grid as explain tells it: the
+// result of a binding under one tool version. Display only.
+type ExplainedCell struct {
+	ToolVersion string   `json:"tool_version"`
+	Result      Truth    `json:"result"`
+	Rung        int      `json:"rung"`
+	Level       RunLevel `json:"level"`
+	// Reason is why the cell was not run, "" for every other result.
+	Reason Reason `json:"reason,omitempty"`
 }
 
 // ExplainedRule is one rule as explain tells it.

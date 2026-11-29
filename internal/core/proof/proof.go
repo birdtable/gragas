@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 	"slices"
 	"strings"
 
@@ -27,26 +28,28 @@ const Path = "proof/grid.json"
 // version, and any other refusal, pass through Read unchanged.
 type Decode func(data []byte) (model.ProofGrid, error)
 
-// Read is the cells of the proof grid at Path below root. A file that is not
-// there is the empty grid, not an error: a rulebook that has proved nothing has
-// no grid. A file that is there is decoded, and then held to the invariant of
-// Validate, so a grid with a blank cell is refused whole, never used in part.
-// An error from decode, such as a grid in a newer contract version, is
-// returned wrapped, and errors.As finds it.
-func Read(tree port.Tree, root model.Root, decode Decode) (model.ProofGrid, error) {
-	data, err := tree.Read(root, Path)
+// Read is the proof grid at Path in the rulebook's folder dir, slash-separated
+// and relative to root ("" for a rulebook at the root), read through the Tree
+// port. A file that is not there is the empty grid, not an error: a rulebook
+// that has proved nothing has no grid. A file that is there is decoded, and
+// then held to the invariant of Validate, so a grid with a blank cell is
+// refused whole, never used in part. An error from decode, such as a grid in
+// a newer contract version, is returned wrapped, and errors.As finds it.
+func Read(tree port.Tree, root model.Root, dir string, decode Decode) (model.ProofGrid, error) {
+	file := path.Join(dir, Path)
+	data, err := tree.Read(root, file)
 	if errors.Is(err, fs.ErrNotExist) {
 		return model.ProofGrid{}, nil
 	}
 	if err != nil {
-		return model.ProofGrid{}, fmt.Errorf("read %s: %w", Path, err)
+		return model.ProofGrid{}, fmt.Errorf("read %s: %w", file, err)
 	}
 	grid, err := decode(data)
 	if err != nil {
-		return model.ProofGrid{}, fmt.Errorf("read %s: %w", Path, err)
+		return model.ProofGrid{}, fmt.Errorf("read %s: %w", file, err)
 	}
 	if err := Validate(grid.Cells); err != nil {
-		return model.ProofGrid{}, fmt.Errorf("read %s: %w", Path, err)
+		return model.ProofGrid{}, fmt.Errorf("read %s: %w", file, err)
 	}
 	return grid, nil
 }

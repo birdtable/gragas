@@ -48,7 +48,7 @@ func read(t *testing.T, files map[string]string, decode proof.Decode) (model.Pro
 	t.Helper()
 	w := porttest.NewWorld(t)
 	root := w.Seed("repo", files)
-	return proof.Read(w.Ports().Tree, root, decode)
+	return proof.Read(w.Ports().Tree, root, "", decode)
 }
 
 func TestAnAbsentGridFileIsTheEmptyGrid(t *testing.T) {
@@ -247,4 +247,22 @@ func FuzzValidate(f *testing.F) {
 		}
 		_ = proof.Truths(book(), []model.Cell{c})
 	})
+}
+
+// TestTheGridIsReadInTheRulebooksFolder: a rulebook below a folder has its
+// grid at proof/grid.json in that folder, and one at the root of the tree is
+// not its grid.
+func TestTheGridIsReadInTheRulebooksFolder(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	cell := "r.a.1#x|1.0.0|pass|3|pair|\n"
+	root := w.Seed("repo", map[string]string{"book/rulebook.yaml": "x", "book/" + proof.Path: cell, proof.Path: "not|a|cell\n"})
+	grid, err := proof.Read(w.Ports().Tree, root, "book", lines)
+	if err != nil || len(grid.Cells) != 1 || grid.Cells[0].ToolVersion != "1.0.0" {
+		t.Errorf("Read of book = %+v, %v, want the one cell in book/%s", grid, err, proof.Path)
+	}
+	_, err = proof.Read(w.Ports().Tree, root, "", lines)
+	if err == nil || !strings.Contains(err.Error(), "read "+proof.Path) {
+		t.Errorf("Read of the root = %v, want the root's own file refused by name", err)
+	}
 }
