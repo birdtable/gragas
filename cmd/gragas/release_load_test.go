@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/cli/root"
-	"github.com/birdtable/gragas/internal/core/project"
-	hostfs "github.com/birdtable/gragas/internal/host/fs"
+	"github.com/birdtable/gragas/internal/config"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -28,8 +28,10 @@ func (c cachedRemote) Sum(context.Context, model.Root) (string, error) { return 
 
 // TestAPinnedReleaseIsReadThroughTheRealTree: the real Tree reads only a root
 // it opened, and the copy the Remote names is a folder of the releases cache,
-// outside the repository. Load opens it, so the rulebook it answers is read
-// through the same Tree as a folder source is.
+// outside the repository. A check in a project pinned to a release reads that
+// copy through the same Tree as a folder source, so it reaches the rulebook's
+// own words (here, that it holds no rulebook.yaml), not the Tree's refusal of a root
+// it did not open.
 func TestAPinnedReleaseIsReadThroughTheRealTree(t *testing.T) {
 	t.Parallel()
 	repo, copied := t.TempDir(), t.TempDir()
@@ -47,17 +49,10 @@ func TestAPinnedReleaseIsReadThroughTheRealTree(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	tree := &hostfs.Tree{}
-	t.Cleanup(func() {
-		if err := tree.Close(); err != nil {
-			t.Errorf("let go of the folders: %v", err)
-		}
-	})
-	got, err := project.Load(t.Context(), tree, cachedRemote{dir: copied, sum: sum}, repo, ".gragas/pin.yaml")
-	if err != nil {
-		t.Fatalf("Load = %v", err)
-	}
-	if data, err := tree.Read(got.Rulebook, "parts.yaml"); err != nil || string(data) != "layers: []\n" {
-		t.Errorf("Read of the release's parts.yaml = %q, %v", data, err)
+	p := world(nil, config.Config{})
+	p.Remote = cachedRemote{dir: copied, sum: sum}
+	_, err := coreapi.CheckProjectAt(t.Context(), p, repo, ".gragas/pin.yaml", coreapi.ProjectAsk{})
+	if err == nil || !strings.Contains(err.Error(), "no rulebook.yaml here") {
+		t.Errorf("check in a project pinned to a release = %v, want the copy read through the Tree, saying it holds no rulebook.yaml", err)
 	}
 }
