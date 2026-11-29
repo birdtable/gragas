@@ -386,10 +386,10 @@ type Writer interface {
 	Remove(root model.Root, path string) error
 }
 
-// Lock keeps two runs that write from writing at once. A run takes the root
-// lock first and the scratch lock second, never the reverse.
-// Taking the root lock while this run holds a scratch lock is an error of its
-// own, not ErrHeld: the order is the caller's to keep.
+// Lock keeps two runs that write from writing at once. A run takes the run
+// lock first, the root lock next and the log lock last, never out of that
+// order. Taking a lock while this run holds one later in the order is an
+// error of its own, not ErrHeld: the order is the caller's to keep.
 type Lock interface {
 	// Take takes the lock which on root, without waiting past ctx, and
 	// records the holder's start time in seconds, UTC. When another process
@@ -397,8 +397,10 @@ type Lock interface {
 	// the holder recorded, or says it recorded none, and the hold is the zero value, which no
 	// Release accepts. ctx ending first is its own error. A lock kept in a
 	// folder another account owns is refused and matches ErrNotOwner. The
-	// scratch lock is one for the machine (model.ScratchLock): held for any
-	// root, a Take of it for any other matches ErrHeld. A lock kept in a
+	// log lock is one for the account (model.LogLock): held for any root, a
+	// Take of it for any other matches ErrHeld. The run lock and the root
+	// lock of one root are apart: either is taken while the other is held. A
+	// lock kept in a
 	// folder a clone carries is refused before anything is made or taken
 	// there, and matches ErrCarried.
 	Take(ctx context.Context, root model.Root, which model.Lock) (model.Hold, error)
@@ -607,14 +609,14 @@ type Sandbox interface {
 	Release(s model.Scratch) error
 	// Sweep removes every scratch folder Prepare made that no run holds (each
 	// an absolute folder), and every file in it, and answers how many folders it
-	// removed. A run of any root holds its folders under the scratch lock,
-	// which is one for the machine (model.ScratchLock, store.consistency.1),
-	// so the caller holds that lock: no folder is then held, and a folder a
-	// stopped run left is removed. Nothing but a folder Prepare could have made
-	// is removed, and a link is never followed. No folder, or none made yet, is
-	// 0 and no error; a folder that cannot be removed is an error, and the ones
-	// before it stay removed.
-	Sweep() (int, error)
+	// removed and the folders it left because a run holds them. Each folder
+	// Prepare answers is held from Prepare to its Release by a run of any
+	// root, in this process or another, and Sweep never waits for one: a
+	// held folder stays, and a folder a stopped run left is removed. Nothing
+	// but a folder Prepare could have made is removed, and a link is never
+	// followed. No folder, or none made yet, is 0 and no error; a folder that
+	// cannot be removed is an error, and the ones before it stay removed.
+	Sweep() (removed int, inUse []string, err error)
 	// Left answers how many folders Sweep would remove now (each an absolute
 	// folder Prepare could have made), by the same rule, and removes nothing:
 	// the count a clear's plan shows. It needs no lock, so a run may make or

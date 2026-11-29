@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:14b37ac060331cf2e457e292e2c650565c235549c13478fe322ad7c14afa810d`
+Listing digest: `sha256:b04d64ca58f9809171cb99a2b81ebeeda7bdbf55b9f853bf95982113cfc8cac9`
 
-Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
+Listing sum: `6089839d723afd76273bfcab337403e392f289d61ecfa97ffe47d6bf70e93f4c`
 
 ## internal/port
 
@@ -115,7 +115,7 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 - `Sandbox.Left` (method) **experimental**: `func() (int, error)` - Left answers how many folders Sweep would remove now (each an absolute folder Prepare could have made), by the same rule, and removes nothing: the count a clear's plan shows.
 - `Sandbox.Prepare` (method) **experimental**: `func(ctx context.Context, p model.Prepare) (model.Scratch, error)` - Prepare makes a scratch folder holding the fixtures and the config set of p, with a scrubbed environment and p's limits in seconds and mebibytes, and answers the absolute folder and the level it reached, which may be lower than asked.
 - `Sandbox.Release` (method) **experimental**: `func(s model.Scratch) error` - Release removes a scratch folder Prepare answered, an absolute folder, and every file in it.
-- `Sandbox.Sweep` (method) **experimental**: `func() (int, error)` - Sweep removes every scratch folder Prepare made that no run holds (each an absolute folder), and every file in it, and answers how many folders it removed.
+- `Sandbox.Sweep` (method) **experimental**: `func() (removed int, inUse []string, err error)` - Sweep removes every scratch folder Prepare made that no run holds (each an absolute folder), and every file in it, and answers how many folders it removed and the folders it left because a run holds them.
 - `Schema` (type) **experimental**: `interface{}` - Schema checks a document against a JSON Schema.
 - `Schema.Check` (method) **experimental**: `func(name string, doc []byte) ([]model.Problem, error)` - Check validates doc, one JSON document, against the schema named name, such as "rules.schema.json".
 - `StepRunner` (type) **experimental**: `interface{}` - StepRunner is the steps of one read, bound to one scope (Steps.Bind): the manifest's grants, the root, the scratch folder and the floor.
@@ -161,7 +161,7 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 
 ## internal/model
 
-567 exported names.
+568 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -226,7 +226,7 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 - `Citation` (type) **experimental**: `` struct{Ref string `json:"ref"`; Where string `json:"where,omitempty"`; Says string `json:"says,omitempty"`; Backs Backing `json:"backs"`} `` - Citation is one use of a source by a rule.
 - `Cites` (type) **experimental**: `` struct{Sources []string `json:"sources,omitempty"`; Rules []RuleID `json:"rules,omitempty"`; Bindings []string `json:"bindings,omitempty"`} `` - Cites are what a decision rests on.
 - `ClearPlan` (type) **experimental**: `` struct{Schema int `json:"schema"`; Runs []string `json:"runs"`; Remove int `json:"remove"`; Keep int `json:"keep"`; Open int `json:"open"`; Scratch int `json:"scratch"`; Tools int `json:"tools"`} `` - ClearPlan is what a clear would do: the closed runs older than the keep age, the closed runs it keeps, and the open runs it never touches.
-- `Cleared` (type) **experimental**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Removed int `json:"removed"`; Scratch int `json:"scratch"`; Tools int `json:"tools"`; Observed string `json:"observed,omitempty"`} `` - Cleared is how a clear ended.
+- `Cleared` (type) **experimental**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Removed int `json:"removed"`; Scratch int `json:"scratch"`; InUse []string `json:"in_use,omitempty"`; Tools int `json:"tools"`; Observed string `json:"observed,omitempty"`} `` - Cleared is how a clear ended.
 - `Closing` (type) **experimental**: `struct{}` - Closing is the last block of a screen: the word, the sentence beside it, and the line to type when the word asks for one.
 - `Closing.Next` (method) **experimental**: `func() string` - Next is the line to type, empty when the word has none.
 - `Closing.What` (method) **experimental**: `func() string` - What is the sentence beside the word.
@@ -450,7 +450,8 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 - `Lifted` (type) **experimental**: `` struct{Decision string `json:"decision"`; Who string `json:"who"`; When string `json:"when"`} `` - Lifted is how an exclusion was lifted.
 - `Link` (type) **experimental**: `struct{Path string; Dir string}` - Link is a folder outside a scratch folder that a run reaches by a link inside it: the adapter's resolve-from folder (architecture 4.1).
 - `List` (type) **experimental**: `struct{Items []string}` - List is lines under one another, one item each.
-- `Lock` (type) **experimental**: `string` - Lock names one of the two locks a run takes.
+- `Lock` (type) **experimental**: `string` - Lock names one of the three locks a run takes.
+- `LogLock` (const) **experimental**: `Lock = "log"` - LogLock keeps the lines two runs add to the run log apart.
 - `Mark` (type) **experimental**: `string` - Mark is shown beside a standing and never replaces it (spec 17.3).
 - `MarkBlocked` (const) **experimental**: `Mark = "blocked"` - The three marks.
 - `MarkTrial` (const) **experimental**: `Mark = "trial"` - The three marks.
@@ -616,6 +617,7 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 - `RunLand` (const) **experimental**: `RunPoint = "land"` - The seven run points.
 - `RunLevel` (type) **experimental**: `string` - RunLevel is how a proof run was held apart from the machine it ran on (spec 16.1, S23): the run level the grid records for each cell.
 - `RunLevels` (func) **experimental**: `func() []RunLevel` - RunLevels are the levels of a run, in the order of the contract.
+- `RunLock` (const) **experimental**: `Lock = "run"` - RunLock keeps two runs that write off one root: the recorder takes it without waiting when a run that writes begins, and holds it to the run's end.
 - `RunPair` (const) **experimental**: `RunLevel = "pair"` - The levels of a run, as the contract's proof result names them.
 - `RunPoint` (type) **experimental**: `string` - RunPoint is where in the work a binding runs.
 - `RunPoints` (func) **experimental**: `func() []RunPoint` - RunPoints is the closed set.
@@ -628,7 +630,6 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 - `Sandboxed` (const) **experimental**: `Level = "sandboxed"` - Sandboxed is the same inside a container or the OS sandbox, denying network and file access beyond the folder.
 - `Scope` (type) **experimental**: `string` - Scope says which files of a root a listing names.
 - `Scratch` (type) **experimental**: `struct{Dir string; Level Level; Seconds int; MemoryMiB int}` - Scratch is a prepared folder and the level it reached.
-- `ScratchLock` (const) **experimental**: `Lock = "scratch"` - ScratchLock keeps proof runs and a clear off one another's scratch folders.
 - `Screen` (type) **experimental**: `struct{}` - A Screen is what a run shows a person: a list of blocks from a closed set, built only by NewScreen, so a screen that breaks the look's order cannot exist (cli.look.5, cli.look.6).
 - `Screen.Blocks` (method) **experimental**: `func() []Block` - Blocks is the screen's blocks in order, a copy; none for a Screen that NewScreen did not build.
 - `Section` (type) **experimental**: `struct{Title string; Lines []string}` - A Section is one part of the plan screen of spec 15.3: a heading and its lines.
@@ -1606,3 +1607,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `c73608bc0df7c32fe14116befe04e31d6631ba9ca1b64cd7621a46a77ceeadcc` model.RemoveSource, the request of gragas source remove, and model.DemoteRule, the request of gragas rule demote, whose reason the history line keeps in the command it records; model.ExplainedRule gains Demoted (json demoted, omitempty), the reason of a proposed rule's last demote, which explain prints. Experimental, before release 1 ships.
 - step `3d14f01569e18c92d8f4255c6094e3113959a94d40c8832341837d50be621da1` model.ExplainedBinding gains Cells (json cells, omitempty), the proof grid's cells of a binding, and Untested (json untested, omitempty), the tested versions it has no cell for, which read as not run; model gains ExplainedCell, one cell as explain tells it. explain reads the rulebook's proof grid and shows what made each binding's proof. Display only. Experimental, before release 1 ships.
 - step `1d7174497474f4fa5af833599d0f8de9b839dab937f35afe04dc670e46fc0cd3` model.ExplainedBinding gains OutsideTested (json outside_tested, omitempty): a tested set that names no version of the binding's tool, which reads the binding not run whatever its cells (fail closed, the ruling on the proof grid's partial proof). Display only. Experimental, before release 1 ships.
+- step `b0c48b7213500cca7578a2df7d0baf4c5fb3b52a80edba7ae99dcc51f77d28c2` the locks are per root and the log's: model.Lock gains RunLock, one per root for a writing run's life, and LogLock, one for the account around one line of the run log, and ScratchLock goes, as each scratch folder holds its own lock; model.Cleared gains InUse (json in_use, omitempty), the scratch folders a clear left as a running check holds them; Sandbox.Sweep answers them. Experimental, before release 1 ships.

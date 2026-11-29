@@ -172,9 +172,9 @@ func TestALockIsHeldOrFree(t *testing.T) {
 	w := porttest.NewWorld(t)
 	root := w.Seed("/r", nil)
 	w.Instant(time.Date(2026, 11, 8, 6, 0, 0, 0, time.UTC))
-	w.HoldLock(root, model.ScratchLock, 1234)
+	w.HoldLock(root, model.LogLock, 1234)
 	p := w.Ports()
-	if _, err := p.Lock.Take(ctx, root, model.ScratchLock); !errors.Is(err, port.ErrHeld) || !sinceIs(err, 1234) {
+	if _, err := p.Lock.Take(ctx, root, model.LogLock); !errors.Is(err, port.ErrHeld) || !sinceIs(err, 1234) {
 		t.Errorf("a lock held elsewhere = %v, want ErrHeld naming since 1234", err)
 	}
 	h, err := p.Lock.Take(ctx, root, model.RootLock)
@@ -387,6 +387,7 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			return contracttest.SandboxSetup{
 				Sandbox: w.Ports().Sandbox,
 				Files:   w.Scratch,
+				Stop:    w.StopScratch,
 				Read: func(s model.Scratch, rel string) ([]byte, error) {
 					if c, ok := w.File(model.Root(s.Dir), rel); ok {
 						return []byte(c), nil

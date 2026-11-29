@@ -132,20 +132,26 @@ type Record struct {
 	Detail []byte
 }
 
-// Lock names one of the two locks a run takes. The order is Root first and
-// Scratch second, never the reverse.
+// Lock names one of the three locks a run takes. The order is Run, then Root,
+// then Log, never the reverse.
 type Lock string
 
-// The two locks.
+// The three locks.
 const (
+	// RunLock keeps two runs that write off one root: the recorder takes it
+	// without waiting when a run that writes begins, and holds it to the
+	// run's end. It is one for each root, so runs in two roots never wait on
+	// each other, and it is apart from the root lock, which the run takes
+	// under it.
+	RunLock Lock = "run"
 	// RootLock keeps two writers off one root.
 	RootLock Lock = "root"
-	// ScratchLock keeps proof runs and a clear off one another's scratch
-	// folders. The scratch folders are made in one folder for the whole
-	// machine, whatever root a run is of, so the scratch lock is one lock
-	// for the machine: the root a Take names is the taker's, and a run of any
-	// other root that holds it holds it for this one too.
-	ScratchLock Lock = "scratch"
+	// LogLock keeps the lines two runs add to the run log apart. The run
+	// log is one for the account, whatever root a run is of, so the log lock
+	// is one lock for every root: the root a Take names is the taker's, and
+	// a run of any other root that holds it holds it for this one too. A run
+	// waits for it, and holds it around one line and no longer.
+	LogLock Lock = "log"
 )
 
 // Hold is a lock that was taken, for Lock.Release to put back.

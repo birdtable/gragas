@@ -717,29 +717,56 @@ func (x sandboxPort) Release(s model.Scratch) error {
 		return fmt.Errorf("release: %q is no scratch folder", s.Dir)
 	}
 	delete(x.w.roots, model.Root(s.Dir))
+	delete(x.w.stopped, model.Root(s.Dir))
 	return nil
 }
 
-// Sweep removes every folder Prepare made and Release has not, as the adapter
-// removes every scratch folder no run holds, and answers how many.
-func (x sandboxPort) Sweep() (int, error) { return x.left(true), nil }
+// Sweep removes every folder Prepare made whose run StopScratch stopped, as
+// the adapter removes every scratch folder no run holds, and answers how
+// many, and the folders it left because a run still holds them, sorted.
+func (x sandboxPort) Sweep() (int, []string, error) {
+	n, inUse := x.left(true)
+	return n, inUse, nil
+}
 
 // Left counts the folders Sweep would remove, and removes none.
-func (x sandboxPort) Left() (int, error) { return x.left(false), nil }
+func (x sandboxPort) Left() (int, error) {
+	n, _ := x.left(false)
+	return n, nil
+}
 
-func (x sandboxPort) left(remove bool) int {
+func (x sandboxPort) left(remove bool) (int, []string) {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
-	n := 0
+	n, inUse := 0, []string(nil)
 	for r := range x.w.roots {
-		if path.Dir(string(r)) == scratchRoot() {
-			if remove {
-				delete(x.w.roots, r)
-			}
-			n++
+		if path.Dir(string(r)) != scratchRoot() {
+			continue
 		}
+		if !x.w.stopped[r] {
+			inUse = append(inUse, string(r))
+			continue
+		}
+		if remove {
+			delete(x.w.roots, r)
+			delete(x.w.stopped, r)
+		}
+		n++
 	}
-	return n
+	slices.Sort(inUse)
+	return n, inUse
+}
+
+// StopScratch stops the run that holds the scratch folder s, as a run that
+// ends without its Release: the folder stays, and no run holds it, so a
+// Sweep removes it.
+func (w *World) StopScratch(s model.Scratch) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.stopped == nil {
+		w.stopped = map[model.Root]bool{}
+	}
+	w.stopped[model.Root(s.Dir)] = true
 }
 
 // Scratch is every file in the folder a Sandbox.Prepare answered, sorted,

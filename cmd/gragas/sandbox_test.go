@@ -47,10 +47,12 @@ func TestTheSandboxMakesItsFoldersInTheCacheAsTheScratchKind(t *testing.T) {
 }
 
 // TestCacheListAndClearReachTheWiredSandboxsNestedFolders: over the disk, the
-// folders the wired Sandbox prepares are counted by cache list down to their
-// files, counted by the clear plan, and removed by cache clear under the
-// locks, which end with no lock held. Risk: a listing that misses the files of
-// a run's folder, or a clear that leaves what a stopped run left.
+// folders of the wired Sandbox are counted by cache list down to their files;
+// the ones a stopped run left are counted by the clear plan and removed by
+// cache clear, with the lock file one left, and the one a run holds stays and
+// is named in use; the clear ends with no lock held. Risk: a listing that
+// misses the files of a run's folder, a clear that leaves what a stopped run
+// left, or one that removes what a running check reads.
 func TestCacheListAndClearReachTheWiredSandboxsNestedFolders(t *testing.T) {
 	t.Parallel()
 	base := t.TempDir()
@@ -64,16 +66,32 @@ func TestCacheListAndClearReachTheWiredSandboxsNestedFolders(t *testing.T) {
 	// Main wires Steps after world; the clear plan counts the tools' cache folders through it.
 	p.Steps = tools(cfg, 0)
 	root := opened(t, p, filepath.Join(base, "project"))
-	var made []model.Scratch
-	for _, files := range [][]model.File{
-		{{Path: "src/a.go", Data: []byte("aa")}, {Path: "src/deep/b.go", Data: []byte("bbb")}},
-		{{Path: "c.go", Data: []byte("c")}},
+	// A run that is still going holds the folder it prepared; the clear keeps
+	// it and names it.
+	held, err := p.Sandbox.Prepare(t.Context(), model.Prepare{Level: model.Isolated})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := p.Sandbox.Release(held); err != nil {
+			t.Error(err)
+		}
+	})
+	// Two folders a stopped run left, as it leaves them: its files, and for
+	// the first the lock file it held, which no process holds once it ends.
+	scratch := config.ScratchDir(cfg.CacheDir)
+	var made []string
+	for f, data := range map[string]string{
+		"run-stopped1/src/a.go": "aa", "run-stopped1/src/deep/b.go": "bbb", "run-stopped2/c.go": "c", "held-stopped1": "",
 	} {
-		sc, err := p.Sandbox.Prepare(t.Context(), model.Prepare{Level: model.Isolated, Fixtures: files})
-		if err != nil {
+		at := filepath.Join(scratch, filepath.FromSlash(f))
+		if err := os.MkdirAll(filepath.Dir(at), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		made = append(made, sc)
+		if err := os.WriteFile(at, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		made = append(made, at)
 	}
 	var kinds []coreapi.CacheKind
 	for _, k := range config.CacheKinds() {
@@ -82,11 +100,10 @@ func TestCacheListAndClearReachTheWiredSandboxsNestedFolders(t *testing.T) {
 		}
 	}
 	listing, err := coreapi.CacheList(t.Context(), p, coreapi.CacheAsk{Keep: "30d", KeepSeconds: 30 * 86400, Kinds: kinds})
-	if err != nil || listing.Kinds[0].Files != 3 || listing.Kinds[0].Size == nil || *listing.Kinds[0].Size != 6 {
-		t.Fatalf("cache list = %+v, %v; want the scratch kind to hold 3 files of 6 bytes", listing, err)
+	if err != nil || listing.Kinds[0].Files != 5 || listing.Kinds[0].Size == nil || *listing.Kinds[0].Size != 6 {
+		t.Fatalf("cache list = %+v, %v; want the scratch kind to hold 5 files of 6 bytes, the two lock files empty", listing, err)
 	}
 	// Names no Prepare makes: the plan must not count what the clear leaves.
-	scratch := config.ScratchDir(cfg.CacheDir)
 	for _, f := range []string{filepath.Join(scratch, "mine", "sub", "f"), filepath.Join(scratch, "stray")} {
 		if err := os.MkdirAll(filepath.Dir(f), 0o700); err != nil {
 			t.Fatal(err)
@@ -100,36 +117,38 @@ func TestCacheListAndClearReachTheWiredSandboxsNestedFolders(t *testing.T) {
 		t.Fatalf("the clear plan = %+v, %v; want 2 scratch folders", plan, err)
 	}
 	cleared, err := coreapi.CacheClear(t.Context(), p, root)
-	if err != nil || cleared.Word != model.Done || cleared.Scratch != plan.Scratch {
-		t.Fatalf("cache clear = %+v, %v; want done with the plan's %d scratch folders removed", cleared, err, plan.Scratch)
+	if err != nil || cleared.Word != model.Done || cleared.Scratch != plan.Scratch || !slices.Equal(cleared.InUse, []string{held.Dir}) {
+		t.Fatalf("cache clear = %+v, %v; want done with the plan's %d scratch folders removed and %s in use", cleared, err, plan.Scratch, held.Dir)
 	}
-	for _, sc := range made {
-		if _, err := os.Lstat(filepath.FromSlash(sc.Dir)); !os.IsNotExist(err) {
-			t.Errorf("%s is still there after a clear: %v", sc.Dir, err)
+	for _, f := range made {
+		if _, err := os.Lstat(f); !os.IsNotExist(err) {
+			t.Errorf("%s is still there after a clear: %v", f, err)
 		}
+	}
+	if _, err := os.Lstat(filepath.FromSlash(held.Dir)); err != nil {
+		t.Errorf("the folder a run holds is gone after a clear: %v", err)
 	}
 	for _, f := range []string{filepath.Join(scratch, "mine", "sub", "f"), filepath.Join(scratch, "stray")} {
 		if _, err := os.Lstat(f); err != nil {
 			t.Errorf("%s, no folder Prepare makes, is gone after a clear: %v", f, err)
 		}
 	}
-	for _, which := range []model.Lock{model.RootLock, model.ScratchLock} {
-		h, err := p.Lock.Take(t.Context(), root, which)
-		if err != nil {
-			t.Fatalf("the %s lock is held after a clear: %v", which, err)
-		}
-		if err := p.Lock.Release(h); err != nil {
-			t.Error(err)
-		}
+	h, err := p.Lock.Take(t.Context(), root, model.RootLock)
+	if err != nil {
+		t.Fatalf("the root lock is held after a clear: %v", err)
+	}
+	if err := p.Lock.Release(h); err != nil {
+		t.Error(err)
 	}
 }
 
 // TestACacheClearInOneFolderLeavesTheScratchFolderARunInAnotherHolds: over the
 // disk, two folders share the cache's one scratch folder. A run of the second
-// holds its locks as proof.Run's do and has a folder prepared; a clear from
-// the first then ends busy and leaves that folder whole, and once the run
-// gives its locks back the clear removes it. Risk: a clear in one project that
-// empties the folder a tool of another is running in.
+// holds its root lock as proof.Run's does and has a folder prepared; a clear
+// from the first neither waits on it nor ends busy: it ends done, names that
+// folder as in use and leaves it whole, and once the run releases the folder
+// a clear finds nothing in use. Risk: a clear in one project that empties the
+// folder a tool of another is running in, or that serialises with its run.
 func TestACacheClearInOneFolderLeavesTheScratchFolderARunInAnotherHolds(t *testing.T) {
 	t.Parallel()
 	base := t.TempDir()
@@ -144,40 +163,57 @@ func TestACacheClearInOneFolderLeavesTheScratchFolderARunInAnotherHolds(t *testi
 	a.Steps, b.Steps = tools(cfg, 0), tools(cfg, 0)
 	rootA := opened(t, a, filepath.Join(base, "a"))
 	rootB := opened(t, b, filepath.Join(base, "b"))
-	var holds []model.Hold
-	// The run of b ends here whatever the test does: a lock file is open for as
-	// long as its lock is held, and Windows removes no folder with a file open,
-	// so a failed step before the release below left TempDir's cleanup to
-	// fail on it and hide the failure. Registered after TempDir, it runs first.
-	t.Cleanup(func() {
-		for _, h := range slices.Backward(holds) {
-			_ = b.Lock.Release(h) // a hold already given back is refused, and nothing is left to do
-		}
-	})
-	for _, which := range []model.Lock{model.RootLock, model.ScratchLock} {
-		h, err := b.Lock.Take(t.Context(), rootB, which)
-		if err != nil {
-			t.Fatalf("the run of b takes its %s lock: %v", which, err)
-		}
-		holds = append(holds, h)
+	hold, err := b.Lock.Take(t.Context(), rootB, model.RootLock)
+	if err != nil {
+		t.Fatalf("the run of b takes its root lock: %v", err)
 	}
 	sc, err := b.Sandbox.Prepare(t.Context(), model.Prepare{Level: model.Isolated, Fixtures: []model.File{{Path: "src/a.go", Data: []byte("aa")}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	cleared, err := coreapi.CacheClear(t.Context(), a, rootA)
-	if err != nil || cleared.Word != model.Busy || cleared.Scratch != 0 {
-		t.Fatalf("a clear from a while b's run holds its folder = %+v, %v; want busy and nothing removed", cleared, err)
-	}
-	if _, err := os.Stat(filepath.Join(filepath.FromSlash(sc.Dir), "src", "a.go")); err != nil {
-		t.Fatalf("the folder b's run holds was touched by a's clear: %v", err)
-	}
-	for _, h := range slices.Backward(holds) {
-		if err := b.Lock.Release(h); err != nil {
-			t.Fatal(err)
+	// The run of b ends here whatever the test does: a lock file is open for as
+	// long as its lock is held, and Windows removes no folder with a file open,
+	// so a failed step before the release below left TempDir's cleanup to
+	// fail on it and hide the failure. Registered after TempDir, it runs first.
+	released := false
+	t.Cleanup(func() {
+		if !released {
+			_ = b.Sandbox.Release(sc) // the folder goes with TempDir in any case
 		}
+		_ = b.Lock.Release(hold) // a hold already given back is refused, and nothing is left to do
+	})
+	cleared, err := coreapi.CacheClear(t.Context(), a, rootA)
+	if err != nil || cleared.Word != model.Done || cleared.Scratch != 0 || !slices.Equal(cleared.InUse, []string{sc.Dir}) {
+		t.Fatalf("a clear from a while b's run holds its folder = %+v, %v; want done, nothing removed and %s in use", cleared, err, sc.Dir)
 	}
-	if cleared, err := coreapi.CacheClear(t.Context(), a, rootA); err != nil || cleared.Word != model.Done || cleared.Scratch != 1 {
-		t.Fatalf("a clear from a once b's run stopped = %+v, %v; want done with its folder removed", cleared, err)
+	if got, err := os.ReadFile(filepath.Join(filepath.FromSlash(sc.Dir), "src", "a.go")); err != nil || string(got) != "aa" {
+		t.Fatalf("the folder b's run holds was touched by a's clear: %q, %v", got, err)
 	}
+	released = true
+	if err := b.Sandbox.Release(sc); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Lock.Release(hold); err != nil {
+		t.Fatal(err)
+	}
+	if cleared, err := coreapi.CacheClear(t.Context(), a, rootA); err != nil || cleared.Word != model.Done || cleared.Scratch != 0 || len(cleared.InUse) != 0 {
+		t.Fatalf("a clear from a once b's run released its folder = %+v, %v; want done with nothing removed or in use", cleared, err)
+	}
+	if left := entriesOf(t, config.ScratchDir(cfg.CacheDir)); len(left) != 0 {
+		t.Errorf("the scratch folder holds %v once every run is done and cleared, want nothing", left)
+	}
+}
+
+// entriesOf is the names in dir.
+func entriesOf(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, e := range entries {
+		out = append(out, e.Name())
+	}
+	return out
 }
