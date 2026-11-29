@@ -929,10 +929,13 @@ tasks:
           {{.GATE}} place "$out" bin/gragas
         timeout: 5m
 
+  # The member names its own base ref, origin/main, in its command: check in a rulebook holds HEAD's history against it,
+  # and with none named it is not ready. GRAGAS_BASE_REF outranks the settings file's base-ref key, and set in the command
+  # it also beats a caller's value, so no person's settings or environment decides the member, in any tier.
   rulebook:
-    desc: Validate the rulebook with gragas check
+    desc: Validate the rulebook with gragas check, its history held to origin/main
     cmds:
-      - cmd: go run ./cmd/gragas check
+      - cmd: env GRAGAS_BASE_REF=origin/main go run ./cmd/gragas check
         timeout: 30m
 
   # Only the release machine holds the private list, and only its release run is asked to read it. A release
