@@ -183,11 +183,6 @@ func digestOf(s string) string {
 // fails, is an error, and then the caller makes no effect. A journal another
 // process holds past journalHold is a write that fails.
 func (j Journal) Append(ctx context.Context, root model.Root, r model.Record) error {
-	// The callers hand a ctx no interrupt ends, so a record of an effect is
-	// not cut short; go-files' hold on the journal waits until ctx ends, so
-	// the writes get a deadline of their own.
-	ctx, cancel := context.WithTimeout(ctx, journalHold)
-	defer cancel()
 	one, err := j.line(root, r)
 	if err != nil {
 		return err
@@ -197,6 +192,14 @@ func (j Journal) Append(ctx context.Context, root model.Root, r model.Record) er
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("journal append: %w", err)
 	}
+	// The callers hand a ctx no interrupt ends, so a record of an effect is
+	// not cut short; go-files' hold on the journal waits until ctx ends, so
+	// the writes get a deadline of their own. It starts once the line is
+	// made: it bounds the wait for another process, and making a long line
+	// is no wait, so a line runlog refuses is refused as too long however
+	// long a loaded machine takes to make it.
+	ctx, cancel := context.WithTimeout(ctx, journalHold)
+	defer cancel()
 	state, s, err := j.stateOf(root)
 	if err != nil {
 		return fmt.Errorf("journal append: %w", err)

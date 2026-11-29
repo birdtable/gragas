@@ -825,9 +825,9 @@ func TestACallersGoFlagsAreRefusedBeforeAnyMemberAndAMemberThatRanNoTestIsRed(t 
 	if out, err := run(""); err == nil || !strings.Contains(out, "GOFLAGS is ''") {
 		t.Errorf("a GOFLAGS the caller sets empty beats env: and must be refused: err %v, %q", err, out)
 	}
-	tc := regexp.MustCompile(`(?m)^toolchain (go[0-9.]+)$`).FindStringSubmatch(read(t, "go.mod"))
-	if tc == nil || !strings.Contains(read(t, "Taskfile.yml"), "  GOTOOLCHAIN: "+tc[1]+"\n") || !strings.Contains(read(t, "Taskfile.yml"), `"${GOTOOLCHAIN:-}" `+tc[1]+"\n") {
-		t.Errorf("the Taskfile's GOTOOLCHAIN and its guard are not go.mod's toolchain line %v", tc)
+	tc, ok := modToolchain(read(t, "go.mod"))
+	if !ok || !strings.Contains(read(t, "Taskfile.yml"), "  GOTOOLCHAIN: "+tc+"\n") || !strings.Contains(read(t, "Taskfile.yml"), `"${GOTOOLCHAIN:-}" `+tc+"\n") {
+		t.Errorf("the Taskfile's GOTOOLCHAIN and its guard are not the toolchain go.mod asks for %q", tc)
 	}
 }
 
@@ -2721,14 +2721,32 @@ func TestThePtyMemberSaysNotAskedWhereItsJourneysAreNotBuilt(t *testing.T) {
 	}
 }
 
-// toolchainPin is GOTOOLCHAIN set to go.mod's toolchain line, for a child that runs the pinned task:
-// the isolation gives every child GOTOOLCHAIN=local, and the Taskfile's guard refuses anything but
-// the toolchain line, so a test that means to get past the guard names it.
+// toolchainPin is GOTOOLCHAIN set to the toolchain go.mod asks for (modToolchain), for a child that
+// runs the pinned task: the isolation gives every child GOTOOLCHAIN=local, and the Taskfile's guard
+// refuses anything but that toolchain, so a test that means to get past the guard names it.
 func toolchainPin(t *testing.T) string {
 	t.Helper()
-	tc := regexp.MustCompile(`(?m)^toolchain (go[0-9.]+)$`).FindStringSubmatch(read(t, "go.mod"))
-	if tc == nil {
-		t.Fatal("go.mod has no toolchain line")
+	tc, ok := modToolchain(read(t, "go.mod"))
+	if !ok {
+		t.Fatal("go.mod has neither a toolchain line nor a go line")
 	}
-	return "GOTOOLCHAIN=" + tc[1]
+	return "GOTOOLCHAIN=" + tc
+}
+
+// TestTheToolchainIsTheToolchainLineOrElseTheGoLine plants the three go.mod shapes modToolchain reads.
+func TestTheToolchainIsTheToolchainLineOrElseTheGoLine(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, mod, want string
+		ok              bool
+	}{
+		{"a toolchain line", "module m\n\ngo 1.27.2\n\ntoolchain go1.27.4\n", "go1.27.4", true},
+		{"a toolchain line before the go line", "module m\n\ntoolchain go1.27.4\n\ngo 1.27.2\n", "go1.27.4", true},
+		{"a go line alone, as tidy leaves it", "module m\n\ngo 1.27.4\n\nrequire example.com/x v1.0.0\n", "go1.27.4", true},
+		{"neither", "module m\n", "", false},
+	} {
+		if got, ok := modToolchain(c.mod); got != c.want || ok != c.ok {
+			t.Errorf("%s: %q %v, want %q %v", c.name, got, ok, c.want, c.ok)
+		}
+	}
 }

@@ -37,7 +37,7 @@ func TestTheReleaseTierKeepsWhatATreeMustPassBeforeATag(t *testing.T) {
 	}{
 		{"release", []string{"gate-build"}},
 		{"release-body", []string{"tools-check", "release-guard", "warm", "release-members"}},
-		{"release-members", []string{"push-checks", "full-checks", "test-uncached", "gate-tests", "test-heavy", "names", "secrets-full", "pty", "self-check-issues"}},
+		{"release-members", []string{"push-checks", "full-checks", "test-uncached", "gate-tests", "test-heavy", "names", "secrets-full", "pty"}},
 		{"release-recipe", []string{"release-fetch", "release", "cross", "crash", "release-build"}},
 		{"release-publish", []string{"gate-build", "release-fetch", "tools-check", "release-guard-tagged", "release-build", "release-undraft"}},
 	} {
@@ -47,6 +47,9 @@ func TestTheReleaseTierKeepsWhatATreeMustPassBeforeATag(t *testing.T) {
 	}
 	if slices.Contains(taskNames(t), "release-dry") {
 		t.Error("the Taskfile still has release-dry: release-build is the dry release")
+	}
+	if slices.Contains(taskNames(t), "self-check-issues") {
+		t.Error("the Taskfile still has self-check-issues: the push tier refuses a #N in a self-check row's Retired when cell (TestGragasAuditsItself), so a release member has no issue to ask GitHub about")
 	}
 	if !strings.Contains(taskSection(t, "release-publish"), "- task: release-build\n        vars: {PUBLISH: \"1\"}\n") {
 		t.Error("release-publish does not build with PUBLISH=1")

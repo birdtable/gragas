@@ -313,7 +313,8 @@ func TestTheToolchainPinIsTheModulesToolchainLine(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, mod, want string }{
 		{"a toolchain line", "module m\n\ngo 1.27.1\n\ntoolchain go1.27.4\n", "go1.27.4"},
-		{"no toolchain line", "module m\n\ngo 1.22\n", "local"},
+		{"a go line alone, as tidy leaves it", "module m\n\ngo 1.27.4\n", "go1.27.4"},
+		{"neither", "module m\n", "local"},
 	} {
 		src := t.TempDir()
 		if err := os.WriteFile(filepath.Join(src, "go.mod"), []byte(c.mod), 0o600); err != nil {
