@@ -23,7 +23,7 @@ const (
 // reads the lines.
 func HoldsHistoryUnion(attrs []byte) bool {
 	held := false
-	for _, line := range strings.Split(string(attrs), "\n") {
+	for line := range strings.SplitSeq(string(attrs), "\n") {
 		fields := strings.Fields(line)
 		if len(fields) < 2 || (fields[0] != HistoryFile && fields[0] != "/"+HistoryFile) {
 			continue
