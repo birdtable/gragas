@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
@@ -50,6 +51,12 @@ type Config struct {
 	// the one list a grant's cache_vars is held to: a
 	// manifest that names one, by any case, is refused at open.
 	Reserved []string
+	// TimeLimit is how long one call may run; zero is the product's
+	// TimeLimit, which main leaves it at. Only a test sets another: one that
+	// runs a real guest under the race detector beside other tests, where a
+	// call held to the wall clock is the machine's load, not the plugin's.
+	// A negative limit is refused.
+	TimeLimit time.Duration
 }
 
 // Host is the adapter of port.Plugins: one runtime, made at the first Open,
@@ -78,6 +85,8 @@ func New(c Config) (*Host, error) {
 		// With no list, a cache_vars that names a variable of the step's own
 		// would pass the opener: the host fails closed.
 		return nil, errors.New("the plugin host needs the names a step's environment sets itself")
+	case c.TimeLimit < 0:
+		return nil, fmt.Errorf("the plugin host's time limit is %s; want zero, the product's, or more", c.TimeLimit)
 	}
 	c.Features = slices.Clone(c.Features)
 	c.Reserved = slices.Clone(c.Reserved)

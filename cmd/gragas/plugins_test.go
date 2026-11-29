@@ -14,6 +14,7 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	hostplugin "github.com/birdtable/gragas/internal/host/plugin"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 	"github.com/birdtable/gragas/internal/port/contracttest"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -21,6 +22,43 @@ import (
 
 // emptyModule is the smallest WebAssembly module: the magic and the version.
 const emptyModule = "\x00asm\x01\x00\x00\x00"
+
+// spinningModule is a command that imports nothing and whose _start loops
+// forever and never yields: a type () -> (), one function of it, exported as
+// _start, whose body is loop, br 0, end.
+const spinningModule = emptyModule +
+	"\x01\x04\x01\x60\x00\x00" +
+	"\x03\x02\x01\x00" +
+	"\x07\x0a\x01\x06_start\x00\x00" +
+	"\x0a\x09\x01\x07\x00\x03\x40\x0c\x00\x0b\x0b"
+
+// TestWorldsHostHoldsACallToTheProductsTimeLimit: the plugin host world
+// makes leaves Config.TimeLimit at zero, so a call of it is held to the
+// product's TimeLimit: an endless loop, run by the host's own Try, ends over
+// the time limit before a caller that waits twice TimeLimit ends it. Risk:
+// main handing the host a longer limit, which only a test may set, so a
+// plugin that never ends holds a person's run for it. Planted red: world
+// passing time.Hour ends the call on the caller's own deadline. No row reads
+// the clock (arch.ports.1); the deadline is the measure.
+func TestWorldsHostHoldsACallToTheProductsTimeLimit(t *testing.T) {
+	t.Parallel()
+	host, ok := world(nil, config.Config{StateDir: t.TempDir()}).Plugins.(*hostplugin.Host)
+	if !ok {
+		t.Fatal("world's Plugins is no *plugin.Host")
+	}
+	t.Cleanup(func() { _ = host.Close(context.WithoutCancel(t.Context())) })
+	tr, err := host.Try(t.Context(), plugin.Manifest{}, []byte(spinningModule))
+	if err != nil {
+		t.Fatalf("Try of an endless loop = %v; want it compiled", err)
+	}
+	t.Cleanup(func() { _ = tr.Close() })
+	ctx, cancel := context.WithTimeout(t.Context(), 2*hostplugin.TimeLimit)
+	defer cancel()
+	_, err = tr.Raw(ctx, nil)
+	if le, ok := errors.AsType[*plugin.LimitError](err); !ok || le.What != plugin.LimitTime {
+		t.Errorf("a call of an endless loop on world's host = %v; want over the product's time limit of %s, before its caller's %s", err, hostplugin.TimeLimit, 2*hostplugin.TimeLimit)
+	}
+}
 
 // standinManifest is a manifest of standin 1.0.0 for module that the engine's
 // judgement passes.
@@ -96,7 +134,7 @@ func TestAFreshMachineOpensAPluginOnlyOnceApproved(t *testing.T) {
 	bundles.Put("/project", ref, standinManifest(wasm), wasm)
 	state := filepath.Join(t.TempDir(), "state") // not made: a fresh machine
 	w := world(nil, config.Config{StateDir: state})
-	host, ok := pluginsOf(w.FileNames, w.Trust, bundles).(*hostplugin.Host)
+	host, ok := pluginsOf(w.FileNames, w.Trust, bundles, 0).(*hostplugin.Host)
 	if !ok {
 		t.Fatal("pluginsOf makes no *plugin.Host")
 	}
@@ -146,7 +184,7 @@ func TestMainsPluginHostAsksTheTrustItIsGiven(t *testing.T) {
 	bundles.Put("/project", ref, standinManifest([]byte(emptyModule)), []byte(emptyModule))
 	trust := &refusing{}
 	names := world(nil, config.Config{StateDir: t.TempDir()}).FileNames
-	if _, err := pluginsOf(names, trust, bundles).Open(ctx, "/project", ref); !errors.Is(err, port.ErrNotApproved) {
+	if _, err := pluginsOf(names, trust, bundles, 0).Open(ctx, "/project", ref); !errors.Is(err, port.ErrNotApproved) {
 		t.Errorf("Open of a plugin nobody approved = %v, want port.ErrNotApproved", err)
 	}
 	if n := trust.asked.Load(); n != 1 {
@@ -156,7 +194,7 @@ func TestMainsPluginHostAsksTheTrustItIsGiven(t *testing.T) {
 	t.Run("a host over no bundles never asks", func(t *testing.T) {
 		t.Parallel()
 		quiet := &refusing{}
-		if _, err := pluginsOf(names, quiet, &porttest.Bundles{}).Open(ctx, "/project", ref); !errors.Is(err, port.ErrNotInstalled) {
+		if _, err := pluginsOf(names, quiet, &porttest.Bundles{}, 0).Open(ctx, "/project", ref); !errors.Is(err, port.ErrNotInstalled) {
 			t.Errorf("Open over no bundles = %v, want port.ErrNotInstalled", err)
 		}
 		if n := quiet.asked.Load(); n != 0 {

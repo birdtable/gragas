@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -19,6 +20,11 @@ type approving struct{ port.Trust }
 
 func (approving) Approved(context.Context, model.Digest) (bool, error) { return true, nil }
 
+// standinCallLimit is the time limit of one call of the cases' host: two
+// minutes, past any call measured on a loaded machine under the race
+// detector, and well inside go test's own timeout.
+const standinCallLimit = 2 * time.Minute
+
 // TestTheHostServesStandinWasmAsTheCasesSay:
 // standin.wasm, built from internal/dev/standin, opened by the host main
 // makes, with the engine's codec and judgement, answers every case of
@@ -27,20 +33,24 @@ func (approving) Approved(context.Context, model.Digest) (bool, error) { return 
 // uses, or the host reads its answer otherwise than the codec, so a core test
 // that passes on the fake fails, or passes wrongly, on the real plugin.
 //
-// Each call is held to the host's five-second limit, and one takes about
-// 0.6 s alone under the race detector; run beside the package's parallel tests
-// on a two-core runner, one was held past the limit. A row with no t.Parallel
-// runs before the parallel ones resume, so its calls have the machine to
-// themselves.
+// The host is main's, by pluginsOf, with standinCallLimit in place of the
+// product's TimeLimit. A call's time is the wall clock's, and a standin call
+// is CPU work: about 30 ms alone, 0.44 s under the race detector, and 2 to
+// 5 s with eight at once on two cores, so on a hosted runner, where go test
+// runs the packages at once, the product's 5 s ended calls of the cases that
+// would have answered. The cases test the answers, not
+// the limit, which TestC24AnEndlessLoopEndsWithinTheTimeLimit holds. A row
+// with no t.Parallel runs before the package's parallel ones resume, so its
+// calls run beside no other test of the package.
 //
-//nolint:paralleltest // serial: each call is held to the host's five-second limit, and run beside the package's parallel tests on a loaded runner one was held past it
+//nolint:paralleltest // serial: its calls run beside no other test of the package; the limit is standinCallLimit's
 func TestTheHostServesStandinWasmAsTheCasesSay(t *testing.T) {
 	wasm := configtest.StandinWasm(t)
 	ref := model.PluginRef{Name: "standin", Version: "1.0.0"}
 	bundles := &porttest.Bundles{}
 	bundles.Put("/project", ref, standinManifest(wasm), wasm)
 	names := world(nil, config.Config{StateDir: t.TempDir()}).FileNames
-	host, ok := pluginsOf(names, approving{}, bundles).(*hostplugin.Host)
+	host, ok := pluginsOf(names, approving{}, bundles, standinCallLimit).(*hostplugin.Host)
 	if !ok {
 		t.Fatal("pluginsOf makes no *plugin.Host")
 	}
