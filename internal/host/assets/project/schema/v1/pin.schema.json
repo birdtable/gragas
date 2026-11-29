@@ -28,7 +28,7 @@
     "source": {
       "type": "string",
       "minLength": 1,
-      "description": "without a version, the folder of the repository that holds the rulebook, relative to the folder holding .gragas/: slash-separated, no leading or trailing slash, no empty, . or .. step, no colon; . alone is that folder. With a version, where the release is fetched from: a git host, a mirror or a path on this machine"
+      "description": "without a version, the folder of the repository that holds the rulebook, relative to the folder holding .gragas/: slash-separated, no leading or trailing slash, no empty, . or .. step, no colon; . alone is that folder. With a version, where the release is fetched from: an https:// URL with no user, an ssh:// URL with no password, or an absolute, clean path with no .. step and no colon"
     },
     "parts": {
       "type": "array",
@@ -83,9 +83,7 @@
       "then": {
         "properties": {
           "source": {
-            "not": {
-              "pattern": "^(?:\\.|(?:[^/:.][^/:]*|\\.[^/:.][^/:]*|\\.\\.[^/:]+)(?:/(?:[^/:.][^/:]*|\\.[^/:.][^/:]*|\\.\\.[^/:]+))*)$"
-            }
+            "pattern": "^(?:https://[^/@:]+(?::[0-9]+)?(?:/[^:]*)?|ssh://(?:[^/@:]+@)?[^/@:]+(?::[0-9]+)?(?:/[^:]*)?|/|(?:/(?:[^/:.][^/:]*|\\.[^/:.][^/:]*|\\.\\.[^/:]+))+)$"
           }
         }
       },

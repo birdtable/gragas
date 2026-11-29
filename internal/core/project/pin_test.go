@@ -245,7 +245,7 @@ func release(key, value string) string {
 
 func TestPinReadsARelease(t *testing.T) {
 	t.Parallel()
-	for _, source := range []string{"https://example.com/rulebook.git", "ssh://git@example.com/rulebook.git"} {
+	for _, source := range []string{"https://example.com/rulebook.git", "ssh://git@example.com/rulebook.git", "/mirrors/rulebook.git"} {
 		doc := release("source", "'"+source+"'")
 		pin, err := project.ParsePin(pinFile, []byte(doc))
 		want := model.Pin{Rulebook: "rulebook", Source: source, Parts: []string{"base"}, Format: 2, Version: "1.0.0", ContentHash: hash}
@@ -275,6 +275,8 @@ func TestPinRefusesAReleaseByName(t *testing.T) {
 		release("version", "[1]"):                        pinFile + ":5: version must be a semantic version, a string, and it is [1]",
 		release("content_hash", "t2:ABC"):                pinFile + ":6: content_hash \"t2:ABC\" is not t2: and 64 lowercase hex digits",
 		release("content_hash", "'sha256:"+hash[3:]+"'"): pinFile + ":6: content_hash \"sha256:" + hash[3:] + "\" is not t2: and 64 lowercase hex digits",
+		release("content_hash", hash+"0"):                pinFile + ":6: content_hash \"" + hash + "0\" is not t2: and 64 lowercase hex digits",
+		release("content_hash", hash[:len(hash)-1]):      pinFile + ":6: content_hash \"" + hash[:len(hash)-1] + "\" is not t2: and 64 lowercase hex digits",
 		release("content_hash", "[a]"):                   pinFile + ":6: content_hash must be t2: and 64 hex digits, a string, and it is ['a']",
 		release("source", "rulebook"):                    pinFile + ":2: source \"rulebook\" is a folder of the repository, which has no release to fetch: write the rulebook's git host, mirror or path, or take version and content_hash out",
 		release("source", "."):                           pinFile + ":2: source \".\" is a folder of the repository, which has no release to fetch: write the rulebook's git host, mirror or path, or take version and content_hash out",
@@ -282,5 +284,50 @@ func TestPinRefusesAReleaseByName(t *testing.T) {
 		release("format", "1"):                           pinFile + ":5: version is not a key of the pin: pin format 1 holds rulebook, source, parts and format, and pin format 2 adds version and content_hash",
 	} {
 		refused(t, doc, want)
+	}
+}
+
+func TestPinRefusesAReleaseFromWhereNoneIsFetched(t *testing.T) {
+	t.Parallel()
+	for _, source := range []string{
+		"../rulebook",
+		"rulebook/",
+		"a//b",
+		"http://example.com/r.git",
+		"file:///mirrors/r.git",
+		"ext::sh -c x",
+		"example.com:r.git",
+		"/mirrors/../etc/r.git",
+		"/mirrors/r.git/",
+		"https://",
+		"ssh:///r.git",
+	} {
+		refused(t, release("source", "'"+source+"'"), pinFile+":2: source \""+source+"\" is not where a release is fetched from: write an https:// or ssh:// URL, or an absolute, clean path with no .. step and no ::")
+	}
+}
+
+// TestPinNeverShowsASecret holds that a source with a secret in its URL is
+// refused at its line, naming the part, and that no refusal shows the
+// secret, with a version or without one.
+func TestPinNeverShowsASecret(t *testing.T) {
+	t.Parallel()
+	const marker = "planted-word"
+	for source, why := range map[string]string{
+		"https://u:" + marker + "@example.com/r.git": "holds a password in its URL's user part",
+		"ssh://git:" + marker + "@example.com/r.git": "holds a password in its URL's user part",
+		"http://u:" + marker + "@example.com/r.git":  "holds a password in its URL's user part",
+		"https://" + marker + "@example.com/r.git":   "names a user in an https:// URL, which only an ssh:// URL may",
+		"https://u:" + marker + "@example.com:443/r": "holds a password in its URL's user part",
+	} {
+		want := pinFile + ":2: source " + why + ": the pin names where a secret is asked for, never the secret, so source is not shown"
+		for _, doc := range []string{release("source", "'"+source+"'"), with("source", "'"+source+"'")} {
+			_, err := project.ParsePin(pinFile, []byte(doc))
+			if err == nil || err.Error() != want {
+				t.Errorf("ParsePin of %q = %v; want %s", doc, err, want)
+			}
+			if err != nil && strings.Contains(err.Error(), marker) {
+				t.Errorf("the refusal of %q shows the secret: %v", doc, err)
+			}
+		}
 	}
 }

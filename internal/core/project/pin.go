@@ -4,8 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
@@ -129,6 +131,9 @@ func (r pinReader) keys() error {
 		case ordered.VersionRead:
 		}
 	}
+	// The format chooses which keys the pin may hold. Its answer is taken
+	// without its error only because the check above has already refused or
+	// stopped every format this gragas does not read: keep this below it.
 	format := int64(PinFormat)
 	if v, ok := r.doc.Get("format"); ok {
 		format, _ = ordered.Version(v, PinFormat)
@@ -160,6 +165,9 @@ func (r pinReader) values() (model.Pin, error) {
 	if !ok {
 		return model.Pin{}, r.refuse(r.line("source"), "source must be a folder of the repository or where a release is fetched from, a string, and it is %s", ordered.Repr(r.doc.Val("source")))
 	}
+	if why := secretFault(source); why != "" {
+		return model.Pin{}, r.refuse(r.line("source"), "source %s: the pin names where a secret is asked for, never the secret, so source is not shown", why)
+	}
 	version, hash, err := r.releaseValues(source)
 	if err != nil {
 		return model.Pin{}, err
@@ -177,9 +185,8 @@ func (r pinReader) values() (model.Pin, error) {
 // repository (sourceFault). With both, version is a semantic version written
 // whole, major.minor.patch with no build and no v (the tag is v and the
 // version), content_hash is treesum's digest, t2: and 64 lowercase
-// hex digits, and source is not a folder of the repository: a release is
-// fetched from a git host, a mirror or a path on this machine, whose form
-// the Remote adapter judges when it fetches (port.Remote.Fetch).
+// hex digits, and source is one of the three forms a release is fetched
+// from (releaseSource): an https:// or ssh:// URL, or an absolute, clean path.
 func (r pinReader) releaseValues(source string) (version, hash string, err error) {
 	_, hasVersion := r.doc.Get("version")
 	_, hasHash := r.doc.Get("content_hash")
@@ -215,8 +222,53 @@ func (r pinReader) releaseValues(source string) (version, hash string, err error
 		return "", "", r.refuse(r.line("source"), "source is empty: write where the release is fetched from, a git host, a mirror or a path")
 	case sourceFault(source) == "":
 		return "", "", r.refuse(r.line("source"), "source %q is a folder of the repository, which has no release to fetch: write the rulebook's git host, mirror or path, or take version and content_hash out", source)
+	case !releaseSource(source):
+		return "", "", r.refuse(r.line("source"), "source %q is not where a release is fetched from: write an https:// or ssh:// URL, or an absolute, clean path with no .. step and no ::", source)
 	}
 	return version, hash, nil
+}
+
+// releaseSource is whether source has one of the three forms a release is
+// fetched from, the forms the Remote adapter takes (port.Remote.Fetch): an
+// https:// or ssh:// URL, or a slash-rooted path that is clean, with no ..
+// step, and holds no :: (a transport helper's name) and no control character.
+// Anything else, http://, file://, a <name>:: helper, host:path or a relative
+// path, is refused here at the pin's line. The adapter stays the full judge of
+// a URL's parts when it fetches.
+func releaseSource(source string) bool {
+	if strings.IndexFunc(source, unicode.IsControl) >= 0 || strings.Contains(source, "::") {
+		return false
+	}
+	for _, scheme := range []string{"https://", "ssh://"} {
+		if rest, ok := strings.CutPrefix(source, scheme); ok {
+			host, _, _ := strings.Cut(rest, "/")
+			return host != ""
+		}
+	}
+	return strings.HasPrefix(source, "/") && path.Clean(source) == source && !strings.Contains(source, ":")
+}
+
+// secretFault is which part of a URL in source holds what only a secret
+// would, "" when none does: a user part in an https:// URL, a password in an
+// ssh:// one, or a user and password in a URL of any other scheme. It is
+// judged before any refusal quotes source, and its answer names the part,
+// never the text, so no line ever shows the secret.
+func secretFault(source string) string {
+	scheme, rest, ok := strings.Cut(source, "://")
+	if !ok {
+		return ""
+	}
+	authority, _, _ := strings.Cut(rest, "/")
+	user, _, has := strings.Cut(authority, "@")
+	switch {
+	case !has:
+		return ""
+	case strings.Contains(user, ":"):
+		return "holds a password in its URL's user part"
+	case scheme == "https":
+		return "names a user in an https:// URL, which only an ssh:// URL may"
+	}
+	return ""
 }
 
 // contentHash is whether h is hashPrefix and 64 lowercase hex digits.
