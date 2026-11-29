@@ -64,10 +64,10 @@ func (r reader) loadRest(st model.Structure) error {
 	if r.out.Book.Terms, err = readList(r, TermsFile, termsSchema, "terms", termOf); err != nil {
 		return err
 	}
-	if r.out.Book.Sources, err = readList(r, SourcesFile, sourcesSchema, "sources", sourceOf); err != nil {
+	if r.out.Book.Sources, err = readList(r, SourcesFile, sourcesSchema, "sources", doubled(r, "source", SourcesFile, sourceOf)); err != nil {
 		return err
 	}
-	if r.out.Book.Decisions, err = readList(r, DecisionsFile, decisionsSchema, "decisions", r.decisionRefs); err != nil {
+	if r.out.Book.Decisions, err = readList(r, DecisionsFile, decisionsSchema, "decisions", doubled(r, "decision", DecisionsFile, r.decisionRefs)); err != nil {
 		return err
 	}
 	if r.out.Book.Exclusions, err = readList(r, ExclusionsFile, exclusionsSchema, "exclusions", r.exclusionKeys()); err != nil {
@@ -115,6 +115,41 @@ func (r reader) exclusionKeys() func(*ordered.Map) model.Exclusion {
 		}
 		return e
 	}
+}
+
+// doubled reads the entries of name with conv and lists a slug written
+// twice: two branches that each ran rule new took one id, and each wrote the
+// source and decision slugs rule new makes from it. The later entry's place
+// is kept, by entity, for the renumber that gives it a slug of its own. A
+// slug that is not one rule new makes is no id's, and is the person's to
+// change: the finding names it and says so.
+func doubled[T any](r reader, what, name string, conv func(*ordered.Map) T) func(*ordered.Map) T {
+	first := map[string]int{}
+	file := join(r.dir, name)
+	return func(m *ordered.Map) T {
+		slug := m.Str("slug")
+		line, ok := first[slug]
+		if !ok {
+			first[slug] = m.Line
+			return conv(m)
+		}
+		fix := "keep one " + what + " " + slug + ", or give the later one a slug of its own and change what names it to match"
+		if generated(slug) {
+			fix = "once the merge is committed, renumber the later rule that took the id with gragas rule renumber <id>: it gives that rule's " + what + " a slug of its new id"
+		}
+		r.out.Findings = append(r.out.Findings, Finding{File: file, Line: m.Line,
+			Msg: fmt.Sprintf("the %s %s is written twice (first on line %d); a slug is used once", what, slug, line), Fix: fix})
+		if _, kept := r.out.Doubled[what+":"+slug]; !kept {
+			r.out.Doubled[what+":"+slug] = Site{File: file, Line: m.Line}
+		}
+		return conv(m)
+	}
+}
+
+// generated is whether slug is one rule new makes from a rule's id: own-<id>
+// or decide-<id>, the id's dots written as dashes.
+func generated(slug string) bool {
+	return strings.HasPrefix(slug, "own-") || strings.HasPrefix(slug, "decide-")
 }
 
 // decisionRefs reads a decision and keeps the rules it cites to be checked.

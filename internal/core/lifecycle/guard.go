@@ -410,9 +410,13 @@ func entryValues[T any](e entries[T], in []T, show func(any) string, put func(en
 			for i, x := range held {
 				vs[i] = show(f.of(x))
 			}
-			if len(vs) == 1 {
+			switch {
+			case !slices.ContainsFunc(vs, func(v string) bool { return v != "" }):
+				// empty on every entry is absent, as on one: a slug written
+				// twice is the slug's own change, never a change of this field
+			case len(vs) == 1:
 				put(entity, f.name, vs[0])
-			} else {
+			default:
 				put(entity, f.name, show(vs))
 			}
 		}

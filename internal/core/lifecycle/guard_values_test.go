@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/lifecycle"
@@ -67,7 +68,7 @@ func TestValuesHoldEachLifecycleValueWhole(t *testing.T) {
 			again := b.Sources[0]
 			again.Locator = "https://example.org/elsewhere"
 			b.Sources = append(b.Sources, again)
-		}, []string{"source:guide\x00attribution", "source:guide\x00kind", "source:guide\x00locator", "source:guide\x00slug", "source:guide\x00title"}},
+		}, []string{"source:guide\x00kind", "source:guide\x00locator", "source:guide\x00slug", "source:guide\x00title"}},
 		"a source's verified day changed": {func(b *model.Book) {
 			b.Sources[0].Verified = "2026-11-17"
 		}, nil},
@@ -175,5 +176,28 @@ func TestEveryGuardedPartIsHeldInAMerge(t *testing.T) {
 		if got := changed(lifecycle.Values(base, showValue), lifecycle.Values(after, showValue)); len(got) == 0 {
 			t.Errorf("%s: a change guard edit lists moves no value a merge holds", part)
 		}
+	}
+}
+
+// TestADecisionWrittenTwiceIsTheSlugsChangeAlone: two branches each wrote
+// decide-go-errors-4, neither citing a source. The values of the merge hold
+// the slug as written twice, and no cites: a field empty on every entry that
+// holds the slug is as absent as on one. Risk: guard refuses the merge as a
+// change of cites to ["",""] that no line records, and never names the slug.
+func TestADecisionWrittenTwiceIsTheSlugsChangeAlone(t *testing.T) {
+	t.Parallel()
+	d := func(title string) model.Decision {
+		return model.Decision{Slug: "decide-go-errors-4", Title: title, Text: "x", Who: "w", Date: "2026-01-01"}
+	}
+	one := lifecycle.Values(model.Book{Decisions: []model.Decision{d("Errors are wrapped")}}, showValue)
+	two := lifecycle.Values(model.Book{Decisions: []model.Decision{d("Errors are wrapped"), d("Errors are named")}}, showValue)
+	got := changed(one, two)
+	if len(got) != 1 || !strings.Contains(got[0], "slug") {
+		t.Errorf("a decision written twice changes %q, want its slug alone", got)
+	}
+	cited := d("Errors are named")
+	cited.Cites = &model.Cites{Sources: []string{"effective-go"}}
+	if got := changed(one, lifecycle.Values(model.Book{Decisions: []model.Decision{d("Errors are wrapped"), cited}}, showValue)); len(got) != 2 {
+		t.Errorf("a decision written twice, one citing a source, changes %q, want its slug and its cites", got)
 	}
 }
