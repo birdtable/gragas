@@ -19,7 +19,9 @@ import (
 
 // twoBranchRules is the promote rulebook with go.errors.3 a may, so two rules
 // each go proposed to active on one promote and no trial is left open.
-var twoBranchRules = strings.Replace(promoteRules, "statement: Return an error.\n    strength: must", "statement: Return an error.\n    strength: may", 1)
+func twoBranchRules() string {
+	return strings.Replace(promoteRules, "statement: Return an error.\n    strength: must", "statement: Return an error.\n    strength: may", 1)
+}
 
 // twoBranchRepo is the promote rulebook with two may rules and two decisions,
 // keep-a and keep-b, committed on main and branched as gateBase, with the base
@@ -29,7 +31,7 @@ var twoBranchRules = strings.Replace(promoteRules, "statement: Return an error.\
 func twoBranchRepo(t *testing.T) (dir string, env map[string]string) {
 	t.Helper()
 	dir, env = stagedRepo(t)
-	write(t, dir, "language/go/rules/errors.yaml", twoBranchRules)
+	write(t, dir, "language/go/rules/errors.yaml", twoBranchRules())
 	for _, slug := range []string{"keep-a", "keep-b"} {
 		if r := run(t, dir, env, "decision", "new", "--decision-slug", slug, "--title", "Keep "+slug, "--text", "Let it run a release.",
 			"--rejected", "wait: slower", "--apply"); r.code != 0 {

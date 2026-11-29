@@ -142,26 +142,58 @@ type change struct {
 // there is compared: two entries that each make a new entity under one key are
 // an id clash, which validate lists and rule renumber settles.
 func twice(file string, now Chain, since []Entry) []model.GateFinding {
-	byDigest := make(map[model.Digest]Entry, len(now.Entries))
-	for _, e := range now.Entries {
-		byDigest[e.Digest] = e
-	}
-	// reaches says the chain from e, through each entry's previous, comes to
-	// the entry whose digest is d. A chain is walked at most once round the
-	// file, so a loop a damaged line makes ends.
-	reaches := func(e Entry, d model.Digest) bool {
-		for range len(now.Entries) {
-			p, ok := byDigest[e.Previous]
-			if !ok {
-				return false
+	l := linksOf(now)
+	order, seen := changesOf(since)
+	var out []model.GateFinding
+	for _, c := range order {
+		es := seen[c]
+		for i, a := range es {
+			for _, b := range es[i+1:] {
+				if l.reaches(a, b.Digest) || l.reaches(b, a.Digest) {
+					continue
+				}
+				out = append(out, gateFinding(model.GateTwice, file, b.Line, c.entity,
+					fmt.Sprintf("%s is changed twice by %s since the merge base, on two branches: entry %d (line %d) and entry %d (line %d) each make %s, and the history then records one change twice",
+						c.entity, c.kind, a.Number, a.Line, b.Number, b.Line, fieldsChange(c.before, c.after)),
+					"abort the merge, drop one side's commit that makes the change, then merge again: the other side's entry stands"))
 			}
-			if p.Digest == d {
-				return true
-			}
-			e = p
 		}
-		return false
 	}
+	return out
+}
+
+// links is each entry of a chain by its digest, to walk its previous links.
+type links map[model.Digest]Entry
+
+func linksOf(now Chain) links {
+	l := make(links, len(now.Entries))
+	for _, e := range now.Entries {
+		l[e.Digest] = e
+	}
+	return l
+}
+
+// reaches says the chain from e, through each entry's previous, comes to the
+// entry whose digest is d. A chain is walked at most once round the file, so
+// a loop a damaged line makes ends.
+func (l links) reaches(e Entry, d model.Digest) bool {
+	for range len(l) {
+		p, ok := l[e.Previous]
+		if !ok {
+			return false
+		}
+		if p.Digest == d {
+			return true
+		}
+		e = p
+	}
+	return false
+}
+
+// changesOf groups the entries since the merge base that change an entity
+// by the change they make, in the order each change first comes. An entry
+// with no before makes an entity, so it is no change of one.
+func changesOf(since []Entry) ([]change, map[change][]Entry) {
 	seen := map[change][]Entry{}
 	var order []change
 	for _, e := range since {
@@ -174,22 +206,7 @@ func twice(file string, now Chain, since []Entry) []model.GateFinding {
 		}
 		seen[c] = append(seen[c], e)
 	}
-	var out []model.GateFinding
-	for _, c := range order {
-		es := seen[c]
-		for i, a := range es {
-			for _, b := range es[i+1:] {
-				if reaches(a, b.Digest) || reaches(b, a.Digest) {
-					continue
-				}
-				out = append(out, gateFinding(model.GateTwice, file, b.Line, c.entity,
-					fmt.Sprintf("%s is changed twice by %s since the merge base, on two branches: entry %d (line %d) and entry %d (line %d) each make %s, and the history then records one change twice",
-						c.entity, c.kind, a.Number, a.Line, b.Number, b.Line, fieldsChange(c.before, c.after)),
-					"abort the merge, drop one side's commit that makes the change, then merge again: the other side's entry stands"))
-			}
-		}
-	}
-	return out
+	return order, seen
 }
 
 // fieldsChange says how a change moves the lifecycle fields that differ, as
