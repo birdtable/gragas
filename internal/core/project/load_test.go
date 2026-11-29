@@ -376,13 +376,15 @@ func TestLoadRefusesACachedReleaseWhoseHashDiffers(t *testing.T) {
 	}
 }
 
-// TestLoadOfAReleaseWithNoGitIsNotReady: with no Remote, a run whose
-// settings name no git, a pinned release is not ready, naming programs.git.
+// TestLoadOfAReleaseWithNoGitIsNotReady: with a Remote that answers
+// ErrUnavailable, a run whose settings name no git, a pinned release is not
+// ready, naming programs.git.
 func TestLoadOfAReleaseWithNoGitIsNotReady(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
 	w.Seed(repoDir, git(map[string]string{pinName: pinOfRelease("t2:" + strings.Repeat("0", 64))}))
-	got, err := project.Load(t.Context(), w.Ports().Tree, nil, repoDir, pinName)
+	w.RemoteMissing()
+	got, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().Remote, repoDir, pinName)
 	if got.Rulebook != "" {
 		t.Errorf("Load's rulebook = %q, want none", got.Rulebook)
 	}

@@ -163,6 +163,11 @@ func (g *Git) Fetched(ctx context.Context, from, tag string) (model.Root, error)
 	if err != nil {
 		return "", err
 	}
+	// a run that reads the cache another run filled reads the git's band
+	// here, before the first verb that reads objects
+	if err := g.ready(ctx, repo); err != nil {
+		return "", err
+	}
 	commit, err := g.resolve(ctx, repo, ref)
 	if _, ok := errors.AsType[*Missing](err); ok {
 		return "", fmt.Errorf("%w: the tag %s of %s is not in the cache", port.ErrNotFetched, tag, clip([]byte(from)))

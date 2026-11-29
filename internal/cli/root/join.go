@@ -344,15 +344,13 @@ func (s *session) staleGenerated(ctx context.Context, dir string) ([]coreapi.Out
 
 // withRemote is the world of this run with the Remote port made from the git
 // the settings name, which reads a pinned release from the releases cache.
-// With no git named, or in a build with none, the world keeps no Remote, and
-// a pinned release is not ready (project.Load).
+// With no git named, or in a build with none, the Remote is NoRemote, and a
+// pinned release is not ready (project.Load).
 func (k kitSession) withRemote(run string) (port.Ports, error) {
 	world := k.s.p.World
-	if k.s.p.Remote == nil {
-		return world, nil
-	}
 	r, err := k.s.p.Remote(run)
 	if errors.Is(err, ErrNoGit) {
+		world.Remote = NoRemote{}
 		return world, nil
 	} else if err != nil {
 		return world, fmt.Errorf("the git the settings name could not be made ready to read the releases cache: %w", err)
