@@ -23,7 +23,7 @@ exemptions:
   - id: arch-ports-18
     rule: arch.ports.18
     path: .
-    reason: "there is no server to publish a capability list; the row is retired when the rulebook defines the no-http facet"
+    reason: "there is no server to publish a capability list, and the rule has no scope or exemption that excuses a program without one; retired when the rule gains an exemption for a program with no server, or gragas serves a capability list"
     exit: docs/self-check.md
     owner: engine-gate
     expires: "2027-06-30"
