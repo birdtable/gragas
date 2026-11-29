@@ -9,9 +9,6 @@ Notices
   names-file key or GRAGAS_NAMES_FILE
 
 Not available yet
-  link findings: entry conflicts,
-  coverage and the zero-by budgets:
-  check does not take them yet
   proof marks: check does not take them
   yet
   the version bump's size: check does
@@ -28,5 +25,6 @@ Not available yet
   --tags, then run check again
 
   done       0 findings, 0 gate findings
-  against base, 1 commit, 0 release tags
+  against base, 1 commit, 0 release
+  tags, 0 preset files compared
 --- stderr
