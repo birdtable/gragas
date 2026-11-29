@@ -3,7 +3,6 @@ package format
 import (
 	"errors"
 	"fmt"
-	"math"
 	"path"
 	"slices"
 	"strconv"
@@ -189,7 +188,7 @@ func MigrateV2(v2 V2, id model.InitForm) (Migration, error) {
 			concerns[part] = append(concerns[part], concernRef{slug: concern, name: doc.Str("title"), order: intOf(doc.Val("order"))})
 		} else {
 			// A concern only a retired id names comes after the part's own.
-			concerns[part] = append(concerns[part], concernRef{slug: concern, name: concern, order: math.MaxInt})
+			concerns[part] = append(concerns[part], concernRef{slug: concern, name: concern, order: int(^uint(0) >> 1)})
 		}
 		out := g.rules(doc, part, concern, retire[f])
 		g.m.Targets = append(g.m.Targets, model.Target{Path: f, Data: []byte(out)})
