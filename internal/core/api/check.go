@@ -61,7 +61,7 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 		}
 		return checkGone(ctx, p, ask, err)
 	}
-	v, err := Validate(ctx, p, ask.Root, ask.NamesFile)
+	v, rep, err := validateRead(ctx, p, ask.Root, ask.NamesFile)
 	if err != nil {
 		return model.RulebookCheck{}, nil, err
 	}
@@ -86,6 +86,17 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 	in, ref, err := gateIn(ctx, p, ask, &out)
 	if ref != nil || err != nil {
 		return out, ref, err
+	}
+	if in.Gone == "" {
+		if len(v.Findings) > 0 {
+			out.Unavailable = append(out.Unavailable, lifecycle.LinkNotRead())
+		} else {
+			l, err := checkLink(ctx, p, ask.Root, rep)
+			if err != nil {
+				return out, nil, err
+			}
+			in.Link, out.Presets = l.findings, l.presets
+		}
 	}
 	out.Gate = lifecycle.Gate(in)
 	return out, nil, ctx.Err()
@@ -283,6 +294,7 @@ type Check struct {
 	Base         string              `json:"base"`
 	Commits      int                 `json:"commits"`
 	Releases     int                 `json:"releases"`
+	Presets      int                 `json:"presets"`
 	Validate     Validation          `json:"validate"`
 	Gate         []model.GateFinding `json:"gate"`
 	NotAvailable []model.Unavailable `json:"not_available"`
@@ -295,6 +307,6 @@ func CheckDoc(c model.RulebookCheck, limit int) Check {
 	v := ValidationDoc(c.Validation, limit, "")
 	v.Command = "check"
 	return Check{Schema: CheckSchema, Contract: model.ContractVersion, Command: "check", Word: string(c.Word()),
-		BaseRef: c.BaseRef, Base: c.Base, Commits: c.Commits, Releases: c.Releases, Validate: v,
+		BaseRef: c.BaseRef, Base: c.Base, Commits: c.Commits, Releases: c.Releases, Presets: c.Presets, Validate: v,
 		Gate: append([]model.GateFinding{}, c.Gate...), NotAvailable: append([]model.Unavailable{}, c.Unavailable...)}
 }

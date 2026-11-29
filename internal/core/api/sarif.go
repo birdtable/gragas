@@ -28,3 +28,26 @@ func ValidationSARIF(v model.Validation, tag string) ([]byte, error) {
 	}
 	return contract.EncodeFindings(tool, results)
 }
+
+// LinkSARIF is the link's findings among found as one SARIF document of the
+// contract (cli.output.2): each link kind listed once as a check, by
+// model.LinkCheck with the kind as its text, and a result for each finding
+// under its kind's check, with its file, message and fix. A finding of a kind
+// that is not the link's is left out. tag is as for ValidationSARIF.
+func LinkSARIF(found []model.GateFinding, tag string) ([]byte, error) {
+	version := tag
+	if len(tag) > 1 && tag[0] == 'v' {
+		version = tag[1:]
+	}
+	tool := contract.Tool{Name: "gragas", Version: version}
+	for _, k := range model.LinkKinds() {
+		tool.Checks = append(tool.Checks, contract.Check{ID: model.LinkCheck(k), Text: "The link check: " + string(k)})
+	}
+	results := []contract.Result{}
+	for _, f := range found {
+		if id := model.LinkCheck(f.Kind); id != "" {
+			results = append(results, contract.Result{Check: id, File: f.File, Line: f.Line, Msg: f.Msg, Fix: f.Fix})
+		}
+	}
+	return contract.EncodeFindings(tool, results)
+}

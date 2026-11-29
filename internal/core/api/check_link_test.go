@@ -1,0 +1,175 @@
+package coreapi_test
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
+)
+
+// linkCheckWorld is the preset world, lint-a served by the stand-in, whose
+// rules are rules, with a history whose HEAD is its merge base with
+// origin/main: the gate's history has nothing to find, and only the link
+// can. applied writes the presets first, as preset --apply would.
+func linkCheckWorld(t *testing.T, rules string, applied bool) (*porttest.World, model.Root) {
+	t.Helper()
+	w, root := presetBook(t, rules, nil)
+	if applied {
+		c, ref, err := coreapi.Preset(context.Background(), w.Ports(), changeAsk(root, "gragas preset"))
+		if err != nil || ref != nil {
+			t.Fatal(ref, err)
+		}
+		if out := c.Apply(context.Background(), ""); out.Word != model.Done {
+			t.Fatalf("apply ended %q (%v)", out.Word, out.Cause)
+		}
+	}
+	seedBookRepo(w, root, rules)
+	return w, root
+}
+
+// seedBookRepo seeds root's history with HEAD at its merge base with
+// origin/main, both holding the preset world's book of rules.
+func seedBookRepo(w *porttest.World, root model.Root, rules string) {
+	w.SeedRepo(root, checkRepo(map[string]string{
+		"book/rulebook.yaml": bookIdentity, "book/structure.yaml": ruleStructure, "book/sources.yaml": promoteSources,
+		"book/language/go/rules/errors.yaml": rules, "book/language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n",
+	}, nil))
+}
+
+// linkKinds are the kinds of fs that are the link's.
+func linkKinds(fs []model.GateFinding) []model.GateKind {
+	var out []model.GateKind
+	for _, f := range fs {
+		if slices.Contains(model.LinkKinds(), f.Kind) {
+			out = append(out, f.Kind)
+		}
+	}
+	return out
+}
+
+// TestACommittedPresetTheBookGeneratesIsCleanAndAMissingOneIsAFinding
+// (supply.provenance.4, gates.plants.1): with the preset written, check ends
+// done and counts the file it compared; with it not there, the file is a
+// "generated preset differs" finding naming it and preset --apply, and check
+// ends findings. Risk: a preset that drifts from its rules and ships.
+func TestACommittedPresetTheBookGeneratesIsCleanAndAMissingOneIsAFinding(t *testing.T) {
+	t.Parallel()
+	w, root := linkCheckWorld(t, presetRulesActive(), true)
+	out, ref := check(t, w, root, "origin/main")
+	if ref != nil || out.Word() != model.Done || len(out.Gate) != 0 || out.Presets != 1 {
+		t.Fatalf("the clean control: %+v, %d presets, refused %v", out.Gate, out.Presets, ref)
+	}
+	w, root = linkCheckWorld(t, presetRulesActive(), false)
+	out, _ = check(t, w, root, "origin/main")
+	if out.Word() != model.Findings || len(out.Gate) != 1 {
+		t.Fatalf("the plant: %+v, word %q", out.Gate, out.Word())
+	}
+	g := out.Gate[0]
+	if g.Kind != model.GatePreset || g.File != presetFile || g.Fix != "gragas preset --apply" ||
+		g.Msg != presetFile+" is not what the book generates for lint-a: it is not there" {
+		t.Errorf("the plant's finding: %+v", g)
+	}
+}
+
+// TestABindingToAToolNoPluginServesIsAFindingAndNotARefusal: with only a
+// plugin of another tool, the rule binding lint-a is a "binding with no
+// adapter" finding naming the rule and how to add a plugin, and check still
+// ends on findings, not on the error. Risk: a binding that reaches no preset
+// and ships, or a check that cannot run on the book it should judge.
+func TestABindingToAToolNoPluginServesIsAFindingAndNotARefusal(t *testing.T) {
+	t.Parallel()
+	w, root := otherToolWorld(t, presetRulesActive())
+	seedBookRepo(w, root, presetRulesActive())
+	out, ref := check(t, w, root, "origin/main")
+	if ref != nil || out.Word() != model.Findings {
+		t.Fatalf("word %q, refused %v", out.Word(), ref)
+	}
+	if got := linkKinds(out.Gate); !slices.Equal(got, []model.GateKind{model.GateNoAdapter}) {
+		t.Fatalf("the link's kinds %v, want one with no adapter: %+v", got, out.Gate)
+	}
+	g := out.Gate[0]
+	if g.Rule != "go.errors.1" || g.Fix != "gragas plugin add <folder>, with a plugin of lint-a" {
+		t.Errorf("the finding: %+v", g)
+	}
+}
+
+// TestAPluginRefusedEndsCheckOnTheError (fail closed): a plugin that cannot
+// be opened ends the run on the error, naming it, and lists no finding in
+// its place. Risk: a book judged green because its plugin was never asked.
+func TestAPluginRefusedEndsCheckOnTheError(t *testing.T) {
+	t.Parallel()
+	w, root := presetBook(t, presetRulesActive(), nil)
+	p := porttest.NewStandinPlugin()
+	p.Facts.Tool = "lint-a"
+	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf"}
+	p.OpenErr = errors.New("not approved")
+	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
+	seedBookRepo(w, root, presetRulesActive())
+	ports := w.Ports()
+	ask := coreapi.CheckAsk{Root: root, BaseRef: "origin/main", Replay: noReplay(t),
+		OpenHistory: func() (port.History, error) { return ports.History, nil }}
+	_, ref, err := coreapi.CheckRulebook(context.Background(), ports, ask)
+	if ref != nil || err == nil || !strings.Contains(err.Error(), "could not be opened") {
+		t.Errorf("check = %v, %v; want the refused plugin's error", ref, err)
+	}
+}
+
+// TestAMustRulePlannedPastItsZeroByIsAFinding: an active must rule with no
+// binding and a zero-by before the clock's date is listed with gragas bind;
+// the same rule due after it is not. Risk: a rule promised and never bound.
+func TestAMustRulePlannedPastItsZeroByIsAFinding(t *testing.T) {
+	t.Parallel()
+	planned := func(date string) string {
+		return strings.Replace(presetRulesActive(), "strength: may\n    status: proposed", "strength: must\n    status: active\n    zero_by: \""+date+"\"", 1)
+	}
+	w, root := linkCheckWorld(t, planned("2027-01-01"), true)
+	if out, _ := check(t, w, root, "origin/main"); len(out.Gate) != 0 || len(out.Validation.Findings) != 0 {
+		t.Fatalf("the clean control: %+v, validate %+v", out.Gate, out.Validation.Findings)
+	}
+	w, root = linkCheckWorld(t, planned("2026-01-01"), true)
+	out, _ := check(t, w, root, "origin/main")
+	if len(out.Gate) != 1 || out.Gate[0].Kind != model.GateZeroBy || out.Gate[0].Rule != "go.errors.2" || out.Gate[0].Fix != "gragas bind go.errors.2" {
+		t.Errorf("the plant: %+v", out.Gate)
+	}
+}
+
+// TestABookWithFindingsListsThemAndSaysTheLinkWasNotRead: validate's
+// findings end check on findings; the link judges no book that has one, and
+// the listing says so in place of its findings. Risk: link findings made
+// from a book read wrong.
+func TestABookWithFindingsListsThemAndSaysTheLinkWasNotRead(t *testing.T) {
+	t.Parallel()
+	w, root := linkCheckWorld(t, strings.Replace(presetRulesActive(), "    statement: Wrap an error.\n", "    statement: Wrap an error.\n    statement: Twice.\n", 1), false)
+	out, ref := check(t, w, root, "origin/main")
+	if ref != nil || out.Word() != model.Findings || len(out.Validation.Findings) == 0 || len(linkKinds(out.Gate)) != 0 {
+		t.Fatalf("validate %+v, gate %+v, refused %v", out.Validation.Findings, out.Gate, ref)
+	}
+	if !slices.Contains(out.Unavailable, lifecycle.LinkNotRead()) {
+		t.Errorf("the listing does not say the link was not read: %+v", out.Unavailable)
+	}
+}
+
+// TestALinkFindingIsASARIFResultUnderItsKindsCheck: a stale preset is one
+// result under its kind's check, at its file, with its fix; a history
+// finding beside it is not the link's and is left out. Risk: a SARIF reader
+// that cannot tell the link's findings apart.
+func TestALinkFindingIsASARIFResultUnderItsKindsCheck(t *testing.T) {
+	t.Parallel()
+	w, root := linkCheckWorld(t, presetRulesActive(), false)
+	out, _ := check(t, w, root, "origin/main")
+	found := append(slices.Clone(out.Gate), model.GateFinding{Kind: model.GateTrial, Msg: "a trial"})
+	doc, err := coreapi.LinkSARIF(found, "v1.2.3")
+	s := string(doc)
+	if err != nil || strings.Count(s, `"ruleId"`) != 1 || !strings.Contains(s, `"ruleId": "`+model.LinkCheck(model.GatePreset)+`"`) ||
+		!strings.Contains(s, presetFile) || !strings.Contains(s, "gragas preset --apply") || strings.Contains(s, "a trial") {
+		t.Errorf("SARIF = %s, %v; want the one preset result", s, err)
+	}
+}
