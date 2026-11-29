@@ -19,11 +19,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/birdtable/gragas/internal/apply"
-	"github.com/birdtable/gragas/internal/apply/jwrite"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/host/clock"
@@ -392,7 +392,13 @@ func (b *bounds) cut(path string, line []byte, put func(data []byte) error) erro
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	whole := jwrite.Expected(old, jwrite.File{Path: path, Data: line, Append: true})
+	// what the append adds, as the write path appends a line: a torn last
+	// line ended first, then the line and its newline
+	whole := slices.Clone(old)
+	if len(whole) > 0 && whole[len(whole)-1] != '\n' {
+		whole = append(whole, '\n')
+	}
+	whole = append(append(whole, line...), '\n')
 	n := min(b.tear, len(whole)-len(old))
 	if err := put(whole[:len(old)+n]); err != nil {
 		return err
