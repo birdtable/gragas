@@ -48,7 +48,33 @@ const (
 	// Gap is a number, or a run of numbers, that no entry holds although a
 	// higher one exists.
 	Gap Kind = "gap"
+	// RestartNotFirst is a restart entry that is not the first of its file: a
+	// restart begins a history, and is never appended to one.
+	RestartNotFirst Kind = "restart-not-first"
 )
+
+// RestartKind is the kind of the entry gragas history restart writes: the
+// first of a fresh history, which names the last entry of the one it replaced
+// and nothing else of it.
+const RestartKind = "restart"
+
+// Restart is the chain's restart entry, the first of its file, and whether it
+// has one.
+func (c Chain) Restart() (Entry, bool) {
+	if len(c.Entries) == 0 || c.Entries[0].Kind != RestartKind || c.Entries[0].Number != 1 {
+		return Entry{}, false
+	}
+	return c.Entries[0], true
+}
+
+// Last is the digest of the chain's last entry, "" for an empty chain: the
+// digest a restart of it names.
+func (c Chain) Last() model.Digest {
+	if len(c.Entries) == 0 {
+		return ""
+	}
+	return c.Entries[len(c.Entries)-1].Digest
+}
 
 // Finding is one thing wrong with the chain. A shared sequence number is
 // normal after a merge (A38) and is never one.
@@ -167,6 +193,11 @@ func check(entries []Entry) []Finding {
 			out = append(out, Finding{Kind: Gap, Number: seen + 1, Line: e.Line, Msg: gapText(seen+1, e.Number-1)})
 		}
 		seen = max(seen, e.Number)
+		if e.Kind == RestartKind && (e.Number != 1 || e.Line != entries[0].Line) {
+			out = append(out, Finding{Kind: RestartNotFirst, Number: e.Number, Line: e.Line,
+				Msg: fmt.Sprintf("entry %d is a restart, and a restart begins a history: it is the first entry of its file, never appended", e.Number)})
+			continue
+		}
 		switch n, ok := lowest[e.Previous]; {
 		case e.Previous == "" && e.Number == 1:
 		case e.Previous == "":
@@ -239,8 +270,16 @@ func entryOf(line []byte) (Entry, error) {
 	if e.Command, err = textField(o, "command", false); err != nil {
 		return Entry{}, err
 	}
+	for _, s := range []struct {
+		key string
+		to  *string
+	}{{"restarts", (*string)(&e.Restarts)}, {"tree", (*string)(&e.Tree)}, {"ids_lock", (*string)(&e.IDsLock)}, {"engine", &e.Engine}, {"reason", &e.Reason}} {
+		if *s.to, err = textField(o, s.key, false); err != nil {
+			return Entry{}, err
+		}
+	}
 	e.Plan, e.Previous = model.Digest(plan), model.Digest(previous)
-	if e.After, err = lifecycleField(o, "after", true); err != nil {
+	if e.After, err = lifecycleField(o, "after", e.Kind != RestartKind); err != nil {
 		return Entry{}, err
 	}
 	if _, has := o["before"]; has {
