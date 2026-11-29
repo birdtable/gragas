@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:cbf98f3ae3c94f24f8100a2eadd73bec1427182540667f0a387c1fab6b75bb12`
+Listing digest: `sha256:44be3eadc99a04e792af60be858598bc45e70710c093f8c9bab8ed9c879f7897`
 
-Listing sum: `1f2a337ba86693e46daafc2e722d691709dd856ef7121cbc2c0384fbc24f45f9`
+Listing sum: `7115166bfc5fcd57c1c9740ffce0b549b0e37c6ae0f9cfbb844cbf62a9605a97`
 
 ## internal/port
 
@@ -160,7 +160,7 @@ Listing sum: `1f2a337ba86693e46daafc2e722d691709dd856ef7121cbc2c0384fbc24f45f9`
 
 ## internal/model
 
-557 exported names.
+558 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -364,6 +364,7 @@ Listing sum: `1f2a337ba86693e46daafc2e722d691709dd856ef7121cbc2c0384fbc24f45f9`
 - `GateToolConfig` (const) **experimental**: `GateKind = "tool-config"` - GateToolConfig is a tool's config that holds a rule's binding weaker than the rule says, or does not hold it at all.
 - `GateTrackedFiles` (const) **experimental**: `GateKind = "tracked-files"` - GateTrackedFiles is a tracked file that is a symbolic link, or tracked paths that differ only by case.
 - `GateTrial` (const) **experimental**: `GateKind = "trial window passed"` - GateTrial is a rule still on trial in as many releases as the governance's trial_releases allows, or more.
+- `GateTwice` (const) **experimental**: `GateKind = "lifecycle change made twice"` - GateTwice is one lifecycle change made on two branches since the merge base: two entries, neither on the other's chain, that change the same entity from the same fields to the same fields, such as one rule promoted on each side.
 - `GateUnreadable` (const) **experimental**: `GateKind = "history line unreadable"` - GateUnreadable is a line of history.jsonl that is not an entry: it is skipped, counted and listed.
 - `GateUnrecorded` (const) **experimental**: `GateKind = "lifecycle field changed without its entry"` - GateUnrecorded is a lifecycle field that differs from what the entries since the merge base leave it as: a change made with no entry, or an entry whose command cannot be made again.
 - `Goal` (type) **experimental**: `struct{Files []Input}` - A Goal is what must hold once the plan is applied: the digest each written file has afterwards.
@@ -1592,3 +1593,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `0441578ff017c076681eb9eda30326dce64a005a69c8deb758b354fca279f893` model.Pin gains Version and ContentHash, pin format 2's release a project follows and the hash its tree must have, both or neither, and Source with a Version is where the release is fetched from; model gains VersionWhole, a semver version written whole with no build, so one release has one spelling, experimental
 - step `40f7f4308577b73942342aefcf3be32a33e9406cde1e725f16af4ec2623c4936` port.Remote gains Fetched, the releases cache's copy of a tag read with no fetch, and Sum, a tree's content hash as a pin's content_hash holds it; port gains ErrNotFetched, a tag the cache holds no copy of, so a reading command reads a pinned release without reaching the network. Experimental, before release 1 ships.
 - step `c73608bc0df7c32fe14116befe04e31d6631ba9ca1b64cd7621a46a77ceeadcc` model.RemoveSource, the request of gragas source remove, and model.DemoteRule, the request of gragas rule demote, whose reason the history line keeps in the command it records; model.ExplainedRule gains Demoted (json demoted, omitempty), the reason of a proposed rule's last demote, which explain prints. Experimental, before release 1 ships.
+- step `51eae2f053f93973541e77e18ab34c32a705f6fbe9e7b2ff58493a66e711149e` model.GateTwice, one lifecycle change made on two branches since the merge base, such as one rule promoted on each side, with GateKinds in their order, experimental

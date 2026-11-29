@@ -53,7 +53,8 @@ type Release struct {
 
 // Gate is the rulebook's gate over history (A38, S14, S64): every line of
 // the merge base's history.jsonl stays where it was byte for byte; the
-// chain now has no broken link, no gap and no line it cannot read; every
+// chain now has no broken link, no gap and no line it cannot read; no
+// lifecycle change is made on two branches since the merge base; every
 // lifecycle field is as the entries since the merge base leave it; a parent
 // or import pin changes only with its upgrade entry; and no rule stays on
 // trial past the governance's trial_releases. The findings are in the order
@@ -67,8 +68,9 @@ func Gate(in GateIn) []model.GateFinding {
 	now := ReadFile(in.History)
 	out := rewritten(in)
 	out = append(out, chainFindings(in.HistoryFile, now)...)
-	out = append(out, in.Unrecorded...)
 	since := entriesSince(in, now)
+	out = append(out, twice(in.HistoryFile, now, since)...)
+	out = append(out, in.Unrecorded...)
 	out = append(out, pins(in, since)...)
 	out = append(out, governance(in)...)
 	out = append(out, trials(in, now)...)
@@ -122,6 +124,94 @@ func chainFindings(file string, c Chain) []model.GateFinding {
 			"put back the line as the command wrote it"))
 	}
 	return out
+}
+
+// change is what one entry does to an entity, as two entries are compared to
+// find one change made twice: its kind, the entity, and the fields before and
+// after.
+type change struct {
+	kind, entity  string
+	before, after model.Lifecycle
+}
+
+// twice lists each change two entries since the merge base both make when
+// neither is on the other's chain: one on each side of a merge, such as one
+// rule promoted on both (A38). On one branch the same change can come twice
+// in turn (retire, restore, retire), and then the later entry's chain reaches
+// the earlier one, which is no finding. Only a change to an entity that was
+// there is compared: two entries that each make a new entity under one key are
+// an id clash, which validate lists and rule renumber settles.
+func twice(file string, now Chain, since []Entry) []model.GateFinding {
+	byDigest := make(map[model.Digest]Entry, len(now.Entries))
+	for _, e := range now.Entries {
+		byDigest[e.Digest] = e
+	}
+	// reaches says the chain from e, through each entry's previous, comes to
+	// the entry whose digest is d. A chain is walked at most once round the
+	// file, so a loop a damaged line makes ends.
+	reaches := func(e Entry, d model.Digest) bool {
+		for range len(now.Entries) {
+			p, ok := byDigest[e.Previous]
+			if !ok {
+				return false
+			}
+			if p.Digest == d {
+				return true
+			}
+			e = p
+		}
+		return false
+	}
+	seen := map[change][]Entry{}
+	var order []change
+	for _, e := range since {
+		if e.Before == nil {
+			continue
+		}
+		c := change{kind: e.Kind, entity: e.Entity, before: *e.Before, after: e.After}
+		if _, ok := seen[c]; !ok {
+			order = append(order, c)
+		}
+		seen[c] = append(seen[c], e)
+	}
+	var out []model.GateFinding
+	for _, c := range order {
+		es := seen[c]
+		for i, a := range es {
+			for _, b := range es[i+1:] {
+				if reaches(a, b.Digest) || reaches(b, a.Digest) {
+					continue
+				}
+				out = append(out, gateFinding(model.GateTwice, file, b.Line, c.entity,
+					fmt.Sprintf("%s is changed twice by %s since the merge base, on two branches: entry %d (line %d) and entry %d (line %d) each make %s, and the history then records one change twice",
+						c.entity, c.kind, a.Number, a.Line, b.Number, b.Line, fieldsChange(c.before, c.after)),
+					"abort the merge, drop one side's commit that makes the change, then merge again: the other side's entry stands"))
+			}
+		}
+	}
+	return out
+}
+
+// fieldsChange says how a change moves the lifecycle fields that differ, as
+// "status proposed to active".
+func fieldsChange(before, after model.Lifecycle) string {
+	var parts []string
+	for _, f := range []struct{ name, was, is string }{
+		{"status", string(before.Status), string(after.Status)},
+		{"owner", before.Owner, after.Owner},
+		{"review_by", before.ReviewBy, after.ReviewBy},
+		{"zero_by", before.ZeroBy, after.ZeroBy},
+		{"replaced_by", string(before.ReplacedBy), string(after.ReplacedBy)},
+		{"literal", before.Literal, after.Literal},
+	} {
+		if f.was != f.is {
+			parts = append(parts, fmt.Sprintf("%s %s to %s", f.name, orNone(f.was), orNone(f.is)))
+		}
+	}
+	if len(parts) == 0 {
+		return "no field change"
+	}
+	return strings.Join(parts, ", ")
 }
 
 // Unrecorded is a finding for each lifecycle field commit holds otherwise

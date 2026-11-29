@@ -23,6 +23,12 @@ const (
 	// GateUnreadable is a line of history.jsonl that is not an entry: it is
 	// skipped, counted and listed.
 	GateUnreadable GateKind = "history line unreadable"
+	// GateTwice is one lifecycle change made on two branches since the merge
+	// base: two entries, neither on the other's chain, that change the same
+	// entity from the same fields to the same fields, such as one rule
+	// promoted on each side. The merge keeps both lines, and the history then
+	// records the change twice (A38).
+	GateTwice GateKind = "lifecycle change made twice"
 	// GateUnrecorded is a lifecycle field that differs from what the entries
 	// since the merge base leave it as: a change made with no entry, or an
 	// entry whose command cannot be made again.
@@ -41,7 +47,7 @@ const (
 
 // GateKinds are the kinds in the order a listing groups them.
 func GateKinds() []GateKind {
-	return []GateKind{GateBook, GateRewritten, GateBroken, GateGap, GateUnreadable, GateUnrecorded, GatePin, GateGovernance, GateTrial}
+	return []GateKind{GateBook, GateRewritten, GateBroken, GateGap, GateUnreadable, GateTwice, GateUnrecorded, GatePin, GateGovernance, GateTrial}
 }
 
 // GateFinding is one finding of the gate. Its Finding says what it is about

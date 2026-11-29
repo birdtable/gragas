@@ -335,3 +335,5 @@ changes:
     reason: "port.Remote gains Fetched, the releases cache's copy of a tag read with no fetch, and Sum, a tree's content hash as a pin's content_hash holds it; port gains ErrNotFetched, a tag the cache holds no copy of, so a reading command reads a pinned release without reaching the network. Experimental, before release 1 ships."
   - step: "c73608bc0df7c32fe14116befe04e31d6631ba9ca1b64cd7621a46a77ceeadcc"
     reason: "model.RemoveSource, the request of gragas source remove, and model.DemoteRule, the request of gragas rule demote, whose reason the history line keeps in the command it records; model.ExplainedRule gains Demoted (json demoted, omitempty), the reason of a proposed rule's last demote, which explain prints. Experimental, before release 1 ships."
+  - step: "51eae2f053f93973541e77e18ab34c32a705f6fbe9e7b2ff58493a66e711149e"
+    reason: "model.GateTwice, one lifecycle change made on two branches since the merge base, such as one rule promoted on each side, with GateKinds in their order, experimental"
