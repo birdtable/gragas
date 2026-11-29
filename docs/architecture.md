@@ -241,6 +241,10 @@ Each path below is named in this document and is not in the repository today. Th
 | `proof.json` | a rulebook | created in M5 |
 | `digests.txt` | a rulebook | created in M5 |
 | `signer.pub` | a rulebook | retired with release signing: no milestone creates it, and the records release-pin-by-hash superseded still name it |
+| `bindings.json` | a rulebook | retired with the format-3 `gragas gen`, which no longer writes it: nothing reads it, and the schema-2 records still name it |
+| `coverage.json` | a rulebook | retired with the format-3 `gragas gen`, which no longer writes it: nothing reads it, and the schema-2 records still name it |
+| `rulebook/bindings.json` | this repository | retired with the format-3 `gragas gen`, which deleted it: nothing reads it, and the schema-2 records still name it |
+| `rulebook/coverage.json` | this repository | retired with the format-3 `gragas gen`, which deleted it: nothing reads it, and the schema-2 records still name it |
 | `withdrawn.yaml` | a rulebook | created in M5 |
 | `proposals/` | a rulebook | created in M9 |
 | `.gragas/state.yaml` | a project | created in M6 |
