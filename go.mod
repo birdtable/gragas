@@ -6,11 +6,11 @@ toolchain go1.27.4
 
 require (
 	github.com/birdtable/go-console v0.18.0
-	github.com/birdtable/go-files v0.17.0
-	github.com/birdtable/go-proc v0.17.0
+	github.com/birdtable/go-files v0.18.0
+	github.com/birdtable/go-proc v0.21.0
 	github.com/birdtable/go-run v0.9.1
 	github.com/birdtable/go-socket v0.6.3
-	github.com/birdtable/go-testkit v0.3.1
+	github.com/birdtable/go-testkit v0.8.1
 	github.com/birdtable/go-testkit/contain v0.1.2
 	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/rogpeppe/go-internal v1.16.0
