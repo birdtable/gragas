@@ -50,6 +50,9 @@ it again from the restart, and run its commands there.
 				check = &coreapi.CheckAsk{Root: ask.Root, BaseRef: s.p.Config.BaseRef, NamesFile: s.p.Config.NamesFile, Replay: s.replayer(),
 					OpenHistory: func() (port.History, error) { return s.p.History("check") }}
 			}
+			// the restart entry names the engine by its version alone, as a
+			// migrate entry does: no commit, no toolchain
+			ask.Engine = s.build.Version
 			return coreapi.HistoryRestart(ctx, w, ask, check, req)
 		}))
 	}
