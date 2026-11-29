@@ -299,6 +299,7 @@ func landingProblems(landing, goldens, pushGoldens, flags string) []string {
 	if got, want := taskCmds(landing), []string{"task: gate-build", `cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main"}}'`, landingMembers}; !slices.Equal(got, want) {
 		out = append(out, fmt.Sprintf("landing runs %q, want %q: landing begin, then landing members with the push tier, warm, full, and then the goldens afresh, each to its end whatever the one before it ended (gragas#2600), and nothing else", got, want))
 	}
+	out = append(out, landingMembersEntryProblems(landing)...)
 	for name, text := range map[string]string{"landing-goldens": goldens, "journeys-goldens": pushGoldens} {
 		for line := range strings.SplitSeq(text, "\n") {
 			// The description says "(no -update)"; every other line, a var's
@@ -332,6 +333,33 @@ func landingProblems(landing, goldens, pushGoldens, flags string) []string {
 	return out
 }
 
+// landingMembersEntryProblems holds the landing's landing members entry to its cmd and a timeout, and nothing else.
+// docs/self-check.md carries the audit's land-rule findings on this task as known rows, so the audit no longer reads the
+// entry's keys; this does. ignore_error ends task landing at 0 over a red member, and platforms or if can skip the
+// entry so the landing ends at 0 having run nothing (gragas#2600). landing is the landing task's text.
+func landingMembersEntryProblems(landing string) []string {
+	const entry = "      - cmd: '{{.GATE}} landing members "
+	i := strings.Index(landing, entry)
+	if i < 0 {
+		return nil // landingProblems names a landing with no members entry
+	}
+	rest := landing[i+len(entry):]
+	_, rest, _ = strings.Cut(rest, "\n")
+	var out []string
+	for line := range strings.SplitSeq(rest, "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		if !strings.HasPrefix(line, "        ") {
+			break // the next entry, or the end of the task
+		}
+		if !strings.HasPrefix(line, "        timeout: ") {
+			out = append(out, fmt.Sprintf("the landing members entry holds %q: it may hold its cmd and a timeout alone, as a key like ignore_error, platforms or if can end task landing at 0 over a red or unrun member", strings.TrimSpace(line)))
+		}
+	}
+	return out
+}
+
 // TestLandingRunsThePushTierThenTheGoldensAfreshAndNeverRewritesThem holds
 // task landing as text: with the judge and
 // scripts/land gone, nothing else turns red when landing loses the push tier,
@@ -358,6 +386,9 @@ func TestLandingRunsThePushTierThenTheGoldensAfreshAndNeverRewritesThem(t *testi
 		{"the goldens dropped", strings.Replace(landing, " landing-goldens:15m", "", 1), goldens, push, flags},
 		{"the push's cached goldens in place of the fresh ones", strings.Replace(landing, "landing-goldens:15m", "journeys-goldens:15m", 1), goldens, push, flags},
 		{"back to task calls, which stop at the first red", strings.Replace(landing, "      - cmd: '{{.GATE}} landing members pre-push:15m landing-warm:18m full:60m landing-goldens:15m'\n", "      - task: pre-push\n      - task: warm\n      - task: full\n      - task: landing-goldens\n", 1), goldens, push, flags},
+		{"ignore_error on the members entry", strings.Replace(landing, "        timeout: 110m\n", "        timeout: 110m\n        ignore_error: true\n", 1), goldens, push, flags},
+		{"platforms on the members entry", strings.Replace(landing, "        timeout: 110m\n", "        platforms: [windows]\n        timeout: 110m\n", 1), goldens, push, flags},
+		{"if on the members entry", strings.Replace(landing, "        timeout: 110m\n", "        timeout: 110m\n        if: 'false'\n", 1), goldens, push, flags},
 		{"-update added", landing, strings.Replace(goldens, "./internal/journeys", "./internal/journeys -update", 1), push, flags},
 		{"-update in the environment", landing, strings.Replace(goldens, "{{.TOOLS}}/hatch{{exeExt}} tests", "GOFLAGS=-update {{.TOOLS}}/hatch{{exeExt}} tests", 1), push, flags},
 		{"-update in a var", landing, strings.Replace(goldens, "    cmds:\n", "    vars:\n      ARGS: -update\n    cmds:\n", 1), push, flags},
@@ -2485,7 +2516,7 @@ func TestAnUnverifiedHatchNeverRunsBeforeToolsCheckRefusesIt(t *testing.T) {
 	stub := build("stub", "package main\n\nimport \"os\"\n\nfunc main() { _ = os.WriteFile(os.Getenv(\"HATCH_RAN\"), []byte(\"ran\"), 0o600) }\n")
 	// The tiers, and every public door the Taskfile gives hatch to start: a command line can
 	// start each, so each ends red at tools-check with the stub unrun, and the release's door is given the --force it needs.
-	for _, tier := range []string{"pre-commit", "pre-push", "pre-commit-run", "pre-push-run", "full-run", "warm-members", "release-body --force"} {
+	for _, tier := range []string{"pre-commit", "pre-push", "pre-commit-run", "pre-push-run", "full-run", "warm-members", "landing-warm", "landing-goldens", "release-body --force"} {
 		dir := t.TempDir()
 		// The folder holds no go.mod to build the gate's program from: the tier's first step, gate-build (gragas#2367), is left
 		// out, and the claim is that no tier runs the unverified hatch before tools-check refuses it.

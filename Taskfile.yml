@@ -1189,6 +1189,10 @@ tasks:
   landing-goldens:
     desc: The golden journeys again at landing, compared afresh and never rewritten (no -update)
     cmds:
+      # tools-check first and alone: landing members runs this whatever the members before it ended, so it can't count on
+      # their tools-check to have refused a stale tool (gragas#2600).
+      - task: tools-check
+        timeout: 1m
       - cmd: |
           {{.STABLE_TMP}}
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -count=1 -timeout {{.TEST_TIMEOUT}} -run '{{.GOLDEN_RUN}}' ./internal/journeys
