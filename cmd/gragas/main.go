@@ -82,7 +82,7 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 	lock := &hostfs.Lock{Dir: cfg.StateDir, Mounts: cfg.Mounts, Clock: clock.Clock{}, Tree: tree, Roots: judged}
 	trust := hostfs.NewApprovals(writer, clock.Clock{}, cfg.StateDir, cfg.Mounts, roots)
 	bundles := hostfs.NewBundles(tree, hostfs.DefaultLimits())
-	plugins := pluginsOf(tree, trust, bundles)
+	plugins := pluginsOf(tree, trust, bundles, 0)
 	return port.Ports{
 		Tree:      tree,
 		Owned:     tree,
@@ -107,18 +107,20 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 // the same the core's Bundles port reads, so plugin list and an Open read
 // one bundle the same way. The host makes its runtime at the first Open, so
 // a run that opens no plugin holds none, and the process's end lets the
-// runtime go.
-func pluginsOf(names port.FileNames, trust port.Trust, bundles port.Bundles) port.Plugins {
+// runtime go. limit is the host's time limit of one call: world passes zero,
+// the product's TimeLimit; only a test passes another.
+func pluginsOf(names port.FileNames, trust port.Trust, bundles port.Bundles, limit time.Duration) port.Plugins {
 	host, err := hostplugin.New(hostplugin.Config{
-		Bundles:  bundles,
-		Trust:    trust,
-		Judge:    plugins.Judge,
-		Codec:    wire.New(names),
-		Features: wire.Features(),
-		Reserved: tool.Reserved(),
+		Bundles:   bundles,
+		Trust:     trust,
+		Judge:     plugins.Judge,
+		Codec:     wire.New(names),
+		Features:  wire.Features(),
+		Reserved:  tool.Reserved(),
+		TimeLimit: limit,
 	})
 	if err != nil {
-		panic(err) // New refuses only a nil Judge or Codec, and both are set above
+		panic(err) // New refuses only a nil Judge or Codec, no reserved names or a negative limit, and none is so here
 	}
 	return host
 }
