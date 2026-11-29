@@ -4,10 +4,10 @@ $ gragas plugin list
 gragas  v1.2.3 (abc1234) go<version>
 
 plugin               tool           approved  note
-ast-grep@1.1.0       ast-grep       yes
-eslint@1.0.0         eslint         yes
-golangci-lint@1.0.1  golangci-lint  yes
-tsc@1.0.0            tsc            yes
+ast-grep@1.1.1       ast-grep       yes
+eslint@1.0.1         eslint         yes
+golangci-lint@1.0.2  golangci-lint  yes
+tsc@1.0.1            tsc            yes
 1 column not shown: digest
 
   done       4 plugins, 4 approved

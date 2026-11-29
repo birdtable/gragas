@@ -1,4 +1,4 @@
-$ gragas plugin add <bundles>/golangci-lint/1.0.1 --apply
+$ gragas plugin add <bundles>/golangci-lint/1.0.2 --apply
 --- exit 0
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>

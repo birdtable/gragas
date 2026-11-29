@@ -588,7 +588,8 @@ browsers:
 # RELEASES, gragas plugin add the bundle from the tag's commit, and change its
 # line here.
 plugins:
-  golangci-lint@1.0.1: {tag: golangci-lint/v1.0.1, object: 8adf8bd03e4d2d4be7f29ee44af2a8869b693ee8, commit: bf6ce7a3d3e9f21c6ab7dc4af60eaa4e5e76a69e, digest: "sha256:6a11c13105016f4ae034373c8d379a582d4bec94b3d3044a2484d930a0d1f923"}
-  ast-grep@1.1.0: {tag: ast-grep/v1.1.0, object: 1b422d7d6b35ca52a9bd0284bb0e00d472211bc0, commit: bf6ce7a3d3e9f21c6ab7dc4af60eaa4e5e76a69e, digest: "sha256:c1eef2baae51c0db88d04b17280dbd312b439dd709e31dc268c85c9277079558"}
-  eslint@1.0.0: {tag: eslint/v1.0.0, object: ec7cb941db11199d08a87e3bc67dd36a7bba90aa, commit: bf6ce7a3d3e9f21c6ab7dc4af60eaa4e5e76a69e, digest: "sha256:6f8e3468308b64fa7410875d173ef09f491fe09d66e222bed4ae84c419922627"}
-  tsc@1.0.0: {tag: tsc/v1.0.0, object: 6884b7c916e6779da7bbce71eb6e15873404ec8c, commit: bf6ce7a3d3e9f21c6ab7dc4af60eaa4e5e76a69e, digest: "sha256:86e424e3236bc6e5c27ad0247986bcaf3f25484c490e791994e1fc56eca4300f"}
+  golangci-lint@1.0.2: {tag: golangci-lint/v1.0.2, object: 34e3cf1cd72b191a4f126d530b9c1dda062161d7, commit: 45254c19683ba1a548e6c71bd51f8874138796fa, digest: "sha256:4f4a86c3f0bbe017410d5b7535aeb4f62f3e091b0f32db4d8fed567c00811570"}
+  ast-grep@1.1.1: {tag: ast-grep/v1.1.1, object: 1a9a304f3916d12b47627e7286f22b6a9ef2822f, commit: 45254c19683ba1a548e6c71bd51f8874138796fa, digest: "sha256:95c17f0e080aad7ecf6eb1567398c88a2651d363d8b53ce4862b4db314841a75"}
+  eslint@1.0.1: {tag: eslint/v1.0.1, object: 51e6d209532f74d315c05fcc01d783ed66d197a7, commit: 45254c19683ba1a548e6c71bd51f8874138796fa, digest: "sha256:9849879a00e664feec2c3cd86e0997e35a8aab80b7f24acce5d080a601b8c9a2"}
+  tsc@1.0.1: {tag: tsc/v1.0.1, object: 3b62c1694a13042b40ad95641045d15c3277c943, commit: 45254c19683ba1a548e6c71bd51f8874138796fa, digest: "sha256:297616fee07aacbecee372d22c9b4cf241ac6cb4aa3c6ce1b5323fa142dac1a7"}
+  conftest@1.0.0: {tag: conftest/v1.0.0, object: bddd3e960a0154bc00202cf12c8bdf2845631916, commit: 8ec5f67a6d8cadbdd15e4251149c3a28ac2a20fb, digest: "sha256:32a4e18f674bed7c166c2aeb947b2a78ccde58c40fdcda4e867a29cffa09df2d"}
