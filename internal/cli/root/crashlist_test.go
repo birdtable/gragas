@@ -192,8 +192,9 @@ func TestEveryWritingCommandIsOnTheCrashList(t *testing.T) {
 // path today: a row may put no other outside it, so a writer
 // cannot leave the kills by an edit of the list alone. plugin is approve, which
 // records an approval in the machine's trust record, outside every root and
-// whole under its own lock.
-func outsideWriters() []string { return []string{"cache", "contract", "gen", "plugin"} }
+// whole under its own lock. fetch writes only the releases cache, outside
+// every root, placing a copy by one rename and holding it to its content hash.
+func outsideWriters() []string { return []string{"cache", "contract", "fetch", "gen", "plugin"} }
 
 // scriptedWriters are the commands a scripted crash test covers: journal
 // recover is the roll-back the scripted kill inside the roll-back exercises.

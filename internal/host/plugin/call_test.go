@@ -56,6 +56,13 @@ func callOf(t *testing.T, limit limited, m mod, stdin []byte) ([]byte, *memory, 
 	return out, mem, err
 }
 
+// untimed is callContext's context with no deadline: the call keeps its
+// allocator, and so the memory limit, but ends only on its own.
+func untimed(ctx context.Context) (context.Context, context.CancelFunc, *memory) {
+	ctx, cancel, mem := callContext(ctx)
+	return context.WithoutCancel(ctx), cancel, mem
+}
+
 // limitOf is the limit err is, or "" for an error that is none.
 func limitOf(err error) plugin.Limit {
 	if le, ok := errors.AsType[*plugin.LimitError](err); ok {
@@ -299,7 +306,10 @@ func TestAGrowPastTheMemoryLimitIsOverMemory(t *testing.T) {
 // TestADeclaredMemoryPastTheLimitIsRefusedBeforeItRuns: a module whose least
 // memory is past MemoryLimit is over the memory limit, and is refused before
 // a call's context is made, so it is never instantiated. Planted red: the
-// least memory at the limit is instantiated and answers.
+// least memory at the limit is instantiated and answers. That call runs
+// untimed: its verdict is the memory check's, and instantiating MemoryLimit
+// under -race on a loaded machine can take longer than TimeLimit, which would
+// end it over time, a verdict on the machine and not on the check.
 func TestADeclaredMemoryPastTheLimitIsRefusedBeforeItRuns(t *testing.T) {
 	t.Parallel()
 	asked := false
@@ -312,7 +322,7 @@ func TestADeclaredMemoryPastTheLimitIsRefusedBeforeItRuns(t *testing.T) {
 	if !ok || le.What != plugin.LimitMemory || le.Size != pastPages*pageSize || le.Cap != MemoryLimit || asked || out != nil {
 		t.Errorf("a least memory of %d pages = %q, %v, instantiated %t; want over the memory limit before it runs", pastPages, out, err, asked)
 	}
-	if _, _, err := callOf(t, callContext, wasiMod(pastPages-1, nil), nil); err != nil {
+	if _, _, err := callOf(t, untimed, wasiMod(pastPages-1, nil), nil); err != nil {
 		t.Errorf("planted: a least memory of %d pages, the limit = %v; want it to run", pastPages-1, err)
 	}
 }

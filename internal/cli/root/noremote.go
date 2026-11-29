@@ -34,6 +34,11 @@ func (NoRemote) Sum(context.Context, model.Root) (string, error) {
 	return "", noGit("sum a release")
 }
 
+// Discard answers port.ErrUnavailable.
+func (NoRemote) Discard(context.Context, model.Root) error {
+	return noGit("remove a release")
+}
+
 // Commit answers port.ErrUnavailable.
 func (NoRemote) Commit(context.Context, model.Root, []string, string) (string, error) {
 	return "", noGit("commit")
