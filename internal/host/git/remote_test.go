@@ -136,6 +136,7 @@ func TestTheGitAdapterPassesTheRemoteSuite(t *testing.T) {
 		return contracttest.RemoteSetup{
 			R: w.adapter(t), Root: w.root, From: w.src,
 			Write: func(p, c string) { writeFile(t, filepath.Join(string(w.root), p), c) },
+			Plant: func(r model.Root, p, c string) { writeFile(t, filepath.Join(string(r), filepath.FromSlash(p)), c) },
 			Read: func(r model.Root, p string) (string, error) {
 				b, err := os.ReadFile(filepath.Join(string(r), filepath.FromSlash(p)))
 				return string(b), err

@@ -1,6 +1,7 @@
 package project
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -23,7 +24,9 @@ type Loaded struct {
 	Pin model.Pin
 	// PinPath is the pin's path, slash-separated and relative to Root.
 	PinPath string
-	// Rulebook is the rulebook's root, opened inside Root, never above it.
+	// Rulebook is the rulebook's root: a folder opened inside Root, never
+	// above it, or, for a pinned release, the cache's copy of its tag, whose
+	// tree has the pin's content hash.
 	Rulebook model.Root
 }
 
@@ -58,9 +61,17 @@ func (e *NotReady) Word() model.Word { return model.NotReady }
 // call: no host path is built. A source that leaves the root, by .. or
 // through a link that leads out, matches port.ErrOutside.
 //
+// A pin of a release (a Version) is read from the releases cache alone,
+// through remote's Fetched for the tag v and the version, and never fetched:
+// a reading command does not reach the network. A nil remote, a run with no
+// git named, is not ready. A tag the cache holds no copy of is
+// not ready, naming FetchLine. The copy's tree is summed by Remote.Sum, and a
+// sum other than the pin's content_hash is refused at that line, naming both
+// hashes: a copy changed on the disk since it was fetched is never read.
+//
 // No .git at or above start, no pin up to the root, and a source that is
 // not there or is a file are each a *NotReady saying what was looked for.
-func Load(tree port.Tree, start, pinFile string) (Loaded, error) {
+func Load(ctx context.Context, tree port.Tree, remote port.Remote, start, pinFile string) (Loaded, error) {
 	root, err := tree.Locate(start, gitMarker)
 	if errors.Is(err, fs.ErrNotExist) {
 		return Loaded{}, &NotReady{Why: fmt.Sprintf("no %s at or above %s: gragas reads a project in a git repository", gitMarker, start), Err: err}
@@ -79,12 +90,16 @@ func Load(tree port.Tree, start, pinFile string) (Loaded, error) {
 	if err != nil {
 		return Loaded{}, &PinError{Finding{Path: pinPath, Msg: fmt.Sprintf("cannot be read: %v", err)}}
 	}
-	pin, err := ParsePin(pinPath, data)
+	pin, r, err := parsePin(pinPath, data)
 	if err != nil {
 		return Loaded{}, err
 	}
 	if pin.Version != "" {
-		return Loaded{}, &NotReady{Why: fmt.Sprintf("%s: the pin follows release %s of %s from %s, and this gragas reads only a rulebook in a folder of the repository: pin that folder in source, with no version", pinPath, pin.Version, pin.Rulebook, pin.Source)}
+		book, err := cached(ctx, remote, r, pin)
+		if err != nil {
+			return Loaded{}, err
+		}
+		return Loaded{Root: root, Pin: pin, PinPath: pinPath, Rulebook: book}, nil
 	}
 	book, err := openSource(tree, root, pinPath, path.Join(folder, pin.Source))
 	if err != nil {
@@ -165,4 +180,31 @@ func openSource(tree port.Tree, root model.Root, pinPath, dir string) (model.Roo
 		return "", &NotReady{Why: fmt.Sprintf("%s: the rulebook's source %s is a file, not a folder", pinPath, dir), Err: err}
 	}
 	return "", fmt.Errorf("%s: open the rulebook's source %s: %w", pinPath, dir, err)
+}
+
+// FetchLine is the command that fetches the release a pin names into the
+// releases cache, the one line a release not fetched names.
+const FetchLine = "gragas fetch --apply"
+
+// cached answers the cache's copy of the release pin names, read by r, once
+// its tree's sum is the pin's content_hash. It fetches nothing.
+func cached(ctx context.Context, remote port.Remote, r pinReader, pin model.Pin) (model.Root, error) {
+	if remote == nil {
+		return "", &NotReady{Why: fmt.Sprintf("%s:%d: release %s of %s is read from the releases cache through git, and the settings name no git: set programs.git in the settings file to the absolute path of git", r.file, r.line("version"), pin.Version, pin.Rulebook)}
+	}
+	tag := "v" + pin.Version
+	book, err := remote.Fetched(ctx, pin.Source, tag)
+	if errors.Is(err, port.ErrNotFetched) {
+		return "", &NotReady{Why: fmt.Sprintf("%s:%d: rulebook not fetched: release %s of %s from %s is not in the releases cache: fetch it with %s", r.file, r.line("version"), pin.Version, pin.Rulebook, pin.Source, FetchLine), Err: err}
+	} else if err != nil {
+		return "", fmt.Errorf("%s: read release %s of %s from the releases cache: %w", r.file, pin.Version, pin.Rulebook, err)
+	}
+	sum, err := remote.Sum(ctx, book)
+	if err != nil {
+		return "", fmt.Errorf("%s: sum the cached release %s of %s: %w", r.file, pin.Version, pin.Rulebook, err)
+	}
+	if sum != pin.ContentHash {
+		return "", r.refuse(r.line("content_hash"), "the cached release %s of %s has content hash %s, and the pin's content_hash is %s: the copy changed after it was fetched, or the pin names another tree, and it is not read", pin.Version, pin.Rulebook, sum, pin.ContentHash)
+	}
+	return book, nil
 }

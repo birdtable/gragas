@@ -106,6 +106,23 @@ func Sum(dir string) (pin string, err error) {
 	return Prefix + digest.Hex([]byte(lines.String())), nil
 }
 
+// Tree is go-files' treesum digest of the folder dir as treesum gives it,
+// with .git and what is beneath it left out, and the walk capped at entries
+// and bytes. It is the content hash a pinned release names.
+func Tree(dir string, entries int, bytes int64) (pin string, err error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return "", fmt.Errorf("treepin: open %s: %w", dir, err)
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	skip := func(rel string) bool { return rel == ".git" || strings.HasPrefix(rel, ".git/") }
+	sum, _, err := treesum.Sum(root, ".", treesum.Caps{Entries: entries, Bytes: bytes, Skip: skip})
+	if err != nil {
+		return "", fmt.Errorf("treepin: %s: %w", dir, err)
+	}
+	return sum, nil
+}
+
 // plainName is a folder name the outer listing can hold without two folder
 // sets giving one listing: UTF-8, with no space (the separator) and no control
 // character (the newline that ends a line).

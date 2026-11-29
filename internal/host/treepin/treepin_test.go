@@ -229,3 +229,31 @@ func TestAPinOfTheOlderFormatIsRefusedByNameBeforeTheWalk(t *testing.T) {
 		}
 	}
 }
+
+// TestTreeIsTreesumsDigestWithGitLeftOut holds Tree to treesum's digest of
+// the whole folder as treesum gives it, t2: and 64 hex digits, with .git and
+// what is beneath it left out, and moving with a byte of any other file.
+func TestTreeIsTreesumsDigestWithGitLeftOut(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"rules.yaml": "r: 1\n", "lang/go/a.yaml": "a\n"}
+	bare := plant(t, files)
+	files[".git/HEAD"] = "ref: refs/heads/main\n"
+	withGit := plant(t, files)
+	sum, err := treepin.Tree(bare, 100, 1<<20)
+	hex, ok := strings.CutPrefix(sum, "t2:")
+	if err != nil || !ok || len(hex) != 64 || strings.Trim(hex, "0123456789abcdef") != "" {
+		t.Fatalf("Tree = %q, %v; want t2: and 64 lowercase hex digits", sum, err)
+	}
+	if got, err := treepin.Tree(withGit, 100, 1<<20); err != nil || got != sum {
+		t.Errorf("Tree of the folder with a .git = %q, %v; want %q, the sum without it", got, err, sum)
+	}
+	if err := os.WriteFile(filepath.Join(bare, "rules.yaml"), []byte("r: 2\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := treepin.Tree(bare, 100, 1<<20); err != nil || got == sum {
+		t.Errorf("Tree after a changed byte = %q, %v; want a sum other than %q", got, err, sum)
+	}
+	if _, err := treepin.Tree(bare, 1, 1<<20); err == nil {
+		t.Error("Tree of a folder past its entry cap is not refused")
+	}
+}

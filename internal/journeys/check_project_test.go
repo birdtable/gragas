@@ -64,6 +64,30 @@ func TestCheckBelowAPinJudgesTheProjectAgainstTheBook(t *testing.T) {
 	}
 }
 
+// TestCheckOfAReleaseNotFetchedIsNotReady: the built binary, run in a
+// project that pins a release the releases cache holds no copy of, ends not
+// ready, naming the pin's version line and the one line that fetches it, and
+// reaches no host: the source is a folder that is not there.
+// Risk: a check that fetches, or that ends otherwise than not ready.
+func TestCheckOfAReleaseNotFetchedIsNotReady(t *testing.T) {
+	t.Parallel()
+	dir := projectRepo(t, "gate")
+	pin := "rulebook: example\nsource: " + filepath.ToSlash(filepath.Join(t.TempDir(), "none.git")) + "\nparts: [go]\nformat: 2\nversion: 1.0.0\ncontent_hash: t2:" + strings.Repeat("0", 64) + "\n"
+	if err := os.WriteFile(filepath.Join(dir, ".gragas", "pin.yaml"), []byte(pin), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := run(t, dir, ruleEnv(t), "check")
+	got := flat(r.stdout + r.stderr)
+	for _, want := range []string{"not ready", ".gragas/pin.yaml:5:", "rulebook not fetched", "gragas fetch --apply"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("check of a release not fetched lacks %q: exit %d\n%s%s", want, r.code, r.stdout, r.stderr)
+		}
+	}
+	if r.code != 4 {
+		t.Errorf("check of a release not fetched: exit %d, want 4\n%s%s", r.code, r.stdout, r.stderr)
+	}
+}
+
 // TestTheProjectCheckScreensAreGoldensAtThreeWidths: the built binary below a
 // pin ends on two screens a person reads, a finding under --fail-on and a
 // clean run, each drawn at 80, 60 and 40 columns against a golden written only
