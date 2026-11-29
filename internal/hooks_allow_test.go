@@ -17,6 +17,8 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
+
 	"github.com/birdtable/gragas/internal/digest"
 )
 
@@ -174,6 +176,7 @@ func TestAChangedHookIsRedAgainstTheAllowlist(t *testing.T) {
 	}{
 		"a new file": {
 			edit: func(t *testing.T, dir string) {
+				t.Helper()
 				if err := os.WriteFile(filepath.Join(dir, "post-checkout"), []byte("echo planted\n"), 0o600); err != nil {
 					t.Fatal(err)
 				}
@@ -183,6 +186,7 @@ func TestAChangedHookIsRedAgainstTheAllowlist(t *testing.T) {
 		},
 		"a changed byte": {
 			edit: func(t *testing.T, dir string) {
+				t.Helper()
 				if err := os.WriteFile(filepath.Join(dir, first), changed, 0o600); err != nil {
 					t.Fatal(err)
 				}
@@ -191,6 +195,7 @@ func TestAChangedHookIsRedAgainstTheAllowlist(t *testing.T) {
 		},
 		"a hook removed": {
 			edit: func(t *testing.T, dir string) {
+				t.Helper()
 				if err := os.Remove(filepath.Join(dir, first)); err != nil {
 					t.Fatal(err)
 				}
@@ -199,6 +204,7 @@ func TestAChangedHookIsRedAgainstTheAllowlist(t *testing.T) {
 		},
 		"a file in a folder": {
 			edit: func(t *testing.T, dir string) {
+				t.Helper()
 				if err := os.MkdirAll(filepath.Join(dir, "lib"), 0o755); err != nil {
 					t.Fatal(err)
 				}
@@ -211,12 +217,11 @@ func TestAChangedHookIsRedAgainstTheAllowlist(t *testing.T) {
 		},
 		"a link in place of a hook": {
 			edit: func(t *testing.T, dir string) {
+				t.Helper()
 				if err := os.Remove(filepath.Join(dir, first)); err != nil {
 					t.Fatal(err)
 				}
-				if err := os.Symlink(filepath.Join(dir, names[len(names)-1]), filepath.Join(dir, first)); err != nil {
-					t.Skipf("this system makes no link here: %v", err)
-				}
+				testenv.Link(t, names[len(names)-1], filepath.Join(dir, first))
 			},
 			want: []string{"hooks/" + first + " is no regular file", "hooks/" + first + " is removed"},
 		},
