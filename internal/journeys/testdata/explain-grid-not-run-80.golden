@@ -1,0 +1,13 @@
+$ gragas explain go.errors.2
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+go.errors.2: planned, unproven (active)
+entry                              severity  rung  proof    preset
+golangci-lint config: recommended  error     0     not run  not shipped
+entry                              version  result   level  rung  reason
+golangci-lint config: recommended  2.1.0    not run  pair   0     no pair
+
+  done       go.errors.2: planned, unproven
+--- stderr
