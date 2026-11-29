@@ -2314,7 +2314,7 @@ linters:
           files: ["**/internal/*.go"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.1: the repository tests read the table through its domain, the boards through the closing words and their exit codes (cli.look.5), a pnpm lock through the release-age judge the gate runs, and the tree's operating-system files through the test gragas check makes (arch.ports.24)"
+              desc: "arch.layers.1: the repository tests read the table through its domain, the boards through the closing words and their exit codes (cli.look.5), a pnpm lock through the release-age judge the gate runs, the public-text count through the scan's own reader, to hold it to the merge base as the suppressions are, and the tree's operating-system files through the test gragas check makes (arch.ports.24)"
           allow:
             - github.com/birdtable/gragas/internal$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -2325,6 +2325,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/gate$
             - github.com/birdtable/gragas/internal/dev/join$
             - github.com/birdtable/gragas/internal/dev/layers$
+            - github.com/birdtable/gragas/internal/dev/scan$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/host/assets$
@@ -2341,7 +2342,7 @@ linters:
           files: ["**/internal/repo/rulebook/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.1: the repository tests read the table through its domain, the boards through the closing words and their exit codes (cli.look.5), a pnpm lock through the release-age judge the gate runs, and the tree's operating-system files through the test gragas check makes (arch.ports.24)"
+              desc: "arch.layers.1: the repository tests read the table through its domain, the boards through the closing words and their exit codes (cli.look.5), a pnpm lock through the release-age judge the gate runs, the public-text count through the scan's own reader, to hold it to the merge base as the suppressions are, and the tree's operating-system files through the test gragas check makes (arch.ports.24)"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/audit$
@@ -2351,6 +2352,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/gate$
             - github.com/birdtable/gragas/internal/dev/join$
             - github.com/birdtable/gragas/internal/dev/layers$
+            - github.com/birdtable/gragas/internal/dev/scan$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/host/assets$
@@ -2368,7 +2370,7 @@ linters:
           files: ["**/internal/repo/explorer/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.1: the repository tests read the table through its domain, the boards through the closing words and their exit codes (cli.look.5), a pnpm lock through the release-age judge the gate runs, and the tree's operating-system files through the test gragas check makes (arch.ports.24)"
+              desc: "arch.layers.1: the repository tests read the table through its domain, the boards through the closing words and their exit codes (cli.look.5), a pnpm lock through the release-age judge the gate runs, the public-text count through the scan's own reader, to hold it to the merge base as the suppressions are, and the tree's operating-system files through the test gragas check makes (arch.ports.24)"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/audit$
@@ -2378,6 +2380,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/gate$
             - github.com/birdtable/gragas/internal/dev/join$
             - github.com/birdtable/gragas/internal/dev/layers$
+            - github.com/birdtable/gragas/internal/dev/scan$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/host/assets$
@@ -2395,7 +2398,7 @@ linters:
           files: ["**/internal/repo/gocode/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.1: the repository tests read the table through its domain, the boards through the closing words and their exit codes (cli.look.5), a pnpm lock through the release-age judge the gate runs, and the tree's operating-system files through the test gragas check makes (arch.ports.24)"
+              desc: "arch.layers.1: the repository tests read the table through its domain, the boards through the closing words and their exit codes (cli.look.5), a pnpm lock through the release-age judge the gate runs, the public-text count through the scan's own reader, to hold it to the merge base as the suppressions are, and the tree's operating-system files through the test gragas check makes (arch.ports.24)"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/audit$
@@ -2405,6 +2408,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/gate$
             - github.com/birdtable/gragas/internal/dev/join$
             - github.com/birdtable/gragas/internal/dev/layers$
+            - github.com/birdtable/gragas/internal/dev/scan$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/host/assets$
@@ -2422,7 +2426,7 @@ linters:
           files: ["**/internal/repo/docs/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.1: the repository tests read the table through its domain, the boards through the closing words and their exit codes (cli.look.5), a pnpm lock through the release-age judge the gate runs, and the tree's operating-system files through the test gragas check makes (arch.ports.24)"
+              desc: "arch.layers.1: the repository tests read the table through its domain, the boards through the closing words and their exit codes (cli.look.5), a pnpm lock through the release-age judge the gate runs, the public-text count through the scan's own reader, to hold it to the merge base as the suppressions are, and the tree's operating-system files through the test gragas check makes (arch.ports.24)"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/audit$
@@ -2432,6 +2436,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/gate$
             - github.com/birdtable/gragas/internal/dev/join$
             - github.com/birdtable/gragas/internal/dev/layers$
+            - github.com/birdtable/gragas/internal/dev/scan$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/host/assets$

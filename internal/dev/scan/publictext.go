@@ -264,15 +264,27 @@ type TextVerdict struct {
 	ByRule   map[string]int
 	ByFolder map[string]int
 	Files    int
-	// Today is the hits each counted file holds now, and Hits every one.
+	// Today is the hits each counted file holds now, by its path as it is.
 	Today map[string]int
-	Hits  []TextHit
+	// Hits is every hit, its path as the scan prints it: masked where it
+	// holds a word of the private list.
+	Hits []TextHit
+	// Private is how many words of the private list the tree holds, in a
+	// path or in a text. While it is not 0 the count file is not written,
+	// as its rows would hold such a path.
+	Private int
 }
 
 // JudgePublicText counts hits against base. Files in base's skips are left
 // out, and a skip that names nothing tracked is a finding, so the list does
 // not outlive what it leaves out.
 func JudgePublicText(files map[string][]byte, base TextBaseline) TextVerdict {
+	return judgePublicText(files, base, func(p string) string { return p })
+}
+
+// judgePublicText is JudgePublicText with every path it prints, in the
+// findings, the hits and the folders, as show gives it.
+func judgePublicText(files map[string][]byte, base TextBaseline, show func(string) string) TextVerdict {
 	v := TextVerdict{Lowered: TextBaseline{Skips: base.Skips, Counts: map[string]int{}}, ByRule: map[string]int{}, ByFolder: map[string]int{}}
 	counted := map[string][]byte{}
 	for p, d := range files {
@@ -280,20 +292,20 @@ func JudgePublicText(files map[string][]byte, base TextBaseline) TextVerdict {
 			counted[p] = d
 		}
 	}
-	v.Findings = staleSkips(files, base)
+	v.Findings = staleSkips(files, base, show)
 	byFile := map[string][]TextHit{}
 	v.Today = map[string]int{}
-	v.Hits = CountPublicText(counted)
-	for _, h := range v.Hits {
+	for _, h := range CountPublicText(counted) {
 		byFile[h.Path] = append(byFile[h.Path], h)
 		v.Today[h.Path]++
 		v.ByRule[h.Rule]++
-		v.ByFolder[topFolder(h.Path)]++
+		v.ByFolder[topFolder(show(h.Path))]++
 		v.Total++
+		v.Hits = append(v.Hits, TextHit{Path: show(h.Path), Line: h.Line, Rule: h.Rule})
 	}
 	v.Files = len(byFile)
 	for _, p := range sortedKeys(counted) {
-		v.judgeFile(p, byFile[p], base.Counts[p])
+		v.judgeFile(p, show(p), byFile[p], base.Counts[p])
 	}
 	for p := range base.Counts {
 		if _, tracked := files[p]; !tracked {
@@ -304,7 +316,7 @@ func JudgePublicText(files map[string][]byte, base TextBaseline) TextVerdict {
 }
 
 // staleSkips is a finding for each skip row that names no tracked file.
-func staleSkips(files map[string][]byte, base TextBaseline) []string {
+func staleSkips(files map[string][]byte, base TextBaseline, show func(string) string) []string {
 	var out []string
 	for _, s := range base.Skips {
 		used := false
@@ -315,7 +327,7 @@ func staleSkips(files map[string][]byte, base TextBaseline) []string {
 			}
 		}
 		if !used {
-			out = append(out, fmt.Sprintf("%s: the skip row names no tracked file: take it out", s.Path))
+			out = append(out, fmt.Sprintf("%s: the skip row names no tracked file: take it out", show(s.Path)))
 		}
 	}
 	return out
@@ -323,14 +335,14 @@ func staleSkips(files map[string][]byte, base TextBaseline) []string {
 
 // judgeFile sets one file's hits against its count c: over it is a finding
 // with each hit, under it is a count fallen, and the lowered count never
-// holds a raise.
-func (v *TextVerdict) judgeFile(p string, hits []TextHit, c int) {
+// holds a raise. shown is p as a finding prints it.
+func (v *TextVerdict) judgeFile(p, shown string, hits []TextHit, c int) {
 	n := len(hits)
 	switch {
 	case n > c:
-		v.Findings = append(v.Findings, fmt.Sprintf("%s: %d %s, over its count of %d", p, n, plural(n, "hit", "hits"), c))
+		v.Findings = append(v.Findings, fmt.Sprintf("%s: %d %s, over its count of %d", shown, n, plural(n, "hit", "hits"), c))
 		for _, h := range hits {
-			v.Findings = append(v.Findings, fmt.Sprintf("  %s:%d: %s", p, h.Line, h.Rule))
+			v.Findings = append(v.Findings, fmt.Sprintf("  %s:%d: %s", shown, h.Line, h.Rule))
 		}
 		if c > 0 {
 			v.Lowered.Counts[p] = c
@@ -378,7 +390,8 @@ func (v TextVerdict) summaryLines() []string {
 // against the hashed private list when one is named. It returns the lines to
 // print and the verdict; the error is a Refusal when a count is over, a word
 // of the list is in a file, or a row is stale. Nothing it prints holds a word
-// of the list.
+// of the list: a path that holds one is masked in every line, finding and
+// hit, and the verdict's Private says the count file must not be written.
 func PublicText(ctx context.Context, m Machine, base TextBaseline) ([]string, TextVerdict, error) {
 	files, err := m.TrackedFiles(ctx, "")
 	if err != nil {
@@ -387,17 +400,27 @@ func PublicText(ctx context.Context, m Machine, base TextBaseline) ([]string, Te
 	if len(files) == 0 {
 		return nil, TextVerdict{}, fmt.Errorf("public-text: %w: git tracks no file", ErrEmpty)
 	}
-	v := JudgePublicText(files, base)
-	lines := v.summaryLines()
-	found := slices.Clone(v.Findings)
 	list, say, err := privateList(m)
 	if err != nil {
-		return lines, v, err
+		return nil, TextVerdict{}, err
 	}
-	lines = append(lines, say)
+	show := func(p string) string { return p }
+	if list != nil {
+		show = func(p string) string {
+			if hs := list.hits(p); len(hs) > 0 {
+				return masked(p, hs)
+			}
+			return p
+		}
+	}
+	v := judgePublicText(files, base, show)
+	lines := append(v.summaryLines(), say)
+	found := slices.Clone(v.Findings)
 	if list != nil {
 		for _, p := range sortedKeys(files) {
-			found = append(found, privateHits(list, p, files[p])...)
+			hits := privateHits(list, p, files[p])
+			v.Private += len(hits)
+			found = append(found, hits...)
 		}
 	}
 	if len(found) > 0 {
@@ -446,6 +469,30 @@ func privateHits(l NamesList, path string, data []byte) []string {
 	text := string(data)
 	for _, h := range l.hits(text) {
 		out = append(out, fmt.Sprintf("%s:%d: a word of the private list", shown, lineOf(text, h.start)))
+	}
+	return out
+}
+
+// GrownRows is a problem for each row of now that the count file at the merge
+// base, was, does not let: a count row that is new or higher than was's, and
+// a skip row of a path was does not skip. The scan holds the tree to the file
+// in the same tree, so only this hold keeps a commit from raising its own
+// count; a row that falls or goes is never a problem.
+func GrownRows(now, was TextBaseline) []string {
+	var out []string
+	for _, p := range slices.Sorted(maps.Keys(now.Counts)) {
+		n := now.Counts[p]
+		switch c, ok := was.Counts[p]; {
+		case !ok:
+			out = append(out, fmt.Sprintf("count %s %d: is in %s and not in the count at the merge base: a count is never added by hand", p, n, PublicTextFile))
+		case n > c:
+			out = append(out, fmt.Sprintf("count %s %d: is over its %d at the merge base: a count is never raised", p, n, c))
+		}
+	}
+	for _, s := range now.Skips {
+		if !slices.ContainsFunc(was.Skips, func(w TextSkip) bool { return w.Path == s.Path }) {
+			out = append(out, fmt.Sprintf("skip %s: is in %s and not at the merge base: a skip is never added by hand", s.Path, PublicTextFile))
+		}
 	}
 	return out
 }

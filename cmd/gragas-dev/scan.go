@@ -44,6 +44,10 @@ func runScan(ctx context.Context, env func(string) (string, bool), environ, args
 		talk.Text(usage)
 		return exitUsage
 	}
+	if name == "names" && (*apply || *list) {
+		talk.Text("gragas-dev scan names: --apply and --list are public-text's; the names scan takes neither\n")
+		return exitUsage
+	}
 	root, err := filepath.Abs(*dir)
 	if err != nil {
 		talk.Text("gragas-dev scan: " + err.Error() + "\n")

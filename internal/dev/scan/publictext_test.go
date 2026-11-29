@@ -3,6 +3,7 @@ package scan_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -183,18 +184,41 @@ func TestPublicTextMatchesAWordOfThePrivateListAndNeverPrintsIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	list := strings.Join(hashes, "\n") + "\n"
-	tree := files("notes.md", "fine\nthe "+word+" is here\n", word+"/x.md", "fine\n")
-	lines, _, err := scan.PublicText(t.Context(), machine(tree, list), scan.TextBaseline{})
+	// x.md is over its count, y.md has a hit and no count, and the word's
+	// folder is the top folder of the summary: each prints its path.
+	tree := files("notes.md", "fine\nthe "+word+" is here\n", word+"/x.md", "fine\n"+plants()[scan.RuleTracker]+plants()[scan.RuleHome],
+		word+"/y.md", plants()[scan.RuleDecision])
+	base := scan.TextBaseline{Counts: map[string]int{word + "/x.md": 1}, Skips: []scan.TextSkip{{Path: word + "/gone.md", Why: "rendered"}}}
+	lines, v, err := scan.PublicText(t.Context(), machine(tree, list), base)
 	var refusal *scan.Refusal
 	if !errors.As(err, &refusal) {
 		t.Fatalf("a word of the list: error %v, want a refusal", err)
 	}
 	all := strings.Join(append(lines, refusal.Findings...), "\n") + err.Error()
+	for _, h := range v.Hits {
+		all += "\n" + h.Path
+	}
+	for f := range v.ByFolder {
+		all += "\n" + f
+	}
 	if strings.Contains(strings.ToLower(all), word) {
 		t.Errorf("the word is printed: %s", all)
 	}
-	if !strings.Contains(all, "notes.md:2: a word of the private list") || !strings.Contains(all, "<name>/x.md: its path holds a word") {
-		t.Errorf("findings %q: want the line of the text hit and the masked path", refusal.Findings)
+	for _, want := range []string{
+		"notes.md:2: a word of the private list",
+		"<name>/x.md: its path holds a word",
+		"<name>/x.md: 2 hits, over its count of 1",
+		"  <name>/x.md:2: tracker-number",
+		"<name>/y.md: 1 hit, over its count of 0",
+		"<name>/gone.md: the skip row names no tracked file",
+		"by folder: <name> 3",
+	} {
+		if !strings.Contains(all, want) {
+			t.Errorf("the output does not say %q: %s", want, all)
+		}
+	}
+	if v.Private != 3 {
+		t.Errorf("Private = %d: want the text's word and the two tracked paths, so the count file is not written", v.Private)
 	}
 	if _, _, err := scan.PublicText(t.Context(), machine(files("notes.md", "fine\n"), list), scan.TextBaseline{}); err != nil {
 		t.Errorf("a tree without the word: %v", err)
@@ -211,5 +235,32 @@ func TestPublicTextRefusesAListInsideTheTreeAndAnEmptyTree(t *testing.T) {
 	inside.Within = func(string, string) bool { return true }
 	if _, _, err := scan.PublicText(t.Context(), inside, scan.TextBaseline{}); err == nil || !strings.Contains(err.Error(), "inside the tree") {
 		t.Errorf("a list inside the tree: %v, want the refusal that says so", err)
+	}
+}
+
+// TestPublicTextRowsAreHeldToTheMergeBase: a row as it was, a count lowered
+// and a row gone are green; a count row that is new, a count raised and a
+// skip row that is new are each red, so a commit cannot let its own hits in.
+func TestPublicTextRowsAreHeldToTheMergeBase(t *testing.T) {
+	t.Parallel()
+	was := scan.TextBaseline{Counts: map[string]int{"a.md": 2, "b.md": 1}, Skips: []scan.TextSkip{{Path: "gen.json", Why: "rendered"}}}
+	for _, tc := range []struct {
+		name string
+		now  scan.TextBaseline
+		want string
+	}{
+		{"the rows as they were", was, ""},
+		{"a count lowered, a row gone and a skip reworded", scan.TextBaseline{Counts: map[string]int{"a.md": 1}, Skips: []scan.TextSkip{{Path: "gen.json", Why: "made by the gen task"}}}, ""},
+		{"a count row that is new", scan.TextBaseline{Counts: map[string]int{"a.md": 2, "b.md": 1, "c.md": 1}, Skips: was.Skips}, "count c.md 1: is in gate/public-text.txt and not in the count at the merge base"},
+		{"a count raised", scan.TextBaseline{Counts: map[string]int{"a.md": 3, "b.md": 1}, Skips: was.Skips}, "count a.md 3: is over its 2 at the merge base"},
+		{"a skip row that is new", scan.TextBaseline{Counts: was.Counts, Skips: append(slices.Clone(was.Skips), scan.TextSkip{Path: "a.md", Why: "anything"})}, "skip a.md: is in gate/public-text.txt and not at the merge base"},
+	} {
+		got := scan.GrownRows(tc.now, was)
+		switch {
+		case tc.want == "" && len(got) != 0:
+			t.Errorf("%s: %q, want none", tc.name, got)
+		case tc.want != "" && (len(got) != 1 || !strings.HasPrefix(got[0], tc.want)):
+			t.Errorf("%s: %q, want one that says %q", tc.name, got, tc.want)
+		}
 	}
 }

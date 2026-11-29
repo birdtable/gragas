@@ -150,7 +150,7 @@ vars:
   # list's own change, which is in the tree, always does. TestTheToolListsDifferByTheLeftOut holds the names file to
   # source.tools of layers.yaml here too: a tool added to one list alone is red
   # at push, not at landing.
-  LISTS_RUN: ^(TestTheSmokeListHoldsTheCommandsOfTheTree|TestTheSerialPackagesAreTheLintsExclusion|TestAListedPackageStillHasASerialTest|TestEveryClassLeftHasItsCatch|TestTheGoldensListNamesEveryTestThatReadsAGolden|TestGateListsRunsAtPushAndRunsRealTests|TestNoToolIsNamedInGragasGo|TestAToolNameIsRedInEachPlace|TestTheToolListsDifferByTheLeftOut|TestTheTreesSuppressionsAreTheListsOwn)$
+  LISTS_RUN: ^(TestTheSmokeListHoldsTheCommandsOfTheTree|TestTheSerialPackagesAreTheLintsExclusion|TestAListedPackageStillHasASerialTest|TestEveryClassLeftHasItsCatch|TestTheGoldensListNamesEveryTestThatReadsAGolden|TestGateListsRunsAtPushAndRunsRealTests|TestNoToolIsNamedInGragasGo|TestAToolNameIsRedInEachPlace|TestTheToolListsDifferByTheLeftOut|TestTheTreesSuppressionsAreTheListsOwn|TestThePublicTextCountOnlyShrinks)$
   # t.TempDir reads TMPDIR, and Go's test cache keys a package on the value of every variable its tests
   # read: a run with a fresh temp folder misses for every package that makes a temp file. The cached
   # members export one folder in the commands (a task's env: does not override the caller's TMPDIR).

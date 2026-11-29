@@ -83,3 +83,76 @@ func TestPublicTextPrintsEveryHitWithList(t *testing.T) {
 		t.Errorf("exit %d, output %q, errors %q: want green and the hit listed", code, out.String(), errb.String())
 	}
 }
+
+// TestPublicTextNeverPrintsNorWritesAWordOfThePrivateList: a folder named by
+// a word of the list holds a hit; --list and --apply print its path masked,
+// and the count file is not written while the word is in the tree.
+func TestPublicTextNeverPrintsNorWritesAWordOfThePrivateList(t *testing.T) {
+	t.Parallel()
+	word := "zorble" + "flax"
+	hashes, err := scan.NameHashes(word)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listFile := filepath.Join(t.TempDir(), "hashes.txt")
+	if err := os.WriteFile(listFile, []byte(strings.Join(hashes, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dir := scanRepo(t)
+	put(t, dir, word+"/a.md", "(#"+"12)\n")
+	gitIn(t, dir, "add", word+"/a.md")
+	env := func(k string) (string, bool) {
+		if k == scan.NamesHashesVar {
+			return listFile, true
+		}
+		return os.LookupEnv(k)
+	}
+	var out, errb bytes.Buffer
+	code := runScan(t.Context(), env, os.Environ(), []string{"public-text", "--apply", "--list", "-C", dir}, &out, &errb)
+	all := out.String() + errb.String()
+	if strings.Contains(strings.ToLower(all), word) {
+		t.Errorf("the word is printed: %s", all)
+	}
+	if code != exitFailed || !strings.Contains(all, "  <name>/a.md:1: tracker-number") || !strings.Contains(all, "not written") {
+		t.Errorf("exit %d, output %q: want red, the hit listed with its path masked, and the file not written", code, all)
+	}
+	if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(scan.PublicTextFile))); err == nil {
+		t.Errorf("%s was written while the tree holds a word of the list", scan.PublicTextFile)
+	}
+}
+
+// TestTheNamesScanRefusesPublicTextsFlags: --apply and --list are
+// public-text's, and the names scan refuses each rather than ignore it.
+func TestTheNamesScanRefusesPublicTextsFlags(t *testing.T) {
+	t.Parallel()
+	for _, flag := range []string{"--apply", "--list"} {
+		var out, errb bytes.Buffer
+		code := runScan(t.Context(), func(string) (string, bool) { return "", false }, os.Environ(), []string{"names", flag, "-C", t.TempDir()}, &out, &errb)
+		if code != exitUsage || !strings.Contains(errb.String(), "the names scan takes neither") {
+			t.Errorf("names %s: exit %d, errors %q: want a usage refusal", flag, code, errb.String())
+		}
+	}
+}
+
+// TestPublicTextWritesNoCountAfterAnError: a list that cannot be read is an
+// error, not a judged tree, and --apply leaves the count file as it was.
+func TestPublicTextWritesNoCountAfterAnError(t *testing.T) {
+	t.Parallel()
+	dir := scanRepo(t)
+	put(t, dir, "a.md", "(#"+"12)\n")
+	put(t, dir, scan.PublicTextFile, "count a.md 1\n")
+	gitIn(t, dir, "add", "a.md", scan.PublicTextFile)
+	gone := filepath.Join(t.TempDir(), "no-such-list")
+	env := func(k string) (string, bool) {
+		if k == scan.NamesHashesVar {
+			return gone, true
+		}
+		return os.LookupEnv(k)
+	}
+	var out, errb bytes.Buffer
+	code := runScan(t.Context(), env, os.Environ(), []string{"public-text", "--apply", "-C", dir}, &out, &errb)
+	got, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(scan.PublicTextFile)))
+	if code != exitFailed || err != nil || string(got) != "count a.md 1\n" {
+		t.Errorf("exit %d, file %q, %v, output %q: want red and the count file as it was", code, got, err, out.String()+errb.String())
+	}
+}

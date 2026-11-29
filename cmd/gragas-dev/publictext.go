@@ -69,16 +69,8 @@ func (h *scanHost) publicTextIn(ctx context.Context, root *os.Root, apply, list 
 		}
 	}
 	if apply {
-		next := v.Lowered.Format()
-		if !bytes.Equal(next, data) {
-			werr := root.MkdirAll(path.Dir(scan.PublicTextFile), 0o755)
-			if werr == nil {
-				werr = replaceIn(root, scan.PublicTextFile, next)
-			}
-			if werr != nil {
-				return fail(werr)
-			}
-			out.Text("public-text: " + scan.PublicTextFile + " written\n")
+		if werr := writeCount(root, data, v, err, out, talk); werr != nil {
+			return fail(werr)
 		}
 	}
 	if err != nil {
@@ -86,4 +78,32 @@ func (h *scanHost) publicTextIn(ctx context.Context, root *os.Root, apply, list 
 		return exitFailed
 	}
 	return exitDone
+}
+
+// writeCount is the apply: the lowered count in place of data, when it
+// differs. It is written only from a scan that judged the tree: not after an
+// error, scanErr, that is no refusal, where the verdict is empty, and not
+// while the tree holds a word of the private list, as a row would name its
+// path.
+func writeCount(root *os.Root, data []byte, v scan.TextVerdict, scanErr error, out, talk *say.Speaker) error {
+	var refusal *scan.Refusal
+	switch {
+	case scanErr != nil && !errors.As(scanErr, &refusal):
+		return nil
+	case v.Private > 0:
+		talk.Text("gragas-dev scan public-text: " + scan.PublicTextFile + " not written, as the tree holds a word of the private list\n")
+		return nil
+	}
+	next := v.Lowered.Format()
+	if bytes.Equal(next, data) {
+		return nil
+	}
+	if err := root.MkdirAll(path.Dir(scan.PublicTextFile), 0o755); err != nil {
+		return err
+	}
+	if err := replaceIn(root, scan.PublicTextFile, next); err != nil {
+		return err
+	}
+	out.Text("public-text: " + scan.PublicTextFile + " written\n")
+	return nil
 }

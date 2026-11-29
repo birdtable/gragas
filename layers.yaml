@@ -1065,6 +1065,7 @@ layers:
       - internal/dev/gate
       - internal/dev/join
       - internal/dev/layers
+      - internal/dev/scan
       - internal/digest
       - internal/exit
       - internal/host/assets
@@ -1073,7 +1074,7 @@ layers:
       - internal/model
       - internal/ordered
       - internal/platformgap/goproc/commondir
-    why: "arch.layers.1: the repository tests read the table through its domain, the boards through the closing words and their exit codes (cli.look.5), a pnpm lock through the release-age judge the gate runs, and the tree's operating-system files through the test gragas check makes (arch.ports.24)"
+    why: "arch.layers.1: the repository tests read the table through its domain, the boards through the closing words and their exit codes (cli.look.5), a pnpm lock through the release-age judge the gate runs, the public-text count through the scan's own reader, to hold it to the merge base as the suppressions are, and the tree's operating-system files through the test gragas check makes (arch.ports.24)"
 
 # What only an edge or an adapter imports: the operating system, the network
 # and other programs (arch.ports.1). A trailing $ matches the path exactly, so
