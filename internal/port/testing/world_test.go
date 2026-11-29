@@ -291,8 +291,14 @@ func TestRemoteFetchesFromAMapAndRecordsWhatItWrites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := p.Tree.Read(root, "rules.yaml"); err == nil || !strings.Contains(err.Error(), "was not opened by this tree") {
+		t.Errorf("a fetched root not yet opened reads with %v, want it refused as host/fs's Tree refuses it", err)
+	}
+	if _, err := p.Tree.Open(string(root)); err != nil {
+		t.Fatal(err)
+	}
 	if got, err := p.Tree.Read(root, "rules.yaml"); err != nil || string(got) != "r: 1" {
-		t.Errorf("the fetched root reads %q, %v", got, err)
+		t.Errorf("the fetched root, opened, reads %q, %v", got, err)
 	}
 	if _, err := p.Remote.Fetch(ctx, "example.com/book", "v9"); err == nil {
 		t.Error("a tag that is not there was fetched")
@@ -444,7 +450,15 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			w.Instant(time.Date(2026, 11, 8, 6, 0, 0, 0, time.UTC))
 			root, other := w.Seed("/work/a", nil), w.Seed("/work/b", nil)
 			l := w.Ports().Lock
-			return contracttest.LockSetup{A: l, B: l, Root: root, Other: other, Since: porttest.HeldSince}
+			// A and B are this world's one run, so another run's hold is
+			// the world's HoldLock.
+			elsewhere := func(t *testing.T, root model.Root, which model.Lock) (int64, func()) {
+				t.Helper()
+				const since = 1794100000
+				w.HoldLock(root, which, since)
+				return since, func() { w.FreeLock(root, which) }
+			}
+			return contracttest.LockSetup{A: l, B: l, Root: root, Other: other, Since: porttest.HeldSince, Elsewhere: elsewhere}
 		})
 	})
 	t.Run("Trust", func(t *testing.T) {
@@ -589,11 +603,19 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 						t.Fatal(err)
 					}
 				},
+				// A fetched root is read and planted through a Tree that
+				// opens it first, as host/git's setup reads the disk itself.
 				Read: func(r model.Root, path string) (string, error) {
+					if _, err := p.Tree.Open(string(r)); err != nil {
+						return "", err
+					}
 					b, err := p.Tree.Read(r, path)
 					return string(b), err
 				},
 				Plant: func(r model.Root, path, c string) {
+					if _, err := p.Tree.Open(string(r)); err != nil {
+						t.Fatal(err)
+					}
 					if err := p.Writer.Replace(r, path, []byte(c)); err != nil {
 						t.Fatal(err)
 					}

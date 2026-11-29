@@ -158,6 +158,20 @@ func Findings(ctx context.Context, p port.Plugin, r Runner, in plugin.PlanReques
 	return read(ctx, p, r, in, p.Findings, findingsRequest)
 }
 
+// FindingsRun is Findings and every step the read ran, in order, each with its
+// round, step and kind as the read placed it: what a proof run holds a side
+// to, since a run whose output was cut, or that ran no step of the tool, says
+// nothing clean. Unlike Record, nothing is rewritten: a finding's path is the
+// tool's own, which the proof run holds inside the folder it ran in.
+func FindingsRun(ctx context.Context, p port.Plugin, r Runner, in plugin.PlanRequest) (plugin.FindingsResponse, []plugin.Result, error) {
+	t := &tap{Runner: r}
+	got, err := Findings(ctx, p, t, in)
+	if err != nil {
+		return plugin.FindingsResponse{}, nil, err
+	}
+	return got, t.got, nil
+}
+
 // entriesRequest is the entries call of a read: what the plans were asked
 // with, and everything they gathered. The files a read returned are left out of
 // its Config, so a file counts once against the entries cap (gragas#2375); a

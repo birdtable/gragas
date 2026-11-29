@@ -405,9 +405,11 @@ type Lock interface {
 	// Wait takes the lock as Take does, with the same checks and the same
 	// order, and waits for another process that holds it until ctx ends
 	// (gragas#1690). The hold and its start time are Take's, in seconds, UTC,
-	// and a failed Wait answers the zero hold. When ctx ends first, the error
-	// matches ErrHeld, names the holder's start time as Take's does, and
-	// matches ctx's error too. A
+	// and a failed Wait answers the zero hold. When ctx has ended before Wait
+	// begins, the error is ctx's alone, as Take's is: no lock is looked at,
+	// so none is called held. When ctx ends while Wait waits on another
+	// holder, the error matches ErrHeld, names the holder's start time as
+	// Take's does, and matches ctx's error too. A
 	// lock this run already holds is never waited for: only its own Release
 	// could free it, so Wait answers ErrHeld at once.
 	Wait(ctx context.Context, root model.Root, which model.Lock) (model.Hold, error)
@@ -572,6 +574,13 @@ type Remote interface {
 	// order, a file by the sha256 of its bytes. An empty tree has a sum of its
 	// own. A tree treesum refuses, or one past the adapter's caps, is an error.
 	Sum(ctx context.Context, root model.Root) (string, error)
+	// Discard removes from the releases cache the folder at root, an absolute
+	// folder Fetch or Fetched answered, and everything in it, so a later Fetch
+	// places the tag's files afresh and Fetched answers ErrNotFetched until
+	// then. A root Fetch placed that is no longer there is nil. A root outside
+	// the releases cache, or one in it that is not a folder Fetch placed, is
+	// refused by name, matching ErrOutside, and nothing is removed.
+	Discard(ctx context.Context, root model.Root) error
 	// Commit commits the named paths, relative to root and slash-separated,
 	// with message, and answers the full object name of the new commit. No
 	// path, or a path with no change, is an error and makes no commit; an

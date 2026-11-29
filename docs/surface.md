@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:8de6767ae44d71845264e567a579a7398eabde611075a79317628953c953a31b`
+Listing digest: `sha256:95ee836c281aeca8b5e218b99226e7a82a4d3249299390598ab1008b6efc032a`
 
-Listing sum: `1176f3a2a7692d083726561ad7d79be54544deb1a9eeacab781d483853224f9d`
+Listing sum: `478b53f37f97084247525b021e6e166a7d12a9e7d802a0d31a63e94b04e0f5ba`
 
 ## internal/port
 
-133 exported names.
+134 exported names.
 
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
 - `Assets.List` (method) **experimental**: `func(dir string) ([]string, error)` - List answers the paths of the embedded files below dir, "" being the whole folder, sorted.
@@ -106,6 +106,7 @@ Listing sum: `1176f3a2a7692d083726561ad7d79be54544deb1a9eeacab781d483853224f9d`
 - `Ports` (type) **experimental**: `` struct{Tree Tree `port:"required"`; Writer Writer `port:"required"`; Lock Lock `port:"required"`; Journal Journal `port:"required"`; History History `port:"required"`; Remote Remote `port:"required"`; Sandbox Sandbox `port:"optional"`; Schema Schema `port:"required"`; Clock Clock `port:"required"`; Assets Assets `port:"required"`; Terminal Terminal `port:"required"`; Owned Owned `port:"required"`; FileNames FileNames `port:"required"`; Trust Trust `port:"required"`; Steps Steps `port:"required"`; Bundles Bundles `port:"required"`; Plugins Plugins `port:"required"`} `` - Ports is every port gragas reaches the world through, filled once by cmd/gragas and handed down.
 - `Remote` (type) **experimental**: `interface{}` - Remote reads releases from elsewhere and makes the two writes a release makes.
 - `Remote.Commit` (method) **experimental**: `func(ctx context.Context, root model.Root, paths []string, message string) (string, error)` - Commit commits the named paths, relative to root and slash-separated, with message, and answers the full object name of the new commit.
+- `Remote.Discard` (method) **experimental**: `func(ctx context.Context, root model.Root) error` - Discard removes from the releases cache the folder at root, an absolute folder Fetch or Fetched answered, and everything in it, so a later Fetch places the tag's files afresh and Fetched answers ErrNotFetched until then.
 - `Remote.Fetch` (method) **experimental**: `func(ctx context.Context, from, tag string) (model.Root, error)` - Fetch brings the tag of the repository at from, a host, a path or a mirror, into the releases cache and answers the root of what it fetched, an absolute folder under a root.
 - `Remote.Fetched` (method) **experimental**: `func(ctx context.Context, from, tag string) (model.Root, error)` - Fetched answers the root Fetch answered for the tag of from, an absolute folder, reading the releases cache alone: it never reaches from, and never writes.
 - `Remote.Sum` (method) **experimental**: `func(ctx context.Context, root model.Root) (string, error)` - Sum answers go-files' treesum digest of the tree at root, a folder Fetch or Fetched answered, as treesum gives it ("t2:" and 64 lowercase hex digits): every folder, file and link but .git, by path, in path order, a file by the sha256 of its bytes.
@@ -160,7 +161,7 @@ Listing sum: `1176f3a2a7692d083726561ad7d79be54544deb1a9eeacab781d483853224f9d`
 
 ## internal/model
 
-558 exported names.
+567 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -330,6 +331,15 @@ Listing sum: `1176f3a2a7692d083726561ad7d79be54544deb1a9eeacab781d483853224f9d`
 - `Failure.Kind` (method) **experimental**: `func() Kind` - Kind is how it failed.
 - `Failure.Run` (method) **experimental**: `func() string` - Run is the run id.
 - `Failure.Word` (method) **experimental**: `func() Word` - Word is Failed.
+- `Fetch` (type) **experimental**: `` struct{Schema int `json:"schema"`; Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Version string `json:"version,omitempty"`; Source string `json:"source,omitempty"`; State FetchState `json:"state"`; ContentHash string `json:"content_hash,omitempty"`; Sum string `json:"sum,omitempty"`; Again bool `json:"again,omitempty"`} `` - Fetch is what fetch found or did for the release a project's pin names.
+- `FetchChanged` (const) **experimental**: `FetchState = "changed"` - FetchChanged is a cached copy whose tree has another hash than the pin's: a dry run would remove it and fetch the release again.
+- `FetchFirst` (const) **experimental**: `FetchState = "first"` - FetchFirst is a pin with a version and no content hash.
+- `FetchFolder` (const) **experimental**: `FetchState = "folder"` - FetchFolder is a pin whose source is a folder of the repository: there is no release to fetch.
+- `FetchHeld` (const) **experimental**: `FetchState = "held"` - FetchHeld is a cached copy whose tree has the pin's content hash: there is nothing to do.
+- `FetchMissing` (const) **experimental**: `FetchState = "missing"` - FetchMissing is a release the cache holds no copy of: a dry run would fetch it.
+- `FetchPlaced` (const) **experimental**: `FetchState = "placed"` - FetchPlaced is a release fetched by this run, whose tree has the pin's content hash, and kept.
+- `FetchSchema` (const) **experimental**: `= 1` - FetchSchema is the version of the fetch document.
+- `FetchState` (type) **experimental**: `string` - FetchState is where the release a project's pin names stands against the releases cache, as fetch found it or left it.
 - `Field` (type) **experimental**: `string` - Field is a named field of a diagnostic, or of a config entry.
 - `FieldColumn` (const) **experimental**: `Field = "column"` - The fields.
 - `FieldKey` (const) **experimental**: `Field = "key"` - The fields.
@@ -1598,6 +1608,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `9144f9bbb38d28a49435083658ed405d7a15de44501e69f380b9c4e23906228a` model.Column loses Sentence: term.Strip escapes each ESC and every character the screen does not show as written, one rule for every field, so a column no longer needs a flag to send a cell of several outside values down a second path. Experimental, before release 1 ships.
 - step `0441578ff017c076681eb9eda30326dce64a005a69c8deb758b354fca279f893` model.Pin gains Version and ContentHash, pin format 2's release a project follows and the hash its tree must have, both or neither, and Source with a Version is where the release is fetched from; model gains VersionWhole, a semver version written whole with no build, so one release has one spelling, experimental
 - step `40f7f4308577b73942342aefcf3be32a33e9406cde1e725f16af4ec2623c4936` port.Remote gains Fetched, the releases cache's copy of a tag read with no fetch, and Sum, a tree's content hash as a pin's content_hash holds it; port gains ErrNotFetched, a tag the cache holds no copy of, so a reading command reads a pinned release without reaching the network. Experimental, before release 1 ships.
+- step `36146050d82ddb3a102c04e746967a8537cdcb362e13f427a246a112b1bea61d` gragas fetch fetches the release a pin names into the releases cache and keeps it only at the pin's content hash: port.Remote gains Discard, which removes a copy Fetch placed and refuses any root outside the cache (port.ErrOutside); project gains FetchPlan, Fetch and HashRefused; coreapi gains FetchPlanAt and FetchAt; model gains Fetch, FetchSchema and the FetchState values; kit gains Releases in Session, and the word fetch in kit.BaseVerbs. Experimental, before release 1 ships.
 - step `c73608bc0df7c32fe14116befe04e31d6631ba9ca1b64cd7621a46a77ceeadcc` model.RemoveSource, the request of gragas source remove, and model.DemoteRule, the request of gragas rule demote, whose reason the history line keeps in the command it records; model.ExplainedRule gains Demoted (json demoted, omitempty), the reason of a proposed rule's last demote, which explain prints. Experimental, before release 1 ships.
 - step `3d14f01569e18c92d8f4255c6094e3113959a94d40c8832341837d50be621da1` model.ExplainedBinding gains Cells (json cells, omitempty), the proof grid's cells of a binding, and Untested (json untested, omitempty), the tested versions it has no cell for, which read as not run; model gains ExplainedCell, one cell as explain tells it. explain reads the rulebook's proof grid and shows what made each binding's proof. Display only. Experimental, before release 1 ships.
 - step `1d7174497474f4fa5af833599d0f8de9b839dab937f35afe04dc670e46fc0cd3` model.ExplainedBinding gains OutsideTested (json outside_tested, omitempty): a tested set that names no version of the binding's tool, which reads the binding not run whatever its cells (fail closed, the ruling on the proof grid's partial proof). Display only. Experimental, before release 1 ships.

@@ -29,6 +29,7 @@ type session struct {
 	kit.Records   // nor this
 	kit.Explains  // nor this
 	kit.Projects  // nor this
+	kit.Releases  // nor this
 	kit.Plugins   // nor this
 	json, sarif   bool
 	got           model.Validation

@@ -28,6 +28,7 @@ type session struct {
 	kit.Records  // never called by this command
 	kit.Explains // nor this
 	kit.Projects // nor this
+	kit.Releases // nor this
 	kit.Plugins  // nor this
 	check        model.ContractCheck
 	fields       model.ContractFields

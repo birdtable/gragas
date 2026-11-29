@@ -54,6 +54,7 @@ func (x treePort) Open(dir string) (model.Root, error) {
 	if _, err := x.w.rootOf("Tree.Open", r); err != nil {
 		return "", err
 	}
+	delete(x.w.unopened, r)
 	return r, nil
 }
 
