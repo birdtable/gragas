@@ -200,7 +200,10 @@ func TestAnEmptyDirIsTheWorkingFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, _ := confine.Resolve(mustGetwd(t))
+	want, err := confine.Resolve(mustGetwd(t))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if string(root) != filepath.ToSlash(want) {
 		t.Errorf("Open(\"\") = %q, want %q", root, want)
 	}
