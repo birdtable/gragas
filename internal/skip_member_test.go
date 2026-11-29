@@ -235,12 +235,10 @@ func appendTo(t *testing.T, dir, rel, text string) {
 func TestAMemberKilledMidRunIsFollowedByAFullRun(t *testing.T) {
 	t.Parallel()
 	dir := skipRepo(t)
-	text := read(t, "Taskfile.yml")
-	re := regexp.MustCompile(`(?s)(\n  build:\n.*?\n    cmds:\n).*?(\n\n  rulebook:)`)
-	if !re.MatchString(text) {
+	planted, ok := plantKill(read(t, "Taskfile.yml"), "build")
+	if !ok {
 		t.Fatal("the build task was not found to plant a kill in")
 	}
-	planted := re.ReplaceAllString(text, "${1}      - kill -9 $$$$${2}")
 	if err := os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(planted), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +254,69 @@ func TestAMemberKilledMidRunIsFollowedByAFullRun(t *testing.T) {
 	}
 }
 
-// TestTheReleaseTierRefusesToRunWithoutForce: the release never skips a member, so it holds --force.
+// plantKill replaces the cmds of the task name with one that kills go-task. It finds the task by its own
+// key and its block, the lines under the key indented deeper than it, so a comment or another task after
+// it, or a reordering of the tasks, does not move the plant. ok is false when the task or its cmds are not
+// there.
+func plantKill(text, name string) (string, bool) {
+	lines := strings.SplitAfter(text, "\n")
+	key := slices.Index(lines, "  "+name+":\n")
+	if key < 0 {
+		return "", false
+	}
+	end := len(lines)
+	for i := key + 1; i < len(lines); i++ {
+		if strings.TrimSpace(lines[i]) != "" && !strings.HasPrefix(lines[i], "   ") {
+			end = i
+			break
+		}
+	}
+	cmds := slices.Index(lines[key:end], "    cmds:\n")
+	if cmds < 0 {
+		return "", false
+	}
+	cmds += key
+	last := end
+	for last > cmds+1 && strings.TrimSpace(lines[last-1]) == "" {
+		last--
+	}
+	out := slices.Concat(lines[:cmds+1], []string{"      - kill -9 $$\n"}, lines[last:])
+	return strings.Join(out, ""), true
+}
+
+// TestTheKillPlantFindsTheTaskByItsKey holds plantKill to the task's own block: a comment after the
+// task, a task before or after it in any order, and the task last in the file all take the plant in the
+// task's cmds alone, and a task with no cmds or no such task is not planted.
+func TestTheKillPlantFindsTheTaskByItsKey(t *testing.T) {
+	t.Parallel()
+	const build = "  build:\n    desc: b\n    cmds:\n      - cmd: go build\n        timeout: 5m\n"
+	const planted = "  build:\n    desc: b\n    cmds:\n      - kill -9 $$\n"
+	const other = "  other:\n    cmds:\n      - echo other\n"
+	cases := []struct{ what, text, want string }{
+		{"a comment after it", "tasks:\n" + build + "\n  # a comment\n" + other, "tasks:\n" + planted + "\n  # a comment\n" + other},
+		{"another task first", "tasks:\n" + other + "\n" + build + "\n" + other, "tasks:\n" + other + "\n" + planted + "\n" + other},
+		{"the last task", "tasks:\n" + other + "\n" + build, "tasks:\n" + other + "\n" + planted},
+	}
+	for _, c := range cases {
+		got, ok := plantKill(c.text, "build")
+		if !ok || got != c.want {
+			t.Errorf("%s: ok %v, got:\n%s\nwant:\n%s", c.what, ok, got, c.want)
+		}
+	}
+	if _, ok := plantKill("tasks:\n  build:\n    desc: b\n"+other, "build"); ok {
+		t.Error("a build with no cmds of its own was planted (the next task's cmds)")
+	}
+	if _, ok := plantKill("tasks:\n"+other, "build"); ok {
+		t.Error("a Taskfile with no build task was planted")
+	}
+	text := read(t, "Taskfile.yml")
+	got, ok := plantKill(text, "build")
+	if !ok || strings.Count(got, "kill -9 $$") != strings.Count(text, "kill -9 $$")+1 || !strings.Contains(got, "\n  rulebook:\n") {
+		t.Errorf("the repository's build task did not take the one plant, with the tasks after it kept (ok %v)", ok)
+	}
+}
+
+// TestTheReleaseTierRefusesToRunWithoutForce:the release never skips a member, so it holds --force.
 func TestTheReleaseTierRefusesToRunWithoutForce(t *testing.T) {
 	t.Parallel()
 	dir := skipRepo(t)
