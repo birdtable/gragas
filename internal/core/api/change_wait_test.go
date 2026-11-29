@@ -51,6 +51,60 @@ func (l freeingLock) Wait(ctx context.Context, root model.Root, which model.Lock
 	return l.Lock.Wait(ctx, root, which)
 }
 
+// lateLock is a Wait that begins only once its context has ended, the order a
+// loaded machine may give: the slice's deadline passes before the wait gets
+// the processor, and the lock answers the context's error alone.
+type lateLock struct{ port.Lock }
+
+func (l lateLock) Wait(ctx context.Context, root model.Root, which model.Lock) (model.Hold, error) {
+	<-ctx.Done()
+	return l.Lock.Wait(ctx, root, which)
+}
+
+// TestAWaitThatBeginsAfterItsDeadlineStillEndsBusy (gragas#1690): a
+// wait whose time ran out before it began is a wait that found the lock held,
+// and the apply ends busy with the words of one that never waited, not failed.
+// Risk: a slow machine turns another run's hold into a failure of this one.
+func TestAWaitThatBeginsAfterItsDeadlineStillEndsBusy(t *testing.T) {
+	t.Parallel()
+	c, w, _ := heldRoot(t, func(l port.Lock) port.Lock { return lateLock{l} })
+	c.WaitFor(0)
+	plain := c.Apply(t.Context(), "")
+	c.WaitFor(8 * time.Millisecond)
+	waited := c.Apply(t.Context(), "")
+
+	if waited.Word != model.Busy || waited.Refusal == nil || plain.Refusal == nil {
+		t.Fatalf("ended %q %+v, want busy", waited.Word, waited.Refusal)
+	}
+	if got, want := waited.Refusal.Observed(), plain.Refusal.Observed(); got != want {
+		t.Errorf("busy after a late wait says %q, want the words of an apply that did not wait: %q", got, want)
+	}
+	if len(w.Writes) != 0 {
+		t.Errorf("a busy apply wrote %v", w.Writes)
+	}
+}
+
+// TestALockFreedBeforeALateWaitIsTakenAndTheApplyGoesOn (gragas#1690):
+// the holder lets go while this run is told it waits, and the wait that
+// follows begins after its deadline: the take that ends the wait finds the
+// lock free, and the apply writes.
+func TestALockFreedBeforeALateWaitIsTakenAndTheApplyGoesOn(t *testing.T) {
+	t.Parallel()
+	c, w, root := heldRoot(t, func(l port.Lock) port.Lock { return lateLock{l} })
+	var told atomic.Int32
+	c.WaitFor(8 * time.Millisecond)
+	c.OnWaiting(func() {
+		told.Add(1)
+		w.FreeLock(root, model.RootLock)
+	})
+
+	o := c.Apply(t.Context(), "")
+
+	if o.Word != model.Done || told.Load() != 1 {
+		t.Fatalf("ended %q %+v, told %d times, want done with the line told once", o.Word, o.Refusal, told.Load())
+	}
+}
+
 // TestAHeldLockEndsBusyWithTheSameWordsAfterTheWait (gragas#1690): an apply
 // that waits for the root lock and finds it held to the end says what an
 // apply that never waited says: the words of busy name the holder's time and
