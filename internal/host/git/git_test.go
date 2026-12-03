@@ -96,6 +96,7 @@ func fixture(t *testing.T, who *model.Identity) (home string, root model.Root) {
 		}
 	}
 	gitIn(t, home, repo, "init", "-q")
+	configtest.QuietRepo(t, repo)
 	if who != nil {
 		gitIn(t, home, repo, "config", "user.name", who.Name)
 		gitIn(t, home, repo, "config", "user.email", who.Email)

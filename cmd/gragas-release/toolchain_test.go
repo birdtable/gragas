@@ -44,6 +44,7 @@ func TestTheToolchainsGitReadsTheFolderItIsGiven(t *testing.T) {
 	heads := make([]string, 2)
 	for i, dir := range []string{work, other} {
 		repoGit(t, env, dir, "init", "-q", "-b", "main")
+		configtest.QuietRepo(t, dir)
 		write(t, filepath.Join(dir, "f.txt"), dir+"\n")
 		repoGit(t, env, dir, "add", ".")
 		repoGit(t, env, dir, "commit", "-q", "-m", "base")

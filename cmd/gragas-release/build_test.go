@@ -79,6 +79,7 @@ func buildRepo(t *testing.T) (string, *buildChain) {
 	env := gitEnv(t)
 	work := t.TempDir()
 	repoGit(t, env, work, "init", "-q", "-b", "main")
+	configtest.QuietRepo(t, work)
 	write(t, filepath.Join(work, configName), realConfig(t))
 	for _, f := range carried() {
 		write(t, filepath.Join(work, filepath.FromSlash(f)), carriedText(f))

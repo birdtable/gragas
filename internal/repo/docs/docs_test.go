@@ -794,6 +794,7 @@ func TestAnIgnoreLineOverATrackedFolderExcusesNothing(t *testing.T) {
 			// The committed tree is one commit on the default branch: the
 			// files above, then the ignore line widened and the doc deleted below.
 			dir = gittest.Repo(t, files, nil)
+			configtest.QuietRepo(t, dir)
 		}
 		if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("/times/\ndocs/\nnode_modules/\n"), 0o644); err != nil {
 			t.Fatal(err)

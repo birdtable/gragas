@@ -18,10 +18,12 @@ func landingFixture(t *testing.T) (origin, clone string) {
 	t.Helper()
 	origin = fixture(t, map[string]string{"a.txt": "one\n"})
 	git(t, origin, "init", "-q", "-b", "main")
+	configtest.QuietRepo(t, origin)
 	git(t, origin, "add", "-A")
 	git(t, origin, "commit", "-q", "-m", "one")
 	clone = t.TempDir()
 	git(t, clone, "clone", "-q", origin, ".")
+	configtest.QuietRepo(t, clone)
 	git(t, clone, "checkout", "-q", "-b", "pr")
 	return origin, clone
 }

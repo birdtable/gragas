@@ -48,6 +48,7 @@ func hooksClone(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	mustGit(t, dir, "init", "-q", "-b", "main")
+	configtest.QuietRepo(t, dir)
 	for _, name := range []string{"hooks/pre-commit", "hooks/pre-push", "tools/go.mod", "tools/go.sum"} {
 		p := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {

@@ -43,6 +43,7 @@ func commonGitDir(t *testing.T, dir string) string {
 func TestAPathBelowGitResolvesInAWorktree(t *testing.T) {
 	t.Parallel()
 	clone := gittest.Repo(t, map[string]string{"a.md": "a\n"}, nil)
+	configtest.QuietRepo(t, clone)
 	// A folder beside the clone, in the test's own temp folder, named by a literal.
 	worktree := filepath.Join(clone, "..", "wt")
 	cmd := configtest.GitCommand(t.Context(), "worktree", "add", "-q", "--detach", "../wt")
