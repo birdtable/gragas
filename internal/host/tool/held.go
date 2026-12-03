@@ -96,9 +96,32 @@ func (t *Tool) wrap(l launch, cmd *proc.Cmd) (*wrapper, error) {
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("%s's held run: its code file in %s: %w", l.name, hosttrust.Quote(dir), err), cleanup(remove))
 	}
-	h := exit.Held{Code: filepath.Join(dir, codeName), Temp: dir, ReadWrite: l.hold.rw, ReadOnly: l.hold.ro, Path: cmd.Path, Args: cmd.Args}
+	names, err := tempNames(dir)
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("%s's held run: its temporary folder %s: %w", l.name, hosttrust.Quote(dir), err), code.Close(), cleanup(remove))
+	}
+	h := exit.Held{Code: filepath.Join(dir, codeName), Temp: dir, TempNames: names, ReadWrite: l.hold.rw, ReadOnly: l.hold.ro, Path: cmd.Path, Args: cmd.Args}
 	cmd.Path, cmd.Args = self, h.Argv()
 	return &wrapper{dir: dir, code: code, remove: remove}, nil
+}
+
+// tempNames is the name of each variable go-proc's proc.TempEnv points at
+// dir on this system, which the held child sets for itself so that go-proc
+// makes the probe's folder in dir: gragas names none of them.
+func tempNames(dir string) ([]string, error) {
+	env, err := proc.TempEnv(dir)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(env))
+	for _, kv := range env {
+		k, _, _ := strings.Cut(kv, "=")
+		names = append(names, k)
+	}
+	if len(names) == 0 {
+		return nil, errors.New("go-proc names no temporary variable on this system")
+	}
+	return names, nil
 }
 
 // apart says, as the rest of a sentence, why dir may not be a held run's

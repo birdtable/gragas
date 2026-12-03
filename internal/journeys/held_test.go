@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-proc/sandbox"
+	testenv "github.com/birdtable/go-testkit"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
@@ -37,14 +38,69 @@ const (
 // held is one held run's folders: the code file, in a folder of its own
 // apart from the grants, the read-write folder, the read-only one the
 // program is in, and a folder outside both.
-type held struct{ code, temp, rw, ro, outside, writer string }
+type held struct {
+	code, temp, rw, ro, outside, writer string
+	// tempNames is go-proc's temporary variables, which the held argv hands
+	// the child as host/tool does.
+	tempNames []string
+}
 
 func newHeldRun(t *testing.T) held {
 	t.Helper()
-	h := held{temp: noLink(t, t.TempDir()), rw: noLink(t, t.TempDir()), ro: noLink(t, t.TempDir()), outside: noLink(t, t.TempDir())}
+	h := held{temp: shortTemp(t), rw: noLink(t, t.TempDir()), ro: noLink(t, t.TempDir()), outside: noLink(t, t.TempDir())}
 	h.code = filepath.Join(h.temp, "code")
-	h.writer = configtest.Fake(t, h.ro, "writer", configtest.WriteUnder("OUT", "f", "x"))
+	h.writer = writer(t, h.ro)
+	h.tempNames = configtest.TempNames(t)
 	return h
+}
+
+// argv is the held child's argv as host/tool writes it, the writer its tool.
+func (h held) argv() []string {
+	a := []string{heldWord, "code", h.code, "temp", h.temp}
+	for _, n := range h.tempNames {
+		a = append(a, "tempvar", n)
+	}
+	return append(a, "rw", h.rw, "ro", h.ro, "--", h.writer)
+}
+
+// shortTemp is the held child's temporary folder, made directly in the run's
+// temporary folder and not in one named after the test: go-proc binds its probe's Unix sockets in a folder
+// under it, and a socket's path has room for little more than a hundred
+// bytes, which a test's own folder, named after the test, can use up.
+func shortTemp(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "h")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Error(err)
+		}
+	})
+	return noLink(t, dir)
+}
+
+// writer puts the journey's writer program (testdata/writer) in dir: it
+// writes the file f in the folder OUT names, exiting 9 when it cannot, and
+// never asks for its own path, which a block that hides the folders above
+// its own would refuse.
+func writer(t *testing.T, dir string) string {
+	t.Helper()
+	b := testenv.Build("internal/journeys/testdata/writer")
+	p := b.Path()
+	if p == "" {
+		t.Fatalf("the writer did not build:\n%s", configtest.GoSaid(b.Run().Stderr))
+	}
+	data, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := filepath.Join(dir, filepath.Base(p))
+	if err := os.WriteFile(w, data, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return w
 }
 
 // run starts the held child with the program writing under out, the code
@@ -55,8 +111,7 @@ func (h held) run(t *testing.T, out string) (string, result) {
 	if err := os.WriteFile(h.code, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r := run(t, h.rw, map[string]string{"OUT": out},
-		heldWord, "code", h.code, "temp", h.temp, "rw", h.rw, "ro", h.ro, "--", h.writer)
+	r := run(t, h.rw, map[string]string{"OUT": out}, h.argv()...)
 	b, err := os.ReadFile(h.code)
 	if err != nil {
 		t.Fatal(err)

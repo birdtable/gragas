@@ -48,7 +48,7 @@ func TestTheHeldWordsAreDispatchedAndNoOtherStart(t *testing.T) {
 		}
 	}
 	var errb bytes.Buffer
-	if code, ok := dispatched([]string{exit.HeldWord, "--", "/bin/true"}, &bytes.Buffer{}, &errb); !ok || code != exit.Usage || !strings.Contains(errb.String(), "usage") {
+	if code, ok := dispatched([]string{exit.HeldWord, "--", "tool"}, &bytes.Buffer{}, &errb); !ok || code != exit.Usage || !strings.Contains(errb.String(), "usage") {
 		t.Errorf("a held argv of another shape: %d, %v, %q; want usage", code, ok, errb.String())
 	}
 	if code, ok := dispatched([]string{exit.ProbeWord}, &bytes.Buffer{}, &bytes.Buffer{}); !ok || code != exit.Usage {

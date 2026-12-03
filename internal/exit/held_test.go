@@ -2,7 +2,6 @@ package exit_test
 
 import (
 	"errors"
-	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -10,10 +9,11 @@ import (
 	"github.com/birdtable/gragas/internal/exit"
 )
 
-// abs is p under this system's temporary folder, absolute and clean on
-// every system, a volume's included.
-func abs(p ...string) string {
-	return filepath.Join(append([]string{filepath.Clean(os.TempDir())}, p...)...)
+// under is a maker of paths under the test's own temporary folder, absolute
+// and clean on every system, a volume's included.
+func under(t *testing.T) func(p ...string) string {
+	root := filepath.Clean(t.TempDir())
+	return func(p ...string) string { return filepath.Join(append([]string{root}, p...)...) }
 }
 
 // absClean is the predicate the held child hands ParseHeld.
@@ -24,7 +24,8 @@ func absClean(p string) bool { return filepath.IsAbs(p) && filepath.Clean(p) == 
 // argv's words. Risk: a tool run with words the plan never gave it.
 func TestTheHeldArgvReadsBackAsItWasWritten(t *testing.T) {
 	t.Parallel()
-	h := exit.Held{Code: abs("w", "code"), Temp: abs("w"), ReadWrite: []string{abs("s"), abs("h")}, ReadOnly: []string{abs("bin")},
+	abs := under(t)
+	h := exit.Held{Code: abs("w", "code"), Temp: abs("w"), TempNames: []string{"HELD_T", "_T2"}, ReadWrite: []string{abs("s"), abs("h")}, ReadOnly: []string{abs("bin")},
 		Path: abs("bin", "tool"), Args: []string{"--", "rw", abs("x"), "ro", "", "code"}}
 	argv := h.Argv()
 	if argv[0] != exit.HeldWord {
@@ -34,7 +35,7 @@ func TestTheHeldArgvReadsBackAsItWasWritten(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseHeld(%q) = %v", argv[1:], err)
 	}
-	if got.Code != h.Code || got.Temp != h.Temp || got.Path != h.Path || !slices.Equal(got.ReadWrite, h.ReadWrite) ||
+	if got.Code != h.Code || got.Temp != h.Temp || !slices.Equal(got.TempNames, h.TempNames) || got.Path != h.Path || !slices.Equal(got.ReadWrite, h.ReadWrite) ||
 		!slices.Equal(got.ReadOnly, h.ReadOnly) || !slices.Equal(got.Args, h.Args) {
 		t.Errorf("ParseHeld = %+v, want %+v", got, h)
 	}
@@ -46,22 +47,30 @@ func TestTheHeldArgvReadsBackAsItWasWritten(t *testing.T) {
 // sets no folder or runs a tool found by name.
 func TestAHeldArgvOfAnyOtherShapeIsRefused(t *testing.T) {
 	t.Parallel()
+	abs := under(t)
 	code, temp, rw, ro, tool := abs("w", "code"), abs("w"), abs("s"), abs("bin"), abs("bin", "tool")
+	const v = "HELD_T"
 	for name, args := range map[string][]string{
-		"nothing":                 nil,
-		"no code file":            {"temp", temp, "rw", rw, "--", tool},
-		"a relative code file":    {"code", "code", "temp", temp, "rw", rw, "--", tool},
-		"an unclean temp folder":  {"code", code, "temp", temp + string(filepath.Separator) + ".", "rw", rw, "--", tool},
-		"no temp folder":          {"code", code, "rw", rw, "--", tool},
-		"no folder at all":        {"code", code, "temp", temp, "--", tool},
-		"a folder with no path":   {"code", code, "temp", temp, "rw"},
-		"a relative folder":       {"code", code, "temp", temp, "rw", "s", "--", tool},
-		"read-only before rw":     {"code", code, "temp", temp, "ro", ro, "rw", rw, "--", tool},
-		"no end of the folders":   {"code", code, "temp", temp, "rw", rw, tool},
-		"no tool":                 {"code", code, "temp", temp, "rw", rw, "--"},
-		"a tool found by name":    {"code", code, "temp", temp, "rw", rw, "--", "tool"},
-		"a word the parent never": {"code", code, "temp", temp, "net", "on", "rw", rw, "--", tool},
-		"the parts out of order":  {"temp", temp, "code", code, "rw", rw, "--", tool},
+		"nothing":                       nil,
+		"no code file":                  {"temp", temp, "tempvar", v, "rw", rw, "--", tool},
+		"a relative code file":          {"code", "code", "temp", temp, "tempvar", v, "rw", rw, "--", tool},
+		"an unclean temp folder":        {"code", code, "temp", temp + "/.", "tempvar", v, "rw", rw, "--", tool},
+		"no temp folder":                {"code", code, "tempvar", v, "rw", rw, "--", tool},
+		"no temporary variable":         {"code", code, "temp", temp, "rw", rw, "--", tool},
+		"a variable with no name":       {"code", code, "temp", temp, "tempvar", "", "rw", rw, "--", tool},
+		"a lower-case variable":         {"code", code, "temp", temp, "tempvar", "held_t", "rw", rw, "--", tool},
+		"a variable with its value":     {"code", code, "temp", temp, "tempvar", v + "=" + rw, "rw", rw, "--", tool},
+		"a variable with a digit first": {"code", code, "temp", temp, "tempvar", "1T", "rw", rw, "--", tool},
+		"a variable after a folder":     {"code", code, "temp", temp, "rw", rw, "tempvar", v, "--", tool},
+		"no folder at all":              {"code", code, "temp", temp, "tempvar", v, "--", tool},
+		"a folder with no path":         {"code", code, "temp", temp, "tempvar", v, "rw"},
+		"a relative folder":             {"code", code, "temp", temp, "tempvar", v, "rw", "s", "--", tool},
+		"read-only before rw":           {"code", code, "temp", temp, "tempvar", v, "ro", ro, "rw", rw, "--", tool},
+		"no end of the folders":         {"code", code, "temp", temp, "tempvar", v, "rw", rw, tool},
+		"no tool":                       {"code", code, "temp", temp, "tempvar", v, "rw", rw, "--"},
+		"a tool found by name":          {"code", code, "temp", temp, "tempvar", v, "rw", rw, "--", "tool"},
+		"a word the parent never":       {"code", code, "temp", temp, "tempvar", v, "net", "on", "rw", rw, "--", tool},
+		"the parts out of order":        {"temp", temp, "code", code, "tempvar", v, "rw", rw, "--", tool},
 	} {
 		if h, err := exit.ParseHeld(args, absClean); !errors.Is(err, exit.ErrHeldUsage) {
 			t.Errorf("%s: ParseHeld(%q) = %+v, %v; want ErrHeldUsage", name, args, h, err)
