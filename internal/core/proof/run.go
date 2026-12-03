@@ -71,6 +71,13 @@ type Job struct {
 	Config     []model.File
 	ConfigPath string
 	Cases      []Case
+	// Engine is the build of the engine that judges the job, as the journal
+	// records it, and Level the proof level it is run at, isolated or
+	// sandboxed. Both are of the run, not of the tool: Inputs holds them, so
+	// a cell is stale under another engine or another level, and RunHeld sets
+	// them from its Request, so a cell is keyed by the run that made it.
+	Engine string
+	Level  model.Level
 }
 
 // Request is what Run is asked: the root, the level, the limits, the jobs and
@@ -132,6 +139,7 @@ func RunHeld(ctx context.Context, ports port.Ports, req Request) (cells []model.
 	}
 	req.Hint = once(req.Hint)
 	for _, j := range req.Jobs {
+		j.Engine, j.Level = req.Engine, req.Level
 		got, jerr := runJob(ctx, ports, req, j)
 		if jerr != nil {
 			return nil, fmt.Errorf("%s %s: %w", j.Tool, j.Version, jerr)
