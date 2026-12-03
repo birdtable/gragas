@@ -1,0 +1,139 @@
+// The height posts (S38): one-way, typed, debounced, to the
+// declared origin, and the one postMessage of the explorer with no listener
+// for a message anywhere in its source (web.structure.1).
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { declaredOrigin } from "@gragas/core";
+import { startHeightPosts, type HostMessage } from "../src/host-effects.ts";
+
+test.each([
+  ["?origin=https://wiki.example", "https://wiki.example"],
+  ["?origin=http://localhost:8080", "http://localhost:8080"],
+  ["?origin=https://wiki.example/", undefined],
+  ["?origin=https://wiki.example/page", undefined],
+  ["?origin=*", undefined],
+  ["?origin=javascript:alert(1)", undefined],
+  ["?origin=file:///tmp", undefined],
+  ["", undefined],
+])("declaredOrigin(%j) is %j", (search, want) => {
+  expect(declaredOrigin(search)).toBe(want);
+});
+
+interface Posted {
+  readonly message: HostMessage;
+  readonly to: string;
+}
+
+interface Harness {
+  readonly posted: Posted[];
+  readonly change: (h: number) => void;
+  readonly stop: () => void;
+  readonly stopped: () => boolean;
+}
+
+function harness(origin: string | undefined, heights: number[]): Harness {
+  const posted: Posted[] = [];
+  let changed: () => void = () => undefined;
+  let stopped = false;
+  const stop = startHeightPosts({
+    target: { postMessage: (message, to) => posted.push({ message, to }) },
+    origin,
+    measure: () => heights[0] ?? 0,
+    observe: (on) => {
+      changed = on;
+      return () => {
+        stopped = true;
+      };
+    },
+    wait: 100,
+  });
+  return {
+    posted,
+    change: (h: number) => {
+      heights[0] = h;
+      changed();
+    },
+    stop,
+    stopped: () => stopped,
+  };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+test("with a declared origin: ready, then the height at once, both to that origin", () => {
+  const h = harness("https://wiki.example", [480.2]);
+  expect(h.posted).toEqual([
+    { message: { type: "gragas:ready" }, to: "https://wiki.example" },
+    {
+      message: { type: "gragas:height", height: 481 },
+      to: "https://wiki.example",
+    },
+  ]);
+});
+
+test("with no declared origin: the height only", () => {
+  const h = harness(undefined, [300]);
+  expect(h.posted).toEqual([
+    { message: { type: "gragas:height", height: 300 }, to: "*" },
+  ]);
+});
+
+test("a burst of layout changes posts once, after it settles", () => {
+  const h = harness(undefined, [300]);
+  h.change(310);
+  vi.advanceTimersByTime(50);
+  h.change(320);
+  vi.advanceTimersByTime(50);
+  h.change(330);
+  expect(h.posted).toHaveLength(1);
+  vi.advanceTimersByTime(100);
+  expect(h.posted.map((p) => p.message)).toEqual([
+    { type: "gragas:height", height: 300 },
+    { type: "gragas:height", height: 330 },
+  ]);
+});
+
+test("an unchanged height is not posted again", () => {
+  const h = harness(undefined, [300]);
+  h.change(300);
+  vi.advanceTimersByTime(200);
+  expect(h.posted).toHaveLength(1);
+});
+
+test("the stop ends the observer and drops a pending post", () => {
+  const h = harness(undefined, [300]);
+  h.change(400);
+  h.stop();
+  vi.advanceTimersByTime(200);
+  expect(h.stopped()).toBe(true);
+  expect(h.posted).toHaveLength(1);
+});
+
+const src = fileURLToPath(new URL("../src", import.meta.url));
+const sources = readdirSync(src, { recursive: true })
+  .map(String)
+  .filter((f) => /\.tsx?$/.test(f) && !f.endsWith(".gen.ts"))
+  .map((f) => ({ file: f, text: readFileSync(join(src, f), "utf8") }));
+
+test("host-effects.ts is the one module that posts to a host", () => {
+  const posting = sources
+    .filter((s) => /\.postMessage\(/.test(s.text))
+    .map((s) => s.file);
+  expect(posting).toEqual(["host-effects.ts"]);
+});
+
+test("no module listens for a message", () => {
+  const listening = sources
+    .filter((s) =>
+      /addEventListener\(\s*["']message["']|\bonmessage\b/.test(s.text),
+    )
+    .map((s) => s.file);
+  expect(listening).toEqual([]);
+});

@@ -26,6 +26,7 @@ import { RulePage, ruleSearchSchema } from "@gragas/core/views/rule";
 import { TermsPage, termsSearchSchema } from "@gragas/core/views/terms";
 import { standingManifest } from "@gragas/core/views/standing";
 import { toolsManifest } from "@gragas/core/views/tools";
+import { HereNotBuiltPage } from "./here-absent.tsx";
 import { defineView, noSearchSchema } from "./manifest.ts";
 import { viewIds, type ViewId } from "./views.ts";
 
@@ -51,6 +52,18 @@ export const manifests = {
   terms: defineView({ search: termsSearchSchema, Page: TermsPage }),
   attention: defineView({ search: attentionSearchSchema, Page: AttentionPage }),
 } as const satisfies Readonly<Record<ViewId, unknown>>;
+
+/**
+ * The page at #/here. The standalone entry is the one that will carry the here
+ * view (A53); until it lands, this is its stand-in.
+ */
+export const here = defineView({
+  search: noSearchSchema,
+  Page: HereNotBuiltPage,
+});
+
+/** The standalone entry reads the project's report.json beside the bundle. */
+export const readsReport = true;
 
 /** The views whose pages have landed. */
 export const registered: readonly ViewId[] = viewIds.filter(

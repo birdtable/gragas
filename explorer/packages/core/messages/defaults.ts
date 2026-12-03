@@ -115,6 +115,9 @@ export const defaultMessages = {
   "shell.view.coverage": "Coverage",
   "shell.view.standing": "Standing",
   "shell.view.health": "Health",
+  "shell.view.here": "Here",
+  "shell.here.unavailable":
+    "The here view is not in this packaging. It shows a project's own report, which only the standalone page carries.",
 
   // The health view: the seven numbers, how each is derived, the
   // change of the release, and the two sets of an overlay (S29, S54).

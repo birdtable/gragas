@@ -1,0 +1,42 @@
+<!doctype html>
+<!--
+  A page that embeds the Gragas explorer in an iframe (S38). Serve the
+  explorer's iframe output (gragas explorer --packaging iframe) beside this page
+  in a folder named explorer, or name its address with ?explorer=. The page
+  declares its own origin to the explorer and takes only height messages from
+  that frame; the explorer posts nothing else and reads no message.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A page that embeds the rulebook explorer</title>
+  </head>
+  <body>
+    <h1>Our rulebook</h1>
+    <iframe
+      id="explorer"
+      title="Rulebook explorer"
+      style="border: 0; width: 720px"
+    ></iframe>
+    <script>
+      const here = new URL(window.location.href);
+      const page = new URL(
+        here.searchParams.get("explorer") ?? "explorer/index.html",
+        here,
+      );
+      page.searchParams.set("origin", window.location.origin);
+      page.hash = `${here.searchParams.get("route") ?? "/rules"}?embed=1`;
+      const frame = document.getElementById("explorer");
+      frame.src = page.href;
+      window.addEventListener("message", (event) => {
+        if (event.origin !== page.origin) return;
+        if (event.source !== frame.contentWindow) return;
+        const data = event.data;
+        if (data?.type === "gragas:height" && Number.isFinite(data.height)) {
+          frame.style.height = `${data.height}px`;
+        }
+      });
+    </script>
+  </body>
+</html>
