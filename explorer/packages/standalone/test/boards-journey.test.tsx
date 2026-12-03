@@ -160,7 +160,11 @@ function open(hash: string): void {
   root.render(<RouterProvider router={router} />);
 }
 
+let plantSheet: HTMLStyleElement | undefined;
+
 afterEach(() => {
+  plantSheet?.remove();
+  plantSheet = undefined;
   root?.unmount();
   router?.history.destroy();
   host?.remove();
@@ -265,6 +269,54 @@ function againstFrame(width: Width): string[] {
 }
 
 describe("the boards' numbers", () => {
+  test("the checks fail a part off the board's numbers, and pass one on them", async () => {
+    await page.viewport(widths.desktop, 900);
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    plantSheet = document.createElement("style");
+    plantSheet.textContent = `
+      .plant { position: absolute; inset: 0 auto auto 0; width: 1440px; box-sizing: border-box; padding: 0 40px }
+      .plant ul { width: 392px; margin: 0; padding: 0 }
+      .plant .on { min-height: 52px }
+      .plant .off { height: 30px }
+      .plant button { height: 20px }
+      .plant p { width: 1440px; margin: 0 }`;
+    document.head.append(plantSheet);
+    root.render(
+      <main className="plant">
+        <ul data-part="relations-list">
+          <li className="on" data-part="relations-row">
+            a
+          </li>
+          <li className="off" data-part="relations-row">
+            b
+          </li>
+        </ul>
+        <button type="button" data-part="plant-button">
+          c
+        </button>
+        <p data-part="plant-wide">d</p>
+      </main>,
+    );
+    await expect
+      .poll(() => document.querySelector("[data-part='plant-wide']"))
+      .not.toBeNull();
+    await frame();
+    expect(againstSeed("relations", "desktop")).toEqual([
+      "relations-row: min-height 30, the board's 52",
+      "relations-graph: not drawn, the board's width is 640",
+      "relations-graph: not drawn, the board's height is 500",
+      "relations-node: not drawn, the board's width is 112",
+      "relations-node: not drawn, the board's height is 48",
+    ]);
+    expect(againstFrame("desktop")).toEqual([
+      "relations-row: height 30, a row's is at least 52",
+      "plant-wide: spans 40 to 1480, the gutter is 40",
+      "plant-button: height 20, a control's is at least 32",
+    ]);
+  });
+
   test("are read from the seed and the frames", () => {
     expect(frames).toEqual({
       phone: { gutter: 16, row: 64, control: 44 },
