@@ -4389,23 +4389,23 @@ linters:
               desc: "arch.ports.6: github.com/birdtable/go-proc/load is imported by internal/host/clock only"
             - pkg: github.com/birdtable/go-proc/load/
               desc: "arch.ports.6: github.com/birdtable/go-proc/load is imported by internal/host/clock only"
-        own-birdtable-go-proc-gitenv:
+        own-birdtable-go-gitrun-gitenv:
           files: ["$all", "!**/internal/host/git/*.go", "!**/internal/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/internal/platformgap/goproc/commondir/*.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/secrets.go", "!**/cmd/gragas-new/check.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
           deny:
-            - pkg: github.com/birdtable/go-proc/gitenv$
-              desc: "arch.ports.6: github.com/birdtable/go-proc/gitenv is imported by internal/host/git only"
-        own-birdtable-go-proc-gitenv-below:
+            - pkg: github.com/birdtable/go-gitrun/gitenv$
+              desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitenv is imported by internal/host/git only"
+        own-birdtable-go-gitrun-gitenv-below:
           files: ["$all", "!**/internal/host/git/*.go", "!**/internal/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/internal/platformgap/goproc/commondir/*.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/secrets.go", "!**/cmd/gragas-new/check.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-new/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/platformgap/goproc/commondir/*_test.go"]
           deny:
-            - pkg: github.com/birdtable/go-proc/gitenv/
-              desc: "arch.ports.6: github.com/birdtable/go-proc/gitenv is imported by internal/host/git only"
-        own-birdtable-go-proc-gitenv-gittest:
+            - pkg: github.com/birdtable/go-gitrun/gitenv/
+              desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitenv is imported by internal/host/git only"
+        own-birdtable-go-gitrun-gitenv-gittest:
           files: ["$all", "!**/internal/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-new/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/internal/platformgap/goproc/commondir/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
           deny:
-            - pkg: github.com/birdtable/go-proc/gitenv/gittest$
-              desc: "arch.ports.6: github.com/birdtable/go-proc/gitenv/gittest is imported by internal only"
-            - pkg: github.com/birdtable/go-proc/gitenv/gittest/
-              desc: "arch.ports.6: github.com/birdtable/go-proc/gitenv/gittest is imported by internal only"
+            - pkg: github.com/birdtable/go-gitrun/gitenv/gittest$
+              desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitenv/gittest is imported by internal only"
+            - pkg: github.com/birdtable/go-gitrun/gitenv/gittest/
+              desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitenv/gittest is imported by internal only"
         own-birdtable-go-files-trust:
           files: ["$all", "!**/internal/host/trust/*.go", "!**/internal/host/fs/*.go", "!**/internal/host/sandbox/*.go", "!**/internal/host/tool/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
           deny:

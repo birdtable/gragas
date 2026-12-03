@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/go-proc/gitenv"
+	"github.com/birdtable/go-gitrun/gitenv"
 	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/gragas/internal/dev/say"
 )

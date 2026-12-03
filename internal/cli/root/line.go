@@ -230,7 +230,7 @@ func (s *session) line(argv []string) (string, error) {
 // character the screen would not show as written (shownAs): never as
 // raw bytes on the person's terminal.
 func noQuotingWhy(why error) string {
-	return "your shell has no safe quoting gragas can use (" + shownAs(why.Error(), "its name holds a character the screen does not show as written") + "); set GRAGAS_SHELL or the shell key to posix, powershell or cmd if you use one of those"
+	return "your shell has no safe quoting gragas can use (" + shownAs(why.Error(), "its name holds a character the screen does not show as written") + "); set GRAGAS_SHELL or the shell key to posix, powershell, cmd or msys if you use one of those"
 }
 
 // shownAs is text for a person to read, as %q, or hidden in its place when
