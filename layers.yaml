@@ -346,7 +346,7 @@ layers:
     packages:
       - internal/core/rulebook
       - internal/core/generate
-    holds: "the domains the engine has before its contexts exist: rulebook (parts, rules, ids, standing, names), generate (rules.json, bindings.json, coverage.json and ids.lock)"
+    holds: "the domains the engine has before its contexts exist: rulebook (parts, rules, ids, standing, names), generate (rules.json and ids.lock)"
     template: >-
       Temporary. rulebook and generate are domains of the engine before its contexts, each its own package
       under internal/core/ with no import of the other: a domain that reads another declares the interface on
@@ -1387,7 +1387,7 @@ external:
     owner: internal/canon
     pure: true
     also:
-      - {owner: internal/ordered, why: "ordered writes the committed rules.json and bindings.json layout through the jsontext encoder (strings, separators, indent); canon writes the canonical bytes"}
+      - {owner: internal/ordered, why: "ordered writes the committed rules.json layout through the jsontext encoder (strings, separators, indent); canon writes the canonical bytes"}
     why: "jsontext, the standard library's RFC 8785, reaches gragas only through internal/canon, and through internal/ordered for its JSON writer alone"
   - path: github.com/russross/blackfriday
     why: "supply.intake.1: goldmark, through internal/markdown, is the one Markdown parser"

@@ -97,7 +97,7 @@ type Kept struct {
 // Persisted is the table of every file gragas keeps.
 func Persisted() []Kept {
 	return []Kept{
-		{Names: []string{"rulebook/rules.json", "rulebook/bindings.json", "rulebook/coverage.json", "rulebook/ids.lock"},
+		{Names: []string{"rulebook/rules.json", "rulebook/ids.lock"},
 			Place: InRepository, WrittenBy: "gen --apply", Rebuilt: "yes, by gen --apply from the rulebook's YAML",
 			Durability: "replaced whole: a reader sees the old file or the new one", Built: true},
 		{Names: []string{"gragas.lock"}, Place: InState, WrittenBy: "gen --apply; apply and proof.Run (M0b)",
