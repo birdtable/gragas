@@ -148,12 +148,11 @@ export function Explorer(props: ExplorerProps): ReactElement {
   const { part, kind, rule, standing } = props;
   const root = useRef<HTMLDivElement>(null);
   const [client] = useState(createExplorerClient);
-  // The address the element moved to by itself, kept while the host's own
-  // location is the one it moved from.
-  const [own, setOwn] = useState<{
-    from: string | undefined;
-    to: string;
-  } | null>(null);
+  // The address the element moved to by itself, kept while every input it was
+  // drawn from (the view, the presets and the host's location) is unchanged: a
+  // change to any of them is the host's, and wins.
+  const [own, setOwn] = useState<{ from: string; to: string } | null>(null);
+  const inputs = JSON.stringify([view, part, kind, rule, standing, location]);
   const source = useMemo<DataSource | null>(
     () =>
       src === undefined || src === ""
@@ -169,7 +168,7 @@ export function Explorer(props: ExplorerProps): ReactElement {
     if (container instanceof ShadowRoot) adopt(container);
   }, [container]);
 
-  const current = own !== null && own.from === location ? own.to : location;
+  const current = own !== null && own.from === inputs ? own.to : location;
   const resolved: Resolved =
     current === undefined
       ? presetLocation(view, { part, kind, rule, standing })
@@ -185,9 +184,9 @@ export function Explorer(props: ExplorerProps): ReactElement {
         cancelable: true,
       });
       const moved = host?.dispatchEvent(event) ?? true;
-      if (moved) setOwn({ from: location, to });
+      if (moved) setOwn({ from: inputs, to });
     },
-    [container, location],
+    [container, inputs],
   );
 
   // A link a view draws is a hash route (`#/rules/<id>`): followed inside the

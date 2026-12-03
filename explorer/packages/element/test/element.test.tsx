@@ -370,6 +370,18 @@ describe("navigation", () => {
     next.click();
     await ready(element, "rule");
   });
+
+  test("after a move of its own, a new view or preset from the host wins", async () => {
+    const element = mount({ src, view: "rules" });
+    const root = await ready(element, "rules");
+    const link = root.querySelector(`a[href="#/rules/${ruleId}"]`);
+    if (!(link instanceof HTMLElement)) throw new Error("no link to the rule");
+    link.click();
+    await ready(element, "rule");
+    element.setAttribute("view", "coverage");
+    await ready(element, "coverage");
+    expect(find(element, '[data-view="rule"]')).toBeNull();
+  });
 });
 
 describe("the host page", () => {
