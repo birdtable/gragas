@@ -253,7 +253,7 @@ func dispatched(args []string, stdout, stderr io.Writer) (code int, ok bool) {
 	}
 	switch args[0] {
 	case exit.HeldWord:
-		return sandbox.Child(args[1:], os.Environ(), stderr, sandbox.RunHolding), true
+		return sandbox.Child(args[1:], os.Environ(), os.Setenv, stderr, sandbox.RunHolding), true
 	case exit.ProbeWord:
 		return sandbox.Probe(context.Background(), args[1:], stdout, stderr), true
 	}

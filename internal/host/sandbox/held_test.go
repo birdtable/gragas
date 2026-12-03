@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -22,35 +23,33 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// heldVars is go-proc's temporary variables, the only names the held child
-// takes, so that no test names a system's variable: each is put back with
-// t.Setenv, as it is now, because the child sets it in this process.
-func heldVars(t *testing.T) []string {
-	t.Helper()
-	names := configtest.TempNames(t)
-	for _, n := range names {
-		t.Setenv(n, os.Getenv(n))
-	}
-	return names
-}
-
 // heldCase is one held child's argv over fresh folders, with its code file
-// made empty as the parent makes it.
+// made empty as the parent makes it. Its temporary variables are go-proc's
+// (configtest.TempNames), the only names the child takes, so that no test
+// names a system's variable, and set records what the child sets through
+// setenv in place of this process's environment, so each test runs in
+// parallel.
 type heldCase struct {
 	h    exit.Held
 	argv []string
+	set  map[string]string
+}
+
+// setenv is the child's Setenv for c: it records, and changes nothing.
+func (c heldCase) setenv(k, v string) error {
+	c.set[k] = v
+	return nil
 }
 
 func newHeld(t *testing.T) heldCase {
 	t.Helper()
-	names := heldVars(t)
 	w, s, bin := cache(t), cache(t), cache(t)
-	h := exit.Held{Code: filepath.Join(w, "code"), Temp: w, TempNames: names, ReadWrite: []string{s}, ReadOnly: []string{bin},
+	h := exit.Held{Code: filepath.Join(w, "code"), Temp: w, TempNames: configtest.TempNames(t), ReadWrite: []string{s}, ReadOnly: []string{bin},
 		Path: filepath.Join(bin, "tool"), Args: []string{"--flag", "x"}}
 	if err := os.WriteFile(h.Code, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return heldCase{h: h, argv: h.Argv()[1:]}
+	return heldCase{h: h, argv: h.Argv()[1:], set: map[string]string{}}
 }
 
 // answer is the code file's content.
@@ -69,22 +68,22 @@ func (c heldCase) answer(t *testing.T) string {
 // started with, its own temporary folder set for itself alone. Risk: a tool
 // run with a folder, a word or a variable the parent never gave it, or a
 // probe folder made inside a grant.
-//
-//nolint:paralleltest // serial: the child sets go-proc's temporary variables in this process, put back by heldVars' t.Setenv
 func TestTheHeldChildIsArmedBeforeTheBlockAndHandsItTheArgvAlone(t *testing.T) {
+	t.Parallel()
 	c := newHeld(t)
 	environ := []string{"A=1", "LANG=C.UTF-8"}
 	var (
-		atCall, tmp, path string
-		folders           gosandbox.Folders
-		args, env         []string
+		atCall, path string
+		tmp          map[string]string
+		folders      gosandbox.Folders
+		args, env    []string
 	)
 	block := func(f gosandbox.Folders, p string, a, e []string) error {
-		atCall, tmp, folders, path, args, env = c.answer(t), os.Getenv(c.h.TempNames[0]), f, p, a, e
+		atCall, tmp, folders, path, args, env = c.answer(t), maps.Clone(c.set), f, p, a, e
 		return fmt.Errorf("landlock: %w", gosandbox.ErrNoBlock)
 	}
 	var stderr bytes.Buffer
-	if code := sandbox.Child(c.argv, environ, &stderr, block); code != exit.Failed {
+	if code := sandbox.Child(c.argv, environ, c.setenv, &stderr, block); code != exit.Failed {
 		t.Errorf("Child = %d, want %d", code, exit.Failed)
 	}
 	if atCall != string(exit.HeldArmed) {
@@ -96,8 +95,12 @@ func TestTheHeldChildIsArmedBeforeTheBlockAndHandsItTheArgvAlone(t *testing.T) {
 	if !slices.Equal(env, environ) {
 		t.Errorf("the tool's environment = %q, want %q alone", env, environ)
 	}
-	if tmp != c.h.Temp {
-		t.Errorf("the child's %s at the block = %q, want its argv's %q", c.h.TempNames[0], tmp, c.h.Temp)
+	want := map[string]string{}
+	for _, n := range c.h.TempNames {
+		want[n] = c.h.Temp
+	}
+	if !maps.Equal(tmp, want) {
+		t.Errorf("the child had set %q at the block, want %q, each of its argv's names at its folder alone", tmp, want)
 	}
 	if got := c.answer(t); got != string(exit.HeldNoBlock) {
 		t.Errorf("after ErrNoBlock the code file holds %q, want %q", got, exit.HeldNoBlock)
@@ -111,9 +114,8 @@ func TestTheHeldChildIsArmedBeforeTheBlockAndHandsItTheArgvAlone(t *testing.T) {
 // ErrNoBlock, nil among them, leaves the code file not started, and the
 // child never runs the tool itself. Risk: a sandboxed cell that ran with no
 // block (the guard "no sandboxed run without the block").
-//
-//nolint:paralleltest // serial: the child sets go-proc's temporary variables in this process, put back by heldVars' t.Setenv
 func TestABlockThatReturnsIsNeverArmed(t *testing.T) {
+	t.Parallel()
 	for name, ret := range map[string]error{
 		"nil":        nil,
 		"usage":      fmt.Errorf("x: %w", gosandbox.ErrUsage),
@@ -121,7 +123,7 @@ func TestABlockThatReturnsIsNeverArmed(t *testing.T) {
 		"a deadline": context.DeadlineExceeded,
 	} {
 		c := newHeld(t)
-		code := sandbox.Child(c.argv, nil, &bytes.Buffer{}, func(gosandbox.Folders, string, []string, []string) error { return ret })
+		code := sandbox.Child(c.argv, nil, c.setenv, &bytes.Buffer{}, func(gosandbox.Folders, string, []string, []string) error { return ret })
 		if got := c.answer(t); code != exit.Failed || got != string(exit.HeldNotStarted) {
 			t.Errorf("%s: Child = %d with the code file %q, want %d and %q", name, code, got, exit.Failed, exit.HeldNotStarted)
 		}
@@ -132,14 +134,13 @@ func TestABlockThatReturnsIsNeverArmed(t *testing.T) {
 // and a code file that is not there are usage, the block is never asked for,
 // and nothing is made or written. Risk: a child that makes its own answer
 // file.
-//
-//nolint:paralleltest // serial: the child sets go-proc's temporary variables in this process, put back by heldVars' t.Setenv
 func TestTheHeldChildSetsNothingOnABadArgvOrACodeFileItDidNotGet(t *testing.T) {
+	t.Parallel()
 	asked := false
 	block := func(gosandbox.Folders, string, []string, []string) error { asked = true; return nil }
 
 	c := newHeld(t)
-	if code := sandbox.Child(c.argv[:len(c.argv)-3], nil, &bytes.Buffer{}, block); code != exit.Usage || c.answer(t) != "" {
+	if code := sandbox.Child(c.argv[:len(c.argv)-3], nil, c.setenv, &bytes.Buffer{}, block); code != exit.Usage || c.answer(t) != "" {
 		t.Errorf("a cut argv: Child = %d, code file %q; want usage and nothing written", code, c.answer(t))
 	}
 
@@ -147,7 +148,7 @@ func TestTheHeldChildSetsNothingOnABadArgvOrACodeFileItDidNotGet(t *testing.T) {
 	if err := os.Remove(c.h.Code); err != nil {
 		t.Fatal(err)
 	}
-	if code := sandbox.Child(c.argv, nil, &bytes.Buffer{}, block); code != exit.Usage {
+	if code := sandbox.Child(c.argv, nil, c.setenv, &bytes.Buffer{}, block); code != exit.Usage {
 		t.Errorf("no code file: Child = %d, want usage", code)
 	}
 	if _, err := os.Lstat(c.h.Code); !errors.Is(err, fs.ErrNotExist) {
@@ -162,9 +163,8 @@ func TestTheHeldChildSetsNothingOnABadArgvOrACodeFileItDidNotGet(t *testing.T) {
 // TestTheHeldChildWritesNothingThroughALinkedCodeFile: a code file that is
 // a link is usage, the block is never asked for, and the link's target is
 // not written. Risk: a child that writes armed through a planted link.
-//
-//nolint:paralleltest // serial: the child sets go-proc's temporary variables in this process, put back by heldVars' t.Setenv
 func TestTheHeldChildWritesNothingThroughALinkedCodeFile(t *testing.T) {
+	t.Parallel()
 	asked := false
 	block := func(gosandbox.Folders, string, []string, []string) error { asked = true; return nil }
 	c := newHeld(t)
@@ -176,7 +176,7 @@ func TestTheHeldChildWritesNothingThroughALinkedCodeFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	testenv.Link(t, target, c.h.Code)
-	if code := sandbox.Child(c.argv, nil, &bytes.Buffer{}, block); code != exit.Usage {
+	if code := sandbox.Child(c.argv, nil, c.setenv, &bytes.Buffer{}, block); code != exit.Usage {
 		t.Errorf("a linked code file: Child = %d, want usage", code)
 	}
 	if b, err := os.ReadFile(target); err != nil || len(b) != 0 {

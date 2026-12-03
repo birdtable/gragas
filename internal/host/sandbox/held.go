@@ -21,6 +21,12 @@ import (
 // run.
 type Block func(f sandbox.Folders, path string, args, environ []string) error
 
+// Setenv sets one variable of this process's environment, os.Setenv in
+// gragas: the child points go-proc's temporary variables at its own folder
+// through it, and a test hands one that records instead, so no test changes
+// the environment of the process it runs in.
+type Setenv func(key, value string) error
+
 // Child is gragas started as the held child of a sandboxed run, args being
 // what follows exit.HeldWord (exit.Held): it opens the code file the parent
 // made, writes exit.HeldArmed, sets the block with the tool's files held to
@@ -36,7 +42,7 @@ type Block func(f sandbox.Folders, path string, args, environ []string) error
 // with no os.O_CREATE): a file the parent did not make is refused. Its
 // descriptor is closed at the exec, as every one above stderr is, so the
 // tool holds none of it.
-func Child(args, environ []string, stderr io.Writer, block Block) int {
+func Child(args, environ []string, setenv Setenv, stderr io.Writer, block Block) int {
 	h, err := exit.ParseHeld(args, absClean, tempName)
 	if err != nil {
 		return say(stderr, exit.Usage, err)
@@ -45,7 +51,7 @@ func Child(args, environ []string, stderr io.Writer, block Block) int {
 	if err != nil {
 		return say(stderr, exit.Usage, err)
 	}
-	ended := armed(code, h, environ, stderr, block)
+	ended := armed(code, h, environ, setenv, stderr, block)
 	if err := code.Close(); err != nil {
 		ended = say(stderr, ended, fmt.Errorf("the code file %s could not be closed: %w", h.Code, err))
 	}
@@ -54,7 +60,7 @@ func Child(args, environ []string, stderr io.Writer, block Block) int {
 
 // armed writes armed on the code file, asks block for the block and, when
 // it returns, answers why on the code file: the tool did not run.
-func armed(code *os.File, h exit.Held, environ []string, stderr io.Writer, block Block) int {
+func armed(code *os.File, h exit.Held, environ []string, setenv Setenv, stderr io.Writer, block Block) int {
 	if _, err := code.WriteAt([]byte{exit.HeldArmed}, 0); err != nil {
 		return say(stderr, exit.Failed, fmt.Errorf("the code file %s could not be written, so the block is not asked for: %w", h.Code, err))
 	}
@@ -65,7 +71,7 @@ func armed(code *os.File, h exit.Held, environ []string, stderr io.Writer, block
 	// outside every grant.
 	tool := append([]string(nil), environ...)
 	for _, n := range h.TempNames {
-		if err := os.Setenv(n, h.Temp); err != nil {
+		if err := setenv(n, h.Temp); err != nil {
 			return answer(code, stderr, exit.HeldNotStarted, fmt.Errorf("the temporary folder %s could not be set: %w", h.Temp, err))
 		}
 	}
