@@ -7,6 +7,11 @@ Notices
   names check: the names check did not
   run: no names list was given; set the
   names-file key or GRAGAS_NAMES_FILE
+  history.jsonl: git merges it line by
+  line, so two branches that each add
+  entries conflict on it: add the line
+  /history.jsonl merge=union to
+  .gitattributes
 
 Not available yet
   the version bump's size: check does
