@@ -502,3 +502,81 @@ func calleeOf(e any, dep bool, out map[string]bool) string {
 	}
 	return ""
 }
+
+// forceName is the var go-task sets for --force and --force-all; a Taskfile var of the same name outranks it.
+const forceName = "CLI_FORCE"
+
+// forceVars adds a finding for each place the files set a var named CLI_FORCE: the top-level vars: of the Taskfile
+// and of each included file, an include entry's vars:, a task's vars:, and the vars: of a call among its deps and
+// cmds, under defer too. go-task ranks such a var above the value it sets for --force (go-task 3.54.0 printed
+// force=x for `task --force show` with it declared), so the guard's first test reads the var and a member may skip
+// in a run told to skip nothing. The count is one per place, in the order of the scopes' names, then the file's own.
+func (t *tierRun) forceVars() {
+	names := make([]string, 0, len(t.scopes))
+	for ns := range t.scopes {
+		names = append(names, ns)
+	}
+	slices.Sort(names)
+	for _, ns := range names {
+		sc := t.scopes[ns]
+		t.forceIn(sc, sc.doc, "")
+		t.forceIncludes(sc)
+		t.forceTasks(sc)
+	}
+}
+
+// forceIncludes reads the vars: of each include entry of a file.
+func (t *tierRun) forceIncludes(sc *scope) {
+	incs := sc.doc.Sub("includes")
+	if incs == nil {
+		return
+	}
+	for _, k := range incs.Keys() {
+		t.forceIn(sc, incs.Sub(k), "include "+k)
+	}
+}
+
+// forceTasks reads the vars: of each task of a file and of each call among its deps and cmds, under defer too.
+func (t *tierRun) forceTasks(sc *scope) {
+	tasks := sc.doc.Sub("tasks")
+	if tasks == nil {
+		return
+	}
+	for _, name := range tasks.Keys() {
+		task := tasks.Sub(name)
+		t.forceIn(sc, task, "task "+name)
+		if task == nil {
+			continue
+		}
+		for _, list := range []string{"deps", "cmds"} {
+			for _, e := range task.List(list) {
+				if call, ok := e.(*ordered.Map); ok {
+					t.forceIn(sc, call, "a call of "+name)
+					t.forceIn(sc, call.Sub("defer"), "a call of "+name)
+				}
+			}
+		}
+	}
+}
+
+// forceIn adds the finding for a mapping whose vars: sets CLI_FORCE; where says what the mapping is ("" is the
+// file's top).
+func (t *tierRun) forceIn(sc *scope, m *ordered.Map, where string) {
+	if m == nil {
+		return
+	}
+	vars := m.Sub("vars")
+	if vars == nil {
+		return
+	}
+	if _, set := vars.Get(forceName); !set {
+		return
+	}
+	at := "the top of " + sc.file
+	key := "vars " + forceName
+	if where != "" {
+		at, key = where, where+" vars "+forceName
+	}
+	t.addAt(sc.file, t.in.Tiers.Rules.Runs, key, vars.KeyLine(forceName),
+		"the vars: of "+at+" sets "+forceName+", which outranks the value go-task sets for --force, so a guard that reads it can skip in a run told to skip nothing")
+}

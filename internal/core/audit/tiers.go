@@ -138,6 +138,7 @@ func CheckTiers(in TierInput) Result {
 			t.add(in.Tiers.Rules.Runs, "set", doc.KeyLine("set"), "the file has set: noexec, so go-task's shell reads each member and runs none")
 		}
 		t.loadScopes()
+		t.forceVars()
 		for _, tier := range in.Tiers.Tiers {
 			t.tier(tier)
 		}
