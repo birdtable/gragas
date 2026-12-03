@@ -559,16 +559,20 @@ expected:
 # new digest with gragas-dev browsers --print --platform <platform> on each
 # platform, and put it here. The digest is browsers2: since go-files v0.4.0
 # (treesum's t2: lines, which no longer cover the executable bit); a
-# browsers1: pin is refused as an older format. Each browsers2: pin was
+# browsers1: pin is refused as an older format. The darwin/arm64 pin was
 # measured twice, by the new binary, from a tree the old binary had just
 # passed against its browsers1: pin on that system, so the
-# change of format blesses no drift.
+# change of format blesses no drift. linux/amd64's row says how it was
+# measured.
 browsers:
   playwright: 1.65.0
   platforms:
     darwin/arm64: {tree: browsers2:9c0d483cde314ed20e5d1008ae7a054a40dc77f632e8af00dc081044d938758e}
     darwin/amd64: {unmeasured: "no session of that system has run the install, so no tree was measured"}
-    linux/amd64: {unmeasured: "no session of that system has run the install, so no tree was measured"}
+    # Measured off its system, by one session: two fresh fetches on darwin/arm64 of the
+    # ubuntu26.04-x64 builds (PLAYWRIGHT_HOST_PLATFORM_OVERRIDE), each into an empty folder,
+    # printed this digest. CI's landing job refuses any other tree on Linux.
+    linux/amd64: {tree: browsers2:942a55120ea2913e2b6607d095a5b81b997dc14cf2aad33f1cb373a69f1559a6}
     linux/arm64: {unmeasured: "no session of that system has run the install, so no tree was measured"}
     windows/amd64: {unmeasured: "no session of that system has run the install, so no tree was measured"}
 

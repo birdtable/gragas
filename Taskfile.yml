@@ -36,8 +36,9 @@ vars:
   BUDGET_CPU_ROW: '(?m)^  - id: (?P<id>\S+)\n(?:    [a-z_]+: .*\n)*?    cpu_limit: (?P<limit>[0-9]+)\n'
   BUDGET: "{{.TOOLS}}/hatch{{exeExt}} budget --cpu --cpu-row '{{.BUDGET_CPU_ROW}}' --budgets gate/budgets.yaml --row '{{.BUDGET_ROW}}' --prefix tier- --window 1 --advice 'move the heaviest member to the next tier, never skip it'"
   # The tiers' timing: each member begins and ends its lap, and the push tier prints them slowest first. A lap is a
-  # note and never fails a member; hatch keeps them in .tools/lap.
-  LAP: "{{.TOOLS}}/hatch{{exeExt}} lap"
+  # note: hatch lap exits 0 whatever becomes of its log, and only a hatch that cannot start fails the step. hatch
+  # keeps the laps in .tools/lap. The path is quoted for sh, which reads an unquoted Windows path's backslashes as escapes.
+  LAP: "'{{.TOOLS}}/hatch{{exeExt}}' lap"
   # The files tools-check reads, each from the repository root: the lock the go tools are built against, and the file pinning the release tools.
   LOCK_FILE: tools/go.sum
   PINS_FILE: tools.yaml
@@ -47,6 +48,11 @@ vars:
   RELEASE_TOOLS: golangci-lint node ast-grep goreleaser changie vale pnpm actionlint zizmor
   # How task tools fetches one of them: held to its sha256 pins before it is opened and before it is placed.
   TOOLS_FETCH: "'{{.TOOLS}}/hatch{{exeExt}}' tools fetch --pins {{.PINS_FILE}} --bin '{{.TOOLS}}'"
+  # How many members full and the release run at once. A tier's members are the deps of a task of its own go-task,
+  # which a flag of the outer task never reaches, so the limit is on that run: unheld, every member started at once on a
+  # 4 CPU runner and the short ones ran out of their time. A member's call of another task waits for a slot within its
+  # own timeout, so such a call's limit allows for the wait.
+  MEMBERS_AT_ONCE: "3"
   # Every system of the list (arch.ports.4), this list.
   CROSS: [linux/amd64, linux/arm64, darwin/arm64, windows/amd64, freebsd/amd64]
   # What explorer-format lists over, and the root boards rebuilds in; a plant sets either on the command line.
@@ -357,7 +363,7 @@ tasks:
       # tools-check stays first and alone: the members run the tools it pins, and a member on an unpinned tool is worse than the time it saves.
       - task: tools-check
         timeout: 1m
-      - cmd: '{{.BUDGET}} --tier full --since {{.START}} -- {{.TASK_EXE}} full-run SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'
+      - cmd: '{{.BUDGET}} --tier full --since {{.START}} -- {{.TASK_EXE}} full-run --concurrency {{.MEMBERS_AT_ONCE}} SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'
         timeout: 56m
 
   full-run:
@@ -476,7 +482,7 @@ tasks:
         timeout: 5m
       # release-body is a child process: a variable of this command line reaches it only if it is passed on, and the two the
       # release is run with off main and off the release machine are SNAPSHOT (the guard's) and NAMES_NOT_ASKED (names').
-      - cmd: '{{.BUDGET}} --tier release --since {{.START}} -- {{.TASK_EXE}} release-body --force SNAPSHOT={{.SNAPSHOT}} NAMES_NOT_ASKED={{.NAMES_NOT_ASKED | default ""}}'
+      - cmd: '{{.BUDGET}} --tier release --since {{.START}} -- {{.TASK_EXE}} release-body --force --concurrency {{.MEMBERS_AT_ONCE}} SNAPSHOT={{.SNAPSHOT}} NAMES_NOT_ASKED={{.NAMES_NOT_ASKED | default ""}}'
         timeout: 131m
 
   # What the release's CPU budget judges: tools-check and the guard first (the guard runs changie from .tools/bin), then warm and the members, one tree under hatch budget --cpu.
@@ -585,7 +591,11 @@ tasks:
       # shell and WebKit; Playwright adds its ffmpeg): never into a folder that exists
       # and fails the pin, so a half placed or differing set is never mixed with a new one;
       # the pin check after it then refuses that folder, and a person removes it by hand.
-      - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}} --unmeasured-ok >/dev/null 2>&1 || test -e .tools/playwright || (cd explorer && PLAYWRIGHT_BROWSERS_PATH=\"{{.ROOT_DIR}}/.tools/playwright\" \"{{.TOOLS}}/node{{exeExt}}\" node_modules/playwright/cli.js install chromium-headless-shell webkit)"
+      # Playwright marks each browser folder with an empty DEPENDENCIES_VALIDATED once the host holds the libraries
+      # that browser loads, after the install or at a first launch. The pinned tree holds the markers, so a fresh
+      # install places them whatever the host holds: a missing library then fails at the launch, and no launch adds a
+      # file to a checked tree.
+      - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}} --unmeasured-ok >/dev/null 2>&1 || test -e .tools/playwright || (cd explorer && PLAYWRIGHT_BROWSERS_PATH=\"{{.ROOT_DIR}}/.tools/playwright\" \"{{.TOOLS}}/node{{exeExt}}\" node_modules/playwright/cli.js install chromium-headless-shell webkit && cd \"{{.ROOT_DIR}}/.tools/playwright\" && for d in */; do : >> \"${d}DEPENDENCIES_VALIDATED\"; done)"
         timeout: 20m
       # A system whose row says unmeasured places no browser and ends here green with one line; the members
       # that run a browser call browsers without the flag and refuse it by name.
@@ -975,7 +985,7 @@ tasks:
         silent: true
       - task: secrets-scan
         vars: {SCAN: origin/main..HEAD}
-        timeout: 5m
+        timeout: 30m
 
   workflows:
     desc: The pinned actionlint, then the pinned zizmor with no network (-o), over .github/workflows (supply.workflows.2)
@@ -1285,10 +1295,10 @@ tasks:
     cmds:
       - task: secrets-scan
         vars: {SCAN: HEAD}
-        timeout: 10m
+        timeout: 40m
       - task: secrets-scan
         vars: {SCAN: tree}
-        timeout: 10m
+        timeout: 40m
 
   test-heavy:
     desc: The heavy packages' tests, -count=1, shuffled

@@ -192,6 +192,17 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends tini
+      # The system libraries the pinned browsers load, which tools.yaml does not pin: apt installs
+      # the list the pinned Playwright holds for this system.
+      - name: browser system libraries
+        run: ./.tools/bin/node explorer/node_modules/playwright/cli.js install-deps chromium-headless-shell webkit
+      # The rulebook check starts git only as a settings file names it, and a runner holds none, so
+      # the job writes one in its account's home that neither a group nor another account can write.
+      - name: settings
+        run: |
+          umask 022
+          mkdir -p "$HOME/.config/gragas"
+          printf 'version: 1\nprograms:\n  git: %s\n' "$(command -v git)" > "$HOME/.config/gragas/settings.yaml"
       - name: task landing
         env:
           BASE: ${{ github.base_ref }}
