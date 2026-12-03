@@ -62,7 +62,7 @@
   margin: 0;
 }
 
-@media (max-width: 30rem) {
+@media (max-width: 40rem) {
   [data-view="tools"] [data-region="counts"] {
     display: grid;
     grid-template-columns: 1fr 1fr;
