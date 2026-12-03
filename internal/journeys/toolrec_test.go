@@ -1,6 +1,7 @@
 package journeys
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -30,11 +31,12 @@ func toolrecAt(t *testing.T, name, settings string) string {
 func toolrecRun(t *testing.T, program, dir string, args ...string) result {
 	t.Helper()
 	var out, errb strings.Builder
-	c := exec.Command(program, args...)
+	c := exec.CommandContext(t.Context(), program, args...) //nolint:gosec // the wrapper this test installed
 	c.Dir, c.Stdout, c.Stderr = dir, &out, &errb
 	err := c.Run()
 	code := 0
-	if x, ok := err.(*exec.ExitError); ok {
+	var x *exec.ExitError
+	if errors.As(err, &x) {
 		code = x.ExitCode()
 	} else if err != nil {
 		t.Fatal(err)

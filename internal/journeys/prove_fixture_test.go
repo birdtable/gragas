@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -27,15 +27,42 @@ const (
 	movedAdapter = "1.0.2"
 )
 
-// recordingsEnv names the folder the release tier's real-tool variants write
-// what they recorded and counted to; release-tier.yml sets it and prints the
-// folder. Unset, those variants skip: the real tool runs on CI alone.
+// recordingsEnv names the folder the release tier records the real tool's
+// runs into; release-tier.yml sets it, and prints the folder for the
+// recordings to be committed below testdata/recorded. Unset, as on every
+// other run, the journeys replay the committed recordings and no tool runs.
 const recordingsEnv = "GRAGAS_TOOL_RECORDINGS"
 
-// movedRecordings is the folder of the tool's runs recorded on CI for the
-// moved fixture copy, which the pre-push journey replays.
-func movedRecordings() string {
-	return filepath.Join(moduleRoot(), "internal", "journeys", "testdata", "recorded", "fixture-moved-"+movedTool+"-"+movedVersion+"-adapter-"+movedAdapter)
+// Two sets of the tool's runs, each a folder below testdata/recorded.
+const (
+	movedRecorded    = "fixture-moved-" + movedTool + "-" + movedVersion + "-adapter-" + movedAdapter
+	migratedRecorded = "migrated-owners-rulebook-" + movedTool + "-" + movedVersion + "-adapter-" + movedAdapter
+)
+
+// recordedAt is the folder of the tool's runs named name, and whether this
+// run records them: below the folder recordingsEnv names, recorded afresh
+// with the real tool, or else the committed one, replayed.
+func recordedAt(t *testing.T, name string) (string, bool) {
+	t.Helper()
+	if out := os.Getenv(recordingsEnv); out != "" {
+		dir := filepath.Join(out, name)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		return dir, true
+	}
+	return filepath.Join(moduleRoot(), "internal", "journeys", "testdata", "recorded", name), false
+}
+
+// realTool is the golangci-lint task tools installs in .tools/bin, by the
+// name the system gives a program.
+func realTool(t *testing.T) string {
+	t.Helper()
+	p, err := exec.LookPath(filepath.Join(moduleRoot(), ".tools", "bin", movedTool))
+	if err != nil {
+		t.Fatalf("recording needs the real %s that task tools installs: %v", movedTool, err)
+	}
+	return p
 }
 
 // movedFixture is the base fixture with its tested set moved to the tool and
@@ -55,14 +82,6 @@ func movedFixture(t *testing.T) map[string]string {
 	}
 	files["rulebook.yaml"] = book
 	return files
-}
-
-// exeSuffix is the suffix a program's file carries on this system.
-func exeSuffix() string {
-	if runtime.GOOS == "windows" {
-		return ".exe"
-	}
-	return ""
 }
 
 // installMoved adds the golangci-lint plugin this tree carries to the
@@ -99,65 +118,73 @@ func toolAt(t *testing.T, dir, settings, program string) []byte {
 	return was
 }
 
-// fixtureRig is the moved fixture copy with the plugin approved and the
-// tool's program the record and replay wrapper (testdata/toolrec), in mode.
-type fixtureRig struct {
-	dir      string
-	env      map[string]string
-	settings string
-	without  []byte
-	runs     string
-	misses   string
+// wrapper is the record and replay program (testdata/toolrec) installed as
+// the tool, with the files it notes each run and each miss in.
+type wrapper struct {
+	program, runs, misses string
 }
 
-// newFixtureRig makes the rig. In record mode the wrapper runs real and
+// newWrapper installs the wrapper in mode. In record mode it runs real and
 // files each run in recordings; in replay mode it does again what recordings
 // hold, and runs nothing.
-func newFixtureRig(t *testing.T, mode, real, recordings string) *fixtureRig {
+func newWrapper(t *testing.T, mode, real, recordings string) wrapper {
 	t.Helper()
-	g := &fixtureRig{dir: rulebookFrom(t, movedFixture(t)), env: ruleEnv(t)}
-	g.env["COLUMNS"] = "80"
-	g.settings = g.env["GRAGAS_CONFIG"]
-	installMoved(t, g.dir, g.env)
 	tools, err := confine.Resolve(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	program := testenv.Build("./internal/journeys/testdata/toolrec").Install(t, tools, movedTool)
 	notes := t.TempDir()
-	g.runs, g.misses = filepath.Join(notes, "runs"), filepath.Join(notes, "misses")
-	side := "mode " + mode + "\ndir " + recordings + "\nruns " + g.runs + "\nmisses " + g.misses + "\n"
+	w := wrapper{program: testenv.Build("./internal/journeys/testdata/toolrec").Install(t, tools, movedTool),
+		runs: filepath.Join(notes, "runs"), misses: filepath.Join(notes, "misses")}
+	side := "mode " + mode + "\ndir " + recordings + "\nruns " + w.runs + "\nmisses " + w.misses + "\n"
 	if real != "" {
 		side += "real " + real + "\n"
 	}
-	if err := os.WriteFile(strings.TrimSuffix(program, filepath.Ext(program))+".toolrec", []byte(side), 0o600); err != nil {
+	if err := os.WriteFile(strings.TrimSuffix(w.program, filepath.Ext(w.program))+".toolrec", []byte(side), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	g.without = toolAt(t, g.dir, g.settings, program)
-	return g
+	return w
 }
 
 // ran is how many times the tool's program was run.
-func (g *fixtureRig) ran(t *testing.T) int {
+func (w wrapper) ran(t *testing.T) int {
 	t.Helper()
-	b, err := os.ReadFile(g.runs)
-	if os.IsNotExist(err) {
-		return 0
-	}
-	if err != nil {
+	b, err := os.ReadFile(w.runs)
+	if err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
 	return strings.Count(string(b), "\n")
 }
 
 // missed is why a replayed run had no recording, "" when none missed.
-func (g *fixtureRig) missed(t *testing.T) string {
+func (w wrapper) missed(t *testing.T) string {
 	t.Helper()
-	b, err := os.ReadFile(g.misses)
+	b, err := os.ReadFile(w.misses)
 	if err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+// fixtureRig is the moved fixture copy with the plugin approved and the
+// tool's program the wrapper; without is the settings with no tool path.
+type fixtureRig struct {
+	wrapper
+	dir, settings string
+	env           map[string]string
+	without       []byte
+}
+
+// newFixtureRig makes the rig with the wrapper in mode.
+func newFixtureRig(t *testing.T, mode, real, recordings string) *fixtureRig {
+	t.Helper()
+	g := &fixtureRig{dir: rulebookFrom(t, movedFixture(t)), env: ruleEnv(t)}
+	g.env["COLUMNS"] = "80"
+	g.settings = g.env["GRAGAS_CONFIG"]
+	installMoved(t, g.dir, g.env)
+	g.wrapper = newWrapper(t, mode, real, recordings)
+	g.without = toolAt(t, g.dir, g.settings, g.program)
+	return g
 }
 
 // fixtureJourney runs the journey's steps on g, handing see each step's
@@ -207,6 +234,15 @@ func fixtureJourney(t *testing.T, g *fixtureRig, see func(step string, args []st
 	do("removed-show", "prove", "--show")
 }
 
+// masked is a step as its golden holds it: the grid with its digests and run
+// ids masked, any other step as recordMasked writes it.
+func masked(args []string, r result) string {
+	if args == nil {
+		return recordRun.ReplaceAllString(recordDigest.ReplaceAllString(r.stdout, "sha256:<digest>"), "run${1}<id>")
+	}
+	return recordMasked(args, r)
+}
+
 // TestProveTheFixtureMovedTo2150EnforcesBreaksAndReturns: the fixture copy
 // whose tested set is moved to golangci-lint 2.15.0 and its plugin 1.0.2,
 // proven through the built binary with the tool's runs replayed from what
@@ -214,74 +250,55 @@ func fixtureJourney(t *testing.T, g *fixtureRig, see func(step string, args []st
 // step is a golden, and so is the grid the first proof writes: it is the
 // grid of the moved copy, not of the fixture's own 2.1.0 set, which
 // contract/fixture/grid.json holds by hand. No replayed run may miss its
-// recording, and the run after the fix runs no tool. Risk: a standing that
-// stays enforced over a broken pair, or does not come back when it is fixed;
-// a grid that runs the tool again when nothing changed; a tool gone that
-// leaves its cells claiming a pass.
+// recording, and the run after the fix runs no tool. Where recordingsEnv
+// names a folder (the release tier), the steps first run with the real tool,
+// recording it there, and the replay must then say what the real tool said.
+// Risk: a standing that stays enforced over a broken pair, or does not come
+// back when it is fixed; a grid that runs the tool again when nothing
+// changed; a tool gone that leaves its cells claiming a pass; recordings
+// that hold the machine they were made on, so a replay says what the real
+// tool never did.
 func TestProveTheFixtureMovedTo2150EnforcesBreaksAndReturns(t *testing.T) {
 	t.Parallel()
-	g := newFixtureRig(t, "replay", "", movedRecordings())
-	fixtureJourney(t, g, func(step string, args []string, r result) {
-		if args == nil {
-			uitest.Golden(t, "prove-fixture-moved-"+step, r.stdout)
-			return
-		}
-		uitest.Golden(t, "prove-fixture-moved-"+step+"-80", recordMasked(args, r))
-	})
-	if m := g.missed(t); m != "" {
-		t.Errorf("a replayed run had no recording; record again in the release tier:\n%s", m)
-	}
-}
-
-// TestProveTheFixtureMovedTo2150WithTheRealToolReplaysAsRecorded: the
-// release tier's variant. The same steps run with the real golangci-lint
-// 2.15.0 this tree installs (.tools/bin), each run of it recorded, then run
-// again over a fresh copy replaying those recordings; every step must say
-// the same both times and no replayed run may miss. The recordings are
-// written below the folder recordingsEnv names, which release-tier.yml prints
-// for them to be committed as testdata/recorded. Risk: recordings that hold
-// this machine (a path, a time) or miss a run, so the pre-push journey
-// proves something the real tool never said.
-func TestProveTheFixtureMovedTo2150WithTheRealToolReplaysAsRecorded(t *testing.T) {
-	t.Parallel()
-	out := realToolsFolder(t)
-	recordings := filepath.Join(out, filepath.Base(movedRecordings()))
-	real := filepath.Join(moduleRoot(), ".tools", "bin", movedTool+exeSuffix())
+	recordings, record := recordedAt(t, movedRecorded)
 	said := map[string]string{}
-	rec := newFixtureRig(t, "record", real, recordings)
-	var order []string
-	fixtureJourney(t, rec, func(step string, args []string, r result) {
-		said[step] = recordMasked(args, r)
-		order = append(order, step)
-	})
-	var log strings.Builder
-	for _, step := range order {
-		fmt.Fprintf(&log, "=== %s\n%s\n", step, said[step])
+	if record {
+		rec := newFixtureRig(t, "record", realTool(t), recordings)
+		var log strings.Builder
+		fixtureJourney(t, rec, func(step string, args []string, r result) {
+			said[step] = masked(args, r)
+			fmt.Fprintf(&log, "=== %s\n%s\n", step, said[step])
+		})
+		writeOut(t, filepath.Dir(recordings), movedRecorded+".txt", log.String())
 	}
-	writeOut(t, out, "fixture-moved-transcripts.txt", log.String())
-	t.Log(log.String())
-	rep := newFixtureRig(t, "replay", "", recordings)
-	fixtureJourney(t, rep, func(step string, args []string, r result) {
-		if got := recordMasked(args, r); got != said[step] {
+	g := newFixtureRig(t, "replay", "", recordings)
+	fixtureJourney(t, g, func(step string, args []string, r result) {
+		got := masked(args, r)
+		if record && got != said[step] {
 			t.Errorf("%s: the replay says\n%s\nthe real tool said\n%s", step, got, said[step])
 		}
+		if args == nil {
+			uitest.Golden(t, "prove-fixture-moved-"+step, got)
+			return
+		}
+		uitest.Golden(t, "prove-fixture-moved-"+step+"-80", got)
 	})
-	if m := rep.missed(t); m != "" {
-		t.Errorf("a replayed run had no recording:\n%s", m)
+	if m := g.missed(t); m != "" {
+		t.Errorf("a replayed run had no recording; the release tier records them again:\n%s", m)
 	}
 }
 
-// TestProveTheMigratedCopyOfTheOwnersRulebookCountsItsStandings: the
-// release tier's variant over the owner's rulebook, migrated into a temp
-// folder (never committed) and proven with the real golangci-lint. It prints
-// how many rules stand enforced and planned, and how many cells are a pass,
+// TestProveTheMigratedCopyOfTheOwnersRulebookCountsItsStandings: the owner's
+// rulebook, migrated into a temp folder (never committed) and proven with
+// golangci-lint 2.15.0, replayed as the moved fixture's runs are (recorded
+// afresh with the real tool where recordingsEnv names a folder). It logs how
+// many rules stand enforced and planned, and how many cells are a pass,
 // unproven (a fail) and not run, with no golden: the numbers move with the
-// owner's content. The counts are written below the folder recordingsEnv
-// names, which release-tier.yml prints. Risk: a migrated book prove cannot
-// run, or whose counts no run reports.
+// owner's content. Risk: a migrated book prove cannot run, or whose counts
+// no run reports.
 func TestProveTheMigratedCopyOfTheOwnersRulebookCountsItsStandings(t *testing.T) {
 	t.Parallel()
-	out := realToolsFolder(t)
+	recordings, record := recordedAt(t, migratedRecorded)
 	dir := newFolder(t)
 	copyTree(t, oldBook(), dir)
 	env := ruleEnv(t)
@@ -291,7 +308,12 @@ func TestProveTheMigratedCopyOfTheOwnersRulebookCountsItsStandings(t *testing.T)
 		t.Fatalf("migrate --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	installMoved(t, dir, env)
-	toolAt(t, dir, env["GRAGAS_CONFIG"], filepath.Join(moduleRoot(), ".tools", "bin", movedTool+exeSuffix()))
+	mode, real := "replay", ""
+	if record {
+		mode, real = "record", realTool(t)
+	}
+	w := newWrapper(t, mode, real, recordings)
+	toolAt(t, dir, env["GRAGAS_CONFIG"], w.program)
 	proved := run(t, dir, env, "prove", "--apply")
 	cover := run(t, dir, env, "coverage", "--json")
 	shown := run(t, dir, env, "prove", "--show", "--json")
@@ -313,27 +335,18 @@ func TestProveTheMigratedCopyOfTheOwnersRulebookCountsItsStandings(t *testing.T)
 	for _, x := range s.Data.Cells {
 		results[x.Result]++
 	}
-	summary := fmt.Sprintf("the migrated copy: prove exit %d; %d rules, %d enforced, %d planned; %d cells, %d pass, %d unproven (fail), %d not run\nstandings %v\nresults %v\n",
-		proved.code, len(c.Data.Rules), standings["enforced"], standings["planned"], len(s.Data.Cells), results["pass"], results["fail"], results["not run"], standings, results)
-	writeOut(t, out, "migrated-counts.txt", summary+"\n"+transcript([]string{"prove", "--apply"}, proved))
+	summary := fmt.Sprintf("the migrated copy: prove exit %d, the tool run %d times; %d rules, %d enforced, %d planned; %d cells, %d pass, %d unproven (fail), %d not run\nstandings %v\nresults %v\n",
+		proved.code, w.ran(t), len(c.Data.Rules), standings["enforced"], standings["planned"], len(s.Data.Cells), results["pass"], results["fail"], results["not run"], standings, results)
 	t.Log(summary)
+	if record {
+		writeOut(t, filepath.Dir(recordings), migratedRecorded+".txt", summary+"\n"+transcript([]string{"prove", "--apply"}, proved))
+	}
 	if cerr != nil || serr != nil || len(s.Data.Cells) == 0 {
 		t.Errorf("no counts: coverage %v, show %v\n%s\n%s%s\n%s%s", cerr, serr, transcript([]string{"prove", "--apply"}, proved), cover.stdout, cover.stderr, shown.stdout, shown.stderr)
 	}
-}
-
-// realToolsFolder is the folder recordingsEnv names, made if need be; the
-// test is skipped, saying why, when it names none.
-func realToolsFolder(t *testing.T) string {
-	t.Helper()
-	out := os.Getenv(recordingsEnv)
-	if out == "" {
-		t.Skip(recordingsEnv + " is not set: release-tier.yml sets it, and the real tool runs on CI alone")
+	if m := w.missed(t); m != "" {
+		t.Errorf("a replayed run had no recording; the release tier records them again:\n%s", m)
 	}
-	if err := os.MkdirAll(out, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	return out
 }
 
 // writeOut writes body to name in out.
