@@ -47,8 +47,7 @@ type Release struct {
 
 // Pin reads the repository's pin at root, which must name a release.
 func Pin(root string) (model.Pin, error) {
-	file := filepath.Join(root, filepath.FromSlash(PinFile))
-	data, err := os.ReadFile(file)
+	data, err := fs.ReadFile(os.DirFS(root), PinFile)
 	if err != nil {
 		return model.Pin{}, fmt.Errorf("the repository's pin: %w", err)
 	}

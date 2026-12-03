@@ -31,7 +31,7 @@ const maxArchive = 64 << 20
 // rewrites a file's content. A release whose tree names either, in any
 // .gitattributes, set, unset or in a macro, is refused before anything is
 // unpacked, so the files placed are the tagged tree's.
-var exportAttrs = []string{"export-ignore", "export-subst"}
+func exportAttrs() []string { return []string{"export-ignore", "export-subst"} }
 
 // verbInitPlace makes the place: an empty repository with a work tree,
 // which gitrun's Archive runs in. It is made in the run's own work folder
@@ -57,7 +57,7 @@ func (g *Git) noExportAttrs(ctx context.Context, repo string, files []entry) err
 		if err != nil {
 			return g.answer("git cat-file of a release's attributes failed", err)
 		}
-		for _, a := range exportAttrs {
+		for _, a := range exportAttrs() {
 			if bytes.Contains(data, []byte(a)) {
 				return releaseRefused(fmt.Sprintf("the release's %s names %s, by which git archive writes a tree other than the tag's", f.path, a))
 			}
@@ -120,44 +120,52 @@ func (g *Git) placeTar(root *os.Root, r io.Reader, files []entry) error {
 		if err != nil {
 			return g.failed("git archive printed what it does not print", err)
 		}
-		switch h.Typeflag {
-		case tar.TypeXGlobalHeader:
-			continue
-		case tar.TypeDir:
-			name, err := tarName(strings.TrimSuffix(h.Name, "/"))
-			if err != nil {
-				return err
-			}
-			if err := root.MkdirAll(name, 0o755); err != nil {
-				return g.failed("the releases cache could not be written", err)
-			}
-		case tar.TypeReg:
-			name, err := tarName(h.Name)
-			if err != nil {
-				return err
-			}
-			f, ok := listed[h.Name]
-			if !ok {
-				return releaseRefused(fmt.Sprintf("the release's tar holds %q, which the tag's tree does not list as a file", h.Name))
-			}
-			delete(listed, h.Name)
-			if h.Size != f.size {
-				return releaseRefused(fmt.Sprintf("the release's tar holds %q at %d bytes, and the tag's tree lists %d bytes", h.Name, h.Size, f.size))
-			}
-			if written++; written > releaseEntries {
-				return releaseRefused(fmt.Sprintf("the release holds more than %d files", releaseEntries))
-			}
-			if err := g.writeEntry(root, name, f.exec, tr, h.Size); err != nil {
-				return err
-			}
-		default:
-			return releaseRefused(fmt.Sprintf("the release's tar holds %q of type %q, which is no file and no folder (a link is not written)", h.Name, string(h.Typeflag)))
+		if err := g.placeEntry(root, h, tr, listed, &written); err != nil {
+			return err
 		}
 	}
 	if left := slices.Sorted(maps.Keys(listed)); len(left) > 0 {
 		return releaseRefused(fmt.Sprintf("the release's tar leaves out %q, which the tag's tree lists", left[0]))
 	}
 	return nil
+}
+
+// placeEntry places the tar entry h, whose content tr reads, as placeTar
+// says: a folder made, a listed file written and struck from listed and
+// counted in written, git's pax header read past, and anything else refused.
+func (g *Git) placeEntry(root *os.Root, h *tar.Header, tr io.Reader, listed map[string]entry, written *int) error {
+	switch h.Typeflag {
+	case tar.TypeXGlobalHeader:
+		return nil
+	case tar.TypeDir:
+		name, err := tarName(strings.TrimSuffix(h.Name, "/"))
+		if err != nil {
+			return err
+		}
+		if err := root.MkdirAll(name, 0o755); err != nil {
+			return g.failed("the releases cache could not be written", err)
+		}
+		return nil
+	case tar.TypeReg:
+		name, err := tarName(h.Name)
+		if err != nil {
+			return err
+		}
+		f, ok := listed[h.Name]
+		if !ok {
+			return releaseRefused(fmt.Sprintf("the release's tar holds %q, which the tag's tree does not list as a file", h.Name))
+		}
+		delete(listed, h.Name)
+		if h.Size != f.size {
+			return releaseRefused(fmt.Sprintf("the release's tar holds %q at %d bytes, and the tag's tree lists %d bytes", h.Name, h.Size, f.size))
+		}
+		if *written++; *written > releaseEntries {
+			return releaseRefused(fmt.Sprintf("the release holds more than %d files", releaseEntries))
+		}
+		return g.writeEntry(root, name, f.exec, tr, h.Size)
+	default:
+		return releaseRefused(fmt.Sprintf("the release's tar holds %q of type %q, which is no file and no folder (a link is not written)", h.Name, string(h.Typeflag)))
+	}
 }
 
 // tarName is an entry's name in this system's form, once go-files'
