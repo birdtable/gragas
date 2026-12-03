@@ -1,7 +1,8 @@
 # Runs go vet and go test on GitHub's hosted runners: on Linux, macOS and Windows for every pull
-# request, every push to main and every tag. Fuzzing is a long run, made on demand. It holds no secret,
-# and its token reads the repository's contents alone. Every module is fetched through the public Go
-# module proxy, and nothing is kept in the Actions cache.
+# request, every push to main and every tag. The long fuzz run and the heavy race run are
+# long-runs.yml's. It holds no secret; its token reads the repository's contents and, in the verdict
+# job alone, the run's own jobs. Every module is fetched through the public Go module proxy, and
+# nothing is kept in the Actions cache.
 name: test
 
 on:
@@ -10,11 +11,12 @@ on:
     branches: [main]
     tags: ['v*']
 
-# A newer push to the same branch, pull request or tag cancels the run it supersedes, so that run's
-# runners go back to the pool.
+# A newer push to the same pull request cancels the run it supersedes, so that run's runners go back
+# to the pool. A push to main or a tag is never cancelled: each such run is a group of its own, so
+# every commit on main keeps its whole run.
 concurrency:
-  group: test-${{ github.ref }}
-  cancel-in-progress: true
+  group: test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -214,3 +216,52 @@ jobs:
         env:
           BASE: ${{ github.base_ref }}
         run: ./.tools/bin/task --output=prefixed --concurrency 3 landing LANDING_BASE="$BASE"
+
+  # The run's one verdict. A job that never ran, as a matrix leg GitHub cancelled because no hosted
+  # runner took it, shows as cancelled or skipped, never as failed, so a pull request's checks could
+  # read as passed by its absence. This job runs whatever the others ended, names every job of the
+  # run and how it ended, and is red unless every test leg passed and landing passed (or, off a pull
+  # request, was skipped). A leg that never got a runner is named as such: rerun it once.
+  verdict:
+    if: ${{ always() }}
+    needs: [test, landing]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: every job ran and passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+          EVENT: ${{ github.event_name }}
+          TEST: ${{ needs.test.result }}
+          LANDING: ${{ needs.landing.result }}
+        run: |
+          jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.name != "verdict") | [.name, (.conclusion // .status), (if (.runner_name // "") == "" then "no runner" else .runner_name end)] | @tsv')
+          while IFS=$'\t' read -r name end runner; do
+            line="$name: $end"
+            if [ "$runner" = "no runner" ] && [ "$end" != skipped ]; then
+              line="$line, never got a runner: rerun it once"
+            fi
+            echo "$line"
+            echo "- $line" >> "$GITHUB_STEP_SUMMARY"
+          done <<< "$jobs"
+          red=
+          if [ "$TEST" != success ]; then
+            red="test ended $TEST"
+          fi
+          if [ "$LANDING" != success ] && { [ "$EVENT" = pull_request ] || [ "$LANDING" != skipped ]; }; then
+            red="${red:+$red; }landing ended $LANDING"
+          fi
+          if [ -n "$red" ]; then
+            echo "red: $red" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "every job ran and passed" | tee -a "$GITHUB_STEP_SUMMARY"
