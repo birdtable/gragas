@@ -87,7 +87,9 @@ func writeArgs(path, what string, add bool) fake.Step {
 func custom(name string, arg any) fake.Step {
 	raw, err := json.Marshal(arg)
 	if err != nil {
-		panic(err) // strings, numbers and booleans always marshal
+		// Strings, numbers and booleans always marshal. A stand-in refuses a
+		// step it has no handler for, so a failure would be read in that name.
+		return fake.Custom(name+": "+err.Error(), "")
 	}
 	return fake.Custom(name, string(raw))
 }
