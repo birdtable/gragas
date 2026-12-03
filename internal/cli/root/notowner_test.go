@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	"github.com/birdtable/gragas/internal/port/legacy"
 )
 
@@ -17,15 +18,13 @@ func notMine(what, dir string) error {
 	return fmt.Errorf("%s %s is owned by account 7, and this run is account 0: nothing is written: %w", what, dir, legacy.ErrNotOwner)
 }
 
-// refusingLocks answers every Take with the refusal of a state folder another
-// account owns.
-type refusingLocks struct{}
-
-func (refusingLocks) Take(string, string) (legacy.Lock, error) {
-	return nil, notMine("the state folder", "/made/up/state")
+// notMineLock answers every Take of the run lock with the refusal of a state
+// folder another account owns, as the host says it.
+func notMineLock() refusingRunLock {
+	return refusingRunLock{err: fmt.Errorf("the state folder /made/up/state is owned by account 7, and this run is account 0: nothing is written: %w", port.ErrNotOwner)}
 }
 
-// TestALockInAnotherAccountsFolderIsRefusedAndWritesNothing: the old lock
+// TestALockInAnotherAccountsFolderIsRefusedAndWritesNothing: the run lock
 // refuses a state folder another account owns, so gen --apply ends refused
 // with the host's sentence and the line to type, takes no lock, writes
 // nothing and records nothing, as a held lock does. Risk: root running
@@ -35,7 +34,7 @@ func TestALockInAnotherAccountsFolderIsRefusedAndWritesNothing(t *testing.T) {
 	t.Parallel()
 	f := world(t)
 	p, _ := process(t, f, "gen", "--apply")
-	p.Ports.Locks = refusingLocks{}
+	p.World.Lock = notMineLock()
 	code, sc := execute(t.Context(), t, p)
 	said := sc.output()
 	if code != exit.Refused || len(f.Wrote) != 0 || len(f.Runs) != 0 {
@@ -115,7 +114,7 @@ func TestEveryCommandThatWritesEndsRefusedOverAnotherAccountsLock(t *testing.T) 
 			t.Parallel()
 			f := world(t)
 			p, _ := process(t, f, args...)
-			p.Ports.Locks = refusingLocks{}
+			p.World.Lock = notMineLock()
 			code, sc := execute(t.Context(), t, p)
 			said := sc.output()
 			if code != exit.Refused || len(f.Runs) != 0 || !strings.Contains(said, "the state folder /made/up/state is owned by account 7") {

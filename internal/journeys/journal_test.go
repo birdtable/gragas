@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 )
 
 func sum(s string) string {
@@ -389,9 +390,7 @@ func TestThePrintedLinesPutTheFilesBack(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the kept copy %s: %v", f.From, err)
 	}
-	if err := os.WriteFile(filepath.Join(w.repo, f.Path), kept, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(w.repo, f.Path), kept)
 	got, err := os.ReadFile(filepath.Join(w.repo, "a.txt"))
 	if err != nil || string(got) != "old" {
 		t.Errorf("a.txt holds %q (%v), want the copy %q", got, err, "old")

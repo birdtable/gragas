@@ -21,6 +21,7 @@
           "points": {"type": "integer", "minimum": 4},
           "scripted": {"type": "string", "pattern": "^TestACrash[A-Za-z]+$"},
           "why": {"type": "string", "minLength": 20},
+          "torn": {"type": "string", "pattern": "^TestACrash[A-Za-z]+$", "description": "the crash test that cuts an append of the write path at every byte boundary of a short line and holds the recovery to the root before"},
           "outside": {"type": "string", "minLength": 20},
           "exit": {"type": "string", "minLength": 20, "pattern": "^[a-z][^#]*$", "description": "what moves the command onto the write path, in plain words that name no issue by its number"}
         },

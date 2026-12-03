@@ -82,6 +82,11 @@ var ErrNoBase = errors.New("no one merge base")
 // cache holds no copy of the tag asked for: the release was never fetched.
 var ErrNotFetched = errors.New("the release has not been fetched")
 
+// ErrChanged is what the error of Writer.ReplaceHeld and Writer.RemoveHeld
+// matches when the file does not hold what the caller named. Nothing was
+// written or removed.
+var ErrChanged = errors.New("the file changed since it was read")
+
 // ErrNotOwner is what Writer.Replace's and Lock.Take's error matches when the
 // folder they write in by its path, the root or the state folder, is owned by
 // another account than the one this process runs as, root included: its
@@ -148,6 +153,9 @@ var (
 	// ErrOwnedMountEntry is a mount the file is read through that is refused
 	// as an entry, before the file is opened.
 	ErrOwnedMountEntry = errors.New("a mount the file is read through is refused")
+	// ErrOwnedFolderAbove is a file below a folder on its way that another
+	// account can change, or a link on the way to one, the file there or not.
+	ErrOwnedFolderAbove = errors.New("another account can change a folder above the file")
 )
 
 // Tree reads a root's files, read-only. A root is opened once and then named
@@ -238,9 +246,11 @@ type Tree interface {
 type Owned interface {
 	// ReadOwned answers the whole content of the file at path, an absolute,
 	// clean path the settings name and outside every root, when this account
-	// or root owns the file and neither its group nor others can write it.
+	// or root owns the file and neither its group nor others can write it,
+	// and no folder on the way to it is one another account can change.
 	// A missing file matches fs.ErrNotExist. A file another account owns or
-	// can write is refused: the error matches ErrNotOwned and says why and
+	// can write, or one below a folder another account can change, there or
+	// not, is refused: the error matches ErrNotOwned and says why and
 	// the line that fixes it through Refusal() (why, fix string), and it
 	// matches the ErrOwned error of its reason, where it has one. A relative
 	// or empty path is refused, and an empty file is an empty slice.
@@ -394,12 +404,26 @@ type Writer interface {
 	// never followed. A path that leaves the root is refused and matches
 	// ErrOutside. The folder that held the file stays.
 	Remove(root model.Root, path string) error
+	// ReplaceHeld is Replace made only while the file at path holds what
+	// holds names: the digest of its bytes, or empty for no file there. A
+	// file that holds anything else, one that is there when holds is empty
+	// and one that is gone when it is not are refused, match ErrChanged, and
+	// nothing is written over them. A roll-back puts a file back through it,
+	// so a person's edit made since the roll-back read the file stays, except
+	// in the window go-files' write.IfHolds and write.RemoveIn name, between
+	// the second look and the write.
+	ReplaceHeld(root model.Root, path string, data []byte, holds model.Digest) error
+	// RemoveHeld is Remove made only while the file at path holds what holds,
+	// the digest of its bytes, names. A file that holds anything else, and
+	// one that is not there, are refused and match ErrChanged; an empty
+	// holds is an error. A roll-back takes a file a run made away through it.
+	RemoveHeld(root model.Root, path string, holds model.Digest) error
 }
 
-// Lock keeps two runs that write from writing at once. A run takes the root
-// lock first and the scratch lock second, never the reverse.
-// Taking the root lock while this run holds a scratch lock is an error of its
-// own, not ErrHeld: the order is the caller's to keep.
+// Lock keeps two runs that write from writing at once. A run takes the run
+// lock first, the root lock next and the log lock last, never out of that
+// order. Taking a lock while this run holds one later in the order is an
+// error of its own, not ErrHeld: the order is the caller's to keep.
 type Lock interface {
 	// Take takes the lock which on root, without waiting past ctx, and
 	// records the holder's start time in seconds, UTC. When another process
@@ -407,8 +431,10 @@ type Lock interface {
 	// the holder recorded, or says it recorded none, and the hold is the zero value, which no
 	// Release accepts. ctx ending first is its own error. A lock kept in a
 	// folder another account owns is refused and matches ErrNotOwner. The
-	// scratch lock is one for the machine (model.ScratchLock): held for any
-	// root, a Take of it for any other matches ErrHeld. A lock kept in a
+	// log lock is one for the account (model.LogLock): held for any root, a
+	// Take of it for any other matches ErrHeld. The run lock and the root
+	// lock of one root are apart: either is taken while the other is held. A
+	// lock kept in a
 	// folder a clone carries is refused before anything is made or taken
 	// there, and matches ErrCarried.
 	Take(ctx context.Context, root model.Root, which model.Lock) (model.Hold, error)
@@ -617,14 +643,14 @@ type Sandbox interface {
 	Release(s model.Scratch) error
 	// Sweep removes every scratch folder Prepare made that no run holds (each
 	// an absolute folder), and every file in it, and answers how many folders it
-	// removed. A run of any root holds its folders under the scratch lock,
-	// which is one for the machine (model.ScratchLock, store.consistency.1),
-	// so the caller holds that lock: no folder is then held, and a folder a
-	// stopped run left is removed. Nothing but a folder Prepare could have made
-	// is removed, and a link is never followed. No folder, or none made yet, is
-	// 0 and no error; a folder that cannot be removed is an error, and the ones
-	// before it stay removed.
-	Sweep() (int, error)
+	// removed and the folders it left because a run holds them. Each folder
+	// Prepare answers is held from Prepare to its Release by a run of any
+	// root, in this process or another, and Sweep never waits for one: a
+	// held folder stays, and a folder a stopped run left is removed. Nothing
+	// but a folder Prepare could have made is removed, and a link is never
+	// followed. No folder, or none made yet, is 0 and no error; a folder that
+	// cannot be removed is an error, and the ones before it stay removed.
+	Sweep() (removed int, inUse []string, err error)
 	// Left answers how many folders Sweep would remove now (each an absolute
 	// folder Prepare could have made), by the same rule, and removes nothing:
 	// the count a clear's plan shows. It needs no lock, so a run may make or

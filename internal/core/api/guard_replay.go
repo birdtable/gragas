@@ -197,6 +197,10 @@ type noWriter struct{}
 func (noWriter) Replace(model.Root, string, []byte) error { return errReplayWrites }
 func (noWriter) Append(model.Root, string, []byte) error  { return errReplayWrites }
 func (noWriter) Remove(model.Root, string) error          { return errReplayWrites }
+func (noWriter) ReplaceHeld(model.Root, string, []byte, model.Digest) error {
+	return errReplayWrites
+}
+func (noWriter) RemoveHeld(model.Root, string, model.Digest) error { return errReplayWrites }
 
 // reached is a replay that reached for a port a plan has no use for: a plan
 // reads the tree before it, its clock and its history, and never takes a
@@ -250,9 +254,9 @@ func (noRemote) Tag(context.Context, model.Root, string, string, string) error {
 func (noSandbox) Prepare(context.Context, model.Prepare) (model.Scratch, error) {
 	return model.Scratch{}, reached("Sandbox")
 }
-func (noSandbox) Release(model.Scratch) error { return reached("Sandbox") }
-func (noSandbox) Sweep() (int, error)         { return 0, reached("Sandbox") }
-func (noSandbox) Left() (int, error)          { return 0, reached("Sandbox") }
+func (noSandbox) Release(model.Scratch) error   { return reached("Sandbox") }
+func (noSandbox) Sweep() (int, []string, error) { return 0, nil, reached("Sandbox") }
+func (noSandbox) Left() (int, error)            { return 0, reached("Sandbox") }
 
 // refusing is p with every port a plan has no use for refusing.
 func refusing(p port.Ports) port.Ports {

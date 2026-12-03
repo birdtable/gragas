@@ -81,12 +81,14 @@ type Who struct {
 // account may write: on a mount whose owners go-files does not judge (9p,
 // CIFS, a file system of a type it does not know, ZFS with an NFSv4 list),
 // on a volume that ignores ownership, or with an access list it does not
-// read.
+// read. Entry marks a folder of Who.Mounts that go-files refuses as an
+// entry (mountEntry), told by the field, never by the fix line's words.
 type Unsafe struct {
 	Observed, Fix string
 	Owned         bool
 	Inside        string
 	Unjudged      bool
+	Entry         bool
 }
 
 func (e *Unsafe) Error() string { return e.Observed }
@@ -214,7 +216,7 @@ const MountEntryFix = "name the folder the disk is mounted on itself, as root ma
 // MountFix's: ErrMountEntry wraps ErrMount, but the disk is not why, the
 // name the person gave is.
 func mountEntry(u *gotrust.Unsafe) *Unsafe {
-	return &Unsafe{Observed: "the mount " + u.Path + entryWords(u), Fix: MountEntryFix}
+	return &Unsafe{Observed: "the mount " + u.Path + entryWords(u), Fix: MountEntryFix, Entry: true}
 }
 
 // entryWords is what go-files says of the entry u refuses, after its name:

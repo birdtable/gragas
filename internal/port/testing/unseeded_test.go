@@ -46,6 +46,8 @@ func unseededTable() []unseededCase {
 		{method: "Tree.OpenIn", call: func(_ context.Context, p port.Ports) error { _, err := p.Tree.OpenIn(root, "a"); return err }},
 		{method: "Tree.FS", call: func(_ context.Context, p port.Ports) error { _, err := p.Tree.FS(root); return err }},
 		{method: "Writer.Replace", call: func(_ context.Context, p port.Ports) error { return p.Writer.Replace(root, "a", nil) }},
+		{method: "Writer.ReplaceHeld", call: func(_ context.Context, p port.Ports) error { return p.Writer.ReplaceHeld(root, "a", nil, "") }},
+		{method: "Writer.RemoveHeld", call: func(_ context.Context, p port.Ports) error { return p.Writer.RemoveHeld(root, "a", "sha256:0") }},
 		{method: "Writer.Append", call: func(_ context.Context, p port.Ports) error { return p.Writer.Append(root, "a", nil) }},
 		{method: "Writer.Remove", call: func(_ context.Context, p port.Ports) error { return p.Writer.Remove(root, "a") }},
 		{method: "Lock.Take", call: func(ctx context.Context, p port.Ports) error {
@@ -145,7 +147,7 @@ func unseededTable() []unseededCase {
 			return errAnswered
 		}},
 		{method: "Sandbox.Sweep", answers: errAnswered, call: func(_ context.Context, p port.Ports) error {
-			if _, err := p.Sandbox.Sweep(); err != nil {
+			if _, _, err := p.Sandbox.Sweep(); err != nil {
 				return err
 			}
 			return errAnswered

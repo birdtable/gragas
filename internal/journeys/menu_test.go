@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 )
 
 // TestTheBareCommandPipedPrintsHelpAndEndsUsageInEveryPlace: nobody can answer
@@ -38,7 +39,5 @@ func pinProject(t *testing.T, dir string) {
 	if err := os.MkdirAll(filepath.Join(dir, ".gragas"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, ".gragas", "pin.yaml"), []byte("rulebook: house\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(dir, ".gragas", "pin.yaml"), []byte("rulebook: house\n"))
 }

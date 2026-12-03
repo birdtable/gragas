@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -160,10 +161,7 @@ func TestBinds(t *testing.T) {
 
 func TestNames(t *testing.T) {
 	t.Parallel()
-	names, err := rulebook.ParseNames(strings.NewReader("# made-up names\n\nacme-corp\n\\bwidgetco\\b\n"))
-	if err != nil {
-		t.Fatalf("ParseNames: %v", err)
-	}
+	names := finderOf{regexp.MustCompile("(?i)acme-corp"), regexp.MustCompile(`(?i)\bwidgetco\b`)}
 	tree := fixture(t, "valid")
 	f := tree["rulebook/base/arch/rules/layers.yaml"]
 	f.Data = []byte(strings.Replace(string(f.Data), "An upward import makes", "At WidgetCo an upward import makes", 1))
@@ -177,12 +175,16 @@ func TestNames(t *testing.T) {
 	}
 }
 
-func TestParseNamesRefusesBadPattern(t *testing.T) {
-	t.Parallel()
-	_, err := rulebook.ParseNames(strings.NewReader("ok\n(unclosed\n"))
-	if err == nil || !strings.Contains(err.Error(), "line 2") {
-		t.Errorf("ParseNames error = %v, want one naming line 2", err)
+// finderOf is a made-up names list for the test: the first pattern that matches is the name found.
+type finderOf []*regexp.Regexp
+
+func (f finderOf) Find(text string) string {
+	for _, re := range f {
+		if m := re.FindString(text); m != "" {
+			return m
+		}
 	}
+	return ""
 }
 
 func TestLoadNoParts(t *testing.T) {

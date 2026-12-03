@@ -1,0 +1,8 @@
+kind: Added
+body: >-
+  **A project says what this machine has not checked.** For a project pinned to a release, `check`
+  now says "withdrawn: not checked on this machine" and why: `.gragas/state.yaml` is missing, its
+  last fetch is older than the new `withdrawn-age` setting (7 days) or dated after today, or its list
+  is not read yet. It also reports a state file that git tracks. A lock, waivers or baselines file
+  that cannot be read ends the check not ready, and a run with no pin says to run `gragas init`.
+time: 2026-12-03T11:30:00.00000Z

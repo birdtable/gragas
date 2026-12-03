@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("format: 1\nwaivers:\n  - id: w-legacy-a\n    rule: go.errors.1\n    path: legacy/**\n    reason: Legacy code is wrapped when it is next touched.\n    kind: legacy\n    owner: alex\n    expiry: \"2027-06-30\"\n    created: {who: alex, when: \"2026-11-05\"}\n    suppression: \"//nolint:wrapcheck // w-legacy-a\"\n    state: active\n")

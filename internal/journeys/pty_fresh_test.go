@@ -283,16 +283,12 @@ func TestAJourneyOnAStaleBinaryFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := filepath.Join(dir, "cmd", "x", "main.go")
-	if err := os.WriteFile(src, []byte("package main\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, src, []byte("package main\n"))
 	before, err := sourceTree(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(src, []byte("package main \n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, src, []byte("package main \n"))
 	after, err := sourceTree(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -335,9 +331,7 @@ func TestAnEmbeddedFileMovesTheTree(t *testing.T) {
 				if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 					t.Fatal(err)
 				}
-				if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
-					t.Fatal(err)
-				}
+				filestest.WriteFile(t, p, []byte(body))
 			}
 			before, err := sourceTree(dir)
 			if err != nil {
@@ -348,9 +342,7 @@ func TestAnEmbeddedFileMovesTheTree(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(p, append(b, ' '), 0o644); err != nil {
-				t.Fatal(err)
-			}
+			filestest.WriteFile(t, p, append(b, ' '))
 			after, err := sourceTree(dir)
 			if err != nil {
 				t.Fatal(err)

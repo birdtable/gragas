@@ -73,13 +73,15 @@ jobs:
           go test -json $race -shuffle=on -count=1 -timeout 30m ./... > "$RUNNER_TEMP/go-test.json"
       # The tests that mount a disk of their own skip in the first user namespace, so on Linux they run
       # again in a user and mount namespace that maps this account, not root, and keeps its
-      # capabilities. The step after this one counts that run in place of their skips.
+      # capabilities. The step after this one counts that run in place of their skips. -p 1 runs
+      # the packages one after another: trusttest.Bind has one entry, /mnt or /srv, in the
+      # namespace they share, and a second package's Bind finds it held and skips.
       - name: go test in a mount namespace
         id: mounts
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.test.outcome != 'skipped' }}
         run: |
           unshare --user --map-current-user --keep-caps --mount \
-            go test -json -race -count=1 -timeout 10m -run 'DiskIs' \
+            go test -json -race -p 1 -count=1 -timeout 10m -run 'DiskIs' \
             ./cmd/gragas-dev ./internal/host/sandbox ./internal/host/tool ./internal/host/trust \
             > "$RUNNER_TEMP/go-test-mounts.json"
       # Counts the passed, failed and skipped tests into the log and the job summary, prints each
