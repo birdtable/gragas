@@ -54,7 +54,8 @@ type Release struct {
 // Gate is the rulebook's gate over history (A38, S14, S64): every line of
 // the merge base's history.jsonl stays where it was byte for byte; the
 // chain now has no broken link, no gap and no line it cannot read; no
-// lifecycle change is made on two branches since the merge base; every
+// lifecycle change is made on two branches since the merge base, and no
+// lifecycle field is moved two ways on them; every
 // lifecycle field is as the entries since the merge base leave it; a parent
 // or import pin changes only with its upgrade entry; and no rule stays on
 // trial past the governance's trial_releases. The findings are in the order
@@ -70,6 +71,7 @@ func Gate(in GateIn) []model.GateFinding {
 	out = append(out, chainFindings(in.HistoryFile, now)...)
 	since := entriesSince(in, now)
 	out = append(out, twice(in.HistoryFile, now, since)...)
+	out = append(out, diverged(in.HistoryFile, now, since)...)
 	out = append(out, in.Unrecorded...)
 	out = append(out, pins(in, since)...)
 	out = append(out, governance(in)...)
@@ -215,14 +217,7 @@ func changesOf(since []Entry) ([]change, map[change][]Entry) {
 // "status proposed to active".
 func fieldsChange(before, after model.Lifecycle) string {
 	var parts []string
-	for _, f := range []struct{ name, was, is string }{
-		{"status", string(before.Status), string(after.Status)},
-		{"owner", before.Owner, after.Owner},
-		{"review_by", before.ReviewBy, after.ReviewBy},
-		{"zero_by", before.ZeroBy, after.ZeroBy},
-		{"replaced_by", string(before.ReplacedBy), string(after.ReplacedBy)},
-		{"literal", before.Literal, after.Literal},
-	} {
+	for _, f := range fieldMoves(before, after) {
 		if f.was != f.is {
 			parts = append(parts, fmt.Sprintf("%s %s to %s", f.name, orNone(f.was), orNone(f.is)))
 		}
@@ -231,6 +226,23 @@ func fieldsChange(before, after model.Lifecycle) string {
 		return "no field change"
 	}
 	return strings.Join(parts, ", ")
+}
+
+// fieldMove is one lifecycle field before a change and after it, by the
+// field's name in history.jsonl.
+type fieldMove struct{ name, was, is string }
+
+// fieldMoves are every lifecycle field of a change, moved or not, always in
+// one order, so two changes are compared field by field.
+func fieldMoves(before, after model.Lifecycle) []fieldMove {
+	return []fieldMove{
+		{"status", string(before.Status), string(after.Status)},
+		{"owner", before.Owner, after.Owner},
+		{"review_by", before.ReviewBy, after.ReviewBy},
+		{"zero_by", before.ZeroBy, after.ZeroBy},
+		{"replaced_by", string(before.ReplacedBy), string(after.ReplacedBy)},
+		{"literal", before.Literal, after.Literal},
+	}
 }
 
 // Unrecorded is a finding for each lifecycle field commit holds otherwise

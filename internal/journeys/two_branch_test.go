@@ -67,8 +67,9 @@ func twoBranches(t *testing.T, dir string, env map[string]string, onSide, onMain
 
 // mergeSide merges side into main, uncommitted. A conflict in history.jsonl
 // is resolved as guard staged's own hint says, by git merge-file --union of
-// the three stages; any other file left in conflict fails the journey.
-func mergeSide(t *testing.T, dir string, env map[string]string) {
+// the three stages, and each file of ours is taken as main holds it; any
+// other file left in conflict fails the journey.
+func mergeSide(t *testing.T, dir string, env map[string]string, ours ...string) {
 	t.Helper()
 	if err := gitTry(t, dir, env, "merge", "-q", "--no-ff", "--no-commit", "side"); err == nil {
 		return
@@ -85,6 +86,10 @@ func mergeSide(t *testing.T, dir string, env map[string]string) {
 	gitIn(t, dir, env, append([]string{"merge-file", "--union"}, paths...)...)
 	write(t, dir, "history.jsonl", read(t, stages, "2"))
 	gitIn(t, dir, env, "add", "history.jsonl")
+	for _, name := range ours {
+		gitIn(t, dir, env, "checkout", "--ours", "--", name)
+		gitIn(t, dir, env, "add", name)
+	}
 	if left := strings.TrimSpace(gitIn(t, dir, env, "diff", "--name-only", "--diff-filter=U")); left != "" {
 		t.Fatalf("the merge leaves more than history.jsonl in conflict:\n%s", left)
 	}
@@ -157,6 +162,60 @@ func TestOneRulePromotedOnBothBranchesIsAGateFindingNamingBothEntries(t *testing
 		if !strings.Contains(flat(r.stdout), w) {
 			t.Errorf("the listing does not say %q:\n%s%s", w, r.stdout, r.stderr)
 		}
+	}
+}
+
+// retireCiting runs rule retire id citing the decision slug, applied.
+func retireCiting(t *testing.T, dir string, env map[string]string, id, slug string) {
+	t.Helper()
+	if r := run(t, dir, env, "rule", "retire", id, "--decision", slug, "--apply"); r.code != 0 {
+		t.Fatalf("rule retire %s --decision %s: exit %d\n%s%s", id, slug, r.code, r.stdout, r.stderr)
+	}
+}
+
+// TestOneRulePromotedAndRetiredOnTwoBranchesIsAGateFindingWithAWayThrough
+// (A38): side promotes go.errors.2 and main retires it. A person who keeps
+// main's rule file and both history lines, and commits past guard staged's
+// refusal, gets one finding of check that names the rule and both moves. The
+// way through its fix gives: the merge and main's commit dropped, side merged
+// again and passed, then rule retire on the merge. validate and check then
+// end done, with the promote and the retire in turn on one chain.
+// Risk: two people who move one rule two ways merge a rulebook the gate
+// passes, holding whichever status git kept, or the way through the fix
+// gives does not reach one the gate passes.
+// Cheaper: the gate's unit test holds the finding on hand-written lines; only
+// the whole path holds that two real commands reach it and that the way
+// through ends done.
+func TestOneRulePromotedAndRetiredOnTwoBranchesIsAGateFindingWithAWayThrough(t *testing.T) {
+	t.Parallel()
+	dir, env := twoBranchRepo(t)
+	twoBranches(t, dir, env,
+		func() { promoteCiting(t, dir, env, "go.errors.2", "keep-a") },
+		func() { retireCiting(t, dir, env, "go.errors.2", "keep-b") })
+	mergeSide(t, dir, env, "language/go/rules/errors.yaml")
+	refusedNaming(t, "guard staged on the merge", staged(t, dir, env), "both sides change status of rule:go.errors.2")
+	commitAll(t, dir, env)
+
+	r := gateCheck(t, dir, env)
+	if r.code != 1 {
+		t.Fatalf("check on the merge: exit %d, want findings (1)\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	for _, w := range []string{"lifecycle field moved two ways", "rule:go.errors.2", "entry 3 (line 3)", "entry 3 (line 4)", "status proposed to active", "status proposed to retired"} {
+		if !strings.Contains(flat(r.stdout), w) {
+			t.Errorf("the listing does not say %q:\n%s%s", w, r.stdout, r.stderr)
+		}
+	}
+
+	gitIn(t, dir, env, "reset", "-q", "--hard", "HEAD~2")
+	mergeSide(t, dir, env)
+	allowed(t, "guard staged on side merged alone", staged(t, dir, env))
+	commitAll(t, dir, env)
+	retireCiting(t, dir, env, "go.errors.2", "keep-b")
+	allowed(t, "guard staged on the retire made on the merge", staged(t, dir, env))
+	commitAll(t, dir, env)
+	allowed(t, "validate after the way through", run(t, dir, env, "validate"))
+	if r := gateCheck(t, dir, env); r.code != 0 || !strings.Contains(flat(r.stdout), "0 gate findings against base") {
+		t.Fatalf("check after the way through: exit %d, want done (0) with no finding\n%s%s", r.code, r.stdout, r.stderr)
 	}
 }
 
