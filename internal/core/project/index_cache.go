@@ -203,18 +203,43 @@ func (c Cache) Config(l Loaded, set string, read func() ([]plugin.Entry, error))
 	return entries, false, nil
 }
 
-// Sweep removes, of the files the kinds' folders hold, each written more than
-// keepSeconds ago and each that cannot be trusted whole, and answers how many
-// it removed. rels are the files the folders hold, relative to Folder.
-func (c Cache) Sweep(rels []string, keepSeconds int64) (int, error) {
+// Stale lists, of the files the kinds' folders hold, each written more than
+// keepSeconds ago and each that cannot be trusted whole, relative to Folder:
+// what Sweep removes. A folder not there holds none.
+func (c Cache) Stale(keepSeconds int64) ([]string, error) {
 	cutoff := c.Clock.Now().Unix() - keepSeconds
-	n := 0
-	for _, rel := range rels {
-		kind := path.Dir(rel)
-		_, made, ok := c.read(rel, kind)
-		if ok && made > cutoff {
+	var out []string
+	for _, kind := range []string{kindExplain, kindConfig} {
+		rel := c.Rel(kind, RootDigest(""))
+		if rel == "" {
 			continue
 		}
+		entries, err := c.Tree.List(c.Folder, path.Dir(rel), model.Every)
+		if err != nil {
+			return nil, fmt.Errorf("the %s cache could not be listed: %w", kind, err)
+		}
+		for _, e := range entries {
+			if e.Dir {
+				continue
+			}
+			if _, made, ok := c.read(e.Path, kind); !ok || made <= cutoff {
+				out = append(out, e.Path)
+			}
+		}
+	}
+	return out, nil
+}
+
+// Sweep removes what Stale lists and answers how many it removed. It takes no
+// lock: a file another run replaces as it is removed is only rebuilt on its
+// next need.
+func (c Cache) Sweep(keepSeconds int64) (int, error) {
+	stale, err := c.Stale(keepSeconds)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, rel := range stale {
 		if err := c.Writer.Remove(c.Folder, rel); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return n, fmt.Errorf("%s could not be removed: %w", rel, err)
 		}

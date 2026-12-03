@@ -54,10 +54,26 @@ func (s *cacheStore) ReadOwned(abs string) ([]byte, error) {
 	return data, nil
 }
 
-// countingTree is the project's tree, naming each file it is asked to read.
+// countingTree is the project's tree, naming each file it is asked to read;
+// it lists the cache folder from the store.
 type countingTree struct {
 	port.Tree
-	read []string
+	store *cacheStore
+	read  []string
+}
+
+func (c *countingTree) List(root model.Root, dir string, scope model.Scope) ([]model.Entry, error) {
+	if root != model.Root(cacheAbs) {
+		return c.Tree.List(root, dir, scope)
+	}
+	var out []model.Entry
+	for p := range c.store.files {
+		if strings.HasPrefix(p, dir+"/") {
+			out = append(out, model.Entry{Path: p})
+		}
+	}
+	slices.SortFunc(out, func(a, b model.Entry) int { return strings.Compare(a.Path, b.Path) })
+	return out, nil
 }
 
 func (c *countingTree) Read(root model.Root, p string) ([]byte, error) {
@@ -89,11 +105,12 @@ func newCacheWorld(t *testing.T) *cacheWorld {
 		"rulebook/rules.yaml":     "rules: []\n",
 	}
 	root := w.Seed(repoDir, files)
+	store := &cacheStore{files: map[string][]byte{}}
 	return &cacheWorld{
 		w:     w,
 		files: files,
-		tree:  &countingTree{Tree: w.Ports().Tree},
-		store: &cacheStore{files: map[string][]byte{}},
+		tree:  &countingTree{Tree: w.Ports().Tree, store: store},
+		store: store,
 		clock: &fixedClock{at: time.Unix(1_800_000_000, 0)},
 		l:     project.Loaded{Root: root, Rulebook: root},
 	}
@@ -312,12 +329,15 @@ func TestSweepRemovesFilesPastKeep(t *testing.T) {
 	cfg := config.CachePath(config.ConfigFolder, project.RootDigest(c.l.Root))
 	c.store.files[cfg] = []byte("garbage")
 	cache := c.cache("1.0.0")
-	n, err := cache.Sweep([]string{c.explainFile(), cfg}, 3600)
+	if stale, err := cache.Stale(3600); err != nil || !slices.Equal(stale, []string{cfg}) {
+		t.Fatalf("Stale now = %q, %v; want the untrusted file alone", stale, err)
+	}
+	n, err := cache.Sweep(3600)
 	if err != nil || n != 1 {
 		t.Fatalf("Sweep now = %d, %v; want the untrusted file alone removed", n, err)
 	}
 	c.clock.at = c.clock.at.Add(2 * time.Hour)
-	if n, err = cache.Sweep([]string{c.explainFile()}, 3600); err != nil || n != 1 {
+	if n, err = cache.Sweep(3600); err != nil || n != 1 {
 		t.Fatalf("Sweep past keep = %d, %v; want 1", n, err)
 	}
 	if len(c.store.files) != 0 {
