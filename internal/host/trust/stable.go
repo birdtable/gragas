@@ -118,14 +118,11 @@ func RunHome(apart []string) (dir string, remove func() error, err error) {
 
 // homeApp is the app whose account temp folder holds the stable tmp and every
 // Home, the folder SweepHomes reads; workApp is the app whose account temp
-// folder holds every FreshFolder, and nothing else; treeApp is the app whose
-// account temp folder holds every TreeFolder, and nothing else. No one of the
-// three is inside another, so a work tree made in a TreeFolder is never inside
-// the folder StableTemp, RunHome, SweepHomes or FreshFolder keeps apart from it.
+// folder holds every FreshFolder, and nothing else. Neither is inside the
+// other.
 const (
 	homeApp = "gragas"
 	workApp = "gragas-work"
-	treeApp = "gragas-tree"
 )
 
 // homePrefix starts the name of every Home RunHome makes, and of no folder
@@ -136,31 +133,18 @@ const homePrefix = "run-"
 // folder for gragas-work (appdirs.Temp, <temp>/gragas-work-<uid> on Unix),
 // fresh, at mode 0700 (confine.MkdirFresh), named prefix and a random tail,
 // kept apart from the folders of apart. It is not in the folder of the Homes
-// and the stable tmp, so a work tree made in it, as the pre-push hook makes
-// one, is not inside the folder StableTemp, RunHome and SweepHomes keep apart
-// from that tree. It is never swept: SweepHomes reads only the folder of the
-// Homes, and takes only a Home there, so a FreshFolder lives as long as its
-// use, a pre-push worktree's hour as much as a scan's second, and the caller
-// removes it with the call it answers when the use ends (gragas#2264). A
-// killed use's leftover is found under gragas-work alone (gragas#2465). A
-// prefix that starts as a Home's is refused, a second guard.
+// and the stable tmp, so a work tree made in it is not inside the folder
+// StableTemp, RunHome and SweepHomes keep apart from that tree. It is never
+// swept: SweepHomes reads only the folder of the Homes, and takes only a Home
+// there, so a FreshFolder lives as long as its use, and the caller removes it
+// with the call it answers when the use ends (gragas#2264). A killed use's
+// leftover is found under gragas-work alone (gragas#2465). A prefix that
+// starts as a Home's is refused, a second guard.
 func FreshFolder(apart []string, prefix string) (dir string, remove func() error, err error) {
 	if strings.HasPrefix(prefix, homePrefix) {
 		return "", nil, fmt.Errorf("a fresh folder named %q would be swept as a run's Home: its prefix starts %q", prefix, homePrefix)
 	}
 	return fresh(workApp, apart, prefix)
-}
-
-// TreeFolder is FreshFolder for a folder that will hold a work tree, as the
-// pre-push hook makes one: made in the account's own temp folder for
-// gragas-tree, not gragas-work, so a FreshFolder that a tool run in that tree
-// keeps apart from it, as boards and the names scan do, is not refused for a
-// temp folder that holds the tree.
-func TreeFolder(apart []string, prefix string) (dir string, remove func() error, err error) {
-	if strings.HasPrefix(prefix, homePrefix) {
-		return "", nil, fmt.Errorf("a fresh folder named %q would be swept as a run's Home: its prefix starts %q", prefix, homePrefix)
-	}
-	return fresh(treeApp, apart, prefix)
 }
 
 // fresh is RunHome and FreshFolder: a folder named prefix and a random tail,

@@ -37,7 +37,6 @@ func devTools() []string {
 		"internal/dev/layers",
 		"internal/dev/newcommand",
 		"internal/dev/say",
-		"internal/dev/scan",
 		"internal/dev/surface",
 		"internal/dev/templates/command",
 		"internal/dev/tokens",

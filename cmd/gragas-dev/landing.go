@@ -77,7 +77,7 @@ func ghOver(environ []string) landingGH {
 // never the base. begin names the base the tree holds (an ancestor of HEAD, nothing stored). check and merge
 // take that sha from the lander, so the base compared is the run's and never the tree of the moment, and
 // merge does the check and the merge in one process, on the base the pull request names. run is the landing run
-// itself, given environ cut to the hooks' allowlist (allowed); the other words refuse an environ that holds a tool's
+// itself, given environ cut to the allowlist (allowed); the other words refuse an environ that holds a tool's
 // switch, so a lander who
 // ran task landing under it, not run, is stopped before the merge.
 func runLanding(ctx context.Context, args, environ []string, gh landingGH, stdout, stderr io.Writer) int {
@@ -101,7 +101,7 @@ func runLandingWord(ctx context.Context, args, environ []string, gh landingGH, s
 		return exitFailed
 	}
 	if a.word == "run" {
-		h, err := newHook(ctx, a.dir, environ, stdout, stderr)
+		r, err := newTaskRunner(ctx, a.dir, environ, stdout, stderr)
 		if err != nil {
 			return fail(err.Error())
 		}
@@ -114,7 +114,7 @@ func runLandingWord(ctx context.Context, args, environ []string, gh landingGH, s
 		if a.base != "main" {
 			task = append(task, "LANDING_BASE="+a.base)
 		}
-		return h.runTask(ctx, h.root, h.env, landingTimeout, task...)
+		return r.runTask(ctx, landingTimeout, task...)
 	}
 	if i := slices.IndexFunc(environ, isSwitch); i >= 0 {
 		k, _, _ := strings.Cut(environ[i], "=")
@@ -260,7 +260,7 @@ func landingMembersParse(args []string, stderr io.Writer) (string, []landingMemb
 // own timeout, and every one of them whatever the one before it ended. A red member said a red that was ruled on
 // (a known red) and stopped the run there, so the goldens after it never ran; now each red is said as it ends and
 // again in the closing line, and the run ends failed when any member was red, done when none was. The members run
-// as landing run's task does: the clone's own task, given the environment cut to the hooks' allowlist (newHook).
+// as landing run's task does: the clone's own task, given the environment cut to the allowlist (newTaskRunner).
 func runLandingMembers(ctx context.Context, args, environ []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	out := &say.Speaker{W: stdout}
@@ -269,12 +269,12 @@ func runLandingMembers(ctx context.Context, args, environ []string, stdout, stde
 		talk.Text(landingUsage)
 		return exitUsage
 	}
-	h, err := newHook(ctx, dir, environ, stdout, stderr)
+	r, err := newTaskRunner(ctx, dir, environ, stdout, stderr)
 	if err != nil {
 		talk.Text("gragas-dev landing: " + err.Error() + "\n")
 		return exitFailed
 	}
-	red, notRun := landingRunMembers(ctx, h, ms, talk)
+	red, notRun := landingRunMembers(ctx, r, ms, talk)
 	if len(red) == 0 && len(notRun) == 0 {
 		out.Text(fmt.Sprintf("  done   every member of the landing is green, %d of %d\n", len(ms), len(ms)))
 		return exitDone
@@ -292,7 +292,7 @@ func runLandingMembers(ctx context.Context, args, environ []string, stdout, stde
 // SIGTERM), the ones it never started. Once the context has ended no member is started: go-proc starts nothing on
 // an ended context and answers an error, which would name every member after the stop red when none of them ran.
 // The member running when the context ended is cut, and red.
-func landingRunMembers(ctx context.Context, h *hook, ms []landingMember, talk *say.Speaker) (red, notRun []string) {
+func landingRunMembers(ctx context.Context, r *taskRunner, ms []landingMember, talk *say.Speaker) (red, notRun []string) {
 	for i, m := range ms {
 		if ctx.Err() != nil {
 			for _, rest := range ms[i:] {
@@ -300,7 +300,7 @@ func landingRunMembers(ctx context.Context, h *hook, ms []landingMember, talk *s
 			}
 			return red, notRun
 		}
-		code := h.runTask(ctx, h.root, h.env, m.timeout, m.name)
+		code := r.runTask(ctx, m.timeout, m.name)
 		if code == exitDone {
 			continue
 		}

@@ -299,8 +299,10 @@ func TestTheUnpackStepPassesAGoodReleaseAndRunsOnlyTheHostsBinary(t *testing.T) 
 	}
 }
 
-// Each way a release folder can be wrong is refused, and the refusal names the
-// archive or the file it is about (supply.release.6, supply.licences.6).
+// Each way a release folder can be wrong that verify holds is refused, and the
+// refusal names the archive or the file it is about (supply.release.6,
+// supply.licences.6). What hatch release check holds before verify is planted
+// against the pinned hatch (internal/release_check_test.go).
 func TestTheUnpackStepRefusesEachPlantByName(t *testing.T) {
 	t.Parallel()
 	linux := archiveName(testTag, system{"linux", "amd64"})
@@ -321,41 +323,6 @@ func TestTheUnpackStepRefusesEachPlantByName(t *testing.T) {
 			t := fx.t
 			write(t, filepath.Join(fx.dist, darwin), string(tarGz(t, []file{{name: "x"}})))
 		}, darwin + ": the bytes differ from the checksum line"},
-		"an archive missing from the checksum file": {func(fx *fixture) {
-			t := fx.t
-			raw, _ := os.ReadFile(filepath.Join(fx.dist, sumsName))
-			var keep []string
-			for l := range strings.Lines(string(raw)) {
-				if !strings.HasSuffix(l, "  "+darwin+"\n") {
-					keep = append(keep, l)
-				}
-			}
-			write(t, filepath.Join(fx.dist, sumsName), strings.Join(keep, ""))
-		}, "checksums.txt has no line for " + darwin + ", the archive of darwin/arm64"},
-		"a .tar.gz the checksum file does not list": {func(fx *fixture) {
-			t := fx.t
-			write(t, filepath.Join(fx.dist, "gragas_1.2.3_plan9_amd64.tar.gz"), "x")
-		}, "gragas_1.2.3_plan9_amd64.tar.gz is in the folder and checksums.txt does not list it"},
-		"a line for an archive of no system": {func(fx *fixture) {
-			t := fx.t
-			fx.archives["gragas_1.2.3_plan9_amd64.tar.gz"] = tarGz(t, nil)
-			fx.writeAll(t)
-		}, "checksums.txt lists gragas_1.2.3_plan9_amd64.tar.gz, which is the archive of no system of the list"},
-		"a name that leaves its folder": {withLinux(func(f []file) []file {
-			return append(f, file{name: lf + "../../etc/x", data: "x"})
-		}), linux + ": the archive holds " + lf + "../../etc/x, which leaves its folder"},
-		"an absolute name": {withLinux(func(f []file) []file {
-			return append(f, file{name: "/work/x", data: "x"})
-		}), linux + ": the archive holds /work/x, which leaves its folder"},
-		"a folder entry that leaves its folder": {withLinux(func(f []file) []file {
-			return append(f, file{name: "../up/", kind: tar.TypeDir})
-		}), linux + ": the archive holds ../up/, which leaves its folder"},
-		"a link": {withLinux(func(f []file) []file {
-			return append(f, file{name: lf + "gragas-link", kind: tar.TypeSymlink, data: "/work/sh"})
-		}), linux + ": the archive holds " + lf + "gragas-link, which is not a plain file"},
-		"a file outside the archive's folder": {withLinux(func(f []file) []file {
-			return append(f, file{name: "elsewhere/x", data: "x"})
-		}), linux + ": the archive holds elsewhere/x, outside its folder " + lf},
 		"no NOTICE": {withLinux(func(f []file) []file {
 			return slices.DeleteFunc(f, func(e file) bool { return e.name == lf+"NOTICE" })
 		}), linux + ": the archive holds no NOTICE"},
