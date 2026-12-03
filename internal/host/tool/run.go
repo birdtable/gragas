@@ -87,6 +87,7 @@ func (t *Tool) start(ctx context.Context, l launch) (model.Output, error) {
 		cmd.Stdin = bytes.NewReader(l.stdin)
 	}
 	var w *wrapper
+	said := ""
 	if l.hold != nil {
 		if w, err = t.wrap(l, &cmd); err != nil {
 			return model.Output{}, err
@@ -100,7 +101,7 @@ func (t *Tool) start(ctx context.Context, l launch) (model.Output, error) {
 	}
 	res, err := proc.Run(ctx, c)
 	if w != nil {
-		said := w.answer()
+		said = w.answer()
 		if herr := t.heldOutcome(ctx, l, w, said, res, err); herr != nil {
 			return model.Output{}, errors.Join(herr, w.close())
 		}
@@ -108,7 +109,7 @@ func (t *Tool) start(ctx context.Context, l launch) (model.Output, error) {
 			t.report(fmt.Sprintf("the held run of %s left its folder: %v", l.name, cerr))
 		}
 	}
-	return t.outcome(ctx, l, judgedAfter, res, err)
+	return t.outcome(ctx, l, said, judgedAfter, res, err)
 }
 
 // heldOutcome is a held run's answer before outcome reads it as a run of
@@ -128,15 +129,14 @@ func (t *Tool) heldOutcome(ctx context.Context, l launch, w *wrapper, said strin
 // err under the caller's ctx: refused before it started, the caller's
 // cancel, a start that failed, ended at its cap, its deadline or the bound
 // its tree was held to, not counted on its peak or on a process it left, a
-// process outside its tree named, or counted. Every run is recorded. It
+// process outside its tree named, or counted. Every run is recorded, a held
+// one with said, what its code file said ("" for a run with no block), so a
+// held run refused or cancelled before the child armed reads as not armed. It
 // reads nothing of the system, so the mapping holds the same everywhere,
 // and a test plants go-proc's answers to hold it (outcome_test.go), where
 // go-proc's own tests hold that a tree is ended and a process left is seen.
-func (t *Tool) outcome(ctx context.Context, l launch, judgedAfter bool, res proc.Result, err error) (model.Output, error) {
-	rec := Ran{Tool: l.name, Shape: l.shape, Argv: append([]string{l.path}, l.argv...), Dir: l.dir, Code: res.Code, PeakMiB: -1, JudgedAfter: judgedAfter, Left: res.Left}
-	if l.hold != nil {
-		rec.Held = HeldArmed
-	}
+func (t *Tool) outcome(ctx context.Context, l launch, said string, judgedAfter bool, res proc.Result, err error) (model.Output, error) {
+	rec := Ran{Tool: l.name, Shape: l.shape, Argv: append([]string{l.path}, l.argv...), Dir: l.dir, Code: res.Code, PeakMiB: -1, JudgedAfter: judgedAfter, Left: res.Left, Held: said}
 	if peak, kind, read := peakMiB(res); read {
 		rec.PeakMiB, rec.PeakKind = peak, kind
 	}
