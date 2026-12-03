@@ -115,6 +115,14 @@ jobs:
     env:
       # The closing line of a screen is printed whole, never broken at the runner's width.
       COLUMNS: '300'
+      # The hosted ubuntu image sets XDG_CONFIG_HOME to the runner's own config folder. Each XDG
+      # folder is set empty here for every step, which names no folder (gragas reads an empty or
+      # relative one as not set), so the new home below is the only state. The step "a new, empty
+      # home" still refuses any XDG variable that names a folder.
+      XDG_STATE_HOME: ''
+      XDG_CONFIG_HOME: ''
+      XDG_DATA_HOME: ''
+      XDG_CACHE_HOME: ''
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -154,11 +162,15 @@ jobs:
           if [ "$(printf '%s\n' "$want" | grep -c .)" -ne 1 ]; then
             echo "checksums.txt holds no one line for $archive"; exit 1
           fi
+          # The archive is read from stdin, so the sum's line names no file: GNU sha256sum escapes a
+          # name with a backslash, a Windows path among them, and starts its line with one. The
+          # sum is the line's leading hex digits, so a CR or anything else after it is dropped.
           if command -v sha256sum > /dev/null; then
-            got=$(sha256sum "$dir/$archive" | cut -c1-64)
+            got=$(sha256sum < "$dir/$archive")
           else
-            got=$(shasum -a 256 "$dir/$archive" | cut -c1-64)
+            got=$(shasum -a 256 < "$dir/$archive")
           fi
+          got=${got%%[!0-9a-f]*}
           if [ "$got" != "$want" ]; then
             echo "$archive is sha256 $got, and checksums.txt says $want"; exit 1
           fi
@@ -233,7 +245,7 @@ jobs:
       - name: a new, empty home
         run: |
           for v in XDG_STATE_HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME; do
-            if [ -n "${!v+x}" ]; then echo "$v is set on this runner, so the home is not the only state"; exit 1; fi
+            if [ -n "${!v:-}" ]; then echo "$v names ${!v} on this runner, so the home is not the only state"; exit 1; fi
           done
           home="$RUNNER_TEMP/home"
           mkdir "$home"
