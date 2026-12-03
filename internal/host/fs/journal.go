@@ -74,7 +74,7 @@ type Journal struct {
 	// Age is how long Sweep keeps a closed run; zero is thirty days.
 	Age time.Duration
 	// Lock, when set, is the Lock whose Tree is this Tree. While it holds
-	// the root lock of a root, or its scratch lock, every read and write of
+	// the root lock of a root, or its run lock, every read and write of
 	// that root's journal and copies goes through the state folder the lock
 	// was taken in, held open, and never by Dir's path again;
 	// with neither held, the state folder is opened by Dir.
@@ -773,7 +773,7 @@ func (j Journal) stateOf(root model.Root) (model.Root, *seen, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	for _, which := range []model.Lock{model.RootLock, model.ScratchLock} {
+	for _, which := range []model.Lock{model.RootLock, model.RunLock} {
 		if held, s, ok := j.Lock.folder(j.Tree, root, which); ok {
 			return held, s, nil
 		}

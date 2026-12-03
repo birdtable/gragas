@@ -97,6 +97,11 @@ function Imports({ view }: Readonly<{ view: RulebooksView }>): ReactElement {
               {say("rulebooks.chain.pin", { version: imp.version })}
               {". "}
               {say("rulebooks.imports.parts", { parts: imp.parts.join(", ") })}
+              <span data-part="rulebooks-hash">
+                {imp.contentHash === null
+                  ? say("rulebooks.imports.hash.unrecorded")
+                  : say("rulebooks.imports.hash", { hash: imp.contentHash })}
+              </span>
             </li>
           ))}
         </ul>

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("format: 1\ntools:\n  -\n    name: golangci-lint\n    version: 2.1.6\n    tested: true\n  -\n    name: eslint\n    version: 9.30.0\n    tested: false\nlast_fetch: \"2026-12-01\"\nwithdrawn:\n  - 1.0.1\n")

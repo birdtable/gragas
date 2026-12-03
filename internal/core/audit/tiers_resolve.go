@@ -48,7 +48,7 @@ func (t *tierRun) includes(sc *scope, prefix string, depth int) {
 	for _, ns := range incs.Keys() {
 		v, _ := incs.Get(ns)
 		line := incs.KeyLine(ns)
-		file, checksum, dir, optional := includeOf(v)
+		file, checksum, optional := includeOf(v)
 		if file == "" {
 			t.addAt(sc.file, t.in.Tiers.Rules.Tier, "include "+prefix+ns, line, "the include "+ns+" names no taskfile, so its members are not seen")
 			continue
@@ -57,7 +57,7 @@ func (t *tierRun) includes(sc *scope, prefix string, depth int) {
 			t.addAt(sc.file, t.in.Tiers.Rules.Tier, "include "+prefix+ns, line, "the include "+ns+" is nested more than "+strconv.Itoa(maxIncludeDepth)+" deep, so its members are not seen")
 			continue
 		}
-		data, name, ok := t.readInclude(sc, include{ns: ns, file: file, checksum: checksum, dir: dir, optional: optional, line: line})
+		data, name, ok := t.readInclude(sc, include{ns: ns, file: file, checksum: checksum, optional: optional, line: line})
 		if !ok {
 			continue
 		}
@@ -77,16 +77,16 @@ func (t *tierRun) includes(sc *scope, prefix string, depth int) {
 	}
 }
 
-// includeOf is the taskfile, the checksum, the dir and whether it is optional, of an includes value
+// includeOf is the taskfile, the checksum and whether it is optional, of an includes value
 // written as a string or as a mapping.
-func includeOf(v any) (file, checksum, dir string, optional bool) {
+func includeOf(v any) (file, checksum string, optional bool) {
 	switch v := v.(type) {
 	case string:
-		return v, "", "", false
+		return v, "", false
 	case *ordered.Map:
-		return v.Str("taskfile"), v.Str("checksum"), v.Str("dir"), v.Truthy("optional")
+		return v.Str("taskfile"), v.Str("checksum"), v.Truthy("optional")
 	}
-	return "", "", "", false
+	return "", "", false
 }
 
 // includeShape is how an includes value says its tasks reach the includer: flatten: true puts them
@@ -118,13 +118,13 @@ func remote(file string) bool {
 // that names it, never a silent pass.
 // include is one includes: entry as written.
 type include struct {
-	ns, file, checksum, dir string
-	optional                bool
-	line                    int
+	ns, file, checksum string
+	optional           bool
+	line               int
 }
 
 func (t *tierRun) readInclude(sc *scope, in include) ([]byte, string, bool) {
-	ns, file, checksum, dir, optional, line := in.ns, in.file, in.checksum, in.dir, in.optional, in.line
+	ns, file, checksum, optional, line := in.ns, in.file, in.checksum, in.optional, in.line
 	key := "include " + ns
 	if remote(file) {
 		if checksum == "" {
@@ -144,9 +144,20 @@ func (t *tierRun) readInclude(sc *scope, in include) ([]byte, string, bool) {
 		}
 		return data, file, true
 	}
-	base := path.Join(path.Dir(sc.file), dir)
+	if rewritten(file) {
+		// go-task expands a template, a variable and a leading ~ before it reads, so the file it reads is
+		// not the one a lookup of this text finds, whether the include is optional or not.
+		t.addAt(sc.file, t.in.Tiers.Rules.Tier, key+" unread", line, "the include "+ns+" names "+file+", a path go-task rewrites before it reads, so its members, and any var it sets, are not seen")
+		return nil, "", false
+	}
+	// go-task resolves the path from the includer's folder alone: dir: is where the tasks run.
+	base := path.Dir(sc.file)
+	candidates := []string{path.Join(base, file)}
+	for _, name := range t.in.Tiers.Taskfiles {
+		candidates = append(candidates, path.Join(base, file, name))
+	}
 	var outside error // a link the repository's reader does not follow
-	for _, p := range []string{path.Join(base, file), path.Join(base, file, "Taskfile.yml"), path.Join(base, file, "Taskfile.yaml")} {
+	for _, p := range candidates {
 		b, err := fs.ReadFile(t.in.Repo, p)
 		switch {
 		case err == nil:
@@ -159,10 +170,33 @@ func (t *tierRun) readInclude(sc *scope, in include) ([]byte, string, bool) {
 		t.addAt(sc.file, t.in.Tiers.Rules.Tier, key+" unread", line, "the include "+ns+" names "+file+", which is there and cannot be read inside the repository ("+outside.Error()+"), so its members are not seen")
 		return nil, "", false
 	}
-	if !optional {
+	switch {
+	case !optional:
 		t.addAt(sc.file, t.in.Tiers.Rules.Tier, key+" unread", line, "the include "+ns+" names "+file+", which is not in the repository, so its members are not seen")
+	case leaves(base, file):
+		// go-task follows a path out of the repository, so it may read a file this reader cannot: the
+		// include is named, never passed over as absent.
+		t.addAt(sc.file, t.in.Tiers.Rules.Tier, key+" unread", line, "the optional include "+ns+" names "+file+", a path that leaves the repository, so its members, and any var it sets, are not seen")
 	}
 	return nil, "", false
+}
+
+// driveLetter is a path's start that names a volume.
+var driveLetter = regexp.MustCompile(`^[A-Za-z]:`)
+
+// rewritten says go-task changes an include's path before it reads it (a template, a variable, a leading ~),
+// or the path's text does not name one file under the root of the repository this check reads: an absolute
+// path, and a backslash or a drive letter, which go-task may read as a path out of the repository.
+func rewritten(file string) bool {
+	return strings.Contains(file, "{{") || strings.Contains(file, "$") || strings.HasPrefix(file, "~") ||
+		strings.HasPrefix(file, "/") || strings.Contains(file, `\`) || driveLetter.MatchString(file)
+}
+
+// leaves says a relative include's path, from the folder of the file that names it, goes up out of the repository;
+// an absolute one, and one with a backslash or a drive letter, is named before the read (rewritten).
+func leaves(base, file string) bool {
+	p := path.Join(base, file)
+	return p == ".." || strings.HasPrefix(p, "../")
 }
 
 // isGit says an include's taskfile is read from a git repository, as go-task reads it: a git address
@@ -380,7 +414,7 @@ func markAll(cmds []command, skip string) []command {
 // some only, one with sources: is skipped on a checksum of what its author listed.
 func (t *tierRun) heldBy(task *ordered.Map, name string, cmds []command) []command {
 	for _, k := range taskKeys() {
-		if k == "platforms" && platformOnly(task) && t.linuxOnlyHeld(cmds) {
+		if k == "platforms" && platformOnly(task, t.in.Tiers.PlatformOnly) && t.linuxOnlyHeld(cmds) {
 			continue
 		}
 		if v, ok := task.Get(k); ok && (k != "ignore_error" || truthy(v)) && !t.excused(k, task) {

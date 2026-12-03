@@ -213,7 +213,13 @@ func table(s *ui.Session, cols []Column, rows [][]string, width int) string {
 		b.WriteString(rowText(s, texts, widths, false))
 	}
 	if len(dropped) > 0 {
-		b.WriteString(s.Note(fmt.Sprintf("%s not shown: %s", model.Plural(len(dropped), "column"), strings.Join(dropped, ", "))) + "\n")
+		// The note is wrapped to the width as the cells are, each line styled
+		// alone: at 40 columns three dropped titles are wider than the screen
+		// (M2-17).
+		note := s.Wrap(0, fmt.Sprintf("%s not shown: %s", model.Plural(len(dropped), "column"), strings.Join(dropped, ", ")))
+		for line := range strings.SplitSeq(note, "\n") {
+			b.WriteString(s.Note(line) + "\n")
+		}
 	}
 	return b.String()
 }

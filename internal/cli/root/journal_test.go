@@ -103,6 +103,16 @@ func (o onlyReads) Append(model.Root, string, []byte) error {
 	o.t.Error("Writer.Append was called")
 	return errors.New("no")
 }
+func (o onlyReads) ReplaceHeld(model.Root, string, []byte, model.Digest) error {
+	o.t.Error("Writer.ReplaceHeld was called")
+	return errors.New("no writes")
+}
+
+func (o onlyReads) RemoveHeld(model.Root, string, model.Digest) error {
+	o.t.Error("Writer.RemoveHeld was called")
+	return errors.New("no writes")
+}
+
 func (o onlyReads) Remove(model.Root, string) error {
 	o.t.Error("Writer.Remove was called")
 	return errors.New("no")
@@ -294,7 +304,8 @@ func TestCacheClearApplyKeepsOpenRunsAndASecondRunChangesNothing(t *testing.T) {
 	if len(recs) != 1 || recs[0].Run != "open1" {
 		t.Errorf("records left %d, want the open run's intent alone", len(recs))
 	}
-	if missing, checked := unheld(config.Persisted(), p.Config, f); len(missing) != 0 || checked < 2 {
+	// The run log's line; the lock files are held to the table in cmd/gragas.
+	if missing, checked := unheld(config.Persisted(), p.Config, f); len(missing) != 0 || checked < 1 {
 		t.Errorf("not in the table: %v (checked %d)", missing, checked)
 	}
 	for _, name := range []string{"0123abcd.journal", "0123abcd.copies/r1/ff00"} {

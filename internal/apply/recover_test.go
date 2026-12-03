@@ -38,6 +38,11 @@ func (c cancelAfter) Replace(r model.Root, p string, data []byte) error {
 	return c.Writer.Replace(r, p, data)
 }
 
+func (c cancelAfter) ReplaceHeld(r model.Root, p string, data []byte, holds model.Digest) error {
+	defer c.tick()
+	return c.Writer.ReplaceHeld(r, p, data, holds)
+}
+
 func (c cancelAfter) Append(r model.Root, p string, line []byte) error {
 	defer c.tick()
 	return c.Writer.Append(r, p, line)
@@ -77,9 +82,15 @@ func TestACancelledContextMidWriteRollsEveryFileBackByteForByte(t *testing.T) {
 	if after := f.snapshot(fixturePaths()...); !maps.Equal(after, before) {
 		t.Errorf("the tree after\n %q\nwant it as before\n %q", after, before)
 	}
+	// The roll-back reads each file once, to check it, and no second time before
+	// it puts one: the put itself is held to what that check read
+	// (Writer.ReplaceHeld, Writer.RemoveHeld), which refuses a file changed
+	// since, up to the windows go-files' write.IfHolds and write.RemoveIn name.
+	// A second read before the put, with a put held to nothing after it, left
+	// a wider one.
 	tail := []string{
-		"read state/new.yaml", "journal step", "remove state/new.yaml", "read state/new.yaml",
-		"read rules/a.yaml", "journal step", "replace rules/a.yaml", "read rules/a.yaml",
+		"read rules/a.yaml", "read state/new.yaml", "journal step", "remove-held state/new.yaml", "read state/new.yaml",
+		"journal step", "replace-held rules/a.yaml", "read rules/a.yaml",
 		"journal close", "release root",
 	}
 	if log := f.spy.log; len(log) < len(tail) || !slices.Equal(log[len(log)-len(tail):], tail) {
@@ -214,6 +225,13 @@ func (w putsOther) Replace(r model.Root, p string, data []byte) error {
 		data = []byte("other: bytes\n")
 	}
 	return w.Writer.Replace(r, p, data)
+}
+
+func (w putsOther) ReplaceHeld(r model.Root, p string, data []byte, holds model.Digest) error {
+	if p == w.path {
+		data = []byte("other: bytes\n")
+	}
+	return w.Writer.ReplaceHeld(r, p, data, holds)
 }
 
 // TestAnOpenRecordThatCannotBeRolledBackIsNeverWrittenFrom: a copy whose

@@ -74,14 +74,15 @@ func TestPinRefusesAnUnknownKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	for doc, want := range map[string]string{
-		cleanPin + "kinds: [service]\n": pinFile + ":5: kinds is not a key of the pin: pin format 1 holds rulebook, source, parts and format, and pin format 2 adds version and content_hash",
-		"version: 1.2.0\n" + cleanPin:   pinFile + ":1: version is not a key of the pin: pin format 1 holds rulebook, source, parts and format, and pin format 2 adds version and content_hash",
-		cleanPin + "content_hash: x\n":  pinFile + ":5: content_hash is not a key of the pin: pin format 1 holds rulebook, source, parts and format, and pin format 2 adds version and content_hash",
+		cleanPin + "kinds: [service]\n": pinFile + ":5: kinds is not a key of the pin: pin format 1 holds rulebook, source, parts and format, pin format 2 adds version and content_hash, and pin format 3 adds kinds and key",
+		"version: 1.2.0\n" + cleanPin:   pinFile + ":1: version is not a key of the pin: pin format 1 holds rulebook, source, parts and format, pin format 2 adds version and content_hash, and pin format 3 adds kinds and key",
+		cleanPin + "content_hash: x\n":  pinFile + ":5: content_hash is not a key of the pin: pin format 1 holds rulebook, source, parts and format, pin format 2 adds version and content_hash, and pin format 3 adds kinds and key",
 		// The clean fixture project's pin, as the spec writes one, with no
-		// format key, so judged by the newest: its version is read, and the
-		// spec's kinds, which this reader does not read yet, is refused by
-		// name. The signing key it once held is gone from the format.
-		string(fixture): pinFile + ":4: kinds is not a key of the pin: pin format 2 holds rulebook, source, parts and format, and version and content_hash",
+		// format key, so judged by the newest: every key it holds is one of
+		// format 3's, and it is refused for the format key it lacks.
+		string(fixture): pinFile + ":1: has no format key: a pin holds rulebook, source, parts and format",
+		// A format 2 pin names the keys format 3 adds.
+		release("content_hash", "") + "content_hash: " + hash + "\nkinds: [service]\n": pinFile + ":7: kinds is not a key of the pin: pin format 2 holds rulebook, source, parts and format, and version and content_hash; pin format 3 adds kinds and key",
 	} {
 		refused(t, doc, want)
 	}
@@ -94,9 +95,9 @@ func TestPinRefusesAKeyOfTheWrongType(t *testing.T) {
 		with("source", "3"):        pinFile + ":2: source must be a folder of the repository or where a release is fetched from, a string, and it is 3",
 		with("parts", "base"):      pinFile + ":3: parts must be a list of part names, and it is 'base'",
 		with("parts", "[base, 1]"): pinFile + ":3: part 2 must be a part's name, a string, and it is 1",
-		with("format", "one"):      pinFile + ":4: format must be a whole number, 2, and it is 'one'",
-		with("format", "1.5"):      pinFile + ":4: format must be a whole number, 2, and it is 1.5",
-		with("format", "\"1\""):    pinFile + ":4: format must be a whole number, 2, and it is '1'",
+		with("format", "one"):      pinFile + ":4: format must be a whole number, 3, and it is 'one'",
+		with("format", "1.5"):      pinFile + ":4: format must be a whole number, 3, and it is 1.5",
+		with("format", "\"1\""):    pinFile + ":4: format must be a whole number, 3, and it is '1'",
 	} {
 		refused(t, doc, want)
 	}
@@ -159,18 +160,18 @@ func TestPinRefusesAnEmptyRulebookName(t *testing.T) {
 
 func TestPinFormatNewerIsNotReadyNamingBoth(t *testing.T) {
 	t.Parallel()
-	pin, err := project.ParsePin(pinFile, []byte(with("format", "3")+"kinds: [service]\n"))
+	pin, err := project.ParsePin(pinFile, []byte(with("format", "4")+"signers: [a]\n"))
 	var nr *project.PinNotReady
-	want := pinFile + ":4: the pin is format 3, and this gragas reads pin format 2: install a gragas that reads pin format 3"
+	want := pinFile + ":4: the pin is format 4, and this gragas reads pin format 3: install a gragas that reads pin format 4"
 	if !errors.As(err, &nr) || err.Error() != want || !reflect.DeepEqual(pin, model.Pin{}) {
-		t.Errorf("ParsePin of a format 3 pin = %+v, %v; want not ready: %s", pin, err, want)
+		t.Errorf("ParsePin of a format 4 pin = %+v, %v; want not ready: %s", pin, err, want)
 	}
 }
 
 func TestPinFormatOlderIsRefusedByAStatedLine(t *testing.T) {
 	t.Parallel()
 	for _, n := range []string{"0", "-1"} {
-		refused(t, with("format", n), pinFile+":4: format "+n+" is not a pin format: write format: 2")
+		refused(t, with("format", n), pinFile+":4: format "+n+" is not a pin format: write format: 3")
 	}
 }
 
@@ -196,7 +197,7 @@ func FuzzPin(f *testing.F) {
 		}
 		f.Add(data)
 	}
-	for _, doc := range []string{cleanPin, with("source", ".."), with("format", "3"), releasePin, with("parts", "[]"), "", "- a\n", "format: 1\n"} {
+	for _, doc := range []string{cleanPin, with("source", ".."), with("format", "4"), releasePin, release3, with("parts", "[]"), "", "- a\n", "format: 1\n"} {
 		f.Add([]byte(doc))
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
@@ -218,6 +219,10 @@ func FuzzPin(f *testing.F) {
 			t.Fatalf("ParsePin of %q = %+v with no error; with no version, want no hash and a clean folder", data, pin)
 		case pin.Version != "" && (pin.Format < 2 || !strings.HasPrefix(pin.ContentHash, "t2:") || folder || pin.Source == ""):
 			t.Fatalf("ParsePin of %q = %+v with no error; with a version, want format 2, a hash and a source that is no folder", data, pin)
+		case pin.KeyFingerprint != "" && (pin.Version == "" || pin.Format < 3 || len(pin.KeyFingerprint) != 50):
+			t.Fatalf("ParsePin of %q = %+v with no error; a key wants format 3, a version and a fingerprint", data, pin)
+		case len(pin.Kinds) > 0 && pin.Format < 3:
+			t.Fatalf("ParsePin of %q = %+v with no error; kinds want format 3", data, pin)
 		}
 	})
 }
@@ -282,7 +287,7 @@ func TestPinRefusesAReleaseByName(t *testing.T) {
 		release("source", "rulebook"):                    pinFile + ":2: source \"rulebook\" is a folder of the repository, which has no release to fetch: write the rulebook's git host, mirror or path, or take version and content_hash out",
 		release("source", "."):                           pinFile + ":2: source \".\" is a folder of the repository, which has no release to fetch: write the rulebook's git host, mirror or path, or take version and content_hash out",
 		release("source", "\"\""):                        pinFile + ":2: source is empty: write where the release is fetched from, a git host, a mirror or a path",
-		release("format", "1"):                           pinFile + ":5: version is not a key of the pin: pin format 1 holds rulebook, source, parts and format, and pin format 2 adds version and content_hash",
+		release("format", "1"):                           pinFile + ":5: version is not a key of the pin: pin format 1 holds rulebook, source, parts and format, pin format 2 adds version and content_hash, and pin format 3 adds kinds and key",
 	} {
 		refused(t, doc, want)
 	}
@@ -335,5 +340,55 @@ func TestPinNeverShowsASecret(t *testing.T) {
 				t.Errorf("the refusal of %q shows the secret: %v", doc, err)
 			}
 		}
+	}
+}
+
+// fingerprint is a key fingerprint of the right form, the fixture
+// projects' own.
+const fingerprint = "SHA256:IO3hwopf6CEo8MIkiWWZ/yfXqJ/prEGFU6WEg0el+wA"
+
+// release3 is a format 3 pin of a release, a key a line: rulebook at 1,
+// source at 2, parts at 3, format at 4, version at 5, content_hash at 6,
+// kinds at 7, key at 8.
+const release3 = "rulebook: rulebook\nsource: https://example.com/rulebook.git\nparts: [base]\nformat: 3\nversion: 1.0.0\ncontent_hash: " + hash + "\nkinds: [service, library]\nkey: " + fingerprint + "\n"
+
+func TestPinReadsFormat3KindsAndKey(t *testing.T) {
+	t.Parallel()
+	pin, err := project.ParsePin(pinFile, []byte(release3))
+	want := model.Pin{
+		Rulebook: "rulebook", Source: "https://example.com/rulebook.git", Parts: []string{"base"}, Format: 3,
+		Version: "1.0.0", ContentHash: hash, Kinds: []string{"service", "library"}, KeyFingerprint: fingerprint,
+	}
+	if err != nil || !reflect.DeepEqual(pin, want) {
+		t.Errorf("ParsePin of a format 3 pin = %+v, %v; want %+v", pin, err, want)
+	}
+	folder := strings.Replace(cleanPin, "format: 1", "format: 3", 1) + "kinds: [service]\n"
+	pin, err = project.ParsePin(pinFile, []byte(folder))
+	if err != nil || !reflect.DeepEqual(pin.Kinds, []string{"service"}) || pin.KeyFingerprint != "" {
+		t.Errorf("ParsePin of a format 3 pin of a folder = %+v, %v; want its kinds and no key", pin, err)
+	}
+}
+
+func TestPinRefusesFormat3KindsAndKeyByLine(t *testing.T) {
+	t.Parallel()
+	edit := func(key, value string) string {
+		lines := strings.SplitAfter(release3, "\n")
+		for i, l := range lines {
+			if strings.HasPrefix(l, key+":") {
+				lines[i] = key + ": " + value + "\n"
+			}
+		}
+		return strings.Join(lines, "")
+	}
+	folder := strings.Replace(cleanPin, "format: 1", "format: 3", 1)
+	for doc, want := range map[string]string{
+		edit("kinds", "[service, service]"):   pinFile + ":7: kinds names service twice",
+		edit("kinds", "service"):              pinFile + ":7: kinds must be a list of kind names, and it is 'service'",
+		edit("kinds", "[service, '']"):        pinFile + ":7: kind 2 is empty: write the kind's name",
+		edit("key", "SHA256:short"):           pinFile + ":8: key must be the fingerprint of the key the release is signed with, SHA256: and 43 characters of base64, as gragas prints it, and it is 'SHA256:short'",
+		edit("key", "MD5:"+fingerprint[7:]):   pinFile + ":8: key must be the fingerprint of the key the release is signed with, SHA256: and 43 characters of base64, as gragas prints it, and it is 'MD5:" + fingerprint[7:] + "'",
+		folder + "key: " + fingerprint + "\n": pinFile + ":5: has key and no version: a key's fingerprint verifies a release, and a folder of the repository is not signed; write the version, or take key out",
+	} {
+		refused(t, doc, want)
 	}
 }

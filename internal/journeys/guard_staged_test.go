@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
@@ -61,9 +62,7 @@ func gitIn(t *testing.T, dir string, env map[string]string, args ...string) stri
 func commitAll(t *testing.T, dir string, env map[string]string) {
 	t.Helper()
 	msg := filepath.Join(t.TempDir(), "message")
-	if err := os.WriteFile(msg, []byte("a step of the journey\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, msg, []byte("a step of the journey\n"))
 	gitIn(t, dir, env, "add", "-A")
 	gitIn(t, dir, env, "commit", "-q", "-F", msg)
 }
@@ -99,9 +98,7 @@ func edit(t *testing.T, dir, name, old, new string) {
 	if !strings.Contains(string(b), old) {
 		t.Fatalf("%s does not hold %q:\n%s", name, old, b)
 	}
-	if err := os.WriteFile(p, []byte(strings.Replace(string(b), old, new, 1)), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, p, []byte(strings.Replace(string(b), old, new, 1)))
 }
 
 func refusedNaming(t *testing.T, what string, r result, words ...string) {
@@ -251,9 +248,7 @@ func TestGuardStagedRefusesAForgedDigest(t *testing.T) {
 	if !planDigest.MatchString(h) {
 		t.Fatalf("the line has no plan digest:\n%s", h)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "history.jsonl"), []byte(planDigest.ReplaceAllString(h, forged)), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(dir, "history.jsonl"), []byte(planDigest.ReplaceAllString(h, forged)))
 	gitIn(t, dir, env, "add", "-A")
 	refusedNaming(t, "a forged digest", staged(t, dir, env), "sha256:"+strings.Repeat("ab", 32), "over the tree before it")
 }
@@ -279,9 +274,7 @@ func TestGuardStagedRefusesAnEarlierLineRemovedOrRewritten(t *testing.T) {
 		{"the earlier line removed", strings.Join(lines[1:], "")},
 		{"the earlier line rewritten", otherWho(whole)},
 	} {
-		if err := os.WriteFile(filepath.Join(dir, "history.jsonl"), []byte(tc.history), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, filepath.Join(dir, "history.jsonl"), []byte(tc.history))
 		gitIn(t, dir, env, "add", "-A")
 		refusedNaming(t, tc.name, staged(t, dir, env), "does not keep every line HEAD has")
 	}
@@ -387,9 +380,7 @@ func TestGuardStagedRefusesALineWhoseCommandIsNotOneToPlan(t *testing.T) {
 			if was == "" || !strings.Contains(was, "go.errors.2") {
 				t.Fatalf("the line has no command naming the rule:\n%s", h)
 			}
-			if err := os.WriteFile(filepath.Join(dir, "history.jsonl"), []byte(strings.Replace(h, was, c.to(was), 1)), 0o644); err != nil {
-				t.Fatal(err)
-			}
+			filestest.WriteFile(t, filepath.Join(dir, "history.jsonl"), []byte(strings.Replace(h, was, c.to(was), 1)))
 			gitIn(t, dir, env, "add", "-A")
 			before := read(t, dir, "language/go/rules/errors.yaml")
 			refusedNaming(t, c.name, staged(t, dir, env), c.words...)

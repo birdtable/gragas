@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-files/filestest"
 )
 
 // releaseRepo is a bare repository on this machine whose tag v1.0.0 holds
@@ -132,9 +134,7 @@ func TestFetchKeepsAReleaseAtThePinsHashAndFetchesAChangedCopyAgain(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(book, append(body, '\n'), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, book, append(body, '\n'))
 	if r := run(t, dir, env, "check"); r.code == 0 {
 		t.Fatalf("check of a copy with a planted byte: exit 0\n%s%s", r.stdout, r.stderr)
 	}

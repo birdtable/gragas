@@ -13,6 +13,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
+	testenv "github.com/birdtable/go-testkit"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
@@ -23,18 +25,17 @@ func sha256Of(b []byte) string {
 	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
-// pluginBuilt is the standin plugin's module and the program it asks for, built
-// once from the tree: the module with the command the design names (GOOS=wasip1
-// GOARCH=wasm go build -trimpath), the program for this machine.
+// pluginBuilt is the standin plugin's module, built once from the tree with the
+// command the design names (GOOS=wasip1 GOARCH=wasm go build -trimpath).
 var pluginBuilt struct { //nolint:gochecknoglobals // one build for the whole run
-	once       sync.Once
-	dir        string
-	wasm, prog string
-	said       string
-	err        error
+	once sync.Once
+	dir  string
+	wasm string
+	said string
+	err  error
 }
 
-func pluginBuild(t *testing.T) (wasm, prog string) {
+func pluginBuild(t *testing.T) string {
 	t.Helper()
 	pluginBuilt.once.Do(func() {
 		root := moduleRoot()
@@ -43,27 +44,17 @@ func pluginBuild(t *testing.T) (wasm, prog string) {
 			pluginBuilt.err = err
 			return
 		}
-		pluginBuilt.dir = dir
-		pluginBuilt.wasm, pluginBuilt.prog = filepath.Join(dir, "plugin.wasm"), filepath.Join(dir, "standin")
-		for _, b := range []struct {
-			out, pkg string
-			env      []string
-		}{
-			{pluginBuilt.wasm, "./internal/dev/standin", []string{"GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0"}},
-			{pluginBuilt.prog, "./internal/host/tool/testdata/standin/prog", nil},
-		} {
-			c := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-o", b.out, b.pkg) //nolint:gosec // this tree's own sources
-			c.Dir, c.Env = root, append(configtest.Inherited(), b.env...)
-			if said, err := c.CombinedOutput(); err != nil {
-				pluginBuilt.err, pluginBuilt.said = err, string(said)
-				return
-			}
+		pluginBuilt.dir, pluginBuilt.wasm = dir, filepath.Join(dir, "plugin.wasm")
+		c := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-o", pluginBuilt.wasm, "./internal/dev/standin") //nolint:gosec // this tree's own sources
+		c.Dir, c.Env = root, append(configtest.Inherited(), "GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0")
+		if said, err := c.CombinedOutput(); err != nil {
+			pluginBuilt.err, pluginBuilt.said = err, string(said)
 		}
 	})
 	if pluginBuilt.err != nil {
 		t.Fatalf("could not build the standin plugin: %v\n%s", pluginBuilt.err, pluginBuilt.said)
 	}
-	return pluginBuilt.wasm, pluginBuilt.prog
+	return pluginBuilt.wasm
 }
 
 // recordOpts vary the plugin a recording journey installs.
@@ -102,7 +93,7 @@ func recordProject(t *testing.T, o recordOpts) (dir string, env map[string]strin
 	if o.needs == "" {
 		o.needs = "[]"
 	}
-	wasm, prog := pluginBuild(t)
+	wasm := pluginBuild(t)
 	dir, env = promoteRepo(t), ruleEnv(t)
 	module, err := os.ReadFile(wasm)
 	if err != nil {
@@ -118,21 +109,16 @@ func recordProject(t *testing.T, o recordOpts) (dir string, env map[string]strin
 	}
 	put(t, filepath.Join(dir, authorFolder), map[string]string{"plugin.yaml": manifest, "plugin.wasm": string(module)})
 	put(t, dir, map[string]string{"src/a.txt": "BAD\n"})
-	binary, err := os.ReadFile(prog)
-	if err != nil {
-		t.Fatal(err)
-	}
 	// A pinned find passes over a place at or below the project, so the program
-	// is named by the settings from a folder of its own.
+	// is named by the settings from a folder of its own. testkit places it under
+	// the file name this system starts a program by.
 	tools := t.TempDir()
-	if err := os.WriteFile(filepath.Join(tools, "standin"), binary, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	program := testenv.Build("internal/host/tool/testdata/standin/prog").Trimpath().Install(t, tools, "standin")
 	physical, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tools, err = filepath.EvalSymlinks(tools)
+	program, err = filepath.EvalSymlinks(program)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,10 +126,8 @@ func recordProject(t *testing.T, o recordOpts) (dir string, env map[string]strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings = append(settings, "tool-paths:\n  "+physical+":\n    standin@1.4.2: "+filepath.Join(tools, "standin")+"\n"...)
-	if err := os.WriteFile(env["GRAGAS_CONFIG"], settings, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	settings = append(settings, "tool-paths:\n  "+physical+":\n    standin@1.4.2: "+program+"\n"...)
+	filestest.WriteFile(t, env["GRAGAS_CONFIG"], settings)
 	if o.unadded {
 		return dir, env
 	}
@@ -266,9 +250,7 @@ func TestPluginRecordRefusesBeforeAnyStepRuns(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(wasm, append(body, 0), 0o644); err != nil {
-				t.Fatal(err)
-			}
+			filestest.WriteFile(t, wasm, append(body, 0))
 		}, []string{"--op", "entries", "--apply"}, 5, []string{"plugin.wasm", "gragas plugin add " + authorFolder}, true},
 		{"plugin-record-not-approved", "", recordOpts{unapproved: true}, nil, []string{"--op", "entries", "--apply"}, 5, []string{"approved", "gragas plugin approve standin@1.0.0"}, false},
 		{"plugin-record-outside-range", "", recordOpts{versions: ">=2.0.0 <3.0.0"}, nil, []string{"--op", "entries", "--apply"}, 4, []string{"2.0.0"}, false},

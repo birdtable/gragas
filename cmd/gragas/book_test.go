@@ -7,6 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/birdtable/go-files/filestest"
+
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
@@ -127,9 +129,7 @@ func loadFrom(t *testing.T, rules string) coreapi.BookReport {
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(full, []byte(c), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, full, []byte(c))
 	}
 	p := world(nil, config.Config{})
 	root := opened(t, p, dir)
@@ -163,9 +163,7 @@ func TestAGuideBlockIsCheckedAgainstTheRealBlockSchema(t *testing.T) {
 				if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 					t.Fatal(err)
 				}
-				if err := os.WriteFile(full, []byte(text), 0o644); err != nil {
-					t.Fatal(err)
-				}
+				filestest.WriteFile(t, full, []byte(text))
 			}
 			p := world(nil, config.Config{})
 			root := opened(t, p, dir)
@@ -202,9 +200,7 @@ func TestTheNamesListIsReadFromAFolderOutsideTheRepositoryByTheRealTree(t *testi
 		if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(name)), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, filepath.Join(dir, name), []byte(text))
 	}
 	write(repo, "rulebook.yaml", realIdentity)
 	write(repo, "structure.yaml", realStructure)
@@ -229,9 +225,7 @@ func TestATranslationWithAWrongHashFormIsAFindingWithItsLineFromTheRealSchema(t 
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(full, []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, full, []byte(text))
 	}
 	p := world(nil, config.Config{})
 	root := opened(t, p, dir)

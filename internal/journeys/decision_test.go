@@ -1,12 +1,12 @@
 package journeys
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 )
 
 const wrapDecisions = `format: 3
@@ -31,9 +31,7 @@ func decisionRepo(t *testing.T) string {
 		t.Fatal("the fixture's rules took no decision")
 	}
 	for name, body := range map[string]string{"language/go/rules/errors.yaml": rules, "decisions.yaml": wrapDecisions} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, filepath.Join(dir, name), []byte(body))
 	}
 	return dir
 }
