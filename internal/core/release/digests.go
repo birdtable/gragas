@@ -2,7 +2,7 @@ package release
 
 import (
 	"bytes"
-	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -197,7 +197,7 @@ func pathFault(p string) string {
 		return "holds a backslash or a colon, which some systems read as a separator or a drive, and may leave the tag"
 	case p == ".." || strings.HasPrefix(p, "../") || strings.Contains(p, "/../") || strings.HasSuffix(p, "/.."):
 		return "climbs, and leaves the tag"
-	case path.Clean(p) != p || p == ".":
+	case slices.ContainsFunc(strings.Split(p, "/"), func(part string) bool { return part == "" || part == "." }):
 		return "is not clean"
 	case strings.IndexFunc(p, unicode.IsControl) >= 0:
 		return "holds a control character"

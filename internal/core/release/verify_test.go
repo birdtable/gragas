@@ -57,3 +57,17 @@ func TestAFileWithASecondNameOrBehindALinkIsRefused(t *testing.T) {
 		})
 	}
 }
+
+// TestAContractWithNoWholeMajorIsRefused: ParseList holds the contract to
+// major.minor, but versions reads the major again, and a List built by any
+// other caller with no whole major is refused as malformed, never read as
+// contract 0. Planted failure: the error of strconv.Atoi dropped in
+// versions.
+func TestAContractWithNoWholeMajorIsRefused(t *testing.T) {
+	t.Parallel()
+	err := versions(List{Format: model.FormatVersion, Contract: "x.1"})
+	r, ok := errors.AsType[*Refused](err)
+	if !ok || r.Cause != ListMalformed {
+		t.Fatalf("versions of contract x.1 = %v; want it refused as %s", err, ListMalformed)
+	}
+}

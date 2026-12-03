@@ -9,9 +9,9 @@ import (
 	"github.com/birdtable/gragas/internal/core/release"
 )
 
-var (
-	sumA = strings.Repeat("a", 64)
-	sumB = strings.Repeat("b", 64)
+const (
+	sumA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	sumB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 )
 
 const head = "gragas-digests 1\nformat 3\ncontract 1.4\n"
@@ -85,6 +85,8 @@ func TestADigestListOutOfItsFormatIsRefusedWithItsLine(t *testing.T) {
 		"a doubled slash":           {head + sumA + "  a//b\n", "not clean"},
 		"a dot part":                {head + sumA + "  a/./b\n", "not clean"},
 		"a trailing slash":          {head + sumA + "  a/\n", "not clean"},
+		"a dot first":               {head + sumA + "  ./a\n", "not clean"},
+		"a dot at the end":          {head + sumA + "  a/.\n", "not clean"},
 		"a tab":                     {head + sumA + "  a\tb\n", "control character"},
 		"a space at the end":        {head + sumA + "  a \n", "space"},
 		"a space at a part's start": {head + sumA + "  a/ b\n", "space"},
@@ -119,7 +121,7 @@ func TestADigestListPastItsBoundsIsRefused(t *testing.T) {
 	var b strings.Builder
 	b.WriteString(head)
 	for i := range release.MaxEntries + 1 {
-		b.WriteString(fmt.Sprintf("%s  f%06d\n", sumA, i))
+		fmt.Fprintf(&b, "%s  f%06d\n", sumA, i)
 	}
 	if _, err := release.ParseList([]byte(b.String())); !strings.Contains(errString(err), "names 20001 files") {
 		t.Errorf("ParseList of %d files = %v; want it refused over the count", release.MaxEntries+1, err)

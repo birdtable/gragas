@@ -76,48 +76,80 @@ func ParseWithdrawn(data []byte) (Withdrawn, error) {
 	if err := onlyKeys(top, "format", "withdrawn", "archived"); err != nil {
 		return Withdrawn{}, err
 	}
+	if err := withdrawnFormat(top); err != nil {
+		return Withdrawn{}, err
+	}
+	entries, err := withdrawals(top)
+	if err != nil {
+		return Withdrawn{}, err
+	}
+	archived, err := archivedOf(top)
+	if err != nil {
+		return Withdrawn{}, err
+	}
+	return Withdrawn{Entries: entries, Archived: archived}, nil
+}
+
+// withdrawnFormat refuses a format key that is no whole number from 1, and
+// ends not ready on a newer one.
+func withdrawnFormat(top *ordered.Map) error {
 	raw, _ := top.Get("format")
 	switch n, is := ordered.Version(raw, WithdrawnVersion); is {
 	case ordered.VersionRead:
+		return nil
 	case ordered.VersionNewer:
 		theirs := strconv.FormatInt(n, 10)
-		return Withdrawn{}, &NotReady{What: "withdrawn list", Theirs: theirs, Ours: strconv.Itoa(WithdrawnVersion),
+		return &NotReady{What: "withdrawn list", Theirs: theirs, Ours: strconv.Itoa(WithdrawnVersion),
 			Msg: WithdrawnPath + " is format " + theirs + " of the withdrawn list, and this engine reads format " + strconv.Itoa(WithdrawnVersion) + ": not ready"}
 	default:
-		return Withdrawn{}, refuse(WithdrawnMalformed, "%s:%d: format is not a whole number from 1", WithdrawnPath, top.KeyLine("format"))
+		return refuse(WithdrawnMalformed, "%s:%d: format is not a whole number from 1", WithdrawnPath, top.KeyLine("format"))
 	}
-	var out Withdrawn
-	if w, there := top.Get("withdrawn"); there && w != nil {
-		list, ok := w.([]any)
-		if !ok {
-			return Withdrawn{}, refuse(WithdrawnMalformed, "%s:%d: withdrawn is not a list", WithdrawnPath, top.KeyLine("withdrawn"))
-		}
-		for i, item := range list {
-			e, err := withdrawal(item, i, top.KeyLine("withdrawn"))
-			if err != nil {
-				return Withdrawn{}, err
-			}
-			if slices.ContainsFunc(out.Entries, func(x Withdrawal) bool { return x.Release == e.Release }) {
-				return Withdrawn{}, refuse(WithdrawnMalformed, "%s:%d: release %s is withdrawn twice", WithdrawnPath, e.Line, e.Release)
-			}
-			out.Entries = append(out.Entries, e)
-		}
+}
+
+// withdrawals is the withdrawn key's entries, refusing one out of its form
+// and a release withdrawn twice; an absent or empty key is none.
+func withdrawals(top *ordered.Map) ([]Withdrawal, error) {
+	w, there := top.Get("withdrawn")
+	if !there || w == nil {
+		return nil, nil
 	}
-	if a, there := top.Get("archived"); there {
-		m, ok := a.(*ordered.Map)
-		if !ok {
-			return Withdrawn{}, refuse(WithdrawnMalformed, "%s:%d: archived is not a mapping of successor and date", WithdrawnPath, top.KeyLine("archived"))
+	list, ok := w.([]any)
+	if !ok {
+		return nil, refuse(WithdrawnMalformed, "%s:%d: withdrawn is not a list", WithdrawnPath, top.KeyLine("withdrawn"))
+	}
+	var out []Withdrawal
+	for i, item := range list {
+		e, err := withdrawal(item, i, top.KeyLine("withdrawn"))
+		if err != nil {
+			return nil, err
 		}
-		if err := onlyKeys(m, "successor", "date"); err != nil {
-			return Withdrawn{}, err
+		if slices.ContainsFunc(out, func(x Withdrawal) bool { return x.Release == e.Release }) {
+			return nil, refuse(WithdrawnMalformed, "%s:%d: release %s is withdrawn twice", WithdrawnPath, e.Line, e.Release)
 		}
-		succ, date := m.Str("successor"), dateOf(m)
-		if succ == "" || date == "" {
-			return Withdrawn{}, refuse(WithdrawnMalformed, "%s:%d: archived names its successor and its date, YYYY-MM-DD", WithdrawnPath, m.Line)
-		}
-		out.Archived = &Archived{Successor: succ, Date: date}
+		out = append(out, e)
 	}
 	return out, nil
+}
+
+// archivedOf is the archived key, or nil when it is absent, refusing one
+// that is not a mapping of successor and date.
+func archivedOf(top *ordered.Map) (*Archived, error) {
+	a, there := top.Get("archived")
+	if !there {
+		return nil, nil
+	}
+	m, ok := a.(*ordered.Map)
+	if !ok {
+		return nil, refuse(WithdrawnMalformed, "%s:%d: archived is not a mapping of successor and date", WithdrawnPath, top.KeyLine("archived"))
+	}
+	if err := onlyKeys(m, "successor", "date"); err != nil {
+		return nil, err
+	}
+	succ, date := m.Str("successor"), dateOf(m)
+	if succ == "" || date == "" {
+		return nil, refuse(WithdrawnMalformed, "%s:%d: archived names its successor and its date, YYYY-MM-DD", WithdrawnPath, m.Line)
+	}
+	return &Archived{Successor: succ, Date: date}, nil
 }
 
 func withdrawal(item any, i, listLine int) (Withdrawal, error) {

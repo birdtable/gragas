@@ -134,16 +134,24 @@ func Fetch(ctx context.Context, remote port.Remote, tree port.Tree, cache string
 		return Fetched{}, err
 	}
 	out.Fresh = fresh
-	if list != nil {
-		out.WithdrawnChecked = true
-		out.Archived = list.Archived
-		for i := range list.Entries {
-			if list.Entries[i].Release == want.Version {
-				out.Withdrawn = &list.Entries[i]
-			}
+	warn(&out, list, want.Version)
+	return out, nil
+}
+
+// warn sets what the withdrawn list says of version on out: that the list
+// was read, the release's withdrawal if it has one, and the archive. The
+// list warns and never refuses (S11); nil says no list was fetched.
+func warn(out *Fetched, list *Withdrawn, version string) {
+	if list == nil {
+		return
+	}
+	out.WithdrawnChecked = true
+	out.Archived = list.Archived
+	for i := range list.Entries {
+		if list.Entries[i].Release == version {
+			out.Withdrawn = &list.Entries[i]
 		}
 	}
-	return out, nil
 }
 
 // wantForm refuses a hash that is empty or in no form this engine reads,
@@ -290,8 +298,14 @@ func versions(l List) error {
 	}
 	theirs, _, _ := strings.Cut(l.Contract, ".")
 	mine, _, _ := strings.Cut(model.ContractVersion, ".")
-	t, _ := strconv.Atoi(theirs)
-	m, _ := strconv.Atoi(mine)
+	t, err := strconv.Atoi(theirs)
+	if err != nil {
+		return refuse(ListMalformed, "%s: contract %q has no whole major", ListPath, clip(l.Contract))
+	}
+	m, err := strconv.Atoi(mine)
+	if err != nil {
+		return fmt.Errorf("this engine's contract %q has no whole major: %w", model.ContractVersion, err)
+	}
 	if t > m {
 		return &NotReady{What: "contract", Theirs: l.Contract, Ours: model.ContractVersion,
 			Msg: "the release is written to contract " + l.Contract + ", a newer major than this engine reads (contract " + model.ContractVersion + "): not ready"}
