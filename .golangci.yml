@@ -984,7 +984,7 @@ linters:
           files: ["**/internal/cli/kit/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.1: the kit is a leaf of the command tree; it imports the model and the standard packages it lists, no library, no adapter, no root"
+              desc: "arch.layers.1: the kit is a leaf of the command tree; it imports the model, the standard packages it lists and go-console/measure (external, below), no adapter, no root"
           allow:
             - github.com/birdtable/gragas/internal/cli/kit$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -3906,6 +3906,7 @@ linters:
             - encoding/json/jsontext$
             - errors$
             - fmt$
+            - image/color$
             - io$
             - io/fs$
             - math$
@@ -3939,6 +3940,7 @@ linters:
             - encoding/json/jsontext$
             - errors$
             - fmt$
+            - image/color$
             - io$
             - io/fs$
             - math$
@@ -3972,6 +3974,7 @@ linters:
             - encoding/json/jsontext$
             - errors$
             - fmt$
+            - image/color$
             - io$
             - io/fs$
             - math$
@@ -4005,6 +4008,7 @@ linters:
             - encoding/json/jsontext$
             - errors$
             - fmt$
+            - image/color$
             - io$
             - io/fs$
             - math$
@@ -4037,6 +4041,7 @@ linters:
             - encoding/json/jsontext$
             - errors$
             - fmt$
+            - image/color$
             - io$
             - io/fs$
             - math$
@@ -4046,6 +4051,7 @@ linters:
             - strings$
             - unicode$
             - github.com/birdtable/gragas
+            - github.com/birdtable/go-console/measure
           deny:
             - pkg: os
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
@@ -4594,6 +4600,13 @@ linters:
               desc: "arch.ports.6: github.com/birdtable/go-proc/sandbox is imported by cmd/gragas-release only"
             - pkg: github.com/birdtable/go-proc/sandbox/
               desc: "arch.ports.6: github.com/birdtable/go-proc/sandbox is imported by cmd/gragas-release only"
+        own-birdtable-go-console-measure:
+          files: ["$all", "!**/internal/wcag/*.go", "!**/internal/cli/kit/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          deny:
+            - pkg: github.com/birdtable/go-console/measure$
+              desc: "arch.ports.6: github.com/birdtable/go-console/measure is imported by internal/wcag only"
+            - pkg: github.com/birdtable/go-console/measure/
+              desc: "arch.ports.6: github.com/birdtable/go-console/measure is imported by internal/wcag only"
         own-yaml-v3:
           files: ["$all", "!**/internal/ordered/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
           deny:

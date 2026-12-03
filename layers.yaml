@@ -174,7 +174,7 @@ layers:
       - slices
       - strconv
       - strings
-    why: "arch.layers.1: the kit is a leaf of the command tree; it imports the model and the standard packages it lists, no library, no adapter, no root"
+    why: "arch.layers.1: the kit is a leaf of the command tree; it imports the model, the standard packages it lists and go-console/measure (external, below), no adapter, no root"
 
   - layer: cli-run
     kind: edge
@@ -772,6 +772,7 @@ layers:
       - encoding/json/jsontext
       - errors
       - fmt
+      - image/color
       - io
       - io/fs
       - math
@@ -1366,6 +1367,13 @@ external:
     # what a host holds, and on ErrNoBlock the start test is refused.
     also:
       - {owner: cmd/gragas-dev, why: "supply.install.2: gragas-dev started as the blocked child (exit.BlockedWord) execs its member through sandbox.Run, the block the journeys prove on the kernel"}
+  - path: github.com/birdtable/go-console/measure
+    owner: internal/wcag
+    pure: true
+    # The WCAG ratio and the pad by display cells, with no I/O of their own:
+    # the standard library and the pure x/ansi.
+    also:
+      - {owner: internal/cli/kit, why: "kit.Column pads by display cells through measure.Column"}
   - path: go.yaml.in/yaml/v3
     owner: internal/ordered
     pure: true

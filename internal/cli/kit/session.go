@@ -2,7 +2,8 @@ package kit
 
 import (
 	"context"
-	"strings"
+
+	"github.com/birdtable/go-console/measure"
 
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -100,10 +101,9 @@ type Guarding interface {
 // Cmd is the cobra command of a run, which only the root knows the type of.
 type Cmd any
 
-// Column is s padded with spaces to width, at least one.
-func Column(s string, width int) string {
-	return s + strings.Repeat(" ", max(width-len([]rune(s)), 1))
-}
+// Column is s padded with spaces to width display cells, at least one after
+// text; an empty s with no room to pad stays empty.
+func Column(s string, width int) string { return measure.Column(s, width) }
 
 // Package is a built command as its package declares it: Row, the one
 // declaration of the command, and New, which makes its command over the session
