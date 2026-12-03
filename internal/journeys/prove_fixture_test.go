@@ -33,11 +33,9 @@ const (
 // other run, the journeys replay the committed recordings and no tool runs.
 const recordingsEnv = "GRAGAS_TOOL_RECORDINGS"
 
-// Two sets of the tool's runs, each a folder below testdata/recorded.
-const (
-	movedRecorded    = "fixture-moved-" + movedTool + "-" + movedVersion + "-adapter-" + movedAdapter
-	migratedRecorded = "migrated-owners-rulebook-" + movedTool + "-" + movedVersion + "-adapter-" + movedAdapter
-)
+// movedRecorded is the folder below testdata/recorded of the tool's runs
+// over the moved fixture copy.
+const movedRecorded = "fixture-moved-" + movedTool + "-" + movedVersion + "-adapter-" + movedAdapter
 
 // recordedAt is the folder of the tool's runs named name, and whether this
 // run records them: below the folder recordingsEnv names, recorded afresh
@@ -270,6 +268,7 @@ func TestProveTheFixtureMovedTo2150EnforcesBreaksAndReturns(t *testing.T) {
 			fmt.Fprintf(&log, "=== %s\n%s\n", step, said[step])
 		})
 		writeOut(t, filepath.Dir(recordings), movedRecorded+".txt", log.String())
+		machineFree(t, recordings)
 	}
 	g := newFixtureRig(t, "replay", "", recordings)
 	fixtureJourney(t, g, func(step string, args []string, r result) {
@@ -289,16 +288,17 @@ func TestProveTheFixtureMovedTo2150EnforcesBreaksAndReturns(t *testing.T) {
 }
 
 // TestProveTheMigratedCopyOfTheOwnersRulebookCountsItsStandings: the owner's
-// rulebook, migrated into a temp folder (never committed) and proven with
-// golangci-lint 2.15.0, replayed as the moved fixture's runs are (recorded
-// afresh with the real tool where recordingsEnv names a folder). It logs how
-// many rules stand enforced and planned, and how many cells are a pass,
-// unproven (a fail) and not run, with no golden: the numbers move with the
-// owner's content. Risk: a migrated book prove cannot run, or whose counts
-// no run reports.
+// rulebook, migrated into a temp folder (never committed) and proven. Where
+// recordingsEnv names a folder (the release tier) it is proven with the real
+// golangci-lint 2.15.0, and nothing of the tool's runs is kept: only the counts
+// are written there. Everywhere else no tool path is set, so no tool runs and
+// every cell is not run. It logs how many rules stand enforced and planned,
+// and how many cells are a pass, unproven (a fail) and not run, with no
+// golden: the numbers move with the owner's content. Risk: a migrated book
+// prove cannot run, or whose counts no run reports.
 func TestProveTheMigratedCopyOfTheOwnersRulebookCountsItsStandings(t *testing.T) {
 	t.Parallel()
-	recordings, record := recordedAt(t, migratedRecorded)
+	out := os.Getenv(recordingsEnv)
 	dir := newFolder(t)
 	copyTree(t, oldBook(), dir)
 	env := ruleEnv(t)
@@ -308,12 +308,9 @@ func TestProveTheMigratedCopyOfTheOwnersRulebookCountsItsStandings(t *testing.T)
 		t.Fatalf("migrate --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	installMoved(t, dir, env)
-	mode, real := "replay", ""
-	if record {
-		mode, real = "record", realTool(t)
+	if out != "" {
+		toolAt(t, dir, env["GRAGAS_CONFIG"], realTool(t))
 	}
-	w := newWrapper(t, mode, real, recordings)
-	toolAt(t, dir, env["GRAGAS_CONFIG"], w.program)
 	proved := run(t, dir, env, "prove", "--apply")
 	cover := run(t, dir, env, "coverage", "--json")
 	shown := run(t, dir, env, "prove", "--show", "--json")
@@ -335,17 +332,41 @@ func TestProveTheMigratedCopyOfTheOwnersRulebookCountsItsStandings(t *testing.T)
 	for _, x := range s.Data.Cells {
 		results[x.Result]++
 	}
-	summary := fmt.Sprintf("the migrated copy: prove exit %d, the tool run %d times; %d rules, %d enforced, %d planned; %d cells, %d pass, %d unproven (fail), %d not run\nstandings %v\nresults %v\n",
-		proved.code, w.ran(t), len(c.Data.Rules), standings["enforced"], standings["planned"], len(s.Data.Cells), results["pass"], results["fail"], results["not run"], standings, results)
+	summary := fmt.Sprintf("the migrated copy: prove exit %d; %d rules, %d enforced, %d planned; %d cells, %d pass, %d unproven (fail), %d not run\nstandings %v\nresults %v\n",
+		proved.code, len(c.Data.Rules), standings["enforced"], standings["planned"], len(s.Data.Cells), results["pass"], results["fail"], results["not run"], standings, results)
 	t.Log(summary)
-	if record {
-		writeOut(t, filepath.Dir(recordings), migratedRecorded+".txt", summary+"\n"+transcript([]string{"prove", "--apply"}, proved))
+	if out != "" {
+		writeOut(t, out, "migrated-owners-rulebook-counts.txt", summary+"\n"+transcript([]string{"prove", "--apply"}, proved))
 	}
 	if cerr != nil || serr != nil || len(s.Data.Cells) == 0 {
 		t.Errorf("no counts: coverage %v, show %v\n%s\n%s%s\n%s%s", cerr, serr, transcript([]string{"prove", "--apply"}, proved), cover.stdout, cover.stderr, shown.stdout, shown.stderr)
 	}
-	if m := w.missed(t); m != "" {
-		t.Errorf("a replayed run had no recording; the release tier records them again:\n%s", m)
+}
+
+// machineFree fails the test for each recording in dir that holds a path of
+// this machine: the checkout, the temp folder or the home. The release tier
+// prints the recordings to a public log, and a replay elsewhere would hold
+// them too.
+func machineFree(t *testing.T, dir string) {
+	t.Helper()
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range []string{moduleRoot(), os.TempDir(), home} {
+			if strings.Contains(string(b), p) || strings.Contains(string(b), filepath.ToSlash(p)) || strings.Contains(string(b), strings.ReplaceAll(p, `\`, `\\`)) {
+				t.Errorf("the recording %s holds the path %s of this machine", e.Name(), p)
+			}
+		}
 	}
 }
 

@@ -144,8 +144,8 @@ jobs:
         env:
           GRAGAS_TOOL_RECORDINGS: ${{ runner.temp }}/tool-recordings
         run: ./.tools/bin/task --force --output=prefixed --concurrency 3 release SNAPSHOT=1 NAMES_NOT_ASKED=1
-      # What the real-tool journeys wrote: their transcripts and counts as text, then the folder as
-      # a gzipped tar in base64 between two marks, which a person decodes to commit the recordings.
+      # What the real-tool journeys wrote: their transcripts and counts as text, then the fixture's
+      # recordings alone as a gzipped tar in base64 between two marks, which a person decodes to commit.
       - name: the tool recordings
         if: always()
         env:
@@ -156,5 +156,5 @@ jobs:
             if [ -f "$f" ]; then echo "--- $(basename "$f")"; cat "$f"; fi
           done
           echo "BEGIN TOOL RECORDINGS"
-          tar -C "$DIR" -czf - . | openssl base64
+          tar -C "$DIR" -czf - fixture-moved-golangci-lint-2.15.0-adapter-1.0.2 | openssl base64
           echo "END TOOL RECORDINGS"
