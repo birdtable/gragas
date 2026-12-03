@@ -52,6 +52,7 @@ const scanned = [
   "packages/core/parts/**/*.test.tsx",
   "packages/core/views/**/*.test.tsx",
   "packages/standalone/test/**/*.test.tsx",
+  "packages/element/test/**/*.test.tsx",
 ];
 
 export default defineConfig({
@@ -92,6 +93,7 @@ export default defineConfig({
             "packages/core/parts/**/*.test.tsx",
             "packages/core/views/**/*.test.tsx",
             "packages/standalone/test/**/*.test.tsx",
+            "packages/element/test/**/*.test.tsx",
           ],
           testTimeout: 30_000,
           // Each test file runs in an iframe of one page per engine; files side

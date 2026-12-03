@@ -16,6 +16,7 @@ import {
 import {
   bundleRegion,
   createExplorerClient,
+  documentBase,
   keys,
   loadProofGrid,
   loadRoot,
@@ -24,6 +25,8 @@ import {
   noRowsFrame,
   reportRegion,
   retryLoad,
+  searchPairs,
+  searchText,
   staleBanner,
   viewMarks,
   type DataSource,
@@ -352,5 +355,30 @@ describe("one cache", () => {
     await loadRoot(client, hosted, false);
     await loadRoot(client, hosted, false);
     expect(requests).toEqual(["/bundle.json"]);
+  });
+});
+
+describe("the addresses load.ts writes for the element", () => {
+  it("reads a bundle's folder from src, against the page", () => {
+    const page = "https://host.example/docs/page.html";
+    expect(documentBase("/hosted/bundle.json", page)).toBe(
+      "https://host.example/hosted/",
+    );
+    expect(documentBase("data/", page)).toBe("https://host.example/docs/data/");
+    expect(documentBase("https://cdn.example/r/bundle.json", page)).toBe(
+      "https://cdn.example/r/",
+    );
+  });
+
+  it("writes a search in order and reads it back", () => {
+    const pairs: [string, string][] = [
+      ["part", "go"],
+      ["q", "a b&c"],
+    ];
+    const text = searchText(pairs);
+    expect(text).toBe("part=go&q=a+b%26c");
+    expect(searchPairs(text)).toEqual(pairs);
+    expect(searchPairs(`?${text}`)).toEqual(pairs);
+    expect(searchText([])).toBe("");
   });
 });
