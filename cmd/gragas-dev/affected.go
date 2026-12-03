@@ -1,0 +1,401 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io"
+	"io/fs"
+	"maps"
+	"os"
+	"path"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/dev/say"
+)
+
+const affectedUsage = `usage: gragas-dev affected [-C dir] <base>
+`
+
+// affectedFields are the fields of go list's package that the selection reads.
+const affectedFields = "ImportPath,Name,GoFiles,TestGoFiles,XTestGoFiles,Imports,Deps,TestImports,XTestImports,Error"
+
+// testkitModule is the test kit whose Build, BuildAt and Install build a program for a test.
+const testkitModule = "github.com/birdtable/go-testkit"
+
+// goBuildText is a go command that makes a binary, written in a string that a test runs.
+var goBuildText = regexp.MustCompile(`(^|[\s;(|&{])go\s+(build|install)\b`)
+
+// runAffected is the affected command, which tells a check the packages to vet, lint and test for the change
+// between <base> and HEAD, one line each: the package as a pattern from the root, a tab, and why it is chosen.
+// It fails toward the whole module, printed as the one line ./...: a change to a file that is not Go (a test
+// may read any file of the tree), to go.mod or go.sum, or to a Go file of no listed package selects it all. A
+// change to a package's code selects the package, every package that depends on it, and every package whose
+// tests import one of those; a change to a test file selects its own package. Whatever changed, it also
+// selects every package whose tests reach the tree's root (a ".." path, a root helper of a test package, git's
+// top level or go's GOMOD), and, when a program's import graph changed, every package whose tests build one
+// (the test kit's Build, a go build or a go install). All of it is read from the source, never from a list.
+func runAffected(ctx context.Context, environ, args []string, stdout, stderr io.Writer) int {
+	talk := &say.Speaker{W: stderr}
+	fl := flag.NewFlagSet("affected", flag.ContinueOnError)
+	fl.SetOutput(stderr)
+	root := fl.String("C", ".", "the module's root")
+	if err := fl.Parse(args); err != nil || fl.NArg() != 1 {
+		talk.Text(affectedUsage)
+		return exitUsage
+	}
+	dir, base := *root, fl.Arg(0)
+	fail := func(err error) int {
+		talk.Text("gragas-dev affected: " + err.Error() + "\n")
+		return exitFailed
+	}
+	diff, err := output(ctx, environ, dir, nil, "git", "diff", "--name-only", "--no-renames", base+"...HEAD")
+	if err != nil {
+		return fail(err)
+	}
+	modOut, err := goOver(ctx, environ, dir, "list", "-m")
+	if err != nil {
+		return fail(err)
+	}
+	listed, err := goOver(ctx, environ, dir, "list", "-e", "-json="+affectedFields, "./...")
+	if err != nil {
+		return fail(err)
+	}
+	pkgs, err := affectedPackages(listed)
+	if err != nil {
+		return fail(err)
+	}
+	var changed []string
+	for l := range strings.Lines(string(diff)) {
+		if l = strings.TrimRight(l, "\r\n"); l != "" {
+			changed = append(changed, l)
+		}
+	}
+	tree := os.DirFS(dir)
+	read := func(name string) ([]byte, error) { return fs.ReadFile(tree, name) }
+	out := &say.Speaker{W: stdout}
+	for _, l := range affectedSelect(strings.TrimSpace(string(modOut)), pkgs, changed, read) {
+		out.Text(l.pattern + "\t" + l.why + "\n")
+	}
+	return exitDone
+}
+
+// affectedPackage is what go list says of one package of the module.
+type affectedPackage struct {
+	ImportPath   string
+	Name         string
+	GoFiles      []string
+	TestGoFiles  []string
+	XTestGoFiles []string
+	Imports      []string
+	Deps         []string
+	TestImports  []string
+	XTestImports []string
+	Error        *struct{ Err string }
+	rel          string
+}
+
+// affectedLine is one package of the selection, as a go pattern from the root, and why it is chosen.
+type affectedLine struct{ pattern, why string }
+
+// affectedPackages reads the stream of JSON objects go list -json prints.
+func affectedPackages(listed []byte) ([]affectedPackage, error) {
+	dec := json.NewDecoder(strings.NewReader(string(listed)))
+	var out []affectedPackage
+	for {
+		var p affectedPackage
+		err := dec.Decode(&p)
+		if errors.Is(err, io.EOF) {
+			return out, nil
+		}
+		if err != nil {
+			return nil, errors.New("could not read go list's packages: " + err.Error())
+		}
+		out = append(out, p)
+	}
+}
+
+// affectedSelect is the selection for the changed files, by the module's packages and the source that read
+// gives by its path from the root.
+func affectedSelect(mod string, pkgs []affectedPackage, changed []string, read func(string) ([]byte, error)) []affectedLine {
+	whole := func(why string) []affectedLine { return []affectedLine{{"./...", why}} }
+	if len(changed) == 0 {
+		return whole("no file changed against the base, so nothing narrows the test")
+	}
+	byPath, byRel := map[string]*affectedPackage{}, map[string]string{}
+	for i := range pkgs {
+		p := &pkgs[i]
+		if p.Error != nil {
+			first, _, _ := strings.Cut(p.Error.Err, "\n")
+			return whole("go list could not read " + p.ImportPath + ": " + first)
+		}
+		switch {
+		case p.ImportPath == mod:
+			p.rel = "."
+		case strings.HasPrefix(p.ImportPath, mod+"/"):
+			p.rel = strings.TrimPrefix(p.ImportPath, mod+"/")
+		default:
+			return whole(p.ImportPath + " is not a package of " + mod)
+		}
+		byPath[p.ImportPath], byRel[p.rel] = p, p.ImportPath
+	}
+	code, tests := map[string]string{}, map[string]string{}
+	for _, f := range changed {
+		if path.Ext(f) != ".go" {
+			return whole(f + " changed, which is not a Go file, and a test may read it")
+		}
+		ip, ok := byRel[path.Dir(f)]
+		if !ok {
+			return whole(f + " changed, in no package go list names, so no import reaches it")
+		}
+		into := code
+		if strings.HasSuffix(f, "_test.go") {
+			into = tests
+		}
+		if _, seen := into[ip]; !seen {
+			into[ip] = f
+		}
+	}
+	marks, err := affectedMarks(byPath, read)
+	if err != nil {
+		return whole(err.Error())
+	}
+	return affectedChosen(byPath, code, tests, marks)
+}
+
+// affectedChosen is the selection once the changed files are known: by the import graph, then the packages
+// whose tests reach the root or build a program. Each package keeps the first reason it is chosen for.
+func affectedChosen(byPath map[string]*affectedPackage, code, tests map[string]string, marks map[string]testMarks) []affectedLine {
+	why := map[string]string{}
+	choose := func(ip, reason string) {
+		if _, ok := why[ip]; !ok {
+			why[ip] = reason
+		}
+	}
+	all := slices.Sorted(maps.Keys(byPath))
+	reached := map[string]bool{}
+	for _, ip := range slices.Sorted(maps.Keys(code)) {
+		reached[ip] = true
+		choose(ip, "a file of it changed: "+code[ip])
+	}
+	for _, ip := range slices.Sorted(maps.Keys(tests)) {
+		choose(ip, "a test file of it changed: "+tests[ip])
+	}
+	for _, ip := range all {
+		for _, d := range byPath[ip].Deps {
+			if _, ok := code[d]; ok {
+				reached[ip] = true
+				choose(ip, "it depends on "+d+", which changed")
+				break
+			}
+		}
+	}
+	for _, ip := range all {
+		p := byPath[ip]
+		for _, t := range slices.Concat(p.TestImports, p.XTestImports) {
+			if t != ip && reached[t] {
+				choose(ip, "its tests import "+t+", whose code holds a change")
+				break
+			}
+		}
+	}
+	graph := programGraph(byPath)
+	inGraph := ""
+	for _, ip := range slices.Sorted(maps.Keys(code)) {
+		if m, ok := graph[ip]; ok {
+			inGraph = ip + ", in the import graph of " + m + ", changed"
+			break
+		}
+	}
+	for _, ip := range all {
+		m := marks[ip]
+		switch {
+		case m.root != "":
+			choose(ip, "its tests reach the tree's root: "+m.root)
+		case m.build != "" && m.every && len(code) > 0:
+			choose(ip, "its tests build every package of the module ("+m.build+"), and Go code changed")
+		case m.build != "" && inGraph != "":
+			choose(ip, "its tests build a program ("+m.build+"), and "+inGraph)
+		}
+	}
+	var out []affectedLine
+	for _, ip := range slices.Sorted(maps.Keys(why)) {
+		pattern := "./" + byPath[ip].rel
+		if byPath[ip].rel == "." {
+			pattern = "."
+		}
+		out = append(out, affectedLine{pattern, why[ip]})
+	}
+	return out
+}
+
+// programGraph is, for each package a main package of the module is built from, the first such main.
+func programGraph(byPath map[string]*affectedPackage) map[string]string {
+	graph := map[string]string{}
+	for _, ip := range slices.Sorted(maps.Keys(byPath)) {
+		p := byPath[ip]
+		if p.Name != "main" {
+			continue
+		}
+		for _, d := range append([]string{ip}, p.Deps...) {
+			if _, ok := byPath[d]; ok {
+				if _, seen := graph[d]; !seen {
+					graph[d] = ip
+				}
+			}
+		}
+	}
+	return graph
+}
+
+// testMarks is what a package's tests do beyond their imports: reach the tree's root, build a program, and
+// build every package of the module. Each mark is where it was read.
+type testMarks struct {
+	root, build string
+	every       bool
+}
+
+// affectedMarks are the marks of each package: of its own test files, else of a test helper its tests import
+// (a package of the module whose own code imports testing), directly or through the helper's imports.
+func affectedMarks(byPath map[string]*affectedPackage, read func(string) ([]byte, error)) (map[string]testMarks, error) {
+	own, helper := map[string]testMarks{}, map[string]testMarks{}
+	for ip, p := range byPath {
+		m, err := filesMarks(p.rel, slices.Concat(p.TestGoFiles, p.XTestGoFiles), read)
+		if err != nil {
+			return nil, err
+		}
+		own[ip] = m
+		if slices.Contains(p.Imports, "testing") {
+			if helper[ip], err = filesMarks(p.rel, p.GoFiles, read); err != nil {
+				return nil, err
+			}
+		}
+	}
+	out := map[string]testMarks{}
+	for ip, p := range byPath {
+		m := own[ip]
+		reach := []string{ip}
+		for _, t := range slices.Concat(p.TestImports, p.XTestImports) {
+			if h, ok := byPath[t]; ok {
+				reach = append(reach, t)
+				reach = append(reach, h.Deps...)
+			}
+		}
+		slices.Sort(reach)
+		for _, h := range slices.Compact(reach) {
+			hm := helper[h]
+			if m.root == "" && hm.root != "" {
+				m.root = "through the test helper " + h + ", " + hm.root
+			}
+			if m.build == "" && hm.build != "" {
+				m.build, m.every = "through the test helper "+h+", "+hm.build, hm.every
+			}
+		}
+		out[ip] = m
+	}
+	return out, nil
+}
+
+// filesMarks are the marks of the files of the package at rel, the first of each kind.
+func filesMarks(rel string, files []string, read func(string) ([]byte, error)) (testMarks, error) {
+	var m testMarks
+	for _, f := range files {
+		name := path.Join(rel, f)
+		src, err := read(name)
+		if err != nil {
+			return m, errors.New("could not read " + name + ", so its tests are not known: " + err.Error())
+		}
+		fm := fileMarks(name, src)
+		if m.root == "" {
+			m.root = fm.root
+		}
+		if m.build == "" {
+			m.build, m.every = fm.build, fm.every
+		}
+	}
+	return m, nil
+}
+
+// fileMarks are the marks of one Go file. A path that climbs (a string with a ".." element), git's top
+// level, go's GOMOD or runtime.Caller reaches the root; the test kit's Build, BuildAt or Install, a call
+// with a "build" or "install" argument, or a go build or go install in a string builds a program, and the
+// file builds every package when it also holds "./...". A file that does not parse is read as one that
+// reaches the root, so the selection fails toward more.
+func fileMarks(name string, src []byte) testMarks {
+	var m testMarks
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, name, src, parser.SkipObjectResolution)
+	if err != nil {
+		m.root = name + " does not parse, so what it reads is not known"
+		return m
+	}
+	kit := ""
+	for _, imp := range f.Imports {
+		if p, _ := strconv.Unquote(imp.Path.Value); p == testkitModule {
+			kit = "testkit"
+			if imp.Name != nil {
+				kit = imp.Name.Name
+			}
+		}
+	}
+	at := func(n ast.Node, what string) string {
+		return fmt.Sprintf("%s:%d %s", name, fset.Position(n.Pos()).Line, what)
+	}
+	all := false
+	ast.Inspect(f, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.BasicLit:
+			s, ok := stringValue(n)
+			switch {
+			case !ok:
+			case m.root == "" && (climbs(s) || s == "--show-toplevel" || s == "GOMOD"):
+				m.root = at(n, "holds "+strconv.Quote(s))
+			case m.build == "" && goBuildText.MatchString(s):
+				m.build = at(n, "runs a go build or go install")
+			case s == "./...":
+				all = true
+			}
+		case *ast.CallExpr:
+			for _, a := range n.Args {
+				if s, ok := stringValue(a); ok && m.build == "" && (s == "build" || s == "install") {
+					m.build = at(n, "calls a program with "+strconv.Quote(s))
+				}
+			}
+		case *ast.SelectorExpr:
+			x, ok := n.X.(*ast.Ident)
+			switch {
+			case !ok:
+			case m.root == "" && x.Name == "runtime" && n.Sel.Name == "Caller":
+				m.root = at(n, "calls runtime.Caller")
+			case m.build == "" && kit != "" && x.Name == kit && (strings.HasPrefix(n.Sel.Name, "Build") || n.Sel.Name == "Install"):
+				m.build = at(n, "calls the test kit's "+n.Sel.Name)
+			}
+		}
+		return true
+	})
+	m.every = m.build != "" && all
+	return m
+}
+
+// stringValue is the value of a string literal, and whether n is one.
+func stringValue(n ast.Expr) (string, bool) {
+	lit, ok := n.(*ast.BasicLit)
+	if !ok || lit.Kind != token.STRING {
+		return "", false
+	}
+	s, err := strconv.Unquote(lit.Value)
+	return s, err == nil
+}
+
+// climbs says whether s, read as a path in either separator, has a ".." element.
+func climbs(s string) bool {
+	return slices.Contains(strings.FieldsFunc(s, func(r rune) bool { return r == '/' || r == '\\' }), "..")
+}
