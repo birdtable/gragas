@@ -1,5 +1,8 @@
-# Runs go vet and go test on GitHub's hosted runners: on Linux, macOS and Windows for every pull
-# request, every push to main and every tag. The long fuzz run and the heavy race run are
+# Runs go vet and go test on GitHub's hosted runners: on Linux, macOS and Windows for every push to
+# main, every tag, and every pull request from a drain-* branch or labelled full-matrix; on Linux
+# alone for any other pull request, a builder's, whose Windows and macOS proof is its drain's. The
+# condition is written once per place it is read (the matrix, landing, the verdict) and
+# internal/ci_matrix_test.go holds the three the same. The long fuzz run and the heavy race run are
 # long-runs.yml's. It holds no secret; its token reads the repository's contents and, in the verdict
 # job alone, the run's own jobs. Every module is fetched through the public Go module proxy, and
 # nothing is kept in the Actions cache.
@@ -28,7 +31,9 @@ jobs:
       matrix:
         # macOS runs on two pools of hosted runners, arm64 (macos-latest) and Intel (macos-26-intel,
         # the standard x64 image of the same macOS), since the arm64 pool at times acquires no runner.
-        os: [ubuntu-latest, windows-latest, macos-latest, macos-26-intel]
+        # A builder's pull request runs the ubuntu leg alone. The full-matrix label is read from the
+        # event, so it takes hold at the pull request's next push, or a close and reopen.
+        os: ${{ fromJSON((github.event_name != 'pull_request' || startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'full-matrix')) && '["ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     # No GOFLAGS or GOPROXY: go's defaults, -mod=readonly and the public proxy, so a go.mod or go.sum
@@ -136,9 +141,10 @@ jobs:
           fi
 
   # The merged tree a pull request would put on its base: task landing, which runs warm, full and the
-  # golden journeys afresh, and refuses a tree that does not hold its base.
+  # golden journeys afresh, and refuses a tree that does not hold its base. On a drain's pull request
+  # or one labelled full-matrix; a builder's is landed in its drain.
   landing:
-    if: github.event_name == 'pull_request'
+    if: ${{ github.event_name == 'pull_request' && (github.event_name != 'pull_request' || startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'full-matrix')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     defaults:
@@ -228,6 +234,10 @@ jobs:
   # - and macOS, which has two legs on two pools of hosted runners, arm64 and Intel, had at least
   #   one leg that ran and passed and no leg that ran and did not pass. A macOS leg not acquired is
   #   named and the other leg stands for macOS; when neither ran, the run is red.
+  # On a builder's pull request (FULL false) the Windows and macOS legs and landing are left out by
+  # the condition above: each is named "not run: builder branch", apart from not acquired and from a
+  # pass, the ubuntu leg alone must pass, and the run never says macOS or Windows passed. On a drain
+  # head, main or a tag, every leg is in the matrix and a leg missing is red as before.
   verdict:
     if: ${{ always() }}
     needs: [test, landing]
@@ -246,6 +256,7 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           ATTEMPT: ${{ github.run_attempt }}
           EVENT: ${{ github.event_name }}
+          FULL: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'full-matrix') }}
         run: |
           jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
             --jq '.jobs[] | select(.name != "verdict") | [.name, (.conclusion // .status), (.runner_name // "")] | @tsv')
@@ -256,6 +267,12 @@ jobs:
             state=$end
             if [ -z "$runner" ] && [ "$end" != skipped ]; then
               state="not acquired"
+            fi
+            if [ "$FULL" != true ] && [ "$name" = landing ] && [ "$end" = skipped ]; then
+              state="not run: builder branch"
+              echo "$name: $state"
+              echo "- $name: $state" >> "$GITHUB_STEP_SUMMARY"
+              continue
             fi
             echo "$name: $state"
             echo "- $name: $state" >> "$GITHUB_STEP_SUMMARY"
@@ -282,6 +299,21 @@ jobs:
                 ;;
             esac
           done <<< "$jobs"
+          if [ "$FULL" != true ]; then
+            for leg in windows-latest macos-latest macos-26-intel; do
+              echo "test ($leg): not run: builder branch"
+              echo "- test ($leg): not run: builder branch" >> "$GITHUB_STEP_SUMMARY"
+            done
+            if [ "$mac_ran" -ne 0 ]; then
+              red="${red:+$red; }a macOS leg ran on a builder branch, which the matrix leaves out"
+            fi
+            if [ -n "$red" ]; then
+              echo "red: $red" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+            echo "the ubuntu leg ran and passed; Windows and macOS are not run on a builder branch and are proved in its drain" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           if [ "$mac_ran" -eq 0 ]; then
             red="${red:+$red; }no macOS leg was acquired, so macOS is not proved: rerun the run once"
           elif [ "$mac_passed" -eq 0 ]; then
