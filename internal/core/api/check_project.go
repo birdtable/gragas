@@ -58,12 +58,16 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 }
 
 // checkProject holds the project l was loaded from (project.Load) to the
-// bindings of the rulebook its pin names. The parts are the
-// pin's, and a part the book lacks, or a book with no rule, is ErrNotReady:
-// nothing can be judged against it. The bindings are the rung 0 (tool, key)
-// ones of the active and trial rules of those parts; the project's tool
-// configs are judged against them, then the tier contract and the exemptions,
-// then the names, the tracked files and the counts (repoChecks).
+// bindings of the rulebook its pin names. The parts and kinds are the
+// pin's, and a part or a kind the book lacks, or a book with no rule, is
+// ErrNotReady: nothing can be judged against it. The project's units are the
+// pin's folder and each package with a manifest (projectUnits), and a
+// manifest that widens the pin is ErrNotReady too. The bindings are the rung 0
+// (tool, key) ones of the active and trial rules in scope in a unit
+// (project.Scope.Applies), and a rule an exemption lifts in a unit is a line
+// of Exempt; each tool's config files are judged against the bindings of the
+// units they govern (checkConfigs), then the tier contract and the
+// exemptions, then the names, the tracked files and the counts (repoChecks).
 // It writes no file, and runs no tool but the git behind the ask's History. A
 // tool the check was to ask and could not vouch for ends the run in the error
 // it is (the run's Halt).
@@ -86,6 +90,9 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if lacking := partsLacking(rep.Book, l.Pin.Parts); len(lacking) > 0 {
 		return model.ProjectCheck{}, fmt.Errorf("%w: %s names %s, which the rulebook does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
 	}
+	if lacking := kindsLacking(rep.Book, l.Pin.Kinds); len(lacking) > 0 {
+		return model.ProjectCheck{}, fmt.Errorf("%w: %s declares the kind %s, which the rulebook's structure does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
+	}
 	repo, err := p.Tree.FS(l.Root)
 	if err != nil {
 		return model.ProjectCheck{}, fmt.Errorf("open the project to read: %w", err)
@@ -94,8 +101,19 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if ask.Today != nil {
 		date = ask.Today()
 	}
-	bs := projectBindings(rep.Book, l.Pin.Parts)
-	out := model.ProjectCheck{Findings: []model.GateFinding{}, Exempt: []string{}, NotChecked: []model.NotChecked{}}
+	units, err := projectUnits(ctx, p.Tree, repo, l, ask)
+	if err != nil {
+		return model.ProjectCheck{}, projectNotReady(err)
+	}
+	sc := scopeBook(rep.Book, units, l.Pin.Kinds)
+	bs := sc.all
+	out := model.ProjectCheck{Findings: []model.GateFinding{}, Exempt: slices.Clone(sc.exempt), NotChecked: []model.NotChecked{}}
+	if out.Exempt == nil {
+		out.Exempt = []string{}
+	}
+	if sc.unnarrowed > 0 {
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: fmt.Sprintf("kinds: %s declares no kinds, so %d rule(s) scoped or exempted by kind were not narrowed by kind", l.PinPath, sc.unnarrowed)})
+	}
 	var halt error
 
 	tool := audit.Result{}
@@ -104,11 +122,13 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	case ask.Readers.Refused != "":
 		out.NotChecked = append(out.NotChecked, unjudgedTools(bs, nil, "the tool configs were not checked: "+ask.Readers.Refused)...)
 	default:
-		tool = audit.Check(ctx, audit.Input{
-			Repo: repo, Sources: sources, Bindings: bs, Exempt: liveRows(repo, date),
+		var rows []model.NotChecked
+		tool, rows = checkConfigs(ctx, p.Tree, l, audit.Input{
+			Repo: repo, Sources: sources, Exempt: liveRows(repo, date),
 			ExemptAt: liveRowsAt(repo, date), Entries: ask.Plugins.entries(rep.Book.Identity.Tested), TOML: audit.TOML(ask.TOML),
-		})
+		}, units, sc)
 		halt = tool.Halt
+		out.NotChecked = append(out.NotChecked, rows...)
 		out.NotChecked = append(out.NotChecked, unjudgedTools(bs, sources, "no reader is held for this tool, so its rules were not checked")...)
 	}
 	if len(bs) == 0 {
@@ -175,30 +195,6 @@ func partsLacking(b model.Book, parts []string) []string {
 	for _, p := range parts {
 		if !have[p] {
 			out = append(out, p)
-		}
-	}
-	return out
-}
-
-// projectBindings are the rung 0 (tool, key) bindings of the active and trial
-// rules of the parts, in the book's order. A rule's part is the first word of
-// its id. The program's computed keys are not judged against a config: the
-// program computes them.
-func projectBindings(b model.Book, parts []string) []audit.Binding {
-	var out []audit.Binding
-	for _, r := range b.Rules {
-		if r.Status != model.Active && r.Status != model.Trial {
-			continue
-		}
-		id := string(r.ID)
-		if part, _, _ := strings.Cut(id, "."); !slices.Contains(parts, part) {
-			continue
-		}
-		for _, bd := range r.Bindings {
-			if bd.Rung != 0 || bd.Tool == "" || bd.Key == "" || bd.Tool == audit.Program && audit.Computed(bd.Key) {
-				continue
-			}
-			out = append(out, audit.Binding{Rule: id, Tool: bd.Tool, Key: bd.Key})
 		}
 	}
 	return out
