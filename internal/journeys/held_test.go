@@ -2,11 +2,13 @@ package journeys
 
 import (
 	"errors"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-proc/sandbox"
 	testenv "github.com/birdtable/go-testkit"
@@ -170,6 +172,115 @@ func TestTheHeldChildHoldsTheProgramToItsFolders(t *testing.T) {
 			t.Errorf("%s, the open control: exit %d, written %v; want 0 and the file", row.claim, code, there(filepath.Join(row.out, "f")))
 		}
 		_ = os.Remove(filepath.Join(row.out, "f"))
+	}
+}
+
+// probeWord is the start check's program, internal/exit's ProbeWord.
+const probeWord = "held-probe"
+
+// counting is a listener on this machine's loopback that takes every
+// connection and notes where it came from, and its address.
+func counting(t *testing.T) (addr string, from <-chan string) {
+	t.Helper()
+	var lc net.ListenConfig
+	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := make(chan string, 16)
+	t.Cleanup(func() {
+		if err := ln.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			seen <- c.RemoteAddr().String()
+			if err := c.Close(); err != nil {
+				t.Error(err)
+			}
+		}
+	}()
+	return ln.Addr().String(), seen
+}
+
+// reachedSince is how many connections the listener took before a mark the
+// test dials itself: a loopback listener takes them in the order they came.
+func reachedSince(t *testing.T, addr string, from <-chan string) int {
+	t.Helper()
+	var d net.Dialer
+	c, err := d.DialContext(t.Context(), "tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mark := c.LocalAddr().String()
+	if err := c.Close(); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for {
+		select {
+		case f := <-from:
+			if f == mark {
+				return n
+			}
+			n++
+		case <-time.After(10 * time.Second):
+			t.Fatal("the listener did not take the test's own mark")
+		}
+	}
+}
+
+// TestTheHeldProbeIsDeniedTheListenerAndTheFileOutside: the built gragas as
+// the start check's probe, with no block, reaches a loopback listener and a
+// file outside every folder; the same probe behind gragas's held child, its
+// own folder granted read-only, is denied both (EPERM or EACCES) and the
+// listener takes nothing (gragas#924). This is the row that proves the
+// block on a system whose go-proc block has no probe of its own, macOS's.
+// Where the host gives no block, the code file says so and the probe
+// never runs.
+//
+// What it costs when this fails: a step recorded as sandboxed on a machine
+// whose block let the network or a file outside through.
+func TestTheHeldProbeIsDeniedTheListenerAndTheFileOutside(t *testing.T) {
+	t.Parallel()
+	h := newHeldRun(t)
+	bin := noLink(t, gragasBin(t))
+	file := filepath.Join(h.outside, "secret")
+	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	addr, from := counting(t)
+	const nonce = "0123456789abcdef0123456789abcdef"
+	if r := run(t, h.rw, nil, probeWord, nonce, addr, file); r.code != 0 || r.stdout != nonce+" dial=reached read=reached\n" || reachedSince(t, addr, from) != 1 {
+		t.Fatalf("the probe with no block: exit %d, %q (%s); want exit 0, both reached and one connection", r.code, r.stdout, r.stderr)
+	}
+	if err := os.WriteFile(h.code, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := run(t, h.rw, nil, heldWord, "code", h.code, "temp", h.temp, "rw", h.rw, "ro", filepath.Dir(bin), "--", bin, probeWord, nonce, addr, file)
+	said, err := os.ReadFile(h.code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, cerr := sandbox.Check(sandbox.Folders{ReadWrite: []string{h.rw}, ReadOnly: []string{filepath.Dir(bin)}}, bin); cerr != nil {
+		if !errors.Is(cerr, sandbox.ErrNoBlock) {
+			t.Fatalf("sandbox.Check: %v, want a block or ErrNoBlock", cerr)
+		}
+		if string(said) != heldNoBlock || r.code != 1 || r.stdout != "" {
+			t.Errorf("with no block here (%v), the code file says %q, exit %d, stdout %q; want %q, exit 1 and nothing", cerr, said, r.code, r.stdout, heldNoBlock)
+		}
+		return
+	}
+	if want := nonce + " dial=denied read=denied\n"; string(said) != heldArmed || r.code != 0 || r.stdout != want {
+		t.Errorf("the probe behind the block: the code file says %q, exit %d, %q (%s); want %q, exit 0 and %q", said, r.code, r.stdout, r.stderr, heldArmed, want)
+	}
+	if n := reachedSince(t, addr, from); n != 0 {
+		t.Errorf("the probe behind the block reached the listener %d times, want none", n)
 	}
 }
 

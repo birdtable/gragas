@@ -8,33 +8,6 @@ import (
 	"github.com/birdtable/gragas/internal/exit"
 )
 
-// TestTheProbeAnswersItsNonceAndNothingElse: the start check's program
-// prints its one argument when it is a nonce of 32 lower-case hex digits,
-// and is usage, printing nothing on stdout, for any other argv. Risk: a
-// start check that passes on words the parent never sent.
-func TestTheProbeAnswersItsNonceAndNothingElse(t *testing.T) {
-	t.Parallel()
-	const n = "0123456789abcdef0123456789abcdef"
-	var out, errb bytes.Buffer
-	if code := probe([]string{n}, &out, &errb); code != exit.Done || out.String() != n+"\n" {
-		t.Errorf("probe(%q) = %d, %q; want done and the nonce", n, code, out.String())
-	}
-	for _, args := range [][]string{
-		nil,
-		{n, n},
-		{strings.ToUpper(n)},
-		{n[:31]},
-		{n + "0"},
-		{"0123456789abcdef0123456789abcdeg"},
-		{"--help"},
-	} {
-		out.Reset()
-		if code := probe(args, &out, &errb); code != exit.Usage || out.Len() != 0 {
-			t.Errorf("probe(%q) = %d, stdout %q; want usage and nothing", args, code, out.String())
-		}
-	}
-}
-
 // TestTheHeldWordsAreDispatchedAndNoOtherStart: the dispatch takes the held
 // child's and the probe's words alone, so every other start reaches the
 // command tree, and a held argv of another shape is usage before anything
@@ -52,6 +25,6 @@ func TestTheHeldWordsAreDispatchedAndNoOtherStart(t *testing.T) {
 		t.Errorf("a held argv of another shape: %d, %v, %q; want usage", code, ok, errb.String())
 	}
 	if code, ok := dispatched([]string{exit.ProbeWord}, &bytes.Buffer{}, &bytes.Buffer{}); !ok || code != exit.Usage {
-		t.Errorf("a probe with no nonce: %d, %v; want usage", code, ok)
+		t.Errorf("a probe with no argv: %d, %v; want usage", code, ok)
 	}
 }

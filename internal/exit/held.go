@@ -13,11 +13,35 @@ import "errors"
 const HeldWord = "held-run"
 
 // ProbeWord is the first argument of the start check's program: gragas's own
-// binary, run behind the block through HeldWord, writes the one argument
-// after it to stdout and exits Done. The parent's nonce coming back is the
-// proof that the chain started a program behind the block on this machine
+// binary, run with the parent's nonce, the address of a loopback listener
+// the parent opened and a file the parent made outside every grant
+// (gragas#924). It dials the listener, reads the file and writes ProbeLine
+// of the nonce and what each met to stdout, and exits Done. The parent runs
+// it first with no block, the control, where both must be reached, and then
+// behind the block through HeldWord, where both must be denied: so the
+// block's refusals are told from the host's, and the nonce coming back
+// proves the chain started a program behind the block on this machine
 // (wrapper, limit, folders, exec).
 const ProbeWord = "held-probe"
+
+// What the probe met at each of its two tries, the dial and the read.
+const (
+	// ProbeReached is a dial that connected or a read that read.
+	ProbeReached = "reached"
+	// ProbeDenied is a try refused for want of permission (EPERM or EACCES,
+	// fs.ErrPermission), the block's refusal.
+	ProbeDenied = "denied"
+	// ProbeFailed is any other end of a try: neither the control's answer
+	// nor the block's.
+	ProbeFailed = "failed"
+)
+
+// ProbeLine is the probe's one line on stdout: the nonce, then what the dial
+// and the read met. The parent compares the whole line with the one it
+// wants, so no other word reads as either.
+func ProbeLine(nonce, dial, read string) string {
+	return nonce + " dial=" + dial + " read=" + read
+}
 
 // The held child's answer, one byte at the start of the code file the parent
 // made for it. The child writes Armed before it asks for the block, and

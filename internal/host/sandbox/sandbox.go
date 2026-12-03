@@ -16,9 +16,11 @@
 // (go-proc/sandbox, gragas#923), which this package alone of the product
 // imports. With the sandbox setting netblock, a sandboxed Prepare makes the
 // folder as an isolated one and answers the sandboxed level only once the
-// start check passed: go-proc gives a block here that proves itself (given),
-// and gragas's own binary, run behind the block through the held child
-// (exit.HeldWord, Child), answered its nonce. With any other
+// start check passed: go-proc gives a block here that closes the network
+// (given), and gragas's own binary as the probe (Probe), which reached a
+// loopback listener and a file outside the grants with no block, was denied
+// both behind it through the held child (exit.HeldWord, Child), answering
+// its nonce (gragas#924). With any other
 // setting, or a check that does not pass, it answers port.ErrUnavailable,
 // which the core reads as "sandbox missing", with the error's text as the
 // hint line. The Steps adapter (package tool) starts a sandboxed step through
@@ -78,10 +80,12 @@ type Config struct {
 	// go-proc's block. false answers every sandboxed Prepare
 	// port.ErrUnavailable, naming the setting.
 	Block bool
-	// StartCheck runs gragas's own binary with exit.ProbeWord behind the
-	// block, through the held child, with dir, a scratch folder Prepare made,
-	// granted read-write, and answers nil only when the nonce it gave came
-	// back on stdout. cmd/gragas hands it the Steps adapter's, the one
+	// StartCheck runs gragas's own binary with exit.ProbeWord twice, with
+	// no block and behind it through the held child, dir, a scratch folder
+	// Prepare made, granted read-write, and answers nil only when the
+	// control reached a loopback listener and a file outside the grants and
+	// the blocked run was denied both, its nonce coming back (gragas#924;
+	// host/tool's StartCheck). cmd/gragas hands it the Steps adapter's, the one
 	// importer of go-proc's proc; nil is a build that wires none, and every
 	// sandboxed Prepare answers port.ErrUnavailable.
 	StartCheck func(ctx context.Context, dir string) error
@@ -163,7 +167,7 @@ func (s *Sandbox) Prepare(ctx context.Context, p model.Prepare) (_ model.Scratch
 
 // startCheck is the start check of the sandboxed level, run in dir until
 // one passes: StartCheck's answer, which is port.ErrUnavailable on every
-// answer but the nonce, held so here too, and the caller's cancel as it is.
+// answer but a pass, held so here too, and the caller's cancel as it is.
 func (s *Sandbox) startCheck(ctx context.Context, dir string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -186,13 +190,15 @@ func (s *Sandbox) startCheck(ctx context.Context, dir string) error {
 	return fmt.Errorf("%w: %w", err, port.ErrUnavailable)
 }
 
-// given is nil when the block this system gives is one the start check can
-// prove by gragas's binary alone: a block, and one that closes the service
-// manager. go-proc's block that closes it proves itself before the program
-// runs, its probe meeting a socket and a file outside the folders; one that
-// leaves it open has no such probe, and gragas's own controls for it, a dial
-// and a read outside each first reached outside the block, are gragas#924's.
-// Until then such a block is the sandbox missing.
+// given is nil when this system gives go-proc's block, and one that refuses
+// the network: the start check then proves it by gragas's binary
+// (Config.StartCheck), the probe denied a dial and a read outside its
+// folders that its control, with no block, reached (gragas#924). go-proc's
+// block that closes the service manager proves itself before the program
+// runs as well; one that leaves it open, macOS's, is proved by the start
+// check alone, and what it leaves open, launchd and the signals, is said in
+// docs/checks.md. A block that leaves the network open is the sandbox
+// missing.
 func (s *Sandbox) given() error {
 	gives := s.cfg.Gives
 	if gives == nil {
@@ -202,8 +208,8 @@ func (s *Sandbox) given() error {
 	switch {
 	case err != nil:
 		return fmt.Errorf("the sandboxed level is go-proc's block, and this system gives none: %w: %w", err, port.ErrUnavailable)
-	case !b.Network || !b.ServiceManager:
-		return fmt.Errorf("the sandboxed level needs a block that proves itself before the tool runs, and go-proc's block here leaves the service manager open and has no probe: %w", port.ErrUnavailable)
+	case !b.Network:
+		return fmt.Errorf("the sandboxed level is go-proc's block with the network closed, and the block here leaves the network open: %w", port.ErrUnavailable)
 	}
 	return nil
 }
