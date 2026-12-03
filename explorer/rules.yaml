@@ -1,0 +1,745 @@
+# The explorer's rule rows (web, react and ts), re-derived against the built
+# explorer: each row's check in this repository, or the ticket that builds
+# it (on the private tracker), or why the row has no subject here. A
+# `status` is the rulebook's. explorer/test/rules.test.ts holds this file to
+# the tree: every id once, every check path there, no row without one of
+# check, task, not-this-product or retired.
+rules:
+  - id: web.accessibility.1
+    status: proposed
+    task: on the private tracker
+  - id: web.accessibility.2
+    status: proposed
+    check: explorer/packages/standalone/test/page.test.ts
+  - id: web.accessibility.3
+    status: proposed
+    check: explorer/packages/core/views/stories.test.tsx
+  - id: web.accessibility.4
+    status: proposed
+    check: explorer/packages/core/parts/status-mark/status-mark.test.tsx
+  - id: web.accessibility.5
+    status: active
+    check: explorer/packages/core/test/parts-css.test.ts
+  - id: web.accessibility.6
+    status: active
+    task: on the private tracker
+  - id: web.accessibility.7
+    status: proposed
+    task: on the private tracker
+  - id: web.accessibility.8
+    status: proposed
+    check: "eslint:jsx-a11y strict"
+  - id: web.accessibility.9
+    status: proposed
+    task: on the private tracker
+  - id: web.accessibility.10
+    status: proposed
+    task: on the private tracker
+  - id: web.accessibility.11
+    status: proposed
+    check: explorer/packages/core/parts/dialog/dialog.test.tsx
+  - id: web.accessibility.12
+    status: proposed
+    check: "eslint:jsx-a11y/interactive-supports-focus"
+  - id: web.accessibility.13
+    status: proposed
+    task: on the private tracker
+  - id: web.accessibility.14
+    status: proposed
+    task: on the private tracker
+  - id: web.accessibility.15
+    status: active
+    check: internal/dev/tokens/tokens_test.go
+  - id: web.accessibility.16
+    status: proposed
+    task: on the private tracker
+  - id: web.accessibility.17
+    status: proposed
+    task: on the private tracker
+  - id: web.accessibility.18
+    status: proposed
+    task: on the private tracker
+  - id: web.content.1
+    status: active
+    check: explorer/packages/core/test/guard.test.ts
+  - id: web.content.2
+    status: active
+    check: explorer/packages/core/test/formatter.test.ts
+  - id: web.content.3
+    status: proposed
+    check: explorer/packages/core/test/messages.test.ts
+  - id: web.content.4
+    status: proposed
+    check: explorer/packages/core/test/formatter.test.ts
+  - id: web.content.5
+    status: proposed
+    check: explorer/packages/core/test/purity.test.ts
+  - id: web.content.6
+    status: proposed
+    check: explorer/packages/core/test/formatter.test.ts
+  - id: web.content.7
+    status: proposed
+    task: on the private tracker
+  - id: web.content.8
+    status: proposed
+    task: on the private tracker
+  - id: web.content.9
+    status: proposed
+    check: explorer/packages/core/test/messages.test.ts
+  - id: web.content.10
+    status: proposed
+    check: explorer/packages/core/test/messages.test.ts
+  - id: web.content.11
+    status: active
+    task: on the private tracker
+  - id: web.content.12
+    status: proposed
+    task: on the private tracker
+  - id: web.delivery.1
+    status: proposed
+    task: on the private tracker
+  - id: web.delivery.2
+    status: proposed
+    check: Taskfile.yml
+  - id: web.delivery.3
+    status: proposed
+    task: on the private tracker
+  - id: web.delivery.4
+    status: active
+    task: on the private tracker
+  - id: web.delivery.5
+    status: active
+    task: on the private tracker
+  - id: web.delivery.6
+    status: proposed
+    not-this-product: "no per-person state to deliver"
+  - id: web.delivery.7
+    status: proposed
+    task: on the private tracker
+  - id: web.delivery.8
+    status: proposed
+    check: explorer/packages/standalone/test/env.test.ts
+  - id: web.delivery.9
+    status: proposed
+    task: on the private tracker
+  - id: web.delivery.10
+    status: proposed
+    task: on the private tracker
+  - id: web.delivery.11
+    status: active
+    not-this-product: "no deployed address; the page is a file"
+  - id: web.forms.1
+    status: proposed
+    not-this-product: "explorer has no forms or writes"
+  - id: web.forms.2
+    status: proposed
+    not-this-product: "explorer has no forms or writes"
+  - id: web.forms.3
+    status: proposed
+    not-this-product: "explorer has no forms or writes"
+  - id: web.forms.4
+    status: proposed
+    not-this-product: "explorer has no forms or writes"
+  - id: web.forms.5
+    status: proposed
+    not-this-product: "explorer has no forms or writes"
+  - id: web.forms.6
+    status: proposed
+    not-this-product: "explorer has no forms or writes"
+  - id: web.forms.7
+    status: proposed
+    not-this-product: "explorer has no forms or writes"
+  - id: web.forms.8
+    status: proposed
+    not-this-product: "explorer has no forms or writes"
+  - id: web.forms.9
+    status: proposed
+    not-this-product: "explorer has no forms or writes"
+  - id: web.layout.1
+    status: proposed
+    check: explorer/packages/core/views/narrow.test.tsx
+  - id: web.layout.2
+    status: proposed
+    check: explorer/packages/core/views/narrow.test.tsx
+  - id: web.layout.3
+    status: proposed
+    check: explorer/packages/standalone/test/shift-journey.test.tsx
+  - id: web.layout.4
+    status: proposed
+    check: explorer/test/breakpoints.test.ts
+  - id: web.layout.5
+    status: active
+    check: explorer/packages/core/parts/catalogue.test.tsx
+  - id: web.layout.6
+    status: proposed
+    task: on the private tracker
+  - id: web.layout.7
+    status: active
+    check: explorer/packages/core/test/parts-css.test.ts
+  - id: web.parts.1
+    status: proposed
+    task: on the private tracker
+  - id: web.parts.2
+    status: proposed
+    task: on the private tracker
+  - id: web.parts.3
+    status: proposed
+    task: on the private tracker
+  - id: web.parts.4
+    status: proposed
+    task: on the private tracker
+  - id: web.parts.5
+    status: proposed
+    task: on the private tracker
+  - id: web.parts.6
+    status: proposed
+    task: on the private tracker
+  - id: web.parts.7
+    status: proposed
+    task: on the private tracker
+  - id: web.parts.8
+    status: proposed
+    task: on the private tracker
+  - id: web.parts.9
+    status: proposed
+    task: on the private tracker
+  - id: web.parts.10
+    status: proposed
+    task: on the private tracker
+  - id: web.parts.11
+    status: proposed
+    task: on the private tracker
+  - id: web.parts.12
+    status: proposed
+    check: explorer/packages/core/parts/catalogue.test.tsx
+  - id: web.parts.13
+    status: proposed
+    task: on the private tracker
+  - id: web.parts.14
+    status: proposed
+    task: on the private tracker
+  - id: web.parts.15
+    status: proposed
+    task: on the private tracker
+  - id: web.parts.16
+    status: proposed
+    task: on the private tracker
+  - id: web.parts.17
+    status: active
+    task: on the private tracker
+  - id: web.parts.18
+    status: proposed
+    task: on the private tracker
+  - id: web.parts.19
+    status: proposed
+    task: on the private tracker
+  - id: web.parts.20
+    status: proposed
+    task: on the private tracker
+  - id: web.parts.21
+    status: proposed
+    task: on the private tracker
+  - id: web.permissions.1
+    status: proposed
+    not-this-product: "no identity or roles in a static explorer"
+  - id: web.permissions.2
+    status: proposed
+    not-this-product: "no identity or roles in a static explorer"
+  - id: web.permissions.3
+    status: proposed
+    not-this-product: "no identity or roles in a static explorer"
+  - id: web.permissions.4
+    status: proposed
+    not-this-product: "no identity or roles in a static explorer"
+  - id: web.permissions.5
+    status: proposed
+    not-this-product: "no identity or roles in a static explorer"
+  - id: web.permissions.6
+    status: proposed
+    not-this-product: "no identity or roles in a static explorer"
+  - id: web.permissions.7
+    status: proposed
+    not-this-product: "no identity or roles in a static explorer"
+  - id: web.permissions.8
+    status: proposed
+    not-this-product: "no identity or roles in a static explorer"
+  - id: web.permissions.9
+    status: proposed
+    not-this-product: "no identity or roles in a static explorer"
+  - id: web.permissions.10
+    status: proposed
+    not-this-product: "no identity or roles in a static explorer"
+  - id: web.permissions.11
+    status: proposed
+    not-this-product: "no identity or roles in a static explorer"
+  - id: web.permissions.12
+    status: proposed
+    not-this-product: "no identity or roles in a static explorer"
+  - id: web.permissions.13
+    status: proposed
+    not-this-product: "no identity or roles in a static explorer"
+  - id: web.permissions.14
+    status: proposed
+    not-this-product: "no identity or roles in a static explorer"
+  - id: web.permissions.15
+    status: proposed
+    not-this-product: "no identity or roles in a static explorer"
+  - id: web.permissions.16
+    status: proposed
+    not-this-product: "no identity or roles in a static explorer"
+  - id: web.speed.1
+    status: proposed
+    check: explorer/packages/standalone/test/page.test.ts
+  - id: web.speed.2
+    status: proposed
+    not-this-product: "single-page app needs script on every page"
+  - id: web.speed.3
+    status: retired
+    retired: nothing owed
+  - id: web.speed.4
+    status: proposed
+    check: explorer/packages/standalone/test/page.test.ts
+  - id: web.speed.5
+    status: proposed
+    task: on the private tracker
+  - id: web.speed.6
+    status: retired
+    retired: nothing owed
+  - id: web.speed.7
+    status: proposed
+    check: explorer/packages/standalone/test/file-journey.test.ts
+  - id: web.states.1
+    status: proposed
+    check: explorer/packages/core/test/words.test.ts
+  - id: web.states.2
+    status: proposed
+    not-this-product: "assumes a live server or writes; explorer has neither"
+  - id: web.states.3
+    status: proposed
+    not-this-product: "assumes a live server or writes; explorer has neither"
+  - id: web.states.4
+    status: proposed
+    check: explorer/packages/core/views/stories.test.tsx
+  - id: web.states.5
+    status: active
+    check: explorer/packages/core/test/selectors.test.ts
+  - id: web.states.6
+    status: active
+    task: on the private tracker
+  - id: web.states.7
+    status: proposed
+    task: on the private tracker
+  - id: web.states.8
+    status: proposed
+    task: on the private tracker
+  - id: web.states.9
+    status: proposed
+    task: on the private tracker
+  - id: web.states.10
+    status: proposed
+    not-this-product: "assumes a live server or writes; explorer has neither"
+  - id: web.states.11
+    status: active
+    check: explorer/packages/core/test/data.test.ts
+  - id: web.states.12
+    status: proposed
+    task: on the private tracker
+  - id: web.states.13
+    status: proposed
+    check: explorer/packages/standalone/test/journey.test.tsx
+  - id: web.states.14
+    status: proposed
+    check: explorer/packages/standalone/test/journey.test.tsx
+  - id: web.states.15
+    status: proposed
+    task: on the private tracker
+  - id: web.states.16
+    status: proposed
+    not-this-product: "assumes a live server or writes; explorer has neither"
+  - id: web.states.17
+    status: proposed
+    not-this-product: "assumes a live server or writes; explorer has neither"
+  - id: web.states.18
+    status: proposed
+    not-this-product: "assumes a live server or writes; explorer has neither"
+  - id: web.states.19
+    status: proposed
+    task: on the private tracker
+  - id: web.states.20
+    status: proposed
+    task: on the private tracker
+  - id: web.structure.1
+    status: active
+    check: "eslint:no-restricted-globals"
+  - id: web.structure.2
+    status: proposed
+    check: "eslint:no-restricted-imports"
+  - id: web.structure.3
+    status: proposed
+    task: on the private tracker
+  - id: web.structure.4
+    status: active
+    task: on the private tracker
+  - id: web.structure.5
+    status: active
+    check: explorer/packages/core/test/purity.test.ts
+  - id: web.structure.6
+    status: proposed
+    task: on the private tracker
+  - id: web.structure.7
+    status: proposed
+    task: on the private tracker
+  - id: web.structure.8
+    status: proposed
+    task: on the private tracker
+  - id: web.structure.9
+    status: proposed
+    task: on the private tracker
+  - id: web.structure.10
+    status: proposed
+    task: on the private tracker
+  - id: web.structure.11
+    status: active
+    task: on the private tracker
+  - id: web.structure.12
+    status: proposed
+    task: on the private tracker
+  - id: web.testing.1
+    status: proposed
+    check: explorer/packages/standalone/test/journey.test.tsx
+  - id: web.testing.2
+    status: proposed
+    check: explorer/vitest.config.ts
+  - id: web.testing.3
+    status: proposed
+    task: on the private tracker
+  - id: web.testing.4
+    status: proposed
+    task: on the private tracker
+  - id: web.testing.5
+    status: active
+    task: on the private tracker
+  - id: web.testing.6
+    status: proposed
+    task: on the private tracker
+  - id: web.testing.7
+    status: proposed
+    task: on the private tracker
+  - id: web.testing.8
+    status: proposed
+    task: on the private tracker
+  - id: web.testing.9
+    status: active
+    task: on the private tracker
+  - id: web.testing.10
+    status: proposed
+    check: explorer/packages/standalone/test/file-journey.test.ts
+  - id: web.testing.11
+    status: proposed
+    task: on the private tracker
+  - id: web.testing.12
+    status: proposed
+    task: on the private tracker
+  - id: web.testing.13
+    status: proposed
+    task: on the private tracker
+  - id: web.testing.14
+    status: proposed
+    task: on the private tracker
+  - id: web.testing.15
+    status: active
+    check: explorer/vitest.config.ts
+  - id: web.tokens.1
+    status: proposed
+    task: on the private tracker
+  - id: web.tokens.2
+    status: proposed
+    task: on the private tracker
+  - id: web.tokens.3
+    status: proposed
+    check: explorer/packages/tokens/test/tokens.test.ts
+  - id: web.tokens.4
+    status: proposed
+    task: on the private tracker
+  - id: web.tokens.5
+    status: proposed
+    task: on the private tracker
+  - id: web.tokens.6
+    status: proposed
+    task: on the private tracker
+  - id: web.tokens.7
+    status: proposed
+    task: on the private tracker
+  - id: web.tokens.8
+    status: active
+    check: internal/dev/tokens/tokens_test.go
+  - id: web.tokens.9
+    status: proposed
+    check: internal/dev/tokens/tokens.go
+  - id: web.tokens.10
+    status: proposed
+    check: internal/dev/tokens/tokens_test.go
+  - id: web.tokens.11
+    status: proposed
+    check: internal/dev/tokens/tokens_test.go
+  - id: web.tokens.12
+    status: proposed
+    check: explorer/packages/tokens/test/fonts.test.ts
+  - id: web.tokens.13
+    status: proposed
+    task: on the private tracker
+  - id: web.tokens.14
+    status: proposed
+    task: on the private tracker
+  - id: web.tokens.15
+    status: active
+    check: internal/dev/tokens/tokens_test.go
+  - id: web.tokens.16
+    status: proposed
+    task: on the private tracker
+  - id: web.tokens.17
+    status: proposed
+    check: explorer/packages/tokens/test/tokens.test.ts
+  - id: web.tokens.18
+    status: proposed
+    check: internal/dev/tokens/tokens_test.go
+  - id: web.tokens.19
+    status: proposed
+    check: internal/dev/tokens/tokens_test.go
+  - id: web.tokens.20
+    status: proposed
+    task: on the private tracker
+  - id: web.tokens.21
+    status: proposed
+    task: on the private tracker
+  - id: react.client-state.1
+    status: active
+    task: on the private tracker
+  - id: react.client-state.2
+    status: active
+    not-this-product: "no form elements in the explorer"
+  - id: react.client-state.3
+    status: active
+    check: "eslint:react-hooks/set-state-in-effect"
+  - id: react.components.1
+    status: active
+    task: on the private tracker
+  - id: react.components.2
+    status: active
+    task: on the private tracker
+  - id: react.components.3
+    status: active
+    check: "eslint:no-restricted-imports"
+  - id: react.components.4
+    status: active
+    check: "eslint:no-restricted-syntax"
+  - id: react.config.1
+    status: active
+    check: explorer/packages/standalone/test/env.test.ts
+  - id: react.lint.1
+    status: active
+    check: explorer/eslint.config.js
+  - id: react.lint.2
+    status: active
+    check: explorer/eslint.config.js
+  - id: react.lint.3
+    status: active
+    check: explorer/eslint.config.js
+  - id: react.performance.1
+    status: proposed
+    task: on the private tracker
+  - id: react.performance.2
+    status: proposed
+    task: on the private tracker
+  - id: react.routing.1
+    status: active
+    check: explorer/packages/standalone/test/routes.test.ts
+  - id: react.routing.2
+    status: active
+    check: explorer/packages/standalone/test/typed-links.test.ts
+  - id: react.routing.3
+    status: active
+    check: explorer/packages/standalone/test/journey.test.tsx
+  - id: react.routing.4
+    status: active
+    not-this-product: "no sign-in, so no guarded routes"
+  - id: react.routing.5
+    status: active
+    not-this-product: "no sign-in, so no redirect after it"
+  - id: react.routing.6
+    status: active
+    check: explorer/packages/standalone/test/journey.test.tsx
+  - id: react.routing.7
+    status: active
+    not-this-product: "no sign-in exists"
+  - id: react.routing.8
+    status: active
+    not-this-product: "no forms, so nothing to guard on leave"
+  - id: react.routing.9
+    status: active
+    check: explorer/packages/standalone/test/journey.test.tsx
+  - id: react.routing.10
+    status: active
+    task: on the private tracker
+  - id: react.routing.11
+    status: active
+    task: on the private tracker
+  - id: react.server-state.1
+    status: active
+    check: explorer/packages/core/test/data.test.ts
+  - id: react.server-state.2
+    status: active
+    task: on the private tracker
+  - id: react.server-state.3
+    status: active
+    check: explorer/packages/core/test/selectors.test.ts
+  - id: react.server-state.4
+    status: active
+    task: on the private tracker
+  - id: react.server-state.5
+    status: active
+    task: on the private tracker
+  - id: react.testing.1
+    status: active
+    task: on the private tracker
+  - id: react.testing.2
+    status: active
+    check: explorer/packages/core/test/data.test.ts
+  - id: react.testing.3
+    status: proposed
+    task: on the private tracker
+  - id: react.testing.4
+    status: proposed
+    task: on the private tracker
+  - id: react.testing.5
+    status: proposed
+    task: on the private tracker
+  - id: ts.compiler.1
+    status: active
+    check: Taskfile.yml
+  - id: ts.compiler.2
+    status: active
+    check: explorer/test/compiler-flags.test.ts
+  - id: ts.compiler.3
+    status: active
+    check: explorer/test/compiler-flags.test.ts
+  - id: ts.compiler.4
+    status: active
+    check: explorer/test/compiler-flags.test.ts
+  - id: ts.compiler.5
+    status: active
+    check: explorer/test/compiler-flags.test.ts
+  - id: ts.compiler.6
+    status: later
+    task: on the private tracker
+  - id: ts.errors.1
+    status: active
+    check: "eslint:no-empty"
+  - id: ts.errors.2
+    status: active
+    task: on the private tracker
+  - id: ts.errors.3
+    status: active
+    task: on the private tracker
+  - id: ts.errors.4
+    status: active
+    check: explorer/test/lint-plants.test.ts
+  - id: ts.gates.1
+    status: active
+    task: on the private tracker
+  - id: ts.lint-config.1
+    status: active
+    task: on the private tracker
+  - id: ts.lint-config.2
+    status: active
+    check: explorer/eslint.config.js
+  - id: ts.lint-config.3
+    status: active
+    check: explorer/package.json
+  - id: ts.lint-config.4
+    status: active
+    task: on the private tracker
+  - id: ts.lint-config.5
+    status: active
+    check: explorer/eslint.config.js
+  - id: ts.lint-config.6
+    status: active
+    check: explorer/eslint.config.js
+  - id: ts.lint-config.7
+    status: active
+    check: explorer/eslint.config.js
+  - id: ts.lint-config.8
+    status: active
+    check: explorer/eslint.config.js
+  - id: ts.lint-config.9
+    status: active
+    check: explorer/test/lint-plugin-peers.test.ts
+  - id: ts.lint.1
+    status: active
+    check: explorer/eslint.config.js
+  - id: ts.lint.2
+    status: active
+    task: on the private tracker
+  - id: ts.lint.3
+    status: active
+    check: explorer/eslint.config.js
+  - id: ts.lint.4
+    status: active
+    check: explorer/eslint.config.js
+  - id: ts.modules.1
+    status: active
+    check: explorer/test/lint-plants.test.ts
+  - id: ts.modules.2
+    status: active
+    check: explorer/test/lint-plants.test.ts
+  - id: ts.modules.3
+    status: active
+    check: explorer/eslint.config.js
+  - id: ts.modules.4
+    status: active
+    task: on the private tracker
+  - id: ts.modules.5
+    status: active
+    check: explorer/test/subset-builds.test.ts
+  - id: ts.runtime.1
+    status: active
+    check: explorer/test/node-major.test.ts
+  - id: ts.runtime.2
+    status: active
+    check: explorer/eslint.config.js
+  - id: ts.runtime.3
+    status: active
+    task: on the private tracker
+  - id: ts.schema.1
+    status: active
+    check: internal/dev/generate/generate_test.go
+  - id: ts.type-safety.1
+    status: active
+    check: explorer/test/lint-plants.test.ts
+  - id: ts.type-safety.2
+    status: active
+    check: explorer/test/lint-plants.test.ts
+  - id: ts.type-safety.3
+    status: active
+    check: "eslint:@typescript-eslint/ban-ts-comment"
+  - id: ts.type-safety.4
+    status: active
+    task: on the private tracker
+  - id: ts.type-safety.6
+    status: active
+    check: explorer/packages/contract/test/ids-and-unions.test.ts
+  - id: ts.type-safety.7
+    status: active
+    check: explorer/packages/contract/test/ids-and-unions.test.ts
+  - id: ts.type-safety.8
+    status: active
+    task: on the private tracker
+  - id: ts.type-safety.9
+    status: active
+    task: on the private tracker
+  - id: ts.type-safety.10
+    status: active
+    check: "eslint:@typescript-eslint/explicit-module-boundary-types"
+  - id: ts.type-safety.11
+    status: active
+    check: explorer/packages/core/test/purity.test.ts
