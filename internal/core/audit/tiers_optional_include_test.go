@@ -1,7 +1,9 @@
 package audit
 
 import (
+	"io/fs"
 	"maps"
+	"os"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -15,14 +17,15 @@ import (
 func TestAnIncludeGoTaskReadsOtherwiseIsNeverASilentPass(t *testing.T) {
 	t.Parallel()
 	bad := &fstest.MapFile{Data: []byte("- not a mapping\n")}
-	for _, c := range []struct {
+	type row struct {
 		name     string
 		repo     fstest.MapFS
 		file     string
 		dir      string
 		optional bool
 		wants    string
-	}{
+	}
+	rows := []row{
 		{"a templated path", nil, "{{.DIR}}/T.yml", "", true, "a path go-task rewrites"},
 		{"a variable in the path", nil, "$EXTRA/T.yml", "", true, "a path go-task rewrites"},
 		{"a leading ~", nil, "~/T.yml", "", true, "a path go-task rewrites"},
@@ -30,10 +33,6 @@ func TestAnIncludeGoTaskReadsOtherwiseIsNeverASilentPass(t *testing.T) {
 		{"a folder named like the variable", fstest.MapFS{"$EXTRA/T.yml": bad}, "$EXTRA/T.yml", "", false, "a path go-task rewrites"},
 		{"an absolute path, which go-task reads from the root of the machine", fstest.MapFS{"outside/T.yml": {Data: []byte("version: '3'\ntasks: {}\n")}}, "/outside/T.yml", "", false, "a path go-task rewrites"},
 		{"an absolute path, optional", fstest.MapFS{"outside/T.yml": {Data: []byte("version: '3'\ntasks: {}\n")}}, "/outside/T.yml", "", true, "a path go-task rewrites"},
-		{"a drive letter with slashes", nil, "C:/outside/T.yml", "", true, "a path go-task rewrites"},
-		{"a drive letter with backslashes", nil, `C:\outside\T.yml`, "", true, "a path go-task rewrites"},
-		{"a share's name", nil, `\\host\share\T.yml`, "", true, "a path go-task rewrites"},
-		{"a step up spelled with a backslash", nil, `..\T.yml`, "", true, "a path go-task rewrites"},
 		{"a path that leaves the repository", nil, "../T.yml", "", true, "leaves the repository"},
 		{"a path that leaves it, with a dir:", nil, "../T.yml", "x", true, "leaves the repository"},
 		{"a dir: is not where go-task looks, and the file beside the includer is absent", fstest.MapFS{"decoy/T.yml": bad}, "T.yml", "decoy", false, "not in the repository"},
@@ -43,7 +42,11 @@ func TestAnIncludeGoTaskReadsOtherwiseIsNeverASilentPass(t *testing.T) {
 		{"a directory with only taskfile.yaml", fstest.MapFS{"sub/taskfile.yaml": bad}, "sub", "", true, "cannot be read as a mapping"},
 		{"a directory with only taskfile.dist.yml", fstest.MapFS{"sub/taskfile.dist.yml": bad}, "sub", "", true, "cannot be read as a mapping"},
 		{"a directory with only taskfile.dist.yaml", fstest.MapFS{"sub/taskfile.dist.yaml": bad}, "sub", "", true, "cannot be read as a mapping"},
-	} {
+	}
+	for _, file := range outsideIncludes(t) {
+		rows = append(rows, row{name: file, file: file, optional: true, wants: "a path go-task rewrites"})
+	}
+	for _, c := range rows {
 		inc := "{taskfile: '" + c.file + "'"
 		if c.dir != "" {
 			inc += ", dir: " + c.dir
@@ -66,4 +69,24 @@ func TestAnIncludeGoTaskReadsOtherwiseIsNeverASilentPass(t *testing.T) {
 			t.Errorf("%s: want a finding with %q, got %v", c.name, c.wants, got)
 		}
 	}
+}
+
+// outsideIncludes is the include paths of testdata/outside_includes.txt: one a
+// line, a line starting with # a comment.
+func outsideIncludes(t *testing.T) []string {
+	t.Helper()
+	data, err := fs.ReadFile(os.DirFS("testdata"), "outside_includes.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for line := range strings.SplitSeq(string(data), "\n") {
+		if line != "" && !strings.HasPrefix(line, "#") {
+			out = append(out, line)
+		}
+	}
+	if len(out) != 4 {
+		t.Fatalf("want the 4 paths of the file, got %q", out)
+	}
+	return out
 }
