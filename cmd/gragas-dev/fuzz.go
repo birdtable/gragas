@@ -7,10 +7,8 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"io/fs"
-	"os"
 	"os/exec"
-	"path/filepath"
+	"path"
 	"regexp"
 	"runtime"
 	"sort"
@@ -20,6 +18,8 @@ import (
 
 	"github.com/birdtable/gragas/internal/dev/say"
 	"github.com/birdtable/gragas/internal/host/clock"
+	hostfs "github.com/birdtable/gragas/internal/host/fs"
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // fuzzTarget is one Fuzz function and the package that holds it.
@@ -34,28 +34,36 @@ var fuzzFunc = regexp.MustCompile(`(?m)^func (Fuzz[A-Za-z0-9_]*)\(`)
 
 // fuzzTargets lists every Fuzz function in the _test.go files under cmd and
 // internal of dir, by package and name, so the order does not move between runs.
-func fuzzTargets(dir string) ([]fuzzTarget, error) {
-	var out []fuzzTarget
+// It lists dir through host/fs's Tree.List, the walk row's owner in
+// gate/shared.yaml, and reads each file through Tree.Read, which follows no
+// link; a _test.go name that is not a regular file is refused by its path. A
+// cmd or internal that is not there holds no target.
+func fuzzTargets(dir string) (out []fuzzTarget, err error) {
+	tree := &hostfs.Tree{}
+	defer func() { err = errors.Join(err, tree.Close()) }()
+	root, err := tree.Open(dir)
+	if err != nil {
+		return nil, err
+	}
 	for _, top := range []string{"cmd", "internal"} {
-		err := filepath.WalkDir(filepath.Join(dir, top), func(p string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() || !strings.HasSuffix(p, "_test.go") {
-				return err
+		entries, err := tree.List(root, top, model.Every)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range entries {
+			if e.Dir || !strings.HasSuffix(e.Path, "_test.go") {
+				continue
 			}
-			b, err := os.ReadFile(p)
-			if err != nil {
-				return err
+			if e.Special {
+				return nil, fmt.Errorf("%s: %s is not a regular file, so its fuzz targets are not read", dir, e.Path)
 			}
-			rel, err := filepath.Rel(dir, filepath.Dir(p))
+			b, err := tree.Read(root, e.Path)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			for _, m := range fuzzFunc.FindAllSubmatch(b, -1) {
-				out = append(out, fuzzTarget{name: string(m[1]), pkg: "./" + filepath.ToSlash(rel)})
+				out = append(out, fuzzTarget{name: string(m[1]), pkg: "./" + path.Dir(e.Path)})
 			}
-			return nil
-		})
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return nil, err
 		}
 	}
 	sort.Slice(out, func(i, j int) bool {
