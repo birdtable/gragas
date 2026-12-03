@@ -278,4 +278,19 @@ describe.each(engines)("the iframe in a host page in %s", (_name, type) => {
     expect(o.problems).toEqual([]);
     await o.page.close();
   });
+
+  // A crafted link to the sample host: a script address in its frame would run
+  // with the host's origin. The page frames only an http or https address.
+  test.each([
+    "javascript:top.document.title='ran';void 0//",
+    "data:text/html,<script>top.document.title='ran'</script>",
+  ])("the sample host frames no %s address", async (address) => {
+    const page = await launch();
+    await page.goto(
+      `${hostOrigin}/host.html?explorer=${encodeURIComponent(address)}`,
+    );
+    expect(await page.getAttribute("#explorer", "src")).toBeNull();
+    expect(await page.title()).toBe("A page that embeds the rulebook explorer");
+    await page.close();
+  });
 });

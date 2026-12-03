@@ -28,7 +28,13 @@
       page.searchParams.set("origin", window.location.origin);
       page.hash = `${here.searchParams.get("route") ?? "/rules"}?embed=1`;
       const frame = document.getElementById("explorer");
-      frame.src = page.href;
+      // Only a web address is framed. A javascript: or data: address in a
+      // frame would run with this page's own origin, so a crafted link could
+      // run script here. A copy for a real page should name its explorer's
+      // address outright instead of reading it from the query string.
+      if (page.protocol === "https:" || page.protocol === "http:") {
+        frame.src = page.href;
+      }
       window.addEventListener("message", (event) => {
         if (event.origin !== page.origin) return;
         if (event.source !== frame.contentWindow) return;

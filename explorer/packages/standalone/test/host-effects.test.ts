@@ -116,17 +116,36 @@ test("the stop ends the observer and drops a pending post", () => {
   expect(h.posted).toHaveLength(1);
 });
 
-const src = fileURLToPath(new URL("../src", import.meta.url));
-const sources = readdirSync(src, { recursive: true })
-  .map(String)
-  .filter((f) => /\.tsx?$/.test(f) && !f.endsWith(".gen.ts"))
-  .map((f) => ({ file: f, text: readFileSync(join(src, f), "utf8") }));
+/** The TypeScript sources under a folder, test files left out. */
+function sourcesOf(dir: URL, prefix: string): { file: string; text: string }[] {
+  const path = fileURLToPath(dir);
+  return readdirSync(path, { recursive: true })
+    .map(String)
+    .filter((f) => /\.tsx?$/.test(f) && !/\.(gen|test)\.tsx?$/.test(f))
+    .map((f) => ({
+      file: `${prefix}${f}`,
+      text: readFileSync(join(path, f), "utf8"),
+    }));
+}
+
+// The page's own sources and core's source folders, whose views and data the
+// iframe output carries.
+const core = new URL("../../core/", import.meta.url);
+const sources = [
+  ...sourcesOf(new URL("../src/", import.meta.url), ""),
+  ...readdirSync(core, { withFileTypes: true })
+    .filter(
+      (e) => e.isDirectory() && !["node_modules", "test"].includes(e.name),
+    )
+    .flatMap((e) => sourcesOf(new URL(`${e.name}/`, core), `core/${e.name}/`)),
+];
 
 test("host-effects.ts is the one module that posts to a host", () => {
   const posting = sources
     .filter((s) => /\.postMessage\(/.test(s.text))
     .map((s) => s.file);
   expect(posting).toEqual(["host-effects.ts"]);
+  expect(sources.some((s) => s.file.startsWith("core/views/"))).toBe(true);
 });
 
 test("no module listens for a message", () => {
