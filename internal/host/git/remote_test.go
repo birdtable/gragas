@@ -144,8 +144,25 @@ func TestTheGitAdapterPassesTheRemoteSuite(t *testing.T) {
 				b, err := os.ReadFile(filepath.Join(string(r), filepath.FromSlash(p)))
 				return string(b), err
 			},
+			// the source's branch, at v1, takes a commit of the one file;
+			// the source moved away is a path where nothing is
+			Tip: func(p, c string) {
+				writeFile(t, filepath.Join(w.src, filepath.FromSlash(p)), c)
+				story(t, w.home, w.src, "add", "--", p)
+				story(t, w.home, w.src, "commit", "-q", "--no-verify", "-m", "tip")
+			},
+			Offline: func() { w.gone(t) },
 		}
 	})
+}
+
+// gone moves w's source away, so its path holds nothing, as a source on a
+// drive not mounted is.
+func (w remoteWorld) gone(t *testing.T) {
+	t.Helper()
+	if err := os.Rename(w.src, w.src+".gone"); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func writeFile(t *testing.T, path, c string) {

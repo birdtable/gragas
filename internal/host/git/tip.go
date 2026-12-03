@@ -1,0 +1,175 @@
+package git
+
+import (
+	"context"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/go-gitrun/gitrun"
+
+	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// tipRef is the ref of a source's cache repository that holds the tip of
+// the source's default branch, as the last TipFile that reached the source
+// fetched it. It is outside refs/tags, so no tag Fetch fetches is ever it,
+// and outside refs/heads.
+const tipRef = "refs/gragas/tip"
+
+// tipOf is the fetch verb v, one transport's fetch of a tag, made to fetch
+// the source's HEAD to tipRef in its place: its last slot, the tag's
+// refspec, becomes the fixed refspec +HEAD:refs/gragas/tip, which moves
+// tipRef to whatever HEAD names now, the default branch's tip a host
+// advertises, and fetches no tag (the fetch's --no-tags). Every other word,
+// pair and pin of v stays as it is.
+func tipOf(v verb) verb {
+	args := slices.Clone(v.v.Args)
+	args[len(args)-1] = gitrun.Word("+HEAD:" + tipRef)
+	v.v.Args = args
+	v.v.Name = strings.Replace(v.v.Name, "fetch-tag", "fetch-tip", 1)
+	v.kinds = slices.Clone(v.kinds[:len(v.kinds)-1])
+	return v
+}
+
+// TipFile reads the file at path at the tip of from's default branch. from
+// is judged and reached as Fetch judges and reaches it (parseSource,
+// transport), and path is checked on its parsed form (checkPath) before
+// anything runs. The tip is fetched by its own refspec, HEAD and nothing
+// else, into the source's bare repository of the releases cache at tipRef
+// (tipOf), never to a tag, and the file is read there: the commit's
+// listing is searched for path itself, byte for byte, so no pattern or
+// revision syntax in it is ever read, and the one blob it names is printed.
+// Nothing is checked out and no work tree is made. A path the listing does
+// not hold as a regular file, a link or a submodule among them, matches
+// fs.ErrNotExist.
+//
+// When the source cannot be reached (unreached), the file is read at the
+// tipRef the cache kept, marked Cached; a cache that kept none is the
+// fetch's error joined with port.ErrNotFetched. A refusal of from, its
+// transport or its host key is answered as it is.
+//
+// The tip is what the source's HEAD names as the source advertises it: a
+// host's default branch. A source whose own HEAD is detached, or whose
+// owner points it elsewhere, is read there; that owner could change the
+// file itself as well.
+func (g *Git) TipFile(ctx context.Context, from, path string) (_ model.TipFile, err error) {
+	src, err := parseSource(from)
+	if err != nil {
+		return model.TipFile{}, err
+	}
+	if err := checkPath(path); err != nil {
+		return model.TipFile{}, err
+	}
+	fetch, vals, reach := g.transport(ctx, src)
+	if reach != nil && !unreached(src, reach) {
+		return model.TipFile{}, reach
+	}
+	if g.cfg.Releases == "" {
+		return model.TipFile{}, errors.New("the adapter was made with no releases cache, so nothing can be fetched")
+	}
+	rels, err := parsePath(g.cfg.Releases)
+	if err != nil {
+		return model.TipFile{}, fmt.Errorf("the releases cache: %w", err)
+	}
+	sum := digest.Sum([]byte(src.text))
+	name := hex.EncodeToString(sum[:16])
+	repo := filepath.Join(rels.text, name+".git")
+	cache, err := g.openCache(rels.text)
+	if err != nil {
+		return model.TipFile{}, err
+	}
+	defer func() { err = errors.Join(err, cache.Close()) }()
+	if err := private(cache, name+".git"); err != nil {
+		return model.TipFile{}, g.failed("the releases cache could not be made", err)
+	}
+	w, err := newWork(rels.text)
+	if err != nil {
+		return model.TipFile{}, g.failed("the releases cache could not be written", err)
+	}
+	defer g.done(w, &err)
+	if err := g.cache(ctx, repo, w); err != nil {
+		return model.TipFile{}, err
+	}
+	if reach == nil {
+		reach = g.fetchInto(ctx, repo, w, tipOf(fetch), src, vals, "the tip of the default branch")
+		if reach != nil && !unreached(src, reach) {
+			return model.TipFile{}, reach
+		}
+	}
+	f, err := g.tipRead(ctx, repo, path)
+	if reach == nil {
+		return f, err
+	}
+	if _, ok := errors.AsType[*Missing](err); ok {
+		return model.TipFile{}, errors.Join(reach,
+			fmt.Errorf("%w: %s could not be reached, and the cache kept no tip of it", port.ErrNotFetched, clip([]byte(from))))
+	}
+	if err != nil {
+		return model.TipFile{}, errors.Join(reach, err)
+	}
+	f.Cached = true
+	return f, nil
+}
+
+// unreached is whether err, what reaching src answered, says src could not
+// be reached rather than that something was refused: git's fetch, or a
+// read on the way to src, failed (*Failed), or src is a path where nothing
+// is now. A refusal (*Refused, *NotReady, a host key ssh does not know)
+// is never unreached.
+func unreached(src value, err error) bool {
+	if _, ok := errors.AsType[*Failed](err); ok {
+		return true
+	}
+	if src.kind != kindPath {
+		return false
+	}
+	_, lerr := os.Lstat(src.text)
+	return errors.Is(lerr, fs.ErrNotExist)
+}
+
+// tipRead reads the file at path, checked, at the commit tipRef names in
+// repo, a bare repository of the cache: the commit's listing is searched
+// for path itself, and the blob of a regular file there is printed, held
+// to the listing's size and to the cap. A cache with no tipRef is a
+// *Missing.
+func (g *Git) tipRead(ctx context.Context, repo, path string) (model.TipFile, error) {
+	ref, err := parseRev(tipRef)
+	if err != nil {
+		return model.TipFile{}, err
+	}
+	commit, err := g.cacheResolve(ctx, repo, ref)
+	if err != nil {
+		return model.TipFile{}, err
+	}
+	files, err := g.cacheTree(ctx, repo, commit)
+	if err != nil {
+		return model.TipFile{}, err
+	}
+	i, found := slices.BinarySearchFunc(files, path, func(e entry, p string) int { return strings.Compare(e.path, p) })
+	if !found || files[i].link || files[i].gitlink {
+		return model.TipFile{}, fmt.Errorf("%q is no file at the tip %s: %w", clip([]byte(path)), commit.text, fs.ErrNotExist)
+	}
+	e := files[i]
+	if e.size > maxListing {
+		return model.TipFile{}, g.failed("the file at the tip is past the cap", fmt.Errorf("%w: %q is %d bytes", gitrun.ErrPastCap, e.path, e.size))
+	}
+	data, err := g.run(ctx, repo, verbCacheBlob(), input{}, e.oid)
+	if err != nil {
+		return model.TipFile{}, g.answer("git cat-file of the file at the tip failed", err)
+	}
+	if int64(len(data)) != e.size {
+		return model.TipFile{}, g.failed("git cat-file printed what it does not print", fmt.Errorf("%q is %d bytes, and the listing says %d", e.path, len(data), e.size))
+	}
+	if data == nil {
+		data = []byte{} // an empty file is an empty slice, as Blob answers one
+	}
+	return model.TipFile{Bytes: data, Commit: commit.text}, nil
+}
