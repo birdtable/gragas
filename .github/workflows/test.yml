@@ -152,3 +152,39 @@ jobs:
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: fuzz every target
         run: go run ./cmd/gragas-dev fuzz --fuzztime 20s
+
+  # The merged tree a pull request would put on its base: task landing, which runs warm, full and the
+  # golden journeys afresh, and refuses a tree that does not hold its base.
+  landing:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The whole history and its tags, not one commit: tests that compare the tree with its last tag
+      # refuse a shallow clone.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: tools
+        run: |
+          echo "GOTOOLCHAIN=$(go env GOVERSION)" >> "$GITHUB_ENV"
+          CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$(go env GOEXE)" github.com/go-task/task/v3/cmd/task
+          GOTOOLCHAIN=$(go env GOVERSION) ./.tools/bin/task tools
+          go mod download
+      - name: user namespaces and tini
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends tini
+      - name: task landing
+        env:
+          BASE: ${{ github.base_ref }}
+        run: ./.tools/bin/task --output=prefixed --concurrency 3 landing LANDING_BASE="$BASE"

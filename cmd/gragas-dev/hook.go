@@ -586,6 +586,8 @@ func hookKept() []kept {
 		{"NO_PROXY", fetch + "the hosts it reaches without the proxy"},
 		{"TERM", "the terminal, which says whether a tool's output may carry colour"},
 		{"NO_COLOR", "the person's word that no tool's output carries colour"},
+		{"GRAGAS_NAMES_FILE", "the absolute path of the private-names list, which the push's leak member reads and prints nothing of"},
+		{"HATCH_ALLOW_HOOKS", "a person's word, for one push, that it changes hooks/, which the leak member refuses without it and then lists"},
 		{"GATE_WEIGHT", "the concurrency the Taskfile's explorer-lint gives eslint, auto when it is unset"},
 	}
 }

@@ -275,7 +275,7 @@ tasks:
         vars: {STAGED_ONLY: "{{.STAGED_ONLY}}", NO_NETWORK: "{{.NO_NETWORK}}"}
 
   pre-push:
-    desc: "What a push must pass: the commit-level members, the build, vet, the lint of the diff and the secrets; full has the rest"
+    desc: "What a push must pass, the leak tier: hatch leak, gofmt, the lint of the diff and the secrets; full has the rest, and CI runs it"
     vars:
       START: '{{now | unixEpoch}}'
     cmds:
@@ -313,8 +313,10 @@ tasks:
   pre-push-members:
     internal: true
     deps:
-      - task: push-checks
-        vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
+      - task: leak
+      - task: format
+        vars: {STAGED_ONLY: "0"}
+      - task: secrets
       - task: lint-diff
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
 
@@ -411,6 +413,8 @@ tasks:
   full-members:
     internal: true
     deps:
+      - task: push-checks
+        vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
       - task: full-checks
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
       - task: test
@@ -450,14 +454,14 @@ tasks:
   # ended, and ends failed, naming each red member, when any was red (gragas#2600): go-task's cmds stop at the first
   # red, and a known red early on hid the goldens' result.
   landing:
-    desc: "The lander's merged-tree check: the push tier, warm, full, the golden journeys afresh"
+    desc: "The merged-tree check CI runs on a pull request: warm, full, the golden journeys afresh"
     cmds:
       - task: gate-build
         timeout: 5m
       - cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main"}}'
         timeout: 1m
-      - cmd: '{{.GATE}} landing members pre-push:15m landing-warm:18m full:60m landing-goldens:15m'
-        timeout: 110m
+      - cmd: '{{.GATE}} landing members landing-warm:18m full:60m landing-goldens:15m'
+        timeout: 95m
 
   release:
     desc: "What a tree must pass before a tag: the guard, the push tier and what moved out of it"
@@ -965,6 +969,18 @@ tasks:
       - task: gate-build
         timeout: 5m
       - cmd: "{{.GATE}} scan names"
+        timeout: 5m
+
+  leak:
+    desc: "hatch leak over what is pushed: hooks diff, public text, names (the list GRAGAS_NAMES_FILE names) and secrets"
+    cmds:
+      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+        timeout: 1m
+        silent: true
+      - defer: '{{.GATE}} lap end {{.TASK}}'
+        timeout: 1m
+        silent: true
+      - cmd: '{{.TOOLS}}/hatch{{exeExt}} leak --names-list-env GRAGAS_NAMES_FILE --timeout 4m'
         timeout: 5m
 
   secrets:
