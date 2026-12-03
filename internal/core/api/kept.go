@@ -8,19 +8,25 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
 // Kept is where this machine keeps the explain index and the config cache,
 // as the settings place them.
 type Kept struct {
-	// Dir is the cache folder, "" when the machine has none.
-	Dir string
+	// Parent is the folder that holds the cache folder, and Name the cache
+	// folder's name in it: config.Config.CacheParent. Parent is "" when the
+	// machine has no cache folder. The cache folder is reached through its
+	// parent so the first index written makes it.
+	Parent, Name string
 	// Version is the gragas version that reads and writes the files.
 	Version string
-	// Rel is a kind's file for a root digest, relative to Dir:
+	// Rel is a kind's file for a root digest, relative to the cache folder:
 	// config.CachePath.
 	Rel func(kind, rootDigest string) string
 	// Abs is where a Rel path is on the machine: config.Config.CacheFile.
@@ -28,20 +34,27 @@ type Kept struct {
 }
 
 // cache is the store of k over ports, and false when the machine has no cache
-// folder or nothing was ever kept in it.
+// folder.
 func (k Kept) cache(ports port.Ports) (project.Cache, bool, error) {
-	if k.Dir == "" {
+	if k.Parent == "" || k.Name == "" || k.Rel == nil || k.Abs == nil {
 		return project.Cache{}, false, nil
 	}
-	root, err := ports.Tree.Open(k.Dir)
+	root, err := ports.Tree.Open(k.Parent)
 	if errors.Is(err, fs.ErrNotExist) {
 		return project.Cache{}, false, nil
 	}
 	if err != nil {
-		return project.Cache{}, false, fmt.Errorf("the cache folder could not be opened: %w", err)
+		return project.Cache{}, false, fmt.Errorf("the cache folder's parent could not be opened: %w", err)
 	}
+	rel := func(kind, d string) string {
+		if r := k.Rel(kind, d); r != "" {
+			return path.Join(k.Name, r)
+		}
+		return ""
+	}
+	abs := func(r string) string { return k.Abs(strings.TrimPrefix(r, k.Name+"/")) }
 	return project.Cache{Tree: ports.Tree, Owned: ports.Owned, Writer: ports.Writer, Folder: root,
-		Rel: k.Rel, Abs: k.Abs, Version: k.Version, Clock: ports.Clock}, true, nil
+		Rel: rel, Abs: abs, Version: k.Version, Clock: ports.Clock}, true, nil
 }
 
 // KeptStale counts the files of the explain index and the config cache a clear
@@ -63,4 +76,23 @@ func KeptSweep(ports port.Ports, k Kept, keepSeconds int64) (int, error) {
 		return 0, err
 	}
 	return c.Sweep(keepSeconds)
+}
+
+// keepIndex builds the explain index of l on its first need: when no index is
+// kept for its root, or the kept one's lock, manifests, format or version no
+// longer hold. A warm index is left as it is. An index that cannot be kept is
+// no finding of the check, and is built again on its next need.
+func keepIndex(p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) {
+	c, ok, err := ask.Kept.cache(p)
+	if !ok || err != nil {
+		return
+	}
+	names := project.Names(ask.Files)
+	_, _, _ = c.Explain(l, names.Lock, func() (project.Index, error) {
+		ms, err := project.Manifests(p.Tree, l, names.Manifest)
+		if err != nil {
+			return project.Index{}, err
+		}
+		return project.IndexOf(book, ms), nil
+	})
 }

@@ -1,0 +1,62 @@
+package project
+
+// What a cold explain index is built from: the rules of the book and the
+// package manifests of the repository, each by its digest.
+
+import (
+	"fmt"
+	"path"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// Manifests lists the package manifests of l's repository, name being a
+// manifest's path relative to its package's folder, with the digest of each:
+// what a kept index is held to on a warm read. It lists the whole repository
+// once, so it is the cold path's alone.
+func Manifests(tree port.Tree, l Loaded, name string) ([]ManifestDigest, error) {
+	if name == "" {
+		return nil, nil
+	}
+	entries, err := tree.List(l.Root, "", model.Every)
+	if err != nil {
+		return nil, fmt.Errorf("the repository could not be listed for its manifests: %w", err)
+	}
+	var out []ManifestDigest
+	for _, e := range entries {
+		if e.Dir || e.Path != name && !strings.HasSuffix(e.Path, "/"+name) {
+			continue
+		}
+		data, err := tree.Read(l.Root, e.Path)
+		if err != nil {
+			return nil, fmt.Errorf("%s cannot be read: %w", e.Path, err)
+		}
+		out = append(out, ManifestDigest{Path: path.Clean(e.Path), Digest: digest.Hex(data)})
+	}
+	return out, nil
+}
+
+// IndexOf is the index of book's rules over manifests: for each rule its id,
+// aliases, the tool entries that hold it (tool:key), its statement, its status
+// as the book holds it and the paths it is scoped to.
+func IndexOf(book model.Book, manifests []ManifestDigest) Index {
+	idx := Index{Manifests: manifests, Rows: make([]IndexRow, 0, len(book.Rules))}
+	for _, r := range book.Rules {
+		row := IndexRow{ID: string(r.ID), Statement: r.Statement, Standing: string(r.Status),
+			Aliases: []string{}, Entries: []string{}, Scope: []string{}}
+		for _, a := range r.Aliases {
+			row.Aliases = append(row.Aliases, string(a))
+		}
+		for _, b := range r.Bindings {
+			row.Entries = append(row.Entries, b.Tool+":"+b.Key)
+		}
+		if r.Scope != nil {
+			row.Scope = append(row.Scope, r.Scope.Paths...)
+		}
+		idx.Rows = append(idx.Rows, row)
+	}
+	return idx
+}

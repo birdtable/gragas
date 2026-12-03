@@ -92,7 +92,8 @@ func (k kitSession) CacheClearPlan(ctx context.Context) (model.ClearPlan, error)
 
 // kept is where the explain index and the config cache are on this machine.
 func (k kitSession) kept() coreapi.Kept {
-	return coreapi.Kept{Dir: k.s.p.Config.CacheDir, Version: k.s.build.String(), Rel: config.CachePath, Abs: k.s.p.Config.CacheFile}
+	parent, name := k.s.p.Config.CacheParent()
+	return coreapi.Kept{Parent: parent, Name: name, Version: k.s.build.String(), Rel: config.CachePath, Abs: k.s.p.Config.CacheFile}
 }
 
 // CacheClear removes the closed runs past the keep age.

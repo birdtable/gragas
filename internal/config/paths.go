@@ -39,6 +39,17 @@ func (c Config) CacheFile(rel string) string {
 	return filepath.Join(c.CacheDir, filepath.FromSlash(rel))
 }
 
+// CacheParent is the folder that holds the cache folder, and the cache
+// folder's name in it: a folder there before gragas made its own, so the
+// first write of an index can make the cache folder. Both are "" when the
+// machine has no cache folder.
+func (c Config) CacheParent() (parent, name string) {
+	if c.CacheDir == "" {
+		return "", ""
+	}
+	return filepath.Dir(c.CacheDir), filepath.Base(c.CacheDir)
+}
+
 // isHexDigest is whether s is a SHA-256 in 64 lower-case hex digits.
 func isHexDigest(s string) bool {
 	return len(s) == 64 && strings.Trim(s, "0123456789abcdef") == ""

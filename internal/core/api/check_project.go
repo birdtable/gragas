@@ -39,6 +39,8 @@ type ProjectAsk struct {
 	// WithdrawnDays is how old the last fetch may be before the withdrawn
 	// list is read as not checked.
 	WithdrawnDays int
+	// Kept is where the explain index is kept; its zero value keeps none.
+	Kept Kept
 }
 
 // CheckProjectAt finds the project the working folder start is in, with the
@@ -64,7 +66,9 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 // ones of the active and trial rules of those parts; the project's tool
 // configs are judged against them, then the tier contract and the exemptions,
 // then the names, the tracked files and the counts (repoChecks).
-// It writes no file, and runs no tool but the git behind the ask's History. A
+// The one file it writes is the explain index, when the ask keeps one and the
+// kept index no longer holds (keepIndex). It runs no tool but the git behind
+// the ask's History. A
 // tool the check was to ask and could not vouch for ends the run in the error
 // it is (the run's Halt).
 //
@@ -86,6 +90,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if lacking := partsLacking(rep.Book, l.Pin.Parts); len(lacking) > 0 {
 		return model.ProjectCheck{}, fmt.Errorf("%w: %s names %s, which the rulebook does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
 	}
+	keepIndex(p, l, ask, rep.Book)
 	repo, err := p.Tree.FS(l.Root)
 	if err != nil {
 		return model.ProjectCheck{}, fmt.Errorf("open the project to read: %w", err)
