@@ -2,8 +2,10 @@ package tool_test
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -70,7 +72,11 @@ func TestAGlobOfManyStarsEndsAtOnce(t *testing.T) {
 // its writer. Planted: the walk keeping what is no regular file (the read
 // row red at the bound), the walk skipping it in place of refusing it (the
 // read row red: no refusal), and readCapped reading what it opened with no
-// look at its type (the collect row red at the bound).
+// look at its type (the collect row red at the bound). A read lists the
+// folder, so its row holds the refusal where the folder lists the hold; a
+// hold in no folder, testenv.HoldRead's pipe on a system whose pipes have
+// a namespace of their own, is no entry a walk meets, and that row holds
+// that the read names nothing and does not wait.
 func TestAPipeIsRefusedAndHoldsNoRead(t *testing.T) {
 	t.Parallel()
 	for name, read := range map[string]func(*os.Root, string) ([]plugin.File, error){
@@ -86,7 +92,21 @@ func TestAPipeIsRefusedAndHoldsNoRead(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { _ = root.Close() })
+			listed := false
+			if name == "a read" {
+				entries, err := fs.ReadDir(root.FS(), ".")
+				if err != nil {
+					t.Fatal(err)
+				}
+				listed = slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return e.Name() == filepath.Base(p) })
+			}
 			got, err := ends(t, name, func() ([]plugin.File, error) { return read(root, filepath.Base(p)) })
+			if name == "a read" && !listed {
+				if err != nil || len(got) != 0 {
+					t.Errorf("a read of a folder that lists no hold = %q, %v, want no file and no error", paths(got), err)
+				}
+				return
+			}
 			if !errors.Is(err, port.ErrRefused) || !strings.Contains(err.Error(), "no regular file") {
 				t.Errorf("%s of a pipe = %q, %v, want refused as no regular file, matching port.ErrRefused", name, paths(got), err)
 			}
