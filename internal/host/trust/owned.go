@@ -169,11 +169,26 @@ func above(path string, mounts []string) error {
 	if !ok {
 		return err
 	}
-	if u.Fix == MountEntryFix {
+	return aboveOwned(path, dir, u)
+}
+
+// aboveOwned is the walk's refusal u of the folder dir, on the way to the
+// file at path, as the owned read's refusal, with the reason, words and fix
+// the read itself would give the same cause.
+func aboveOwned(path, dir string, u *Unsafe) *Owned {
+	switch {
+	case u.Entry:
 		// A mount of the variable the walk refused as an entry: the mount is
 		// why, in the words and with the fix the read gives it, since the
 		// mounts setting is in the file this refuses (gragas#1659).
 		return &Owned{Path: path, Why: "is read with the mounts " + MountsVar + " names, and " + u.Observed, Fix: readMountEntryFix, Reason: MountEntry, err: errors.Join(gotrust.ErrMountEntry, u)}
+	case u.Unjudged:
+		// A name whose writers the walk cannot judge: a disk whose owners
+		// go-files does not judge, or a volume that ignores ownership. The
+		// disk is why, not another account, and the read gives it OnMount
+		// and readMountFix, since the mounts setting is in the file this
+		// refuses.
+		return &Owned{Path: path, Why: "is below a name on a disk whose owners are not judged: " + u.Observed, Fix: readMountFix, Reason: OnMount, err: errors.Join(gotrust.ErrMount, u)}
 	}
 	fix := u.Fix
 	if fix == "" {

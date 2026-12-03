@@ -226,7 +226,8 @@ func TestTheWalksNosuidRefusalNamesTheMountAndItsFix(t *testing.T) {
 // disk's, and the reason MountEntry, which the walk of the folders above
 // gives it as the read would (gragas#1897); the same file read with no
 // mounts is read. Planted: ErrMountEntry answered as ErrMount (readMountFix);
-// the walk's refusal of the entry with no reason (Other).
+// the walk's refusal of the entry with no reason (Other); mountEntry's
+// refusal not marked Entry (red, as FolderAbove).
 func TestASettingsReadWithAMountGragasCannotTrustIsRefused(t *testing.T) {
 	t.Parallel()
 	mine, _ := mountsHome(t)

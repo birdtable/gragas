@@ -114,3 +114,48 @@ func TestTheOwnedReadJudgesTheFoldersAbove(t *testing.T) {
 		refused(t, data, err, open)
 	})
 }
+
+// TestAWalkRefusalIsTheReadsRefusalOfTheSameCause (gragas#1897): the walk's
+// refusal of a folder above the file is the owned read's refusal of the same
+// cause. A name whose writers the walk cannot judge (Unjudged: a disk whose
+// owners go-files does not judge, or a volume that ignores ownership) is the
+// disk's, OnMount with readMountFix, matching ErrMount, in words that say
+// no other account can change it; a mount entry is MountEntry with
+// readMountEntryFix; any other is FolderAbove with the walk's fix, or the
+// line that makes the folder this account's. A test cannot attach a disk that
+// ignores ownership, so the walk's refusal is built here. Risk: every settings
+// read on a home on a nosuid disk, or on a volume that ignores ownership, is
+// said to be below a folder another account can change, with a fix that
+// cannot work. Planted: the Unjudged case taken out of aboveOwned (its row
+// red, as FolderAbove).
+func TestAWalkRefusalIsTheReadsRefusalOfTheSameCause(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join("base", "gragas")
+	path := filepath.Join(dir, "settings.toml")
+	for _, c := range []struct {
+		name   string
+		u      *Unsafe
+		reason Reason
+		fix    string
+		is     error
+	}{
+		{"a name on a disk whose owners are not judged", &Unsafe{Observed: "base is on the volume mounted on base, which ignores ownership", Fix: MountFix, Unjudged: true}, OnMount, readMountFix, gotrust.ErrMount},
+		{"a mount entry", &Unsafe{Observed: "the mount disk, which is no mount's root", Fix: MountEntryFix, Entry: true}, MountEntry, readMountEntryFix, gotrust.ErrMountEntry},
+		{"a folder others can write, with the walk's fix", &Unsafe{Observed: dir + " can be written by others", Fix: "chmod o-w " + dir}, FolderAbove, "chmod o-w " + dir, gotrust.ErrNotOwners},
+		{"a folder others can write, with no fix", &Unsafe{Observed: dir + " can be written by others"}, FolderAbove, "make " + dir + " this account's only, or move the file to a folder that is", gotrust.ErrNotOwners},
+	} {
+		o := aboveOwned(path, dir, c.u)
+		switch {
+		case o.Reason != c.reason:
+			t.Errorf("%s: reason %d; want %d", c.name, o.Reason, c.reason)
+		case o.Fix != c.fix:
+			t.Errorf("%s: fix %q; want %q", c.name, o.Fix, c.fix)
+		case !errors.Is(o, c.is) || !errors.Is(o, gotrust.ErrNotOwners):
+			t.Errorf("%s: %v; want it to match %v and ErrNotOwners", c.name, o, c.is)
+		case !strings.Contains(o.Why, c.u.Observed):
+			t.Errorf("%s: why %q; want the walk's words %q", c.name, o.Why, c.u.Observed)
+		case c.u.Unjudged && strings.Contains(o.Why, "another account"):
+			t.Errorf("%s: why %q; want the disk named, not another account", c.name, o.Why)
+		}
+	}
+}
