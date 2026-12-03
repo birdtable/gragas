@@ -130,14 +130,7 @@ func (g *Git) Fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 // account's agent. A host key ssh does not know is refused with the
 // known_hosts line that fixes it.
 func (g *Git) fetchTag(ctx context.Context, repo string, w work, fetch verb, src value, vals []value) error {
-	in := input{hooks: w.hooks}
-	if fetch.v.NoHome {
-		in.home = w.home
-	}
-	ssh := slices.Contains(fetch.v.Transports, "ssh")
-	if ssh && g.cfg.Agent != "" {
-		in.env = []string{"SSH_AUTH_SOCK=" + g.cfg.Agent}
-	}
+	in, ssh := g.fetchInput(w, fetch)
 	if _, err := g.run(ctx, repo, fetch, in, vals...); err != nil {
 		if ssh && hostKeyUnknown(err) {
 			host, port := hostOf(src.text)
@@ -598,6 +591,22 @@ func writeAll(out *os.File, data []byte) (err error) {
 	defer func() { err = errors.Join(err, out.Close()) }()
 	_, err = out.Write(data)
 	return err
+}
+
+// fetchInput is what fetch runs with in w: w's hooks folder; w's empty
+// home where the verb is NoHome, so curl reads no .netrc; and the account's
+// agent where the verb's transport is ssh and the settings name one, and
+// nowhere else. ssh is whether the transport is ssh.
+func (g *Git) fetchInput(w work, fetch verb) (in input, ssh bool) {
+	in = input{hooks: w.hooks}
+	if fetch.v.NoHome {
+		in.home = w.home
+	}
+	ssh = slices.Contains(fetch.v.Transports, "ssh")
+	if ssh && g.cfg.Agent != "" {
+		in.env = []string{"SSH_AUTH_SOCK=" + g.cfg.Agent}
+	}
+	return in, ssh
 }
 
 // work is a run's own folder of a write: hooks, an empty folder git
