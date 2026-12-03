@@ -28,7 +28,8 @@ DynamoDB
 AWS
 AWS Lambda
 SST
-3 columns not shown: entries, enforced, tools
+3 columns not shown: entries, enforced,
+tools
 
   done       1,132 entries in 165 files,
   and no problem
