@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/pem"
 	"errors"
-	"github.com/birdtable/go-files/filestest"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -19,8 +18,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-files/trust/trusttest"
 	"github.com/birdtable/go-proc/gitenv"
+	"github.com/birdtable/go-testkit/fake"
+
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/git"
 	"github.com/birdtable/gragas/internal/port/contracttest"
@@ -184,9 +186,9 @@ func helperIn(t *testing.T, dir, mark string) string {
 	// a built program, not a shell script: it marks each action it is asked, and answers only get
 	answer := "username=" + testUser + "\npassword=" + testSecret + "\n"
 	return configtest.Fake(t, folder, "helper",
-		configtest.Step{Write: mark, First: true, Append: true},
-		configtest.Step{OnlyFirst: "get"},
-		configtest.Out(answer))
+		configtest.AppendFirst(mark),
+		configtest.OnlyFirst("get"),
+		fake.Out(answer))
 }
 
 // fetchRuns is the runs of g whose verb starts fetch-tag.
@@ -321,7 +323,7 @@ func TestAnHTTPSFetchAsksTheNamedHelperAlone(t *testing.T) {
 	mark := filepath.Join(w.base, "asked")
 	helper := helperIn(t, w.base, mark)
 	ownMark := filepath.Join(w.base, "own-asked")
-	own := configtest.Fake(t, w.base, "own-helper", configtest.Step{Write: ownMark, First: true, Append: true})
+	own := configtest.Fake(t, w.base, "own-helper", configtest.AppendFirst(ownMark))
 	// the path in git's config syntax, where \ and " are escaped, so the
 	// file is one git reads wherever the path holds a backslash
 	ownValue := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(own)
@@ -407,10 +409,10 @@ func standinSSH(t *testing.T, dir, args, env, stderr string) string {
 	folder := filepath.Join(dir, oddFolder)
 	mkdir(t, folder)
 	return configtest.Fake(t, folder, "ssh",
-		configtest.Step{Write: args, Args: true},
-		configtest.Step{Write: env, Env: true},
-		configtest.Err(stderr+"\n"),
-		configtest.Exit(255))
+		configtest.WriteArgs(args),
+		configtest.WriteEnv(env),
+		fake.Err(stderr+"\n"),
+		fake.Exit(255))
 }
 
 // sshEscaped is p as ssh is to read it inside UserKnownHostsFile's double

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/birdtable/go-testkit/fake"
+
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/tool"
 	"github.com/birdtable/gragas/internal/model"
@@ -24,11 +26,11 @@ func TestTheVersionProbeRunsInAHomeOfItsOwn(t *testing.T) {
 	t.Parallel()
 	root := private(t)
 	said := filepath.Join(private(t), "home") // where the probe writes the HOME it was given
-	prog := program(t, private(t)+"/lint-a", fakeSteps(
+	prog := program(t, private(t)+"/lint-a", []fake.Step{
 		configtest.WriteUnder(homeName(), "probe", "x"), // exits 9 with no HOME
 		configtest.VarsTo(said, homeName()),
 		configtest.Version("lint-a 1.2.3", ""),
-	))
+	})
 	tl := over(map[string]map[string]string{root: {"lint-a@1.2.3": prog}}, nil)
 	f, err := tool.LocateGrant(tl, t.Context(), model.Root(root), foundGrant(), "lint-a", false)
 	if err != nil || f.Version != "1.2.3" {

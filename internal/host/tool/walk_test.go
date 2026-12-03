@@ -51,7 +51,7 @@ func TestATrustWalkAnswerIsTheAdaptersOwnWithItsFix(t *testing.T) {
 	// The walk itself, on a folder of this account's: a tool there passes and
 	// answers its own path, and one that is not there is no refusal.
 	d := filepath.FromSlash(private(t))
-	at := program(t, filepath.Join(d, "bin", "lint-a"), echo)
+	at := program(t, filepath.Join(d, "bin", "lint-a"), echo())
 	// The walk takes the system's own form and answers the slash form.
 	if got, err := tool.Trusted(filepath.ToSlash(at)); err != nil || got != filepath.ToSlash(at) {
 		t.Errorf("a private tool: %q, %v; want %q trusted", got, err, filepath.ToSlash(at))
