@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("format: 1\nrelease: {rulebook: r, version: 1.0.0, format: 1, contract: \"1.0\"}\nbundle_digest: \"sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"\nagents: {folders: []}\n")

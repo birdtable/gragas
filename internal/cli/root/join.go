@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/cli/kit"
 	"github.com/birdtable/gragas/internal/cli/legacy"
+	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -160,6 +161,16 @@ func (k kitSession) fetch(ctx context.Context, op func(context.Context, port.Por
 func (k kitSession) projectAsk(here string) coreapi.ProjectAsk {
 	ask := coreapi.ProjectAsk{Readers: k.s.p.Readers, Tiers: k.s.p.Tiers, TOML: k.s.p.Ports.TOML.Read, Today: k.s.today, NamesFile: k.s.p.Config.NamesFile,
 		BaseRef: k.s.p.Config.BaseRef, OpenHistory: func() (port.History, error) { return k.s.p.History("check") }}
+	ask.Files = coreapi.ProjectNames{
+		Lock: config.ProjectPath(config.ProjectLock, ""), Waivers: config.ProjectPath(config.ProjectWaivers, ""),
+		Baselines: config.ProjectPath(config.ProjectBaselines, ""), State: config.ProjectPath(config.ProjectState, ""),
+		Manifest: config.ProjectPath(config.ProjectManifest, ""),
+	}
+	// settings the reader let through always have their days; none given leaves
+	// no fetch young enough
+	if days, err := k.s.p.Config.Settings.WithdrawnDays(); err == nil {
+		ask.WithdrawnDays = days
+	}
 	ask.Plugins = k.s.auditPlugins(here)
 	return ask
 }

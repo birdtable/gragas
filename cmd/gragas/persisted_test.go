@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"os"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/config"
+	"github.com/birdtable/gragas/internal/host/clock"
+	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -102,5 +105,55 @@ func TestEveryPathTheWritePathWritesIsInThePersistedFilesTable(t *testing.T) {
 	}
 	if m := unheldBy(table, config.InRepository, []string{"rulebook/surprise.txt"}); len(m) != 1 {
 		t.Errorf("a file nobody listed was held: %v", m)
+	}
+}
+
+// TestEveryLockFileIsInThePersistedFilesTable: the host's Lock takes the run,
+// root and log locks of a root, each with its note, and every name it makes
+// in the state folder is a row of config.Persisted there, and a table
+// without the lock row misses each. Risk: a lock file gragas makes that
+// docs/settings.md does not say it keeps.
+func TestEveryLockFileIsInThePersistedFilesTable(t *testing.T) {
+	t.Parallel()
+	state := t.TempDir()
+	l := &hostfs.Lock{Dir: state, Clock: clock.Clock{}}
+	root := model.Root(t.TempDir())
+	var holds []model.Hold
+	for _, which := range []model.Lock{model.RunLock, model.RootLock, model.LogLock} {
+		h, err := l.Take(t.Context(), root, which)
+		if err != nil {
+			t.Fatal(err)
+		}
+		holds = append(holds, h)
+	}
+	entries, err := os.ReadDir(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var made []string
+	for _, e := range entries {
+		made = append(made, e.Name())
+	}
+	for _, h := range slices.Backward(holds) {
+		if err := l.Release(h); err != nil {
+			t.Error(err)
+		}
+	}
+	// Three locks and three notes.
+	if len(made) != 6 {
+		t.Fatalf("the state folder holds %v: the walk below checks too little", made)
+	}
+	table := config.Persisted()
+	if m := unheldBy(table, config.InState, made); len(m) != 0 {
+		t.Errorf("lock files not in the table: %v", m)
+	}
+	var short []config.Kept
+	for _, k := range table {
+		if !slices.Contains(k.Names, "log.lock") {
+			short = append(short, k)
+		}
+	}
+	if m := unheldBy(short, config.InState, made); len(m) != len(made) {
+		t.Errorf("a table without the lock row missed %v, want every one of %v", m, made)
 	}
 }

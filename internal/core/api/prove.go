@@ -49,7 +49,7 @@ type ProveAsk struct {
 // Proved is what Prove came to. Word is its closing word: done (the grid
 // written has no proof finding, or there was nothing to prove), findings (the
 // classifier found something wrong with it, Findings), not ready (no tool the book binds can be run here),
-// or busy (another run holds the root or the scratch lock).
+// or busy (another run holds the root lock).
 type Proved struct {
 	Word model.Word
 	// Why says what a word other than done is about, in the engine's words.
@@ -113,7 +113,7 @@ type TestedNote struct {
 // with no tested set it still asks each tool its version, as below, each ask
 // journalled under a read run closed at once.
 // With Apply it is a report write (architecture §391): under one hold of the
-// root lock and the scratch lock, taken before the grid is read and given back
+// root lock, taken before the grid is read and given back
 // after it is written, so no other run writes the grid between the read and
 // the write, it writes the run's intent, runs the stale cases, joins them with
 // the cells kept, and writes the grid as the write path writes a file: the

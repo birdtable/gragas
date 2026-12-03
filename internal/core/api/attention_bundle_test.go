@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"encoding/json"
 	"io/fs"
 	"os"
 	"path"
@@ -23,6 +24,9 @@ const (
 	fixtureBase   = "../../host/assets/fixture/base"
 	fixtureBundle = "../../host/assets/contract/fixture/bundle.json"
 	bundleSchemas = "../../host/assets/contract/schema/v1"
+	// The engine's missing decision listing for the base fixture rulebook, which
+	// the explorer's attention view test compares its own group with.
+	explorerListing = "../../../explorer/contract/go-missing-decision.json"
 )
 
 // filesBelow is every file below dir, by slash path below it. It fails the test
@@ -108,6 +112,24 @@ func bundleMissingDecision(doc mc.BundleDocument) []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+// TestTheExplorersMissingDecisionListIsTheEngines: the list the explorer's
+// attention view is compared with is the engine's listing, so a change to either
+// side is red on that side.
+func TestTheExplorersMissingDecisionListIsTheEngines(t *testing.T) {
+	t.Parallel()
+	data, err := os.ReadFile(filepath.FromSlash(explorerListing))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var listed []string
+	if err := json.Unmarshal(data, &listed); err != nil {
+		t.Fatalf("%s: %v", explorerListing, err)
+	}
+	if engine := engineMissingDecision(t); len(engine) == 0 || !slices.Equal(engine, listed) {
+		t.Errorf("missing decision: the engine lists %v, %s holds %v; want the same, and not none", engine, explorerListing, listed)
+	}
 }
 
 // TestTheBundleStatesTheDecisionTheEngineListsAsMissing: a bundle

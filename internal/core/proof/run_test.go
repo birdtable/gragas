@@ -131,19 +131,17 @@ func (r *rig) request(level model.Level, cases ...proof.Case) proof.Request {
 		Jobs: []proof.Job{{Tool: "lint", Version: lintVersion, Adapter: "1.0.0", Cases: cases}}}
 }
 
-// free fails t unless both locks of the root can be taken and put back, as a
-// run that ended on any path leaves them.
+// free fails t unless the root lock of the root can be taken and put back,
+// as a run that ended on any path leaves it.
 func (r *rig) free(t *testing.T) {
 	t.Helper()
 	l := r.w.Ports().Lock
-	for _, which := range []model.Lock{model.RootLock, model.ScratchLock} {
-		h, err := l.Take(t.Context(), r.root, which)
-		if err != nil {
-			t.Fatalf("the %s lock is still held: %v", which, err)
-		}
-		if err := l.Release(h); err != nil {
-			t.Fatal(err)
-		}
+	h, err := l.Take(t.Context(), r.root, model.RootLock)
+	if err != nil {
+		t.Fatalf("the root lock is still held: %v", err)
+	}
+	if err := l.Release(h); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -579,21 +577,43 @@ func TestOneProcessASideUntilTwoCellsShareAPath(t *testing.T) {
 	}
 }
 
-func TestAnotherProofRunHoldingTheScratchLockEndsBusyAndReleasesTheRootLock(t *testing.T) {
+func TestAnotherRunHoldingTheRootLockEndsBusyAndMakesNothing(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	r.w.HoldLock(r.root, model.ScratchLock, 1)
+	r.w.HoldLock(r.root, model.RootLock, 1)
 	got, err := r.run(model.Isolated, theCase(3, "src/a.go"))
 	if !errors.Is(err, port.ErrHeld) || got != nil || len(r.w.Prepared) != 0 || len(r.calls) != 0 {
 		t.Errorf("Run = %+v, %v, want ErrHeld and nothing made", got, err)
 	}
-	h, terr := r.w.Ports().Lock.Take(t.Context(), r.root, model.RootLock)
-	if terr != nil {
-		t.Fatalf("the root lock was left held: %v", terr)
+}
+
+// TestAProofRunOfAnotherRootHoldsNothingThisOneWaitsOn: a run of another root
+// that holds every lock of its own and a scratch folder leaves this root's
+// run to run whole, and its folder whole. Risk: proof runs of two projects
+// serialising on one lock of the machine, as the scratch lock made them.
+func TestAProofRunOfAnotherRootHoldsNothingThisOneWaitsOn(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	other := r.w.Seed("/other", map[string]string{"x": "x"})
+	for _, which := range []model.Lock{model.RunLock, model.RootLock} {
+		r.w.HoldLock(other, which, 1)
 	}
-	if err := r.w.Ports().Lock.Release(h); err != nil {
+	theirs, err := r.w.Ports().Sandbox.Prepare(t.Context(), model.Prepare{Level: model.Isolated, Fixtures: []model.File{{Path: "a.go", Data: []byte("x")}}})
+	if err != nil {
 		t.Fatal(err)
 	}
+	// The folder of the run of another root is the first; this run's are
+	// the next two.
+	r.say(2, "")
+	r.say(3, "")
+	got, err := r.run(model.Isolated, theCase(3, "src/a.go"))
+	if err != nil || len(got) != 1 {
+		t.Fatalf("Run while a run of another root holds its locks = %+v, %v, want its one cell", got, err)
+	}
+	if _, there := r.w.Scratch(theirs); !there {
+		t.Error("the folder the run of another root holds is gone")
+	}
+	r.free(t)
 }
 
 func TestACancelledRunLeavesNothingHeldOrMade(t *testing.T) {

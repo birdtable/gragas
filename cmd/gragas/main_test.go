@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/filestest"
+
 	"github.com/birdtable/gragas/internal/cli/root"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -149,9 +151,7 @@ func TestTheStepsPortLooksWhereTheSettingsSayFirst(t *testing.T) {
 // so it runs before the package's parallel tests resume.
 func TestHistoryForReachesTheRealGitTheSettingsName(t *testing.T) {
 	home := t.TempDir()
-	if err := os.WriteFile(filepath.Join(home, ".gitconfig"), []byte("[user]\n\tname = A Person\n\temail = a@example.test\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(home, ".gitconfig"), []byte("[user]\n\tname = A Person\n\temail = a@example.test\n"))
 	// The home variable appdirs names is set, and git is handed its home by
 	// value alone, go-gitrun's gitenv.Home of the Home historyFor gives
 	// over gitenv.Env, which reads nothing of this process: no
@@ -200,9 +200,7 @@ func TestARelativeHomeGivesGitNoAccountConfig(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(repo, "planted"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(repo, "planted", ".gitconfig"), []byte("[user]\n\tname = Planted Name\n\temail = planted@example.test\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(repo, "planted", ".gitconfig"), []byte("[user]\n\tname = Planted Name\n\temail = planted@example.test\n"))
 	root, err := newTree(t).Open(repo)
 	if err != nil {
 		t.Fatal(err)

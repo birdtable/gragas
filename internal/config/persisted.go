@@ -7,6 +7,7 @@ package config
 // hold; M0b-05 completes it for apply's writes.
 
 import (
+	"io/fs"
 	"path"
 	"path/filepath"
 	"strings"
@@ -19,7 +20,6 @@ type File int
 const (
 	FileSettings File = iota
 	FileTools
-	FileLock
 	FileRunLog
 )
 
@@ -37,8 +37,6 @@ func (c Config) Path(f File) string {
 			return c.Settings.Tools
 		}
 		return under(c.ConfigDir, "tools.yaml")
-	case FileLock:
-		return under(c.StateDir, "gragas.lock")
 	case FileRunLog:
 		return under(c.StateDir, "runs.jsonl")
 	}
@@ -77,6 +75,82 @@ const StateFile = ".gragas/state.yaml"
 // reads it, from the name its caller hands it.
 const PinFile = ".gragas/pin.yaml"
 
+// ProjectDir is the folder a project keeps its files in, below its root and,
+// for a manifest, below a package of a monorepo.
+const ProjectDir = ".gragas"
+
+// ProjectFile is one of the files a project keeps (architecture 7.2).
+type ProjectFile int
+
+// A project's files.
+const (
+	ProjectPin ProjectFile = iota
+	ProjectLock
+	ProjectWaivers
+	ProjectBaselines
+	ProjectReport
+	// ProjectPresets is a folder: the copied presets of one tool, owned by
+	// the project after the copy.
+	ProjectPresets
+	ProjectState
+	// ProjectManifest is a package's manifest, below the package's folder.
+	ProjectManifest
+)
+
+// ProjectFiles is every file a project keeps, in the order architecture 7.2
+// names them.
+func ProjectFiles() []ProjectFile {
+	return []ProjectFile{ProjectPin, ProjectLock, ProjectWaivers, ProjectBaselines, ProjectReport, ProjectPresets, ProjectState, ProjectManifest}
+}
+
+// ProjectPath is where f is, relative to the project root and
+// slash-separated: every path of a project's files is made here
+// (store.state-files.1). of is the tool whose presets ProjectPresets names
+// and the package, relative to the root, whose manifest ProjectManifest
+// names ("" or "." for the root's own); the other files take "". A presets
+// folder ends in a slash.
+//
+// of is confined to the project: a tool is one name, and a package a path
+// in the project, relative to its root, slash-separated, with no empty, . or
+// .. step and no backslash or colon. Any other of, like an unknown f, makes
+// "", no path, so a writer that takes one from a file or a flag writes
+// nowhere outside. A pattern such as * or ** is a name, for the table.
+func ProjectPath(f ProjectFile, of string) string {
+	switch {
+	case f == ProjectPresets && (!inProject(of) || strings.Contains(of, "/")):
+		return ""
+	case f == ProjectManifest && of != "" && of != "." && !inProject(of):
+		return ""
+	}
+	switch f {
+	case ProjectPin:
+		return PinFile
+	case ProjectLock:
+		return path.Join(ProjectDir, "lock.yaml")
+	case ProjectWaivers:
+		return path.Join(ProjectDir, "waivers.yaml")
+	case ProjectBaselines:
+		return path.Join(ProjectDir, "baselines.yaml")
+	case ProjectReport:
+		return path.Join(ProjectDir, "report.json")
+	case ProjectPresets:
+		return path.Join(ProjectDir, "presets", of) + "/"
+	case ProjectState:
+		return StateFile
+	case ProjectManifest:
+		return path.Join(of, ProjectDir, "manifest.yaml")
+	}
+	return ""
+}
+
+// inProject is whether s names a path inside the project, as the project's
+// readers hold it: relative, slash-separated and clean, never the root
+// itself, and with no backslash or colon, which another system reads as a
+// separator or a volume.
+func inProject(s string) bool {
+	return fs.ValidPath(s) && s != "." && !strings.ContainsAny(s, `\:`)
+}
+
 // Kept is one row of the table of kept files.
 type Kept struct {
 	// Names are the files, as path.Match patterns relative to Place.
@@ -100,16 +174,24 @@ func Persisted() []Kept {
 		{Names: []string{"rulebook/rules.json", "rulebook/ids.lock"},
 			Place: InRepository, WrittenBy: "gen --apply", Rebuilt: "yes, by gen --apply from the rulebook's YAML",
 			Durability: "replaced whole: a reader sees the old file or the new one", Built: true},
-		{Names: []string{"gragas.lock"}, Place: InState, WrittenBy: "gen --apply; apply and proof.Run (M0b)",
-			Rebuilt: "not state", Durability: "a kernel advisory lock, no content that matters", Built: true},
-		{Names: []string{"runs.jsonl"}, Place: InState, WrittenBy: "gen --apply, and every run that writes",
+		{Names: []string{"*.run.lock", "*.root.lock", "log.lock", "*.lock.holder"}, Place: InState,
+			WrittenBy: "every run that writes: the run lock of its root for its life, the root lock of a root around apply, prove and cache clear, and the log lock around one line of runs.jsonl",
+			Rebuilt:   "not state", Durability: "a kernel advisory lock, and a note of the holder's start time, read for a message alone", Built: true},
+		{Names: []string{"runs.jsonl"}, Place: InState, WrittenBy: "gen --apply, and every run that writes, one line at a time under the log lock",
 			Rebuilt: "no, but it is a record, not a source", Durability: "append, one JSON line per run", Built: true},
 		{Names: []string{"settings.yaml", "tools.yaml"}, Place: InConfig, WrittenBy: "nothing: a person writes them",
 			Rebuilt: "no", Durability: "not written by gragas"},
 		{Names: []string{"history.jsonl"}, Place: InRepository, WrittenBy: "every plan that ends in a rulebook yes",
 			Rebuilt: "no, and it lives in the owner's git repository", Durability: "append, one line, flushed"},
-		{Names: []string{".gragas/lock.yaml", PinFile, ".gragas/waivers.yaml", ".gragas/baselines.yaml"}, Place: InProject,
+		{Names: []string{ProjectPath(ProjectLock, ""), PinFile, ProjectPath(ProjectWaivers, ""), ProjectPath(ProjectBaselines, "")}, Place: InProject,
 			WrittenBy: "the project plans", Rebuilt: "no, and they live in the owner's git repository", Durability: "replaced whole, flushed"},
+		{Names: []string{ProjectPath(ProjectPresets, "*") + "*", ProjectPath(ProjectPresets, "*") + "**/*"}, Place: InProject,
+			WrittenBy: "the project plans that copy a preset, after which the project owns it",
+			Rebuilt:   "no, and they live in the owner's git repository; the lock holds each as shipped, so an edit shows", Durability: "replaced whole, flushed"},
+		{Names: []string{ProjectPath(ProjectManifest, ""), ProjectPath(ProjectManifest, "**")}, Place: InProject,
+			WrittenBy: "the project plans, or a person", Rebuilt: "no, and they live in the owner's git repository", Durability: "replaced whole, flushed"},
+		{Names: []string{ProjectPath(ProjectReport, "")}, Place: InProject, WrittenBy: "report",
+			Rebuilt: "yes, by the next report", Durability: "replaced whole: a reader sees the old file or the new one"},
 		{Names: []string{StateFile}, Place: InProject, WrittenBy: "status, check, prove, upgrade",
 			Rebuilt: "yes, by the next fetch", Durability: "replaced whole"},
 		{Names: []string{"*.journal", "*.copies/*/*"}, Place: InState, WrittenBy: "apply; cache clear removes closed runs",
@@ -124,7 +206,8 @@ func Persisted() []Kept {
 }
 
 // Holds is the row of table that holds the file name in place, and whether
-// one does.
+// one does. A pattern's ** step stands for one step or more, so a package's
+// manifest is held at any depth; every other step is path.Match's.
 func Holds(table []Kept, place Place, name string) (Kept, bool) {
 	name = strings.TrimPrefix(path.Clean(filepath.ToSlash(name)), "./")
 	for _, k := range table {
@@ -132,12 +215,32 @@ func Holds(table []Kept, place Place, name string) (Kept, bool) {
 			continue
 		}
 		for _, pattern := range k.Names {
-			if ok, err := path.Match(pattern, name); err == nil && ok {
+			if match(strings.Split(pattern, "/"), strings.Split(name, "/")) {
 				return k, true
 			}
 		}
 	}
 	return Kept{}, false
+}
+
+// match is whether the steps of name match the steps of pattern, a ** step
+// taking one step or more.
+func match(pattern, name []string) bool {
+	switch {
+	case len(pattern) == 0:
+		return len(name) == 0
+	case len(name) == 0:
+		return false
+	case pattern[0] == "**":
+		for i := 1; i <= len(name); i++ {
+			if match(pattern[1:], name[i:]) {
+				return true
+			}
+		}
+		return false
+	}
+	ok, err := path.Match(pattern[0], name[0])
+	return err == nil && ok && match(pattern[1:], name[1:])
 }
 
 // Where is the place of the absolute path p among c's own folders, and its

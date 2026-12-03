@@ -36,6 +36,13 @@ const (
 	// command, such as one rule promoted on each side. The merge keeps both
 	// lines, and the history then records the change twice (A38).
 	GateTwice GateKind = "lifecycle change made twice"
+	// GateDiverged is one lifecycle field moved two ways on two branches
+	// since the merge base: two entries, neither on the other's chain, that
+	// change the same entity's same field from the same value to different
+	// values, such as one rule promoted on one side and retired on the other.
+	// The merge keeps both lines, and which value the rulebook holds is only
+	// what git kept of the file (A38).
+	GateDiverged GateKind = "lifecycle field moved two ways"
 	// GateUnrecorded is a lifecycle field that differs from what the entries
 	// since the merge base leave it as: a change made with no entry, or an
 	// entry whose command cannot be made again.
@@ -101,7 +108,7 @@ func LinkCheck(kind GateKind) string {
 // GateKinds are the kinds in the order a listing groups them: the history's,
 // then the link's.
 func GateKinds() []GateKind {
-	return append([]GateKind{GateBook, GateRestarted, GateRewritten, GateBroken, GateGap, GateUnreadable, GateTwice, GateUnrecorded, GatePin, GateGovernance, GateTrial}, LinkKinds()...)
+	return append([]GateKind{GateBook, GateRestarted, GateRewritten, GateBroken, GateGap, GateUnreadable, GateTwice, GateDiverged, GateUnrecorded, GatePin, GateGovernance, GateTrial}, LinkKinds()...)
 }
 
 // GateFinding is one finding of the gate. Its Finding says what it is about

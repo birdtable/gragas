@@ -33,6 +33,12 @@ type ProjectAsk struct {
 	// merge base with HEAD the counts are taken against, "" for DefaultBase.
 	OpenHistory func() (port.History, error)
 	BaseRef     string
+	// Files names the project's files beside the pin; a file with no name is
+	// not read.
+	Files ProjectNames
+	// WithdrawnDays is how old the last fetch may be before the withdrawn
+	// list is read as not checked.
+	WithdrawnDays int
 }
 
 // CheckProjectAt finds the project the working folder start is in, with the
@@ -45,28 +51,11 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 	if err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
+	if l.Records, err = project.ReadRecords(p.Tree, l, project.Names(ask.Files)); err != nil {
+		return model.ProjectCheck{}, projectNotReady(err)
+	}
 	return checkProject(ctx, p, l, ask)
 }
-
-// projectNotReady is err as ErrNotReady, with the words of err, when err is
-// one project.Load answers for a project it cannot go on from: a
-// *project.NotReady, a *project.PinError or a *project.PinNotReady. Any other
-// error is returned as it is.
-func projectNotReady(err error) error {
-	var nr *project.NotReady
-	var pe *project.PinError
-	var pn *project.PinNotReady
-	if errors.As(err, &nr) || errors.As(err, &pe) || errors.As(err, &pn) {
-		return &loadNotReady{err}
-	}
-	return err
-}
-
-// loadNotReady says what the project says and is ErrNotReady.
-type loadNotReady struct{ err error }
-
-func (e *loadNotReady) Error() string   { return e.err.Error() }
-func (e *loadNotReady) Unwrap() []error { return []error{ErrNotReady, e.err} }
 
 // checkProject holds the project l was loaded from (project.Load) to the
 // bindings of the rulebook its pin names. The parts are the
@@ -169,7 +158,8 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date)...)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
-	return repoChecks(ctx, p.FileNames, l, rep, repo, ask).AddTo(out), halt
+	out = repoChecks(ctx, p.FileNames, l, rep, repo, ask).AddTo(out)
+	return stateChecks(ctx, p.Tree, l, date, ask, out), halt
 }
 
 // partsLacking is the parts, in the pin's order, that the book's structure

@@ -16,6 +16,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/birdtable/go-files/filestest"
+
 	"github.com/birdtable/go-files/appdirs"
 	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -248,9 +250,7 @@ func copyFile(t *testing.T, src, dst string) {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(dst, data, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, dst, data)
 }
 
 // stateHome is the XDG state folder of t: a folder named for the test under the

@@ -18,6 +18,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/filestest"
+
 	"github.com/birdtable/go-console/uitest"
 	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -162,9 +164,7 @@ func seeded(t *testing.T, w workload) *commandRoot {
 func boundRepo(t *testing.T) string {
 	t.Helper()
 	dir := bindRepo(t)
-	if err := os.WriteFile(filepath.Join(dir, "decisions.yaml"), []byte(wrapDecisions), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(dir, "decisions.yaml"), []byte(wrapDecisions))
 	return dir
 }
 

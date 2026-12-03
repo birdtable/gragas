@@ -43,11 +43,9 @@ var (
 	commit  = "" //nolint:gochecknoglobals // stamped by the linker, as version is; nothing writes it at run time
 )
 
-// ports are the adapters, each in the port the core asks for. The old lock's
-// walk trusts the configured mounts, as every walk does, and
-// its folder, the state folder, is judged against the folders a clone carries
-// as world's lock is, with the root -C names, so the run
-// recorder neither takes its lock nor begins its record in one.
+// ports are the adapters, each in the port the core asks for. No run takes
+// the old lock now: the run recorder takes world's run lock of its root. It
+// stays filled, judged as world's lock is, until the old port goes.
 func ports(cfg config.Config) legacy.Ports {
 	return legacy.Ports{
 		Files:   hostfs.Files{},

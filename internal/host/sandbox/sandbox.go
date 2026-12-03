@@ -16,9 +16,10 @@
 // OS sandbox, and this build has neither (M4-04, M4-05, M4-09), so a
 // sandboxed Prepare answers port.ErrUnavailable.
 //
-// The adapter reads no other port. The run that prepares a folder takes the
-// scratch lock first, after the root lock (store.consistency.1), and
-// releases the folder on every path, a cancel included.
+// The adapter reads no other port. Each folder holds a lock of its own from
+// Prepare to Release (inuse.go), so a sweep removes only a folder no run
+// holds, and runs of two roots never wait on one another. The run that
+// prepares a folder releases it on every path, a cancel included.
 package sandbox
 
 import (
@@ -30,8 +31,10 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/birdtable/go-files/confine"
+	"github.com/birdtable/go-files/lock"
 	"github.com/birdtable/go-files/trust"
 
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
@@ -65,7 +68,13 @@ type Config struct {
 }
 
 // Sandbox is the adapter. Make it with New.
-type Sandbox struct{ cfg Config }
+type Sandbox struct {
+	cfg Config
+	// mu guards locks: the lock each scratch folder this adapter prepared
+	// holds until Release, by the folder's name.
+	mu    sync.Mutex
+	locks map[string]*lock.Lock
+}
 
 // New makes the adapter. It makes no folder until Prepare.
 func New(cfg Config) *Sandbox { return &Sandbox{cfg: cfg} }
@@ -91,17 +100,27 @@ func (s *Sandbox) Prepare(ctx context.Context, p model.Prepare) (_ model.Scratch
 		return model.Scratch{}, err
 	}
 	defer func() { err = errors.Join(err, top.Close()) }()
-	made, name, err := confine.MkdirFresh(top, prefix)
+	made, fresh, err := confine.MkdirFresh(top, pending)
 	if err != nil {
 		return model.Scratch{}, fmt.Errorf("the scratch folder could not be made in %s: %w", base, err)
 	}
+	// The folder's lock is taken before it is given its name, so a sweep
+	// finds it named only while its lock is held.
+	name := prefix + strings.TrimPrefix(fresh, pending)
+	held, err := lock.TakeIn(top, lockOf(name), "")
+	if err != nil {
+		err = fmt.Errorf("the lock of the scratch folder %s could not be taken: %w", filepath.ToSlash(filepath.Join(base, name)), err)
+		return model.Scratch{}, errors.Join(err, made.Close(), gone(top, base, fresh, nil))
+	}
+	if err := confine.RenameNoReplace(top, fresh, name); err != nil {
+		err = fmt.Errorf("the scratch folder could not be named in %s: %w", base, err)
+		return model.Scratch{}, errors.Join(err, made.Close(), gone(top, base, fresh, held))
+	}
 	dir := filepath.Join(base, name)
 	if err := errors.Join(place(ctx, made, p), made.Close()); err != nil {
-		if rm := confine.RemoveAll(top, name); rm != nil {
-			return model.Scratch{}, errors.Join(err, fmt.Errorf("and the scratch folder %s could not be removed: %w", dir, rm))
-		}
-		return model.Scratch{}, err
+		return model.Scratch{}, errors.Join(err, gone(top, base, name, held))
 	}
+	s.keep(name, held)
 	return model.Scratch{
 		Dir: filepath.ToSlash(dir), Level: model.Isolated,
 		Seconds: or(p.Seconds, Seconds), MemoryMiB: p.MemoryMiB,
@@ -120,9 +139,10 @@ func (s *Sandbox) Release(sc model.Scratch) (err error) {
 	if !filepath.IsAbs(dir) || filepath.Clean(dir) != dir || filepath.Dir(dir) != s.basePath() || !strings.HasPrefix(filepath.Base(dir), prefix) {
 		return refused(fmt.Sprintf("%q is no scratch folder this adapter makes, so nothing is removed", sc.Dir))
 	}
+	name := filepath.Base(dir)
 	base, err := s.base(false)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil
+		return s.let(name).Release() // the folder and its lock file went with the base
 	} else if err != nil {
 		return err
 	}
@@ -131,68 +151,92 @@ func (s *Sandbox) Release(sc model.Scratch) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	if err := confine.RemoveAll(root, filepath.Base(dir)); err != nil {
+	// The folder's lock stays held until the folder is gone, so a removal
+	// that fails leaves a folder no sweep takes from a Release run again.
+	if err := confine.RemoveAll(root, name); err != nil {
 		return fmt.Errorf("the scratch folder %s could not be removed: %w", sc.Dir, err)
+	}
+	if err := unlock(root, name, s.let(name)); err != nil {
+		return fmt.Errorf("the lock of the scratch folder %s could not be dropped: %w", sc.Dir, err)
 	}
 	return nil
 }
 
-// Sweep removes every scratch folder Prepare could have made (port.Sandbox):
-// each entry of the base that starts with the prefix, whatever it holds. The
-// caller holds the scratch lock, one for the machine, so no run of any root
-// holds one. A link is removed, never followed, and an entry without the
-// prefix is left where it is. The base is held as Prepare holds it, so a link
-// planted in its place sweeps nothing.
-func (s *Sandbox) Sweep() (int, error) { return s.left(true) }
+// Sweep removes every scratch folder Prepare could have made that no run
+// holds (port.Sandbox): each entry of the base that starts with the prefix,
+// or with pending, whatever it holds, whose lock it takes without waiting. A
+// folder whose lock a run holds, of any root, in this process or another, is
+// in use: it stays, and Sweep names it. A link is removed, never followed,
+// and an entry of neither prefix is left where it is, but for a lock file of
+// no folder, which is removed. The base is held as Prepare holds it, so a
+// link planted in its place sweeps nothing.
+func (s *Sandbox) Sweep() (int, []string, error) { return s.left(true) }
 
 // Left counts the scratch folders Sweep would remove now (port.Sandbox), by
-// the same rule and over the same checked base, and removes nothing.
-func (s *Sandbox) Left() (int, error) { return s.left(false) }
+// the same rule and over the same checked base, and makes and removes
+// nothing: where a folder has a lock file, the lock it takes to learn whether
+// the folder is held it drops at once.
+func (s *Sandbox) Left() (int, error) {
+	n, _, err := s.left(false)
+	return n, err
+}
 
 // left counts, and when remove is set removes, every entry of the base that
-// starts with the prefix. The base is opened as a root and held to the folder
-// base checked, so a base swapped for a link after the check is refused, and
-// every removal is made through that handle: none follows a link, and none
-// leaves the folder that was checked.
-func (s *Sandbox) left(remove bool) (n int, err error) {
+// starts with the prefix or with pending and whose lock no run holds, and
+// answers the ones a run holds. The base is opened as a root and held to the
+// folder base checked, so a base swapped for a link after the check is
+// refused, and every removal is made through that handle: none follows a
+// link, and none leaves the folder that was checked.
+func (s *Sandbox) left(remove bool) (n int, inUse []string, err error) {
 	if !filepath.IsAbs(s.cfg.Dir) {
-		return 0, refused(fmt.Sprintf("the cache folder %q is not an absolute path", s.cfg.Dir))
+		return 0, nil, refused(fmt.Sprintf("the cache folder %q is not an absolute path", s.cfg.Dir))
 	}
 	base, err := s.base(false)
 	if errors.Is(err, fs.ErrNotExist) {
-		return 0, nil
+		return 0, nil, nil
 	}
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	root, err := s.held(base)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	dir, err := root.Open(".")
 	if err != nil {
-		return 0, fmt.Errorf("the scratch folders in %s could not be read: %w", base, err)
+		return 0, nil, fmt.Errorf("the scratch folders in %s could not be read: %w", base, err)
 	}
 	entries, err := dir.ReadDir(-1)
 	if cerr := dir.Close(); err == nil {
 		err = cerr
 	}
 	if err != nil {
-		return 0, fmt.Errorf("the scratch folders in %s could not be read: %w", base, err)
+		return 0, nil, fmt.Errorf("the scratch folders in %s could not be read: %w", base, err)
 	}
+	names := make(map[string]bool, len(entries))
 	for _, e := range entries {
-		if !strings.HasPrefix(e.Name(), prefix) {
+		names[e.Name()] = true
+		if !strings.HasPrefix(e.Name(), prefix) && !strings.HasPrefix(e.Name(), pending) {
 			continue
 		}
-		if remove {
-			if err := confine.RemoveAll(root, e.Name()); err != nil {
-				return n, fmt.Errorf("the scratch folder %s could not be removed: %w", filepath.ToSlash(filepath.Join(base, e.Name())), err)
-			}
+		at := filepath.ToSlash(filepath.Join(base, e.Name()))
+		held, err := sweepOne(root, e.Name(), remove)
+		switch {
+		case err != nil:
+			return n, inUse, fmt.Errorf("the scratch folder %s could not be removed: %w", at, err)
+		case held:
+			inUse = append(inUse, at)
+		default:
+			n++
 		}
-		n++
 	}
-	return n, nil
+	if remove {
+		if err := orphans(root, names); err != nil {
+			return n, inUse, err
+		}
+	}
+	return n, inUse, nil
 }
 
 // held opens base, as base checked it, as a root, and refuses one that same

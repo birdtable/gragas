@@ -144,6 +144,16 @@ func (r refuseWriting) Append(model.Root, string, []byte) error {
 	r.t.Error("Writer.Append was called")
 	return errors.New("no writes")
 }
+func (r refuseWriting) ReplaceHeld(model.Root, string, []byte, model.Digest) error {
+	r.t.Error("Writer.ReplaceHeld was called")
+	return errors.New("no writes")
+}
+
+func (r refuseWriting) RemoveHeld(model.Root, string, model.Digest) error {
+	r.t.Error("Writer.RemoveHeld was called")
+	return errors.New("no writes")
+}
+
 func (r refuseWriting) Remove(model.Root, string) error {
 	r.t.Error("Writer.Remove was called")
 	return errors.New("no writes")
@@ -668,9 +678,11 @@ func TestClearPlanCountsTheScratchFoldersTheClearRemoves(t *testing.T) {
 		t.Errorf("plan over a machine with no scratch folder %+v, %v, want 0", none, err)
 	}
 	for range 2 {
-		if _, err := j.ports.Sandbox.Prepare(t.Context(), model.Prepare{Level: model.Isolated, Fixtures: []model.File{{Path: "src/a.go", Data: []byte("x")}}}); err != nil {
+		sc, err := j.ports.Sandbox.Prepare(t.Context(), model.Prepare{Level: model.Isolated, Fixtures: []model.File{{Path: "src/a.go", Data: []byte("x")}}})
+		if err != nil {
 			t.Fatal(err)
 		}
+		j.w.StopScratch(sc)
 	}
 	plan, err := coreapi.CacheClearPlan(t.Context(), j.ports, j.root, 30*86400)
 	if err != nil || plan.Scratch != 2 {
@@ -682,25 +694,38 @@ func TestClearPlanCountsTheScratchFoldersTheClearRemoves(t *testing.T) {
 	}
 }
 
-// TestClearWhileARunOfAnotherRootHoldsTheScratchLockIsBusy: the scratch folders
-// of every root are made in one folder, so a run of another root that holds
-// the scratch lock holds them from this root's clear too. Risk: a clear in one
-// folder that removes the folder a run in another is reading.
-func TestClearWhileARunOfAnotherRootHoldsTheScratchLockIsBusy(t *testing.T) {
+// TestClearAgainstARunningChecksFolderKeepsItAndIsDone: the scratch folders
+// of every root are made in one folder, and a run of another root that holds
+// every lock of its own and a folder it prepared keeps that folder from this
+// root's clear, which removes the rest, names the folder in use and ends
+// done, never busy. Risk: a clear in one folder that removes the folder a
+// check in another is reading, or that waits on, or ends busy behind, a run
+// of another root.
+func TestClearAgainstARunningChecksFolderKeepsItAndIsDone(t *testing.T) {
 	t.Parallel()
 	j := clearWorld(t)
 	other := j.w.Seed("/work/other", map[string]string{"x.txt": "x"})
-	sc, err := j.ports.Sandbox.Prepare(t.Context(), model.Prepare{Level: model.Isolated})
+	for _, which := range []model.Lock{model.RunLock, model.RootLock} {
+		j.w.HoldLock(other, which, now-5)
+	}
+	running, err := j.ports.Sandbox.Prepare(t.Context(), model.Prepare{Level: model.Isolated, Fixtures: []model.File{{Path: "src/a.go", Data: []byte("x")}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	j.w.HoldLock(other, model.ScratchLock, now-5)
-	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root)
-	if err != nil || got.Word != model.Busy || got.Removed != 0 || got.Scratch != 0 || len(runsOf(t, j)) != 3 {
-		t.Fatalf("got %+v, %v, runs %v, want busy and nothing removed", got, err, runsOf(t, j))
+	stopped, err := j.ports.Sandbox.Prepare(t.Context(), model.Prepare{Level: model.Isolated})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, there := j.w.Scratch(sc); !there {
-		t.Error("the folder a run of another root holds was removed")
+	j.w.StopScratch(stopped)
+	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root)
+	if err != nil || got.Word != model.Done || got.Removed != 1 || got.Scratch != 1 || !slices.Equal(got.InUse, []string{running.Dir}) {
+		t.Fatalf("got %+v, %v, want done with 1 run and 1 scratch folder removed and %s in use", got, err, running.Dir)
+	}
+	if files, there := j.w.Scratch(running); !there || !slices.Equal(files, []string{"src/a.go"}) {
+		t.Errorf("the folder a running check holds is %v, %v after a clear, want it whole", files, there)
+	}
+	if _, there := j.w.Scratch(stopped); there {
+		t.Error("the folder a stopped run left is still there")
 	}
 }
 
@@ -714,6 +739,7 @@ func TestClearRemovesTheScratchFoldersNoRunHolds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	j.w.StopScratch(sc)
 	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root)
 	if err != nil || got.Word != model.Done || got.Removed != 1 || got.Scratch != 1 {
 		t.Fatalf("got %+v, %v, want done with 1 run and 1 scratch folder removed", got, err)
@@ -735,7 +761,7 @@ func TestClearRemovesTheToolsCacheFoldersThePlanCounts(t *testing.T) {
 	t.Parallel()
 	held := clearWorld(t)
 	held.w.KeepCaches(3)
-	held.w.HoldLock(held.root, model.ScratchLock, now-5)
+	held.w.HoldLock(held.root, model.RootLock, now-5)
 	if busy, err := coreapi.CacheClear(t.Context(), held.ports, held.root); err != nil || busy.Word != model.Busy || busy.Tools != 0 {
 		t.Fatalf("a busy clear = %+v, %v, want busy and no cache folder removed", busy, err)
 	}
@@ -757,31 +783,26 @@ func TestClearRemovesTheToolsCacheFoldersThePlanCounts(t *testing.T) {
 	}
 }
 
-// TestClearWhileARunHoldsTheScratchLockIsBusyAndRemovesNothing: a proof run
-// holds the scratch lock while its folders are in use, so a clear that cannot
-// take it ends busy, removes no run and no folder, and gives the root lock
-// back. Risk: a clear that removes the folder a running tool reads.
-func TestClearWhileARunHoldsTheScratchLockIsBusyAndRemovesNothing(t *testing.T) {
+// TestClearWhileARunOfThisRootHoldsTheRootLockIsBusyAndRemovesNothing: a
+// proof run of this root holds its root lock, so a clear that cannot take it
+// ends busy and removes no run and no folder, not even one a stopped run
+// left. Risk: a clear that removes the journal's runs under a run of its own
+// root.
+func TestClearWhileARunOfThisRootHoldsTheRootLockIsBusyAndRemovesNothing(t *testing.T) {
 	t.Parallel()
 	j := clearWorld(t)
 	sc, err := j.ports.Sandbox.Prepare(t.Context(), model.Prepare{Level: model.Isolated})
 	if err != nil {
 		t.Fatal(err)
 	}
-	j.w.HoldLock(j.root, model.ScratchLock, now-5)
+	j.w.StopScratch(sc)
+	j.w.HoldLock(j.root, model.RootLock, now-5)
 	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root)
 	if err != nil || got.Word != model.Busy || got.Removed != 0 || got.Scratch != 0 || len(runsOf(t, j)) != 3 {
 		t.Fatalf("got %+v, %v, runs %v, want busy and nothing removed", got, err, runsOf(t, j))
 	}
 	if _, there := j.w.Scratch(sc); !there {
-		t.Error("a folder a run holds was removed")
-	}
-	h, err := j.ports.Lock.Take(t.Context(), j.root, model.RootLock)
-	if err != nil {
-		t.Fatalf("the root lock is still held after a busy clear: %v", err)
-	}
-	if err := j.ports.Lock.Release(h); err != nil {
-		t.Error(err)
+		t.Error("a busy clear removed a scratch folder")
 	}
 }
 

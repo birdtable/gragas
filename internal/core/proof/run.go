@@ -99,9 +99,10 @@ type Request struct {
 
 // Run runs every case's pair and judges each: the good example must draw no
 // finding of the binding's key at the placed path, and the bad one must draw
-// one. It takes the root lock and then the scratch lock, so another proof run
-// ends it with an error matching port.ErrHeld, and gives both back on every
-// path. A tool that is not on this machine, or is at another version than the
+// one. It takes the root lock, so another proof run of the root ends it with
+// an error matching port.ErrHeld, and gives it back on every path. Each
+// scratch folder it runs in holds its own lock while it is in use
+// (port.Sandbox), so runs of other roots never wait on it. A tool that is not on this machine, or is at another version than the
 // job's, makes that job's cells not run, tool missing, and the run goes on.
 // The examples of a job are read in two reads at most per batch, one for the
 // good side and one for the bad, and a batch is split only where two cells
@@ -162,22 +163,16 @@ func once(hint func(string)) func(string) {
 	}
 }
 
-// Hold takes the root lock and then the scratch lock and answers the call
-// that puts both back, the scratch lock first. Another run that holds either
-// is an error matching port.ErrHeld, and nothing is left held.
+// Hold takes the root lock and answers the call that puts it back. Another
+// run that holds it is an error matching port.ErrHeld, and nothing is left
+// held. No lock is taken for the scratch folders: each holds its own while
+// it is in use (port.Sandbox).
 func Hold(ctx context.Context, l port.Lock, root model.Root) (func() error, error) {
 	r, err := l.Take(ctx, root, model.RootLock)
 	if err != nil {
 		return nil, fmt.Errorf("the root lock could not be taken: %w", err)
 	}
-	s, err := l.Take(ctx, root, model.ScratchLock)
-	if err != nil {
-		rerr := l.Release(r)
-		return nil, errors.Join(fmt.Errorf("the scratch lock could not be taken: %w", err), rerr)
-	}
-	return func() error {
-		return errors.Join(l.Release(s), l.Release(r))
-	}, nil
+	return func() error { return l.Release(r) }, nil
 }
 
 // placed is a case with the folders it is run in.

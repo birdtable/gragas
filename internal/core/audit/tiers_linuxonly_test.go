@@ -23,7 +23,7 @@ func TestATaskDeclaredLinuxOnlyByDesignIsExcusedAndNothingLessIs(t *testing.T) {
 		in := TierInput{
 			Repo:    fstest.MapFS{"Taskfile.yml": {Data: []byte(task)}},
 			Sources: []Source{{Tool: TaskTool, Files: []string{"Taskfile.yml"}}},
-			Tiers:   Tiers{Tiers: []Tier{tier}, Rules: TierRules{Tier: "t.1", Runs: "t.2", Timeout: "t.5"}},
+			Tiers:   Tiers{Tiers: []Tier{tier}, PlatformOnly: "linux", Rules: TierRules{Tier: "t.1", Runs: "t.2", Timeout: "t.5"}},
 		}
 		return len(CheckTiers(in).Findings) > 0
 	}
@@ -71,7 +71,7 @@ func tierOwnKeyFinds(why string) bool {
 		Repo:    fstest.MapFS{"Taskfile.yml": {Data: []byte(task)}},
 		Sources: []Source{{Tool: TaskTool, Files: []string{"Taskfile.yml"}}},
 		Tiers: Tiers{Tiers: []Tier{{Name: "pre-push", Members: []Member{{ID: "vet", Rule: "t.3", All: []string{"go vet"}}}}},
-			Rules: TierRules{Tier: "t.1", Runs: "t.2", Timeout: "t.5"}},
+			PlatformOnly: "linux", Rules: TierRules{Tier: "t.1", Runs: "t.2", Timeout: "t.5"}},
 	}
 	return len(CheckTiers(in).Findings) > 0
 }
@@ -89,7 +89,7 @@ func TestADeclaredLinuxOnlyTaskExcusesOnlyMembersTheTableListsAsLinuxOnly(t *tes
 			Repo:    fstest.MapFS{"Taskfile.yml": {Data: []byte(task)}},
 			Sources: []Source{{Tool: TaskTool, Files: []string{"Taskfile.yml"}}},
 			Tiers: Tiers{Tiers: []Tier{{Name: "pre-push", Members: []Member{{ID: "vet", Rule: "t.3", All: []string{"go vet"}, LinuxOnly: listed}}}},
-				Rules: TierRules{Tier: "t.1", Runs: "t.2", Timeout: "t.5"}},
+				PlatformOnly: "linux", Rules: TierRules{Tier: "t.1", Runs: "t.2", Timeout: "t.5"}},
 		}
 		return len(CheckTiers(in).Findings) > 0
 	}
@@ -98,5 +98,38 @@ func TestADeclaredLinuxOnlyTaskExcusesOnlyMembersTheTableListsAsLinuxOnly(t *tes
 	}
 	if finds(true) {
 		t.Error("vet declared Linux-only and listed was refused")
+	}
+}
+
+// TestADeclaredSystemOnlyTaskIsExcusedOnlyForTheSystemTheTableNames: the audit names no system; the
+// tier table's platform_only row says which one a task declared for one system must list. An empty row excuses
+// none, and another system's task is no excuse.
+// Planted failure: the row empty, or a task that lists a different system.
+func TestADeclaredSystemOnlyTaskIsExcusedOnlyForTheSystemTheTableNames(t *testing.T) {
+	t.Parallel()
+	finds := func(system, listed string) bool {
+		task := "version: '3'\ntasks:\n  pre-push:\n    cmds:\n      - task: ns\n  ns:\n    platforms: [" + listed + "]\n" +
+			"    vars:\n      PLATFORMS_WHY: \"needs a PID namespace, which only one system has\"\n    cmds:\n      - go vet ./...\n"
+		in := TierInput{
+			Repo:    fstest.MapFS{"Taskfile.yml": {Data: []byte(task)}},
+			Sources: []Source{{Tool: TaskTool, Files: []string{"Taskfile.yml"}}},
+			Tiers: Tiers{Tiers: []Tier{{Name: "pre-push", Members: []Member{{ID: "vet", Rule: "t.3", All: []string{"go vet"}, LinuxOnly: true}}}},
+				PlatformOnly: system, Rules: TierRules{Tier: "t.1", Runs: "t.2", Timeout: "t.5"}},
+		}
+		return len(CheckTiers(in).Findings) > 0
+	}
+	for name, c := range map[string]struct {
+		system, listed string
+		red            bool
+	}{
+		"control: the table's system":     {"linux", "linux", false},
+		"the row is empty":                {"", "linux", true},
+		"the task lists another system":   {"linux", "darwin", true},
+		"the table names another system":  {"darwin", "linux", true},
+		"the table's system, case folded": {"linux", "Linux", true},
+	} {
+		if got := finds(c.system, c.listed); got != c.red {
+			t.Errorf("%s: a finding = %v, want %v", name, got, c.red)
+		}
 	}
 }

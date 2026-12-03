@@ -119,7 +119,7 @@ func (s *session) preRun(c *cobra.Command, _ []string) error {
 		return exitErr(s.endSettings(s.p.Problem))
 	}
 	if mayWrite(c) {
-		if e := s.rec.claim(dirOf(c)); e != nil {
+		if e := s.rec.claim(c.Context(), dirOf(c)); e != nil {
 			return exitErr(s.end(*e))
 		}
 	}

@@ -2,6 +2,7 @@ package journeys
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/binary"
@@ -17,6 +18,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/birdtable/go-files/filestest"
 
 	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -197,9 +200,7 @@ func TestARecoveryThatCannotPutAFileBackLeavesTheRunOpenAndTheCheckerRed(t *test
 		t.Fatalf("no kept copy of run-1 to change (%v)", err)
 	}
 	for _, c := range copies {
-		if err := os.WriteFile(c, []byte("changed after the kill\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, c, []byte("changed after the kill\n"))
 	}
 	res := w.recoverRun(t)
 	rep := reportOf(t, res)
@@ -273,6 +274,107 @@ func TestACrashInsideTheRollBackIsRolledBackAgain(t *testing.T) {
 	if !slices.Contains(rolled, true) {
 		t.Errorf("seed %d: no point drawn left a run to roll back, so no roll-back was killed", seed)
 	}
+}
+
+// TestACrashCutsAnAppendAtEveryByte: the record of the yes, one short line,
+// is cut part way by a kill, at every byte boundary of the line and its
+// newline, from none of it to all of it: the child leaves the file holding
+// what it held and that much of the append, says so, and is killed with
+// SIGKILL. The recovery reads each cut as the run's own torn write, never a
+// person's edit: it ends done, settling run-1, and the checker holds the root
+// to before the plan with no run open. Its control is a cut a person then
+// changed, a byte the line does not have, which the recovery refuses to
+// overwrite, ending failed with run-1 still open. Risk: a crash inside an
+// append that leaves the root for a person to copy back by hand.
+func TestACrashCutsAnAppendAtEveryByte(t *testing.T) {
+	t.Parallel()
+	// The child cuts bytes it builds itself, and the record a whole run
+	// leaves is the write path's own: each cut is held to a prefix of it, so
+	// a child whose append drifts from the write path's is red here, and its
+	// cuts never go on proving a format gragas no longer writes. A record
+	// that is not there, one that ends in its newline, and one whose last
+	// line is left unterminated, which an append ends first.
+	for _, seed := range []string{"", `{"seed":1}` + "\n", `{"seed":1}`} {
+		t.Run(fmt.Sprintf("after %q", seed), func(t *testing.T) {
+			t.Parallel()
+			cutsAt(t, seed)
+		})
+	}
+}
+
+// cutsAt cuts the record's append, over a record that holds seed, at every
+// byte boundary of what a whole run adds, and holds each cut to the whole
+// run's bytes and each recovery to done with the root before.
+func cutsAt(t *testing.T, seed string) {
+	t.Helper()
+	seeded := func(t *testing.T) *crashRoot {
+		t.Helper()
+		w := newCrashRoot(t, 1)
+		if seed != "" {
+			filestest.WriteFile(t, filepath.Join(w.root, crashRecord), []byte(seed))
+		}
+		return w
+	}
+	whole := seeded(t)
+	whole.crash(t, "apply", "-run", "run-1", "-files", "1")
+	all, err := os.ReadFile(filepath.Join(whole.root, crashRecord))
+	if err != nil || !bytes.HasPrefix(all, []byte(seed)) || len(all)-len(seed) < 2 || len(all)-len(seed) > 128 {
+		t.Fatalf("the whole run's record is %q (%v): want %q and one short line", all, err, seed)
+	}
+	line := all[len(seed):]
+	torn := func(t *testing.T, n int) *crashRoot {
+		t.Helper()
+		w := seeded(t)
+		w.stage = "before-record"
+		w.kill(t, fmt.Sprintf("the record cut at %d", n), fmt.Sprintf("stopped torn %d\n", n),
+			"apply", "-run", "run-1", "-files", "1", "-tear", strconv.Itoa(n))
+		return w
+	}
+	for n := range len(line) + 1 {
+		t.Run(fmt.Sprintf("cut at %d of %d", n, len(line)), func(t *testing.T) {
+			t.Parallel()
+			w := torn(t, n)
+			if !w.openAtKill {
+				t.Fatalf("the kill inside the append left run-1 closed")
+			}
+			got, err := os.ReadFile(filepath.Join(w.root, crashRecord))
+			if want := all[:len(seed)+n]; (err != nil && len(want) > 0) || !bytes.Equal(got, want) {
+				t.Fatalf("the cut at %d left %s holding %q (%v), want %q: the child's append is not the write path's", n, crashRecord, got, err, want)
+			}
+			w.recoverAfter(t)
+			if seed == "" {
+				if bad := w.check(t); len(bad) > 0 {
+					t.Errorf("the record cut at %d of %d: after the recovery:\n%s", n, len(line), strings.Join(bad, "\n"))
+				}
+				return
+			}
+			if got, err := os.ReadFile(filepath.Join(w.root, crashRecord)); err != nil || string(got) != seed {
+				t.Errorf("after the recovery %s holds %q (%v), want %q as it was before the run", crashRecord, got, err, seed)
+			}
+			if open := w.openRuns(t); len(open) > 0 {
+				t.Errorf("after the recovery runs %v are open, want none", open)
+			}
+		})
+	}
+	if seed != "" {
+		return
+	}
+	t.Run("a cut a person changed", func(t *testing.T) {
+		t.Parallel()
+		w := torn(t, 3)
+		edited := append(slices.Clone(line[:3]), '#')
+		filestest.WriteFile(t, filepath.Join(w.root, crashRecord), edited)
+		res := w.recoverRun(t)
+		if rep := reportOf(t, res); res.code == 0 || rep.Word == "done" || !strings.Contains(res.stderr, crashRecord+" changed since run run-1") {
+			t.Errorf("the recovery over a person's edit exited %d with %+v, stderr %q; want it refused, naming %s", res.code, rep, res.stderr, crashRecord)
+		}
+		if got, err := os.ReadFile(filepath.Join(w.root, crashRecord)); err != nil || !bytes.Equal(got, edited) {
+			t.Errorf("%s holds %q (%v), want the person's %q kept", crashRecord, got, err, edited)
+		}
+		if open := w.openRuns(t); !slices.Contains(open, "run-1") {
+			t.Errorf("open runs %v, want run-1 still open", open)
+		}
+	})
 }
 
 // crashSettings reads the seed and the count from the environment, drawing
@@ -410,9 +512,7 @@ func newCrashRoot(t *testing.T, n int) *crashRoot {
 	}
 	for _, p := range crashData(n) {
 		if strings.HasPrefix(p, "rules/") {
-			if err := os.WriteFile(filepath.Join(w.root, p), []byte(crashBefore), 0o644); err != nil {
-				t.Fatal(err)
-			}
+			filestest.WriteFile(t, filepath.Join(w.root, p), []byte(crashBefore))
 		}
 	}
 	return w
