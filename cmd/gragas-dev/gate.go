@@ -52,9 +52,6 @@ type machine struct {
 	// bases are the revisions the head is held to, each a ref the two readers
 	// above take (basesFor, gragas#1866); nil is main alone.
 	bases func(ctx context.Context, dir string) []string
-	// env reads the environment, which only main may do (cli.config.3): main
-	// sets it to os.LookupEnv.
-	env func(string) (string, bool)
 	// today is the day an exemption's expiry is judged on, YYYY-MM-DD: the
 	// host's clock (clockToday). Nil gives no day, which is a finding, never
 	// a pass.

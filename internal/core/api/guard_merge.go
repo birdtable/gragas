@@ -194,7 +194,18 @@ func (s *staged) mergedFields(g model.Guard, baseBook, theirBook model.Book) (mo
 		b, o, t, m := base[k].After, ours[k].After, theirs[k].After, merged[k].After
 		v := firstHolding(k, merged, theirs, ours, base)
 		why, hint := "", mergeFields
+		addedTwice := base[v.Entity+"\x00slug"].After == "" && ours[v.Entity+"\x00slug"].After != "" &&
+			theirs[v.Entity+"\x00slug"].After != "" && merged[v.Entity+"\x00slug"].After != ours[v.Entity+"\x00slug"].After
 		switch {
+		case addedTwice && renumberedBy(s.after, v.Entity) != "":
+			// both sides' rule new made the slug from one id, as each took
+			// the id: the load holds the later entry apart and names
+			// gragas rule renumber, as it does the rule
+			continue
+		case addedTwice:
+			v.Field, b, m = "slug", "", merged[v.Entity+"\x00slug"].After
+			why = fmt.Sprintf("both sides add %s since the merge base, and the merge holds both: a slug is used once", v.Entity)
+			hint = mergeDoubled
 		case o != b && t != b && o != t:
 			why = fmt.Sprintf("both sides change %s of %s since the merge base, %s to %s and the other side to %s: no line records the value a merge picks", v.Field, v.Entity, s.n.before, orNone(o), orNone(t))
 			hint = mergeBoth

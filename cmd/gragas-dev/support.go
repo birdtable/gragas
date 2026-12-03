@@ -22,11 +22,3 @@ func skipDir(name string) bool {
 	}
 	return false
 }
-
-// pluralWord is one or many, by n.
-func pluralWord(n int, one, many string) string {
-	if n == 1 {
-		return one
-	}
-	return many
-}

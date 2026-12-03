@@ -103,6 +103,11 @@ type Loaded struct {
 	// by that id: the rule a renumber gives a new id, which Sites does not
 	// hold, since it names the rule that kept the id.
 	Clashed map[model.RuleID]Site
+	// Doubled is where the later entry of a source or decision slug written
+	// twice is, by entity (source:<slug>, decision:<slug>): the entry a
+	// renumber of the later rule that took an id gives a slug of its own. Like
+	// Clashed, it is read from the load and written nowhere.
+	Doubled map[string]Site
 	// Held is how many migrated rules the prose lint holds: each statement
 	// that still has the digest its conversion recorded.
 	Held int
@@ -273,6 +278,7 @@ func loadBook(tree port.Tree, schema port.Schema, root model.Root, opts Options)
 	out.Book.Structure = structureOf(st)
 	out.Sites = map[string]Site{}
 	out.Clashed = map[model.RuleID]Site{}
+	out.Doubled = map[string]Site{}
 	r := reader{tree: tree, schema: schema, root: root, dir: dir, out: &out, ids: map[model.RuleID]string{}, refs: &[]ref{}, slugs: &[]slugRef{}, prose: &[]proseItem{}, trans: &[]transEntry{}, opts: opts}
 	if opts.Names == nil {
 		out.Notices = append(out.Notices, Finding{File: NamesNoticeFile, Msg: "the names check did not run: no names list was given; set the names-file key or GRAGAS_NAMES_FILE"})

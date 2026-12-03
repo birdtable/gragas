@@ -140,3 +140,91 @@ func TestARenumberWritesNoPlaceOfARuleInItsPlan(t *testing.T) {
 		t.Errorf("the plan holds a #:\n%s", s)
 	}
 }
+
+// ownClash is book with a later go.errors.1 that rule new --own made on
+// another branch: its decision decide-go-errors-1 and source own-go-errors-1,
+// each written by both branches when twice is true, and the source by one
+// when it is false.
+func ownClash(twice bool) model.Book {
+	b := book()
+	b.Clashed = []model.Rule{{ID: "go.errors.1", Statement: "later", Strength: model.Must, Status: model.Proposed, Origin: model.Authored,
+		Reasoning: &model.Reasoning{Decision: "decide-go-errors-1"},
+		Sources:   []model.Citation{{Ref: "own-go-errors-1", Backs: model.BacksRule}}}}
+	d := func(title string) model.Decision {
+		return model.Decision{Slug: "decide-go-errors-1", Title: title, Text: "x", Who: "gragas rule new", Date: "2026-11-29"}
+	}
+	s := model.Source{Slug: "own-go-errors-1", Kind: model.SourceOwnDecision, Title: "Own decision on go.errors.1", Locator: "decide-go-errors-1"}
+	b.Decisions = append(b.Decisions, d("Errors are wrapped"), d("Errors are named"))
+	b.Sources = append(b.Sources, s)
+	if twice {
+		b.Sources = append(b.Sources, s)
+	}
+	return b
+}
+
+// TestRenumberGivesTheLaterRuleTheSlugsOfItsNewID: the later rule's
+// decision and source, which rule new made from the id on each branch, move
+// to the new id with it, and the rule names them. Risk: the renumber leaves
+// the slugs written twice, or moves the first rule's.
+func TestRenumberGivesTheLaterRuleTheSlugsOfItsNewID(t *testing.T) {
+	t.Parallel()
+	p, err := lifecycle.PlanRuleRenumber(ownClash(true), renumber("go.errors.1"), moment())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []model.Change{
+		{Entity: "decision:decide-go-errors-1", Field: "slug", Before: "decide-go-errors-1", After: "decide-go-errors-5"},
+		{Entity: "source:own-go-errors-1", Field: "locator", Before: "decide-go-errors-1", After: "decide-go-errors-5"},
+		{Entity: "source:own-go-errors-1", Field: "slug", Before: "own-go-errors-1", After: "own-go-errors-5"},
+		{Entity: "rule:go.errors.1", Field: "reasoning.decision", Before: "decide-go-errors-1", After: "decide-go-errors-5"},
+	} {
+		if c := changeFor(t, p, want.Entity, want.Field); c != want {
+			t.Errorf("change = %+v, want %+v", c, want)
+		}
+	}
+	var cited []string
+	for _, c := range p.Delta.Changes {
+		if c.Field == "sources{}" {
+			cited = append(cited, c.Before+c.After)
+		}
+	}
+	if len(cited) != 2 || !strings.Contains(cited[0], "own-go-errors-1") || !strings.Contains(cited[1], "own-go-errors-5") {
+		t.Errorf("the rule's citation changes = %q, want own-go-errors-1 out and own-go-errors-5 in", cited)
+	}
+	text := fmt.Sprint(p.Sections)
+	for _, want := range []string{"the later decision decide-go-errors-1 (Errors are named) becomes decide-go-errors-5", "decisions.yaml: sets the slug"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the plan does not say %q: %s", want, text)
+		}
+	}
+}
+
+// TestRenumberAddsTheSourceOfTheNewIDWhereTheBranchesWroteItAlike: a source
+// both branches wrote byte for byte is one entry after the merge; it stays
+// the first rule's, and the later rule gets own-<new id> of its own.
+func TestRenumberAddsTheSourceOfTheNewIDWhereTheBranchesWroteItAlike(t *testing.T) {
+	t.Parallel()
+	p, err := lifecycle.PlanRuleRenumber(ownClash(false), renumber("go.errors.1"), moment())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := changeFor(t, p, "source:own-go-errors-5", "")
+	if !strings.Contains(c.After, "locator: decide-go-errors-5") || !strings.Contains(c.After, "Own decision on go.errors.5") {
+		t.Errorf("the source added = %q", c.After)
+	}
+}
+
+// TestRenumberRefusesASlugWrittenTwiceThatRuleNewDidNotMake: a decision the
+// person named is theirs to settle: the renumber names it and the command.
+func TestRenumberRefusesASlugWrittenTwiceThatRuleNewDidNotMake(t *testing.T) {
+	t.Parallel()
+	b := ownClash(true)
+	b.Clashed[0].Reasoning.Decision = "errors-policy"
+	for i := range b.Decisions {
+		if b.Decisions[i].Slug == "decide-go-errors-1" {
+			b.Decisions[i].Slug = "errors-policy"
+		}
+	}
+	_, err := lifecycle.PlanRuleRenumber(b, renumber("go.errors.1"), moment())
+	refusal(t, err, "gragas decision supersede errors-policy", "the decision errors-policy is written twice")
+}
