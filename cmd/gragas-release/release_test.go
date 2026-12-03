@@ -347,6 +347,9 @@ func TestTheUnpackStepRefusesEachPlantByName(t *testing.T) {
 		"an absolute name": {withLinux(func(f []file) []file {
 			return append(f, file{name: "/work/x", data: "x"})
 		}), linux + ": the archive holds /work/x, which leaves its folder"},
+		"a name with a colon, which names a drive or a stream on one system": {withLinux(func(f []file) []file {
+			return append(f, file{name: lf + "gragas:x", data: "x"})
+		}), linux + ": the archive holds " + lf + "gragas:x, which leaves its folder"},
 		"a folder entry that leaves its folder": {withLinux(func(f []file) []file {
 			return append(f, file{name: "../up/", kind: tar.TypeDir})
 		}), linux + ": the archive holds ../up/, which leaves its folder"},
