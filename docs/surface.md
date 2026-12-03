@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:093cf2efc940da15e6849055f83f3694f4ae658bc5a771697f33a7d363524c56`
+Listing digest: `sha256:3271493e939e0ac68dfd7983edaf5cf95fe4c6b3f8636f5b7a24c18fec52ba92`
 
-Listing sum: `3ac443e2e474a5f29cacfa670791268f69984de0bcef419dbcddd093faccb5a2`
+Listing sum: `fbf9536cc8b4aae80bdf9f3e1f22333331fee8f8d982350a35d4a33d5b587573`
 
 ## internal/port
 
-152 exported names.
+163 exported names.
 
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
 - `Assets.List` (method) **experimental**: `func(dir string) ([]string, error)` - List answers the paths of the embedded files below dir, "" being the whole folder, sorted.
@@ -127,6 +127,14 @@ Listing sum: `3ac443e2e474a5f29cacfa670791268f69984de0bcef419dbcddd093faccb5a2`
 - `Remote.Fetched` (method) **experimental**: `func(ctx context.Context, from, tag string) (model.Root, error)` - Fetched answers the root Fetch answered for the tag of from, an absolute folder, reading the releases cache alone: it never reaches from, and never writes.
 - `Remote.Sum` (method) **experimental**: `func(ctx context.Context, root model.Root) (string, error)` - Sum answers go-files' treesum digest of the tree at root, a folder Fetch or Fetched answered, as treesum gives it ("t2:" and 64 lowercase hex digits): every folder, file and link but .git, by path, in path order, a file by the sha256 of its bytes.
 - `Remote.Tag` (method) **experimental**: `func(ctx context.Context, root model.Root, name, commit, message string) error` - Tag creates the annotated tag name on commit, holding message, one text of lines.
+- `Run` (type) **experimental**: `interface{}` - Run is one run's record, open until Finish.
+- `Run.Change` (method) **experimental**: `func(line string)` - Change records one change the run really made.
+- `Run.Err` (method) **experimental**: `func() error` - Err is the first error writing the record met, nil when none.
+- `Run.Finish` (method) **experimental**: `func(code int, word, what string)` - Finish closes the record with the exit code and the word the run ended on, and what it said.
+- `Run.ID` (method) **experimental**: `func() string` - ID is the run's id, for a person to quote.
+- `Run.WayBack` (method) **experimental**: `func(u Undo)` - WayBack records how the run is put back.
+- `Runs` (type) **experimental**: `interface{}` - Runs keeps the record of every run that writes.
+- `Runs.Begin` (method) **experimental**: `func(path string, argv []string, build string) Run` - Begin opens the record of a run in the log at path: the command line as typed, and the build that runs it.
 - `Sandbox` (type) **experimental**: `interface{}` - Sandbox prepares a folder for a run at a named level.
 - `Sandbox.Left` (method) **experimental**: `func() (int, error)` - Left answers how many folders Sweep would remove now (each an absolute folder Prepare could have made), by the same rule, and removes nothing: the count a clear's plan shows.
 - `Sandbox.Prepare` (method) **experimental**: `func(ctx context.Context, p model.Prepare) (model.Scratch, error)` - Prepare makes a scratch folder holding the fixtures and the config set of p, with a scrubbed environment and p's limits in seconds and mebibytes, and answers the absolute folder and the level it reached, which may be lower than asked.
@@ -142,6 +150,8 @@ Listing sum: `3ac443e2e474a5f29cacfa670791268f69984de0bcef419dbcddd093faccb5a2`
 - `Steps.Bind` (method) **experimental**: `func(ctx context.Context, s plugin.Scope) (StepRunner, error)` - Bind answers the runner of one read's steps under s: its manifest, the root the grants' programs are found for, the prepared scratch folder and the level it reached, the engine's floor, and the note each step is journalled by before it starts.
 - `Steps.CachesLeft` (method) **experimental**: `func() (int, error)` - CachesLeft answers how many folders SweepCaches would remove now (each an absolute folder below the tools cache), by the same rule and judgement, and writes nothing: the count a clear's plan shows.
 - `Steps.SweepCaches` (method) **experimental**: `func() (int, error)` - SweepCaches removes every folder the runner keeps a grant's caches in from one step to the next (each an absolute folder below the tools cache), and all each holds, a folder a program left read-only among them, and answers how many folders it removed.
+- `TOML` (type) **experimental**: `interface{}` - TOML reads a TOML document into maps and lists of the plain kinds (map[string]any, []any, string, bool, int64, float64): the one reader of the config checker, for the secrets scanner's config file.
+- `TOML.Read` (method) **experimental**: `func(data []byte) (map[string]any, error)`
 - `Terminal` (type) **experimental**: `interface{}` - Terminal is the person's terminal, and the guard's standard input.
 - `Terminal.Ask` (method) **experimental**: `func(ctx context.Context, question string) (string, error)` - Ask writes question and reads one line of answer, without its newline; an empty line is an empty answer, not an error.
 - `Terminal.Banner` (method) **experimental**: `func(version string) error` - Banner writes the wordmark and the version, or one plain line where there is no room, no colour or no one to see it.
@@ -170,6 +180,7 @@ Listing sum: `3ac443e2e474a5f29cacfa670791268f69984de0bcef419dbcddd093faccb5a2`
 - `Trust.Approved` (method) **experimental**: `func(ctx context.Context, d model.Digest) (bool, error)` - Approved answers whether the bundle whose digest is d, "sha256:" and sixty-four lower-case hexadecimal digits, was approved on this machine, digest for digest: one whose module or grant changed has another digest, and is not.
 - `Trust.Prior` (method) **experimental**: `func(ctx context.Context, name string) (model.Approval, error)` - Prior answers the newest approval, by the time recorded, whose reference names the plugin name (the text of Ref before its "@", or all of it), with the grants it was shown with by id, sorted (model.Approval.Held, nil for one recorded before they were kept).
 - `Trust.Revoke` (method) **experimental**: `func(ctx context.Context, d model.Digest) error` - Revoke removes the approval of the bundle whose digest is d, in the digest's text form Approved takes, waiting and replacing as Approve does.
+- `Undo` (type) **experimental**: `struct{Lines []string; Why string}` - Undo is how a run that wrote is put back, for a person to read in its record: the lines to type, and why they work.
 - `Writer` (type) **experimental**: `interface{}` - Writer replaces files inside a root, appends to them and removes one.
 - `Writer.Append` (method) **experimental**: `func(root model.Root, path string, lines []byte) error` - Append adds lines and one newline to the file at path, in one write, ending a torn last line first.
 - `Writer.Remove` (method) **experimental**: `func(root model.Root, path string) error` - Remove takes away the one regular file at path, slash-separated and relative to root, so a roll-back undoes a file a run made.
@@ -1723,3 +1734,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `8f3a8298b97bb66747af457593c258d8644092599f18f4abd7ddb5b9a746bedf` model gains the files a project keeps beside its pin: ProjectLock (with LockRelease, Digested, LockChecker, LockAdapter, LockAgents, LockYes and LockProvenance), ProjectState and StateTool, PackageManifest, Waivers, Waiver and WaiverClosing with the WaiverKind, WaiverState and WaiverWhy values, Baselines and Baseline, and Stamp; model.Pin gains Kinds and KeyFingerprint, pin format 3's declared kinds and the fingerprint of the key its release is signed with. Experimental, before release 1 ships.
 - step `8a36d635c1786b5adaaa210cfceba032ad4d9241c80dc56d6fb34239841c329d` the project load and state file: project gains ReadRecords, Records, Names, ScopeOf, Scope, ConfigSet, ToolFiles, ConfigFile, Stale, Found, StateWrite and NotCheckedWithdrawn, and Loaded gains Folder and Records; coreapi gains ProjectNames, WriteState and the ProjectAsk fields Files and WithdrawnDays; model.StateTool gains Step; the setting withdrawn-age. Experimental, before release 1 ships.
 - step `5ec87664d979cf993201e3ad165a98aecb1bc20429ef48bb557198da18ac0bbd` model.GateDiverged, one lifecycle field moved two ways on two branches since the merge base, such as one rule promoted on one side and retired on the other, with GateKinds in their order, experimental
+- step `c1350f89e44004f56f32a4d717910ca3c8669b181c92f36c78f6d2a9608bbfd1` Runs, Run, Undo and TOML move from the old commands' ports into internal/port, unchanged, so the new path's run record and TOML reader no longer import the old; host/fs keeps their adapter, all experimental

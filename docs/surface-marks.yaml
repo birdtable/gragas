@@ -383,3 +383,5 @@ changes:
     reason: "the project load and state file: project gains ReadRecords, Records, Names, ScopeOf, Scope, ConfigSet, ToolFiles, ConfigFile, Stale, Found, StateWrite and NotCheckedWithdrawn, and Loaded gains Folder and Records; coreapi gains ProjectNames, WriteState and the ProjectAsk fields Files and WithdrawnDays; model.StateTool gains Step; the setting withdrawn-age. Experimental, before release 1 ships."
   - step: "5ec87664d979cf993201e3ad165a98aecb1bc20429ef48bb557198da18ac0bbd"
     reason: "model.GateDiverged, one lifecycle field moved two ways on two branches since the merge base, such as one rule promoted on one side and retired on the other, with GateKinds in their order, experimental"
+  - step: "c1350f89e44004f56f32a4d717910ca3c8669b181c92f36c78f6d2a9608bbfd1"
+    reason: "Runs, Run, Undo and TOML move from the old commands' ports into internal/port, unchanged, so the new path's run record and TOML reader no longer import the old; host/fs keeps their adapter, all experimental"
