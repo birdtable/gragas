@@ -393,6 +393,36 @@ func TestAnEmptyListReadsAsNone(t *testing.T) {
 	}
 }
 
+// TestTheLockConfinesItsPaths: a copied preset's path, a rendering's path
+// and an agents folder are each refused by file and line when they leave the
+// project's root or name it another system's way (store.state-files.8).
+func TestTheLockConfinesItsPaths(t *testing.T) {
+	t.Parallel()
+	k := kindNamed(t, "lock")
+	head := "format: 1\nrelease: {rulebook: r, version: 1.0.0, format: 1, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
+	row := func(list, path string) string {
+		return head + list + ":\n  - {path: " + strconv.Quote(path) + ", digest: \"" + sum + "\"}\n"
+	}
+	const notPath = " is not a path in the project: write it relative to the project's root, slash-separated, with no empty, . or .. step"
+	const notFolder = " is not a folder in the project: write it relative to the project's root, with no empty, . or .. step"
+	for _, c := range []struct {
+		doc  string
+		line int
+		want string
+	}{
+		{row("copied", "../x.json"), 5, `copied preset ../x.json: path "../x.json"` + notPath},
+		{row("copied", "/etc/x.json"), 5, `copied preset /etc/x.json: path "/etc/x.json"` + notPath},
+		{row("copied", "a/../../x.json"), 5, `copied preset a/../../x.json: path "a/../../x.json"` + notPath},
+		{row("renderings", "../AGENTS.md"), 5, `rendering ../AGENTS.md: path "../AGENTS.md"` + notPath},
+		{row("renderings", `C:\AGENTS.md`), 5, `rendering C:\AGENTS.md: path "C:\\AGENTS.md"` + notPath},
+		{row("renderings", "."), 5, `rendering .: path "."` + notPath},
+		{head + "agents: {folders: [../.claude]}\n", 4, `agents: folders: "../.claude"` + notFolder},
+		{head + "agents: {folders: [/home/x/.claude]}\n", 4, `agents: folders: "/home/x/.claude"` + notFolder},
+	} {
+		refusedAt(t, k, c.doc, c.line, c.want)
+	}
+}
+
 // kindNamed is the kind of that name.
 func kindNamed(t *testing.T, name string) kind {
 	t.Helper()
