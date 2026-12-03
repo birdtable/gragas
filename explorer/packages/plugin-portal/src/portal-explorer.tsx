@@ -26,6 +26,14 @@ export interface PortalExplorerProps {
 
 const trimmed = (base: string): string => base.replace(/\/+$/, "");
 
+// Slashes and backslashes at the start of a path. A browser reads two of them,
+// in any mix, as the start of another origin (`//host`, `/\host`), so a path
+// the page reads or writes keeps exactly one.
+const leading = /^[/\\]+/;
+
+// A path below the base that is the portal's own: one slash, then not another.
+const ownPath = /^\/(?![/\\])/;
+
 /**
  * The element's address in the portal's URL: the path below `base`, with the
  * query. `/standards/rules?part=go` under `/standards` is `/rules?part=go`.
@@ -39,12 +47,17 @@ export function portalAddress(location: PortalLocation, base: string): string {
       : pathname.startsWith(`${root}/`)
         ? pathname.slice(root.length)
         : "/";
-  return `${below}${search}`;
+  return `${ownPath.test(below) ? below : "/"}${search}`;
 }
 
-/** The portal's URL for an element address: `/rules` under `/standards`. */
+/**
+ * The portal's URL for an element address: `/rules` under `/standards`. It
+ * starts with exactly one slash whatever the address or the base holds, so the
+ * router is never handed another origin.
+ */
 export function portalPath(address: string, base: string): string {
-  return `${trimmed(base)}${address}`;
+  const path = `${trimmed(base)}/${address.replace(leading, "")}`;
+  return `/${path.replace(leading, "")}`;
 }
 
 /** The explorer as a portal page, its address in the portal's URL. */
