@@ -13,6 +13,8 @@ import (
 
 	"github.com/birdtable/go-console/shell"
 	"github.com/birdtable/go-console/uitest"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // newFolder is an empty git repository whose configured identity is a fixed
@@ -22,9 +24,9 @@ func newFolder(t *testing.T) string {
 	dir := t.TempDir()
 	ctx := t.Context()
 	for _, c := range []*exec.Cmd{
-		exec.CommandContext(ctx, "git", "init", "-q"),
-		exec.CommandContext(ctx, "git", "config", "user.name", "A Person"),
-		exec.CommandContext(ctx, "git", "config", "user.email", "a@example.test"),
+		configtest.GitCommand(ctx, "init", "-q"),
+		configtest.GitCommand(ctx, "config", "user.name", "A Person"),
+		configtest.GitCommand(ctx, "config", "user.email", "a@example.test"),
 	} {
 		c.Dir = dir
 		if out, err := c.CombinedOutput(); err != nil {

@@ -10,6 +10,8 @@ import (
 	"github.com/birdtable/go-console/shell"
 
 	"github.com/birdtable/go-files/filestest"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // The plants of Fable's second read at 28748847: the three-way
@@ -204,7 +206,7 @@ func hookedGit(t *testing.T, dir string, env map[string]string, args ...string) 
 	for name, line := range map[string]string{"pre-commit": "guard staged", "pre-merge-commit": "guard staged --merge-hook"} {
 		filestest.WriteProgram(t, filepath.Join(hooks, name), fmt.Appendf(nil, string(hook), bin, line))
 	}
-	c := commandOf(t, "git", dir, env, append([]string{"-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + filepath.ToSlash(hooks)}, args...)...)
+	c := commandOf(t, "git", dir, env, configtest.GitArgs(append([]string{"-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + filepath.ToSlash(hooks)}, args...)...)...)
 	c.Env = append(c.Env, gitSettings(env)...)
 	out, err := c.CombinedOutput()
 	return string(out), err
