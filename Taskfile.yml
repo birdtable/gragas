@@ -23,7 +23,7 @@ version: "3"
 vars:
   TOOLS: "{{.ROOT_DIR}}/.tools/bin"
   # The go tools, built from tools/go.mod's tool block into .tools/bin, pinned by tools/go.sum (supply.install.10). golangci-lint is
-  # not among them: upstream ships release binaries only, so its one pin is the sha256 of tools.yaml, and gragas-dev fetch holds it.
+  # not among them: upstream ships release binaries only, so its one pin is the sha256 of tools.yaml, and hatch tools holds it.
   GO_TOOLS: [task=github.com/go-task/task/v3/cmd/task, gitleaks=github.com/zricethezav/gitleaks/v8, govulncheck=golang.org/x/vuln/cmd/govulncheck, go-licenses=github.com/google/go-licenses/v2, dupl=github.com/mibk/dupl, hatch=github.com/birdtable/hatch/cmd/hatch]
   # The gate's own program, built once by each tier's first step (gate-build) and run by every gate call after it
   # a member that ran go run instead hashed gragas-dev's whole import graph at its start, and fourteen
@@ -42,6 +42,8 @@ vars:
   PNPM_TREES: explorer,tools/.node
   # The release programs of tools.yaml that tools-check holds to their sha256 pins (each is fetched by task tools).
   RELEASE_TOOLS: golangci-lint node ast-grep goreleaser changie vale pnpm actionlint zizmor
+  # How task tools fetches one of them: held to its sha256 pins before it is opened and before it is placed.
+  TOOLS_FETCH: "'{{.TOOLS}}/hatch{{exeExt}}' tools fetch --pins {{.PINS_FILE}} --bin '{{.TOOLS}}'"
   # Every system of the list (arch.ports.4), this list.
   CROSS: [linux/amd64, linux/arm64, darwin/arm64, windows/amd64, freebsd/amd64]
   # What explorer-format lists over, and the root boards rebuilds in; a plant sets either on the command line.
@@ -554,26 +556,26 @@ tasks:
       # A go tool whose file is not the sha256 tools.yaml pins for this system fails the run, as a release tool does at its fetch (supply.provenance.7).
       - cmd: '{{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --lock {{.LOCK_FILE}} --pins {{.PINS_FILE}} --bin {{.TOOLS}} --go {{range $i, $e := .GO_TOOLS}}{{if $i}},{{end}}{{splitList "=" $e | first}}{{end}}'
         timeout: 20m
-      - cmd: "{{.GATE}} fetch golangci-lint --platform {{OS}}/{{ARCH}}"
+      - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} golangci-lint"
         timeout: 20m
-      - cmd: "{{.GATE}} fetch node --platform {{OS}}/{{ARCH}}"
+      - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} node"
         timeout: 20m
-      - cmd: "{{.GATE}} fetch ast-grep --platform {{OS}}/{{ARCH}}"
+      - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} ast-grep"
         timeout: 20m
-      - cmd: "{{.GATE}} fetch goreleaser --platform {{OS}}/{{ARCH}}"
+      - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} goreleaser"
         timeout: 20m
-      - cmd: "{{.GATE}} fetch changie --platform {{OS}}/{{ARCH}}"
+      - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} changie"
         timeout: 20m
-      - cmd: "{{.GATE}} fetch vale --platform {{OS}}/{{ARCH}}"
+      - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} vale"
         timeout: 20m
-      - cmd: "{{.GATE}} fetch actionlint --platform {{OS}}/{{ARCH}}"
+      - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} actionlint"
         timeout: 20m
-      - cmd: "{{.GATE}} fetch zizmor --platform {{OS}}/{{ARCH}}"
+      - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} zizmor"
         timeout: 20m
       # node's version, held to .node-version with each side's space trimmed, so Windows's carriage return is none.
       - cmd: "{{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --bin {{.TOOLS}} --node-version .node-version"
         timeout: 20m
-      - cmd: "{{.GATE}} fetch pnpm --platform {{OS}}/{{ARCH}}"
+      - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} pnpm"
         timeout: 20m
       - task: tools-pnpm
         timeout: 40m
@@ -621,7 +623,10 @@ tasks:
     cmds:
       - cmd: "{{.GOFLAGS_GUARD}}"
         timeout: 1m
-      - cmd: '{{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --lock {{.LOCK_FILE}} --pins {{.PINS_FILE}} --bin {{.TOOLS}} --pnpm={{.PNPM_TREES}} --go {{range $i, $e := .GO_TOOLS}}{{if $i}},{{end}}{{splitList "=" $e | first}}{{end}} {{.RELEASE_TOOLS}}'
+      - cmd: '{{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --lock {{.LOCK_FILE}} --pins {{.PINS_FILE}} --bin {{.TOOLS}} --pnpm={{.PNPM_TREES}} --go {{range $i, $e := .GO_TOOLS}}{{if $i}},{{end}}{{splitList "=" $e | first}}{{end}}'
+        timeout: 1m
+      # The release programs, each held to its sha256 pin by hatch, which reads no network.
+      - cmd: "{{if .RELEASE_TOOLS}}'{{.TOOLS}}/hatch{{exeExt}}' tools check --platform {{OS}}/{{ARCH}} --pins {{.PINS_FILE}} --bin '{{.TOOLS}}' {{.RELEASE_TOOLS}} || { echo 'tools-check: run task tools' >&2; exit 1; }{{end}}"
         timeout: 1m
 
   # The one sanctioned way to arm a clone. It takes no variable and names one path, this
