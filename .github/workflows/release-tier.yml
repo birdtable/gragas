@@ -107,7 +107,7 @@ jobs:
       - name: browser system libraries
         if: runner.os == 'Linux'
         run: ./.tools/bin/node explorer/node_modules/playwright/cli.js install-deps chromium-headless-shell webkit
-      # The rulebook check starts git only as a settings file names it, and a runner holds none, so
+      # gragas starts git only as a settings file names it, and a runner holds none, so
       # the job writes one in its account's home that neither a group nor another account can write.
       # Windows gets none: a settings file there ends a run not ready, since nothing says who may
       # write it.

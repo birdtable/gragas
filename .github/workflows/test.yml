@@ -184,7 +184,7 @@ jobs:
       # the list the pinned Playwright holds for this system.
       - name: browser system libraries
         run: ./.tools/bin/node explorer/node_modules/playwright/cli.js install-deps chromium-headless-shell webkit
-      # The rulebook check starts git only as a settings file names it, and a runner holds none, so
+      # gragas starts git only as a settings file names it, and a runner holds none, so
       # the job writes one in its account's home that neither a group nor another account can write.
       - name: settings
         run: |
