@@ -235,6 +235,7 @@ Each path below is named in this document and is not in the repository today. Th
 | `proof/grid.json` | a rulebook | created in M4 |
 | `release/` | a rulebook | created in M5 |
 | `release/proof.json` | a rulebook | created in M5 |
+| `release/digests.txt` | a rulebook | created in M5 |
 | `bundle.json` | a rulebook | created in M5 |
 | `changelog.json` | a rulebook | created in M5 |
 | `health.json` | a rulebook | created in M5 |
@@ -265,7 +266,6 @@ The packages that `layers.yaml` plans, written from its `planned:` list: a pull 
 | `internal/cli/cmd/link` | this repository | created in M3 |
 | `internal/cli/cmd/proof` | this repository | created in M4 |
 | `internal/cli/cmd/release` | this repository | created in M5 |
-| `internal/core/release` | this repository | created in M5 |
 | `internal/cli/cmd/project` | this repository | created in M6 |
 | `internal/cli/cmd/publish` | this repository | created in M7 |
 | `internal/core/publish` | this repository | created in M7 |

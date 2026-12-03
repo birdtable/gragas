@@ -73,8 +73,32 @@ func TestAWithdrawnListOutOfItsFormatIsRefused(t *testing.T) {
 			}
 		})
 	}
-	if _, err := release.ParseWithdrawn(make([]byte, release.MaxWithdrawn+1)); !strings.Contains(errString(err), "over the") {
-		t.Errorf("ParseWithdrawn over its bound = %v; want it refused", err)
+}
+
+// TestAWithdrawnListIsHeldToItsByteBound: a list of exactly MaxWithdrawn
+// bytes is read to its entry, and one of a byte more is refused before it
+// is parsed. The bytes are the entry's reason, so the list at the bound is
+// one a maintainer could write. Planted failure: the bound taken out, or >
+// made >=.
+// boundary: MaxWithdrawn
+func TestAWithdrawnListIsHeldToItsByteBound(t *testing.T) {
+	t.Parallel()
+	of := func(size int) []byte {
+		const before, after = "format: 1\nwithdrawn:\n  - release: 1.2.3\n    reason: ", "\n    date: 2026-12-01\n"
+		return []byte(before + strings.Repeat("x", size-len(before)-len(after)) + after)
+	}
+	at := of(release.MaxWithdrawn)
+	if len(at) != release.MaxWithdrawn {
+		t.Fatalf("the list at the bound is %d bytes; want %d", len(at), release.MaxWithdrawn)
+	}
+	w, err := release.ParseWithdrawn(at)
+	if err != nil || len(w.Entries) != 1 || w.Entries[0].Release != "1.2.3" {
+		t.Fatalf("ParseWithdrawn of %d bytes = %+v, %v; want its one entry read", release.MaxWithdrawn, w.Entries, err)
+	}
+	_, err = release.ParseWithdrawn(of(release.MaxWithdrawn + 1))
+	r, ok := errors.AsType[*release.Refused](err)
+	if !ok || r.Cause != release.WithdrawnMalformed || !strings.Contains(r.Msg, "over the") {
+		t.Errorf("ParseWithdrawn of %d bytes = %v; want it refused as %s over the bound", release.MaxWithdrawn+1, err, release.WithdrawnMalformed)
 	}
 }
 

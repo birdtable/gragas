@@ -366,3 +366,32 @@ func TestTheWithdrawnListWarnsAndNeverRefuses(t *testing.T) {
 	_, err = fetch(t, world(t, tagged(releaseFiles(), list)), hash, []byte("format: 2\n"))
 	notReadyAs(t, err, "withdrawn list", "2", "1")
 }
+
+// TestAReleaseFileIsHeldToItsByteBound: a listed file of exactly MaxFile
+// bytes is read and held to its digest, and one of a byte more is refused
+// unread, its copy removed from the cache. Planted failure: the bound taken
+// out, or > made >=.
+// boundary: MaxFile
+func TestAReleaseFileIsHeldToItsByteBound(t *testing.T) {
+	t.Parallel()
+	for name, size := range map[string]int{"at": release.MaxFile, "over": release.MaxFile + 1} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := releaseFiles()
+			files["data/big.bin"] = strings.Repeat("a", size)
+			list := current(files)
+			w := world(t, tagged(files, list))
+			got, err := fetch(t, w, digest.Prefixed(list), nil)
+			if size <= release.MaxFile {
+				if err != nil || len(got.List.Files) != len(files) {
+					t.Fatalf("Fetch with a file of %d bytes = %+v, %v; want the release", size, got, err)
+				}
+				return
+			}
+			refusedAs(t, err, release.FileNotPlain, "data/big.bin", "over the")
+			if root := cached(t, w); root != "" {
+				t.Errorf("the refused copy is kept in the cache at %s", root)
+			}
+		})
+	}
+}

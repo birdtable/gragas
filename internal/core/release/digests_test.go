@@ -75,7 +75,7 @@ func TestADigestListOutOfItsFormatIsRefusedWithItsLine(t *testing.T) {
 		"a path out of order":       {head + sumA + "  b\n" + sumA + "  a\n", "out of byte order"},
 		"uppercase sorts first":     {head + sumA + "  a\n" + sumA + "  B\n", "out of byte order"},
 		"an empty path":             {head + sumA + "  \n", "is empty"},
-		"an absolute path":          {head + sumA + "  /etc/passwd\n", "leaves the tag"},
+		"an absolute path":          {head + sumA + "  /outside\n", "leaves the tag"},
 		"a climbing path":           {head + sumA + "  ../outside\n", "leaves the tag"},
 		"a climb inside":            {head + sumA + "  a/../../outside\n", "leaves the tag"},
 		"a climb at the end":        {head + sumA + "  a/..\n", "leaves the tag"},
@@ -109,22 +109,68 @@ func TestADigestListOutOfItsFormatIsRefusedWithItsLine(t *testing.T) {
 	}
 }
 
-// TestADigestListPastItsBoundsIsRefused: a list over its byte bound or its
-// count of files is refused before its lines are read. Planted failure:
-// either bound taken out.
-func TestADigestListPastItsBoundsIsRefused(t *testing.T) {
-	t.Parallel()
-	big := make([]byte, release.MaxList+1)
-	if _, err := release.ParseList(big); !strings.Contains(errString(err), "over the") {
-		t.Errorf("ParseList of %d bytes = %v; want it refused over the bound", len(big), err)
+// sized is a list in its format naming n files, f000000 on, whose paths are
+// padded with x so the whole list is exactly size bytes; a size of 0 pads
+// nothing. Each path keeps its number first, so the lines stay in byte
+// order however they are padded.
+func sized(t *testing.T, n, size int) []byte {
+	t.Helper()
+	const line = len(sumA) + len("  f000000\n")
+	pad, extra := 0, 0
+	if size > 0 {
+		bare := len(head) + n*line
+		if size < bare {
+			t.Fatalf("a list of %d files takes at least %d bytes, not %d", n, bare, size)
+		}
+		pad, extra = (size-bare)/n, (size-bare)%n
 	}
 	var b strings.Builder
 	b.WriteString(head)
-	for i := range release.MaxEntries + 1 {
-		fmt.Fprintf(&b, "%s  f%06d\n", sumA, i)
+	for i := range n {
+		p := pad
+		if i == n-1 {
+			p += extra
+		}
+		fmt.Fprintf(&b, "%s  f%06d%s\n", sumA, i, strings.Repeat("x", p))
 	}
-	if _, err := release.ParseList([]byte(b.String())); !strings.Contains(errString(err), "names 20001 files") {
-		t.Errorf("ParseList of %d files = %v; want it refused over the count", release.MaxEntries+1, err)
+	if size > 0 && b.Len() != size {
+		t.Fatalf("sized wrote %d bytes; want %d", b.Len(), size)
+	}
+	return []byte(b.String())
+}
+
+// TestADigestListIsHeldToItsByteBound: a list of exactly MaxList bytes is
+// read to its files, and one of a byte more is refused before its lines
+// are read. Planted failure: the bound taken out, or > made >=.
+// boundary: MaxList
+func TestADigestListIsHeldToItsByteBound(t *testing.T) {
+	t.Parallel()
+	const files = 16384
+	l, err := release.ParseList(sized(t, files, release.MaxList))
+	if err != nil || len(l.Files) != files {
+		t.Fatalf("ParseList of %d bytes = %d files, %v; want it read to its %d files", release.MaxList, len(l.Files), err, files)
+	}
+	_, err = release.ParseList(sized(t, files, release.MaxList+1))
+	r, ok := errors.AsType[*release.Refused](err)
+	if !ok || r.Cause != release.ListMalformed || !strings.Contains(r.Msg, "over the") {
+		t.Errorf("ParseList of %d bytes = %v; want it refused as %s over the bound", release.MaxList+1, err, release.ListMalformed)
+	}
+}
+
+// TestADigestListIsHeldToItsCountOfFiles: a list naming exactly MaxEntries
+// files is read, and one naming a file more is refused before its lines are
+// read. Planted failure: the bound taken out, or > made >=.
+// boundary: MaxEntries
+func TestADigestListIsHeldToItsCountOfFiles(t *testing.T) {
+	t.Parallel()
+	l, err := release.ParseList(sized(t, release.MaxEntries, 0))
+	if err != nil || len(l.Files) != release.MaxEntries {
+		t.Fatalf("ParseList of %d files = %d files, %v; want it read", release.MaxEntries, len(l.Files), err)
+	}
+	_, err = release.ParseList(sized(t, release.MaxEntries+1, 0))
+	r, ok := errors.AsType[*release.Refused](err)
+	if !ok || r.Cause != release.ListMalformed || !strings.Contains(r.Msg, "names 20001 files") {
+		t.Errorf("ParseList of %d files = %v; want it refused as %s over the count", release.MaxEntries+1, err, release.ListMalformed)
 	}
 }
 
@@ -135,11 +181,4 @@ func TestADigestListOfANewerVersionIsNotReady(t *testing.T) {
 	t.Parallel()
 	_, err := release.ParseList([]byte("gragas-digests 2\nanything at all\n"))
 	notReadyAs(t, err, "digest list", "2", "1")
-}
-
-func errString(err error) string {
-	if err == nil {
-		return ""
-	}
-	return err.Error()
 }
