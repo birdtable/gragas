@@ -20,6 +20,7 @@ const (
 // and a book of scaleRules rules, each bound to a tool entry and scoped to
 // paths.
 func scaleWorld(t testing.TB) (*cacheWorld, model.Book) {
+	t.Helper()
 	c := newCacheWorld(t)
 	for i := range scaleManifests - 2 { // the fixture holds two
 		c.files[fmt.Sprintf("pkg/p%03d/.gragas/manifest.yaml", i)] = fmt.Sprintf("parts: [go]\nname: p%03d\n", i)
