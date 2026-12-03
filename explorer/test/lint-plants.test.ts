@@ -131,6 +131,24 @@ describe("the lint step", () => {
     expect(found.some((m) => m.startsWith("boundaries/"))).toBe(true);
   });
 
+  it("fails a view importing another view (arch.ports.8)", async () => {
+    const found = await lint(
+      "packages/core/views/rules/plant-cross.ts",
+      'import { one } from "../tools/plant-target.ts";\n\nexport const two: number = one();\n',
+      ["packages/core/views/tools/plant-target.ts"],
+    );
+    expect(found.some((m) => m.startsWith("boundaries/"))).toBe(true);
+  });
+
+  it("passes a view importing its own module (the control for the one above)", async () => {
+    const found = await lint(
+      "packages/core/views/rules/plant-own.ts",
+      'import { one } from "./plant-target.ts";\n\nexport const two: number = one();\n',
+      ["packages/core/views/rules/plant-target.ts"],
+    );
+    expect(found).toEqual([]);
+  });
+
   it("fails standalone importing element (arch.ports.8)", async () => {
     const found = await lint(
       "packages/standalone/src/plant.ts",
