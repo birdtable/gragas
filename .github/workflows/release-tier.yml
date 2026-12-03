@@ -1,0 +1,103 @@
+# Runs the release tier, `task release`, at one commit, once on each of Linux, macOS and Windows,
+# by hand alone: never on a push, a tag or a pull request. It publishes nothing, makes no tag,
+# uploads nothing and holds no secret; its token reads the repository's contents alone.
+#
+# The input sha is the commit, as its full 40-character sha. Anything else is refused by each job's
+# first step, before any checkout, so the three jobs can only run one tree. The value reaches that
+# step through its environment and the checkout through its ref input, and is pasted into no script.
+#
+# The tier runs with SNAPSHOT=1, which takes a detached checkout of any commit, and with
+# NAMES_NOT_ASKED=1, since a runner holds no private list: the names member says it was not asked.
+name: release-tier
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: the commit to run the release tier at, as its full 40-character sha
+        required: true
+        type: string
+
+# A second dispatch at the same sha cancels the first, so the run to read for a sha is the last one
+# dispatched at it.
+concurrency:
+  group: release-tier-${{ inputs.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tier:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    # Above the tier's own cap in Taskfile.yml, with room for the tools step.
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: sha is a full commit sha
+        env:
+          SHA: ${{ inputs.sha }}
+          LC_ALL: C
+        run: |
+          refuse() { echo "sha is not a full commit sha (40 lower-case hex digits), so nothing runs"; exit 1; }
+          case "$SHA" in
+            *[!0-9a-f]*) refuse ;;
+            *) if [ "${#SHA}" -ne 40 ]; then refuse; fi ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: the tree is the sha's
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          head=$(git rev-parse HEAD)
+          echo "release tier at $head"
+          if [ "$head" != "$SHA" ]; then
+            echo "the checkout is at $head, not $SHA, so the tier does not run"
+            exit 1
+          fi
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # The tests run programs in a user and mount namespace of their own, which Ubuntu's runners
+      # refuse an unprivileged account by default; and tini, which the tests that signal a process
+      # need and tools.yaml does not pin.
+      - name: user namespaces and tini
+        if: runner.os == 'Linux'
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends tini
+      - name: tools
+        run: |
+          echo "GOTOOLCHAIN=$(go env GOVERSION)" >> "$GITHUB_ENV"
+          CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$(go env GOEXE)" github.com/go-task/task/v3/cmd/task
+          GOTOOLCHAIN=$(go env GOVERSION) ./.tools/bin/task tools
+          go mod download
+      # The system libraries the pinned browsers load, which tools.yaml does not pin: apt installs
+      # the list the pinned Playwright holds for this system.
+      - name: browser system libraries
+        if: runner.os == 'Linux'
+        run: ./.tools/bin/node explorer/node_modules/playwright/cli.js install-deps chromium-headless-shell webkit
+      # The rulebook check starts git only as a settings file names it, and a runner holds none, so
+      # the job writes one in its account's home that neither a group nor another account can write.
+      # Windows gets none: a settings file there ends a run not ready, since nothing says who may
+      # write it.
+      - name: settings
+        if: runner.os != 'Windows'
+        run: |
+          umask 022
+          mkdir -p "$HOME/.config/gragas"
+          printf 'version: 1\nprograms:\n  git: %s\n' "$(command -v git)" > "$HOME/.config/gragas/settings.yaml"
+      - name: task release
+        run: ./.tools/bin/task --force --output=prefixed --concurrency 3 release SNAPSHOT=1 NAMES_NOT_ASKED=1
