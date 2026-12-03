@@ -14,6 +14,8 @@ This is the same wait moved with the code, not a ban put off. The row bans no pr
 
 Decided by the gate lead, 3 Dec, on the gate review's CHANGES item 8 on gragas PR 80.
 
+The row and its package are gone since. The one user, a docs test, reads the common git dir itself in gitenv's environment, so nothing waits on the helper, and the wait this record moved has no row to stand in.
+
 ## Rules it serves
 
 arch.shared.8

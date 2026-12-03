@@ -720,16 +720,6 @@ layers:
       - internal/wcag
     why: "arch.layers.7, arch.ports.6: clock imports host/tool for ChildrenCPU alone, so that no adapter but host/tool imports go-proc/proc whole (proc.Run among it); shared package of the row: internal/host/clock"
 
-  - layer: platformgap
-    kind: host
-    packages:
-      - internal/platformgap/goproc/commondir
-    holds: "generic code a platform library lacks, one package per capability under internal/platformgap/<library>/, kept until the library has it; commondir is where a checkout keeps what its worktrees share, git rev-parse --git-common-dir, until go-proc has it; a package here names nothing of gragas and imports none of it"
-    template: "`platformgap/<library>/<capability>`: a host package with one exported answer and no import of gragas, so that moving it to the library is a change of import"
-    product: "platform's, not gragas's: each package is the library's code in waiting; go-proc is the home of commondir"
-    may: []
-    why: "arch.layers.7, arch.shared.8: a platformgap package imports no other package of gragas, so it can move to the library that lacks it as it stands; it starts git through go-proc's proc.Run, as the git adapter does; shared package of the row: internal/platformgap/goproc/commondir"
-
   - layer: host-plugin
     kind: host
     packages:
@@ -1073,7 +1063,6 @@ layers:
       - internal/host/jsonschema
       - internal/model
       - internal/ordered
-      - internal/platformgap/goproc/commondir
     why: "arch.layers.1: the repository tests read the table through its domain, the boards through the closing words and their exit codes (cli.look.5), a pnpm lock through the release-age judge the gate runs, and the tree's operating-system files through the test gragas check makes (arch.ports.24)"
 
 # What only an edge or an adapter imports: the operating system, the network
@@ -1202,7 +1191,6 @@ external:
     # binary.
     also:
       - {owner: internal/host/git, why: "the stand-in git of its tests runs the real git it wraps through proc.Run; the adapter itself starts git only through go-gitrun's gitrun, which runs it through proc.Run", files: [tests]}
-      - {owner: internal/platformgap/goproc/commondir, why: "commondir asks git for the common git dir through proc.Run, as the git adapter does, until go-proc has the helper"}
       - {owner: internal/config/testing, why: "tests.isolation: Rerun starts the test binary again through proc.Run, with go-testkit (imported as testenv) beside it, and HoldOf asks proc.Holds what this system does with a run held to a memory limit, so a test expects the host's answer, never the GOOS's; a test helper, not a host adapter, so it does not go through host/tool"}
       - {owner: cmd/gragas-release, why: "the toolchain's environment is proc.Needed, proc.Bare and proc.HomeEnv, and a program's file name is proc.FileName for the system its row names, not a list of variables or a .exe of gragas's own", files: [toolchain.go, verify.go, tests]}
       - {owner: cmd/gragas-dev, why: "fetch names a tool's program for its row's system through proc.FileName, not a windows/ prefix and a .exe of its own, and its tests name this system's programs through proc.LocalFileName; and hook's allowlist of the environment the hooks and landing run hand git and task starts from proc.Needed and proc.HomeEnv's names, so no file of the gate names a system variable", files: [fetch.go, hook.go, tests]}
@@ -1230,7 +1218,6 @@ external:
     also:
       - {owner: internal, why: "the taskfile test's wide git runs in gitenv.Env over the inherited environment, every GIT_ name stripped, with its global and system configuration named null, not a hand-filtered copy", files: [tests]}
       - {owner: internal/repo/docs, why: "the docs tests run git in gitenv.Env over the inherited environment, no GIT_ of this process reaching it and the global and system configuration named null", files: [tests]}
-      - {owner: internal/platformgap/goproc/commondir, why: "commondir runs git in gitenv.Env over proc.SystemEnv with the global configuration named null, as the git adapter does"}
       - {owner: cmd/gragas-dev, why: "the tier a pre-push runs in a throwaway worktree gets gitenv.Repo of the hook's environment, so no git there names this clone; the hook's and mergeable's reads of git and the names scan's run through gitenv.ReadArgs, the scan's git in gitenv.Env with the global configuration named null, and the secrets pass names it null through gitenv.NoGlobalConfig, keeping the index git handed pre-commit, not a hand list of GIT_ names or a hand -c line", files: [hook.go, mergeable.go, scan.go, secrets.go]}
       - {owner: cmd/gragas-new, why: "check's copy lists the tree's files through gitenv.ReadArgs in gitenv.Env with the global configuration named null, not a hand filter of three GIT_ names", files: [check.go]}
       - {owner: cmd/gragas-release, why: "the build's git, its clone of the commit and the tree it lists, runs in gitenv.Env with the global configuration named null, so no GIT_ name of the shell that runs the build points it at another repository, index or config", files: [toolchain.go]}
@@ -1246,7 +1233,6 @@ external:
       - {owner: cmd/gragas-new, why: "the copy test runs git in gittest.Git's environment, no configuration of the account or the system reaching it", files: [tests]}
       - {owner: internal/journeys, why: "a journey's git runs in gittest.Git of the test's environment, so the identity is the test home's .gitconfig alone and no GIT_ of this process, GIT_CONFIG_GLOBAL among them, reaches it", files: [tests]}
       - {owner: internal/repo/docs, why: "the ignore test builds its repository, one commit on the default branch, through gittest.Repo", files: [tests]}
-      - {owner: internal/platformgap/goproc/commondir, why: "its test makes a clone and a linked worktree through gittest.Repo and gittest.Git", files: [tests]}
   - path: github.com/birdtable/go-files/trust
     owner: internal/host/trust
     # The one trust walk is go-files': host/trust names

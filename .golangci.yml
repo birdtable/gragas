@@ -1979,18 +1979,6 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/wcag$
-        layer-platformgap-goproc-commondir:
-          list-mode: lax
-          files: ["**/internal/platformgap/goproc/commondir/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.7, arch.shared.8: a platformgap package imports no other package of gragas, so it can move to the library that lacks it as it stands; it starts git through go-proc's proc.Run, as the git adapter does; shared package of the row: internal/platformgap/goproc/commondir"
-          allow:
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/platformgap/goproc/commondir$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
         layer-host-plugin:
           list-mode: lax
           files: ["**/internal/host/plugin/**"]
@@ -2356,7 +2344,6 @@ linters:
             - github.com/birdtable/gragas/internal/host/jsonschema$
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/ordered$
-            - github.com/birdtable/gragas/internal/platformgap/goproc/commondir$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -2382,7 +2369,6 @@ linters:
             - github.com/birdtable/gragas/internal/host/jsonschema$
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/ordered$
-            - github.com/birdtable/gragas/internal/platformgap/goproc/commondir$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -2409,7 +2395,6 @@ linters:
             - github.com/birdtable/gragas/internal/host/jsonschema$
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/ordered$
-            - github.com/birdtable/gragas/internal/platformgap/goproc/commondir$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/explorer$
@@ -2436,7 +2421,6 @@ linters:
             - github.com/birdtable/gragas/internal/host/jsonschema$
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/ordered$
-            - github.com/birdtable/gragas/internal/platformgap/goproc/commondir$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -2463,7 +2447,6 @@ linters:
             - github.com/birdtable/gragas/internal/host/jsonschema$
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/ordered$
-            - github.com/birdtable/gragas/internal/platformgap/goproc/commondir$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/docs$
@@ -4442,7 +4425,7 @@ linters:
             - pkg: github.com/tetratelabs/wazero/
               desc: "arch.ports.6: github.com/tetratelabs/wazero is imported by internal/host/plugin only"
         own-birdtable-go-proc-proc:
-          files: ["$all", "!**/internal/host/tool/*.go", "!**/internal/host/git/*_test.go", "!**/internal/platformgap/goproc/commondir/*.go", "!**/internal/config/testing/*.go", "!**/cmd/gragas-release/toolchain.go", "!**/cmd/gragas-release/verify.go", "!**/cmd/gragas-release/*_test.go", "!**/cmd/gragas-dev/fetch.go", "!**/cmd/gragas-dev/hook.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/tool/*.go", "!**/internal/host/git/*_test.go", "!**/internal/config/testing/*.go", "!**/cmd/gragas-release/toolchain.go", "!**/cmd/gragas-release/verify.go", "!**/cmd/gragas-release/*_test.go", "!**/cmd/gragas-dev/fetch.go", "!**/cmd/gragas-dev/hook.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
           deny:
             - pkg: github.com/birdtable/go-proc/proc$
               desc: "arch.ports.6: github.com/birdtable/go-proc/proc is imported by internal/host/tool only"
@@ -4463,17 +4446,17 @@ linters:
             - pkg: github.com/birdtable/go-gitrun/gitrun/
               desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitrun is imported by internal/host/git only"
         own-birdtable-go-gitrun-gitenv:
-          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/internal/platformgap/goproc/commondir/*.go", "!**/cmd/gragas-dev/hook.go", "!**/cmd/gragas-dev/mergeable.go", "!**/cmd/gragas-dev/scan.go", "!**/cmd/gragas-dev/secrets.go", "!**/cmd/gragas-new/check.go", "!**/cmd/gragas-release/toolchain.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/cmd/gragas-dev/hook.go", "!**/cmd/gragas-dev/mergeable.go", "!**/cmd/gragas-dev/scan.go", "!**/cmd/gragas-dev/secrets.go", "!**/cmd/gragas-new/check.go", "!**/cmd/gragas-release/toolchain.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
           deny:
             - pkg: github.com/birdtable/go-gitrun/gitenv$
               desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitenv is imported by internal/host/git only"
         own-birdtable-go-gitrun-gitenv-below:
-          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/internal/platformgap/goproc/commondir/*.go", "!**/cmd/gragas-dev/hook.go", "!**/cmd/gragas-dev/mergeable.go", "!**/cmd/gragas-dev/scan.go", "!**/cmd/gragas-dev/secrets.go", "!**/cmd/gragas-new/check.go", "!**/cmd/gragas-release/toolchain.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-new/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/platformgap/goproc/commondir/*_test.go"]
+          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/cmd/gragas-dev/hook.go", "!**/cmd/gragas-dev/mergeable.go", "!**/cmd/gragas-dev/scan.go", "!**/cmd/gragas-dev/secrets.go", "!**/cmd/gragas-new/check.go", "!**/cmd/gragas-release/toolchain.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-new/*_test.go", "!**/internal/journeys/*_test.go"]
           deny:
             - pkg: github.com/birdtable/go-gitrun/gitenv/
               desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitenv is imported by internal/host/git only"
         own-birdtable-go-gitrun-gitenv-gittest:
-          files: ["$all", "!**/internal/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-new/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/internal/platformgap/goproc/commondir/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-new/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
           deny:
             - pkg: github.com/birdtable/go-gitrun/gitenv/gittest$
               desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitenv/gittest is imported by internal only"
