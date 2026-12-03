@@ -12,6 +12,7 @@
     {"type": "core/markup", "pattern": "explorer/packages/core/markup"},
     {"type": "core/parts", "pattern": "explorer/packages/core/parts"},
     {"type": "core/views", "pattern": "explorer/packages/core/views/*", "capture": ["folder"]},
+    {"type": "standalone/here", "pattern": "explorer/packages/standalone/src/here"},
     {"type": "standalone", "pattern": "explorer/packages/standalone"},
     {"type": "element", "pattern": "explorer/packages/element"},
     {"type": "plugin-docs", "pattern": "explorer/packages/plugin-docs"},
@@ -27,7 +28,8 @@
     {"from": "core/markup", "allow": []},
     {"from": "core/parts", "allow": ["tokens", "core/messages", "core/formatter"]},
     {"from": "core/views", "allow": ["contract", "tokens", "core/data", "core/selectors", "core/messages", "core/formatter", "core/markup", "core/parts"]},
-    {"from": "standalone", "allow": ["contract", "tokens", "core/data", "core/selectors", "core/messages", "core/formatter", "core/parts", "core/views"]},
+    {"from": "standalone/here", "allow": ["contract", "tokens", "core/data", "core/selectors", "core/messages", "core/parts"]},
+    {"from": "standalone", "allow": ["contract", "tokens", "core/data", "core/selectors", "core/messages", "core/formatter", "core/parts", "core/views", "standalone/here"]},
     {"from": "element", "allow": ["contract", "tokens", "core/data", "core/selectors", "core/messages", "core/formatter", "core/views"]},
     {"from": "plugin-docs", "allow": ["tokens", "element"]},
     {"from": "plugin-portal", "allow": ["tokens", "element"]}

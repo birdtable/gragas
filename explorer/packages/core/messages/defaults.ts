@@ -549,6 +549,35 @@ export const defaultMessages = {
     "The bundle could not be read again; this is the last good copy, {age} old.",
   "tools.loading": "Loading the tools",
   "tools.error": "The tools could not be drawn.",
+
+  "here.heading": "Here",
+  "here.question": "What does this project's last report say about its rules?",
+  "here.counts": "Observations",
+  "here.count": "{word}: {count}",
+  "here.count.absent": "not in this report",
+  "here.observation.edited-copy": "edited copy",
+  "here.entries": "Entries",
+  "here.entries.none":
+    "The report names no entry that differs from the rulebook.",
+  "here.rules": "Rules in section {section}",
+  "here.rule.held": "held",
+  "here.rule.not-held": "not held",
+  "here.rule.not-observed": "not observed",
+  "here.rule.from": "from layer {layer}, decision {decision}",
+  "here.waivers": "Waivers",
+  "here.waiver": "{slug} on {rule}, {age}, expires {expires}",
+  "here.waiver.age": { one: "{count} day old", other: "{count} days old" },
+  "here.source": "Report",
+  "here.source.written": "Written {when}",
+  "here.source.rulebook": "Rulebook {rulebook} {version}",
+  "here.source.lock": "Lock {lock}",
+  "here.source.local": "Read from a file on this machine; nothing was sent.",
+  "here.open": "Open another report",
+  "here.empty": "There is no report to show",
+  "here.empty.hint":
+    "no report; run report in a project and point here at the file (.gragas/report.json).",
+  "here.empty.open": "Open a report file",
+  "here.error": "This file is not a gragas report.",
 } as const satisfies Readonly<Record<string, Entry>>;
 
 export type PluralForms = Readonly<
