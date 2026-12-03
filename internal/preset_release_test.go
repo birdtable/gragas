@@ -103,6 +103,7 @@ func TestTheGoreleaserPresetPassesGoreleaserCheck(t *testing.T) {
 		if out, err := runIn(t, "", dir, configtest.GitCommand(t.Context(), "init", "-q", ".")); err != nil {
 			t.Fatalf("git init: %v\n%s", err, out)
 		}
+		configtest.QuietRepo(t, dir)
 		if out, err := runIn(t, "", dir, configtest.GitCommand(t.Context(), "remote", "add", "origin", "https://github.com/example/example.git")); err != nil {
 			t.Fatalf("git remote add: %v\n%s", err, out)
 		}

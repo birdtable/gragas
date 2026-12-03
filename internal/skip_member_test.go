@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
+
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -85,6 +86,7 @@ func skipRepo(t *testing.T) string {
 	put("internal/host/assets/a.txt", "a\n")
 	put("internal/journeys/testdata/a.golden", "g\n")
 	wideGit(t, dir, "init", "-q", "-b", "main")
+	configtest.QuietRepo(t, dir)
 	wideGit(t, dir, "add", "-A")
 	wideGit(t, dir, "commit", "-q", "-m", "base")
 	wideGit(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")

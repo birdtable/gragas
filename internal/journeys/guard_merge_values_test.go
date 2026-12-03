@@ -74,6 +74,7 @@ func overlayBranched(t *testing.T, onSide, onMain func(dir string, env map[strin
 	env["GRAGAS_NAMES_FILE"] = ""
 	fetchParent(t, env)
 	gitIn(t, dir, env, "init", "-q")
+	configtest.QuietRepo(t, dir)
 	commitAll(t, dir, env)
 	gitIn(t, dir, env, "branch", "-M", "main")
 	gitIn(t, dir, env, "checkout", "-q", "-b", "side")

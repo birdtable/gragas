@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // lintDiffProblems is what is wrong with the command lines of lint-diff-system
@@ -107,6 +109,7 @@ func TestLintDiffSeesAFunctionLevelFindingWhenOnlyTheBodyChanged(t *testing.T) {
 				"fx/f.go":       flatFunc(tc.ifs, "x++"),
 			})
 			wideGit(t, dir, "init", "-q", "-b", "main")
+			configtest.QuietRepo(t, dir)
 			wideGit(t, dir, "add", ".")
 			wideGit(t, dir, "commit", "-q", "-m", "main")
 			wideGit(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")

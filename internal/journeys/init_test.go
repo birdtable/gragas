@@ -33,6 +33,7 @@ func newFolder(t *testing.T) string {
 			t.Fatalf("%v: %v\n%s", c.Args, err, out)
 		}
 	}
+	configtest.QuietRepo(t, dir)
 	return dir
 }
 

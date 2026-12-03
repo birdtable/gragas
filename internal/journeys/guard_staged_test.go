@@ -28,6 +28,7 @@ func stagedRepo(t *testing.T) (dir string, env map[string]string) {
 	dir, env = promoteRepo(t), ruleEnv(t)
 	env["GRAGAS_NAMES_FILE"] = ""
 	gitIn(t, dir, env, "init", "-q")
+	configtest.QuietRepo(t, dir)
 	commitAll(t, dir, env)
 	if who := strings.TrimSpace(gitIn(t, dir, env, "log", "-1", "--format=%an <%ae>")); who != "Test Person <test@example.test>" {
 		t.Fatalf("git committed as %q, not ruleEnv's person: the home's .gitconfig was not read", who)
@@ -327,11 +328,13 @@ func TestGuardStagedJudgesTheFirstCommitAgainstNoTree(t *testing.T) {
 
 	dir := promoteRepo(t)
 	gitIn(t, dir, env, "init", "-q")
+	configtest.QuietRepo(t, dir)
 	gitIn(t, dir, env, "add", "-A")
 	refusedNaming(t, "a first commit of proposed rules with no history", staged(t, dir, env), "no line of history.jsonl")
 
 	empty := t.TempDir()
 	gitIn(t, empty, env, "init", "-q")
+	configtest.QuietRepo(t, empty)
 	if r := staged(t, empty, env); r.code != 4 {
 		t.Fatalf("no rulebook: exit %d, want not ready (4)\n%s%s", r.code, r.stdout, r.stderr)
 	}

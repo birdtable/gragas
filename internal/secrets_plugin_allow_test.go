@@ -17,6 +17,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // theAllowList is .gitleaks.toml's one allow-list, which ends the file. The
@@ -64,6 +66,7 @@ func allowClone(t *testing.T, path, text string) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "clone")
 	wideGit(t, filepath.Dir(dir), "clone", "-q", secretsBase(t), dir)
+	configtest.QuietRepo(t, dir)
 	put(t, dir, path, []byte(text))
 	wideGit(t, dir, "add", "-A")
 	wideGit(t, dir, "commit", "-q", "-m", "plant")
