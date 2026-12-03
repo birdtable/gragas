@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/model"
@@ -65,11 +66,7 @@ func noJSON(v any) bool {
 			}
 		}
 	case []any:
-		for _, e := range x {
-			if noJSON(e) {
-				return true
-			}
-		}
+		return slices.ContainsFunc(x, noJSON)
 	}
 	return false
 }

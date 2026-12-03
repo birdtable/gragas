@@ -80,8 +80,24 @@ func recValue(key string, v any) (recField, error) {
 		}
 		return f, nil
 	}
-	if l, ok := v.([]any); ok && !allScalar(l) {
-		f := recField{key: key, list: true}
+	if l, ok := v.([]any); ok {
+		return recList(key, l)
+	}
+	s, ok := scalarText(v)
+	if !ok || s == "" {
+		return recField{}, fmt.Errorf("%s is not a text", key)
+	}
+	return recField{key: key, vals: []string{s}, bare: []bool{isBare(v)}}, nil
+}
+
+// recList is the field of the list l at key: its texts, or, for a list that
+// holds a mapping or a list, its items as fields with no key.
+func recList(key string, l []any) (recField, error) {
+	f := recField{key: key, list: true}
+	if len(l) == 0 {
+		return recField{}, fmt.Errorf("%s holds an empty list", key)
+	}
+	if !allScalar(l) {
 		for i, x := range l {
 			e, err := recValue(fmt.Sprintf("%s[%d]", key, i), x)
 			if err != nil {
@@ -92,26 +108,15 @@ func recValue(key string, v any) (recField, error) {
 		}
 		return f, nil
 	}
-	if l, ok := v.([]any); ok {
-		f := recField{key: key, list: true}
-		for _, x := range l {
-			s, ok := scalarText(x)
-			if !ok || s == "" {
-				return recField{}, fmt.Errorf("%s holds an item that is not a text", key)
-			}
-			f.vals = append(f.vals, s)
-			f.bare = append(f.bare, isBare(x))
+	for _, x := range l {
+		s, ok := scalarText(x)
+		if !ok || s == "" {
+			return recField{}, fmt.Errorf("%s holds an item that is not a text", key)
 		}
-		if len(f.vals) == 0 {
-			return recField{}, fmt.Errorf("%s holds an empty list", key)
-		}
-		return f, nil
+		f.vals = append(f.vals, s)
+		f.bare = append(f.bare, isBare(x))
 	}
-	s, ok := scalarText(v)
-	if !ok || s == "" {
-		return recField{}, fmt.Errorf("%s is not a text", key)
-	}
-	return recField{key: key, vals: []string{s}, bare: []bool{isBare(v)}}, nil
+	return f, nil
 }
 
 // allScalar says each item of l is a single value.
