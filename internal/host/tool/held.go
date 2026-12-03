@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -90,8 +91,7 @@ func (t *Tool) wrap(l launch, cmd *proc.Cmd) (*wrapper, error) {
 	}
 	code, err := confine.Open(root, codeName, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
 	if cerr := root.Close(); err == nil && cerr != nil {
-		_ = code.Close()
-		err = cerr
+		err = errors.Join(cerr, code.Close())
 	}
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("%s's held run: its code file in %s: %w", l.name, hosttrust.Quote(dir), err), cleanup(remove))
@@ -147,8 +147,8 @@ const (
 // HeldNotStarted for any other content, none among it.
 func (w *wrapper) answer() string {
 	var b [2]byte
-	n, _ := w.code.ReadAt(b[:], 0)
-	if n != 1 {
+	n, err := w.code.ReadAt(b[:], 0)
+	if n != 1 || (err != nil && !errors.Is(err, io.EOF)) {
 		return HeldNotStarted
 	}
 	switch b[0] {

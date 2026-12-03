@@ -190,21 +190,10 @@ func (b *bound) run(ctx context.Context, round, step int, r plugin.Run) (_ plugi
 	l := launch{name: r.Program, shape: shapeStep, path: f.Path, argv: argv, dir: scratch.Dir, root: string(b.scope.Root),
 		env: in.path, wait: b.t.wait, mib: scratch.MemoryMiB, stdin: stdin, max: plugin.MaxStream, cache: cache.vars, homeCache: cache.home}
 	l.wait = min(l.wait, time.Duration(scratch.Seconds)*time.Second) // Bind held Seconds to 1 or more
-	if b.t.cfg.Home == "" {
-		// A step is given a Home of its own, made for this run and removed with it,
-		// so a program that keeps a cache has one, and a plugin record and a real run
-		// see the one environment.
-		home, end, herr := b.t.runHome("step", string(b.scope.Root), scratch.Dir)
-		if herr != nil {
-			return plugin.Result{}, herr
-		}
-		defer end()
-		l.home = filepath.ToSlash(home)
-	}
-	if level == plugin.LevelSandboxed {
-		if l.hold, err = b.holding(l, f, scratch.Linked); err != nil {
-			return plugin.Result{}, err
-		}
+	end, err := b.housed(&l, f, level)
+	defer end()
+	if err != nil {
+		return plugin.Result{}, err
 	}
 	out, err := b.t.start(ctx, l)
 	cut := false
@@ -223,6 +212,28 @@ func (b *bound) run(ctx context.Context, round, step int, r plugin.Run) (_ plugi
 		res.Exit = &out.Code
 	}
 	return res, nil
+}
+
+// housed gives l a Home of its own when the tool's config names none, made
+// for this run and removed by end, so a program that keeps a cache has one,
+// and a plugin record and a real run see the one environment; and at the
+// sandboxed level, the folders the step is held to. end is never nil, and
+// the caller defers it whatever err is.
+func (b *bound) housed(l *launch, f model.Found, level plugin.Level) (end func(), err error) {
+	end = func() {}
+	if b.t.cfg.Home == "" {
+		home, ended, herr := b.t.runHome("step", string(b.scope.Root), b.scope.Scratch.Dir)
+		if herr != nil {
+			return end, herr
+		}
+		end, l.home = ended, filepath.ToSlash(home)
+	}
+	if level == plugin.LevelSandboxed {
+		if l.hold, err = b.holding(*l, f, b.scope.Scratch.Linked); err != nil {
+			return end, err
+		}
+	}
+	return end, nil
 }
 
 // level is the level a run asks for, held to the floor: the higher of the

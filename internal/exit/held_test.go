@@ -16,6 +16,9 @@ func abs(p ...string) string {
 	return filepath.Join(append([]string{filepath.Clean(os.TempDir())}, p...)...)
 }
 
+// absClean is the predicate the held child hands ParseHeld.
+func absClean(p string) bool { return filepath.IsAbs(p) && filepath.Clean(p) == p }
+
 // TestTheHeldArgvReadsBackAsItWasWritten: what Argv writes ParseHeld reads
 // back whole, the tool's own arguments verbatim even when they look like the
 // argv's words. Risk: a tool run with words the plan never gave it.
@@ -27,7 +30,7 @@ func TestTheHeldArgvReadsBackAsItWasWritten(t *testing.T) {
 	if argv[0] != exit.HeldWord {
 		t.Fatalf("argv[0] = %q, want %q", argv[0], exit.HeldWord)
 	}
-	got, err := exit.ParseHeld(argv[1:])
+	got, err := exit.ParseHeld(argv[1:], absClean)
 	if err != nil {
 		t.Fatalf("ParseHeld(%q) = %v", argv[1:], err)
 	}
@@ -60,7 +63,7 @@ func TestAHeldArgvOfAnyOtherShapeIsRefused(t *testing.T) {
 		"a word the parent never": {"code", code, "temp", temp, "net", "on", "rw", rw, "--", tool},
 		"the parts out of order":  {"temp", temp, "code", code, "rw", rw, "--", tool},
 	} {
-		if h, err := exit.ParseHeld(args); !errors.Is(err, exit.ErrHeldUsage) {
+		if h, err := exit.ParseHeld(args, absClean); !errors.Is(err, exit.ErrHeldUsage) {
 			t.Errorf("%s: ParseHeld(%q) = %+v, %v; want ErrHeldUsage", name, args, h, err)
 		}
 	}

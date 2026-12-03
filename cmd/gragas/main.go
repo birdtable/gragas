@@ -233,7 +233,11 @@ func self() string {
 // fixed shape the parent writes. ok is false for every other start. main
 // asks it first, before any other call, as internal/blockedfirst_test.go
 // holds of every main that sets go-proc's block (gragas#1769).
-func blockedChild(args []string, stdout, stderr io.Writer) (code int, ok bool) {
+func blockedChild() (code int, ok bool) { return dispatched(os.Args[1:], os.Stdout, os.Stderr) }
+
+// dispatched is blockedChild with its argv and streams, so a test drives it
+// without a process.
+func dispatched(args []string, stdout, stderr io.Writer) (code int, ok bool) {
 	if len(args) < 1 {
 		return 0, false
 	}
@@ -251,7 +255,7 @@ func blockedChild(args []string, stdout, stderr io.Writer) (code int, ok bool) {
 // other argv is usage.
 func probe(args []string, stdout, stderr io.Writer) int {
 	if len(args) != 1 || !nonce(args[0]) {
-		_, _ = fmt.Fprintf(stderr, "usage: %s <nonce of 32 lower-case hex digits>\n", exit.ProbeWord)
+		fmt.Fprintf(stderr, "usage: %s <nonce of 32 lower-case hex digits>\n", exit.ProbeWord)
 		return exit.Usage
 	}
 	if _, err := fmt.Fprintln(stdout, args[0]); err != nil {
@@ -310,7 +314,7 @@ func endings() error {
 }
 
 func main() {
-	if code, ok := blockedChild(os.Args[1:], os.Stdout, os.Stderr); ok {
+	if code, ok := blockedChild(); ok {
 		os.Exit(code)
 	}
 	if err := endings(); err != nil {
