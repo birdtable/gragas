@@ -29,19 +29,12 @@ const probePrefix = "probe-"
 // outsideName is the name of the start check's outside file in its folder.
 const outsideName = "outside"
 
-// accepted is one connection the listener took: where it came from, and
-// the fault of closing it.
-type accepted struct {
-	from string
-	err  error
-}
-
-// listener is the start check's loopback listener. Every connection is
-// taken, its far end noted on seen, and closed; nothing is read or written.
+// listener is the start check's loopback listener. It starts nothing of its
+// own (an adapter starts no goroutine or timer): a
+// connection waits in the system's queue until reached takes it, and each
+// one taken is noted by its far end and closed; nothing is read or written.
 type listener struct {
-	ln   net.Listener
-	seen chan accepted
-	done chan struct{}
+	ln *net.TCPListener
 }
 
 // listen opens the listener on 127.0.0.1, at a port the system picks.
@@ -51,44 +44,31 @@ func listen(ctx context.Context) (*listener, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := &listener{ln: ln, seen: make(chan accepted, 16), done: make(chan struct{})}
-	go l.accept()
-	return l, nil
-}
-
-func (l *listener) accept() {
-	defer close(l.seen)
-	for {
-		c, err := l.ln.Accept()
-		if err != nil {
-			return
-		}
-		from := c.RemoteAddr().String()
-		select {
-		case l.seen <- accepted{from: from, err: c.Close()}:
-		case <-l.done:
-			return
-		}
+	tcp, ok := ln.(*net.TCPListener)
+	if !ok {
+		return nil, errors.Join(fmt.Errorf("its listener is a %T, not a TCP listener", ln), ln.Close())
 	}
+	return &listener{ln: tcp}, nil
 }
 
 // addr is the listener's address, a loopback IP literal and its port.
 func (l *listener) addr() string { return l.ln.Addr().String() }
 
-// close stops the listener, and its taker with it.
-func (l *listener) close() error {
-	close(l.done)
-	return l.ln.Close()
-}
+// close stops the listener.
+func (l *listener) close() error { return l.ln.Close() }
 
 // reached is how many connections the listener took since the last call,
-// the parent's own marks left out. It dials a mark of its own and counts
-// what was taken before it: a loopback listener takes its connections in
-// the order they came, so once the mark is taken every connection a run
-// made before it is counted, and none still waits.
+// the parent's own marks left out. It dials a mark of its own and takes
+// what waits before it: a loopback listener queues its connections in the
+// order they came, so once the mark is taken every connection a run made
+// before it is counted, and none still waits. The takes block on the
+// listener's deadline, markWait from the mark or the caller's own deadline
+// if that is sooner; the caller's cancel is seen between takes.
 func (l *listener) reached(ctx context.Context) (int, error) {
+	wait, cancel := context.WithTimeout(ctx, markWait)
+	defer cancel()
 	d := net.Dialer{Timeout: markWait}
-	c, err := d.DialContext(ctx, "tcp", l.addr())
+	c, err := d.DialContext(wait, "tcp", l.addr())
 	if err != nil {
 		return 0, fmt.Errorf("its listener could not be reached by gragas itself: %w", err)
 	}
@@ -96,26 +76,32 @@ func (l *listener) reached(ctx context.Context) (int, error) {
 	if err := c.Close(); err != nil {
 		return 0, err
 	}
-	timer := time.NewTimer(markWait)
-	defer timer.Stop()
+	by, _ := wait.Deadline()
+	if err := l.ln.SetDeadline(by); err != nil {
+		return 0, fmt.Errorf("its listener could not be given a deadline: %w", err)
+	}
 	n := 0
 	for {
-		select {
-		case a, ok := <-l.seen:
-			switch {
-			case !ok:
-				return 0, errors.New("its listener stopped")
-			case a.err != nil:
-				return 0, fmt.Errorf("its listener could not close a connection: %w", a.err)
-			case a.from == mark:
-				return n, nil
-			}
-			n++
-		case <-timer.C:
-			return 0, errors.New("its listener did not take gragas's own connection in time")
-		case <-ctx.Done():
-			return 0, ctx.Err()
+		if err := ctx.Err(); err != nil {
+			return 0, err
 		}
+		a, err := l.ln.Accept()
+		switch {
+		case err != nil && ctx.Err() != nil:
+			return 0, ctx.Err()
+		case errors.Is(err, os.ErrDeadlineExceeded):
+			return 0, errors.New("its listener did not take gragas's own connection in time")
+		case err != nil:
+			return 0, fmt.Errorf("its listener stopped: %w", err)
+		}
+		from := a.RemoteAddr().String()
+		if err := a.Close(); err != nil {
+			return 0, fmt.Errorf("its listener could not close a connection: %w", err)
+		}
+		if from == mark {
+			return n, nil
+		}
+		n++
 	}
 }
 
