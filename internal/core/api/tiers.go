@@ -77,6 +77,7 @@ func tierRows(data []byte) (audit.Tiers, error) {
 		t.Hook, t.HookCalls = ordered.Strings(h.List("files")), ordered.Strings(h.List("calls"))
 	}
 	t.Empty = ordered.Strings(doc.List("empty"))
+	t.PlatformOnly = doc.Str("platform_only")
 	if t.Taskfiles = ordered.Strings(doc.List("taskfiles")); len(t.Taskfiles) == 0 {
 		return t, errors.New("it names no taskfiles: the file names go-task looks for in a folder an include names")
 	}

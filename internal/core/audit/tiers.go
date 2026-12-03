@@ -57,6 +57,9 @@ type Tiers struct {
 	HookCalls []string
 	// Empty is the words of a member that makes a run with no tests red.
 	Empty []string
+	// PlatformOnly is the system a task declared for one system by design names in its platforms:; empty
+	// excuses none. The rule states it in the table, so the audit names no system.
+	PlatformOnly string
 	// Taskfiles is the file names go-task looks for in a folder an include names, in its order.
 	Taskfiles []string
 	// Land is the land job's task and the tiers it calls, in order.

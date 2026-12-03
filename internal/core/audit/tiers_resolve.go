@@ -409,7 +409,7 @@ func markAll(cmds []command, skip string) []command {
 // some only, one with sources: is skipped on a checksum of what its author listed.
 func (t *tierRun) heldBy(task *ordered.Map, name string, cmds []command) []command {
 	for _, k := range taskKeys() {
-		if k == "platforms" && platformOnly(task) && t.linuxOnlyHeld(cmds) {
+		if k == "platforms" && platformOnly(task, t.in.Tiers.PlatformOnly) && t.linuxOnlyHeld(cmds) {
 			continue
 		}
 		if v, ok := task.Get(k); ok && (k != "ignore_error" || truthy(v)) && !t.excused(k, task) {

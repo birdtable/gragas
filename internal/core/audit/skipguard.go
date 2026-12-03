@@ -144,6 +144,9 @@ func (t *tierRun) declaredSkip(task, file *ordered.Map) bool {
 			return false
 		}
 	}
+	if t.includedDeclares()[name] {
+		return false // an included file's top-level vars: rank above the root's
+	}
 	vars := file.Sub("vars")
 	if vars == nil {
 		return false
@@ -151,6 +154,20 @@ func (t *tierRun) declaredSkip(task, file *ordered.Map) bool {
 	v, declared := vars.Get(name)
 	s, literal := v.(string)
 	return declared && literal && !strings.Contains(s, "{{") && s != "1" && s != "true"
+}
+
+// includedDeclares is the names that the top-level vars: of an included file declare. go-task ranks them above the
+// Taskfile's own, so a value read from the root's vars: is not the one spliced when the name is among them; the root's
+// own top-level vars: are the values read, and are left out.
+func (t *tierRun) includedDeclares() map[string]bool {
+	out := map[string]bool{}
+	for ns, sc := range t.scopes {
+		if ns == "" {
+			continue
+		}
+		addNames(sc.doc, out, varNames)
+	}
+	return out
 }
 
 // forceHeld says a task refuses to run without go-task's --force: a precondition whose sh is the test
@@ -261,11 +278,11 @@ func (t *tierRun) pop(names []string) {
 // unsafeNames is the names a call's vars: sets to a value that may be 1: anything but a literal string that is
 // not 1 or true and holds no template, and the forward of the name itself, {{.NAME}}.
 func unsafeNames(call *ordered.Map) []string {
+	out := loopNames(call)
 	vars := call.Sub("vars")
 	if vars == nil {
-		return nil
+		return out
 	}
-	var out []string
 	for _, name := range vars.Keys() {
 		v, _ := vars.Get(name)
 		s, literal := v.(string)
@@ -274,6 +291,28 @@ func unsafeNames(call *ordered.Map) []string {
 			continue
 		}
 		out = append(out, name)
+	}
+	return out
+}
+
+// loopNames is the names a call's for: sets for its task: go-task puts the loop's own variable (ITEM, KEY, the as:
+// name, or the axes of a matrix) above the call's vars:, so a forward of one of them is the loop's value, not the
+// file's. They count as set to a value that may be 1.
+func loopNames(call *ordered.Map) []string {
+	f, ok := call.Get("for")
+	if !ok {
+		return nil
+	}
+	out := []string{"ITEM", "KEY"}
+	loop, isMap := f.(*ordered.Map)
+	if !isMap {
+		return out
+	}
+	if as := loop.Str("as"); as != "" {
+		out = append(out, as)
+	}
+	if mx := loop.Sub("matrix"); mx != nil {
+		out = append(out, mx.Keys()...)
 	}
 	return out
 }
@@ -305,16 +344,16 @@ func (t *tierRun) popCall(call *ordered.Map) {
 const whyVar = "PLATFORMS_WHY"
 
 // platformOnly says a task a tier calls is declared Linux-only by design: its own platforms:
-// is a list of plain system names (no "!" entry, no non-string) that has linux in it, so it runs there and no
-// system is taken out of it, and its own vars: names why, as a literal that holds a word and no template, so the
-// reason is the author's and not computed. Only the platforms: of that task itself is excused (heldBy): a
+// is a list of plain system names (no "!" entry, no non-string) that has the system the table names
+// (Tiers.PlatformOnly) in it, so it runs there and no system is taken out of it, and its own vars: names why,
+// as a literal that holds a word and no template, so the reason is the author's and not computed. Only the platforms: of that task itself is excused (heldBy): a
 // platforms: on a command inside it, or on a task it calls, stays a finding, since each task is read once and an
 // excusal that followed the path would depend on which caller reaches a shared task first. The tier's own task
 // is never read this way (taskLevel holds its keys), and a task that is merely platform-bound, with no reason,
 // stays a finding.
-func platformOnly(task *ordered.Map) bool {
+func platformOnly(task *ordered.Map, system string) bool {
 	list := ordered.Strings(task.List("platforms"))
-	if len(list) == 0 || len(list) != len(task.List("platforms")) || !slices.Contains(list, "linux") ||
+	if system == "" || len(list) == 0 || len(list) != len(task.List("platforms")) || !slices.Contains(list, system) ||
 		slices.ContainsFunc(list, func(s string) bool { return strings.HasPrefix(strings.TrimSpace(s), "!") }) {
 		return false
 	}

@@ -594,3 +594,75 @@ func taskfileNames(t *testing.T, text string) []string {
 	}
 	return ordered.Strings(doc.List("taskfiles"))
 }
+
+// TestTheTierTableNamesThePlatformOnlySystem: the audit names no system, so the real table's
+// platform_only row is the one place the rule says which system a task declared for one system lists.
+func TestTheTierTableNamesThePlatformOnlySystem(t *testing.T) {
+	t.Parallel()
+	data, err := os.ReadFile("../../host/assets/audit/tiers.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := ordered.ParseStrict(data)
+	doc, ok := v.(*ordered.Map)
+	if err != nil || !ok {
+		t.Fatalf("the tier table is no mapping: %v", err)
+	}
+	if doc.Str("platform_only") == "" {
+		t.Error("the table has no platform_only row: no task declared for one system is excused")
+	}
+}
+
+// TestThePlatformOnlyRowOfTheTableIsWhatExcusesATaskDeclaredForOneSystem: the
+// system comes from the table's platform_only row, read by tierRows, and from nowhere else. The real table with
+// vet listed as linux_only excuses the platforms: of a task that runs vet and names linux with a reason; the same
+// table with the row taken out, or naming another system, refuses it.
+// Planted failure: tierRows no longer reads platform_only (every row below but the control turns the same).
+func TestThePlatformOnlyRowOfTheTableIsWhatExcusesATaskDeclaredForOneSystem(t *testing.T) {
+	t.Parallel()
+	b, err := os.ReadFile("../../host/assets/audit/tiers.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const row, vet = "platform_only: linux\n", `{id: vet, rule: go.cycle.2, all: ["go vet"], tree: true}`
+	if !strings.Contains(string(b), row) || !strings.Contains(string(b), vet) {
+		t.Fatalf("the table has no %q or no %q to edit", row, vet)
+	}
+	listed := strings.Replace(string(b), vet, `{id: vet, rule: go.cycle.2, all: ["go vet"], tree: true, linux_only: true}`, 1)
+	const task = "version: '3'\ntasks:\n  pre-push:\n    cmds:\n      - task: ns\n  ns:\n    platforms: [linux]\n" +
+		"    vars:\n      PLATFORMS_WHY: \"needs a PID namespace, which only one system has\"\n    cmds:\n      - go vet ./...\n"
+	platformsFinding := func(table string) bool {
+		files := map[string]string{coreapi.TiersFile: table}
+		for name, path := range map[string]string{
+			coreapi.SystemsTableFile: "../../host/assets/audit/systems.yaml",
+			coreapi.ReadersFile:      "../../host/assets/audit/readers.yaml",
+		} {
+			d, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files[name] = string(d)
+		}
+		w := porttest.NewWorld(t)
+		w.SeedAssets(files)
+		tt := coreapi.LoadTiers(w.Ports().Assets)
+		rd := coreapi.LoadReaders(w.Ports().Assets)
+		if tt.Refused != "" || rd.Refused != "" {
+			t.Fatalf("the table is refused: %q %q", tt.Refused, rd.Refused)
+		}
+		repo := fstest.MapFS{"Taskfile.yml": {Data: []byte(task)}, "hooks/pre-push": {Data: []byte("task pre-push\n")}, ".gragas/systems": {Data: []byte("linux/amd64 darwin/arm64\n")}}
+		return slices.ContainsFunc(findingLines(coreapi.TierContract(repo, rd.Rows, tt, "2026-11-15")), func(l string) bool { return strings.Contains(l, "platforms") })
+	}
+	for name, c := range map[string]struct {
+		table string
+		red   bool
+	}{
+		"control: the row names linux": {listed, false},
+		"the row is taken out":         {strings.Replace(listed, row, "", 1), true},
+		"the row names another system": {strings.Replace(listed, row, "platform_only: darwin\n", 1), true},
+	} {
+		if got := platformsFinding(c.table); got != c.red {
+			t.Errorf("%s: a platforms finding = %v, want %v", name, got, c.red)
+		}
+	}
+}

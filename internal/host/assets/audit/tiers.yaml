@@ -55,6 +55,9 @@ land:
 # file's folder alone, and one whose path is not exactly one of these under it is a could-not-run row.
 taskfiles: [Taskfile.yml, taskfile.yml, Taskfile.yaml, taskfile.yaml, Taskfile.dist.yml, taskfile.dist.yml, Taskfile.dist.yaml, taskfile.dist.yaml]
 empty: ["EMPTY", "DONE 0 tests", "tests count"]
+# The system a task that is declared for one system by design (above) names in its `platforms:`; the audit names
+# no system itself, so this row is where the rule states it.
+platform_only: linux
 tiers:
   - name: pre-commit
     staged: true
