@@ -22,6 +22,7 @@ func inputsJob() (proof.Job, proof.Case) {
 		Pair:    proof.Pair{Digest: "sha256:cc"}}
 	j := proof.Job{Tool: "lint", Version: "1.2.3", Adapter: "1.0.0", ConfigPath: "lint.yaml", Engine: "v1.2.3 (abc1234)", Level: model.Isolated,
 		Checkers: map[string]model.Digest{"own": "sha256:c1", "side": "sha256:c2"},
+		Plugin:   "sha256:p1",
 		Config:   []model.File{{Path: "lint.yaml", Data: []byte("a: 1\n")}, {Path: "extra.yaml", Data: []byte("b: 2\n")}},
 		Cases:    []proof.Case{c, n, rv}}
 	return j, c
@@ -48,6 +49,7 @@ func TestEachInputOfACellChangesItsInputs(t *testing.T) {
 		"the engine's release": func(j *proof.Job, _ *proof.Case) { j.Engine = "v1.2.4 (abc1234)" },
 		"the engine's commit":  func(j *proof.Job, _ *proof.Case) { j.Engine = "v1.2.3 (abc1235)" },
 		"the proof level":      func(j *proof.Job, _ *proof.Case) { j.Level = model.Sandboxed },
+		"the plugin's bundle":  func(j *proof.Job, _ *proof.Case) { j.Plugin = "sha256:p2" },
 		"the checker code": func(j *proof.Job, _ *proof.Case) {
 			j.Checkers = map[string]model.Digest{"own": "sha256:c9", "side": "sha256:c2"}
 		},
@@ -157,7 +159,7 @@ func TestInputsAreEqualOnlyWhereTheInputsAre(t *testing.T) {
 	word := func() string { return []string{"", "a", "b", "ab", "1:", ":"}[r.IntN(6)] }
 	rung := func() model.Rung { return []model.Rung{3, model.MaxRung}[r.IntN(2)] }
 	gen := func() (proof.Job, proof.Case) {
-		j := proof.Job{Tool: word(), Version: word(), Adapter: word(), ConfigPath: word()}
+		j := proof.Job{Tool: word(), Version: word(), Adapter: word(), Plugin: model.Digest(word()), ConfigPath: word()}
 		for range r.IntN(3) {
 			if j.Checkers == nil {
 				j.Checkers = map[string]model.Digest{}
@@ -186,7 +188,7 @@ func TestInputsAreEqualOnlyWhereTheInputsAre(t *testing.T) {
 		return out
 	}
 	same := func(a proof.Job, ac proof.Case, b proof.Job, bc proof.Case) bool {
-		if a.Tool != b.Tool || a.Version != b.Version || a.Adapter != b.Adapter || a.ConfigPath != b.ConfigPath ||
+		if a.Tool != b.Tool || a.Version != b.Version || a.Adapter != b.Adapter || a.Plugin != b.Plugin || a.ConfigPath != b.ConfigPath ||
 			proof.BindingText(ac.Binding.Ref(ac.Rule)) != proof.BindingText(bc.Binding.Ref(bc.Rule)) || ac.Pair.Digest != bc.Pair.Digest || a.Checkers[ac.Binding.Checker] != b.Checkers[bc.Binding.Checker] || len(a.Config) != len(b.Config) ||
 			!slices.Equal(beside(a, ac), beside(b, bc)) {
 			return false

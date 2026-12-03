@@ -117,9 +117,10 @@ type TestedNote struct {
 // with no tested set it still asks each tool its version, as below, each ask
 // journalled under a read run closed at once.
 // With Apply it is a report write (architecture §391): under one hold of the
-// root lock, taken before the grid is read and given back
-// after it is written, so no other run writes the grid between the read and
-// the write, it writes the run's intent, runs the stale cases, joins them with
+// root lock, taken before the plugins are opened and the grid is read and
+// given back after it is written, so no other run writes the grid between the
+// read and the write, nor installs a plugin between its open and the read of
+// the bundle digest its cells are keyed by, it writes the run's intent, runs the stale cases, joins them with
 // the cells kept, and writes the grid as the write path writes a file: the
 // bytes it replaces kept, a copy and a step record, the replace, the file read
 // again (cli.commands.22), and the close. It writes no history line and no yes
@@ -156,19 +157,6 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	for _, f := range pairs.Findings {
 		out.PairFindings = append(out.PairFindings, f.String())
 	}
-	served, err := presetPlugins(ctx, p, ask.Root, book.Identity.Tested)
-	if err != nil {
-		return out, err
-	}
-	defer func() {
-		if cerr := closePresetPlugins(served); cerr != nil && err == nil {
-			err = cerr
-		}
-	}()
-	gen, err := generatePresets(ctx, p, ask.Root, book, served)
-	if err != nil {
-		return out, err
-	}
 	release, err := proof.Hold(ctx, p.Lock, ask.Root)
 	if errors.Is(err, port.ErrHeld) {
 		out.Word, out.Why = model.Busy, err.Error()
@@ -182,6 +170,19 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 			err = fmt.Errorf("the locks could not be put back: %w", rerr)
 		}
 	}()
+	served, refOf, err := presetChoice(ctx, p, ask.Root, book.Identity.Tested)
+	if err != nil {
+		return out, err
+	}
+	defer func() {
+		if cerr := closePresetPlugins(served); cerr != nil && err == nil {
+			err = cerr
+		}
+	}()
+	gen, err := generatePresets(ctx, p, ask.Root, book, served)
+	if err != nil {
+		return out, err
+	}
 	versions, err := proveVersions(ctx, p, ask, book, served)
 	if err != nil {
 		return out, err
@@ -192,7 +193,7 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	if err != nil {
 		return out, err
 	}
-	if err := keyJobs(p, dir, ask, book, jobs); err != nil {
+	if err := keyJobs(ctx, p, dir, ask, book, refOf, jobs); err != nil {
 		return out, err
 	}
 	w := proveWriting{p: p, ask: ask, rep: rep, served: served}

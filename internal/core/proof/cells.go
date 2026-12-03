@@ -11,14 +11,20 @@ import (
 )
 
 // Inputs is the digest of everything the cell of c under j is a result of: the
-// pair's digest, the binding's text, the tool, its version and the adapter's,
-// the config set (each file's path and bytes, in path order), the path the
-// tool is told to read in it, the engine that judged it, the proof level it
-// was run at and the digest of the checker code its binding names, and, for a
-// case whose examples are placed, the path, pair digest and checker code of
-// every placed case of j, in j's order. Two cells with one Inputs
-// were proven on the same inputs, so the later keeps the earlier's result; a
-// change to any one of them is another digest, and the cell is run again.
+// pair's digest, the binding's text, the tool, its version, the adapter's
+// version and the digest of the plugin's bundle, the config set (each file's
+// path and bytes, in path order), the path the tool is told to read in it,
+// the engine that judged it, the proof level it was run at and the digest of
+// the checker code its binding names, and, for a case whose examples are
+// placed, the path, pair digest and checker code of every placed case of j,
+// in j's order. Two cells with one Inputs were proven on the same inputs, so
+// the later keeps the earlier's result; a change to any one of them is
+// another digest, and the cell is run again.
+//
+// The plugin is keyed by its bundle's digest as well as its version because
+// an approval binds a digest, not a version: a second bundle at the same
+// version opens once it is approved too, and its parser reads the tool's
+// output its own way. The version alone would keep the first bundle's cells.
 //
 // The engine and the level are in the key because each changes what a result
 // says: another engine reads the tool's output by its own adapter code, and a
@@ -50,6 +56,7 @@ func Inputs(j Job, c Case) model.Digest {
 	part(j.Tool)
 	part(j.Version)
 	part(j.Adapter)
+	part(string(j.Plugin))
 	part(j.ConfigPath)
 	part(j.Engine)
 	part(string(j.Level))

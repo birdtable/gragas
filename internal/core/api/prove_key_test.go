@@ -1,11 +1,14 @@
 package coreapi_test
 
 import (
+	"context"
+	"slices"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // TestProveRunsACellAgainOnceTheCheckerCodeItsBindingNamesMoved is the
@@ -52,10 +55,12 @@ func TestProveRunsACellAgainOnceTheCheckerCodeItsBindingNamesMoved(t *testing.T)
 }
 
 // TestProveRunsACellAgainOnceItsPluginMovedUnderTheSameToolVersion: the
-// plugin that reads a tool's output is the cell's adapter, so a grid proven
-// with the plugin at 1.0.0 is current under 1.0.0 and plans its cell again
-// under 1.0.1, though the tool is 2.5.0 in both. Risk: a pass read by one
-// plugin's parser kept after another release of the plugin replaced it.
+// plugin that reads a tool's output is in the cell's key by its version and
+// its bundle's digest, so a grid proven with one bundle at 1.0.0 is current
+// over that bundle and plans its cell again under 1.0.1, or under another
+// bundle at 1.0.0, which opens once it is approved too (an approval binds a
+// digest, not a version), though the tool is 2.5.0 throughout. Risk: a pass
+// read by one plugin's parser kept after other plugin bytes replaced it.
 func TestProveRunsACellAgainOnceItsPluginMovedUnderTheSameToolVersion(t *testing.T) {
 	t.Parallel()
 	pw := newProveWorldAt(t, "lint-a", "1.0.0", proveRules(), nil)
@@ -64,19 +69,61 @@ func TestProveRunsACellAgainOnceItsPluginMovedUnderTheSameToolVersion(t *testing
 		t.Fatalf("the first run: %+v, %v", got, err)
 	}
 	grid := read(t, pw.w, pw.root, proveGrid)
-	dry := func(version string) coreapi.Proved {
+	dry := func(version string, bundle model.Digest) coreapi.Proved {
 		t.Helper()
 		again := newProveWorldAt(t, "lint-a", version, proveRules(), map[string]string{proveGrid: grid})
+		again.w.SeedBundles(string(again.root), map[model.PluginRef]model.PluginBundle{{Name: "standin-lint-a", Version: version}: {Locked: bundle}})
 		out, err := coreapi.Prove(t.Context(), again.ports, proveAsk(again.root, false))
 		if err != nil {
 			t.Fatal(err)
 		}
 		return out
 	}
-	if same := dry("1.0.0"); same.Run != 0 || same.Kept != 1 || !same.Current {
+	if same := dry("1.0.0", proveBundle); same.Run != 0 || same.Kept != 1 || !same.Current {
 		t.Fatalf("the same plugin: run %d, kept %d, current %v; want the cell kept", same.Run, same.Kept, same.Current)
 	}
-	if moved := dry("1.0.1"); moved.Run != 1 || moved.Kept != 0 || moved.Current {
+	if moved := dry("1.0.1", proveBundle); moved.Run != 1 || moved.Kept != 0 || moved.Current {
 		t.Errorf("the plugin moved: run %d, kept %d, current %v; want the cell run again", moved.Run, moved.Kept, moved.Current)
+	}
+	other := model.Digest("sha256:" + strings.Repeat("c2", 32))
+	if rebuilt := dry("1.0.0", other); rebuilt.Run != 1 || rebuilt.Kept != 0 || rebuilt.Current {
+		t.Errorf("another bundle at 1.0.0: run %d, kept %d, current %v; want the cell run again", rebuilt.Run, rebuilt.Kept, rebuilt.Current)
+	}
+}
+
+// opening is a Plugins that, on each Open, tries the root lock of the root
+// and keeps whether it was free.
+type opening struct {
+	port.Plugins
+	lock port.Lock
+	free *[]bool
+}
+
+func (o opening) Open(ctx context.Context, root string, ref model.PluginRef) (port.Plugin, error) {
+	h, err := o.lock.Take(ctx, model.Root(root), model.RootLock)
+	*o.free = append(*o.free, err == nil)
+	if err == nil {
+		if err := o.lock.Release(h); err != nil {
+			return nil, err
+		}
+	}
+	return o.Plugins.Open(ctx, root, ref)
+}
+
+// TestProveOpensItsPluginsUnderTheRootLock: the bundle digest a cell is keyed
+// by is read under the root lock, so the plugin it names must be opened under
+// it too; a plugin add, a write under that lock, cannot then land between the
+// open and the read. Risk: cells run by one bundle keyed by the digest of the
+// bundle installed after it.
+func TestProveOpensItsPluginsUnderTheRootLock(t *testing.T) {
+	t.Parallel()
+	pw := newProveWorld(t, proveRules(), nil)
+	var free []bool
+	pw.ports.Plugins = opening{Plugins: pw.ports.Plugins, lock: pw.ports.Lock, free: &free}
+	if _, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false)); err != nil {
+		t.Fatal(err)
+	}
+	if len(free) == 0 || slices.Contains(free, true) {
+		t.Errorf("the root lock was free at an open: %v", free)
 	}
 }

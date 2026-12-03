@@ -65,6 +65,13 @@ type Job struct {
 	// cell's adapter field holds: the plugin's, until the grid's format names
 	// it so.
 	Adapter string
+	// Plugin is the digest of the bundle of the plugin that reads the tool's
+	// output, as the lock names it: the digest an approval is of and the files
+	// must sum to for the plugin to open. An approval binds a digest, not a
+	// version, so one version can stand for other bytes once those are
+	// approved too; the version alone (Adapter) would keep a cell read by a
+	// plugin no longer there. Empty is no plugin known.
+	Plugin model.Digest
 	// Config is the config set, mirrored into every folder, and ConfigPath
 	// the path of the file the run is told to read inside it, or "" for a
 	// run that names none.
