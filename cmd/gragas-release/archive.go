@@ -6,7 +6,6 @@ import (
 	"compress/gzip"
 	"errors"
 	"io"
-	"strings"
 
 	"github.com/birdtable/go-files/confine"
 )
