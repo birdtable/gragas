@@ -184,7 +184,7 @@ func helperIn(t *testing.T, dir, mark string) string {
 	mkdir(t, folder)
 	// a built program, not a shell script: it marks each action it is asked, and answers only get
 	answer := "username=" + testUser + "\npassword=" + testSecret + "\n"
-	return configtest.OwnSteps.Program(t, folder, "helper",
+	return configtest.OwnSteps().Program(t, folder, "helper",
 		configtest.AppendFirst(mark),
 		configtest.OnlyFirst("get"),
 		fake.Out(answer))
@@ -322,7 +322,7 @@ func TestAnHTTPSFetchAsksTheNamedHelperAlone(t *testing.T) {
 	mark := filepath.Join(w.base, "asked")
 	helper := helperIn(t, w.base, mark)
 	ownMark := filepath.Join(w.base, "own-asked")
-	own := configtest.OwnSteps.Program(t, w.base, "own-helper", configtest.AppendFirst(ownMark))
+	own := configtest.OwnSteps().Program(t, w.base, "own-helper", configtest.AppendFirst(ownMark))
 	// the path in git's config syntax, where \ and " are escaped, so the
 	// file is one git reads wherever the path holds a backslash
 	ownValue := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(own)
@@ -407,7 +407,7 @@ func standinSSH(t *testing.T, dir, args, env, stderr string) string {
 	t.Helper()
 	folder := filepath.Join(dir, oddFolder)
 	mkdir(t, folder)
-	return configtest.OwnSteps.Program(t, folder, "ssh",
+	return configtest.OwnSteps().Program(t, folder, "ssh",
 		configtest.WriteArgs(args),
 		configtest.WriteEnv(env),
 		fake.Err(stderr+"\n"),

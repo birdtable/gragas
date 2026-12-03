@@ -65,7 +65,7 @@ func built(t *testing.T, path string, steps ...fake.Step) string {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	return filepath.ToSlash(configtest.OwnSteps.Program(t, filepath.Dir(path), filepath.Base(path), steps...))
+	return filepath.ToSlash(configtest.OwnSteps().Program(t, filepath.Dir(path), filepath.Base(path), steps...))
 }
 
 // viaEnv is the first line of a script that names the program name through env: the line's

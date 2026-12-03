@@ -9,7 +9,7 @@ import (
 // OwnSteps builds the stand-in programs that do the steps only gragas has, the
 // ones below, beside go-testkit's own: its fake.Main with a handler for each,
 // from testdata/fake. A program that needs none of them is fake.Program's.
-var OwnSteps = fake.From("internal/config/testing/testdata/fake")
+func OwnSteps() fake.Builder { return fake.From("internal/config/testing/testdata/fake") }
 
 // Version is a step that answers --version with line and ends 0, writing a
 // mark file at mark first when it is not "".

@@ -84,7 +84,7 @@ func program(t *testing.T, path string, body standIn) string {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	path = configtest.OwnSteps.Program(t, filepath.Dir(path), filepath.Base(path), body...)
+	path = configtest.OwnSteps().Program(t, filepath.Dir(path), filepath.Base(path), body...)
 	if err := os.Chmod(path, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func printing(text string, code int) standIn {
 
 // echo is a program that says its version for --version and otherwise
 // prints each argument it was given on a line of its own.
-var echo = answering(fake.PrintArgs())
+func echo() standIn { return answering(fake.PrintArgs()) }
 
 // pathFolder is the one folder of a PATH the tool's run is given: absolute, empty, readable and outside any
 // root, in this run's own temp folder (go-proc's isolation of it), made as it is asked for. The trusted walk

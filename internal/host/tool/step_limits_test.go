@@ -123,7 +123,7 @@ func TestAStepsRunHeldToALimitRecordsThePeakGoProcRead(t *testing.T) {
 // or the step is refused where nothing is held).
 func TestAStepsRunInAScratchFolderWithNoMemoryLimitRunsOnEveryHost(t *testing.T) {
 	t.Parallel()
-	tl, root := stepFound(t, echo)
+	tl, root := stepFound(t, echo())
 	res, err := stepRunOf(t, stepBoundTo(t, tl, root, 60, 0))
 	ran := tl.Ran()
 	if err != nil || len(ran) != 2 {
