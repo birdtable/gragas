@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-testkit/fake"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -135,7 +136,7 @@ func program(t *testing.T, who ...trusttest.Who) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := configtest.Fake(t, dir, "git")
+	p := fake.Program(t, dir, "git")
 	for _, w := range who {
 		trusttest.Loosen(t, p, w)
 	}

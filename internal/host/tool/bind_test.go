@@ -2,6 +2,7 @@ package tool_test
 
 import (
 	"errors"
+	"github.com/birdtable/go-testkit/fake"
 	"path/filepath"
 	"testing"
 
@@ -24,7 +25,7 @@ import (
 func TestAToolOnANoexecDiskIsRefusedUnlessItsMountIsNamed(t *testing.T) {
 	t.Parallel()
 	entry, dir := trusttest.Bind(t, trusttest.NoexecWithoutNosuid)
-	p := filepath.ToSlash(place(t, dir, "lint"))
+	p := filepath.ToSlash(fake.Program(t, dir, "lint"))
 	_, err := tool.TrustedOn(p, nil)
 	if r, ok := errors.AsType[*tool.Refused](err); !ok || !errors.Is(err, port.ErrRefused) || r.Hint() != hosttrust.MountFix {
 		t.Fatalf("a program on a noexec disk, no mounts named = %v; want refused with the fix naming %s", err, hosttrust.MountsVar)

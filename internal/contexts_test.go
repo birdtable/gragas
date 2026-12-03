@@ -3,6 +3,7 @@ package internal
 import (
 	"debug/buildinfo"
 	"fmt"
+	"github.com/birdtable/go-testkit/fake"
 	"maps"
 	"os"
 	"os/exec"
@@ -503,7 +504,7 @@ func TestAWrapperInPlaceOfTheLintBinaryIsRefusedByItsSum(t *testing.T) {
 	if err := os.MkdirAll(wrapperDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	wrapper := configtest.Fake(t, wrapperDir, "golangci-lint", configtest.Step{Exec: real})
+	wrapper := fake.Program(t, wrapperDir, "golangci-lint", fake.Exec(real))
 	err = sumPinned(wrapper, sums)
 	if err == nil || !strings.Contains(err.Error(), wrapper) {
 		t.Errorf("sumPinned(wrapper) = %v, want a refusal naming %s", err, wrapper)

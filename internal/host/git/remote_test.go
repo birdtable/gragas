@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-testkit/fake"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -82,7 +83,7 @@ func hooked(t *testing.T, gitDir string) string {
 		t.Fatal(err)
 	}
 	for _, h := range []string{"pre-commit", "post-commit", "reference-transaction", "post-index-change", "pre-auto-gc", "post-checkout"} {
-		configtest.Fake(t, hooks, h, configtest.Step{Write: mark, Text: h + "\n", Append: true})
+		fake.Program(t, hooks, h, fake.AppendFile(mark, h+"\n"))
 	}
 	provesMark(t, filepath.Join(hooks, "pre-commit"), mark)
 	return mark
@@ -1012,7 +1013,7 @@ func TestATagIsAnnotatedAndNeverSigned(t *testing.T) {
 	head := story(t, w.home, dir, "rev-parse", "HEAD")
 	signed := filepath.Join(w.base, "sign-ran")
 	program := filepath.Join(w.base, "sign")
-	configtest.Fake(t, filepath.Dir(program), filepath.Base(program), configtest.Step{Write: signed, Text: "ran\n", Append: true}, configtest.Exit(1))
+	fake.Program(t, filepath.Dir(program), filepath.Base(program), fake.AppendFile(signed, "ran\n"), fake.Exit(1))
 	if err := runs(t, program); err == nil {
 		t.Fatal("the planted signer did not fail as planned")
 	}

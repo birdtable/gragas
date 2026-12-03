@@ -2,6 +2,7 @@ package tool_test
 
 import (
 	"errors"
+	"github.com/birdtable/go-testkit/fake"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -25,7 +26,7 @@ import (
 // cache one step writes steers the next.
 func TestAStepRunsInAHomeOfItsOwn(t *testing.T) {
 	t.Parallel()
-	s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, &notes{}, configtest.EnvOut())
+	s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, &notes{}, fake.PrintEnv())
 	r := bind(t, tl, s)
 	var homes []string
 	for i := range 2 {
@@ -78,7 +79,7 @@ func TestAStepRunsInAHomeOfItsOwn(t *testing.T) {
 // temp folder for good.
 func TestAHomeWithAReadOnlyFolderIsRemovedWithItsStep(t *testing.T) {
 	t.Parallel()
-	s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, &notes{}, configtest.EnvOut(), configtest.StuckUnder(homeName(), "stuck"))
+	s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, &notes{}, fake.PrintEnv(), configtest.StuckUnder(homeName(), "stuck"))
 	r := bind(t, tl, s)
 	res, err := r.Run(t.Context(), 0, 0, runOf())
 	if err != nil {

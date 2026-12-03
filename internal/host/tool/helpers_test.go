@@ -1,9 +1,9 @@
 package tool_test
 
 import (
-	"encoding/json"
 	"errors"
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-testkit/fake"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -20,12 +20,8 @@ import (
 // marking is a program that says its version for --version, leaving a mark
 // beside itself, and otherwise prints its arguments: a version run of it
 // leaves the file marked, so a test sees that it started.
-func marking(at string) string {
-	list, err := json.Marshal([]configtest.Step{configtest.Version("lint-a 1.2.3", at+".started"), configtest.PrintArgs()})
-	if err != nil {
-		panic(err) // a list of steps always marshals
-	}
-	return fakeBody + string(list)
+func marking(at string) standIn {
+	return fakeSteps(configtest.Version("lint-a 1.2.3", at+".started"), fake.PrintArgs())
 }
 
 // asked is whether the program at p was asked its version.
@@ -59,17 +55,17 @@ func notStarted(t *testing.T, claim string, err error) {
 // version is the step of a built program that says lint-a's version to anything
 // it is asked, as the program a script's first line names does when it runs
 // the script.
-func lintVersion() configtest.Step { return configtest.Out("lint-a 1.2.3\n") }
+func lintVersion() fake.Step { return fake.Out("lint-a 1.2.3\n") }
 
 // built puts a built program at path, which does steps, its folders made 0700,
 // and answers where it is. A script's first line names one by its absolute path:
 // no test writes a shell script, so no test depends on a shell.
-func built(t *testing.T, path string, steps ...configtest.Step) string {
+func built(t *testing.T, path string, steps ...fake.Step) string {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	return filepath.ToSlash(place(t, filepath.Dir(path), filepath.Base(path), steps...))
+	return filepath.ToSlash(configtest.OwnSteps.Program(t, filepath.Dir(path), filepath.Base(path), steps...))
 }
 
 // viaEnv is the first line of a script that names the program name through env: the line's
@@ -138,7 +134,9 @@ func chainOfScripts(t *testing.T, root string, scripts int) (tool, path string, 
 // counted from the files written, so the figure the test holds is not the
 
 // says is echo, saying version v for --version.
-func says(v string) string { return strings.Replace(echo, "lint-a 1.2.3", "lint-a "+v, 1) }
+func says(v string) standIn {
+	return fakeSteps(configtest.Version("lint-a "+v, ""), fake.PrintArgs())
+}
 
 // versionWait is the version run's wait in every Tool these tests make but
 // TestAStepsVersionRunIsHeldToTheDeadlineTheConfigGives's: Deadline, the
@@ -155,8 +153,8 @@ func over(paths map[string]map[string]string, machine map[string]string) *tool.T
 // node is a stand-in for node: it takes the script as its first argument, and
 // says version 1.2.3 for --version and otherwise the script and each argument
 // that follows, one to a line.
-func node() string {
-	return fakeSteps(configtest.Case("* --version*", configtest.Out("lint-a 1.2.3\n")), configtest.ScriptArgs())
+func node() standIn {
+	return fakeSteps(fake.When("* --version*", fake.Out("lint-a 1.2.3\n")), configtest.ScriptArgs())
 }
 
 // pkg is a project with no node_modules/.bin at all, a package lint-a below its

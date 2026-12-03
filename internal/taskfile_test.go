@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-testkit/fake"
 	"maps"
 	"os"
 	"os/exec"
@@ -683,8 +684,8 @@ func TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot
 	tab := func(line string) string { return strings.ReplaceAll(line, " ", "\t") }
 	dir := t.TempDir()
 	bin := filepath.Join(dir, ".tools", "bin")
-	fake := filepath.Join(dir, "fakebin")
-	for _, d := range []string{bin, fake, filepath.Join(dir, "tools")} {
+	stubs := filepath.Join(dir, "fakebin")
+	for _, d := range []string{bin, stubs, filepath.Join(dir, "tools")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -711,7 +712,7 @@ func TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot
 		}
 	}
 	fakeGo := exec.CommandContext(t.Context(), "go")
-	fakeGo.Args = append(fakeGo.Args, "build", "-o", filepath.Join(fake, "go"+exe), ".")
+	fakeGo.Args = append(fakeGo.Args, "build", "-o", filepath.Join(stubs, "go"+exe), ".")
 	fakeGo.Dir = fakeSrc
 	fakeGo.Env = append(configtest.Inherited(), "CGO_ENABLED=0")
 	if out, err := fakeGo.CombinedOutput(); err != nil {
@@ -735,7 +736,7 @@ func TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot
 		return out
 	}
 	for _, n := range names {
-		configtest.Fake(t, bin, n)
+		fake.Program(t, bin, n)
 		// tools-check runs go version -m on programName's path, n.exe on
 		// Windows, and the fake go cats that path plus .info.
 		if err := os.WriteFile(filepath.Join(bin, n+exe+".info"), []byte(info(tab(lock[1]), tab(lock[2]))), 0o600); err != nil {
@@ -746,7 +747,7 @@ func TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot
 		cmd := exec.CommandContext(t.Context(), pinned)
 		cmd.Args = append(cmd.Args, "tools-check", "GATE="+gate, "RELEASE_TOOLS=", "PNPM_TREES=")
 		cmd.Dir = dir
-		cmd.Env = append(configtest.Inherited(), toolchainPin(t), "PATH="+fake+string(os.PathListSeparator)+filepath.Dir(pinned)+string(os.PathListSeparator)+inheritedPath())
+		cmd.Env = append(configtest.Inherited(), toolchainPin(t), "PATH="+stubs+string(os.PathListSeparator)+filepath.Dir(pinned)+string(os.PathListSeparator)+inheritedPath())
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
