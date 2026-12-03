@@ -3,110 +3,9 @@ package git
 import (
 	"errors"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
-
-	"github.com/birdtable/go-gitrun/gitenv"
 )
-
-// TestEachHostFetchRowPinsItsOptions: each option a host
-// fetch pins is in its row of the table, one subtest per row and option,
-// so taking any one away fails its own subtest. Planted failure: each
-// option in turn left off fetchHTTP or fetchSSH.
-func TestEachHostFetchRowPinsItsOptions(t *testing.T) {
-	t.Parallel()
-	every := []string{"protocol.allow=never", "credential.helper=", "transfer.fsckObjects=true", "gc.auto=0", "maintenance.auto=false"}
-	https := []string{
-		"protocol.https.allow=always", "http.sslVerify=true", "http.proxy=", "http.followRedirects=false",
-		"http.extraHeader=", "http.cookieFile=", "http.lowSpeedLimit=1000", "http.lowSpeedTime=30",
-	}
-	rows := map[string][]string{
-		verbFetch:       slices.Concat(every, []string{"protocol.file.allow=always"}),
-		verbFetchHTTPS:  slices.Concat(every, https),
-		verbFetchHelper: slices.Concat(every, https, []string{"credential.helper=" + slotHelper}),
-		verbFetchSSH:    slices.Concat(every, []string{"protocol.ssh.allow=always", "ssh.variant=ssh", "core.sshCommand=" + slotSSH}),
-	}
-	for name, pins := range rows {
-		args := verbs()[name].args
-		for _, pin := range pins {
-			t.Run(name+"/"+pin, func(t *testing.T) {
-				t.Parallel()
-				i := slices.Index(args, pin)
-				if i < 1 || args[i-1] != "-c" {
-					t.Errorf("%s runs %q, without -c %s", name, args, pin)
-				}
-			})
-		}
-		// no protocol but the row's own is allowed
-		for _, a := range args {
-			if strings.HasPrefix(a, "protocol.") && strings.HasSuffix(a, ".allow=always") && !slices.Contains(pins, a) {
-				t.Errorf("%s allows %s too", name, a)
-			}
-		}
-	}
-}
-
-// TestAHostFetchReadsNothingOfTheAccountsButWhatItNames: the cache's init
-// and every fetch run with GIT_CONFIG_GLOBAL at the null device; the https
-// fetch with no helper with go-gitrun's gitenv.NoHome at the run's own empty
-// folder, so curl reads no ~/.netrc; the ssh fetch alone is handed the
-// agent's socket. Planted failures: noAccount off a row; noHome off the
-// https row; agent on the https row. The home is given in the model's slash
-// form and wanted as gitenv.Home hands it, in this system's form.
-func TestAHostFetchReadsNothingOfTheAccountsButWhatItNames(t *testing.T) {
-	t.Parallel()
-	home := filepath.ToSlash(abs("/work/scratch/me"))
-	empty := abs("/work/scratch/run/home")
-	in, err := parsePath(empty)
-	if err != nil {
-		t.Fatal(err)
-	}
-	withHome, err := gitenv.Home(filepath.FromSlash(home))
-	if err != nil {
-		t.Fatal(err)
-	}
-	noHome, err := gitenv.NoHome(empty)
-	if err != nil {
-		t.Fatal(err)
-	}
-	g := &Git{cfg: Config{Home: home, Agent: "/work/scratch/agent.sock"}}
-	for _, c := range []struct {
-		name        string
-		home, agent bool
-	}{
-		{verbInit, true, false},
-		{verbFetch, true, false},
-		{verbFetchHTTPS, false, false},
-		{verbFetchHelper, true, false},
-		{verbFetchSSH, true, true},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			v := verbs()[c.name]
-			put := input{hooks: in}
-			if v.noHome {
-				put.home = in
-			}
-			env, err := g.env(v, put)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !slices.Contains(env, wantGlobal(t)) {
-				t.Errorf("%s runs with %q, which reads the account's git config", c.name, env)
-			}
-			want := map[bool][]string{true: withHome, false: noHome}[c.home]
-			for _, kv := range want {
-				if !slices.Contains(env, kv) {
-					t.Errorf("%s runs with %q, want %s", c.name, env, kv)
-				}
-			}
-			if got := slices.Contains(env, "SSH_AUTH_SOCK=/work/scratch/agent.sock"); got != c.agent {
-				t.Errorf("%s runs with %q: the agent's socket handed is %v, want %v", c.name, env, got, c.agent)
-			}
-		})
-	}
-}
 
 // TestAHostURLIsHeldToItsShape: parseURL takes https and ssh URLs of a
 // host, an optional port and plain names, and a user on ssh alone, and
@@ -117,7 +16,7 @@ func TestAHostURLIsHeldToItsShape(t *testing.T) {
 		"https://example.com/book", "https://example.com:8443/a/b.git", "ssh://example.com/book",
 		"ssh://git@example.com:2222/team/book.git", "ssh://a.b_c-d@127.0.0.1/x", "https://h/x~y+z",
 	} {
-		if v, err := parseURL(s); err != nil || v.kind != kindURL || !v.ok() {
+		if v, err := parseURL(s); err != nil || v.kind != kindURL || v.text != s {
 			t.Errorf("parseURL(%q) = %+v, %v; want it taken", s, v, err)
 		}
 	}
@@ -143,7 +42,7 @@ func TestAHostURLIsHeldToItsCap(t *testing.T) {
 	t.Parallel()
 	head := "https://example.com/"
 	at := head + strings.Repeat("a", maxURL-len(head))
-	if v, err := parseURL(at); err != nil || !v.ok() {
+	if v, err := parseURL(at); err != nil || v.text != at {
 		t.Errorf("parseURL of %d bytes = %+v, %v; want it taken", len(at), v, err)
 	}
 	if v, err := parseURL(at + "a"); !errors.Is(err, errBadURL) {

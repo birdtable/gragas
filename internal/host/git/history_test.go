@@ -200,11 +200,14 @@ func TestARepositoryWithNoTagHasAnEmptyList(t *testing.T) {
 	contracttest.NoTags(t, adapter(t, configtest.Git(t), home), root)
 }
 
-// TestEveryHistoryRunIsOfTheTableWithThePrefix: each run of each method is a
-// verb of the table, by the absolute path, with the prefix, and, on a git
-// of 2.44 or later, --no-lazy-fetch on every verb that reads objects. The
-// version is read once. Planted failure: the prefix left off a verb.
-func TestEveryHistoryRunIsOfTheTableWithThePrefix(t *testing.T) {
+// TestEveryHistoryReadOfObjectsTakesNoLazyFetch: each run of each method is
+// git by the absolute path, in the root, exit 0, and, on a git of 2.44 or
+// later, every verb that reads objects runs with --no-lazy-fetch first, so
+// a partial clone fetches no missing object. The rest of the prefix, the
+// pins and the order of the runs are gitrun's, which its own tests hold.
+// Planted failure: gitrun's noLazyFetch answering false (a local replace of
+// go-gitrun).
+func TestEveryHistoryReadOfObjectsTakesNoLazyFetch(t *testing.T) {
 	t.Parallel()
 	home, root := makeHistory(t, contracttest.TheHistory())
 	g := adapter(t, configtest.Git(t), home)
@@ -226,27 +229,24 @@ func TestEveryHistoryRunIsOfTheTableWithThePrefix(t *testing.T) {
 	if _, err := g.Commits(t.Context(), root, "v1", "v2"); err != nil {
 		t.Fatal(err)
 	}
-	var verbs []string
+	reads := map[string]bool{
+		"resolve-commit": true, "merge-base": true, "tree-files": true, "index-files": true, "blob": true,
+		"blob-objects": true, "tags": true, "commits-between": true, "commit-objects": true,
+	}
+	seen := map[string]bool{}
 	for _, r := range g.Ran() {
-		verbs = append(verbs, r.Verb)
+		seen[r.Verb] = true
 		if !filepath.IsAbs(r.Argv[0]) || r.Dir != string(root) || r.Code != 0 {
 			t.Errorf("the run %s: want git by its absolute path, in the root, exit 0", git.Shown([]git.Ran{r}))
 		}
-		pre := []string{"--no-replace-objects", "-c", "core.commitGraph=false", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "advice.graftFileDeprecated=false"}
-		if reads := r.Verb != "version" && r.Verb != "is-shallow" && r.Verb != "config-promisor" && r.Verb != "merge-head-path" && r.Verb != "work-top"; reads {
-			pre = append([]string{"--no-lazy-fetch"}, pre...)
-		}
-		if len(r.Argv) < len(pre)+1 || !slices.Equal(r.Argv[1:len(pre)+1], pre) {
-			t.Errorf("the run %s: %q, want it to start %q", r.Verb, r.Argv, pre)
+		if reads[r.Verb] && (len(r.Argv) < 2 || r.Argv[1] != "--no-lazy-fetch") {
+			t.Errorf("the run %s reads objects, without --no-lazy-fetch first", git.Shown([]git.Ran{r}))
 		}
 	}
-	want := []string{
-		"version", "is-shallow", "resolve-commit", "resolve-commit", "merge-base",
-		"work-top", "resolve-commit", "tree-files", "blob", "work-top", "index-files", "blob", "tags",
-		"merge-head-path", "is-shallow", "resolve-commit", "resolve-commit", "commits-between",
-	}
-	if !slices.Equal(verbs, want) {
-		t.Errorf("the runs were %q, want %q", verbs, want)
+	for _, v := range []string{"merge-base", "tags", "commits-between"} {
+		if !seen[v] {
+			t.Errorf("no run of %s among %s", v, git.Shown(g.Ran()))
+		}
 	}
 }
 

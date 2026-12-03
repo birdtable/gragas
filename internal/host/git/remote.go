@@ -19,6 +19,7 @@ import (
 
 	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-gitrun/gitenv"
+	"github.com/birdtable/go-gitrun/gitrun"
 
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/host/treepin"
@@ -28,8 +29,9 @@ import (
 )
 
 // The Remote methods. Each checks what the caller hands it on its
-// parsed form before anything runs, and runs only verbs of the table, each
-// with core.hooksPath at an empty folder of the run's own, so no hook runs.
+// parsed form before anything runs, and runs only gragas's verbs (verbs.go)
+// and gitrun's readers; each write runs with core.hooksPath at an empty
+// folder of the run's own, so no hook runs.
 // None of them pushes, and none stages a path that was not named.
 
 // errNoChange is a commit whose named paths hold what HEAD holds.
@@ -45,7 +47,7 @@ var errNoChange = errors.New("the path holds what HEAD holds, so there is nothin
 // helper or ssh, and its known_hosts, are walked (transport). The fetch
 // runs with every protocol but its own refused, no git config of the
 // account's, no credential helper but the one the settings name, every
-// object checked, and no gc (run.go).
+// object checked, and no gc (verbs.go).
 // The tag is fetched to the same name in a bare repository of the cache,
 // which never moves a tag it already holds, and its tree is read through
 // the listing, which refuses a path that climbs, names .git or is no plain
@@ -92,22 +94,18 @@ func (g *Git) Fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 	if err := g.cache(ctx, repo, w); err != nil {
 		return "", err
 	}
-	if _, err := g.runWith(ctx, fetch, repo, input{hooks: w.hooks, home: w.home}, append(vals, t)...); err != nil {
-		if fetch == verbFetchSSH && hostKeyUnknown(err) {
-			host, port := hostOf(src.text)
-			return "", knownHosts(host, port).refused("ssh found that the account's known_hosts holds no key, or another key, for the host "+host+" (port "+cmp.Or(port, "22")+")", "")
-		}
-		return "", g.answer("git fetch of the tag "+tag+" failed", err)
+	if err := g.fetchTag(ctx, repo, w, fetch, src, append(vals, t)); err != nil {
+		return "", err
 	}
 	ref, err := parseRev("refs/tags/" + t.text)
 	if err != nil {
 		return "", err
 	}
-	commit, err := g.resolve(ctx, repo, ref)
+	commit, err := g.cacheResolve(ctx, repo, ref)
 	if err != nil {
 		return "", err
 	}
-	files, err := g.tree(ctx, repo, ref)
+	files, err := g.cacheTree(ctx, repo, commit)
 	if err != nil {
 		return "", err
 	}
@@ -123,6 +121,30 @@ func (g *Git) Fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 		return "", err
 	}
 	return model.Root(folder), nil
+}
+
+// fetchTag runs fetch into the cache's repo with vals, its source and its
+// tag last: a fetch with no credential has the run's own empty folder as
+// its HOME, so it reads no account's config, and an ssh fetch may ask the
+// account's agent. A host key ssh does not know is refused with the
+// known_hosts line that fixes it.
+func (g *Git) fetchTag(ctx context.Context, repo string, w work, fetch verb, src value, vals []value) error {
+	in := input{hooks: w.hooks}
+	if fetch.v.NoHome {
+		in.home = w.home
+	}
+	ssh := slices.Contains(fetch.v.Transports, "ssh")
+	if ssh && g.cfg.Agent != "" {
+		in.env = []string{"SSH_AUTH_SOCK=" + g.cfg.Agent}
+	}
+	if _, err := g.run(ctx, repo, fetch, in, vals...); err != nil {
+		if ssh && hostKeyUnknown(err) {
+			host, port := hostOf(src.text)
+			return knownHosts(host, port).refused("ssh found that the account's known_hosts holds no key, or another key, for the host "+host+" (port "+cmp.Or(port, "22")+")", "")
+		}
+		return g.answer("git fetch of the tag "+vals[len(vals)-1].text+" failed", err)
+	}
+	return nil
 }
 
 // Fetched answers the folder Fetch placed for the tag of from, from the
@@ -163,12 +185,9 @@ func (g *Git) Fetched(ctx context.Context, from, tag string) (model.Root, error)
 	if err != nil {
 		return "", err
 	}
-	// a run that reads the cache another run filled reads the git's band
-	// here, before the first verb that reads objects
-	if err := g.ready(ctx, repo); err != nil {
-		return "", err
-	}
-	commit, err := g.resolve(ctx, repo, ref)
+	// a run that reads the cache another run filled has the git's band
+	// read by gitrun, before the first verb that reads objects
+	commit, err := g.cacheResolve(ctx, repo, ref)
 	if _, ok := errors.AsType[*Missing](err); ok {
 		return "", fmt.Errorf("%w: the tag %s of %s is not in the cache", port.ErrNotFetched, tag, clip([]byte(from)))
 	}
@@ -285,45 +304,68 @@ func parseSource(from string) (value, error) {
 // with the account's known_hosts. A helper or ssh path is walked as git is,
 // and refused when its setting or the path it resolves to cannot go in one
 // pair of single quotes.
-func (g *Git) transport(ctx context.Context, src value) (string, []value, error) {
+func (g *Git) transport(ctx context.Context, src value) (verb, []value, error) {
 	switch {
 	case src.kind == kindPath:
 		gitDir, err := g.holdSource(ctx, src.text)
 		if err != nil {
-			return "", nil, err
+			return verb{}, nil, err
 		}
 		held, err := parsePath(gitDir)
 		if err != nil {
-			return "", nil, fmt.Errorf("the git dir of the source: %w", err)
+			return verb{}, nil, fmt.Errorf("the git dir of the source: %w", err)
 		}
-		return verbFetch, []value{held}, nil
+		return verbFetch(), []value{held}, nil
 	case strings.HasPrefix(src.text, "https://") && g.cfg.Credential == "":
-		return verbFetchHTTPS, []value{src}, nil
+		ca, err := g.caValues()
+		if err != nil {
+			return verb{}, nil, err
+		}
+		return g.verbFetchHTTPS(), append(ca, src), nil
 	case strings.HasPrefix(src.text, "https://"):
 		helper, err := g.shellPath(ctx, credentialHelper(), g.cfg.Credential)
 		if err != nil {
-			return "", nil, err
+			return verb{}, nil, err
 		}
 		line, err := helperLine(helper)
 		if err != nil {
-			return "", nil, credentialHelper().refused(err.Error(), "")
+			return verb{}, nil, credentialHelper().refused(err.Error(), "")
 		}
-		return verbFetchHelper, []value{line, src}, nil
+		ca, err := g.caValues()
+		if err != nil {
+			return verb{}, nil, err
+		}
+		return g.verbFetchHelper(), append(ca, line, src), nil
 	}
 	ssh, err := g.shellPath(ctx, sshProgram(), g.cfg.SSH)
 	if err != nil {
-		return "", nil, err
+		return verb{}, nil, err
 	}
 	s := knownHosts(hostOf(src.text))
 	kh, err := g.knownHostsFile(ctx, s)
 	if err != nil {
-		return "", nil, err
+		return verb{}, nil, err
 	}
 	line, err := sshLine(ssh, kh)
 	if err != nil {
-		return "", nil, s.refused(err.Error(), "")
+		return verb{}, nil, s.refused(err.Error(), "")
 	}
-	return verbFetchSSH, []value{line, src}, nil
+	return verbFetchSSH(), []value{line, src}, nil
+}
+
+// caValues is the value of the test's CA file an https fetch's httpPairs
+// names, in a test of this package that set one (WithCA), and none in any
+// other binary.
+func (g *Git) caValues() ([]value, error) {
+	ca := g.testCA()
+	if ca == "" {
+		return nil, nil
+	}
+	v, err := parsePath(ca)
+	if err != nil {
+		return nil, fmt.Errorf("the test's CA: %w", err)
+	}
+	return []value{v}, nil
 }
 
 // shellPath answers set, the path s names, walked as git is, when it
@@ -370,11 +412,11 @@ func hostOf(u string) (host, port string) {
 // line may decide which words the fetch's refusal says, and nothing else:
 // the fetch has ended either way.
 func hostKeyUnknown(err error) bool {
-	ex, ok := errors.AsType[*exited](err)
+	ex, ok := errors.AsType[*gitrun.Exited](err)
 	if !ok {
 		return false
 	}
-	for line := range strings.SplitSeq(string(ex.stderr), "\n") {
+	for line := range strings.SplitSeq(string(ex.Stderr), "\n") {
 		if strings.TrimSuffix(line, "\r") == "Host key verification failed." {
 			return true
 		}
@@ -382,14 +424,48 @@ func hostKeyUnknown(err error) bool {
 	return false
 }
 
-// cache makes the bare repository of the cache at repo, once.
+// cache makes the bare repository of the cache at repo, once. gitrun
+// inits only in an empty folder: one an earlier init left half made is
+// not ready, never read as the new repository's.
 func (g *Git) cache(ctx context.Context, repo string, w work) error {
 	if _, err := os.Lstat(filepath.Join(repo, "HEAD")); errors.Is(err, fs.ErrNotExist) {
-		if _, err := g.runWith(ctx, verbInit, repo, input{hooks: w.hooks}); err != nil {
+		if _, err := g.run(ctx, repo, verbInit(), input{hooks: w.hooks}); err != nil {
 			return g.answer("git init of the releases cache failed", err)
 		}
 	}
-	return g.ready(ctx, repo)
+	return nil
+}
+
+// cacheResolve is the full object name of the commit ref, a tag's ref,
+// names in repo, a bare repository of the cache. A ref that names none
+// (rev-parse -q exits 1, saying nothing) is a *Missing.
+func (g *Git) cacheResolve(ctx context.Context, repo string, ref value) (value, error) {
+	out, err := g.run(ctx, repo, verbCacheResolve(), input{}, ref)
+	if ex, ok := errors.AsType[*gitrun.Exited](err); ok && ex.Code == 1 && len(ex.Stderr) == 0 {
+		return value{}, &Missing{Rev: ref.text}
+	}
+	if err != nil {
+		return value{}, g.answer("git rev-parse of the releases cache failed", err)
+	}
+	c, err := parseOIDLine(out)
+	if err != nil {
+		return value{}, g.failed("git rev-parse printed what it does not print", err)
+	}
+	return c, nil
+}
+
+// cacheTree is the regular files, links and submodules of commit in repo,
+// a bare repository of the cache, in git's order.
+func (g *Git) cacheTree(ctx context.Context, repo string, commit value) ([]entry, error) {
+	out, err := g.run(ctx, repo, verbCacheTree(), input{}, commit)
+	if err != nil {
+		return nil, g.answer("git ls-tree of the releases cache failed", err)
+	}
+	files, err := parseTree(out)
+	if err != nil {
+		return nil, g.failed("git ls-tree printed what it does not print", err)
+	}
+	return files, nil
 }
 
 // unpack writes files, read from repo by object name, to a new folder beside
@@ -478,9 +554,9 @@ func private(root *os.Root, name string) error {
 func (g *Git) writeFiles(ctx context.Context, repo string, root *os.Root, files []entry) error {
 	for _, f := range files {
 		if f.size > maxListing {
-			return g.failed("a fetched file is past the cap", fmt.Errorf("%w: %q is %d bytes", errPastCap, f.path, f.size))
+			return g.failed("a fetched file is past the cap", fmt.Errorf("%w: %q is %d bytes", gitrun.ErrPastCap, f.path, f.size))
 		}
-		data, err := g.run(ctx, verbBlob, repo, f.oid)
+		data, err := g.run(ctx, repo, verbCacheBlob(), input{}, f.oid)
 		if err != nil {
 			return g.answer("git cat-file of a fetched file failed", err)
 		}
@@ -660,19 +736,20 @@ func (g *Git) commitOn(ctx context.Context, dir string, w work, head value, chan
 	info := indexInfo(changes, len(head.text))
 	own := input{index: w.index, hooks: w.hooks}
 	steps := []struct {
-		verb, what string
-		in         input
-		vals       []value
+		v    verb
+		what string
+		in   input
+		vals []value
 	}{
-		{verbReadTree, "git read-tree failed", own, []value{head}},
-		{verbIndexInfo, "git update-index failed", input{index: w.index, hooks: w.hooks, stdin: info}, nil},
+		{verbReadTree(), "git read-tree failed", own, []value{head}},
+		{verbIndexInfo(), "git update-index failed", input{index: w.index, hooks: w.hooks, stdin: info}, nil},
 	}
 	for _, s := range steps {
-		if _, err := g.runWith(ctx, s.verb, dir, s.in, s.vals...); err != nil {
+		if _, err := g.run(ctx, dir, s.v, s.in, s.vals...); err != nil {
 			return "", g.answer(s.what, err)
 		}
 	}
-	out, err := g.runWith(ctx, verbWriteTree, dir, own)
+	out, err := g.run(ctx, dir, verbWriteTree(), own)
 	if err != nil {
 		return "", g.answer("git write-tree failed", err)
 	}
@@ -681,7 +758,7 @@ func (g *Git) commitOn(ctx context.Context, dir string, w work, head value, chan
 		return "", g.failed("git write-tree printed what it does not print", err)
 	}
 	msg := strings.TrimRight(message, "\n") + "\n"
-	out, err = g.runWith(ctx, verbCommitTree, dir, input{stdin: []byte(msg), hooks: w.hooks}, head, tree)
+	out, err = g.run(ctx, dir, verbCommitTree(), input{stdin: []byte(msg), hooks: w.hooks}, head, tree)
 	if err != nil {
 		return "", g.answer("git commit-tree failed", err)
 	}
@@ -689,10 +766,10 @@ func (g *Git) commitOn(ctx context.Context, dir string, w work, head value, chan
 	if err != nil {
 		return "", g.failed("git commit-tree printed what it does not print", err)
 	}
-	if _, err := g.runWith(ctx, verbUpdateRef, dir, input{hooks: w.hooks}, commit, head); err != nil {
+	if _, err := g.run(ctx, dir, verbUpdateRef(), input{hooks: w.hooks}, commit, head); err != nil {
 		return "", g.answer("git update-ref failed, so HEAD is as it was", err)
 	}
-	if _, err := g.runWith(ctx, verbIndexReal, dir, input{stdin: info, hooks: w.hooks}); err != nil {
+	if _, err := g.run(ctx, dir, verbIndexReal(), input{stdin: info, hooks: w.hooks}); err != nil {
 		return commit.text, g.failed("the commit "+commit.text+" is made, but the index could not be set to it for the named paths", err)
 	}
 	return commit.text, nil
@@ -701,7 +778,7 @@ func (g *Git) commitOn(ctx context.Context, dir string, w work, head value, chan
 // atTop is nil when dir is the top of its repository: a named path is
 // relative to it, as HEAD's tree is.
 func (g *Git) atTop(ctx context.Context, dir string) error {
-	out, err := g.run(ctx, verbPrefix, dir)
+	out, err := g.run(ctx, dir, verbPrefix(), input{})
 	if err != nil {
 		return g.answer("git rev-parse --show-prefix failed", err)
 	}
@@ -722,7 +799,7 @@ func (g *Git) atTop(ctx context.Context, dir string) error {
 // refused once it is read. before is HEAD's files, links and submodules, in
 // git's order, which parseTree holds it to.
 func (g *Git) changes(ctx context.Context, dir string, w work, paths []string, before []entry, width int) (_ []change, err error) {
-	fileMode, err := g.fileMode(ctx, dir)
+	fileMode, err := g.fileMode(ctx, dir, w)
 	if err != nil {
 		return nil, err
 	}
@@ -961,7 +1038,7 @@ func heldAs(e entry) string {
 // hash stores data as a blob and answers its object id, which is width hex
 // digits long, the repository's hash's.
 func (g *Git) hash(ctx context.Context, dir string, w work, data []byte, width int) (value, error) {
-	o, err := g.runWith(ctx, verbHash, dir, input{stdin: data, hooks: w.hooks})
+	o, err := g.run(ctx, dir, verbHash(), input{stdin: data, hooks: w.hooks})
 	if err != nil {
 		return value{}, g.answer("git hash-object failed", err)
 	}
@@ -974,10 +1051,11 @@ func (g *Git) hash(ctx context.Context, dir string, w work, data []byte, width i
 
 // fileMode is the repository's core.fileMode as git reads it: true or
 // false, and true when it is not set, git's default, as git config exits 1
-// and prints nothing.
-func (g *Git) fileMode(ctx context.Context, dir string) (bool, error) {
-	out, err := g.run(ctx, verbFileMode, dir)
-	if ex, ok := errors.AsType[*exited](err); ok && ex.code == 1 && len(ex.stderr) == 0 {
+// and prints nothing. It runs with w's empty hooks folder: gitrun holds
+// every verb run in a work tree's git dir to one.
+func (g *Git) fileMode(ctx context.Context, dir string, w work) (bool, error) {
+	out, err := g.run(ctx, dir, verbFileMode(), input{hooks: w.hooks})
+	if ex, ok := errors.AsType[*gitrun.Exited](err); ok && ex.Code == 1 && len(ex.Stderr) == 0 {
 		return true, nil
 	}
 	if err != nil {
@@ -1032,7 +1110,7 @@ func (g *Git) readNamed(root *os.Root, p string) (data []byte, _ fs.FileInfo, er
 		return nil, nil, fmt.Errorf("commit %s: it changed between the check and the open", p)
 	}
 	if info.Size() > maxListing {
-		return nil, nil, fmt.Errorf("commit %s: %w: it is %d bytes", p, errPastCap, info.Size())
+		return nil, nil, fmt.Errorf("commit %s: %w: it is %d bytes", p, gitrun.ErrPastCap, info.Size())
 	}
 	data, err = io.ReadAll(io.LimitReader(f, maxListing+1))
 	if err != nil {
@@ -1114,7 +1192,7 @@ func (g *Git) Tag(ctx context.Context, root model.Root, name, commit, message st
 	}
 	defer g.done(w, &err)
 	msg := strings.TrimRight(message, "\n") + "\n"
-	if _, err := g.runWith(ctx, verbTag, dir, input{stdin: []byte(msg), hooks: w.hooks}, t, c); err != nil {
+	if _, err := g.run(ctx, dir, verbTag(), input{stdin: []byte(msg), hooks: w.hooks}, t, c); err != nil {
 		return g.answer("git tag failed, so no tag is made", err)
 	}
 	return nil

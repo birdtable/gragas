@@ -678,7 +678,7 @@ layers:
     kind: host
     patterns:
       - internal/host/...
-    holds: "the adapters, one per tool: fs (the disk under os.Root: the Tree that reads it and the Writer that replaces a file whole or appends a line, the Lock that keeps two writers apart, the Journal that keeps the record of a run, the old gen's writer, lock and run record until M6, and the names file), jsonschema, clock (the one place the system clock is read, and the host's load average and the processor time a process's children used, which the tier budget reads), term (the terminal and its look, over the shared kit), assets (the embedded files), git (the one place git is run, by the path programs.git names), tool (an enforcer located in the locate order, checked, asked its version, and run by its absolute path with an argv in its adapter's shape, a bare environment, capped output, a deadline, and the limits of the folder it is prepared in), sandbox (the isolated run level: a scratch folder in the cache, the run's files placed under os.Root, the resolve-from folder linked, and the limits a run in it is held to), treepin (the digest of the browsers folder Playwright's own install places, over go-files' treesum, which follows no link and refuses one leaving the folder), and the ones the milestones add"
+    holds: "the adapters, one per tool: fs (the disk under os.Root: the Tree that reads it and the Writer that replaces a file whole or appends a line, the Lock that keeps two writers apart, the Journal that keeps the record of a run, the old gen's writer, lock and run record until M6, and the names file), jsonschema, clock (the one place the system clock is read, and the host's load average and the processor time a process's children used, which the tier budget reads), term (the terminal and its look, over the shared kit), assets (the embedded files), git (the adapter over go-gitrun/gitrun, the one place git is run, by the path programs.git names), tool (an enforcer located in the locate order, checked, asked its version, and run by its absolute path with an argv in its adapter's shape, a bare environment, capped output, a deadline, and the limits of the folder it is prepared in), sandbox (the isolated run level: a scratch folder in the cache, the run's files placed under os.Root, the resolve-from folder linked, and the limits a run in it is held to), treepin (the digest of the browsers folder Playwright's own install places, over go-files' treesum, which follows no link and refuses one leaving the folder), and the ones the milestones add"
     template: "`host/<tool>`: one package per external tool or platform"
     product: "gragas's adapters; internal/host/toml and internal/host/treepin are the shared ones of the row, and no platform home is named for either in this table"
     carves:
@@ -1201,7 +1201,7 @@ external:
     # memory is held by a cgroup or a Job Object, never by a wrapper of this
     # binary.
     also:
-      - {owner: internal/host/git, why: "git, the only transport, runs through proc.Run in run.go's runWith, the one start of the git adapter, its tree, an ssh or a helper among it, killed whole at the deadline"}
+      - {owner: internal/host/git, why: "the stand-in git of its tests runs the real git it wraps through proc.Run; the adapter itself starts git only through go-gitrun's gitrun, which runs it through proc.Run", files: [tests]}
       - {owner: internal/platformgap/goproc/commondir, why: "commondir asks git for the common git dir through proc.Run, as the git adapter does, until go-proc has the helper"}
       - {owner: internal/config/testing, why: "tests.isolation: Rerun starts the test binary again through proc.Run, with go-testkit (imported as testenv) beside it, and HoldOf asks proc.Holds what this system does with a run held to a memory limit, so a test expects the host's answer, never the GOOS's; a test helper, not a host adapter, so it does not go through host/tool"}
       - {owner: cmd/gragas-release, why: "the toolchain's environment is proc.Needed, proc.Bare and proc.HomeEnv, and a program's file name is proc.FileName for the system its row names, not a list of variables or a .exe of gragas's own", files: [toolchain.go, verify.go, tests]}
@@ -1213,6 +1213,15 @@ external:
     # the tier run, not a parser of /proc/loadavg or vm.loadavg of gragas's
     # own; where the system keeps none it answers
     # load.ErrNoAverage.
+  - path: github.com/birdtable/go-gitrun/gitrun
+    owner: internal/host/git
+    # Every run of git is gitrun's Runner.Run of a Verb, or one of its
+    # readers: git by the checked absolute path, the prefix and the pins
+    # before the subcommand, a bare environment, capped output and a
+    # deadline, its tree, an ssh or a helper among it, killed whole. The
+    # adapter keeps the path check (WithCheck, through host/trust), the home,
+    # the deadline, the record of each run and its own verbs, and starts no
+    # program of its own.
   - path: github.com/birdtable/go-gitrun/gitenv
     owner: internal/host/git
     # Every run of git is handed gitenv.Env over nothing: no
@@ -1303,7 +1312,7 @@ external:
     also:
       - {owner: internal/host/trust, why: "trust-walk: the stable temp folder's tmp is made in the folder go-files's appdirs.Temp answers, by confine.Mkdir, with no link followed and nothing made through one; and Private makes a private folder below a path not judged yet through go-files's trust.MkdirPrivate (private-dir)"}
       - {owner: internal/host/sandbox, why: "link-folder: the sandbox links the resolve-from folder into its scratch folder through confine.LinkFolder, makes its scratch folders fresh through confine.MkdirFresh and the folders in them through confine.MkdirPrivate, its scratch folders' parents through host/trust's Private, opens through confine.Open and removes through confine.RemoveAll (go-files v0.11.0); an adapter may not import another, host/fs among them, and host/link, the carve it went through, is gone, so the call is its own", files: [sandbox.go]}
-      - {owner: internal/host/git, why: "a fetch makes the releases cache through host/trust's Private, the folders in it private by confine.MkdirPrivate and its run's folders fresh by confine.MkdirFresh, removes them by confine.RemoveAll, and moves its files in by confine.RenameNoReplace, which never replaces a folder the race made first; and WorkObjects hands git only a path confine.NoLinks finds a regular file, reached through no link; an adapter may not import another, host/fs among them, so the calls are its own; and the MERGE_HEAD file is read through confine.ReadCapped, at its cap with no link followed", files: [remote.go, merging.go, work.go, tests]}
+      - {owner: internal/host/git, why: "a fetch makes the releases cache through host/trust's Private, the folders in it private by confine.MkdirPrivate and its run's folders fresh by confine.MkdirFresh, removes them by confine.RemoveAll, and moves its files in by confine.RenameNoReplace, which never replaces a folder the race made first; Discard holds the folder it removes to the cache by confine.Below, and a commit asks confine.Collide whether two spellings are one name on the volume; an adapter may not import another, host/fs among them, so the calls are its own. WorkObjects' link check and the MERGE_HEAD read are gitrun's now", files: [remote.go, tests]}
       - {owner: cmd/gragas-new, why: "link-folder: check links the pinned tools folder into its copy of the tree through confine.LinkFolder"}
       - {owner: cmd/gragas-dev, why: "link-folder: the pre-push hook links the clone's pinned tools folder into its throwaway worktree through confine.LinkFolder; and the names scan follows its temp folder through confine.Resolve, not filepath.EvalSymlinks"}
       - {owner: internal/port/testing, why: "the fake of port.FileNames is confine.Portable, the one table of what a disk does with a name, so the fake and host/fs answer alike and gragas holds none of its own", files: [world_names.go]}
@@ -1466,8 +1475,12 @@ ports:
 # list in the pull request that builds its adapter (host/sandbox when its
 # milestone comes).
 programs:
+  # git is started by go-gitrun's gitrun, which host/git hands the checked
+  # path (WithCheck): host/git starts nothing itself, so its files are spared
+  # neither G204 nor the ban of exec.Command, and may not import os/exec.
   - program: git
     adapter: internal/host/git
+    via: github.com/birdtable/go-gitrun/gitrun
   # enforcer is every tool a plugin stands for: host/tool runs the one it
   # located, by its checked absolute path, with a step inside the plugin's grants.
   - program: enforcer

@@ -97,6 +97,9 @@ func TestATableThatContradictsItselfIsRefused(t *testing.T) {
 		{"an also owner of no layer", "{path: example.org/lib, owner: internal/host/x}", "{path: example.org/lib, owner: internal/host/x, also: [{owner: internal/nowhere, why: \"A1: x\"}]}", "second owner internal/nowhere, which is in no layer"},
 		{"a program named twice", "  - {program: xtool, adapter: internal/host/x}\n", "  - {program: xtool, adapter: internal/host/x}\n  - {program: xtool, adapter: internal/host/x}\n", "program xtool is named twice"},
 		{"a program with no adapter", "{program: xtool, adapter: internal/host/x}", "{program: xtool}", "adapter is missing"},
+		{"a program started via a library no row names", "{program: xtool, adapter: internal/host/x}", "{program: xtool, adapter: internal/host/x, via: example.org/elsewhere}", "program xtool: via example.org/elsewhere is no external library its adapter internal/host/x owns"},
+		{"a program started via a library another package owns", "{program: xtool, adapter: internal/host/x}", "{program: xtool, adapter: internal/host/x, via: example.org/lib/pure}", "program xtool: via example.org/lib/pure is no external library its adapter internal/host/x owns"},
+		{"a program started via a library and by a file", "{program: xtool, adapter: internal/host/x}", "{program: xtool, adapter: internal/host/x, via: example.org/lib, file: run.go}", "program xtool: via example.org/lib starts it, so no file of the adapter does"},
 		// the review's demo: a name that writes a rule of its own into the lint file
 		{"a program name that is a lint rule", "{program: xtool, adapter: internal/host/x}", "{program: \"git\\n      - path: '.*'\\n        linters: [forbidigo]\", adapter: internal/host/x}", `program "git\n      - path: '.*'\n        linters: [forbidigo]" is not a name of the shape`},
 		{"a program name with a capital", "{program: xtool,", "{program: Xtool,", `program "Xtool" is not a name of the shape ^[a-z][a-z0-9-]*$`},
@@ -261,7 +264,9 @@ func TestALintFileWithoutItsMarkersIsRefused(t *testing.T) {
 // TestTheProgramBlockSparesEachAdapterAlone: between its markers, one G204
 // exclusion of gosec and one exclusion of forbidigo's ban of exec.Command per
 // program adapter, at the adapter's non-test files; a second render changes nothing, a table with no program leaves the
-// block empty, and one marker without the other is refused.
+// block empty, a program a library starts (via) spares its adapter nothing,
+// and one marker without the other is refused. Planted failure: via read
+// and not heeded, so host/git keeps its exec.Command exclusion.
 func TestTheProgramBlockSparesEachAdapterAlone(t *testing.T) {
 	t.Parallel()
 	tb := parse(t, small)
@@ -296,6 +301,19 @@ func TestTheProgramBlockSparesEachAdapterAlone(t *testing.T) {
 	empty, err := none.Lint(got)
 	if err != nil || strings.Contains(string(empty), "gosec") || !strings.Contains(string(empty), layers.ProgramsBeginMark+"\n      "+layers.ProgramsEndMark+"\n") {
 		t.Errorf("a table with no program left a rule: %v\n%s", err, empty)
+	}
+	// a program a library starts for its adapter spares the adapter nothing:
+	// no G204, no exec.Command, and no os/exec glob
+	via := parse(t, strings.Replace(small, "{program: xtool, adapter: internal/host/x}", "{program: xtool, adapter: internal/host/x, via: example.org/lib}", 1))
+	if len(via.Programs) != 1 || via.Programs[0].Via != "example.org/lib" {
+		t.Fatalf("the plant read as %+v", via.Programs)
+	}
+	spared, err := via.Lint(got)
+	if err != nil || strings.Contains(string(spared), "gosec") || strings.Contains(string(spared), "internal/host/x") {
+		t.Errorf("a program a library starts spared its adapter: %v\n%s", err, spared)
+	}
+	if g := via.ProgramGlobs(); g != "" {
+		t.Errorf("a program a library starts gave the os/exec globs %s, want none", g)
 	}
 	for _, broken := range []string{layers.ProgramsBeginMark + "\n", layers.ProgramsEndMark + "\n" + layers.ProgramsBeginMark + "\n"} {
 		if _, err := tb.Lint([]byte(layers.BeginMark + "\n" + layers.EndMark + "\n" + broken)); !errors.Is(err, layers.ErrNoBlock) {

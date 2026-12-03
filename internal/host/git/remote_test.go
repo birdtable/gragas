@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -211,6 +212,45 @@ func TestACommitHoldsTheNamedPathsAlone(t *testing.T) {
 	}
 	if got := story(t, w.home, dir, "diff", "--name-only"); got != "b.txt" {
 		t.Errorf("changed in the work tree after the commit: %q, want b.txt alone", got)
+	}
+}
+
+// TestACommitRunsNoProgramTheAttributesName: the repository's own
+// .gitattributes, and its info/attributes, give every file a filter (clean,
+// smudge and process), a textconv and a merge driver, each a program that
+// leaves a mark, which the repository's config names. A commit of a changed
+// file runs none of them: its blob is hashed with --no-filters, and the
+// index is written by read-tree with no -u and update-index --index-info,
+// which read no attribute. The commit holds the bytes on disk, and the work
+// tree is as it was. Planted failure: hash-object run without
+// --no-filters, or read-tree with -u.
+func TestACommitRunsNoProgramTheAttributesName(t *testing.T) {
+	t.Parallel()
+	attrs := "* filter=mark diff=mark merge=mark\n"
+	w := newRemote(t, map[string]string{"rules.yaml": "one\n", ".gitattributes": attrs})
+	dir := string(w.root)
+	mark := filepath.Join(t.TempDir(), "program-ran")
+	prog := configtest.Fake(t, t.TempDir(), "mark", configtest.Step{Write: mark, Text: "ran\n", Append: true})
+	provesMark(t, prog, mark)
+	writeFile(t, filepath.Join(dir, ".git", "info", "attributes"), attrs)
+	q := strconv.Quote(prog)
+	for _, kv := range [][2]string{
+		{"filter.mark.clean", q}, {"filter.mark.smudge", q}, {"filter.mark.process", q}, {"filter.mark.required", "true"},
+		{"diff.mark.textconv", q}, {"merge.mark.driver", q},
+	} {
+		story(t, w.home, dir, "config", kv[0], kv[1])
+	}
+	writeFile(t, filepath.Join(dir, "rules.yaml"), "two\n")
+	id, err := w.adapter(t).Commit(t.Context(), w.root, []string{"rules.yaml"}, "release two")
+	if err != nil {
+		t.Fatal(err)
+	}
+	noMark(t, mark)
+	if got := story(t, w.home, dir, "cat-file", "blob", id+":rules.yaml"); got != "two" {
+		t.Errorf("the commit's rules.yaml is %q, want the bytes on disk, two", got)
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "rules.yaml")); err != nil || string(b) != "two\n" {
+		t.Errorf("the work tree's rules.yaml is %q, %v; want it as it was", b, err)
 	}
 }
 

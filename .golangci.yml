@@ -4442,7 +4442,7 @@ linters:
             - pkg: github.com/tetratelabs/wazero/
               desc: "arch.ports.6: github.com/tetratelabs/wazero is imported by internal/host/plugin only"
         own-birdtable-go-proc-proc:
-          files: ["$all", "!**/internal/host/tool/*.go", "!**/internal/host/git/*.go", "!**/internal/platformgap/goproc/commondir/*.go", "!**/internal/config/testing/*.go", "!**/cmd/gragas-release/toolchain.go", "!**/cmd/gragas-release/verify.go", "!**/cmd/gragas-release/*_test.go", "!**/cmd/gragas-dev/fetch.go", "!**/cmd/gragas-dev/hook.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/tool/*.go", "!**/internal/host/git/*_test.go", "!**/internal/platformgap/goproc/commondir/*.go", "!**/internal/config/testing/*.go", "!**/cmd/gragas-release/toolchain.go", "!**/cmd/gragas-release/verify.go", "!**/cmd/gragas-release/*_test.go", "!**/cmd/gragas-dev/fetch.go", "!**/cmd/gragas-dev/hook.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
           deny:
             - pkg: github.com/birdtable/go-proc/proc$
               desc: "arch.ports.6: github.com/birdtable/go-proc/proc is imported by internal/host/tool only"
@@ -4455,6 +4455,13 @@ linters:
               desc: "arch.ports.6: github.com/birdtable/go-proc/load is imported by internal/host/clock only"
             - pkg: github.com/birdtable/go-proc/load/
               desc: "arch.ports.6: github.com/birdtable/go-proc/load is imported by internal/host/clock only"
+        own-birdtable-go-gitrun-gitrun:
+          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          deny:
+            - pkg: github.com/birdtable/go-gitrun/gitrun$
+              desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitrun is imported by internal/host/git only"
+            - pkg: github.com/birdtable/go-gitrun/gitrun/
+              desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitrun is imported by internal/host/git only"
         own-birdtable-go-gitrun-gitenv:
           files: ["$all", "!**/internal/host/git/*.go", "!**/internal/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/internal/platformgap/goproc/commondir/*.go", "!**/cmd/gragas-dev/hook.go", "!**/cmd/gragas-dev/mergeable.go", "!**/cmd/gragas-dev/scan.go", "!**/cmd/gragas-dev/secrets.go", "!**/cmd/gragas-new/check.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
           deny:
@@ -4511,7 +4518,7 @@ linters:
             - pkg: github.com/birdtable/go-files/write/
               desc: "arch.ports.6: github.com/birdtable/go-files/write is imported by internal/host/fs only"
         own-birdtable-go-files-confine:
-          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/*.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/git/remote.go", "!**/internal/host/git/merging.go", "!**/internal/host/git/work.go", "!**/internal/host/git/*_test.go", "!**/cmd/gragas-new/*.go", "!**/cmd/gragas-dev/*.go", "!**/internal/port/testing/world_names.go", "!**/internal/host/tool/cache.go", "!**/internal/host/tool/home.go", "!**/internal/host/tool/locate.go", "!**/internal/host/tool/packagebin.go", "!**/internal/host/tool/step.go", "!**/internal/host/tool/step_read.go", "!**/internal/host/tool/step_words.go", "!**/internal/config/testing/mkdir.go", "!**/internal/config/testing/standin.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/*.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/git/remote.go", "!**/internal/host/git/*_test.go", "!**/cmd/gragas-new/*.go", "!**/cmd/gragas-dev/*.go", "!**/internal/port/testing/world_names.go", "!**/internal/host/tool/cache.go", "!**/internal/host/tool/home.go", "!**/internal/host/tool/locate.go", "!**/internal/host/tool/packagebin.go", "!**/internal/host/tool/step.go", "!**/internal/host/tool/step_read.go", "!**/internal/host/tool/step_words.go", "!**/internal/config/testing/mkdir.go", "!**/internal/config/testing/standin.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/confine$
               desc: "arch.ports.6: github.com/birdtable/go-files/confine is imported by internal/host/fs only"
@@ -5127,13 +5134,6 @@ linters:
       # >>> generated by gragas gen from layers.yaml: the program adapters' exclusion
       # Only an outside program's adapter starts it, by the checked path its
       # setting names; its non-test files alone are spared G204 and the ban of exec.Command.
-      # the adapter of git
-      - path: '^internal/host/git/([^/]{0,4}|[^/]*([^/_][^/]{4}|_[^/t][^/]{3}|_t[^/e][^/]{2}|_te[^/s][^/]|_tes[^/t]))\.go$'
-        linters: [gosec]
-        text: "G204:"
-      - path: '^internal/host/git/([^/]{0,4}|[^/]*([^/_][^/]{4}|_[^/t][^/]{3}|_t[^/e][^/]{2}|_te[^/s][^/]|_tes[^/t]))\.go$'
-        linters: [forbidigo]
-        text: "cli\\.process\\.1: a program starts through the runner"
       # the adapter of enforcer
       - path: '^internal/host/tool/([^/]{0,4}|[^/]*([^/_][^/]{4}|_[^/t][^/]{3}|_t[^/e][^/]{2}|_te[^/s][^/]|_tes[^/t]))\.go$'
         linters: [gosec]
@@ -5211,8 +5211,10 @@ linters:
         linters: [forbidigo]
         text: "cli\\.process\\.1: a program starts through the runner"
       # gragas starts its programs, each from its one adapter (arch.ports.6, the
-      # generated block below): git from internal/host/git and an enforcer from the
-      # one run file of internal/host/tool. A test calls exec with std, as the base
+      # generated block below): an enforcer from the one run file of
+      # internal/host/tool. git is started by go-gitrun's gitrun, which
+      # internal/host/git hands the checked path, so host/git starts nothing and
+      # is spared nothing. A test calls exec with std, as the base
       # says. The files that are not tests and run others: go, and the built
       # binary in the journeys (internal/journeys, internal/config/testing). The
       # dev tools start go and git (cmd/gragas-dev); the release command starts go,
