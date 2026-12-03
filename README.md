@@ -129,7 +129,7 @@ tini is a minimal init, the one Docker's `--init` uses. gragas needs it on Linux
 | `presets/` | the presets: written by hand, except the Go lint file presets/golangci-lint/.golangci.yml, which is generated from the bindings in the rule files and presets/golangci-lint/settings.yml |
 | `cmd/gragas/` | the CLI's entry point |
 | `internal/` | the CLI's packages, in layers: `docs/layers.md` |
-| `layers.yaml` | the CLI's layer table; `docs/layers.md` and `.golangci.yml` (with `lint/base.yml` and `lint/project.yml`) are generated from it |
+| `layers.yaml` | the CLI's layer table; `docs/layers.md` and `.golangci.yml` (with `presets/golangci-lint/.golangci.yml` and `lint/project.yml`) are generated from it |
 | `gate/` | the registry the checks and the landing read: members, budgets, baselines, verdicts |
 | `docs/self-check.md` | the Hard rules gragas does not meet yet |
 

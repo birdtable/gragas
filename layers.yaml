@@ -1,7 +1,8 @@
 # gragas's layer table: the one place its Go packages, their layers and the
 # imports between them are written (arch.layers.1, .8, .9). `gragas-dev layers`
 # (task gen) renders from it docs/layers.md, the ESLint boundary golden and the
-# .golangci.yml (whole, from lint/base.yml and lint/project.yml), and `task generated-files` fails
+# .golangci.yml (whole, from presets/golangci-lint/.golangci.yml and
+# lint/project.yml), and `task generated-files` fails
 # when any of them differs from this file. internal/layers_test.go holds the
 # tree to it with go list: every package in one row, every import on an edge a
 # row allows, tests included.
