@@ -394,7 +394,9 @@ type Writer interface {
 	// file that holds anything else, one that is there when holds is empty
 	// and one that is gone when it is not are refused, match ErrChanged, and
 	// nothing is written over them. A roll-back puts a file back through it,
-	// so a person's edit made since the roll-back read the file stays.
+	// so a person's edit made since the roll-back read the file stays, except
+	// in the window go-files' write.IfHolds and write.RemoveIn name, between
+	// the second look and the write.
 	ReplaceHeld(root model.Root, path string, data []byte, holds model.Digest) error
 	// RemoveHeld is Remove made only while the file at path holds what holds,
 	// the digest of its bytes, names. A file that holds anything else, and

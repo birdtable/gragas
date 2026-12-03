@@ -63,7 +63,8 @@ type copied struct {
 // file that already holds its copy is left as it is, so a roll-back run
 // again writes only what is still out of place. Each put is held to what the
 // check read (Files.ReplaceHeld, Files.RemoveHeld), so a person's edit made
-// between the check and the put stays, and is refused as one made before it.
+// between the check and the put stays, and is refused as one made before it,
+// except in go-files' named window (port.Writer.ReplaceHeld).
 func RollBack(j Store, fs Files, b Back, lines []Line) error {
 	var copies []copied
 	left := map[string][]string{}
