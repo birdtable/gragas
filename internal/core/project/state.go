@@ -16,7 +16,8 @@ import (
 const NotCheckedWithdrawn = "withdrawn: not checked on this machine"
 
 // Stale answers why the state file's last fetch no longer speaks for the
-// withdrawn list, "" while it does: present says whether the file is there,
+// withdrawn list, "" while it is recent enough, which a date after today is
+// not: present says whether the file is there,
 // today is the date, YYYY-MM-DD, and days how old a fetch may be. A date that
 // is not known is a reason of its own.
 func Stale(file string, s model.ProjectState, present bool, today string, days int) string {
@@ -33,6 +34,9 @@ func Stale(file string, s model.ProjectState, present bool, today string, days i
 	then, err := time.Parse(time.DateOnly, s.LastFetch)
 	if err != nil {
 		return file + " records a last fetch that is no date"
+	}
+	if then.After(now) {
+		return fmt.Sprintf("the last fetch, %s, is dated after today", s.LastFetch)
 	}
 	if now.Sub(then) > time.Duration(days)*24*time.Hour {
 		return fmt.Sprintf("the last fetch, %s, is older than %s", s.LastFetch, model.Plural(days, "day"))

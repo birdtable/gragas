@@ -26,13 +26,15 @@ func withdrawnRows(p model.ProjectCheck) []string {
 	return out
 }
 
-// TestCheckSaysWhenTheWithdrawnListWasNotChecked: for a project pinned to a
-// release, a state file that is missing, that records no fetch or one too
-// old, or that is refused, each says so in a row that names no tool; a fresh
-// one, and a project with no version, say nothing.
+// TestCheckSaysWhenTheWithdrawnListWasNotChecked: a project pinned to a
+// release says in a row that names no tool why the withdrawn list was not
+// checked: the state file is missing, records no fetch, one too old or one
+// dated after today, lists the release, or is recent and its list not read. A
+// project with no version says nothing.
 func TestCheckSaysWhenTheWithdrawnListWasNotChecked(t *testing.T) {
 	t.Parallel()
 	const said = "withdrawn: not checked on this machine: .gragas/state.yaml"
+	const unread = "withdrawn: not checked on this machine: this build does not read the withdrawn list yet"
 	for _, c := range []struct {
 		name, version, state string
 		want                 []string
@@ -40,7 +42,9 @@ func TestCheckSaysWhenTheWithdrawnListWasNotChecked(t *testing.T) {
 		{"missing", "1.0.0", "", []string{said + " is not there"}},
 		{"no fetch recorded", "1.0.0", "format: 1\n", []string{said + " records no fetch"}},
 		{"stale", "1.0.0", stateOf("2026-11-14"), []string{"withdrawn: not checked on this machine: the last fetch, 2026-11-14, is older than 7 days"}},
-		{"as old as allowed", "1.0.0", stateOf("2026-11-15"), nil},
+		{"as old as allowed", "1.0.0", stateOf("2026-11-15"), []string{unread}},
+		{"dated after today", "1.0.0", stateOf("2099-01-01"), []string{"withdrawn: not checked on this machine: the last fetch, 2099-01-01, is dated after today"}},
+		{"lists the release", "1.0.0", stateOf("2026-11-21") + "withdrawn:\n  - 1.0.0\n", []string{said + " lists release 1.0.0 as withdrawn, and this build does not confirm the list"}},
 		{"no release pinned", "", "", nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -49,7 +53,7 @@ func TestCheckSaysWhenTheWithdrawnListWasNotChecked(t *testing.T) {
 			if c.state != "" {
 				files[stateFile] = c.state
 			}
-			w, l := projectOf(t, goRules(), files, "go")
+			w, l := projectOf(t, goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck")), files, "go")
 			l.Pin.Version = c.version
 			a := tracked(t, w, l, map[string]string{})
 			a.Files, a.WithdrawnDays = coreapi.ProjectNames{State: stateFile}, 7
@@ -70,7 +74,7 @@ func TestCheckWarnsOfATrackedStateFile(t *testing.T) {
 	t.Parallel()
 	for _, held := range []bool{true, false} {
 		files := map[string]string{stateFile: stateOf("2026-11-22")}
-		w, l := projectOf(t, goRules(), files, "go")
+		w, l := projectOf(t, goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck")), files, "go")
 		index := map[string]string{}
 		if held {
 			index[stateFile] = files[stateFile]
@@ -97,7 +101,7 @@ func TestWriteStateLeavesAFileThatSaysTheSame(t *testing.T) {
 	t.Parallel()
 	// written by hand, in a form the renderer does not write
 	const held = "# this machine\nformat: 1\nlast_fetch: \"2026-11-20\"\n"
-	w, l := projectOf(t, goRules(), map[string]string{stateFile: held}, "go")
+	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck")), map[string]string{stateFile: held}, "go")
 	p := w.Ports()
 	same := model.ProjectState{LastFetch: "2026-11-20"}
 	wrote, err := coreapi.WriteState(p.Tree, p.Writer, l.Root, stateFile, same)
