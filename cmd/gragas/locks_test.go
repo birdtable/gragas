@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,6 +21,7 @@ import (
 	"github.com/birdtable/gragas/internal/host/jsonschema"
 	"github.com/birdtable/gragas/internal/host/term"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // rulebookAt writes a rulebook gen loads clean into a new folder, and answers
@@ -47,11 +49,21 @@ func rulebookAt(t *testing.T) string {
 // exit code and what it said.
 func gragasIn(ctx context.Context, t *testing.T, cfg config.Config, args ...string) (int, string) {
 	t.Helper()
+	return gragasOver(ctx, t, cfg, nil, args...)
+}
+
+// gragasOver is gragasIn, with the run's Lock seen through seen when one is
+// given.
+func gragasOver(ctx context.Context, t *testing.T, cfg config.Config, seen *logHolds, args ...string) (int, string) {
+	t.Helper()
 	var out, diag bytes.Buffer
 	o, d := term.New(term.Options{Out: &out}), term.New(term.Options{Out: &diag})
 	w := world(o, cfg)
 	w.Steps = tools(cfg, 0)
 	t.Cleanup(func() { _ = w.Tree.(*hostfs.Tree).Close() })
+	if seen != nil {
+		seen.Lock, w.Lock = w.Lock, seen
+	}
 	code := root.Execute(ctx, root.Process{
 		Args: args, Stdout: &out, Config: cfg, Ports: ports(cfg), World: w,
 		Contract: jsonschema.Embedded(w.Assets, contractSchemas),
@@ -59,6 +71,35 @@ func gragasIn(ctx context.Context, t *testing.T, cfg config.Config, args ...stri
 		Diagnostics: d, History: historyFor(cfg), Remote: remoteFor(cfg),
 	})
 	return code, out.String() + diag.String()
+}
+
+// logHolds is a run's Lock that keeps what the run did with the log lock:
+// how often it took it and let it go, and every wait for it that failed, with
+// how long it had waited. The run calls its Lock from one goroutine.
+type logHolds struct {
+	port.Lock
+	taken, released int
+	failed          []string
+}
+
+func (l *logHolds) Wait(ctx context.Context, root model.Root, which model.Lock) (model.Hold, error) {
+	start := clock.Clock{}.Now()
+	h, err := l.Lock.Wait(ctx, root, which)
+	switch {
+	case which != model.LogLock:
+	case err != nil:
+		l.failed = append(l.failed, fmt.Sprintf("after %v: %v", clock.Clock{}.Now().Sub(start), err))
+	default:
+		l.taken++
+	}
+	return h, err
+}
+
+func (l *logHolds) Release(h model.Hold) error {
+	if h.Which == model.LogLock {
+		l.released++
+	}
+	return l.Lock.Release(h)
 }
 
 // lockConfig is a config whose state and cache folders are new folders
@@ -73,12 +114,13 @@ func lockConfig(t *testing.T) config.Config {
 // --apply runs in two roots, each its own process over one state folder,
 // start together while a third process takes and lets go of the account's
 // log lock in a loop, as a run in a third root writing its lines would. Each
-// ends done within the wait for one line of the run log, every line of its
-// record written, with no retry: no
-// run of one root waits for the other's run, and the log lock is held for a
-// line, never a run. Planted: the recorder taking the
-// log lock without waiting (one run then ends busy on a held line, red here),
-// or holding it for the run's life (the loop then waits out the run).
+// ends done, every line of its record written, and no wait for one line fails,
+// so none is made up later: no run of one root waits for the other's run, and
+// the log lock is held for a line, never a run, so a run takes it more than
+// once and lets go of each hold. How long a whole run takes is the machine's,
+// and is not judged. Planted: the recorder taking the log lock without waiting
+// (no wait is seen, red here), or holding it for the run's life (it is then
+// taken once, red here).
 func TestGenInTwoRootsAtOnceFinishesWhileTheLogLockIsTakenInALoop(t *testing.T) {
 	t.Parallel()
 	cfg := lockConfig(t)
@@ -128,15 +170,13 @@ func TestGenInTwoRootsAtOnceFinishesWhileTheLogLockIsTakenInALoop(t *testing.T) 
 	type ended struct {
 		code int
 		said string
-		took time.Duration
+		log  logHolds
 	}
 	got := make([]ended, len(dirs))
 	var wg sync.WaitGroup
 	for i, dir := range dirs {
 		wg.Go(func() {
-			start := clock.Clock{}.Now()
-			code, said := gragasIn(t.Context(), t, cfg, "-C", dir, "gen", "--apply")
-			got[i] = ended{code, said, clock.Clock{}.Now().Sub(start)}
+			got[i].code, got[i].said = gragasOver(t.Context(), t, cfg, &got[i].log, "-C", dir, "gen", "--apply")
 		})
 	}
 	wg.Wait()
@@ -151,8 +191,11 @@ func TestGenInTwoRootsAtOnceFinishesWhileTheLogLockIsTakenInALoop(t *testing.T) 
 		if strings.Contains(e.said, "not written to") {
 			t.Errorf("the run in root %d lost a line of its record; said:\n%s", i, e.said)
 		}
-		if e.took >= root.LogWait {
-			t.Errorf("the run in root %d took %v, not within the log's wait of %v", i, e.took, root.LogWait)
+		if len(e.log.failed) != 0 {
+			t.Errorf("the run in root %d had waits for the log lock fail: %q", i, e.log.failed)
+		}
+		if e.log.taken < 2 || e.log.released != e.log.taken {
+			t.Errorf("the run in root %d took the log lock %d times and let it go %d times; want it taken for each line and let go each time", i, e.log.taken, e.log.released)
 		}
 		if _, err := os.Stat(filepath.Join(dirs[i], "rules.json")); err != nil {
 			t.Errorf("the run in root %d wrote no rules.json: %v; said:\n%s", i, err, e.said)

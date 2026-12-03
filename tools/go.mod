@@ -56,9 +56,10 @@ require (
 	github.com/aws/smithy-go v1.28.1 // indirect
 	github.com/aymanbagabas/go-osc52/v2 v2.0.1 // indirect
 	github.com/bgentry/go-netrc v0.0.0-20140422174119-9fd32a8b3d3d // indirect
-	github.com/birdtable/go-files v0.17.0 // indirect
-	github.com/birdtable/go-proc v0.22.0 // indirect
-	github.com/birdtable/hatch v0.9.0 // indirect
+	github.com/birdtable/go-files v0.22.0 // indirect
+	github.com/birdtable/go-gitrun v0.3.0 // indirect
+	github.com/birdtable/go-proc v0.26.1 // indirect
+	github.com/birdtable/hatch v0.15.0 // indirect
 	github.com/bitfield/gotestdox v0.2.2 // indirect
 	github.com/bodgit/plumbing v1.3.0 // indirect
 	github.com/bodgit/sevenzip v1.6.1 // indirect
@@ -76,6 +77,7 @@ require (
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
 	github.com/cncf/xds/go v0.0.0-20260202195803-dba9d589def2 // indirect
 	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc // indirect
+	github.com/dlclark/regexp2 v1.12.0 // indirect
 	github.com/dlclark/regexp2/v2 v2.7.1 // indirect
 	github.com/dominikbraun/graph v0.23.0 // indirect
 	github.com/dsnet/compress v0.0.2-0.20230904184137-39efe44ab707 // indirect

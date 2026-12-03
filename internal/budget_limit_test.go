@@ -29,7 +29,7 @@ func cpuBudget(t *testing.T, body string, wall, cpu int) (string, bool) {
 	taskfile := "version: '3'\nvars:\n" + vars.String() + "tasks:\n" +
 		"  default:\n    vars:\n      START: '{{now | unixEpoch}}'\n    cmds:\n      - cmd: '{{.BUDGET}} --tier x --since {{.START}} -- {{.TASK_EXE}} " + body + "'\n" +
 		"  spin:\n    cmds:\n      - cmd: 'i=0; while [ $i -lt 2000000 ]; do i=$((i+1)); done'\n" +
-		"  sleep:\n    cmds:\n      - cmd: 'sleep 30'\n" +
+		"  sleep:\n    cmds:\n      - cmd: 'sleep 90'\n" +
 		"  idle:\n    cmds:\n      - cmd: 'true'\n"
 	filestest.WriteFile(t, filepath.Join(dir, "Taskfile.yml"), []byte(taskfile))
 	filestest.WriteFile(t, filepath.Join(dir, "budgets.yaml"),
@@ -43,9 +43,12 @@ func cpuBudget(t *testing.T, body string, wall, cpu int) (string, bool) {
 // another job, so the room never decides. The numbers that hatch prints are CPU time, not wall time.
 func TestATierIsJudgedByItsOwnCPUTime(t *testing.T) {
 	t.Parallel()
+	// With the load above the CPU count hatch voids a CPU time over its limit and says so: the tier's result is
+	// then its command's. A machine that loaded runs the whole suite beside this test, so both answers are held.
 	out, ok := cpuBudget(t, "spin", 600, 1)
-	if ok || !strings.Contains(out, "tier-x") || !strings.Contains(out, "CPU") {
-		t.Errorf("a tier that burns CPU past a cpu_limit of 1 s is not red, or its CPU time is not named:\n%s", out)
+	voided := ok && strings.Contains(out, "time void: load")
+	if (ok && !voided) || !strings.Contains(out, "tier-x") || !strings.Contains(out, "CPU") {
+		t.Errorf("a tier that burns CPU past a cpu_limit of 1 s is neither red nor voided for load, or its CPU time is not named:\n%s", out)
 	}
 	if out, ok := cpuBudget(t, "idle", 600, 600); !ok || !strings.Contains(out, "used") || !strings.Contains(out, "of CPU") {
 		t.Errorf("a tier far under its cpu_limit is not green, or does not say its CPU time:\n%s", out)
@@ -54,7 +57,8 @@ func TestATierIsJudgedByItsOwnCPUTime(t *testing.T) {
 
 // TestATierWaitingPastItsWallLimitIsGreenOnCPUAndAHangIsRed holds that wall time is the hang guard only:
 // a tier over its wall limit with its CPU under passes, and a command still running at ten times the
-// wall limit is killed and red (hatch v0.6.0).
+// wall limit, or at more when the load is above the CPU count (up to forty times), is killed and red
+// (hatch v0.6.0, v0.11.0).
 func TestATierWaitingPastItsWallLimitIsGreenOnCPUAndAHangIsRed(t *testing.T) {
 	t.Parallel()
 	if out, ok := cpuBudget(t, "idle", 600, 600); !ok {

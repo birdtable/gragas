@@ -19,8 +19,8 @@ import (
 // binary as that child, so it sets the block and execs the member, and runs
 // no test.
 //
-// The tests start it under three names of their own (standin_test.go): as task, the
-// stand-in task, and as hookrun, gragas-dev itself; the tools-check tests start it as node.
+// The tests start it under two names of their own (standin_test.go): as task, the
+// stand-in task; the tools-check tests start it as node.
 func TestMain(m *testing.M) {
 	if code, ok := blockedChild(); ok {
 		os.Exit(code)

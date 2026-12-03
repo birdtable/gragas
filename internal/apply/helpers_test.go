@@ -115,12 +115,12 @@ func (x spyWriter) Remove(r model.Root, p string) error {
 }
 
 func (x spyWriter) ReplaceHeld(r model.Root, p string, data []byte, holds model.Digest) error {
-	x.s.add("replace %s", p)
+	x.s.add("replace-held %s", p)
 	return x.s.inner.Writer.ReplaceHeld(r, p, data, holds)
 }
 
 func (x spyWriter) RemoveHeld(r model.Root, p string, holds model.Digest) error {
-	x.s.add("remove %s", p)
+	x.s.add("remove-held %s", p)
 	return x.s.inner.Writer.RemoveHeld(r, p, holds)
 }
 

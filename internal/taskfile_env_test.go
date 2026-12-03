@@ -28,7 +28,7 @@ import (
 //   - A for's as names a value each entry's cmd, task and vars are made with, over the file's (variables.go:246-266 in
 //     cmds, 299-315 in deps), so `as: GATE` runs another program under the pinned text.
 //   - The command line's NAME=value pairs are merged into the file's vars (cmd/task/task.go:183, args/args.go:29-41):
-//     a person's own words, which no file holds. gragas-dev hook passes SKIP_UNCHANGED alone (cmd/gragas-dev/hook.go).
+//     a person's own words, which no file holds. Neither hook passes one (hooks/).
 //   - The caller's own environment wins over every env of the file (internal/env/env.go:36-51), since the
 //     ENV_PRECEDENCE experiment is off (.taskrc.yml names none): this test holds what the file sets.
 
@@ -359,7 +359,7 @@ func TestTheEnvAndTheHeldVarsOfTheTaskfile(t *testing.T) {
 		{"GATE by a deferred call", strings.Replace(real, tasks, tasks+"  b:\n    cmds:\n      - defer: {task: lint-diff, vars: {GATE: other/gate}}\n", 1),
 			"tasks.b.cmds.0.defer.vars sets GATE, which only the file's own vars set"},
 		{"GATE by a call by a template", strings.Replace(real, call, call+"      - task: '{{.M}}'\n        vars: {GATE: other/gate}\n", 1),
-			"tasks.pre-push-members.deps.1.vars sets GATE"},
+			"tasks.full-members.deps.1.vars sets GATE"},
 		{"TOOLS by a dep's vars", strings.Replace(real, vulnDep, `vars: {PLATFORM: "{{.ITEM.PLATFORM}}", TOOLS: other/bin}`, 1),
 			"tasks.vuln.deps.0.vars sets TOOLS, which only the file's own vars set"},
 		{"GATE by a for's as", strings.Replace(real, tasks, tasks+"  b:\n    cmds:\n      - for: [other/gate]\n        as: GATE\n        cmd: '{{.GATE}} version'\n        timeout: 1m\n", 1),
@@ -368,7 +368,7 @@ func TestTheEnvAndTheHeldVarsOfTheTaskfile(t *testing.T) {
 		{"GOFLAGS_GUARD in tools-check's vars", strings.Replace(real, check, check+"    vars: {GOFLAGS_GUARD: \"true\"}\n", 1),
 			"tasks.tools-check.vars sets GOFLAGS_GUARD, which no row tasks.*.vars of the table names"},
 		{"BUDGET in a call's vars", strings.Replace(real, call, strings.Replace(call, callVars, `vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}", BUDGET: "true"}`, 1), 1),
-			"tasks.pre-push-members.deps.0.vars sets BUDGET, which no row tasks.*.vars of the table names"},
+			"tasks.full-members.deps.0.vars sets BUDGET, which no row tasks.*.vars of the table names"},
 		{"HATCH_TESTS_FLAGS by a for's as", strings.Replace(real, tasks, tasks+"  b:\n    cmds:\n      - for: [--red-when failed]\n        as: HATCH_TESTS_FLAGS\n        task: test\n", 1),
 			"tasks.b.cmds.0.as names HATCH_TESTS_FLAGS, which no row tasks.*.vars of the table names"},
 		{"ROOT_DIR in a task's vars", strings.Replace(real, vuln, vuln+"    vars: {ROOT_DIR: other}\n", 1),
