@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/digest"
 )
@@ -24,9 +23,9 @@ func TestCheckKeepsTheExplainIndexOnItsFirstNeed(t *testing.T) {
 	w.Instant(time.Unix(1_800_000_000, 0))
 	a := asked()
 	a.Files = coreapi.ProjectNames{Lock: ".gragas/lock.yaml", Manifest: ".gragas/manifest.yaml"}
-	a.Kept = coreapi.Kept{Parent: "/home", Name: "cache", Version: "1.0.0", Rel: config.CachePath,
+	a.Kept = coreapi.Kept{Parent: "/home", Name: "cache", Version: "1.0.0", Rel: func(kind, d string) string { return kind + "/" + d },
 		Abs: func(rel string) string { return path.Join("/home/cache", rel) }}
-	file := "cache/" + config.CachePath(config.ExplainFolder, digest.Hex([]byte(l.Root)))
+	file := "cache/" + path.Join("explain", digest.Hex([]byte(l.Root)))
 
 	check := func() string {
 		t.Helper()

@@ -88,11 +88,13 @@ func keepIndex(p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) 
 		return
 	}
 	names := project.Names(ask.Files)
-	_, _, _ = c.Explain(l, names.Lock, func() (project.Index, error) {
+	if _, _, err := c.Explain(l, names.Lock, func() (project.Index, error) {
 		ms, err := project.Manifests(p.Tree, l, names.Manifest)
 		if err != nil {
 			return project.Index{}, err
 		}
 		return project.IndexOf(book, ms), nil
-	})
+	}); err != nil {
+		return // kept nowhere: the next need builds it again
+	}
 }

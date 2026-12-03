@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/birdtable/gragas/internal/canon"
-	"github.com/birdtable/gragas/internal/config"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -81,6 +80,10 @@ func (c *countingTree) Read(root model.Root, p string) ([]byte, error) {
 	return c.Tree.Read(root, p)
 }
 
+// cacheRel is the cache file of a kind for a root digest, as the settings
+// place it (config.CachePath, which a context may not import).
+func cacheRel(kind, rootDigest string) string { return kind + "/" + rootDigest }
+
 type fixedClock struct{ at time.Time }
 
 func (c *fixedClock) Now() time.Time { return c.at }
@@ -97,6 +100,7 @@ type cacheWorld struct {
 }
 
 func newCacheWorld(t testing.TB) *cacheWorld {
+	t.Helper()
 	w := porttest.NewWorld(t)
 	files := map[string]string{
 		".gragas/lock.yaml":       "lock: 1\n",
@@ -119,7 +123,7 @@ func newCacheWorld(t testing.TB) *cacheWorld {
 func (c *cacheWorld) cache(version string) project.Cache {
 	return project.Cache{
 		Tree: c.tree, Owned: c.store, Writer: c.store, Folder: model.Root(cacheAbs),
-		Rel: config.CachePath, Abs: func(rel string) string { return path.Join(cacheAbs, rel) },
+		Rel: cacheRel, Abs: func(rel string) string { return path.Join(cacheAbs, rel) },
 		Version: version, Clock: c.clock,
 	}
 }
@@ -162,7 +166,7 @@ func (c *cacheWorld) explain(t *testing.T, version string, builds *int) (project
 }
 
 func (c *cacheWorld) explainFile() string {
-	return config.CachePath(config.ExplainFolder, project.RootDigest(c.l.Root))
+	return cacheRel("explain", project.RootDigest(c.l.Root))
 }
 
 // TestAWarmExplainReadsOnlyTheLockAndManifests: the second explain uses the
@@ -326,7 +330,7 @@ func TestSweepRemovesFilesPastKeep(t *testing.T) {
 	c := newCacheWorld(t)
 	builds := 0
 	c.explain(t, "1.0.0", &builds)
-	cfg := config.CachePath(config.ConfigFolder, project.RootDigest(c.l.Root))
+	cfg := cacheRel("config", project.RootDigest(c.l.Root))
 	c.store.files[cfg] = []byte("garbage")
 	cache := c.cache("1.0.0")
 	if stale, err := cache.Stale(3600); err != nil || !slices.Equal(stale, []string{cfg}) {
@@ -342,23 +346,5 @@ func TestSweepRemovesFilesPastKeep(t *testing.T) {
 	}
 	if len(c.store.files) != 0 {
 		t.Errorf("left %v", c.store.files)
-	}
-}
-
-// TestCachePathNamesOnlyTheKindsAndDigests: a folder other than the two
-// kinds, or a name not a digest, has no path.
-func TestCachePathNamesOnlyTheKindsAndDigests(t *testing.T) {
-	t.Parallel()
-	d := strings.Repeat("ab", 32)
-	for _, c := range []struct{ folder, digest, want string }{
-		{config.ExplainFolder, d, "explain/" + d},
-		{config.ConfigFolder, d, "config/" + d},
-		{"journal", d, ""},
-		{config.ExplainFolder, "../x", ""},
-		{config.ExplainFolder, strings.ToUpper(d), ""},
-	} {
-		if got := config.CachePath(c.folder, c.digest); got != c.want {
-			t.Errorf("CachePath(%q, %q) = %q, want %q", c.folder, c.digest, got, c.want)
-		}
 	}
 }

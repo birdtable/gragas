@@ -5,7 +5,6 @@ package project
 
 import (
 	"fmt"
-	"path"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/digest"
@@ -34,7 +33,7 @@ func Manifests(tree port.Tree, l Loaded, name string) ([]ManifestDigest, error) 
 		if err != nil {
 			return nil, fmt.Errorf("%s cannot be read: %w", e.Path, err)
 		}
-		out = append(out, ManifestDigest{Path: path.Clean(e.Path), Digest: digest.Hex(data)})
+		out = append(out, ManifestDigest{Path: e.Path, Digest: digest.Hex(data)})
 	}
 	return out, nil
 }

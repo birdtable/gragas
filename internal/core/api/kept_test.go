@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -19,7 +18,7 @@ func TestAClearSweepsTheKeptFilesItCannotTrust(t *testing.T) {
 	w := porttest.NewWorld(t)
 	d := strings.Repeat("0a", 32)
 	root := w.Seed("/home", map[string]string{"cache/explain/" + d: "not whole", "cache/config/" + d: "x", "cache/journal/a": "kept"})
-	kept := coreapi.Kept{Parent: "/home", Name: "cache", Version: "1.0.0", Rel: config.CachePath, Abs: func(rel string) string { return path.Join("/home/cache", rel) }}
+	kept := coreapi.Kept{Parent: "/home", Name: "cache", Version: "1.0.0", Rel: func(kind, d string) string { return kind + "/" + d }, Abs: func(rel string) string { return path.Join("/home/cache", rel) }}
 	w.Instant(time.Unix(1_800_000_000, 0))
 	p := w.Ports()
 	if n, err := coreapi.KeptStale(p, kept, 3600); err != nil || n != 2 {
