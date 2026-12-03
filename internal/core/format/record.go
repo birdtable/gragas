@@ -34,6 +34,37 @@ type Entry struct {
 	// migrate entry holds it, empty when the rulebook held no
 	// rule, and every other entry nil, which writes no field.
 	Statements map[model.RuleID]model.Digest
+	// Restarts, Tree, IDsLock, Engine and Reason are a restart's: the digest
+	// of the replaced history's last entry, of the book's files, of ids.lock,
+	// the engine's version and why. Every other entry leaves them "".
+	Restarts, Tree, IDsLock model.Digest
+	Engine, Reason          string
+}
+
+// restartKind is the kind of a restart entry, the one entry that holds no
+// lifecycle field after it: it records no entity's change.
+const restartKind = "restart"
+
+// HistoryRestart is the record function of gragas history restart: given the
+// yes, it makes history.jsonl anew as the one line of e, number 1 with no
+// previous, in place of every line the file held. e names the old file's last
+// entry in Restarts, so nothing else of it is kept.
+func HistoryRestart(schema port.Schema, l Loaded, old []byte, e Entry) func(model.Yes) (model.Target, error) {
+	file := join(l.Dir, HistoryFile)
+	return func(y model.Yes) (model.Target, error) {
+		if e.Kind != restartKind || e.Restarts == "" || e.Tree == "" || e.IDsLock == "" {
+			return model.Target{}, fmt.Errorf("%s: a restart names the last entry it replaces, the book's files and ids.lock", file)
+		}
+		line, _, err := chained(schema, file, e, y, 1, "")
+		if err != nil {
+			return model.Target{}, err
+		}
+		t := model.Target{Path: file, Data: append(line, '\n')}
+		if len(old) > 0 {
+			t.Before = digestOf(old)
+		}
+		return t, nil
+	}
 }
 
 // noPlan is the plan digest of a line made before the plan has one: apply
@@ -155,7 +186,7 @@ func historyLine(file string, e Entry, y model.Yes, number int, previous model.D
 		return nil, fmt.Errorf("%s: an entry names its entity and who made it", file)
 	}
 	after := lifecycleValue(e.After)
-	if len(after) == 0 {
+	if len(after) == 0 && e.Kind != restartKind {
 		return nil, fmt.Errorf("%s: the entry for %s holds no lifecycle field after the change", file, e.Entity)
 	}
 	plan := y.Plan
@@ -164,8 +195,11 @@ func historyLine(file string, e Entry, y model.Yes, number int, previous model.D
 	}
 	v := canon.Object{
 		"format": canon.Int(model.FormatVersion), "number": canon.Int(number), "kind": canon.String(e.Kind),
-		"entity": canon.String(e.Entity), "after": after, "who": canon.String(y.Who),
+		"entity": canon.String(e.Entity), "who": canon.String(y.Who),
 		"when": canon.String(time.Unix(y.At, 0).UTC().Format("2006-01-02T15:04:05Z")), "plan": canon.String(string(plan)),
+	}
+	if len(after) > 0 {
+		v["after"] = after
 	}
 	if previous != "" {
 		v["previous"] = canon.String(string(previous))
@@ -181,6 +215,13 @@ func historyLine(file string, e Entry, y model.Yes, number int, previous model.D
 	}
 	if y.Command != "" {
 		v["command"] = canon.String(y.Command)
+	}
+	for k, s := range map[string]string{
+		"restarts": string(e.Restarts), "tree": string(e.Tree), "ids_lock": string(e.IDsLock), "engine": e.Engine, "reason": e.Reason,
+	} {
+		if s != "" {
+			v[k] = canon.String(s)
+		}
 	}
 	if e.Statements != nil {
 		s := canon.Object{}

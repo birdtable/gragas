@@ -1,0 +1,14 @@
+format: 1
+tools:
+  -
+    name: golangci-lint
+    version: 2.1.6
+    tested: true
+    step: tools-file
+  -
+    name: eslint
+    version: 9.30.0
+    tested: false
+last_fetch: "2026-12-01"
+withdrawn:
+  - 1.0.1

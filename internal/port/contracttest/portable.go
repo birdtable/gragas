@@ -3,6 +3,8 @@ package contracttest
 import (
 	"errors"
 	"io/fs"
+	"path"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -31,6 +33,33 @@ func FileNames(t *testing.T, build func(t *testing.T) port.FileNames) {
 		t.Parallel()
 		portableKeysTwoForNamesApart(t, tr)
 	})
+	t.Run("Absolute: a path from the system's root is absolute, and one from a working folder is not", func(t *testing.T) {
+		t.Parallel()
+		absoluteFromTheSystemsRoot(t, tr)
+	})
+}
+
+// absoluteFromTheSystemsRoot holds Absolute: a folder at this system's own
+// absolute path, in slash form as a file would write it, is absolute, and so
+// is a path below it, there or not, and one beside it. Its slash form is
+// rooted however this system roots a path, so the suite names no form. The
+// same path cut at its first slash is not absolute: what follows the slash,
+// and the path with that slash taken out, whatever came before it kept. Nor
+// is a path from a working folder or an empty one.
+func absoluteFromTheSystemsRoot(t *testing.T, tr port.FileNames) {
+	t.Helper()
+	host := filepath.ToSlash(t.TempDir())
+	for _, p := range []string{host, host + "/rules/a.yaml", path.Dir(host) + "/no/such.git"} {
+		if !tr.Absolute(p) {
+			t.Errorf("Absolute(%q) = false, want true", p)
+		}
+	}
+	before, rest, _ := strings.Cut(host, "/")
+	for _, p := range []string{"", ".", "rules/a.yaml", "./rules/a.yaml", "../x", rest, before + rest} {
+		if tr.Absolute(p) {
+			t.Errorf("Absolute(%q) = true, want false", p)
+		}
+	}
 }
 
 // portableRefusesTheHostileNames holds each name of go-files' list to a refusal in at least one of its names.

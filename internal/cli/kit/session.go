@@ -67,7 +67,8 @@ type Operations interface {
 	Projects
 	// Releases are the operations of fetch.
 	Releases
-	// Presets is the write of the tools' presets.
+	// Presets are the write of the tools' presets and the proof run that
+	// tests the rulebook's pairs on them.
 	Presets
 	// Records are the operations of the history, the cache and the journal.
 	Records
@@ -200,6 +201,12 @@ type Plans interface {
 	Rebind(ctx context.Context, cmd Cmd, req model.RebindRule) int
 	// Unbind plans the removal of a binding of a rule.
 	Unbind(ctx context.Context, cmd Cmd, req model.UnbindRule) int
+	// Fix plans the corrections picked over the rulebook's findings, as one
+	// plan with one history entry for each. picks are the --pick values; with
+	// none, a person at a terminal picks from the menu, and off one the help is
+	// printed and the run ends on usage. The decision flags of cmd are asked
+	// for when a renumber is picked.
+	Fix(ctx context.Context, cmd Cmd, picks []string) int
 }
 
 // Sources are the plans of the sources a rule cites, each through the one
@@ -216,9 +223,15 @@ type Sources interface {
 	SourceRemove(ctx context.Context, cmd Cmd, req model.RemoveSource) int
 }
 
-// Presets is the write of the tools' presets, one operation.
+// Presets are the write of the tools' presets and the proof run of the
+// rulebook's pairs, each tool run on the preset its plugin generates.
 type Presets interface {
 	// Preset plans the write of every tool's preset from the rulebook's
 	// bindings; with check it compares and writes nothing.
 	Preset(ctx context.Context, cmd Cmd, check bool) int
+	// Prove runs the pairs of the rulebook's bindings at the path each
+	// declares and writes the proof grid: the dry run shows the cases and the
+	// file, --apply runs them and writes it, and the show mode prints the last
+	// grid and runs nothing.
+	Prove(ctx context.Context, cmd Cmd, req model.ProveRequest) int
 }

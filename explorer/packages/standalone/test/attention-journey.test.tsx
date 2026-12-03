@@ -94,7 +94,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect
         .poll(() => document.querySelector("main h1")?.textContent)
         .toBe("Attention");
-      expect(listed()).toBe(32);
+      expect(listed()).toBe(34);
       expect(
         [
           ...document.querySelectorAll('main [data-part="attention-group"]'),
@@ -111,7 +111,7 @@ for (const theme of ["light", "dark"] as const) {
 
       close();
       open(window.location.hash);
-      await expect.poll(listed).toBe(32);
+      await expect.poll(listed).toBe(34);
       expect(window.location.hash).toBe("#/attention");
 
       expect(errors).not.toHaveBeenCalled();
@@ -121,7 +121,7 @@ for (const theme of ["light", "dark"] as const) {
     test("applies and clears each kind by keyboard, and a reload finds the same state", async () => {
       document.documentElement.dataset["theme"] = theme;
       open("#/attention");
-      await expect.poll(listed).toBe(32);
+      await expect.poll(listed).toBe(34);
 
       for (const [kind, count] of [
         ["blocked", 2],
@@ -146,7 +146,7 @@ for (const theme of ["light", "dark"] as const) {
 
         await press("#/attention");
         await expect.poll(() => window.location.hash).toBe("#/attention");
-        await expect.poll(listed).toBe(32);
+        await expect.poll(listed).toBe(34);
       }
 
       expect(errors).not.toHaveBeenCalled();

@@ -109,6 +109,7 @@ func refusals() []refusal {
 	return []refusal{
 		{port.ErrOwnedMountEntry, "is read through a GRAGAS_MOUNTS entry that is refused", "let each GRAGAS_MOUNTS entry name the folder a disk is mounted on itself, as root made it, with no link on the way and no folder above it another account can write"},
 		{port.ErrOwnedMount, "is on a disk whose owners are not judged", "move the names file to a disk whose owners are judged, or, where root mounted that disk for this machine, set GRAGAS_MOUNTS to the folder it is mounted on"},
+		{port.ErrOwnedFolderAbove, "is below a folder another account can change, or a link on the way to one", "let no other account write any folder above the names file, or move it to a folder that is this account's alone"},
 		{port.ErrOwnedByOther, "is owned by another account, not by this account or root", "give the names file to this account"},
 		{port.ErrOwnedWritable, "can be written by another account", "let no other account write the names file"},
 		{port.ErrOwnedLink, "is a link, and none is followed", "put the names file itself at the path, not a link to it"},

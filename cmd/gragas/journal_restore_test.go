@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-console/shell"
+	"github.com/birdtable/go-files/filestest"
 
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -23,9 +24,7 @@ import (
 func TestRestoreNamesTheCopyTheJournalAdapterStored(t *testing.T) {
 	t.Parallel()
 	dir, state := t.TempDir(), filepath.Join(t.TempDir(), "state")
-	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("new"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(dir, "a.txt"), []byte("new"))
 	ports := world(nil, config.Config{StateDir: state})
 	root := opened(t, ports, dir)
 	ports.Clock = fixedClock{time.Unix(1_779_000_000, 0)}

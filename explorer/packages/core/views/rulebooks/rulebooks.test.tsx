@@ -3,9 +3,11 @@
 // width; every state it declares draws; the chain shows the parent, this
 // rulebook and the import with their pins; the view names no project that pins
 // the chain.
+import { FieldListSchema } from "@gragas/contract";
 import axe from "axe-core";
 import { createElement, type ReactElement } from "react";
 import { afterEach, describe, expect, test } from "vitest";
+import fieldsText from "../../../../contract/fields.json?raw";
 import { measure, targetsBelowFloor } from "../../test/measure.ts";
 import { render, themes, type Rendered } from "../../test/render.tsx";
 import { bundleOf } from "./fixture.ts";
@@ -91,6 +93,49 @@ describe("the default story", () => {
     expect(text[1]).toContain("1.2.0");
     expect(text[2]).toContain("fixture-other");
     expect(text[2]).toContain("ui");
+  });
+
+  test("draws each import's content hash, a field the list names", () => {
+    const list = FieldListSchema.parse(JSON.parse(fieldsText));
+    expect(
+      list.views
+        .filter((row) => row.view === "rulebooks")
+        .flatMap((row) => row.reads.flatMap((read) => read.fields)),
+    ).toContain("identity.imports[].content_hash");
+    shown = render(draw(args("Default")));
+    const hash = bundleOf().identity.imports[0]?.content_hash ?? "";
+    expect(hash).toMatch(/^sha256:/);
+    expect(
+      shown.container.querySelector('[data-part="rulebooks-hash"]')
+        ?.textContent,
+    ).toBe(`content hash: ${hash}`);
+  });
+
+  test("says an empty content hash is unrecorded", () => {
+    const bundle = bundleOf();
+    shown = render(
+      draw({
+        ...args("Default"),
+        region: {
+          state: "ready",
+          file: "bundle.json",
+          value: {
+            ...bundle,
+            identity: {
+              ...bundle.identity,
+              imports: bundle.identity.imports.map((i) => ({
+                ...i,
+                content_hash: "",
+              })),
+            },
+          },
+        },
+      }),
+    );
+    expect(
+      shown.container.querySelector('[data-part="rulebooks-hash"]')
+        ?.textContent,
+    ).toBe("content hash: unrecorded");
   });
 
   test("the rule map shows kept, tighter, weaker, gone and new", () => {

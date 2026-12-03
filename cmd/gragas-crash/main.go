@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,7 +33,7 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-const usage = `usage: gragas-crash apply -root dir -state dir -run id [-files n] [-stop n] [-plant record-first]
+const usage = `usage: gragas-crash apply -root dir -state dir -run id [-files n] [-stop n] [-plant record-first] [-tear n]
        gragas-crash recover -root dir -state dir -run id [-stop n]
        gragas-crash records -root dir -state dir
        gragas-crash run [-stop n] [-at unix] [-plant intent-late] -- <gragas arguments>
@@ -41,7 +42,9 @@ const usage = `usage: gragas-crash apply -root dir -state dir -run id [-files n]
            -stop n, say "stopped n <stage>" at boundary n and wait to be
            killed; with no -stop, say each boundary and its stage once the
            run ends; -plant record-first appends the record of the yes before
-           the run, outside the write path, as a planted bug
+           the run, outside the write path, as a planted bug; -tear n cuts
+           the record's append after n bytes of its line and newline, says
+           "stopped torn n" and waits to be killed
   recover  run a write with nothing to change, which rolls back every open
            record of the root first, and say what it did: a "word", a
            "recovered" line for each run it settled, a "failure" line when
@@ -111,7 +114,8 @@ func runWith(ctx context.Context, args []string, out, errs *say) int {
 	at := fl.Int("stop", -1, "the boundary to stop at")
 	plant := fl.String("plant", "", "a planted bug: record-first")
 	files := fl.Int("files", 3, "how many data files the plan writes")
-	if err := fl.Parse(args[1:]); err != nil || *dir == "" || *state == "" || (*id == "" && args[0] != "records") || (*plant != "" && *plant != "record-first") || *files < 1 || *files > 200 {
+	tear := fl.Int("tear", -1, "cut the record's append after n bytes")
+	if err := fl.Parse(args[1:]); err != nil || *dir == "" || *state == "" || (*id == "" && args[0] != "records") || (*plant != "" && *plant != "record-first") || *files < 1 || *files > 200 || (*tear >= 0 && args[0] != "apply") {
 		errs.line("%s", strings.TrimSuffix(usage, "\n"))
 		return exit.Usage
 	}
@@ -121,7 +125,11 @@ func runWith(ctx context.Context, args []string, out, errs *say) int {
 		errs.line("gragas-crash: %v", err)
 		return exit.Failed
 	}
-	b := &bounds{stop: *at, out: out, data: DataPaths(*files), record: recordPath}
+	b := &bounds{stop: *at, out: out, data: DataPaths(*files), record: recordPath,
+		read: func(path string) ([]byte, error) { return tree.Read(root, path) }}
+	if *tear >= 0 {
+		b.tear = tear
+	}
 	clk, w := clock.Clock{}, hostfs.Writer{Tree: tree}
 	lock := &hostfs.Lock{Dir: *state, Clock: clk, Tree: tree}
 	plugins, trust, bundles := pluginHost(tree, w, clk, *state, nil)
@@ -132,6 +140,8 @@ func runWith(ctx context.Context, args []string, out, errs *say) int {
 			Lock:    lock,
 			Plugins: plugins, Trust: trust, Bundles: bundles,
 			Journal: countingJournal{Journal: hostfs.Journal{Tree: tree, Writer: w, Clock: clk, Dir: *state, Lock: lock}, b: b},
+
+			FileJournal: hostfs.FileJournal{Tree: tree, Dir: *state},
 		},
 		root: root, id: *id, b: b, out: out, errs: errs,
 	}
@@ -284,9 +294,11 @@ type bounds struct {
 	data   []string
 	record string
 	stages []string
-	// intent, written and recorded are how far the run has gone.
+	// intent, written and recorded are how far the run has gone; intentRun
+	// is the run whose intent moved it past before-intent.
 	intent, recorded bool
 	written          int
+	intentRun        string
 	// phase, when it is set, is the stage of every boundary: a recovery's
 	// are all of its roll-back.
 	phase string
@@ -299,6 +311,12 @@ type bounds struct {
 	// heldIntent is that the intent was held back, so the run stops for the
 	// kill once its first file is written.
 	intentLate, heldIntent bool
+	// tear, when it is set, cuts the append of the record after that many
+	// bytes of its line and newline, and stops there for the kill: a bounds
+	// built without it, as every mode but apply -tear builds one, never
+	// cuts. read is the file as the root holds it, for the cut to begin from.
+	tear *int
+	read func(path string) ([]byte, error)
 }
 
 // The five stages a boundary of the plan falls in, and the one of a
@@ -365,7 +383,47 @@ func (c countingWriter) Replace(r model.Root, path string, data []byte) error {
 }
 
 func (c countingWriter) Append(r model.Root, path string, line []byte) error {
-	return c.write(path, func() error { return c.Writer.Append(r, path, line) })
+	return c.write(path, func() error {
+		if c.b.tears(path) {
+			return c.b.cut(path, line, func(data []byte) error { return c.Writer.Replace(r, path, data) })
+		}
+		return c.Writer.Append(r, path, line)
+	})
+}
+
+// tears is whether the append to path is cut: only the record's, and only
+// when -tear set a cut.
+func (b *bounds) tears(path string) bool {
+	return b.tear != nil && path == b.record
+}
+
+// cut is the append of line to path killed part way: the file is left
+// holding its bytes before and the first tear bytes of what the append
+// adds, as a write the process died inside leaves it, put there whole so no
+// other cut can show. It says "stopped torn n" and waits to be killed.
+func (b *bounds) cut(path string, line []byte, put func(data []byte) error) error {
+	old, err := b.read(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	// what the append adds, as the write path appends a line: a torn last
+	// line ended first, then the line and its newline
+	whole := slices.Clone(old)
+	if len(whole) > 0 && whole[len(whole)-1] != '\n' {
+		whole = append(whole, '\n')
+	}
+	whole = append(append(whole, line...), '\n')
+	n := min(*b.tear, len(whole)-len(old))
+	if err := put(whole[:len(old)+n]); err != nil {
+		return err
+	}
+	b.out.line("stopped torn %d", n)
+	if b.out.err != nil {
+		return nil // nobody heard it stop, so it runs on and ends
+	}
+	for {
+		time.Sleep(time.Hour)
+	}
 }
 
 // write is a step on each side of one write of path, which moves the run on
@@ -390,6 +448,17 @@ func (c countingWriter) Remove(r model.Root, path string) error {
 	return err
 }
 
+func (c countingWriter) ReplaceHeld(r model.Root, path string, data []byte, holds model.Digest) error {
+	return c.write(path, func() error { return c.Writer.ReplaceHeld(r, path, data, holds) })
+}
+
+func (c countingWriter) RemoveHeld(r model.Root, path string, holds model.Digest) error {
+	c.b.at()
+	err := c.Writer.RemoveHeld(r, path, holds)
+	c.b.at()
+	return err
+}
+
 type countingJournal struct {
 	port.Journal
 	b *bounds
@@ -406,8 +475,15 @@ func (c countingJournal) Append(ctx context.Context, r model.Root, rec model.Rec
 		return nil
 	}
 	err := c.Journal.Append(ctx, r, rec)
-	if err == nil && rec.Kind == model.KindIntent {
-		c.b.intent = true
+	switch {
+	case err != nil:
+	case rec.Kind == model.KindIntent:
+		c.b.intent, c.b.intentRun = true, rec.Run
+	case rec.Kind == model.KindClose && rec.Run == c.b.intentRun && c.b.written == 0 && !c.b.recorded:
+		// a run that wrote nothing, a plugin read's, closed before the
+		// write's intent: nothing is open, so the run is before its intent
+		// again
+		c.b.intent, c.b.intentRun = false, ""
 	}
 	c.b.at()
 	return err

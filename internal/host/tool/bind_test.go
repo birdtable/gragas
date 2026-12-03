@@ -7,6 +7,7 @@ import (
 
 	"github.com/birdtable/go-files/trust/trusttest"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/tool"
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/port"
@@ -24,7 +25,7 @@ import (
 func TestAToolOnANoexecDiskIsRefusedUnlessItsMountIsNamed(t *testing.T) {
 	t.Parallel()
 	entry, dir := trusttest.Bind(t, trusttest.NoexecWithoutNosuid)
-	p := filepath.ToSlash(place(t, dir, "lint"))
+	p := filepath.ToSlash(configtest.Fake(t, dir, "lint"))
 	_, err := tool.TrustedOn(p, nil)
 	if r, ok := errors.AsType[*tool.Refused](err); !ok || !errors.Is(err, port.ErrRefused) || r.Hint() != hosttrust.MountFix {
 		t.Fatalf("a program on a noexec disk, no mounts named = %v; want refused with the fix naming %s", err, hosttrust.MountsVar)

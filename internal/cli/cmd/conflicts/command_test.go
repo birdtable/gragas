@@ -76,6 +76,7 @@ func (s *session) SourceNew(context.Context, kit.Cmd, model.NewSource) int      
 func (s *session) SourceEdit(context.Context, kit.Cmd, model.EditSource) int         { return 0 }
 func (s *session) SourceRemove(context.Context, kit.Cmd, model.RemoveSource) int     { return 0 }
 func (s *session) Import(context.Context, kit.Cmd, model.ImportInput) int            { return 0 }
+func (s *session) Fix(context.Context, kit.Cmd, []string) int                        { return 0 }
 func (s *session) DecisionNew(context.Context, kit.Cmd, model.NewDecisionRecord) int { return 0 }
 func (s *session) DecisionSupersede(context.Context, kit.Cmd, model.SupersedeDecision) int {
 	return 0
@@ -238,6 +239,7 @@ func TestAFolderThatCannotBeListedEndsOnTheRightWordWithTheRightNextLine(t *test
 		"an unapproved plugin": {&coreapi.UnapprovedPlugin{Ref: model.PluginRef{Name: "a-lint", Version: "1.0.0"}, Err: errors.New("not approved")},
 			model.NotReady, "gragas plugin approve a-lint@1.0.0"},
 		"an open run":   {&coreapi.OpenRecordError{Run: "r1"}, model.NotReady, coreapi.RecoverLine},
+		"a run writing": {&coreapi.OpenRecordError{Run: "r1", Busy: "held: run r1 (gragas x) is writing this root now"}, model.Busy, coreapi.WaitLine},
 		"anything else": {errors.New("disk"), model.Failed, ""},
 	} {
 		s := &session{err: c.err}

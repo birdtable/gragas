@@ -114,6 +114,25 @@ func TestThePtyDecisionPrompt(t *testing.T) {
 	runJourney(t, "prompt")
 }
 
+// TestThePtyProve: prove --apply at a terminal runs the standin's case, tells
+// its progress and ends done, the grid written. Risk: progress that runs past
+// the screen or is left on it over the ending.
+func TestThePtyProve(t *testing.T) {
+	t.Parallel()
+	runJourney(t, "prove")
+}
+
+// TestThePtyOwnerFlow (M2-17): the owner at a terminal, in a
+// rulebook under git: rule new and rule promote each applied, a status
+// changed by hand refused by guard staged naming the command that records it,
+// and check over the promote committed whole ending done against the base.
+// Risk: the flow a person runs most draws a screen that misleads them, or a
+// refusal that names no way through.
+func TestThePtyOwnerFlow(t *testing.T) {
+	t.Parallel()
+	runJourney(t, "owner")
+}
+
 // TestEveryPtyJourneyFailsOnAPlantedExtraLine: each journey's transcript, with
 // one line added, no longer matches its golden at 80 columns, and the clean
 // transcript does. The plant is the extra line; the control is the clean run.

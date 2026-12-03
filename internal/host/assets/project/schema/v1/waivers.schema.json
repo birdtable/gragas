@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "waivers.schema.json",
+  "title": "A project's waivers: .gragas/waivers.yaml (waivers format 1)",
+  "description": "A project with no file has no waivers. Each id is a waiver's alone, and closed is there exactly when the state is closed. internal/core/project reads it in Go and holds it to the same rules, with the file and line of each refusal",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "waivers"
+  ],
+  "properties": {
+    "format": {
+      "type": "integer",
+      "const": 1,
+      "description": "the file's own version; the first is 1, and a newer one ends not ready"
+    },
+    "waivers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "rule",
+          "path",
+          "reason",
+          "kind",
+          "owner",
+          "expiry",
+          "created",
+          "state"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "rule": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+)(?:/(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+))*$",
+            "description": "a path in the project, relative to its root: slash-separated, no leading or trailing slash, no empty, . or .. step, no backslash and no colon"
+          },
+          "reason": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "kind": {
+            "enum": [
+              "false-positive",
+              "planned-fix",
+              "accepted-risk",
+              "legacy"
+            ]
+          },
+          "owner": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "a person or team"
+          },
+          "expiry": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "description": "a day, YYYY-MM-DD; the Go reader also refuses a day the calendar lacks"
+          },
+          "ticket": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "created": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "who",
+              "when"
+            ],
+            "properties": {
+              "who": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "a person or team"
+              },
+              "when": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "description": "a day, YYYY-MM-DD; the Go reader also refuses a day the calendar lacks"
+              }
+            }
+          },
+          "suppression": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "state": {
+            "enum": [
+              "active",
+              "expired",
+              "orphaned",
+              "closed"
+            ]
+          },
+          "closed": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "who",
+              "when",
+              "why"
+            ],
+            "properties": {
+              "who": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "when": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "description": "a day, YYYY-MM-DD; the Go reader also refuses a day the calendar lacks"
+              },
+              "why": {
+                "enum": [
+                  "redundant",
+                  "orphaned",
+                  "by-hand"
+                ]
+              }
+            }
+          }
+        },
+        "if": {
+          "properties": {
+            "state": {
+              "const": "closed"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "closed"
+          ]
+        },
+        "else": {
+          "properties": {
+            "closed": false
+          }
+        }
+      }
+    }
+  }
+}

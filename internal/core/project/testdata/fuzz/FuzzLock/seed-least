@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("format: 1\nrelease:\n  rulebook: rulebook\n  version: 1.0.0\n  format: 1\n  contract: \"1.0\"\nbundle_digest: \"sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"\n")

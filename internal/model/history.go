@@ -60,8 +60,38 @@ type HistoryEntry struct {
 	// a migrate of a rulebook with no rule. Decides: the prose
 	// lint holds a migrated rule whose statement still has its digest.
 	Statements map[RuleID]Digest `json:"statements,omitempty"`
+	// Restarts is the digest of the last entry of the history a restart
+	// replaced; only a restart entry, the first of its file, holds it. The
+	// private copy of the old history proves its continuity by it, and nothing
+	// else of the old history is recorded. Decides: the gate accepts the
+	// restart over a merge base whose last entry has it.
+	Restarts Digest `json:"restarts,omitempty"`
+	// Tree is the digest of the book's files at a restart, history.jsonl left
+	// out; only a restart entry holds it. Decides.
+	Tree Digest `json:"tree,omitempty"`
+	// IDsLock is the digest of ids.lock at a restart, which the restart keeps
+	// as it is; only a restart entry holds it. Decides.
+	IDsLock Digest `json:"ids_lock,omitempty"`
+	// Engine is the version of the engine that made a restart. Display only.
+	Engine string `json:"engine,omitempty"`
+	// Reason is why a restart was made, in the maintainer's words. Display
+	// only.
+	Reason string `json:"reason,omitempty"`
 	// Digest is the canonical digest of the line as it was read, the one the
 	// next line and an undo name it by. The reader sets it; it is no part of the
 	// line, so it is never written.
 	Digest Digest `json:"-"`
+}
+
+// RestartHistory is the request of history restart: history.jsonl begins again
+// at one restart entry that names the last entry it replaces, on a reason and
+// a decision, so a book's history goes public with none of the old lines.
+type RestartHistory struct {
+	// Reason says why the history begins again, on one line.
+	Reason string
+	// Why is the decision the restart stands on.
+	Why Why
+	// Files are the paths the plan writes to: the history, and the decisions
+	// when the decision is new.
+	Files PlanFiles
 }

@@ -1,0 +1,38 @@
+path ""
+  manifest "" name ""
+  parts [base go web]
+  kinds [cli service]
+  config golangci-lint .golangci.yml
+  config eslint eslint.config.js
+path "main.go"
+  manifest "" name ""
+  parts [base go web]
+  kinds [cli service]
+  config golangci-lint .golangci.yml
+  config eslint eslint.config.js
+path "packages/api/internal/a.go"
+  manifest "packages/api/.gragas/manifest.yaml" name "api"
+  parts [go]
+  kinds [cli service]
+  config golangci-lint packages/api/.golangci.yml
+  config eslint eslint.config.js
+path "packages/web/src/app.ts"
+  manifest "packages/web/.gragas/manifest.yaml" name ""
+  parts [web base]
+  kinds [service]
+  config golangci-lint .golangci.yml
+  config eslint eslint.config.js
+path "packages/web/legacy/deeper/old"
+  manifest "packages/web/.gragas/manifest.yaml" name ""
+  parts [web base]
+  kinds [service]
+  config golangci-lint .golangci.yml
+  config eslint packages/web/legacy/eslint.config.js
+path "packages/ops/tool.go"
+  manifest "packages/ops/.gragas/manifest.yaml" name ""
+  parts [go]
+  kinds []
+  config golangci-lint .golangci.yml
+  config eslint eslint.config.js
+  finding packages/ops/.gragas/manifest.yaml: names the part python, which .gragas/pin.yaml does not: a manifest narrows the pin and never widens it: take it out, or add it to the pin
+  finding packages/ops/.gragas/manifest.yaml: names the kind library, which .gragas/pin.yaml does not: a manifest narrows the pin and never widens it: take it out, or add it to the pin

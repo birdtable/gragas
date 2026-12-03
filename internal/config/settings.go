@@ -49,6 +49,9 @@ type Settings struct {
 	// Keep is how long the journal's copies and the caches are kept: a
 	// count and d (days) or h (hours).
 	Keep string
+	// WithdrawnAge is how old a project's last fetch may be before its
+	// withdrawn list is read again: a count and d (days).
+	WithdrawnAge string
 	// NamesFile is the forbidden-names file, "" for none.
 	NamesFile string
 	// BaseRef is the base ref check in a rulebook holds HEAD's history
@@ -70,7 +73,7 @@ type Programs struct {
 
 // Defaults are the settings with no file.
 func Defaults() Settings {
-	return Settings{Version: Version, Language: "en", Colour: "auto", Shell: auto, Sandbox: "none", Keep: "30d"}
+	return Settings{Version: Version, Language: "en", Colour: "auto", Shell: auto, Sandbox: "none", Keep: "30d", WithdrawnAge: "7d"}
 }
 
 // Key is one key of the settings file, as docs/settings.md lists it.
@@ -129,6 +132,8 @@ func keys() []Key {
 			Refused: "a value that is neither, a URL with a password in it, a user on any but ssh, or a value, host or user that starts with a dash", read: readMirrors},
 		Key{Name: "keep", Default: "30d", Holds: "how long the journal's copies and the caches are kept: a count of days (d) or hours (h)",
 			Refused: "not a whole number from 1 to 9999 followed by d or h", read: readKeep},
+		Key{Name: "withdrawn-age", Default: "7d", Holds: "how old a project's last fetch may be before check reads the withdrawn list as not checked: a count of days (d)",
+			Refused: "not a whole number from 1 to 9999 followed by d", read: readWithdrawnAge},
 		Key{Name: "names-file", Default: "none: the names check is skipped", Holds: "the private file of names public text must not hold, one regular expression a line",
 			Refused: "a path that is not absolute and clean", Env: NamesFileVar, read: readNamesPath},
 		Key{Name: "base-ref", Default: "none: check in a rulebook is not ready", Holds: "the branch, tag or commit check in a rulebook holds HEAD's history against, by the merge base of the two, such as origin/main",
@@ -605,6 +610,16 @@ func where(p place, s string) *Problem {
 	case u.Host == "" && u.Path == "":
 		return p.refuse("names no host and no path")
 	}
+	return nil
+}
+
+func readWithdrawnAge(s *Settings, p place, v any) *Problem {
+	str, ok := v.(string)
+	n, days := strings.CutSuffix(str, "d")
+	if !ok || !days || n == "" || len(n) > 4 || n[0] == '0' || strings.Trim(n, "0123456789") != "" {
+		return p.refuse("must be a whole number from 1 to 9999 and d, such as 7d, and it is %s", ordered.Repr(v))
+	}
+	s.WithdrawnAge = str
 	return nil
 }
 

@@ -9,7 +9,7 @@ import (
 )
 
 // MkdirPrivate makes the folder name below dir, each level of it that is not
-// there, as only this account reaches it, and answers its path; it fails the
+// there, name slash or the system's own, as only this account reaches it, and answers its path; it fails the
 // test if it cannot. It is confine.MkdirPrivate below a root
 // opened on dir, so a test names no mode and follows no link out of dir.
 // dir is a folder the test made, t.TempDir or Private. A folder
@@ -25,7 +25,7 @@ func MkdirPrivate(t testing.TB, dir, name string) string {
 			t.Error(err)
 		}
 	}()
-	made, err := confine.MkdirPrivate(root, name)
+	made, err := confine.MkdirPrivate(root, filepath.FromSlash(name))
 	if err != nil {
 		t.Fatal(err)
 	}

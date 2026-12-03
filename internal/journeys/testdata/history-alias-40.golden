@@ -24,7 +24,8 @@ No  Entity            Kind
 26  rule:go.errors.2  confirm
 28  rule:go.errors.2  confirm
 29  rule:go.errors.2  confirm
-4 columns not shown: When, Who, Decision, Plan
+4 columns not shown: When, Who,
+Decision, Plan
 
   done       20 entries listed of 31
 --- stderr

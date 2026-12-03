@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("format: 3\nrulebook: fixture-base\nversion: 1.2.0\ncontent_hash: t2:23a1a010142d886befd629716528ee5b43591c0b718d7e476b14954284f89821\nsource: https://example.com/fixture-base.git\nkinds: [service]\nparts: [base, go, web]\nkey: SHA256:IO3hwopf6CEo8MIkiWWZ/yfXqJ/prEGFU6WEg0el+wA\n")

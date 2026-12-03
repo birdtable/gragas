@@ -25,6 +25,11 @@ type GateIn struct {
 	Base        model.Book
 	BaseHistory []byte
 	NoBase      bool
+	// TipRef is the base ref, and TipHistory history.jsonl at its tip, where
+	// the rulebook stands now: a base whose history began again at a restart
+	// since the merge base holds the branch to the restart (gragas#2603).
+	TipRef     string
+	TipHistory []byte
 	// Unrecorded is what judging each commit since the merge base found, as
 	// guard staged judges a commit a merge brings in: each against its own
 	// parent, its lines' commands made again over that parent's tree. A
@@ -41,6 +46,10 @@ type GateIn struct {
 	Gone string
 	// GoneFile is the rulebook.yaml the merge base holds, for that finding.
 	GoneFile string
+	// Link are the enforcement link's findings of the working folder, each
+	// of a kind of model.LinkKinds. The caller has the link make them;
+	// lifecycle only lists them, in their kinds' place.
+	Link []model.GateFinding
 }
 
 // Release is one release of the rulebook and the entries it shipped with.
@@ -53,7 +62,9 @@ type Release struct {
 
 // Gate is the rulebook's gate over history (A38, S14, S64): every line of
 // the merge base's history.jsonl stays where it was byte for byte; the
-// chain now has no broken link, no gap and no line it cannot read; every
+// chain now has no broken link, no gap and no line it cannot read; no
+// lifecycle change is made on two branches since the merge base, and no
+// lifecycle field is moved two ways on them; every
 // lifecycle field is as the entries since the merge base leave it; a parent
 // or import pin changes only with its upgrade entry; and no rule stays on
 // trial past the governance's trial_releases. The findings are in the order
@@ -65,13 +76,27 @@ func Gate(in GateIn) []model.GateFinding {
 			"put back the one rulebook.yaml the merge base holds, and remove any other")}
 	}
 	now := ReadFile(in.History)
-	out := rewritten(in)
-	out = append(out, chainFindings(in.HistoryFile, now)...)
-	out = append(out, in.Unrecorded...)
 	since := entriesSince(in, now)
+	var out []model.GateFinding
+	if f, ok := restartedSince(in, now, since); ok {
+		// the restart explains each line the branch keeps that the base no
+		// longer has: it is the one finding of the history's lines. The
+		// branch's own entries are still judged for a change made twice.
+		out = append(out, f)
+	} else {
+		out = append(rewritten(in, now), chainFindings(in.HistoryFile, now)...)
+	}
+	out = append(out, twice(in.HistoryFile, now, since)...)
+	out = append(out, diverged(in.HistoryFile, now, since)...)
+	out = append(out, in.Unrecorded...)
 	out = append(out, pins(in, since)...)
 	out = append(out, governance(in)...)
 	out = append(out, trials(in, now)...)
+	for _, f := range in.Link {
+		if slices.Contains(model.LinkKinds(), f.Kind) {
+			out = append(out, f)
+		}
+	}
 	order := model.GateKinds()
 	slices.SortStableFunc(out, func(a, b model.GateFinding) int {
 		return cmp.Compare(slices.Index(order, a.Kind), slices.Index(order, b.Kind))
@@ -82,13 +107,18 @@ func Gate(in GateIn) []model.GateFinding {
 // rewritten lists each line of the merge base's history.jsonl that is not
 // the same line, at the same place, now (store.state-files.5). git merges
 // history.jsonl by putting the lines of both sides after the lines they
-// share, so the merge base's lines are always the first ones.
-func rewritten(in GateIn) []model.GateFinding {
+// share, so the merge base's lines are always the first ones. A history that
+// begins again at a restart of the merge base's keeps none of its lines, and
+// is held to the restart naming the merge base's last entry.
+func rewritten(in GateIn, c Chain) []model.GateFinding {
 	if in.NoBase {
 		return nil
 	}
 	base, at := split(in.BaseHistory)
 	now, _ := split(in.History)
+	if r, ok := c.Restart(); ok && (len(base) == 0 || len(now) == 0 || !bytes.Equal(now[0], base[0])) {
+		return restartOfBase(in, r)
+	}
 	var out []model.GateFinding
 	for i, line := range base {
 		if i < len(now) && bytes.Equal(now[i], line) {
@@ -122,6 +152,123 @@ func chainFindings(file string, c Chain) []model.GateFinding {
 			"put back the line as the command wrote it"))
 	}
 	return out
+}
+
+// change is what one entry does to an entity, as two entries are compared to
+// find one change made twice: the entity, and the fields before and after.
+// The command is no part of it: a promote and an undo that each move a rule
+// from proposed to active make one change.
+type change struct {
+	entity        string
+	before, after model.Lifecycle
+}
+
+// twice lists each change two entries since the merge base both make when
+// neither is on the other's chain: the same field from the same value to the
+// same value, by any command, one on each side of a merge, such as one rule
+// promoted on both (A38). On one branch the same change can come twice
+// in turn (retire, restore, retire), and then the later entry's chain reaches
+// the earlier one, which is no finding. Only a change to an entity that was
+// there is compared: two entries that each make a new entity under one key are
+// an id clash, which validate lists and rule renumber settles.
+func twice(file string, now Chain, since []Entry) []model.GateFinding {
+	l := linksOf(now)
+	order, seen := changesOf(since)
+	var out []model.GateFinding
+	for _, c := range order {
+		es := seen[c]
+		for i, a := range es {
+			for _, b := range es[i+1:] {
+				if l.reaches(a, b.Digest) || l.reaches(b, a.Digest) {
+					continue
+				}
+				out = append(out, gateFinding(model.GateTwice, file, b.Line, c.entity,
+					fmt.Sprintf("%s is changed twice since the merge base, on two branches: the %s entry %d (line %d) and the %s entry %d (line %d) each make %s, and the history then records one change twice",
+						c.entity, a.Kind, a.Number, a.Line, b.Kind, b.Number, b.Line, fieldsChange(c.before, c.after)),
+					"abort the merge, drop one side's commit that makes the change, then merge again: the other side's entry stands"))
+			}
+		}
+	}
+	return out
+}
+
+// links is each entry of a chain by its digest, to walk its previous links.
+type links map[model.Digest]Entry
+
+func linksOf(now Chain) links {
+	l := make(links, len(now.Entries))
+	for _, e := range now.Entries {
+		l[e.Digest] = e
+	}
+	return l
+}
+
+// reaches says the chain from e, through each entry's previous, comes to the
+// entry whose digest is d. A chain is walked at most once round the file, so
+// a loop a damaged line makes ends.
+func (l links) reaches(e Entry, d model.Digest) bool {
+	for range len(l) {
+		p, ok := l[e.Previous]
+		if !ok {
+			return false
+		}
+		if p.Digest == d {
+			return true
+		}
+		e = p
+	}
+	return false
+}
+
+// changesOf groups the entries since the merge base that change an entity
+// by the change they make, in the order each change first comes. An entry
+// with no before makes an entity, so it is no change of one.
+func changesOf(since []Entry) ([]change, map[change][]Entry) {
+	seen := map[change][]Entry{}
+	var order []change
+	for _, e := range since {
+		if e.Before == nil {
+			continue
+		}
+		c := change{entity: e.Entity, before: *e.Before, after: e.After}
+		if _, ok := seen[c]; !ok {
+			order = append(order, c)
+		}
+		seen[c] = append(seen[c], e)
+	}
+	return order, seen
+}
+
+// fieldsChange says how a change moves the lifecycle fields that differ, as
+// "status proposed to active".
+func fieldsChange(before, after model.Lifecycle) string {
+	var parts []string
+	for _, f := range fieldMoves(before, after) {
+		if f.was != f.is {
+			parts = append(parts, fmt.Sprintf("%s %s to %s", f.name, orNone(f.was), orNone(f.is)))
+		}
+	}
+	if len(parts) == 0 {
+		return "no field change"
+	}
+	return strings.Join(parts, ", ")
+}
+
+// fieldMove is one lifecycle field before a change and after it, by the
+// field's name in history.jsonl.
+type fieldMove struct{ name, was, is string }
+
+// fieldMoves are every lifecycle field of a change, moved or not, always in
+// one order, so two changes are compared field by field.
+func fieldMoves(before, after model.Lifecycle) []fieldMove {
+	return []fieldMove{
+		{"status", string(before.Status), string(after.Status)},
+		{"owner", before.Owner, after.Owner},
+		{"review_by", before.ReviewBy, after.ReviewBy},
+		{"zero_by", before.ZeroBy, after.ZeroBy},
+		{"replaced_by", string(before.ReplacedBy), string(after.ReplacedBy)},
+		{"literal", before.Literal, after.Literal},
+	}
 }
 
 // Unrecorded is a finding for each lifecycle field commit holds otherwise
@@ -342,14 +489,20 @@ func orNone(v string) string {
 	return v
 }
 
+// LinkNotRead is the row a check lists in place of the link's findings when
+// validate found something: the link reads only a book with no finding, so
+// they are not judged, said and never passed in silence (gates.plants.8).
+func LinkNotRead() model.Unavailable {
+	return model.Unavailable{Name: "link findings: entry conflicts, coverage, the zero-by dates, the adapters and the presets",
+		Reason: "the rulebook has findings, and the link reads only a rulebook with none"}
+}
+
 // NotAvailable are the gate's values this build cannot give, each null with
 // why (cli.output.9): the truth Gate does not take yet, behind its pins,
 // which needs the fetched release, and review-by overdue, which waits for
 // attention's kinds.
 func NotAvailable() []model.Unavailable {
 	return []model.Unavailable{
-		{Name: "link findings: entry conflicts, coverage and the zero-by budgets", Reason: "check does not take them yet"},
-		{Name: "proof marks", Reason: "check does not take them yet"},
 		{Name: "the version bump's size", Reason: "check does not take it yet"},
 		{Name: "checker code without tests", Reason: "check does not take it yet"},
 		{Name: "a pin behind its parent's or import's release", Reason: "it needs the fetched release"},

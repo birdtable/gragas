@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 )
 
 // approvalRun runs the binary in dir at 200 columns, so a digest is on one line,
@@ -80,12 +81,8 @@ func TestPluginApproveOfOneVersionLeavesTheNextUnapproved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(b, []byte(strings.Replace(string(body), `"warning": true`, `"warning": false`, 1)), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "plugins", "lint-c", "1.0.0", "plugin.wasm"), []byte("another module"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, b, []byte(strings.Replace(string(body), `"warning": true`, `"warning": false`, 1)))
+	filestest.WriteFile(t, filepath.Join(dir, "plugins", "lint-c", "1.0.0", "plugin.wasm"), []byte("another module"))
 	steps := []struct {
 		name string
 		args []string

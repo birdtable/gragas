@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "pin.schema.json",
-  "title": "A project's pin: .gragas/pin.yaml, the file in which a repository names its rulebook (pin formats 1 and 2)",
-  "description": "Format 1 holds four keys. Format 2 adds version and content_hash, both or neither: with them, source is where the release is fetched from and never a folder of the repository; without them, source is a folder of the repository. The spec's kinds is not read. internal/core/project reads the pin in Go and holds it to the same rules, with the file and line of each refusal",
+  "title": "A project's pin: .gragas/pin.yaml, the file in which a repository names its rulebook (pin formats 1 to 3)",
+  "description": "Format 1 holds four keys. Format 2 adds version and content_hash, both or neither: with them, source is where the release is fetched from and never a folder of the repository; without them, source is a folder of the repository. Format 3 adds kinds, the kinds the project declares, and key, the fingerprint of the key its releases are signed with, which comes only with a version. internal/core/project reads the pin in Go and holds it to the same rules, with the file and line of each refusal",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -16,6 +16,9 @@
       "content_hash"
     ],
     "content_hash": [
+      "version"
+    ],
+    "key": [
       "version"
     ]
   },
@@ -43,7 +46,8 @@
       "type": "integer",
       "enum": [
         1,
-        2
+        2,
+        3
       ],
       "description": "the pin file's own version, not the rulebook's format"
     },
@@ -56,6 +60,21 @@
       "type": "string",
       "pattern": "^t2:[0-9a-f]{64}$",
       "description": "the hash the release's tree must have: go-files' treesum digest as it gives it, t2: and the sha256 of the tree's listing"
+    },
+    "kinds": {
+      "type": "array",
+      "minItems": 0,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "description": "the kinds the project declares, none twice; a manifest narrows them"
+    },
+    "key": {
+      "type": "string",
+      "pattern": "^SHA256:[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]$",
+      "description": "the fingerprint of the key the release's signature verifies with, as gragas prints it: SHA256: and 43 characters of unpadded base64"
     }
   },
   "allOf": [
@@ -71,6 +90,24 @@
         "properties": {
           "version": false,
           "content_hash": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "format": {
+            "enum": [
+              1,
+              2
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "kinds": false,
+          "key": false
         }
       }
     },

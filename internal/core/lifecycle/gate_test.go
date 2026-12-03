@@ -23,6 +23,7 @@ type entry struct {
 	before       model.Status
 	number       int
 	previous     string
+	command      string
 }
 
 // historyOf writes es as history.jsonl, each line numbered by its place and
@@ -56,6 +57,9 @@ func historyOf(t testing.TB, es ...entry) ([]byte, []model.Digest) {
 		}
 		if e.before != "" {
 			o["before"] = canon.Object{"status": canon.String(string(e.before))}
+		}
+		if e.command != "" {
+			o["command"] = canon.String(e.command)
 		}
 		line, err := canon.Encode(o, canon.Canonical)
 		if err != nil {
@@ -531,5 +535,26 @@ func TestOnlyATagOfTheReleaseFormIsARelease(t *testing.T) {
 	}
 	if lifecycle.IsReleaseTag("") {
 		t.Error("IsReleaseTag of no tag = true, want false")
+	}
+}
+
+// TestTheLinksFindingsAreListedAfterTheHistorysAndNoOtherKind: the link's
+// findings, handed in through GateIn.Link in any order, come after the
+// history's in the order of their kinds; a finding of a kind that is not the
+// link's is not taken from it. Risk: the link's facts hiding a history
+// finding, or a history kind listed twice through the link.
+func TestTheLinksFindingsAreListedAfterTheHistorysAndNoOtherKind(t *testing.T) {
+	t.Parallel()
+	in := cleanGate(t)
+	in.Book.Identity.Extends.Version = "1.1.0"
+	in.Link = []model.GateFinding{{Kind: model.GatePreset}, {Kind: model.GateTrial}, {Kind: model.GateConflict}, {Kind: model.GateToolConfig}}
+	got := kindsOf(lifecycle.Gate(in))
+	want := []model.GateKind{model.GatePin, model.GateConflict, model.GatePreset}
+	if !slices.Equal(got, want) {
+		t.Errorf("the kinds found: %v, want %v", got, want)
+	}
+	in.Gone, in.GoneFile = "HEAD holds no rulebook.yaml", "rulebook.yaml"
+	if got := kindsOf(lifecycle.Gate(in)); !slices.Equal(got, []model.GateKind{model.GateBook}) {
+		t.Errorf("a rulebook gone lists %v, want its one finding", got)
 	}
 }

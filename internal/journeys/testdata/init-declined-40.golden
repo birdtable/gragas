@@ -17,6 +17,7 @@ what changes
 what is written where
   make rulebook.yaml
   make structure.yaml
+  make .gitattributes
   append to history.jsonl
 This was a dry run and nothing was
 changed. Add --apply to make these
