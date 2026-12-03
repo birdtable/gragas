@@ -24,10 +24,12 @@ import (
 // there, holding others, each with a step its file now matches. The journal
 // is written by the host's own Journal over a folder outside the root, then
 // moved to state, so the adapter's own judgement of state plays no part in
-// the planting.
-func plantOpenRun(t *testing.T, tree *hostfs.Tree, root model.Root, dir, state string) {
+// the planting. It writes over a Tree of its own, closed before the move,
+// since a system may refuse to move a folder held open.
+func plantOpenRun(t *testing.T, root model.Root, dir, state string) {
 	t.Helper()
 	elsewhere := filepath.Join(t.TempDir(), "state")
+	tree := planter(t, dir)
 	jr := hostfs.Journal{Tree: tree, Writer: hostfs.Writer{Tree: tree}, Clock: fixedClock{}, Dir: elsewhere}
 	add := func(kind, detail string) {
 		t.Helper()
@@ -50,7 +52,26 @@ func plantOpenRun(t *testing.T, tree *hostfs.Tree, root model.Root, dir, state s
 		add(model.KindCopy, `{"path":"`+f.path+`","existed":true,"before":"`+string(apply.DigestBytes([]byte(f.kept)))+`"}`)
 		add(model.KindStep, `{"path":"`+f.path+`","op":"write","after":"`+f.after+`"}`)
 	}
-	if err := os.Rename(elsewhere, state); err != nil {
+	moveClosed(t, tree, elsewhere, state)
+}
+
+// planter is a Tree of the planting's own with the folder at dir opened.
+func planter(t *testing.T, dir string) *hostfs.Tree {
+	t.Helper()
+	tree := &hostfs.Tree{}
+	if _, err := tree.Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	return tree
+}
+
+// moveClosed lets go of every folder tree holds and moves from to to.
+func moveClosed(t *testing.T, tree *hostfs.Tree, from, to string) {
+	t.Helper()
+	if err := tree.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(from, to); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -85,7 +106,7 @@ func TestAStateFolderInsideTheRootIsRefusedBeforeItsOpenRunIsRolledBack(t *testi
 		p := world(nil, config.Config{StateDir: state})
 		root := opened(t, p, dir)
 		if inside {
-			plantOpenRun(t, p.Tree.(*hostfs.Tree), root, dir, state)
+			plantOpenRun(t, root, dir, state)
 		}
 		before := onDisk(t, dir)
 		o := apply.Run(t.Context(), p, root, apply.Spec{
@@ -244,15 +265,14 @@ func TestCacheListRefusesAStateFolderTheCacheCarries(t *testing.T) {
 	cfg := inCache(t)
 	p := world(nil, cfg)
 	elsewhere := filepath.Join(t.TempDir(), "state")
-	tree := p.Tree.(*hostfs.Tree)
-	root := opened(t, p, t.TempDir())
+	dir := t.TempDir()
+	root := opened(t, p, dir)
+	tree := planter(t, dir)
 	jr := hostfs.Journal{Tree: tree, Writer: hostfs.Writer{Tree: tree}, Clock: fixedClock{}, Dir: elsewhere}
 	if err := jr.Append(t.Context(), root, model.Record{Run: "r0", Kind: model.KindIntent, Command: "gragas gen --apply", Detail: []byte("{}")}); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Rename(elsewhere, cfg.StateDir); err != nil {
-		t.Fatal(err)
-	}
+	moveClosed(t, tree, elsewhere, cfg.StateDir)
 	var ask coreapi.CacheAsk
 	for _, k := range config.CacheKinds() {
 		dir := cfg.StateDir
