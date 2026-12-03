@@ -345,3 +345,5 @@ changes:
     reason: "port.Writer gains ReplaceHeld and RemoveHeld, a replace and a remove made only while the file holds the digest the caller names, and port gains ErrChanged, their refusal: a roll-back puts files back through them, so a person's edit made between its check and its put stays. Experimental."
   - step: "b0c48b7213500cca7578a2df7d0baf4c5fb3b52a80edba7ae99dcc51f77d28c2"
     reason: "the locks are per root and the log's: model.Lock gains RunLock, one per root for a writing run's life, and LogLock, one for the account around one line of the run log, and ScratchLock goes, as each scratch folder holds its own lock; model.Cleared gains InUse (json in_use, omitempty), the scratch folders a clear left as a running check holds them; Sandbox.Sweep answers them. Experimental, before release 1 ships."
+  - step: "ee53e4030668ed5a7260e9be2450a47f4bccb0b0650f45a45924ad6cf9bafb76"
+    reason: "port gains ErrOwnedFolderAbove, an owned read refused for a folder above the file that another account can change, or a link on the way to one, so a reader that must not print the refusal's words says that reason's own fix. Experimental, before release 1 ships."

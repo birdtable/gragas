@@ -1257,6 +1257,7 @@ external:
       - {owner: internal/host/trust, why: "its Bind plants judge the walk, Held and ReadOwned on a disk mounted nosuid, which go-files' trusttest.Bind mounts in a user namespace that keeps its capabilities, as no test may with syscall or x/sys"}
       - {owner: cmd/gragas-dev, why: "place_test checks the mode a placed program keeps through trusttest.Perm, the mode bits on Unix and the access list on Windows, not Mode().Perm()", files: [tests]}
       - {owner: internal/host/fs, why: "the Tree's owned read is judged on a file its group can write, planted through go-files' trusttest.Loosen, and its tests check the mode a file or folder the store, the lock or the old writer made keeps through trusttest.Perm, the mode bits on Unix and the access list on Windows, not os.Chmod or Mode().Perm() against a number", files: [tests]}
+      - {owner: cmd/gragas, why: "the settings and tools files main reads through host/trust's ReadOwned are judged in a folder others can write, planted through go-files' trusttest.Loosen, the mode bits on Unix and the access list on Windows, not os.Chmod", files: [tests]}
   - path: github.com/birdtable/go-files/filestest
     owner: internal/host/git
     # The names a test makes in a repository are checked against every system's

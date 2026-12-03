@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:bb8d023424ea4f40c677702260dd21ab497dff8220ddf822ffb2e785a71f7a1b`
+Listing digest: `sha256:4bd9121ee81027ec0687e3899fae4400f9c0115839a2efea8f68e2bb7f1ce8a0`
 
-Listing sum: `46d1041e2a2fbf80c055701cbb33bd7f2d52c92a0d845639a376987fefff7459`
+Listing sum: `9e18dc2e6553de0624244389dab8f9167f0b855c02f134a96dceb7da73271200`
 
 ## internal/port
 
-137 exported names.
+135 exported names.
 
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
 - `Assets.List` (method) **experimental**: `func(dir string) ([]string, error)` - List answers the paths of the embedded files below dir, "" being the whole folder, sorted.
@@ -33,7 +33,6 @@ Listing sum: `46d1041e2a2fbf80c055701cbb33bd7f2d52c92a0d845639a376987fefff7459`
 - `Clock` (type) **experimental**: `interface{}` - Clock tells the time.
 - `Clock.Now` (method) **experimental**: `func() time.Time` - Now answers the present instant in UTC.
 - `ErrCarried` (var) **experimental** - ErrCarried is what each method of Trust, Journal and Lock answers, matching this, when the state folder it keeps its records in lies inside a folder whose files another person may have written: the working folder, the repository around it, the root the call names, or gragas's cache folder, where every rulebook a run fetches is kept.
-- `ErrChanged` (var) **experimental** - ErrChanged is what the error of Writer.ReplaceHeld and Writer.RemoveHeld matches when the file does not hold what the caller named.
 - `ErrContract` (var) **experimental** - ErrContract is what Open's error matches for a manifest of another contract number than the engine's.
 - `ErrDigest` (var) **experimental** - ErrDigest is what Open's error matches when a digest does not hold: the module's is not the one its manifest names, or the bundle's is not the one the lock holds.
 - `ErrFeature` (var) **experimental** - ErrFeature is what Open's error matches for a manifest that needs a feature the engine lacks.
@@ -54,6 +53,7 @@ Listing sum: `46d1041e2a2fbf80c055701cbb33bd7f2d52c92a0d845639a376987fefff7459`
 - `ErrNotOwner` (var) **experimental** - ErrNotOwner is what Writer.Replace's and Lock.Take's error matches when the folder they write in by its path, the root or the state folder, is owned by another account than the one this process runs as, root included: its owner could swap a folder on that path while the write goes, and carry it out of the folder.
 - `ErrOutside` (var) **experimental** - ErrOutside is what an error matches when a path names something outside its root, by climbing, by an absolute path or through a link.
 - `ErrOwnedByOther` (var) **experimental** - ErrOwnedByOther is a file an account but this one or root owns.
+- `ErrOwnedFolderAbove` (var) **experimental** - ErrOwnedFolderAbove is a file below a folder on its way that another account can change, or a link on the way to one, the file there or not.
 - `ErrOwnedLink` (var) **experimental** - ErrOwnedLink is a link at the path, which the owned read never follows.
 - `ErrOwnedMount` (var) **experimental** - ErrOwnedMount is a file on a disk whose owners are not judged.
 - `ErrOwnedMountEntry` (var) **experimental** - ErrOwnedMountEntry is a mount the file is read through that is refused as an entry, before the file is opened.
@@ -91,7 +91,7 @@ Listing sum: `46d1041e2a2fbf80c055701cbb33bd7f2d52c92a0d845639a376987fefff7459`
 - `Lock.Wait` (method) **experimental**: `func(ctx context.Context, root model.Root, which model.Lock) (model.Hold, error)` - Wait takes the lock as Take does, with the same checks and the same order, and waits for another process that holds it until ctx ends (gragas#1690).
 - `ManifestJudge` (type) **experimental**: `func(m plugin.Manifest) error` - ManifestJudge is the judgement of a plugin's manifest: nil for a manifest it has nothing against, and the refusal for one that holds what the manifest schema cannot.
 - `Owned` (type) **experimental**: `interface{}` - Owned reads the one kind of file that lies outside every root: a file the settings name by an absolute path, read whole, only when this account or root owns it and no one else can write it.
-- `Owned.ReadOwned` (method) **experimental**: `func(path string) ([]byte, error)` - ReadOwned answers the whole content of the file at path, an absolute, clean path the settings name and outside every root, when this account or root owns the file and neither its group nor others can write it.
+- `Owned.ReadOwned` (method) **experimental**: `func(path string) ([]byte, error)` - ReadOwned answers the whole content of the file at path, an absolute, clean path the settings name and outside every root, when this account or root owns the file and neither its group nor others can write it, and no folder on the way to it is one another account can change.
 - `Plugin` (type) **experimental**: `interface{}` - Plugin is one opened plugin.
 - `Plugin.Close` (method) **experimental**: `func() error` - Close frees what Open took.
 - `Plugin.Entries` (method) **experimental**: `func(ctx context.Context, in plugin.EntriesRequest) (plugin.EntriesResponse, error)` - Entries turns what the tool printed into entries, sorted by key.
@@ -116,7 +116,7 @@ Listing sum: `46d1041e2a2fbf80c055701cbb33bd7f2d52c92a0d845639a376987fefff7459`
 - `Sandbox.Left` (method) **experimental**: `func() (int, error)` - Left answers how many folders Sweep would remove now (each an absolute folder Prepare could have made), by the same rule, and removes nothing: the count a clear's plan shows.
 - `Sandbox.Prepare` (method) **experimental**: `func(ctx context.Context, p model.Prepare) (model.Scratch, error)` - Prepare makes a scratch folder holding the fixtures and the config set of p, with a scrubbed environment and p's limits in seconds and mebibytes, and answers the absolute folder and the level it reached, which may be lower than asked.
 - `Sandbox.Release` (method) **experimental**: `func(s model.Scratch) error` - Release removes a scratch folder Prepare answered, an absolute folder, and every file in it.
-- `Sandbox.Sweep` (method) **experimental**: `func() (removed int, inUse []string, err error)` - Sweep removes every scratch folder Prepare made that no run holds (each an absolute folder), and every file in it, and answers how many folders it removed and the folders it left because a run holds them.
+- `Sandbox.Sweep` (method) **experimental**: `func() (int, error)` - Sweep removes every scratch folder Prepare made that no run holds (each an absolute folder), and every file in it, and answers how many folders it removed.
 - `Schema` (type) **experimental**: `interface{}` - Schema checks a document against a JSON Schema.
 - `Schema.Check` (method) **experimental**: `func(name string, doc []byte) ([]model.Problem, error)` - Check validates doc, one JSON document, against the schema named name, such as "rules.schema.json".
 - `StepRunner` (type) **experimental**: `interface{}` - StepRunner is the steps of one read, bound to one scope (Steps.Bind): the manifest's grants, the root, the scratch folder and the floor.
@@ -158,13 +158,11 @@ Listing sum: `46d1041e2a2fbf80c055701cbb33bd7f2d52c92a0d845639a376987fefff7459`
 - `Writer` (type) **experimental**: `interface{}` - Writer replaces files inside a root, appends to them and removes one.
 - `Writer.Append` (method) **experimental**: `func(root model.Root, path string, lines []byte) error` - Append adds lines and one newline to the file at path, in one write, ending a torn last line first.
 - `Writer.Remove` (method) **experimental**: `func(root model.Root, path string) error` - Remove takes away the one regular file at path, slash-separated and relative to root, so a roll-back undoes a file a run made.
-- `Writer.RemoveHeld` (method) **experimental**: `func(root model.Root, path string, holds model.Digest) error` - RemoveHeld is Remove made only while the file at path holds what holds, the digest of its bytes, names.
 - `Writer.Replace` (method) **experimental**: `func(root model.Root, path string, data []byte) error` - Replace makes the file at path, slash-separated and relative to root, hold data, making its folder when it is missing.
-- `Writer.ReplaceHeld` (method) **experimental**: `func(root model.Root, path string, data []byte, holds model.Digest) error` - ReplaceHeld is Replace made only while the file at path holds what holds names: the digest of its bytes, or empty for no file there.
 
 ## internal/model
 
-568 exported names.
+567 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -229,7 +227,7 @@ Listing sum: `46d1041e2a2fbf80c055701cbb33bd7f2d52c92a0d845639a376987fefff7459`
 - `Citation` (type) **experimental**: `` struct{Ref string `json:"ref"`; Where string `json:"where,omitempty"`; Says string `json:"says,omitempty"`; Backs Backing `json:"backs"`} `` - Citation is one use of a source by a rule.
 - `Cites` (type) **experimental**: `` struct{Sources []string `json:"sources,omitempty"`; Rules []RuleID `json:"rules,omitempty"`; Bindings []string `json:"bindings,omitempty"`} `` - Cites are what a decision rests on.
 - `ClearPlan` (type) **experimental**: `` struct{Schema int `json:"schema"`; Runs []string `json:"runs"`; Remove int `json:"remove"`; Keep int `json:"keep"`; Open int `json:"open"`; Scratch int `json:"scratch"`; Tools int `json:"tools"`} `` - ClearPlan is what a clear would do: the closed runs older than the keep age, the closed runs it keeps, and the open runs it never touches.
-- `Cleared` (type) **experimental**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Removed int `json:"removed"`; Scratch int `json:"scratch"`; InUse []string `json:"in_use,omitempty"`; Tools int `json:"tools"`; Observed string `json:"observed,omitempty"`} `` - Cleared is how a clear ended.
+- `Cleared` (type) **experimental**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Removed int `json:"removed"`; Scratch int `json:"scratch"`; Tools int `json:"tools"`; Observed string `json:"observed,omitempty"`} `` - Cleared is how a clear ended.
 - `Closing` (type) **experimental**: `struct{}` - Closing is the last block of a screen: the word, the sentence beside it, and the line to type when the word asks for one.
 - `Closing.Next` (method) **experimental**: `func() string` - Next is the line to type, empty when the word has none.
 - `Closing.What` (method) **experimental**: `func() string` - What is the sentence beside the word.
@@ -453,8 +451,7 @@ Listing sum: `46d1041e2a2fbf80c055701cbb33bd7f2d52c92a0d845639a376987fefff7459`
 - `Lifted` (type) **experimental**: `` struct{Decision string `json:"decision"`; Who string `json:"who"`; When string `json:"when"`} `` - Lifted is how an exclusion was lifted.
 - `Link` (type) **experimental**: `struct{Path string; Dir string}` - Link is a folder outside a scratch folder that a run reaches by a link inside it: the adapter's resolve-from folder (architecture 4.1).
 - `List` (type) **experimental**: `struct{Items []string}` - List is lines under one another, one item each.
-- `Lock` (type) **experimental**: `string` - Lock names one of the three locks a run takes.
-- `LogLock` (const) **experimental**: `Lock = "log"` - LogLock keeps the lines two runs add to the run log apart.
+- `Lock` (type) **experimental**: `string` - Lock names one of the two locks a run takes.
 - `Mark` (type) **experimental**: `string` - Mark is shown beside a standing and never replaces it (spec 17.3).
 - `MarkBlocked` (const) **experimental**: `Mark = "blocked"` - The three marks.
 - `MarkTrial` (const) **experimental**: `Mark = "trial"` - The three marks.
@@ -620,7 +617,6 @@ Listing sum: `46d1041e2a2fbf80c055701cbb33bd7f2d52c92a0d845639a376987fefff7459`
 - `RunLand` (const) **experimental**: `RunPoint = "land"` - The seven run points.
 - `RunLevel` (type) **experimental**: `string` - RunLevel is how a proof run was held apart from the machine it ran on (spec 16.1, S23): the run level the grid records for each cell.
 - `RunLevels` (func) **experimental**: `func() []RunLevel` - RunLevels are the levels of a run, in the order of the contract.
-- `RunLock` (const) **experimental**: `Lock = "run"` - RunLock keeps two runs that write off one root: the recorder takes it without waiting when a run that writes begins, and holds it to the run's end.
 - `RunPair` (const) **experimental**: `RunLevel = "pair"` - The levels of a run, as the contract's proof result names them.
 - `RunPoint` (type) **experimental**: `string` - RunPoint is where in the work a binding runs.
 - `RunPoints` (func) **experimental**: `func() []RunPoint` - RunPoints is the closed set.
@@ -633,6 +629,7 @@ Listing sum: `46d1041e2a2fbf80c055701cbb33bd7f2d52c92a0d845639a376987fefff7459`
 - `Sandboxed` (const) **experimental**: `Level = "sandboxed"` - Sandboxed is the same inside a container or the OS sandbox, denying network and file access beyond the folder.
 - `Scope` (type) **experimental**: `string` - Scope says which files of a root a listing names.
 - `Scratch` (type) **experimental**: `struct{Dir string; Level Level; Seconds int; MemoryMiB int}` - Scratch is a prepared folder and the level it reached.
+- `ScratchLock` (const) **experimental**: `Lock = "scratch"` - ScratchLock keeps proof runs and a clear off one another's scratch folders.
 - `Screen` (type) **experimental**: `struct{}` - A Screen is what a run shows a person: a list of blocks from a closed set, built only by NewScreen, so a screen that breaks the look's order cannot exist (cli.look.5, cli.look.6).
 - `Screen.Blocks` (method) **experimental**: `func() []Block` - Blocks is the screen's blocks in order, a copy; none for a Screen that NewScreen did not build.
 - `Section` (type) **experimental**: `struct{Title string; Lines []string}` - A Section is one part of the plan screen of spec 15.3: a heading and its lines.
@@ -1610,5 +1607,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `c73608bc0df7c32fe14116befe04e31d6631ba9ca1b64cd7621a46a77ceeadcc` model.RemoveSource, the request of gragas source remove, and model.DemoteRule, the request of gragas rule demote, whose reason the history line keeps in the command it records; model.ExplainedRule gains Demoted (json demoted, omitempty), the reason of a proposed rule's last demote, which explain prints. Experimental, before release 1 ships.
 - step `3d14f01569e18c92d8f4255c6094e3113959a94d40c8832341837d50be621da1` model.ExplainedBinding gains Cells (json cells, omitempty), the proof grid's cells of a binding, and Untested (json untested, omitempty), the tested versions it has no cell for, which read as not run; model gains ExplainedCell, one cell as explain tells it. explain reads the rulebook's proof grid and shows what made each binding's proof. Display only. Experimental, before release 1 ships.
 - step `1d7174497474f4fa5af833599d0f8de9b839dab937f35afe04dc670e46fc0cd3` model.ExplainedBinding gains OutsideTested (json outside_tested, omitempty): a tested set that names no version of the binding's tool, which reads the binding not run whatever its cells (fail closed, the ruling on the proof grid's partial proof). Display only. Experimental, before release 1 ships.
-- step `e6478080b7f4c20a9919737187bfb99b9a603f53eeb4acb9a52ec1c07f16350d` port.Writer gains ReplaceHeld and RemoveHeld, a replace and a remove made only while the file holds the digest the caller names, and port gains ErrChanged, their refusal: a roll-back puts files back through them, so a person's edit made between its check and its put stays. Experimental.
-- step `b0c48b7213500cca7578a2df7d0baf4c5fb3b52a80edba7ae99dcc51f77d28c2` the locks are per root and the log's: model.Lock gains RunLock, one per root for a writing run's life, and LogLock, one for the account around one line of the run log, and ScratchLock goes, as each scratch folder holds its own lock; model.Cleared gains InUse (json in_use, omitempty), the scratch folders a clear left as a running check holds them; Sandbox.Sweep answers them. Experimental, before release 1 ships.
+- step `ee53e4030668ed5a7260e9be2450a47f4bccb0b0650f45a45924ad6cf9bafb76` port gains ErrOwnedFolderAbove, an owned read refused for a folder above the file that another account can change, or a link on the way to one, so a reader that must not print the refusal's words says that reason's own fix. Experimental, before release 1 ships.
