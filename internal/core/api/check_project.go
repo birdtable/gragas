@@ -57,6 +57,24 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 	return checkProject(ctx, p, l, ask)
 }
 
+// bookReady is ErrNotReady when the rulebook the pin names cannot judge the
+// project: it has findings or no rule, or lacks a part or a kind the pin names.
+func bookReady(rep BookReport, l project.Loaded) error {
+	if len(rep.Findings) > 0 {
+		return fmt.Errorf("%w: the rulebook the pin names has %d finding(s), the first: %s: %s; run gragas check in it", ErrNotReady, len(rep.Findings), rep.Findings[0].Entity, rep.Findings[0].Msg)
+	}
+	if len(rep.Book.Rules) == 0 {
+		return fmt.Errorf("%w: the rulebook the pin names holds no rule", ErrNotReady)
+	}
+	if lacking := partsLacking(rep.Book, l.Pin.Parts); len(lacking) > 0 {
+		return fmt.Errorf("%w: %s names %s, which the rulebook does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
+	}
+	if lacking := kindsLacking(rep.Book, l.Pin.Kinds); len(lacking) > 0 {
+		return fmt.Errorf("%w: %s declares the kind %s, which the rulebook's structure does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
+	}
+	return nil
+}
+
 // checkProject holds the project l was loaded from (project.Load) to the
 // bindings of the rulebook its pin names. The parts and kinds are the
 // pin's, and a part or a kind the book lacks, or a book with no rule, is
@@ -81,17 +99,8 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err != nil {
 		return model.ProjectCheck{}, err
 	}
-	if len(rep.Findings) > 0 {
-		return model.ProjectCheck{}, fmt.Errorf("%w: the rulebook the pin names has %d finding(s), the first: %s: %s; run gragas check in it", ErrNotReady, len(rep.Findings), rep.Findings[0].Entity, rep.Findings[0].Msg)
-	}
-	if len(rep.Book.Rules) == 0 {
-		return model.ProjectCheck{}, fmt.Errorf("%w: the rulebook the pin names holds no rule", ErrNotReady)
-	}
-	if lacking := partsLacking(rep.Book, l.Pin.Parts); len(lacking) > 0 {
-		return model.ProjectCheck{}, fmt.Errorf("%w: %s names %s, which the rulebook does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
-	}
-	if lacking := kindsLacking(rep.Book, l.Pin.Kinds); len(lacking) > 0 {
-		return model.ProjectCheck{}, fmt.Errorf("%w: %s declares the kind %s, which the rulebook's structure does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
+	if err := bookReady(rep, l); err != nil {
+		return model.ProjectCheck{}, err
 	}
 	repo, err := p.Tree.FS(l.Root)
 	if err != nil {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -163,6 +164,7 @@ func scopeBook(b model.Book, units []unit, pinKinds []string) scoped {
 				out.inUnit[i] = append(out.inUnit[i], bs...)
 			case project.Exempt:
 				out.exempt = append(out.exempt, exemptLine(string(r.ID), u.dir, a))
+			case project.OutOfScope:
 			}
 		}
 		if in {
@@ -246,12 +248,7 @@ func configGroups(tree port.Tree, l project.Loaded, src audit.Source, units []un
 	var rows []model.NotChecked
 	held := map[string][]audit.Binding{}
 	for i, u := range units {
-		var bs []audit.Binding
-		for _, b := range sc.inUnit[i] {
-			if b.Tool == src.Tool {
-				bs = append(bs, b)
-			}
-		}
+		bs := ofTool(sc.inUnit[i], src.Tool)
 		if len(bs) == 0 {
 			continue
 		}
@@ -269,16 +266,23 @@ func configGroups(tree port.Tree, l project.Loaded, src audit.Source, units []un
 			}
 		}
 	}
-	dirs := make([]string, 0, len(held))
-	for d := range held {
-		dirs = append(dirs, d)
-	}
-	slices.Sort(dirs)
+	dirs := slices.Sorted(maps.Keys(held))
 	out := make([]configGroup, 0, len(dirs))
 	for _, d := range dirs {
 		out = append(out, configGroup{dir: d, bindings: inOrder(sc.all, held[d])})
 	}
 	return out, rows
+}
+
+// ofTool is the bindings of bs to tool.
+func ofTool(bs []audit.Binding, tool string) []audit.Binding {
+	var out []audit.Binding
+	for _, b := range bs {
+		if b.Tool == tool {
+			out = append(out, b)
+		}
+	}
+	return out
 }
 
 // governing is the folder of the config of src that governs the unit at dir:
@@ -308,9 +312,7 @@ func inOrder(all, some []audit.Binding) []audit.Binding {
 
 // checkConfigs judges each source's config files, each with the bindings of
 // the units it governs (configGroups): in the sources' order, the root's file
-// first. A package's file is read with the repository set to its folder, and
-// its findings, its waived findings and the exemption rows it is looked up by
-// name paths of the repository's root.
+// first, each by checkGroup.
 func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audit.Input, units []unit, sc scoped) (audit.Result, []model.NotChecked) {
 	res := audit.Result{Findings: []audit.Finding{}, Exempt: []audit.Exempt{}, NotChecked: []audit.NotChecked{}}
 	var rows []model.NotChecked
@@ -318,29 +320,9 @@ func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audi
 		groups, r := configGroups(tree, l, src, units, sc)
 		rows = append(rows, r...)
 		for _, g := range groups {
-			one := in
-			one.Sources, one.Bindings = []audit.Source{src}, g.bindings
-			if g.dir != "" {
-				sub, err := fs.Sub(in.Repo, g.dir)
-				if err != nil {
-					res.NotChecked = append(res.NotChecked, audit.NotChecked{Tool: src.Tool, Why: "the folder " + g.dir + " could not be read: " + err.Error()})
-					continue
-				}
-				one.Repo = sub
-				if at := in.ExemptAt; at != nil {
-					dir := g.dir
-					one.ExemptAt = func(rule, file string) (string, bool) { return at(rule, path.Join(dir, file)) }
-				}
-			}
-			got := audit.Check(ctx, one)
-			for _, f := range got.Findings {
-				f.File = path.Join(g.dir, f.File)
-				res.Findings = append(res.Findings, f)
-			}
-			for _, e := range got.Exempt {
-				e.File = path.Join(g.dir, e.File)
-				res.Exempt = append(res.Exempt, e)
-			}
+			got := checkGroup(ctx, in, src, g)
+			res.Findings = append(res.Findings, got.Findings...)
+			res.Exempt = append(res.Exempt, got.Exempt...)
 			for _, n := range got.NotChecked {
 				if !slices.Contains(res.NotChecked, n) {
 					res.NotChecked = append(res.NotChecked, n)
@@ -350,4 +332,32 @@ func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audi
 		}
 	}
 	return res, rows
+}
+
+// checkGroup judges src's config file in g's folder against g's bindings. A
+// package's file is read with the repository set to its folder, and its
+// findings, its waived findings and the exemption rows it is looked up by
+// name paths of the repository's root.
+func checkGroup(ctx context.Context, in audit.Input, src audit.Source, g configGroup) audit.Result {
+	one := in
+	one.Sources, one.Bindings = []audit.Source{src}, g.bindings
+	if g.dir != "" {
+		sub, err := fs.Sub(in.Repo, g.dir)
+		if err != nil {
+			return audit.Result{NotChecked: []audit.NotChecked{{Tool: src.Tool, Why: "the folder " + g.dir + " could not be read: " + err.Error()}}}
+		}
+		one.Repo = sub
+		if at := in.ExemptAt; at != nil {
+			dir := g.dir
+			one.ExemptAt = func(rule, file string) (string, bool) { return at(rule, path.Join(dir, file)) }
+		}
+	}
+	got := audit.Check(ctx, one)
+	for i := range got.Findings {
+		got.Findings[i].File = path.Join(g.dir, got.Findings[i].File)
+	}
+	for i := range got.Exempt {
+		got.Exempt[i].File = path.Join(g.dir, got.Exempt[i].File)
+	}
+	return got
 }

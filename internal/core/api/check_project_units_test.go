@@ -13,12 +13,14 @@ import (
 )
 
 // kindsStructure is projStructure with the program kinds a pin declares.
-var kindsStructure = strings.Replace(projStructure, "kinds: []\n", `kinds:
+func kindsStructure() string {
+	return strings.Replace(projStructure, "kinds: []\n", `kinds:
   - {slug: cli, name: CLI}
   - {slug: daemon, name: Daemon}
   - {slug: library, name: Library}
   - {slug: service, name: Service}
 `, 1)
+}
 
 // errors4Rule is go.errors.4 as the rulebook has it, bound to task's gate:
 // scoped to cli and daemon, exempt for a library.
@@ -33,7 +35,7 @@ func kindsProject(t *testing.T, goFile string, files map[string]string, kinds ..
 	w := porttest.NewWorld(t)
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
 	book := w.Seed("book", map[string]string{
-		"rulebook.yaml": bookIdentity, "structure.yaml": kindsStructure, "sources.yaml": projSources,
+		"rulebook.yaml": bookIdentity, "structure.yaml": kindsStructure(), "sources.yaml": projSources,
 		"language/go/rules/errors.yaml": goFile,
 		"language/ts/rules/style.yaml":  "format: 3\npart: ts\nconcern: style\nrules: []\n",
 	})
