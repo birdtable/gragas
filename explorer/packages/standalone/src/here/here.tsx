@@ -61,12 +61,7 @@ function OpenFile({
   return (
     <label className="gr-button" data-part="here-open">
       {label}
-      <input
-        className="gr-hidden"
-        type="file"
-        accept=".json,application/json"
-        onChange={read}
-      />
+      <input className="gr-hidden" type="file" accept=".json" onChange={read} />
     </label>
   );
 }
