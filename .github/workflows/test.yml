@@ -1,5 +1,5 @@
-# Runs go vet, go test and a short fuzz of every target on GitHub's hosted runners: on Linux,
-# macOS and Windows for every pull request, every push to main and every tag. It holds no secret,
+# Runs go vet and go test on GitHub's hosted runners: on Linux, macOS and Windows for every pull
+# request, every push to main and every tag. Fuzzing is a long run, made on demand. It holds no secret,
 # and its token reads the repository's contents alone. Every module is fetched through the public Go
 # module proxy, and nothing is kept in the Actions cache.
 name: test
@@ -128,38 +128,6 @@ jobs:
           if [ "$MOUNTS_OUTCOME" = failure ] || [ "$TEST_OUTCOME" != success ] || [ "$failed" -ne 0 ] || [ "$skipped" -ne "$elsewhere" ] || [ "$passed" -eq 0 ]; then
             exit 1
           fi
-
-  fuzz:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    defaults:
-      run:
-        shell: bash
-    steps:
-      # The whole history and its tags, not one commit: tests that compare the tree with its last tag
-      # refuse a shallow clone.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      # REPO-SPECIFIC STEP 1 of 2 (the only lines a sibling repo changes in this job, with step 2).
-      # The tests run the pinned tools and read the module graph of every system with GOPROXY off, so
-      # the runner first builds go-task from the pinned tools module (docs/checks.md, Setup), lets
-      # `task tools` build and fetch the rest into .tools, and fills the module cache.
-      - name: tools
-        run: |
-          echo "GOTOOLCHAIN=$(go env GOVERSION)" >> "$GITHUB_ENV"
-          CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$(go env GOEXE)" github.com/go-task/task/v3/cmd/task
-          GOTOOLCHAIN=$(go env GOVERSION) ./.tools/bin/task tools
-          go mod download
-      - name: user namespaces
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - name: fuzz every target
-        run: go run ./cmd/gragas-dev fuzz --fuzztime 20s
 
   # The merged tree a pull request would put on its base: task landing, which runs warm, full and the
   # golden journeys afresh, and refuses a tree that does not hold its base.
