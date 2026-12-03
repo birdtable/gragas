@@ -166,6 +166,24 @@ func TestProveEndsFindingsOnAPairItsToolDoesNotJudge(t *testing.T) {
 	proveGolden(t, dir, env, "show-findings", 1, "prove", "--show")
 }
 
+// TestProveAtTheSandboxedLevelWithNoSandboxIsNotRunSandboxMissing: this
+// build reaches no sandbox on any system, so prove --apply --level sandboxed,
+// through the real ports (the host's sandbox adapter, not a stand-in), runs
+// nothing, writes the cell not run, sandbox missing, says the sandbox's own
+// line and ends findings (1) on the fix. The runners of every system run it,
+// Windows natively among them. Risk: a machine with no sandbox that proves a
+// cell at sandboxed, or a missing sandbox that fails the run instead of
+// naming the cell.
+func TestProveAtTheSandboxedLevelWithNoSandboxIsNotRunSandboxMissing(t *testing.T) {
+	t.Parallel()
+	dir, env := proveProject(t, "BAD\n")
+	ends(t, "prove --apply --level sandboxed", run(t, dir, env, "prove", "--apply", "--level", "sandboxed"), 1, "findings",
+		"not run, sandbox missing", "this build has neither", "prove it again on a machine that gives the sandbox")
+	if grid := gridAt(t, dir); !strings.Contains(grid, `"reason": "sandbox missing"`) || strings.Contains(grid, `"pass"`) {
+		t.Errorf("proof/grid.json holds no cell not run for the sandbox, or a pass:\n%s", grid)
+	}
+}
+
 // TestProveOnARulebookWithNoBindingHasNothingToProve: done, nothing to prove,
 // and no grid written. Risk: a rulebook with nothing bound told it is not
 // ready, or handed an empty grid.
