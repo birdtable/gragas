@@ -1213,7 +1213,7 @@ external:
     # the tier run, not a parser of /proc/loadavg or vm.loadavg of gragas's
     # own; where the system keeps none it answers
     # load.ErrNoAverage.
-  - path: github.com/birdtable/go-proc/gitenv
+  - path: github.com/birdtable/go-gitrun/gitenv
     owner: internal/host/git
     # Every run of git is handed gitenv.Env over nothing: no
     # variable of this process's, and no GIT_ that names a repository, an
@@ -1224,9 +1224,9 @@ external:
       - {owner: internal/platformgap/goproc/commondir, why: "commondir runs git in gitenv.Env over proc.SystemEnv with the global configuration named null, as the git adapter does"}
       - {owner: cmd/gragas-dev, why: "the tier a pre-push runs in a throwaway worktree gets gitenv.Repo of the hook's environment, so no git there names this clone; the hook's and mergeable's reads of git and the names scan's run through gitenv.ReadArgs, the scan's git in gitenv.Env with the global configuration named null, and the secrets pass names it null through gitenv.NoGlobalConfig, keeping the index git handed pre-commit, not a hand list of GIT_ names or a hand -c line", files: [hook.go, mergeable.go, scan.go, secrets.go]}
       - {owner: cmd/gragas-new, why: "check's copy lists the tree's files through gitenv.ReadArgs in gitenv.Env with the global configuration named null, not a hand filter of three GIT_ names", files: [check.go]}
-  - path: github.com/birdtable/go-proc/gitenv/gittest
+  - path: github.com/birdtable/go-gitrun/gitenv/gittest
     owner: internal
-    # The git a test runs is go-proc's gittest, moved there from go-testkit so it can
+    # The git a test runs is go-gitrun's gittest, moved there from go-testkit so it can
     # leave for testkit: a git child's environment over
     # gitenv.Env (gittest.Git) and a repository of the test's own (gittest.Repo). The
     # installed and tiers tests read the tree's git in gittest.Git's environment, over

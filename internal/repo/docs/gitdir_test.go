@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/birdtable/go-proc/gitenv/gittest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
 	"github.com/birdtable/gragas/internal/platformgap/goproc/commondir"
 )

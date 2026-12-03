@@ -13,7 +13,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/go-files/confine"
-	"github.com/birdtable/go-proc/gitenv"
+	"github.com/birdtable/go-gitrun/gitenv"
 
 	"github.com/birdtable/gragas/internal/config"
 	"github.com/birdtable/gragas/internal/dev/say"

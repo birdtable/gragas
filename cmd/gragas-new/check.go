@@ -14,7 +14,7 @@ import (
 
 	"github.com/birdtable/go-files/confine"
 	whole "github.com/birdtable/go-files/write"
-	"github.com/birdtable/go-proc/gitenv"
+	"github.com/birdtable/go-gitrun/gitenv"
 
 	"github.com/birdtable/gragas/internal/dev/newcommand"
 	"github.com/birdtable/gragas/internal/dev/say"
@@ -82,7 +82,7 @@ func copyTree(ctx context.Context, src, dst string) error {
 	if err := linkTools(src, dst); err != nil {
 		return err
 	}
-	// go-proc's gitenv: no GIT_ name a hook or a caller set points the list at
+	// go-gitrun's gitenv: no GIT_ name a hook or a caller set points the list at
 	// another repository or index, and no system or global config, optional
 	// lock, hook or fsmonitor runs in a read (gragas#2262). Its -C src names
 	// the folder, so the command sets no Dir: a relative src would be read twice.

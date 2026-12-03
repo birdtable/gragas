@@ -7,7 +7,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/birdtable/go-proc/gitenv"
+	"github.com/birdtable/go-gitrun/gitenv"
 )
 
 // mainRef is the ref a pushed head is merged against, unless it is a release's: the clone's copy of main.

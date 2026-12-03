@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/go-proc/gitenv"
+	"github.com/birdtable/go-gitrun/gitenv"
 	"github.com/birdtable/go-proc/proc"
 )
 
@@ -45,7 +45,7 @@ const (
 	// from a promisor remote, for a git too old for --no-lazy-fetch (history-version-bands).
 	verbPromisor = "config-promisor"
 	// verbFileMode reads the repository's core.fileMode, whether git takes a
-	// file's exec bit for its mode (go-proc's gitenv.CommitMode).
+	// file's exec bit for its mode (go-gitrun's gitenv.CommitMode).
 	verbFileMode = "config-filemode"
 	// verbShallow reads whether the repository is a shallow clone.
 	verbShallow = "is-shallow"
@@ -338,7 +338,7 @@ func verbs() map[string]verb {
 // --no-lazy-fetch, for a row that reads objects on a git that has it, keeps
 // a partial clone from fetching a missing object from its promisor remote,
 // the network and the repository's own ssh command (history-version-bands).
-// It is not go-proc's gitenv.ReadArgs: proc.Cmd's Dir already runs git in
+// It is not go-gitrun's gitenv.ReadArgs: proc.Cmd's Dir already runs git in
 // the folder, so ReadArgs's -C would say it twice, and a verb that writes
 // names a hooks folder of its own (runWith), where ReadArgs names none.
 func prefix(noLazy bool) []string {
@@ -426,7 +426,7 @@ func (v value) ok() bool {
 	return false
 }
 
-// env is the whole environment of a run, go-proc's gitenv.Env over the
+// env is the whole environment of a run, go-gitrun's gitenv.Env over the
 // system's part alone (proc.SystemEnv): the machine-wide names a program on
 // this system needs to start or to find the system's own files, which go-proc
 // names and gragas never does, so the ssh git starts finds its own
@@ -438,7 +438,7 @@ func (v value) ok() bool {
 // GIT_GRAFT_FILE names the empty file for every verb, so the repository's
 // info/grafts, which --no-replace-objects leaves on, never gives a commit
 // other parents and a range or a base other commits. The home is the
-// account's, go-proc's gitenv.Home of Config.Home, so its own config is
+// account's, go-gitrun's gitenv.Home of Config.Home, so its own config is
 // read, except for a verb that reads none of the account's (noAccount):
 // GIT_CONFIG_GLOBAL is the null device for it, and a verb with no home
 // (noHome) is given gitenv.NoHome of the run's own empty folder, home, so
