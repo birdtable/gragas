@@ -419,7 +419,7 @@ func TestARowCoversItsWholeFolder(t *testing.T) {
 // the table's.
 func TestContextsRefuseOneAnotherInTheLintBlock(t *testing.T) {
 	t.Parallel()
-	block, err := parse(t, small).Lint([]byte(layers.BeginMark + "\n" + layers.EndMark + "\n"))
+	block, err := parse(t, small).Lint([]byte("        " + layers.BeginMark + "\n        " + layers.EndMark + "\n"))
 	if err != nil {
 		t.Fatal(err)
 	}

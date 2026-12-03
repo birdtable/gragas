@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/ordered"
+	"github.com/birdtable/gragas/internal/rendered"
 )
 
 // The packages that layers.yaml plans are listed in section 3.3 of the
@@ -33,11 +34,11 @@ func plannedDocuments(tree *os.Root) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	text, err := replaceBlock(archFile, string(arch), plannedOpen, plannedClose, renderPlannedBlock(planned))
+	text, err := rendered.Splice(arch, plannedOpen, plannedClose, []byte(renderPlannedBlock(planned)))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%s has no block marked %q: %w", archFile, plannedOpen, err)
 	}
-	return map[string][]byte{archFile: []byte(text)}, nil
+	return map[string][]byte{archFile: text}, nil
 }
 
 // plannedPackage is a package layers.yaml plans, with the milestone that creates it.
@@ -67,33 +68,14 @@ func readPlanned(tree *os.Root) ([]plannedPackage, error) {
 	return out, nil
 }
 
-// renderPlannedBlock is the marked block: the table of the planned packages.
+// renderPlannedBlock is what stands between the markers: the table of the
+// planned packages, with an empty line above and below it.
 func renderPlannedBlock(ps []plannedPackage) string {
-	rows := make([]string, len(ps))
-	for i, p := range ps {
-		rows[i] = fmt.Sprintf("| `%s` | this repository | created in %s |", p.Path, p.Milestone)
-	}
-	return markedTable(plannedOpen, plannedClose, "| Path | Whose | Created in |\n|---|---|---|", rows)
-}
-
-// markedTable is a table between its open and close markers: the head, then
-// one row a line.
-func markedTable(open, closing, head string, rows []string) string {
 	var b strings.Builder
-	b.WriteString(open + "\n\n" + head + "\n")
-	for _, r := range rows {
-		b.WriteString(r + "\n")
+	b.WriteString("\n| Path | Whose | Created in |\n|---|---|---|\n")
+	for _, p := range ps {
+		fmt.Fprintf(&b, "| `%s` | this repository | created in %s |\n", p.Path, p.Milestone)
 	}
-	b.WriteString("\n" + closing + "\n")
+	b.WriteString("\n")
 	return b.String()
-}
-
-// replaceBlock is text with what lies from open to close, both lines included,
-// replaced by block. name is the file, for the error.
-func replaceBlock(name, text, open, close, block string) (string, error) {
-	i, j := strings.Index(text, open), strings.Index(text, close)
-	if i < 0 || j < i {
-		return "", fmt.Errorf("%s has no block marked %q", name, open)
-	}
-	return text[:i] + block + strings.TrimPrefix(text[j+len(close):], "\n"), nil
 }

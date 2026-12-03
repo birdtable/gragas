@@ -1293,6 +1293,7 @@ linters:
             - github.com/birdtable/gragas/internal/ordered$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-gate:
@@ -1310,6 +1311,7 @@ linters:
             - github.com/birdtable/gragas/internal/ordered$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-generate:
@@ -1327,6 +1329,7 @@ linters:
             - github.com/birdtable/gragas/internal/ordered$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-join:
@@ -1344,6 +1347,7 @@ linters:
             - github.com/birdtable/gragas/internal/ordered$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-layers:
@@ -1361,6 +1365,7 @@ linters:
             - github.com/birdtable/gragas/internal/ordered$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-newcommand:
@@ -1378,6 +1383,7 @@ linters:
             - github.com/birdtable/gragas/internal/ordered$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-surface:
@@ -1395,6 +1401,7 @@ linters:
             - github.com/birdtable/gragas/internal/ordered$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-templates-command:
@@ -1412,6 +1419,7 @@ linters:
             - github.com/birdtable/gragas/internal/ordered$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-tokens:
@@ -1429,6 +1437,7 @@ linters:
             - github.com/birdtable/gragas/internal/ordered$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-generate-pluginwire:

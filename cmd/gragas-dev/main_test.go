@@ -305,9 +305,9 @@ func TestTheSharedRegistryIsHeldToTheRepositorysSchema(t *testing.T) {
 	for _, tc := range []struct{ name, file, from, to, says string }{
 		{"a schema that asks for more", "gate/schema/shared.schema.json", `"required": ["capability", "owner", `, `"required": ["planted", "capability", "owner", `, "planted"},
 		{"an owner the table lacks", "gate/shared.yaml", "owner: internal/host/fs", "owner: internal/host/gone", "owner internal/host/gone is not a package of layers.yaml"},
-		{"a later row that names no wait", "gate/shared.yaml", "    status: later\n    until: \"the old engine and migrate are deleted\"\n", "    status: later\n", "'until' is a required property"},
-		{"an until on a row that is not later", "gate/shared.yaml", "    status: later\n    until: \"the old engine and migrate are deleted\"\n", "    status: local\n    until: \"the old engine and migrate are deleted\"\n", "/until: false schema"},
-		{"an until that names an issue by its number", "gate/shared.yaml", "    until: \"the old engine and migrate are deleted\"\n", "    until: \"#1748\"\n", "until: '#1748' does not match '^[a-z][^#]*$'"},
+		{"a later row that names no wait", "gate/shared.yaml", "    status: later\n    until: \"a go-files tag keeps and restores a file over two roots\"\n", "    status: later\n", "'until' is a required property"},
+		{"an until on a row that is not later", "gate/shared.yaml", "    status: later\n    until: \"a go-files tag keeps and restores a file over two roots\"\n", "    status: local\n    until: \"a go-files tag keeps and restores a file over two roots\"\n", "/until: false schema"},
+		{"an until that names an issue by its number", "gate/shared.yaml", "    until: \"a go-files tag keeps and restores a file over two roots\"\n", "    until: \"#1748\"\n", "until: '#1748' does not match '^[a-z][^#]*$'"},
 		{"a reprieve that ends on an issue number", "gate/shared.yaml", "      until: \"the test files' raw calls move onto go-files' write helper\"\n", "      until: \"go-files#374\"\n", "tests/until: 'go-files#374' does not match '^[a-z][^#]*$'"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -22,8 +22,8 @@ One line to a capability of `gate/shared.yaml`: what to use, the package that ow
 - walk-fs: use `Tree.List` of `internal/host/fs`; later, until the nine product sites that walk an fs.FS call host/fs Tree.List: internal/host/assets/assets.go, internal/host/tool/step_read.go, internal/core/audit/osfiles.go, internal/port/contracttest/contracttest.go, cmd/gragas-dev/main.go, cmd/gragas-generate/main.go, internal/dev/gate/rules.go, internal/dev/newcommand/newcommand.go and internal/repo/gatetest/gatetest.go, the lint will refuse io/fs.WalkDir; test files are spared until the nine product sites that walk an fs.FS call host/fs Tree.List: internal/host/assets/assets.go, internal/host/tool/step_read.go, internal/core/audit/osfiles.go, internal/port/contracttest/contracttest.go, cmd/gragas-dev/main.go, cmd/gragas-generate/main.go, internal/dev/gate/rules.go, internal/dev/newcommand/newcommand.go and internal/repo/gatetest/gatetest.go: test files walk the temp trees they build.
 - ordered-yaml: use `ParseStrict` of `internal/ordered`.
 - canonical-json: use `Encode` of `internal/canon`.
-- marker-splice: use `Splice` of `internal/rendered`; later, until the old engine and migrate are deleted.
-- stale-compare: use `Compare` of `internal/rendered`; later, until the old engine and migrate are deleted.
+- marker-splice: use `Splice` of `internal/rendered`.
+- stale-compare: use `Compare` of `internal/rendered`.
 - journal-copy: use `Journal.Keep` of `internal/host/fs`; later, until a go-files tag keeps and restores a file over two roots.
 - private-dir: use `Private` of `internal/host/trust` (trust.MkdirPrivate of go-files).
 - first-error-writer: use `Speaker` of `internal/dev/say`.

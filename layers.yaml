@@ -375,6 +375,7 @@ layers:
       - internal/dev/generate/pluginwire
       - internal/digest
       - internal/ordered
+      - internal/rendered
       - internal/wcag
     std:
       - archive/zip
