@@ -3,7 +3,6 @@ package trust
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -118,14 +117,11 @@ func RunHome(apart []string) (dir string, remove func() error, err error) {
 
 // homeApp is the app whose account temp folder holds the stable tmp and every
 // Home, the folder SweepHomes reads; workApp is the app whose account temp
-// folder holds every FreshFolder, and nothing else; treeApp is the app whose
-// account temp folder holds every TreeFolder, and nothing else. No one of the
-// three is inside another, so a work tree made in a TreeFolder is never inside
-// the folder StableTemp, RunHome, SweepHomes or FreshFolder keeps apart from it.
+// folder holds every FreshFolder, and nothing else. Neither is inside the
+// other.
 const (
 	homeApp = "gragas"
 	workApp = "gragas-work"
-	treeApp = "gragas-tree"
 )
 
 // homePrefix starts the name of every Home RunHome makes, and of no folder
@@ -136,31 +132,18 @@ const homePrefix = "run-"
 // folder for gragas-work (appdirs.Temp, <temp>/gragas-work-<uid> on Unix),
 // fresh, at mode 0700 (confine.MkdirFresh), named prefix and a random tail,
 // kept apart from the folders of apart. It is not in the folder of the Homes
-// and the stable tmp, so a work tree made in it, as the pre-push hook makes
-// one, is not inside the folder StableTemp, RunHome and SweepHomes keep apart
-// from that tree. It is never swept: SweepHomes reads only the folder of the
-// Homes, and takes only a Home there, so a FreshFolder lives as long as its
-// use, a pre-push worktree's hour as much as a scan's second, and the caller
-// removes it with the call it answers when the use ends (gragas#2264). A
-// killed use's leftover is found under gragas-work alone (gragas#2465). A
-// prefix that starts as a Home's is refused, a second guard.
+// and the stable tmp, so a work tree made in it is not inside the folder
+// StableTemp, RunHome and SweepHomes keep apart from that tree. It is never
+// swept: SweepHomes reads only the folder of the Homes, and takes only a Home
+// there, so a FreshFolder lives as long as its use, and the caller removes it
+// with the call it answers when the use ends (gragas#2264). A killed use's
+// leftover is found under gragas-work alone (gragas#2465). A prefix that
+// starts as a Home's is refused, a second guard.
 func FreshFolder(apart []string, prefix string) (dir string, remove func() error, err error) {
 	if strings.HasPrefix(prefix, homePrefix) {
 		return "", nil, fmt.Errorf("a fresh folder named %q would be swept as a run's Home: its prefix starts %q", prefix, homePrefix)
 	}
 	return fresh(workApp, apart, prefix)
-}
-
-// TreeFolder is FreshFolder for a folder that will hold a work tree, as the
-// pre-push hook makes one: made in the account's own temp folder for
-// gragas-tree, not gragas-work, so a FreshFolder that a tool run in that tree
-// keeps apart from it, as boards and the names scan do, is not refused for a
-// temp folder that holds the tree.
-func TreeFolder(apart []string, prefix string) (dir string, remove func() error, err error) {
-	if strings.HasPrefix(prefix, homePrefix) {
-		return "", nil, fmt.Errorf("a fresh folder named %q would be swept as a run's Home: its prefix starts %q", prefix, homePrefix)
-	}
-	return fresh(treeApp, apart, prefix)
 }
 
 // fresh is RunHome and FreshFolder: a folder named prefix and a random tail,
@@ -197,7 +180,10 @@ func fresh(app string, apart []string, prefix string) (dir string, remove func()
 // SweepHomes removes every Home of RunHome that no live run can hold: each
 // run-* folder in the account's temp folder not written in for older, the longest a step lives. A younger one is
 // held, and left; so is any name RunHome could not have made. Every removal is
-// made through the folder as a root, so no link is followed.
+// made through the folder as a root, so no link is followed. Another sweep, in
+// a second run of gragas, may remove the same old Home at the same time:
+// go-files' confine.RemoveAllOwned counts a Home, or a name in it, that is
+// going or gone as removed.
 func SweepHomes(apart []string, older time.Duration) (err error) {
 	kept, err := workTrees(apart)
 	if err != nil {
@@ -231,35 +217,7 @@ func SweepHomes(apart []string, older time.Duration) (err error) {
 		if info, ierr := e.Info(); ierr != nil || time.Since(info.ModTime()) < older {
 			continue
 		}
-		err = errors.Join(err, sweepOne(root, name))
-	}
-	return err
-}
-
-// sweepTries is how often sweepOne goes at a Home another sweep is also
-// removing: each pass finds less of it, so a few end it.
-const sweepTries = 5
-
-// sweepOne removes the Home name below root.
-// Another sweep, in a second run of gragas, may remove the same old Home at the
-// same time, and the walk of the slower says so, while the Home is half there,
-// as a part that does not exist or as a refusal (confine.ErrOutside: "a
-// component changed"). A Home that is gone after an error was swept by the
-// other, which is no error. Only those two are met with another pass, and only
-// a few, so a link or a swap that stays is still refused; any other error is
-// answered at once. The loop is a stopgap: it goes once go-files handles a concurrent
-// remove itself.
-func sweepOne(root *os.Root, name string) (err error) {
-	for range sweepTries {
-		if err = confine.RemoveAllOwned(root, name); err == nil {
-			return nil
-		}
-		if _, serr := root.Lstat(name); errors.Is(serr, fs.ErrNotExist) {
-			return nil
-		}
-		if !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, confine.ErrOutside) {
-			return err
-		}
+		err = errors.Join(err, confine.RemoveAllOwned(root, name))
 	}
 	return err
 }

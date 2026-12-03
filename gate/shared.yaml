@@ -122,22 +122,36 @@ shared:
       until: "the test files' net/http uses go through one helper"
     status: local
     since: 0.1.0
-  # Walking a tree: host/fs lists a tree inside a
-  # root, judged and scoped. Fourteen product sites in eleven files still walk
-  # on their own, so the row is later and bans nothing until they call
-  # Tree.List; test files are spared until then as well, since they walk the
-  # temp trees they build.
+  # Walking a folder by its path: host/fs lists a tree inside a root, judged
+  # and scoped, and no product file beside it calls filepath.WalkDir, so the
+  # ban is on. No shared module has a walk to own it (go-files walks only
+  # inside its own sums, copies and removals), so the row is local. Test
+  # files are spared, since they walk the temp trees they build.
   - capability: walk
     owner: internal/host/fs
     export: Tree.List
     primitives:
       - call: path/filepath.WalkDir
+    tests:
+      spared: "test files walk the temp trees they build"
+      until: "the test files that walk the temp trees they build call host/fs Tree.List"
+      decision: walk-splits-by-what-it-walks
+    status: local
+    decision: walk-splits-by-what-it-walks
+    since: 0.1.0
+  # Walking an fs.FS: nine product sites in nine files walk one that
+  # Tree.List does not take, an embed.FS, a port's view or a root's FS(), so
+  # the row is later and bans nothing until each walks through host/fs.
+  - capability: walk-fs
+    owner: internal/host/fs
+    export: Tree.List
+    primitives:
       - call: io/fs.WalkDir
     tests:
       spared: "test files walk the temp trees they build"
-      until: "the fourteen product sites that walk call host/fs Tree.List"
+      until: "the nine product sites that walk an fs.FS call host/fs Tree.List: internal/host/assets/assets.go, internal/host/tool/step_read.go, internal/core/audit/osfiles.go, internal/port/contracttest/contracttest.go, cmd/gragas-dev/main.go, cmd/gragas-generate/main.go, internal/dev/gate/rules.go, internal/dev/newcommand/newcommand.go and internal/repo/gatetest/gatetest.go"
     status: later
-    until: "the fourteen product sites that walk call host/fs Tree.List"
+    until: "the nine product sites that walk an fs.FS call host/fs Tree.List: internal/host/assets/assets.go, internal/host/tool/step_read.go, internal/core/audit/osfiles.go, internal/port/contracttest/contracttest.go, cmd/gragas-dev/main.go, cmd/gragas-generate/main.go, internal/dev/gate/rules.go, internal/dev/newcommand/newcommand.go and internal/repo/gatetest/gatetest.go"
     since: 0.1.0
   # Reading YAML: the one strict reader, which refuses
   # a key twice, an anchor and a merge key. The register's own-yaml-v3 rule in
@@ -235,4 +249,5 @@ shared:
     export: CommonDir
     status: later
     until: "go-gitrun's gitenv gives the common git dir"
+    decision: common-git-dir-waits-on-go-gitrun
     since: 0.1.0

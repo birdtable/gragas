@@ -358,14 +358,14 @@ func hostile(t *testing.T, dir string) []string {
 // same way the push does (gragas#1619).
 func TestNoSettingOutsideTheTaskfileTurnsASkipOn(t *testing.T) {
 	t.Parallel()
-	push := []string{"build", "vet-system", "os-code", "lint-diff-system"}
-	full := []string{"licences-system", "subset-build", "explorer-typecheck", "explorer-test"}
+	push := []string{"lint-diff-system"}
+	full := []string{"build", "vet-system", "os-code", "licences-system", "subset-build", "explorer-typecheck", "explorer-test"}
 	commit := []string{"format", "tidy", "explorer-format", "boards"}
 	tiers := []struct {
 		name    string
 		members []string
-		commit  bool
-	}{{"pre-push", push, true}, {"full", full, false}}
+		commit  []string // the commit-level members the tier runs
+	}{{"pre-push", push, []string{"format"}}, {"full", full, commit}}
 	t.Run("the release runs every member, with --force", func(t *testing.T) {
 		t.Parallel()
 		dir := skipRepo(t)
@@ -384,10 +384,7 @@ func TestNoSettingOutsideTheTaskfileTurnsASkipOn(t *testing.T) {
 		}
 	})
 	for _, tier := range tiers {
-		whole := slices.Clone(tier.members)
-		if tier.commit {
-			whole = append(whole, commit...)
-		}
+		whole := slices.Concat(tier.members, tier.commit)
 		t.Run("a bare "+tier.name+" runs every member whatever the environment and .env say", func(t *testing.T) {
 			t.Parallel()
 			dir := skipRepo(t)
@@ -414,10 +411,7 @@ func TestNoSettingOutsideTheTaskfileTurnsASkipOn(t *testing.T) {
 					t.Errorf("%s ran %s over the base's own tree", tier.name, name)
 				}
 			}
-			if !tier.commit {
-				return
-			}
-			for _, name := range commit {
+			for _, name := range tier.commit {
 				if !ran(t, out, name) {
 					t.Errorf("%s skipped %s because the environment said it was a commit", tier.name, name)
 				}
@@ -684,7 +678,7 @@ func TestTheExplorerInputsNameEveryPathItsFilesClimbOutTo(t *testing.T) {
 // TestTheCommitRunsAFormatMemberOnlyWhenAnInputIsStaged holds gragas#1216 through the real paths: in
 // the dry run of pre-commit, whose call passes STAGED_ONLY down to the four members, format, tidy,
 // explorer-format and boards are up to date when nothing they read is staged and run when it is; in the
-// dry run of pre-push, with the variable exported, all four run whole.
+// dry run of full, with the variable exported, all four run whole.
 func TestTheCommitRunsAFormatMemberOnlyWhenAnInputIsStaged(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -713,16 +707,16 @@ func TestTheCommitRunsAFormatMemberOnlyWhenAnInputIsStaged(t *testing.T) {
 			if !ok {
 				t.Fatalf("task --dry pre-commit:\n%s", commitOut)
 			}
-			pushOut, ok := taskWith(t, dir, []string{"STAGED_ONLY=1", "COMMIT_STAGED_ONLY=1"}, "--dry", "pre-push-run")
+			fullOut, ok := taskWith(t, dir, []string{"STAGED_ONLY=1", "COMMIT_STAGED_ONLY=1"}, "--dry", "full-run")
 			if !ok {
-				t.Fatalf("task --dry pre-push:\n%s", pushOut)
+				t.Fatalf("task --dry full:\n%s", fullOut)
 			}
 			for name, want := range c.runs {
 				if got := ran(t, commitOut, name); got != want {
 					t.Errorf("%s at the commit: runs = %v, want %v", name, got, want)
 				}
-				if !ran(t, pushOut, name) {
-					t.Errorf("%s at the push is up to date: the push runs it whole", name)
+				if !ran(t, fullOut, name) {
+					t.Errorf("%s in full is up to date: full runs it whole", name)
 				}
 			}
 		})

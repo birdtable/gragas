@@ -227,23 +227,25 @@ tools:
       windows/amd64: {sha256: 431922407e757473b119072da41ce471254969228956ab1097a399ae80b07363}
 
   # Our own module: a release tag of github.com/birdtable/ is no young release. hatch is a go tool of tools/go.mod, which
-  # carries its own go-proc (v0.22.0, the root module's; hatch v0.9.0 requires v0.16.0). It prints no version through a flag, so the build info is the read-back.
-  # v0.9.0's four sums, with go-proc v0.22.0, were built on darwin/arm64 with the stated build, twice for each platform, the two alike; no Linux run
+  # carries the go-proc (v0.26.1) and go-files (v0.22.0) that hatch requires. It prints no version through a flag, so the build info is the read-back.
+  # go-gitrun is raised to v0.3.1 over hatch's v0.3.0, so the hook's throwaway-tree checkout refuses an index-writing git where the
+  # repository's own settings define a filter or an include.
+  # v0.15.1's four sums were built on darwin/arm64 with the stated build, twice for each platform, the two alike; no Linux run
   # measured its own, so linux/amd64 is built across here as linux/arm64 and darwin/amd64 are.
   # hatch and go-proc come from their public tags, so tools/go.mod has no replace by a private repository for either.
   - id: hatch
     why: the tier's closing budget line, its CPU time against gate/budgets.yaml (hatch budget --cpu)
-    version: v0.9.0
+    version: v0.15.1
     from: go
     module: github.com/birdtable/hatch
     package: github.com/birdtable/hatch/cmd/hatch
     run: [budget, --load, --window, "1"]
     no-windows: "the sha256 of a GOOS=windows build with the flags task tools builds with, which waits for a Windows run of task tools"
     platforms:
-      darwin/arm64: {sha256: 75efd7dad7693af9a4fbb85264bbbe6ca46804f492a0db6332c1d5d6886d09f1}
-      darwin/amd64: {sha256: 9cf69edb1dbad4a4101e6b79c5406c41b9a6e12f3f1ae13a1f2d984881b2d617}
-      linux/amd64: {sha256: 2b86cf32c16fad7f636a98e0daa052cd6b48cec1b7579c943fc18b4448b72436}
-      linux/arm64: {sha256: ae8aba6ba92b7187b58d185af1643686ddc0d60b711fea218edbb9398bb91f98}
+      darwin/arm64: {sha256: 38e4cb3c9d0be5236a394ee85c0707bb01047d7dd8a514bc7a57c4c2bbe74ba7}
+      darwin/amd64: {sha256: ec2749d434f9a38d3f67640c3eb482f9f577e897b4a85dae91f2083ce9f096d5}
+      linux/amd64: {sha256: 41d2a436836ff54d8f24af63a45241c5e90d18caf8320852bd6f4b29d5809eea}
+      linux/arm64: {sha256: 0028200dcdd27c0ce9760645745da77896a2193c7bab9fe43b177fac628e6998}
 
   - id: changie
     why: the changelog writer, which loads the changie preset and batches a fixture, and the changelog and the next version, .changie.yaml
@@ -559,16 +561,20 @@ expected:
 # new digest with gragas-dev browsers --print --platform <platform> on each
 # platform, and put it here. The digest is browsers2: since go-files v0.4.0
 # (treesum's t2: lines, which no longer cover the executable bit); a
-# browsers1: pin is refused as an older format. Each browsers2: pin was
+# browsers1: pin is refused as an older format. The darwin/arm64 pin was
 # measured twice, by the new binary, from a tree the old binary had just
 # passed against its browsers1: pin on that system, so the
-# change of format blesses no drift.
+# change of format blesses no drift. linux/amd64's row says how it was
+# measured.
 browsers:
   playwright: 1.65.0
   platforms:
     darwin/arm64: {tree: browsers2:9c0d483cde314ed20e5d1008ae7a054a40dc77f632e8af00dc081044d938758e}
     darwin/amd64: {unmeasured: "no session of that system has run the install, so no tree was measured"}
-    linux/amd64: {unmeasured: "no session of that system has run the install, so no tree was measured"}
+    # Measured off its system, by one session: two fresh fetches on darwin/arm64 of the
+    # ubuntu26.04-x64 builds (PLAYWRIGHT_HOST_PLATFORM_OVERRIDE), each into an empty folder,
+    # printed this digest. CI's landing job refuses any other tree on Linux.
+    linux/amd64: {tree: browsers2:942a55120ea2913e2b6607d095a5b81b997dc14cf2aad33f1cb373a69f1559a6}
     linux/arm64: {unmeasured: "no session of that system has run the install, so no tree was measured"}
     windows/amd64: {unmeasured: "no session of that system has run the install, so no tree was measured"}
 

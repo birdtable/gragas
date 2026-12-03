@@ -2,10 +2,10 @@
 # One command per tier: task pre-commit, task pre-push, task full, task release. pre-commit
 # lists tools-check, then pre-commit-members, whose deps run side by side.
 # pre-push lists tools-check, then pre-push-members,
-# then the budget: the commit-level members, and the commit's that read the tree,
-# are the deps of pre-push-members, which go-task runs side by side.
+# then the budget: the leak tier, whose members are the deps of
+# pre-push-members, which go-task runs side by side.
 # full holds every other member, the same way: landing
-# runs the push tier and then full. No tier runs task tools, which needs the network.
+# runs warm and then full. No tier runs task tools, which needs the network.
 # release lists tools-check, then release-members, the
 # push and full members but test, and its own, as deps. Without failfast go-task lets every dep finish and
 # returns the first error, so every red member prints and names itself. Every
@@ -23,7 +23,7 @@ version: "3"
 vars:
   TOOLS: "{{.ROOT_DIR}}/.tools/bin"
   # The go tools, built from tools/go.mod's tool block into .tools/bin, pinned by tools/go.sum (supply.install.10). golangci-lint is
-  # not among them: upstream ships release binaries only, so its one pin is the sha256 of tools.yaml, and gragas-dev fetch holds it.
+  # not among them: upstream ships release binaries only, so its one pin is the sha256 of tools.yaml, and hatch tools holds it.
   GO_TOOLS: [task=github.com/go-task/task/v3/cmd/task, gitleaks=github.com/zricethezav/gitleaks/v8, govulncheck=golang.org/x/vuln/cmd/govulncheck, go-licenses=github.com/google/go-licenses/v2, dupl=github.com/mibk/dupl, hatch=github.com/birdtable/hatch/cmd/hatch]
   # The gate's own program, built once by each tier's first step (gate-build) and run by every gate call after it
   # a member that ran go run instead hashed gragas-dev's whole import graph at its start, and fourteen
@@ -35,6 +35,10 @@ vars:
   BUDGET_ROW: '(?m)^  - id: (?P<id>\S+)\n(?:    [a-z_]+: .*\n)*?    limit: (?P<limit>[0-9]+)\n'
   BUDGET_CPU_ROW: '(?m)^  - id: (?P<id>\S+)\n(?:    [a-z_]+: .*\n)*?    cpu_limit: (?P<limit>[0-9]+)\n'
   BUDGET: "{{.TOOLS}}/hatch{{exeExt}} budget --cpu --cpu-row '{{.BUDGET_CPU_ROW}}' --budgets gate/budgets.yaml --row '{{.BUDGET_ROW}}' --prefix tier- --window 1 --advice 'move the heaviest member to the next tier, never skip it'"
+  # The tiers' timing: each member begins and ends its lap, and the push tier prints them slowest first. A lap is a
+  # note: hatch lap exits 0 whatever becomes of its log, and only a hatch that cannot start fails the step. hatch
+  # keeps the laps in .tools/lap. The path is quoted for sh, which reads an unquoted Windows path's backslashes as escapes.
+  LAP: "'{{.TOOLS}}/hatch{{exeExt}}' lap"
   # The files tools-check reads, each from the repository root: the lock the go tools are built against, and the file pinning the release tools.
   LOCK_FILE: tools/go.sum
   PINS_FILE: tools.yaml
@@ -42,6 +46,13 @@ vars:
   PNPM_TREES: explorer,tools/.node
   # The release programs of tools.yaml that tools-check holds to their sha256 pins (each is fetched by task tools).
   RELEASE_TOOLS: golangci-lint node ast-grep goreleaser changie vale pnpm actionlint zizmor
+  # How task tools fetches one of them: held to its sha256 pins before it is opened and before it is placed.
+  TOOLS_FETCH: "'{{.TOOLS}}/hatch{{exeExt}}' tools fetch --pins {{.PINS_FILE}} --bin '{{.TOOLS}}'"
+  # How many members full and the release run at once. A tier's members are the deps of a task of its own go-task,
+  # which a flag of the outer task never reaches, so the limit is on that run: unheld, every member started at once on a
+  # 4 CPU runner and the short ones ran out of their time. A member's call of another task waits for a slot within its
+  # own timeout, so such a call's limit allows for the wait.
+  MEMBERS_AT_ONCE: "3"
   # Every system of the list (arch.ports.4), this list.
   CROSS: [linux/amd64, linux/arm64, darwin/arm64, windows/amd64, freebsd/amd64]
   # What explorer-format lists over, and the root boards rebuilds in; a plant sets either on the command line.
@@ -56,9 +67,8 @@ vars:
   # Skipping a member whose inputs are the base's: go-task's status: runs git, and writes no checksum or stamp,
   # so a run that is killed or red leaves nothing behind that a later run could take for a pass. A member is skipped only when
   # every input path equals SKIP_BASE's and no untracked file lies under it, which holds when the base passed the member.
-  # It is off by default: SKIP_UNCHANGED is 0 here, which outranks the environment and a .env. hooks/pre-push turns it on with
-  # a command-line var, and only when no pushed ref is main (the push that lands runs whole); the release passes 0, and any
-  # --force, gentle or not, runs every member.
+  # It is off by default: SKIP_UNCHANGED is 0 here, which outranks the environment and a .env. Only a command-line var turns
+  # it on, and the hooks pass none; the release passes 0, and any --force, gentle or not, runs every member.
   # The paths are variables, and Taskfile.yml is one of them; a test holds each list to what go list says the module reads.
   SKIP_BASE: origin/main
   SKIP_UNCHANGED: "0"
@@ -275,7 +285,7 @@ tasks:
         vars: {STAGED_ONLY: "{{.STAGED_ONLY}}", NO_NETWORK: "{{.NO_NETWORK}}"}
 
   pre-push:
-    desc: "What a push must pass: the commit-level members, the build, vet, the lint of the diff and the secrets; full has the rest"
+    desc: "What a push must pass, the leak tier: hatch leak, gofmt, the lint of the diff and the secrets; full has the rest, and CI runs it"
     vars:
       START: '{{now | unixEpoch}}'
     cmds:
@@ -284,11 +294,11 @@ tasks:
       # tools-check stays first and alone: the members run the tools it pins, and a member on an unpinned tool is worse than the time it saves (gragas#1349).
       - task: tools-check
         timeout: 1m
-      - cmd: '{{.GATE}} lap reset'
+      - cmd: '{{.LAP}} reset'
         timeout: 1m
         silent: true
       # The members' wall times, slowest first, printed when the tier ends, green or red: a defer runs after the budget line.
-      - defer: '{{.GATE}} lap report'
+      - defer: '{{.LAP}} report'
         timeout: 1m
         silent: true
       - cmd: '{{.BUDGET}} --tier pre-push --since {{.START}} -- {{.TASK_EXE}} pre-push-run SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'
@@ -304,22 +314,23 @@ tasks:
         timeout: 15m
 
   # The push members, run together as go-task deps. Without --failfast a red dep does not stop the
-  # others, so one run reports every red member; the tier ends red when any is. The push holds the commit-level
-  # checks alone: push-checks and the lint of the diff. Every other member is full's,
-  # which landing and release run. commit-checks (the commit's members that read the tree, not the stage) is a
-  # push check; secrets-staged reads the stage, which a push leaves empty, and secrets scans the
-  # pushed commits. tools-check is before them and the budget line after. task tools is no member of a push: it
-  # needs the network and installs pnpm packages, so a person runs it when tools-check names it.
+  # others, so one run reports every red member; the tier ends red when any is. The push is the leak tier: hatch
+  # leak, gofmt, the lint of the diff and the secrets scan. Nothing that builds or tests the tree is in it; full
+  # holds those, which landing and release run. secrets-staged reads the stage, which a push leaves empty, and
+  # secrets scans the pushed commits. tools-check is before them and the budget line after. task tools is no member
+  # of a push: it needs the network and installs pnpm packages, so a person runs it when tools-check names it.
   pre-push-members:
     internal: true
     deps:
-      - task: push-checks
-        vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
+      - task: leak
+      - task: format
+        vars: {STAGED_ONLY: "0"}
+      - task: secrets
       - task: lint-diff
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
 
-  # The commit-level members a push runs and the release runs again, whole. lint-diff is the push's alone: the
-  # release and full run the whole-tree lint.
+  # The commit-level checks, with build and vet, which full and the release run. commit-checks is the commit's
+  # members that read the tree, not the stage.
   push-checks:
     internal: true
     deps:
@@ -339,11 +350,11 @@ tasks:
       - task: standin
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
 
-  # Every member the push leaves out: the lander runs it on the merged tree (task
+  # Every member the push leaves out: CI runs it on a pull request's merged tree (task
   # landing), the release runs its members.
   # tools-check is first and alone and the budget line last, as in the push.
   full:
-    desc: "Every member the push leaves out: landing runs full on the release machine; a tag needs task release green on the release machine"
+    desc: "Every member the push leaves out: CI runs it in task landing on a pull request's merged tree; a tag needs the release tier green in CI"
     vars:
       START: '{{now | unixEpoch}}'
     cmds:
@@ -352,7 +363,7 @@ tasks:
       # tools-check stays first and alone: the members run the tools it pins, and a member on an unpinned tool is worse than the time it saves.
       - task: tools-check
         timeout: 1m
-      - cmd: '{{.BUDGET}} --tier full --since {{.START}} -- {{.TASK_EXE}} full-run SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'
+      - cmd: '{{.BUDGET}} --tier full --since {{.START}} -- {{.TASK_EXE}} full-run --concurrency {{.MEMBERS_AT_ONCE}} SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'
         timeout: 56m
 
   full-run:
@@ -367,7 +378,7 @@ tasks:
   # The cold compile of full's tests is a cost of its own, apart from their run: full cold was far over its line and full warm far under on one tree, so
   # its line timed the compile. warm compiles every test package full's members run, -race as test runs them, with go
   # list -export, which compiles a test package and every package it imports into Go's build cache and links and runs
-  # nothing: what is left to full is each test's link and run. landing runs it after the push tier, right before full;
+  # nothing: what is left to full is each test's link and run. landing runs it right before full;
   # release right before its members. Its own budget line is tier-warm's.
   warm:
     desc: "Compile every test package full runs, -race as test runs them, and run none: full's budget then times the tests, not a cold compile"
@@ -411,6 +422,8 @@ tasks:
   full-members:
     internal: true
     deps:
+      - task: push-checks
+        vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
       - task: full-checks
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
       - task: test
@@ -438,29 +451,26 @@ tasks:
       - task: subset-build
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
 
-  # The lander's merged-tree check: the lander runs it on the merged tree before it lands. It is the push tier and
-  # then full, each whole with its budget line, so every
-  # member the push used to run runs on the merged tree before main; warm between them compiles full's
-  # tests, so full's line times their run, not a cold compile. Then the golden journeys
-  # afresh: full's journeys-goldens may come from Go's test cache, and a cached journeys run replays green
-  # over a broken gragas. Neither ever passes -update.
-  # It begins with gragas-dev landing begin: the tree is merged with a main it names, and the lander runs landing check
-  # right before the merge, which refuses when origin/main is no longer that main.
-  # gragas-dev landing members runs the four, each under its own timeout and every one whatever the one before it
+  # The merged-tree check, which CI runs on every pull request (.github/workflows/test.yml): full, whole with its
+  # budget line; warm before it compiles full's tests, so full's line times their run, not a cold compile. Then
+  # the golden journeys afresh: full's journeys-goldens may come from Go's test cache, and a cached journeys run
+  # replays green over a broken gragas. Neither ever passes -update.
+  # It begins with gragas-dev landing begin: the tree is merged with a main it names.
+  # gragas-dev landing members runs the three, each under its own timeout and every one whatever the one before it
   # ended, and ends failed, naming each red member, when any was red (gragas#2600): go-task's cmds stop at the first
   # red, and a known red early on hid the goldens' result.
   landing:
-    desc: "The lander's merged-tree check: the push tier, warm, full, the golden journeys afresh"
+    desc: "The merged-tree check CI runs on a pull request: warm, full, the golden journeys afresh"
     cmds:
       - task: gate-build
         timeout: 5m
       - cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main"}}'
         timeout: 1m
-      - cmd: '{{.GATE}} landing members pre-push:15m landing-warm:18m full:60m landing-goldens:15m'
-        timeout: 110m
+      - cmd: '{{.GATE}} landing members landing-warm:18m full:60m landing-goldens:15m'
+        timeout: 95m
 
   release:
-    desc: "What a tree must pass before a tag: the guard, the push tier and what moved out of it"
+    desc: "What a tree must pass before a tag: the guard, every member of full but test, and its own"
     # The release never skips a member whose inputs are the base's: it runs with --force, which this holds.
     preconditions:
       - sh: '[ "{{.CLI_FORCE}}" = true ]'
@@ -472,7 +482,7 @@ tasks:
         timeout: 5m
       # release-body is a child process: a variable of this command line reaches it only if it is passed on, and the two the
       # release is run with off main and off the release machine are SNAPSHOT (the guard's) and NAMES_NOT_ASKED (names').
-      - cmd: '{{.BUDGET}} --tier release --since {{.START}} -- {{.TASK_EXE}} release-body --force SNAPSHOT={{.SNAPSHOT}} NAMES_NOT_ASKED={{.NAMES_NOT_ASKED | default ""}}'
+      - cmd: '{{.BUDGET}} --tier release --since {{.START}} -- {{.TASK_EXE}} release-body --force --concurrency {{.MEMBERS_AT_ONCE}} SNAPSHOT={{.SNAPSHOT}} NAMES_NOT_ASKED={{.NAMES_NOT_ASKED | default ""}}'
         timeout: 131m
 
   # What the release's CPU budget judges: tools-check and the guard first (the guard runs changie from .tools/bin), then warm and the members, one tree under hatch budget --cpu.
@@ -554,26 +564,26 @@ tasks:
       # A go tool whose file is not the sha256 tools.yaml pins for this system fails the run, as a release tool does at its fetch (supply.provenance.7).
       - cmd: '{{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --lock {{.LOCK_FILE}} --pins {{.PINS_FILE}} --bin {{.TOOLS}} --go {{range $i, $e := .GO_TOOLS}}{{if $i}},{{end}}{{splitList "=" $e | first}}{{end}}'
         timeout: 20m
-      - cmd: "{{.GATE}} fetch golangci-lint --platform {{OS}}/{{ARCH}}"
+      - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} golangci-lint"
         timeout: 20m
-      - cmd: "{{.GATE}} fetch node --platform {{OS}}/{{ARCH}}"
+      - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} node"
         timeout: 20m
-      - cmd: "{{.GATE}} fetch ast-grep --platform {{OS}}/{{ARCH}}"
+      - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} ast-grep"
         timeout: 20m
-      - cmd: "{{.GATE}} fetch goreleaser --platform {{OS}}/{{ARCH}}"
+      - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} goreleaser"
         timeout: 20m
-      - cmd: "{{.GATE}} fetch changie --platform {{OS}}/{{ARCH}}"
+      - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} changie"
         timeout: 20m
-      - cmd: "{{.GATE}} fetch vale --platform {{OS}}/{{ARCH}}"
+      - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} vale"
         timeout: 20m
-      - cmd: "{{.GATE}} fetch actionlint --platform {{OS}}/{{ARCH}}"
+      - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} actionlint"
         timeout: 20m
-      - cmd: "{{.GATE}} fetch zizmor --platform {{OS}}/{{ARCH}}"
+      - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} zizmor"
         timeout: 20m
       # node's version, held to .node-version with each side's space trimmed, so Windows's carriage return is none.
       - cmd: "{{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --bin {{.TOOLS}} --node-version .node-version"
         timeout: 20m
-      - cmd: "{{.GATE}} fetch pnpm --platform {{OS}}/{{ARCH}}"
+      - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} pnpm"
         timeout: 20m
       - task: tools-pnpm
         timeout: 40m
@@ -581,7 +591,11 @@ tasks:
       # shell and WebKit; Playwright adds its ffmpeg): never into a folder that exists
       # and fails the pin, so a half placed or differing set is never mixed with a new one;
       # the pin check after it then refuses that folder, and a person removes it by hand.
-      - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}} --unmeasured-ok >/dev/null 2>&1 || test -e .tools/playwright || (cd explorer && PLAYWRIGHT_BROWSERS_PATH=\"{{.ROOT_DIR}}/.tools/playwright\" \"{{.TOOLS}}/node{{exeExt}}\" node_modules/playwright/cli.js install chromium-headless-shell webkit)"
+      # Playwright marks each browser folder with an empty DEPENDENCIES_VALIDATED once the host holds the libraries
+      # that browser loads, after the install or at a first launch. The pinned tree holds the markers, so a fresh
+      # install places them whatever the host holds: a missing library then fails at the launch, and no launch adds a
+      # file to a checked tree.
+      - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}} --unmeasured-ok >/dev/null 2>&1 || test -e .tools/playwright || (cd explorer && PLAYWRIGHT_BROWSERS_PATH=\"{{.ROOT_DIR}}/.tools/playwright\" \"{{.TOOLS}}/node{{exeExt}}\" node_modules/playwright/cli.js install chromium-headless-shell webkit && cd \"{{.ROOT_DIR}}/.tools/playwright\" && for d in */; do : >> \"${d}DEPENDENCIES_VALIDATED\"; done)"
         timeout: 20m
       # A system whose row says unmeasured places no browser and ends here green with one line; the members
       # that run a browser call browsers without the flag and refuse it by name.
@@ -593,7 +607,7 @@ tasks:
   # the clone's own install recorded and pnpm_config_offline=true, so the tree has its own node_modules and fetches
   # nothing. The flags stay in the hook's environment: each line here ends on its frozen install.
   tools-pnpm:
-    desc: The explorer's and tools/.node's pnpm installs, frozen to their locks; the pre-push hook runs it from the store alone in the tree it checks a pushed commit in
+    desc: The explorer's and tools/.node's pnpm installs, frozen to their locks; the pre-push hook runs it in the throwaway tree it checks a pushed commit in
     cmds:
       - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- install --frozen-lockfile --ignore-scripts'
         timeout: 20m
@@ -621,49 +635,28 @@ tasks:
     cmds:
       - cmd: "{{.GOFLAGS_GUARD}}"
         timeout: 1m
-      - cmd: '{{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --lock {{.LOCK_FILE}} --pins {{.PINS_FILE}} --bin {{.TOOLS}} --pnpm={{.PNPM_TREES}} --go {{range $i, $e := .GO_TOOLS}}{{if $i}},{{end}}{{splitList "=" $e | first}}{{end}} {{.RELEASE_TOOLS}}'
+      - cmd: '{{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --lock {{.LOCK_FILE}} --pins {{.PINS_FILE}} --bin {{.TOOLS}} --pnpm={{.PNPM_TREES}} --go {{range $i, $e := .GO_TOOLS}}{{if $i}},{{end}}{{splitList "=" $e | first}}{{end}}'
+        timeout: 1m
+      # The release programs, each held to its sha256 pin by hatch, which reads no network.
+      - cmd: "{{if .RELEASE_TOOLS}}'{{.TOOLS}}/hatch{{exeExt}}' tools check --platform {{OS}}/{{ARCH}} --pins {{.PINS_FILE}} --bin '{{.TOOLS}}' {{.RELEASE_TOOLS}} || { echo 'tools-check: run task tools' >&2; exit 1; }{{end}}"
         timeout: 1m
 
-  # The one sanctioned way to arm a clone. It takes no variable and names one path, this
-  # repository's own hooks folder: .claude/settings.json refuses an agent the bare command, and this task must not become a
-  # way to set another path. It never replaces a different path a person set; it stops and says so. It holds no template: a
-  # variable of the command line (ROOT_DIR=) or of the environment (GIT_DIR) must not point it at another repository, so it
-  # runs where go-task runs it, the Taskfile's folder, and stops unless git's top level there is that folder.
+  # The one sanctioned way to arm a clone: hatch installs the hooks/ of origin/main into
+  # the clone's git dir, where no checkout, merge or rebase writes, so no branch's own hooks
+  # run. It builds the hatch beside them from origin/main's tools/go.mod. Neither task holds
+  # a template or takes a variable: a command line must not steer what is armed. hatch
+  # refuses a GIT_DIR or GIT_CONFIG variable, a folder that is not the top of its work tree,
+  # and any hooks path but hooks/ and its own install.
   hooks:
-    desc: Arm this clone, the one sanctioned way - core.hooksPath is set to this repository's own hooks folder and to nothing else; once per shared clone, its worktrees inherit it
+    desc: Arm this clone, the one sanctioned way - origin/main's hooks/ are installed in the git dir and core.hooksPath names that install; once per shared clone, its worktrees inherit it; again after main changes a hook or the hatch pin
     cmds:
-      - cmd: |
-          [ -z "${GIT_DIR:-}${GIT_WORK_TREE:-}${GIT_COMMON_DIR:-}${GIT_CONFIG:-}${GIT_CONFIG_PARAMETERS:-}${GIT_CONFIG_COUNT:-}" ] || { echo "hooks: GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR, GIT_CONFIG, GIT_CONFIG_PARAMETERS or GIT_CONFIG_COUNT is set: it could point git at another repository or another config, so nothing is armed: unset it" >&2; exit 1; }
-          top="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-          [ -n "$top" ] && [ "$top" -ef . ] || { echo "hooks: git's top level here ('${top:-none}') is not the folder of this Taskfile: nothing is armed; run it from the clone's own Taskfile" >&2; exit 1; }
-          for h in pre-commit pre-push; do
-            [ -f "hooks/$h" ] && [ ! -L "hooks/$h" ] || { echo "hooks: hooks/$h is not a regular file of this repository: nothing is armed" >&2; exit 1; }
-          done
-          now="$(git config --local --get core.hooksPath || true)"
-          case "$now" in
-            ""|hooks) ;;
-            *) echo "hooks: core.hooksPath is already '$now', not hooks: this task sets hooks alone and never replaces another path; a person looks at it first" >&2; exit 1 ;;
-          esac
-          git config --local core.hooksPath hooks
-          echo "hooks: armed: pre-commit and pre-push of hooks/ run in this clone and its worktrees (task armed proves it)"
-        timeout: 1m
+      - cmd: .tools/bin/hatch hook arm --tool tools/go.mod
+        timeout: 10m
 
   armed:
-    desc: Is this clone armed - core.hooksPath is exactly hooks, and both hooks are committed as programs, so git runs them
+    desc: Is this clone armed - core.hooksPath is the install in the git dir, and the install holds origin/main's hooks/ byte for byte, with the hatch its tools/go.mod pins
     cmds:
-      - cmd: |
-          [ -z "${GIT_DIR:-}${GIT_WORK_TREE:-}${GIT_COMMON_DIR:-}${GIT_CONFIG:-}${GIT_CONFIG_PARAMETERS:-}${GIT_CONFIG_COUNT:-}" ] || { echo "armed: GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR, GIT_CONFIG, GIT_CONFIG_PARAMETERS or GIT_CONFIG_COUNT is set: it could point git at another repository or another config, so what it reads is not this clone's: unset it" >&2; exit 1; }
-          top="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-          [ -n "$top" ] && [ "$top" -ef . ] || { echo "armed: git's top level here ('${top:-none}') is not the folder of this Taskfile: run it from the clone's own Taskfile" >&2; exit 1; }
-          now="$(git config --local --get core.hooksPath || true)"
-          [ "$now" = hooks ] || { echo "armed: core.hooksPath is '${now:-unset}', not hooks, so no hook runs in this clone. Run: task hooks" >&2; exit 1; }
-          for h in pre-commit pre-push; do
-            case "$(git ls-files -s "hooks/$h")" in
-              "100755 "*) ;;
-              *) echo "armed: hooks/$h is not committed as a program (mode 100755), so git would skip it" >&2; exit 1 ;;
-            esac
-          done
-          echo "armed: pre-commit and pre-push run in this clone: pre-commit runs task pre-commit, pre-push runs task pre-push"
+      - cmd: .tools/bin/hatch hook armed --tool tools/go.mod
         timeout: 1m
 
   format:
@@ -673,10 +666,10 @@ tasks:
     status:
       - '[ "{{.CLI_FORCE}}" != true ] && [ "{{.STAGED_ONLY}}" = 1 ] && [ -z "$(git diff --cached --name-only -- {{.INPUTS}})" ]'
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}'
+      - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
       - cmd: |
@@ -801,10 +794,10 @@ tasks:
     status:
       - '[ "{{.CLI_FORCE}}" != true ] && [ "{{.STAGED_ONLY}}" = 1 ] && [ -z "$(git diff --cached --name-only -- {{.INPUTS}})" ]'
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}'
+      - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
       - cmd: "{{.TOOLS}}/node{{exeExt}} tools/.node/node_modules/prettier/bin/prettier.cjs --no-editorconfig --list-different {{.FORMAT_DIRS}}"
@@ -817,10 +810,10 @@ tasks:
     status:
       - '[ "{{.CLI_FORCE}}" != true ] && [ "{{.STAGED_ONLY}}" = 1 ] && [ -z "$(git diff --cached --name-only -- {{.INPUTS}})" ]'
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}'
+      - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
       - cmd: "{{.GATE}} boards check --node {{.TOOLS}}/node{{exeExt}} -C {{.BOARDS_ROOT}}"
@@ -833,10 +826,10 @@ tasks:
     status:
       - '[ "{{.CLI_FORCE}}" != true ] && [ "{{.STAGED_ONLY}}" = 1 ] && [ -z "$(git diff --cached --name-only -- {{.INPUTS}})" ]'
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}'
+      - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
       - cmd: go mod tidy -diff
@@ -858,10 +851,10 @@ tasks:
       - git diff --quiet {{.SKIP_BASE}} -- {{.INPUTS}}
       - '[ -z "$(git ls-files --others --exclude-standard -- {{.INPUTS}})" ]'
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}'
+      - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
       # A renamed test makes -run match nothing and go test exits 0, so the count of tests that ran is held above zero (as landing-goldens does).
@@ -919,10 +912,10 @@ tasks:
       - git diff --quiet {{.SKIP_BASE}} -- {{.INPUTS}}
       - '[ -z "$(git ls-files --others --exclude-standard -- {{.INPUTS}})" ]'
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}'
+      - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
       # Built in the stable temp folder and placed: a build that writes bin/gragas again moves its modification time, which Go's
@@ -959,34 +952,48 @@ tasks:
       - cmd: go run ./cmd/gragas-names -C rulebook{{if .NAMES_NOT_ASKED}} -not-asked{{end}}
         timeout: 5m
 
+  # hatch names reads the hashed list GRAGAS_NAMES_HASHES names (hatch names hash makes its lines), which is
+  # kept outside the tree: every tracked file and its path, the branch, and each commit past origin/main, with
+  # its addresses held to GitHub's no-reply ones. An unset variable is red. A list on a disk whose owners are
+  # not judged is read only below a folder HATCH_MOUNTS names.
   scan-names:
     desc: The hashed-names scan over the tracked files, by hand; no tier runs it
     cmds:
-      - task: gate-build
+      - cmd: '{{.TOOLS}}/hatch{{exeExt}} names --list "$GRAGAS_NAMES_HASHES" --tree --branch --base origin/main --addresses "(?:[0-9]+\+)?[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\[bot\])?@users\.noreply\.github\.com|noreply@github\.com" --dir "{{.ROOT_DIR}}"'
         timeout: 5m
-      - cmd: "{{.GATE}} scan names"
+
+  leak:
+    desc: "hatch leak over what is pushed: hooks diff, public text, names (the list GRAGAS_NAMES_FILE names) and secrets"
+    cmds:
+      - cmd: '{{.LAP}} begin {{.TASK}}'
+        timeout: 1m
+        silent: true
+      - defer: '{{.LAP}} end {{.TASK}}'
+        timeout: 1m
+        silent: true
+      - cmd: '{{.TOOLS}}/hatch{{exeExt}} leak --names-list-env GRAGAS_NAMES_FILE'
         timeout: 5m
 
   secrets:
     desc: gitleaks over the commits past origin/main
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}'
+      - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
       - task: secrets-scan
         vars: {SCAN: origin/main..HEAD}
-        timeout: 5m
+        timeout: 30m
 
   workflows:
     desc: The pinned actionlint, then the pinned zizmor with no network (-o), over .github/workflows (supply.workflows.2)
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}'
+      - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
       - cmd: "{{.TOOLS}}/actionlint{{exeExt}} -shellcheck= -pyflakes="
@@ -1065,10 +1072,10 @@ tasks:
       - git diff --quiet {{.SKIP_BASE}} -- {{.INPUTS}}
       - '[ -z "$(git ls-files --others --exclude-standard -- {{.INPUTS}})" ]'
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}-{{.PLATFORM}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}-{{.PLATFORM}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}-{{.PLATFORM}}'
+      - defer: '{{.LAP}} end {{.TASK}}-{{.PLATFORM}}'
         timeout: 1m
         silent: true
       - cmd: |
@@ -1107,10 +1114,10 @@ tasks:
       - git diff --quiet {{.SKIP_BASE}} -- {{.INPUTS}}
       - '[ -z "$(git ls-files --others --exclude-standard -- {{.INPUTS}})" ]'
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}'
+      - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
       - cmd: |
@@ -1155,10 +1162,10 @@ tasks:
       - git diff --quiet {{.SKIP_BASE}} -- {{.INPUTS}}
       - '[ -z "$(git ls-files --others --exclude-standard -- {{.INPUTS}})" ]'
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}'
+      - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
       - cmd: |
@@ -1288,10 +1295,10 @@ tasks:
     cmds:
       - task: secrets-scan
         vars: {SCAN: HEAD}
-        timeout: 10m
+        timeout: 40m
       - task: secrets-scan
         vars: {SCAN: tree}
-        timeout: 10m
+        timeout: 40m
 
   test-heavy:
     desc: The heavy packages' tests, -count=1, shuffled
@@ -1334,16 +1341,31 @@ tasks:
         timeout: 2m
 
   release-build:
-    desc: "goreleaser twice, from two clean clones of HEAD, each clone's files: sources first held to plain files, never a link, the second with a cold build cache; the two checksum files compared, then the first folder unpacked, each binary held to the one built and the host's started (behind the network block on Linux), with what it found recorded in unpack.json beside the clones (supply.release.6, .11); PUBLISH=1 makes the first a draft release"
+    desc: "goreleaser twice, from two clean clones of HEAD, each clone's files: sources first held to plain files, never a link, the second with a cold build cache; the two checksum files compared, the first folder held to its checksum file by hatch release check, then unpacked, each binary held to the one built and the host's started (behind the network block on Linux), with what it found recorded in unpack.json beside the clones (supply.release.6, .11); PUBLISH=1 makes the first a draft release"
     env:
       GOPROXY: "off"
       GOFLAGS: -mod=readonly
     cmds:
       # gragas-release build (cmd/gragas-release/build.go) empties the folder,
-      # clones, runs sources, goreleaser twice, compare and verify; it was a
-      # sh script of rm, mkdir and a clone loop
-      - cmd: go run -trimpath ./cmd/gragas-release build -out '{{.RELEASE_DIR}}' -goreleaser '{{.TOOLS}}/goreleaser{{exeExt}}' -systems '{{join "," .CROSS}}'{{if .PUBLISH}} -publish -tag "$('{{.TOOLS}}/changie{{exeExt}}' latest)" -notes '{{.ROOT_DIR}}/.changes'{{end}}
+      # clones, runs sources, goreleaser twice and compare; it was a sh script
+      # of rm, mkdir and a clone loop
+      - cmd: go run -trimpath ./cmd/gragas-release build -out '{{.RELEASE_DIR}}' -goreleaser '{{.TOOLS}}/goreleaser{{exeExt}}'{{if .PUBLISH}} -publish -tag "$('{{.TOOLS}}/changie{{exeExt}}' latest)" -notes '{{.ROOT_DIR}}/.changes'{{end}}
         timeout: 20m
+      # the first folder against its checksum file, both ways, and every entry a
+      # plain file or a folder with a safe name under its archive's one folder:
+      # an archive for each system of CROSS, named as .goreleaser.yaml names it
+      - cmd: |
+          set -eu
+          tag={{if .PUBLISH}}$('{{.TOOLS}}/changie{{exeExt}}' latest){{else}}v0.0.0-snapshot{{end}}
+          v=${tag#v}
+          '{{.TOOLS}}/hatch{{exeExt}}' release check --dist '{{.RELEASE_DIR}}/a/dist' --wrapped{{range .CROSS}} "gragas_${v}_{{replace "/" "_" .}}.tar.gz"{{end}}
+        timeout: 5m
+      # then each archive unpacked, the host's binary started, and the record
+      - cmd: |
+          set -eu
+          tag={{if .PUBLISH}}$('{{.TOOLS}}/changie{{exeExt}}' latest){{else}}v0.0.0-snapshot{{end}}
+          go run -trimpath ./cmd/gragas-release verify -C '{{.RELEASE_DIR}}/a' -dist '{{.RELEASE_DIR}}/a/dist' -tag "$tag" -systems '{{join "," .CROSS}}' -record '{{.RELEASE_DIR}}/unpack.json'
+        timeout: 10m
 
   release-undraft:
     desc: Publish, by its id, the one draft of the tag whose assets are the checksum file verify read and its archives, by name and sha256 both ways

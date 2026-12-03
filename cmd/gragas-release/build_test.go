@@ -103,7 +103,7 @@ const fakeGoreleaser = "/pinned/goreleaser"
 
 // A publish empties its folder, builds from two clones of HEAD, the first
 // with the tag's notes and the token, the second with a cold cache and no
-// token, then compares the two and records the unpack step's pass.
+// token, then compares the two.
 func TestTheBuildPublishesFromTwoClonesOfHead(t *testing.T) {
 	t.Parallel()
 	work, tc := buildRepo(t)
@@ -113,7 +113,7 @@ func TestTheBuildPublishesFromTwoClonesOfHead(t *testing.T) {
 	notes := t.TempDir()
 	write(t, filepath.Join(notes, testTag+".md"), "the notes\n")
 
-	code, said := runBuild(t, tc, "-C", work, "-out", out, "-goreleaser", tc.program, "-systems", systemsFlag(),
+	code, said := runBuild(t, tc, "-C", work, "-out", out, "-goreleaser", tc.program,
 		"-publish", "-tag", testTag, "-notes", notes)
 	if code != exit.Done {
 		t.Fatalf("exit %d, want done; said:\n%s", code, said)
@@ -140,10 +140,6 @@ func TestTheBuildPublishesFromTwoClonesOfHead(t *testing.T) {
 			t.Errorf("the clone %s has %s checked out, want HEAD %s", c, got, head)
 		}
 	}
-	rec, err := os.ReadFile(filepath.Join(out, "unpack.json"))
-	if err != nil || !strings.Contains(string(rec), `"pass"`) {
-		t.Errorf("unpack.json is %q (%v), want a pass", rec, err)
-	}
 	for _, step := range []string{"sources: the 3 sources", "compare:"} {
 		if !strings.Contains(said, step) {
 			t.Errorf("the build did not say %q:\n%s", step, said)
@@ -161,16 +157,14 @@ func gitOut(t *testing.T, tc *buildChain, dir string, args ...string) string {
 }
 
 // A snapshot builds both clones with --snapshot, the second with a cold cache
-// and the token left as it is, and is held to the snapshot tag.
+// and the token left as it is.
 func TestTheBuildSnapshotsBothClones(t *testing.T) {
 	t.Parallel()
 	work, tc := buildRepo(t)
 	out := filepath.Join(t.TempDir(), "release")
-	code, said := runBuild(t, tc, "-C", work, "-out", out, "-goreleaser", tc.program, "-systems", systemsFlag())
-	// the fixture's archives are named for testTag, so the unpack step
-	// refuses them under the snapshot tag: that is the tag it held them to
-	if code != exit.Failed || !strings.Contains(said, "gragas_"+strings.TrimPrefix(snapshotTag, "v")+"_") {
-		t.Errorf("exit %d, want failed at the unpack step, naming %s; said:\n%s", code, snapshotTag, said)
+	code, said := runBuild(t, tc, "-C", work, "-out", out, "-goreleaser", tc.program)
+	if code != exit.Done {
+		t.Errorf("exit %d, want done; said:\n%s", code, said)
 	}
 	if len(tc.calls) != 2 {
 		t.Fatalf("goreleaser ran %d times, want twice", len(tc.calls))
@@ -194,7 +188,7 @@ func TestTheBuildRefusesBeforeItEmptiesAnything(t *testing.T) {
 	write(t, filepath.Join(out, "stale"), "kept\n")
 	notes := t.TempDir()
 	write(t, filepath.Join(notes, testTag+".md"), "the notes\n")
-	base := []string{"-C", work, "-goreleaser", tc.program, "-systems", systemsFlag()}
+	base := []string{"-C", work, "-goreleaser", tc.program}
 	for claim, c := range map[string]struct {
 		env  map[string]string
 		args []string
@@ -225,19 +219,17 @@ func TestTheBuildRefusesBeforeItEmptiesAnything(t *testing.T) {
 // A line build does not take is a usage fault that names what is wrong.
 func TestTheBuildsFlags(t *testing.T) {
 	t.Parallel()
-	ok := []string{"-out", "o", "-goreleaser", fakeGoreleaser, "-systems", "linux/amd64"}
+	ok := []string{"-out", "o", "-goreleaser", fakeGoreleaser}
 	for claim, c := range map[string]struct {
 		args []string
 		want string
 	}{
 		"an argument":           {append(slices.Clone(ok), "x"), `was given "x"`},
-		"no folder":             {[]string{"-goreleaser", fakeGoreleaser, "-systems", "linux/amd64"}, "-out names no folder"},
-		"no goreleaser":         {[]string{"-out", "o", "-systems", "linux/amd64"}, "-goreleaser names no program"},
-		"no system":             {[]string{"-out", "o", "-goreleaser", fakeGoreleaser}, "is not os/arch"},
-		"a system twice":        {[]string{"-out", "o", "-goreleaser", fakeGoreleaser, "-systems", "linux/amd64,linux/amd64"}, "twice"},
+		"no folder":             {[]string{"-goreleaser", fakeGoreleaser}, "-out names no folder"},
+		"no goreleaser":         {[]string{"-out", "o"}, "-goreleaser names no program"},
 		"a publish with no tag": {append(slices.Clone(ok), "-publish", "-notes", "n"), "is not a release tag"},
 		"a publish, no notes":   {append(slices.Clone(ok), "-publish", "-tag", testTag), "-notes names no folder"},
-		"a snapshot with a tag": {append(slices.Clone(ok), "-tag", testTag), "a snapshot is " + snapshotTag},
+		"a snapshot with a tag": {append(slices.Clone(ok), "-tag", testTag), "a snapshot takes neither"},
 	} {
 		code, said := runBuild(t, &fakeChain{}, c.args...)
 		if code != exit.Usage || !strings.Contains(said, c.want) || !strings.Contains(said, "usage: gragas-release build") {
@@ -291,7 +283,7 @@ func TestABuildStartsNoGoreleaserButThePinnedOne(t *testing.T) {
 		"a relative path":              {"goreleaser", nil, "is not an absolute path"},
 		"no program there":             {filepath.Join(t.TempDir(), "goreleaser"), publish, "goreleaser "},
 	} {
-		args := append([]string{"-C", work, "-out", out, "-goreleaser", c.program, "-systems", systemsFlag()}, c.args...)
+		args := append([]string{"-C", work, "-out", out, "-goreleaser", c.program}, c.args...)
 		code, said := runBuild(t, tc, args...)
 		if code != exit.Failed || !strings.Contains(said, c.want) {
 			t.Errorf("%s: exit %d, said %q; want failed, naming %q", claim, code, said, c.want)

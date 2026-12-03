@@ -18,7 +18,7 @@ import (
 // The pinned tools folder goes first on the child's PATH, so a program pnpm starts finds the pinned node
 // and never another; pnpm is told not to manage its own version, which would fetch one. The program is
 // found in the tools folder alone, by the path with no suffix, which exec.LookPath completes with the
-// system's own (hook.go does the same for task), and a folder with no such program is red, never a
+// system's own (taskrun.go does the same for task), and a folder with no such program is red, never a
 // search of PATH. The child's streams are this process's, and its exit code is the command's.
 func runPnpm(ctx context.Context, environ []string, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}

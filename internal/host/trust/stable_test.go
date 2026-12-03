@@ -206,63 +206,13 @@ func within(dir, path string) bool {
 	return err == nil && filepath.IsLocal(rel)
 }
 
-// TestAWorkTreeInATreeFolderLeavesTheTempFolderTrusted (gragas#2264): with
-// apart a work tree made inside a TreeFolder, as the pre-push hook makes its
-// worktree, StableTemp, RunHome, SweepHomes and FreshFolder all answer without
-// a refusal.
-//
-// Risk: the hook's worktree made in the folder of the Homes or of the
-// FreshFolders, so that folder holds it, and every Home, sweep or FreshFolder
-// a member makes, as boards does, is refused for it: a push of any ref but the
-// clean HEAD red.
-func TestAWorkTreeInATreeFolderLeavesTheTempFolderTrusted(t *testing.T) {
-	t.Parallel()
-	dir, remove, err := TreeFolder(nil, "gragas-test-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = remove() })
-	tree := filepath.Join(dir, "tree")
-	if err := os.Mkdir(tree, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	apart := []string{tree}
-	if got, err := StableTemp(apart); err != nil {
-		t.Errorf("StableTemp(a tree in a TreeFolder) = %q, %v: want the stable tmp", got, err)
-	}
-	home, removeHome, err := RunHome(apart)
-	if err != nil {
-		t.Errorf("RunHome(a tree in a TreeFolder) = %v: want a Home", err)
-	} else {
-		t.Cleanup(func() { _ = removeHome() })
-		if within(home, tree) || within(tree, home) {
-			t.Errorf("RunHome = %s, kept apart from %s, and is not", home, tree)
-		}
-	}
-	if err := SweepHomes(apart, time.Hour); err != nil {
-		t.Errorf("SweepHomes(a tree in a TreeFolder) = %v: want a sweep", err)
-	}
-	fresh, removeFresh, err := FreshFolder(apart, "gragas-test-")
-	if err != nil {
-		t.Errorf("FreshFolder(a tree in a TreeFolder) = %v: want a folder", err)
-	} else {
-		t.Cleanup(func() { _ = removeFresh() })
-		if within(fresh, tree) || within(tree, fresh) {
-			t.Errorf("FreshFolder = %s, kept apart from %s, and is not", fresh, tree)
-		}
-	}
-	if _, _, err := TreeFolder(nil, homePrefix+"x"); err == nil {
-		t.Errorf("TreeFolder(prefix %q) = nil: want a refusal, as a Home's prefix", homePrefix+"x")
-	}
-}
-
 // TestAFreshFolderIsItsCallersAloneAndGoesWithItsRemoval (gragas#2264): two
 // calls make two folders; the removal one answers takes its folder and all it
 // holds and leaves the other; a temp folder inside a folder of apart is an
 // *Unsafe and nothing is made; and a prefix that would name a folder outside
 // the account's temp folder is refused before anything is made.
 //
-// Risk: a pre-push worktree's removal that takes a scan's folder beside it, a
+// Risk: one use's removal that takes a scan's folder beside it, a
 // scratch folder made inside the tree it checks, where a head can commit a
 // file the tools read, or a prefix that leaves the temp folder.
 func TestAFreshFolderIsItsCallersAloneAndGoesWithItsRemoval(t *testing.T) {

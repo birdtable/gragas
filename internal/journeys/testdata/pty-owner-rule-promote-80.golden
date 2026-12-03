@@ -1,0 +1,7 @@
+$ gragas rule promote go.errors.2 --decision-title Try it --decision-text Let it run a release. --apply
+--- 80 columns
+--- screen at the end
+
+
+  done       3 files written, run <id>
+--- exit 0

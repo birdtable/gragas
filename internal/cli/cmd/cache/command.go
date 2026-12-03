@@ -204,6 +204,9 @@ func runClear(c *cobra.Command, s kit.Session) int {
 		items = append(items, s.Change("remove", "run "+r))
 	}
 	items = append(items, folderItems(s, got.Scratch, got.Tools)...)
+	for _, dir := range got.InUse {
+		items = append(items, "kept "+dir+": in use by a running check")
+	}
 	var lead []model.Block
 	if len(items) > 0 {
 		lead = append(lead, model.List{Items: items})

@@ -1,12 +1,12 @@
 package journeys
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 )
 
 func bindArgs(more ...string) []string {
@@ -48,9 +48,7 @@ func TestBindUnbindWriteOneRecordAndOneHistoryLineEachAndTheSecondRunHasNothingT
 	if r := run(t, dir, env, move...); r.code != 5 || hist(t, dir) != before+1 {
 		t.Fatalf("a move with no decision: exit %d, history %d, want refused (5) and nothing written\n%s%s", r.code, hist(t, dir), r.stdout, r.stderr)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "decisions.yaml"), []byte(wrapDecisions), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(dir, "decisions.yaml"), []byte(wrapDecisions))
 	move = append(move, "--decision", "wrap")
 	if r := run(t, dir, env, move...); r.code != 0 || hist(t, dir) <= before+1 {
 		t.Fatalf("a move on a decision: exit %d, history %d\n%s%s", r.code, hist(t, dir), r.stdout, r.stderr)
@@ -98,9 +96,7 @@ func bindRepo(t *testing.T) string {
 	if rules == promoteRules {
 		t.Fatal("the fixture's may rule was not made active")
 	}
-	if err := os.WriteFile(filepath.Join(dir, "language", "go", "rules", "errors.yaml"), []byte(rules), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(dir, "language", "go", "rules", "errors.yaml"), []byte(rules))
 	return dir
 }
 
@@ -167,9 +163,7 @@ func TestASeverityOnlyRebindKeepsTheOptionsWrittenByHand(t *testing.T) {
 		t.Fatalf("the binding is not in the file:\n%s", rules)
 	}
 	planted := strings.Replace(rules, "        value: true\n", "        value: true\n"+nested, 1)
-	if err := os.WriteFile(file, []byte(planted), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, file, []byte(planted))
 	rebind := []string{"rebind", "go.errors.2", "--tool", "golangci-lint", "--target", "source", "--key", "errorlint", "--severity", "error", "--apply"}
 	if r := run(t, dir, env, rebind...); r.code != 4 {
 		t.Fatalf("rebind: exit %d\n%s%s", r.code, r.stdout, r.stderr)

@@ -30,6 +30,12 @@ function fixture(): Bundle {
 const bundle = fixture();
 const early = attentionView(bundle, earlyDay);
 
+const lackingDecision = (view: AttentionView): string[] =>
+  view.groups
+    .find((g) => g.kind === "missing")
+    ?.items.filter((i) => i.missing.includes("decision"))
+    .map((i) => i.rule) ?? [];
+
 const rulesOf = (view: AttentionView, kind: string): string[] =>
   view.groups.find((g) => g.kind === kind)?.items.map((i) => i.rule) ?? [];
 
@@ -56,23 +62,67 @@ describe("the eight kinds", () => {
     expect(rulesOf(early, "blocked")).toEqual(["go.errors.1", "go.layout.2"]);
   });
 
-  it("list what a rule lacks: a pair, a source, and dash the decision it cannot judge", () => {
+  it("list what a rule lacks: a pair, a source, a decision", () => {
     const missing = new Map(
       early.groups
         .find((g) => g.kind === "missing")
         ?.items.map((i) => [i.rule, i.missing]),
     );
-    expect(missing.get("base.targets.1")).toEqual(["source"]);
-    expect(missing.get("go.layout.2")).toEqual(["pair", "source"]);
+    expect(missing.get("base.targets.1")).toEqual(["source", "decision"]);
+    expect(missing.get("go.layout.2")).toEqual(["pair", "source", "decision"]);
+    expect(missing.get("go.layout.1")).toEqual(["decision"]);
     expect(missing.has("go.errors.1")).toBe(false);
-    expect(missing.has("go.layout.1")).toBe(false);
-    const decisions = early.groups
-      .find((g) => g.kind === "missing")
-      ?.items.map((i) => i.decision);
-    expect(decisions?.length).toBeGreaterThan(0);
-    for (const d of decisions ?? []) {
-      expect(d).toEqual({ kind: "dash", reason: "absent.decision-gap" });
+  });
+
+  it("hold under missing decision exactly the rules the Go listing holds", () => {
+    const listed: unknown = JSON.parse(
+      readFileSync(
+        fileURLToPath(
+          new URL(
+            "../../../../contract/go-missing-decision.json",
+            import.meta.url,
+          ),
+        ),
+        "utf8",
+      ),
+    );
+    expect(lackingDecision(early)).toEqual(listed);
+    expect(lackingDecision(early).length).toBeGreaterThan(0);
+  });
+
+  it("ask for no decision when the governance asks for none", () => {
+    const relaxed = {
+      ...bundle,
+      identity: {
+        ...bundle.identity,
+        governance: {
+          ...bundle.identity.governance,
+          decision_required: false,
+        },
+      },
+    };
+    expect(lackingDecision(attentionView(relaxed, earlyDay))).toEqual([]);
+  });
+
+  it("dash the decision for a bundle older than contract 1.2", () => {
+    const old = {
+      ...bundle,
+      contract: "1.1",
+      rules: bundle.rules.map((r) => ({ ...r, reasoning_decision: null })),
+    };
+    const view = attentionView(old, earlyDay);
+    expect(lackingDecision(view)).toEqual([]);
+    const items = view.groups.find((g) => g.kind === "missing")?.items ?? [];
+    expect(items.length).toBeGreaterThan(0);
+    for (const i of items) {
+      expect(i.decision).toEqual({
+        kind: "dash",
+        reason: "absent.decision-gap",
+      });
     }
+    expect(
+      early.groups.flatMap((g) => g.items).filter((i) => i.decision !== null),
+    ).toEqual([]);
   });
 
   it("do not list a retired rule, and ask for a pair from a may only once it is bound", () => {
@@ -88,16 +138,18 @@ describe("the eight kinds", () => {
     const listed = early.groups
       .find((g) => g.kind === "missing")
       ?.items.find((i) => i.rule === "base.naming.1");
-    expect(listed?.missing).toEqual(["pair"]);
+    expect(listed?.missing).toEqual(["pair", "decision"]);
     const items = attentionView(unbound, earlyDay).groups.find(
       (g) => g.kind === "missing",
     )?.items;
-    expect(items?.find((i) => i.rule === "base.naming.1")).toBeUndefined();
+    expect(items?.find((i) => i.rule === "base.naming.1")?.missing).toEqual([
+      "decision",
+    ]);
   });
 
   it("count a rule once however many kinds it is in", () => {
-    expect(early.itemCount).toBe(21);
-    expect(early.ruleCount).toBe(12);
+    expect(early.itemCount).toBe(23);
+    expect(early.ruleCount).toBe(14);
   });
 
   it("give an item its owner, or a dash with its reason", () => {

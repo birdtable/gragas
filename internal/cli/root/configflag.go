@@ -25,6 +25,10 @@ func ConfigFile(ctx context.Context, args []string) string {
 	if err != nil || c == nil {
 		c, rest = tree, args
 	}
+	// The help flag is the tree's only once it runs: before that the parser
+	// knows no --help and no -h and ends on the first it meets, and the file
+	// that says how the help is drawn went unread.
+	c.InitDefaultHelpFlag()
 	if c.ParseFlags(rest) != nil {
 		return ""
 	}

@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-files/filestest"
 )
 
 // TestTheOldCheckOfARulebookRepositoryWithNoPluginEndsNotReadyNamingTheTool
@@ -27,9 +29,7 @@ func TestTheOldCheckOfARulebookRepositoryWithNoPluginEndsNotReadyNamingTheTool(t
 		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, p, []byte(body))
 	}
 	env := ruleEnv(t)
 	env["COLUMNS"] = "200"

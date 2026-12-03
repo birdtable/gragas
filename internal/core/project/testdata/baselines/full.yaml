@@ -1,0 +1,29 @@
+format: 1
+baselines:
+  -
+    id: b-1
+    rule: go.errors.3
+    tool: golangci-lint
+    count: 12
+    owner: platform-team
+    zero_by: "2027-06-30"
+    tool_file: .golangci-baseline.json
+    created:
+      who: platform-team
+      when: "2026-10-01"
+    last_counted:
+      who: ci
+      when: "2026-12-01"
+  -
+    id: b-2
+    rule: web.a11y.1
+    tool: eslint
+    count: 0
+    owner: web-team
+    zero_by: "2027-01-31"
+    created:
+      who: web-team
+      when: "2026-10-01"
+    last_counted:
+      who: ci
+      when: "2026-12-01"

@@ -1,0 +1,14 @@
+$ gragas guard staged
+--- 80 columns
+--- screen at the end
+refused: status of rule:go.errors.2 is staged with no line of history.jsonl
+instead: gragas rule promote go.errors.2
+
+
+Lifecycle fields the staged change does not record
+about             field   before    after   the command
+rule:go.errors.2  status  proposed  active  gragas rule promote go.errors.2
+
+  refused    status of rule:go.errors.2 is staged with no line of history.jsonl
+    gragas rule promote go.errors.2
+--- exit 5

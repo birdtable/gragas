@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-files/lock"
 	"github.com/birdtable/go-files/trust/trusttest"
 	testenv "github.com/birdtable/go-testkit"
@@ -25,9 +26,7 @@ func TestEveryExitCodeIsTheOneTheTableNames(t *testing.T) {
 	repo := fixture(t)
 	genRepo := genFixture(t, true)
 	stale := genFixture(t, true)
-	if err := os.WriteFile(filepath.Join(stale, "rulebook/rules.json"), []byte("{}\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(stale, "rulebook/rules.json"), []byte("{}\n"))
 	unknownKey, _ := settingsFile(t, "version: 1\ncolr: never\n")
 	newer, _ := settingsFile(t, "version: 2\n")
 	// The settings file's reader refuses each of these two before a byte is
@@ -55,9 +54,7 @@ func TestEveryExitCodeIsTheOneTheTableNames(t *testing.T) {
 	twice, _ := settingsFile(t, "version: 1\ncolour: never\ncolour: always\n")
 	good, _ := settingsFile(t, "version: 1\n")
 	badNames := filepath.Join(t.TempDir(), "names")
-	if err := os.WriteFile(badNames, []byte("(unclosed\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, badNames, []byte("(unclosed\n"))
 	tests := []struct {
 		name string
 		dir  string
@@ -110,16 +107,20 @@ func TestEveryExitCodeIsTheOneTheTableNames(t *testing.T) {
 func TestARunThatFindsTheLockHeldIsBusy(t *testing.T) {
 	t.Parallel()
 	repo := genFixture(t, true)
-	if err := os.WriteFile(filepath.Join(repo, "rulebook/rules.json"), []byte("{}\n"), 0o644); err != nil {
-		t.Fatal(err)
+	// A first run in the folder leaves the run lock of its root in the state
+	// folder, released: the file stays and its note goes. The test holds that
+	// file, so it names no lock file of its own and reads none of gragas's
+	// naming.
+	if r := run(t, repo, nil, "gen", "--apply"); r.code != 0 {
+		t.Fatalf("the first run: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	// go-files' lock.Take makes no folder; gragas makes its state folder
-	// before it takes the lock, and so does this test.
-	if err := os.MkdirAll(stateDir(t), 0o700); err != nil {
-		t.Fatal(err)
+	runLocks, err := filepath.Glob(filepath.Join(stateDir(t), "*.run.lock"))
+	if err != nil || len(runLocks) != 1 {
+		t.Fatalf("the first run left run locks %q (%v), want the one of its root", runLocks, err)
 	}
+	filestest.WriteFile(t, filepath.Join(repo, "rulebook/rules.json"), []byte("{}\n"))
 	// The holder writes its note, as gragas does, beside the lock.
-	held := filepath.Join(stateDir(t), "gragas.lock")
+	held := runLocks[0]
 	l, err := lock.Take(held, held+".holder")
 	if err == nil {
 		err = l.Note(nil)
@@ -149,9 +150,7 @@ func TestGenWritesOnlyWithApplyRecordsTheRunAndIsSafeTwice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(target, []byte("edited by hand\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, target, []byte("edited by hand\n"))
 	dry := run(t, repo, nil, "gen")
 	if dry.code != 6 || !strings.Contains(dry.stdout, "would write") ||
 		!strings.HasSuffix(strings.TrimSpace(dry.stdout), "gragas gen --apply") {

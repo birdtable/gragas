@@ -10,7 +10,8 @@ No  Entity            Kind
 5   rule:go.wrap.1    promote
 6   rule:go.errors.2  renumber
 8   rule:go.wrap.1    promote
-4 columns not shown: When, Who, Decision, Plan
+4 columns not shown: When, Who,
+Decision, Plan
 gap: line 4: no entry has number 3, and
 a higher one exists
 broken-previous: line 4: entry 4 names

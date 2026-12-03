@@ -311,9 +311,6 @@ func (c Config) Colour() string {
 	return c.Settings.Colour
 }
 
-// LockPath is the lock a run that writes takes, so two never write at once.
-func (c Config) LockPath() string { return c.Path(FileLock) }
-
 // RunLog is where every run that wrote is recorded, one JSON line per write.
 func (c Config) RunLog() string { return c.Path(FileRunLog) }
 

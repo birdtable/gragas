@@ -49,6 +49,7 @@ func TestTheFolderTheRunsAreMadeInIsThisAccountsAlone(t *testing.T) {
 			if err != nil {
 				t.Fatalf("the first Prepare = %v, want the isolated level open", err)
 			}
+			drop(t, s, sc) // a refused Release keeps its lock for a Release run again
 			base := filepath.Join(dir, sandbox.Folder)
 			trusttest.Perm(t, base, 0o700)
 			trusttest.Loosen(t, base, tc.who)
@@ -70,8 +71,8 @@ func TestTheFolderTheRunsAreMadeInIsThisAccountsAlone(t *testing.T) {
 			if err := s.Release(sc); !errors.Is(err, port.ErrRefused) {
 				t.Errorf("Release in a base %s = %v; want refused", name(tc.who), err)
 			}
-			if left := runs(t, dir); len(left) != 1 {
-				t.Errorf("a base %s holds %v, want the one run folder", name(tc.who), left)
+			if left := runs(t, dir); len(left) != 2 {
+				t.Errorf("a base %s holds %v, want the one run folder and its lock", name(tc.who), left)
 			}
 		})
 	}
@@ -280,12 +281,14 @@ func TestEveryFolderAndFilePrepareMakesIsThisAccountsAlone(t *testing.T) {
 	t.Parallel()
 	top := cache(t)
 	dir := filepath.Join(top, "missing", "cache")
-	sc, err := sandbox.New(sandbox.Config{Dir: dir}).Prepare(t.Context(), model.Prepare{
+	s := sandbox.New(sandbox.Config{Dir: dir})
+	sc, err := s.Prepare(t.Context(), model.Prepare{
 		Level: model.Isolated, Fixtures: []model.File{{Path: "a/b/c.yaml", Data: []byte("c")}},
 	})
 	if err != nil {
 		t.Fatalf("Prepare in a cache folder that is not there yet = %v; want it made", err)
 	}
+	drop(t, s, sc)
 	run := filepath.FromSlash(sc.Dir)
 	for _, d := range []string{filepath.Join(top, "missing"), dir, filepath.Join(dir, sandbox.Folder), filepath.Join(run, "a"), filepath.Join(run, "a", "b")} {
 		trusttest.Perm(t, d, 0o700)
@@ -385,11 +388,12 @@ func TestReleaseIsRefusedOnceTheCacheFolderIsNotTrusted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	drop(t, s, sc) // the refused Release keeps its lock for a Release run again
 	trusttest.Loosen(t, dir, trusttest.GroupWrites)
 	if err := s.Release(sc); !errors.Is(err, port.ErrRefused) || !strings.Contains(err.Error(), dir+", the cache folder") {
 		t.Errorf("Release in a cache folder its group may write = %v; want refused by its name", err)
 	}
-	if left := runs(t, dir); len(left) != 1 {
-		t.Errorf("the base holds %v after a refused Release, want the one run folder", left)
+	if left := runs(t, dir); len(left) != 2 {
+		t.Errorf("the base holds %v after a refused Release, want the one run folder and its lock", left)
 	}
 }
