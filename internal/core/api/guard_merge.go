@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -79,7 +80,14 @@ func (s *staged) threeWay(g model.Guard, ours, theirs string) (model.Guard, stri
 	if !errors.Is(err, port.ErrNoBase) {
 		return g, "", "", err
 	}
-	bases, err := s.p.History.Bases(s.ctx, s.ask.Root, ours, theirs)
+	// Bases is History's capability, tested for by type assertion (port.History)
+	mb, ok := s.p.History.(interface {
+		Bases(ctx context.Context, root model.Root, a, b string) ([]string, error)
+	})
+	if !ok {
+		return g, "", "", errors.New("the history names no merge bases (History.Bases), so a merge with no one merge base cannot be judged")
+	}
+	bases, err := mb.Bases(s.ctx, s.ask.Root, ours, theirs)
 	if err != nil {
 		return g, "", "", err
 	}

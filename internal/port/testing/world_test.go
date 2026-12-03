@@ -279,13 +279,13 @@ func TestHistoryServesFixedTreesPerTag(t *testing.T) {
 	if got, err := h.Base(ctx, root, "v2", "v1"); err != nil || got != "aaaa" {
 		t.Errorf("Base = %q, %v, want it either way round", got, err)
 	}
-	if got, err := h.Bases(ctx, root, "v1", "v2"); err != nil || !slices.Equal(got, []string{"aaaa"}) {
+	if got, err := h.(mergeBases).Bases(ctx, root, "v1", "v2"); err != nil || !slices.Equal(got, []string{"aaaa"}) {
 		t.Errorf("Bases(v1, v2) = %q, %v, want the one seeded", got, err)
 	}
 	if _, err := h.Base(ctx, root, "v3", "v2"); !errors.Is(err, port.ErrNoBase) {
 		t.Errorf("Base of a pair with two seeded = %v, want port.ErrNoBase", err)
 	}
-	if got, err := h.Bases(ctx, root, "v3", "v2"); err != nil || !slices.Equal(got, []string{"bbbb", "cccc"}) {
+	if got, err := h.(mergeBases).Bases(ctx, root, "v3", "v2"); err != nil || !slices.Equal(got, []string{"bbbb", "cccc"}) {
 		t.Errorf("Bases(v3, v2) = %q, %v, want both seeded, sorted, either way round", got, err)
 	}
 }
@@ -864,4 +864,10 @@ func TestTheFakeHistoryNamesTheCommitWhoseMessageItCannotGiveWhole(t *testing.T)
 			t.Errorf("Messages(odd, %s) = %q, %v; want an error naming %s", name, got, err, id[name])
 		}
 	}
+}
+
+// mergeBases is History's capability Bases, which a caller tests for by type
+// assertion (port.History).
+type mergeBases interface {
+	Bases(ctx context.Context, root model.Root, a, b string) ([]string, error)
 }

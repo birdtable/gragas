@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:38f130530d624cc646e9e5ab5905afd5c24eeabc874153f00bd13d6d485e2c7e`
+Listing digest: `sha256:093cf2efc940da15e6849055f83f3694f4ae658bc5a771697f33a7d363524c56`
 
-Listing sum: `3129534871002c90a31af7f81566dc13554d0baa98852b025af8a39c3ac88f08`
+Listing sum: `3ac443e2e474a5f29cacfa670791268f69984de0bcef419dbcddd093faccb5a2`
 
 ## internal/port
 
-153 exported names.
+152 exported names.
 
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
 - `Assets.List` (method) **experimental**: `func(dir string) ([]string, error)` - List answers the paths of the embedded files below dir, "" being the whole folder, sorted.
@@ -83,7 +83,6 @@ Listing sum: `3129534871002c90a31af7f81566dc13554d0baa98852b025af8a39c3ac88f08`
 - `FileNames.Portable` (method) **experimental**: `func(name string) (key string, err error)` - Portable answers whether name, one part of a slash-separated path, means one file, and the same one, on every system there is, and its key: the form two names share when a folder that folds case or a canonical normal form reads them as one.
 - `History` (type) **experimental**: `interface{}` - History reads a repository's own history, read-only.
 - `History.Base` (method) **experimental**: `func(ctx context.Context, root model.Root, a, b string) (string, error)` - Base answers the full object name of the merge base of revs a and b.
-- `History.Bases` (method) **experimental**: `func(ctx context.Context, root model.Root, a, b string) ([]string, error)` - Bases answers the full object name of every merge base of revs a and b, sorted, as git merge-base --all names them: one where Base answers one, more than one after a criss-cross merge, and none, an empty list, for histories with no common commit.
 - `History.Blob` (method) **experimental**: `func(ctx context.Context, root model.Root, rev, path string) ([]byte, error)` - Blob answers the whole content of the file at path, relative to root, as it is at rev, in bytes.
 - `History.Blobs` (method) **experimental**: `func(ctx context.Context, root model.Root, rev string, paths []string) ([][]byte, error)` - Blobs answers the whole content of each of paths at rev, in the order given, as Blob would answer each one alone: one read of the repository for the lot, not one for each file.
 - `History.Commits` (method) **experimental**: `func(ctx context.Context, root model.Root, from, to string) ([]model.Commit, error)` - Commits answers the commits reachable from rev to and not from rev from, each by its full object name with its parents', every commit after its parents (in order); none is an empty list.
@@ -1724,4 +1723,3 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `8f3a8298b97bb66747af457593c258d8644092599f18f4abd7ddb5b9a746bedf` model gains the files a project keeps beside its pin: ProjectLock (with LockRelease, Digested, LockChecker, LockAdapter, LockAgents, LockYes and LockProvenance), ProjectState and StateTool, PackageManifest, Waivers, Waiver and WaiverClosing with the WaiverKind, WaiverState and WaiverWhy values, Baselines and Baseline, and Stamp; model.Pin gains Kinds and KeyFingerprint, pin format 3's declared kinds and the fingerprint of the key its release is signed with. Experimental, before release 1 ships.
 - step `8a36d635c1786b5adaaa210cfceba032ad4d9241c80dc56d6fb34239841c329d` the project load and state file: project gains ReadRecords, Records, Names, ScopeOf, Scope, ConfigSet, ToolFiles, ConfigFile, Stale, Found, StateWrite and NotCheckedWithdrawn, and Loaded gains Folder and Records; coreapi gains ProjectNames, WriteState and the ProjectAsk fields Files and WithdrawnDays; model.StateTool gains Step; the setting withdrawn-age. Experimental, before release 1 ships.
 - step `5ec87664d979cf993201e3ad165a98aecb1bc20429ef48bb557198da18ac0bbd` model.GateDiverged, one lifecycle field moved two ways on two branches since the merge base, such as one rule promoted on one side and retired on the other, with GateKinds in their order, experimental
-- step `f6650f658c8b869e066dfd910dd5b583ebb4bdc9db95e9649e1ad3083ffbd966` History.Bases, every merge base of two revs as git merge-base --all names them, sorted, and none for histories with no commit in common, which guard staged and the gate hold a criss-cross merge to, experimental

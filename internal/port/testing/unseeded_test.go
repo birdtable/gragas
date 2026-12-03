@@ -87,7 +87,7 @@ func unseededTable() []unseededCase {
 			return err
 		}},
 		{method: "History.Bases", call: func(ctx context.Context, p port.Ports) error {
-			_, err := p.History.Bases(ctx, root, "a", "b")
+			_, err := p.History.(mergeBases).Bases(ctx, root, "a", "b")
 			return err
 		}},
 		{method: "History.Files", call: func(ctx context.Context, p port.Ports) error { _, err := p.History.Files(ctx, root, "v1"); return err }},
@@ -308,13 +308,18 @@ var (
 	errWrongAnswer = errors.New("not the answer the port always gives")
 )
 
-// methodsOf is every "Port.Method" the eighteen ports declare.
+// methodsOf is every "Port.Method" the eighteen ports declare, and each of
+// History's capability Bases (mergeBases), which every History of the
+// module answers, as History's own.
 func methodsOf() []string {
 	var out []string
 	for f := range reflect.TypeFor[port.Ports]().Fields() {
 		for m := range f.Type.Methods() {
 			out = append(out, f.Name+"."+m.Name)
 		}
+	}
+	for m := range reflect.TypeFor[mergeBases]().Methods() {
+		out = append(out, "History."+m.Name)
 	}
 	return out
 }

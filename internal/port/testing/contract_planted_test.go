@@ -367,7 +367,7 @@ func (p planted) Bases(ctx context.Context, root model.Root, a, b string) ([]str
 	if p.bases != nil {
 		return p.bases(ctx, root, a, b)
 	}
-	return p.History.Bases(ctx, root, a, b)
+	return p.History.(mergeBases).Bases(ctx, root, a, b)
 }
 
 func (p planted) WorkObjects(ctx context.Context, root model.Root, paths []string) ([]string, error) {
@@ -574,7 +574,7 @@ func TestAHistoryThatReadsTheWrongTreeFailsTheHistorySuite(t *testing.T) {
 		},
 		"the one merge base answered as none": func(h port.History) port.History {
 			return planted{History: h, bases: func(ctx context.Context, root model.Root, a, b string) ([]string, error) {
-				if _, err := h.Bases(ctx, root, a, b); err != nil {
+				if _, err := h.(mergeBases).Bases(ctx, root, a, b); err != nil {
 					return nil, err
 				}
 				return []string{}, nil
@@ -582,7 +582,7 @@ func TestAHistoryThatReadsTheWrongTreeFailsTheHistorySuite(t *testing.T) {
 		},
 		"no merge base as a nil list": func(h port.History) port.History {
 			return planted{History: h, bases: func(ctx context.Context, root model.Root, a, b string) ([]string, error) {
-				bases, err := h.Bases(ctx, root, a, b)
+				bases, err := h.(mergeBases).Bases(ctx, root, a, b)
 				if len(bases) == 0 {
 					return nil, err
 				}
