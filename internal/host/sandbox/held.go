@@ -40,7 +40,7 @@ const tempVar = "TMPDIR"
 // descriptor is closed at the exec, as every one above stderr is, so the
 // tool holds none of it.
 func Child(args, environ []string, stderr io.Writer, block Block) int {
-	h, err := exit.ParseHeld(args)
+	h, err := exit.ParseHeld(args, absClean)
 	if err != nil {
 		say(stderr, err)
 		return exit.Usage
@@ -50,7 +50,16 @@ func Child(args, environ []string, stderr io.Writer, block Block) int {
 		say(stderr, err)
 		return exit.Usage
 	}
-	defer func() { _ = code.Close() }()
+	ended := armed(code, h, environ, stderr, block)
+	if err := code.Close(); err != nil {
+		say(stderr, fmt.Errorf("the code file %s could not be closed: %w", h.Code, err))
+	}
+	return ended
+}
+
+// armed writes armed on the code file, asks block for the block and, when
+// it returns, answers why on the code file: the tool did not run.
+func armed(code *os.File, h exit.Held, environ []string, stderr io.Writer, block Block) int {
 	if _, err := code.WriteAt([]byte{exit.HeldArmed}, 0); err != nil {
 		say(stderr, fmt.Errorf("the code file %s could not be written, so the block is not asked for: %w", h.Code, err))
 		return exit.Failed
@@ -62,7 +71,7 @@ func Child(args, environ []string, stderr io.Writer, block Block) int {
 	if err := os.Setenv(tempVar, h.Temp); err != nil {
 		return answer(code, stderr, exit.HeldNotStarted, fmt.Errorf("the temporary folder %s could not be set: %w", h.Temp, err))
 	}
-	err = block(sandbox.Folders{ReadWrite: h.ReadWrite, ReadOnly: h.ReadOnly}, h.Path, h.Args, tool)
+	err := block(sandbox.Folders{ReadWrite: h.ReadWrite, ReadOnly: h.ReadOnly}, h.Path, h.Args, tool)
 	if err == nil {
 		err = errors.New("the block returned with no error, and the tool did not run")
 	}
@@ -72,6 +81,10 @@ func Child(args, environ []string, stderr io.Writer, block Block) int {
 	return answer(code, stderr, exit.HeldNotStarted, err)
 }
 
+// absClean is whether p is an absolute path in this system's clean form,
+// the one form the held argv takes.
+func absClean(p string) bool { return filepath.IsAbs(p) && filepath.Clean(p) == p }
+
 // openCode opens the code file at path to be written, in its folder held as
 // a root, with no link followed and nothing made.
 func openCode(path string) (*os.File, error) {
@@ -79,10 +92,12 @@ func openCode(path string) (*os.File, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the code file's folder %s: %w", filepath.Dir(path), err)
 	}
-	defer func() { _ = root.Close() }()
 	f, err := confine.Open(root, filepath.Base(path), os.O_WRONLY, 0)
 	if err != nil {
-		return nil, fmt.Errorf("the code file %s, which the parent makes before the start: %w", path, err)
+		return nil, errors.Join(fmt.Errorf("the code file %s, which the parent makes before the start: %w", path, err), root.Close())
+	}
+	if err := root.Close(); err != nil {
+		return nil, errors.Join(fmt.Errorf("the code file's folder %s could not be closed: %w", filepath.Dir(path), err), f.Close())
 	}
 	return f, nil
 }
@@ -99,7 +114,7 @@ func answer(code *os.File, stderr io.Writer, b byte, why error) int {
 
 // say writes err on stderr as the held child's line.
 func say(stderr io.Writer, err error) {
-	_, _ = fmt.Fprintf(stderr, "gragas %s: %v\n", exit.HeldWord, err)
+	fmt.Fprintf(stderr, "gragas %s: %v\n", exit.HeldWord, err)
 }
 
 // RunHolding is the product's Block: go-proc's sandbox.RunHolding.

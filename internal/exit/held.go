@@ -1,10 +1,6 @@
 package exit
 
-import (
-	"errors"
-	"path/filepath"
-	"slices"
-)
+import "errors"
 
 // HeldWord is the first argument that starts gragas as the held child of a
 // sandboxed run (gragas#923): it sets go-proc's block with the run's files
@@ -92,9 +88,12 @@ func (h Held) Argv() []string {
 
 // ParseHeld reads the argv after HeldWord, as Argv wrote it, and refuses
 // any other shape with ErrHeldUsage: a part missing or out of its order,
-// a path that is not absolute and clean, no folder at all, or no tool.
+// a path absClean does not answer true for, no folder at all, or no tool.
 // What follows the tool's path is its arguments, whatever they are.
-func ParseHeld(args []string) (Held, error) {
+// absClean is whether a path is absolute and in its clean form on this
+// system: the caller hands the system's own, since this package reads no
+// path itself.
+func ParseHeld(args []string, absClean func(string) bool) (Held, error) {
 	var h Held
 	next := func(word string) (string, bool) {
 		if len(args) < 2 || args[0] != word || !absClean(args[1]) {
@@ -131,9 +130,6 @@ func ParseHeld(args []string) (Held, error) {
 	if h.Path, ok = next(heldEnd); !ok {
 		return Held{}, ErrHeldUsage
 	}
-	h.Args = slices.Clone(args)
+	h.Args = append([]string(nil), args...)
 	return h, nil
 }
-
-// absClean is whether p is an absolute path in this system's clean form.
-func absClean(p string) bool { return filepath.IsAbs(p) && filepath.Clean(p) == p }

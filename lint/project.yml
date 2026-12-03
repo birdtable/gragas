@@ -204,6 +204,19 @@ overrides: |
         - path: ^internal/host/git/standin_test\.go$
           linters: [forbidigo]
           text: "(cli\\.(config\\.3|errors\\.3)|tests\\.isolation\\.6):"
+        # cli.errors.3: host/sandbox's test binary is started as the held
+        # child of a sandboxed run, a child and no test, and the child's one
+        # stream is its own stderr, as cmd/gragas's main hands it.
+        - path: ^internal/host/sandbox/sandbox_test\.go$
+          linters: [forbidigo]
+          text: "cli\\.errors\\.3:"
+        # cli.errors.3: host/tool's stand-in for gragas's held child and its
+        # start check's program is the test binary rerun as gragas, a child and
+        # no test: its answer is the nonce on its own stdout, the code file,
+        # and the tool run with its own streams, as the exec hands them.
+        - path: ^internal/host/tool/held_test\.go$
+          linters: [forbidigo]
+          text: "cli\\.errors\\.3:"
         # cli.config.3: gragas-dev's stand-in for the clone's task is the test
         # binary rerun as task, a child and no test:
         # its answer is its exit code and the line it logs, which holds the

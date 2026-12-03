@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-proc/proc"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -36,15 +35,24 @@ const (
 	fakeHeld = "fake-held.json"
 )
 
-// The fake child's modes, and the code file content each leaves.
-var fakeAnswers = map[string]string{
-	"armed":       string(exit.HeldArmed),
-	"no block":    string(exit.HeldNoBlock),
-	"not started": string(exit.HeldNotStarted),
-	"empty":       "",
-	"extra":       string(exit.HeldArmed) + string(exit.HeldArmed),
-	"unknown":     "Z",
-	"lies":        string(exit.HeldNotStarted),
+// fakeAnswer is the code file content the fake child leaves in mode, and
+// whether the mode is one it knows.
+func fakeAnswer(mode string) (string, bool) {
+	switch mode {
+	case "armed":
+		return string(exit.HeldArmed), true
+	case "no block":
+		return string(exit.HeldNoBlock), true
+	case "not started", "lies":
+		return string(exit.HeldNotStarted), true
+	case "empty":
+		return "", true
+	case "extra":
+		return string(exit.HeldArmed) + string(exit.HeldArmed), true
+	case "unknown":
+		return "Z", true
+	}
+	return "", false
 }
 
 // heldChild is this test binary started as the held child or the probe; ok
@@ -67,7 +75,7 @@ func heldChild() (code int, ok bool) {
 }
 
 func fakeChild(args []string) int {
-	h, err := exit.ParseHeld(args)
+	h, err := exit.ParseHeld(args, func(p string) bool { return filepath.IsAbs(p) && filepath.Clean(p) == p })
 	if err != nil || len(h.ReadWrite) == 0 {
 		fmt.Fprintln(os.Stderr, "fake held child:", err)
 		return exit.Usage
@@ -80,7 +88,7 @@ func fakeChild(args []string) int {
 	if b, err := os.ReadFile(filepath.Join(first, fakeMode)); err == nil {
 		mode = strings.TrimSpace(string(b))
 	}
-	answer, known := fakeAnswers[mode]
+	answer, known := fakeAnswer(mode)
 	if !known {
 		fmt.Fprintln(os.Stderr, "fake held child: no mode", mode)
 		return exit.Usage
@@ -258,7 +266,7 @@ func TestAHeldStepIsHeldToItsFoldersAndNothingAbove(t *testing.T) {
 		t.Errorf("read-write = %q, want the scratch folder %s first and the Home %s", h.ReadWrite, scratch, home)
 	}
 	prog := tl.Ran()[len(tl.Ran())-1].Argv[0]
-	real, err := confine.Resolve(filepath.FromSlash(prog))
+	real, err := filepath.EvalSymlinks(filepath.FromSlash(prog))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,8 +278,8 @@ func TestAHeldStepIsHeldToItsFoldersAndNothingAbove(t *testing.T) {
 		if d == root || filepath.Dir(d) == d || slices.Contains(all[i+1:], d) {
 			t.Errorf("the folder %s is granted: the project root, a root of the system, or named twice (%q)", d, all)
 		}
-		if _, err := confine.Below(d, h.Temp); !errors.Is(err, confine.ErrOutside) {
-			t.Errorf("the code file's folder %s is beneath the granted %s: %v", h.Temp, d, err)
+		if rel, err := filepath.Rel(d, h.Temp); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			t.Errorf("the code file's folder %s is the granted %s or beneath it (%s)", h.Temp, d, rel)
 		}
 	}
 	if filepath.Dir(h.Code) != h.Temp {
@@ -295,9 +303,9 @@ func TestAHeldRunWhoseTemporaryFolderIsGrantedIsNotRun(t *testing.T) {
 	if err := os.Mkdir(inside, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for _, v := range []string{"TMPDIR", "TMP", "TEMP"} {
-		t.Setenv(v, inside)
-	}
+	t.Setenv("TMPDIR", inside)
+	t.Setenv("TMP", inside)
+	t.Setenv("TEMP", inside)
 	_, err := stepRunOf(t, r)
 	if !errors.Is(err, port.ErrRefused) || errors.Is(err, port.ErrUnavailable) {
 		t.Errorf("a granted temporary folder = %v; want refused, and not unavailable", err)

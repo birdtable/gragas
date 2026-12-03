@@ -27,7 +27,7 @@ import (
 // package started with exit.HeldWord or exit.ProbeWord is that start, never
 // the package's tests.
 func TestMain(m *testing.M) {
-	if code, ok := blockedChild(os.Args[1:], os.Stdout, os.Stderr); ok {
+	if code, ok := blockedChild(); ok {
 		os.Exit(code)
 	}
 	os.Exit(configtest.Main(m))
