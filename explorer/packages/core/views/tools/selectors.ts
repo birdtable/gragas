@@ -26,6 +26,8 @@ export interface ToolsQuery {
   readonly unmapped?: boolean | undefined;
   readonly group?: Grouping | undefined;
   readonly open?: string | undefined;
+  /** The filter sheet, open: not a filter, so the view ignores it. */
+  readonly sheet?: "filters" | undefined;
 }
 
 export interface Holder {

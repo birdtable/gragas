@@ -15,11 +15,12 @@ func (r reader) recorded() map[model.RuleID]model.Digest {
 
 // Recorded is the digest of each statement the migrate entries of history
 // record, by rule id, in the order of its lines: a later entry's digest for a
-// rule stands in place of an earlier one's.
+// rule stands in place of an earlier one's. A restart carries forward the
+// digests the history it replaced recorded, so it counts as one.
 func Recorded(history []model.HistoryEntry) map[model.RuleID]model.Digest {
 	out := map[model.RuleID]model.Digest{}
 	for _, h := range history {
-		if h.Kind != "migrate" {
+		if h.Kind != "migrate" && h.Kind != restartKind {
 			continue
 		}
 		for id := range h.Statements { // the core layer imports no maps (layers.yaml)

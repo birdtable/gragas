@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 )
 
 // The transcripts: every current command, every flag, every dry run, gen
@@ -49,7 +50,7 @@ type scenario struct {
 // TestEveryCommandAndFlagHasATranscript.
 func commandFlags() map[string][]string {
 	return map[string][]string{
-		"check":   {"--accessible", "-C", "--config", "--dir", "--fail-on", "--json", "--no-color", "--plain"},
+		"check":   {"--accessible", "-C", "--config", "--dir", "--fail-on", "--json", "--no-color", "--plain", "--sarif"},
 		"gen":     {"--accessible", "--apply", "--check", "-C", "--config", "--dir", "--json", "--no-color", "--plain"},
 		"init":    {"--accessible", "--apply", "--config", "--docs-url", "--import", "--json", "--kind", "--language", "--layer", "--licence", "--name", "--no-color", "--owner", "--parent", "--parent-hash", "--parent-version", "--part", "--plain", "--presets-licence", "--rulebook-kind", "--version"},
 		"version": {"--accessible", "--config", "--json", "--no-color", "--plain"},
@@ -87,6 +88,9 @@ func scenarios() []scenario {
 	// --fail-on names the kinds that end a project check on findings; the
 	// owner's tree holds no pin, so the flag is read and the old check runs.
 	add("check--fail-on", ownerTree, false, "check", "--fail-on", "tool-config")
+	// --sarif is check's answer in a rulebook; the owner's tree is the old
+	// check's, which writes no SARIF, so it is refused on usage.
+	add("check--sarif", ownerTree, false, "check", "--sarif")
 	for _, f := range []string{"-C", "--dir"} {
 		add("check"+f, ownerTree, false, "check", f, ".")
 		add("gen"+f, ownerTree, false, "gen", f, ".")
@@ -166,9 +170,7 @@ func tree(t *testing.T, k treeKind) string {
 		return genFixture(t, true)
 	case staleTree:
 		dir := genFixture(t, true)
-		if err := os.WriteFile(filepath.Join(dir, staleFile), []byte("edited by hand\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, filepath.Join(dir, staleFile), []byte("edited by hand\n"))
 		return dir
 	default:
 		return ownerRepo(t)

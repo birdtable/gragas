@@ -4,18 +4,21 @@ import (
 	"bytes"
 	"encoding/hex"
 	"errors"
-	"github.com/birdtable/go-files/filestest"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-files/trust/trusttest"
 	"github.com/birdtable/go-gitrun/gitenv"
 	testenv "github.com/birdtable/go-testkit"
+	"github.com/birdtable/go-testkit/fake"
+
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/git"
 	"github.com/birdtable/gragas/internal/model"
@@ -82,7 +85,7 @@ func hooked(t *testing.T, gitDir string) string {
 		t.Fatal(err)
 	}
 	for _, h := range []string{"pre-commit", "post-commit", "reference-transaction", "post-index-change", "pre-auto-gc", "post-checkout"} {
-		configtest.Fake(t, hooks, h, configtest.Step{Write: mark, Text: h + "\n", Append: true})
+		configtest.Fake(t, hooks, h, fake.AppendFile(mark, h+"\n"))
 	}
 	provesMark(t, filepath.Join(hooks, "pre-commit"), mark)
 	return mark
@@ -211,6 +214,71 @@ func TestACommitHoldsTheNamedPathsAlone(t *testing.T) {
 	}
 	if got := story(t, w.home, dir, "diff", "--name-only"); got != "b.txt" {
 		t.Errorf("changed in the work tree after the commit: %q, want b.txt alone", got)
+	}
+}
+
+// TestACommitRunsNoProgramTheAttributesName: the repository's own
+// .gitattributes, and its info/attributes, give every file a filter, a
+// textconv and a merge driver, each a program that leaves a mark, which the
+// repository's config names. With the textconv and the merge driver alone
+// in it, a commit of a changed file runs neither: its blob is hashed with
+// --no-filters, and the index is written by read-tree with no -u and
+// update-index --index-info, which run no driver. The commit holds the bytes
+// on disk, and the work tree is as it was. With a clean, smudge or process
+// filter in it too, the commit is not ready, naming the key, and nothing is
+// written. Planted failure: noFilter left out, so the filter cases commit;
+// hash-object run without --no-filters; or read-tree with -u.
+func TestACommitRunsNoProgramTheAttributesName(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, filter string
+	}{
+		{"drivers alone", ""},
+		{"a clean filter", "filter.mark.clean"},
+		{"a smudge filter", "filter.mark.smudge"},
+		{"a process filter", "filter.mark.process"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			attrs := "* filter=mark diff=mark merge=mark\n"
+			w := newRemote(t, map[string]string{"rules.yaml": "one\n", ".gitattributes": attrs})
+			dir := string(w.root)
+			mark := filepath.Join(t.TempDir(), "program-ran")
+			prog := configtest.Fake(t, t.TempDir(), "mark", fake.AppendFile(mark, "ran\n"))
+			provesMark(t, prog, mark)
+			writeFile(t, filepath.Join(dir, ".git", "info", "attributes"), attrs)
+			q := strconv.Quote(prog)
+			set := [][2]string{{"diff.mark.textconv", q}, {"merge.mark.driver", q}}
+			if tc.filter != "" {
+				set = append(set, [2]string{tc.filter, q}, [2]string{"filter.mark.required", "true"})
+			}
+			for _, kv := range set {
+				story(t, w.home, dir, "config", kv[0], kv[1])
+			}
+			head := story(t, w.home, dir, "rev-parse", "HEAD")
+			writeFile(t, filepath.Join(dir, "rules.yaml"), "two\n")
+			id, err := w.adapter(t).Commit(t.Context(), w.root, []string{"rules.yaml"}, "release two")
+			noMark(t, mark)
+			if b, rerr := os.ReadFile(filepath.Join(dir, "rules.yaml")); rerr != nil || string(b) != "two\n" {
+				t.Errorf("the work tree's rules.yaml is %q, %v; want it as it was", b, rerr)
+			}
+			if tc.filter != "" {
+				var nr *git.NotReady
+				if !errors.As(err, &nr) || nr.Word() != model.NotReady || !strings.Contains(nr.Observed(), tc.filter) {
+					t.Errorf("Commit with %s set = %q, %v; want not ready naming it", tc.filter, id, err)
+				}
+				if got := story(t, w.home, dir, "rev-parse", "HEAD"); got != head {
+					t.Errorf("HEAD is %s after a refused commit, want %s", got, head)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := story(t, w.home, dir, "cat-file", "blob", id+":rules.yaml"); got != "two" {
+				t.Errorf("the commit's rules.yaml is %q, want the bytes on disk, two", got)
+			}
+		})
 	}
 }
 
@@ -681,8 +749,10 @@ func fileSet(t *testing.T, root string) map[string]string {
 // still one, with no link, no submodule and no .git; the cache holds no
 // folder of a fetch in progress; no hook of the cache runs; and each fetch
 // runs with every protocol but file refused, no credential helper and
-// every object checked. Planted failures: a link written; the mode
-// dropped; a pin taken out of the fetch's row.
+// every object checked: the configuration's leave never, and file alone
+// in GIT_ALLOW_PROTOCOL, which git reads over every protocol key. Planted
+// failures: a link written; the mode dropped; a pin taken out of the
+// fetch's row; the fetch's transport not file.
 func TestAFetchIsTheTagsFilesAloneFromAPathOrAMirror(t *testing.T) {
 	t.Parallel()
 	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
@@ -738,7 +808,7 @@ func TestAFetchIsTheTagsFilesAloneFromAPathOrAMirror(t *testing.T) {
 		t.Fatal(err)
 	}
 	noMark(t, mark)
-	pins := []string{"protocol.allow=never", "protocol.file.allow=always", "credential.helper=", "transfer.fsckObjects=true", "gc.auto=0"}
+	pins := []string{"protocol.allow=never", "credential.helper=", "transfer.fsckObjects=true", "gc.auto=0"}
 	for _, r := range g.Ran() {
 		if r.Verb != "fetch-tag" {
 			continue
@@ -747,6 +817,9 @@ func TestAFetchIsTheTagsFilesAloneFromAPathOrAMirror(t *testing.T) {
 			if !slices.Contains(r.Argv, p) {
 				t.Errorf("a fetch ran %q, without %s", r.Argv, p)
 			}
+		}
+		if !slices.Contains(r.Env, "GIT_ALLOW_PROTOCOL=file") {
+			t.Errorf("a fetch ran %q without GIT_ALLOW_PROTOCOL=file in its environment", r.Argv)
 		}
 		if !slices.ContainsFunc(r.Argv, func(a string) bool {
 			p, ok := strings.CutPrefix(a, "core.hooksPath=")
@@ -1012,7 +1085,7 @@ func TestATagIsAnnotatedAndNeverSigned(t *testing.T) {
 	head := story(t, w.home, dir, "rev-parse", "HEAD")
 	signed := filepath.Join(w.base, "sign-ran")
 	program := filepath.Join(w.base, "sign")
-	configtest.Fake(t, filepath.Dir(program), filepath.Base(program), configtest.Step{Write: signed, Text: "ran\n", Append: true}, configtest.Exit(1))
+	configtest.Fake(t, filepath.Dir(program), filepath.Base(program), fake.AppendFile(signed, "ran\n"), fake.Exit(1))
 	if err := runs(t, program); err == nil {
 		t.Fatal("the planted signer did not fail as planned")
 	}

@@ -142,7 +142,7 @@ func (r sidedRunner) Run(ctx context.Context, round, step int, st plugin.Step) (
 }
 
 func proveAsk(root model.Root, apply bool) coreapi.ProveAsk {
-	return coreapi.ProveAsk{Root: root, Command: "gragas prove", Engine: "0.1.0", Run: "run-1", Level: model.Isolated, Apply: apply}
+	return coreapi.ProveAsk{Root: root, Command: "gragas prove", Engine: "v0.1.0 (abc1234) go1", MinimumEngine: "0.1.0", Run: "run-1", Level: model.Isolated, Apply: apply}
 }
 
 // TestProveWithoutApplyPlansAndWritesNothing: a dry run plans the one case of

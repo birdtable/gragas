@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("format: 1\nbaselines:\n  - id: b-wrap\n    rule: go.errors.1\n    tool: golangci-lint\n    count: 4\n    owner: alex\n    zero_by: \"2027-03-01\"\n    created: {who: alex, when: \"2026-11-05\"}\n    last_counted: {who: alex, when: \"2026-11-05\"}\n")

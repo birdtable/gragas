@@ -1,15 +1,15 @@
 package tool_test
 
 import (
-	"encoding/json"
 	"errors"
-	"github.com/birdtable/go-files/filestest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-proc/proc"
+	"github.com/birdtable/go-testkit/fake"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/tool"
@@ -52,10 +52,6 @@ func pathList(folders ...string) string {
 	return strings.Join(folders, string(filepath.ListSeparator))
 }
 
-// fakeBody marks a body that is a list of configtest steps in JSON,
-// not a shell script: program puts a built program there instead.
-const fakeBody = "\x00fake:"
-
 // homeVarAt is the name of the i-th variable proc.HomeEnv gives a Home.
 func homeVarAt(i int) string {
 	name, _, _ := strings.Cut(proc.HomeEnv(filepath.FromSlash("/"))[i], "=")
@@ -80,54 +76,39 @@ func homeVar(home string) (name, dir string) {
 // project: "bin/lint-a". A test builds the path the product finds from it.
 const binDir = "bin"
 
-// program puts a program at path, its folders made 0700, and makes it 0700,
-// its owner's to run: a built stand-in when body is a fakeBody. A test that
-// wants another mode sets it on the path answered.
-func program(t *testing.T, path, body string) string {
+// program puts a program at path that does steps when it is run, its folders
+// made 0700, and makes it 0700, its owner's to run. A test that wants another
+// mode sets it on the path answered.
+func program(t *testing.T, path string, steps []fake.Step) string {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if list, ok := strings.CutPrefix(body, fakeBody); ok {
-		var steps []configtest.Step
-		if err := json.Unmarshal([]byte(list), &steps); err != nil {
-			t.Fatal(err)
-		}
-		path = place(t, filepath.Dir(path), filepath.Base(path), steps...)
-	} else {
-		t.Fatalf("program %s: a body that is no list of steps would be a shell script, which no system but Unix runs", path)
-	}
+	path = configtest.Fake(t, filepath.Dir(path), filepath.Base(path), steps...)
 	if err := os.Chmod(path, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	return filepath.ToSlash(path)
 }
 
-// fakeSteps is the body of a built program that does steps in order (fakeBody).
-func fakeSteps(steps ...configtest.Step) string {
-	list, err := json.Marshal(steps)
-	if err != nil {
-		panic(err) // a list of steps always marshals
-	}
-	return fakeBody + string(list)
+// answering is a program that says lint-a 1.2.3 for --version and otherwise
+// does steps.
+func answering(steps ...fake.Step) []fake.Step {
+	return append([]fake.Step{configtest.Version("lint-a 1.2.3", "")}, steps...)
 }
 
-// answering is the body of a program that says lint-a 1.2.3 for --version and
-// otherwise does steps.
-func answering(steps ...configtest.Step) string {
-	return fakeSteps(append([]configtest.Step{configtest.Version("lint-a 1.2.3", "")}, steps...)...)
-}
-
-// printing is the body of a program that prints text for any arguments and
-// then exits with code, with no version step of its own: the text is what
-// --version reads too.
-func printing(text string, code int) string {
-	return fakeSteps(configtest.Out(text), configtest.Exit(code))
+// printing is a program that prints text for any arguments and then exits
+// with code, with no version step of its own: the text is what --version
+// reads too.
+func printing(text string, code int) []fake.Step {
+	return []fake.Step{fake.Out(text), fake.Exit(code)}
 }
 
 // echo is a program that says its version for --version and otherwise
 // prints each argument it was given on a line of its own.
-const echo = fakeBody + `[{"version":"lint-a 1.2.3"},{"print_args":true}]`
+func echo() []fake.Step {
+	return []fake.Step{configtest.Version("lint-a 1.2.3", ""), fake.PrintArgs()}
+}
 
 // pathFolder is the one folder of a PATH the tool's run is given: absolute, empty, readable and outside any
 // root, in this run's own temp folder (go-proc's isolation of it), made as it is asked for. The trusted walk

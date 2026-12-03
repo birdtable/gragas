@@ -237,8 +237,9 @@ func outside(base, p string) bool {
 
 // Open opens the folder at dir as a root. The root is named by the folder's
 // absolute, link-free path, every link and junction on it followed by
-// go-files' confine.Resolve, so the same folder is the same
-// root each time.
+// go-files' confine.Resolve, and then by the system's own name for it
+// (systemName), so the same folder is the same root each time, however dir
+// spells it.
 func (t *Tree) Open(dir string) (model.Root, error) {
 	if dir == "" {
 		dir = "."
@@ -249,6 +250,9 @@ func (t *Tree) Open(dir string) (model.Root, error) {
 	}
 	real, err := confine.Resolve(abs)
 	if err != nil {
+		return "", fmt.Errorf("open %s: %w", dir, err)
+	}
+	if real, err = systemName(real); err != nil {
 		return "", fmt.Errorf("open %s: %w", dir, err)
 	}
 	name := model.Root(filepath.ToSlash(real))
@@ -266,6 +270,25 @@ func (t *Tree) Open(dir string) (model.Root, error) {
 	}
 	t.roots[name] = s
 	return name, nil
+}
+
+// systemName is the system's own name for the folder at real, a path
+// confine.Resolve answered, by go-files' confine.Final: a Windows 8.3 short
+// name and the long name, or two cases of a name on a disk that folds them,
+// are one root, and so one journal and one lock. It answers real where Final
+// cannot say (errors.ErrUnsupported: a share, a macOS volume that is not
+// APFS, a Linux with no /proc), where this account may not read the folder
+// (fs.ErrPermission), and where nothing is there (fs.ErrNotExist), which the
+// open of it then says.
+func systemName(real string) (string, error) {
+	name, err := confine.Final(real)
+	switch {
+	case err == nil:
+		return name, nil
+	case errors.Is(err, errors.ErrUnsupported), errors.Is(err, fs.ErrPermission), errors.Is(err, fs.ErrNotExist):
+		return real, nil
+	}
+	return "", err
 }
 
 // adopt puts dir, a folder its caller opened and holds open, among t's roots
@@ -466,7 +489,7 @@ func (t *Tree) ReadOwned(path string) ([]byte, error) {
 // OpenRoot on root's store, so the system's own walk refuses a dir that
 // leaves root, by .. or through a link that leads out, and follows a link
 // that stays inside. The new root is named as Open names one,
-// by its folder's absolute, link-free path, and that path is held to be the
+// by its folder's absolute, link-free path in the system's own spelling, and that path is held to be the
 // folder opened, so a link swapped between the open and the naming is
 // refused, never named.
 func (t *Tree) OpenIn(root model.Root, dir string) (model.Root, error) {
@@ -498,11 +521,15 @@ func (t *Tree) OpenIn(root model.Root, dir string) (model.Root, error) {
 }
 
 // held is the name of the folder sub holds open: its path with every link
-// followed by go-files' confine.Resolve, as Open names a root, once that
-// path is seen to be the same folder as the one held.
+// followed by go-files' confine.Resolve and in the system's own spelling, as
+// Open names a root, once that path is seen to be the same folder as the one
+// held.
 func held(sub *os.Root) (model.Root, error) {
 	real, err := confine.Resolve(sub.Name())
 	if err != nil {
+		return "", err
+	}
+	if real, err = systemName(real); err != nil {
 		return "", err
 	}
 	opened, err := sub.Stat(".")

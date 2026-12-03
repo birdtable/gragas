@@ -1,4 +1,5 @@
-# gragas's overrides of the shared base, lint/base.yml. Each key names a slot of
+# gragas's overrides of the shared base,
+# presets/golangci-lint/.golangci.yml. Each key names a slot of
 # the base, and its text takes the place of what the base keeps there by
 # default; the text is written without its indent, and a slot not named here
 # keeps the base's. `task gen` joins the base, this file and layers.yaml into
@@ -13,8 +14,10 @@ cli-flags: |
 
 owner-exec: |
   # gragas starts its programs, each from its one adapter (arch.ports.6, the
-  # generated block below): git from internal/host/git and an enforcer from the
-  # one run file of internal/host/tool. A test calls exec with std, as the base
+  # generated block below): an enforcer from the one run file of
+  # internal/host/tool. git is started by go-gitrun's gitrun, which
+  # internal/host/git hands the checked path, so host/git starts nothing and
+  # is spared nothing. A test calls exec with std, as the base
   # says. The files that are not tests and run others: go, and the built
   # binary in the journeys (internal/journeys, internal/config/testing). The
   # dev tools start go and git (cmd/gragas-dev); the release command starts go,

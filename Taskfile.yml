@@ -88,7 +88,7 @@ vars:
   STAGED_GO_INPUTS: "'*.go' '*go.mod' '*go.sum' Taskfile.yml"
   STAGED_FORMAT_INPUTS: "{{.FORMAT_DIRS}} presets/prettier tools.yaml .node-version Taskfile.yml"
   STAGED_BOARDS_INPUTS: docs/explorer-boards explorer/core tools.yaml .node-version Taskfile.yml
-  EXPLORER_TEST_INPUTS: "{{.EXPLORER_INPUTS}} internal/testdata/contract-v1 internal/host/assets/contract/fixture gate/licences.txt gate/subsets.json docs/explorer-boundaries.json docs/spec.md gate/budgets.yaml gate/baselines.yaml tools/.node/pnpm-workspace.yaml .github/workflows"
+  EXPLORER_TEST_INPUTS: "{{.EXPLORER_INPUTS}} internal/testdata/contract-v1 internal/host/assets/contract/fixture gate/licences.txt gate/subsets.json docs/explorer-boundaries.json docs/explorer-boards/canvas docs/spec.md gate/budgets.yaml gate/baselines.yaml tools/.node/pnpm-workspace.yaml .github/workflows"
   # The modules whose zip holds no LICENSE, each passed over by a row that names its licence; no wildcard.
   LICENCES_SOURCES: gate/licence-sources.txt
   # The module tree go-licenses reads; a plant names its own on the command line (internal/licences_member_test.go).

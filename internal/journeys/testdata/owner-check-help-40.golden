@@ -49,6 +49,15 @@ $ gragas check --help
   removes it or adds a
   second is a finding. With no base ref
   it is not ready.
+  The rulebook's proof grid is judged
+  too: a failing cell, a
+  cell not run and why, a binding with
+  no example pair, and
+  checker code proven below the
+  governance's checker_proof.
+  --sarif writes every finding as one
+  SARIF document, here
+  only.
 
   Below a .gragas/pin.yaml, in the
   repository the pin lies
@@ -91,6 +100,8 @@ $ gragas check --help
     --no-color    No colour (NO_COLOR)
     --plain       Print plainly: nothing
                   moves
+    --sarif       Answer in one SARIF
+                  document
 
 --- stderr
 --- exit 0

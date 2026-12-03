@@ -58,3 +58,17 @@ func TestKeepIsSeconds(t *testing.T) {
 		}
 	}
 }
+
+// TestWithdrawnDays: the withdrawn-age setting is a count of days, and a
+// value that is none is an error.
+func TestWithdrawnDays(t *testing.T) {
+	t.Parallel()
+	if got, err := config.Defaults().WithdrawnDays(); err != nil || got != 7 {
+		t.Errorf("the default = %d, %v; want 7 days", got, err)
+	}
+	for _, bad := range []string{"", "d", "0d", "12h", "7"} {
+		if _, err := (config.Settings{WithdrawnAge: bad}).WithdrawnDays(); err == nil {
+			t.Errorf("%q gave days; want an error", bad)
+		}
+	}
+}

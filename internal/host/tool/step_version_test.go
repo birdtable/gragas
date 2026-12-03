@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/go-files/trust/trusttest"
 	"github.com/birdtable/go-proc/proc"
 	testenv "github.com/birdtable/go-testkit"
+	"github.com/birdtable/go-testkit/fake"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/tool"
@@ -33,7 +34,7 @@ func TestAStepsVersionRunStartsInAnEmptyFolderOfItsOwn(t *testing.T) {
 	t.Parallel()
 	root := private(t)
 	outside := private(t)
-	body := fakeSteps(configtest.Case("--version", configtest.EmptyCwd(), configtest.Out("lint-a 1.2.3\n")))
+	body := []fake.Step{fake.When("--version", configtest.EmptyCwd(), fake.Out("lint-a 1.2.3\n"))}
 	program(t, root+"/"+binDir+"/lint-a", body)
 	set := program(t, outside+"/lint-a", body)
 	for name, own := range map[string]bool{"pinned": false, "the grant's own place": true} {
@@ -74,7 +75,7 @@ func TestAStepsVersionRunIsNeverMadeInTheProject(t *testing.T) {
 	root := private(t)
 	outside := private(t)
 	mark := root + "/marked"
-	program(t, root+"/"+binDir+"/lint-a", fakeSteps(configtest.Step{Write: mark, Text: "x"}, configtest.Out("lint-a 1.2.3\n")))
+	program(t, root+"/"+binDir+"/lint-a", []fake.Step{fake.WriteFile(mark, "x"), fake.Out("lint-a 1.2.3\n")})
 	for _, d := range []string{root + "/scratch", outside + "/scratch", outside + "/open", outside + "/open/tmp"} {
 		if err := os.Mkdir(d, 0o700); err != nil {
 			t.Fatal(err)
@@ -194,7 +195,10 @@ func TestAStepsTwoRunsAtOnceDoNotShareATempFolder(t *testing.T) {
 func TestAStepsVersionIsTheFirstLineOfARelease(t *testing.T) {
 	t.Parallel()
 	more := "holds more after the patch"
-	for name, c := range map[string]struct{ body, says string }{
+	for name, c := range map[string]struct {
+		body []fake.Step
+		says string
+	}{
 		"no version":                {printing("lint-a, the latest\n", 0), "prints no version"},
 		"exits 1":                   {printing("lint-a 1.2.3\n", 1), "exits 1 when asked its version"},
 		"a 4th part":                {printing("lint-a 1.2.3.4\n", 0), more},
@@ -265,7 +269,7 @@ func TestAStepsVersionPrereleaseInOnePlaceRefusesTheWholeFind(t *testing.T) {
 func TestAStepsVersionRunIsHeldToTheDeadlineTheConfigGives(t *testing.T) {
 	t.Parallel()
 	root := private(t)
-	prog := program(t, private(t)+"/lint-a", fakeSteps(configtest.Case("--version", configtest.Step{SleepMS: 3000}, configtest.Out("lint-a 1.2.3\n"))))
+	prog := program(t, private(t)+"/lint-a", []fake.Step{fake.When("--version", fake.Sleep(3*time.Second), fake.Out("lint-a 1.2.3\n"))})
 	set := map[string]map[string]string{root: {"lint-a@1.2.3": prog}}
 	waits := func(wait time.Duration) *tool.Tool {
 		return tool.New(tool.Config{Paths: set, Path: pathFolder(), Lang: "C", VersionWait: wait})

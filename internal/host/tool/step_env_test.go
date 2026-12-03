@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/go-files/trust/trusttest"
 	"github.com/birdtable/go-proc/proc"
 	testenv "github.com/birdtable/go-testkit"
+	"github.com/birdtable/go-testkit/fake"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/tool"
@@ -57,13 +58,13 @@ func TestAStepsEnvironmentIsPathLangAndTheHomeAlone(t *testing.T) {
 	t.Setenv("GOFLAGS", "-planted")
 	t.Setenv(homeName(), "/planted-home")
 	t.Setenv(homeVarAt(1), "/planted")
-	tl, root := stepFound(t, answering(configtest.Vars("PATH", "LANG", "GRAGAS_PLANTED_SECRET", "USER", "LD_PRELOAD")))
+	tl, root := stepFound(t, answering(fake.PrintEnv("PATH", "LANG", "GRAGAS_PLANTED_SECRET", "USER", "LD_PRELOAD")))
 	res, err := stepRunOf(t, stepBoundTo(t, tl, root, 60, 0))
 	if got := text(t, res.Stdout); err != nil || got != pathFolder()+"|C|unset|unset|unset" {
 		t.Errorf("the environment = %q, %v; want PATH and LANG alone", got, err)
 	}
 
-	tl, root = stepFound(t, answering(configtest.EnvOut()))
+	tl, root = stepFound(t, answering(fake.PrintEnv()))
 	res, err = stepRunOf(t, stepBoundTo(t, tl, root, 60, 0))
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +104,7 @@ func TestAStepsEnvironmentIsPathLangAndTheHomeAlone(t *testing.T) {
 	// PATH to filter, so the program is the settings'.
 	t.Setenv("LANG", "planted-lang")
 	root = private(t)
-	prog := program(t, private(t)+"/lint-a", answering(configtest.Vars("PATH", "LANG", "GRAGAS_PLANTED_SECRET", "USER")))
+	prog := program(t, private(t)+"/lint-a", answering(fake.PrintEnv("PATH", "LANG", "GRAGAS_PLANTED_SECRET", "USER")))
 	bare := tool.New(tool.Config{Paths: map[string]map[string]string{root: {"lint-a@1.2.3": prog}}, VersionWait: versionWait})
 	res, err = stepRunOf(t, bind(t, bare, stepScope(t, root, true)))
 	// A system may give a program a PATH of its own when it has none; LANG

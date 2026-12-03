@@ -6,6 +6,16 @@
       "titles": ["Run", "State", "Command", "Files", "Plan"],
       "order": ["Plan", "Files", "Command", "State"],
       "from": "internal/cli/root/journal.go: Run 9, State 8, Command 6, Files 4, Plan 2"
+    },
+    {
+      "titles": ["rule", "entry", "version", "result"],
+      "order": ["entry", "version", "result"],
+      "from": "internal/cli/root/prove.go: rule 9, entry 6, version 7, result 8"
+    },
+    {
+      "titles": ["about", "field", "before", "after", "the command"],
+      "order": ["after", "before", "the command", "field"],
+      "from": "internal/cli/cmd/guard/command.go lead: about 9, field 9, before 5, after 5, the command 7"
     }
   ]
 }

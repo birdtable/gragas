@@ -1,9 +1,16 @@
 {
-  "extends": "../../tsconfig.library.json",
+  "$comment": "Bundler mode, as the element's: the element is read from its source (tsconfig.bundler.json's paths), so the type check needs no build of it.",
+  "extends": "../../tsconfig.bundler.json",
   "compilerOptions": {
     "lib": ["es2023", "dom", "dom.iterable"],
     "types": [],
     "jsx": "react-jsx"
   },
-  "include": ["src", "test"]
+  "include": [
+    "src",
+    "test",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "../element/src/bundler.d.ts"
+  ]
 }
