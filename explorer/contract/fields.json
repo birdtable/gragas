@@ -265,6 +265,7 @@
         {
           "document": "bundle",
           "fields": [
+            "contract",
             "conflicts[].entity",
             "conflicts[].fix",
             "conflicts[].kind",

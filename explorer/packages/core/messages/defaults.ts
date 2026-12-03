@@ -51,7 +51,8 @@ export const defaultMessages = {
   "absent.not-in-bundle": "not in the bundle",
   "absent.none-recorded": "none recorded",
   "absent.not-run": "not run",
-  "absent.decision-gap": "the bundle has no decision field on a rule yet",
+  "absent.decision-gap":
+    "this bundle is older than contract 1.2 and does not say which decision a rule names",
   "absent.contract-gap": "the contract has no field for it yet",
   "absent.structured": "a structured value, shown by the rule view",
 
@@ -402,8 +403,7 @@ export const defaultMessages = {
   "attention.group.empty": "no rule in this kind",
   "attention.group.count": { one: "{count} rule", other: "{count} rules" },
   "attention.kind.unproven": "Unproven binding",
-  "attention.kind.missing":
-    "Missing example pair or source, and a decision it cannot judge",
+  "attention.kind.missing": "Missing example pair, source or decision",
   "attention.kind.overdue": "Overdue review-by",
   "attention.kind.past-zero-by": "Planned past zero-by",
   "attention.kind.trial-overrun": "Trial over its allowed releases",
@@ -428,6 +428,7 @@ export const defaultMessages = {
   "attention.decision.label": "Decision:",
   "attention.missing.pair": "an example pair",
   "attention.missing.source": "a source",
+  "attention.missing.decision": "a decision",
   "attention.item.rule": "Rule",
   "attention.item.date": "When",
   "attention.item.owner": "Owner",
