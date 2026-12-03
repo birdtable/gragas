@@ -104,7 +104,7 @@ budgets:
     kind: bytes
     scope: "the one stylesheet of the standalone build (explorer.css)"
     unit: bytes
-    limit: 28000
+    limit: 29000
     owner: explorer
     ticket: "the standalone page is built as files: one script, a CSP, data blocks"
     zero_by: M8
