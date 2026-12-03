@@ -1,0 +1,167 @@
+package release
+
+import (
+	"regexp"
+	"slices"
+	"strconv"
+
+	"github.com/birdtable/gragas/internal/ordered"
+)
+
+// WithdrawnPath is where a rulebook's repository holds its withdrawn list.
+const WithdrawnPath = "withdrawn.yaml"
+
+// WithdrawnVersion is the version of the withdrawn list this engine reads.
+const WithdrawnVersion = 1
+
+// MaxWithdrawn is the most bytes a withdrawn list may hold.
+const MaxWithdrawn = 1 << 20
+
+// Withdrawn is a withdrawn list as read (S11): the releases no longer to be
+// used, and whether the rulebook is archived. It is read unsigned, and a
+// forged one can fake a withdrawal or hide one (S11 accepts that).
+type Withdrawn struct {
+	// Entries is each release withdrawn, in the order the list names them.
+	Entries []Withdrawal
+	// Archived is the rulebook's archive, or nil when it is not archived.
+	// Decides: whether a fetch warns that the rulebook is frozen.
+	Archived *Archived
+}
+
+// Withdrawal is one release the list withdraws.
+type Withdrawal struct {
+	// Release is the version withdrawn. Decides: a fetch of it warns.
+	Release string
+	// Reason is the maintainer's sentence. Display only.
+	Reason string
+	// Date is when it was withdrawn, YYYY-MM-DD. Display only.
+	Date string
+	// Line is the list's line it starts on. Display only.
+	Line int
+}
+
+// Archived is a rulebook frozen with a successor (S10's archived rulebook).
+type Archived struct {
+	// Successor is the rulebook to switch to, as its maintainer names it.
+	// Display only.
+	Successor string
+	// Date is when it was archived, YYYY-MM-DD. Display only.
+	Date string
+}
+
+var (
+	semverRE = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
+	dateRE   = regexp.MustCompile(`^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$`)
+)
+
+// ParseWithdrawn reads a withdrawn list. The format, which
+// docs/architecture.md holds, is a YAML mapping read strictly (no anchor,
+// alias, merge key, tag or key twice) with three keys: format, the whole
+// number 1; withdrawn, a list of entries each with release (a version
+// major.minor.patch), reason (a sentence) and date (YYYY-MM-DD), no release
+// named twice; and archived, absent or a mapping of successor and date. Any
+// other key is refused with its line; a newer format ends not ready.
+func ParseWithdrawn(data []byte) (Withdrawn, error) {
+	if len(data) > MaxWithdrawn {
+		return Withdrawn{}, refuse(WithdrawnMalformed, "%s holds %d bytes, over the %d a withdrawn list may", WithdrawnPath, len(data), MaxWithdrawn)
+	}
+	v, err := ordered.ParseStrict(data)
+	if err != nil {
+		return Withdrawn{}, refuse(WithdrawnMalformed, "%s: %v", WithdrawnPath, err)
+	}
+	top, ok := v.(*ordered.Map)
+	if !ok {
+		return Withdrawn{}, refuse(WithdrawnMalformed, "%s is not a mapping of format, withdrawn and archived", WithdrawnPath)
+	}
+	if err := onlyKeys(top, "format", "withdrawn", "archived"); err != nil {
+		return Withdrawn{}, err
+	}
+	raw, _ := top.Get("format")
+	switch n, is := ordered.Version(raw, WithdrawnVersion); is {
+	case ordered.VersionRead:
+	case ordered.VersionNewer:
+		theirs := strconv.FormatInt(n, 10)
+		return Withdrawn{}, &NotReady{What: "withdrawn list", Theirs: theirs, Ours: strconv.Itoa(WithdrawnVersion),
+			Msg: WithdrawnPath + " is format " + theirs + " of the withdrawn list, and this engine reads format " + strconv.Itoa(WithdrawnVersion) + ": not ready"}
+	default:
+		return Withdrawn{}, refuse(WithdrawnMalformed, "%s:%d: format is not a whole number from 1", WithdrawnPath, top.KeyLine("format"))
+	}
+	var out Withdrawn
+	if w, there := top.Get("withdrawn"); there && w != nil {
+		list, ok := w.([]any)
+		if !ok {
+			return Withdrawn{}, refuse(WithdrawnMalformed, "%s:%d: withdrawn is not a list", WithdrawnPath, top.KeyLine("withdrawn"))
+		}
+		for i, item := range list {
+			e, err := withdrawal(item, i, top.KeyLine("withdrawn"))
+			if err != nil {
+				return Withdrawn{}, err
+			}
+			if slices.ContainsFunc(out.Entries, func(x Withdrawal) bool { return x.Release == e.Release }) {
+				return Withdrawn{}, refuse(WithdrawnMalformed, "%s:%d: release %s is withdrawn twice", WithdrawnPath, e.Line, e.Release)
+			}
+			out.Entries = append(out.Entries, e)
+		}
+	}
+	if a, there := top.Get("archived"); there {
+		m, ok := a.(*ordered.Map)
+		if !ok {
+			return Withdrawn{}, refuse(WithdrawnMalformed, "%s:%d: archived is not a mapping of successor and date", WithdrawnPath, top.KeyLine("archived"))
+		}
+		if err := onlyKeys(m, "successor", "date"); err != nil {
+			return Withdrawn{}, err
+		}
+		succ, date := m.Str("successor"), dateOf(m)
+		if succ == "" || date == "" {
+			return Withdrawn{}, refuse(WithdrawnMalformed, "%s:%d: archived names its successor and its date, YYYY-MM-DD", WithdrawnPath, m.Line)
+		}
+		out.Archived = &Archived{Successor: succ, Date: date}
+	}
+	return out, nil
+}
+
+func withdrawal(item any, i, listLine int) (Withdrawal, error) {
+	m, ok := item.(*ordered.Map)
+	if !ok {
+		return Withdrawal{}, refuse(WithdrawnMalformed, "%s: entry %d of withdrawn (line %d) is not a mapping of release, reason and date", WithdrawnPath, i+1, listLine)
+	}
+	if err := onlyKeys(m, "release", "reason", "date"); err != nil {
+		return Withdrawal{}, err
+	}
+	e := Withdrawal{Release: m.Str("release"), Reason: m.Str("reason"), Date: dateOf(m), Line: m.Line}
+	switch {
+	case !semverRE.MatchString(e.Release):
+		return Withdrawal{}, refuse(WithdrawnMalformed, "%s:%d: release is not a version major.minor.patch", WithdrawnPath, m.Line)
+	case e.Reason == "":
+		return Withdrawal{}, refuse(WithdrawnMalformed, "%s:%d: the withdrawal of %s gives no reason", WithdrawnPath, m.Line, e.Release)
+	case e.Date == "":
+		return Withdrawal{}, refuse(WithdrawnMalformed, "%s:%d: the withdrawal of %s gives no date, YYYY-MM-DD", WithdrawnPath, m.Line, e.Release)
+	}
+	return e, nil
+}
+
+// dateOf is the date under "date", written plain (a YAML timestamp) or
+// quoted, when it is YYYY-MM-DD, or "".
+func dateOf(m *ordered.Map) string {
+	var s string
+	switch v, _ := m.Get("date"); d := v.(type) {
+	case string:
+		s = d
+	case ordered.Timestamp:
+		s = string(d)
+	}
+	if !dateRE.MatchString(s) {
+		return ""
+	}
+	return s
+}
+
+// onlyKeys refuses a key of m that is not one of keys, naming its line.
+func onlyKeys(m *ordered.Map, keys ...string) error {
+	for _, k := range m.Keys() {
+		if !slices.Contains(keys, k) {
+			return refuse(WithdrawnMalformed, "%s:%d: %q is no key of the withdrawn list here", WithdrawnPath, m.KeyLine(k), clip(k))
+		}
+	}
+	return nil
+}
