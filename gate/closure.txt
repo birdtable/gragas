@@ -11,6 +11,7 @@ charm.land/log/v2
 github.com/atotto/clipboard
 github.com/birdtable/go-console
 github.com/birdtable/go-files
+github.com/birdtable/go-gitrun
 github.com/birdtable/go-proc
 github.com/birdtable/go-run
 github.com/catppuccin/go

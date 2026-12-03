@@ -16,8 +16,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/go-proc/gitenv"
-	"github.com/birdtable/go-proc/gitenv/gittest"
+	"github.com/birdtable/go-gitrun/gitenv"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/gate"

@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
-	"github.com/birdtable/go-proc/gitenv/gittest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // The journeys of guard staged run the built binary over a real git

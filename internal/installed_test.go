@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/go-proc/gitenv/gittest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // installedOrBuilt is each tracked path under a node_modules or a dist folder,
