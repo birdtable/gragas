@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-files/filestest"
 )
 
 // The merge journeys of guard staged run the built binary over
@@ -60,9 +62,7 @@ func proseEdit(t *testing.T) func(string, map[string]string) {
 
 func write(t *testing.T, dir, name, body string) {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(dir, name), []byte(body))
 }
 
 func allowed(t *testing.T, what string, r result) {

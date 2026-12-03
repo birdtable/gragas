@@ -89,7 +89,8 @@ type Config struct {
 	// can set no other variable, PATH, LD_PRELOAD and the like among them.
 	Home string
 	// Cache is the folder a grant's cache variables point below:
-	// config.ToolsDir of the cache folder, absolute and clean. Each variable a
+	// config.ToolsDir of the cache folder, absolute and clean, in the model's
+	// slash form. Each variable a
 	// step's grant names by cache_vars is given a folder of its own there, one
 	// for each plugin, version, grant and project, made private once every
 	// name of it that is there is judged (cache.go), and the Home's cache of

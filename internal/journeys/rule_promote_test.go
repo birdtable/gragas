@@ -2,7 +2,6 @@ package journeys
 
 import (
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -10,6 +9,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 )
 
 const promoteRules = `format: 3
@@ -53,9 +53,7 @@ func promoteRepo(t *testing.T) string {
 	t.Helper()
 	dir := historyRepo(t, "")
 	for name, body := range map[string]string{"language/go/rules/errors.yaml": promoteRules, "sources.yaml": promoteSources} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, filepath.Join(dir, name), []byte(body))
 	}
 	return dir
 }

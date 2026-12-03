@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("format: 1\nbaselines:\n  - {id: b, rule: r, tool: t, count: -1, owner: o, zero_by: \"2027-01-01\", created: {who: o, when: \"2026-01-01\"}, last_counted: {who: o, when: \"2026-01-01\"}}\n")

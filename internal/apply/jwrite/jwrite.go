@@ -65,6 +65,12 @@ type Files interface {
 	AppendLine(path string, line []byte) error
 	Remove(path string) error
 	Read(path string) ([]byte, error)
+	// ReplaceHeld and RemoveHeld are Replace and Remove made only while the
+	// file holds what holds names, its digest, empty for no file. A file that
+	// holds anything else stays, and the error matches ErrChanged. A roll back
+	// writes through these alone.
+	ReplaceHeld(path string, data []byte, holds string) error
+	RemoveHeld(path, holds string) error
 }
 
 // A Stage says where One stopped.
@@ -183,6 +189,10 @@ func Expected(old []byte, t File) []byte {
 
 // ErrAbsent is what the error of a read matches when the file is not there.
 var ErrAbsent = errors.New("the file is not there")
+
+// ErrChanged is what the error of a held write matches when the file no
+// longer holds what it was named to hold, so the write made nothing.
+var ErrChanged = errors.New("the file changed since it was read")
 
 // ErrNotOwner is what the error of a write matches when the root is another
 // account's, so the write made nothing.

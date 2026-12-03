@@ -24,6 +24,8 @@ export interface ImportRow {
   readonly rulebook: string;
   readonly version: string;
   readonly parts: readonly string[];
+  /** The imported release's content hash; null when the bundle records none. */
+  readonly contentHash: string | null;
 }
 
 /** The counts of one rule map: rows kept, tighter, weaker, gone and new. */
@@ -120,6 +122,7 @@ export function rulebooksView(bundle: Bundle): RulebooksView {
       rulebook: imp.rulebook,
       version: imp.version,
       parts: [...imp.parts],
+      contentHash: imp.content_hash === "" ? null : imp.content_hash,
     })),
     ruleMaps: bundle.rule_map.map(ruleMapRow),
     governance: {

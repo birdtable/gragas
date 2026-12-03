@@ -67,6 +67,12 @@ func (f follows) Replace(r model.Root, p string, data []byte) error {
 func (f follows) Append(r model.Root, p string, line []byte) error {
 	return f.writer.Append(r, f.resolve(p), line)
 }
+func (f follows) ReplaceHeld(r model.Root, p string, data []byte, holds model.Digest) error {
+	return f.writer.ReplaceHeld(r, f.resolve(p), data, holds)
+}
+func (f follows) RemoveHeld(r model.Root, p string, holds model.Digest) error {
+	return f.writer.RemoveHeld(r, f.resolve(p), holds)
+}
 
 // TestAnAdapterThatFollowsALinkInsideTheRootFailsTheLinksSuite: the plant
 // follows each link to its target and writes there, as host/fs once

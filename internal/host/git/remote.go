@@ -18,7 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/birdtable/go-files/confine"
-	"github.com/birdtable/go-proc/gitenv"
+	"github.com/birdtable/go-gitrun/gitenv"
 
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/host/treepin"
@@ -713,7 +713,7 @@ func (g *Git) atTop(ctx context.Context, dir string) error {
 
 // changes reads each named path once and stores it as a blob, or notes its
 // removal, and refuses a path whose content and mode are HEAD's. The mode
-// of a file is go-proc's gitenv.CommitMode, git's own rule, of the entry
+// of a file is go-gitrun's gitenv.CommitMode, git's own rule, of the entry
 // read, the repository's core.fileMode and HEAD's mode for the path,
 // which refuses a file at a path HEAD holds as a link or a
 // submodule. No commit changes the kind of what HEAD holds: a path below

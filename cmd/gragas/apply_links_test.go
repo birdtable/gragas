@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/birdtable/go-files/filestest"
 	testenv "github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/gragas/internal/apply"
@@ -64,9 +65,7 @@ func TestALinkInsideTheRootThatLeadsIntoDotGitIsRefusedByTheWritePath(t *testing
 				if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(p)), 0o755); err != nil {
 					t.Fatal(err)
 				}
-				if err := os.WriteFile(filepath.Join(dir, p), []byte(data), 0o644); err != nil {
-					t.Fatal(err)
-				}
+				filestest.WriteFile(t, filepath.Join(dir, p), []byte(data))
 			}
 			if len(tc.links) == 0 {
 				if err := os.MkdirAll(filepath.Join(dir, "state"), 0o755); err != nil {

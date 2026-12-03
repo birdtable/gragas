@@ -14,7 +14,7 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-files/trust/trusttest"
-	"github.com/birdtable/go-proc/gitenv"
+	"github.com/birdtable/go-gitrun/gitenv"
 	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/go-testkit/fake"
 
@@ -240,7 +240,7 @@ func TestACommitOfAnExecutableKeepsItsMode(t *testing.T) {
 // TestACommitWithNoFileModeKeepsHEADsMode: in a repository whose
 // core.fileMode is false, a file HEAD holds as 100755 is committed as
 // 100755 whatever its bits on the disk, as git commits it, and the same
-// content with other bits is no change (go-proc's gitenv.CommitMode).
+// content with other bits is no change (go-gitrun's gitenv.CommitMode).
 // Planted failure: the mode read from the file alone.
 func TestACommitWithNoFileModeKeepsHEADsMode(t *testing.T) {
 	t.Parallel()

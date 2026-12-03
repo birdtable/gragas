@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 )
 
 // The journeys of check in a rulebook run the built binary over a real
@@ -80,9 +81,7 @@ func TestCheckListsALineOfTheBaseRemovedFromTheHistory(t *testing.T) {
 	commitAll(t, dir, env)
 	gitIn(t, dir, env, "branch", gateBase)
 	env["GRAGAS_BASE_REF"] = gateBase
-	if err := os.WriteFile(filepath.Join(dir, "history.jsonl"), nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(dir, "history.jsonl"), nil)
 	commitAll(t, dir, env)
 	r := gateCheck(t, dir, env)
 	if r.code != 1 || !strings.Contains(flat(r.stdout), "line 1 of history.jsonl at the merge base is removed or rewritten") {
@@ -202,9 +201,7 @@ func TestCheckTakesADeeperRulebookForNoBook(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "stray"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "stray", "rulebook.yaml"), []byte(read(t, dir, "rulebook.yaml")), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(dir, "stray", "rulebook.yaml"), []byte(read(t, dir, "rulebook.yaml")))
 	commitAll(t, dir, env)
 	if r := gateCheck(t, dir, env); r.code != 0 || strings.Contains(flat(r.stdout), "more than one") {
 		t.Errorf("exit %d, want done (0) with the deeper rulebook.yaml not a book\n%s%s", r.code, r.stdout, r.stderr)

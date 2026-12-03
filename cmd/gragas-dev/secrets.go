@@ -7,7 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"github.com/birdtable/go-proc/gitenv"
+	"github.com/birdtable/go-gitrun/gitenv"
 	"github.com/birdtable/gragas/internal/dev/say"
 	"io"
 	"io/fs"
@@ -84,7 +84,7 @@ type secretsJob struct {
 }
 
 // gitScanEnv is what every git the pass runs, gitleaks's too, adds to its environment: no system or global
-// config (go-proc's gitenv.NoGlobalConfig), no replace objects, and the scan's own name on the commits staged
+// config (go-gitrun's gitenv.NoGlobalConfig), no replace objects, and the scan's own name on the commits staged
 // and tree make. It is not gitenv.Env: the staged pass reads the index git handed pre-commit, which
 // GIT_INDEX_FILE names, and Env drops every GIT_ name (gragas#2262).
 func gitScanEnv() []string {

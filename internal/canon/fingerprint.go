@@ -35,5 +35,20 @@ func Fingerprint(publicKey string) (string, error) {
 		return "", fmt.Errorf("%w: the key type %q is not the one the key carries", ErrKey, fields[0])
 	}
 	sum := digest.Sum(blob)
-	return "SHA256:" + base64.RawStdEncoding.EncodeToString(sum[:]), nil
+	return FingerprintPrefix + base64.RawStdEncoding.EncodeToString(sum[:]), nil
+}
+
+// FingerprintPrefix starts every fingerprint Fingerprint makes.
+const FingerprintPrefix = "SHA256:"
+
+// IsFingerprint is whether s has the form Fingerprint gives: FingerprintPrefix
+// and 43 characters of unpadded standard base64 of 32 bytes, the last
+// character carrying no stray bits. It says nothing of which key it is.
+func IsFingerprint(s string) bool {
+	b64, ok := strings.CutPrefix(s, FingerprintPrefix)
+	if !ok || len(b64) != 43 {
+		return false
+	}
+	sum, err := base64.RawStdEncoding.Strict().DecodeString(b64)
+	return err == nil && len(sum) == 32
 }

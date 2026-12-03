@@ -113,6 +113,7 @@
             "identity.governance.decision_required",
             "identity.governance.review_days",
             "identity.governance.trial_releases",
+            "identity.imports[].content_hash",
             "identity.imports[].parts[]",
             "identity.imports[].rulebook",
             "identity.imports[].version",
@@ -265,6 +266,7 @@
         {
           "document": "bundle",
           "fields": [
+            "contract",
             "conflicts[].entity",
             "conflicts[].fix",
             "conflicts[].kind",

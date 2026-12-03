@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -36,7 +37,17 @@ func attach(t *testing.T, p Process) (Process, screens) {
 	if len(p.Args) > 0 && p.Args[0] == "gen" {
 		seedGenBook(s.out, "some dir")
 	}
+	// The run lock and the log lock record when they were taken.
+	s.out.Instant(time.Unix(1_800_000_000, 0))
+	// A Lock the test set is kept, over the world's own when it wraps one.
+	set := p.World.Lock
 	p.World = s.out.Ports()
+	if w, ok := set.(lockWrapper); ok {
+		w.wrap(p.World.Lock)
+	}
+	if set != nil {
+		p.World.Lock = set
+	}
 	remote := p.World.Remote
 	p.Remote = func(string) (port.Remote, error) { return remote, nil }
 	p.Diagnostics = s.diag.Ports().Terminal

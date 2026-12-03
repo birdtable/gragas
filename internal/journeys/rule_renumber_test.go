@@ -1,10 +1,11 @@
 package journeys
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-files/filestest"
 )
 
 const mergedErrors = `format: 3
@@ -36,9 +37,7 @@ func TestRenumberResolvesAnIdTwoMergedBranchesTook(t *testing.T) {
 	t.Parallel()
 	dir, env := historyRepo(t, ""), ruleEnv(t)
 	file := filepath.Join(dir, "language/go/rules/errors.yaml")
-	if err := os.WriteFile(file, []byte(mergedErrors), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, file, []byte(mergedErrors))
 	before := run(t, dir, env, "validate")
 	if before.code == 0 || !strings.Contains(before.stdout+before.stderr, "go.errors.2") {
 		t.Fatalf("validate on a clash: exit %d, want a finding naming go.errors.2\n%s%s", before.code, before.stdout, before.stderr)

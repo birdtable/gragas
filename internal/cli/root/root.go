@@ -205,7 +205,7 @@ func Execute(ctx context.Context, p Process) (code int) {
 		args = []string{"version"}
 	}
 	s := &session{p: p, build: version.Read().With(version.Stamp{Version: p.Stamped, Commit: p.Commit}), json: wantsJSON(args), sarif: wantsSARIF(args)}
-	s.rec = &recorder{cfg: p.Config, locks: p.Ports.Locks, runs: p.Ports.Runs, argv: append([]string{"gragas"}, args...), build: s.build.String()}
+	s.rec = &recorder{cfg: p.Config, folders: p.World.Tree, lock: p.World.Lock, runs: p.Ports.Runs, argv: append([]string{"gragas"}, args...), build: s.build.String()}
 	// The commands hold ctx, and the kit's Execute cancels the context it
 	// hands the tree on Ctrl+C and SIGTERM: the tree's first
 	// hook ties the two (newRoot), so a run reads the stop through the ctx
@@ -215,7 +215,7 @@ func Execute(ctx context.Context, p Process) (code int) {
 	var tree *cobra.Command
 	defer func() {
 		if v := recover(); v != nil {
-			code = s.crashed(v, debug.Stack(), tree, args)
+			code = s.crashed(ctx, v, debug.Stack(), tree, args)
 		}
 	}()
 	tree = s.newRoot(ctx)
@@ -223,7 +223,7 @@ func Execute(ctx context.Context, p Process) (code int) {
 	tree.SetOut(p.Stdout)
 	if s.json && s.sarif {
 		code = s.twoAnswers(tree, args)
-		s.finish(code)
+		s.finish(ctx, code)
 		return code
 	}
 	if s.json || s.sarif {
@@ -232,7 +232,7 @@ func Execute(ctx context.Context, p Process) (code int) {
 	s.arrive(tree, args)
 	if s.json && wantsHelp(tree, args) {
 		code = s.helpAsJSON(tree, args)
-		s.finish(code)
+		s.finish(ctx, code)
 		return code
 	}
 	err := draw(p.Draw)(ctx, tree, s.errorHandler(tree, args))
@@ -243,19 +243,19 @@ func Execute(ctx context.Context, p Process) (code int) {
 	if s.json && !s.printed {
 		s.answer(result(s, tree, args, err, code))
 	}
-	s.finish(code)
+	s.finish(ctx, code)
 	return code
 }
 
 // finish closes the run record and releases the lock, once: the recorder's
 // own release through Lock.Take is the only one, on the normal path and on
 // the panic path alike.
-func (s *session) finish(code int) {
+func (s *session) finish(ctx context.Context, code int) {
 	if s.finished {
 		return
 	}
 	s.finished = true
-	s.rec.finish(code, s.ended, s.died, s.warn)
+	s.rec.finish(ctx, code, s.ended, s.died, s.warn)
 }
 
 // crashed ends a run a panic cut short, on the closing word "failed": it
@@ -263,7 +263,7 @@ func (s *session) finish(code int) {
 // gives the one JSON document under --json. It is called from the root's one
 // recover, and it returns a code that is never 0: that of "failed", or of
 // "refused" for a command that fails closed (kit.FailsClosed).
-func (s *session) crashed(v any, trace []byte, tree *cobra.Command, args []string) int {
+func (s *session) crashed(ctx context.Context, v any, trace []byte, tree *cobra.Command, args []string) int {
 	name, end := crashedIn(tree, args)
 	// The trace names no value; the panic's own line comes first, as Go's does.
 	s.sayAside(append([]string{fmt.Sprintf("panic: %v", v)}, strings.Split(strings.TrimRight(string(trace), "\n"), "\n")...))
@@ -284,7 +284,7 @@ func (s *session) crashed(v any, trace []byte, tree *cobra.Command, args []strin
 	if s.json && !s.printed && tree != nil {
 		s.answer(result(s, tree, args, nil, code))
 	}
-	s.finish(code)
+	s.finish(ctx, code)
 	return code
 }
 

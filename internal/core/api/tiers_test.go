@@ -14,6 +14,7 @@ import (
 	"testing/fstest"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/ordered"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -232,6 +233,7 @@ func TestTheTierTableIsRefusedAsAWholeWhenItIsNotWhole(t *testing.T) {
 		"a land rule no rule id": {"  land: gates.command.1\n", "  land: gates\n", "is not a rule id"},
 		"a hook of no tier":      {"  calls: [\"task pre-push\"]\n", "  calls: [\"make check\"]\n", "its hook calls no tier of the table"},
 		"a bad rule id":          {"tier: gates.command.1", "tier: gates", "is not a rule id"},
+		"no taskfile names":      {"\ntaskfiles: [", "\nother: [", "names no taskfiles"},
 		"a member no id":         {"{id: tidy,", "{id: '',", "needs an id"},
 		"a flag no rule":         {", flag_rule: gates.command.22", "", "needs an id"},
 		"a tier misnamed":        {"name: pre-commit", "name: precommit", "want \"pre-commit\""},
@@ -559,5 +561,108 @@ func TestAKeyThatStopsACallOrItsCalleeIsAFindingAndTheMemberCountsForNothing(t *
 	// A call carrying only task, vars and silent is green.
 	if got := tiersOfFiles(t, map[string]string{"Taskfile.yml": calledBy("      - task: lint\n        vars: {A: b}\n        silent: true\n")}); len(got) != 0 {
 		t.Errorf("a call with vars and silent: findings:\n%s", strings.Join(got, "\n"))
+	}
+}
+
+// TestTheTaskfileNamesAreGoTasksEight: the taskfiles row of the real tier table is the eight names go-task
+// v3.54.0 looks for in a folder, in its order (DefaultTaskfiles, taskfile/taskfile.go), the version
+// tools/go.mod pins; an include is resolved against them, so a name gone from the row is a file the audit no
+// longer reads.
+// Planted failure: taskfile.yml out of the row, or the order changed.
+func TestTheTaskfileNamesAreGoTasksEight(t *testing.T) {
+	t.Parallel()
+	want := []string{"Taskfile.yml", "taskfile.yml", "Taskfile.yaml", "taskfile.yaml", "Taskfile.dist.yml", "taskfile.dist.yml", "Taskfile.dist.yaml", "taskfile.dist.yaml"}
+	data, err := os.ReadFile("../../host/assets/audit/tiers.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := taskfileNames(t, string(data)); !slices.Equal(got, want) {
+		t.Errorf("tiers.yaml's taskfiles are %v, go-task v3.54.0's are %v", got, want)
+	}
+	if got := taskfileNames(t, strings.Replace(string(data), "taskfile.yml, ", "", 1)); slices.Equal(got, want) {
+		t.Error("the table with taskfile.yml taken out still equals go-task's eight: the test holds nothing")
+	}
+}
+
+// taskfileNames is the taskfiles row of a tier table's text.
+func taskfileNames(t *testing.T, text string) []string {
+	t.Helper()
+	v, err := ordered.ParseStrict([]byte(text))
+	doc, ok := v.(*ordered.Map)
+	if err != nil || !ok {
+		t.Fatalf("the tier table is no mapping: %v", err)
+	}
+	return ordered.Strings(doc.List("taskfiles"))
+}
+
+// TestTheTierTableNamesThePlatformOnlySystem: the audit names no system, so the real table's
+// platform_only row is the one place the rule says which system a task declared for one system lists.
+func TestTheTierTableNamesThePlatformOnlySystem(t *testing.T) {
+	t.Parallel()
+	data, err := os.ReadFile("../../host/assets/audit/tiers.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := ordered.ParseStrict(data)
+	doc, ok := v.(*ordered.Map)
+	if err != nil || !ok {
+		t.Fatalf("the tier table is no mapping: %v", err)
+	}
+	if doc.Str("platform_only") == "" {
+		t.Error("the table has no platform_only row: no task declared for one system is excused")
+	}
+}
+
+// TestThePlatformOnlyRowOfTheTableIsWhatExcusesATaskDeclaredForOneSystem: the
+// system comes from the table's platform_only row, read by tierRows, and from nowhere else. The real table with
+// vet listed as linux_only excuses the platforms: of a task that runs vet and names linux with a reason; the same
+// table with the row taken out, or naming another system, refuses it.
+// Planted failure: tierRows no longer reads platform_only (every row below but the control turns the same).
+func TestThePlatformOnlyRowOfTheTableIsWhatExcusesATaskDeclaredForOneSystem(t *testing.T) {
+	t.Parallel()
+	b, err := os.ReadFile("../../host/assets/audit/tiers.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const row, vet = "platform_only: linux\n", `{id: vet, rule: go.cycle.2, all: ["go vet"], tree: true}`
+	if !strings.Contains(string(b), row) || !strings.Contains(string(b), vet) {
+		t.Fatalf("the table has no %q or no %q to edit", row, vet)
+	}
+	listed := strings.Replace(string(b), vet, `{id: vet, rule: go.cycle.2, all: ["go vet"], tree: true, linux_only: true}`, 1)
+	const task = "version: '3'\ntasks:\n  pre-push:\n    cmds:\n      - task: ns\n  ns:\n    platforms: [linux]\n" +
+		"    vars:\n      PLATFORMS_WHY: \"needs a PID namespace, which only one system has\"\n    cmds:\n      - go vet ./...\n"
+	platformsFinding := func(table string) bool {
+		files := map[string]string{coreapi.TiersFile: table}
+		for name, path := range map[string]string{
+			coreapi.SystemsTableFile: "../../host/assets/audit/systems.yaml",
+			coreapi.ReadersFile:      "../../host/assets/audit/readers.yaml",
+		} {
+			d, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files[name] = string(d)
+		}
+		w := porttest.NewWorld(t)
+		w.SeedAssets(files)
+		tt := coreapi.LoadTiers(w.Ports().Assets)
+		rd := coreapi.LoadReaders(w.Ports().Assets)
+		if tt.Refused != "" || rd.Refused != "" {
+			t.Fatalf("the table is refused: %q %q", tt.Refused, rd.Refused)
+		}
+		repo := fstest.MapFS{"Taskfile.yml": {Data: []byte(task)}, "hooks/pre-push": {Data: []byte("task pre-push\n")}, ".gragas/systems": {Data: []byte("linux/amd64 darwin/arm64\n")}}
+		return slices.ContainsFunc(findingLines(coreapi.TierContract(repo, rd.Rows, tt, "2026-11-15")), func(l string) bool { return strings.Contains(l, "platforms") })
+	}
+	for name, c := range map[string]struct {
+		table string
+		red   bool
+	}{
+		"control: the row names linux": {listed, false},
+		"the row is taken out":         {strings.Replace(listed, row, "", 1), true},
+		"the row names another system": {strings.Replace(listed, row, "platform_only: darwin\n", 1), true},
+	} {
+		if got := platformsFinding(c.table); got != c.red {
+			t.Errorf("%s: a platforms finding = %v, want %v", name, got, c.red)
+		}
 	}
 }

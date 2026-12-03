@@ -1,0 +1,32 @@
+format: 1
+waivers:
+  -
+    id: w-1
+    rule: go.errors.3
+    path: cmd/tool/main.go
+    reason: The tool exits on any error.
+    kind: planned-fix
+    owner: platform-team
+    expiry: "2027-03-01"
+    ticket: TRACK-12
+    created:
+      who: platform-team
+      when: "2026-11-01"
+    suppression: "//nolint:errcheck // w-1"
+    state: active
+  -
+    id: w-2
+    rule: web.a11y.1
+    path: "web/legacy/**"
+    reason: The old pages go next quarter.
+    kind: legacy
+    owner: web-team
+    expiry: "2026-12-01"
+    created:
+      who: web-team
+      when: "2026-06-01"
+    state: closed
+    closed:
+      who: web-team
+      when: "2026-11-20"
+      why: by-hand

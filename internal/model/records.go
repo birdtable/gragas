@@ -123,6 +123,9 @@ type Cleared struct {
 	Removed int  `json:"removed"`
 	// Scratch is how many scratch folders it removed.
 	Scratch int `json:"scratch"`
+	// InUse are the scratch folders it left because a run of some root
+	// holds them, each an absolute slash-separated path.
+	InUse []string `json:"in_use,omitempty"`
 	// Tools is how many folders of a grant's caches it removed.
 	Tools int `json:"tools"`
 	// Observed says why a clear ended busy.

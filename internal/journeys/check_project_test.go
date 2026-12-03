@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 )
 
 // projectBook is a format 3 book of one part, go, with one active rule that
@@ -39,9 +40,7 @@ func projectRepo(t *testing.T, tasks string) string {
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, p, []byte(body))
 	}
 	return dir
 }
@@ -73,9 +72,7 @@ func TestCheckOfAReleaseNotFetchedIsNotReady(t *testing.T) {
 	t.Parallel()
 	dir := projectRepo(t, "gate")
 	pin := "rulebook: example\nsource: " + filepath.ToSlash(filepath.Join(t.TempDir(), "none.git")) + "\nparts: [go]\nformat: 2\nversion: 1.0.0\ncontent_hash: t2:" + strings.Repeat("0", 64) + "\n"
-	if err := os.WriteFile(filepath.Join(dir, ".gragas", "pin.yaml"), []byte(pin), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(dir, ".gragas", "pin.yaml"), []byte(pin))
 	r := run(t, dir, ruleEnv(t), "check")
 	got := flat(r.stdout + r.stderr)
 	for _, want := range []string{"not ready", ".gragas/pin.yaml:5:", "rulebook not fetched", "gragas fetch --apply"} {

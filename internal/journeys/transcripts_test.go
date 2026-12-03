@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 )
 
 // The transcripts: every current command, every flag, every dry run, gen
@@ -166,9 +167,7 @@ func tree(t *testing.T, k treeKind) string {
 		return genFixture(t, true)
 	case staleTree:
 		dir := genFixture(t, true)
-		if err := os.WriteFile(filepath.Join(dir, staleFile), []byte("edited by hand\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, filepath.Join(dir, staleFile), []byte("edited by hand\n"))
 		return dir
 	default:
 		return ownerRepo(t)

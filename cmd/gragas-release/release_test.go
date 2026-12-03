@@ -357,6 +357,10 @@ func TestTheUnpackStepRefusesEachPlantByName(t *testing.T) {
 			t := fx.t
 			write(t, filepath.Join(fx.dist, sumsName), sum(nil)+"  ../"+linux+"\n")
 		}, "checksums.txt: a line that is not a digest and a name"},
+		"a checksum line whose name holds a colon, which names a drive or a stream on one system": {func(fx *fixture) {
+			t := fx.t
+			write(t, filepath.Join(fx.dist, sumsName), sum(nil)+"  gragas:x\n")
+		}, "checksums.txt: a line that is not a digest and a name"},
 		"an archive listed twice": {func(fx *fixture) {
 			t := fx.t
 			raw, _ := os.ReadFile(filepath.Join(fx.dist, sumsName))
