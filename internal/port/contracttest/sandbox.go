@@ -14,11 +14,13 @@ import (
 // SandboxSetup is the Sandbox under test, and two ways to see into a folder
 // it prepared: Files answers every file in it, slash-separated relative
 // paths in any order, and whether the folder is there at all; Read answers
-// one file's content.
+// one file's content. Stop ends the run that holds a folder as a run that
+// stops without its Release ends: the folder stays, and no run holds it.
 type SandboxSetup struct {
 	Sandbox port.Sandbox
 	Files   func(s model.Scratch) ([]string, bool)
 	Read    func(s model.Scratch, rel string) ([]byte, error)
+	Stop    func(s model.Scratch)
 }
 
 // SandboxMaker makes the setup for one subtest.
@@ -34,13 +36,20 @@ func Sandbox(t *testing.T, build SandboxMaker) {
 	sandboxSweeping(t, build)
 }
 
-// prepared prepares p and fails the test when it is refused.
+// prepared prepares p and fails the test when it is refused. The folder is
+// released when the test ends, so no run's lock outlives it: a system that
+// removes no open file could not remove the cache folder otherwise.
 func prepared(t *testing.T, s SandboxSetup, p model.Prepare) model.Scratch {
 	t.Helper()
 	sc, err := s.Sandbox.Prepare(t.Context(), p)
 	if err != nil {
 		t.Fatalf("Prepare(%+v) = %v", p, err)
 	}
+	t.Cleanup(func() {
+		if err := s.Sandbox.Release(sc); err != nil {
+			t.Errorf("Release of %s at the test's end: %v", sc.Dir, err)
+		}
+	})
 	return sc
 }
 
@@ -148,13 +157,40 @@ func sandboxReleasing(t *testing.T, build SandboxMaker) {
 }
 
 // sandboxSweeping holds Sweep and Left: what a stopped run left is removed,
-// Left counts what a sweep removes and removes nothing, and a sweep with
-// nothing left removes nothing.
+// what a run holds stays and is named in use, Left counts what a sweep
+// removes and removes nothing, and a sweep with nothing left removes nothing.
 func sandboxSweeping(t *testing.T, build SandboxMaker) {
 	t.Helper()
 	sweepRemovesWhatWasLeft(t, build)
+	sweepKeepsWhatARunHolds(t, build)
 	leftCountsWhatASweepRemoves(t, build)
 	sweepWithNothingLeft(t, build)
+}
+
+func sweepKeepsWhatARunHolds(t *testing.T, build SandboxMaker) {
+	t.Helper()
+	t.Run("a sweep keeps every folder a run still holds, names it as in use, and its run releases it after", func(t *testing.T) {
+		s := build(t)
+		held := prepared(t, s, model.Prepare{Level: model.Isolated, Fixtures: []model.File{{Path: "a.go", Data: []byte("x")}}})
+		stopped := prepared(t, s, model.Prepare{Level: model.Isolated})
+		s.Stop(stopped)
+		n, inUse, err := s.Sandbox.Sweep()
+		if err != nil || n != 1 || !slices.Equal(inUse, []string{held.Dir}) {
+			t.Fatalf("Sweep = %d, %q, %v; want 1 removed and %s in use", n, inUse, err, held.Dir)
+		}
+		if got, err := s.Read(held, "a.go"); err != nil || string(got) != "x" {
+			t.Errorf("the held folder after a sweep holds %q, %v; want x", got, err)
+		}
+		if n, err := s.Sandbox.Left(); err != nil || n != 0 {
+			t.Errorf("Left with only a held folder = %d, %v; want 0", n, err)
+		}
+		if err := s.Sandbox.Release(held); err != nil {
+			t.Fatalf("Release of the held folder = %v", err)
+		}
+		if n, inUse, err := s.Sandbox.Sweep(); err != nil || n != 0 || len(inUse) != 0 {
+			t.Errorf("Sweep after the Release = %d, %q, %v; want nothing removed or in use", n, inUse, err)
+		}
+	})
 }
 
 func leftCountsWhatASweepRemoves(t *testing.T, build SandboxMaker) {
@@ -167,6 +203,8 @@ func leftCountsWhatASweepRemoves(t *testing.T, build SandboxMaker) {
 		if err := s.Sandbox.Release(released); err != nil {
 			t.Fatalf("Release = %v", err)
 		}
+		s.Stop(kept)
+		s.Stop(left)
 		if n, err := s.Sandbox.Left(); err != nil || n != 2 {
 			t.Fatalf("Left = %d, %v; want the 2 folders a Sweep removes", n, err)
 		}
@@ -175,7 +213,7 @@ func leftCountsWhatASweepRemoves(t *testing.T, build SandboxMaker) {
 				t.Errorf("after Left %s is gone; Left removes nothing", sc.Dir)
 			}
 		}
-		if n, err := s.Sandbox.Sweep(); err != nil || n != 2 {
+		if n, _, err := s.Sandbox.Sweep(); err != nil || n != 2 {
 			t.Fatalf("Sweep after Left = %d, %v; want the 2 Left counted", n, err)
 		}
 		if n, err := s.Sandbox.Left(); err != nil || n != 0 {
@@ -186,7 +224,7 @@ func leftCountsWhatASweepRemoves(t *testing.T, build SandboxMaker) {
 
 func sweepRemovesWhatWasLeft(t *testing.T, build SandboxMaker) {
 	t.Helper()
-	t.Run("a sweep removes every folder prepared and not released, and answers how many", func(t *testing.T) {
+	t.Run("a sweep removes every folder a stopped run left, and answers how many", func(t *testing.T) {
 		s := build(t)
 		kept := prepared(t, s, model.Prepare{Level: model.Isolated, Fixtures: []model.File{{Path: "a/b.go", Data: []byte("x")}}})
 		left := prepared(t, s, model.Prepare{Level: model.Isolated})
@@ -194,9 +232,11 @@ func sweepRemovesWhatWasLeft(t *testing.T, build SandboxMaker) {
 		if err := s.Sandbox.Release(released); err != nil {
 			t.Fatalf("Release = %v", err)
 		}
-		n, err := s.Sandbox.Sweep()
-		if err != nil || n != 2 {
-			t.Fatalf("Sweep = %d, %v; want 2 folders removed and no error", n, err)
+		s.Stop(kept)
+		s.Stop(left)
+		n, inUse, err := s.Sandbox.Sweep()
+		if err != nil || n != 2 || len(inUse) != 0 {
+			t.Fatalf("Sweep = %d, %q, %v; want 2 folders removed, none in use and no error", n, inUse, err)
 		}
 		for _, sc := range []model.Scratch{kept, left} {
 			if files, there := s.Files(sc); there {
@@ -210,14 +250,15 @@ func sweepWithNothingLeft(t *testing.T, build SandboxMaker) {
 	t.Helper()
 	t.Run("a sweep with no folder left removes none, and a folder made after it is whole", func(t *testing.T) {
 		s := build(t)
-		if n, err := s.Sandbox.Sweep(); err != nil || n != 0 {
+		if n, _, err := s.Sandbox.Sweep(); err != nil || n != 0 {
 			t.Errorf("Sweep before any Prepare = %d, %v; want 0 and no error", n, err)
 		}
 		sc := prepared(t, s, model.Prepare{Level: model.Isolated, Fixtures: []model.File{{Path: "a.go", Data: []byte("x")}}})
-		if n, err := s.Sandbox.Sweep(); err != nil || n != 1 {
+		s.Stop(sc)
+		if n, _, err := s.Sandbox.Sweep(); err != nil || n != 1 {
 			t.Errorf("Sweep = %d, %v; want 1", n, err)
 		}
-		if n, err := s.Sandbox.Sweep(); err != nil || n != 0 {
+		if n, _, err := s.Sandbox.Sweep(); err != nil || n != 0 {
 			t.Errorf("a second Sweep = %d, %v; want 0 and no error", n, err)
 		}
 		if err := s.Sandbox.Release(sc); err != nil {

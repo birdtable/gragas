@@ -7,6 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-gitrun/gitenv"
+	"github.com/birdtable/go-gitrun/gitrun"
+
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -66,7 +69,7 @@ func CommitOn(ctx context.Context, g *Git, root model.Root, head string, paths [
 var ErrNoChange = errNoChange
 
 // ErrPastCap is a file or a print past its cap.
-var ErrPastCap = errPastCap
+var ErrPastCap = gitrun.ErrPastCap
 
 // MaxListing is the cap of a listing and of a file read whole.
 const MaxListing = maxListing
@@ -84,12 +87,17 @@ func WithCA(g *Git, path string) *Git {
 }
 
 // ErrDeadline is a run that did not end before the deadline.
-var ErrDeadline = errDeadline
+var ErrDeadline = gitrun.ErrDeadline
 
 // WithWait is g with its deadline at wait, so a test can end a run at it
-// without waiting the ten seconds every run is given.
+// without waiting the ten seconds every run is given: gitrun's
+// WithDeadline, which takes no more than ten seconds, and a fetch twelve
+// times it.
 func WithWait(g *Git, wait time.Duration) *Git {
 	g.wait = wait
+	if err := g.build(); err != nil {
+		panic(err)
+	}
 	return g
 }
 
@@ -113,11 +121,30 @@ const (
 	WalkGitDir
 )
 
-// WantGlobal is wantGlobal, for the external tests.
+// WantGlobal is the GIT_CONFIG_GLOBAL entry gitenv's NoGlobalConfig gives,
+// taken from its result and not spelled here, so a test says what the
+// platform call says.
 func WantGlobal(t *testing.T) string {
 	t.Helper()
-	return wantGlobal(t)
+	kv := gitenv.NoGlobalConfig()
+	if len(kv) != 1 || !strings.HasPrefix(kv[0], "GIT_CONFIG_GLOBAL=") {
+		t.Fatalf("NoGlobalConfig gives %q, want GIT_CONFIG_GLOBAL alone", kv)
+	}
+	return kv[0]
 }
 
-// WantPins is what every run puts after the prefix, as pins_test.go writes it out.
-func WantPins() []string { return wantPins() }
+// envNames is the variables env sets, in its order, and no value.
+func envNames(env []string) []string {
+	out := make([]string, len(env))
+	for i, kv := range env {
+		start := 0
+		if strings.HasPrefix(kv, "=") {
+			start = 1
+		}
+		out[i] = kv
+		if j := strings.IndexByte(kv[start:], '='); j >= 0 {
+			out[i] = kv[:start+j]
+		}
+	}
+	return out
+}

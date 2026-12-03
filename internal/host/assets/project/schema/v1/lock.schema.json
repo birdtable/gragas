@@ -1,0 +1,251 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "lock.schema.json",
+  "title": "A project's lock: .gragas/lock.yaml, what a yes decided and what the release fixed (lock format 1)",
+  "description": "The lock pins no engine: the engine's minimum is the release's tested set's, and an engine key is refused. The yes entries are written under accepted. internal/core/project reads it in Go and holds it to the same rules, with the file and line of each refusal",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "release",
+    "bundle_digest"
+  ],
+  "properties": {
+    "format": {
+      "type": "integer",
+      "const": 1,
+      "description": "the file's own version; the first is 1, and a newer one ends not ready"
+    },
+    "release": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rulebook",
+        "version",
+        "format",
+        "contract"
+      ],
+      "properties": {
+        "rulebook": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?$"
+        },
+        "format": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "contract": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "bundle_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "description": "sha256: and 64 lowercase hex digits"
+    },
+    "presets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "digest"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "description": "sha256: and 64 lowercase hex digits"
+          }
+        }
+      }
+    },
+    "copied": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "digest"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+)(?:/(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+))*$",
+            "description": "a path in the project, relative to its root: slash-separated, no leading or trailing slash, no empty, . or .. step, no backslash and no colon"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "description": "sha256: and 64 lowercase hex digits"
+          }
+        }
+      }
+    },
+    "checkers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "digest",
+          "publisher"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "description": "sha256: and 64 lowercase hex digits"
+          },
+          "publisher": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    },
+    "adapters_used": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "version"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?$"
+          }
+        }
+      }
+    },
+    "agents": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "folders": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+)(?:/(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+))*$",
+            "description": "a path in the project, relative to its root: slash-separated, no leading or trailing slash, no empty, . or .. step, no backslash and no colon"
+          }
+        },
+        "reviewer": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "renderings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "digest"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+)(?:/(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+))*$",
+            "description": "a path in the project, relative to its root: slash-separated, no leading or trailing slash, no empty, . or .. step, no backslash and no colon"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "description": "sha256: and 64 lowercase hex digits"
+          }
+        }
+      }
+    },
+    "accepted": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "who",
+          "when",
+          "plan",
+          "command"
+        ],
+        "properties": {
+          "who": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "when": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "description": "a day, YYYY-MM-DD; the Go reader also refuses a day the calendar lacks"
+          },
+          "plan": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "description": "sha256: and 64 lowercase hex digits"
+          },
+          "command": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to",
+        "when",
+        "map"
+      ],
+      "properties": {
+        "from": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "to": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "when": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+          "description": "a day, YYYY-MM-DD; the Go reader also refuses a day the calendar lacks"
+        },
+        "map": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    }
+  }
+}

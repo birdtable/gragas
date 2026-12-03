@@ -1,18 +1,21 @@
-// Package git is the one adapter that runs git (arch.ports.6, cli.process.1).
-// It serves the History port: the identity (Who), the merge base, the files
-// and blobs of a tree or the index, and the tags (history.go). It serves
+// Package git is the one adapter that runs git (arch.ports.6, cli.process.1),
+// the adapter over go-gitrun's gitrun. It serves the History port: the
+// identity (Who), the merge base, the files and blobs of a tree or the
+// index, and the tags (history.go), each one of gitrun's readers. It serves
 // the Remote port too: a tag fetched into the releases cache from a path on
 // this machine or from a host over https or ssh, a commit of named paths,
-// and a signed annotated tag (remote.go, shell.go).
+// and an annotated tag (remote.go, shell.go), each a verb of gragas's own
+// that gitrun runs (verbs.go).
 //
 // git is run by the absolute path the settings file names (programs.git),
 // never from PATH and never from a literal (code.config.1), and so are the
 // ssh and the credential helper git runs for a host (programs.ssh,
 // programs.credential). Before each run the path is walked from / with
 // Lstat, and every folder, every link and the file itself must be root's or
-// this account's and not writable by group or others (program.go).
-// Each run is a verb of the closed table in run.go, with a fixed argv, a
-// bare environment, a cap on what it prints and a deadline (cli.process.2).
+// this account's and not writable by group or others (program.go): gitrun
+// asks this adapter's check (WithCheck) on every run. gitrun holds each run
+// to a fixed argv, a bare environment, the pins every run carries, a cap on
+// what it prints and a deadline (cli.process.2).
 package git
 
 import (
@@ -22,8 +25,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
+
+	"github.com/birdtable/go-gitrun/gitrun"
 
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -34,6 +40,10 @@ const Setting = "programs.git"
 // FailureKind is the kind of a failure of git itself: a run that ends at the
 // deadline, prints past the cap or exits in a way the verb does not expect.
 const FailureKind model.Kind = "git"
+
+// deadline is how long a run of git may take, a fetch twelve times it: the
+// longest gitrun takes (WithDeadline).
+const deadline = 10 * time.Second
 
 // Config is what the adapter is made from. Every field comes from config,
 // never from a literal and never from the environment directly.
@@ -74,15 +84,13 @@ type Git struct {
 	// wait is how long a run may take: deadline, unless a test of this
 	// package set it shorter.
 	wait time.Duration
-	ran  []Ran
-	// band is what the git's version allows, read once, by the first
-	// History method that reads objects (history-version-bands); found is the version.
-	band  band
-	found version
-	// trees is the listing of each commit this value has read, by the commit's
-	// full object name alone: a commit never changes, so a ref or the index,
-	// which do, is never a key. tree answers a copy of it.
-	trees map[string][]entry
+	// mu guards ran.
+	mu  sync.Mutex
+	ran []Ran
+	// gitrun is the runner of cfg.Git, nil when the setting is no path
+	// gitrun starts git at: every run then answers the check's own not
+	// ready or refused (runner).
+	gitrun *gitrun.Git
 	// opening, when a test of this package sets it, runs after the last
 	// Lstat of a named path and before the path is opened, with the name
 	// of the path in the root, so a test can put another file there between
@@ -112,9 +120,60 @@ func New(cfg Config) (*Git, error) {
 		return nil, fmt.Errorf("the agent's socket %q is not an absolute, clean path", cfg.Agent)
 	}
 	// the home and the agent's socket are made this system's own form once,
-	// here at the edge, so env hands git the paths HomeOK judged
+	// here at the edge, so git is handed the paths HomeOK judged
 	cfg.Home, cfg.Agent = filepath.FromSlash(cfg.Home), filepath.FromSlash(cfg.Agent)
-	return &Git{cfg: cfg, wait: deadline}, nil
+	g := &Git{cfg: cfg, wait: deadline}
+	if err := g.build(); err != nil {
+		return nil, err
+	}
+	return g, nil
+}
+
+// build makes the gitrun runner of cfg.Git with the adapter's check, its
+// deadline, its record of each run and the account's home. A setting that
+// is no path gitrun starts git at leaves it nil, so each run answers the
+// check's own words for it, as before git ever starts.
+func (g *Git) build() error {
+	path := filepath.FromSlash(g.cfg.Git)
+	opts := []gitrun.Option{
+		gitrun.WithCheck(func(ctx context.Context, _ string) (string, error) { return g.program(ctx) }),
+		gitrun.WithDeadline(g.wait),
+		gitrun.WithOnRun(g.record),
+	}
+	if g.cfg.Home != "" {
+		opts = append(opts, gitrun.WithHome(g.cfg.Home))
+	}
+	r, err := gitrun.New(path, opts...)
+	switch {
+	case err == nil:
+		g.gitrun = r
+	case errors.Is(err, gitrun.ErrProgram):
+		// the setting: the check says what is wrong with it, at each run
+		g.gitrun = nil
+	default:
+		// an option: the home, which HomeOK judged and gitrun judges again
+		return fmt.Errorf("git could not be set up: %w", err)
+	}
+	return nil
+}
+
+// runner is the gitrun runner, or, when the setting is no path gitrun
+// starts git at, the check's own answer for it: a *NotReady or a *Refused.
+func (g *Git) runner(ctx context.Context) (*gitrun.Git, error) {
+	if g.gitrun != nil {
+		return g.gitrun, nil
+	}
+	if _, err := g.program(ctx); err != nil {
+		return nil, err
+	}
+	return nil, g.failed("git could not be set up", fmt.Errorf("%w: %q", gitrun.ErrProgram, g.cfg.Git))
+}
+
+// record keeps r, one run gitrun made.
+func (g *Git) record(r gitrun.Ran) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.ran = append(g.ran, Ran(r))
 }
 
 // Ran is the record of one run of git: the verb, the argv as it was run, its
@@ -130,6 +189,8 @@ type Ran struct {
 
 // Ran answers every run this adapter made, in order, a copy.
 func (g *Git) Ran() []Ran {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	out := make([]Ran, len(g.ran))
 	for i, r := range g.ran {
 		r.Argv = append([]string(nil), r.Argv...)
@@ -139,40 +200,27 @@ func (g *Git) Ran() []Ran {
 	return out
 }
 
-// Who answers the name and address the repository at root commits as, from
-// one `git config` call: the repository's own config, then the account's.
-// The machine-wide config is not read: it names no person. Each is one line
-// with its control sequences stripped. None configured, or either half
-// missing, is a *NotReady naming git config; git that is missing is a
-// *NotReady naming programs.git; git that is unsafe to run is a *Refused;
-// git that hangs, prints past the cap or fails is a *Failed with the run id.
+// Who answers the name and address the repository at root commits as:
+// the repository's own config, then the account's. The machine-wide config
+// is not read: it names no person. Each is one line with its control
+// sequences stripped. None configured, or either half missing, is a
+// *NotReady naming git config; git that is missing is a *NotReady naming
+// programs.git; git that is unsafe to run is a *Refused; git that hangs,
+// prints past the cap or fails is a *Failed with the run id.
 func (g *Git) Who(ctx context.Context, root model.Root) (model.Identity, error) {
-	if !filepath.IsAbs(string(root)) {
-		return model.Identity{}, fmt.Errorf("the root %q is not absolute", string(root))
-	}
-	out, err := g.run(ctx, verbWho, string(root))
+	dir, err := dirOf(root)
 	if err != nil {
-		if ex, ok := errors.AsType[*exited](err); ok && ex.code == 1 && len(ex.stderr) == 0 {
-			// git config exits 1, saying nothing, when no key matches
-			return model.Identity{}, noIdentity("user.name and user.email")
-		}
-		// no git, or one unsafe to run: the answer is the check's own, as it is
-		if nr, ok := errors.AsType[*NotReady](err); ok {
-			return model.Identity{}, nr
-		}
-		if rf, ok := errors.AsType[*Refused](err); ok {
-			return model.Identity{}, rf
-		}
-		return model.Identity{}, g.failed("git config could not be read", err)
+		return model.Identity{}, err
 	}
-	id, missing, err := parseIdentity(out)
-	switch {
-	case err != nil:
-		return model.Identity{}, g.failed("git config printed what it does not print", err)
-	case missing != "":
-		return model.Identity{}, noIdentity(missing)
+	r, err := g.runner(ctx)
+	if err != nil {
+		return model.Identity{}, err
 	}
-	return id, nil
+	id, err := r.Who(ctx, dir)
+	if err != nil {
+		return model.Identity{}, g.answer("git config could not be read", err)
+	}
+	return model.Identity{Name: id.Name, Email: id.Email}, nil
 }
 
 // HomeOK is whether h can be handed to git as HOME: absolute, clean and free
@@ -180,6 +228,6 @@ func (g *Git) Who(ctx context.Context, root model.Root) (model.Identity, error) 
 // from the folder it runs in, which is the repository, so a file the head
 // commits would be read as the account's own.
 func HomeOK(h string) bool {
-	// The model's slash form is judged as this system's own: env hands git the same native form.
+	// The model's slash form is judged as this system's own: git is handed the same native form.
 	return nativeClean(filepath.FromSlash(h)) && !strings.ContainsFunc(h, unicode.IsControl)
 }

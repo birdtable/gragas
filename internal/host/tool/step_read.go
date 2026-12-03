@@ -48,11 +48,19 @@ func globParts(g string) ([]string, error) {
 // plugin.MaxReadFiles, a file past plugin.MaxFile and the files past
 // plugin.MaxFiles in all are refused, matching port.ErrRefused, having read
 // at most one byte past the cap, never the whole file. A folder is walked,
-// never read; a link to a folder is not walked.
+// never read; a link to a folder is not walked. A root that is no folder to
+// its own Stat is refused, matching port.ErrRefused, before the walk.
 func readGlob(root *os.Root, glob string) ([]plugin.File, error) {
 	parts, err := globParts(glob)
 	if err != nil {
 		return nil, err
+	}
+	// A walk takes a root that is no folder as a file and lists nothing in
+	// it, so a read of one would answer no file where it holds a pipe.
+	if info, err := root.Stat("."); err != nil {
+		return nil, fmt.Errorf("the read of %q: %w", glob, err)
+	} else if !info.IsDir() {
+		return nil, fmt.Errorf("the read of %q: the scratch folder is no folder but %v, so it holds no regular file to read: %w", glob, info.Mode().Type(), port.ErrRefused)
 	}
 	var names []string
 	// The walk row of gate/shared.yaml (host/fs Tree.List) bans nothing yet,
@@ -121,6 +129,10 @@ func readCapped(root *os.Root, name string, capBytes int) ([]byte, error) {
 		return nil, fmt.Errorf("the file %s of the read is no regular file: %w: %w", name, port.ErrRefused, err)
 	case errors.Is(err, confine.ErrOutside):
 		return nil, fmt.Errorf("the file %s of the read is a link or leads out of the scratch folder: %w: %w", name, port.ErrRefused, err)
+	case errors.Is(err, fs.ErrInvalid):
+		// confine refuses, before any open, a name the system keeps for a
+		// device or a pipe, and any name in a folder where every name is one.
+		return nil, fmt.Errorf("the file %s of the read is no regular file but a device or a pipe: %w: %w", name, port.ErrRefused, err)
 	case err != nil:
 		return nil, fmt.Errorf("the file %s of the read: %w", name, err)
 	}

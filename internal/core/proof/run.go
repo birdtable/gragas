@@ -91,13 +91,18 @@ type Request struct {
 	// to a person and never read by Run, and it is not put in a cell, which
 	// holds no host path (S57).
 	Hint func(line string)
+	// Judged, when not nil, is told each time cases of a job are judged, with
+	// how many: a work event a progress line redraws on, never a timer
+	// (cli.commands.13). Over a run the counts add up to every case asked.
+	Judged func(j Job, n int)
 }
 
 // Run runs every case's pair and judges each: the good example must draw no
 // finding of the binding's key at the placed path, and the bad one must draw
-// one. It takes the root lock and then the scratch lock, so another proof run
-// ends it with an error matching port.ErrHeld, and gives both back on every
-// path. A tool that is not on this machine, or is at another version than the
+// one. It takes the root lock, so another proof run of the root ends it with
+// an error matching port.ErrHeld, and gives it back on every path. Each
+// scratch folder it runs in holds its own lock while it is in use
+// (port.Sandbox), so runs of other roots never wait on it. A tool that is not on this machine, or is at another version than the
 // job's, makes that job's cells not run, tool missing, and the run goes on.
 // The examples of a job are read in two reads at most per batch, one for the
 // good side and one for the bad, and a batch is split only where two cells
@@ -158,22 +163,16 @@ func once(hint func(string)) func(string) {
 	}
 }
 
-// Hold takes the root lock and then the scratch lock and answers the call
-// that puts both back, the scratch lock first. Another run that holds either
-// is an error matching port.ErrHeld, and nothing is left held.
+// Hold takes the root lock and answers the call that puts it back. Another
+// run that holds it is an error matching port.ErrHeld, and nothing is left
+// held. No lock is taken for the scratch folders: each holds its own while
+// it is in use (port.Sandbox).
 func Hold(ctx context.Context, l port.Lock, root model.Root) (func() error, error) {
 	r, err := l.Take(ctx, root, model.RootLock)
 	if err != nil {
 		return nil, fmt.Errorf("the root lock could not be taken: %w", err)
 	}
-	s, err := l.Take(ctx, root, model.ScratchLock)
-	if err != nil {
-		rerr := l.Release(r)
-		return nil, errors.Join(fmt.Errorf("the scratch lock could not be taken: %w", err), rerr)
-	}
-	return func() error {
-		return errors.Join(l.Release(s), l.Release(r))
-	}, nil
+	return func() error { return l.Release(r) }, nil
 }
 
 // placed is a case with the folders it is run in.
@@ -205,6 +204,7 @@ func runJob(ctx context.Context, ports port.Ports, req Request, j Job) ([]model.
 			todo, at = append(todo, placed{c, pl}), append(at, i)
 		}
 	}
+	req.judged(j, len(j.Cases)-len(todo))
 	if len(todo) == 0 {
 		return cells, nil
 	}
@@ -214,6 +214,7 @@ func runJob(ctx context.Context, ports port.Ports, req Request, j Job) ([]model.
 	}
 	for k, i := range at {
 		cells[i].Result, cells[i].Reason = results[k].truth, results[k].reason
+		cells[i].Reached = reached(req, results[k].truth)
 	}
 	return cells, nil
 }
@@ -234,6 +235,16 @@ func cellOf(j Job, c Case, r model.Truth, why model.Reason) model.Cell {
 	}
 }
 
+// reached is the proof level a case's run reached: the level asked, for a
+// case that ran to a pass or a fail, since prepare refuses a scratch that
+// reached any other; and none for a case not run, which reached no level.
+func reached(req Request, r model.Truth) model.ProofLevel {
+	if r == model.TruthPass || r == model.TruthFail {
+		return model.ProofLevel(req.Level)
+	}
+	return ""
+}
+
 // verdict is what a case came to.
 type verdict struct {
 	truth  model.Truth
@@ -252,6 +263,7 @@ func runBatches(ctx context.Context, ports port.Ports, req Request, j Job, todo 
 			for _, i := range idx {
 				out[i] = verdict{truth: model.TruthNotRun, reason: model.ReasonToolMissing}
 			}
+			req.judged(j, len(idx))
 			continue
 		}
 		batch := make([]placed, len(idx))
@@ -274,8 +286,17 @@ func runBatches(ctx context.Context, ports port.Ports, req Request, j Job, todo 
 		for k, i := range idx {
 			out[i] = judge(batch[k].c.Binding, good, bad, firstWhy(gwhy, bwhy))
 		}
+		req.judged(j, len(idx))
 	}
 	return out, nil
+}
+
+// judged tells Judged that n cases of j were judged, when it is set and n is
+// not 0.
+func (r Request) judged(j Job, n int) {
+	if r.Judged != nil && n > 0 {
+		r.Judged(j, n)
+	}
 }
 
 func firstWhy(a, b model.Reason) model.Reason {

@@ -10,6 +10,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/birdtable/go-gitrun/gitrun"
+
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -63,34 +65,6 @@ func parseOIDLine(out []byte) (value, error) {
 		return value{}, fmt.Errorf("%q is not one line", clip(out))
 	}
 	return parseOID(string(line))
-}
-
-// parseBases reads what merge-base --all prints: object names of one length,
-// each ended by a newline. None is an empty list.
-func parseBases(out []byte) ([]value, error) {
-	return parseOIDLines(out, "a merge base", "the merge bases")
-}
-
-// parseOIDLines reads object names of one length, each ended by a newline,
-// and nothing else; one and many name a line and the lines in an error.
-func parseOIDLines(out []byte, one, many string) ([]value, error) {
-	var ids []value
-	for len(out) > 0 {
-		end := bytes.IndexByte(out, '\n')
-		if end < 0 {
-			return nil, errors.New(one + " is not ended by a newline")
-		}
-		v, err := parseOID(string(out[:end]))
-		if err != nil {
-			return nil, err
-		}
-		if len(ids) > 0 && len(v.text) != len(ids[0].text) {
-			return nil, errors.New(many + " are object names of two lengths")
-		}
-		ids = append(ids, v)
-		out = out[end+1:]
-	}
-	return ids, nil
 }
 
 // checkPath holds a path of a tree to what model.Entry promises, and more:
@@ -249,219 +223,6 @@ func parseTree(out []byte) ([]entry, error) {
 	return files, nil
 }
 
-// parseIndex reads what index-files prints: records of "mode object size
-// stage", a tab and the path, each ended by NUL. It answers the regular
-// files, the links and the submodules at stage 0, and whether any path is at another stage, a merge in
-// progress.
-func parseIndex(out []byte) (files []entry, unmerged bool, err error) {
-	recs, err := records(out)
-	if err != nil {
-		return nil, false, err
-	}
-	width := 0
-	seen := map[string]bool{}
-	for _, rec := range recs {
-		head, path, ok := strings.Cut(string(rec), "\t")
-		f := strings.Split(head, " ")
-		if !ok || len(f) != 4 || len(f[3]) != 1 || f[3][0] < '0' || f[3][0] > '3' {
-			return nil, false, fmt.Errorf("%q is no record of the index", clip(rec))
-		}
-		e, err := fileOf(f[0], f[1], f[2], path, &width)
-		if err != nil {
-			return nil, false, err
-		}
-		if f[3] != "0" {
-			unmerged = true
-			continue
-		}
-		if seen[path] {
-			return nil, false, fmt.Errorf("the index holds %q twice", path)
-		}
-		seen[path] = true
-		files = append(files, e)
-	}
-	return files, unmerged, nil
-}
-
-// parseRange reads what range-commits prints: one full object name of
-// width digits a line, each once. None is an empty list.
-func parseRange(out []byte, width int) ([]value, error) {
-	var ids []value
-	seen := map[string]bool{}
-	for len(out) > 0 {
-		end := bytes.IndexByte(out, '\n')
-		if end < 0 {
-			return nil, errors.New("a commit of the range is not ended by a newline")
-		}
-		c, err := parseOID(string(out[:end]))
-		if err != nil {
-			return nil, err
-		}
-		out = out[end+1:]
-		if len(c.text) != width {
-			return nil, fmt.Errorf("the commit %s is not of the range's length", c.text)
-		}
-		if seen[c.text] {
-			return nil, fmt.Errorf("the commit %s is listed twice", c.text)
-		}
-		seen[c.text] = true
-		ids = append(ids, c)
-	}
-	return ids, nil
-}
-
-// errHidden is a commit whose message cannot be read whole: git log would
-// answer it re-coded from the encoding its author's header names, or cut
-// at a NUL, and a reader of the text would read less than the object holds.
-var errHidden = errors.New("a commit's message cannot be read whole")
-
-// parseCommits reads what commit-objects prints for ids, in their order:
-// for each a line of its name, "commit" and its size, then its object's
-// bytes and a newline. A message is the bytes after the header's blank
-// line, as stored. A message under a header that names an encoding other
-// than UTF-8, or one holding a NUL, is errHidden naming the commit.
-func parseCommits(out []byte, ids []value) ([]model.Message, error) {
-	msgs := make([]model.Message, 0, len(ids))
-	for _, id := range ids {
-		end := bytes.IndexByte(out, '\n')
-		if end < 0 {
-			return nil, errors.New("an object is not headed by a line")
-		}
-		f := strings.Split(string(out[:end]), " ")
-		if len(f) != 3 || f[0] != id.text || f[1] != "commit" {
-			return nil, fmt.Errorf("%q does not head the commit %s", clip(out[:end]), id.text)
-		}
-		size, err := strconv.Atoi(f[2])
-		if err != nil || size < 0 || size >= len(out)-end-1 || out[end+1+size] != '\n' {
-			return nil, fmt.Errorf("the commit %s is not of the size its line gives", id.text)
-		}
-		text, err := stored(out[end+1 : end+1+size])
-		if err != nil {
-			return nil, fmt.Errorf("%w: the commit %s: %w", errHidden, id.text, err)
-		}
-		msgs = append(msgs, model.Message{Commit: id.text, Text: text})
-		out = out[end+2+size:]
-	}
-	if len(out) > 0 {
-		return nil, errors.New("more than the commits asked for was printed")
-	}
-	return msgs, nil
-}
-
-// parseBlobs reads what cat-file --batch prints for the files named on its
-// stdin: for each, in order, a line of the object's name, "blob" and its
-// size, the content, and a newline. A file git says is missing is an error,
-// never an empty file; a line that names another object or type than the
-// file's, a size other than the listing's, or a size the bytes that follow do
-// not carry, is an error, and so are bytes left after the last file.
-func parseBlobs(out []byte, files []entry) ([][]byte, error) {
-	blobs := make([][]byte, 0, len(files))
-	for _, f := range files {
-		end := bytes.IndexByte(out, '\n')
-		if end < 0 {
-			return nil, errors.New("an object is not headed by a line")
-		}
-		fields := strings.Split(string(out[:end]), " ")
-		if len(fields) == 2 && fields[0] == f.oid.text && fields[1] == "missing" {
-			return nil, fmt.Errorf("git has not the object %s the tree lists for %q", f.oid.text, f.path)
-		}
-		if len(fields) != 3 || fields[0] != f.oid.text || fields[1] != "blob" {
-			return nil, fmt.Errorf("%q does not head the blob %s", clip(out[:end]), f.oid.text)
-		}
-		size, err := strconv.ParseInt(fields[2], 10, 64)
-		if err != nil || fields[2] != strconv.FormatInt(size, 10) || size != f.size {
-			return nil, fmt.Errorf("%q is %q bytes, and the listing says %d", f.path, fields[2], f.size)
-		}
-		if size >= int64(len(out)-end-1) || out[end+1+int(size)] != '\n' {
-			return nil, fmt.Errorf("the blob %s is not of the size its line gives", f.oid.text)
-		}
-		// a copy, never nil: an empty file is an empty slice
-		blobs = append(blobs, append([]byte{}, out[end+1:end+1+int(size)]...))
-		out = out[end+2+int(size):]
-	}
-	if len(out) > 0 {
-		return nil, errors.New("more than the blobs asked for was printed")
-	}
-	return blobs, nil
-}
-
-// stored is the message of a commit object: the bytes after the first
-// blank line, as they are. A header that names an encoding other than
-// UTF-8, which git reads as utf-8 or utf8 in any case, or a NUL in the
-// message, is an error.
-func stored(obj []byte) (string, error) {
-	head, msg, _ := bytes.Cut(obj, []byte("\n\n"))
-	for line := range bytes.SplitSeq(head, []byte("\n")) {
-		enc, ok := bytes.CutPrefix(line, []byte("encoding "))
-		if ok && !strings.EqualFold(string(enc), "utf-8") && !strings.EqualFold(string(enc), "utf8") {
-			return "", fmt.Errorf("its header names the encoding %q, and its message is read only as stored, in UTF-8", clip(enc))
-		}
-	}
-	if bytes.IndexByte(msg, 0) >= 0 {
-		return "", errors.New("its message holds a NUL, at which git log stops")
-	}
-	return string(msg), nil
-}
-
-// tagsPrefix is where every tag's ref is.
-const tagsPrefix = "refs/tags/"
-
-// parseTags reads what tags prints: lines of the ref, its object's type and
-// name, and the peeled type and name, separated by NUL. A tag of a commit is
-// that commit; a tag of a tag is the commit git peels it to. A tag that
-// peels to anything but a commit is an error naming it.
-func parseTags(out []byte) ([]model.Tag, error) {
-	var tags []model.Tag
-	width := 0
-	for len(out) > 0 {
-		end := bytes.IndexByte(out, '\n')
-		if end < 0 {
-			return nil, errors.New("a tag is not ended by a newline")
-		}
-		f := strings.Split(string(out[:end]), "\x00")
-		out = out[end+1:]
-		if len(f) != 5 {
-			return nil, fmt.Errorf("%q is no line of the tags", clip([]byte(f[0])))
-		}
-		name, ok := strings.CutPrefix(f[0], tagsPrefix)
-		if !ok || checkPath(name) != nil {
-			return nil, fmt.Errorf("%q is no tag's ref", clip([]byte(f[0])))
-		}
-		commit, err := peeled(name, f[1:], &width)
-		if err != nil {
-			return nil, err
-		}
-		tags = append(tags, model.Tag{Name: name, Commit: commit})
-	}
-	return tags, nil
-}
-
-// peeled is the commit of the tag name from its type, object, peeled type
-// and peeled object.
-func peeled(name string, f []string, width *int) (string, error) {
-	typ, oid := f[0], f[1]
-	switch {
-	case typ == "commit" && f[2] == "" && f[3] == "":
-	case typ == "tag" && f[2] == "commit":
-		oid = f[3]
-	case typ == "tag":
-		return "", fmt.Errorf("the tag %q names a %s, not a commit", name, clip([]byte(f[2])))
-	default:
-		return "", fmt.Errorf("the tag %q names a %s, not a commit", name, clip([]byte(typ)))
-	}
-	v, err := parseOID(oid)
-	if err != nil {
-		return "", err
-	}
-	if *width == 0 {
-		*width = len(v.text)
-	}
-	if len(v.text) != *width {
-		return "", errors.New("the object names are of two lengths")
-	}
-	return v.text, nil
-}
-
 // parsePath checks a path for a slot: absolute and clean on this system,
 // UTF-8, at most 4096 bytes, and no control character, which an argv or
 // a config value would carry as more than a name.
@@ -489,4 +250,46 @@ func parseTag(s string) (value, error) {
 		return value{}, fmt.Errorf("%w: %q is no tag name", errBadRev, s)
 	}
 	return value{kind: kindTag, text: r.text}, nil
+}
+
+// valueKind is what a value was checked as.
+type valueKind int
+
+const (
+	kindRev valueKind = iota + 1
+	kindOID
+	kindPath
+	kindTag
+	kindURL
+	kindHelper
+	kindSSH
+)
+
+// value is a caller's or git's value for a slot, made only by a parse
+// function of this package (parse.go, shell.go), and checked again by
+// gitrun at the slot, as a value of the slot's kind (verbs.go).
+type value struct {
+	kind valueKind
+	text string
+}
+
+// entryOf is e, an entry gitrun listed, as this adapter's. gitrun holds
+// e's path and object to its own rules, and they are checked here again.
+func entryOf(e gitrun.Entry) (entry, error) {
+	oid, err := parseOID(e.Object)
+	if err != nil {
+		return entry{}, err
+	}
+	if err := checkPath(e.Path); err != nil {
+		return entry{}, err
+	}
+	return entry{path: e.Path, oid: oid, size: e.Size, exec: e.Exec, link: e.Link, gitlink: e.Submodule}, nil
+}
+
+// clip is at most 40 bytes of b, for an error.
+func clip(b []byte) string {
+	if len(b) > 40 {
+		b = b[:40]
+	}
+	return string(b)
 }

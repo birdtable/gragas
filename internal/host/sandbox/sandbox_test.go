@@ -86,14 +86,32 @@ func files(dir string) ([]string, bool) {
 	return out, true
 }
 
+// drop lets go of the lock of the folder sc when the test ends, for a folder
+// the test leaves held: its cache folder cannot be removed on every system
+// while a lock file in it is open.
+func drop(t *testing.T, s *sandbox.Sandbox, sc model.Scratch) {
+	t.Helper()
+	t.Cleanup(func() {
+		if err := sandbox.Abandon(s, sc); err != nil {
+			t.Errorf("the lock of %s: %v", sc.Dir, err)
+		}
+	})
+}
+
 // TestTheSandboxKeepsItsContract: the Sandbox suite against the adapter.
 func TestTheSandboxKeepsItsContract(t *testing.T) {
 	t.Parallel()
 	contracttest.Sandbox(t, func(t *testing.T) contracttest.SandboxSetup {
 		t.Helper()
+		s := sandbox.New(sandbox.Config{Dir: cache(t)})
 		return contracttest.SandboxSetup{
-			Sandbox: sandbox.New(sandbox.Config{Dir: cache(t)}),
-			Files:   func(s model.Scratch) ([]string, bool) { return files(filepath.FromSlash(s.Dir)) },
+			Sandbox: s,
+			Stop: func(sc model.Scratch) {
+				if err := sandbox.Abandon(s, sc); err != nil {
+					t.Fatal(err)
+				}
+			},
+			Files: func(s model.Scratch) ([]string, bool) { return files(filepath.FromSlash(s.Dir)) },
 			Read: func(s model.Scratch, rel string) ([]byte, error) {
 				return os.ReadFile(filepath.Join(filepath.FromSlash(s.Dir), filepath.FromSlash(rel)))
 			},
@@ -286,7 +304,10 @@ func TestACancelOrARefusalPastTheFolderLeavesNoFolder(t *testing.T) {
 	if left := runs(t, dir); len(left) != 0 {
 		t.Errorf("left %v", left)
 	}
-	if sc, err := s.Prepare(t.Context(), many); err != nil || len(runs(t, dir)) != 1 {
+	// The control's folder and its lock.
+	sc, err := s.Prepare(t.Context(), many)
+	drop(t, s, sc)
+	if err != nil || len(runs(t, dir)) != 2 {
 		t.Errorf("the control: %+v, %v, %v", sc, err, runs(t, dir))
 	}
 }
@@ -367,14 +388,20 @@ func TestSweepRemovesOnlyWhatPrepareCouldHaveMadeAndFollowsNoLink(t *testing.T) 
 		t.Fatal(err)
 	}
 	s := sandbox.New(sandbox.Config{Dir: dir})
-	if n, err := s.Sweep(); err != nil || n != 0 {
+	if n, _, err := s.Sweep(); err != nil || n != 0 {
 		t.Errorf("Sweep with no scratch folder yet = %d, %v; want 0 and no error", n, err)
 	}
-	if _, err := s.Prepare(t.Context(), model.Prepare{Level: model.Isolated, Fixtures: []model.File{{Path: "src/a.go", Data: []byte("x")}}}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.Prepare(t.Context(), model.Prepare{Level: model.Isolated, Resolve: model.Link{Path: "node_modules", Dir: filepath.ToSlash(elsewhere)}}); err != nil {
-		t.Fatal(err)
+	for _, p := range []model.Prepare{
+		{Level: model.Isolated, Fixtures: []model.File{{Path: "src/a.go", Data: []byte("x")}}},
+		{Level: model.Isolated, Resolve: model.Link{Path: "node_modules", Dir: filepath.ToSlash(elsewhere)}},
+	} {
+		sc, err := s.Prepare(t.Context(), p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := sandbox.Abandon(s, sc); err != nil {
+			t.Fatal(err)
+		}
 	}
 	base := filepath.Join(dir, sandbox.Folder)
 	testenv.Link(t, elsewhere, filepath.Join(base, "run-linked"))
@@ -388,11 +415,11 @@ func TestSweepRemovesOnlyWhatPrepareCouldHaveMadeAndFollowsNoLink(t *testing.T) 
 	if n, err := s.Left(); err != nil || n != 3 {
 		t.Errorf("Left = %d, %v; want the 3 a Sweep removes (two folders and the link)", n, err)
 	}
-	if left := runs(t, dir); len(left) != 5 {
-		t.Errorf("the scratch folder holds %v after Left, want all five; Left removes nothing", left)
+	if left := runs(t, dir); len(left) != 7 {
+		t.Errorf("the scratch folder holds %v after Left, want all seven, the two lock files the stopped runs left among them; Left removes nothing", left)
 	}
-	if n, err := s.Sweep(); err != nil || n != 3 {
-		t.Errorf("Sweep = %d, %v; want 3 removed (two folders and the link)", n, err)
+	if n, inUse, err := s.Sweep(); err != nil || n != 3 || len(inUse) != 0 {
+		t.Errorf("Sweep = %d, %q, %v; want 3 removed (two folders and the link) and none in use", n, inUse, err)
 	}
 	if err := os.Remove(filepath.Join(base, "stray")); err != nil {
 		t.Errorf("stray, no name Prepare makes, is gone after a sweep: %v", err)
@@ -409,7 +436,7 @@ func TestSweepRemovesOnlyWhatPrepareCouldHaveMadeAndFollowsNoLink(t *testing.T) 
 	if n, err := sandbox.New(sandbox.Config{Dir: planted}).Left(); !errors.Is(err, port.ErrRefused) || n != 0 {
 		t.Errorf("Left through a planted link = %d, %v; want 0 and refused, as Sweep is", n, err)
 	}
-	if n, err := sandbox.New(sandbox.Config{Dir: planted}).Sweep(); !errors.Is(err, port.ErrRefused) || n != 0 {
+	if n, _, err := sandbox.New(sandbox.Config{Dir: planted}).Sweep(); !errors.Is(err, port.ErrRefused) || n != 0 {
 		t.Errorf("Sweep through a planted link = %d, %v; want 0 and refused", n, err)
 	}
 	if got, _ := files(elsewhere); !slices.Equal(got, []string{"keep"}) {

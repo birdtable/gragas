@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
+	"github.com/birdtable/go-testkit/fake"
 
-	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/host/tool"
 	"github.com/birdtable/gragas/internal/model"
@@ -231,7 +231,7 @@ func self(t *testing.T) string {
 func heldStep(t *testing.T, home string) (port.StepRunner, *tool.Tool, plugin.Scope, string) {
 	t.Helper()
 	root, mark := private(t), private(t)+"/ran"
-	prog := program(t, private(t)+"/lint-a", answering(configtest.LogArgs(mark), configtest.Out("tool ran\n")))
+	prog := program(t, private(t)+"/lint-a", answering(fake.AppendArgs(mark), fake.Out("tool ran\n")))
 	tl := tool.New(tool.Config{Paths: map[string]map[string]string{root: {"lint-a@1.2.3": prog}}, Path: pathFolder(), Lang: "C",
 		VersionWait: versionWait, Self: self(t), Home: home})
 	s := plugin.Scope{Manifest: stepManifest(), Root: model.Root(root), Floor: plugin.LevelSandboxed, Note: (&notes{}).note,
@@ -414,7 +414,7 @@ func TestAHeldRunWithNoAbsoluteSelfIsNotRun(t *testing.T) {
 	t.Parallel()
 	for _, self := range []string{"", "gragas", "./gragas"} {
 		root, mark := private(t), private(t)+"/ran"
-		prog := program(t, private(t)+"/lint-a", answering(configtest.LogArgs(mark)))
+		prog := program(t, private(t)+"/lint-a", answering(fake.AppendArgs(mark)))
 		tl := tool.New(tool.Config{Paths: map[string]map[string]string{root: {"lint-a@1.2.3": prog}}, Path: pathFolder(), Lang: "C",
 			VersionWait: versionWait, Self: self})
 		s := plugin.Scope{Manifest: stepManifest(), Root: model.Root(root), Floor: plugin.LevelSandboxed, Note: (&notes{}).note,
@@ -448,7 +448,7 @@ func TestAHeldStepWhoseProgramFolderHoldsTheRootOrTheHomeIsNotRun(t *testing.T) 
 				t.Fatal(err)
 			}
 		}
-		prog := program(t, folder+"/lint-a", answering(configtest.LogArgs(mark)))
+		prog := program(t, folder+"/lint-a", answering(fake.AppendArgs(mark)))
 		tl := tool.New(tool.Config{Paths: map[string]map[string]string{root: {"lint-a@1.2.3": prog}}, Path: pathFolder(), Lang: "C",
 			VersionWait: versionWait, Self: self(t), AccountHome: filepath.FromSlash(home)})
 		s := plugin.Scope{Manifest: stepManifest(), Root: model.Root(root), Floor: plugin.LevelSandboxed, Note: (&notes{}).note,

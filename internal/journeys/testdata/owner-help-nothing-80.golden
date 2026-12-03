@@ -16,6 +16,7 @@ Available Commands:
   decision    Record a decision or supersede one, with a history entry for each change
   explain     Explain a rule or a tool entry by what holds it
   fetch       Fetch the rulebook release the project's pin names
+  fix         Offer a fix for each finding and apply the ones you pick
   gen         Regenerate the generated files
   guard       Refuse a hand edit of a lifecycle field
   help        Help about any command
@@ -26,6 +27,7 @@ Available Commands:
   migrate     Move a rulebook to the format this build reads
   plugin      Prove, list, approve, add or upgrade a plugin, or say which contract this gragas speaks
   preset      Write every tool's preset from the rulebook's bindings
+  prove       Run every rule's pairs through its tool and write the proof grid
   rebind      Move a rule's binding to another tool setting
   resolve     List the rulebook a chain resolves to, and where each entry came from
   rule        Add or change a rule, with its history

@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-files/filestest"
 )
 
 // releaseRepo is a bare repository on this machine whose tag v1.0.0 holds
@@ -132,9 +134,7 @@ func TestFetchKeepsAReleaseAtThePinsHashAndFetchesAChangedCopyAgain(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(book, append(body, '\n'), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, book, append(body, '\n'))
 	if r := run(t, dir, env, "check"); r.code == 0 {
 		t.Fatalf("check of a copy with a planted byte: exit 0\n%s%s", r.stdout, r.stderr)
 	}
@@ -145,4 +145,26 @@ func TestFetchKeepsAReleaseAtThePinsHashAndFetchesAChangedCopyAgain(t *testing.T
 	if got, err := os.ReadFile(cachedBook(t, env)); err != nil || string(got) != string(body) {
 		t.Errorf("the copy fetched again is %q, %v; want the release's %q", got, err, body)
 	}
+}
+
+// TestFetchAndCheckOverAPinThatDoesNotLoadEndNotReadyOnItsEdit: the built
+// binary over a project whose pin holds a key its format refuses. fetch, with
+// and without --apply, and check each end not ready, exit 4, in the pin's
+// words, with the edit at the pin's file and line and the run to type again
+// as the line to type; with no pin at all, fetch still ends not ready. Risk:
+// a fetch that cannot say how it ended (exit 1) on the first pin a person
+// writes by hand, or a line to type that does not help mend the pin.
+func TestFetchAndCheckOverAPinThatDoesNotLoadEndNotReadyOnItsEdit(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	dir := projectRepo(t, "gate")
+	write(t, dir, filepath.Join(".gragas", "pin.yaml"), "rulebook: example\nsource: book\nparts: [go]\nformat: 1\nkinds: [service]\n")
+	refused := "kinds is not a key of the pin"
+	ends(t, "fetch over the pin", run(t, dir, env, "fetch"), 4, "not ready", refused, "edit .gragas/pin.yaml:5, then run gragas fetch")
+	ends(t, "fetch --apply over the pin", run(t, dir, env, "fetch", "--apply"), 4, "not ready", refused, "edit .gragas/pin.yaml:5, then run gragas fetch --apply")
+	ends(t, "check over the pin", run(t, dir, env, "check"), 4, "not ready", refused, "edit .gragas/pin.yaml:5, then run gragas check")
+	if err := os.Remove(filepath.Join(dir, ".gragas", "pin.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	ends(t, "fetch with no pin", run(t, dir, env, "fetch"), 4, "not ready", "no .gragas/pin.yaml")
 }

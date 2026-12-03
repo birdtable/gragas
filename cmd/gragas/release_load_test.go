@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/filestest"
+
 	"github.com/birdtable/gragas/internal/cli/root"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -45,11 +47,11 @@ func TestAPinnedReleaseIsReadThroughTheRealTree(t *testing.T) {
 		if err := os.MkdirAll(filepath.Dir(name), 0o750); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(name, []byte(data), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, name, []byte(data))
 	}
-	p := world(nil, config.Config{})
+	// A check reads the journal for an open run first, so the world has a state
+	// folder, as every real run does.
+	p := world(nil, config.Config{StateDir: filepath.Join(t.TempDir(), "state")})
 	p.Remote = cachedRemote{dir: copied, sum: sum}
 	_, err := coreapi.CheckProjectAt(t.Context(), p, repo, ".gragas/pin.yaml", coreapi.ProjectAsk{})
 	if err == nil || !strings.Contains(err.Error(), "no rulebook.yaml here") {

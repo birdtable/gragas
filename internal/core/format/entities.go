@@ -65,6 +65,8 @@ func historyOf(m *ordered.Map) model.HistoryEntry {
 		Format: model.FormatVersion, Number: intOf(m.Val("number")), Previous: model.Digest(m.Str("previous")),
 		Kind: m.Str("kind"), Entity: m.Str("entity"), Who: m.Str("who"), When: m.Str("when"),
 		Plan: model.Digest(m.Str("plan")), Decision: m.Str("decision"), Reverts: model.Digest(m.Str("reverts")), Command: m.Str("command"),
+		Restarts: model.Digest(m.Str("restarts")), Tree: model.Digest(m.Str("tree")), IDsLock: model.Digest(m.Str("ids_lock")),
+		Engine: m.Str("engine"), Reason: m.Str("reason"),
 	}
 	if b := m.Sub("before"); b != nil {
 		l := lifecycleOf(b)

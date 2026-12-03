@@ -2,7 +2,7 @@
 // Writer, Schemas, Locks and Runs, and the values they carry. The old
 // commands (check, gen) still reach the world through them, filled by the
 // adapters under internal/host/jsonschema and fs, until M0b-02 and
-// M6 move them to the seventeen ports of internal/port. Nothing new uses this
+// M6 move them to the eighteen ports of internal/port. Nothing new uses this
 // package, and it is deleted with the last of its users.
 //
 // What is said here of a port holds as it did: every effect is a method of an

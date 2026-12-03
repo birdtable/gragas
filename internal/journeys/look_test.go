@@ -66,7 +66,7 @@ func TestJSONIsOneDocumentWithASchemaNumber(t *testing.T) {
 		contract string
 	}{
 		{"check", []string{"check", "--json"}, 0, 2, ""},
-		{"version", []string{"version", "--json"}, 0, 0, "1.3"},
+		{"version", []string{"version", "--json"}, 0, 0, "1.4"},
 		{"gen-dry-run", []string{"gen", "--json"}, 0, 2, ""},
 		{"init", []string{"init", "--json"}, 4, 2, ""},
 		{"mistyped", []string{"chek", "--json"}, 2, 2, ""},
@@ -141,6 +141,38 @@ func TestTheTerminalRows(t *testing.T) {
 			}
 			if args[0] == "check" && r.stdout != plain.stdout {
 				t.Errorf("plain output differs from a pipe's:\n got %q\nwant %q", r.stdout, plain.stdout)
+			}
+		})
+	}
+}
+
+// TestHelpIsDrawnAsTheNamedSettingsFileSays: the real binary,
+// its stdout a pipe, asked for help in each of the four forms with --config
+// naming a settings file. A file that says colour: always paints the help
+// into the pipe, as it paints every other screen; one that says never, like
+// no file at all, leaves it plain, with the same words. Never on a terminal
+// is held in process (internal/cli/root, TestHelpTakesTheLookFromTheFileConfigNames):
+// a pipe is plain already. Risk: a help drawn by the defaults under a file
+// that says otherwise, so a pipe a person asked colour of gets none.
+// Planted failure: main reads no settings file off a line with the help flag.
+func TestHelpIsDrawnAsTheNamedSettingsFileSays(t *testing.T) {
+	t.Parallel()
+	repo := fixture(t)
+	always, _ := settingsFile(t, "version: 1\ncolour: always\n")
+	never, _ := settingsFile(t, "version: 1\ncolour: never\n")
+	for _, form := range [][]string{{"--help"}, {"-h"}, {"help"}, {"version", "--help"}} {
+		t.Run(strings.Join(form, " "), func(t *testing.T) {
+			t.Parallel()
+			plain := run(t, repo, nil, form...)
+			if plain.code != 0 || plain.stdout == "" || strings.Contains(plain.stdout+plain.stderr, escape) {
+				t.Fatalf("with no file: exit %d, and a pipe that is empty or holds escape codes:\n%q", plain.code, plain.stdout)
+			}
+			painted := run(t, repo, nil, append([]string{"--config", always}, form...)...)
+			if painted.code != 0 || !strings.Contains(painted.stdout, escape) {
+				t.Errorf("a file that says always: exit %d, and no colour in the pipe:\n%q\n%s", painted.code, painted.stdout, painted.stderr)
+			}
+			if r := run(t, repo, nil, append([]string{"--config", never}, form...)...); r.code != 0 || r.stdout != plain.stdout {
+				t.Errorf("a file that says never: exit %d, and not the plain help:\n got %q\nwant %q\n%s", r.code, r.stdout, plain.stdout, r.stderr)
 			}
 		})
 	}

@@ -199,6 +199,21 @@ func TestRecordedTakesTheLaterMigrateEntrysDigest(t *testing.T) {
 	}
 }
 
+// TestARestartCarriesTheRecordedDigestsForward (gragas#2603): a history that
+// begins at a restart holds by the digests the restart carried from the
+// migrate entries it replaced. Risk: a migrated book that goes public loses its
+// prose hold, and every migrated statement turns into a finding at once.
+func TestARestartCarriesTheRecordedDigestsForward(t *testing.T) {
+	t.Parallel()
+	got := Recorded([]model.HistoryEntry{
+		{Kind: "restart", Statements: map[model.RuleID]model.Digest{"a.b.1": "sha256:1"}},
+		{Kind: "promote"},
+	})
+	if len(got) != 1 || got["a.b.1"] != "sha256:1" {
+		t.Errorf("Recorded = %v, want the restart's digest", got)
+	}
+}
+
 // fullBookHistory is the fixture's own history, which holds no migrate entry.
 func fullBookHistory(t *testing.T) string {
 	t.Helper()

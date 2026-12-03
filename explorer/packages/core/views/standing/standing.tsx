@@ -23,9 +23,11 @@ import {
   EmptyFrame,
   ErrorFrame,
   FilterBar,
+  FilterSheet,
   StackedStandingBar,
   StatusMark,
   Tile,
+  useSheet,
 } from "../../parts/index.ts";
 import { say } from "../../parts/say.ts";
 import { bundleRegion } from "../../selectors/index.ts";
@@ -55,7 +57,10 @@ export type StandingBodyProps = Readonly<{
   state: DataState<StandingView>;
   /** What the address carries now: the next address is built from it. */
   query: StandingQuery;
-  onQuery: (next: StandingQuery) => void;
+  /** "push" when the filter sheet opens, so Back closes it. */
+  onQuery: (next: StandingQuery, how?: "push") => void;
+  /** Back one address; without it the sheet closes by a replace. */
+  onBack?: (() => void) | undefined;
   onRetry: () => void;
   /** The one bar of the chain, with no breakdown and no controls. */
   embedded?: boolean;
@@ -129,11 +134,14 @@ function Controls({
   view,
   query,
   onQuery,
+  onBack,
 }: {
   readonly view: StandingView;
   readonly query: StandingQuery;
-  readonly onQuery: (next: StandingQuery) => void;
+  readonly onQuery: (next: StandingQuery, how?: "push") => void;
+  readonly onBack: (() => void) | undefined;
 }): ReactElement {
+  const sheet = useSheet(query, { onSearch: onQuery, onBack });
   return (
     <div data-region="controls">
       <div role="group" aria-label={say("standing.group.label")}>
@@ -149,36 +157,47 @@ function Controls({
           />
         ))}
       </div>
-      <div role="group" aria-label={say("standing.filter.part")}>
-        <span className="gr-standing-label">{say("standing.filter.part")}</span>
-        {view.parts.map((p) => (
-          <Toggle
-            key={p}
-            pressed={query.part === p}
-            label={p}
-            onPress={() => {
-              onQuery(
-                patched(query, { part: query.part === p ? undefined : p }),
-              );
-            }}
-          />
-        ))}
-      </div>
-      <div role="group" aria-label={say("standing.filter.kind")}>
-        <span className="gr-standing-label">{say("standing.filter.kind")}</span>
-        {view.kinds.map((k) => (
-          <Toggle
-            key={k}
-            pressed={query.kind === k}
-            label={k}
-            onPress={() => {
-              onQuery(
-                patched(query, { kind: query.kind === k ? undefined : k }),
-              );
-            }}
-          />
-        ))}
-      </div>
+      <FilterSheet
+        open={sheet.open}
+        count={view.applied.length}
+        onOpen={sheet.onOpen}
+        onClose={sheet.onClose}
+      >
+        <div role="group" aria-label={say("standing.filter.part")}>
+          <span className="gr-standing-label">
+            {say("standing.filter.part")}
+          </span>
+          {view.parts.map((p) => (
+            <Toggle
+              key={p}
+              pressed={query.part === p}
+              label={p}
+              onPress={() => {
+                onQuery(
+                  patched(query, { part: query.part === p ? undefined : p }),
+                );
+              }}
+            />
+          ))}
+        </div>
+        <div role="group" aria-label={say("standing.filter.kind")}>
+          <span className="gr-standing-label">
+            {say("standing.filter.kind")}
+          </span>
+          {view.kinds.map((k) => (
+            <Toggle
+              key={k}
+              pressed={query.kind === k}
+              label={k}
+              onPress={() => {
+                onQuery(
+                  patched(query, { kind: query.kind === k ? undefined : k }),
+                );
+              }}
+            />
+          ))}
+        </div>
+      </FilterSheet>
       <FilterBar
         filters={view.applied}
         onRemove={(name) => {
@@ -196,11 +215,13 @@ function Ready({
   view,
   query,
   onQuery,
+  onBack,
   embedded,
 }: {
   readonly view: StandingView;
   readonly query: StandingQuery;
-  readonly onQuery: (next: StandingQuery) => void;
+  readonly onQuery: (next: StandingQuery, how?: "push") => void;
+  readonly onBack: (() => void) | undefined;
   readonly embedded: boolean;
 }): ReactElement {
   const chain = (
@@ -219,7 +240,7 @@ function Ready({
   if (embedded) return chain;
   return (
     <>
-      <Controls view={view} query={query} onQuery={onQuery} />
+      <Controls view={view} query={query} onQuery={onQuery} onBack={onBack} />
       {chain}
       <div
         data-region="groups"
@@ -242,6 +263,7 @@ export function StandingBody({
   state,
   query,
   onQuery,
+  onBack,
   onRetry,
   embedded = false,
 }: StandingBodyProps): ReactElement {
@@ -270,6 +292,7 @@ export function StandingBody({
             view={state.value}
             query={query}
             onQuery={onQuery}
+            onBack={onBack}
             embedded={embedded}
           />
         </>
@@ -281,13 +304,15 @@ export function StandingBody({
 export type StandingPageProps = Readonly<{
   search: StandingSearch;
   params?: Readonly<Record<string, string>>;
-  onSearch?: (next: StandingSearch) => void;
+  onSearch?: (next: StandingSearch, how?: "push") => void;
+  onBack?: (() => void) | undefined;
 }>;
 
 /** The one orchestrator: the address in, the loaded bundle in, plain values out. */
 export function StandingPage({
   search,
   onSearch,
+  onBack,
 }: StandingPageProps): ReactElement {
   const client = useQueryClient();
   // The shell has loaded the bundle before it draws a page; this only reads it.
@@ -305,9 +330,10 @@ export function StandingPage({
     <StandingBody
       state={state}
       query={search}
-      onQuery={(next) => {
-        onSearch?.(next);
+      onQuery={(next, how) => {
+        onSearch?.(next, how);
       }}
+      onBack={onBack}
       onRetry={() => {
         void retryLoad(client, "bundle.json");
       }}

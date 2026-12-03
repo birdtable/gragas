@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/cli/kit"
 	"github.com/birdtable/gragas/internal/cli/legacy"
+	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -66,7 +67,7 @@ func (k kitSession) CheckRulebook(ctx context.Context) (model.RulebookCheck, *mo
 		return model.RulebookCheck{}, nil, fmt.Errorf("the working folder could not be opened: %w", err)
 	}
 	ask := coreapi.CheckAsk{Root: root, BaseRef: k.s.p.Config.BaseRef, NamesFile: k.s.p.Config.NamesFile, Replay: k.s.replayer(),
-		OpenHistory: func() (port.History, error) { return k.s.p.History("check") }}
+		OpenHistory: func() (port.History, error) { return k.s.p.History("check") }, Contracts: k.s.p.Contract}
 	return coreapi.CheckRulebook(ctx, k.s.p.World, ask)
 }
 
@@ -160,6 +161,16 @@ func (k kitSession) fetch(ctx context.Context, op func(context.Context, port.Por
 func (k kitSession) projectAsk(here string) coreapi.ProjectAsk {
 	ask := coreapi.ProjectAsk{Readers: k.s.p.Readers, Tiers: k.s.p.Tiers, TOML: k.s.p.Ports.TOML.Read, Today: k.s.today, NamesFile: k.s.p.Config.NamesFile,
 		BaseRef: k.s.p.Config.BaseRef, OpenHistory: func() (port.History, error) { return k.s.p.History("check") }}
+	ask.Files = coreapi.ProjectNames{
+		Lock: config.ProjectPath(config.ProjectLock, ""), Waivers: config.ProjectPath(config.ProjectWaivers, ""),
+		Baselines: config.ProjectPath(config.ProjectBaselines, ""), State: config.ProjectPath(config.ProjectState, ""),
+		Manifest: config.ProjectPath(config.ProjectManifest, ""),
+	}
+	// settings the reader let through always have their days; none given leaves
+	// no fetch young enough
+	if days, err := k.s.p.Config.Settings.WithdrawnDays(); err == nil {
+		ask.WithdrawnDays = days
+	}
 	ask.Plugins = k.s.auditPlugins(here)
 	return ask
 }
@@ -252,7 +263,9 @@ func (k kitSession) Tools(ctx context.Context) (model.ToolsListing, error) {
 
 // Attention lists what needs the maintainer of the working folder's rulebook.
 func (k kitSession) Attention(ctx context.Context) (model.AttentionListing, error) {
-	return listed(ctx, k, coreapi.Attention)
+	return listed(ctx, k, func(ctx context.Context, p port.Ports, root model.Root) (model.AttentionListing, error) {
+		return coreapi.Attention(ctx, p, root, k.s.p.Contract)
+	})
 }
 
 // Conflicts lists the entry conflicts of the rulebook of the working folder.

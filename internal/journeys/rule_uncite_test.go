@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 )
 
 const unciteRules = `format: 3
@@ -39,9 +40,7 @@ func unciteRepo(t *testing.T) string {
 	t.Helper()
 	dir := historyRepo(t, "")
 	for name, body := range map[string]string{"language/go/rules/errors.yaml": unciteRules, "sources.yaml": unciteSources} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, filepath.Join(dir, name), []byte(body))
 	}
 	return dir
 }

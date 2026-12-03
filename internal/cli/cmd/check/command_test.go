@@ -67,6 +67,8 @@ type inBook struct {
 	oldRan  *bool
 	asked   *bool
 	json    bool
+	sarif   bool
+	encoded *[]byte
 	res     model.RulebookCheck
 	ref     *model.Refusal
 	err     error
@@ -83,6 +85,9 @@ type inBook struct {
 func (s inBook) OldCheck() *cobra.Command                    { return s.made }
 func (s inBook) JSON() bool                                  { return s.json }
 func (s inBook) Document(v any)                              { *s.written = v }
+func (s inBook) SARIF() bool                                 { return s.sarif }
+func (s inBook) Encoded(doc []byte)                          { *s.encoded = doc }
+func (s inBook) Build() kit.Build                            { return kit.Build{} }
 func (s inBook) Exit(int) error                              { return nil }
 func (s inBook) End(e kit.Ending) int                        { *s.ended = e; return 0 }
 func (s inBook) HoldsRulebook(context.Context) (bool, error) { return s.here, nil }
@@ -98,7 +103,7 @@ func (s inBook) CheckRulebook(context.Context) (model.RulebookCheck, *model.Refu
 
 // newInBook is an inBook whose old check has the -C flag and says it ran.
 func newInBook() inBook {
-	s := inBook{oldRan: new(bool), asked: new(bool), ended: &kit.Ending{}, written: new(any), projectAsked: new(bool)}
+	s := inBook{oldRan: new(bool), asked: new(bool), ended: &kit.Ending{}, written: new(any), encoded: new([]byte), projectAsked: new(bool)}
 	var dir string
 	s.made = &cobra.Command{Use: "check", RunE: func(*cobra.Command, []string) error { *s.oldRan = true; return nil }}
 	s.made.Flags().StringVarP(&dir, "dir", "C", ".", "")
@@ -161,7 +166,7 @@ func TestACleanRulebookEndsDone(t *testing.T) {
 	s := newInBook()
 	s.res = model.RulebookCheck{BaseRef: "origin/main", Validation: model.Validation{Rules: 3}}
 	runCheck(t, s)
-	if e := *s.ended; e.Word != model.Done || !strings.HasPrefix(e.What, "0 findings, 0 gate findings") {
+	if e := *s.ended; e.Word != model.Done || !strings.HasPrefix(e.What, "0 findings, 0 proof findings, 0 gate findings") {
 		t.Errorf("ended %+v; want done", e)
 	}
 }
@@ -180,6 +185,20 @@ func TestARefusalEndsOnItsWordWithItsLine(t *testing.T) {
 	}
 }
 
+// TestAPluginNotApprovedHereEndsNotReadyOnItsApproval: the link's part of
+// check fails closed on a plugin this machine has not approved, and the run
+// names the approval that opens it. Planted failure: the error ends failed,
+// with no line to type.
+func TestAPluginNotApprovedHereEndsNotReadyOnItsApproval(t *testing.T) {
+	t.Parallel()
+	s := newInBook()
+	s.err = &coreapi.UnapprovedPlugin{Ref: model.PluginRef{Name: "demo-plugin", Version: "1.1.1"}, Err: fmt.Errorf("the plugin is not approved: sha256:95c1")}
+	runCheck(t, s)
+	if e := *s.ended; e.Word != model.NotReady || !strings.Contains(e.What, "demo-plugin 1.1.1") || e.Next != "gragas plugin approve demo-plugin@1.1.1" {
+		t.Errorf("ended %+v; want not ready on gragas plugin approve demo-plugin@1.1.1", e)
+	}
+}
+
 func TestUnderJSONTheDocumentIsChecks(t *testing.T) {
 	t.Parallel()
 	s := newInBook()
@@ -192,5 +211,66 @@ func TestUnderJSONTheDocumentIsChecks(t *testing.T) {
 	}
 	if e := *s.ended; e.Word != model.Findings || len(e.Lead) != 0 {
 		t.Errorf("ended %+v; want findings, and nothing drawn", e)
+	}
+}
+
+// TestAProofFindingEndsOnFindingsAndIsListed: the proof grid's findings end
+// the check on findings, under a Proof heading, each with its fix.
+func TestAProofFindingEndsOnFindingsAndIsListed(t *testing.T) {
+	t.Parallel()
+	s := newInBook()
+	s.res = model.RulebookCheck{BaseRef: "origin/main",
+		Proof: []model.GateFinding{{Kind: model.GateProofFailing, Entity: "rule:go.errors.1", Msg: "go.errors.1: it failed under lint 2", Fix: "mend the pair"}}}
+	runCheck(t, s)
+	e := *s.ended
+	if e.Word != model.Findings {
+		t.Fatalf("ended %+v; want findings", e)
+	}
+	text := fmt.Sprint(e.Lead)
+	for _, want := range []string{"Proof", string(model.GateProofFailing), "failed under lint 2", "Fix: mend the pair"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the listing does not say %q: %s", want, text)
+		}
+	}
+}
+
+// TestUnderSARIFTheDocumentIsEveryFinding: --sarif in a rulebook writes one
+// SARIF document holding validate's, the gate's and the proof grid's
+// findings, each under its own check, and draws nothing.
+func TestUnderSARIFTheDocumentIsEveryFinding(t *testing.T) {
+	t.Parallel()
+	s := newInBook()
+	s.sarif = true
+	s.res = model.RulebookCheck{BaseRef: "origin/main",
+		Validation: model.Validation{Findings: []model.Finding{{Entity: "rulebook.yaml:3", Msg: "a key twice", File: "rulebook.yaml", Line: 3}}},
+		Gate:       []model.GateFinding{{Kind: model.GatePin, Msg: "the pin moved", File: "rulebook.yaml", Line: 9}},
+		Proof:      []model.GateFinding{{Kind: model.GateProofNoPair, Msg: "no pair", File: "rules/errors.yaml", Line: 4}}}
+	runCheck(t, s)
+	doc := string(*s.encoded)
+	for _, want := range []string{model.ValidateCheck, coreapi.GateCheck, model.ProofCheck(model.GateProofNoPair), "rules/errors.yaml", "the pin moved"} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("the SARIF does not hold %q: %s", want, doc)
+		}
+	}
+	if e := *s.ended; e.Word != model.Findings || len(e.Lead) != 0 {
+		t.Errorf("ended %+v; want findings, and nothing drawn", e)
+	}
+}
+
+// TestSARIFOutsideARulebookIsRefused: the old check and the project check
+// write no SARIF, so --sarif there ends on usage and runs neither, never
+// taking their words for a document (refusal case).
+func TestSARIFOutsideARulebookIsRefused(t *testing.T) {
+	t.Parallel()
+	old := newInBook()
+	old.sarif, old.err = true, coreapi.ErrNoBook
+	runCheck(t, old)
+	project := newInBook()
+	project.sarif, project.pinned = true, true
+	runCheck(t, project)
+	for name, s := range map[string]inBook{"the old check": old, "a project": project} {
+		if e := *s.ended; e.Word != model.Usage || e.Next == "" || *s.oldRan || *s.projectAsked || len(*s.encoded) != 0 {
+			t.Errorf("%s: ended %+v, old ran %t, project asked %t; want usage and neither run", name, e, *s.oldRan, *s.projectAsked)
+		}
 	}
 }

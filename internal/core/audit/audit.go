@@ -24,7 +24,7 @@ import (
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
-// Binding is one rule's binding to a tool key, as rulebook/bindings.json says
+// Binding is one rule's binding to a tool key, as the rulebook's bindings say
 // it: the rule, the tool and the key the tool's config must carry.
 type Binding struct {
 	Rule, Tool, Key string

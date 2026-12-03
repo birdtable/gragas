@@ -3,33 +3,31 @@ package root
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/exit"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
-	"github.com/birdtable/gragas/internal/port/legacy"
 )
 
-// carriedLocks answers every Take with the refusal of a state folder a clone
-// carries, and keeps the root each take was handed.
-type carriedLocks struct{ roots *[]string }
-
-func (k carriedLocks) Take(_, root string) (legacy.Lock, error) {
-	*k.roots = append(*k.roots, root)
-	return nil, fmt.Errorf("the state folder /made/up/project/.state lies in /made/up/project: %w", port.ErrCarried)
+// carried is the refusal of a state folder a clone carries, said with
+// made-up names.
+func carried() error {
+	return fmt.Errorf("the state folder /made/up/project/.state lies in /made/up/project: %w", port.ErrCarried)
 }
 
-// TestAStateFolderAProjectCarriesEndsRefusedAndRecordsNothing: the recorder's lock refusing a state folder a clone carries ends the
-// run refused, as a lock another account owns does, not failed, and nothing
-// is written or recorded. Planted: claim answering ErrCarried as any other
-// error (the run then ends failed, red here).
+// TestAStateFolderAProjectCarriesEndsRefusedAndRecordsNothing: the run lock
+// refusing a state folder a clone carries ends the run refused, as a lock
+// another account owns does, not failed, and nothing is written or recorded.
+// Planted: claim answering ErrCarried as any other error (the run then ends
+// failed, red here).
 func TestAStateFolderAProjectCarriesEndsRefusedAndRecordsNothing(t *testing.T) {
 	t.Parallel()
 	f := world(t)
 	p, _ := process(t, f, "gen", "--apply")
-	var roots []string
-	p.Ports.Locks = carriedLocks{roots: &roots}
+	p.World.Lock = refusingRunLock{err: carried()}
 	code, sc := execute(t.Context(), t, p)
 	said := sc.output()
 	if code != exit.Refused || len(f.Wrote) != 0 || len(f.Runs) != 0 {
@@ -40,34 +38,35 @@ func TestAStateFolderAProjectCarriesEndsRefusedAndRecordsNothing(t *testing.T) {
 	}
 }
 
-// TestTheRecordersLockIsHandedTheFolderDashCNames ((c)): the
-// lock the recorder takes before it begins the run's record is handed the
-// folder -C names, its default included, so a state folder in a root opened
-// elsewhere is judged before the record is begun there; a command with no -C
-// hands none. Planted: claim handing the lock "" (the -C rows are then red).
+// TestTheRecordersLockIsHandedTheFolderDashCNames: the run lock the recorder
+// takes before it begins the run's record is the lock of the root -C names,
+// its default included, so a state folder in a root opened elsewhere is
+// judged before the record is begun there, and a command with no -C takes
+// the working folder's. Planted: claim opening "." whatever -C names (the
+// first row is then red).
 func TestTheRecordersLockIsHandedTheFolderDashCNames(t *testing.T) {
 	t.Parallel()
 	elsewhere := filepath.Join(t.TempDir(), "project")
 	for _, c := range []struct {
 		name string
 		args []string
-		want string
+		want model.Root
 	}{
-		{"-C names a folder elsewhere", []string{"gen", "-C", elsewhere, "--apply"}, elsewhere},
+		{"-C names a folder elsewhere", []string{"gen", "-C", elsewhere, "--apply"}, model.Root(elsewhere)},
 		{"no -C is its default, the working folder", []string{"gen", "--apply"}, "."},
-		{"a command with no -C hands none", []string{"cache", "clear", "--apply"}, ""},
+		{"a command with no -C takes the working folder's", []string{"cache", "clear", "--apply"}, "."},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			f := world(t)
 			p, _ := process(t, f, c.args...)
-			var roots []string
-			p.Ports.Locks = carriedLocks{roots: &roots}
+			var roots []model.Root
+			p.World.Lock = refusingRunLock{err: carried(), roots: &roots}
 			if code, sc := execute(t.Context(), t, p); code != exit.Refused {
 				t.Fatalf("exit %d, want refused; said:\n%s", code, sc.output())
 			}
-			if len(roots) != 1 || roots[0] != c.want {
-				t.Errorf("the lock was handed %q, want [%q]", roots, c.want)
+			if !slices.Equal(roots, []model.Root{c.want}) {
+				t.Errorf("the run lock was taken of %q, want [%q]", roots, c.want)
 			}
 		})
 	}

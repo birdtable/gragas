@@ -63,6 +63,13 @@ type Cell struct {
 	// Tool is the tool the binding ran under, which ToolVersion alone does not
 	// name. Display only.
 	Tool string
+	// Reached is the proof level the sandbox reported as reached for the run
+	// that made the cell, beside Level, which says what was run. Empty is no
+	// level reached: a cell no run made (reviewed, no pair, a tool missing) or
+	// one written before contract 1.4. Decides: whether the cell meets the
+	// checker proof governance requires; empty is below any requirement, never
+	// taken as isolated.
+	Reached ProofLevel
 }
 
 // ProofGrid is the proof grid document: its cells, in the order it holds

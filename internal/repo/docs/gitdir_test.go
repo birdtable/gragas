@@ -4,30 +4,36 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/birdtable/go-gitrun/gitenv"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
-	"github.com/birdtable/gragas/internal/platformgap/goproc/commondir"
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // commonGitDir is the git dir a path below .git is looked up in, as git itself
 // names it, and only where .git is a file, in a worktree, naming a git dir
 // elsewhere. In a clone .git is a folder and in an export there
 // is none, so it is "" and the path is read from dir as before. A git that
-// cannot answer ends the test, on the asker's own t. The lookup is
-// commondir's, until the process library gives one.
+// cannot answer ends the test, on the asker's own t. git reads dir alone
+// (gitenv.ReadArgs: no hook, lock or monitor), in gitenv.Env with no global
+// config, and answers the path absolute.
 func commonGitDir(t *testing.T, dir string) string {
 	t.Helper()
 	fi, err := os.Lstat(filepath.Join(dir, ".git"))
 	if err != nil || fi.IsDir() {
 		return ""
 	}
-	out, err := commondir.CommonDir(t.Context(), dir)
+	cmd := exec.CommandContext(t.Context(), "git")
+	cmd.Args = append(cmd.Args, gitenv.ReadArgs(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")...)
+	cmd.Env = gitenv.Env(configtest.Inherited(), gitenv.NoGlobalConfig()...)
+	out, err := cmd.Output()
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("find the common git dir of %s: %v", dir, err)
 	}
-	return out
+	return filepath.FromSlash(strings.TrimSpace(string(out)))
 }
 
 // TestAPathBelowGitResolvesInAWorktree: in a worktree .git is a file, so a

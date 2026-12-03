@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-files/filestest"
 )
 
 // presetStates is the state of each file the document of a preset run holds,
@@ -58,9 +60,7 @@ func TestPresetJSONSaysWrittenOnlyForARunThatEndedDone(t *testing.T) {
 	bare := map[string]string{}
 	maps.Copy(bare, env)
 	nogit := filepath.Join(filepath.Dir(env["GRAGAS_CONFIG"]), "nogit.yaml")
-	if err := os.WriteFile(nogit, []byte("version: 1\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, nogit, []byte("version: 1\n"))
 	bare["GRAGAS_CONFIG"] = nogit
 	r := run(t, dir, bare, "preset", "--json", "--apply")
 	if r.code != 4 || states(r) != "differs" {
@@ -119,17 +119,13 @@ func TestPresetCheckHoldsAMarkedFileAndNamesAHandWrittenTool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(file, append(made, "extra\n"...), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, file, append(made, "extra\n"...))
 	r := run(t, dir, env, "preset", "--check", "--json")
 	if first := presetFirsts(t, r.stdout); r.code != 1 || !strings.HasPrefix(first["presets/golangci-lint/"+presetFile], "line 3 is not one the book makes") {
 		t.Errorf("edited and marked: exit %d, %q, want 1 and line 3 named\n%s%s", r.code, first, r.stdout, r.stderr)
 	}
 	_, body, _ := strings.Cut(string(made), "\n")
-	if err := os.WriteFile(file, []byte(body+"extra\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, file, []byte(body+"extra\n"))
 	// the board wraps a long note, so the words are read with the lines joined
 	if r := run(t, dir, env, "preset", "--check"); r.code != 0 ||
 		!strings.Contains(strings.Join(strings.Fields(r.stdout), " "), "presets/golangci-lint/"+presetFile+": the project's (its mark removed), so not compared") ||
@@ -145,9 +141,7 @@ func TestPresetCheckHoldsAMarkedFileAndNamesAHandWrittenTool(t *testing.T) {
 		t.Errorf("unlisted: exit %d, want 4 naming lint-h\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	identity := read(t, dir, "rulebook.yaml") + "hand_written_presets: [lint-h]\n"
-	if err := os.WriteFile(filepath.Join(dir, "rulebook.yaml"), []byte(identity), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(dir, "rulebook.yaml"), []byte(identity))
 	if r := run(t, dir, env, "preset", "--check"); r.code != 0 || !strings.Contains(r.stdout, "lint-h: hand-written") {
 		t.Errorf("listed: exit %d, want 0 naming lint-h as hand-written\n%s%s", r.code, r.stdout, r.stderr)
 	}

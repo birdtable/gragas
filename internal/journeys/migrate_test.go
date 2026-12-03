@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 )
 
 // migrateRun runs migrate over dir with the real git, which names who migrated.
@@ -395,9 +396,7 @@ func TestMigrateWritesNothingWhenTheResultDoesNotReadBackClean(t *testing.T) {
 		t.Fatal(err)
 	}
 	dup := "\n  - id: arch.layers.1\n    slug: again\n    since: 0.1.0\n    rule: Break every cycle again.\n    strength: Hard\n    status: proposed\n"
-	if err := os.WriteFile(file, append(b, dup...), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, file, append(b, dup...))
 	before := checksum(t, dir)
 	// The registry row of migrate (spec 15.1) says not ready, exit 4.
 	for _, args := range [][]string{migrateFlags(), append(migrateFlags(), "--apply")} {

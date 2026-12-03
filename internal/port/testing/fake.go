@@ -2,7 +2,7 @@
 // memory (arch.ports.17), so the core and the command tree are tested with
 // no disk, schema compiler, lock or run log. It is a test-only stand-in:
 // only _test.go files import it, and it holds no word of any one system. It
-// fills the five ports of internal/port/legacy for now; the seventeen of
+// fills the five ports of internal/port/legacy for now; the eighteen of
 // internal/port are World's, in world.go.
 package porttest
 

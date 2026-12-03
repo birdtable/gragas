@@ -7,7 +7,8 @@ Lifecycle fields this edit changes by
 hand
 about             field
 rule:go.errors.2  status
-3 columns not shown: the command, before, after
+3 columns not shown: the command,
+before, after
 
   refused   
   language/go/rules/errors.yaml changes

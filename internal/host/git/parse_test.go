@@ -7,6 +7,8 @@ import (
 	"testing"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/birdtable/go-gitrun/gitrun"
 )
 
 // A commit's object name and a blob's, for the seeds.
@@ -82,101 +84,6 @@ func FuzzParseTree(f *testing.F) {
 	})
 }
 
-// FuzzParseIndex (tests.generated.1): whatever ls-files prints, the reader
-// does not panic; each file it answers has a held path and object name, at
-// most once; an unmerged index answers no files.
-func FuzzParseIndex(f *testing.F) {
-	for _, seed := range []string{
-		"100644 " + seedBlob + " 2 0\ta\x00100755 " + seedBlob + " 0 0\tb/c\x00",
-		"100644 " + seedBlob + " 2 1\ta\x00100644 " + seedBlob + " 2 2\ta\x00100644 " + seedBlob + " 2 3\ta\x00",
-		"160000 " + seedCommit + " - 0\tsub\x00120000 " + seedBlob + " 1 0\tl\x00",
-		"",
-		"100644 " + seedBlob + " 2 0\ta\x00100644 " + seedBlob + " 2 0\ta\x00",
-		"100644 " + seedBlob + " 2 4\ta\x00",
-		"100644 " + seedBlob + " 2 00\ta\x00",
-		"100644 " + seedBlob + " 2 0\ta\nb\x00",
-		"100644 " + seedBlob + " 2 0\t/abs\x00",
-		"100644 " + seedBlob + " - 0\ta\x00",
-	} {
-		f.Add([]byte(seed))
-	}
-	f.Fuzz(func(t *testing.T, out []byte) {
-		files, unmerged, err := parseIndex(out)
-		if err != nil {
-			if files != nil || unmerged {
-				t.Fatalf("files %+v, unmerged %v beside %v", files, unmerged, err)
-			}
-			return
-		}
-		seen := map[string]bool{}
-		for _, e := range files {
-			heldPath(t, e.path)
-			heldOID(t, e.oid.text)
-			if seen[e.path] {
-				t.Fatalf("the path %q twice", e.path)
-			}
-			seen[e.path] = true
-		}
-	})
-}
-
-// FuzzParseTags (tests.generated.1): whatever for-each-ref prints, the
-// reader does not panic, and each tag it answers has a held name and the
-// object name of a commit.
-func FuzzParseTags(f *testing.F) {
-	for _, seed := range []string{
-		"refs/tags/v1\x00commit\x00" + seedCommit + "\x00\x00\nrefs/tags/v2\x00tag\x00" + seedBlob + "\x00commit\x00" + seedCommit + "\n",
-		"refs/tags/release/v1\x00commit\x00" + seedCommit + "\x00\x00\n",
-		"",
-		"refs/tags/t\x00tree\x00" + seedBlob + "\x00\x00\n",
-		"refs/tags/t\x00tag\x00" + seedBlob + "\x00tree\x00" + seedBlob + "\n",
-		"refs/heads/main\x00commit\x00" + seedCommit + "\x00\x00\n",
-		"refs/tags/\x00commit\x00" + seedCommit + "\x00\x00\n",
-		"refs/tags/v1\x00commit\x00" + seedCommit + "\x00\x00",
-		"refs/tags/v1\x00commit\x00" + seedCommit + "\n",
-		"refs/tags/a\x1bb\x00commit\x00" + seedCommit + "\x00\x00\n",
-	} {
-		f.Add([]byte(seed))
-	}
-	f.Fuzz(func(t *testing.T, out []byte) {
-		tags, err := parseTags(out)
-		if err != nil {
-			if tags != nil {
-				t.Fatalf("tags %+v beside %v", tags, err)
-			}
-			return
-		}
-		for _, tag := range tags {
-			heldPath(t, tag.Name)
-			heldOID(t, tag.Commit)
-		}
-	})
-}
-
-// FuzzParseBases (tests.generated.1): whatever merge-base prints, the
-// reader does not panic, and each base it answers is an object name of one
-// length.
-func FuzzParseBases(f *testing.F) {
-	for _, seed := range []string{
-		seedCommit + "\n", seedCommit + "\n" + seedBlob + "\n", "", seedCommit, seedCommit + "\n\n",
-		seedCommit + strings.Repeat("0", 24) + "\n" + seedCommit + "\n", "-" + seedCommit[1:] + "\n",
-	} {
-		f.Add([]byte(seed))
-	}
-	f.Fuzz(func(t *testing.T, out []byte) {
-		bases, err := parseBases(out)
-		if err != nil {
-			return
-		}
-		for _, b := range bases {
-			heldOID(t, b.text)
-			if len(b.text) != len(bases[0].text) {
-				t.Fatalf("bases of two lengths: %+v", bases)
-			}
-		}
-	})
-}
-
 // FuzzParseRev (tests.generated.1): whatever a caller hands as a rev, the
 // check does not panic, and a rev it passes cannot be read as an option or
 // as more than a name, and passes again at the slot.
@@ -192,7 +99,7 @@ func FuzzParseRev(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if v.text != s || v.kind != kindRev || !v.ok() {
+		if v.text != s || v.kind != kindRev || !slotTakes(v) {
 			t.Fatalf("parseRev(%q) = %+v", s, v)
 		}
 		if strings.HasPrefix(s, "-") || strings.ContainsAny(s, " \t\n\x00:^~?*[\\") || strings.Contains(s, "..") || strings.Contains(s, "@{") {
@@ -200,27 +107,6 @@ func FuzzParseRev(f *testing.F) {
 		}
 		if strings.ContainsFunc(s, func(r rune) bool { return r > unicode.MaxASCII || unicode.IsControl(r) }) {
 			t.Fatalf("the rev %q passed with a byte that is not printable ASCII", s)
-		}
-	})
-}
-
-// FuzzParseVersion (tests.generated.1): whatever git version prints, the
-// reader does not panic, and a version it answers is one line of three
-// numbers git printed.
-func FuzzParseVersion(f *testing.F) {
-	for _, seed := range []string{
-		"git version 2.56.0\n", "git version 2.39.5 (Apple Git-154)\n", "git version 2.40.1.windows.1\n", "git version 2.45.0.rc1\n",
-		"git version 2.56\n", "git version 2.56.0", "2.56.0\n", "git version 99999.0.0\n", "git version 2.56.0\nmore\n", "",
-	} {
-		f.Add([]byte(seed))
-	}
-	f.Fuzz(func(t *testing.T, out []byte) {
-		v, err := parseVersion(out)
-		if err != nil {
-			return
-		}
-		if v.major < 0 || v.minor < 0 || v.patch < 0 || !strings.HasPrefix(string(out), "git version "+v.text) {
-			t.Fatalf("parseVersion(%q) = %+v", out, v)
 		}
 	})
 }
@@ -242,7 +128,7 @@ func FuzzParsePath(f *testing.F) {
 			}
 			return
 		}
-		if v.text != s || v.kind != kindPath || !v.ok() {
+		if v.text != s || v.kind != kindPath || !slotTakes(v) {
 			t.Fatalf("parsePath(%q) = %+v", s, v)
 		}
 		if !filepath.IsAbs(s) || filepath.Clean(s) != s || !utf8.ValidString(s) || strings.ContainsFunc(s, unicode.IsControl) {
@@ -266,7 +152,7 @@ func FuzzParseTag(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if v.text != s || v.kind != kindTag || !v.ok() {
+		if v.text != s || v.kind != kindTag || !slotTakes(v) {
 			t.Fatalf("parseTag(%q) = %+v", s, v)
 		}
 		if _, err := parseRev(s); err != nil {
@@ -280,11 +166,11 @@ func FuzzParseTag(f *testing.F) {
 
 // FuzzParseSource (tests.generated.1): whatever a caller hands as where a
 // release is fetched from, the check does not panic. A source it passes
-// is a path parsePath passes, with no transport helper's ::, or a host URL
-// that parseURL passes as it is; a host source it refuses is
-// refused as no host URL, never as a path.
+// is a path parsePath passes in this system's form, written with a slash and
+// never begun with two, with no transport helper's ::, or a host URL that parseURL passes as
+// it is; a host source it refuses is refused as no host URL, never as a path.
 func FuzzParseSource(f *testing.F) {
-	for _, seed := range []string{"/repo/mirror.git", "https://example.org/r.git", "ssh://host/r.git", "ssh://git@host:22/r.git", "https://u@h/r", "ext::sh -c x", "/a::b", "host:path", "relative", "file:///repo/r.git", ""} {
+	for _, seed := range []string{"/repo/mirror.git", "//host/share/r.git", "https://example.org/r.git", "ssh://host/r.git", "ssh://git@host:22/r.git", "https://u@h/r", "ext::sh -c x", "/a::b", "host:path", "relative", "file:///repo/r.git", ""} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
@@ -296,7 +182,7 @@ func FuzzParseSource(f *testing.F) {
 				}
 				return
 			}
-			if v.kind != kindURL || v.text != s || !v.ok() {
+			if v.kind != kindURL || v.text != s || !slotTakes(v) {
 				t.Fatalf("the host source %q passed as %+v", s, v)
 			}
 			return
@@ -304,8 +190,47 @@ func FuzzParseSource(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if p, perr := parsePath(s); perr != nil || p.text != v.text || strings.Contains(s, "::") {
-			t.Fatalf("the source %q passed as %+v, and is no path or holds ::", s, v)
+		if p, perr := parsePath(filepath.FromSlash(s)); perr != nil || p.text != v.text || strings.Contains(s, "::") || !strings.Contains(s, "/") || strings.HasPrefix(s, "//") {
+			t.Fatalf("the source %q passed as %+v, and is no clean path or holds ::", s, v)
 		}
 	})
+}
+
+// slotTakes is whether the slot kind a value of v's kind fills in a verb
+// (verbs.go) takes v as it is: every value a parse function passes is
+// checked again there, by gitrun.
+func slotTakes(v value) bool {
+	k, ok := map[valueKind]gitrun.Kind{
+		kindRev:  slotCommitOf(),
+		kindPath: gitrun.Path(),
+		kindTag:  slotTagSpec(),
+		kindURL:  slotURL(),
+	}[v.kind]
+	if !ok {
+		return false
+	}
+	_, err := k.Value(v.text)
+	return err == nil
+}
+
+// TestASourceInSlashFormIsTheFolderThisSystemNames: a pin writes a path in
+// slash form, and the source it names is the folder this system names by
+// it, so the slash form of an absolute folder passes as that folder, and
+// the same form with a step that climbs, or cut at its first slash and
+// rooted by a doubled one, as a share or a device is written, is refused.
+// Planted failure: parseSource judging the slash form as it is, red where
+// the system's separator is not the slash.
+func TestASourceInSlashFormIsTheFolderThisSystemNames(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "book.git")
+	slash := filepath.ToSlash(dir)
+	if v, err := parseSource(slash); err != nil || v.kind != kindPath || v.text != dir {
+		t.Errorf("parseSource(%q) = %+v, %v, want the path %q", slash, v, err, dir)
+	}
+	_, rest, _ := strings.Cut(slash, "/")
+	for _, s := range []string{slash + "/../book.git", "//" + rest} {
+		if v, err := parseSource(s); err == nil {
+			t.Errorf("the source %q passed as %+v", s, v)
+		}
+	}
 }

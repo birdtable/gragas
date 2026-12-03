@@ -22,10 +22,8 @@ import (
 // can give (--plain, --accessible, --yes, --json, --no-color) are the
 // program's, not the kit's: gragas defines its own, so the kit is given no
 // flag names and registers none, and its session is held, so it prints no
-// ending of its own and no JSON document. gragas prints its own closing word
-// where it always has, on stdout and on stderr under --json (cli.output.7):
-// the kit's End prints every ending but done on stderr and has no choice of
-// stream.
+// ending of its own and no JSON document. The command tree prints the closing
+// word (Look.Closing) on stdout, and on stderr under --json (cli.output.7).
 func (t *Terminal) Execute(ctx context.Context, tree *cobra.Command, onError func(io.Writer, error)) error {
 	l := t.Look()
 	out, errOut := tree.OutOrStdout(), tree.ErrOrStderr() // the kit wraps the tree's own in Execute
@@ -74,8 +72,10 @@ func kitSession(on ui.Terminal, opts ...ui.SessionOption) (*ui.Session, error) {
 }
 
 // endKinds names, in gragas's table, the kinds the kit ends a run on: each is
-// a closing word of the closed set, as the table names its kinds by word. Each
-// word is painted in the role Look.Closing paints it in.
+// a closing word of the closed set, as the table names its kinds by word. The
+// roles are the colour of each word, in a question's end and in Look.Closing:
+// done is good; findings, refused and failed are bad; the four that wait on
+// somebody or something are amber.
 func endKinds() ui.EndKinds {
 	return ui.EndKinds{
 		Failed: string(model.Failed), Usage: string(model.Usage), Declined: string(model.Declined),

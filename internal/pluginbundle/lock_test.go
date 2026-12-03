@@ -27,6 +27,36 @@ func TestALockReadsAVersionWithNoLeadingZero(t *testing.T) {
 	}
 }
 
+// TestVersionFormedIsSemverAndVersionShapedTakesALeadingZero: a version
+// with a leading zero in any part is shaped but not formed, so no caller
+// takes it as one semver orders. Planted failure: VersionFormed answering
+// the shaped form, as it did.
+func TestVersionFormedIsSemverAndVersionShapedTakesALeadingZero(t *testing.T) {
+	t.Parallel()
+	for _, row := range []struct {
+		version        string
+		formed, shaped bool
+	}{
+		{"0.0.0", true, true},
+		{"1.0.9", true, true},
+		{"10.20.300", true, true},
+		{"02.0.0", false, true},
+		{"2.00.0", false, true},
+		{"2.0.01", false, true},
+		{"00.0.0", false, true},
+		{"2.0", false, false},
+		{"v2.0.0", false, false},
+		{"2.0.0-rc.1", false, false},
+	} {
+		if got := pluginbundle.VersionFormed(row.version); got != row.formed {
+			t.Errorf("VersionFormed(%q) = %v, want %v", row.version, got, row.formed)
+		}
+		if got := pluginbundle.VersionShaped(row.version); got != row.shaped {
+			t.Errorf("VersionShaped(%q) = %v, want %v", row.version, got, row.shaped)
+		}
+	}
+}
+
 // TestALockEntryWithALeadingZeroIsRefusedByNameWithItsFix: a lock written in
 // the form before this one, a part with a leading zero, is refused whole,
 // naming the plugin, its version and its folder, and saying how to put it
