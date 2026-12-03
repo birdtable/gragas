@@ -1,11 +1,9 @@
 package internal
 
-// hooks/ held to its allowlist: task hooks points core.hooksPath at
-// hooks/, so a worktree add, a merge or a rebase at a pull request's sha runs that pull request's own
-// hooks. Until the fix that stops that, a change to hooks/ must be loud: gate/hooks.allow names each
-// file hooks/ may hold with its sha256, and the push member gate-lists holds the tree to it. The test
-// runs after a checkout, so it cannot stop a hook that runs on the checkout itself; it catches the
-// change at the push, in review and at landing.
+// hooks/ held to its allowlist: task hooks installs origin/main's hooks/ in every clone, so a change
+// to them reaches each one once it lands, and it must be loud: gate/hooks.allow names each file
+// hooks/ may hold with its sha256, and the push member gate-lists holds the tree to it, at the push,
+// in review and at landing.
 
 import (
 	"fmt"
@@ -26,7 +24,7 @@ import (
 // digest in the prefixed form of internal/digest.
 const hooksAllowFile = "gate/hooks.allow"
 
-// hooksDir is the folder core.hooksPath names.
+// hooksDir is the tracked folder task hooks installs from.
 const hooksDir = "hooks"
 
 // hookAllowed is the allowlist's text read as path to digest, or the lines that do not read: a line that
