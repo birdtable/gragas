@@ -37,12 +37,12 @@ export type HereCount =
     }
   | { readonly observation: Observation; readonly kind: "dash" };
 
-export type HereEntry = {
+export interface HereEntry {
   readonly entry: string;
   readonly kind: Drift["kind"];
-};
+}
 
-export type HereRule = {
+export interface HereRule {
   readonly rule: string;
   readonly standing: PerRule["standing"];
   readonly marks: PerRule["marks"];
@@ -50,16 +50,16 @@ export type HereRule = {
   readonly provenance: PerRule["provenance"];
   /** The rule is not in the bundle the page shows: a report from another release. */
   readonly otherRelease: boolean;
-};
+}
 
-export type HereSection = {
+export interface HereSection {
   /** The name only when the report carries it (the opt-in field), else the manifest digest (S48). */
   readonly label: string;
   readonly manifest: string;
   readonly rules: readonly HereRule[];
-};
+}
 
-export type HereView = {
+export interface HereView {
   readonly counts: readonly HereCount[];
   readonly entries: readonly HereEntry[];
   readonly sections: readonly HereSection[];
@@ -69,7 +69,7 @@ export type HereView = {
     readonly report: string;
     readonly bundle: string;
   } | null;
-};
+}
 
 export function hereView(
   report: Report,

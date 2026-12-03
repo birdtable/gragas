@@ -3,7 +3,7 @@
 // carries it; the element and the two plugins are searched for the same marker
 // by the subset builds (gate/subsets.json), so no build of theirs carries it.
 import { readdirSync, readFileSync } from "node:fs";
-import { join, sep } from "node:path";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import * as z from "zod";
@@ -87,7 +87,7 @@ describe("the here view's selectors", () => {
 const hereProblems = (script: string): string[] =>
   script.includes("here-entries") ? [] : ["no here view in the script"];
 
-const Subsets = z.object({
+const SubsetsSchema = z.object({
   subsets: z.array(
     z.object({ name: z.string(), markers: z.array(z.string()).optional() }),
   ),
@@ -101,7 +101,7 @@ describe("the here view's builds", () => {
   }, 120_000);
 
   test("the element and both plugins are searched for it by their subset builds", () => {
-    const subsets = Subsets.parse(
+    const subsets = SubsetsSchema.parse(
       JSON.parse(readFileSync(join(pkg, "../../../gate/subsets.json"), "utf8")),
     );
     const searched = subsets.subsets
@@ -113,11 +113,11 @@ describe("the here view's builds", () => {
   test("the here route is the one file of the shell that imports it", () => {
     const src = join(pkg, "src");
     const importers = readdirSync(src, { recursive: true })
-      .map((f) => String(f).split(sep).join("/"))
-      .filter((f) => /\.tsx?$/.test(f) && !f.startsWith("here/"))
+      .map(String)
+      .filter((f) => /\.tsx?$/.test(f) && relative("here", f).startsWith(".."))
       .filter((f) =>
         /from\s+"[^"]*\/here\/[^"]*"/.test(readFileSync(join(src, f), "utf8")),
       );
-    expect(importers).toEqual(["routes/here.tsx"]);
+    expect(importers).toEqual([join("routes", "here.tsx")]);
   });
 });
