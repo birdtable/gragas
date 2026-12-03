@@ -21,7 +21,7 @@ func (w editsFirst) edit(r model.Root, p string) error {
 	if p != w.path {
 		return nil
 	}
-	return w.Writer.Replace(r, p, []byte(w.theirs))
+	return w.Replace(r, p, []byte(w.theirs))
 }
 
 func (w editsFirst) ReplaceHeld(r model.Root, p string, data []byte, holds model.Digest) error {
