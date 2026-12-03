@@ -142,21 +142,19 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	for _, f := range pairs.Findings {
 		out.PairFindings = append(out.PairFindings, f.String())
 	}
-	if ask.Apply { // a dry run writes nothing, so it holds no lock: it never waits on a writer nor blocks one
-		release, herr := proof.Hold(ctx, p.Lock, ask.Root)
-		if errors.Is(herr, port.ErrHeld) {
-			out.Word, out.Why = model.Busy, herr.Error()
-			return out, nil
-		}
-		if herr != nil {
-			return out, herr
-		}
-		defer func() {
-			if rerr := release(); rerr != nil && err == nil {
-				err = fmt.Errorf("the locks could not be put back: %w", rerr)
-			}
-		}()
+	release, held, err := holdApply(ctx, p, ask)
+	if err != nil {
+		return out, err
 	}
+	if held != nil {
+		out.Word, out.Why = model.Busy, held.Error()
+		return out, nil
+	}
+	defer func() {
+		if rerr := release(); rerr != nil && err == nil {
+			err = fmt.Errorf("the locks could not be put back: %w", rerr)
+		}
+	}()
 	served, refOf, err := presetChoice(ctx, p, ask.Root, book.Identity.Tested)
 	if err != nil {
 		return out, err
@@ -180,11 +178,26 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	if err != nil {
 		return out, err
 	}
-	if err := keyJobs(ctx, p, dir, ask, book, refOf, jobs); err != nil {
+	w := proveWriting{p: p, ask: ask, rep: rep, served: served}
+	if err := w.key(ctx, dir, refOf, jobs); err != nil {
 		return out, err
 	}
-	w := proveWriting{p: p, ask: ask, rep: rep, served: served}
 	return w.run(ctx, jobs, chosen, out)
+}
+
+// holdApply takes the root lock for an apply and hands back its release. A
+// dry run writes nothing, so it holds no lock: it never waits on a writer nor
+// blocks one. A lock another run holds comes back as held, the run's busy
+// ending, with no error.
+func holdApply(ctx context.Context, p port.Ports, ask ProveAsk) (release func() error, held, err error) {
+	if !ask.Apply {
+		return func() error { return nil }, nil, nil
+	}
+	release, err = proof.Hold(ctx, p.Lock, ask.Root)
+	if errors.Is(err, port.ErrHeld) {
+		return nil, err, nil
+	}
+	return release, nil, err
 }
 
 // run is the run of jobs held to the chosen rules: not ready when none of

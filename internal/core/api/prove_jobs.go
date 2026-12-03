@@ -75,15 +75,16 @@ func foundVersion(ctx context.Context, p port.Ports, ask ProveAsk, tool string, 
 	return steps.Tool().Version, nil
 }
 
-// keyJobs sets on each job what its cells are keyed by beside the tool: the
+// key sets on each job what its cells are keyed by beside the tool: the
 // engine as the ask judges, the run level, the digest of the checker code the
 // book's bindings name, read below dir, the rulebook's folder, and the digest
 // of the bundle of the job's plugin, as the lock of the root names it under
 // the ref the plugin was opened by (refOf). The jobs are planned as RunHeld
 // keys the cells it writes, so a cell is stale under another engine, another
 // level, other checker code or another bundle of its plugin.
-func keyJobs(ctx context.Context, p port.Ports, dir model.Root, ask ProveAsk, book model.Book, refOf map[string]model.PluginRef, jobs []proof.Job) error {
-	code, err := proof.CheckerCode(p.Tree, dir, book.Rules)
+func (w proveWriting) key(ctx context.Context, dir model.Root, refOf map[string]model.PluginRef, jobs []proof.Job) error {
+	p, ask := w.p, w.ask
+	code, err := proof.CheckerCode(p.Tree, dir, w.rep.Book.Rules)
 	if err != nil {
 		return err
 	}
