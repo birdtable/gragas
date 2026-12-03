@@ -222,7 +222,7 @@ $ gragas --help
                          lifecycle field
     help [command]       Help about any
                          command
-    history [id] [--flags]
+    history [id] [command] [--flags]
                          List the
                          history of a
                          rule or of the

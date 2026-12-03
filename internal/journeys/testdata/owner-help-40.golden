@@ -223,7 +223,7 @@ $ gragas help
     help [command] [--flags]
                          Help about any
                          command
-    history [id] [--flags]
+    history [id] [command] [--flags]
                          List the
                          history of a
                          rule or of the

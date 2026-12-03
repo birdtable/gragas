@@ -14,6 +14,10 @@ const (
 	// more than one, where the merge base holds one: the gate is never
 	// switched off by what the branch holds.
 	GateBook GateKind = "rulebook gone or doubled"
+	// GateRestarted is a branch made before the base ref's history began
+	// again at a restart: its lines hold to a history the base no longer
+	// has, and it is made again from the restart.
+	GateRestarted GateKind = "branch made before a restart"
 	// GateRewritten is a line of the merge base's history.jsonl that is no
 	// longer where it was, byte for byte: removed, rewritten or moved.
 	GateRewritten GateKind = "history rewritten"
@@ -91,7 +95,7 @@ func LinkCheck(kind GateKind) string {
 // GateKinds are the kinds in the order a listing groups them: the history's,
 // then the link's.
 func GateKinds() []GateKind {
-	return append([]GateKind{GateBook, GateRewritten, GateBroken, GateGap, GateUnreadable, GateUnrecorded, GatePin, GateGovernance, GateTrial}, LinkKinds()...)
+	return append([]GateKind{GateBook, GateRestarted, GateRewritten, GateBroken, GateGap, GateUnreadable, GateUnrecorded, GatePin, GateGovernance, GateTrial}, LinkKinds()...)
 }
 
 // GateFinding is one finding of the gate. Its Finding says what it is about

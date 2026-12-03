@@ -29,6 +29,9 @@ func Row() kit.Command {
 		{Line: "gragas history <id>", Does: "list the entries for one rule"},
 	})
 	c.Context = kit.InRulebook
+	// restart, joined by the root, begins the history again at one entry
+	c.Exits = []model.Word{model.Done, model.Declined, model.Refused}
+	c.Writes = []string{"history.jsonl, replaced by one restart entry (restart)", "decisions.yaml (restart, with a new decision)"}
 	return c
 }
 

@@ -111,6 +111,11 @@ type Loaded struct {
 	// Held is how many migrated rules the prose lint holds: each statement
 	// that still has the digest its conversion recorded.
 	Held int
+	// Files are the book's own files: each file the load read, from the
+	// root, in the order it first read each. A file in the book's folder
+	// that the load never reads (a person's notes, build output, a file git
+	// ignores) is not one of them.
+	Files []string
 	// at is where the subjects of the contract checks stand, for Contracts.
 	at *positions
 }
@@ -206,13 +211,16 @@ func LoadWith(ctx context.Context, tree port.Tree, schema port.Schema, root mode
 
 // loadAll is LoadWith past the context: the load, then the names check.
 func loadAll(tree port.Tree, schema port.Schema, root model.Root, opts Options) (Loaded, error) {
-	if opts.Names == nil {
-		return loadBook(tree, schema, root, opts)
-	}
 	s := seeing(tree)
 	out, err := loadBook(s, schema, root, opts)
 	if err != nil {
 		return out, err
+	}
+	for _, f := range s.read() {
+		out.Files = append(out.Files, f.Path)
+	}
+	if opts.Names == nil {
+		return out, nil
 	}
 	literals := Literals(out.Book.Terms)
 	for _, f := range s.read() {

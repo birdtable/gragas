@@ -131,7 +131,7 @@ func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, out *model.Rulebook
 		return in, nil, fmt.Errorf("the merge base's rulebook could not be read: %w", err)
 	default:
 		in.Base = was.Book
-		if in.BaseHistory, err = readOr(at, ask.Root, join(was.Dir, format.HistoryFile)); err != nil {
+		if err := histories(ctx, p, ask, at, join(was.Dir, format.HistoryFile), &in); err != nil {
 			return in, nil, err
 		}
 	}

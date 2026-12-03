@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -23,7 +25,7 @@ func (s *staged) replay(g model.Guard) (model.Guard, string, string, error) {
 	// already, and nothing reads the tree after
 	tree := s.head
 	wrote := map[string]bool{}
-	for off := len(s.headHist); off < len(s.staging); {
+	for off := s.from(); off < len(s.staging); {
 		n := lineAt(s.staging, off)
 		e, why := s.entryAt(off, n)
 		if why != "" {
@@ -133,7 +135,40 @@ func (s *staged) replayOne(tree *revTree, e lifecycle.Entry, n int) ([]model.Fil
 		return nil, fmt.Sprintf("%s names the plan %s, and its command plans %s over the tree before it: the digest was not made by the plan, or a file the plan reads was edited by hand before it ran",
 			at, e.Plan, r.Plan.Digest), commitApart, nil
 	}
+	if e.Kind == lifecycle.RestartKind {
+		files, err := asRecorded(r.Files, s.hist, ch.spec.Engine, e.Engine)
+		return files, "", "", err
+	}
 	return r.Files, "", "", nil
+}
+
+// asRecorded are the files a restart's replay writes, with the engine its line
+// records in place of the replay's own: the one field of the line a replay
+// cannot make again, since a later gragas may judge it. The line is canonical
+// JSON, so the engine is the one value of its one key.
+func asRecorded(files []model.File, hist, replayed, recorded string) ([]model.File, error) {
+	if replayed == recorded {
+		return files, nil
+	}
+	quote := func(engine string) ([]byte, error) {
+		v, err := canon.Encode(canon.String(engine), canon.Canonical)
+		return append([]byte(`"engine":`), v...), err
+	}
+	was, err := quote(replayed)
+	if err != nil {
+		return nil, err
+	}
+	now, err := quote(recorded)
+	if err != nil {
+		return nil, err
+	}
+	out := slices.Clone(files)
+	for i, f := range out {
+		if f.Path == hist && bytes.Count(f.Data, was) == 1 {
+			out[i].Data = bytes.Replace(f.Data, was, now, 1)
+		}
+	}
+	return out, nil
 }
 
 // beforeWhoIsTheCommand is whether e was written by a gragas that recorded the
