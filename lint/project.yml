@@ -1,4 +1,5 @@
-# gragas's overrides of the shared base, lint/base.yml. Each key names a slot of
+# gragas's overrides of the shared base,
+# presets/golangci-lint/.golangci.yml. Each key names a slot of
 # the base, and its text takes the place of what the base keeps there by
 # default; the text is written without its indent, and a slot not named here
 # keeps the base's. `task gen` joins the base, this file and layers.yaml into

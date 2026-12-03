@@ -343,7 +343,7 @@ func items(doc *ordered.Map, path string) []string {
 }
 
 // projectLinters are the linters a project enables beyond the preset's,
-// where it imports database/sql (go.style.4; presets/golangci/README.md).
+// where it imports database/sql (go.style.4; presets/golangci-lint/README.md).
 func projectLinters() []string { return []string{"rowserrcheck", "sqlclosecheck"} }
 
 // enabledLinters is the linters doc's linters.enable list less the five of
