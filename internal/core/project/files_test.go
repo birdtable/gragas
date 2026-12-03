@@ -344,6 +344,18 @@ func TestTheLockRefusesAnEngine(t *testing.T) {
 	t.Parallel()
 	doc := string(golden(t, kinds()[0], "least.yaml")) + "engine: 1.0.0\n"
 	refusedAt(t, kinds()[0], doc, strings.Count(doc, "\n"), "engine is not a key of the lock: the lock pins no engine, as the release's tested set holds the engine's minimum; take the key out")
+	// The format is judged first: a newer lock that holds an engine is not
+	// ready, and a lock with no format is told to write one.
+	newer := strings.Replace(doc, "format: 1\n", "format: 7\n", 1)
+	if _, err := kinds()[0].parse(kinds()[0].file, []byte(newer)); !isNewer(err) {
+		t.Errorf("a format 7 lock with an engine: %v; want not ready", err)
+	}
+	refusedAt(t, kinds()[0], "engine: 1.0.0\n", 1, "has no format key: write format: 1")
+}
+
+func isNewer(err error) bool {
+	_, ok := errors.AsType[*project.NewerFile](err)
+	return ok
 }
 
 func TestTheManifestNeedsAPart(t *testing.T) {
@@ -420,6 +432,24 @@ func TestTheLockConfinesItsPaths(t *testing.T) {
 		{head + "agents: {folders: [/home/x/.claude]}\n", 4, `agents: folders: "/home/x/.claude"` + notFolder},
 	} {
 		refusedAt(t, k, c.doc, c.line, c.want)
+	}
+}
+
+// TestTheLockHoldsOneDigestEach: a preset, copied path, checker or rendering
+// written twice in its list is refused at the second, by file and line.
+func TestTheLockHoldsOneDigestEach(t *testing.T) {
+	t.Parallel()
+	k := kindNamed(t, "lock")
+	head := "format: 1\nrelease: {rulebook: r, version: 1.0.0, format: 1, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
+	const once = " is written twice: the lock holds one digest for each"
+	for _, c := range []struct{ list, row, want string }{
+		{"presets", `{name: eslint, digest: "` + sum + `"}`, "preset eslint: name eslint" + once},
+		{"copied", `{path: a/b.json, digest: "` + sum + `"}`, "copied preset a/b.json: path a/b.json" + once},
+		{"checkers", `{name: c, digest: "` + sum + `", publisher: p}`, "checker c: name c" + once},
+		{"renderings", `{path: AGENTS.md, digest: "` + sum + `"}`, "rendering AGENTS.md: path AGENTS.md" + once},
+	} {
+		doc := head + c.list + ":\n  - " + c.row + "\n  - " + c.row + "\n"
+		refusedAt(t, k, doc, 6, c.want)
 	}
 }
 
