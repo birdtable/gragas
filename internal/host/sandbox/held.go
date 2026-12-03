@@ -6,8 +6,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/birdtable/go-files/confine"
+	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-proc/sandbox"
 
 	"github.com/birdtable/gragas/internal/exit"
@@ -35,7 +37,7 @@ type Block func(f sandbox.Folders, path string, args, environ []string) error
 // descriptor is closed at the exec, as every one above stderr is, so the
 // tool holds none of it.
 func Child(args, environ []string, stderr io.Writer, block Block) int {
-	h, err := exit.ParseHeld(args, absClean)
+	h, err := exit.ParseHeld(args, absClean, tempName)
 	if err != nil {
 		return say(stderr, exit.Usage, err)
 	}
@@ -80,6 +82,28 @@ func armed(code *os.File, h exit.Held, environ []string, stderr io.Writer, block
 // absClean is whether p is an absolute path in this system's clean form,
 // the one form the held argv takes.
 func absClean(p string) bool { return filepath.IsAbs(p) && filepath.Clean(p) == p }
+
+// tempName is whether n is one of the temporary variables go-proc's
+// proc.TempEnv sets, the only names the held argv may have the child set:
+// anything else, PATH or a loader's variable among them, is usage. TempEnv
+// is asked of this program's own path for its names alone, the path never
+// used; with no path no name is taken, and the argv is refused.
+func tempName(n string) bool {
+	self, err := os.Executable()
+	if err != nil {
+		return false
+	}
+	env, err := proc.TempEnv(self)
+	if err != nil {
+		return false
+	}
+	for _, kv := range env {
+		if k, _, _ := strings.Cut(kv, "="); k == n {
+			return true
+		}
+	}
+	return false
+}
 
 // openCode opens the code file at path to be written, in its folder held as
 // a root, with no link followed and nothing made.

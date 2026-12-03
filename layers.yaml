@@ -1201,6 +1201,7 @@ external:
     # binary.
     also:
       - {owner: internal/host/git, why: "git, the only transport, runs through proc.Run in run.go's runWith, the one start of the git adapter, its tree, an ssh or a helper among it, killed whole at the deadline"}
+      - {owner: internal/host/sandbox, why: "the held child takes a temporary variable only when proc.TempEnv gives its name, the predicate it hands ParseHeld, so a held argv sets no other variable and gragas names none", files: [held.go]}
       - {owner: internal/platformgap/goproc/commondir, why: "commondir asks git for the common git dir through proc.Run, as the git adapter does, until go-proc has the helper"}
       - {owner: internal/config/testing, why: "tests.isolation: Rerun starts the test binary again through proc.Run, with go-testkit (imported as testenv) beside it, and HoldOf asks proc.Holds what this system does with a run held to a memory limit, so a test expects the host's answer, never the GOOS's, and TempNames hands a journey the temporary variables of proc.TempEnv for the held argv, naming none; a test helper, not a host adapter, so it does not go through host/tool"}
       - {owner: cmd/gragas-release, why: "the toolchain's environment is proc.Needed, proc.Bare and proc.HomeEnv, and a program's file name is proc.FileName for the system its row names, not a list of variables or a .exe of gragas's own", files: [toolchain.go, verify.go, tests]}
