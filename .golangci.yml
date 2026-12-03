@@ -1433,23 +1433,6 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/wcag$
-        layer-dev-scan:
-          list-mode: lax
-          files: ["**/internal/dev/scan/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "supply.intake.2, arch.layers.13: the shipped binary's closure holds no dev code, and a generator imports the leaves only"
-          allow:
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/core/contract$
-            - github.com/birdtable/gragas/internal/dev/generate/pluginwire$
-            - github.com/birdtable/gragas/internal/dev/scan$
-            - github.com/birdtable/gragas/internal/digest$
-            - github.com/birdtable/gragas/internal/ordered$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
-            - github.com/birdtable/gragas/internal/wcag$
         layer-dev-surface:
           list-mode: lax
           files: ["**/internal/dev/surface/**"]
@@ -1547,7 +1530,7 @@ linters:
           files: ["**/cmd/gragas-dev/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "supply.intake.2, arch.layers.13: cmd/gragas-dev calls the generators in internal/dev, and of what the shipped binary links only internal/core/project, the one check of gate/exemptions.yaml, which the gate runs itself with its own clock (gates.exemptions.4), and the lap log of the push tier, which it writes through internal/host/fs's Writer.Replace (gate/shared.yaml, the atomic-write owner) with the model's Root; and the settings' mounts, through internal/config's Load with host/trust's owned read, so the names scan reads its hashed list on a disk GRAGAS_MOUNTS or the mounts setting names, as the product reads the names file"
+              desc: "supply.intake.2, arch.layers.13: cmd/gragas-dev calls the generators in internal/dev, and of what the shipped binary links only internal/core/project, the one check of gate/exemptions.yaml, which the gate runs itself with its own clock (gates.exemptions.4)"
           allow:
             - github.com/birdtable/gragas/cmd/gragas-dev$
             - github.com/birdtable/gragas/internal/config$
@@ -1558,7 +1541,6 @@ linters:
             - github.com/birdtable/gragas/internal/dev/join$
             - github.com/birdtable/gragas/internal/dev/layers$
             - github.com/birdtable/gragas/internal/dev/say$
-            - github.com/birdtable/gragas/internal/dev/scan$
             - github.com/birdtable/gragas/internal/dev/surface$
             - github.com/birdtable/gragas/internal/dev/tokens$
             - github.com/birdtable/gragas/internal/digest$
@@ -3611,54 +3593,6 @@ linters:
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
             - pkg: plugin
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-        pure-dev-scan:
-          list-mode: strict
-          files: ["**/internal/dev/scan/**", "!$test"]
-          allow:
-            - archive/zip$
-            - bytes$
-            - cmp$
-            - context$
-            - crypto/hmac$
-            - embed$
-            - encoding/base64$
-            - encoding/hex$
-            - encoding/json$
-            - errors$
-            - fmt$
-            - go/ast$
-            - go/format$
-            - go/parser$
-            - go/token$
-            - go/types$
-            - io$
-            - io/fs$
-            - maps$
-            - net/url$
-            - path$
-            - regexp$
-            - regexp/syntax$
-            - slices$
-            - strconv$
-            - strings$
-            - text/template$
-            - time$
-            - github.com/birdtable/gragas
-          deny:
-            - pkg: os
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: os/exec
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: net$
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: net/http
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: syscall
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: unsafe
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: plugin
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
         pure-dev-surface:
           list-mode: strict
           files: ["**/internal/dev/surface/**", "!$test"]
@@ -4442,7 +4376,7 @@ linters:
             - pkg: github.com/tetratelabs/wazero/
               desc: "arch.ports.6: github.com/tetratelabs/wazero is imported by internal/host/plugin only"
         own-birdtable-go-proc-proc:
-          files: ["$all", "!**/internal/host/tool/*.go", "!**/internal/host/git/*.go", "!**/internal/platformgap/goproc/commondir/*.go", "!**/internal/config/testing/*.go", "!**/cmd/gragas-release/toolchain.go", "!**/cmd/gragas-release/verify.go", "!**/cmd/gragas-release/*_test.go", "!**/cmd/gragas-dev/fetch.go", "!**/cmd/gragas-dev/hook.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/tool/*.go", "!**/internal/host/git/*.go", "!**/internal/platformgap/goproc/commondir/*.go", "!**/internal/config/testing/*.go", "!**/cmd/gragas-release/toolchain.go", "!**/cmd/gragas-release/verify.go", "!**/cmd/gragas-release/*_test.go", "!**/cmd/gragas-dev/fetch.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
           deny:
             - pkg: github.com/birdtable/go-proc/proc$
               desc: "arch.ports.6: github.com/birdtable/go-proc/proc is imported by internal/host/tool only"
@@ -4456,12 +4390,12 @@ linters:
             - pkg: github.com/birdtable/go-proc/load/
               desc: "arch.ports.6: github.com/birdtable/go-proc/load is imported by internal/host/clock only"
         own-birdtable-go-gitrun-gitenv:
-          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/internal/platformgap/goproc/commondir/*.go", "!**/cmd/gragas-dev/hook.go", "!**/cmd/gragas-dev/mergeable.go", "!**/cmd/gragas-dev/scan.go", "!**/cmd/gragas-dev/secrets.go", "!**/cmd/gragas-new/check.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/internal/platformgap/goproc/commondir/*.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/secrets.go", "!**/cmd/gragas-new/check.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
           deny:
             - pkg: github.com/birdtable/go-gitrun/gitenv$
               desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitenv is imported by internal/host/git only"
         own-birdtable-go-gitrun-gitenv-below:
-          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/internal/platformgap/goproc/commondir/*.go", "!**/cmd/gragas-dev/hook.go", "!**/cmd/gragas-dev/mergeable.go", "!**/cmd/gragas-dev/scan.go", "!**/cmd/gragas-dev/secrets.go", "!**/cmd/gragas-new/check.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-new/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/platformgap/goproc/commondir/*_test.go"]
+          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/internal/platformgap/goproc/commondir/*.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/secrets.go", "!**/cmd/gragas-new/check.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-new/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/platformgap/goproc/commondir/*_test.go"]
           deny:
             - pkg: github.com/birdtable/go-gitrun/gitenv/
               desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitenv is imported by internal/host/git only"
@@ -4511,7 +4445,7 @@ linters:
             - pkg: github.com/birdtable/go-files/write/
               desc: "arch.ports.6: github.com/birdtable/go-files/write is imported by internal/host/fs only"
         own-birdtable-go-files-confine:
-          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/*.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/git/remote.go", "!**/internal/host/git/merging.go", "!**/internal/host/git/work.go", "!**/internal/host/git/*_test.go", "!**/cmd/gragas-new/*.go", "!**/cmd/gragas-dev/*.go", "!**/internal/port/testing/world_names.go", "!**/internal/host/tool/cache.go", "!**/internal/host/tool/home.go", "!**/internal/host/tool/locate.go", "!**/internal/host/tool/packagebin.go", "!**/internal/host/tool/step.go", "!**/internal/host/tool/step_read.go", "!**/internal/host/tool/step_words.go", "!**/internal/config/testing/mkdir.go", "!**/internal/config/testing/standin.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/*.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/git/remote.go", "!**/internal/host/git/merging.go", "!**/internal/host/git/work.go", "!**/internal/host/git/*_test.go", "!**/cmd/gragas-new/*.go", "!**/internal/port/testing/world_names.go", "!**/internal/host/tool/cache.go", "!**/internal/host/tool/home.go", "!**/internal/host/tool/locate.go", "!**/internal/host/tool/packagebin.go", "!**/internal/host/tool/step.go", "!**/internal/host/tool/step_read.go", "!**/internal/host/tool/step_words.go", "!**/internal/config/testing/mkdir.go", "!**/internal/config/testing/standin.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/confine$
               desc: "arch.ports.6: github.com/birdtable/go-files/confine is imported by internal/host/fs only"

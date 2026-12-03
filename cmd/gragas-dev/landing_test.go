@@ -78,16 +78,16 @@ func landingUnder(t *testing.T, environ []string, gh landingGH, args ...string) 
 // TestLandingRunGivesTaskNoSwitchOfATool (gragas#2169): landing run starts the clone's task landing, and a red
 // landing is red, under a variable of each kind that switches a tool of the tiers. The stand-in task, as go-task
 // does, exits 0 for any task under TASK_DRY, and logs each switch it is given; nor is task given any of plantedLeaks,
-// which the hooks' allowlist drops (gragas#2181). Planted failure: run started with the caller's environment whole
+// which the allowlist drops (gragas#2181). Planted failure: run started with the caller's environment whole
 // is green over the red tree and logs every switch and leak.
 func TestLandingRunGivesTaskNoSwitchOfATool(t *testing.T) {
 	t.Parallel()
 	environ := append(append(configtest.Inherited(), plantedSwitches()...), plantedLeaks()...)
-	dir, log, _, _ := hookClone(t, fakeTaskConfig{}, "")
+	dir, log := taskClone(t, fakeTaskConfig{})
 	if code, out := landingUnder(t, environ, landingGH{}, "run", "-C", dir); code != exitDone {
 		t.Fatalf("landing run of a green tree: %d\n%s", code, out)
 	}
-	red, redLog, _, _ := hookClone(t, fakeTaskConfig{Fail: []string{"landing"}}, "")
+	red, redLog := taskClone(t, fakeTaskConfig{Fail: []string{"landing"}})
 	if code, out := landingUnder(t, environ, landingGH{}, "run", "-C", red); code == exitDone {
 		t.Errorf("landing run of a red tree under TASK_DRY is green\n%s", out)
 	}
@@ -100,11 +100,11 @@ func TestLandingRunGivesTaskNoSwitchOfATool(t *testing.T) {
 
 // TestLandingRunGivesTaskNoIndexOfTheCallers (gragas#2181): a GIT_INDEX_FILE in the lander's environment is the
 // lander's, never git's, and an index at the base, or an empty one, would make every member's inputs read as
-// unchanged or list no file; landing run hands task landing none. Planted failure: GIT_INDEX_FILE back in hookKept,
+// unchanged or list no file; landing run hands task landing none. Planted failure: GIT_INDEX_FILE back in gateKept,
 // and task is given the lander's index.
 func TestLandingRunGivesTaskNoIndexOfTheCallers(t *testing.T) {
 	t.Parallel()
-	dir, log, _, _ := hookClone(t, fakeTaskConfig{Show: []string{"GIT_INDEX_FILE"}}, "")
+	dir, log := taskClone(t, fakeTaskConfig{Show: []string{"GIT_INDEX_FILE"}})
 	environ := append(slices.DeleteFunc(configtest.Inherited(), isSwitch), "GIT_INDEX_FILE="+filepath.Join(t.TempDir(), "callers-index"))
 	if code, out := landingUnder(t, environ, landingGH{}, "run", "-C", dir); code != exitDone {
 		t.Fatalf("landing run of a green tree: %d\n%s", code, out)
@@ -291,7 +291,7 @@ func TestLandingMembersRunsEveryMemberPastARedOne(t *testing.T) {
 		{"an early red and the goldens red", []string{"pre-push", "landing-goldens"}, exitFailed, []string{"landing: pre-push is red", "  failed   2 of 4 members of the landing red: pre-push, landing-goldens\n"}},
 		{"the last member alone red", []string{"landing-goldens"}, exitFailed, []string{"  failed   1 of 4 members of the landing red: landing-goldens\n"}},
 	} {
-		dir, log, _, _ := hookClone(t, fakeTaskConfig{Fail: c.fail}, "")
+		dir, log := taskClone(t, fakeTaskConfig{Fail: c.fail})
 		code, out := landingRunOf(t, landingGH{}, append([]string{members[0], "-C", dir}, members[1:]...)...)
 		if code != c.code || !slices.Equal(taskCalls(t, log), all) {
 			t.Errorf("%s: landing members = %d, task called as %q, want %d and every member in order %q\n%s", c.name, code, taskCalls(t, log), c.code, all, out)
@@ -336,7 +336,7 @@ func (s *stopOnWords) String() string {
 // and full and landing-goldens are named red though neither ran.
 func TestLandingMembersStopsWhenItIsStopped(t *testing.T) {
 	t.Parallel()
-	dir, log, _, _ := hookClone(t, fakeTaskConfig{Hang: []string{"warm"}}, "")
+	dir, log := taskClone(t, fakeTaskConfig{Hang: []string{"warm"}})
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	out := &stopOnWords{words: "standin: warm waits\n", stop: cancel}
@@ -364,7 +364,7 @@ func TestLandingMembersStopsWhenItIsStopped(t *testing.T) {
 func TestLandingMembersRefusesWhatIsNoMemberList(t *testing.T) {
 	t.Parallel()
 	for _, args := range [][]string{{}, {"pre-push"}, {"pre-push:"}, {"pre-push:0s"}, {"pre-push:-1m"}, {"pre-push:soon"}, {"-x:1m"}, {"Pre-push:1m"}, {"a b:1m"}, {"full:1m", "full:1m"}} {
-		dir, log, _, _ := hookClone(t, fakeTaskConfig{}, "")
+		dir, log := taskClone(t, fakeTaskConfig{})
 		if code, out := landingRunOf(t, landingGH{}, append([]string{"members", "-C", dir}, args...)...); code != exitUsage || len(taskCalls(t, log)) != 0 {
 			t.Errorf("landing members %q = %d, task called as %q, want usage and no call\n%s", args, code, taskCalls(t, log), out)
 		}
