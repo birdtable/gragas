@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:644167fd7fe2d46e7c12a4de35ed473d054a367ca2f3d46223de9ab0e4544c61`
+Listing digest: `sha256:965a94d8208d98cf4c469c4e62a9a42e231e84222c3aa933b722efcf36c14d5a`
 
-Listing sum: `619d764fcb5d7ca512bb07de66d55b53376cabb64bb7799479fe7b40b5bcf0e5`
+Listing sum: `da483854af40557fcfcbd61ea4a2ced26312c8fd432a6682318c2a2ca61717c7`
 
 ## internal/port
 
@@ -161,7 +161,7 @@ Listing sum: `619d764fcb5d7ca512bb07de66d55b53376cabb64bb7799479fe7b40b5bcf0e5`
 
 ## internal/model
 
-575 exported names.
+576 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -173,7 +173,7 @@ Listing sum: `619d764fcb5d7ca512bb07de66d55b53376cabb64bb7799479fe7b40b5bcf0e5`
 - `Approval` (type) **experimental**: `struct{Digest Digest; Ref string; Grants Digest; Held []GrantHeld}` - Approval is what a person said yes to when they approved a plugin to run on this machine: the digest of its bundle, the reference it was shown by, and the digest of the grants it asks for, as they were shown at the yes.
 - `AttentionComplete` (const) **experimental**: `AttentionKind = "nothing missing"` - AttentionComplete is a rule that misses nothing; only a book of proposed rules lists it, so that the whole book is listed.
 - `AttentionItem` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Kind AttentionKind `json:"kind"`; Status Status `json:"status"`; Why string `json:"why"`; Fix string `json:"fix"`} `` - AttentionItem is one rule in one kind of attention.
-- `AttentionKind` (type) **experimental**: `string` - AttentionKind is one way a rule needs its maintainer, read from the book alone.
+- `AttentionKind` (type) **experimental**: `string` - AttentionKind is one way a rule needs its maintainer, read from the book and the standing its proof grid derives.
 - `AttentionKinds` (func) **experimental**: `func() []AttentionKind` - AttentionKinds are the kinds a listing is made of, in the order it groups them.
 - `AttentionListing` (type) **experimental**: `` struct{Today string `json:"today"`; AllProposed bool `json:"all_proposed"`; Items []AttentionItem `json:"items"`; Findings []Finding `json:"findings"`} `` - AttentionListing is what needs the maintainer, as of one day.
 - `AttentionNoDecision` (const) **experimental**: `AttentionKind = "missing decision"` - AttentionNoDecision is a rule whose reasoning names no decision where the governance asks for one.
@@ -181,6 +181,7 @@ Listing sum: `619d764fcb5d7ca512bb07de66d55b53376cabb64bb7799479fe7b40b5bcf0e5`
 - `AttentionNoPair` (const) **experimental**: `AttentionKind = "missing example pair"` - AttentionNoPair is a rule that has no example pair where it needs one.
 - `AttentionNoSource` (const) **experimental**: `AttentionKind = "missing source"` - AttentionNoSource is a rule that cites no source.
 - `AttentionOverdue` (const) **experimental**: `AttentionKind = "overdue review-by"` - AttentionOverdue is an active rule whose review-by date has passed.
+- `AttentionUnproven` (const) **experimental**: `AttentionKind = "unproven binding"` - AttentionUnproven is a rule held with the unproven mark: a binding of it whose proof is missing, failing or not run (S13, S32).
 - `Authored` (const) **experimental**: `Origin = "authored"` - The three origins.
 - `Backing` (type) **experimental**: `string` - Backing is what a citation of a source backs.
 - `Backings` (func) **experimental**: `func() []Backing` - Backings is the closed set.
@@ -1624,3 +1625,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `cbe5b5d84f346864385bb57791e629f6334930b79cb65338cda7c7b45d8cda1d` check in a rulebook judges its proof grid: model gains the four proof GateKinds (GateProofFailing, GateProofNotRun, GateProofNoPair, GateProofBelow), ProofKinds and ProofCheck, and RulebookCheck gains Proof; proof gains Classify, the one classifier, and Meets; contract gains ProofChecks and ProofResults; coreapi gains CheckSARIF and GateCheck, CheckAsk gains Contracts, and Check gains Proof (json proof). check takes --sarif in a rulebook. Experimental, before release 1 ships.
 - step `b97bfc63479849545ef74ac89df8984dcf6e2785ae43fe7876c38bf6ef5b6185` model.ProveRequest, the request of gragas prove: the rules or parts it is held to, the run level, whether fresh cells run again, and whether it only shows the last grid. Experimental, before release 1 ships.
 - step `94b07020b4f9c2aa3415ac9c188882a4b7a2a99128ba87101b2f3e4a63f3bf89` model.EngineRelease, the release a build's version names as a tested set's minimum engine holds it: major.minor.patch, without the v, the prerelease or the build, and 0.0.0 for an untagged build. prove proposes it as the grid's minimum engine. Experimental, before release 1 ships.
+- step `78aac204e3e2d8dabd10ce403dcd737f2ba61d46f772ecedb78daeebf05a26e2` attention lists the unproven: model gains AttentionUnproven ("unproven binding", S13), a rule held with the unproven mark, grouped after missing source; lifecycle.Attend takes the held rows its caller derived, and coreapi.Attention takes the contracts and reads the rulebook's proof grid as explain does. Experimental, before release 1 ships.

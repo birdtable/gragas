@@ -50,13 +50,16 @@ func TestAttendNamesEveryKindOfAttention(t *testing.T) {
 	type row struct {
 		kind model.AttentionKind
 		rule model.Rule
+		held []model.Held
 	}
+	unproven := []model.Held{{Rule: "go.errors.1", Standing: model.StandingPlanned, Marks: []model.Mark{model.MarkUnproven}}}
 	rows := []row{
-		{model.AttentionOverdue, whole("go.errors.1", model.Active, func(r *model.Rule) { r.ReviewBy = "2026-01-01" })},
-		{model.AttentionNoSource, whole("go.errors.1", model.Proposed, func(r *model.Rule) { r.Sources = nil })},
-		{model.AttentionNoPair, whole("go.errors.1", model.Proposed, func(r *model.Rule) { r.Pairs = nil })},
-		{model.AttentionNoDecision, whole("go.errors.1", model.Proposed, func(r *model.Rule) { r.Reasoning = nil })},
-		{model.AttentionNoOwner, whole("go.errors.1", model.Proposed, func(r *model.Rule) { r.Owner = "" })},
+		{kind: model.AttentionUnproven, rule: whole("go.errors.1", model.Active), held: unproven},
+		{kind: model.AttentionOverdue, rule: whole("go.errors.1", model.Active, func(r *model.Rule) { r.ReviewBy = "2026-01-01" })},
+		{kind: model.AttentionNoSource, rule: whole("go.errors.1", model.Proposed, func(r *model.Rule) { r.Sources = nil })},
+		{kind: model.AttentionNoPair, rule: whole("go.errors.1", model.Proposed, func(r *model.Rule) { r.Pairs = nil })},
+		{kind: model.AttentionNoDecision, rule: whole("go.errors.1", model.Proposed, func(r *model.Rule) { r.Reasoning = nil })},
+		{kind: model.AttentionNoOwner, rule: whole("go.errors.1", model.Proposed, func(r *model.Rule) { r.Owner = "" })},
 	}
 	var ran atomic.Int32
 	t.Cleanup(func() {
@@ -69,7 +72,7 @@ func TestAttendNamesEveryKindOfAttention(t *testing.T) {
 		t.Run(string(r.kind), func(t *testing.T) {
 			t.Parallel()
 			ran.Add(1)
-			got := attentionKindsOf(lifecycle.Attend(attentive(r.rule), "2026-11-16"), "go.errors.1")
+			got := attentionKindsOf(lifecycle.Attend(attentive(r.rule), r.held, "2026-11-16"), "go.errors.1")
 			if !slices.Equal(got, []model.AttentionKind{r.kind}) {
 				t.Fatalf("kinds = %v, want only %q", got, r.kind)
 			}
@@ -84,9 +87,37 @@ func TestAttendLeavesAWholeRuleAndARetiredOneAlone(t *testing.T) {
 	t.Parallel()
 	b := attentive(whole("go.errors.1", model.Active, func(r *model.Rule) { r.ReviewBy = "2027-01-01" }),
 		whole("go.errors.2", model.Retired, func(r *model.Rule) { r.Sources, r.Pairs, r.Owner = nil, nil, "" }))
-	got := lifecycle.Attend(b, "2026-11-16")
+	got := lifecycle.Attend(b, nil, "2026-11-16")
 	if len(got.Items) != 0 || got.AllProposed {
 		t.Fatalf("listed %+v (all proposed %v), want nothing", got.Items, got.AllProposed)
+	}
+}
+
+// TestAttendNamesAnUnprovenBindingOnlyByItsMark: a rule held with the
+// unproven mark is listed as an unproven binding; the same rule held
+// enforced, a retired rule held unproven, and no held rows (no proof judged)
+// are not. Risk: an unproven book that reads as cared for, or a mark read
+// from the wrong rule.
+func TestAttendNamesAnUnprovenBindingOnlyByItsMark(t *testing.T) {
+	t.Parallel()
+	b := attentive(whole("go.errors.1", model.Active), whole("go.errors.2", model.Retired))
+	marked := func(id string, marks ...model.Mark) model.Held {
+		return model.Held{Rule: model.RuleID(id), Standing: model.StandingPlanned, Marks: marks}
+	}
+	for name, tc := range map[string]struct {
+		held []model.Held
+		want []model.AttentionKind
+	}{
+		"held unproven":          {[]model.Held{marked("go.errors.1", model.MarkUnproven)}, []model.AttentionKind{model.AttentionUnproven}},
+		"clean: held enforced":   {[]model.Held{{Rule: "go.errors.1", Standing: model.StandingEnforced}}, nil},
+		"clean: held trial":      {[]model.Held{marked("go.errors.1", model.MarkTrial)}, nil},
+		"clean: no proof judged": {nil, nil},
+		"clean: retired":         {[]model.Held{marked("go.errors.2", model.MarkUnproven)}, nil},
+	} {
+		got := lifecycle.Attend(b, tc.held, "2026-11-16")
+		if kinds := append(attentionKindsOf(got, "go.errors.1"), attentionKindsOf(got, "go.errors.2")...); !slices.Equal(kinds, tc.want) {
+			t.Errorf("%s: kinds = %v, want %v", name, kinds, tc.want)
+		}
 	}
 }
 
@@ -96,7 +127,7 @@ func TestAttendLeavesAWholeRuleAndARetiredOneAlone(t *testing.T) {
 func TestAttendListsTheWholeBookWhenEveryRuleIsProposed(t *testing.T) {
 	t.Parallel()
 	b := attentive(whole("go.errors.1", model.Proposed), whole("go.errors.2", model.Proposed, func(r *model.Rule) { r.Owner = "" }))
-	got := lifecycle.Attend(b, "2026-11-16")
+	got := lifecycle.Attend(b, nil, "2026-11-16")
 	if !got.AllProposed {
 		t.Fatal("all proposed = false")
 	}
@@ -120,7 +151,7 @@ func TestAttendGrowsTheOverdueListWith400DaysOfClock(t *testing.T) {
 	later := mustAdd(t, today, 400) // 2027-12-21
 	overdue := func(day string) []string {
 		var out []string
-		for _, i := range lifecycle.Attend(b, day).Items {
+		for _, i := range lifecycle.Attend(b, nil, day).Items {
 			if i.Kind == model.AttentionOverdue {
 				out = append(out, string(i.Rule))
 			}

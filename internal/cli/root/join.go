@@ -252,7 +252,9 @@ func (k kitSession) Tools(ctx context.Context) (model.ToolsListing, error) {
 
 // Attention lists what needs the maintainer of the working folder's rulebook.
 func (k kitSession) Attention(ctx context.Context) (model.AttentionListing, error) {
-	return listed(ctx, k, coreapi.Attention)
+	return listed(ctx, k, func(ctx context.Context, p port.Ports, root model.Root) (model.AttentionListing, error) {
+		return coreapi.Attention(ctx, p, root, k.s.p.Contract)
+	})
 }
 
 // Conflicts lists the entry conflicts of the rulebook of the working folder.

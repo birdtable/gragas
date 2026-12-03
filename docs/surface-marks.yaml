@@ -349,3 +349,5 @@ changes:
     reason: "model.ProveRequest, the request of gragas prove: the rules or parts it is held to, the run level, whether fresh cells run again, and whether it only shows the last grid. Experimental, before release 1 ships."
   - step: "94b07020b4f9c2aa3415ac9c188882a4b7a2a99128ba87101b2f3e4a63f3bf89"
     reason: "model.EngineRelease, the release a build's version names as a tested set's minimum engine holds it: major.minor.patch, without the v, the prerelease or the build, and 0.0.0 for an untagged build. prove proposes it as the grid's minimum engine. Experimental, before release 1 ships."
+  - step: "78aac204e3e2d8dabd10ce403dcd737f2ba61d46f772ecedb78daeebf05a26e2"
+    reason: "attention lists the unproven: model gains AttentionUnproven (\"unproven binding\", S13), a rule held with the unproven mark, grouped after missing source; lifecycle.Attend takes the held rows its caller derived, and coreapi.Attention takes the contracts and reads the rulebook's proof grid as explain does. Experimental, before release 1 ships."
