@@ -6,7 +6,7 @@ require (
 	github.com/birdtable/go-console v0.18.0
 	github.com/birdtable/go-files v0.18.0
 	github.com/birdtable/go-proc v0.22.0
-	github.com/birdtable/go-run v0.9.1
+	github.com/birdtable/go-run v0.11.0
 	github.com/birdtable/go-socket v0.6.3
 	github.com/birdtable/go-testkit v0.8.1
 	github.com/birdtable/go-testkit/contain v0.1.2

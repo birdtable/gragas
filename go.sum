@@ -24,8 +24,8 @@ github.com/birdtable/go-files v0.18.0 h1:ysIAkNl7t0YHiT9NV48eyOhCgmkS7VX0Mw9BsL7
 github.com/birdtable/go-files v0.18.0/go.mod h1:Shx2v2nWwFH711+HctoTSjSDfIW9xnGooob2uZrml+o=
 github.com/birdtable/go-proc v0.22.0 h1:FidLq8wr+mJ7+kh+5ZNxwQ9CVR4HExFRn8KVg8zpN7g=
 github.com/birdtable/go-proc v0.22.0/go.mod h1:ORix4PVjQXjd+qopCPWY5y6hllMhR8ZrC4jnDMgSRTw=
-github.com/birdtable/go-run v0.9.1 h1:ZKBMPdSRzu6HXO1Ttz0UZM7vr3n09zamzy2ciHSGDBo=
-github.com/birdtable/go-run v0.9.1/go.mod h1:8ZxPmogK15AZHcl0GYpbllYDJcRN49OIGm9JsvKBVFg=
+github.com/birdtable/go-run v0.11.0 h1:pwFoLP4E4gvulLE+U4MioDALX5NPb3rD1KUd3z4Hln4=
+github.com/birdtable/go-run v0.11.0/go.mod h1:aCxGFgYf1J/XNFCSEo40AWWUjLsne6VPt2be/g0drJw=
 github.com/birdtable/go-socket v0.6.3 h1:vYShdsCNjcDkgKbtGC9AfWy4n9s5jZmWR8KTdBEPoMY=
 github.com/birdtable/go-socket v0.6.3/go.mod h1:MeO0SpftT9SV3rYBcbf3tyq12P6GWSTVsugVN/rWwbo=
 github.com/birdtable/go-testkit v0.8.1 h1:TVNAqlAhIUgCYAGOhPstd02LK2F1232J/MlfvmzZzv8=
