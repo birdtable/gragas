@@ -12,6 +12,7 @@ import (
 // under is a maker of paths under the test's own temporary folder, absolute
 // and clean on every system, a volume's included.
 func under(t *testing.T) func(p ...string) string {
+	t.Helper()
 	root := filepath.Clean(t.TempDir())
 	return func(p ...string) string { return filepath.Join(append([]string{root}, p...)...) }
 }
