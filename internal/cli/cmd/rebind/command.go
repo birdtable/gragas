@@ -58,36 +58,17 @@ with --apply.
 	c.RunE = func(cmd *cobra.Command, args []string) error {
 		req.ID, req.Target = args[0], model.TargetType(target)
 		ch := cmd.Flags().Changed
-		if ch("to-tool") {
-			req.ToTool = &toTool
-		}
-		if ch("to-target") {
-			t := model.TargetType(toTarget)
-			req.ToTarget = &t
-		}
-		if ch("to-key") {
-			req.ToKey = &toKey
-		}
-		if ch("value") {
-			v := kit.Scalar(value)
-			req.Value = &v
-		}
+		req.ToTool, req.ToKey = given(ch("to-tool"), toTool), given(ch("to-key"), toKey)
+		req.ToTarget = given(ch("to-target"), model.TargetType(toTarget))
+		req.Value = given(ch("value"), kit.Scalar(value))
+		req.Severity = given(ch("severity"), model.Severity(severity))
+		req.Reason, req.Remedy = given(ch("reason"), reason), given(ch("remedy"), remedy)
 		if ch("option") {
 			opts, err := kit.Options(options)
 			if err != nil {
 				return err
 			}
 			req.Options = opts
-		}
-		if ch("severity") {
-			sv := model.Severity(severity)
-			req.Severity = &sv
-		}
-		if ch("reason") {
-			req.Reason = &reason
-		}
-		if ch("remedy") {
-			req.Remedy = &remedy
 		}
 		if ch("decision") {
 			req.Why = &model.Why{Cite: decision}
@@ -109,4 +90,13 @@ with --apply.
 	f.StringVar(&decision, "decision", "", "The slug of a decision the book holds")
 	f.Bool("apply", false, "Write the files")
 	return c
+}
+
+// given is v for a flag the line gave, and nil for one it left out, so the
+// request changes only the fields named.
+func given[T any](changed bool, v T) *T {
+	if !changed {
+		return nil
+	}
+	return &v
 }
