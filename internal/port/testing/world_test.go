@@ -442,6 +442,19 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 				Bytes: func() []byte { return w.JournalBytes(root) }}
 		})
 	})
+	t.Run("FileJournal", func(t *testing.T) {
+		t.Parallel()
+		contracttest.FileJournal(t, func(t *testing.T) contracttest.FileJournalSetup {
+			t.Helper()
+			w := porttest.NewWorld(t)
+			w.Instant(time.Date(2026, 11, 8, 6, 0, 0, 0, time.UTC))
+			// The suite holds where a copy is kept to this system's idea
+			// of an absolute path.
+			w.KeepCopiesIn(t.TempDir())
+			p := w.Ports()
+			return contracttest.FileJournalSetup{J: p.FileJournal, T: p.Tree, W: p.Writer, Root: w.Seed("/work/a", nil), Other: w.Seed("/work/b", nil)}
+		})
+	})
 	t.Run("Lock", func(t *testing.T) {
 		t.Parallel()
 		contracttest.Lock(t, func(t *testing.T) contracttest.LockSetup {
@@ -744,7 +757,7 @@ func best(parents map[string][]string, a, b string) string {
 }
 
 // TestTheFakeFillsEveryPortOfThePortPackage: Ports has every one of its
-// seventeen fields filled, the optional ones too, Plugins among them
+// eighteen fields filled, the optional ones too, Plugins among them
 // (arch.ports.17; Tool went).
 func TestTheFakeFillsEveryPortOfThePortPackage(t *testing.T) {
 	t.Parallel()
@@ -753,8 +766,8 @@ func TestTheFakeFillsEveryPortOfThePortPackage(t *testing.T) {
 	if len(missing) != 0 {
 		t.Errorf("the fake leaves %v empty", missing)
 	}
-	if n := porttest.CountPorts(p); n != 17 {
-		t.Errorf("Ports has %d fields, want 17", n)
+	if n := porttest.CountPorts(p); n != 18 {
+		t.Errorf("Ports has %d fields, want 18", n)
 	}
 	t.Run("an empty port is seen", func(t *testing.T) {
 		t.Parallel()

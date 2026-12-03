@@ -132,6 +132,8 @@ func runWith(ctx context.Context, args []string, out, errs *say) int {
 			Lock:    lock,
 			Plugins: plugins, Trust: trust, Bundles: bundles,
 			Journal: countingJournal{Journal: hostfs.Journal{Tree: tree, Writer: w, Clock: clk, Dir: *state, Lock: lock}, b: b},
+
+			FileJournal: hostfs.FileJournal{Tree: tree, Dir: *state},
 		},
 		root: root, id: *id, b: b, out: out, errs: errs,
 	}

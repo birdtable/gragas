@@ -4531,6 +4531,13 @@ linters:
               desc: "arch.ports.6: github.com/birdtable/go-files/appdirs is imported by internal/config only"
             - pkg: github.com/birdtable/go-files/appdirs/
               desc: "arch.ports.6: github.com/birdtable/go-files/appdirs is imported by internal/config only"
+        own-birdtable-go-files-journal:
+          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          deny:
+            - pkg: github.com/birdtable/go-files/journal$
+              desc: "arch.ports.6: github.com/birdtable/go-files/journal is imported by internal/host/fs only"
+            - pkg: github.com/birdtable/go-files/journal/
+              desc: "arch.ports.6: github.com/birdtable/go-files/journal is imported by internal/host/fs only"
         own-birdtable-go-files-lock:
           files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
           deny:

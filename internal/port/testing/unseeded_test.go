@@ -30,7 +30,7 @@ type unseededCase struct {
 	pure bool
 }
 
-// unseededTable is every method of the seventeen ports.
+// unseededTable is every method of the eighteen ports.
 func unseededTable() []unseededCase {
 	root := model.Root("/x")
 	return []unseededCase{
@@ -76,6 +76,10 @@ func unseededTable() []unseededCase {
 			return err
 		}},
 		{method: "Journal.Sweep", call: func(ctx context.Context, p port.Ports) error { _, err := p.Journal.Sweep(ctx, root); return err }},
+		{method: "FileJournal.Begin", call: func(_ context.Context, p port.Ports) error { _, err := p.FileJournal.Begin(root, "r", nil); return err }},
+		{method: "FileJournal.Recover", call: func(_ context.Context, p port.Ports) error { return p.FileJournal.Recover(root) }},
+		{method: "FileJournal.Runs", call: func(_ context.Context, p port.Ports) error { _, err := p.FileJournal.Runs(root); return err }},
+		{method: "FileJournal.Forget", call: func(_ context.Context, p port.Ports) error { return p.FileJournal.Forget(root, "r") }},
 		{method: "History.Base", call: func(ctx context.Context, p port.Ports) error {
 			_, err := p.History.Base(ctx, root, "a", "b")
 			return err
@@ -290,7 +294,7 @@ var (
 	errWrongAnswer = errors.New("not the answer the port always gives")
 )
 
-// methodsOf is every "Port.Method" the seventeen ports declare.
+// methodsOf is every "Port.Method" the eighteen ports declare.
 func methodsOf() []string {
 	var out []string
 	for f := range reflect.TypeFor[port.Ports]().Fields() {
@@ -302,7 +306,7 @@ func methodsOf() []string {
 }
 
 // TestTheUnseededTableCoversEveryMethod: the table names each method of the
-// seventeen ports once and no other, so a new method fails here until it has a
+// eighteen ports once and no other, so a new method fails here until it has a
 // row. Planted: a table with one row gone.
 func TestTheUnseededTableCoversEveryMethod(t *testing.T) {
 	t.Parallel()

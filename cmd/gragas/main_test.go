@@ -53,11 +53,11 @@ func TestMainFillsEveryRequiredPort(t *testing.T) {
 	}
 }
 
-// TestTheStateFolderWalksTrustTheConfiguredMounts: main hands the lock, the journal and the old lock the configured
+// TestTheStateFolderWalksTrustTheConfiguredMounts: main hands the lock, the journal, the file journal and the old lock the configured
 // mounts, as it hands the sandbox and git, so their walks of the state folder
 // trust a nosuid disk GRAGAS_MOUNTS names, as every other walk does. Risk: a
 // state folder on such a disk refused, with a fix line that names the
-// setting the person already set. Planted: one of the three left without
+// setting the person already set. Planted: one of the four left without
 // them (red here).
 func TestTheStateFolderWalksTrustTheConfiguredMounts(t *testing.T) {
 	t.Parallel()
@@ -65,9 +65,10 @@ func TestTheStateFolderWalksTrustTheConfiguredMounts(t *testing.T) {
 	w := world(nil, cfg)
 	l, lok := w.Lock.(*hostfs.Lock)
 	j, jok := w.Journal.(hostfs.Journal)
+	f, fok := w.FileJournal.(hostfs.FileJournal)
 	old, ook := ports(cfg).Locks.(hostfs.LegacyLocks)
-	if !lok || !jok || !ook || !slices.Equal(l.Mounts, cfg.Mounts) || !slices.Equal(j.Mounts, cfg.Mounts) || !slices.Equal(old.Mounts, cfg.Mounts) {
-		t.Errorf("the lock, the journal and the old lock trust %v; want each to trust the configured %v", [][]string{l.Mounts, j.Mounts, old.Mounts}, cfg.Mounts)
+	if !lok || !jok || !fok || !ook || !slices.Equal(f.Mounts, cfg.Mounts) || !slices.Equal(l.Mounts, cfg.Mounts) || !slices.Equal(j.Mounts, cfg.Mounts) || !slices.Equal(old.Mounts, cfg.Mounts) {
+		t.Errorf("the lock, the journal, the file journal and the old lock trust %v; want each to trust the configured %v", [][]string{l.Mounts, j.Mounts, f.Mounts, old.Mounts}, cfg.Mounts)
 	}
 }
 

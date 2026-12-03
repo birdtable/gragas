@@ -645,7 +645,7 @@ layers:
     kind: pure
     packages:
       - internal/port
-    holds: "the seventeen ports, interfaces only, the typed failures, and Ports, the set main fills"
+    holds: "the eighteen ports, interfaces only, the typed failures, and Ports, the set main fills"
     template: >-
       `port`: one port package per program, interfaces only, its fake beside it (arch.ports.10, .17). The
       name is the template's: internal/port holds the interfaces and the machine value, its fake beside
@@ -664,7 +664,7 @@ layers:
     kind: pure
     packages:
       - internal/port/legacy
-    holds: "the five ports of the engine's first form (Files, Writer, Schemas, Locks, Runs) and the values they carry, until the old commands move to the seventeen"
+    holds: "the five ports of the engine's first form (Files, Writer, Schemas, Locks, Runs) and the values they carry, until the old commands move to the eighteen"
     template: "Temporary. The old check and gen reach the world through these five until the M6 cut-over (M6-21) replaces them; nothing new imports it"
     may: []
     std:
@@ -678,7 +678,7 @@ layers:
     kind: host
     patterns:
       - internal/host/...
-    holds: "the adapters, one per tool: fs (the disk under os.Root: the Tree that reads it and the Writer that replaces a file whole or appends a line, the Lock that keeps two writers apart, the Journal that keeps the record of a run, the old gen's writer, lock and run record until M6, and the names file), jsonschema, clock (the one place the system clock is read, and the host's load average and the processor time a process's children used, which the tier budget reads), term (the terminal and its look, over the shared kit), assets (the embedded files), git (the one place git is run, by the path programs.git names), tool (an enforcer located in the locate order, checked, asked its version, and run by its absolute path with an argv in its adapter's shape, a bare environment, capped output, a deadline, and the limits of the folder it is prepared in), sandbox (the isolated run level: a scratch folder in the cache, the run's files placed under os.Root, the resolve-from folder linked, and the limits a run in it is held to), treepin (the digest of the browsers folder Playwright's own install places, over go-files' treesum, which follows no link and refuses one leaving the folder), and the ones the milestones add"
+    holds: "the adapters, one per tool: fs (the disk under os.Root: the Tree that reads it and the Writer that replaces a file whole or appends a line, the Lock that keeps two writers apart, the Journal that keeps the record of a run, the FileJournal that writes a root's files as runs that end whole, over go-files' journal, the old gen's writer, lock and run record until M6, and the names file), jsonschema, clock (the one place the system clock is read, and the host's load average and the processor time a process's children used, which the tier budget reads), term (the terminal and its look, over the shared kit), assets (the embedded files), git (the one place git is run, by the path programs.git names), tool (an enforcer located in the locate order, checked, asked its version, and run by its absolute path with an argv in its adapter's shape, a bare environment, capped output, a deadline, and the limits of the folder it is prepared in), sandbox (the isolated run level: a scratch folder in the cache, the run's files placed under os.Root, the resolve-from folder linked, and the limits a run in it is held to), treepin (the digest of the browsers folder Playwright's own install places, over go-files' treesum, which follows no link and refuses one leaving the folder), and the ones the milestones add"
     template: "`host/<tool>`: one package per external tool or platform"
     product: "gragas's adapters; internal/host/toml and internal/host/treepin are the shared ones of the row, and no platform home is named for either in this table"
     carves:
@@ -1242,7 +1242,7 @@ external:
     # The one trust walk is go-files': host/trust names
     # the subject and maps the refusal, and keeps no walk of its own.
     also:
-      - {owner: internal/host/fs, why: "the writer reads a folder's owner and this run's account through trust.OwnerOf and trust.Account directly, no forwarding name of ours"}
+      - {owner: internal/host/fs, why: "the writer reads a folder's owner and this run's account through trust.OwnerOf and trust.Account directly, no forwarding name of ours; the file journal hands go-files' journal the trust.Who it judges its folder by"}
       - {owner: internal/host/sandbox, why: "the scratch parent's owner and this run's account are read through trust.OwnerOf and trust.Account directly, and who else may write it is judged on its handle by trust.Held, whose ErrMount refusal takes host/trust's MountFix line"}
       - {owner: internal/host/tool, why: "whether the system starts a chain of programs for a script, and which, is go-files' answer through trust.Interpreters, not a #! reader of ours; a grant's cache folder, made by handle, is held to this account through trust.OwnerOf and trust.Account directly, as the sandbox's scratch parent is, since a make by handle keeps the mode and owner of a folder that was there"}
   - path: github.com/birdtable/go-files/trust/trusttest
@@ -1329,6 +1329,11 @@ external:
     also:
       - {owner: internal/host/trust, why: "the account's own temp folder for gragas is go-files' appdirs.Temp, asked first as TempOverflow in a test binary; host/trust asks it for the stable temp folder and keeps no walk or make of its own"}
       - {owner: internal/config/testing, why: "isolate_test reads appdirs.HomeVar and appdirs.Sources to check the run's home is go-testkit's and that the sources are the system's own, so no name of either is written there", files: [tests]}
+  - path: github.com/birdtable/go-files/journal
+    owner: internal/host/fs
+    # The file journal port is go-files' journal: the copies, the steps, the
+    # writes and the roll-back are its, and host/fs names each root's folder
+    # and judges it.
   - path: github.com/birdtable/go-files/lock
     owner: internal/host/fs
   - path: github.com/birdtable/go-run/runlog
@@ -1401,6 +1406,7 @@ ports:
   fake: internal/port/testing
   carries:
     - Bundles
+    - FileChange
     - Plugin
     - Plugins
     - StepRunner
@@ -1457,6 +1463,9 @@ ports:
     - port: Plugins
       subject: "the installed plugins of a root, each opened over its bundle and refused before any of its code runs, and each call one fresh instance of its module"
       adapter: internal/host/plugin
+    - port: FileJournal
+      subject: "the writes of a root's files as runs that end whole, each file's old bytes kept in the state folder until the run is forgotten"
+      adapter: internal/host/fs
 
 # The outside programs, each with the one adapter package that starts it by
 # the checked path its setting names (arch.ports.6, cli.process.1). gragas

@@ -59,7 +59,7 @@ func ports(cfg config.Config) legacy.Ports {
 	}
 }
 
-// world is the adapters of the seventeen ports, as far as they are built. The
+// world is the adapters of the eighteen ports, as far as they are built. The
 // rest are filled by the tasks that build them. Sandbox makes its scratch
 // folders in the cache folder. Schema is compiled from the
 // format schemas the assets hold, bytes read through the Assets port. The
@@ -99,6 +99,9 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 		Trust:     trust,
 		Bundles:   bundles,
 		Plugins:   plugins,
+
+		// The file journal keeps one folder a root in the state folder.
+		FileJournal: hostfs.FileJournal{Tree: tree, Dir: cfg.StateDir, Mounts: cfg.Mounts, Roots: judged},
 	}
 }
 

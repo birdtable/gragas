@@ -128,6 +128,9 @@ func world(out port.Terminal, cfg config.Config, clk port.Clock, b *bounds) port
 		Bundles:  bundles,
 		Remote:   root.NoRemote{},
 		Terminal: out, FileNames: tree,
+
+		// No command writes through it yet, so no write of it is counted.
+		FileJournal: hostfs.FileJournal{Tree: tree, Dir: cfg.StateDir, Mounts: cfg.Mounts},
 	}
 }
 
