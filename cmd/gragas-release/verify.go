@@ -60,11 +60,11 @@ func folderName(tag string, s system) string {
 	return "gragas_" + strings.TrimPrefix(tag, "v") + "_" + s.OS + "_" + s.Arch
 }
 
-// verifyStep is the unpack step (supply.release.6). It reads the checksum file
-// back and holds it to the folder both ways: a line for the archive of each
-// system, and a line for every .tar.gz the folder holds, so nothing ships
-// unchecked and no system drops out unseen. It holds each archive to its line,
-// unpacks it, holds what it carries, and holds the binary it unpacks to
+// verifyStep is the unpack step (supply.release.6). hatch release check runs
+// before it over the same folder (the Taskfile's release-build): it holds the
+// folder to the checksum file both ways, and each archive's entries to plain
+// files with safe names under one folder. This step reads the checksum file
+// back, holds each system's archive to its line, unpacks it, holds what it carries, and holds the binary it unpacks to
 // against the binary goreleaser built for that system, read from the build's
 // folder as artifacts.json names it and never from the archive. For the
 // archive of the host it also runs the binary, in a folder of its own with its
@@ -81,9 +81,6 @@ func verifyStep(ctx context.Context, tc toolchain, req request, out *say.Speaker
 	sums, names, err := readSums(raw)
 	if err != nil {
 		return fmt.Errorf("%s: %w", sumsName, err)
-	}
-	if err := holdsFolder(req, sums); err != nil {
-		return err
 	}
 	built, err := builtBinaries(req)
 	if err != nil {
@@ -129,36 +126,8 @@ func verifyStep(ctx context.Context, tc toolchain, req request, out *say.Speaker
 	return nil
 }
 
-// holdsFolder says whether the names the checksum file lists are the archives
-// of the systems and the archives the folder holds, no more and no fewer.
-func holdsFolder(req request, sums map[string]string) error {
-	expected := map[string]bool{}
-	for _, s := range req.systems {
-		name := archiveName(req.tag, s)
-		if _, ok := sums[name]; !ok {
-			return fmt.Errorf("%s has no line for %s, the archive of %s", sumsName, name, s)
-		}
-		expected[name] = true
-	}
-	for name := range sums {
-		if !expected[name] {
-			return fmt.Errorf("%s lists %s, which is the archive of no system of the list", sumsName, name)
-		}
-	}
-	held, err := filepath.Glob(filepath.Join(req.dist, "*.tar.gz"))
-	if err != nil {
-		return err
-	}
-	for _, p := range held {
-		if name := filepath.Base(p); !expected[name] {
-			return fmt.Errorf("%s is in the folder and %s does not list it", name, sumsName)
-		}
-	}
-	return nil
-}
-
-// checkArchive holds one archive to its digest, unpacks it, and holds every
-// entry to its one folder: the binary of its system, and each carried file the
+// checkArchive holds one archive to its digest, unpacks it, and holds what it
+// carries in its one folder: the binary of its system, and each carried file the
 // same bytes as the tree's. It answers the binary.
 func checkArchive(req request, s system, digest string, want map[string][]byte) (entry, error) {
 	data, err := os.ReadFile(filepath.Join(req.dist, archiveName(req.tag, s)))
@@ -175,11 +144,9 @@ func checkArchive(req request, s system, digest string, want map[string][]byte) 
 	folder, binName := folderName(req.tag, s)+"/", proc.FileName(s.OS, "gragas")
 	held := map[string]entry{}
 	for _, e := range entries {
-		rel, ok := strings.CutPrefix(e.Name, folder)
-		if !ok {
-			return entry{}, fmt.Errorf("the archive holds %s, outside its folder %s", e.Name, folder)
-		}
-		held[rel] = e
+		// an entry outside the folder keeps its whole name, which is none a
+		// release carries
+		held[strings.TrimPrefix(e.Name, folder)] = e
 	}
 	for _, f := range carried() {
 		e, ok := held[f]

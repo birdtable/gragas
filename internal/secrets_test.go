@@ -84,7 +84,8 @@ func runSecretsFrom(t *testing.T, taskfile, dir, name string, settings ...string
 	cmd.Path, cmd.Err = pinnedTask(t), nil // the clone's own, set after the call: the constant above is what the rule reads
 	if taskfile != "" {
 		// The copy's folder has no ./cmd/gragas-dev for GATE's go run, so the gate is the repository's (gragas#1655).
-		cmd.Args = append(cmd.Args, "--taskfile", taskfile, "TOOLS="+bin, "SMOKE_RUN=^$", `GATE=go run -C "`+filepath.ToSlash(abs)+`" -trimpath ./cmd/gragas-dev`)
+		// TOOLS is slash-separated, as the Taskfile's own default is, since sh reads a member's command (gragas#1391).
+		cmd.Args = append(cmd.Args, "--taskfile", taskfile, "TOOLS="+filepath.ToSlash(bin), "SMOKE_RUN=^$", `GATE=go run -C "`+filepath.ToSlash(abs)+`" -trimpath ./cmd/gragas-dev`)
 	}
 	cmd.Args = append(cmd.Args, name, "SECRETS_DIR="+dir)
 	cmd.Args = append(cmd.Args, settings...)
