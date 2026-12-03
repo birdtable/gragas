@@ -73,8 +73,9 @@ func ruleRefs(rule model.Rule, rm *ordered.Map, file string, off int) []ref {
 }
 
 // checkRefs reports each reference that names no rule, each decision a
-// rule's reasoning names that the book does not hold, and each decision a
-// rule cites through an own-decision source that the book does not hold.
+// rule's reasoning names that the book does not hold, each source a rule
+// cites that sources.yaml does not hold, and each decision a rule cites
+// through an own-decision source that the book does not hold.
 func (r reader) checkRefs() {
 	t := NewTable(r.out.Book.Rules)
 	for _, x := range *r.refs {
@@ -97,7 +98,11 @@ func (r reader) checkRefs() {
 	}
 	for _, x := range *r.cites {
 		src, ok := sources[x.source]
-		if !ok || src.Kind != model.SourceOwnDecision {
+		if !ok {
+			r.add(x.file, x.line, fmt.Sprintf("%s cites %s, which sources.yaml does not hold", x.rule, x.source))
+			continue
+		}
+		if src.Kind != model.SourceOwnDecision {
 			continue
 		}
 		if slug, own := bookDecision(src.Locator); own && !decisions[slug] {
