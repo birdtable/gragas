@@ -64,9 +64,14 @@ keep: 14d
   cli.config.12). It is read only when this account or root owns it and neither its group nor
   others can write it, and it is a regular file. Otherwise the run is refused with the line
   that fixes it, such as `chmod go-w '/home/alex/.config/gragas/settings.yaml'`. The check is
-  made on the open file, on every read, never on its folder. The tools file gets the same check,
-  when it exists, whether or not a settings file does. On a system with no owner or mode bits
-  (Windows), a settings file that exists ends the run not ready, so the check fails closed.
+  made on the open file, on every read. Every folder on the way to the file is judged first, as
+  the programs gragas runs are, links on the way included (gragas#1800). An account that can
+  write a folder above the file could put another file at its name, so a file in a folder another
+  account can write is refused, there or not, with the line that fixes that folder, such as
+  `chmod go-w '/home/alex/.config/gragas'`. The tools file and the names file get the same
+  check. The tools file gets it whether or not a settings file exists. On a system with no
+  owner or mode bits (Windows), a settings file that exists ends the run not ready, so the
+  check fails closed.
 - **A setting with several implementations names one, and takes its options in a table named
   after it** (cli.config.11): `sandbox: container` with a `container:` table. A table for an
   implementation that is not the one named is refused. This build has no options for any of

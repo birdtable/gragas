@@ -238,9 +238,11 @@ type Tree interface {
 type Owned interface {
 	// ReadOwned answers the whole content of the file at path, an absolute,
 	// clean path the settings name and outside every root, when this account
-	// or root owns the file and neither its group nor others can write it.
+	// or root owns the file and neither its group nor others can write it,
+	// and no folder on the way to it is one another account can change.
 	// A missing file matches fs.ErrNotExist. A file another account owns or
-	// can write is refused: the error matches ErrNotOwned and says why and
+	// can write, or one below a folder another account can change, there or
+	// not, is refused: the error matches ErrNotOwned and says why and
 	// the line that fixes it through Refusal() (why, fix string), and it
 	// matches the ErrOwned error of its reason, where it has one. A relative
 	// or empty path is refused, and an empty file is an empty slice.
