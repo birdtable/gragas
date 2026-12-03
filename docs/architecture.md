@@ -417,12 +417,15 @@ A run record carries its format version and the same fixed fields whoever did th
 
 ### 5.5 Who writes each persisted file
 
-`internal/config` holds a table of every persisted file (the file, the command that writes it, whether it can be rebuilt, its durability), and a test walks it against the writes `apply` makes, so a file nobody listed cannot be written [store.seams.4, store.state-files.1]. The package comment of each store-facing adapter says the same three things [store.seams.6].
+`internal/config` holds a table of every persisted file (the file, the command that writes it, whether it can be rebuilt, its durability), and makes every path of a project's files in one function, and a test walks it against the writes `apply` makes, so a file nobody listed cannot be written [store.seams.4, store.state-files.1]. The package comment of each store-facing adapter says the same three things [store.seams.6].
 
 | File | Written by | Can be rebuilt | Durability |
 |---|---|---|---|
 | `history.jsonl` | every plan that ends in a rulebook yes | no, and it lives in the owner's git repository | append, one line, flushed [store.state-files.5] |
 | `.gragas/lock.yaml`, `pin.yaml`, `waivers.yaml`, `baselines.yaml` | the project plans | no, and they live in the owner's git repository | replaced whole, flushed [store.state-files.2] |
+| `.gragas/presets/<tool>/` | the project plans that copy a preset; the project owns the copy after it | no, and they live in the owner's git repository; the lock holds each file as shipped, so an edit shows | replaced whole, flushed |
+| `<package>/.gragas/manifest.yaml` | the project plans, or a person | no, and they live in the owner's git repository | replaced whole, flushed |
+| `.gragas/report.json` | `report` | yes, by the next report | replaced whole: a reader sees the old file or the new one |
 | `.gragas/state.yaml` | status, check, prove, upgrade | yes, by the next fetch | replaced whole |
 | the run journal and its copies | `apply` | no, but it is transient: closed records are kept for the age in the settings file | append, one line, flushed; a plain, versioned, append-only file [store.seams.6] |
 | the explain index, the config cache, the releases cache | `cache`-managed, written by explain, check and fetch | yes | replaced whole |

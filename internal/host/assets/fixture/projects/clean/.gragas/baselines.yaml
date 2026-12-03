@@ -1,3 +1,4 @@
+format: 1
 baselines:
   - id: b-wrap
     rule: go.errors.1
@@ -5,5 +6,5 @@ baselines:
     count: 4
     owner: alex
     zero_by: "2027-03-01"
-    created: {who: alex, when: "2026-11-05T10:00:00Z"}
-    last_counted: {who: alex, when: "2026-11-05T10:00:00Z"}
+    created: {who: alex, when: "2026-11-05"}
+    last_counted: {who: alex, when: "2026-11-05"}
