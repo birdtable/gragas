@@ -101,7 +101,7 @@ func TestTheProbeTakesOnlyTheArgvTheParentWrites(t *testing.T) {
 		"no port":                 {probeNonce, "127.0.0.1", file},
 		"port zero":               {probeNonce, "127.0.0.1:0", file},
 		"a relative file":         {probeNonce, addr, "outside"},
-		"an unclean file":         {probeNonce, addr, file + string(filepath.Separator) + "."},
+		"an unclean file":         {probeNonce, addr, file + "/."},
 		"a word after the file":   {probeNonce, addr, file, "--"},
 		"the held word's shape":   {"code", file, "--", file},
 		"an address with a space": {probeNonce, " " + addr, file},
