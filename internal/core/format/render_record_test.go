@@ -83,6 +83,8 @@ func TestARecordIsAppendedToEachListInEachStyleAndTouchesNothingElse(t *testing.
 			"+    bindings:\n+      - tool: lint-a\n+        target: config\n+        key: wrap\n+        value: true\n+        options:\n+          max: 3\n+          skip: [a, b]\n+        severity: error\n+        rung: 1\n+        run_point: commit\n"},
 		{"an exemption with a list written in block style", "go.errors.3", "exemptions", "paths:\n  - a/**\n  - b/**\nreason: both are vendored",
 			"+    exemptions:\n+      - paths: [\"a/**\", \"b/**\"]\n+        reason: both are vendored\n"},
+		{"a binding whose value is a list of mappings and a list of lists", "go.errors.3", "bindings", "tool: lint-a\ntarget: config\nkey: ast\nvalue: {groups: [[x, y], [z]], rule: {any: [{pattern: a}, {kind: b, has: {field: f}}]}}\nseverity: error\nrung: 1\nrun_point: commit",
+			"+    bindings:\n+      - tool: lint-a\n+        target: config\n+        key: ast\n+        value:\n+          groups: [[x, y], [z]]\n+          rule:\n+            any:\n+              - pattern: a\n+              - kind: b\n+                has:\n+                  field: f\n+        severity: error\n+        rung: 1\n+        run_point: commit\n"},
 	}
 	for _, c := range cases {
 		out := one(t, recorded, addRecord(c.id, c.field, c.record))

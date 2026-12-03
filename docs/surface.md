@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:a3334d637873dee009649180b6f55902ace721c8416632291be94a0bd17b59eb`
+Listing digest: `sha256:ccb7177e0c4ce3270613494f9fc21f5d3262023cd0596f6a61f146db356cdaae`
 
-Listing sum: `d54d301597a0bdef1476f8be2b6c300edc5ba3459891fddb4ec57c8064087932`
+Listing sum: `d031b482b50b3d7477163df390cd0515f5e173c9e16d12ac08ac100276b7390c`
 
 ## internal/port
 
@@ -209,7 +209,7 @@ Listing sum: `d54d301597a0bdef1476f8be2b6c300edc5ba3459891fddb4ec57c8064087932`
 - `BacksThreshold` (const) **experimental**: `Backing = "threshold"` - The three things a citation backs.
 - `Baseline` (type) **experimental**: `struct{ID string; Rule string; Tool string; Count int; Owner string; ZeroBy string; ToolFile string; Created Stamp; Counted Stamp}` - Baseline is one rule's counted debt for one tool (spec 16.7).
 - `Baselines` (type) **experimental**: `struct{Format int; Baselines []Baseline}` - Baselines is a project's baselines file (.gragas/baselines.yaml).
-- `BindRule` (type) **experimental**: `struct{ID string; Binding Binding; Files PlanFiles}` - BindRule is the request of bind: the rule takes one more binding, which is written as given.
+- `BindRule` (type) **experimental**: `struct{ID string; Binding Binding; ValueFile string; Files PlanFiles}` - BindRule is the request of bind: the rule takes one more binding, which is written as given.
 - `Binding` (type) **experimental**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Options map[string]any `json:"options,omitempty"`; Severity Severity `json:"severity"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy string `json:"remedy,omitempty"`; Pair int `json:"pair,omitempty"`; PairPath string `json:"pair_path,omitempty"`; Tightens RuleID `json:"tightens,omitempty"`; Checker string `json:"checker,omitempty"`} `` - Binding holds a rule in one entry of one tool.
 - `Binding.Ref` (method) **experimental**: `func(rule RuleID) BindingRef` - Ref is the reference to the binding b of the rule.
 - `BindingRef` (type) **experimental**: `struct{Rule RuleID; Binding string}` - BindingRef names one binding of a rule by what decides it: the rule and the binding's deciding fields (every field but the remedy, which is display only), never its place in the rule's Bindings.
@@ -637,7 +637,7 @@ Listing sum: `d54d301597a0bdef1476f8be2b6c300edc5ba3459891fddb4ec57c8064087932`
 - `ReasonToolMissing` (const) **experimental**: `Reason = "tool missing"` - The reasons a cell was not run.
 - `Reasoning` (type) **experimental**: `` struct{Definition string `json:"definition,omitempty"`; Pros []string `json:"pros,omitempty"`; Cons []string `json:"cons,omitempty"`; Decision string `json:"decision,omitempty"`} `` - Reasoning is the explanation of a rule.
 - `Reasons` (func) **experimental**: `func() []Reason` - Reasons are the reasons a cell was not run, in the order of the contract.
-- `RebindRule` (type) **experimental**: `struct{ID string; Tool string; Target TargetType; Key string; ToTool *string; ToTarget *TargetType; ToKey *string; Value *any; Options map[string]any; Severity *Severity; Remedy *string; Pair *int; PairPath *string; Loosens func(old, next Binding) bool; Why *Why; Files PlanFiles}` - RebindRule is the request of rebind: the binding of the rule at Tool, Target and Key is changed.
+- `RebindRule` (type) **experimental**: `struct{ID string; Tool string; Target TargetType; Key string; ToTool *string; ToTarget *TargetType; ToKey *string; Value *any; Options map[string]any; ValueFile string; Severity *Severity; Remedy *string; Pair *int; PairPath *string; Loosens func(old, next Binding) bool; Why *Why; Files PlanFiles}` - RebindRule is the request of rebind: the binding of the rule at Tool, Target and Key is changed.
 - `Record` (type) **experimental**: `struct{Version int; Run string; Kind string; At int64; Command string; Plan string; Root string; Engine string; Detail []byte}` - Record is one line of a run's journal.
 - `RecordVersion` (const) **experimental**: `= 1` - RecordVersion is the version of the journal's line this engine writes and the newest it reads.
 - `RecoverAsk` (type) **experimental**: `struct{Run, Engine string}` - RecoverAsk is the run id the recovery is filed under and the engine's version, for the journal.
@@ -1725,3 +1725,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `8a36d635c1786b5adaaa210cfceba032ad4d9241c80dc56d6fb34239841c329d` the project load and state file: project gains ReadRecords, Records, Names, ScopeOf, Scope, ConfigSet, ToolFiles, ConfigFile, Stale, Found, StateWrite and NotCheckedWithdrawn, and Loaded gains Folder and Records; coreapi gains ProjectNames, WriteState and the ProjectAsk fields Files and WithdrawnDays; model.StateTool gains Step; the setting withdrawn-age. Experimental, before release 1 ships.
 - step `5ec87664d979cf993201e3ad165a98aecb1bc20429ef48bb557198da18ac0bbd` model.GateDiverged, one lifecycle field moved two ways on two branches since the merge base, such as one rule promoted on one side and retired on the other, with GateKinds in their order, experimental
 - step `9a88ec32b32c17fc77c9fe5723db097f72c35564dba2bc3d91e7abec693bc390` rule pair adds an example pair to a rule: model.AddPair is its request, coreapi.RulePair its change, lifecycle.PlanRulePair, NextPair and WithWritten its plan; model.RebindRule gains Pair and PairPath, so rebind sets the pair and its place in the fixture as bind does. Experimental, before release 1 ships.
+- step `fae4846d1d6a7f85629f45356560d5071985d08448db14d0b9e6938212aebfda` bind and rebind take --value-file, a YAML file whose one document is the binding's value, so a value may be a mapping or a list of mappings, as ast-grep's rule is: model.BindRule and model.RebindRule gain ValueFile, and coreapi.MostValueFile bounds the file. Experimental, before release 1 ships.

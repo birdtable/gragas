@@ -150,7 +150,7 @@ func PlanUnbind(b model.Book, r model.UnbindRule, m Moment) (Plan, error) {
 
 const (
 	optionsHint = "an option holds one value or a list of values; write a mapping inside one in the rule's file by hand"
-	valueHint   = "the rule's record editor carries single values and lists only; write the value in the rule's file by hand"
+	valueHint   = "write the value as single values, lists and mappings, none of them empty, in a file given with --value-file"
 )
 
 // bindable is the rule a binding command may change: one the rulebook owns.
@@ -194,8 +194,8 @@ func checkBinding(rule model.Rule, b model.Binding) error {
 	case b.PairPath != "" && b.Pair == 0:
 		return refuse("give the pair's number with --pair as well", "the pair path %q of the binding places a pair, and the binding names no pair", b.PairPath)
 	}
-	if _, ok := scalarOrList(b.Value); !ok {
-		return refuse(valueHint, "the value of the binding is not a single value or a list")
+	if _, ok := valueText(b.Value, 0); !ok {
+		return refuse(valueHint, "the value of the binding is not a single value, a list or a mapping, each not empty and at most %d deep", mostValueDepth)
 	}
 	return checkOptions(b.Options)
 }
@@ -328,6 +328,9 @@ func checkRebind(rule model.Rule, r model.RebindRule, old, next model.Binding) (
 		(old.Pair == 0) != (next.Pair == 0) || (old.PairPath == "") != (next.PairPath == "") {
 		return false, refuse(optionsHint, "the binding of %s at %s holds options written by hand, and a rebind of it cannot add or take out its value, remedy, pair or pair path", rule.ID, entryName(old))
 	}
+	if bindingText(old.Value) != bindingText(next.Value) && (structuredValue(old.Value) || structuredValue(next.Value)) {
+		return false, refuse(optionsHint, "the binding of %s at %s holds options written by hand, and a rebind of it cannot change a value that is a list or a mapping", rule.ID, entryName(old))
+	}
 	return true, nil
 }
 
@@ -346,14 +349,69 @@ func rebindChanges(entity string, old, next model.Binding, inPlace bool) []model
 
 // scalarValue says a binding's value is one the record carries.
 func scalarValue(v any) bool {
-	_, ok := scalarOrList(v)
+	_, ok := valueText(v, 0)
 	return ok
 }
 
 // bindingText is the text of a value the record carries, "" for none.
 func bindingText(v any) string {
-	s, _ := scalarOrList(v)
+	s, _ := valueText(v, 0)
 	return s
+}
+
+// structuredValue says a value is a list or a mapping, which the record editor
+// writes on lines of its own and so cannot change in place.
+func structuredValue(v any) bool {
+	switch v.(type) {
+	case []any, []string, map[string]any:
+		return true
+	}
+	return false
+}
+
+// mostValueDepth is how deep a binding's value nests its lists and
+// mappings: an ast-grep rule's all, any and not nest a few levels, and none
+// needs more.
+const mostValueDepth = 16
+
+// valueText is a binding's value as YAML on one line, in flow form: a single
+// value, a list, or a mapping with its keys in byte order, nested at most
+// mostValueDepth deep. The record editor reads it and writes it as the file
+// does. nil is "", a value with no record; an empty list or mapping inside it,
+// or anything else, is not one the record carries.
+func valueText(v any, depth int) (string, bool) {
+	if depth > mostValueDepth {
+		return "", false
+	}
+	switch x := v.(type) {
+	case []any:
+		if len(x) == 0 {
+			return "", false
+		}
+		parts := make([]string, len(x))
+		for i, e := range x {
+			s, ok := valueText(e, depth+1)
+			if !ok || s == "" {
+				return "", false
+			}
+			parts[i] = s
+		}
+		return "[" + strings.Join(parts, ", ") + "]", true
+	case map[string]any:
+		if len(x) == 0 {
+			return "", false
+		}
+		parts := make([]string, 0, len(x))
+		for _, k := range sortedKeys(x) {
+			s, ok := valueText(x[k], depth+1)
+			if k == "" || !clean(k) || !ok || s == "" {
+				return "", false
+			}
+			parts = append(parts, scalar(k)+": "+s)
+		}
+		return "{" + strings.Join(parts, ", ") + "}", true
+	}
+	return scalarOrList(v)
 }
 
 // bindingRecord is a binding as the YAML mapping of its keys in the order the
@@ -365,7 +423,7 @@ func bindingRecord(b model.Binding) string {
 	line("tool", scalar(b.Tool))
 	line("target", scalar(string(b.Target)))
 	line("key", scalar(b.Key))
-	if v, _ := scalarOrList(b.Value); v != "" {
+	if v := bindingText(b.Value); v != "" {
 		line("value", v)
 	}
 	if len(b.Options) > 0 {
