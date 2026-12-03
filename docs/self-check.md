@@ -215,22 +215,24 @@ entry or a `deps` entry holds it (go-task ignores one on the task itself).
 | gates.command.1 | pre-push build darwin/arm64 | 1 | the push tier has a build member for each declared system | the push has no build member for this system | self-gates-command-1-build-darwin-arm64 |
 | gates.command.1 | pre-push build windows/amd64 | 1 | the push tier has a build member for each declared system | the push has no build member for this system | self-gates-command-1-build-windows-amd64 |
 | gates.command.1 | pre-push build freebsd/amd64 | 1 | the push tier has a build member for each declared system | the push has no build member for this system | self-gates-command-1-build-freebsd-amd64 |
+| go.cycle.2 | pre-push vet | 1 | the push tier has a vet member | the push has no vet member: a push is the leak tier, and vet runs in full and in CI | self-go-cycle-2-vet |
 | go.cycle.2 | pre-push lint linux/amd64 | 1 | the push tier has a lint member for each declared system | the push has no lint member for this system | self-go-cycle-2-lint-linux-amd64 |
 | go.cycle.2 | pre-push lint linux/arm64 | 1 | the push tier has a lint member for each declared system | the push has no lint member for this system | self-go-cycle-2-lint-linux-arm64 |
 | go.cycle.2 | pre-push lint darwin/arm64 | 1 | the push tier has a lint member for each declared system | the push has no lint member for this system | self-go-cycle-2-lint-darwin-arm64 |
 | go.cycle.2 | pre-push lint windows/amd64 | 1 | the push tier has a lint member for each declared system | the push has no lint member for this system | self-go-cycle-2-lint-windows-amd64 |
 | go.cycle.2 | pre-push lint freebsd/amd64 | 1 | the push tier has a lint member for each declared system | the push has no lint member for this system | self-go-cycle-2-lint-freebsd-amd64 |
-| gates.command.1 | land landing pre-push | 1 | the land rule holds a member runner that runs every member past a red one and ends red | the landing runs pre-push by gragas-dev landing members, not as a task call | self-gates-command-1-land-pre-push |
+| gates.command.1 | land landing pre-push | 1 | the land rule asks for the full tier alone where full holds the rest | the landing runs no push tier: its members are warm, full and the goldens | self-gates-command-1-land-pre-push |
 | gates.command.1 | land landing full | 1 | the land rule holds a member runner that runs every member past a red one and ends red | the landing runs full by gragas-dev landing members, not as a task call | self-gates-command-1-land-full |
 
 ## Releases
 
 gragas releases with GoReleaser and changie, both pinned in `tools.yaml`, from
-`.goreleaser.yaml`, run by the Taskfile (gragas#914). There is no release workflow:
-the release runs on a person's machine, like every gate.
+`.goreleaser.yaml`, run by the Taskfile (gragas#914). The release tier runs in CI,
+by `.github/workflows/release-tier.yml`, dispatched at a commit; no workflow
+builds or publishes a release, which runs on a person's machine.
 
 - `task release` is the tier a tree must pass before a tag: `hatch tag`,
-  then the push tier, the heavy tests, the tests again uncached with `-race`, the
+  then the checks of full without its `test`, the heavy tests, the tests again uncached with `-race`, the
   secret scan over every commit, and the pty tests. The guard refuses a tree that is
   not clean, a HEAD that is not main, a main behind, ahead of or apart from the
   remote's, and a version, the one changie batched last, that is a tag here or on the
