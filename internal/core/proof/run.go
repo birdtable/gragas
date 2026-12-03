@@ -214,6 +214,7 @@ func runJob(ctx context.Context, ports port.Ports, req Request, j Job) ([]model.
 	}
 	for k, i := range at {
 		cells[i].Result, cells[i].Reason = results[k].truth, results[k].reason
+		cells[i].Reached = reached(req, results[k].truth)
 	}
 	return cells, nil
 }
@@ -232,6 +233,16 @@ func cellOf(j Job, c Case, r model.Truth, why model.Reason) model.Cell {
 		Adapter:     j.Adapter,
 		Reason:      why,
 	}
+}
+
+// reached is the proof level a case's run reached: the level asked, for a
+// case that ran to a pass or a fail, since prepare refuses a scratch that
+// reached any other; and none for a case not run, which reached no level.
+func reached(req Request, r model.Truth) model.ProofLevel {
+	if r == model.TruthPass || r == model.TruthFail {
+		return model.ProofLevel(req.Level)
+	}
+	return ""
 }
 
 // verdict is what a case came to.
