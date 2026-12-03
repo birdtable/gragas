@@ -25,7 +25,8 @@ func (w remoteWorld) cacheRepo(t *testing.T) string {
 
 // TestATipReadFetchesHEADAloneAndChecksOutNothing: a tip read runs the
 // cache's init, the tip's fetch, and the three reads of the cache, in that
-// order and nothing else, and the fetch's last word is the refspec of HEAD
+// order and nothing else but the adapter's version probe and hooks
+// setting, and the fetch's last word is the refspec of HEAD
 // to refs/gragas/tip. The cache's repository then holds that one ref, no
 // tag (v1 is not fetched with it) and no index, and no folder of files is
 // placed beside it: nothing was checked out. Planted: a tag in the source
@@ -43,8 +44,11 @@ func TestATipReadFetchesHEADAloneAndChecksOutNothing(t *testing.T) {
 	if want := story(t, w.home, w.src, "rev-parse", "HEAD"); got.Commit != want {
 		t.Errorf("TipFile's commit = %s; want the source's HEAD, %s", got.Commit, want)
 	}
-	if verbs := ran(g); !slices.Equal(verbs, []string{"init-cache", "fetch-tip", "resolve-commit", "tree-files", "blob"}) {
-		t.Errorf("a tip read ran %q; want init-cache, fetch-tip, resolve-commit, tree-files, blob", verbs)
+	// the adapter's own probe of git's version and its hooks setting run
+	// around these, as for every run that writes; every other verb is listed
+	verbs := slices.DeleteFunc(ran(g), func(v string) bool { return v == "version" || v == "config-hooks" })
+	if !slices.Equal(verbs, []string{"init-cache", "fetch-tip", "resolve-commit", "tree-files", "blob"}) {
+		t.Errorf("a tip read ran %q (version and config-hooks aside); want init-cache, fetch-tip, resolve-commit, tree-files, blob", verbs)
 	}
 	for _, r := range g.Ran() {
 		if r.Verb == "fetch-tip" && (len(r.Argv) == 0 || r.Argv[len(r.Argv)-1] != "+HEAD:refs/gragas/tip") {
