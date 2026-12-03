@@ -1373,6 +1373,7 @@ external:
     # what a host holds, and on ErrNoBlock the start test is refused.
     also:
       - {owner: cmd/gragas-dev, why: "supply.install.2: gragas-dev started as the blocked child (exit.BlockedWord) execs its member through sandbox.Run, the block the journeys prove on the kernel"}
+      - {owner: internal/host/sandbox, why: "gragas#923: the netblock adapter of the sandboxed level; its held child (exit.HeldWord), which host/tool starts through proc.Run, execs a step's tool through sandbox.RunHolding with its files held to the step's folders. The product's one importer of the block"}
   - path: github.com/birdtable/go-console/measure
     owner: internal/wcag
     pure: true
@@ -1386,6 +1387,7 @@ external:
     # reads a clock.
     also:
       - {owner: internal/cli/cmd/history, why: "the history's counts take their word from english.PluralWord", files: [command.go]}
+      - {owner: internal/host/sandbox, why: "gragas#923: the netblock adapter of the sandboxed level; its held child (exit.HeldWord), which host/tool starts through proc.Run, execs a step's tool through sandbox.RunHolding with its files held to the step's folders. The product's one importer of the block"}
   - path: go.yaml.in/yaml/v3
     owner: internal/ordered
     pure: true

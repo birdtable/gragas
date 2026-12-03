@@ -14,13 +14,30 @@ import (
 	testenv "github.com/birdtable/go-testkit"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/host/sandbox"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	"github.com/birdtable/gragas/internal/port/contracttest"
 )
 
-func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
+// TestMain is the held child first: a test that runs the real block starts
+// this test binary as gragas is started, with exit.HeldWord.
+func TestMain(m *testing.M) {
+	if code, ok := blockedChild(); ok {
+		os.Exit(code)
+	}
+	os.Exit(configtest.Main(m))
+}
+
+// blockedChild is this test binary started as the held child, as
+// cmd/gragas dispatches it, with go-proc's block.
+func blockedChild() (code int, ok bool) {
+	if len(os.Args) < 2 || os.Args[1] != exit.HeldWord {
+		return 0, false
+	}
+	return sandbox.Child(os.Args[2:], os.Environ(), os.Stderr, sandbox.RunHolding), true
+}
 
 // cache is a cache folder of the test's own, its links resolved, so a path
 // the adapter answers compares with one the test builds. It is
@@ -295,9 +312,10 @@ func TestACancelOrARefusalPastTheFolderLeavesNoFolder(t *testing.T) {
 	}
 }
 
-// TestTheSandboxedLevelIsUnavailableAndMakesNoFolder: this build has no
-// container or OS sandbox, so a sandboxed Prepare matches ErrUnavailable and
-// makes nothing. Risk: a cell recorded as sandboxed that ran isolated.
+// TestTheSandboxedLevelIsUnavailableAndMakesNoFolder: with the sandbox
+// setting not netblock there is no block, so a sandboxed Prepare matches
+// ErrUnavailable and makes nothing. Risk: a cell recorded as sandboxed that
+// ran isolated.
 func TestTheSandboxedLevelIsUnavailableAndMakesNoFolder(t *testing.T) {
 	t.Parallel()
 	dir := cache(t)

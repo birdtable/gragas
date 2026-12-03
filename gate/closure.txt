@@ -29,6 +29,7 @@ github.com/clipperhouse/uax29/v2
 github.com/dustin/go-humanize
 github.com/go-logfmt/logfmt
 github.com/inconshreveable/mousetrap
+github.com/landlock-lsm/go-landlock
 github.com/lucasb-eyer/go-colorful
 github.com/mattn/go-runewidth
 github.com/mitchellh/hashstructure/v2
@@ -52,4 +53,5 @@ golang.org/x/sync
 golang.org/x/sys
 golang.org/x/term
 golang.org/x/text
+kernel.org/pub/linux/libs/security/libcap/psx
 mvdan.cc/sh/v3

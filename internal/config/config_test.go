@@ -199,6 +199,7 @@ func TestEveryKeyHasADefaultAReaderADocRowAndARefusal(t *testing.T) {
 		"shell":         "shell: bash",
 		"programs":      "programs: {git: usr/bin/git}",
 		"sandbox":       "sandbox: docker",
+		"netblock":      "netblock: yes",
 		"container":     "container: x",
 		"userns":        "userns: yes",
 		"macos":         "macos: []",

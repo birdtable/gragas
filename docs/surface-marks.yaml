@@ -383,3 +383,5 @@ changes:
     reason: "the project load and state file: project gains ReadRecords, Records, Names, ScopeOf, Scope, ConfigSet, ToolFiles, ConfigFile, Stale, Found, StateWrite and NotCheckedWithdrawn, and Loaded gains Folder and Records; coreapi gains ProjectNames, WriteState and the ProjectAsk fields Files and WithdrawnDays; model.StateTool gains Step; the setting withdrawn-age. Experimental, before release 1 ships."
   - step: "5ec87664d979cf993201e3ad165a98aecb1bc20429ef48bb557198da18ac0bbd"
     reason: "model.GateDiverged, one lifecycle field moved two ways on two branches since the merge base, such as one rule promoted on one side and retired on the other, with GateKinds in their order, experimental"
+  - step: "b0093bbb893f4767eeff347e0e73495909136a55bc3d5a43825511b015ac2801"
+    reason: "model.Scratch.Linked, the folder linked into a prepared scratch folder, which a step at the sandboxed level is granted read-only behind go-proc's block (gragas#923), experimental"

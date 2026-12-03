@@ -201,6 +201,11 @@ func (b *bound) run(ctx context.Context, round, step int, r plugin.Run) (_ plugi
 		defer end()
 		l.home = filepath.ToSlash(home)
 	}
+	if level == plugin.LevelSandboxed {
+		if l.hold, err = b.holding(l, f, scratch.Linked); err != nil {
+			return plugin.Result{}, err
+		}
+	}
 	out, err := b.t.start(ctx, l)
 	cut := false
 	if e, ok := errors.AsType[*Ended](err); ok && e.Why == EndedCap {
