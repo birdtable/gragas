@@ -11810,6 +11810,24 @@
      "ref": "golangci-lint-linters",
      "backs": "rule"
     }
+   ],
+   "bindings": [
+    {
+     "tool": "golangci-lint",
+     "target": "source",
+     "key": "gomodguard_v2",
+     "severity": "error",
+     "rung": 1,
+     "run_point": "commit"
+    },
+    {
+     "tool": "golangci-lint",
+     "target": "source",
+     "key": "depguard",
+     "severity": "error",
+     "rung": 1,
+     "run_point": "commit"
+    }
    ]
   },
   {
