@@ -52,26 +52,39 @@ func runAffected(ctx context.Context, environ, args []string, stdout, stderr io.
 		talk.Text(affectedUsage)
 		return exitUsage
 	}
-	dir, base := *root, fl.Arg(0)
-	fail := func(err error) int {
+	lines, err := affectedIn(ctx, environ, *root, fl.Arg(0), affectedMarks)
+	if err != nil {
 		talk.Text("gragas-dev affected: " + err.Error() + "\n")
 		return exitFailed
 	}
+	out := &say.Speaker{W: stdout}
+	for _, l := range lines {
+		out.Text(l.pattern + "\t" + l.why + "\n")
+	}
+	return exitDone
+}
+
+// marksReader reads the marks of the module's tests from the source read gives by its path from the root.
+type marksReader func(byPath map[string]*affectedPackage, read func(string) ([]byte, error)) (map[string]testMarks, error)
+
+// affectedIn is the selection for the module in dir and its change from base to HEAD, with the tests' marks
+// read by marksOf.
+func affectedIn(ctx context.Context, environ []string, dir, base string, marksOf marksReader) ([]affectedLine, error) {
 	diff, err := output(ctx, environ, dir, nil, "git", "diff", "--name-only", "--no-renames", base+"...HEAD")
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	modOut, err := goOver(ctx, environ, dir, "list", "-m")
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	listed, err := goOver(ctx, environ, dir, "list", "-e", "-json="+affectedFields, "./...")
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	pkgs, err := affectedPackages(listed)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	var changed []string
 	for l := range strings.Lines(string(diff)) {
@@ -81,11 +94,7 @@ func runAffected(ctx context.Context, environ, args []string, stdout, stderr io.
 	}
 	tree := os.DirFS(dir)
 	read := func(name string) ([]byte, error) { return fs.ReadFile(tree, name) }
-	out := &say.Speaker{W: stdout}
-	for _, l := range affectedSelect(strings.TrimSpace(string(modOut)), pkgs, changed, read) {
-		out.Text(l.pattern + "\t" + l.why + "\n")
-	}
-	return exitDone
+	return affectedSelect(strings.TrimSpace(string(modOut)), pkgs, changed, read, marksOf), nil
 }
 
 // affectedPackage is what go list says of one package of the module.
@@ -123,9 +132,9 @@ func affectedPackages(listed []byte) ([]affectedPackage, error) {
 	}
 }
 
-// affectedSelect is the selection for the changed files, by the module's packages and the source that read
-// gives by its path from the root.
-func affectedSelect(mod string, pkgs []affectedPackage, changed []string, read func(string) ([]byte, error)) []affectedLine {
+// affectedSelect is the selection for the changed files, by the module's packages and the marks marksOf reads
+// from the source that read gives by its path from the root.
+func affectedSelect(mod string, pkgs []affectedPackage, changed []string, read func(string) ([]byte, error), marksOf marksReader) []affectedLine {
 	whole := func(why string) []affectedLine { return []affectedLine{{"./...", why}} }
 	if len(changed) == 0 {
 		return whole("no file changed against the base, so nothing narrows the test")
@@ -164,7 +173,7 @@ func affectedSelect(mod string, pkgs []affectedPackage, changed []string, read f
 			into[ip] = f
 		}
 	}
-	marks, err := affectedMarks(byPath, read)
+	marks, err := marksOf(byPath, read)
 	if err != nil {
 		return whole(err.Error())
 	}

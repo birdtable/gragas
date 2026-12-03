@@ -67,9 +67,28 @@ func TestBuildsTheProgram(t *testing.T) {
 `,
 }
 
-// affectedAfter writes the module on main, then on a branch appends to the file change, or makes it when it
-// is not there, and answers what affected prints against main, by pattern.
+// affectedAfter answers what affected prints against main for affectedModule's change, by pattern.
 func affectedAfter(t *testing.T, change string) map[string]string {
+	t.Helper()
+	dir := affectedModule(t, change)
+	var out, errs strings.Builder
+	if code := runAffected(t.Context(), os.Environ(), []string{"-C", dir, "main"}, &out, &errs); code != exitDone || errs.String() != "" {
+		t.Fatalf("a change to %s: exit %d, %q", change, code, errs.String())
+	}
+	chosen := map[string]string{}
+	for l := range strings.Lines(out.String()) {
+		pattern, why, ok := strings.Cut(strings.TrimRight(l, "\n"), "\t")
+		if !ok {
+			t.Fatalf("a line with no tab: %q", l)
+		}
+		chosen[pattern] = why
+	}
+	return chosen
+}
+
+// affectedModule writes the module on main, then on a branch appends to the file change, or makes it when
+// it is not there, and answers the module's root.
+func affectedModule(t *testing.T, change string) string {
 	t.Helper()
 	dir := t.TempDir()
 	for name, body := range affectedFiles {
@@ -90,19 +109,32 @@ func affectedAfter(t *testing.T, change string) map[string]string {
 	put(t, dir, change, body)
 	git(t, dir, "add", ".")
 	git(t, dir, "commit", "-q", "-m", "work")
-	var out, errs strings.Builder
-	if code := runAffected(t.Context(), os.Environ(), []string{"-C", dir, "main"}, &out, &errs); code != exitDone || errs.String() != "" {
-		t.Fatalf("a change to %s: exit %d, %q", change, code, errs.String())
+	return dir
+}
+
+// TestTheGraphAloneMissesTheRootReaderAndTheBuilder is the control of plants (a) and (b): the same
+// selection with no marks read, which is the changed packages and every package that depends on them,
+// chooses neither the tree reader nor the builder for the changes that choose them, so those plants hold
+// only because the marks are read.
+func TestTheGraphAloneMissesTheRootReaderAndTheBuilder(t *testing.T) {
+	t.Parallel()
+	noMarks := func(map[string]*affectedPackage, func(string) ([]byte, error)) (map[string]testMarks, error) {
+		return nil, nil
 	}
-	chosen := map[string]string{}
-	for l := range strings.Lines(out.String()) {
-		pattern, why, ok := strings.Cut(strings.TrimRight(l, "\n"), "\t")
-		if !ok {
-			t.Fatalf("a line with no tab: %q", l)
+	for change, plant := range map[string]string{"other/other.go": "./reader", "lib/lib.go": "./journey"} {
+		lines, err := affectedIn(t.Context(), os.Environ(), affectedModule(t, change), "main", noMarks)
+		if err != nil {
+			t.Fatal(err)
 		}
-		chosen[pattern] = why
+		for _, l := range lines {
+			if l.pattern == plant || l.pattern == "./..." {
+				t.Errorf("a change to %s: the graph alone chooses %s (%s), so the plant proves nothing", change, l.pattern, l.why)
+			}
+		}
+		if got := affectedAfter(t, change); got[plant] == "" {
+			t.Errorf("a change to %s: the selection does not choose %s: %q", change, plant, got)
+		}
 	}
-	return chosen
 }
 
 // TestALeafChangeSelectsTheLeafAndItsImportersAndNotAnUnrelatedPackage is the plant of the dispatch: a
