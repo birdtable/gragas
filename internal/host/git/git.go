@@ -208,14 +208,15 @@ func (g *Git) Ran() []Ran {
 // programs.git; git that is unsafe to run is a *Refused; git that hangs,
 // prints past the cap or fails is a *Failed with the run id.
 func (g *Git) Who(ctx context.Context, root model.Root) (model.Identity, error) {
-	if !filepath.IsAbs(string(root)) {
-		return model.Identity{}, fmt.Errorf("the root %q is not absolute", string(root))
+	dir, err := dirOf(root)
+	if err != nil {
+		return model.Identity{}, err
 	}
 	r, err := g.runner(ctx)
 	if err != nil {
 		return model.Identity{}, err
 	}
-	id, err := r.Who(ctx, string(root))
+	id, err := r.Who(ctx, dir)
 	if err != nil {
 		return model.Identity{}, g.answer("git config could not be read", err)
 	}

@@ -287,7 +287,8 @@ func lowerHex(s string) bool {
 // path, or an https:// or ssh:// URL as parseURL holds one. A path comes as
 // the pin writes it, slash-separated, and is judged in this system's form
 // (filepath.FromSlash), so it is the folder this system names by it; its
-// slash form must be clean too, by the pin's own rule: what follows its first
+// slash form (filepath.ToSlash, so a path this system spells with its own
+// separator is judged the same) must be clean too, by the pin's own rule: what follows its first
 // slash is a clean slash path (fs.ValidPath: no empty, . or .. step), so a
 // doubled slash at the start, which a system may read as a share or a device,
 // is refused as the pin refuses it. Anything else, a transport helper's <name>::, http://, file://,
@@ -297,7 +298,7 @@ func parseSource(from string) (value, error) {
 		return parseURL(from)
 	}
 	v, err := parsePath(filepath.FromSlash(from))
-	if err != nil || strings.Contains(from, "::") || !slashClean(from) {
+	if err != nil || strings.Contains(from, "::") || !slashClean(filepath.ToSlash(from)) {
 		return value{}, fmt.Errorf("a release is fetched from an absolute path on this machine or an https:// or ssh:// URL, and %q is none", clip([]byte(from)))
 	}
 	return v, nil

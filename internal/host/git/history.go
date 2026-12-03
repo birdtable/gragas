@@ -25,12 +25,15 @@ import (
 // every verb that reads objects with no lazy fetch, and a missing object is
 // a failure.
 
-// dirOf is root as the folder git runs in.
+// dirOf is root as the folder git runs in: the model's slash form in this
+// system's own (filepath.FromSlash), the form gitrun holds to absolute and
+// clean.
 func dirOf(root model.Root) (string, error) {
-	if !filepath.IsAbs(string(root)) {
+	dir := filepath.FromSlash(string(root))
+	if !filepath.IsAbs(dir) {
 		return "", fmt.Errorf("the root %q is not absolute", string(root))
 	}
-	return string(root), nil
+	return dir, nil
 }
 
 // Base answers the full object name of the one merge base of a and b, each a
