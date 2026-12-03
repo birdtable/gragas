@@ -39,7 +39,7 @@ Not available yet
   --tags, then run check again
 
   findings   0 findings, 0 proof
-  findings, 1 gate finding against
-  base, 1 commit, 0 release tags, 0
-  preset files compared
+  findings, 1 gate finding against base,
+  1 commit, 0 release tags, 0 preset
+  files compared
 --- stderr
