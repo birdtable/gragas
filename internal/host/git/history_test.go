@@ -309,7 +309,8 @@ func isMissing(err error) bool {
 }
 
 // TestNoCommitInCommonIsNoBase: histories with none in common are a *NoBase
-// of 0, never a name. Planted failure: exit 1 read as a failure.
+// of 0, never a name, and have no Bases, an empty list. Planted failure:
+// exit 1 read as a failure.
 func TestNoCommitInCommonIsNoBase(t *testing.T) {
 	t.Parallel()
 	home, root := makeHistory(t, contracttest.TheHistory())
@@ -319,6 +320,9 @@ func TestNoCommitInCommonIsNoBase(t *testing.T) {
 	}
 	if !errors.Is(err, port.ErrNoBase) || errors.Is(err, port.ErrNoRev) {
 		t.Errorf("Base(main, lone): %v matches ErrNoBase %t and ErrNoRev %t; want only ErrNoBase", err, errors.Is(err, port.ErrNoBase), errors.Is(err, port.ErrNoRev))
+	}
+	if got, err := adapter(t, configtest.Git(t), home).Bases(t.Context(), root, "main", "lone"); err != nil || got == nil || len(got) != 0 {
+		t.Errorf("Bases(main, lone) = %#v, %v; want an empty list and no error", got, err)
 	}
 }
 
@@ -463,7 +467,8 @@ func TestACommitGraphSwapsNoParent(t *testing.T) {
 
 // TestTwoMergeBasesAreAnErrorAndNoneIsPicked: after a criss-cross merge two
 // commits are each a best common ancestor; Base refuses rather than picking
-// one. Planted failure: merge-base without --all, or the first line read.
+// one, and Bases answers both, sorted. Planted failure: merge-base without
+// --all, or the first line read.
 func TestTwoMergeBasesAreAnErrorAndNoneIsPicked(t *testing.T) {
 	t.Parallel()
 	home, root := makeHistory(t, contracttest.TheHistory())
@@ -483,6 +488,13 @@ func TestTwoMergeBasesAreAnErrorAndNoneIsPicked(t *testing.T) {
 	}
 	if !errors.Is(err, port.ErrNoBase) {
 		t.Errorf("Base(a, b) after a criss-cross: %v does not match ErrNoBase", err)
+	}
+	want := []string{story(t, home, dir, "rev-parse", "a~1"), story(t, home, dir, "rev-parse", "b~1")}
+	slices.Sort(want)
+	for _, pair := range [][2]string{{"a", "b"}, {"b", "a"}} {
+		if got, err := adapter(t, configtest.Git(t), home).Bases(t.Context(), root, pair[0], pair[1]); err != nil || !slices.Equal(got, want) {
+			t.Errorf("Bases(%s, %s) after a criss-cross = %q, %v; want both, sorted: %q", pair[0], pair[1], got, err, want)
+		}
 	}
 }
 

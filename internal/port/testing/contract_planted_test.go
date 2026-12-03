@@ -56,6 +56,8 @@ func wants() map[string]string {
 		"a message cut at its NUL":                            "\"hidden: a subject\\n\"}], <nil>; want refused, and no list",
 		"a message under a header whose encoding is not read": "ISO-8859-1\\n\"}], <nil>; want ref",
 		"the tags backwards":                                  "Tags = [{Name:v2",
+		"the one merge base answered as none":                 "Bases(v2, side) = [], <nil>; want [",
+		"no merge base as a nil list":                         "Bases(v2, lone) = []string(nil), <nil>; want an empty list",
 		"follows a link":                                      "Read(\"state/HEAD\") = <nil>, want ErrOutside",
 		"reads any name":                                      "ReadSoleWithin(\"rules/twin.yaml\") = \"a\\n\", <nil>, want no bytes and ErrManyNames",
 		"reads past its bound":                                "ReadSoleWithin(rules/b.yaml, 1) = \"b\\n\", <nil>, want no bytes and ErrOverBound",
@@ -358,6 +360,14 @@ type planted struct {
 	commits func(ctx context.Context, root model.Root, from, to string) ([]model.Commit, error)
 	msgs    func(ctx context.Context, root model.Root, base, head string) ([]model.Message, error)
 	work    func(ctx context.Context, root model.Root, paths []string) ([]string, error)
+	bases   func(ctx context.Context, root model.Root, a, b string) ([]string, error)
+}
+
+func (p planted) Bases(ctx context.Context, root model.Root, a, b string) ([]string, error) {
+	if p.bases != nil {
+		return p.bases(ctx, root, a, b)
+	}
+	return p.History.Bases(ctx, root, a, b)
 }
 
 func (p planted) WorkObjects(ctx context.Context, root model.Root, paths []string) ([]string, error) {
@@ -560,6 +570,23 @@ func TestAHistoryThatReadsTheWrongTreeFailsTheHistorySuite(t *testing.T) {
 					return []byte("README"), nil
 				}
 				return h.Blob(ctx, root, rev, path)
+			}}
+		},
+		"the one merge base answered as none": func(h port.History) port.History {
+			return planted{History: h, bases: func(ctx context.Context, root model.Root, a, b string) ([]string, error) {
+				if _, err := h.Bases(ctx, root, a, b); err != nil {
+					return nil, err
+				}
+				return []string{}, nil
+			}}
+		},
+		"no merge base as a nil list": func(h port.History) port.History {
+			return planted{History: h, bases: func(ctx context.Context, root model.Root, a, b string) ([]string, error) {
+				bases, err := h.Bases(ctx, root, a, b)
+				if len(bases) == 0 {
+					return nil, err
+				}
+				return bases, err
 			}}
 		},
 		"the tags backwards": func(h port.History) port.History {

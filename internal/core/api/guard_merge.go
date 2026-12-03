@@ -66,16 +66,42 @@ func (s *staged) broughtIn(c model.Commit) (model.Guard, string, string, error) 
 // since the merge base leaves it: ours's where only ours changed it, theirs's
 // where only theirs did, the merge base's where neither did. Both sides
 // changing one field to two values is refused: no line of either records
-// the value a merge would pick. Sides with no one merge base are held to
-// their parents instead (byParents).
+// the value a merge would pick. Sides with more than one merge base, as
+// after a criss-cross merge, which a drain makes each time a branch merges
+// the drain back, are held so to every merge base git names, and the merge
+// passes only where each of them passes it. Sides with no commit in common
+// have no merge base to hold the merge to, and are refused.
 func (s *staged) threeWay(g model.Guard, ours, theirs string) (model.Guard, string, string, error) {
 	base, err := s.p.History.Base(s.ctx, s.ask.Root, ours, theirs)
-	if errors.Is(err, port.ErrNoBase) {
-		return s.byParents(g, theirs)
+	if err == nil {
+		return s.threeWayAt(g, base, theirs, false)
 	}
+	if !errors.Is(err, port.ErrNoBase) {
+		return g, "", "", err
+	}
+	bases, err := s.p.History.Bases(s.ctx, s.ask.Root, ours, theirs)
 	if err != nil {
 		return g, "", "", err
 	}
+	if len(bases) == 0 {
+		return g, fmt.Sprintf("the merge's sides, %s and the other side, have no commit in common, so there is no merge base to hold its lifecycle fields and %s to", s.n.before, s.hist), mergeApart, nil
+	}
+	for _, base := range bases {
+		bg, why, hint, err := s.threeWayAt(g, base, theirs, len(bases) > 1)
+		if why != "" && len(bases) > 1 {
+			why = fmt.Sprintf("the merge's sides have %d merge bases, and it is held to each: against %s, %s", len(bases), short(base), why)
+		}
+		if why != "" || err != nil {
+			return bg, why, hint, err
+		}
+	}
+	return g, "", "", s.ctx.Err()
+}
+
+// threeWayAt is threeWay against the one merge base base. many is true when
+// base is one of more than one, and history.jsonl is then held as mergedLines
+// holds it there.
+func (s *staged) threeWayAt(g model.Guard, base, theirs string, many bool) (model.Guard, string, string, error) {
 	baseTree, err := s.cache.listed(s.ctx, s.p, s.ask, base)
 	if err != nil {
 		return g, "", "", err
@@ -108,71 +134,10 @@ func (s *staged) threeWay(g model.Guard, ours, theirs string) (model.Guard, stri
 	if err != nil {
 		return g, "", "", err
 	}
-	if why := s.mergedLines(baseHist, theirHist); why != "" {
+	if why := s.mergedLines(baseHist, theirHist, many); why != "" {
 		return g, why, mergeLines, nil
 	}
 	return s.mergedFields(g, baseBook, theirBook)
-}
-
-// byParents holds a merge of theirs into ours whose sides have no one merge
-// base, s's tree after, to its two parents alone: after a criss-cross merge
-// git has two merge bases and picks none, and a drain makes one each time a
-// branch merges the drain back. Every commit either side holds is judged on
-// its own, against its own parent, so a lifecycle value the merge holds as
-// one parent holds it came from that side, whose commits hold it to their
-// entries. A value neither parent holds is the merge's own change, which no
-// line of either records, and is refused. history.jsonl is held as threeWay
-// holds it, past the lines both parents begin with: ours's lines, then the
-// other side's lines ours lacks, in that side's order, and no other line.
-func (s *staged) byParents(g model.Guard, theirs string) (model.Guard, string, string, error) {
-	theirTree, err := s.cache.listed(s.ctx, s.p, s.ask, theirs)
-	if err != nil {
-		return g, "", "", err
-	}
-	if _, err := format.Find(theirTree, s.ask.Root); errors.Is(err, ErrTwoBooks) {
-		theirTree = theirTree.empty()
-	}
-	theirBook, why, hint := s.sideBook(theirTree, "the other side")
-	if why != "" {
-		return g, why, hint, nil
-	}
-	theirHist, err := readOr(theirTree, s.ask.Root, s.hist)
-	if err != nil {
-		return g, "", "", err
-	}
-	if why := s.mergedLines(sharedLines(s.headHist, theirHist), theirHist); why != "" {
-		return g, why, mergeLines, nil
-	}
-	ours, other, merged := lifecycle.Values(s.before, shown), lifecycle.Values(theirBook, shown), lifecycle.Values(s.after, shown)
-	var keys []string
-	for _, m := range []map[string]model.Guarded{ours, other, merged} {
-		for k := range m {
-			keys = append(keys, k)
-		}
-	}
-	slices.Sort(keys)
-	for _, k := range slices.Compact(keys) {
-		o, t, m := ours[k].After, other[k].After, merged[k].After
-		if m == o || m == t {
-			continue
-		}
-		v := firstHolding(k, merged, other, ours)
-		g.Changes = append(g.Changes, model.Guarded{Entity: v.Entity, Field: v.Field, Before: o, After: m, Command: commandOf(s.before, s.after, v)})
-		return g, fmt.Sprintf("the merge's sides have no one merge base, so it is held to its parents: it leaves %s of %s at %s, and %s holds %s and the other side %s, so no line of either records it", v.Field, v.Entity, orNone(m), s.n.before, orNone(o), orNone(t)), mergeParents, nil
-	}
-	return g, "", "", s.ctx.Err()
-}
-
-// sharedLines is the lines a and b both begin with, byte for byte, each
-// ended by a newline.
-func sharedLines(a, b []byte) []byte {
-	n := 0
-	for i := 0; i < min(len(a), len(b)) && a[i] == b[i]; i++ {
-		if a[i] == '\n' {
-			n = i + 1
-		}
-	}
-	return a[:n]
 }
 
 // sideBook is the book of one side of a merge, an empty one where the side
@@ -195,17 +160,26 @@ func (s *staged) sideBook(tree port.Tree, name string) (model.Book, string, stri
 
 // mergedLines is why history.jsonl after the merge is not ours's lines and then, byte for byte,
 // each line the other side added since the merge base that ours lacks, in that side's order and
-// each ended by a newline, or holds a restart; "" when it is ours's lines and those.
-func (s *staged) mergedLines(baseHist, theirHist []byte) string {
+// each ended by a newline, or holds a restart; "" when it is ours's lines and those. many is
+// true when the merge base is one of more than one: each side then keeps the merge base's lines
+// as since holds them there.
+func (s *staged) mergedLines(baseHist, theirHist []byte, many bool) string {
 	if s.restart {
 		return fmt.Sprintf("%s after the merge begins again at a restart: gragas history restart is made in a commit of its own, never in a merge", s.hist)
 	}
-	for _, h := range []struct {
+	var added [][]byte
+	for i, h := range []struct {
 		name string
 		data []byte
 	}{{"the other side's", theirHist}, {s.n.before + "'s", s.headHist}} {
-		if !bytes.HasPrefix(h.data, baseHist) {
+		lines, ok := since(baseHist, h.data, many)
+		switch {
+		case !ok && many:
+			return fmt.Sprintf("%s %s does not keep every line the merge base has, in the merge base's order", h.name, s.hist)
+		case !ok:
 			return fmt.Sprintf("%s %s does not keep every line the merge base has, byte for byte", h.name, s.hist)
+		case i == 0:
+			added = lines
 		}
 	}
 	ours := map[string]bool{}
@@ -214,7 +188,7 @@ func (s *staged) mergedLines(baseHist, theirHist []byte) string {
 	}
 	theirs := map[string]bool{}
 	var want [][]byte
-	for _, l := range lifecycle.Lines(theirHist[len(baseHist):]) {
+	for _, l := range added {
 		theirs[string(l)] = true
 		if !ours[string(l)] {
 			want = append(want, l)
@@ -239,6 +213,33 @@ func (s *staged) mergedLines(baseHist, theirHist []byte) string {
 		return fmt.Sprintf("the merge leaves out a line the other side's %s holds, %d of the %d it adds that %s lacks: %s", s.hist, got+1, len(want), s.n.before, want[got])
 	}
 	return ""
+}
+
+// since is the lines of hist past the merge base's, base, and whether hist
+// keeps every line base has. Where base is the one merge base, hist keeps
+// them as its first bytes, byte for byte, and the lines past them are the
+// rest. Where base is one of more than one, as after a criss-cross merge,
+// each side merged the other's lines before the cross in its own order, so
+// a line of the other side can stand among base's: hist keeps base's lines
+// in base's order, and the lines past them are each of hist's that is not
+// one of those.
+func since(base, hist []byte, many bool) ([][]byte, bool) {
+	if !many {
+		if !bytes.HasPrefix(hist, base) {
+			return nil, false
+		}
+		return lifecycle.Lines(hist[len(base):]), true
+	}
+	keep := lifecycle.Lines(base)
+	var out [][]byte
+	for _, l := range lifecycle.Lines(hist) {
+		if len(keep) > 0 && bytes.Equal(l, keep[0]) {
+			keep = keep[1:]
+			continue
+		}
+		out = append(out, l)
+	}
+	return out, len(keep) == 0
 }
 
 // mergedFields refuses a lifecycle value the merge holds otherwise than the

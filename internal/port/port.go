@@ -527,6 +527,12 @@ type History interface {
 	// an error matching ErrNoBase; a rev that does not exist one matching
 	// ErrNoRev.
 	Base(ctx context.Context, root model.Root, a, b string) (string, error)
+	// Bases answers the full object name of every merge base of revs a and
+	// b, sorted, as git merge-base --all names them: one where Base answers
+	// one, more than one after a criss-cross merge, and none, an empty
+	// list, for histories with no common commit. A rev that does not exist
+	// is an error matching ErrNoRev.
+	Bases(ctx context.Context, root model.Root, a, b string) ([]string, error)
 	// Files answers the files of the tree at rev, one entry per file, sorted
 	// by path, none as an empty list. A symbolic link the tree tracks is an
 	// entry with Link set; Blob never reads one. Each entry's Object is the

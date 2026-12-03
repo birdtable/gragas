@@ -33,6 +33,10 @@ func (oneCommit) Base(context.Context, model.Root, string, string) (string, erro
 	return theCommit, nil
 }
 
+func (oneCommit) Bases(context.Context, model.Root, string, string) ([]string, error) {
+	return []string{theCommit}, nil
+}
+
 func (h oneCommit) Files(_ context.Context, root model.Root, _ string) ([]model.Entry, error) {
 	all, err := h.tree.List(root, "", model.Every)
 	if err != nil {

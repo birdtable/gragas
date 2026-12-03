@@ -86,6 +86,10 @@ func unseededTable() []unseededCase {
 			_, err := p.History.Base(ctx, root, "a", "b")
 			return err
 		}},
+		{method: "History.Bases", call: func(ctx context.Context, p port.Ports) error {
+			_, err := p.History.Bases(ctx, root, "a", "b")
+			return err
+		}},
 		{method: "History.Files", call: func(ctx context.Context, p port.Ports) error { _, err := p.History.Files(ctx, root, "v1"); return err }},
 		{method: "History.WorkObjects", call: func(ctx context.Context, p port.Ports) error {
 			_, err := p.History.WorkObjects(ctx, root, []string{"a"})

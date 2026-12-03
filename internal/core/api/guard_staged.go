@@ -105,7 +105,7 @@ const (
 	mergeBoth    = "abort the merge, make the field agree on one side through its command, then merge again"
 	mergeTwice   = "abort the merge, drop one side's commit that changes the exclusion, then merge again: the other side's change stands, and any other is made through its command on the merge"
 	mergeDoubled = "abort the merge, give one side's entry a slug of its own through its command (a decision through gragas decision supersede), then merge again"
-	mergeParents = "leave each lifecycle field as one parent holds it, and make any other change through its command once the merge is committed"
+	mergeApart   = "abort the merge: a rulebook's sides are merged only where they share a merge base, which the three-way rule holds the merge to"
 	mergeOne     = "merge one branch at a time"
 	mergeCommit  = "git commit"
 	mergeMoved   = "abort the merge, move the rulebook on the other side in a commit of its own, then merge again"

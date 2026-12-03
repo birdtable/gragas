@@ -198,6 +198,15 @@ func verbFetchSSH() verb {
 // hash-object has --no-filters, update-index --index-info takes a mode, an
 // object and a path, and read-tree without -u writes no work tree.
 
+// verbBases is every merge base of two commits, one object name a line. It
+// reads objects and writes nothing; Bases runs it only after gitrun's Base
+// has held the clone to not shallow and resolved both commits.
+func verbBases() verb {
+	return verb{v: gitrun.Verb{Name: "merge-base-all",
+		Args: append(words("merge-base", "--all", "--end-of-options"), gitrun.Slot(gitrun.OID()), gitrun.Slot(gitrun.OID())),
+		Max:  maxStdout, Objects: true}, kinds: []gitrun.Kind{gitrun.OID(), gitrun.OID()}}
+}
+
 // verbPrefix is where in its repository the folder git runs in is.
 func verbPrefix() verb {
 	return verb{v: gitrun.Verb{Name: "show-prefix", Args: words("rev-parse", "--show-prefix"), Max: maxStdout}}

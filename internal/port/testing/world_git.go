@@ -43,6 +43,11 @@ type Repo struct {
 	// either order, as the full object name; "" is histories with no commit
 	// in common.
 	Bases map[[2]string]string
+	// Many are the merge bases of each pair of revs that has more than one,
+	// as after a criss-cross merge, by the pair in either order, each a full
+	// object name: Base answers an error matching ErrNoBase for such a pair,
+	// and Bases the list, sorted. A pair here is never read from Bases.
+	Many map[[2]string][]string
 	// Revs are the commits that are neither a tag nor a branch, such as the
 	// commits a branch holds below its head, found by Commit.
 	Revs []Rev
@@ -193,6 +198,9 @@ func (x historyPort) Base(_ context.Context, root model.Root, a, b string) (stri
 	if err != nil {
 		return "", err
 	}
+	if many, ok := r.many(a, b); ok {
+		return "", fmt.Errorf("%q and %q have %d merge bases, and none is picked: %w", a, b, len(many), port.ErrNoBase)
+	}
 	for k, v := range r.Bases {
 		if k == [2]string{a, b} || k == [2]string{b, a} {
 			if v == "" {
@@ -202,6 +210,45 @@ func (x historyPort) Base(_ context.Context, root model.Root, a, b string) (stri
 		}
 	}
 	return "", x.w.unseeded("History.Base", "no merge base of %q and %q was seeded", a, b)
+}
+
+// many is the seeded merge bases of a and b, in either order, when the pair
+// has more than one.
+func (r Repo) many(a, b string) ([]string, bool) {
+	for k, v := range r.Many {
+		if k == [2]string{a, b} || k == [2]string{b, a} {
+			return v, true
+		}
+	}
+	return nil, false
+}
+
+func (x historyPort) Bases(_ context.Context, root model.Root, a, b string) ([]string, error) {
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	r, err := x.w.repoOf("History.Bases", root)
+	if err != nil {
+		return nil, err
+	}
+	if many, ok := r.many(a, b); ok {
+		out := slices.Clone(many)
+		slices.Sort(out)
+		return out, nil
+	}
+	for k, v := range r.Bases {
+		if k == [2]string{a, b} || k == [2]string{b, a} {
+			if v == "" {
+				return []string{}, nil
+			}
+			return []string{v}, nil
+		}
+	}
+	for _, rev := range []string{a, b} {
+		if _, ok := r.rev(rev); !ok && r.Parents[rev] == nil {
+			return nil, fmt.Errorf("the revision %q does not exist: %w", rev, port.ErrNoRev)
+		}
+	}
+	return nil, x.w.unseeded("History.Bases", "no merge base of %q and %q was seeded", a, b)
 }
 
 func (x historyPort) Files(_ context.Context, root model.Root, rev string) ([]model.Entry, error) {

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/go-gitrun/gitrun"
 
@@ -59,6 +60,57 @@ func (g *Git) Base(ctx context.Context, root model.Root, a, b string) (string, e
 		return "", g.answer("git merge-base failed", err)
 	}
 	return base, nil
+}
+
+// Bases answers every merge base of a and b, each a tag, a branch or a
+// commit, sorted; none in common is an empty list. Base runs first, so a
+// shallow clone is not ready and a rev the repository lacks is a *Missing
+// here as there; one base is its answer. With more than one, merge-base
+// --all runs again on the two commits a and b name, and each line it prints
+// must be a full object name: anything else is failed.
+func (g *Git) Bases(ctx context.Context, root model.Root, a, b string) ([]string, error) {
+	dir, err := dirOf(root)
+	if err != nil {
+		return nil, err
+	}
+	revs := make([]value, 2)
+	for i, rev := range []string{a, b} {
+		if revs[i], err = parseRev(rev); err != nil {
+			return nil, err
+		}
+	}
+	base, err := g.Base(ctx, root, a, b)
+	nb, many := errors.AsType[*NoBase](err)
+	switch {
+	case err == nil:
+		return []string{base}, nil
+	case !many:
+		return nil, err
+	case nb.Bases == 0:
+		return []string{}, nil
+	}
+	for i := range revs {
+		if revs[i], err = g.resolve(ctx, dir, revs[i]); err != nil {
+			return nil, err
+		}
+	}
+	out, err := g.run(ctx, dir, verbBases(), input{}, revs...)
+	if err != nil {
+		return nil, g.answer("git merge-base failed", err)
+	}
+	var bases []string
+	for line := range strings.Lines(string(out)) {
+		c, err := parseOIDLine([]byte(line))
+		if err != nil {
+			return nil, g.failed("git merge-base printed what it does not print", err)
+		}
+		bases = append(bases, c.text)
+	}
+	if len(bases) == 0 {
+		return nil, g.failed("git merge-base printed what it does not print", errors.New("no merge base after Base found more than one"))
+	}
+	slices.Sort(bases)
+	return slices.Compact(bases), nil
 }
 
 // Files answers the regular files and the links of the tree at rev, or of

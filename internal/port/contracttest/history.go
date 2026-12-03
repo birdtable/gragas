@@ -177,7 +177,8 @@ func History(t *testing.T, build HistoryMaker) {
 }
 
 // historyBase holds Base to the commit in common, and to an error for
-// histories with none.
+// histories with none; and Bases to the same one commit, in a list, to an
+// empty list for histories with none, and to ErrNoRev for a rev not there.
 func historyBase(t *testing.T, h port.History, root model.Root) {
 	t.Helper()
 	t.Run("the merge base is the full object name of the commit in common", func(t *testing.T) {
@@ -193,6 +194,25 @@ func historyBase(t *testing.T, h port.History, root model.Root) {
 	t.Run("histories with no commit in common are an error", func(t *testing.T) {
 		if got, err := h.Base(t.Context(), root, "v2", "lone"); err == nil || got != "" {
 			t.Errorf("Base(v2, lone) = %q, %v; want an error and no name", got, err)
+		}
+	})
+	t.Run("the merge bases of revs with one are that one", func(t *testing.T) {
+		for _, c := range []struct {
+			a, b, want string
+		}{{"v2", "side", commitOne}, {"side", "v2", commitOne}, {commitTwo, commitSide, commitOne}, {"join", "main", commitTwo}} {
+			if got, err := h.Bases(t.Context(), root, c.a, c.b); err != nil || !reflect.DeepEqual(got, []string{c.want}) {
+				t.Errorf("Bases(%s, %s) = %q, %v; want [%s]", c.a, c.b, got, err, c.want)
+			}
+		}
+	})
+	t.Run("histories with no commit in common have no merge base, an empty list", func(t *testing.T) {
+		if got, err := h.Bases(t.Context(), root, "v2", "lone"); err != nil || got == nil || len(got) != 0 {
+			t.Errorf("Bases(v2, lone) = %#v, %v; want an empty list and no error", got, err)
+		}
+	})
+	t.Run("the merge bases of a rev that does not exist are an error matching ErrNoRev", func(t *testing.T) {
+		if got, err := h.Bases(t.Context(), root, "v9", "v2"); !errors.Is(err, port.ErrNoRev) || got != nil {
+			t.Errorf("Bases(v9, v2) = %q, %v; want port.ErrNoRev and no list", got, err)
 		}
 	})
 }

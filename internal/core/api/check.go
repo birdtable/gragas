@@ -178,8 +178,9 @@ func judgeCommits(ctx context.Context, p port.Ports, ask CheckAsk, base, hist st
 	s := &staged{ctx: ctx, p: p, ask: StagedAsk{Root: ask.Root, Replay: ask.Replay}}
 	var out []model.GateFinding
 	for _, c := range commits {
-		// A merge whose sides have no one merge base, as after a criss-cross
-		// merge, is held to its two parents (staged.byParents).
+		// A merge whose sides have more than one merge base, as after a
+		// criss-cross merge, is held to each (staged.threeWay); one whose
+		// sides have none is refused, and so is a finding here.
 		g, why, hint, err := s.broughtIn(c)
 		switch {
 		case err != nil:
