@@ -76,7 +76,7 @@ func Row() kit.Command {
 			{Line: "gragas check", Does: "list the findings"},
 			{Line: "gragas check --json", Does: "as one JSON document"},
 		},
-		Exits:    []model.Word{model.Done, model.Findings},
+		Exits:    []model.Word{model.Done, model.Findings, model.Refused},
 		JSONKind: "check",
 		SARIF:    true,
 		Menu:     kit.Menu{Offered: true},

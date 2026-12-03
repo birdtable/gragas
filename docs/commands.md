@@ -37,7 +37,7 @@ Every command gragas has decided on, from the one registry the program is built 
 | preset | R | plan | presets/<tool>/ files | done, findings, declined, refused, not ready | plan |
 | prove | R | report | proof/grid.json | done, findings, declined, not ready, busy | report |
 | init | A | plan | the pin and the presets of a project, rulebook.yaml, structure.yaml and the first line of history.jsonl for a rulebook | done, declined, refused, not ready | plan |
-| check | B | listing | nothing | done, findings | check |
+| check | B | listing | nothing | done, findings, refused | check |
 | fetch | P | plan | the releases cache | done, refused, not ready | fetch |
 | contract (validate, fields, fixture) | A | listing | the fixture's documents, with --apply | done, findings, not ready | contract |
 | help | A | listing | nothing | done | help |
