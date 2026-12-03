@@ -41,7 +41,7 @@
 | `gragas explorer` | Build the explorer bundle for a rulebook | not yet |
 | `gragas init` | Set up a project or a rulebook | yes |
 | `gragas status` | Say what applies to this project and which versions are in play | not yet |
-| `gragas check` | Check a project against its rules, or a rulebook against its gate | yes, the old one until M6 |
+| `gragas check` | Check a project against its rules, or a rulebook against its gate | yes |
 | `gragas waive` | Waive a rule for a path, with a reason and an end date | not yet |
 | `gragas baseline` | Record today's findings so only new ones fail | not yet |
 | `gragas upgrade` | Move a pin to a newer release, or a rulebook's own parent, imports and upstream | not yet |
@@ -56,4 +56,3 @@
 | `gragas version` | Say which build this is | yes |
 | `gragas journal` | List the runs that wrote, roll an interrupted one back or print how to restore. Takes list, recover, restore | yes |
 | `gragas cache` | List what gragas keeps in its cache or clear it. Takes list, clear | yes |
-| `gragas gen` | Say which generated files are out of date, and write them | yes, the old one until M6 |

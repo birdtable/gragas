@@ -129,7 +129,7 @@ func TestAFreshCloneWithTheRealPluginsInstalledLoadsNoneAndItsCheckIsNotReady(t 
 	}
 	env := ruleEnv(t)
 	env["COLUMNS"] = "200"
-	r := run(t, filepath.Dir(repo), env, "check", "-C", repo)
+	r := run(t, repo, env, "check")
 	said := strings.Join(strings.Fields(r.stdout+r.stderr), " ")
 	for _, want := range []string{"not ready", "golangci-lint rules were not checked", "the plugin is not approved: sha256:", "gragas tools"} {
 		if !strings.Contains(said, want) {

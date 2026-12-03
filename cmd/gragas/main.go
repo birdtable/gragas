@@ -34,7 +34,6 @@ import (
 	"github.com/birdtable/gragas/internal/host/tool"
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/port"
-	"github.com/birdtable/gragas/internal/port/legacy"
 )
 
 // Stamped at build time by the Taskfile. Empty in a plain `go build`.
@@ -42,20 +41,6 @@ var (
 	version = ""
 	commit  = "" //nolint:gochecknoglobals // stamped by the linker, as version is; nothing writes it at run time
 )
-
-// ports are the adapters, each in the port the core asks for. No run takes
-// the old lock now: the run recorder takes world's run lock of its root. It
-// stays filled, judged as world's lock is, until the old port goes.
-func ports(cfg config.Config) legacy.Ports {
-	return legacy.Ports{
-		Files:   hostfs.Files{},
-		Writer:  hostfs.LegacyWriter{},
-		Schemas: jsonschema.Schemas{},
-		Locks:   hostfs.LegacyLocks{Mounts: cfg.Mounts, Clock: clock.Clock{}, Roots: stateRoots(cfg, config.SystemHome, carriedRoots(&hostfs.Tree{Mounts: cfg.Mounts}, cfg.CacheDir))},
-		Runs:    hostfs.Runs{},
-		TOML:    toml.Reader{},
-	}
-}
 
 // world is the adapters of the eighteen ports, as far as they are built. The
 // rest are filled by the tasks that build them. Sandbox makes its scratch
@@ -258,7 +243,8 @@ func main() {
 		Commit:      commit,
 		Config:      cfg,
 		Problem:     problem,
-		Ports:       ports(cfg),
+		Runs:        hostfs.Runs{},
+		TOML:        toml.Reader{},
 		World:       w,
 		Contract:    jsonschema.Embedded(w.Assets, contractSchemas),
 		Readers:     coreapi.LoadReaders(w.Assets),

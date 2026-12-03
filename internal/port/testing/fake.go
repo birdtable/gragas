@@ -52,6 +52,12 @@ func (f *Fake) Ports() legacy.Ports {
 	return legacy.Ports{Files: files{f}, Writer: writer{f}, Schemas: schemas{f}, Locks: locks{f}, Runs: runs{f}, TOML: tomlReader{}}
 }
 
+// RunLog is f's run log alone, which keeps every record it opens in Runs.
+func (f *Fake) RunLog() port.Runs { return runs{f} }
+
+// TOML is a reader that reads no TOML file and says so.
+func (f *Fake) TOML() port.TOML { return tomlReader{} }
+
 type files struct{ f *Fake }
 
 func (x files) Repo(string) (legacy.Source, error) {

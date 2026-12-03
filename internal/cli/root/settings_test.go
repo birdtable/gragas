@@ -39,7 +39,7 @@ func TestASettingsProblemEndsTheRunBeforeItLocksOrWrites(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			f := world(t)
-			p, _ := process(t, f, "gen", "--apply")
+			p, _ := process(t, f, "cache", "clear", "--apply")
 			p.Problem = tc.problem
 			l := &countingLock{}
 			p.World.Lock = l
@@ -60,11 +60,9 @@ func TestASettingsProblemEndsTheRunBeforeItLocksOrWrites(t *testing.T) {
 	t.Run("the clean control: no problem, and the run writes", func(t *testing.T) {
 		t.Parallel()
 		f := world(t)
-		p, _ := process(t, f, "gen", "--apply")
 		l := &countingLock{}
-		p.World.Lock = l
-		if code, said := executeSaid(t.Context(), t, p); code != exit.Done || len(f.Wrote) == 0 {
-			t.Errorf("exit %d, wrote %v; said:\n%s", code, f.Wrote, said)
+		if code, sc, _ := cacheRun(t.Context(), t, f, func(p *Process) { p.World.Lock = l }, "--apply"); code != exit.Done || len(f.Runs) != 1 {
+			t.Errorf("exit %d, runs %d; said:\n%s", code, len(f.Runs), sc.output())
 		}
 		if taken, _ := l.of(model.RunLock); taken != 1 {
 			t.Errorf("run lock taken %d, want once", taken)
@@ -76,7 +74,7 @@ func TestASettingsProblemEndsTheRunBeforeItLocksOrWrites(t *testing.T) {
 // one document, refused, with the line it was refused at.
 func TestASettingsProblemIsTheAnswerUnderJSON(t *testing.T) {
 	t.Parallel()
-	p, out := process(t, world(t), "gen", "--json")
+	p, out := process(t, world(t), "cache", "clear", "--json")
 	p.Problem = &config.Problem{Kind: config.Refused, What: settingsFile() + `:3: unknown key "colr": the keys are version, language`}
 	if code, said := executeSaid(t.Context(), t, p); code != exit.Refused {
 		t.Fatalf("exit %d, said:\n%s", code, said)
@@ -95,7 +93,7 @@ func TestASettingsProblemIsTheAnswerUnderJSON(t *testing.T) {
 // itself goes to the process's stdout, which the test does not capture.
 func TestHelpPrintsWhenTheSettingsAreBad(t *testing.T) {
 	t.Parallel()
-	p, out := process(t, world(t), "gen", "--help")
+	p, out := process(t, world(t), "cache", "clear", "--help")
 	p.Problem = &config.Problem{Kind: config.Refused, What: settingsFile() + ":2: colour must be auto, always or never"}
 	code, said := executeSaid(t.Context(), t, p)
 	if code != exit.Done || strings.Contains(out.String()+said, "colour must be") {
@@ -130,22 +128,22 @@ func unheld(table []config.Kept, c config.Config, f *porttest.Fake) (missing []s
 	return missing, checked
 }
 
-// TestEveryFileARunKeepsIsInTheTable: what gen --apply writes and the run
-// log it adds are each a row of config.Persisted, and a table without the
-// run log's row misses it; the lock files the host names are held to the
+// TestEveryFileARunKeepsIsInTheTable: the run log a run that writes adds is
+// a row of config.Persisted, and a table without the run log's row misses it; the lock files the host names are held to the
 // table in cmd/gragas (TestEveryLockFileIsInThePersistedFilesTable). Risk: a
 // file gragas keeps that docs/settings.md does not say it keeps.
 func TestEveryFileARunKeepsIsInTheTable(t *testing.T) {
 	t.Parallel()
 	f := world(t)
-	p, _ := process(t, f, "gen", "--apply")
-	if code, said := executeSaid(t.Context(), t, p); code != exit.Done {
-		t.Fatalf("exit %d, said:\n%s", code, said)
+	var p Process
+	code, sc, _ := cacheRun(t.Context(), t, f, func(q *Process) { p = *q }, "--apply")
+	if code != exit.Done {
+		t.Fatalf("exit %d, said:\n%s", code, sc.output())
 	}
-	if len(f.Wrote) == 0 || len(f.Runs) == 0 {
-		t.Fatalf("wrote %v, runs %d: the walk below checks nothing", f.Wrote, len(f.Runs))
+	if len(f.Runs) == 0 {
+		t.Fatal("no run was recorded: the walk below checks nothing")
 	}
-	if missing, checked := unheld(config.Persisted(), p.Config, f); len(missing) != 0 || checked < 3 {
+	if missing, checked := unheld(config.Persisted(), p.Config, f); len(missing) != 0 || checked < 1 {
 		t.Errorf("not in the table: %v (checked %d)", missing, checked)
 	}
 	var short []config.Kept

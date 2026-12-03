@@ -2,7 +2,6 @@ package root
 
 import (
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -26,7 +25,7 @@ func carried() error {
 func TestAStateFolderAProjectCarriesEndsRefusedAndRecordsNothing(t *testing.T) {
 	t.Parallel()
 	f := world(t)
-	p, _ := process(t, f, "gen", "--apply")
+	p, _ := process(t, f, "cache", "clear", "--apply")
 	p.World.Lock = refusingRunLock{err: carried()}
 	code, sc := execute(t.Context(), t, p)
 	said := sc.output()
@@ -38,23 +37,17 @@ func TestAStateFolderAProjectCarriesEndsRefusedAndRecordsNothing(t *testing.T) {
 	}
 }
 
-// TestTheRecordersLockIsHandedTheFolderDashCNames: the run lock the recorder
-// takes before it begins the run's record is the lock of the root -C names,
-// its default included, so a state folder in a root opened elsewhere is
-// judged before the record is begun there, and a command with no -C takes
-// the working folder's. Planted: claim opening "." whatever -C names (the
-// first row is then red).
-func TestTheRecordersLockIsHandedTheFolderDashCNames(t *testing.T) {
+// TestTheRecordersLockIsHandedTheWorkingFolder: the run lock the recorder
+// takes before it begins the run's record is the lock of the working folder,
+// so its state folder is judged before the record is begun there.
+func TestTheRecordersLockIsHandedTheWorkingFolder(t *testing.T) {
 	t.Parallel()
-	elsewhere := filepath.Join(t.TempDir(), "project")
 	for _, c := range []struct {
 		name string
 		args []string
 		want model.Root
 	}{
-		{"-C names a folder elsewhere", []string{"gen", "-C", elsewhere, "--apply"}, model.Root(elsewhere)},
-		{"no -C is its default, the working folder", []string{"gen", "--apply"}, "."},
-		{"a command with no -C takes the working folder's", []string{"cache", "clear", "--apply"}, "."},
+		{"cache clear", []string{"cache", "clear", "--apply"}, "."},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

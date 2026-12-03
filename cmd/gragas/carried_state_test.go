@@ -293,7 +293,7 @@ func TestCacheListRefusesAStateFolderTheCacheCarries(t *testing.T) {
 // a project and the state folder following it there, world's run lock and
 // root lock both refuse it, matching ErrCarried, and make nothing. It sets HOME, so
 // it is not parallel. Planted: os.UserHomeDir, which reads HOME, in place of
-// config.SystemHome at either stateRoots call in main (that lock then takes,
+// config.SystemHome at the stateRoots call in main (that lock then takes,
 // red here).
 func TestAHomeVariableNamingAProjectIsNoAccountsOwnFolder(t *testing.T) {
 	project := t.TempDir()

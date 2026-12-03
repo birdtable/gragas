@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/gragas/internal/config"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -26,16 +27,12 @@ func attach(t *testing.T, p Process) (Process, screens) {
 	s := screens{out: porttest.NewWorld(t), diag: porttest.NewWorld(t)}
 	s.out.SeedTerminal(porttest.Term{})
 	s.diag.SeedTerminal(porttest.Term{})
-	// The working folder, holding no rulebook until a test seeds one: check
-	// asks it for one before it falls back to the old check.
+	// The working folder, holding no rulebook until a test seeds one.
 	s.out.Seed(".", nil)
 	for i, a := range p.Args {
 		if a == "-C" && i+1 < len(p.Args) {
 			s.out.Seed(p.Args[i+1], nil)
 		}
-	}
-	if len(p.Args) > 0 && p.Args[0] == "gen" {
-		seedGenBook(s.out, "some dir")
 	}
 	// The run lock and the log lock record when they were taken.
 	s.out.Instant(time.Unix(1_800_000_000, 0))
@@ -105,6 +102,29 @@ func (s screens) closing() model.Word {
 	bl := s.out.Shown[len(s.out.Shown)-1].Blocks()
 	c, _ := bl[len(bl)-1].(model.Closing)
 	return c.Word()
+}
+
+// cacheRun runs cache clear with args after it, under ctx, over a working
+// folder whose journal holds a finished run old enough to remove and an open
+// one: with --apply, a run that takes the run lock and records one change.
+// set, when not nil, changes the run once its terminals are attached; a Lock
+// it sets that wraps one is handed the world's own.
+func cacheRun(ctx context.Context, t *testing.T, f *porttest.Fake, set func(*Process), args ...string) (int, screens, *strings.Builder) {
+	t.Helper()
+	p, out := process(t, f, append([]string{"cache", "clear"}, args...)...)
+	p.Config.Settings, p.Config.StateDir = config.Defaults(), fakeState()
+	p, sc := attach(t, p)
+	sc.out.Instant(time.Unix(clock, 0))
+	if set != nil {
+		world := p.World.Lock
+		set(&p)
+		if w, ok := p.World.Lock.(lockWrapper); ok && p.World.Lock != world {
+			w.wrap(world)
+		}
+	}
+	j := &journalProcess{t: t, p: p, sc: sc, root: sc.out.Seed(".", map[string]string{"a.txt": "x"})}
+	j.clearOld()
+	return Execute(ctx, j.p), sc, out
 }
 
 // execute runs p in process and returns its code and what it said on stdout.

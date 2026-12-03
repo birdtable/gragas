@@ -47,6 +47,11 @@ type panicRun struct {
 
 func (r *panicRun) Change(string) { panic(boom) }
 
+// sweepPanics is a journal whose sweep panics.
+type sweepPanics struct{ port.Journal }
+
+func (sweepPanics) Sweep(context.Context, model.Root) (int, error) { panic(boom) }
+
 func (r *panicRun) Finish(code int, word, what string) {
 	r.finished, r.code, r.word = true, code, word
 	r.finishedAt++
@@ -60,18 +65,15 @@ func (r *panicRun) Finish(code int, word, what string) {
 // Risk: a crash a hook reads as a pass, or a lock held by a dead run.
 func TestAPanicEndsOnFailedWithTheTraceOnStderrAlone(t *testing.T) {
 	t.Parallel()
-	f := world(t)
-	p, _ := process(t, f, "gen", "--apply")
-	runs := &panicRuns{inner: p.Ports.Runs}
-	p.Ports.Runs = runs
-	l := &countingLock{}
-	p.World.Lock = l
-	code, sc := execute(t.Context(), t, p)
+	runs, l := &panicRuns{}, &countingLock{}
+	code, sc, _ := cacheRun(t.Context(), t, world(t), func(p *Process) {
+		runs.inner, p.Runs, p.World.Lock = p.Runs, runs, l
+	}, "--apply")
 	out, diag := sc.output(), strings.Join(sc.diag.Said, "\n")
 	if code == exit.Done || code != exit.Failed {
 		t.Fatalf("exit %d, want %d (failed), never 0", code, exit.Failed)
 	}
-	if sc.closing() != model.Failed || !strings.Contains(out, "hit a bug and stopped") || !strings.Contains(out, "gen") {
+	if sc.closing() != model.Failed || !strings.Contains(out, "hit a bug and stopped") || !strings.Contains(out, "cache clear") {
 		t.Errorf("the ending is %q, said:\n%s", sc.closing(), out)
 	}
 	if strings.Contains(out, "goroutine") || !strings.Contains(diag, "goroutine") || !strings.Contains(diag, boom) {
@@ -92,15 +94,14 @@ func TestAPanicEndsOnFailedWithTheTraceOnStderrAlone(t *testing.T) {
 // document and says failed; the trace stays on stderr.
 func TestAPanicUnderJSONIsOneDocument(t *testing.T) {
 	t.Parallel()
-	f := world(t)
-	p, out := process(t, f, "gen", "--apply", "--json")
-	runs := &panicRuns{inner: p.Ports.Runs}
-	p.Ports.Runs = runs
-	l := &countingLock{}
-	p.World.Lock = l
-	code, sc := execute(t.Context(), t, p)
+	runs, l := &panicRuns{}, &countingLock{}
+	// Under --json cache clear lists no change a line at a time, so the
+	// panic is the sweep's: still under the run lock, with the record open.
+	code, sc, out := cacheRun(t.Context(), t, world(t), func(p *Process) {
+		runs.inner, p.Runs, p.World.Lock, p.World.Journal = p.Runs, runs, l, sweepPanics{p.World.Journal}
+	}, "--apply", "--json")
 	if code != exit.Failed {
-		t.Fatalf("exit %d, want %d", code, exit.Failed)
+		t.Fatalf("exit %d, want %d; answered:\n%s", code, exit.Failed, out)
 	}
 	var doc struct {
 		Ended string `json:"ended"`

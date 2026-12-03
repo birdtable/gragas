@@ -58,5 +58,3 @@
   gragas journal recover --apply               roll an interrupted run back
   gragas cache list                            list it
   gragas cache clear --apply                   clear it
-  gragas gen                                   list the files out of date
-  gragas gen --apply                           write them

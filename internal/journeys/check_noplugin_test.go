@@ -33,7 +33,7 @@ func TestTheOldCheckOfARulebookRepositoryWithNoPluginEndsNotReadyNamingTheTool(t
 	}
 	env := ruleEnv(t)
 	env["COLUMNS"] = "200"
-	r := run(t, filepath.Dir(repo), env, "check", "-C", repo)
+	r := run(t, repo, env, "check")
 	said := strings.Join(strings.Fields(r.stdout+r.stderr), " ")
 	if r.code != 4 || !strings.Contains(said, "no plugin is installed for golangci-lint") || !strings.Contains(said, "gragas plugin add") || !strings.Contains(said, "gragas tools") {
 		t.Errorf("exit %d, want 4 (not ready) naming golangci-lint, plugin add and gragas tools\n%s%s", r.code, r.stdout, r.stderr)

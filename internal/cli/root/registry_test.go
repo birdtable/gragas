@@ -165,8 +165,8 @@ func TestTheRegistryHoldsTheCommandsOfSpec15_1(t *testing.T) {
 		t.Errorf("the registry marks %d commands as ending in a plan, the spec states %d", plans, nPlans)
 	}
 	for _, c := range reg.Rows() {
-		if !c.Spec && c.Name != "gen" {
-			t.Errorf("%s is a row the spec does not name and is not the old gen", c.Name)
+		if !c.Spec {
+			t.Errorf("%s is a row the spec does not name", c.Name)
 		}
 	}
 }
@@ -271,19 +271,6 @@ func TestTheTreeIsTheRegistrysBuiltAndLegacyRowsAndNothingElse(t *testing.T) {
 	missing.RemoveCommand(missing.Commands()[0])
 	if bad := reg.TreeProblems(treeNames(missing)); len(bad) != 1 || !strings.Contains(bad[0], "not in the tree") {
 		t.Errorf("a missing command was not told: %v", bad)
-	}
-}
-
-func TestTheLegacyRowsAreTheOldCheckAndGen(t *testing.T) {
-	t.Parallel()
-	var got []string
-	for _, c := range commands().Rows() {
-		if c.State == kit.Legacy {
-			got = append(got, c.Name)
-		}
-	}
-	if !slices.Equal(got, []string{"check", "gen"}) {
-		t.Errorf("legacy rows are %v, want check and gen", got)
 	}
 }
 

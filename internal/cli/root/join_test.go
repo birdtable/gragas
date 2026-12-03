@@ -8,7 +8,6 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
-	"github.com/birdtable/gragas/internal/port/legacy"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -48,7 +47,7 @@ func joined(t *testing.T, folder string, roots map[string]map[string]string) kit
 	ports := w.Ports()
 	ports.Tree = inFolder{ports.Tree, folder}
 	remote := func(string) (port.Remote, error) { return ports.Remote, nil }
-	return kitSession{&session{p: Process{World: ports, Remote: remote, Ports: legacy.Ports{TOML: noTOML{}}}}}
+	return kitSession{&session{p: Process{World: ports, Remote: remote, TOML: noTOML{}}}}
 }
 
 // TestHoldsRulebookIsAStatOfTheWorkingFolderOnly: a rulebook.yaml in the
@@ -143,11 +142,9 @@ func TestTheCheckIsHandedTheWorldsPluginsAndTheFoldersRoot(t *testing.T) {
 		}
 	}
 	want("auditPlugins", k.s.auditPlugins("/w/repo"))
-	// Each way the check is asked carries it: the project check's ask and the
-	// old check's dependencies (the mutant that drops either leaves an
+	// The project check's ask carries it (the mutant that drops it leaves an
 	// installed plugin never asked).
 	want("the project check's ask", k.projectAsk("/w/repo").Plugins)
-	want("the old check's Audit", k.s.legacyDeps().Audit("/w/repo"))
 	// A folder that cannot be opened has no root, and the check then reads no
 	// tool through a plugin (the audit's own empty-Root answer).
 	k.s.p.World.Tree = unopenable{k.s.p.World.Tree}

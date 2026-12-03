@@ -70,7 +70,6 @@ func TestJSONIsOneDocumentWithASchemaNumber(t *testing.T) {
 		{"gen-dry-run", []string{"gen", "--json"}, 0, 2, ""},
 		{"init", []string{"init", "--json"}, 4, 2, ""},
 		{"mistyped", []string{"chek", "--json"}, 2, 2, ""},
-		{"not-a-repository", []string{"check", "--json", "-C", "rulebook"}, 4, 2, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := repo

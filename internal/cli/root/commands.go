@@ -7,7 +7,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	legacycmd "github.com/birdtable/gragas/internal/cli/legacy"
 	"github.com/birdtable/gragas/internal/config"
 	"github.com/birdtable/gragas/internal/exit"
 )
@@ -15,7 +14,7 @@ import (
 // writes is the annotation a command that can write carries, and what it
 // says: the run that writes is the one given --apply. mayWrite reads it, so
 // the list of writing commands is the commands' own (cli.commands.1).
-const writes = legacycmd.Writes
+const writes = "writes"
 
 func (s *session) newRoot(ctx context.Context) *cobra.Command {
 	root := &cobra.Command{
@@ -70,7 +69,6 @@ Exit codes: 0 done, 1 refused or failed, 2 usage,
 	pf.Bool("accessible", false, "Plain questions (ACCESSIBLE)")
 	pf.String(strings.TrimPrefix(config.ConfigFlag, "--"), "", "The settings file ("+config.ConfigVar+")")
 	root.PersistentPreRunE = s.preRun
-	root.AddCommand(legacycmd.Gen(ctx, host{s}, s.legacyDeps()))
 	root.AddCommand(s.initCmd(ctx), s.ruleCmd(ctx), s.termCmd(ctx))
 	for _, b := range built() {
 		c := b.New(kitSession{s})
@@ -119,21 +117,11 @@ func (s *session) preRun(c *cobra.Command, _ []string) error {
 		return exitErr(s.endSettings(s.p.Problem))
 	}
 	if mayWrite(c) {
-		if e := s.rec.claim(c.Context(), dirOf(c)); e != nil {
+		if e := s.rec.claim(c.Context()); e != nil {
 			return exitErr(s.end(*e))
 		}
 	}
 	return nil
-}
-
-// dirOf is the folder c's -C names, its default "." included, and "" for a
-// command with no -C: the root a run that writes writes in, which the
-// recorder's lock holds the state folder apart from.
-func dirOf(c *cobra.Command) string {
-	if f := c.Flags().Lookup("dir"); f != nil {
-		return f.Value.String()
-	}
-	return ""
 }
 
 // mayWrite is a command that writes on this run: one that carries the

@@ -15,6 +15,9 @@ import (
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/host/clock"
+	hostfs "github.com/birdtable/gragas/internal/host/fs"
+	"github.com/birdtable/gragas/internal/host/jsonschema"
+	"github.com/birdtable/gragas/internal/host/toml"
 	"github.com/birdtable/gragas/internal/port/legacy"
 )
 
@@ -142,6 +145,19 @@ func (f selfFiles) Repo(dir string) (legacy.Source, error) {
 	return selfInput{Source: src, over: f.over}, nil
 }
 
+// selfPorts are the old check's ports over the real tree, until the old
+// check and this audit of gragas by it go.
+func selfPorts() legacy.Ports {
+	return legacy.Ports{
+		Files:   hostfs.Files{},
+		Writer:  hostfs.LegacyWriter{},
+		Schemas: jsonschema.Schemas{},
+		Locks:   hostfs.LegacyLocks{Clock: clock.Clock{}},
+		Runs:    hostfs.Runs{},
+		TOML:    toml.Reader{},
+	}
+}
+
 // TestGragasAuditsItself: the check of gragas's own Taskfile, hooks and tool configs, with the
 // parts and systems of internal/testdata/self-audit, runs in process over the real tree, and the rows of
 // docs/self-check.md that excuse its findings equal them. With -v it prints each finding with its row. Not run here: golangci-lint's own linter set, which
@@ -157,7 +173,7 @@ func TestGragasAuditsItself(t *testing.T) {
 		}
 		over[name] = b
 	}
-	p := ports(config.Config{})
+	p := selfPorts()
 	p.Files = selfFiles{Files: p.Files, over: over}
 	l, err := coreapi.Load(t.Context(), p, "../..", "")
 	if err != nil {
@@ -174,7 +190,7 @@ func TestGragasAuditsItself(t *testing.T) {
 		t.Fatalf("the embedded tables are refused: %q %q", tiers.Refused, readers.Refused)
 	}
 	today := func() string { return clock.Clock{}.Now().UTC().Format(time.DateOnly) }
-	got := coreapi.CheckConformance(t.Context(), l, coreapi.Tools{Readers: readers.Rows, TOML: ports(config.Config{}).TOML.Read, Tiers: tiers}, today)
+	got := coreapi.CheckConformance(t.Context(), l, coreapi.Tools{Readers: readers.Rows, TOML: toml.Reader{}.Read, Tiers: tiers}, today)
 	if !got.Present || !slices.Contains(got.Parts, "gates") || !slices.Contains(got.Parts, "go") {
 		t.Fatalf("the check reads parts %v (present: %v): gragas takes its own parts in .gragas/parts", got.Parts, got.Present)
 	}
