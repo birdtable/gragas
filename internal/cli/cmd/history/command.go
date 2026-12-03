@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/dustin/go-humanize/english"
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/gragas/internal/cli/kit"
@@ -139,8 +140,5 @@ func summary(l model.HistoryListing) string {
 
 // plural is n in digits and the noun that goes with it.
 func plural(n int, one, many string) string {
-	if n == 1 {
-		return "1 " + one
-	}
-	return strconv.Itoa(n) + " " + many
+	return strconv.Itoa(n) + " " + english.PluralWord(n, one, many)
 }

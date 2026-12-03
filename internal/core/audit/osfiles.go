@@ -11,6 +11,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/dustin/go-humanize/english"
 )
 
 // isOSTag is whether a build term names an operating system: every GOOS that
@@ -183,25 +185,17 @@ func osFinding(named, unknown, layer []string) string {
 		if len(layer) > 0 {
 			where = "the host layer is " + strings.Join(layer, ", ")
 		}
-		parts = append(parts, strings.Join(named, ", ")+plural(named, " names", " name")+
+		parts = append(parts, strings.Join(named, ", ")+english.PluralWord(len(named), " names", " name")+
 			" an operating system ("+where+")")
 	}
 	if len(unknown) > 0 {
-		parts = append(parts, strings.Join(unknown, ", ")+plural(unknown, " does", " do")+
+		parts = append(parts, strings.Join(unknown, ", ")+english.PluralWord(len(unknown), " does", " do")+
 			" not parse as far as the package clause, or carries a //go:build line go build refuses, so whether it names an operating system is not known")
 	}
 	if len(parts) == 0 {
 		return ""
 	}
 	return strings.Join(parts, "; ") + ": a product has no host layer, so reach what differs between systems through go-proc or go-files, or give each file a row of gate/exemptions.yaml"
-}
-
-// plural is one when list holds one item, else many.
-func plural(list []string, one, many string) string {
-	if len(list) == 1 {
-		return one
-	}
-	return many
 }
 
 // hostLayer is the folders a files list spares, each "!**/<folder>/**".

@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/dustin/go-humanize/english"
+
 	"github.com/birdtable/gragas/internal/digest"
 )
 
@@ -261,7 +263,7 @@ func judgeFiles(l NamesList, files map[string][]byte) []string {
 		}
 		body := string(files[name])
 		for _, h := range l.hits(body) {
-			found = append(found, fmt.Sprintf("%s:%d: a name of %d %s on the list", shown, lineOf(body, h.start), h.words, plural(h.words, "word", "words")))
+			found = append(found, fmt.Sprintf("%s:%d: a name of %d %s on the list", shown, lineOf(body, h.start), h.words, english.PluralWord(h.words, "word", "words")))
 		}
 	}
 	return found
@@ -274,7 +276,7 @@ func judgeCommits(l NamesList, commits []Commit) []string {
 	for _, c := range commits {
 		id := c.ID[:min(len(c.ID), 12)]
 		for _, h := range l.hits(c.Message) {
-			found = append(found, fmt.Sprintf("commit %s: its message, line %d, holds a name of %d %s on the list", id, lineOf(c.Message, h.start), h.words, plural(h.words, "word", "words")))
+			found = append(found, fmt.Sprintf("commit %s: its message, line %d, holds a name of %d %s on the list", id, lineOf(c.Message, h.start), h.words, english.PluralWord(h.words, "word", "words")))
 		}
 		found = append(found, judgeAdded(l, id, c.Patch)...)
 		if !NoReply(c.Author) {
@@ -302,7 +304,7 @@ func judgeAdded(l NamesList, id, patch string) []string {
 	for _, r := range runs {
 		shown := masked(r.path, l.hits(r.path))
 		for _, h := range l.hits(r.text) {
-			found = append(found, fmt.Sprintf("commit %s: %s:%d, a line it adds, holds a name of %d %s on the list", id, shown, r.line+lineOf(r.text, h.start)-1, h.words, plural(h.words, "word", "words")))
+			found = append(found, fmt.Sprintf("commit %s: %s:%d, a line it adds, holds a name of %d %s on the list", id, shown, r.line+lineOf(r.text, h.start)-1, h.words, english.PluralWord(h.words, "word", "words")))
 		}
 	}
 	return found
@@ -578,7 +580,7 @@ func Names(ctx context.Context, m Machine) ([]string, error) {
 	if s.git, err = m.Git(); err != nil {
 		return nil, fmt.Errorf("names: git is not on the PATH: %w", err)
 	}
-	lines := []string{fmt.Sprintf("names: %d %s in the list %s names", len(l), plural(len(l), "hash", "hashes"), NamesHashesVar)}
+	lines := []string{fmt.Sprintf("names: %d %s in the list %s names", len(l), english.PluralWord(len(l), "hash", "hashes"), NamesHashesVar)}
 	proof, err := s.prove(ctx)
 	lines = append(lines, proof...)
 	if err != nil {
@@ -588,7 +590,7 @@ func Names(ctx context.Context, m Machine) ([]string, error) {
 	if err != nil {
 		return lines, fmt.Errorf("names: %w", err)
 	}
-	lines = append(lines, fmt.Sprintf("names: %d tracked %s, the branch, and %d %s past %s", len(pushed.Files), plural(len(pushed.Files), "file", "files"), len(pushed.Commits), plural(len(pushed.Commits), "commit", "commits"), NamesBase))
+	lines = append(lines, fmt.Sprintf("names: %d tracked %s, the branch, and %d %s past %s", len(pushed.Files), english.PluralWord(len(pushed.Files), "file", "files"), len(pushed.Commits), english.PluralWord(len(pushed.Commits), "commit", "commits"), NamesBase))
 	if len(pushed.Files) == 0 {
 		return lines, fmt.Errorf("names: %w: git tracks no file", ErrEmpty)
 	}

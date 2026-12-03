@@ -171,7 +171,8 @@ arch.ports.1: the core reaches the operating system, the network and other progr
 | `github.com/birdtable/go-socket/listen` | `internal/host/git` |
 | `github.com/birdtable/go-socket/peer` | `internal/host/git` |
 | `github.com/birdtable/go-proc/sandbox` | `cmd/gragas-release`, and `cmd/gragas-dev` (supply.install.2: gragas-dev started as the blocked child (exit.BlockedWord) execs its member through sandbox.Run, the block the journeys prove on the kernel) |
-| `github.com/birdtable/go-console/measure` | `internal/wcag`, and `internal/cli/kit` (kit.Column pads by display cells through measure.Column), a pure library |
+| `github.com/birdtable/go-console/measure` | `internal/wcag`, and `internal/cli/kit` in `session.go` (kit.Column pads by display cells through measure.Column), a pure library |
+| `github.com/dustin/go-humanize` | `internal/model`, and `internal/cli/cmd/history` in `command.go` (the history's counts take their word from english.PluralWord), and `internal/core/api` in `migrate_report.go` (the migration report lists the old ids through english.WordSeries), and `internal/core/audit` in `osfiles.go` (the audit's findings take their verb from english.PluralWord), and `internal/core/lifecycle` in `rule_exclude.go` (rule exclude lists rules through english.WordSeries), and `internal/dev/scan` in `names.go`, `scan.go` (the scans' counts take their word from english.PluralWord), a pure library |
 | `go.yaml.in/yaml/v3` | `internal/ordered`, a pure library |
 | `github.com/pelletier/go-toml/v2` | `internal/host/toml` |
 | `mvdan.cc/sh/v3` | `internal/core/audit`, a pure library |

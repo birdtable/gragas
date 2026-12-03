@@ -1373,7 +1373,19 @@ external:
     # The WCAG ratio and the pad by display cells, with no I/O of their own:
     # the standard library and the pure x/ansi.
     also:
-      - {owner: internal/cli/kit, why: "kit.Column pads by display cells through measure.Column"}
+      - {owner: internal/cli/kit, why: "kit.Column pads by display cells through measure.Column", files: [session.go]}
+  - path: github.com/dustin/go-humanize
+    owner: internal/model
+    pure: true
+    # Counts with thousands commas, the word that goes with a count and a list
+    # read as a sentence, where its bytes are the ones gragas writes. gragas
+    # calls no function of it that reads a clock.
+    also:
+      - {owner: internal/cli/cmd/history, why: "the history's counts take their word from english.PluralWord", files: [command.go]}
+      - {owner: internal/core/api, why: "the migration report lists the old ids through english.WordSeries", files: [migrate_report.go]}
+      - {owner: internal/core/audit, why: "the audit's findings take their verb from english.PluralWord", files: [osfiles.go]}
+      - {owner: internal/core/lifecycle, why: "rule exclude lists rules through english.WordSeries", files: [rule_exclude.go]}
+      - {owner: internal/dev/scan, why: "the scans' counts take their word from english.PluralWord", files: [names.go, scan.go]}
   - path: go.yaml.in/yaml/v3
     owner: internal/ordered
     pure: true

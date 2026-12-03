@@ -3985,6 +3985,7 @@ linters:
             - unicode$
             - github.com/birdtable/gragas
             - golang.org/x/mod/semver
+            - github.com/dustin/go-humanize
           deny:
             - pkg: os
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
@@ -4601,12 +4602,19 @@ linters:
             - pkg: github.com/birdtable/go-proc/sandbox/
               desc: "arch.ports.6: github.com/birdtable/go-proc/sandbox is imported by cmd/gragas-release only"
         own-birdtable-go-console-measure:
-          files: ["$all", "!**/internal/wcag/*.go", "!**/internal/cli/kit/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/wcag/*.go", "!**/internal/cli/kit/session.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
           deny:
             - pkg: github.com/birdtable/go-console/measure$
               desc: "arch.ports.6: github.com/birdtable/go-console/measure is imported by internal/wcag only"
             - pkg: github.com/birdtable/go-console/measure/
               desc: "arch.ports.6: github.com/birdtable/go-console/measure is imported by internal/wcag only"
+        own-dustin-go-humanize:
+          files: ["$all", "!**/internal/model/*.go", "!**/internal/cli/cmd/history/command.go", "!**/internal/core/api/migrate_report.go", "!**/internal/core/audit/osfiles.go", "!**/internal/core/lifecycle/rule_exclude.go", "!**/internal/dev/scan/names.go", "!**/internal/dev/scan/scan.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          deny:
+            - pkg: github.com/dustin/go-humanize$
+              desc: "arch.ports.6: github.com/dustin/go-humanize is imported by internal/model only"
+            - pkg: github.com/dustin/go-humanize/
+              desc: "arch.ports.6: github.com/dustin/go-humanize is imported by internal/model only"
         own-yaml-v3:
           files: ["$all", "!**/internal/ordered/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
           deny:
