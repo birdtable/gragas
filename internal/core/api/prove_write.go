@@ -39,7 +39,7 @@ func (w *proveWriting) plan(jobs, held []proof.Job, outside map[model.CellKey]bo
 	}
 	w.old = old
 	w.planned = proof.Plan(held, grid.Cells, w.ask.Force)
-	w.planned.Kept = append(w.planned.Kept, provedElsewhere(w.book, jobs, grid.Cells)...)
+	w.planned.Kept = append(w.planned.Kept, provedElsewhere(w.rep.Book, jobs, grid.Cells)...)
 	w.planned.Kept = append(w.planned.Kept, cellsAt(grid.Cells, outside)...)
 	for _, j := range w.planned.Jobs {
 		out.Run += len(j.Cases)
@@ -70,7 +70,7 @@ func (w *proveWriting) plan(jobs, held []proof.Job, outside map[model.CellKey]bo
 type proveWriting struct {
 	p       port.Ports
 	ask     ProveAsk
-	book    model.Book
+	rep     BookReport
 	served  map[string]port.Plugin
 	planned proof.Planned
 	old     []byte
@@ -93,7 +93,7 @@ func (w proveWriting) write(ctx context.Context, out Proved) (_ Proved, err erro
 			return out, err
 		}
 		if bytes.Equal(w.old, data) {
-			out.Word, out.Why = proveWord(cells)
+			out.Word, out.Why, out.Findings = proveWord(w.rep, cells)
 			return out, nil
 		}
 	}
@@ -138,7 +138,7 @@ func (w proveWriting) write(ctx context.Context, out Proved) (_ Proved, err erro
 		return out, err
 	}
 	outcome, open = "done", false
-	out.Word, out.Why = proveWord(cells)
+	out.Word, out.Why, out.Findings = proveWord(w.rep, cells)
 	return out, nil
 }
 
@@ -189,7 +189,7 @@ func goalHolds(p port.Ports, root model.Root, file string, data []byte) error {
 // no run writes a grid that explain and the next run refuse to read.
 func (w proveWriting) gridBytes(cells []model.Cell, out *Proved) ([]byte, error) {
 	out.Cells = cells
-	out.Proposal = testedProposal(proof.ProposeTestedSet(cells, w.book.Identity.Tested, w.ask.MinimumEngine))
+	out.Proposal = testedProposal(proof.ProposeTestedSet(cells, w.rep.Book.Identity.Tested, w.ask.MinimumEngine))
 	data, err := contract.EncodeGrid(model.ProofGrid{Cells: cells, TestedSet: &out.Proposal.Set})
 	if err != nil {
 		return nil, err

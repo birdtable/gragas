@@ -6,5 +6,5 @@ gragas  v1.2.3 (abc1234) go<version>
 rule         entry                   version  result
 go.errors.1  standin source: no-bad  1.4.2    + pass
 
-  done       1 cell in proof/grid.json, each passing or reviewed
+  done       1 cell in proof/grid.json, and no proof finding
 --- stderr

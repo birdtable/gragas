@@ -22,9 +22,13 @@ type ProofShown struct {
 	Cells []model.Cell
 	// Tested is the set the grid proposes, or nil.
 	Tested *model.Tested
-	// Word is the grid's own: done when every cell passes or is reviewed,
-	// findings otherwise, not ready when there is no grid.
+	// Word is the grid's own: done when the classifier finds nothing wrong
+	// with it, findings when it does (Findings), not ready when there is no
+	// grid.
 	Word model.Word
+	// Findings are what proof.Classify finds wrong with the grid, judged
+	// against the book as it is now, each at its rule's line.
+	Findings []model.GateFinding
 	// Why says what a word other than done is about.
 	Why string
 	// Names are the book's bindings as a person reads them, by the text a
@@ -54,7 +58,7 @@ func ProveShow(ctx context.Context, p port.Ports, root model.Root) (ProofShown, 
 		return out, nil
 	}
 	out.Exists, out.Cells, out.Tested = true, grid.Cells, grid.TestedSet
-	out.Word, out.Why = proveWord(grid.Cells)
+	out.Word, out.Why, out.Findings = proveWord(in.rep, grid.Cells)
 	return out, nil
 }
 
@@ -120,14 +124,15 @@ type ProofCellRow struct {
 // ran or would run and kept, the tools it could not run here, and the grid's
 // cells, as written, as they stand on a dry run, or as shown.
 type ProofReport struct {
-	File     string         `json:"file"`
-	Show     bool           `json:"show,omitempty"`
-	Run      int            `json:"run"`
-	Kept     int            `json:"kept"`
-	Planned  []ProveCase    `json:"planned"`
-	Unserved []string       `json:"unserved"`
-	Cells    []ProofCellRow `json:"cells"`
-	Wrote    bool           `json:"wrote"`
+	File     string              `json:"file"`
+	Show     bool                `json:"show,omitempty"`
+	Run      int                 `json:"run"`
+	Kept     int                 `json:"kept"`
+	Planned  []ProveCase         `json:"planned"`
+	Unserved []string            `json:"unserved"`
+	Cells    []ProofCellRow      `json:"cells"`
+	Findings []model.GateFinding `json:"findings"`
+	Wrote    bool                `json:"wrote"`
 }
 
 // ProofRows are cells as the answer gives them, in their order, each named
