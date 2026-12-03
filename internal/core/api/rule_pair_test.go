@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"context"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -22,9 +23,7 @@ func pairWorld(t *testing.T, more map[string]string) (*porttest.World, model.Roo
 		"book/rulebook.yaml": bookIdentity, "book/structure.yaml": ruleStructure,
 		"book/language/go/rules/errors.yaml": bookRules, "book/language/go/guide.md": ruleGuide,
 	}
-	for k, v := range more {
-		files[k] = v
-	}
+	maps.Copy(files, more)
 	root := w.Seed("repo", files)
 	w.SeedRepo(root, porttest.Repo{Who: &model.Identity{Name: "Ada", Email: "ada@example.org"}})
 	return w, root
@@ -34,7 +33,10 @@ func pairReq() model.AddPair {
 	return model.AddPair{ID: "go.errors.1", Target: "config", Good: "ex/good.json", Bad: "ex/bad.json"}
 }
 
-var examples = map[string]string{"ex/good.json": "{\"wrap\": true}\n", "ex/bad.json": "{\"wrap\": false}\n", "ex/bad.yaml": "wrap: false\n"}
+// examples are the files a pair is made from, at the root.
+func examples() map[string]string {
+	return map[string]string{"ex/good.json": "{\"wrap\": true}\n", "ex/bad.json": "{\"wrap\": false}\n", "ex/bad.yaml": "wrap: false\n"}
+}
 
 // TestRulePairWritesTheExamplesWhereProveReadsThemAndASecondRunHasNothingToDo:
 // the rule lists pair 1, its files are copied into the rulebook's pairs/
@@ -43,7 +45,8 @@ var examples = map[string]string{"ex/good.json": "{\"wrap\": true}\n", "ex/bad.j
 func TestRulePairWritesTheExamplesWhereProveReadsThemAndASecondRunHasNothingToDo(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	w, root := pairWorld(t, examples)
+	ex := examples()
+	w, root := pairWorld(t, ex)
 	c, ref, err := coreapi.RulePair(ctx, w.Ports(), changeAsk(root, "gragas rule pair"), pairReq())
 	if err != nil || ref != nil {
 		t.Fatal(ref, err)
@@ -51,7 +54,7 @@ func TestRulePairWritesTheExamplesWhereProveReadsThemAndASecondRunHasNothingToDo
 	if out := c.Apply(ctx, ""); out.Word != model.Done || out.Nothing {
 		t.Fatalf("apply ended %q nothing=%v (%v)", out.Word, out.Nothing, out.Cause)
 	}
-	for p, want := range map[string]string{"book/pairs/go.errors.1/1/good.json": examples["ex/good.json"], "book/pairs/go.errors.1/1/bad.json": examples["ex/bad.json"]} {
+	for p, want := range map[string]string{"book/pairs/go.errors.1/1/good.json": ex["ex/good.json"], "book/pairs/go.errors.1/1/bad.json": ex["ex/bad.json"]} {
 		if got := read(t, w, root, p); got != want {
 			t.Errorf("%s = %q, want %q", p, got, want)
 		}
@@ -78,9 +81,7 @@ func TestRulePairWritesTheExamplesWhereProveReadsThemAndASecondRunHasNothingToDo
 func TestRulePairRefusesExamplesItCannotPlace(t *testing.T) {
 	t.Parallel()
 	held := map[string]string{"book/pairs/go.errors.1/2/good.json": "{}\n", "book/pairs/go.errors.1/2/bad.json": "[]\n"}
-	for k, v := range examples {
-		held[k] = v
-	}
+	maps.Copy(held, examples())
 	for name, edit := range map[string]func(*model.AddPair){
 		"two extensions": func(r *model.AddPair) { r.Bad = "ex/bad.yaml" },
 		"not there":      func(r *model.AddPair) { r.Good = "ex/none.json" },

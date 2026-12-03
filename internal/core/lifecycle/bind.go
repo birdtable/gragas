@@ -89,14 +89,7 @@ func PlanRebind(b model.Book, r model.RebindRule, m Moment) (Plan, error) {
 		set("remedy", *r.Remedy != old.Remedy, old.Remedy, *r.Remedy)
 		next.Remedy = *r.Remedy
 	}
-	if r.Pair != nil {
-		set("pair", *r.Pair != old.Pair, old.Pair, *r.Pair)
-		next.Pair = *r.Pair
-	}
-	if r.PairPath != nil {
-		set("pair path", *r.PairPath != old.PairPath, fmt.Sprintf("%q", old.PairPath), fmt.Sprintf("%q", *r.PairPath))
-		next.PairPath = *r.PairPath
-	}
+	next.Pair, next.PairPath = rePair(r, old, set)
 	inPlace, err := checkRebind(rule, r, old, next)
 	if err != nil {
 		return Plan{}, err
@@ -421,4 +414,20 @@ func sortedKeys(o map[string]any) []string {
 	}
 	slices.Sort(ks)
 	return ks
+}
+
+// rePair is the pair and the pair path a rebind leaves the binding old
+// with: each the request's where it gives one, else old's. set says each
+// that changes.
+func rePair(r model.RebindRule, old model.Binding, set func(field string, changed bool, from, to any)) (int, string) {
+	pair, at := old.Pair, old.PairPath
+	if r.Pair != nil {
+		set("pair", *r.Pair != old.Pair, old.Pair, *r.Pair)
+		pair = *r.Pair
+	}
+	if r.PairPath != nil {
+		set("pair path", *r.PairPath != old.PairPath, fmt.Sprintf("%q", old.PairPath), fmt.Sprintf("%q", *r.PairPath))
+		at = *r.PairPath
+	}
+	return pair, at
 }

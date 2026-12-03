@@ -168,7 +168,7 @@ func example(tree port.Tree, root model.Root, word, from string) ([]byte, string
 		return nil, "", refuse("give the "+word+" example with --"+word+" <file>", "no %s file is given", word)
 	}
 	ext := strings.TrimPrefix(path.Ext(path.Base(from)), ".")
-	if ext == "" || strings.IndexFunc(ext, func(c rune) bool { return !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9') }) >= 0 {
+	if ext == "" || strings.ContainsFunc(ext, notWordRune) {
 		return nil, "", refuse("name the file with the extension of its language, such as .go or .json", "the %s file %s has no extension of letters and digits, which says the pair's language", word, from)
 	}
 	b, err := tree.ReadSoleWithin(root, from, proof.MostExample)
@@ -196,4 +196,9 @@ func confinePairPath(p *string) error {
 	}
 	return &lifecycle.Refusal{Msg: fmt.Sprintf("the pair path %q does not name a place inside the fixture", *p),
 		Hint: "give a relative path with no empty, \".\" or \"..\" part, such as src/bad.go"}
+}
+
+// notWordRune is a rune an extension of letters and digits does not hold.
+func notWordRune(c rune) bool {
+	return (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9')
 }
