@@ -67,6 +67,10 @@ const (
 	// MountEntry is a folder of the mounts handed in that go-files refuses as
 	// an entry, before the file is opened.
 	MountEntry
+	// FolderAbove is a file below a name on its way that another account
+	// can change: a folder its group or others can write, or a link to one,
+	// judged by the walk before the file is opened, the file there or not.
+	FolderAbove
 )
 
 // reasonOf is the Reason of go-files' refusal err of the file at path. A
@@ -169,13 +173,13 @@ func above(path string, mounts []string) error {
 		// A mount of the variable the walk refused as an entry: the mount is
 		// why, in the words and with the fix the read gives it, since the
 		// mounts setting is in the file this refuses (gragas#1659).
-		return &Owned{Path: path, Why: "is read with the mounts " + MountsVar + " names, and " + u.Observed, Fix: readMountEntryFix, err: errors.Join(gotrust.ErrMountEntry, u)}
+		return &Owned{Path: path, Why: "is read with the mounts " + MountsVar + " names, and " + u.Observed, Fix: readMountEntryFix, Reason: MountEntry, err: errors.Join(gotrust.ErrMountEntry, u)}
 	}
 	fix := u.Fix
 	if fix == "" {
 		fix = "make " + dir + " this account's only, or move the file to a folder that is"
 	}
-	return &Owned{Path: path, Why: "is below a name another account can change: " + u.Observed, Fix: fix, err: errors.Join(gotrust.ErrNotOwners, u)}
+	return &Owned{Path: path, Why: "is below a name another account can change: " + u.Observed, Fix: fix, Reason: FolderAbove, err: errors.Join(gotrust.ErrNotOwners, u)}
 }
 
 // read is go-files's ReadOwned of path for owner, with mounts as its

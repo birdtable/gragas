@@ -247,7 +247,7 @@ func (h *scanHost) namesList() (string, []byte, error) {
 // the mounts could not be: words that hold no part of the list's path or the
 // settings', either of which may hold a login.
 var (
-	errHashesRefused = errors.New("it is read only as this account's own file: a regular file at the path, not a link, owned by this account or root, that no other account can write, that this account can read, of 1 MiB or less, on a disk whose owners are judged or one mounted on a folder " + hosttrust.MountsVar + " or the " + hosttrust.MountsKey + " setting names; where root mounted the list's disk for this machine, name the folder it is mounted on in " + hosttrust.MountsVar + " or the " + hosttrust.MountsKey + " setting")
+	errHashesRefused = errors.New("it is read only as this account's own file: a regular file at the path, not a link, owned by this account or root, that no other account can write, in a folder no other account can change, nor any folder above it, that this account can read, of 1 MiB or less, on a disk whose owners are judged or one mounted on a folder " + hosttrust.MountsVar + " or the " + hosttrust.MountsKey + " setting names; where root mounted the list's disk for this machine, name the folder it is mounted on in " + hosttrust.MountsVar + " or the " + hosttrust.MountsKey + " setting")
 	errSettings      = errors.New("the settings could not be read, so the mounts " + hosttrust.MountsVar + " and the " + hosttrust.MountsKey + " setting name are not known, and nothing is read: gragas says why")
 )
 

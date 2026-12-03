@@ -107,11 +107,14 @@ func TestTheNamesListIsReadOnlyFromAnAbsoluteCleanPath(t *testing.T) {
 
 // TestTheHashedListIsReadOwned (gragas#1801 item 5): the hashed list is read
 // as the names file is, by the owned read, so a list its group can write, a
-// link at its path or a folder there is refused, in words that hold no part
-// of the path. The control is the same list before its group may write it,
-// which is read. Risk: an account that could write the list takes hashes
-// out, and the scan passes on names it no longer looks for. Planted: the
-// plain os.ReadFile of the list back (the group row reads it, red here).
+// link at its path, a folder there or a list in a folder others can write is
+// refused, in words that hold no part of the path and name the folders above
+// among their conditions (gragas#1897). The control is the same list before
+// its plant, which is read. Risk: an account that could write the list, or
+// a folder above it, takes hashes out, and the scan passes on names it no
+// longer looks for. Planted: the plain os.ReadFile of the list back (the
+// group row reads it, red here); errHashesRefused without the folders above
+// (every row red).
 func TestTheHashedListIsReadOwned(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -137,6 +140,11 @@ func TestTheHashedListIsReadOwned(t *testing.T) {
 			}
 			return d
 		}},
+		{"a list in a folder others can write", func(t *testing.T, list string) string {
+			t.Helper()
+			trusttest.Loosen(t, filepath.Dir(list), trusttest.OthersWrite)
+			return list
+		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -155,6 +163,9 @@ func TestTheHashedListIsReadOwned(t *testing.T) {
 			}
 			if !strings.Contains(err.Error(), "this account's own file") || strings.Contains(err.Error(), filepath.Dir(list)) {
 				t.Errorf("%s: %v; want the owned read's words and no part of the path", c.name, err)
+			}
+			if !strings.Contains(err.Error(), "in a folder no other account can change, nor any folder above it") {
+				t.Errorf("%s: %v; want the words to name the folders above among the conditions", c.name, err)
 			}
 		})
 	}

@@ -148,6 +148,9 @@ var (
 	// ErrOwnedMountEntry is a mount the file is read through that is refused
 	// as an entry, before the file is opened.
 	ErrOwnedMountEntry = errors.New("a mount the file is read through is refused")
+	// ErrOwnedFolderAbove is a file below a folder on its way that another
+	// account can change, or a link on the way to one, the file there or not.
+	ErrOwnedFolderAbove = errors.New("another account can change a folder above the file")
 )
 
 // Tree reads a root's files, read-only. A root is opened once and then named

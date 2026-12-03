@@ -19,7 +19,8 @@ import (
 // may write a folder on the way cannot have another file read at the name.
 // Each of the four rows is refused,
 // with nothing read, a refusal that matches go-files' ErrNotOwners and a fix
-// that names the folder: a file in a folder others can write; this
+// that names the folder, of the reason FolderAbove (gragas#1897): a file in
+// a folder others can write; this
 // account's other file put at the name by a hard link there; a missing file
 // in such a folder; and a link on the way, in a folder of this account's,
 // to a folder others can write that holds a file. The control, a file in a
@@ -27,7 +28,8 @@ import (
 // settings file or the tools file is swapped by an account that writes a
 // folder above it and read with no notice (A48, cli.config.12). Planted:
 // the walk of the folders above taken out, so each row reads the
-// substitute, or answers fs.ErrNotExist for the missing one.
+// substitute, or answers fs.ErrNotExist for the missing one; above's
+// refusal with no reason (every row red, as Other).
 func TestTheOwnedReadJudgesTheFoldersAbove(t *testing.T) {
 	t.Parallel()
 	// folder makes a folder only this account may write, below a base of
@@ -66,6 +68,8 @@ func TestTheOwnedReadJudgesTheFoldersAbove(t *testing.T) {
 			t.Errorf("why %q; want the folder %s named as one another account can change", o.Why, dir)
 		case !strings.Contains(o.Fix, dir):
 			t.Errorf("fix %q; want a line that names the folder %s", o.Fix, dir)
+		case o.Reason != FolderAbove:
+			t.Errorf("reason %d; want FolderAbove (%d), so a reader that must not print the words says its own fix", o.Reason, FolderAbove)
 		}
 	}
 	t.Run("a file in a folder only this account writes is read", func(t *testing.T) {

@@ -61,6 +61,8 @@ func reasonErr(r trust.Reason) error {
 		return port.ErrOwnedMount
 	case trust.MountEntry:
 		return port.ErrOwnedMountEntry
+	case trust.FolderAbove:
+		return port.ErrOwnedFolderAbove
 	case trust.Other:
 	}
 	return nil
