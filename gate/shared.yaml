@@ -234,5 +234,5 @@ shared:
     owner: internal/platformgap/goproc/commondir
     export: CommonDir
     status: later
-    until: "go-gitrun's gitenv gives the common git dir"
+    until: "go-proc's gitenv gives the common git dir"
     since: 0.1.0

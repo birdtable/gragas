@@ -26,4 +26,4 @@ One line to a capability of `gate/shared.yaml`: what to use, the package that ow
 - journal-copy: use `Journal.Keep` of `internal/host/fs`; later, until a go-files tag keeps and restores a file over two roots.
 - private-dir: use `Private` of `internal/host/trust` (trust.MkdirPrivate of go-files).
 - first-error-writer: use `Speaker` of `internal/dev/say`.
-- common-git-dir: use `CommonDir` of `internal/platformgap/goproc/commondir`; later, until go-gitrun's gitenv gives the common git dir.
+- common-git-dir: use `CommonDir` of `internal/platformgap/goproc/commondir`; later, until go-proc's gitenv gives the common git dir.
