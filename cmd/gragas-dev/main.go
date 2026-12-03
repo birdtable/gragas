@@ -48,7 +48,6 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev licences list file | ignore file
        gragas-dev fuzz [--fuzztime 60s] [--grace 30s] [--jobs n] [-C dir]
        gragas-dev gate check [-C dir]
-       gragas-dev scan names [-C dir]
        gragas-dev census [-C dir]
        gragas-dev fetch id --platform goos/goarch [--check] [-C dir]
        gragas-dev preset-plugins [-C root]
@@ -57,7 +56,6 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev tools-go --platform goos/goarch id=package... [-C dir]
        gragas-dev pnpm [-C dir] [--tools dir] [--program pnpm|node] [--env K=V]... -- args
        gragas-dev secrets --scan staged|tree|revisions --gitleaks file --config file... [-C dir]
-       gragas-dev names hash < names.txt > hashes.txt
        gragas-dev landing run | begin | check --tested sha | merge N --head sha --tested sha [-C dir]
        gragas-dev hook pre-commit | pre-push [remote url] < refs
 
@@ -114,15 +112,6 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            absolute path; red on a finding, a .gitleaksignore, a shallow clone or a
            grafts file, a line git wrote to gitleaks's stderr, or a count of commits
            scanned that is not git's own log's
-  scan    names: every tracked file and its path, the branch, and each commit
-           past origin/main, its message and every line and path it adds,
-           against the hashed list GRAGAS_NAMES_HASHES names, and each of those
-           commits' addresses against the no-reply ones; it proves itself on
-           plants first and fails closed; no tier runs it until #432, and
-           task scan-names runs it by hand
-  names    hash: read names on stdin, one a line of 1 to 4 words, and print
-           the lines of the list the names scan reads, a SHA-256 each; it
-           never prints a name
   hook     what git's hooks run, one line each: pre-commit runs the clone's
            .tools/bin/task pre-commit; pre-push reads git's ref lines and runs
            task pre-push on each pushed tree, here when it is the clean
@@ -164,9 +153,7 @@ func blockedChild() (code int, ok bool) {
 
 // run is the program with its streams, so a test drives it without a process.
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	m := realMachine(os.Environ())
-	m.env = os.LookupEnv
-	return runWith(ctx, m, args, stdout, stderr)
+	return runWith(ctx, realMachine(os.Environ()), args, stdout, stderr)
 }
 
 // runWith is run with the machine it reads from handed in.
@@ -181,8 +168,6 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runTokens(args[1:], stdout, stderr)
 		case "gen":
 			return runGen(args[1:], stdout, stderr)
-		case "scan":
-			return runScan(ctx, m.env, m.environ, args[1:], stdout, stderr)
 		case "place":
 			return runPlace(args[1:], stdout, stderr)
 		case "fetch":
@@ -199,8 +184,6 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runPnpm(ctx, m.environ, args[1:], stdout, stderr)
 		case "secrets":
 			return runSecrets(ctx, m.environ, args[1:], stdout, stderr)
-		case "names":
-			return runNames(os.Stdin, args[1:], stdout, stderr)
 		case "fuzz":
 			return runFuzz(ctx, args[1:], stdout, stderr)
 		case "wide":

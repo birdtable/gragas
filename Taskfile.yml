@@ -943,12 +943,14 @@ tasks:
       - cmd: go run ./cmd/gragas-names -C rulebook{{if .NAMES_NOT_ASKED}} -not-asked{{end}}
         timeout: 5m
 
+  # hatch names reads the hashed list GRAGAS_NAMES_HASHES names (hatch names hash makes its lines), which is
+  # kept outside the tree: every tracked file and its path, the branch, and each commit past origin/main, with
+  # its addresses held to GitHub's no-reply ones. An unset variable is red. A list on a disk whose owners are
+  # not judged is read only below a folder HATCH_MOUNTS names.
   scan-names:
     desc: The hashed-names scan over the tracked files, by hand; no tier runs it
     cmds:
-      - task: gate-build
-        timeout: 5m
-      - cmd: "{{.GATE}} scan names"
+      - cmd: '{{.TOOLS}}/hatch{{exeExt}} names --list "$GRAGAS_NAMES_HASHES" --tree --branch --base origin/main --addresses "(?:[0-9]+\+)?[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\[bot\])?@users\.noreply\.github\.com|noreply@github\.com" --dir "{{.ROOT_DIR}}"'
         timeout: 5m
 
   secrets:
