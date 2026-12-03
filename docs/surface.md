@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:cd78b342104233e4ced1715ed50bb7bc54d29c56fcc901e67ef1b120770a3cb0`
+Listing digest: `sha256:093cf2efc940da15e6849055f83f3694f4ae658bc5a771697f33a7d363524c56`
 
-Listing sum: `9531604adab77ee83eba206c8a137c8dd5e7be688622ea6797907a40be5a7a12`
+Listing sum: `3ac443e2e474a5f29cacfa670791268f69984de0bcef419dbcddd093faccb5a2`
 
 ## internal/port
 
-139 exported names.
+152 exported names.
 
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
 - `Assets.List` (method) **experimental**: `func(dir string) ([]string, error)` - List answers the paths of the embedded files below dir, "" being the whole folder, sorted.
@@ -37,6 +37,7 @@ Listing sum: `9531604adab77ee83eba206c8a137c8dd5e7be688622ea6797907a40be5a7a12`
 - `ErrContract` (var) **experimental** - ErrContract is what Open's error matches for a manifest of another contract number than the engine's.
 - `ErrDigest` (var) **experimental** - ErrDigest is what Open's error matches when a digest does not hold: the module's is not the one its manifest names, or the bundle's is not the one the lock holds.
 - `ErrFeature` (var) **experimental** - ErrFeature is what Open's error matches for a manifest that needs a feature the engine lacks.
+- `ErrFileChanged` (var) **experimental** - ErrFileChanged is a file that does not hold what the file journal or the caller said it held, so nothing is written over it.
 - `ErrGrant` (var) **experimental** - ErrGrant is what a call's error matches when a step names a program the manifest does not grant.
 - `ErrHeld` (var) **experimental** - ErrHeld is what Lock.Take's error matches when another process holds the lock.
 - `ErrLinked` (var) **experimental** - ErrLinked is what Tree.Within's error matches when the last part of the host path it is given is a link, and the error names the file the link leads to.
@@ -62,9 +63,21 @@ Listing sum: `9531604adab77ee83eba206c8a137c8dd5e7be688622ea6797907a40be5a7a12`
 - `ErrOwnedTooLong` (var) **experimental** - ErrOwnedTooLong is a file over the most the owned read reads, 1 MiB, refused whole.
 - `ErrOwnedWritable` (var) **experimental** - ErrOwnedWritable is a file its group or another account can write.
 - `ErrRefused` (var) **experimental** - ErrRefused is what a run's error matches, a step's through Steps or a folder Sandbox would not prepare, when what was asked does not fit, and so nothing was started.
+- `ErrRunOpen` (var) **experimental** - ErrRunOpen is a file journal that holds an open run: one a killed process, or a roll-back that failed, left.
 - `ErrStepNotReady` (var) **experimental** - ErrStepNotReady is what a step's error matches when the tool it runs or the sandbox level it needs is missing on this machine: not ready, and no failure of the plugin's (host's step runner answers it).
 - `ErrTrap` (var) **experimental** - ErrTrap is what a call's error matches when the module crashed or left with a non-zero code.
 - `ErrUnavailable` (var) **experimental** - ErrUnavailable is what every method of a port answers, matching this, when the platform cannot serve that port, such as no sandbox.
+- `FileChange` (type) **experimental**: `interface{}` - FileChange is one run, begun and not yet ended.
+- `FileChange.Append` (method) **experimental**: `func(path string, data []byte) error` - Append adds the bytes of data, as given, to the end of the file at path, in one write.
+- `FileChange.Done` (method) **experimental**: `func() error` - Done ends the run done: every file keeps the bytes the run left, and none is put back.
+- `FileChange.Remove` (method) **experimental**: `func(path string) error` - Remove takes away the file at path, slash-separated.
+- `FileChange.Replace` (method) **experimental**: `func(path string, data []byte, holds string) error` - Replace makes data the whole content of the file at path: a reader sees the old file or the new one.
+- `FileChange.RollBack` (method) **experimental**: `func() error` - RollBack gives every file the run touched its old bytes back, takes away the ones that were absent, and ends the run rolled back.
+- `FileJournal` (type) **experimental**: `interface{}` - FileJournal writes the files of a root as runs that end whole: each file's old bytes are kept and the step journalled before the file changes, so a run is rolled back from what is on disk, after a kill too.
+- `FileJournal.Begin` (method) **experimental**: `func(root model.Root, run string, extra []byte) (FileChange, error)` - Begin begins the run on root and answers the change that makes its writes.
+- `FileJournal.Forget` (method) **experimental**: `func(root model.Root, run string) error` - Forget removes an ended run of root, and the bytes it kept.
+- `FileJournal.Recover` (method) **experimental**: `func(root model.Root) error` - Recover rolls back the open run of root, if there is one: each file it touched is given back its old bytes, and the run ends rolled back.
+- `FileJournal.Runs` (method) **experimental**: `func(root model.Root) ([]model.FileRun, error)` - Runs answers every run of root's journal, the open one too, in order from the newest.
 - `FileNames` (type) **experimental**: `interface{}` - FileNames answers what a system does with a file's name and a path's root: the key a disk that folds names gives a name, or a refusal for a name no system can hold, and whether a path is absolute here.
 - `FileNames.Absolute` (method) **experimental**: `func(p string) bool` - Absolute answers whether p, a path slash-separated as a file writes one, is absolute on this system once each slash is the host's separator: it names a place from the system's own root, never from a working folder.
 - `FileNames.Portable` (method) **experimental**: `func(name string) (key string, err error)` - Portable answers whether name, one part of a slash-separated path, means one file, and the same one, on every system there is, and its key: the form two names share when a folder that folds case or a canonical normal form reads them as one.
@@ -106,7 +119,7 @@ Listing sum: `9531604adab77ee83eba206c8a137c8dd5e7be688622ea6797907a40be5a7a12`
 - `Plugins.List` (method) **experimental**: `func(ctx context.Context, root string) ([]model.PluginRef, error)` - List is the plugins installed under root, in the order of their name and then their version as bytes; none is a nil list and no error.
 - `Plugins.Open` (method) **experimental**: `func(ctx context.Context, root string, ref model.PluginRef) (Plugin, error)` - Open is the plugin ref names, its manifest read and its module held to their digest, contract, features, imports and approval.
 - `Plugins.Try` (method) **experimental**: `func(ctx context.Context, m plugin.Manifest, wasm []byte) (Trial, error)` - Try is the module wasm of a bundle under test, which no lock names, compiled and held to what a plugin's module is as Open holds it (gragas plugin test, C5), with m the manifest the caller read, or the zero value where it read none: the grants a plan's step is held to.
-- `Ports` (type) **experimental**: `` struct{Tree Tree `port:"required"`; Writer Writer `port:"required"`; Lock Lock `port:"required"`; Journal Journal `port:"required"`; History History `port:"required"`; Remote Remote `port:"required"`; Sandbox Sandbox `port:"optional"`; Schema Schema `port:"required"`; Clock Clock `port:"required"`; Assets Assets `port:"required"`; Terminal Terminal `port:"required"`; Owned Owned `port:"required"`; FileNames FileNames `port:"required"`; Trust Trust `port:"required"`; Steps Steps `port:"required"`; Bundles Bundles `port:"required"`; Plugins Plugins `port:"required"`} `` - Ports is every port gragas reaches the world through, filled once by cmd/gragas and handed down.
+- `Ports` (type) **experimental**: `` struct{Tree Tree `port:"required"`; Writer Writer `port:"required"`; Lock Lock `port:"required"`; Journal Journal `port:"required"`; History History `port:"required"`; Remote Remote `port:"required"`; Sandbox Sandbox `port:"optional"`; Schema Schema `port:"required"`; Clock Clock `port:"required"`; Assets Assets `port:"required"`; Terminal Terminal `port:"required"`; Owned Owned `port:"required"`; FileNames FileNames `port:"required"`; Trust Trust `port:"required"`; Steps Steps `port:"required"`; Bundles Bundles `port:"required"`; Plugins Plugins `port:"required"`; FileJournal FileJournal `port:"required"`} `` - Ports is every port gragas reaches the world through, filled once by cmd/gragas and handed down.
 - `Remote` (type) **experimental**: `interface{}` - Remote reads releases from elsewhere and makes the two writes a release makes.
 - `Remote.Commit` (method) **experimental**: `func(ctx context.Context, root model.Root, paths []string, message string) (string, error)` - Commit commits the named paths, relative to root and slash-separated, with message, and answers the full object name of the new commit.
 - `Remote.Discard` (method) **experimental**: `func(ctx context.Context, root model.Root) error` - Discard removes from the releases cache the folder at root, an absolute folder Fetch or Fetched answered, and everything in it, so a later Fetch places the tag's files afresh and Fetched answers ErrNotFetched until then.
@@ -166,7 +179,7 @@ Listing sum: `9531604adab77ee83eba206c8a137c8dd5e7be688622ea6797907a40be5a7a12`
 
 ## internal/model
 
-635 exported names.
+639 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -370,7 +383,9 @@ Listing sum: `9531604adab77ee83eba206c8a137c8dd5e7be688622ea6797907a40be5a7a12`
 - `FieldURL` (const) **experimental**: `Field = "url"` - The fields.
 - `Fields` (type) **experimental**: `` struct{Key string `json:"key,omitempty"`; Message string `json:"message,omitempty"`; Path string `json:"path,omitempty"`; Line string `json:"line,omitempty"`; Column string `json:"column,omitempty"`; Severity string `json:"severity,omitempty"`; URL string `json:"url,omitempty"`} `` - Fields is where each named field is in one diagnostic of a JSON document, each a JSON pointer from the diagnostic, "" for a field it does not have.
 - `File` (type) **experimental**: `struct{Path string; Data []byte}` - File is one file's path and whole content, for a port that is handed files: the fixtures a sandbox places, the schemas a schema port is given.
+- `FileKept` (type) **experimental**: `struct{Path string; At string; Existed bool; Before string; After string}` - FileKept is one file of a run: where its old bytes are kept, and its SHA-256 either side of the run, in lower-case hex.
 - `FileRead` (type) **experimental**: `` struct{Config string `json:"config"`; Dirs string `json:"dirs"`; Ext []string `json:"ext"`} `` - FileRead is a config read of a tool that prints no effective config and keeps each entry in a file of its own, in folders its project config names ast-grep's rule files, which ruleDirs of sgconfig.yml names.
+- `FileRun` (type) **experimental**: `struct{ID string; Outcome string; Began int64; Extra []byte; Kept []FileKept}` - FileRun is one run of writes as the file journal holds it.
 - `Finding` (type) **experimental**: `` struct{Entity string `json:"entity"`; Msg string `json:"msg"`; Fix string `json:"fix,omitempty"`; File string `json:"-"`; Line int `json:"-"`} `` - A Finding is one thing a check, validation or proof says is wrong: the entity it names and the fix it offers.
 - `Findings` (const) **experimental**: `Word = "findings"` - The eight closing words.
 - `FixMenu` (type) **experimental**: `` struct{Offers []FixOffer `json:"offers"`; Unoffered []FixUnoffered `json:"unoffered"`} `` - FixMenu is what fix offers over one book, as of one day.
@@ -665,6 +680,7 @@ Listing sum: `9531604adab77ee83eba206c8a137c8dd5e7be688622ea6797907a40be5a7a12`
 - `RulebookIdentity` (type) **experimental**: `` struct{Format int `json:"format"`; Name string `json:"name"`; Version string `json:"version"`; Kind IdentityKind `json:"kind"`; Licences Licences `json:"licences"`; Language string `json:"language"`; DocsURL string `json:"docs_url,omitempty"`; ExplorerURL string `json:"explorer_url,omitempty"`; Extends *Extends `json:"extends,omitempty"`; Imports []Import `json:"imports,omitempty"`; Owners []string `json:"owners"`; Governance Governance `json:"governance"`; Tested *Tested `json:"tested,omitempty"`; Budgets *Budgets `json:"budgets,omitempty"`; HandWrittenPresets []string `json:"hand_written_presets,omitempty"`} `` - RulebookIdentity is rulebook.yaml: who the rulebook is, what it extends and imports, who may change it and what it was tested on.
 - `RunCommit` (const) **experimental**: `RunPoint = "commit"` - The seven run points.
 - `RunDeploy` (const) **experimental**: `RunPoint = "deploy"` - The seven run points.
+- `RunDone` (const) **experimental**: `= "done"` - The outcomes of a run of the file journal; an open run has none.
 - `RunEdit` (const) **experimental**: `RunPoint = "edit"` - The seven run points.
 - `RunFixture` (const) **experimental**: `RunLevel = "fixture"` - The levels of a run, as the contract's proof result names them.
 - `RunLand` (const) **experimental**: `RunPoint = "land"` - The seven run points.
@@ -678,6 +694,7 @@ Listing sum: `9531604adab77ee83eba206c8a137c8dd5e7be688622ea6797907a40be5a7a12`
 - `RunPush` (const) **experimental**: `RunPoint = "push"` - The seven run points.
 - `RunRelease` (const) **experimental**: `RunPoint = "release"` - The seven run points.
 - `RunReview` (const) **experimental**: `RunPoint = "review"` - The seven run points.
+- `RunRolledBack` (const) **experimental**: `= "rolled back"` - The outcomes of a run of the file journal; an open run has none.
 - `Rung` (type) **experimental**: `int` - Rung is how a binding holds its rule: 0 upstream preset, 1 configured built-in, 2 pattern, 3 own plugin or analyzer, 4 fact held by a policy tool, 5 test or kit, 6 review.
 - `SameName` (func) **experimental**: `func(a, b string) bool` - SameName says whether two names of one step of a path name the same file on some file system gragas runs on: equal once ASCII letters are folded to one case and trailing dots are dropped.
 - `Sandboxed` (const) **experimental**: `Level = "sandboxed"` - Sandboxed is the same inside a container or the OS sandbox, denying network and file access beyond the folder.
@@ -1691,6 +1708,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `51eae2f053f93973541e77e18ab34c32a705f6fbe9e7b2ff58493a66e711149e` model.GateTwice, one lifecycle change made on two branches since the merge base, such as one rule promoted on each side, with GateKinds in their order, experimental
 - step `3d14f01569e18c92d8f4255c6094e3113959a94d40c8832341837d50be621da1` model.ExplainedBinding gains Cells (json cells, omitempty), the proof grid's cells of a binding, and Untested (json untested, omitempty), the tested versions it has no cell for, which read as not run; model gains ExplainedCell, one cell as explain tells it. explain reads the rulebook's proof grid and shows what made each binding's proof. Display only. Experimental, before release 1 ships.
 - step `1d7174497474f4fa5af833599d0f8de9b839dab937f35afe04dc670e46fc0cd3` model.ExplainedBinding gains OutsideTested (json outside_tested, omitempty): a tested set that names no version of the binding's tool, which reads the binding not run whatever its cells (fail closed, the ruling on the proof grid's partial proof). Display only. Experimental, before release 1 ships.
+- step `a592e39809bd270a5df2d9fa7d7daa0193b08f7836cc5736254d56533c723b90` port gains FileJournal and FileChange, runs of writes that end done or rolled back from what is on disk, with ErrRunOpen and ErrFileChanged, and Ports gains the field; model gains FileRun, FileKept, RunDone and RunRolledBack (gragas#1278). No command writes through it yet. Experimental, before release 1 ships.
 - step `97c65bc820ac1796958f01366805c1d349d3d53c3a20b1ce05b9dedd8b74df30` The contract goes 1.3 to 1.4, a minor: a proof result gains reached_level (isolated or sandboxed, null by default), the proof level the sandbox reported as reached, marked decides for the governance finding. model.Cell gains Reached, model.ContractVersion is 1.4, and the generated ProofResult gains ReachedLevel. A 1.3 grid still reads, its cells with no reached level, which is below any requirement (fail closed, as ruled on the proof grid). Experimental, before release 1 ships.
 - step `cbe5b5d84f346864385bb57791e629f6334930b79cb65338cda7c7b45d8cda1d` check in a rulebook judges its proof grid: model gains the four proof GateKinds (GateProofFailing, GateProofNotRun, GateProofNoPair, GateProofBelow), ProofKinds and ProofCheck, and RulebookCheck gains Proof; proof gains Classify, the one classifier, and Meets; contract gains ProofChecks and ProofResults; coreapi gains CheckSARIF and GateCheck, CheckAsk gains Contracts, and Check gains Proof (json proof). check takes --sarif in a rulebook. Experimental, before release 1 ships.
 - step `b97bfc63479849545ef74ac89df8984dcf6e2785ae43fe7876c38bf6ef5b6185` model.ProveRequest, the request of gragas prove: the rules or parts it is held to, the run level, whether fresh cells run again, and whether it only shows the last grid. Experimental, before release 1 ships.
