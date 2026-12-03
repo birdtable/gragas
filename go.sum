@@ -20,8 +20,8 @@ github.com/aymanbagabas/go-udiff v0.4.1 h1:OEIrQ8maEeDBXQDoGCbbTTXYJMYRCRO1fnodZ
 github.com/aymanbagabas/go-udiff v0.4.1/go.mod h1:0L9PGwj20lrtmEMeyw4WKJ/TMyDtvAoK9bf2u/mNo3w=
 github.com/birdtable/go-console v0.18.0 h1:S4TyCCHJI9MWUzxd4kcIoJmdea6DCgzu4OVS/oVtlLg=
 github.com/birdtable/go-console v0.18.0/go.mod h1:dqIBnuYmEK5B2FxahkL9Qn39L1P5zk8pA6qD8aZfw+4=
-github.com/birdtable/go-files v0.18.0 h1:ysIAkNl7t0YHiT9NV48eyOhCgmkS7VX0Mw9BsL7T4Jw=
-github.com/birdtable/go-files v0.18.0/go.mod h1:Shx2v2nWwFH711+HctoTSjSDfIW9xnGooob2uZrml+o=
+github.com/birdtable/go-files v0.22.0 h1:AinTfNhmf7rMBoKG5xhXOan/O7X2xSAaSouFqIAM1hA=
+github.com/birdtable/go-files v0.22.0/go.mod h1:UU0H9yC0evGxkFSNpaF9HVWx1B9FHyvvkurzBT9iM3A=
 github.com/birdtable/go-proc v0.22.0 h1:FidLq8wr+mJ7+kh+5ZNxwQ9CVR4HExFRn8KVg8zpN7g=
 github.com/birdtable/go-proc v0.22.0/go.mod h1:ORix4PVjQXjd+qopCPWY5y6hllMhR8ZrC4jnDMgSRTw=
 github.com/birdtable/go-run v0.9.1 h1:ZKBMPdSRzu6HXO1Ttz0UZM7vr3n09zamzy2ciHSGDBo=
