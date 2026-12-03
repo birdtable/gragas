@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -89,7 +90,7 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 		Writer:    writer,
 		Lock:      lock,
 		Journal:   hostfs.Journal{Tree: tree, Writer: writer, Clock: clock.Clock{}, Dir: cfg.StateDir, Mounts: cfg.Mounts, Age: age, Lock: lock, Roots: judged},
-		Sandbox:   sandbox.New(sandbox.Config{Dir: cfg.CacheDir, Mounts: cfg.Mounts}),
+		Sandbox:   sandboxFor(cfg),
 		Remote:    root.NoRemote{}, // a run's own is made by remoteFor
 		Clock:     clock.Clock{},
 		Schema:    jsonschema.Embedded(a, formatSchemas, contractSchemas),
@@ -194,7 +195,81 @@ func stateRoots(cfg config.Config, home func() (string, error), roots func() ([]
 // are said in words.
 func tools(cfg config.Config, d shell.Dialect) *tool.Tool {
 	return tool.New(tool.Config{Paths: cfg.Settings.ToolPaths, Machine: cfg.Machine.Tools,
-		Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Dialect: d, Cache: config.ToolsDir(cfg.CacheDir)})
+		Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Dialect: d, Cache: config.ToolsDir(cfg.CacheDir), Self: self()})
+}
+
+// netblock is the sandbox setting's value for go-proc's block (gragas#923).
+const netblock = "netblock"
+
+// sandboxFor is the Sandbox adapter: scratch folders in the cache folder,
+// and the sandboxed level go-proc's block when the sandbox setting is
+// netblock, reached once the start check passed. The start check is the
+// Steps adapter's own (tool.StartCheck), the one importer of go-proc's proc,
+// given PATH, LANG and the mounts as every run is, and gragas's own binary.
+func sandboxFor(cfg config.Config) *sandbox.Sandbox {
+	check := tool.New(tool.Config{Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Self: self()})
+	return sandbox.New(sandbox.Config{Dir: cfg.CacheDir, Mounts: cfg.Mounts,
+		Block: cfg.Settings.Sandbox == netblock, StartCheck: check.StartCheck})
+}
+
+// self is gragas's own binary, absolute and clean, as os.Executable names
+// it, the program a sandboxed run is started as (exit.HeldWord); "" when the
+// system names none, and every sandboxed run is then refused.
+func self() string {
+	p, err := os.Executable()
+	if err != nil || !filepath.IsAbs(p) {
+		return ""
+	}
+	return filepath.Clean(p)
+}
+
+// blockedChild is gragas started by itself behind the block, before anything
+// else runs and with nothing of the settings read: as the held child of a
+// sandboxed run (exit.HeldWord), which sets go-proc's block and execs the
+// tool its argv names (host/sandbox's Child), or as the start check's
+// program (exit.ProbeWord). Both words are hidden: no help, no completion
+// and no --json name them, and each refuses, on usage, any argv but the
+// fixed shape the parent writes. ok is false for every other start. main
+// asks it first, before any other call, as internal/blockedfirst_test.go
+// holds of every main that sets go-proc's block (gragas#1769).
+func blockedChild(args []string, stdout, stderr io.Writer) (code int, ok bool) {
+	if len(args) < 1 {
+		return 0, false
+	}
+	switch args[0] {
+	case exit.HeldWord:
+		return sandbox.Child(args[1:], os.Environ(), stderr, sandbox.RunHolding), true
+	case exit.ProbeWord:
+		return probe(args[1:], stdout, stderr), true
+	}
+	return 0, false
+}
+
+// probe is the start check's program: it writes its one argument, the
+// parent's nonce of 32 lower-case hex digits, to stdout and is done. Any
+// other argv is usage.
+func probe(args []string, stdout, stderr io.Writer) int {
+	if len(args) != 1 || !nonce(args[0]) {
+		_, _ = fmt.Fprintf(stderr, "usage: %s <nonce of 32 lower-case hex digits>\n", exit.ProbeWord)
+		return exit.Usage
+	}
+	if _, err := fmt.Fprintln(stdout, args[0]); err != nil {
+		return exit.Failed
+	}
+	return exit.Done
+}
+
+// nonce is whether s is 32 lower-case hex digits, the start check's nonce.
+func nonce(s string) bool {
+	if len(s) != 32 {
+		return false
+	}
+	for _, r := range s {
+		if (r < '0' || r > '9') && (r < 'a' || r > 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 // terminals are standard output, where a person's answer goes, drawn as the
@@ -223,6 +298,9 @@ func endings() error {
 }
 
 func main() {
+	if code, ok := blockedChild(os.Args[1:], os.Stdout, os.Stderr); ok {
+		os.Exit(code)
+	}
 	if err := endings(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(exit.Failed)

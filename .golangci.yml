@@ -4522,7 +4522,7 @@ linters:
             - pkg: github.com/birdtable/go-socket/peer/
               desc: "arch.ports.6: github.com/birdtable/go-socket/peer is imported by internal/host/git only"
         own-birdtable-go-proc-sandbox:
-          files: ["$all", "!**/cmd/gragas-release/*.go", "!**/cmd/gragas-dev/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/cmd/gragas-release/*.go", "!**/cmd/gragas-dev/*.go", "!**/internal/host/sandbox/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
           deny:
             - pkg: github.com/birdtable/go-proc/sandbox$
               desc: "arch.ports.6: github.com/birdtable/go-proc/sandbox is imported by cmd/gragas-release only"

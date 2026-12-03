@@ -32,6 +32,9 @@ func walkFix(t *testing.T, at string) string {
 }
 
 func TestMain(m *testing.M) {
+	if code, ok := heldChild(); ok { // this binary as gragas's own, held_test.go
+		os.Exit(code)
+	}
 	os.Exit(configtest.Main(m))
 }
 

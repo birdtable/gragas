@@ -81,7 +81,8 @@ keep: 14d
 | `colour` | auto | colour: auto, always or never. NO_COLOR, CLICOLOR_FORCE, CI and --no-color decide over it | not auto, always or never |  |
 | `shell` | auto | the shell the lines to paste are written for: auto, posix, powershell, cmd or msys, in any case. auto is the shell gragas was started from on Windows, else posix | a value that is not auto or a name of the shells this build has, naming them | `GRAGAS_SHELL` |
 | `programs` | none named | a table: the absolute path of git, container, userns, macos, ssh and credential | not a table, a key that is not one of the six, a path that is not absolute and clean, or an ssh or credential path that holds a single quote |  |
-| `sandbox` | none | the sandboxed level's adapter: none, container, userns or macos, with its options in a table named after it | another value, naming the ones this build has |  |
+| `sandbox` | none | the sandboxed level's adapter: none, netblock, container, userns or macos, with its options in a table named after it | another value, naming the ones this build has |  |
+| `netblock` | no options | the options of sandbox: netblock; this build has none | not a table, any key in it, or sandbox is not netblock |  |
 | `container` | no options | the options of sandbox: container; this build has none | not a table, any key in it, or sandbox is not container |  |
 | `userns` | no options | the options of sandbox: userns; this build has none | not a table, any key in it, or sandbox is not userns |  |
 | `macos` | no options | the options of sandbox: macos; this build has none | not a table, any key in it, or sandbox is not macos |  |

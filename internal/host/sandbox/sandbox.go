@@ -12,9 +12,17 @@
 // with a cap per process. Only the sandboxed level caps the whole run.
 //
 // An isolated run cannot deny a network socket or a write through the
-// linked folder: only the sandboxed level does, through a container or the
-// OS sandbox, and this build has neither (M4-04, M4-05, M4-09), so a
-// sandboxed Prepare answers port.ErrUnavailable.
+// linked folder: only the sandboxed level does, through go-proc's block
+// (go-proc/sandbox, gragas#923), which this package alone of the product
+// imports. With the sandbox setting netblock, a sandboxed Prepare makes the
+// folder as an isolated one and answers the sandboxed level only once the
+// start check passed: go-proc gives a block here that proves itself (given),
+// and gragas's own binary, run behind the block through the held child
+// (exit.HeldWord, Child), answered its nonce. With any other
+// setting, or a check that does not pass, it answers port.ErrUnavailable,
+// which the core reads as "sandbox missing", with the error's text as the
+// hint line. The Steps adapter (package tool) starts a sandboxed step through
+// the same held child.
 //
 // The adapter reads no other port. The run that prepares a folder takes the
 // scratch lock first, after the root lock (store.consistency.1), and
@@ -30,9 +38,11 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-files/trust"
+	gosandbox "github.com/birdtable/go-proc/sandbox"
 
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/model"
@@ -62,10 +72,32 @@ type Config struct {
 	// mounted nosuid, or noexec without nosuid, is judged by its owners in
 	// place of refused.
 	Mounts []string
+	// Block is the sandbox setting netblock: the sandboxed level is
+	// go-proc's block. false answers every sandboxed Prepare
+	// port.ErrUnavailable, naming the setting.
+	Block bool
+	// StartCheck runs gragas's own binary with exit.ProbeWord behind the
+	// block, through the held child, with dir, a scratch folder Prepare made,
+	// granted read-write, and answers nil only when the nonce it gave came
+	// back on stdout. cmd/gragas hands it the Steps adapter's, the one
+	// importer of go-proc's proc; nil is a build that wires none, and every
+	// sandboxed Prepare answers port.ErrUnavailable.
+	StartCheck func(ctx context.Context, dir string) error
+	// Gives is the block this system gives, asked before the start check:
+	// nil is go-proc's own answer, sandbox.Check with no folders. A test
+	// hands its own, so the start check is tried on a host with no block.
+	Gives func() (gosandbox.Block, error)
 }
 
 // Sandbox is the adapter. Make it with New.
-type Sandbox struct{ cfg Config }
+type Sandbox struct {
+	cfg Config
+	// mu guards started, which is true once a start check passed: the
+	// machine does not change within a process, so one passed check stands
+	// for every later Prepare, and a failed one is asked again.
+	mu      sync.Mutex
+	started bool
+}
 
 // New makes the adapter. It makes no folder until Prepare.
 func New(cfg Config) *Sandbox { return &Sandbox{cfg: cfg} }
@@ -102,10 +134,66 @@ func (s *Sandbox) Prepare(ctx context.Context, p model.Prepare) (_ model.Scratch
 		}
 		return model.Scratch{}, err
 	}
+	if p.Level == model.Sandboxed {
+		if err := s.startCheck(ctx, dir); err != nil {
+			if rm := confine.RemoveAll(top, name); rm != nil {
+				return model.Scratch{}, errors.Join(err, fmt.Errorf("and the scratch folder %s could not be removed: %w", dir, rm))
+			}
+			return model.Scratch{}, err
+		}
+	}
 	return model.Scratch{
-		Dir: filepath.ToSlash(dir), Level: model.Isolated,
+		Dir: filepath.ToSlash(dir), Level: p.Level,
 		Seconds: or(p.Seconds, Seconds), MemoryMiB: p.MemoryMiB,
+		Linked: p.Resolve.Dir,
 	}, nil
+}
+
+// startCheck is the start check of the sandboxed level, run in dir until
+// one passes: StartCheck's answer, which is port.ErrUnavailable on every
+// answer but the nonce, held so here too, and the caller's cancel as it is.
+func (s *Sandbox) startCheck(ctx context.Context, dir string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.started {
+		return nil
+	}
+	if err := s.given(); err != nil {
+		return err
+	}
+	err := s.cfg.StartCheck(ctx, dir)
+	switch {
+	case err == nil:
+		s.started = true
+		return nil
+	case ctx.Err() != nil:
+		return errors.Join(ctx.Err(), err)
+	case errors.Is(err, port.ErrUnavailable):
+		return err
+	}
+	return fmt.Errorf("%w: %w", err, port.ErrUnavailable)
+}
+
+// given is nil when the block this system gives is one the start check can
+// prove by gragas's binary alone: a block, and one that closes the service
+// manager. go-proc's block that closes it proves itself before the program
+// runs, its probe meeting a socket and a file outside the folders; one that
+// leaves it open has no such probe, and gragas's own controls for it, a dial
+// and a read outside each first reached outside the block, are gragas#924's.
+// Until then such a block is the sandbox missing.
+func (s *Sandbox) given() error {
+	gives := s.cfg.Gives
+	if gives == nil {
+		gives = func() (gosandbox.Block, error) { return gosandbox.Check(gosandbox.Folders{}, "") }
+	}
+	b, err := gives()
+	switch {
+	case err != nil:
+		return fmt.Errorf("the sandboxed level is go-proc's block, and this system gives none: %w: %w", err, port.ErrUnavailable)
+	case !b.Network || !b.ServiceManager:
+		return fmt.Errorf("the sandboxed level needs a block that proves itself before the tool runs, and go-proc's block here leaves the service manager open and has no probe: %w", port.ErrUnavailable)
+	}
+	return nil
 }
 
 // Release removes a scratch folder Prepare made and every file in it
@@ -237,7 +325,12 @@ func (s *Sandbox) check(p model.Prepare) error {
 	switch p.Level {
 	case model.Isolated:
 	case model.Sandboxed:
-		return fmt.Errorf("the sandboxed level needs a container or the OS sandbox, and this build has neither: %w", port.ErrUnavailable)
+		if !s.cfg.Block {
+			return fmt.Errorf("the sandboxed level is go-proc's network block, and the sandbox setting is not netblock: write sandbox: netblock in the settings file: %w", port.ErrUnavailable)
+		}
+		if s.cfg.StartCheck == nil {
+			return fmt.Errorf("the sandboxed level needs its start check, and this build wires none: %w", port.ErrUnavailable)
+		}
 	default:
 		return refused(fmt.Sprintf("the level %q is neither isolated nor sandboxed", p.Level))
 	}

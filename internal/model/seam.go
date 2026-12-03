@@ -182,6 +182,10 @@ type Scratch struct {
 	// Prepare was asked for; 0 is no limit, since gragas sets none of its
 	// own.
 	MemoryMiB int
+	// Linked is the folder linked into Dir (Prepare's Resolve.Dir),
+	// absolute and slash-separated, "" for none: a step at the sandboxed
+	// level is granted it read-only, as the link reaches it.
+	Linked string
 }
 
 // Prepare is what a sandbox is asked to set up.

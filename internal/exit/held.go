@@ -1,0 +1,139 @@
+package exit
+
+import (
+	"errors"
+	"path/filepath"
+	"slices"
+)
+
+// HeldWord is the first argument that starts gragas as the held child of a
+// sandboxed run (gragas#923): it sets go-proc's block with the run's files
+// held to the folders its argv names (sandbox.RunHolding) and execs the
+// tool. host/tool starts gragas's own binary so, through go-proc's proc.Run,
+// so the run's limits hold the child and, once it execs, the tool;
+// host/sandbox's Child reads the argv. The word is hidden: no help, no
+// completion and no --json name it, and cmd/gragas dispatches it before the
+// command tree, as gragas-dev dispatches BlockedWord.
+const HeldWord = "held-run"
+
+// ProbeWord is the first argument of the start check's program: gragas's own
+// binary, run behind the block through HeldWord, writes the one argument
+// after it to stdout and exits Done. The parent's nonce coming back is the
+// proof that the chain started a program behind the block on this machine
+// (wrapper, limit, folders, exec).
+const ProbeWord = "held-probe"
+
+// The held child's answer, one byte at the start of the code file the parent
+// made for it. The child writes Armed before it asks for the block, and
+// NoBlock or NotStarted over it when RunHolding returns; once the tool runs
+// the child is gone, so Armed stays. The code file is made by the parent
+// outside every granted folder and the child's descriptor of it is closed at
+// the exec, so the tool can neither reach it by path nor write to the one it
+// was handed: what the file says can only make the run read as not run.
+// Any other content, the file empty included, is not run.
+const (
+	// HeldArmed is the child about to ask for the block: the tool ran when it
+	// is still there after the run.
+	HeldArmed byte = 'A'
+	// HeldNoBlock is a block that could not be set (sandbox.ErrNoBlock):
+	// the run's sandbox is missing.
+	HeldNoBlock byte = 'B'
+	// HeldNotStarted is any other return of RunHolding: the tool did not run.
+	HeldNotStarted byte = 'S'
+)
+
+// Held is the argv of the held child after HeldWord: where its answer goes,
+// the temporary folder it runs in, the folders the tool is held to and the
+// tool itself. The parent fills it and Argv writes it; the child reads it
+// with ParseHeld and takes nothing of the tool from a file or the
+// environment.
+type Held struct {
+	// Code is the code file, absolute: made by the parent before the start,
+	// opened by the child to be written and never made by it.
+	Code string
+	// Temp is the child's temporary folder, absolute: outside every granted
+	// folder, where go-proc makes the probe's folder.
+	Temp string
+	// ReadWrite and ReadOnly are the folders of sandbox.Folders, absolute.
+	ReadWrite, ReadOnly []string
+	// Path is the tool's absolute path, and Args its argv after its name.
+	Path string
+	Args []string
+}
+
+// The words of the held argv between its parts.
+const (
+	heldCode = "code"
+	heldTemp = "temp"
+	heldRW   = "rw"
+	heldRO   = "ro"
+	heldEnd  = "--"
+)
+
+// ErrHeldUsage is a held argv that is not the shape Argv writes: the child
+// sets nothing and runs nothing.
+var ErrHeldUsage = errors.New("usage: " + HeldWord + " code <file> temp <folder> {rw <folder>} {ro <folder>} -- <tool by its absolute path> [arguments]")
+
+// Argv is the argv of h after the program's name: HeldWord first, then the
+// code file, the temporary folder, each read-write folder, each read-only
+// folder, "--", the tool's path and its arguments. It is the one shape
+// ParseHeld takes.
+func (h Held) Argv() []string {
+	out := []string{HeldWord, heldCode, h.Code, heldTemp, h.Temp}
+	for _, d := range h.ReadWrite {
+		out = append(out, heldRW, d)
+	}
+	for _, d := range h.ReadOnly {
+		out = append(out, heldRO, d)
+	}
+	out = append(out, heldEnd, h.Path)
+	return append(out, h.Args...)
+}
+
+// ParseHeld reads the argv after HeldWord, as Argv wrote it, and refuses
+// any other shape with ErrHeldUsage: a part missing or out of its order,
+// a path that is not absolute and clean, no folder at all, or no tool.
+// What follows the tool's path is its arguments, whatever they are.
+func ParseHeld(args []string) (Held, error) {
+	var h Held
+	next := func(word string) (string, bool) {
+		if len(args) < 2 || args[0] != word || !absClean(args[1]) {
+			return "", false
+		}
+		v := args[1]
+		args = args[2:]
+		return v, true
+	}
+	var ok bool
+	if h.Code, ok = next(heldCode); !ok {
+		return Held{}, ErrHeldUsage
+	}
+	if h.Temp, ok = next(heldTemp); !ok {
+		return Held{}, ErrHeldUsage
+	}
+	for len(args) > 0 && args[0] == heldRW {
+		d, ok := next(heldRW)
+		if !ok {
+			return Held{}, ErrHeldUsage
+		}
+		h.ReadWrite = append(h.ReadWrite, d)
+	}
+	for len(args) > 0 && args[0] == heldRO {
+		d, ok := next(heldRO)
+		if !ok {
+			return Held{}, ErrHeldUsage
+		}
+		h.ReadOnly = append(h.ReadOnly, d)
+	}
+	if len(h.ReadWrite)+len(h.ReadOnly) == 0 {
+		return Held{}, ErrHeldUsage
+	}
+	if h.Path, ok = next(heldEnd); !ok {
+		return Held{}, ErrHeldUsage
+	}
+	h.Args = slices.Clone(args)
+	return h, nil
+}
+
+// absClean is whether p is an absolute path in this system's clean form.
+func absClean(p string) bool { return filepath.IsAbs(p) && filepath.Clean(p) == p }

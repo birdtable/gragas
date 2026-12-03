@@ -170,7 +170,7 @@ arch.ports.1: the core reaches the operating system, the network and other progr
 | `golang.org/x/crypto/ssh` | `internal/host/git` |
 | `github.com/birdtable/go-socket/listen` | `internal/host/git` |
 | `github.com/birdtable/go-socket/peer` | `internal/host/git` |
-| `github.com/birdtable/go-proc/sandbox` | `cmd/gragas-release`, and `cmd/gragas-dev` (supply.install.2: gragas-dev started as the blocked child (exit.BlockedWord) execs its member through sandbox.Run, the block the journeys prove on the kernel) |
+| `github.com/birdtable/go-proc/sandbox` | `cmd/gragas-release`, and `cmd/gragas-dev` (supply.install.2: gragas-dev started as the blocked child (exit.BlockedWord) execs its member through sandbox.Run, the block the journeys prove on the kernel), and `internal/host/sandbox` (gragas#923: the netblock adapter of the sandboxed level; its held child (exit.HeldWord), which host/tool starts through proc.Run, execs a step's tool through sandbox.RunHolding with its files held to the step's folders. The product's one importer of the block) |
 | `go.yaml.in/yaml/v3` | `internal/ordered`, a pure library |
 | `github.com/pelletier/go-toml/v2` | `internal/host/toml` |
 | `mvdan.cc/sh/v3` | `internal/core/audit`, a pure library |
