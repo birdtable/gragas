@@ -1,8 +1,0 @@
-$ gragas prove --apply
---- exit 3
---- stdout
-gragas  v1.2.3 (abc1234) go<version>
-
-  busy       another gragas run is writing in $ROOT (the run lock of $ROOT is held by another run since 2026-05-17T06:40:00Z)
-    let it finish, then run this again: gragas prove --apply
---- stderr

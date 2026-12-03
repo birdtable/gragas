@@ -170,13 +170,21 @@ func TestProveEndsFindingsOnAPairItsToolDoesNotJudge(t *testing.T) {
 // build reaches no sandbox on any system, so prove --apply --level sandboxed,
 // through the real ports (the host's sandbox adapter, not a stand-in), runs
 // nothing, writes the cell not run, sandbox missing, says the sandbox's own
-// line and ends findings (1) on the fix. The runners of every system run it,
+// line and ends findings (1) on the fix. The book's tested set names the
+// standin's version: with none, the version is found by running the tool,
+// which at sandboxed needs the very sandbox that is missing, and a cell is
+// never written without its version. The runners of every system run it,
 // Windows natively among them. Risk: a machine with no sandbox that proves a
 // cell at sandboxed, or a missing sandbox that fails the run instead of
 // naming the cell.
 func TestProveAtTheSandboxedLevelWithNoSandboxIsNotRunSandboxMissing(t *testing.T) {
 	t.Parallel()
 	dir, env := proveProject(t, "BAD\n")
+	identity, err := os.ReadFile(filepath.Join(dir, "rulebook.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, dir, map[string]string{"rulebook.yaml": string(identity) + "tested:\n  tools:\n    - {name: standin, version: 1.4.2}\n  min_engine: 0.1.0\n"})
 	ends(t, "prove --apply --level sandboxed", run(t, dir, env, "prove", "--apply", "--level", "sandboxed"), 1, "findings",
 		"not run, sandbox missing", "this build has neither", "prove it again on a machine that gives the sandbox")
 	if grid := gridAt(t, dir); !strings.Contains(grid, `"reason": "sandbox missing"`) || strings.Contains(grid, `"pass"`) {
@@ -226,8 +234,9 @@ func TestProveWithNoToolOfTheTestedSetIsNotReady(t *testing.T) {
 // made the lock's file, so the test takes the lock by finding it, not by
 // naming it. Each scratch folder holds its own lock, so the root's is what
 // keeps two proofs apart. The ending names the root's path, whose length is
-// the system's, so it is read at a width that wraps nothing and the path is
-// masked as $ROOT. Risk: two proofs at once writing one grid.
+// the system's, and the look caps its width, so where it wraps is the
+// system's too: it is held by what it says, not by a golden. Risk: two proofs
+// at once writing one grid.
 func TestProveWhileAnotherRunWritesInTheRootIsBusy(t *testing.T) {
 	t.Parallel()
 	dir, env := proveProject(t, "BAD\n")
@@ -246,29 +255,12 @@ func TestProveWhileAnotherRunWritesInTheRootIsBusy(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	env["COLUMNS"] = "1000"
 	r := run(t, dir, env, "prove", "--apply")
 	ends(t, "prove --apply", r, 3, "busy", "another gragas run is writing in",
 		"is held by another run since 2026-05-17T06:40:00Z", "let it finish, then run this again: gragas prove --apply")
-	uitest.Golden(t, "prove-busy-wide", rootMasked(t, dir, recordMasked([]string{"prove", "--apply"}, r)))
 	if gridAt(t, dir) != "" {
 		t.Error("a busy run wrote proof/grid.json")
 	}
-}
-
-// rootMasked is s with the project's root, as given and as the system names
-// it (confine.Resolve), written $ROOT with forward slashes.
-func rootMasked(t *testing.T, dir, s string) string {
-	t.Helper()
-	physical, err := confine.Resolve(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range []string{physical, dir} {
-		s = strings.ReplaceAll(s, p, "$ROOT")
-		s = strings.ReplaceAll(s, filepath.ToSlash(p), "$ROOT")
-	}
-	return s
 }
 
 // TestProveRefusesALevelAndAWordItDoesNotKnow: --level takes isolated or
