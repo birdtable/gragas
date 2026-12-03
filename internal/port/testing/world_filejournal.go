@@ -267,50 +267,66 @@ func (c *fileChange) op(verb, p string, next func(now fileState) (fileState, err
 	if err := c.usable(); err != nil {
 		return fmt.Errorf("%s %s: %w", verb, p, err)
 	}
-	err := func() error {
-		if err := inside(p); err != nil || p == "" || p == "." {
-			return firstErr(err, errors.New("a file is named by a path"))
-		}
-		if err := c.t.linked(verb, p); err != nil {
-			return err
-		}
-		if _, ok := c.t.files[p]; !ok && c.t.isDir(p) {
-			return errors.New("it is a folder, not a file")
-		}
-		now := stateOf(c.t, p)
-		f := c.r.file(p)
-		if f != nil && now != f.after[len(f.after)-1] {
-			return port.ErrFileChanged
-		}
-		to, err := next(now)
-		if err != nil {
-			return err
-		}
-		if err := c.w.failing(p); err != nil {
-			return err
-		}
-		if f == nil {
-			f = &keptFile{path: p, before: now}
-			c.r.files = append(c.r.files, f)
-		}
-		f.after = append(f.after, to)
-		c.t.unname(p)
-		w := Write{Op: verb, Root: c.root, Path: p}
-		if to.there {
-			c.t.files[p] = to.data
-			w.Data = []byte(to.data)
-		} else {
-			delete(c.t.files, p)
-			delete(c.t.exec, p)
-		}
-		c.w.Writes = append(c.w.Writes, w)
-		return nil
-	}()
-	if err != nil {
+	if err := c.change(verb, p, next); err != nil {
 		c.failed = fmt.Errorf("%s %s: %w", verb, p, err)
 		return c.failed
 	}
 	return nil
+}
+
+// change is op's work, under the world's lock: nothing is kept or written
+// unless all of it is.
+func (c *fileChange) change(verb, p string, next func(now fileState) (fileState, error)) error {
+	if err := c.names(verb, p); err != nil {
+		return err
+	}
+	now := stateOf(c.t, p)
+	f := c.r.file(p)
+	if f != nil && now != f.after[len(f.after)-1] {
+		return port.ErrFileChanged
+	}
+	to, err := next(now)
+	if err != nil {
+		return err
+	}
+	if err := c.w.failing(p); err != nil {
+		return err
+	}
+	if f == nil {
+		f = &keptFile{path: p, before: now}
+		c.r.files = append(c.r.files, f)
+	}
+	f.after = append(f.after, to)
+	c.give(verb, p, to)
+	return nil
+}
+
+// names refuses a p that names no file a run may write.
+func (c *fileChange) names(verb, p string) error {
+	if err := inside(p); err != nil || p == "" || p == "." {
+		return firstErr(err, errors.New("a file is named by a path"))
+	}
+	if err := c.t.linked(verb, p); err != nil {
+		return err
+	}
+	if _, ok := c.t.files[p]; !ok && c.t.isDir(p) {
+		return errors.New("it is a folder, not a file")
+	}
+	return nil
+}
+
+// give makes p hold to, and records the write.
+func (c *fileChange) give(verb, p string, to fileState) {
+	c.t.unname(p)
+	w := Write{Op: verb, Root: c.root, Path: p}
+	if to.there {
+		c.t.files[p] = to.data
+		w.Data = []byte(to.data)
+	} else {
+		delete(c.t.files, p)
+		delete(c.t.exec, p)
+	}
+	c.w.Writes = append(c.w.Writes, w)
 }
 
 func (c *fileChange) Replace(p string, data []byte, holds string) error {

@@ -28,6 +28,7 @@ type FileJournalMaker func(t *testing.T) FileJournalSetup
 // FileJournal runs the FileJournal suite against the port build answers.
 func FileJournal(t *testing.T, build FileJournalMaker) {
 	t.Helper()
+	fileJournalDone(t, build)
 	fileJournalEnds(t, build)
 	fileJournalLive(t, build)
 	fileJournalLeftOpen(t, build)
@@ -108,7 +109,7 @@ func (s FileJournalSetup) threeWrites(t *testing.T, run string, extra []byte) po
 	return c
 }
 
-func fileJournalEnds(t *testing.T, build FileJournalMaker) {
+func fileJournalDone(t *testing.T, build FileJournalMaker) {
 	t.Helper()
 	t.Run("a run done keeps what it wrote and says what it kept", func(t *testing.T) {
 		s := build(t)
@@ -144,6 +145,10 @@ func fileJournalEnds(t *testing.T, build FileJournalMaker) {
 			t.Errorf("Kept = %+v, want %+v", got, want)
 		}
 	})
+}
+
+func fileJournalEnds(t *testing.T, build FileJournalMaker) {
+	t.Helper()
 	t.Run("a run rolled back gives every file its old bytes", func(t *testing.T) {
 		s := build(t)
 		did(t, s.threeWrites(t, "first", nil).RollBack())
