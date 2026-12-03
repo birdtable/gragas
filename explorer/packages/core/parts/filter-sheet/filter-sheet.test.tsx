@@ -2,7 +2,7 @@
 // shows at each side of the compact token, and the sheet against a fake host
 // of each shape the port allows (push and Back, push alone, neither, no host).
 // Back, Close or Escape never leaves the page, and the last filters stay.
-import { useState, type ReactElement } from "react";
+import { useLayoutEffect, useState, type ReactElement } from "react";
 import { page, userEvent } from "vitest/browser";
 import { afterAll, afterEach, describe, expect, test } from "vitest";
 import { render, type Rendered } from "../../test/render.tsx";
@@ -105,7 +105,6 @@ function Host({
   first,
 }: Readonly<{ shape: Shape; first: Search }>): ReactElement {
   const [h, setH] = useState<History>({ entries: [first], at: 0 });
-  now = h;
   const search = h.entries[h.at] ?? {};
   const onSearch = (next: Search, how?: "push"): void => {
     setH((c) =>
@@ -120,7 +119,12 @@ function Host({
       return { ...c, at: Math.max(0, c.at - 1) };
     });
   };
-  goBack = onBack;
+  // The test reads the history and presses Back from outside: hand both out
+  // after each render, never during it.
+  useLayoutEffect(() => {
+    now = h;
+    goBack = onBack;
+  });
   const sheet = useSheet(search, {
     onSearch: shape.host ? onSearch : undefined,
     onBack: shape.back ? onBack : undefined,

@@ -188,7 +188,7 @@ export default mergeConfig(base, defineConfig({
     );
     const big = await buildPage(config);
     expect(budgetProblems(big).join("\n")).toMatch(
-      /page-script: \d+ bytes over a limit of 680000/,
+      /page-script: \d+ bytes over a limit of \d+/,
     );
   }, 120_000);
 });

@@ -22,10 +22,12 @@ export type Sheet = Readonly<{
   onClose: () => void;
 }>;
 
-const shut = <S extends SheetSearch>(search: S): S => {
-  const { sheet: _sheet, ...rest } = search;
-  return rest as S;
-};
+// The address with its sheet closed: an undefined key, which the address and
+// `same` both leave out.
+const shut = <S extends SheetSearch>(search: S): S => ({
+  ...search,
+  sheet: undefined,
+});
 
 const same = (a: SheetSearch, b: SheetSearch): boolean => {
   const set = (s: SheetSearch): string =>
