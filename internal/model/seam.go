@@ -150,7 +150,8 @@ const (
 	// log is one for the account, whatever root a run is of, so the log lock
 	// is one lock for every root: the root a Take names is the taker's, and
 	// a run of any other root that holds it holds it for this one too. A run
-	// waits for it, and holds it around one line and no longer.
+	// waits for it, and holds it around the lines it is writing, one but after
+	// a wait that failed, and no longer.
 	LogLock Lock = "log"
 )
 

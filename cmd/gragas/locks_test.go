@@ -148,7 +148,7 @@ func TestGenInTwoRootsAtOnceFinishesWhileTheLogLockIsTakenInALoop(t *testing.T) 
 		if e.code != exit.Done {
 			t.Errorf("the run in root %d ended %d; said:\n%s", i, e.code, e.said)
 		}
-		if strings.Contains(e.said, "was not written to") {
+		if strings.Contains(e.said, "not written to") {
 			t.Errorf("the run in root %d lost a line of its record; said:\n%s", i, e.said)
 		}
 		if e.took >= root.LogWait {

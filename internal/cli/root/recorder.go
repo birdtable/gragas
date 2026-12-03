@@ -5,7 +5,15 @@ package root
 // of its root for its life, so two writing runs of one root never write at
 // once and runs of two roots never wait on each other; each line of the run
 // log, which every root's runs append to, is written under the log lock,
-// waited for and held for that line alone.
+// waited for and held for the lines being written and no longer.
+//
+// A line whose wait for the lock fails is kept, and written, in the order the
+// lines came, under the next hold that is taken, so the closing line's hold
+// leaves the record whole (cli.commands.3). The opening line is the one that
+// is not kept, on purpose: the run's id comes of it, and the run's files name
+// that id from their first write, so a record opened later would carry an id
+// they do not name. A run whose wait for Begin fails writes with no record,
+// as one whose Begin cannot write does, and finish says so.
 
 import (
 	"context"
@@ -21,8 +29,11 @@ import (
 )
 
 // LogWait is how long a run waits for another that holds the log lock
-// before the line it writes is given up and said: another run holds it
-// for one line of the run log, never longer.
+// before it gives up this wait: another run holds it only while it writes
+// its own lines. The adapter's Wait holds the Lock's own mutex for as long as
+// it waits, so every other Take, Wait and Release on the same Lock waits with
+// it, up to LogWait. The recorder is the only waiter of a run, and calls the
+// Lock from one goroutine; a second waiter would need a Lock of its own.
 const LogWait = 5 * time.Second
 
 // recorder is this process's run, once it is known to be one that writes.
@@ -38,8 +49,12 @@ type recorder struct {
 	ctx  context.Context
 	held model.Hold
 	h    legacy.Run
-	// logErr is the first wait for the log lock that failed, said at finish.
-	logErr error
+	// kept are the lines of the record not yet written, oldest first.
+	kept []func()
+	// waitErr is the last wait for the log lock that failed, said at finish
+	// when a line is still unwritten, and releaseErr the first release of it
+	// that failed.
+	waitErr, releaseErr error
 }
 
 // claim takes the run lock of the root and opens the run's record, before
@@ -83,7 +98,7 @@ func (r *recorder) claim(ctx context.Context, dir string) *ending {
 		return &ending{word: model.Failed, what: "the run lock of " + string(root) + " could not be taken: " + err.Error()}
 	}
 	r.held, r.ctx = h, context.WithoutCancel(ctx)
-	r.logged(ctx, func() { r.h = r.runs.Begin(r.cfg.RunLog(), r.argv, r.build) })
+	r.underLog(ctx, func() { r.h = r.runs.Begin(r.cfg.RunLog(), r.argv, r.build) })
 	return nil
 }
 
@@ -95,25 +110,39 @@ func dirName(dir string) string {
 	return dir
 }
 
-// logged writes one line of the run log under the log lock, waiting up to
-// LogWait for another run that holds it. ctx's cancel is cut away, so a run
-// stopped by a signal still writes its last line. A wait that fails writes
-// nothing and is kept, for finish to say.
-func (r *recorder) logged(ctx context.Context, write func()) {
+// logged writes one line of the run log, after every line kept before it. A
+// wait for the log lock that fails writes none of them and keeps them all.
+func (r *recorder) logged(ctx context.Context, line func()) {
+	r.kept = append(r.kept, line)
+	r.underLog(ctx, r.replay)
+}
+
+// replay writes the kept lines, oldest first. A line leaves the list before it
+// is written, so one that panics is not written again by the run's last line.
+func (r *recorder) replay() {
+	for len(r.kept) > 0 {
+		line := r.kept[0]
+		r.kept = r.kept[1:]
+		line()
+	}
+}
+
+// underLog runs write under the log lock, waiting up to LogWait for another
+// run that holds it. ctx's cancel is cut away, so a run stopped by a signal
+// still writes its last line. A wait that fails runs nothing.
+func (r *recorder) underLog(ctx context.Context, write func()) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), LogWait)
 	defer cancel()
 	h, err := r.lock.Wait(ctx, r.held.Root, model.LogLock)
 	if err != nil {
-		if r.logErr == nil {
-			r.logErr = err
-		}
+		r.waitErr = err
 		return
 	}
-	// Released by defer, so a write that panics leaves the line free for
+	// Released by defer, so a write that panics leaves the lock free for
 	// the run's last line, which the panic's ending writes.
 	defer func() {
-		if err := r.lock.Release(h); err != nil && r.logErr == nil {
-			r.logErr = err
+		if err := r.lock.Release(h); err != nil && r.releaseErr == nil {
+			r.releaseErr = err
 		}
 	}()
 	write()
@@ -151,8 +180,14 @@ func (r *recorder) finish(ctx context.Context, code int, ended *ending, died str
 			warn("this run's record could not be written to %s: %v", r.cfg.RunLog(), err)
 		}
 	}
-	if r.logErr != nil {
-		warn("a line of this run's record was not written to %s: %v", r.cfg.RunLog(), r.logErr)
+	switch {
+	case r.h == nil && r.waitErr != nil:
+		warn("this run has no record: its opening line was not written to %s: %v", r.cfg.RunLog(), r.waitErr)
+	case len(r.kept) > 0:
+		warn("the last %d lines of this run's record were not written to %s: %v", len(r.kept), r.cfg.RunLog(), r.waitErr)
+	}
+	if r.releaseErr != nil {
+		warn("the log lock could not be released: %v", r.releaseErr)
 	}
 	if r.held != (model.Hold{}) {
 		if err := r.lock.Release(r.held); err != nil {

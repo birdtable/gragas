@@ -89,3 +89,22 @@ func (k *countingLock) of(which model.Lock) (taken, released int) {
 	}
 	return taken, released
 }
+
+// failingLogWait passes every call to the world's Lock, but the log lock's
+// waits numbered from, up to and with to, fail as a wait that ran out does.
+type failingLogWait struct {
+	port.Lock
+	from, to, waits int
+}
+
+func (k *failingLogWait) wrap(l port.Lock) { k.Lock = l }
+
+func (k *failingLogWait) Wait(ctx context.Context, root model.Root, which model.Lock) (model.Hold, error) {
+	if which == model.LogLock {
+		k.waits++
+		if k.waits >= k.from && k.waits <= k.to {
+			return model.Hold{}, context.DeadlineExceeded
+		}
+	}
+	return k.Lock.Wait(ctx, root, which)
+}
