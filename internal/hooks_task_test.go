@@ -7,6 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/birdtable/go-proc/proc"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
@@ -79,11 +82,22 @@ func placeHatch(t *testing.T, dir string) {
 	filestest.WriteProgram(t, filepath.Join(bin, filepath.Base(from)), body)
 }
 
-// hooksTaskIn runs the pinned task in dir with args and extra in the environment, through
-// the helper the other task tests use, and returns what it printed and whether it succeeded.
+// hooksTaskIn runs the pinned task in dir with args and extra in the environment,
+// and returns what it printed and whether it succeeded. The system's git config
+// is switched off with GIT_CONFIG_NOSYSTEM: hatch refuses GIT_CONFIG_SYSTEM,
+// which taskWith sets.
 func hooksTaskIn(t *testing.T, dir string, extra []string, args ...string) (string, bool) {
 	t.Helper()
-	return taskWith(t, dir, append([]string{"GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_CONFIG_NOSYSTEM=1"}, extra...), args...)
+	res, err := proc.Run(t.Context(), proc.Cmd{
+		Path:      pinnedTask(t),
+		Args:      args,
+		Dir:       dir,
+		Env:       append(append(configtest.Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1"), extra...),
+		Timeout:   5 * time.Minute,
+		MaxOutput: 4 << 20,
+		Drain:     10 * time.Second,
+	})
+	return string(res.Stdout) + string(res.Stderr), err == nil && res.Code == 0
 }
 
 // hooksPathOf is the core.hooksPath of the repository at dir, "" when unset.
