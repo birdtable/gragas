@@ -372,6 +372,39 @@ func TestANewerFileIsNotReadyNamingBoth(t *testing.T) {
 	}
 }
 
+// TestAnEmptyListReadsAsNone: a list of names written empty reads as one left
+// out, so its render, which leaves it out, reads back as the same model.
+func TestAnEmptyListReadsAsNone(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ k, doc string }{
+		{"state", "format: 1\nwithdrawn: []\n"},
+		{"manifest", "format: 1\nparts: [base]\nkinds: []\n"},
+		{"lock", "format: 1\nrelease: {rulebook: r, version: 1.0.0, format: 1, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\nagents: {folders: []}\n"},
+	} {
+		k := kindNamed(t, c.k)
+		got, err := k.parse(k.file, []byte(c.doc))
+		if err != nil {
+			t.Fatalf("%s: %v", c.k, err)
+		}
+		again, err := k.parse(k.file, k.render(got))
+		if err != nil || !reflect.DeepEqual(again, got) {
+			t.Errorf("%s: %+v reads back as %+v, %v", c.k, got, again, err)
+		}
+	}
+}
+
+// kindNamed is the kind of that name.
+func kindNamed(t *testing.T, name string) kind {
+	t.Helper()
+	for _, k := range kinds() {
+		if k.name == name {
+			return k
+		}
+	}
+	t.Fatalf("no kind %s", name)
+	return kind{}
+}
+
 func TestEachFileRefusesAFormatBelowOneAndNone(t *testing.T) {
 	t.Parallel()
 	for _, k := range kinds() {

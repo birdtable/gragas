@@ -289,7 +289,9 @@ func (f *fields) names(k string, need bool) []string {
 		f.fail(f.at(k), "%s is empty: name at least one", k)
 		return nil
 	}
-	out := make([]string, 0, len(list))
+	// An empty list reads as none, nil, the same as a missing key: a render
+	// leaves both out, so each reads back as it was read.
+	var out []string
 	for i, v := range list {
 		s, ok := v.(string)
 		switch {
