@@ -54,7 +54,7 @@ The contract types, the web component and the two plugins are packages other cod
 
 ### 1.3 Rules that assume a signed-in or server-backed program
 
-build-rules.md section 6 lists them. Each needs an `unless` on a facet the rulebook does not yet define, or a recorded waiver. The two facets asked for are `no-identity` (no visitor, no grant, no sign-in) and `static-data` (the page reads one published document, it writes nothing to a server). Both are proposed to the rulebook's owner. Until they land, the active rules among these carry a recorded waiver with the reason below; the proposed rules carry the reason in the design so they are not activated against it.
+build-rules.md section 6 lists them. Each needs an `unless` on a facet, or a recorded waiver. The two facets are `no-identity` (no visitor, no grant, no sign-in) and `static-data` (the page reads one published document, it writes nothing to a server). The rulebook defines both as kinds from release 1.0.0, and `.gragas/pin.yaml` declares both, so a rule that names either in its `unless` no longer binds gragas and needs no waiver. The rules below that carry no such `unless` yet keep the reason here, so they are not activated against it.
 
 | Rules | Status | Needs | Reason |
 |---|---|---|---|
@@ -62,9 +62,9 @@ build-rules.md section 6 lists them. Each needs an `unless` on a facet the ruleb
 | web.states.2, web.states.3, web.states.4, web.states.10, web.states.16, web.states.17, web.states.18 | proposed | `unless static-data` | no live server, no reconnect, no write, no request budget beyond two file reads (bundle and report) |
 | web.states.7, web.states.8 | proposed | a reading, no change | the published contract (JSON Schema at a stable URL, generated types) plays the server's role; the explorer's types are generated from it (A13) |
 | web.delivery.7, web.delivery.10 | proposed | `unless static-data` | no daemon embeds the page. The engine embeds the built app and writes it out as files (A14) |
-| web.delivery.11 | active, Record | a recorded waiver now, `unless static-data` later | "a deployed page has someone listening": the explorer has no address of its own; whoever hosts a copy owns its poll (README ruling 5, A42) |
+| web.delivery.11 | proposed | `unless static-data`, which release 1.0.0 carries | "a deployed page has someone listening": the explorer has no address of its own; whoever hosts a copy owns its poll (README ruling 5, A42) |
 | web.speed.2 | proposed | a ruling before activation | every explorer view needs script. If activated, the standalone build gains a scriptless first paint per view from the shared render model, as a later milestone |
-| react.routing.7 | active, Hard | `unless no-identity`, waiver until then | no sign-in exists, so a deep link has nothing to survive. Deep links are kept by hash history and zod search schemas [react.routing.3] |
+| react.routing.7 | active, Hard | `unless no-identity`, which release 1.0.0 carries | no sign-in exists, so a deep link has nothing to survive. Deep links are kept by hash history and zod search schemas [react.routing.3] |
 | react.routing.4 | active | a reading | "safe to render on the server" is read as "no browser global at module scope", which holds |
 | react.testing.4, web.testing.8 (the permission stories) | proposed | `unless no-identity` for those stories | there is no Allowed, Denied, CheckingAccess or Degraded state |
 | react.client-state.2, web.forms.1 to web.forms.9 | active and proposed | a recorded waiver on react.client-state.2 | the explorer has filter controls bound to the URL and no form that submits. The waiver reads "no form element in the bundle"; web.forms.8's count of `<form>` elements is the trigger that reopens it, and no form library is added until then (README ruling 4, A42) |
@@ -245,7 +245,6 @@ Each path below is named in this document and is not in the repository today. Th
 | `proposals/` | a rulebook | created in M9 |
 | `.gragas/state.yaml` | a project | created in M6 |
 | `.gragas/lock.yaml` | a project | created in M6 |
-| `.gragas/pin.yaml` | a project | created in M6 |
 | `.gragas/waivers.yaml` | a project | created in M6 |
 | `.gragas/baselines.yaml` | a project | created in M6 |
 | `pin.yaml` | a project | created in M6 |
@@ -718,7 +717,7 @@ The current tree is a validator and generator over a rulebook that lives inside 
 | `internal/cli/root` | `cli/root` (tree, context detection, menu, the one renderer, flags) plus one command package per context under `cli/`. The current `check` and `gen` commands stay mounted behind the new root, unchanged, until M6 (A41) | split, keep two commands until M6 |
 | `internal/core/api` | the same path and package name, `coreapi`: one composition per command (2.1); the write path leaves it for `internal/apply` | keep and grow |
 | new `internal/apply` | the write path of section 5 over the ports (A35) | new |
-| the gate between M0 and M6 | `task pre-push` keeps running the current `gragas check` and `gragas gen --check` over `rulebook/` through the old commands behind the new root; `task rulebook` and `task generated-files` are unchanged until M6. At M6 the owner's rulebook has moved out, its generated files are replaced (`rulebook/rules.json` in schema 3 and `rulebook/ids.lock` are written by `gragas gen` from the format-3 book; the format-2 bindings and coverage files are deleted, nothing reading them), the old commands are deleted, and `task pre-push` runs the new `check --fail-on` through the pin (README ruling 9). The part READMEs have no generator between M6 and M7: they stay as committed files, frozen as the last `gen` left them, and `docs` (M7) replaces them (A52) | transition |
+| the gate between M0 and M6 | `task pre-push` keeps running the current `gragas check` and `gragas gen --check` over `rulebook/` through the old commands behind the new root; `task rulebook` and `task generated-files` are unchanged until M6. At M6 the owner's rulebook has moved out, its generated files are replaced (`rulebook/rules.json` in schema 3 and `rulebook/ids.lock` are written by `gragas gen` from the format-3 book; the format-2 bindings and coverage files are deleted, nothing reading them), the old commands are deleted, and `task pre-push` runs the new `check --fail-on` through the pin (README ruling 9). The part READMEs have no generator between M6 and M7: they stay as committed files, frozen as the last `gen` left them, and `docs` (M7) replaces them (A52) Since the pin (gragas's own `.gragas/pin.yaml`, release 1.0.0), `task rulebook` and `gen`'s rulebook step are gone, `generated-contract` keeps `gragas-generate --check` alone, and the tests and the gate read the pinned release from `.tools/releases` | transition |
 | `internal/core/rulebook` | `core/format` (parse, validate, ids, names check, prose lint, translations, migration) and `core/link` (standing, coverage, bindings, conflicts, resolution, observations) | split |
 | `internal/core/generate` | `core/publish` (part pages, blocks, nav, rows), `core/release` (the bundle and its generated files) and `core/contract` (fixture documents) | split |
 | internal/core/layers, moved in M0a-03 | `internal/dev/layers`, run by `cmd/gragas-dev`, not shipped; the layer table stays the engine's own tool (A30) | move |

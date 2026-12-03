@@ -46,7 +46,8 @@ func copyGate(t *testing.T) string {
 			t.Fatal(err)
 		}
 	}
-	// The rulebook the check reads is the one in the format: the folder itself, or before the switch a converted copy.
+	// The rulebook the check reads is the release the repository pins; the fixture holds a copy at
+	// rulebook/, which fakeMachine's book reads.
 	if err := os.CopyFS(filepath.Join(dir, "rulebook"), gatetest.Of(t, filepath.Join("..", "..")).Rulebook); err != nil {
 		t.Fatal(err)
 	}
@@ -66,6 +67,7 @@ func fakeMachine(t *testing.T, dir string) machine {
 			return listLines(string(data)), nil
 		},
 		today: func() string { return fakeToday },
+		book:  func(dir string) (fs.FS, error) { return os.DirFS(filepath.Join(dir, "rulebook")), nil },
 	}
 }
 

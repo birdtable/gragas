@@ -89,7 +89,8 @@ shared:
     since: 0.1.0
   # Reading a tar, zip or gzip archive. The release
   # reads the archive it verifies; gragas-dev's fetch unpacks a pinned tool's
-  # download, the one package allowed beside it. Each import is denied
+  # download, and the git adapter unpacks a rulebook release from git
+  # archive's tar, the two packages allowed beside it. Each import is denied
   # whole, so compress covers gzip and every other compress package. Test
   # files build the archives they feed both readers, until they are put
   # behind one helper.
@@ -102,6 +103,7 @@ shared:
       - import: compress
     allow:
       - {package: cmd/gragas-dev, why: "fetch unpacks a pinned tool's download, a gzipped tar or a zip, to the one member it checks"}
+      - {package: internal/host/git, why: "a fetch unpacks a release from git archive's tar, since one release file may pass the 4 MiB a blob read may print; each entry is held to the tag's listing and placed by go-files' confine", decision: release-unpacked-from-git-archive}
     tests:
       spared: "test files build tar, zip and gzip archives to feed the readers they test"
       until: "the test files' archive and compress uses go through one helper"

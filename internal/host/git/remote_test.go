@@ -746,12 +746,12 @@ func fileSet(t *testing.T, root string) map[string]string {
 
 // TestAFetchIsTheTagsFilesAloneFromAPathOrAMirror: the tag fetched from a
 // repository and from a bare mirror of it is the same files, an executable
-// still one, with no link, no submodule and no .git; the cache holds no
+// still one, with no submodule and no .git; the cache holds no
 // folder of a fetch in progress; no hook of the cache runs; and each fetch
 // runs with every protocol but file refused, no credential helper and
 // every object checked: the configuration's leave never, and file alone
 // in GIT_ALLOW_PROTOCOL, which git reads over every protocol key. Planted
-// failures: a link written; the mode dropped; a pin taken out of the
+// failures: the mode dropped; a pin taken out of the
 // fetch's row; the fetch's transport not file.
 func TestAFetchIsTheTagsFilesAloneFromAPathOrAMirror(t *testing.T) {
 	t.Parallel()
@@ -760,7 +760,6 @@ func TestAFetchIsTheTagsFilesAloneFromAPathOrAMirror(t *testing.T) {
 	if err := os.Chmod(filepath.Join(w.src, "bin/run.sh"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	link(t, "rules.yaml", filepath.Join(w.src, "ln"))
 	story(t, w.home, w.src, "add", "-A", ".")
 	blob := story(t, w.home, w.src, "rev-parse", "HEAD:rules.yaml")
 	story(t, w.home, w.src, "update-index", "--add", "--cacheinfo", "160000,"+blob[:0]+strings.Repeat("ab", 20)+",mod")
@@ -1243,28 +1242,76 @@ func noneCached(t *testing.T, rels, commit string) {
 	}
 }
 
-// TestAFetchedFileOfAnotherSizeThanItsListingIsRefused: a git whose
-// cat-file prints a byte more than the tree's listing says is an error,
-// and nothing of the tag is in the cache. Planted failure: the size check
-// taken out.
-func TestAFetchedFileOfAnotherSizeThanItsListingIsRefused(t *testing.T) {
+// TestAFetchRefusesALinkInTheTag: a release is unpacked from git archive's
+// tar, which writes a link as a link, so a tag whose tree holds one is
+// refused, naming it, and nothing of the tag is in the cache. Planted
+// failure: the tar's link passed over as before.
+func TestAFetchRefusesALinkInTheTag(t *testing.T) {
 	t.Parallel()
 	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
-	dir := filepath.Join(filestest.Private(t), "bin")
-	mkdir(t, dir)
-	real := configtest.Git(t)
-	liar := git.StandIn(t, dir,
-		git.Rule{Has: []string{" cat-file blob "}, Answer: git.Answer{Run: real, Out: "x"}},
-		git.Always(git.Answer{Run: real}))
-	g := w.adapterUsing(t, resolved(t, liar))
-	got, err := g.Fetch(t.Context(), w.src, "v1")
-	if err == nil || got != "" {
-		t.Fatalf("Fetch through a git that prints more = %q, %v; want an error", got, err)
+	link(t, "rules.yaml", filepath.Join(w.src, "ln"))
+	story(t, w.home, w.src, "add", "-A", ".")
+	story(t, w.home, w.src, "commit", "-q", "--no-verify", "-m", "v2")
+	story(t, w.home, w.src, "tag", "-a", "-m", "v2", "v2")
+	got, err := w.adapter(t).Fetch(t.Context(), w.src, "v2")
+	if _, ok := errors.AsType[*git.Refused](err); !ok || got != "" || !strings.Contains(err.Error(), `"ln"`) {
+		t.Fatalf("Fetch of a tag with a link = %q, %v; want a *git.Refused naming ln", got, err)
 	}
-	if !strings.Contains(err.Error(), "printed what it does not print") {
-		t.Errorf("Fetch: %v; want it to say git printed what it does not print", err)
+	noneCached(t, w.rels, story(t, w.home, w.src, "rev-parse", "v2^{commit}"))
+}
+
+// TestAFetchRefusesAnExportAttribute: git archive writes a tree whose
+// attributes name export-ignore or export-subst as other than the tag's, so
+// such a tag is refused before anything is unpacked, naming the attribute
+// and the file, whether it is set on a path, in a folder's own
+// .gitattributes or through a macro; and nothing of the tag is in the
+// cache. Planted failure: noExportAttrs taken out of Fetch.
+func TestAFetchRefusesAnExportAttribute(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ name, file, line, attr string }{
+		{"ignore", ".gitattributes", "presets/** export-ignore\n", "export-ignore"},
+		{"subst", "presets/.gitattributes", "*.json export-subst\n", "export-subst"},
+		{"macro", ".gitattributes", "[attr]hide export-ignore\nrules.yaml hide\n", "export-ignore"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
+			writeFile(t, filepath.Join(w.src, filepath.FromSlash(c.file)), c.line)
+			story(t, w.home, w.src, "add", "-A", ".")
+			story(t, w.home, w.src, "commit", "-q", "--no-verify", "-m", "v2")
+			story(t, w.home, w.src, "tag", "-a", "-m", "v2", "v2")
+			got, err := w.adapter(t).Fetch(t.Context(), w.src, "v2")
+			if _, ok := errors.AsType[*git.Refused](err); !ok || got != "" {
+				t.Fatalf("Fetch = %q, %v; want a *git.Refused", got, err)
+			}
+			if !strings.Contains(err.Error(), c.attr) || !strings.Contains(err.Error(), c.file) {
+				t.Errorf("Fetch: %v; want it to name %s and %s", err, c.attr, c.file)
+			}
+			noneCached(t, w.rels, story(t, w.home, w.src, "rev-parse", "v2^{commit}"))
+		})
 	}
-	noneCached(t, w.rels, story(t, w.home, w.src, "rev-parse", "v1^{commit}"))
+}
+
+// TestAFetchTakesAFilePastAListingsCap: a release file past the 4 MiB one
+// blob read may print, as a rulebook's plugin module is, is fetched whole,
+// since a release is unpacked from one tar. Planted failure: the files read
+// one by one again.
+func TestAFetchTakesAFilePastAListingsCap(t *testing.T) {
+	t.Parallel()
+	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
+	big := strings.Repeat("w", git.MaxListing+1)
+	writeFile(t, filepath.Join(w.src, "plugins", "p", "plugin.wasm"), big)
+	story(t, w.home, w.src, "add", "-A", ".")
+	story(t, w.home, w.src, "commit", "-q", "--no-verify", "-m", "v2")
+	story(t, w.home, w.src, "tag", "-a", "-m", "v2", "v2")
+	root, err := w.adapter(t).Fetch(t.Context(), w.src, "v2")
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	info, err := os.Stat(filepath.Join(string(root), "plugins", "p", "plugin.wasm"))
+	if err != nil || info.Size() != int64(len(big)) {
+		t.Fatalf("plugin.wasm: %v, %v; want %d bytes", info, err, len(big))
+	}
 }
 
 // TestACachedReleaseThatIsNoFolderIsAnError: when the cache holds a file

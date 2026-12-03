@@ -2,6 +2,7 @@ package internal
 
 import (
 	"encoding/json"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/dev/layers"
+	"github.com/birdtable/gragas/internal/repo/gatetest"
 )
 
 // The shared registry held to the tree (arch.shared.8): each owner is a
@@ -204,11 +206,12 @@ func TestTheSharedAllowancesAreCountedInTheBaselines(t *testing.T) {
 	}
 }
 
-// issuedIDs is every rule id rulebook/ids.lock lists, one to a line, with
-// its comments and blank lines left out, as the rulebook's loader reads it.
+// issuedIDs is every rule id the pinned release's rulebook/ids.lock lists,
+// one to a line, with its comments and blank lines left out, as the
+// rulebook's loader reads it.
 func issuedIDs(t *testing.T) []string {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(layers.IDsFile)))
+	data, err := fs.ReadFile(gatetest.Of(t, root).Rulebook, strings.TrimPrefix(layers.IDsFile, "rulebook/"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"regexp"
 	"strings"
@@ -9,13 +10,15 @@ import (
 
 	"github.com/birdtable/gragas/internal/dev/layers"
 	"github.com/birdtable/gragas/internal/host/jsonschema"
+	"github.com/birdtable/gragas/internal/repo/gatetest"
 )
 
-// theRegister reads the register of the tree through its schema and its loader.
+// theRegister reads the register of the pinned release through its schema,
+// which the tree still holds, and its loader.
 func theRegister(t *testing.T) *layers.Register {
 	t.Helper()
 	repo := os.DirFS("../..")
-	data, err := os.ReadFile("../../" + layers.RegisterFile)
+	data, err := fs.ReadFile(gatetest.Of(t, "../..").Rulebook, strings.TrimPrefix(layers.RegisterFile, "rulebook/"))
 	if err != nil {
 		t.Fatal(err)
 	}

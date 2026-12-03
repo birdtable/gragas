@@ -1,6 +1,8 @@
-// Package gatetest gives the gate's tests the rulebook as the format: the repository's own folder
-// when it is in the format, and before the switch a converted copy of it made in a
-// folder of the test's own, by the engine's own migration, in this process and with no built program.
+// Package gatetest gives the gate's tests the rulebook gragas pins: the release
+// .gragas/pin.yaml names, read from the clone's releases folder by its content hash
+// (internal/dev/pinned), which task tools places. It reads no network and no account's
+// cache, so a test's isolated home never hides it, and a copy that is not there is a
+// failure naming the line that places it, never a skip.
 // A test imports it from _test.go files only.
 package gatetest
 
@@ -17,72 +19,33 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
-	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/dev/pinned"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
-// Book is a rulebook in the format.
+// Book is the pinned rulebook, and the repository that pins it.
 type Book struct {
-	// Dir is a folder with the rulebook in its rulebook folder.
+	// Dir is the release's folder, with the rulebook in its rulebook folder.
 	Dir string
 	// Rulebook is that folder, as a file system.
 	Rulebook fs.FS
-	// Statements are the digests a conversion recorded, nil for a rulebook that was already converted.
-	Statements map[model.RuleID]model.Digest
+	// Root is the repository that pins the release, whose own presets/ Shipped reads.
+	Root string
 }
 
-// Of is the rulebook of the repository at root: the repository's own folder when it holds
-// rulebook/rulebook.yaml, and a converted copy of its rulebook/ otherwise.
+// Of is the rulebook the repository at root pins, from its releases folder. A pin
+// with no release in that folder at its content hash fails t, naming the line that
+// places it.
 func Of(t testing.TB, root string) Book {
 	t.Helper()
-	live := filepath.Join(root, "rulebook")
-	if _, err := os.Stat(filepath.Join(live, "rulebook.yaml")); err == nil {
-		return Book{Dir: root, Rulebook: os.DirFS(live)}
-	}
-	dir := t.TempDir()
-	copied := filepath.Join(dir, "rulebook")
-	if err := os.CopyFS(copied, os.DirFS(live)); err != nil {
-		t.Fatal(err)
-	}
-	v2 := format.V2{}
-	var all []string
-	if err := fs.WalkDir(os.DirFS(copied), ".", func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			all = append(all, p)
-		}
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range format.V2Files(all) {
-		b, err := fs.ReadFile(os.DirFS(copied), p)
-		if err != nil {
-			t.Fatal(err)
-		}
-		v2[p] = b
-	}
-	form := model.InitForm{
-		Name: "gragas", Kind: model.KindBase, Version: "1.0.0", Language: "en",
-		Licences: model.Licences{Rules: "CC-BY-4.0", Presets: "MIT"}, Owners: []string{"team-a"},
-		Governance: model.Governance{Contribution: model.ContributionProposals, DecisionRequired: true, TrialReleases: 3, ReviewDays: 90},
-	}
-	mig, err := format.MigrateV2(v2, form)
+	rel, err := pinned.Book(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, tg := range mig.Targets {
-		full := filepath.Join(copied, filepath.FromSlash(tg.Path))
-		if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(full, tg.Data, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return Book{Dir: dir, Rulebook: os.DirFS(copied), Statements: mig.Statements}
+	return Book{Dir: rel.Dir, Rulebook: os.DirFS(filepath.Join(rel.Dir, "rulebook")), Root: root}
 }
 
-// Shipped is the set of rules the committed, generated presets ship: every rule id named on a line
+// Shipped is the set of rules the repository's committed, generated presets ship: every rule id named on a line
 // between a "generated:<name>:begin" line and its end in a file below presets/<tool>/ that opens
 // with the generated mark (link.Mark), which is what "held" means to the register test: what the
 // file enables. The plugin that serves the tool writes the file, and preset --check
@@ -92,7 +55,7 @@ func Of(t testing.TB, root string) Book {
 // read here is the set that check holds.
 func (b Book) Shipped(t testing.TB) map[string]bool {
 	t.Helper()
-	presets := os.DirFS(filepath.Join(b.Dir, "presets"))
+	presets := os.DirFS(filepath.Join(b.Root, "presets"))
 	tools, err := fs.ReadDir(presets, ".")
 	if err != nil {
 		t.Fatal(err)

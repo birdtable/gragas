@@ -1137,7 +1137,7 @@ func checkMembers() []string {
 // fullMembers are the deps of full-members and full-checks beside push-checks:
 // every member the push ran before gragas#1619 but its commit-level ones.
 func fullMembers() []string {
-	return []string{"wide-packages", "rulebook", "gate-registry", "vuln", "licences", "lint", "test", "journeys-smoke", "journeys-goldens", "explorer-typecheck", "explorer-lint", "explorer-test", "subset-build"}
+	return []string{"wide-packages", "gate-registry", "vuln", "licences", "lint", "test", "journeys-smoke", "journeys-goldens", "explorer-typecheck", "explorer-lint", "explorer-test", "subset-build"}
 }
 
 // addedMembers are the members the tiers gained after the cut, not in the old push, so the union test
@@ -1149,9 +1149,10 @@ func addedMembers() []string {
 }
 
 // oldPushMembers are the members of pre-push as it stood before gragas#1619 cut it
-// (main at 7738a562b): what the push and full hold together, but lint-diff.
+// (main at 7738a562b): what the push and full hold together, but lint-diff, and but rulebook, the
+// in-tree book's check, which left when gragas pinned its rulebook release (.gragas/pin.yaml).
 func oldPushMembers() []string {
-	return []string{"wide-packages", "commit-checks", "build", "rulebook", "secrets", "gate-registry", "vuln", "licences", "vet", "lint", "journeys-smoke", "journeys-goldens", "explorer-typecheck", "explorer-lint", "explorer-test", "subset-build", "test"}
+	return []string{"wide-packages", "commit-checks", "build", "secrets", "gate-registry", "vuln", "licences", "vet", "lint", "journeys-smoke", "journeys-goldens", "explorer-typecheck", "explorer-lint", "explorer-test", "subset-build", "test"}
 }
 
 // budgetsMembers says a tier's text runs its members as the command of its budget (gragas#1779):
@@ -1394,11 +1395,14 @@ func TestReleaseRunsTheNamesCheckAndPushDoesNot(t *testing.T) {
 	}
 	for name, plant := range map[string][2]string{
 		"the list read by a variable": {"go run ./cmd/gragas-names", "GRAGAS_NAMES_FILE=x go run ./cmd/gragas-names"},
-		"not asked by the shell":      {"go run ./cmd/gragas-names -C rulebook{{if .NAMES_NOT_ASKED}} -not-asked{{end}}", "{{if .NAMES_NOT_ASKED}}echo not asked{{else}}go run ./cmd/gragas-names -C rulebook{{end}}"},
+		"not asked by the shell":      {"go run ./cmd/gragas-names -C \"$book/rulebook\"{{if .NAMES_NOT_ASKED}} -not-asked{{end}}", "{{if .NAMES_NOT_ASKED}}echo not asked{{else}}go run ./cmd/gragas-names -C \"$book/rulebook\"{{end}}"},
 		"another variable skips it":   {"{{if .NAMES_NOT_ASKED}}", "{{if .SNAPSHOT}}"},
 		"the flag always on":          {"{{if .NAMES_NOT_ASKED}} -not-asked{{end}}", " -not-asked"},
-		"the check gone":              {"go run ./cmd/gragas-names -C rulebook{{if", "true{{if"},
-		"the root read":               {" -C rulebook{{if", "{{if"},
+		"the check gone":              {"go run ./cmd/gragas-names -C \"$book/rulebook\"{{if", "true{{if"},
+		"the root read":               {" -C \"$book/rulebook\"{{if", "{{if"},
+		"the tree's book read":        {"\"$book/rulebook\"", "rulebook"},
+		"the book not the pin's":      {"{{.GATE}} pin-check --print", "echo ."},
+		"a release not placed passed": {") && go run", "); go run"},
 	} {
 		planted := strings.Replace(got, plant[0], plant[1], 1)
 		if planted == got {
@@ -2676,12 +2680,13 @@ func TestEveryToolPathOfTheTaskfileCarriesTheExeSuffix(t *testing.T) {
 // says the list was not asked, and nothing else; otherwise the bare command of cmd/gragas-names, which reads the list
 // from the settings file and never from a variable. Only the operator's Mac holds the list, so a release on a lent
 // Linux or Windows session is not asked, and must say so rather than fail or pass without a word. It reads the
-// rulebook folder: the root also holds the testdata books, and more than one rulebook.yaml is not ready (gragas#1741).
+// rulebook folder of the pinned release, which pin-check --print answers in the command (a red lookup stops it), never the root, which also holds the
+// testdata books, where more than one rulebook.yaml is not ready (gragas#1741).
 func namesTaskProblems(section string) []string {
-	const want = "      - cmd: go run ./cmd/gragas-names -C rulebook{{if .NAMES_NOT_ASKED}} -not-asked{{end}}\n"
+	const want = "      - cmd: book=$({{.GATE}} pin-check --print) && go run ./cmd/gragas-names -C \"$book/rulebook\"{{if .NAMES_NOT_ASKED}} -not-asked{{end}}\n"
 	var bad []string
 	if !strings.Contains(section, want) || len(taskCmds(section)) != 1 {
-		bad = append(bad, "it is not the one command that runs cmd/gragas-names on the rulebook folder, with -not-asked under NAMES_NOT_ASKED (which gragas-names refuses where the settings name a list)")
+		bad = append(bad, "it is not the one command that runs cmd/gragas-names on the pinned release's rulebook folder, with -not-asked under NAMES_NOT_ASKED (which gragas-names refuses where the settings name a list)")
 	}
 	if strings.Contains(section, "NAMES_FILE") {
 		bad = append(bad, "it names the list's variable, which gragas-names refuses")

@@ -223,6 +223,7 @@ entry or a `deps` entry holds it (go-task ignores one on the task itself).
 | go.cycle.2 | pre-push lint freebsd/amd64 | 1 | the push tier has a lint member for each declared system | the push has no lint member for this system | self-go-cycle-2-lint-freebsd-amd64 |
 | gates.command.1 | land landing pre-push | 1 | the land rule asks for the full tier alone where full holds the rest | the landing runs no push tier: its members are warm, full and the goldens | self-gates-command-1-land-pre-push |
 | gates.command.1 | land landing full | 1 | the land rule holds a member runner that runs every member past a red one and ends red | the landing runs full by gragas-dev landing members, not as a task call | self-gates-command-1-land-full |
+| gates.command.1 | full check | 1 | the full tier runs gragas check on gragas's own pinned project | the rulebook left the tree for its pinned release, and gragas check run at the root still reads the in-tree book until that book is deleted | self-gates-command-1-full-check |
 
 ## Releases
 

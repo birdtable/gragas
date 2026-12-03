@@ -56,6 +56,8 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev tools-go --platform goos/goarch id=package... [-C dir]
        gragas-dev pnpm [-C dir] [--tools dir] [--program pnpm|node] [--env K=V]... -- args
        gragas-dev secrets --scan staged|tree|revisions --gitleaks file --config file... [-C dir]
+       gragas-dev pin-place [-C dir]
+       gragas-dev pin-check [--print] [-C dir]
        gragas-dev landing run | begin | check --tested sha | merge N --head sha --tested sha [-C dir]
 
   layers   render docs/layers.md, the ESLint boundary golden and the
@@ -111,6 +113,11 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            absolute path; red on a finding, a .gitleaksignore, a shallow clone or a
            grafts file, a line git wrote to gitleaks's stderr, or a count of commits
            scanned that is not git's own log's
+  pin-place  fetch the rulebook release .gragas/pin.yaml names into .tools/releases,
+           kept only on the pin's content_hash; a pin with no content_hash yet
+           prints the line to add and keeps nothing
+  pin-check  fail unless .tools/releases holds that release with its content_hash;
+           fetch nothing; with --print, print its folder alone
   landing  run: the clone's task landing with no tool's switch from the caller (gragas#2169);
            begin: say which main the tree under landing was merged with and refuse a tree
            that does not hold it; check: fetch main and refuse, naming both shas, when it is
@@ -190,6 +197,10 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runGate(ctx, m, args[1:], stdout, stderr)
 		case "census":
 			return runCensus(ctx, m.environ, args[1:], stdout, stderr)
+		case "pin-check":
+			return runPinCheck(args[1:], stdout, stderr)
+		case "pin-place":
+			return runPinPlace(ctx, args[1:], stdout, stderr)
 		case "landing":
 			return runLanding(ctx, args[1:], m.environ, ghOver(m.environ), stdout, stderr)
 		}

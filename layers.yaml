@@ -418,6 +418,7 @@ layers:
     template: "`internal/dev/*`: the engine's own tooling, not shipped"
     carves:
       - internal/dev/generate/pluginwire
+      - internal/dev/pinned
       - internal/dev/say
       - internal/dev/standin
     may:
@@ -501,6 +502,20 @@ layers:
       - io
     why: "supply.intake.2, arch.layers.13: internal/dev/say is imported by the dev tools of cmd/gragas-* alone, never by cmd/gragas or the product, and its lines count under dev-tool-lines' ceiling with theirs"
 
+  - layer: dev-pinned
+    kind: edge
+    packages:
+      - internal/dev/pinned
+    holds: "the rulebook release the repository's own pin names, found in the clone's releases folder by its content hash: the one door the gate's tests and gragas-dev read the pinned book through"
+    template: "`internal/dev/*`: the engine's own tooling, not shipped; an edge for the read of the clone's pin and releases folder"
+    product: "gragas's: internal/dev/pinned finds the release gragas's own pin names in the clone's releases folder, a layout of gragas's fetch; it serves no other program, and no platform home is named in this table"
+    may:
+      - internal/core/project
+      - internal/host/fs
+      - internal/host/treepin
+      - internal/model
+    why: "supply.intake.2, arch.layers.13: internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, as the git adapter's Sum does"
+
   - layer: dev-entry
     kind: edge
     packages:
@@ -514,6 +529,7 @@ layers:
       - internal/dev/gate
       - internal/dev/join
       - internal/dev/layers
+      - internal/dev/pinned
       - internal/dev/say
       - internal/dev/surface
       - internal/dev/tokens
@@ -521,12 +537,13 @@ layers:
       - internal/exit
       - internal/host/clock
       - internal/host/fs
+      - internal/host/git
       - internal/host/jsonschema
       - internal/host/term
       - internal/host/treepin
       - internal/host/trust
       - internal/model
-    why: "supply.intake.2, arch.layers.13: cmd/gragas-dev calls the generators in internal/dev, and of what the shipped binary links only internal/core/project, the one check of gate/exemptions.yaml, which the gate runs itself with its own clock (gates.exemptions.4)"
+    why: "supply.intake.2, arch.layers.13: cmd/gragas-dev calls the generators in internal/dev, and of what the shipped binary links only internal/core/project, the one check of gate/exemptions.yaml, which the gate runs itself with its own clock (gates.exemptions.4), and with host/git and core/project's Fetch, the one fetch of the pinned rulebook into the clone's releases folder (pin-place)"
 
   - layer: new-entry
     kind: edge
@@ -1031,11 +1048,13 @@ layers:
     kind: stand-in
     packages:
       - internal/repo/gatetest
-    holds: "gatetest: the rulebook as the format for the gate's tests, the repository's own folder or, before the switch, a converted copy of it made by the engine's migration; and the shipped list of the generated presets, the rule ids the committed presets name on their generated lines"
+    holds: "gatetest: the rulebook for the gate's tests, the rulebook folder of the release .gragas/pin.yaml names, read from the clone's releases folder through internal/dev/pinned; and the shipped list of the generated presets, the rule ids the repository's committed presets name on their generated lines"
     template: "`internal/*/testing`: test-only stand-ins for a layer, imported from _test.go files only"
+    product: "gragas's: internal/repo/gatetest reads gragas's own pinned rulebook and its own presets for its gate's tests; it serves no other program, and no platform home is named in this table"
     may:
       - internal/core/format
       - internal/core/link
+      - internal/dev/pinned
       - internal/model
       - internal/ordered
     why: "arch.layers.10: a stand-in imports what the layer it stands in for may; the gate's tests read the rulebook through the engine's reader, as internal/repo/gatetest does, and the identity's hand_written_presets through internal/ordered, the one YAML reader, a leaf, so the shipped list leaves out the tools preset --check compares none of"

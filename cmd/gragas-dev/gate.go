@@ -8,11 +8,13 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/birdtable/gragas/internal/dev/gate"
+	"github.com/birdtable/gragas/internal/dev/pinned"
 	"github.com/birdtable/gragas/internal/dev/say"
 	"github.com/birdtable/gragas/internal/host/jsonschema"
 )
@@ -56,6 +58,9 @@ type machine struct {
 	// host's clock (clockToday). Nil gives no day, which is a finding, never
 	// a pass.
 	today func() string
+	// book is the rulebook folder of the release the repository at dir pins
+	// (pinnedBook); nil, or an error, reads no rule, which is a finding.
+	book func(dir string) (fs.FS, error)
 }
 
 // realMachine reads the go tool and git, each started with environ, the
@@ -72,7 +77,19 @@ func realMachine(environ []string) machine {
 		},
 		bases: func(ctx context.Context, dir string) []string { return basesFor(ctx, environ, dir, "HEAD") },
 		today: clockToday,
+		book:  pinnedBook,
 	}
+}
+
+// pinnedBook is the rulebook folder of the release the repository at dir
+// pins, read from its releases folder by the pin's content hash, which
+// task tools places (internal/dev/pinned).
+func pinnedBook(dir string) (fs.FS, error) {
+	rel, err := pinned.Book(dir)
+	if err != nil {
+		return nil, err
+	}
+	return os.DirFS(filepath.Join(rel.Dir, "rulebook")), nil
 }
 
 // runGate is the gate command with its flags.
@@ -140,7 +157,11 @@ func gateCommand(ctx context.Context, m machine, dir string, out *say.Speaker) (
 	if m.today != nil {
 		today = m.today()
 	}
-	ex := holdExemptions(root.FS(), today)
+	book, berr := fs.FS(nil), errors.New("gragas-dev was made with no reader of the pinned rulebook")
+	if m.book != nil {
+		book, berr = m.book(root.Name())
+	}
+	ex := holdExemptions(root.FS(), book, berr, today)
 	rep.Findings = append(rep.Findings, ex.findings...)
 	for _, l := range append(rep.Lengths, ex.line) {
 		out.Text(reportMark + l + "\n")

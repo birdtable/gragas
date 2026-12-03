@@ -311,7 +311,7 @@ func TestTheKillPlantFindsTheTaskByItsKey(t *testing.T) {
 	}
 	text := read(t, "Taskfile.yml")
 	got, ok := plantKill(text, "build")
-	if !ok || strings.Count(got, "kill -9 $$") != strings.Count(text, "kill -9 $$")+1 || !strings.Contains(got, "\n  rulebook:\n") {
+	if !ok || strings.Count(got, "kill -9 $$") != strings.Count(text, "kill -9 $$")+1 || !strings.Contains(got, "\n  names:\n") {
 		t.Errorf("the repository's build task did not take the one plant, with the tasks after it kept (ok %v)", ok)
 	}
 }

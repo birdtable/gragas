@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -137,7 +139,7 @@ func TestAnExemptionsFindingIsOneLineEscaped(t *testing.T) {
 // ASCII, and a row no reader can see is never counted as judged.
 func TestTheExemptionsLineIsPrintable(t *testing.T) {
 	t.Parallel()
-	got := holdExemptions(os.DirFS(t.TempDir()), fakeToday)
+	got := holdExemptions(os.DirFS(t.TempDir()), os.DirFS(t.TempDir()), nil, fakeToday)
 	if len(got.findings) != 1 || strings.ContainsFunc(got.line+strings.Join(got.findings, ""), func(r rune) bool { return r < 0x20 || r >= 0x7f }) {
 		t.Errorf("an empty folder holds %+v", got)
 	}
@@ -160,5 +162,34 @@ func TestAGateOverNoRuleFilesSaysTheRuleFilesAreNotRead(t *testing.T) {
 	})
 	if code != exitFailed || !strings.Contains(out, "rulebook: the rule files are not read, so every exemption is unused: ") {
 		t.Errorf("exit %d, want %d and the line \"rulebook: the rule files are not read\"\n%s", code, exitFailed, out)
+	}
+}
+
+// TestAGateWithNoPinnedReleaseSaysTheBookIsNotRead: when the release the
+// repository pins is not placed, or no book reader is given, the gate says the
+// pinned release is not read, names why, and fails; it never skips the
+// exemptions. Risk: a clone without task tools passing a gate that read no rule.
+func TestAGateWithNoPinnedReleaseSaysTheBookIsNotRead(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		book func(string) (fs.FS, error)
+		want string
+	}{
+		{"not placed", func(string) (fs.FS, error) { return nil, errors.New("no release placed; run task tools") }, "run task tools"},
+		{"no reader", nil, "no reader of the pinned rulebook"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			dir := copyGate(t)
+			m := fakeMachine(t, dir)
+			m.book = c.book
+			var o, e bytes.Buffer
+			code := runWith(t.Context(), m, []string{"gate", "check", "-C", dir}, &o, &e)
+			out := o.String() + e.String()
+			if code != exitFailed || !strings.Contains(out, "rulebook: the pinned release is not read, so every exemption is unused: ") || !strings.Contains(out, c.want) {
+				t.Errorf("exit %d, want %d, the line \"rulebook: the pinned release is not read\" and %q\n%s", code, exitFailed, c.want, out)
+			}
+		})
 	}
 }
