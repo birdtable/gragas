@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/exit"
@@ -115,9 +114,10 @@ func TestTheProbeTakesOnlyTheArgvTheParentWrites(t *testing.T) {
 }
 
 // TestTheProbeReadsARefusalForWantOfPermissionAsDenied: a try that ended
-// in EPERM (macOS's profile, Linux's filter) or EACCES (Landlock) is denied,
-// as the path error the dial and the read give it; any other fault is
-// failed, and none is reached. Risk: the block's refusal read as failed, so a
+// in a refusal for want of permission, as the path error of the read and the
+// dial error of the dial carry it, is denied (the standard library reads
+// EPERM, macOS's profile's and Linux's filter's, and EACCES, Landlock's, as
+// fs.ErrPermission); any other fault is failed, and none is reached. Risk: the block's refusal read as failed, so a
 // block that held reads as none, or a host's own fault read as the block's.
 func TestTheProbeReadsARefusalForWantOfPermissionAsDenied(t *testing.T) {
 	t.Parallel()
@@ -127,10 +127,10 @@ func TestTheProbeReadsARefusalForWantOfPermissionAsDenied(t *testing.T) {
 		want  string
 	}{
 		{"none", nil, exit.ProbeReached},
-		{"EPERM", &fs.PathError{Op: "open", Path: "/x", Err: syscall.EPERM}, exit.ProbeDenied},
-		{"EACCES", &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connect", syscall.EACCES)}, exit.ProbeDenied},
-		{"not there", &fs.PathError{Op: "open", Path: "/x", Err: syscall.ENOENT}, exit.ProbeFailed},
-		{"refused", &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}, exit.ProbeFailed},
+		{"a read refused", &fs.PathError{Op: "open", Path: "/x", Err: fs.ErrPermission}, exit.ProbeDenied},
+		{"a dial refused", &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connect", fs.ErrPermission)}, exit.ProbeDenied},
+		{"not there", &fs.PathError{Op: "open", Path: "/x", Err: fs.ErrNotExist}, exit.ProbeFailed},
+		{"a dial timed out", &net.OpError{Op: "dial", Net: "tcp", Err: os.ErrDeadlineExceeded}, exit.ProbeFailed},
 		{"another", errors.New("a fault"), exit.ProbeFailed},
 	} {
 		if got := sandbox.Met(row.err); got != row.want {
