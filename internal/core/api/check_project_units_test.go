@@ -9,6 +9,7 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -203,5 +204,76 @@ func TestCheckProjectAManifestThatWidensThePinIsNotReady(t *testing.T) {
 	_, err := checkIn(t, w, l, packages())
 	if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "pkg-cli/.gragas/manifest.yaml") {
 		t.Fatalf("err = %v, want not ready naming the manifest", err)
+	}
+}
+
+// walkRow is the row a check says when a walk of the work tree found its
+// packages, "" when it says none.
+func walkRow(p model.ProjectCheck) string {
+	for _, n := range p.NotChecked {
+		if strings.HasPrefix(n.Msg, "packages: ") {
+			return n.Msg
+		}
+	}
+	return ""
+}
+
+// Planted failures: packages a walk of the work tree found pass in silence,
+// when the history is absent or will not open; or the row is said when git's
+// index was read, or when the walk found no package, so found what the index
+// would have.
+func TestCheckProjectSaysWhenAWalkOfTheWorkTreeFoundThePackages(t *testing.T) {
+	t.Parallel()
+	two := map[string]string{
+		"Taskfile.yml":                taskfileWith,
+		"pkg-a/.gragas/manifest.yaml": "format: 1\nparts: [go]\n",
+		"pkg-b/.gragas/manifest.yaml": "format: 1\nparts: [go]\n",
+	}
+	none := map[string]string{"Taskfile.yml": taskfileWith}
+	walked := "packages: git's index could not be read, so 2 package(s) were found by a walk of the work tree, which counts a manifest git does not track"
+	cases := []struct {
+		name  string
+		files map[string]string
+		open  func(w projWorld, l project.Loaded) func() (port.History, error)
+		want  string
+	}{
+		{"no history", two, func(projWorld, project.Loaded) func() (port.History, error) { return nil }, walked},
+		{"a history that will not open", two, func(projWorld, project.Loaded) func() (port.History, error) {
+			return func() (port.History, error) { return nil, errors.New("not a repository") }
+		}, walked},
+		{"git's index read", two, func(w projWorld, l project.Loaded) func() (port.History, error) {
+			w.SeedRepo(l.Root, porttest.Repo{Index: two})
+			return func() (port.History, error) { return w.Ports().History, nil }
+		}, ""},
+		{"a walk that found no package", none, func(projWorld, project.Loaded) func() (port.History, error) { return nil }, ""},
+	}
+	for _, c := range cases {
+		w, l := kindsProject(t, goRules(rule("go.errors.1", "active", "task", "gate")), c.files)
+		a := packages()
+		a.OpenHistory = c.open(w, l)
+		got, err := checkIn(t, w, l, a)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if row := walkRow(got); row != c.want {
+			t.Errorf("%s: row = %q, want %q", c.name, row, c.want)
+		}
+	}
+}
+
+// Planted failure: a path of a scope or an exemption that readglob cannot
+// read is taken as matching no folder, which drops the rule, or lifts
+// nothing, in silence.
+func TestCheckProjectRefusesAPathItCannotReadAsAGlob(t *testing.T) {
+	t.Parallel()
+	for name, extra := range map[string]string{
+		"in the scope":    "    scope:\n      paths: [\"pkg/[ab]\"]\n",
+		"in an exemption": "    exemptions:\n      - paths: [\"pkg/[ab]\"]\n        reason: It is generated.\n",
+	} {
+		w, l := kindsProject(t, goRules(rule("go.errors.1", "active", "task", "gate")+extra), map[string]string{"Taskfile.yml": taskfileWith})
+		_, err := checkIn(t, w, l, asked())
+		if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "rule go.errors.1") || !strings.Contains(err.Error(), `"pkg/[ab]"`) {
+			t.Errorf("%s: err = %v, want not ready naming go.errors.1 and its glob", name, err)
+		}
 	}
 }

@@ -58,7 +58,9 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 }
 
 // bookReady is ErrNotReady when the rulebook the pin names cannot judge the
-// project: it has findings or no rule, or lacks a part or a kind the pin names.
+// project: it has findings or no rule, lacks a part or a kind the pin names,
+// or a rule of the pinned parts gives a path that is not a glob it reads
+// (globsUnread).
 func bookReady(rep BookReport, l project.Loaded) error {
 	if len(rep.Findings) > 0 {
 		return fmt.Errorf("%w: the rulebook the pin names has %d finding(s), the first: %s: %s; run gragas check in it", ErrNotReady, len(rep.Findings), rep.Findings[0].Entity, rep.Findings[0].Msg)
@@ -71,6 +73,9 @@ func bookReady(rep BookReport, l project.Loaded) error {
 	}
 	if lacking := kindsLacking(rep.Book, l.Pin.Kinds); len(lacking) > 0 {
 		return fmt.Errorf("%w: %s declares the kind %s, which the rulebook's structure does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
+	}
+	if rule, why := globsUnread(rep.Book, l.Pin.Parts); why != nil {
+		return fmt.Errorf("%w: rule %s gives a path gragas cannot read: %w; fix it in the rulebook", ErrNotReady, rule, why)
 	}
 	return nil
 }
@@ -110,7 +115,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if ask.Today != nil {
 		date = ask.Today()
 	}
-	units, err := projectUnits(ctx, p.Tree, repo, l, ask)
+	units, walked, err := projectUnits(ctx, p.Tree, repo, l, ask)
 	if err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
@@ -120,9 +125,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if out.Exempt == nil {
 		out.Exempt = []string{}
 	}
-	if sc.unnarrowed > 0 {
-		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: fmt.Sprintf("kinds: %s declares no kinds, so %d rule(s) scoped or exempted by kind were not narrowed by kind", l.PinPath, sc.unnarrowed)})
-	}
+	out.NotChecked = append(out.NotChecked, unitRows(sc, l.PinPath, walked)...)
 	var halt error
 
 	tool := audit.Result{}
