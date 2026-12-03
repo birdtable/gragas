@@ -343,13 +343,13 @@ func TestTheDecisionKeysAreReadByLayersCheckToo(t *testing.T) {
 		{"      - {package: internal/journeys, why: ", "      - {decision: embedded-data-folders, package: internal/journeys, why: "},
 		{"      until: \"the test files' raw calls move onto go-files' write helper\"\n", "      until: \"the test files' raw calls move onto go-files' write helper\"\n      decision: embedded-data-folders\n"},
 		{"  - capability: digest\n", "  - capability: digest\n    decision: embedded-data-folders\n"},
+		{"\nremoved:\n", "\nremoved:\n  - {capability: sort, decision: embedded-data-folders, why: \"folded into digest\"}\n"},
 	} {
 		if !strings.Contains(plant, c.from) {
 			t.Fatalf("gate/shared.yaml holds no %q", c.from)
 		}
 		plant = strings.Replace(plant, c.from, c.to, 1)
 	}
-	plant += "removed:\n  - {capability: sort, decision: embedded-data-folders, why: \"folded into digest\"}\n"
 	if err := os.WriteFile(filepath.Join(dir, "gate/shared.yaml"), []byte(plant), 0o644); err != nil {
 		t.Fatal(err)
 	}

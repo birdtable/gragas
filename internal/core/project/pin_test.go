@@ -372,17 +372,17 @@ func TestPinTakesARootThePortCallsAbsolute(t *testing.T) {
 		t.Errorf("ParsePin of a source the port calls absolute = %+v, %v, want it read", pin, err)
 	}
 	for _, row := range []struct {
-		root, source string
+		name, root, source string
 	}{
-		{"vol:/", "/mirrors/rulebook.git"},
-		{"", "//host/share/rulebook.git"},
-		{"v", "vol:/mirrors/../rulebook.git"},
-		{"v", "vol:/a:b/rulebook.git"},
+		{"a slash root the port does not call one", "vol:/", "/mirrors/rulebook.git"},
+		{"a doubled slash on a port that calls every path absolute", "", "//host/share/rulebook.git"},
+		{"a .. step past the root", "v", "vol:/mirrors/../rulebook.git"},
+		{"a colon past the root", "v", "vol:/a:b/rulebook.git"},
 	} {
 		_, err := project.ParsePin(rootedAt{pinNames(t), row.root}, pinFile, []byte(release("source", "'"+row.source+"'")))
 		want := pinFile + ":2: source \"" + row.source + "\" is not where a release is fetched from: write an https:// or ssh:// URL, or an absolute, clean path with no .. step and no ::"
 		if err == nil || err.Error() != want {
-			t.Errorf("ParsePin of the source %q on a port rooted at %q = %v, want it refused", row.source, row.root, err)
+			t.Errorf("%s: ParsePin of the source %q on a port rooted at %q = %v, want it refused", row.name, row.source, row.root, err)
 		}
 	}
 }
