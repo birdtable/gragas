@@ -337,52 +337,87 @@ func fileMarks(name string, src []byte) testMarks {
 		m.root = name + " does not parse, so what it reads is not known"
 		return m
 	}
-	kit := ""
+	r := markReader{name: name, fset: fset, kit: kitName(f)}
+	ast.Inspect(f, r.node)
+	r.m.every = r.m.build != "" && r.all
+	return r.m
+}
+
+// kitName is the name file f gives the test kit's package, "" when it does not import it.
+func kitName(f *ast.File) string {
 	for _, imp := range f.Imports {
 		if p, _ := strconv.Unquote(imp.Path.Value); p == testkitModule {
-			kit = "testkit"
 			if imp.Name != nil {
-				kit = imp.Name.Name
+				return imp.Name.Name
 			}
+			return "testkit"
 		}
 	}
-	at := func(n ast.Node, what string) string {
-		return fmt.Sprintf("%s:%d %s", name, fset.Position(n.Pos()).Line, what)
-	}
-	all := false
-	ast.Inspect(f, func(n ast.Node) bool {
-		switch n := n.(type) {
-		case *ast.BasicLit:
-			s, ok := stringValue(n)
-			switch {
-			case !ok:
-			case m.root == "" && (climbs(s) || s == "--show-toplevel" || s == "GOMOD"):
-				m.root = at(n, "holds "+strconv.Quote(s))
-			case m.build == "" && goBuildText.MatchString(s):
-				m.build = at(n, "runs a go build or go install")
-			case s == "./...":
-				all = true
-			}
-		case *ast.CallExpr:
-			for _, a := range n.Args {
-				if s, ok := stringValue(a); ok && m.build == "" && (s == "build" || s == "install") {
-					m.build = at(n, "calls a program with "+strconv.Quote(s))
-				}
-			}
-		case *ast.SelectorExpr:
-			x, ok := n.X.(*ast.Ident)
-			switch {
-			case !ok:
-			case m.root == "" && x.Name == "runtime" && n.Sel.Name == "Caller":
-				m.root = at(n, "calls runtime.Caller")
-			case m.build == "" && kit != "" && x.Name == kit && (strings.HasPrefix(n.Sel.Name, "Build") || n.Sel.Name == "Install"):
-				m.build = at(n, "calls the test kit's "+n.Sel.Name)
+	return ""
+}
+
+// markReader reads the marks of one file, node by node, keeping the first of each kind.
+type markReader struct {
+	name string
+	fset *token.FileSet
+	kit  string
+	m    testMarks
+	all  bool
+}
+
+// at is where n is, and what it does there.
+func (r *markReader) at(n ast.Node, what string) string {
+	return fmt.Sprintf("%s:%d %s", r.name, r.fset.Position(n.Pos()).Line, what)
+}
+
+// node reads one node for ast.Inspect, and always goes on into its children.
+func (r *markReader) node(n ast.Node) bool {
+	switch n := n.(type) {
+	case *ast.BasicLit:
+		r.literal(n)
+	case *ast.CallExpr:
+		for _, a := range n.Args {
+			if s, ok := stringValue(a); ok && r.m.build == "" && (s == "build" || s == "install") {
+				r.m.build = r.at(n, "calls a program with "+strconv.Quote(s))
 			}
 		}
-		return true
-	})
-	m.every = m.build != "" && all
-	return m
+	case *ast.SelectorExpr:
+		r.selector(n)
+	}
+	return true
+}
+
+// literal reads a string: a path that climbs, git's top level or go's GOMOD reaches the root, a go build
+// line builds a program, and "./..." names every package.
+func (r *markReader) literal(n *ast.BasicLit) {
+	s, ok := stringValue(n)
+	if !ok {
+		return
+	}
+	if r.m.root == "" && (climbs(s) || s == "--show-toplevel" || s == "GOMOD") {
+		r.m.root = r.at(n, "holds "+strconv.Quote(s))
+	}
+	if r.m.build == "" && goBuildText.MatchString(s) {
+		r.m.build = r.at(n, "runs a go build or go install")
+	}
+	if s == "./..." {
+		r.all = true
+	}
+}
+
+// selector reads runtime.Caller, which finds a file's own path and so the root, and the test kit's Build,
+// BuildAt and Install.
+func (r *markReader) selector(n *ast.SelectorExpr) {
+	x, ok := n.X.(*ast.Ident)
+	if !ok {
+		return
+	}
+	if r.m.root == "" && x.Name == "runtime" && n.Sel.Name == "Caller" {
+		r.m.root = r.at(n, "calls runtime.Caller")
+	}
+	if r.m.build == "" && r.kit != "" && x.Name == r.kit && (strings.HasPrefix(n.Sel.Name, "Build") || n.Sel.Name == "Install") {
+		r.m.build = r.at(n, "calls the test kit's "+n.Sel.Name)
+	}
 }
 
 // stringValue is the value of a string literal, and whether n is one.

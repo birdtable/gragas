@@ -1,0 +1,165 @@
+# Merges each ready pull request's head onto the newest main and runs go vet, golangci-lint and go test
+# over the packages the head reaches, one job for each head, then says which heads merge clean and are
+# green. A lander dispatches it just before a freeze, with the ready heads by number. The packages are
+# gragas-dev affected's: what the head changed, every package that depends on it, the packages whose
+# tests reach the tree's root or build a program, and the whole module for a change that is not Go code;
+# the job prints why each one is chosen. The drain's own run is still the proof: it runs the whole test
+# on every system. It holds no secret; its token reads the repository's contents, and the summary reads
+# this run's jobs.
+name: pre-check
+
+on:
+  workflow_dispatch:
+    inputs:
+      heads:
+        description: the numbers of the ready pull requests, separated by spaces or commas
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  # The heads as a list of numbers, each refused unless it is one.
+  heads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - id: list
+        env:
+          HEADS: ${{ inputs.heads }}
+        run: |
+          IFS=', ' read -r -a words <<< "$HEADS"
+          nums=()
+          for n in "${words[@]}"; do
+            [ -n "$n" ] || continue
+            if ! [[ "$n" =~ ^[1-9][0-9]{0,6}$ ]]; then
+              echo "\"$n\" is not the number of a pull request"
+              exit 1
+            fi
+            nums+=("$n")
+          done
+          if [ "${#nums[@]}" -eq 0 ]; then
+            echo "no pull request is named"
+            exit 1
+          fi
+          echo "list=$(jq -n -c '$ARGS.positional | map(tonumber) | unique' --args "${nums[@]}")" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: heads
+    name: check (${{ matrix.pr }})
+    strategy:
+      fail-fast: false
+      matrix:
+        pr: ${{ fromJSON(needs.heads.outputs.list) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # The selection is made by main's own gragas-dev, built before the head is merged, so a head
+      # cannot narrow what it is held to.
+      - name: selector
+        run: CGO_ENABLED=0 go build -o "$RUNNER_TEMP/gragas-dev$(go env GOEXE)" ./cmd/gragas-dev
+      - name: merge
+        env:
+          PR: ${{ matrix.pr }}
+        run: |
+          git fetch --no-tags origin "+refs/pull/$PR/head:refs/remotes/pull/$PR"
+          git -c user.name=pre-check -c user.email=pre-check@users.noreply.github.com merge --no-ff --no-edit "pull/$PR"
+      # As test.yml's tools step, on the merged tree: its tests run the tools it pins.
+      - name: tools
+        run: |
+          echo "GOTOOLCHAIN=$(go env GOVERSION)" >> "$GITHUB_ENV"
+          CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$(go env GOEXE)" github.com/go-task/task/v3/cmd/task
+          GOTOOLCHAIN=$(go env GOVERSION) ./.tools/bin/task tools
+          go mod download
+      - name: user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: selection
+        env:
+          PR: ${{ matrix.pr }}
+        run: |
+          "$RUNNER_TEMP/gragas-dev$(go env GOEXE)" affected origin/main > "$RUNNER_TEMP/affected.txt"
+          if [ ! -s "$RUNNER_TEMP/affected.txt" ]; then
+            echo "gragas-dev affected chose no package"
+            exit 1
+          fi
+          echo "the packages chosen for #$PR, and why:"
+          cat "$RUNNER_TEMP/affected.txt"
+          {
+            echo "### #$PR: the packages chosen, and why"
+            echo '```'
+            cat "$RUNNER_TEMP/affected.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          cut -f1 "$RUNNER_TEMP/affected.txt" > "$RUNNER_TEMP/packages.txt"
+      - name: go vet
+        run: |
+          mapfile -t pkgs < "$RUNNER_TEMP/packages.txt"
+          go vet "${pkgs[@]}"
+      - name: lint
+        run: |
+          mapfile -t pkgs < "$RUNNER_TEMP/packages.txt"
+          CGO_ENABLED=0 ./.tools/bin/golangci-lint run --allow-parallel-runners "${pkgs[@]}"
+      # Shuffled, never from the test cache, and with the race detector where cgo is on, as test.yml runs.
+      - name: go test
+        run: |
+          mapfile -t pkgs < "$RUNNER_TEMP/packages.txt"
+          race=-race
+          if [ "$(go env CGO_ENABLED)" != 1 ]; then
+            race=
+          fi
+          go test $race -shuffle=on -count=1 -timeout 30m "${pkgs[@]}"
+
+  # One line for each head: it merges clean and is green, it does not merge clean, or the step that is red.
+  # Red when any head is not green.
+  summary:
+    needs: [heads, check]
+    if: ${{ !cancelled() && needs.heads.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          gh api --paginate "repos/$REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs" --jq '.jobs[]
+            | select(.name | test("^check \\([0-9]+\\)$"))
+            | (.name | capture("\\((?<n>[0-9]+)\\)").n) as $n
+            | ([.steps[] | select(.conclusion == "failure") | .name] | first // "") as $red
+            | if .conclusion == "success" then "#\($n): merges clean onto main and is green"
+              elif $red == "merge" then "#\($n): does not merge clean onto main"
+              elif $red != "" then "#\($n): merges clean onto main; \($red) is red"
+              else "#\($n): \(.conclusion // "did not finish")" end' > summary.txt
+          if [ ! -s summary.txt ]; then
+            echo "no check job of this run was found"
+            exit 1
+          fi
+          cat summary.txt
+          cat summary.txt >> "$GITHUB_STEP_SUMMARY"
+          if [ "$(grep -c -v 'is green$' summary.txt)" != 0 ]; then
+            exit 1
+          fi
