@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:8fc49ab0f85c0d0e95e20e603a0e82bd76d45ad895db11fa7d1e0a362aef4ce0`
+Listing digest: `sha256:05d50c4ef1131ba68709f3643ce1559399f729caaf71b476af43bc1243b27ae6`
 
-Listing sum: `5c46a4a16b989a764334501145a7ecdace49649d921f4343f677f55f773b9b3c`
+Listing sum: `ae318791bf91d3e99752c7f2d05b390d754f5b997c06f6434ec12fc65e4cafda`
 
 ## internal/port
 
@@ -161,7 +161,7 @@ Listing sum: `5c46a4a16b989a764334501145a7ecdace49649d921f4343f677f55f773b9b3c`
 
 ## internal/model
 
-598 exported names.
+599 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -398,6 +398,7 @@ Listing sum: `5c46a4a16b989a764334501145a7ecdace49649d921f4343f677f55f773b9b3c`
 - `GateToolConfig` (const) **experimental**: `GateKind = "tool-config"` - GateToolConfig is a tool's config that holds a rule's binding weaker than the rule says, or does not hold it at all.
 - `GateTrackedFiles` (const) **experimental**: `GateKind = "tracked-files"` - GateTrackedFiles is a tracked file that is a symbolic link, or tracked paths that differ only by case.
 - `GateTrial` (const) **experimental**: `GateKind = "trial window passed"` - GateTrial is a rule still on trial in as many releases as the governance's trial_releases allows, or more.
+- `GateTwice` (const) **experimental**: `GateKind = "lifecycle change made twice"` - GateTwice is one lifecycle change made on two branches since the merge base: two entries, neither on the other's chain, that change the same entity's same field from the same value to the same value, by any command, such as one rule promoted on each side.
 - `GateUnmapped` (const) **experimental**: `GateKind = "unmapped tool entry"` - GateUnmapped is an entry a tool's upstream set holds that no rule explains (S7, S47).
 - `GateUnreadable` (const) **experimental**: `GateKind = "history line unreadable"` - GateUnreadable is a line of history.jsonl that is not an entry: it is skipped, counted and listed.
 - `GateUnrecorded` (const) **experimental**: `GateKind = "lifecycle field changed without its entry"` - GateUnrecorded is a lifecycle field that differs from what the entries since the merge base leave it as: a change made with no entry, or an entry whose command cannot be made again.
@@ -1646,6 +1647,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `5cf1c16264c6ac78e8362a629c82702ac28b742a454bc8f3fbbbc526d9316cfa` model.HistoryEntry gains Restarts, Tree and IDsLock (json restarts, tree, ids_lock, omitempty), the digests a restart entry records of the history it replaced, the book's files and ids.lock, and Engine and Reason (json engine, reason, omitempty); the history line's after is absent on a restart alone. Experimental, before release 1 ships.
 - step `5bc13290c082293bacb86debab27f0ee1addda281c3de30b1e3ae03c275c3bc1` model.RestartHistory, the request of gragas history restart: the reason the restart entry records, the decision it cites or makes, and the files it writes. Experimental, before release 1 ships.
 - step `a8dd33d84b083e805ed960cbf75cd0dca4b5dd6ad211b6ff3a83852a48e036c3` model.GateRestarted, the gate's finding on a branch made before the base ref's history began again at a restart, listed after the book's findings and before history rewritten. Experimental, before release 1 ships.
+- step `51eae2f053f93973541e77e18ab34c32a705f6fbe9e7b2ff58493a66e711149e` model.GateTwice, one lifecycle change made on two branches since the merge base, such as one rule promoted on each side, with GateKinds in their order, experimental
 - step `3d14f01569e18c92d8f4255c6094e3113959a94d40c8832341837d50be621da1` model.ExplainedBinding gains Cells (json cells, omitempty), the proof grid's cells of a binding, and Untested (json untested, omitempty), the tested versions it has no cell for, which read as not run; model gains ExplainedCell, one cell as explain tells it. explain reads the rulebook's proof grid and shows what made each binding's proof. Display only. Experimental, before release 1 ships.
 - step `1d7174497474f4fa5af833599d0f8de9b839dab937f35afe04dc670e46fc0cd3` model.ExplainedBinding gains OutsideTested (json outside_tested, omitempty): a tested set that names no version of the binding's tool, which reads the binding not run whatever its cells (fail closed, the ruling on the proof grid's partial proof). Display only. Experimental, before release 1 ships.
 - step `97c65bc820ac1796958f01366805c1d349d3d53c3a20b1ce05b9dedd8b74df30` The contract goes 1.3 to 1.4, a minor: a proof result gains reached_level (isolated or sandboxed, null by default), the proof level the sandbox reported as reached, marked decides for the governance finding. model.Cell gains Reached, model.ContractVersion is 1.4, and the generated ProofResult gains ReachedLevel. A 1.3 grid still reads, its cells with no reached level, which is below any requirement (fail closed, as ruled on the proof grid). Experimental, before release 1 ships.

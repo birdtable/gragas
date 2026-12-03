@@ -347,6 +347,8 @@ changes:
     reason: "model.RestartHistory, the request of gragas history restart: the reason the restart entry records, the decision it cites or makes, and the files it writes. Experimental, before release 1 ships."
   - step: "a8dd33d84b083e805ed960cbf75cd0dca4b5dd6ad211b6ff3a83852a48e036c3"
     reason: "model.GateRestarted, the gate's finding on a branch made before the base ref's history began again at a restart, listed after the book's findings and before history rewritten. Experimental, before release 1 ships."
+  - step: "51eae2f053f93973541e77e18ab34c32a705f6fbe9e7b2ff58493a66e711149e"
+    reason: "model.GateTwice, one lifecycle change made on two branches since the merge base, such as one rule promoted on each side, with GateKinds in their order, experimental"
   - step: "3d14f01569e18c92d8f4255c6094e3113959a94d40c8832341837d50be621da1"
     reason: "model.ExplainedBinding gains Cells (json cells, omitempty), the proof grid's cells of a binding, and Untested (json untested, omitempty), the tested versions it has no cell for, which read as not run; model gains ExplainedCell, one cell as explain tells it. explain reads the rulebook's proof grid and shows what made each binding's proof. Display only. Experimental, before release 1 ships."
   - step: "1d7174497474f4fa5af833599d0f8de9b839dab937f35afe04dc670e46fc0cd3"

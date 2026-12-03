@@ -62,7 +62,8 @@ type Release struct {
 
 // Gate is the rulebook's gate over history (A38, S14, S64): every line of
 // the merge base's history.jsonl stays where it was byte for byte; the
-// chain now has no broken link, no gap and no line it cannot read; every
+// chain now has no broken link, no gap and no line it cannot read; no
+// lifecycle change is made on two branches since the merge base; every
 // lifecycle field is as the entries since the merge base leave it; a parent
 // or import pin changes only with its upgrade entry; and no rule stays on
 // trial past the governance's trial_releases. The findings are in the order
@@ -78,11 +79,13 @@ func Gate(in GateIn) []model.GateFinding {
 	var out []model.GateFinding
 	if f, ok := restartedSince(in, now, since); ok {
 		// the restart explains each line the branch keeps that the base no
-		// longer has: it is the one finding of the history.
+		// longer has: it is the one finding of the history's lines. The
+		// branch's own entries are still judged for a change made twice.
 		out = append(out, f)
 	} else {
 		out = append(rewritten(in, now), chainFindings(in.HistoryFile, now)...)
 	}
+	out = append(out, twice(in.HistoryFile, now, since)...)
 	out = append(out, in.Unrecorded...)
 	out = append(out, pins(in, since)...)
 	out = append(out, governance(in)...)
@@ -147,6 +150,113 @@ func chainFindings(file string, c Chain) []model.GateFinding {
 			"put back the line as the command wrote it"))
 	}
 	return out
+}
+
+// change is what one entry does to an entity, as two entries are compared to
+// find one change made twice: the entity, and the fields before and after.
+// The command is no part of it: a promote and an undo that each move a rule
+// from proposed to active make one change.
+type change struct {
+	entity        string
+	before, after model.Lifecycle
+}
+
+// twice lists each change two entries since the merge base both make when
+// neither is on the other's chain: the same field from the same value to the
+// same value, by any command, one on each side of a merge, such as one rule
+// promoted on both (A38). On one branch the same change can come twice
+// in turn (retire, restore, retire), and then the later entry's chain reaches
+// the earlier one, which is no finding. Only a change to an entity that was
+// there is compared: two entries that each make a new entity under one key are
+// an id clash, which validate lists and rule renumber settles.
+func twice(file string, now Chain, since []Entry) []model.GateFinding {
+	l := linksOf(now)
+	order, seen := changesOf(since)
+	var out []model.GateFinding
+	for _, c := range order {
+		es := seen[c]
+		for i, a := range es {
+			for _, b := range es[i+1:] {
+				if l.reaches(a, b.Digest) || l.reaches(b, a.Digest) {
+					continue
+				}
+				out = append(out, gateFinding(model.GateTwice, file, b.Line, c.entity,
+					fmt.Sprintf("%s is changed twice since the merge base, on two branches: the %s entry %d (line %d) and the %s entry %d (line %d) each make %s, and the history then records one change twice",
+						c.entity, a.Kind, a.Number, a.Line, b.Kind, b.Number, b.Line, fieldsChange(c.before, c.after)),
+					"abort the merge, drop one side's commit that makes the change, then merge again: the other side's entry stands"))
+			}
+		}
+	}
+	return out
+}
+
+// links is each entry of a chain by its digest, to walk its previous links.
+type links map[model.Digest]Entry
+
+func linksOf(now Chain) links {
+	l := make(links, len(now.Entries))
+	for _, e := range now.Entries {
+		l[e.Digest] = e
+	}
+	return l
+}
+
+// reaches says the chain from e, through each entry's previous, comes to the
+// entry whose digest is d. A chain is walked at most once round the file, so
+// a loop a damaged line makes ends.
+func (l links) reaches(e Entry, d model.Digest) bool {
+	for range len(l) {
+		p, ok := l[e.Previous]
+		if !ok {
+			return false
+		}
+		if p.Digest == d {
+			return true
+		}
+		e = p
+	}
+	return false
+}
+
+// changesOf groups the entries since the merge base that change an entity
+// by the change they make, in the order each change first comes. An entry
+// with no before makes an entity, so it is no change of one.
+func changesOf(since []Entry) ([]change, map[change][]Entry) {
+	seen := map[change][]Entry{}
+	var order []change
+	for _, e := range since {
+		if e.Before == nil {
+			continue
+		}
+		c := change{entity: e.Entity, before: *e.Before, after: e.After}
+		if _, ok := seen[c]; !ok {
+			order = append(order, c)
+		}
+		seen[c] = append(seen[c], e)
+	}
+	return order, seen
+}
+
+// fieldsChange says how a change moves the lifecycle fields that differ, as
+// "status proposed to active".
+func fieldsChange(before, after model.Lifecycle) string {
+	var parts []string
+	for _, f := range []struct{ name, was, is string }{
+		{"status", string(before.Status), string(after.Status)},
+		{"owner", before.Owner, after.Owner},
+		{"review_by", before.ReviewBy, after.ReviewBy},
+		{"zero_by", before.ZeroBy, after.ZeroBy},
+		{"replaced_by", string(before.ReplacedBy), string(after.ReplacedBy)},
+		{"literal", before.Literal, after.Literal},
+	} {
+		if f.was != f.is {
+			parts = append(parts, fmt.Sprintf("%s %s to %s", f.name, orNone(f.was), orNone(f.is)))
+		}
+	}
+	if len(parts) == 0 {
+		return "no field change"
+	}
+	return strings.Join(parts, ", ")
 }
 
 // Unrecorded is a finding for each lifecycle field commit holds otherwise
