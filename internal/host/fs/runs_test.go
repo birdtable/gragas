@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/go-run/runlog"
 
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
-	"github.com/birdtable/gragas/internal/port/legacy"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // TestARunIsRecordedWithItsChangesWayBackAndEnding: the run log holds a run
@@ -23,8 +23,8 @@ func TestARunIsRecordedWithItsChangesWayBackAndEnding(t *testing.T) {
 		t.Fatal("a run has no id")
 	}
 	r.Change("write rulebook/rules.json")
-	r.WayBack(legacy.Undo{Lines: []string{"git restore rulebook/rules.json"}, Why: "tracked"})
-	r.WayBack(legacy.Undo{Why: "the folder was new"})
+	r.WayBack(port.Undo{Lines: []string{"git restore rulebook/rules.json"}, Why: "tracked"})
+	r.WayBack(port.Undo{Why: "the folder was new"})
 	r.Finish(0, "done", "wrote 1 generated file")
 	if err := r.Err(); err != nil {
 		t.Fatalf("Err: %v", err)
@@ -115,7 +115,7 @@ func TestARecordThatCouldNotOpenSaysSoAndRecordsNothing(t *testing.T) {
 	}
 	r := hostfs.Runs{}.Begin(filepath.Join(file, "runs.jsonl"), []string{"gragas"}, "v1.2.3")
 	r.Change("write x")
-	r.WayBack(legacy.Undo{Lines: []string{"git restore x"}})
+	r.WayBack(port.Undo{Lines: []string{"git restore x"}})
 	r.Finish(1, "failed", "x")
 	if r.ID() != "" || r.Err() == nil {
 		t.Errorf("ID = %q, Err = %v, want no id and the failure", r.ID(), r.Err())

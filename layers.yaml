@@ -198,6 +198,7 @@ layers:
       - internal/config
       - internal/core/api
       - internal/model
+      - internal/port
       - internal/port/legacy
     why: "arch.ports.2: a command reaches the core through its operations and the world through the ports the root hands it; no adapter, no context"
     until: M6
@@ -681,9 +682,10 @@ layers:
     kind: pure
     packages:
       - internal/port/legacy
-    holds: "the five ports of the engine's first form (Files, Writer, Schemas, Locks, Runs) and the values they carry, until the old commands move to the eighteen"
-    template: "Temporary. The old check and gen reach the world through these five until the M6 cut-over (M6-21) replaces them; nothing new imports it"
-    may: []
+    holds: "the four ports of the engine's first form (Files, Writer, Schemas, Locks) and the values they carry, and Ports, which names internal/port's Runs and TOML, until the old commands move to the eighteen"
+    template: "Temporary. The old check and gen reach the world through these four until the M6 cut-over (M6-21) replaces them; nothing new imports it"
+    may:
+      - internal/port
     std:
       - errors
       - io
@@ -1443,7 +1445,10 @@ ports:
     - FileChange
     - Plugin
     - Plugins
+    - Run
+    - Runs
     - StepRunner
+    - TOML
     - Trial
   list:
     - port: Tree

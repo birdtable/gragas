@@ -159,16 +159,16 @@ func (noOld) Write(string, string, []byte) error { return errReplayHost }
 func (noOld) Compile(legacy.Source, string, ...string) (legacy.Checker, error) {
 	return nil, errReplayHost
 }
-func (noOld) Take(string, string) (legacy.Lock, error)  { return nil, errReplayHost }
-func (noOld) Read([]byte) (map[string]any, error)       { return nil, errReplayHost }
-func (noOld) Begin(string, []string, string) legacy.Run { return noRun{} }
+func (noOld) Take(string, string) (legacy.Lock, error) { return nil, errReplayHost }
+func (noOld) Read([]byte) (map[string]any, error)      { return nil, errReplayHost }
+func (noOld) Begin(string, []string, string) port.Run  { return noRun{} }
 
 // noRun is a replay's run record: one that is never kept.
 type noRun struct{}
 
 func (noRun) ID() string                 { return "" }
 func (noRun) Change(string)              {}
-func (noRun) WayBack(legacy.Undo)        {}
+func (noRun) WayBack(port.Undo)          {}
 func (noRun) Finish(int, string, string) {}
 func (noRun) Err() error                 { return errReplayHost }
 

@@ -21,6 +21,7 @@ import (
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	oldport "github.com/birdtable/gragas/internal/port/legacy"
 )
 
@@ -39,6 +40,10 @@ type Ending struct {
 	What, Next, Said string
 }
 
+// undo is how a run is put back, the run record's own value, named here so
+// Host declares no port's type beside its user (arch.ports.10).
+type undo = port.Undo
+
 // Host is what the root gives the old commands: the screen they end on, the
 // lines they say, and the record of the run around them.
 type Host interface {
@@ -55,7 +60,7 @@ type Host interface {
 	// Change records and words one line of what was, or would be, written.
 	Change(verb, path string) string
 	// WayBack records how to undo what the run wrote.
-	WayBack(u oldport.Undo)
+	WayBack(u undo)
 	// WithRun adds the run's id to what a failed run says.
 	WithRun(what string) string
 	// Line is argv as the one line a person pastes into the shell the run
@@ -415,7 +420,7 @@ func (c *commands) gen(ctx context.Context, dir string, check bool) int {
 // quoting), the same step in words with each path as %q.
 // The run wrote either way, so it still ends done. Any other error is a value
 // no line can carry.
-func genWayBack(h Host, dir string, paths []string) (oldport.Undo, error) {
+func genWayBack(h Host, dir string, paths []string) (port.Undo, error) {
 	const why = "the generated files are tracked: git puts back the ones before"
 	back, err := h.Line(slices.Concat([]string{"git"}, dirWords(dir), []string{"restore", "--source=HEAD", "--"}, paths))
 	switch {
@@ -428,11 +433,11 @@ func genWayBack(h Host, dir string, paths []string) (oldport.Undo, error) {
 		if dir != "." && dir != "" {
 			in = " in the repository at " + strconv.Quote(dir)
 		}
-		return oldport.Undo{Why: why + ": restore " + strings.Join(quoted, ", ") + " from HEAD with git" + in}, nil
+		return port.Undo{Why: why + ": restore " + strings.Join(quoted, ", ") + " from HEAD with git" + in}, nil
 	case err != nil:
-		return oldport.Undo{}, err
+		return port.Undo{}, err
 	}
-	return oldport.Undo{Lines: []string{back}, Why: why}, nil
+	return port.Undo{Lines: []string{back}, Why: why}, nil
 }
 
 // release lets go of the repository l was read from, once this run reads it

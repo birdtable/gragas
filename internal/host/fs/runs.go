@@ -1,6 +1,6 @@
 package fs
 
-// The adapter of legacy.Runs: the record of every run that writes, one JSON
+// The adapter of port.Runs: the record of every run that writes, one JSON
 // line in the run log, through go-run's runlog. This is the one file that
 // imports runlog. Since go-run v0.5.0 a line holds no version and no way back
 // of runlog's: the build and the way back are gragas's own fields, under the
@@ -10,20 +10,20 @@ package fs
 import (
 	"github.com/birdtable/go-run/runlog"
 
-	"github.com/birdtable/gragas/internal/port/legacy"
+	"github.com/birdtable/gragas/internal/port"
 )
 
-// Runs fills legacy.Runs.
+// Runs fills port.Runs.
 type Runs struct{}
 
 // Begin opens a run's record in the log at path, the build under the
 // record's own field build. A record that could not be opened says so at Err.
-func (Runs) Begin(path string, argv []string, build string) legacy.Run {
+func (Runs) Begin(path string, argv []string, build string) port.Run {
 	h, err := runlog.Log{Path: path}.Begin(argv, map[string]any{"build": build})
 	return &record{h: h, err: err}
 }
 
-// record is one run's runlog handle, filling legacy.Run. A nil handle, from a
+// record is one run's runlog handle, filling port.Run. A nil handle, from a
 // Begin that failed, records nothing.
 type record struct {
 	h    *runlog.Handle
@@ -49,7 +49,7 @@ func (r *record) Change(line string) { r.h.Change(line) }
 // WayBack records how the run is put back: lines a person types. Each way
 // back is kept, in order, as runlog's AddUndo kept them: the field undo is
 // set again with all of them.
-func (r *record) WayBack(u legacy.Undo) {
+func (r *record) WayBack(u port.Undo) {
 	r.undo = append(r.undo, undo{How: "printed", Lines: u.Lines, Why: u.Why})
 	r.h.Set("undo", r.undo)
 }

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing/fstest"
 
+	"github.com/birdtable/gragas/internal/port"
 	"github.com/birdtable/gragas/internal/port/legacy"
 )
 
@@ -109,7 +110,7 @@ func (x lock) Release() error {
 
 type runs struct{ f *Fake }
 
-func (x runs) Begin(path string, argv []string, build string) legacy.Run {
+func (x runs) Begin(path string, argv []string, build string) port.Run {
 	r := &Run{Path: path, Argv: argv, Build: build, id: fmt.Sprintf("run-%d", len(x.f.Runs)+1), Code: -1}
 	x.f.Runs = append(x.f.Runs, r)
 	return r
@@ -122,7 +123,7 @@ type Run struct {
 	Argv    []string
 	Build   string
 	Changes []string
-	Undo    *legacy.Undo
+	Undo    *port.Undo
 	// Code is the exit code Finish closed it with, -1 while it is open.
 	Code       int
 	Word, What string
@@ -136,7 +137,7 @@ func (r *Run) ID() string { return r.id }
 func (r *Run) Change(line string) { r.Changes = append(r.Changes, line) }
 
 // WayBack keeps u.
-func (r *Run) WayBack(u legacy.Undo) { r.Undo = &u }
+func (r *Run) WayBack(u port.Undo) { r.Undo = &u }
 
 // Finish closes the record.
 func (r *Run) Finish(code int, word, what string) { r.Code, r.Word, r.What = code, word, what }

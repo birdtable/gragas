@@ -1052,6 +1052,7 @@ linters:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/api$
             - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
@@ -1764,6 +1765,7 @@ linters:
               desc: "arch.ports.10: a port package imports nothing of gragas's"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$

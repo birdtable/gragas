@@ -20,7 +20,6 @@ import (
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
-	"github.com/birdtable/gragas/internal/port/legacy"
 )
 
 // boom is the panic the planted run raises.
@@ -29,17 +28,17 @@ const boom = "planted panic"
 // panicRuns hands out a run record that is open and then panics at the first
 // change, which is a write made under the lock.
 type panicRuns struct {
-	inner  legacy.Runs
+	inner  port.Runs
 	opened *panicRun
 }
 
-func (r *panicRuns) Begin(path string, argv []string, build string) legacy.Run {
+func (r *panicRuns) Begin(path string, argv []string, build string) port.Run {
 	r.opened = &panicRun{Run: r.inner.Begin(path, argv, build)}
 	return r.opened
 }
 
 type panicRun struct {
-	legacy.Run
+	port.Run
 	finished   bool
 	code       int
 	word       string

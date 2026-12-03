@@ -25,7 +25,6 @@ import (
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
-	"github.com/birdtable/gragas/internal/port/legacy"
 )
 
 // LogWait is how long a run waits for another that holds the log lock
@@ -41,14 +40,14 @@ type recorder struct {
 	cfg     config.Config
 	folders port.Tree
 	lock    port.Lock
-	runs    legacy.Runs
+	runs    port.Runs
 	argv    []string
 	build   string
 	// ctx is the run's, from claim, with its cancel cut away: a run stopped
 	// with Ctrl+C still closes its record.
 	ctx  context.Context
 	held model.Hold
-	h    legacy.Run
+	h    port.Run
 	// kept are the lines of the record not yet written, oldest first.
 	kept []func()
 	// waitErr is the last wait for the log lock that failed, said at finish
@@ -205,7 +204,7 @@ func joinArgv(argv []string) string { return strings.Join(argv, " ") }
 
 // wayBack records how the run is put back, for a person to read in the
 // record.
-func (r *recorder) wayBack(u legacy.Undo) {
+func (r *recorder) wayBack(u port.Undo) {
 	if r.h != nil {
 		r.logged(r.ctx, func() { r.h.WayBack(u) })
 	}

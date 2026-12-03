@@ -14,6 +14,7 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	oldport "github.com/birdtable/gragas/internal/port/legacy"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -39,7 +40,7 @@ func (r *recorder) End(e Ending, lead ...model.Block) int {
 func (r *recorder) Data(any)                           {}
 func (r *recorder) Applied(bool)                       {}
 func (r *recorder) Change(verb, path string) string    { return verb + " " + path }
-func (r *recorder) WayBack(oldport.Undo)               {}
+func (r *recorder) WayBack(port.Undo)                  {}
 func (r *recorder) WithRun(what string) string         { return what }
 func (r *recorder) Exit(code int) error                { return errors.New("exit " + strconv.Itoa(code)) }
 func (r *recorder) Line(argv []string) (string, error) { return strings.Join(argv, " "), nil }
