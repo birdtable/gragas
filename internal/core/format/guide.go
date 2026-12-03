@@ -123,6 +123,17 @@ func (r reader) addRule(rule model.Rule, rm *ordered.Map, file string, off int) 
 		r.out.at.rules[id] = ref{id: id, file: file, line: line, what: "rule"}
 	}
 	r.tightens(rule, rm, file, off)
+	r.gatherRefs(rule, rm, file, off)
+	r.out.Sites["rule:"+string(rule.ID)] = Site{File: file, Line: line}
+	*r.prose = append(*r.prose, proseItems(rule, rm, file, off)...)
+	r.out.Book.Rules = append(r.out.Book.Rules, rule)
+	return true
+}
+
+// gatherRefs keeps what rule names elsewhere in the book, its rules, its
+// decision and each source it cites, at their lines, to be checked once every
+// file is read.
+func (r reader) gatherRefs(rule model.Rule, rm *ordered.Map, file string, off int) {
 	*r.refs = append(*r.refs, ruleRefs(rule, rm, file, off)...)
 	if rule.Reasoning != nil && rule.Reasoning.Decision != "" {
 		*r.slugs = append(*r.slugs, slugRef{id: rule.Reasoning.Decision, file: file, line: off + rm.Sub("reasoning").KeyLine("decision")})
@@ -130,10 +141,6 @@ func (r reader) addRule(rule model.Rule, rm *ordered.Map, file string, off int) 
 	for _, c := range ordered.Maps(rm.List("sources")) {
 		*r.cites = append(*r.cites, citeRef{rule: rule.ID, source: c.Str("ref"), file: file, line: off + c.KeyLine("ref")})
 	}
-	r.out.Sites["rule:"+string(rule.ID)] = Site{File: file, Line: line}
-	*r.prose = append(*r.prose, proseItems(rule, rm, file, off)...)
-	r.out.Book.Rules = append(r.out.Book.Rules, rule)
-	return true
 }
 
 // tightens keeps each binding of rule that names a rule it tightens, at the
