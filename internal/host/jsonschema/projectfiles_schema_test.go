@@ -21,7 +21,13 @@ const projectGoldens = "../../core/project/testdata"
 // goldenJSON is one of those goldens as JSON.
 func goldenJSON(t *testing.T, kind, name string) string {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(projectGoldens, kind, name))
+	return yamlJSON(t, filepath.Join(projectGoldens, kind, name))
+}
+
+// yamlJSON is the YAML file at path as JSON.
+func yamlJSON(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,6 +50,26 @@ func TestProjectFileSchemasTakeTheGoldens(t *testing.T) {
 			doc := goldenJSON(t, kind, name)
 			if probs, err := s.Check("v1/"+kind+".schema.json", []byte(doc)); err != nil || len(probs) != 0 {
 				t.Errorf("the %s schema refuses its golden %s: %v, %v", kind, name, probs, err)
+			}
+		}
+	}
+}
+
+// TestProjectFileSchemasTakeTheFixtureProjects: the conformance suite's
+// projects hold each file in the form its schema takes.
+func TestProjectFileSchemasTakeTheFixtureProjects(t *testing.T) {
+	t.Parallel()
+	s := projectSchema(t)
+	files := map[string]string{
+		".gragas/pin.yaml": "pin", ".gragas/lock.yaml": "lock", ".gragas/state.yaml": "state",
+		".gragas/waivers.yaml": "waivers", ".gragas/baselines.yaml": "baselines",
+		"packages/api/.gragas/manifest.yaml": "manifest", "packages/web/.gragas/manifest.yaml": "manifest",
+	}
+	for _, p := range []string{"clean", "weakened"} {
+		for file, kind := range files {
+			doc := yamlJSON(t, filepath.Join("../assets/fixture/projects", p, file))
+			if probs, err := s.Check("v1/"+kind+".schema.json", []byte(doc)); err != nil || len(probs) != 0 {
+				t.Errorf("the %s schema refuses %s/%s: %v, %v", kind, p, file, probs, err)
 			}
 		}
 	}
