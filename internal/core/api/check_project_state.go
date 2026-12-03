@@ -29,13 +29,10 @@ func stateChecks(ctx context.Context, tree port.Tree, l project.Loaded, today st
 		held, err = project.ParseState(file, data)
 	}
 	if l.Pin.Version != "" {
-		why := ""
-		if present && err != nil {
-			why = err.Error()
-		} else {
-			why = project.Stale(file, held, present, today, ask.WithdrawnDays)
-		}
-		if why != "" {
+		switch why := project.Stale(file, held, present, today, ask.WithdrawnDays); {
+		case present && err != nil:
+			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: project.NotCheckedWithdrawn + ": " + err.Error()})
+		case why != "":
 			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: project.NotCheckedWithdrawn + ": " + why})
 		}
 	}

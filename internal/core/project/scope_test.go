@@ -92,7 +92,7 @@ func TestScopeOfReadsNothingOutsideTheProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{"../x", "/etc", "sub/../other", "other/a.go", "subway"} {
+	for _, p := range []string{"../x", "/w/repo/sub", "sub/../other", "other/a.go", "subway"} {
 		if _, err := project.ScopeOf(tree, l, names(), p); !errors.Is(err, port.ErrOutside) {
 			t.Errorf("ScopeOf(%q) = %v; want port.ErrOutside", p, err)
 		}
