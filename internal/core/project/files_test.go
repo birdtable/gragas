@@ -43,7 +43,7 @@ func kinds() []kind {
 			render: func(v any) []byte { return project.RenderState(v.(model.ProjectState)) },
 			full: model.ProjectState{
 				Format:    1,
-				Tools:     []model.StateTool{{Name: "golangci-lint", Version: "2.1.6", Tested: true}, {Name: "eslint", Version: "9.30.0"}},
+				Tools:     []model.StateTool{{Name: "golangci-lint", Version: "2.1.6", Tested: true, Step: "tools-file"}, {Name: "eslint", Version: "9.30.0"}},
 				LastFetch: "2026-12-01", Withdrawn: []string{"1.0.1"},
 			},
 			zero: model.ProjectState{},

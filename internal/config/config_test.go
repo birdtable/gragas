@@ -193,22 +193,23 @@ func TestEveryKeyHasADefaultAReaderADocRowAndARefusal(t *testing.T) {
 	}
 	// A bad value of each key, on line 2 of a file whose line 1 is the version.
 	bad := map[string]string{
-		"version":    "version: two",
-		"language":   "language: fr",
-		"colour":     "colour: no",
-		"shell":      "shell: bash",
-		"programs":   "programs: {git: usr/bin/git}",
-		"sandbox":    "sandbox: docker",
-		"container":  "container: x",
-		"userns":     "userns: yes",
-		"macos":      "macos: []",
-		"tools":      "tools: " + filepath.Join(dir, "etc") + "/../tools.yaml",
-		"tool-paths": fmt.Sprintf("tool-paths: {%q: {golangci: %q}}", filepath.Join(dir, "src"), filepath.Join(dir, "bin", "golangci")),
-		"mirrors":    "mirrors: {\"https://example.com/rules\": \"https://alex:hunter2@example.com/rules\"}",
-		"keep":       "keep: 30 days",
-		"names-file": "names-file: names.txt",
-		"base-ref":   "base-ref: --upload-pack=x",
-		"mounts":     "mounts: [srv/data]",
+		"version":       "version: two",
+		"language":      "language: fr",
+		"colour":        "colour: no",
+		"shell":         "shell: bash",
+		"programs":      "programs: {git: usr/bin/git}",
+		"sandbox":       "sandbox: docker",
+		"container":     "container: x",
+		"userns":        "userns: yes",
+		"macos":         "macos: []",
+		"tools":         "tools: " + filepath.Join(dir, "etc") + "/../tools.yaml",
+		"tool-paths":    fmt.Sprintf("tool-paths: {%q: {golangci: %q}}", filepath.Join(dir, "src"), filepath.Join(dir, "bin", "golangci")),
+		"mirrors":       "mirrors: {\"https://example.com/rules\": \"https://alex:hunter2@example.com/rules\"}",
+		"keep":          "keep: 30 days",
+		"withdrawn-age": "withdrawn-age: 12h",
+		"names-file":    "names-file: names.txt",
+		"base-ref":      "base-ref: --upload-pack=x",
+		"mounts":        "mounts: [srv/data]",
 	}
 	for _, k := range keys {
 		line, ok := bad[k.Name]
@@ -261,6 +262,7 @@ mirrors:
   https://example.com/rulebook: %s
   ssh://git@example.com/rulebook: file:///srv/mirror/rulebook
 keep: 12h
+withdrawn-age: 30d
 names-file: %s
 base-ref: origin/main
 mounts: [%s]
@@ -283,13 +285,13 @@ mounts: [%s]
 		// A tool's root and path are held in the slash form.
 		ToolPaths: map[string]map[string]string{filepath.ToSlash(filepath.Join(dir, "src", "app")): {"golangci-lint@2.1.6": filepath.ToSlash(filepath.Join(dir, "opt", "golangci", "bin", "golangci-lint"))}},
 		Mirrors:   map[string]string{"https://example.com/rulebook": filepath.Join(dir, "srv", "mirror", "rulebook"), "ssh://git@example.com/rulebook": "file:///srv/mirror/rulebook"},
-		Keep:      "12h", NamesFile: filepath.Join(dir, "home", "alex", "names.txt"), BaseRef: "origin/main",
+		Keep:      "12h", WithdrawnAge: "30d", NamesFile: filepath.Join(dir, "home", "alex", "names.txt"), BaseRef: "origin/main",
 		Mounts: []string{filepath.Join(dir, "srv", "data")}}
 	if !equal(s, want) {
 		t.Errorf("settings\n%+v\nwant\n%+v", s, want)
 	}
 	d := config.Defaults()
-	if d.Colour == s.Colour || d.Shell == s.Shell || d.Sandbox == s.Sandbox || d.Keep == s.Keep || d.NamesFile == s.NamesFile || d.BaseRef == s.BaseRef || d.Programs == s.Programs {
+	if d.Colour == s.Colour || d.Shell == s.Shell || d.Sandbox == s.Sandbox || d.Keep == s.Keep || d.WithdrawnAge == s.WithdrawnAge || d.NamesFile == s.NamesFile || d.BaseRef == s.BaseRef || d.Programs == s.Programs {
 		t.Errorf("a value read is its default: %+v", d)
 	}
 	if s, err := config.Parse(filepath.Join(dir, "c", "settings.yaml"), []byte("version: 1\n")); err != nil || !equal(s, d) {
