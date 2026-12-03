@@ -9,8 +9,8 @@ import {
 } from "@gragas/core";
 import { RouterProvider } from "@tanstack/react-router";
 import { createRoot, type Root } from "react-dom/client";
-import { userEvent } from "vitest/browser";
-import { afterEach, describe, expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { afterAll, afterEach, describe, expect, test } from "vitest";
 import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
 import { createAppRouter, type AppRouter } from "../src/router.tsx";
@@ -347,4 +347,82 @@ describe("the standing view", () => {
     await seen(say("part.error.heading"));
     expect(heading()).toBe(say("part.error.heading"));
   });
+});
+
+// The filter sheet at phone width (web.states.13): opening it puts
+// `sheet=filters` on the address, a filter set in it is written there, and the
+// browser's own Back, or Close, closes it on the same view with the filter kept.
+describe("the filter sheet at 390 pixels", () => {
+  afterAll(async () => {
+    await page.viewport(414, 896);
+    delete document.documentElement.dataset["theme"];
+  });
+  const sheet = (): Element | null =>
+    document.querySelector("[data-part='filter-sheet'][data-region='sheet']");
+  const hash = (): string => decodeURIComponent(window.location.hash);
+  async function press(button: Element | null | undefined): Promise<void> {
+    expect(button instanceof HTMLButtonElement).toBe(true);
+    if (button instanceof HTMLButtonElement) button.focus();
+    await userEvent.keyboard("{Enter}");
+  }
+  async function opened(
+    view: "rules" | "tools" | "standing",
+    hashed: string,
+    theme: string,
+  ): Promise<void> {
+    await page.viewport(390, 800);
+    document.documentElement.dataset["theme"] = theme;
+    open(hashed);
+    await seen(titleOf(view));
+    await press(
+      document.querySelector(
+        "[data-part='filter-sheet'] > [data-region='trigger']",
+      ),
+    );
+    await expect.poll(sheet).not.toBeNull();
+  }
+  // The first unpressed toggle in the sheet's group named `label`.
+  const toggleIn = (label: string): Element | null | undefined =>
+    sheet()
+      ?.querySelector(`[role='group'][aria-label='${label}']`)
+      ?.querySelector("button[aria-pressed='false']");
+
+  for (const theme of ["light", "dark"]) {
+    test(`rules in ${theme}: Back closes the sheet and keeps the filter`, async () => {
+      await opened("rules", "#/rules?strength=must", theme);
+      expect(hash()).toBe("#/rules?strength=must&sheet=filters");
+      window.history.back();
+      await expect.poll(sheet).toBeNull();
+      await expect.poll(hash).toBe("#/rules?strength=must");
+      expect(heading()).toBe(titleOf("rules"));
+    });
+
+    test(`tools in ${theme}: a filter set in the sheet stays after Back`, async () => {
+      await opened("tools", "#/tools", theme);
+      await press(toggleIn(say("tools.filter.kind")));
+      await expect.poll(hash).toMatch(/^#\/tools\?kind=[^&]+&sheet=filters$/);
+      const kind = /kind=[^&]+/.exec(hash())?.[0] ?? "no kind";
+      window.history.back();
+      await expect.poll(sheet).toBeNull();
+      await expect.poll(hash).toBe(`#/tools?${kind}`);
+      expect(heading()).toBe(titleOf("tools"));
+    });
+
+    test(`standing in ${theme}: Close goes Back in place and keeps the filter`, async () => {
+      await opened("standing", "#/standing", theme);
+      await press(toggleIn(say("standing.filter.part")));
+      await expect
+        .poll(hash)
+        .toMatch(/^#\/standing\?part=[^&]+&sheet=filters$/);
+      const part = /part=[^&]+/.exec(hash())?.[0] ?? "no part";
+      await press(
+        [...(sheet()?.querySelectorAll("button") ?? [])].find(
+          (b) => b.textContent === say("part.close"),
+        ),
+      );
+      await expect.poll(sheet).toBeNull();
+      await expect.poll(hash).toBe(`#/standing?${part}`);
+      expect(heading()).toBe(titleOf("standing"));
+    });
+  }
 });

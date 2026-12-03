@@ -73,6 +73,7 @@ export const defaultMessages = {
   "part.copy": "Copy",
   "part.copied": "Copied",
   "part.filters": "Filters",
+  "part.filters.set": "Filters, {count} set",
   "part.filters.clear": "Clear filters",
   "part.filter.remove": "Remove filter {name}",
   "part.palette.label": "Command palette",

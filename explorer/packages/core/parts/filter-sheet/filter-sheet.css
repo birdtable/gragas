@@ -1,0 +1,59 @@
+/* From the compact token up the controls sit in the view's own grid or row. */
+[data-part="filter-sheet"]:not([data-region]),
+[data-part="filter-sheet"] > [data-region="inline"] {
+  display: contents;
+}
+
+[data-part="filter-sheet"] > [data-region="trigger"] {
+  display: none;
+}
+
+@media (width < 40rem) {
+  [data-part="filter-sheet"] > [data-region="trigger"] {
+    display: inline-flex;
+  }
+
+  [data-part="filter-sheet"] > [data-region="inline"] {
+    display: none;
+  }
+}
+
+.gr-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--gr-ground-page) 70%, transparent);
+}
+
+/* A sheet from the bottom edge: dvh, never vh, and clear of the home bar. */
+.gr-sheet {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  display: grid;
+  gap: var(--gr-space-3);
+  max-block-size: 85dvh;
+  overflow-y: auto;
+  padding: var(--gr-space-4);
+  padding-block-end: calc(var(--gr-space-4) + env(safe-area-inset-bottom));
+  color: var(--gr-text-ink);
+  font-family: var(--gr-font-sans);
+  background: var(--gr-ground-surface);
+  border-block-start: 1px solid var(--gr-control-border);
+  border-start-start-radius: var(--gr-radius-lg);
+  border-start-end-radius: var(--gr-radius-lg);
+  box-shadow: var(--gr-shadow-popup);
+}
+
+.gr-sheet-body {
+  display: grid;
+  gap: var(--gr-space-3);
+}
+
+.gr-sheet-title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.gr-sheet > .gr-button {
+  justify-self: end;
+}
