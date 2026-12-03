@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
@@ -110,20 +111,36 @@ func (o opening) Open(ctx context.Context, root string, ref model.PluginRef) (po
 	return o.Plugins.Open(ctx, root, ref)
 }
 
-// TestProveOpensItsPluginsUnderTheRootLock: the bundle digest a cell is keyed
-// by is read under the root lock, so the plugin it names must be opened under
-// it too; a plugin add, a write under that lock, cannot then land between the
-// open and the read. Risk: cells run by one bundle keyed by the digest of the
-// bundle installed after it.
-func TestProveOpensItsPluginsUnderTheRootLock(t *testing.T) {
+// TestAnApplyOpensItsPluginsUnderTheRootLockAndADryRunHoldsNone: the bundle
+// digest an apply keys its cells by is read under the root lock, so the
+// plugin it names is opened under it too, and a plugin add, a write under
+// that lock, cannot land between the open and the read. A dry run writes
+// nothing and holds no lock: beside a writer it plans rather than ending busy,
+// and its plan is made again by the apply. Risk: cells run by one bundle keyed
+// by the digest of the bundle installed after it; a dry run that waits on a
+// writer or blocks one.
+func TestAnApplyOpensItsPluginsUnderTheRootLockAndADryRunHoldsNone(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, proveRules(), nil)
-	var free []bool
-	pw.ports.Plugins = opening{Plugins: pw.ports.Plugins, lock: pw.ports.Lock, free: &free}
-	if _, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false)); err != nil {
-		t.Fatal(err)
+	free := func(apply bool) []bool {
+		t.Helper()
+		pw := newProveWorld(t, proveRules(), nil)
+		var free []bool
+		pw.ports.Plugins = opening{Plugins: pw.ports.Plugins, lock: pw.ports.Lock, free: &free}
+		if _, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, apply)); err != nil {
+			t.Fatal(err)
+		}
+		return free
 	}
-	if len(free) == 0 || slices.Contains(free, true) {
-		t.Errorf("the root lock was free at an open: %v", free)
+	if got := free(true); len(got) == 0 || slices.Contains(got, true) {
+		t.Errorf("an apply found the root lock free at an open: %v", got)
+	}
+	if got := free(false); len(got) == 0 || slices.Contains(got, false) {
+		t.Errorf("a dry run held the root lock at an open: %v", got)
+	}
+	pw := newProveWorld(t, proveRules(), nil)
+	pw.w.HoldLock(pw.root, model.RootLock, time.Date(2026, 11, 29, 9, 59, 0, 0, time.UTC).Unix())
+	dry, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false))
+	if err != nil || dry.Word != model.Done || dry.Run != 1 || dry.Wrote {
+		t.Errorf("a dry run beside a writer: %+v, %v; want the one case planned", dry, err)
 	}
 }

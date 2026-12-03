@@ -113,18 +113,18 @@ type TestedNote struct {
 // that a binding names, with the config set the tool's plugin generates from
 // the book, and plans the run against the grid at proof.Path.
 //
-// Without Apply it plans, runs no case and writes nothing (cli.commands.1);
-// with no tested set it still asks each tool its version, as below, each ask
-// journalled under a read run closed at once.
-// With Apply it is a report write (architecture §391): under one hold of the
-// root lock, taken before the plugins are opened and the grid is read and
-// given back after it is written, so no other run writes the grid between the
-// read and the write, nor installs a plugin between its open and the read of
-// the bundle digest its cells are keyed by, it writes the run's intent, runs the stale cases, joins them with
-// the cells kept, and writes the grid as the write path writes a file: the
-// bytes it replaces kept, a copy and a step record, the replace, the file read
-// again (cli.commands.22), and the close. It writes no history line and no yes
-// record.
+// Without Apply it plans, runs no case, writes nothing and holds no lock
+// (cli.commands.1), a plan an apply makes again under the lock; with no tested
+// set it still asks each tool its version, as below, each ask journalled under
+// a read run closed at once. With Apply it is a report write (architecture
+// §391): under one hold of the root lock, taken before the plugins are opened
+// and the grid read and given back after it is written, so no other run writes
+// the grid between the read and the write, nor installs a plugin between its
+// open and the read of the bundle digest its cells are keyed by, it writes the
+// run's intent, runs the stale cases, joins them with the cells kept, and
+// writes the grid as the write path writes a file: the bytes it replaces kept,
+// a copy and a step record, the replace, the file read again
+// (cli.commands.22), and the close. It writes no history line and no yes record.
 //
 // The tested set is the identity's (S7): a version the machine does not have
 // makes its cells not run, a finding, and nothing is installed or guessed. A
@@ -157,19 +157,21 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	for _, f := range pairs.Findings {
 		out.PairFindings = append(out.PairFindings, f.String())
 	}
-	release, err := proof.Hold(ctx, p.Lock, ask.Root)
-	if errors.Is(err, port.ErrHeld) {
-		out.Word, out.Why = model.Busy, err.Error()
-		return out, nil
-	}
-	if err != nil {
-		return out, err
-	}
-	defer func() {
-		if rerr := release(); rerr != nil && err == nil {
-			err = fmt.Errorf("the locks could not be put back: %w", rerr)
+	if ask.Apply { // a dry run writes nothing, so it holds no lock: it never waits on a writer nor blocks one
+		release, herr := proof.Hold(ctx, p.Lock, ask.Root)
+		if errors.Is(herr, port.ErrHeld) {
+			out.Word, out.Why = model.Busy, herr.Error()
+			return out, nil
 		}
-	}()
+		if herr != nil {
+			return out, herr
+		}
+		defer func() {
+			if rerr := release(); rerr != nil && err == nil {
+				err = fmt.Errorf("the locks could not be put back: %w", rerr)
+			}
+		}()
+	}
 	served, refOf, err := presetChoice(ctx, p, ask.Root, book.Identity.Tested)
 	if err != nil {
 		return out, err
