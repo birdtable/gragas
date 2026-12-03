@@ -89,7 +89,10 @@ func steps(t *testing.T, reached model.Level, floor plugin.Level, n *notes, body
 	t.Helper()
 	root := private(t)
 	prog := program(t, private(t)+"/lint-a", answering(body...))
-	tl := over(map[string]map[string]string{root: {"lint-a@1.2.3": prog}}, nil)
+	// Self is this test binary, the fake held child of held_test.go, so a
+	// step at the sandboxed level runs as an armed held run.
+	tl := tool.New(tool.Config{Paths: map[string]map[string]string{root: {"lint-a@1.2.3": prog}}, Path: pathFolder(), Lang: "C",
+		VersionWait: versionWait, Self: self(t)})
 	s := plugin.Scope{Manifest: stepManifest(), Root: model.Root(root), Floor: floor, Note: n.note,
 		Scratch: model.Scratch{Dir: private(t), Level: reached, Seconds: 60}}
 	return s, tl, prog

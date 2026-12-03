@@ -5,8 +5,8 @@ import "errors"
 // HeldWord is the first argument that starts gragas as the held child of a
 // sandboxed run (gragas#923): it sets go-proc's block with the run's files
 // held to the folders its argv names (sandbox.RunHolding) and execs the
-// tool. host/tool starts gragas's own binary so, through go-proc's proc.Run,
-// so the run's limits hold the child and, once it execs, the tool;
+// tool. host/tool starts gragas's own binary as this child through go-proc's
+// proc.Run, so the run's limits hold the child and, once it execs, the tool;
 // host/sandbox's Child reads the argv. The word is hidden: no help, no
 // completion and no --json name it, and cmd/gragas dispatches it before the
 // command tree, as gragas-dev dispatches BlockedWord.
@@ -74,6 +74,12 @@ type Held struct {
 	// Temp is the child's temporary folder, absolute: outside every granted
 	// folder, where go-proc makes the probe's folder.
 	Temp string
+	// TempNames is each variable the child points at Temp for itself, never
+	// for the tool: the names go-proc's proc.TempEnv gives, which the parent
+	// hands over so that no package of gragas names a system's variable. Each
+	// is a variable's name, upper-case letters, digits and _, and there is at
+	// least one.
+	TempNames []string
 	// ReadWrite and ReadOnly are the folders of sandbox.Folders, absolute.
 	ReadWrite, ReadOnly []string
 	// Path is the tool's absolute path, and Args its argv after its name.
@@ -85,6 +91,7 @@ type Held struct {
 const (
 	heldCode = "code"
 	heldTemp = "temp"
+	heldVar  = "tempvar"
 	heldRW   = "rw"
 	heldRO   = "ro"
 	heldEnd  = "--"
@@ -92,14 +99,17 @@ const (
 
 // ErrHeldUsage is a held argv that is not the shape Argv writes: the child
 // sets nothing and runs nothing.
-var ErrHeldUsage = errors.New("usage: " + HeldWord + " code <file> temp <folder> {rw <folder>} {ro <folder>} -- <tool by its absolute path> [arguments]")
+var ErrHeldUsage = errors.New("usage: " + HeldWord + " code <file> temp <folder> tempvar <name> {tempvar <name>} {rw <folder>} {ro <folder>} -- <tool by its absolute path> [arguments]")
 
 // Argv is the argv of h after the program's name: HeldWord first, then the
-// code file, the temporary folder, each read-write folder, each read-only
-// folder, "--", the tool's path and its arguments. It is the one shape
-// ParseHeld takes.
+// code file, the temporary folder, each name of TempNames, each read-write
+// folder, each read-only folder, "--", the tool's path and its arguments. It
+// is the one shape ParseHeld takes.
 func (h Held) Argv() []string {
 	out := []string{HeldWord, heldCode, h.Code, heldTemp, h.Temp}
+	for _, n := range h.TempNames {
+		out = append(out, heldVar, n)
+	}
 	for _, d := range h.ReadWrite {
 		out = append(out, heldRW, d)
 	}
@@ -112,7 +122,8 @@ func (h Held) Argv() []string {
 
 // ParseHeld reads the argv after HeldWord, as Argv wrote it, and refuses
 // any other shape with ErrHeldUsage: a part missing or out of its order,
-// a path absClean does not answer true for, no folder at all, or no tool.
+// a path absClean does not answer true for, no temporary variable or one that
+// is not a variable's name, no folder at all, or no tool.
 // What follows the tool's path is its arguments, whatever they are.
 // absClean is whether a path is absolute and in its clean form on this
 // system: the caller hands the system's own, since this package reads no
@@ -132,6 +143,13 @@ func ParseHeld(args []string, absClean func(string) bool) (Held, error) {
 		return Held{}, ErrHeldUsage
 	}
 	if h.Temp, ok = next(heldTemp); !ok {
+		return Held{}, ErrHeldUsage
+	}
+	for len(args) > 1 && args[0] == heldVar && varName(args[1]) {
+		h.TempNames = append(h.TempNames, args[1])
+		args = args[2:]
+	}
+	if len(h.TempNames) == 0 {
 		return Held{}, ErrHeldUsage
 	}
 	for len(args) > 0 && args[0] == heldRW {
@@ -156,4 +174,21 @@ func ParseHeld(args []string, absClean func(string) bool) (Held, error) {
 	}
 	h.Args = append([]string(nil), args...)
 	return h, nil
+}
+
+// varName is whether s is a variable's name as TempNames holds one: an
+// upper-case letter or _ first, then upper-case letters, digits and _.
+func varName(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i, r := range s {
+		switch {
+		case r == '_', r >= 'A' && r <= 'Z':
+		case r >= '0' && r <= '9' && i > 0:
+		default:
+			return false
+		}
+	}
+	return true
 }
