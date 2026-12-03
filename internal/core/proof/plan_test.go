@@ -46,7 +46,8 @@ func TestASecondPlanOfAnUnchangedTreeRunsNoTool(t *testing.T) {
 }
 
 // TestACellIsStaleUnderAnotherLevelOrEngine: the cells of a run at isolated,
-// planned again for a run at sandboxed or under another engine, keep nothing,
+// planned again for a run at sandboxed or under another engine (another
+// release or another commit), keep nothing,
 // so a grid never claims a level or an engine no run of its cells reached.
 // Planned for the run that made them, they keep every cell.
 func TestACellIsStaleUnderAnotherLevelOrEngine(t *testing.T) {
@@ -55,8 +56,7 @@ func TestACellIsStaleUnderAnotherLevelOrEngine(t *testing.T) {
 	r.say(1, "")
 	r.say(2, "no-x src/a.go\n")
 	req := r.request(model.Isolated, theCase(3, "src/a.go"), theCase(6, "src/b.go"))
-	req.Engine = "v0.1.0 (abc1234) go1.27.4"
-	req.Jobs[0].Engine = req.Engine
+	req.Jobs[0].Engine = "v0.1.0 (abc1234)"
 	first, err := proof.Run(context.Background(), r.w.Ports(), req)
 	if err != nil || len(first) != 2 || first[0].Result != model.TruthPass {
 		t.Fatalf("first run = %+v, %v", first, err)
@@ -65,9 +65,9 @@ func TestACellIsStaleUnderAnotherLevelOrEngine(t *testing.T) {
 		t.Fatalf("the plan for the run that made the cells = %s, kept %d; want nothing to run and both kept", stale(p), len(p.Kept))
 	}
 	for name, change := range map[string]func(*proof.Job){
-		"sandboxed asked":   func(j *proof.Job) { j.Level = model.Sandboxed },
-		"another engine":    func(j *proof.Job) { j.Engine = "v0.1.1 (abc1235) go1.27.4" },
-		"another toolchain": func(j *proof.Job) { j.Engine = "v0.1.0 (abc1234) go1.27.5" },
+		"sandboxed asked": func(j *proof.Job) { j.Level = model.Sandboxed },
+		"another release": func(j *proof.Job) { j.Engine = "v0.1.1 (abc1234)" },
+		"another commit":  func(j *proof.Job) { j.Engine = "v0.1.0 (abc1235)" },
 	} {
 		jobs := slices.Clone(req.Jobs)
 		change(&jobs[0])

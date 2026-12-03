@@ -24,6 +24,10 @@ type ProveAsk struct {
 	Command string
 	// Engine is the engine's build as the journal records it.
 	Engine string
+	// Judge is the engine as the grid's cells are keyed (proof.Job's Engine):
+	// its release and commit, without the toolchain, so a Go release stales
+	// no cell.
+	Judge string
 	// MinimumEngine is the engine's release, a semver without its v: the
 	// minimum engine of the tested set the grid proposes.
 	MinimumEngine string
@@ -189,7 +193,7 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 		return out, err
 	}
 	for i := range jobs {
-		jobs[i].Engine, jobs[i].Level = ask.Engine, ask.Level // as RunHeld keys the cells it writes
+		jobs[i].Engine, jobs[i].Level = ask.Judge, ask.Level // planned as RunHeld keys the cells it writes
 	}
 	w := proveWriting{p: p, ask: ask, rep: rep, served: served}
 	return w.run(ctx, jobs, chosen, out)
