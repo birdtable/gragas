@@ -80,6 +80,25 @@ layer-rows: |
     deny:
       - pkg: os/signal
         desc: "cli.process.1: gragas#917: the stop signal is ui.Execute's; a command under cmd/ reads none"
+  # The standard library's packages that differ by system and that no file
+  # imports any more (gate/os-api.txt, each banned under arch.ports.24).
+  # go/build is denied alone, by its trailing $: its
+  # go/build/constraint reads a build line the same way on every system.
+  no-os-api-packages:
+    files: ["$all"]
+    deny:
+      - pkg: go/build$
+        desc: "arch.ports.24: go/build answers for the system it runs on; a package is read from its source, and a build line by go/build/constraint"
+      - pkg: log/syslog
+        desc: "arch.ports.24: the system's log differs by system; what a program writes goes through go-console's streams"
+      - pkg: net/rpc
+        desc: "arch.ports.24: no remote call of the standard library's; a local socket is go-socket's"
+      - pkg: net/rpc/jsonrpc
+        desc: "arch.ports.24: no remote call of the standard library's; a local socket is go-socket's"
+      - pkg: os/user
+        desc: "arch.ports.24: an account and its folders differ by system; ask the platform library that covers the need (go-files' appdirs and trust)"
+      - pkg: unsafe
+        desc: "arch.ports.24: unsafe reads memory as one system lays it out; no file imports it"
 
 forbid-extra: |
   # Every runtime is made from plugin.RuntimeConfig, wazero's interpreter, and
@@ -115,6 +134,57 @@ forbid-extra: |
   - pattern: ^ordered\.ParseYAML$
     pkg: ^github\.com/birdtable/gragas/internal/ordered$
     msg: "gates.readers.1: a gate or repo reader refuses a duplicate key; read with ordered.ParseStrict"
+  # The standard library's names that differ by system and that no file uses
+  # any more (gate/os-api.txt, each banned under arch.ports.24).
+  # Each message is a text of its own, which no exclusion names, so the ban
+  # holds in every file, the runner and the tests included. A method is caught
+  # on its type, a field on its type and as a composite literal's key, and a
+  # method os.ProcessState gives exec.ExitError on that type too.
+  - pattern: ^os\.Process\.(Pid|Release|Signal|Wait|WithHandle)$
+    pkg: ^os$
+    msg: "arch.ports.24: a process is started, stopped and waited on through go-proc, which holds what differs by system; no os.Process, os.ProcAttr or exec.Cmd field of the system's"
+  - pattern: ^os\.(ProcAttr|ProcAttr\.(Files|Sys)|ProcessState|ProcessState\.(String|Sys|SysUsage|SystemTime|UserTime)|Kill)$
+    pkg: ^os$
+    msg: "arch.ports.24: a process is started, stopped and waited on through go-proc, which holds what differs by system; no os.Process, os.ProcAttr or exec.Cmd field of the system's"
+  - pattern: ^exec\.(Cmd\.(ExtraFiles|SysProcAttr)|ExtraFiles|SysProcAttr|ExitError\.(String|Sys|SysUsage|SystemTime|UserTime))$
+    pkg: ^os/exec$
+    msg: "arch.ports.24: a process is started, stopped and waited on through go-proc, which holds what differs by system; no os.Process, os.ProcAttr or exec.Cmd field of the system's"
+  - pattern: ^os\.(Symlink|Root\.(Chmod|Link|Readlink|RemoveAll|Rename|Symlink))$
+    pkg: ^os$
+    msg: "arch.ports.24: a link, a mode, a rename and a tree's removal differ by system; go-files' confine and write make them"
+  - pattern: ^os\.(Chdir|File\.Chdir|Clearenv|ExpandEnv|Hostname|Unsetenv)$
+    pkg: ^os$
+    msg: "arch.ports.24: a run keeps the folder it started in and the environment it was given, and reads no host name"
+  - pattern: ^ioutil\.(TempDir|TempFile)$
+    pkg: ^io/ioutil$
+    msg: "arch.ports.24: a temporary folder or file is made by go-files' confine, the same on every system"
+  - pattern: ^os\.(IsPathSeparator|PathSeparator)$
+    pkg: ^os$
+    msg: "arch.ports.24: a path's separator and volume differ by system; split, match and join a path with filepath.Split, filepath.Join and confine"
+  - pattern: ^filepath\.(HasPrefix|Match|Separator|VolumeName)$
+    pkg: ^path/filepath$
+    msg: "arch.ports.24: a path's separator and volume differ by system; split, match and join a path with filepath.Split, filepath.Join and confine"
+  - pattern: ^template\.(ParseGlob|Template\.ParseGlob)$
+    pkg: ^(html|text)/template$
+    msg: "arch.ports.24: a path's separator and volume differ by system; split, match and join a path with filepath.Split, filepath.Join and confine"
+  - pattern: ^log\.(Default|Output|Panic|Panicf|Panicln|Print|Printf|Println|Logger\.(Fatal|Fatalf|Fatalln))$
+    pkg: ^log$
+    msg: "arch.ports.24: what a program writes goes through go-console's streams, which hold what a terminal differs in; nothing writes to standard error past them"
+  - pattern: ^ast\.Print$
+    pkg: ^go/ast$
+    msg: "arch.ports.24: what a program writes goes through go-console's streams, which hold what a terminal differs in; nothing writes to standard error past them"
+  - pattern: ^debug\.PrintStack$
+    pkg: ^runtime/debug$
+    msg: "arch.ports.24: what a program writes goes through go-console's streams, which hold what a terminal differs in; nothing writes to standard error past them"
+  - pattern: ^net\.(DialIP|DialUnix|FileConn|FileListener|FilePacketConn|ListenIP|ListenUnix|ListenUnixgram|Dialer\.(DialIP|DialUnix)|UDPConn\.ReadMsgUDP)$
+    pkg: ^net$
+    msg: "arch.ports.24: a raw, Unix or file-made socket differs by system; a local socket is go-socket's"
+  - pattern: ^fcgi\.Serve$
+    pkg: ^net/http/fcgi$
+    msg: "arch.ports.24: a raw, Unix or file-made socket differs by system; a local socket is go-socket's"
+  - pattern: ^importer\.(Default|For)$
+    pkg: ^go/importer$
+    msg: "arch.ports.24: the compiler's export data differs by toolchain and system; a package is read from its source"
 
 overrides: |
   # gragas: project overrides

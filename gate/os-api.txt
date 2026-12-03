@@ -45,7 +45,7 @@ crypto/internal/entropy/v1.0.0.Seed allow the system's randomness on every syste
 crypto/internal/sysrand.read allow the system's randomness on every system, as crypto/rand.Read's
 crypto/rand.Read allow it reads the system's randomness on every system and never fails; the doc lists which call each system uses
 crypto/rand.Reader allow the system's randomness on every system; the doc lists which call each system uses
-crypto/tls.Listen allow the generic dialer or listener: a tcp or udp network means the same on every system; the unix and ip networks it also takes are row L14's, as DialUnix's and ListenIP's later lines say
+crypto/tls.Listen allow the generic dialer or listener: a tcp or udp network means the same on every system; the unix and ip networks it also takes are row L14's, as DialUnix's and ListenIP's ban lines say
 crypto/x509..systemVerify allow the system's trusted roots, which a TLS client wants on each system
 crypto/x509.Certificate.Verify allow the system's trusted roots, which a TLS client wants on each system, when Roots is nil
 crypto/x509.SetFallbackRoots allow roots a program brings for a system with none; the doc names a debug setting
@@ -172,13 +172,13 @@ flag.Var allow a FlagSet writes its usage and errors to the writer SetOutput nam
 fmt.Print ban cli.errors.3
 fmt.Printf ban cli.errors.3
 fmt.Println ban cli.errors.3
-go/ast.Print later #1750 L12
-go/build.* later #1750 L1
+go/ast.Print ban arch.ports.24
+go/build.* ban arch.ports.24
 go/doc.NewFromFiles allow it reads Go files as text on every system; the doc names go/build's MatchFile, which go/build's line bans
 go/format.Node allow parses with go/parser without its Trace mode and prints with go/printer, so it writes to no console
 go/format.Source allow parses with go/parser without its Trace mode and prints with go/printer, so it writes to no console
-go/importer.Default later #1750 L1
-go/importer.For later #1750 L1
+go/importer.Default ban arch.ports.24
+go/importer.For ban arch.ports.24
 go/importer.ForCompiler later #1750 L1
 go/parser.ParseDir allow prints a trace to stdout only under the Trace mode its caller passes; it joins the folder and each file's name with filepath, the portable spelling of a host path
 go/parser.ParseExpr allow prints a trace to stdout only under the Trace mode its caller passes
@@ -288,9 +288,9 @@ html/template.ErrJSTemplate allow "JS" is JavaScript, not the js GOOS
 html/template.ErrRangeLoopReentry allow "JS" is JavaScript, not the js GOOS
 html/template.JS allow "JS" is JavaScript, not the js GOOS
 html/template.ParseFS allow it reads an fs.FS, which has slash names on every system; the doc says so
-html/template.ParseGlob later #1750 L11
+html/template.ParseGlob ban arch.ports.24
 html/template.Template.ParseFS allow it reads an fs.FS, which has slash names on every system; the doc says so
-html/template.Template.ParseGlob later #1750 L11
+html/template.Template.ParseGlob ban arch.ports.24
 image/color/palette.Plan9 allow a colour palette named after Plan 9's, the same on every system
 image/gif.Options.Quantizer allow its default is the Plan9 palette, the same on every system
 internal/filepathlite.IsAbs allow whether a host path is absolute, asked the same way on every system
@@ -304,30 +304,30 @@ internal/goos.GOOS allow the standard library branching on the port it was built
 internal/poll.DupCloseOnExec allow a descriptor copied so that a started program does not inherit it, on every system
 internal/sysinfo.osCPUInfoName allow the CPU's name a benchmark prints in its header, which each system keeps in its own place
 io/fs.ValidPath allow the doc says fs paths are slash-separated on every system, which is why it is safe
-io/ioutil.TempDir later #1750 L9
-io/ioutil.TempFile later #1750 L9
-log.Default later #1750 L12
+io/ioutil.TempDir ban arch.ports.24
+io/ioutil.TempFile ban arch.ports.24
+log.Default ban arch.ports.24
 log.Fatal ban go.errors.4
 log.Fatalf ban go.errors.4
 log.Fatalln ban go.errors.4
 log.Flags allow reads a setting of the log package's own logger and writes nothing
-log.Logger.Fatal later #1750 L12
-log.Logger.Fatalf later #1750 L12
-log.Logger.Fatalln later #1750 L12
-log.Output later #1750 L12
-log.Panic later #1750 L12
-log.Panicf later #1750 L12
-log.Panicln later #1750 L12
+log.Logger.Fatal ban arch.ports.24
+log.Logger.Fatalf ban arch.ports.24
+log.Logger.Fatalln ban arch.ports.24
+log.Output ban arch.ports.24
+log.Panic ban arch.ports.24
+log.Panicf ban arch.ports.24
+log.Panicln ban arch.ports.24
 log.Prefix allow reads a setting of the log package's own logger and writes nothing
-log.Print later #1750 L12
-log.Printf later #1750 L12
-log.Println later #1750 L12
-log.SetFlags allow sets the log package's own logger and writes nothing; what that logger writes is log.Print's, a later line
-log.SetOutput allow sets the log package's own logger and writes nothing; what that logger writes is log.Print's, a later line
-log.SetPrefix allow sets the log package's own logger and writes nothing; what that logger writes is log.Print's, a later line
+log.Print ban arch.ports.24
+log.Printf ban arch.ports.24
+log.Println ban arch.ports.24
+log.SetFlags allow sets the log package's own logger and writes nothing; what that logger writes is log.Print's, a ban line
+log.SetOutput allow sets the log package's own logger and writes nothing; what that logger writes is log.Print's, a ban line
+log.SetPrefix allow sets the log package's own logger and writes nothing; what that logger writes is log.Print's, a ban line
 log.Writer allow reads a setting of the log package's own logger and writes nothing
 log/slog.SetDefault allow sets the default slog handler, and with it where the log package's logger writes; it writes nothing itself
-log/syslog.* later #1750 L1
+log/syslog.* ban arch.ports.24
 mime.ExtensionsByType allow the built-in table, with the system's own types added where it has any; gragas decides nothing by a MIME type
 mime.TypeByExtension allow the built-in table, with the system's own types added where it has any; gragas decides nothing by a MIME type
 mime/multipart.Form.RemoveAll allow keeps a large part in a temp file of its own and removes it in RemoveAll, made and removed the same way on every system
@@ -358,25 +358,25 @@ net..readFromUDP allow the call means the same on every system: each system's so
 net..writeBuffers allow the call means the same on every system: each system's sockets carry it
 net.Buffers allow the bytes written are the same on every system; the doc says some systems write them in one call
 net.Dial allow the call means the same on every system; the doc says the system may bound how long a dial waits
-net.DialIP later #1750 L14
-net.DialTimeout allow the generic dialer or listener: a tcp or udp network means the same on every system; the unix and ip networks it also takes are row L14's, as DialUnix's and ListenIP's later lines say
-net.DialUnix later #1750 L14
+net.DialIP ban arch.ports.24
+net.DialTimeout allow the generic dialer or listener: a tcp or udp network means the same on every system; the unix and ip networks it also takes are row L14's, as DialUnix's and ListenIP's ban lines say
+net.DialUnix ban arch.ports.24
 net.Dialer allow it names syscall only in the Control fields, which hand over a raw descriptor, usable only through syscall, which is banned
 net.Dialer.Control allow a raw descriptor, usable only through syscall, which is banned
 net.Dialer.ControlContext allow a raw descriptor, usable only through syscall, which is banned
 net.Dialer.Deadline allow a deadline means the same on every system; the doc says the system may end a dial sooner
-net.Dialer.Dial allow the generic dialer or listener: a tcp or udp network means the same on every system; the unix and ip networks it also takes are row L14's, as DialUnix's and ListenIP's later lines say
-net.Dialer.DialContext allow the generic dialer or listener: a tcp or udp network means the same on every system; the unix and ip networks it also takes are row L14's, as DialUnix's and ListenIP's later lines say
-net.Dialer.DialIP later #1750 L14
-net.Dialer.DialUnix later #1750 L14
+net.Dialer.Dial allow the generic dialer or listener: a tcp or udp network means the same on every system; the unix and ip networks it also takes are row L14's, as DialUnix's and ListenIP's ban lines say
+net.Dialer.DialContext allow the generic dialer or listener: a tcp or udp network means the same on every system; the unix and ip networks it also takes are row L14's, as DialUnix's and ListenIP's ban lines say
+net.Dialer.DialIP ban arch.ports.24
+net.Dialer.DialUnix ban arch.ports.24
 net.Dialer.KeepAlive allow keep-alive means the same on every system; the doc says the system picks the probe count
 net.Dialer.KeepAliveConfig allow keep-alive means the same on every system; the doc says a system may not take every setting
 net.Dialer.MultipathTCP allow MPTCP where the system has it and plain TCP where not, so a connection works on every system
 net.Dialer.SetMultipathTCP allow MPTCP where the system has it and plain TCP where not, so a connection works on every system
 net.Dialer.Timeout allow a timeout means the same on every system; the doc says the system may end a dial sooner
-net.FileConn later #1750 L14
-net.FileListener later #1750 L14
-net.FilePacketConn later #1750 L14
+net.FileConn ban arch.ports.24
+net.FileListener ban arch.ports.24
+net.FilePacketConn ban arch.ports.24
 net.IPConn.ReadFrom allow it names syscall only for EINVAL on a connection that is not open, the same on every system
 net.IPConn.ReadFromIP allow it names syscall only for EINVAL on a connection that is not open, the same on every system
 net.IPConn.ReadMsgIP allow it names syscall only for EINVAL on a connection that is not open, the same on every system
@@ -391,19 +391,19 @@ net.InterfaceByIndex allow the machine's interfaces, read in the system's own wa
 net.InterfaceByName allow the machine's interfaces, read in the system's own way, with the same answer's shape on every system
 net.Interfaces allow the machine's interfaces, read in the system's own way, with the same answer's shape on every system
 net.KeepAliveConfig allow keep-alive means the same on every system; the doc says old Windows releases take only some settings
-net.Listen allow the generic dialer or listener: a tcp or udp network means the same on every system; the unix and ip networks it also takes are row L14's, as DialUnix's and ListenIP's later lines say
+net.Listen allow the generic dialer or listener: a tcp or udp network means the same on every system; the unix and ip networks it also takes are row L14's, as DialUnix's and ListenIP's ban lines say
 net.ListenConfig allow it names syscall only in the Control field, which hands over a raw descriptor, usable only through syscall, which is banned
 net.ListenConfig.Control allow a raw descriptor, usable only through syscall, which is banned
 net.ListenConfig.KeepAlive allow keep-alive means the same on every system; the doc says the system picks the probe count
 net.ListenConfig.KeepAliveConfig allow keep-alive means the same on every system; the doc says a system may not take every setting
-net.ListenConfig.Listen allow the generic dialer or listener: a tcp or udp network means the same on every system; the unix and ip networks it also takes are row L14's, as DialUnix's and ListenIP's later lines say
-net.ListenConfig.ListenPacket allow the generic dialer or listener: a tcp or udp network means the same on every system; the unix and ip networks it also takes are row L14's, as DialUnix's and ListenIP's later lines say
+net.ListenConfig.Listen allow the generic dialer or listener: a tcp or udp network means the same on every system; the unix and ip networks it also takes are row L14's, as DialUnix's and ListenIP's ban lines say
+net.ListenConfig.ListenPacket allow the generic dialer or listener: a tcp or udp network means the same on every system; the unix and ip networks it also takes are row L14's, as DialUnix's and ListenIP's ban lines say
 net.ListenConfig.MultipathTCP allow MPTCP where the system has it and plain TCP where not, so a connection works on every system
 net.ListenConfig.SetMultipathTCP allow MPTCP where the system has it and plain TCP where not, so a connection works on every system
-net.ListenIP later #1750 L14
-net.ListenPacket allow the generic dialer or listener: a tcp or udp network means the same on every system; the unix and ip networks it also takes are row L14's, as DialUnix's and ListenIP's later lines say
-net.ListenUnix later #1750 L14
-net.ListenUnixgram later #1750 L14
+net.ListenIP ban arch.ports.24
+net.ListenPacket allow the generic dialer or listener: a tcp or udp network means the same on every system; the unix and ip networks it also takes are row L14's, as DialUnix's and ListenIP's ban lines say
+net.ListenUnix ban arch.ports.24
+net.ListenUnixgram ban arch.ports.24
 net.OpError.Temporary allow deprecated: it asks the wrapped error's own Temporary, the same on every system
 net.TCPConn.CloseRead allow it names syscall only for EINVAL on a connection that is not open, the same on every system
 net.TCPConn.CloseWrite allow it names syscall only for EINVAL on a connection that is not open, the same on every system
@@ -423,7 +423,7 @@ net.TCPListener.File allow the socket as an os.File, to hand to a child; sockets
 net.TCPListener.SetDeadline allow it names syscall only for EINVAL on a listener that is not open, the same on every system
 net.TCPListener.SyscallConn allow a raw descriptor, usable only through syscall, which is banned
 net.UDPConn.ReadFromUDPAddrPort allow it names syscall only for EINVAL on a connection that is not open, the same on every system
-net.UDPConn.ReadMsgUDP later #1750 L14
+net.UDPConn.ReadMsgUDP ban arch.ports.24
 net.UDPConn.ReadMsgUDPAddrPort allow it names syscall only for EINVAL on a connection that is not open, the same on every system
 net.UDPConn.SyscallConn allow a raw descriptor, usable only through syscall, which is banned
 net.UDPConn.WriteMsgUDP allow it names syscall only for EINVAL on a connection that is not open, the same on every system
@@ -527,7 +527,7 @@ net/http.Transport.RoundTrip allow net/http logs to the log package's logger whe
 net/http/cgi.Handler.ServeHTTP allow runs a CGI program with the variables the CGI protocol defines and logs the program's failure to the log package's logger; the protocol is the same on every system
 net/http/cgi.Request allow reads the request from the variables the CGI protocol defines, the same names on every system
 net/http/cgi.Serve allow runs a CGI program with the variables the CGI protocol defines and logs the program's failure to the log package's logger; the protocol is the same on every system
-net/http/fcgi.Serve later #1750 L14
+net/http/fcgi.Serve ban arch.ports.24
 net/http/httptest.NewRequest allow a test server for tests: it listens on TCP on the loopback, reads the proxy variables through http.DefaultTransport, and logs a hung Close to stderr; only a test calls it
 net/http/httptest.NewRequestWithContext allow a test server for tests: it listens on TCP on the loopback, reads the proxy variables through http.DefaultTransport, and logs a hung Close to stderr; only a test calls it
 net/http/httptest.NewServer allow a test server for tests: it listens on TCP on the loopback, reads the proxy variables through http.DefaultTransport, and logs a hung Close to stderr; only a test calls it
@@ -550,8 +550,8 @@ net/mail.AddressParser.ParseList allow logs only through its debug value, false 
 net/mail.Header.AddressList allow logs only through its debug value, false in every build
 net/mail.ParseAddress allow logs only through its debug value, false in every build
 net/mail.ParseAddressList allow logs only through its debug value, false in every build
-net/rpc.* later #1750 L12
-net/rpc/jsonrpc.* later #1750 L12
+net/rpc.* ban arch.ports.24
+net/rpc/jsonrpc.* ban arch.ports.24
 os..Close allow the file API: a file's operations mean the same on every system, and its modes are row L6's
 os..Mode allow the file API: a file's operations mean the same on every system, and its modes are row L6's
 os..Name allow the file API: a file's operations mean the same on every system, and its modes are row L6's
@@ -561,19 +561,19 @@ os..Type allow the file API: a file's operations mean the same on every system, 
 os..readFrom allow the file API: a file's operations mean the same on every system, and its modes are row L6's
 os..readdir allow the file API: a file's operations mean the same on every system, and its modes are row L6's
 os..writeTo allow the file API: a file's operations mean the same on every system, and its modes are row L6's
-os.Chdir later #1750 L9
+os.Chdir ban arch.ports.24
 os.Chmod later #1750 L6
 os.Chown ban arch.ports.24
 os.Chtimes allow a file's access and change times, which every system keeps, set the same way
-os.Clearenv later #1750 L14
+os.Clearenv ban arch.ports.24
 os.CopyFS allow the file API: it takes a host path, which the system reads in its own form, and joins names inside os with the system's separator, as filepath.Join does
 os.CreateTemp ban arch.shared.8
 os.DevNull allow the system's null device by its own name: the constant is the portable spelling of it
 os.Environ ban cli.config.3
 os.Executable allow the path of the running program on every system
 os.Exit ban go.errors.4
-os.ExpandEnv later #1750 L14
-os.File.Chdir later #1750 L9
+os.ExpandEnv ban arch.ports.24
+os.File.Chdir ban arch.ports.24
 os.File.Chmod later #1750 L6
 os.File.Close allow the file API: a file's operations mean the same on every system, and its modes are row L6's
 os.File.Fd allow a raw descriptor, usable only through syscall, which is banned
@@ -592,10 +592,10 @@ os.Getpid allow the process's own id, which every system gives it
 os.Getppid allow the parent process's id, which every system gives it
 os.Getuid ban arch.ports.24
 os.Getwd later #1750 L9
-os.Hostname later #1750 L10
+os.Hostname ban arch.ports.24
 os.Interrupt allow a program's stop: go.concurrency.4 takes it through signal.NotifyContext on every system
-os.IsPathSeparator later #1750 L11
-os.Kill later #1750 L10
+os.IsPathSeparator ban arch.ports.24
+os.Kill ban arch.ports.24
 os.Lchown ban arch.ports.24
 os.Link later #1750 L7
 os.LookupEnv ban cli.config.3
@@ -616,46 +616,46 @@ os.OpenFile allow the file API: a file's operations mean the same on every syste
 os.OpenInRoot allow the file API: it takes a host path, which the system reads in its own form, and joins names inside os with the system's separator, as filepath.Join does
 os.OpenRoot allow the file API: a file's operations mean the same on every system, and its modes are row L6's
 os.PathListSeparator later #1750 L11
-os.PathSeparator later #1750 L11
+os.PathSeparator ban arch.ports.24
 os.Pipe allow a pipe inside the process, the same on every system
-os.ProcAttr later #1750 L5a
-os.ProcAttr.Files later #1750 L5a
-os.ProcAttr.Sys later #1750 L5a
+os.ProcAttr ban arch.ports.24
+os.ProcAttr.Files ban arch.ports.24
+os.ProcAttr.Sys ban arch.ports.24
 os.Process.Kill later #1750 L10
-os.Process.Pid later #1750 L5
-os.Process.Release later #1750 L5
-os.Process.Signal later #1750 L10
-os.Process.Wait later #1750 L5
-os.Process.WithHandle later #1750 L5
-os.ProcessState later #1750 L5
-os.ProcessState.String later #1750 L5
-os.ProcessState.Sys later #1750 L5
-os.ProcessState.SysUsage later #1750 L5
-os.ProcessState.SystemTime later #1750 L5
-os.ProcessState.UserTime later #1750 L5
+os.Process.Pid ban arch.ports.24
+os.Process.Release ban arch.ports.24
+os.Process.Signal ban arch.ports.24
+os.Process.Wait ban arch.ports.24
+os.Process.WithHandle ban arch.ports.24
+os.ProcessState ban arch.ports.24
+os.ProcessState.String ban arch.ports.24
+os.ProcessState.Sys ban arch.ports.24
+os.ProcessState.SysUsage ban arch.ports.24
+os.ProcessState.SystemTime ban arch.ports.24
+os.ProcessState.UserTime ban arch.ports.24
 os.ReadDir allow the file API: it takes a host path, which the system reads in its own form, and joins names inside os with the system's separator, as filepath.Join does
 os.Readlink later #1750 L7
 os.Remove later #1750 L8
 os.RemoveAll later #1750 L8
 os.Rename ban arch.shared.8
 os.Root allow the file API: a file's operations mean the same on every system, and its modes are row L6's
-os.Root.Chmod later #1750 L6
+os.Root.Chmod ban arch.ports.24
 os.Root.Chown ban arch.ports.24
 os.Root.Chtimes allow a file's access and change times, which every system keeps, set the same way
 os.Root.Create allow the file API: it takes a host path, which the system reads in its own form, and joins names inside os with the system's separator, as filepath.Join does
 os.Root.Lchown ban arch.ports.24
-os.Root.Link later #1750 L7
+os.Root.Link ban arch.ports.24
 os.Root.Lstat allow the file API: a file's operations mean the same on every system, and its modes are row L6's
 os.Root.Open allow the file API: it takes a host path, which the system reads in its own form, and joins names inside os with the system's separator, as filepath.Join does
 os.Root.OpenFile allow the file API: a file's operations mean the same on every system, and its modes are row L6's
 os.Root.OpenRoot allow the file API: a file's operations mean the same on every system, and its modes are row L6's
 os.Root.ReadFile allow the file API: it takes a host path, which the system reads in its own form, and joins names inside os with the system's separator, as filepath.Join does
-os.Root.Readlink later #1750 L7
+os.Root.Readlink ban arch.ports.24
 os.Root.Remove later #1750 L8
-os.Root.RemoveAll later #1750 L8
-os.Root.Rename later #1750 L8
+os.Root.RemoveAll ban arch.ports.24
+os.Root.Rename ban arch.ports.24
 os.Root.Stat allow the file API: a file's operations mean the same on every system, and its modes are row L6's
-os.Root.Symlink later #1750 L7
+os.Root.Symlink ban arch.ports.24
 os.Root.WriteFile allow the file API: it takes a host path, which the system reads in its own form, and joins names inside os with the system's separator, as filepath.Join does
 os.SameFile allow the file API: a file's operations mean the same on every system, and its modes are row L6's
 os.Setenv later #1750 L14
@@ -665,10 +665,10 @@ os.Stat allow the file API: a file's operations mean the same on every system, a
 os.Stderr ban cli.errors.3
 os.Stdin allow the input every system gives a process; writing past the kit is cli.errors.3's ban
 os.Stdout ban cli.errors.3
-os.Symlink later #1750 L7
+os.Symlink ban arch.ports.24
 os.TempDir later #1750 L9
 os.Truncate allow the file API: a file's operations mean the same on every system, and its modes are row L6's
-os.Unsetenv later #1750 L14
+os.Unsetenv ban arch.ports.24
 os.UserCacheDir ban cli.config.5
 os.UserConfigDir ban cli.config.5
 os.UserHomeDir ban cli.config.5
@@ -682,32 +682,32 @@ os/exec.Cmd ban cli.process.1
 os/exec.Cmd.CombinedOutput later #1750 L5
 os/exec.Cmd.Env later #1750 L5
 os/exec.Cmd.Environ later #1750 L5
-os/exec.Cmd.ExtraFiles later #1750 L5a
+os/exec.Cmd.ExtraFiles ban arch.ports.24
 os/exec.Cmd.Output later #1750 L5
 os/exec.Cmd.Run later #1750 L5
 os/exec.Cmd.Start later #1750 L5
-os/exec.Cmd.SysProcAttr later #1750 L5a
+os/exec.Cmd.SysProcAttr ban arch.ports.24
 os/exec.Command ban cli.process.1
 os/exec.CommandContext ban cli.process.1
 os/exec.ErrNotFound allow LookPath's answer for a name not on PATH
 os/exec.LookPath allow std's own answer for a name on PATH, starting nothing
 os/signal.signum allow a signal's number is the system's own; the signals a program names, as os.Interrupt, mean the same on every system
-os/user.* later #1750 L1
+os/user.* ban arch.ports.24
 path/filepath.Abs allow the system's path form is filepath's job: it is the portable spelling of a host path
 path/filepath.Clean allow the system's path form is filepath's job: it is the portable spelling of a host path
 path/filepath.EvalSymlinks later #1750 L7
 path/filepath.FromSlash allow the system's path form is filepath's job: it is the portable spelling of a host path
 path/filepath.Glob later #1750 L11
-path/filepath.HasPrefix later #1750 L11
+path/filepath.HasPrefix ban arch.ports.24
 path/filepath.IsAbs allow whether a host path is absolute, asked the same way on every system
 path/filepath.Join allow the system's path form is filepath's job: it is the portable spelling of a host path
 path/filepath.ListSeparator later #1750 L11
 path/filepath.Localize allow the system's path form is filepath's job: it is the portable spelling of a host path
-path/filepath.Match later #1750 L11
+path/filepath.Match ban arch.ports.24
 path/filepath.Rel allow the system's path form is filepath's job: it is the portable spelling of a host path
-path/filepath.Separator later #1750 L11
+path/filepath.Separator ban arch.ports.24
 path/filepath.SplitList later #1750 L11
-path/filepath.VolumeName later #1750 L11
+path/filepath.VolumeName ban arch.ports.24
 path/filepath.WalkDir allow the system's path form is filepath's job: it is the portable spelling of a host path
 runtime.Caller allow the runtime's own frames: a file name with forward slashes on every system
 runtime.Frame.File allow the runtime's own frames: a file name with forward slashes on every system, as the doc says
@@ -720,7 +720,7 @@ runtime.UnlockOSThread allow the runtime's own memory and scheduling, which mean
 runtime/coverage.WriteCountersDir allow writes coverage data to the folder its caller names; the settings it reads are the go tool's, the same on every system
 runtime/coverage.WriteMetaDir allow writes coverage data to the folder its caller names; the settings it reads are the go tool's, the same on every system
 runtime/debug.FreeOSMemory allow the runtime's own memory and scheduling, which mean the same on every system
-runtime/debug.PrintStack later #1750 L12
+runtime/debug.PrintStack ban arch.ports.24
 runtime/debug.SetMaxThreads allow the runtime's own memory and scheduling, which mean the same on every system
 runtime/pprof..readMapping allow a profile's figures are the system's to measure; the profile's form is the same on every system
 runtime/pprof.addMaxRSS allow a profile's figures are the system's to measure; the profile's form is the same on every system
@@ -754,11 +754,11 @@ text/scanner.Scanner.Next allow writes a scan error to stderr only when the Scan
 text/scanner.Scanner.Peek allow writes a scan error to stderr only when the Scanner's Error field is nil, which its caller sets
 text/scanner.Scanner.Scan allow writes a scan error to stderr only when the Scanner's Error field is nil, which its caller sets
 text/template.ParseFS allow it reads an fs.FS, which has slash names on every system; the doc says so
-text/template.ParseGlob later #1750 L11
+text/template.ParseGlob ban arch.ports.24
 text/template.Template.ParseFS allow it reads an fs.FS, which has slash names on every system; the doc says so
-text/template.Template.ParseGlob later #1750 L11
+text/template.Template.ParseGlob ban arch.ports.24
 time.LoadLocation allow a zone by its IANA name, the same names on every system, from the system's database or time/tzdata
 time.LoadLocationFromTZData allow a zone from bytes the caller gives, the same on every system
 time.Time.Unix allow seconds since 1970 UTC on every system; the doc names systems that store them in 32 bits
 time.initLocal allow the local zone, which each system keeps in its own place: a time's instant and its arithmetic are the same on every system
-unsafe.* later #1750 L1b
+unsafe.* ban arch.ports.24
