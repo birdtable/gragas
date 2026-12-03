@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "state.schema.json",
+  "title": "A project's state file: .gragas/state.yaml, kept on one machine and out of version control (state format 1)",
+  "description": "What init, check or verify last saw on this machine, and the last fetch. internal/core/project reads it in Go and holds it to the same rules, with the file and line of each refusal",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format"
+  ],
+  "properties": {
+    "format": {
+      "type": "integer",
+      "const": 1,
+      "description": "the file's own version; the first is 1, and a newer one ends not ready"
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "version"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "version": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "tested": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "last_fetch": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+      "description": "a day, YYYY-MM-DD; the Go reader also refuses a day the calendar lacks"
+    },
+    "withdrawn": {
+      "type": "array",
+      "minItems": 0,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    }
+  }
+}

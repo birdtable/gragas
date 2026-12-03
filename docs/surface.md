@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:14b37ac060331cf2e457e292e2c650565c235549c13478fe322ad7c14afa810d`
+Listing digest: `sha256:347011dce1de84740c3a2c40487422b96268036715cc54673ba2aa8bedc79b41`
 
-Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
+Listing sum: `3eff7ac41866a712f9729f414a2aad6f977f67053cfae3b0ec87c02720b2d569`
 
 ## internal/port
 
@@ -161,7 +161,7 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 
 ## internal/model
 
-567 exported names.
+601 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -187,6 +187,8 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 - `BacksCheck` (const) **experimental**: `Backing = "check"` - The three things a citation backs.
 - `BacksRule` (const) **experimental**: `Backing = "rule"` - The three things a citation backs.
 - `BacksThreshold` (const) **experimental**: `Backing = "threshold"` - The three things a citation backs.
+- `Baseline` (type) **experimental**: `struct{ID string; Rule string; Tool string; Count int; Owner string; ZeroBy string; ToolFile string; Created Stamp; Counted Stamp}` - Baseline is one rule's counted debt for one tool (spec 16.7).
+- `Baselines` (type) **experimental**: `struct{Format int; Baselines []Baseline}` - Baselines is a project's baselines file (.gragas/baselines.yaml).
 - `BindRule` (type) **experimental**: `struct{ID string; Binding Binding; Files PlanFiles}` - BindRule is the request of bind: the rule takes one more binding, which is written as given.
 - `Binding` (type) **experimental**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Options map[string]any `json:"options,omitempty"`; Severity Severity `json:"severity"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy string `json:"remedy,omitempty"`; Pair int `json:"pair,omitempty"`; PairPath string `json:"pair_path,omitempty"`; Tightens RuleID `json:"tightens,omitempty"`; Checker string `json:"checker,omitempty"`} `` - Binding holds a rule in one entry of one tool.
 - `Binding.Ref` (method) **experimental**: `func(rule RuleID) BindingRef` - Ref is the reference to the binding b of the rule.
@@ -227,6 +229,9 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 - `Cites` (type) **experimental**: `` struct{Sources []string `json:"sources,omitempty"`; Rules []RuleID `json:"rules,omitempty"`; Bindings []string `json:"bindings,omitempty"`} `` - Cites are what a decision rests on.
 - `ClearPlan` (type) **experimental**: `` struct{Schema int `json:"schema"`; Runs []string `json:"runs"`; Remove int `json:"remove"`; Keep int `json:"keep"`; Open int `json:"open"`; Scratch int `json:"scratch"`; Tools int `json:"tools"`} `` - ClearPlan is what a clear would do: the closed runs older than the keep age, the closed runs it keeps, and the open runs it never touches.
 - `Cleared` (type) **experimental**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Removed int `json:"removed"`; Scratch int `json:"scratch"`; Tools int `json:"tools"`; Observed string `json:"observed,omitempty"`} `` - Cleared is how a clear ended.
+- `ClosedByHand` (const) **experimental**: `WaiverWhy = "by-hand"` - The reasons a waiver closes.
+- `ClosedOrphaned` (const) **experimental**: `WaiverWhy = "orphaned"` - The reasons a waiver closes.
+- `ClosedRedundant` (const) **experimental**: `WaiverWhy = "redundant"` - The reasons a waiver closes.
 - `Closing` (type) **experimental**: `struct{}` - Closing is the last block of a screen: the word, the sentence beside it, and the line to type when the word asks for one.
 - `Closing.Next` (method) **experimental**: `func() string` - Next is the line to type, empty when the word has none.
 - `Closing.What` (method) **experimental**: `func() string` - What is the sentence beside the word.
@@ -286,6 +291,7 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 - `DiffValue` (const) **experimental**: `= "value"` - What two bindings of an entry can differ in.
 - `Digest` (type) **experimental**: `string` - Digest is a digest as canon writes it: "sha256:" and sixty-four lower-case hexadecimal digits.
 - `Digest.Formed` (method) **experimental**: `func() bool` - Formed is whether d is in the digest's text form: "sha256:" and exactly sixty-four lower-case hexadecimal digits, nothing before or after.
+- `Digested` (type) **experimental**: `struct{Name string; Digest string}` - Digested is a thing the lock holds by name or path and digest: "sha256:" and 64 lowercase hex digits.
 - `DocsOption` (type) **experimental**: `` struct{Option string `json:"option"`} `` - DocsOption is the option of a tool's config that sets a diagnostic's docs URL (S37).
 - `Done` (const) **experimental**: `Word = "done"` - The eight closing words.
 - `DraftGuide` (type) **experimental**: `struct{Part, Concern string; Guide GuideRef; Files PlanFiles}` - DraftGuide is the request of the draft step: the rules of one guide at its tag, drafted into one concern of one part.
@@ -451,6 +457,12 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 - `Link` (type) **experimental**: `struct{Path string; Dir string}` - Link is a folder outside a scratch folder that a run reaches by a link inside it: the adapter's resolve-from folder (architecture 4.1).
 - `List` (type) **experimental**: `struct{Items []string}` - List is lines under one another, one item each.
 - `Lock` (type) **experimental**: `string` - Lock names one of the two locks a run takes.
+- `LockAdapter` (type) **experimental**: `struct{Name string; Version string}` - LockAdapter is one plugin a release was proven with.
+- `LockAgents` (type) **experimental**: `struct{Folders []string; Reviewer string}` - LockAgents is the opt-in of agent folders and the reviewer format.
+- `LockChecker` (type) **experimental**: `struct{Name string; Digest string; Publisher string}` - LockChecker is one artifact a tool loads.
+- `LockProvenance` (type) **experimental**: `struct{From string; To string; When string; Map string}` - LockProvenance is the last upgrade or switch.
+- `LockRelease` (type) **experimental**: `struct{Rulebook string; Version string; Format int; Contract string}` - LockRelease is the release a lock resolved.
+- `LockYes` (type) **experimental**: `struct{Who string; When string; Plan string; Command string}` - LockYes is one plan accepted.
 - `Mark` (type) **experimental**: `string` - Mark is shown beside a standing and never replaces it (spec 17.3).
 - `MarkBlocked` (const) **experimental**: `Mark = "blocked"` - The three marks.
 - `MarkTrial` (const) **experimental**: `Mark = "trial"` - The three marks.
@@ -500,10 +512,11 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 - `OutputJSON` (const) **experimental**: `OutputFormat = "json"` - The three output formats.
 - `OutputLines` (const) **experimental**: `OutputFormat = "lines"` - The three output formats.
 - `OutputSARIF` (const) **experimental**: `OutputFormat = "sarif"` - The three output formats.
+- `PackageManifest` (type) **experimental**: `struct{Format int; Parts []string; Kinds []string; Name string}` - PackageManifest is a package's manifest (<package>/.gragas/manifest.yaml, spec 16.5): it narrows the pin's parts and kinds for the package, never widens them.
 - `Pair` (type) **experimental**: `` struct{Number int `json:"number"`; Target TargetType `json:"target"`} `` - Pair is a rule's example pair: a good and a bad example in the folder pairs/<rule id>/<number>/.
 - `ParseRange` (func) **experimental**: `func(s string) (VersionRange, error)` - ParseRange parses a tool version range.
 - `Part` (type) **experimental**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Aliases []string `json:"aliases,omitempty"`; Owners []string `json:"owners,omitempty"`; Concerns []Concern `json:"concerns"`} `` - Part is a group of concerns with one guide.
-- `Pin` (type) **experimental**: `struct{Rulebook string; Source string; Parts []string; Format int; Version string; ContentHash string}` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.yaml).
+- `Pin` (type) **experimental**: `struct{Rulebook string; Source string; Parts []string; Format int; Version string; ContentHash string; Kinds []string; KeyFingerprint string}` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.yaml).
 - `PlaceConfig` (const) **experimental**: `Placeholder = "{config}"` - PlaceConfig is the config path.
 - `PlaceFixtures` (const) **experimental**: `Placeholder = "{fixtures}"` - PlaceFixtures is the fixture paths, one element each.
 - `PlaceOutput` (const) **experimental**: `Placeholder = "{output}"` - PlaceOutput is the path the tool writes its output to.
@@ -544,6 +557,8 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 - `ProjectCheck.Unjudged` (method) **experimental**: `func() []NotChecked` - Unjudged are the rows of NotChecked that have a tool behind them.
 - `ProjectCheck.Word` (method) **experimental**: `func() Word` - Word is how check ends in a project, before --fail-on: not ready when a tool with bindings was not checked, whatever else was found, otherwise done.
 - `ProjectKinds` (func) **experimental**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
+- `ProjectLock` (type) **experimental**: `struct{Format int; Release LockRelease; BundleDigest string; Presets []Digested; Copied []Digested; Checkers []LockChecker; Adapters []LockAdapter; Agents LockAgents; Renderings []Digested; Yes []LockYes; Provenance *LockProvenance}` - ProjectLock is a project's lock (.gragas/lock.yaml, spec 16.3): what a yes decided and what the release fixed, committed beside the pin (S66).
+- `ProjectState` (type) **experimental**: `struct{Format int; Tools []StateTool; LastFetch string; Withdrawn []string}` - ProjectState is a project's state file on one machine (.gragas/state.yaml, spec 16.4), kept out of version control.
 - `PromoteRule` (type) **experimental**: `struct{ID string; Why Why; Releases int; PresetDiff string; Files PlanFiles}` - PromoteRule is the request of rule promote: a rule moves up one step of its life, proposed to trial for a must or a should, trial to active once a release has gone by, proposed to active for a may.
 - `ProofGrid` (type) **experimental**: `struct{Cells []Cell; TestedSet *Tested}` - ProofGrid is the proof grid document: its cells, in the order it holds them, and the set of versions the rulebook was last proven on, where the grid names one.
 - `ProofIsolated` (const) **experimental**: `ProofLevel = "isolated"` - The two levels third-party checker code can be asked to reach.
@@ -660,6 +675,7 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 - `SourceStandard` (const) **experimental**: `SourceKind = "standard"` - The seven kinds of source.
 - `SourceStudy` (const) **experimental**: `SourceKind = "study"` - The seven kinds of source.
 - `SourceVendorDocument` (const) **experimental**: `SourceKind = "vendor-document"` - The seven kinds of source.
+- `Stamp` (type) **experimental**: `struct{By string; On string}` - Stamp is who did a thing, and on which day (YYYY-MM-DD); a file writes it as who and when.
 - `Standing` (type) **experimental**: `string` - Standing is what a rule is held as, derived from its status, its effective bindings and their proof, and never typed (spec 17.2, S32).
 - `StandingAdvisory` (const) **experimental**: `Standing = "advisory"` - The six standings.
 - `StandingEnforced` (const) **experimental**: `Standing = "enforced"` - The six standings.
@@ -668,6 +684,7 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 - `StandingRetired` (const) **experimental**: `Standing = "retired"` - The six standings.
 - `StandingReviewed` (const) **experimental**: `Standing = "reviewed"` - The six standings.
 - `Standings` (func) **experimental**: `func() []Standing` - Standings is the closed set, in the order spec 17.2 lists them.
+- `StateTool` (type) **experimental**: `struct{Name string; Version string; Tested bool}` - StateTool is one tool's version as found, against the tested set.
 - `Status` (type) **experimental**: `string` - Status is the state of a rule that people type.
 - `Statuses` (func) **experimental**: `func() []Status` - Statuses is the closed set.
 - `Strength` (type) **experimental**: `string` - Strength is how firmly a rule binds.
@@ -725,6 +742,23 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 - `VersionOrdered` (func) **experimental**: `func(v string) bool` - VersionOrdered is whether CompareVersions orders v: a semver version, so no part has a leading zero.
 - `VersionRange` (type) **experimental**: `struct{Lower VersionBound; Upper VersionBound}` - VersionRange is a tool version range parsed: a lower bound, an upper bound, or both.
 - `VersionWhole` (func) **experimental**: `func(v string) bool` - VersionWhole is whether v is a semver version written whole, as major.minor.patch with any prerelease and no build: what semver's shorthand 1.0 or 1 is not, so one release has one spelling.
+- `Waiver` (type) **experimental**: `struct{ID string; Rule string; Path string; Reason string; Kind WaiverKind; Owner string; Expiry string; Ticket string; Created Stamp; Suppression string; State WaiverState; Closed *WaiverClosing}` - Waiver is one waived rule (spec 16.6).
+- `WaiverAcceptedRisk` (const) **experimental**: `WaiverKind = "accepted-risk"` - The four kinds of waiver.
+- `WaiverActive` (const) **experimental**: `WaiverState = "active"` - The four states of a waiver.
+- `WaiverClosed` (const) **experimental**: `WaiverState = "closed"` - The four states of a waiver.
+- `WaiverClosing` (type) **experimental**: `struct{Stamp; Why WaiverWhy}` - WaiverClosing is who closed a waiver, when, and why; the record stays.
+- `WaiverExpired` (const) **experimental**: `WaiverState = "expired"` - The four states of a waiver.
+- `WaiverFalsePositive` (const) **experimental**: `WaiverKind = "false-positive"` - The four kinds of waiver.
+- `WaiverKind` (type) **experimental**: `string` - WaiverKind is why a waiver stands.
+- `WaiverKinds` (func) **experimental**: `func() []WaiverKind` - WaiverKinds is every kind, in the order a refusal names them.
+- `WaiverLegacy` (const) **experimental**: `WaiverKind = "legacy"` - The four kinds of waiver.
+- `WaiverOrphaned` (const) **experimental**: `WaiverState = "orphaned"` - The four states of a waiver.
+- `WaiverPlannedFix` (const) **experimental**: `WaiverKind = "planned-fix"` - The four kinds of waiver.
+- `WaiverState` (type) **experimental**: `string` - WaiverState is where a waiver is in its life.
+- `WaiverStates` (func) **experimental**: `func() []WaiverState` - WaiverStates is every state, in the order a refusal names them.
+- `WaiverWhy` (type) **experimental**: `string` - WaiverWhy is why a waiver was closed.
+- `WaiverWhys` (func) **experimental**: `func() []WaiverWhy` - WaiverWhys is every reason, in the order a refusal names them.
+- `Waivers` (type) **experimental**: `struct{Format int; Waivers []Waiver}` - Waivers is a project's waivers file (.gragas/waivers.yaml).
 - `Why` (type) **experimental**: `struct{Cite string; New *NewDecision}` - Why is the decision a change of a rule's life stands on: one already in the book, cited by its slug, or a new one taken with the change.
 - `Wiring` (type) **experimental**: `` struct{Import *ImportAt `json:"import,omitempty"`; Install []string `json:"install,omitempty"`} `` - Wiring is how a project comes to use a preset.
 - `Word` (type) **experimental**: `string` - A Word is how a run ends, one of eight and nothing else (cli.look.5, S19).
@@ -1606,3 +1640,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `c73608bc0df7c32fe14116befe04e31d6631ba9ca1b64cd7621a46a77ceeadcc` model.RemoveSource, the request of gragas source remove, and model.DemoteRule, the request of gragas rule demote, whose reason the history line keeps in the command it records; model.ExplainedRule gains Demoted (json demoted, omitempty), the reason of a proposed rule's last demote, which explain prints. Experimental, before release 1 ships.
 - step `3d14f01569e18c92d8f4255c6094e3113959a94d40c8832341837d50be621da1` model.ExplainedBinding gains Cells (json cells, omitempty), the proof grid's cells of a binding, and Untested (json untested, omitempty), the tested versions it has no cell for, which read as not run; model gains ExplainedCell, one cell as explain tells it. explain reads the rulebook's proof grid and shows what made each binding's proof. Display only. Experimental, before release 1 ships.
 - step `1d7174497474f4fa5af833599d0f8de9b839dab937f35afe04dc670e46fc0cd3` model.ExplainedBinding gains OutsideTested (json outside_tested, omitempty): a tested set that names no version of the binding's tool, which reads the binding not run whatever its cells (fail closed, the ruling on the proof grid's partial proof). Display only. Experimental, before release 1 ships.
+- step `8f3a8298b97bb66747af457593c258d8644092599f18f4abd7ddb5b9a746bedf` model gains the files a project keeps beside its pin: ProjectLock (with LockRelease, Digested, LockChecker, LockAdapter, LockAgents, LockYes and LockProvenance), ProjectState and StateTool, PackageManifest, Waivers, Waiver and WaiverClosing with the WaiverKind, WaiverState and WaiverWhy values, Baselines and Baseline, and Stamp; model.Pin gains Kinds and KeyFingerprint, pin format 3's declared kinds and the fingerprint of the key its release is signed with. Experimental, before release 1 ships.

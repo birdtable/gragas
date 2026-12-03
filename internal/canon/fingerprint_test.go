@@ -3,6 +3,7 @@ package canon
 import (
 	"encoding/base64"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -22,6 +23,21 @@ func TestFingerprintOfALiteralKey(t *testing.T) {
 	other, err := Fingerprint("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKDssIWdyTBS3S8/ejqyEdsXRMyfjDRiHFrhEpPxi+7z renamed")
 	if err != nil || other != want {
 		t.Fatalf("the comment changed the fingerprint: %q, %v", other, err)
+	}
+}
+
+func TestIsFingerprintTakesTheFormFingerprintGives(t *testing.T) {
+	t.Parallel()
+	if !IsFingerprint(want) {
+		t.Errorf("IsFingerprint(%q) = false", want)
+	}
+	for _, s := range []string{
+		"", "SHA256:", strings.TrimPrefix(want, "SHA256:"), "sha256:" + strings.TrimPrefix(want, "SHA256:"),
+		want[:len(want)-1], want + "A", want[:len(want)-1] + "z", want + "=", "SHA256:" + strings.Repeat("!", 43),
+	} {
+		if IsFingerprint(s) {
+			t.Errorf("IsFingerprint(%q) = true", s)
+		}
 	}
 }
 
