@@ -185,13 +185,14 @@ func (t *tierRun) readInclude(sc *scope, in include) ([]byte, string, bool) {
 // or reads it as written from the root of the machine (an absolute path), which is no file under the root
 // of the repository this check reads.
 func rewritten(file string) bool {
-	return strings.Contains(file, "{{") || strings.Contains(file, "$") || strings.HasPrefix(file, "~") || path.IsAbs(file)
+	return strings.Contains(file, "{{") || strings.Contains(file, "$") || strings.HasPrefix(file, "~") || strings.HasPrefix(file, "/")
 }
 
-// leaves says an include's path, from the folder of the file that names it, goes up out of the repository.
+// leaves says a relative include's path, from the folder of the file that names it, goes up out of the repository;
+// an absolute one is named before the read (rewritten).
 func leaves(base, file string) bool {
 	p := path.Join(base, file)
-	return path.IsAbs(file) || p == ".." || strings.HasPrefix(p, "../")
+	return p == ".." || strings.HasPrefix(p, "../")
 }
 
 // isGit says an include's taskfile is read from a git repository, as go-task reads it: a git address
