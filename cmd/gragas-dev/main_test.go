@@ -3,12 +3,14 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-proc/proc"
 	testenv "github.com/birdtable/go-testkit"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -358,7 +360,10 @@ func TestTheDecisionKeysAreReadByLayersCheckToo(t *testing.T) {
 
 func TestThePnpmEnvPutsTheToolsFolderFirstAndTurnsTheVersionSwitchOff(t *testing.T) {
 	t.Parallel()
-	got := pnpmEnv([]string{"A=1", "Path=oldlist", "npm_config_manage_package_manager_versions=true"}, "toolsbin", []string{"X=2"})
+	got, err := pnpmEnv([]string{"A=1", "Path=oldlist", "npm_config_manage_package_manager_versions=true"}, "toolsbin", []string{"X=2"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	var path string
 	for _, kv := range got {
 		if v, ok := strings.CutPrefix(kv, "PATH="); ok {
@@ -375,8 +380,35 @@ func TestThePnpmEnvPutsTheToolsFolderFirstAndTurnsTheVersionSwitchOff(t *testing
 	if !slices.Equal(got, want) {
 		t.Errorf("env = %v, want %v", got, want)
 	}
-	if got := pnpmEnv(nil, "toolsbin", nil); !slices.Contains(got, "PATH=toolsbin") {
-		t.Errorf("with no PATH the folder stands alone: %v", got)
+	if got, err := pnpmEnv(nil, "toolsbin", nil); err != nil || !slices.Contains(got, "PATH=toolsbin") {
+		t.Errorf("with no PATH the folder stands alone: %v, %v", got, err)
+	}
+}
+
+// pathFirst drops an empty element of the PATH it is handed, which a reader
+// takes for the working folder, and refuses a pinned folder the list cannot
+// hold as one element, joining nothing (go-proc's proc.LocalPathList). Risk:
+// a hook's task, or pnpm, finding a program of that name in the folder it
+// runs in, a clone's own; or a pinned folder whose path holds the separator
+// read as two folders. Planted failure: the old list kept as one string.
+func TestPathFirstDropsTheWorkingFolderAndRefusesAFolderItCannotJoin(t *testing.T) {
+	t.Parallel()
+	sep := string(os.PathListSeparator)
+	got, err := pathFirst([]string{"A=1", "PATH=" + strings.Join([]string{"a", "", "b", ""}, sep)}, "toolsbin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := proc.LocalPathList("toolsbin", "a", "b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got, []string{"A=1", "PATH=" + want}) {
+		t.Errorf("pathFirst = %q, want PATH=%q with no empty element", got, want)
+	}
+	for _, dir := range []string{"tools" + sep + "bin", "tools\x00bin", ""} {
+		if got, err := pathFirst([]string{"PATH=a"}, dir); !errors.Is(err, proc.ErrPathElement) || got != nil {
+			t.Errorf("pathFirst with the pinned folder %q = %q, %v; want refused by proc.ErrPathElement", dir, got, err)
+		}
 	}
 }
 

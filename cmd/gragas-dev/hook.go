@@ -376,18 +376,29 @@ func parseStore(b []byte) (string, bool) {
 	return *m.StoreDir, true
 }
 
-// pathFirst is env with dir first on its PATH, joined to the list the environment already had with the
-// system's own list separator: the one place the dev entry reads that separator (hook's task and pnpm
-// both start a program from the pinned folder). The PATH is found whatever the case of its name, as a
-// system that folds environment names reads it, and set once.
-func pathFirst(env []string, dir string) []string {
+// pathFirst is env with dir first on its PATH, then the folders of the list the environment already had,
+// joined by go-proc's proc.LocalPathList (hook's task and pnpm both start a program from the pinned
+// folder). The PATH is found whatever the case of its name, as a system that folds environment names
+// reads it, and set once. An empty element of the old list, which a reader takes for the working
+// folder, is dropped, so no program is found in the folder a hook runs in. A folder the list cannot
+// hold as one element, a pinned folder whose path holds the separator among them, is refused by name
+// (proc.ErrPathElement), and nothing is joined.
+func pathFirst(env []string, dir string) ([]string, error) {
 	list := []string{dir}
 	for _, kv := range env {
-		if k, v, _ := strings.Cut(kv, "="); strings.EqualFold(k, "PATH") && v != "" {
-			list = append(list, v)
+		if k, v, _ := strings.Cut(kv, "="); strings.EqualFold(k, "PATH") {
+			for _, d := range filepath.SplitList(v) {
+				if d != "" {
+					list = append(list, d)
+				}
+			}
 		}
 	}
-	return append(withoutVars(env, []string{"PATH"}), "PATH="+strings.Join(list, string(os.PathListSeparator)))
+	path, err := proc.LocalPathList(list...)
+	if err != nil {
+		return nil, err
+	}
+	return append(withoutVars(env, []string{"PATH"}), "PATH="+path), nil
 }
 
 // hookTaskTimeout ends a task a hook runs (pre-commit, pre-push, tools-pnpm)
@@ -407,11 +418,16 @@ const runOutput = 64 << 20
 // would be refused, as proc gives the task none. It answers taskEnd's code,
 // and says why when the task gave no exit code of its own.
 func (h *hook) runTask(ctx context.Context, dir string, env []string, timeout time.Duration, args ...string) int {
+	env, err := pathFirst(env, filepath.Join(h.root, ".tools", "bin"))
+	if err != nil {
+		h.say.Text("task " + args[0] + " is not run: " + err.Error() + "\n")
+		return exitFailed
+	}
 	res, err := proc.Run(ctx, proc.Cmd{
 		Path:      h.task,
 		Args:      args,
 		Dir:       dir,
-		Env:       append(pathFirst(env, filepath.Join(h.root, ".tools", "bin")), "GIT_OPTIONAL_LOCKS=0"),
+		Env:       append(env, "GIT_OPTIONAL_LOCKS=0"),
 		Stdout:    h.stdout,
 		Stderr:    h.stderr,
 		Timeout:   timeout,
