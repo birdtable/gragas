@@ -67,7 +67,7 @@ func (k kitSession) CheckRulebook(ctx context.Context) (model.RulebookCheck, *mo
 		return model.RulebookCheck{}, nil, fmt.Errorf("the working folder could not be opened: %w", err)
 	}
 	ask := coreapi.CheckAsk{Root: root, BaseRef: k.s.p.Config.BaseRef, NamesFile: k.s.p.Config.NamesFile, Replay: k.s.replayer(),
-		OpenHistory: func() (port.History, error) { return k.s.p.History("check") }}
+		OpenHistory: func() (port.History, error) { return k.s.p.History("check") }, Contracts: k.s.p.Contract}
 	return coreapi.CheckRulebook(ctx, k.s.p.World, ask)
 }
 
@@ -263,7 +263,9 @@ func (k kitSession) Tools(ctx context.Context) (model.ToolsListing, error) {
 
 // Attention lists what needs the maintainer of the working folder's rulebook.
 func (k kitSession) Attention(ctx context.Context) (model.AttentionListing, error) {
-	return listed(ctx, k, coreapi.Attention)
+	return listed(ctx, k, func(ctx context.Context, p port.Ports, root model.Root) (model.AttentionListing, error) {
+		return coreapi.Attention(ctx, p, root, k.s.p.Contract)
+	})
 }
 
 // Conflicts lists the entry conflicts of the rulebook of the working folder.

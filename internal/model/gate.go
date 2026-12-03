@@ -1,6 +1,9 @@
 package model
 
-import "slices"
+import (
+	"slices"
+	"strconv"
+)
 
 // GateKind is what one finding of a rulebook's gate is about: history held
 // against the merge base, a pin, or a trial (S14, S40, A38).
@@ -11,6 +14,10 @@ const (
 	// more than one, where the merge base holds one: the gate is never
 	// switched off by what the branch holds.
 	GateBook GateKind = "rulebook gone or doubled"
+	// GateRestarted is a branch made before the base ref's history began
+	// again at a restart: its lines hold to a history the base no longer
+	// has, and it is made again from the restart.
+	GateRestarted GateKind = "branch made before a restart"
 	// GateRewritten is a line of the merge base's history.jsonl that is no
 	// longer where it was, byte for byte: removed, rewritten or moved.
 	GateRewritten GateKind = "history rewritten"
@@ -52,15 +59,64 @@ const (
 	GateTrial GateKind = "trial window passed"
 )
 
-// GateKinds are the kinds in the order a listing groups them.
+// The kinds of a link finding (S14, S8, S7): the enforcement link supplies
+// each as a fact, and the gate lists it after the history's kinds. A kind is
+// stable: a fix menu knows a link finding by its kind alone, and the texts
+// are named in the pull request that made them. Checker code with no
+// declaration and an overlay's or an import's binding that weakens are
+// validate's findings, listed under Findings, and have no kind here.
+const (
+	// GateConflict is a tool entry two bindings name with different values,
+	// options or severity, which no decision settles (S8).
+	GateConflict GateKind = "entry conflict"
+	// GateZeroBy is a must or should rule that no effective binding holds
+	// (planned) past the zero-by date it names. A rule with no zero-by has
+	// none to pass.
+	GateZeroBy GateKind = "planned past its zero-by"
+	// GateUnmapped is an entry a tool's upstream set holds that no rule
+	// explains (S7, S47).
+	GateUnmapped GateKind = "unmapped tool entry"
+	// GateNoAdapter is a binding to a tool no installed plugin serves, which
+	// the identity does not list as hand-written.
+	GateNoAdapter GateKind = "binding with no adapter"
+	// GateOutOfRange is a bound tool whose version the tested set names
+	// outside the tool versions its plugin serves.
+	GateOutOfRange GateKind = "entry outside the adapter's tool range"
+	// GatePreset is a committed preset file that is not what the book
+	// generates: regenerating it would leave a diff (supply.provenance.4).
+	GatePreset GateKind = "generated preset differs"
+)
+
+// LinkKinds are the kinds of the link's findings, in the order a listing
+// groups them.
+func LinkKinds() []GateKind {
+	return []GateKind{GateConflict, GateZeroBy, GateUnmapped, GateNoAdapter, GateOutOfRange, GatePreset}
+}
+
+// LinkCheck is the id a SARIF result of a link finding of kind carries,
+// listed once in the tool's checks, and "" for a kind that is not the link's.
+// Each is the check's own id, not a rulebook rule, and is here so the core
+// and the commands hold no rule id in a string (arch.ports.2).
+func LinkCheck(kind GateKind) string {
+	i := slices.Index(LinkKinds(), kind)
+	if i < 0 {
+		return ""
+	}
+	return EnginePart + ".link." + strconv.Itoa(i+1)
+}
+
+// GateKinds are the kinds in the order a listing groups them: the history's,
+// then the link's.
 func GateKinds() []GateKind {
-	return []GateKind{GateBook, GateRewritten, GateBroken, GateGap, GateUnreadable, GateTwice, GateDiverged, GateUnrecorded, GatePin, GateGovernance, GateTrial}
+	return append([]GateKind{GateBook, GateRestarted, GateRewritten, GateBroken, GateGap, GateUnreadable, GateTwice, GateDiverged, GateUnrecorded, GatePin, GateGovernance, GateTrial}, LinkKinds()...)
 }
 
 // GateFinding is one finding of the gate. Its Finding says what it is about
-// and the line that mends it.
+// and the line that mends it; Rule is the rule it concerns, "" for one about
+// no one rule.
 type GateFinding struct {
 	Kind GateKind `json:"kind"`
+	Rule RuleID   `json:"rule,omitempty"`
 	Finding
 }
 
@@ -90,16 +146,22 @@ type RulebookCheck struct {
 	// tags its commit in; 0 is a clone fetched without them, or a rulebook
 	// never released.
 	Releases int
+	// Presets is how many committed preset files the link compared with what
+	// the book generates; 0 is a book that generates none, said so.
+	Presets int
 	// Gate is the gate's findings, in the order of GateKinds.
 	Gate []GateFinding
+	// Proof is the proof findings of the rulebook's proof grid, ordered by
+	// kind and then by rule and binding (proof.Classify).
+	Proof []GateFinding
 	// Unavailable are the gate's values this build cannot give yet.
 	Unavailable []Unavailable
 }
 
-// Word is how check ends in a rulebook: findings when validate or the gate
-// found one, otherwise done. A notice never changes it (S40).
+// Word is how check ends in a rulebook: findings when validate, the gate or
+// the proof grid found one, otherwise done. A notice never changes it (S40).
 func (c RulebookCheck) Word() Word {
-	if len(c.Gate) > 0 {
+	if len(c.Gate) > 0 || len(c.Proof) > 0 {
 		return Findings
 	}
 	return c.Validation.Word()
@@ -135,6 +197,39 @@ const (
 // groups them.
 func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts}
+}
+
+// The kinds of a proof finding of check in a rulebook (S13, S32): a closed
+// set, declared once here and listed by ProofKinds. proof.Classify sets them,
+// from the book and the cells of its proof grid.
+const (
+	// GateProofFailing is a cell of a binding that failed under a tool
+	// version: its bad example was not caught, or its good one was.
+	GateProofFailing GateKind = "proof failing"
+	// GateProofNotRun is a cell of a binding that was not run, with its
+	// reason, or a version of the tested set the binding has no cell for.
+	GateProofNotRun GateKind = "proof not run"
+	// GateProofNoPair is a binding below rung 6 with no example pair to be
+	// proven on.
+	GateProofNoPair GateKind = "binding with no pair"
+	// GateProofBelow is a cell of a binding of checker code whose reached
+	// proof level is below the checker_proof the governance requires.
+	GateProofBelow GateKind = "proof below governance"
+)
+
+// ProofKinds are the kinds of a proof finding, in the order a listing groups
+// them.
+func ProofKinds() []GateKind {
+	return []GateKind{GateProofFailing, GateProofNotRun, GateProofNoPair, GateProofBelow}
+}
+
+// ProofCheck is the id SARIF names a proof finding of kind k by, one for each
+// kind, and "" for a kind that is not a proof kind.
+func ProofCheck(k GateKind) string {
+	if i := slices.Index(ProofKinds(), k); i >= 0 {
+		return EnginePart + ".proof." + strconv.Itoa(i+1)
+	}
+	return ""
 }
 
 // GateCause is why a row of the project check ends the run "not ready", as a

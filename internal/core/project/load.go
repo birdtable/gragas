@@ -78,8 +78,8 @@ func (e *NotReady) Word() model.Word { return model.NotReady }
 //
 // No .git at or above start, no pin up to the root, and a source that is
 // not there or is a file are each a *NotReady saying what was looked for.
-func Load(ctx context.Context, tree port.Tree, remote port.Remote, start, pinFile string) (Loaded, error) {
-	root, pinPath, folder, pin, r, err := readPin(tree, start, pinFile, pinReader{})
+func Load(ctx context.Context, tree port.Tree, names port.FileNames, remote port.Remote, start, pinFile string) (Loaded, error) {
+	root, pinPath, folder, pin, r, err := readPin(tree, start, pinFile, pinReader{names: names})
 	if err != nil {
 		return Loaded{}, err
 	}

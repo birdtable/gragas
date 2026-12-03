@@ -1,0 +1,139 @@
+package coreapi
+
+import (
+	"context"
+	"errors"
+	"path"
+	"slices"
+
+	"github.com/birdtable/gragas/internal/core/lifecycle"
+	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// linkChecked is what the link's part of check found in the working folder:
+// its findings, and how many committed preset files it compared.
+type linkChecked struct {
+	findings []model.GateFinding
+	presets  int
+}
+
+// gateLink puts the link's part of check into the gate's facts and the
+// check: nothing where the history is gone, a value not available where
+// validate found anything, for the link reads no book with a finding, and
+// otherwise the link's findings and the presets it compared.
+func gateLink(ctx context.Context, p port.Ports, root model.Root, rep BookReport, in *lifecycle.GateIn, out *model.RulebookCheck) error {
+	switch {
+	case in.Gone != "":
+	case len(out.Validation.Findings) > 0:
+		out.Unavailable = append(out.Unavailable, lifecycle.LinkNotRead())
+	default:
+		l, err := checkLink(ctx, p, root, rep)
+		if err != nil {
+			return err
+		}
+		in.Link, out.Presets = l.findings, l.presets
+	}
+	return nil
+}
+
+// checkLink is the link's part of check in a rulebook (S14, S8, S7): the
+// facts the link judges, read from the working folder and the plugins, and
+// the findings link.Findings makes of them. The book is the one validate read,
+// with no finding: the link reads no book that has one. The plugins are the
+// ones the preset chooses, opened once: a tool none of them writes a preset
+// for is a finding, never a refusal, and the rest of the presets are still
+// generated and compared. A plugin that is refused, fails to open or fails to
+// rank or write ends the run on the error, naming it (fail closed).
+func checkLink(ctx context.Context, p port.Ports, root model.Root, rep BookReport) (out linkChecked, err error) {
+	book := rep.Book
+	rk := newRankers(p.Plugins, root).reading(book.Identity)
+	conflicts := link.Conflicts(book, rk.of(ctx))
+	served, err := presetPlugins(ctx, p, root, book.Identity.Tested)
+	if err != nil {
+		return out, errors.Join(err, rk.close())
+	}
+	defer func() {
+		if cerr := closePresetPlugins(served); cerr != nil && err == nil {
+			out, err = linkChecked{}, cerr
+		}
+	}()
+	var unserved []string
+	for _, tool := range link.Unserved(book, func(tool string) bool { _, ok := served[tool]; return ok }) {
+		if !slices.Contains(book.Identity.HandWrittenPresets, tool) {
+			unserved = append(unserved, tool)
+		}
+	}
+	if err := rk.close(); err != nil {
+		// a tool no plugin serves cannot be ranked: that is its finding
+		// below, never a refusal; any other error ends the run
+		if u, ok := errors.AsType[*UnservedTools](err); !ok || !allIn(u.Tools, unserved) {
+			return out, err
+		}
+	}
+	held, err := link.Derive(book, model.Grid{}, model.Chain{Conflicts: conflicts})
+	if err != nil {
+		return out, err
+	}
+	up, err := readUpstream(p.Tree, root, rep.Dir)
+	if err != nil {
+		return out, err
+	}
+	stale, n, err := stalePresets(ctx, p, root, book, served)
+	if err != nil {
+		return out, err
+	}
+	f := link.Facts{Book: book, Conflicts: conflicts, Coverage: link.Coverage(book, held, up),
+		Today: p.Clock.Now().UTC().Format("2006-01-02"), Unserved: unserved, OutOfRange: outOfRange(book.Identity.Tested, served), Stale: stale}
+	return linkChecked{findings: link.Findings(f), presets: n}, nil
+}
+
+// allIn says whether every one of tools is in of.
+func allIn(tools, of []string) bool {
+	for _, t := range tools {
+		if !slices.Contains(of, t) {
+			return false
+		}
+	}
+	return true
+}
+
+// outOfRange is each tool of served whose plugin does not serve the version
+// of it the tested set names. A tool the set names no version of has none to
+// be out of.
+func outOfRange(tested *model.Tested, served map[string]port.Plugin) []link.Range {
+	var out []link.Range
+	for tool, pl := range served {
+		m := pl.Manifest()
+		if v := testedVersionOf(tested, tool); v != "" && !servesTested(tested, m) {
+			out = append(out, link.Range{Tool: tool, Tested: v, Served: m.ToolVersions})
+		}
+	}
+	return out
+}
+
+// stalePresets generates the presets of the tools of served and compares each
+// with the committed file, as preset --check does: the files that differ,
+// and how many were compared. A book that makes no file compares none.
+func stalePresets(ctx context.Context, p port.Ports, root model.Root, book model.Book, served map[string]port.Plugin) ([]link.StalePreset, int, error) {
+	gen, err := generatePresets(ctx, p, root, book, served)
+	if err != nil || len(gen.Files) == 0 {
+		return nil, 0, err
+	}
+	var made presetsMade
+	for _, f := range gen.Files {
+		made.files = append(made.files, PresetFile{Tool: f.Tool, Path: path.Join(presetsDir, f.Tool, f.File.Path), Data: f.File.Data, CopyOnce: f.CopyOnce, Mark: f.Mark})
+	}
+	r, err := comparePresets(p, root, made)
+	if err != nil {
+		return nil, 0, err
+	}
+	var out []link.StalePreset
+	for _, f := range r.Files {
+		if f.State == PresetDiffers {
+			out = append(out, link.StalePreset{Tool: f.Tool, Path: f.Path, First: f.First})
+		}
+	}
+	return out, r.Compared, nil
+}

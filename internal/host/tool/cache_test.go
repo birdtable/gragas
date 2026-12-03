@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/go-files/trust/trusttest"
 	"github.com/birdtable/go-proc/proc"
 	testenv "github.com/birdtable/go-testkit"
+	"github.com/birdtable/go-testkit/fake"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/tool"
@@ -62,7 +63,7 @@ func TestAGrantsCacheVarsAreFoldersOfItsOwnKeyedByPluginVersionGrantAndProject(t
 	t.Parallel()
 	cache := private(t) + "/tools"
 	root, other := private(t), private(t)
-	prog := program(t, private(t)+"/lint-a", answering(configtest.WriteUnder("LINT_CACHE", "marker", "x"), configtest.Vars(cacheNames()...)))
+	prog := program(t, private(t)+"/lint-a", answering(configtest.WriteUnder("LINT_CACHE", "marker", "x"), fake.PrintEnv(cacheNames()...)))
 	tl := cacheTool(cache, prog, root, other)
 
 	first := cacheVars(t, tl, cached(t, root, "1.0.0"))
@@ -152,7 +153,7 @@ func TestAGrantsHomeCacheIsAFolderOfItsKeyKeptBetweenSteps(t *testing.T) {
 	t.Parallel()
 	root := private(t)
 	hc := homeCacheName(t)
-	prog := program(t, private(t)+"/lint-a", answering(configtest.WriteUnder(hc, "marker", "x"), configtest.Vars(homeName(), hc, cacheNames()[0])))
+	prog := program(t, private(t)+"/lint-a", answering(configtest.WriteUnder(hc, "marker", "x"), fake.PrintEnv(homeName(), hc, cacheNames()[0])))
 	tl := cacheTool(private(t)+"/tools", prog, root)
 	first := cacheVars(t, tl, cached(t, root, "1.0.0"))
 	if len(first) != 3 {
@@ -187,7 +188,7 @@ func TestAGrantWithNoCacheVarsOrNoToolsCacheMakesNothing(t *testing.T) {
 	t.Parallel()
 	root := private(t)
 	cache := private(t) + "/tools"
-	prog := program(t, private(t)+"/lint-a", answering(configtest.Vars(append(cacheNames(), homeName(), homeCacheName(t))...)))
+	prog := program(t, private(t)+"/lint-a", answering(fake.PrintEnv(append(cacheNames(), homeName(), homeCacheName(t))...)))
 	plain := cached(t, root, "1.0.0")
 	plain.Manifest.Needs, plain.Manifest.Programs[0].Found.CacheVars = nil, nil
 	fresh := func(what string, got []string) {
@@ -218,7 +219,7 @@ func TestAGrantWithNoCacheVarsOrNoToolsCacheMakesNothing(t *testing.T) {
 func TestAToolsCacheTheWalkDoesNotTrustIsRefusedBeforeTheStepStarts(t *testing.T) {
 	t.Parallel()
 	root, outside := private(t), private(t)
-	prog := program(t, private(t)+"/lint-a", answering(configtest.Vars(cacheNames()...)))
+	prog := program(t, private(t)+"/lint-a", answering(fake.PrintEnv(cacheNames()...)))
 	for _, d := range []string{outside + "/real", outside + "/open", outside + "/elsewhere"} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			t.Fatal(err)
@@ -268,7 +269,7 @@ func TestAnEarlierStepsLinkInTheCacheIsRefusedByTheNext(t *testing.T) {
 	t.Parallel()
 	root := private(t)
 	cache := private(t) + "/tools"
-	prog := program(t, private(t)+"/lint-a", answering(configtest.WriteUnder("LINT_CACHE", "marker", "x"), configtest.Vars(cacheNames()...)))
+	prog := program(t, private(t)+"/lint-a", answering(configtest.WriteUnder("LINT_CACHE", "marker", "x"), fake.PrintEnv(cacheNames()...)))
 	tl := cacheTool(cache, prog, root)
 	first := cacheVars(t, tl, cached(t, root, "1.0.0"))
 	if err := os.RemoveAll(first[0]); err != nil {
@@ -300,7 +301,7 @@ func TestAnEarlierStepsLinkInTheCacheIsRefusedByTheNext(t *testing.T) {
 // tools cache row red).
 func TestALinkAnEarlierStepLeftInTheCacheIsRefusedWhereverItPoints(t *testing.T) {
 	t.Parallel()
-	prog := program(t, private(t)+"/lint-a", answering(configtest.WriteUnder("LINT_CACHE", "marker", "x"), configtest.Vars(cacheNames()...)))
+	prog := program(t, private(t)+"/lint-a", answering(configtest.WriteUnder("LINT_CACHE", "marker", "x"), fake.PrintEnv(cacheNames()...)))
 	for name, at := range map[string]func(first string) string{
 		"the variable's folder":   func(first string) string { return first },
 		"the Home cache's folder": func(first string) string { return filepath.Join(filepath.Dir(first), tool.HomeCacheFolder) },
@@ -336,7 +337,7 @@ func TestALinkAnEarlierStepLeftInTheCacheIsRefusedWhereverItPoints(t *testing.T)
 // row stays green on the walk's judgement by name).
 func TestACacheFolderAnEarlierStepLeftOpenToOthersIsRefusedByTheNext(t *testing.T) {
 	t.Parallel()
-	prog := program(t, private(t)+"/lint-a", answering(configtest.Vars(cacheNames()...)))
+	prog := program(t, private(t)+"/lint-a", answering(fake.PrintEnv(cacheNames()...)))
 	for name, at := range map[string]func(first string) string{
 		"the variable's folder":   func(first string) string { return first },
 		"the Home cache's folder": func(first string) string { return filepath.Join(filepath.Dir(first), tool.HomeCacheFolder) },

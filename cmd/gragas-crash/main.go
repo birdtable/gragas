@@ -294,9 +294,11 @@ type bounds struct {
 	data   []string
 	record string
 	stages []string
-	// intent, written and recorded are how far the run has gone.
+	// intent, written and recorded are how far the run has gone; intentRun
+	// is the run whose intent moved it past before-intent.
 	intent, recorded bool
 	written          int
+	intentRun        string
 	// phase, when it is set, is the stage of every boundary: a recovery's
 	// are all of its roll-back.
 	phase string
@@ -473,8 +475,15 @@ func (c countingJournal) Append(ctx context.Context, r model.Root, rec model.Rec
 		return nil
 	}
 	err := c.Journal.Append(ctx, r, rec)
-	if err == nil && rec.Kind == model.KindIntent {
-		c.b.intent = true
+	switch {
+	case err != nil:
+	case rec.Kind == model.KindIntent:
+		c.b.intent, c.b.intentRun = true, rec.Run
+	case rec.Kind == model.KindClose && rec.Run == c.b.intentRun && c.b.written == 0 && !c.b.recorded:
+		// a run that wrote nothing, a plugin read's, closed before the
+		// write's intent: nothing is open, so the run is before its intent
+		// again
+		c.b.intent, c.b.intentRun = false, ""
 	}
 	c.b.at()
 	return err

@@ -195,3 +195,48 @@ func FuzzReadGrid(f *testing.F) {
 		}
 	})
 }
+
+// TestACellsReachedLevelIsReadAndWrittenAndAbsentIsNone: contract 1.4's
+// reached_level reads to the cell's Reached and is written back only where a
+// cell has one. A cell with none, as in every grid written before 1.4, reads
+// as no level reached, never as isolated: it is below any requirement (fail
+// closed, the ruling on the proof grid).
+// Plant: the read of reached_level in cellOf taken out makes the fixture's
+// run cells read no level, and this goes red.
+func TestACellsReachedLevelIsReadAndWrittenAndAbsentIsNone(t *testing.T) {
+	t.Parallel()
+	_, s := world(t, schemaFiles(t))
+	grid, err := ReadGrid(fixtureGrid(t), s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range grid.Cells {
+		ran := c.Result == model.TruthPass || c.Result == model.TruthFail
+		if want := map[bool]model.ProofLevel{true: model.ProofIsolated}[ran]; c.Reached != want {
+			t.Errorf("the fixture's %s cell reached %q, want %q", c.Result, c.Reached, want)
+		}
+	}
+	old := bytes.Replace(bytes.ReplaceAll(fixtureGrid(t), []byte("      \"reached_level\": \"isolated\",\n"), nil), []byte(`"contract": "1.4"`), []byte(`"contract": "1.3"`), 1)
+	before, err := ReadGrid(old, s)
+	if err != nil {
+		t.Fatalf("ReadGrid of a 1.3 grid = %v, want it read", err)
+	}
+	for _, c := range before.Cells {
+		if c.Reached != "" {
+			t.Errorf("a 1.3 grid's %s cell reached %q, want no level", c.Result, c.Reached)
+		}
+	}
+	out, err := EncodeGrid(model.ProofGrid{Cells: before.Cells})
+	if err != nil || bytes.Contains(out, []byte("reached_level")) {
+		t.Errorf("EncodeGrid of cells with no reached level = %v\n%s\nwant no reached_level", err, out)
+	}
+	sandboxed := []model.Cell{grid.Cells[0]}
+	sandboxed[0].Reached = model.ProofSandboxed
+	out, err = EncodeGrid(model.ProofGrid{Cells: sandboxed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if back, err := ReadGrid(out, s); err != nil || back.Cells[0].Reached != model.ProofSandboxed {
+		t.Errorf("a sandboxed cell read back = %+v, %v, want it sandboxed", back.Cells, err)
+	}
+}

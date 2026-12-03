@@ -52,10 +52,10 @@ func TestFilesRunsNoNewVerb(t *testing.T) {
 		t.Fatalf("the runs were %q; want the listings' %q and one more, work-objects", got, verbsOf(before))
 	}
 	last := after.Ran()[len(after.Ran())-1]
-	pre := []string{"--no-replace-objects", "-c", "core.commitGraph=false", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "advice.graftFileDeprecated=false"}
-	argv := slices.Concat(pre, git.WantPins(), []string{"hash-object", "--no-filters", "--stdin-paths"})
-	if !slices.Equal(last.Argv[1:], argv) || last.Dir != string(root) || last.Code != 0 {
-		t.Errorf("the run %+v; want git %q in the root, exit 0", last, argv)
+	// the prefix and the pins are gitrun's, which its own tests hold
+	tail := []string{"hash-object", "--no-filters", "--stdin-paths"}
+	if len(last.Argv) < len(tail) || !slices.Equal(last.Argv[len(last.Argv)-len(tail):], tail) || last.Dir != string(root) || last.Code != 0 {
+		t.Errorf("the run %s; want git ending %q in the root, exit 0", git.Shown([]git.Ran{last}), tail)
 	}
 }
 

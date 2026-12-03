@@ -95,6 +95,13 @@
       "points": 6
     },
     {
+      "command": "fix",
+      "covers": ["fix"],
+      "seed": "fix",
+      "args": ["fix", "--pick", "go.errors.1:renumber", "--pick", "go.errors.2:cite=effective-go", "--decision-slug", "own-ids", "--decision-title", "Two branches took one id", "--decision-text", "Give the later rule a number of its own.", "--apply"],
+      "points": 6
+    },
+    {
       "command": "bind",
       "covers": ["bind"],
       "seed": "bind",
@@ -120,6 +127,20 @@
       "covers": ["preset"],
       "seed": "unwritten",
       "args": ["preset", "--apply"],
+      "points": 6
+    },
+    {
+      "command": "prove",
+      "covers": ["prove"],
+      "seed": "proved",
+      "args": ["prove", "--apply"],
+      "points": 6
+    },
+    {
+      "command": "history",
+      "covers": ["history restart"],
+      "seed": "restart",
+      "args": ["history", "restart", "--reason", "the book goes public", "--decision-slug", "go-public", "--decision-title", "Go public", "--decision-text", "The history begins again at one line.", "--apply"],
       "points": 6
     }
   ]

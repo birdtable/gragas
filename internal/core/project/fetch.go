@@ -38,8 +38,8 @@ type fetching struct {
 // readRelease finds the pin around start as Load does, reading a version
 // with no content_hash as a first pin, and answers what fetch reads. A pin
 // of a folder answers done with FetchFolder, and reaches no Remote.
-func readRelease(tree port.Tree, remote port.Remote, start, pinFile string) (fetching, bool, error) {
-	_, pinPath, _, pin, r, err := readPin(tree, start, pinFile, pinReader{first: true})
+func readRelease(tree port.Tree, names port.FileNames, remote port.Remote, start, pinFile string) (fetching, bool, error) {
+	_, pinPath, _, pin, r, err := readPin(tree, start, pinFile, pinReader{first: true, names: names})
 	if err != nil {
 		return fetching{}, false, err
 	}
@@ -61,8 +61,8 @@ func readRelease(tree port.Tree, remote port.Remote, start, pinFile string) (fet
 // A folder's pin is FetchFolder; a release the cache has no copy of is
 // FetchMissing; a copy with the pin's hash is FetchHeld, and one with
 // another, FetchChanged, naming its Sum.
-func FetchPlan(ctx context.Context, tree port.Tree, remote port.Remote, start, pinFile string) (model.Fetch, error) {
-	f, done, err := readRelease(tree, remote, start, pinFile)
+func FetchPlan(ctx context.Context, tree port.Tree, names port.FileNames, remote port.Remote, start, pinFile string) (model.Fetch, error) {
+	f, done, err := readRelease(tree, names, remote, start, pinFile)
 	if err != nil || done {
 		return f.out, err
 	}
@@ -93,8 +93,8 @@ func FetchPlan(ctx context.Context, tree port.Tree, remote port.Remote, start, p
 // and refused, a *HashRefused at the content_hash line naming both. A first
 // pin's release is fetched, summed and removed, and its Sum is the
 // content_hash to write: fetch never writes the pin.
-func Fetch(ctx context.Context, tree port.Tree, remote port.Remote, start, pinFile string) (model.Fetch, error) {
-	f, done, err := readRelease(tree, remote, start, pinFile)
+func Fetch(ctx context.Context, tree port.Tree, names port.FileNames, remote port.Remote, start, pinFile string) (model.Fetch, error) {
+	f, done, err := readRelease(tree, names, remote, start, pinFile)
 	if err != nil || done {
 		return f.out, err
 	}

@@ -81,7 +81,7 @@ func TestEveryPathTheWritePathWritesIsInThePersistedFilesTable(t *testing.T) {
 	t.Parallel()
 	table := config.Persisted()
 	rulebook := applied(t, map[string]string{"history.jsonl": "{}\n", "rulebook/rules.json": "{}\n"},
-		[]string{"rulebook/rules.json", "rulebook/bindings.json"}, "history.jsonl", true)
+		[]string{"rulebook/rules.json", "rulebook/ids.lock"}, "history.jsonl", true)
 	project := applied(t, map[string]string{".gragas/lock.yaml": "x: 1\n"},
 		[]string{".gragas/waivers.yaml", ".gragas/baselines.yaml"}, ".gragas/lock.yaml", false)
 

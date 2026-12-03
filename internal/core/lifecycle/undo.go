@@ -64,6 +64,7 @@ func undoKinds() map[string]UndoClass {
 		"unbind":              UndoRefuses,
 		"init":                UndoRefuses,
 		"migrate":             UndoRefuses,
+		"restart":             UndoRefuses,
 	}
 }
 
@@ -353,6 +354,8 @@ func refusedHint(e model.HistoryEntry) string {
 		return "a rulebook is created or migrated, not undone: make a change with gragas rule, term, source or decision first"
 	case "new":
 		return "a " + strings.SplitN(e.Entity, ":", 2)[0] + " is never removed: change it with its own command"
+	case "restart":
+		return "a restart begins the history, and keeps no line before it to go back to: make a change with gragas rule, term, source or decision first"
 	}
 	return "take the change back with the command that made it"
 }

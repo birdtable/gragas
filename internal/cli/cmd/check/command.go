@@ -8,6 +8,7 @@
 package check
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 
@@ -38,7 +39,12 @@ since held to its own entries as guard staged holds one,
 no pin or governance changed without its entry, and no
 rule on trial past the merge base's window. Where the merge
 base holds one rulebook, a branch that removes it or adds a
-second is a finding. With no base ref it is not ready.`
+second is a finding. With no base ref it is not ready.
+The rulebook's proof grid is judged too: a failing cell, a
+cell not run and why, a binding with no example pair, and
+checker code proven below the governance's checker_proof.
+--sarif writes every finding as one SARIF document, here
+only.`
 
 // projectLong is what the help adds for a project.
 const projectLong = `
@@ -62,6 +68,7 @@ func Row() kit.Command {
 		},
 		Exits:    []model.Word{model.Done, model.Findings},
 		JSONKind: "check",
+		SARIF:    true,
 		Menu:     kit.Menu{Offered: true},
 	}
 }
@@ -88,7 +95,7 @@ func New(s kit.Session) *cobra.Command {
 	c.Flags().StringSlice(failOnFlag, nil, "end on findings when one is of this kind, below a pin ("+kindList()+")")
 	c.RunE = func(cmd *cobra.Command, args []string) error {
 		if f := cmd.Flags().Lookup("dir"); f != nil && f.Changed {
-			return old(cmd, args)
+			return oldOrRefused(s, old, cmd, args)
 		}
 		if ran, err := inProject(cmd, s); ran {
 			return err
@@ -96,11 +103,26 @@ func New(s kit.Session) *cobra.Command {
 		ctx := cmd.Context()
 		r, ref, err := s.CheckRulebook(ctx)
 		if errors.Is(err, coreapi.ErrNoBook) || errors.Is(err, coreapi.ErrTwoBooks) {
-			return old(cmd, args)
+			return oldOrRefused(s, old, cmd, args)
 		}
 		return s.Exit(run(s, r, ref, err))
 	}
 	return c
+}
+
+// sarifOnlyHere is why --sarif is refused outside a rulebook.
+const sarifOnlyHere = "--sarif is check's answer in a folder that holds one rulebook.yaml; here, use --json"
+
+// sarifInstead is the line to type in its place.
+const sarifInstead = "gragas check --json"
+
+// oldOrRefused runs the old check, or under --sarif refuses it: the old
+// check writes no SARIF, and its words are never taken for a document.
+func oldOrRefused(s kit.Session, old func(*cobra.Command, []string) error, cmd *cobra.Command, args []string) error {
+	if s.SARIF() {
+		return s.Exit(s.End(kit.Ending{Word: model.Usage, What: sarifOnlyHere, Next: sarifInstead}))
+	}
+	return old(cmd, args)
 }
 
 // run ends check in a rulebook on what the core found.
@@ -114,6 +136,14 @@ func run(s kit.Session, r model.RulebookCheck, ref *model.Refusal, err error) in
 	if s.JSON() {
 		s.Document(coreapi.CheckDoc(r, Limit))
 		return s.End(kit.Ending{Word: r.Word(), What: said(r)}) // draws nothing under --json
+	}
+	if s.SARIF() {
+		doc, err := coreapi.CheckSARIF(r, s.Build().Version)
+		if err != nil {
+			return s.End(kit.Ending{Word: model.Failed, What: "the findings could not be written as SARIF: " + err.Error()})
+		}
+		s.Encoded(doc)
+		return s.End(kit.Ending{Word: r.Word(), What: said(r)}) // on standard error under --sarif
 	}
 	return s.End(kit.Ending{Word: r.Word(), What: said(r), Lead: lead(r)})
 }
@@ -138,6 +168,9 @@ func inProject(cmd *cobra.Command, s kit.Session) (bool, error) {
 	if !pinned {
 		return false, nil
 	}
+	if s.SARIF() {
+		return true, s.Exit(s.End(kit.Ending{Word: model.Usage, What: sarifOnlyHere, Next: sarifInstead}))
+	}
 	kinds, err := failOnOf(cmd)
 	if err != nil {
 		return true, s.Exit(s.End(kit.Ending{Word: model.Usage, What: err.Error()}))
@@ -151,21 +184,29 @@ func failed(s kit.Session, err error) int {
 	return s.End(kit.Ending{Word: model.Failed, What: "the working folder could not be checked: " + err.Error()})
 }
 
-// notReady ends the run on a rulebook that cannot be read, as validate's.
+// notReady ends the run on a rulebook that cannot be read, as validate's, or
+// whose plugins cannot be opened here: one this machine has not approved
+// ends not ready on the approval that opens it, as tools does, for the link's
+// part of check fails closed; or on a project whose pin did not load, with
+// the edit to make as its line.
 func notReady(s kit.Session, err error) int {
+	next, plugin := coreapi.PluginNext(err)
 	switch {
+	case plugin:
+		return s.End(kit.Ending{Word: model.NotReady, What: "the rulebook could not be checked: " + err.Error(), Next: next})
 	case coreapi.IsOpenRecord(err):
-		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: coreapi.RecoverLine})
+		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):
-		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: "gragas version"})
+		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, "gragas check"), "gragas version")})
 	}
 	return s.End(kit.Ending{Word: model.Failed, What: "the rulebook could not be checked: " + err.Error()})
 }
 
 // said is the sentence beside the closing word.
 func said(r model.RulebookCheck) string {
-	return fmt.Sprintf("%s, %s against %s, %s, %s", model.Plural(len(r.Validation.Findings), "finding"),
-		model.Plural(len(r.Gate), "gate finding"), r.BaseRef, model.Plural(r.Commits, "commit"), model.Plural(r.Releases, "release tag"))
+	return fmt.Sprintf("%s, %s, %s against %s, %s, %s, %s", model.Plural(len(r.Validation.Findings), "finding"),
+		model.Plural(len(r.Proof), "proof finding"), model.Plural(len(r.Gate), "gate finding"), r.BaseRef, model.Plural(r.Commits, "commit"), model.Plural(r.Releases, "release tag"),
+		model.Plural(r.Presets, "preset file")+" compared")
 }
 
 // gateTable is findings of the gate as rows: kind, entity, and the message
@@ -179,7 +220,8 @@ func gateTable(found []model.GateFinding) model.Table {
 }
 
 // lead is the listing above the closing word: validate's findings, the
-// gate's in the order of their kinds, the notices, then each value this
+// gate's in the order of their kinds, the proof grid's in the order of
+// theirs, the notices, then each value this
 // build cannot give yet, with the ticket that adds it.
 func lead(r model.RulebookCheck) []model.Block {
 	var out []model.Block
@@ -196,6 +238,9 @@ func lead(r model.RulebookCheck) []model.Block {
 	}
 	if len(r.Gate) > 0 {
 		out = append(out, model.Heading{Text: "Gate"}, gateTable(r.Gate))
+	}
+	if len(r.Proof) > 0 {
+		out = append(out, model.Heading{Text: "Proof"}, gateTable(r.Proof))
 	}
 	if len(v.Notices) > 0 {
 		items := make([]string, len(v.Notices))

@@ -1,0 +1,8 @@
+$ gragas prove --show
+--- exit 4
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  not ready  the rulebook has no proof grid yet (proof/grid.json)
+    gragas prove --apply
+--- stderr

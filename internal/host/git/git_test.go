@@ -160,10 +160,12 @@ func TestEachRunIsOneRecordedCallOfTheTable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := slices.Concat([]string{resolved, "--no-replace-objects", "-c", "core.commitGraph=false", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "advice.graftFileDeprecated=false"},
-		git.WantPins(), []string{"config", "-z", "--get-regexp", `^user\.(name|email)$`})
-	if r := ran[0]; r.Verb != "config-identity" || strings.Join(r.Argv, " ") != strings.Join(want, " ") || r.Dir != string(root) || r.Code != 0 {
-		t.Errorf("the run: %s, want verb config-identity, argv %q, dir %s, code 0", git.Shown([]git.Ran{r}), want, root)
+	// the prefix and the pins before the subcommand are gitrun's, and its
+	// own tests hold them; this adapter's part is the path, the verb and
+	// the record
+	tail := []string{"config", "-z", "--get-regexp", `^user\.(name|email)$`}
+	if r := ran[0]; r.Verb != "config-identity" || len(r.Argv) == 0 || r.Argv[0] != resolved || !slices.Equal(r.Argv[max(0, len(r.Argv)-len(tail)):], tail) || r.Dir != string(root) || r.Code != 0 {
+		t.Errorf("the run: %s, want verb config-identity, git %s ending %q, dir %s, code 0", git.Shown([]git.Ran{r}), resolved, tail, root)
 	}
 }
 

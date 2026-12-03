@@ -25,6 +25,11 @@ type GateIn struct {
 	Base        model.Book
 	BaseHistory []byte
 	NoBase      bool
+	// TipRef is the base ref, and TipHistory history.jsonl at its tip, where
+	// the rulebook stands now: a base whose history began again at a restart
+	// since the merge base holds the branch to the restart (gragas#2603).
+	TipRef     string
+	TipHistory []byte
 	// Unrecorded is what judging each commit since the merge base found, as
 	// guard staged judges a commit a merge brings in: each against its own
 	// parent, its lines' commands made again over that parent's tree. A
@@ -41,6 +46,10 @@ type GateIn struct {
 	Gone string
 	// GoneFile is the rulebook.yaml the merge base holds, for that finding.
 	GoneFile string
+	// Link are the enforcement link's findings of the working folder, each
+	// of a kind of model.LinkKinds. The caller has the link make them;
+	// lifecycle only lists them, in their kinds' place.
+	Link []model.GateFinding
 }
 
 // Release is one release of the rulebook and the entries it shipped with.
@@ -67,15 +76,27 @@ func Gate(in GateIn) []model.GateFinding {
 			"put back the one rulebook.yaml the merge base holds, and remove any other")}
 	}
 	now := ReadFile(in.History)
-	out := rewritten(in)
-	out = append(out, chainFindings(in.HistoryFile, now)...)
 	since := entriesSince(in, now)
+	var out []model.GateFinding
+	if f, ok := restartedSince(in, now, since); ok {
+		// the restart explains each line the branch keeps that the base no
+		// longer has: it is the one finding of the history's lines. The
+		// branch's own entries are still judged for a change made twice.
+		out = append(out, f)
+	} else {
+		out = append(rewritten(in, now), chainFindings(in.HistoryFile, now)...)
+	}
 	out = append(out, twice(in.HistoryFile, now, since)...)
 	out = append(out, diverged(in.HistoryFile, now, since)...)
 	out = append(out, in.Unrecorded...)
 	out = append(out, pins(in, since)...)
 	out = append(out, governance(in)...)
 	out = append(out, trials(in, now)...)
+	for _, f := range in.Link {
+		if slices.Contains(model.LinkKinds(), f.Kind) {
+			out = append(out, f)
+		}
+	}
 	order := model.GateKinds()
 	slices.SortStableFunc(out, func(a, b model.GateFinding) int {
 		return cmp.Compare(slices.Index(order, a.Kind), slices.Index(order, b.Kind))
@@ -86,13 +107,18 @@ func Gate(in GateIn) []model.GateFinding {
 // rewritten lists each line of the merge base's history.jsonl that is not
 // the same line, at the same place, now (store.state-files.5). git merges
 // history.jsonl by putting the lines of both sides after the lines they
-// share, so the merge base's lines are always the first ones.
-func rewritten(in GateIn) []model.GateFinding {
+// share, so the merge base's lines are always the first ones. A history that
+// begins again at a restart of the merge base's keeps none of its lines, and
+// is held to the restart naming the merge base's last entry.
+func rewritten(in GateIn, c Chain) []model.GateFinding {
 	if in.NoBase {
 		return nil
 	}
 	base, at := split(in.BaseHistory)
 	now, _ := split(in.History)
+	if r, ok := c.Restart(); ok && (len(base) == 0 || len(now) == 0 || !bytes.Equal(now[0], base[0])) {
+		return restartOfBase(in, r)
+	}
 	var out []model.GateFinding
 	for i, line := range base {
 		if i < len(now) && bytes.Equal(now[i], line) {
@@ -463,14 +489,20 @@ func orNone(v string) string {
 	return v
 }
 
+// LinkNotRead is the row a check lists in place of the link's findings when
+// validate found something: the link reads only a book with no finding, so
+// they are not judged, said and never passed in silence (gates.plants.8).
+func LinkNotRead() model.Unavailable {
+	return model.Unavailable{Name: "link findings: entry conflicts, coverage, the zero-by dates, the adapters and the presets",
+		Reason: "the rulebook has findings, and the link reads only a rulebook with none"}
+}
+
 // NotAvailable are the gate's values this build cannot give, each null with
 // why (cli.output.9): the truth Gate does not take yet, behind its pins,
 // which needs the fetched release, and review-by overdue, which waits for
 // attention's kinds.
 func NotAvailable() []model.Unavailable {
 	return []model.Unavailable{
-		{Name: "link findings: entry conflicts, coverage and the zero-by budgets", Reason: "check does not take them yet"},
-		{Name: "proof marks", Reason: "check does not take them yet"},
 		{Name: "the version bump's size", Reason: "check does not take it yet"},
 		{Name: "checker code without tests", Reason: "check does not take it yet"},
 		{Name: "a pin behind its parent's or import's release", Reason: "it needs the fetched release"},

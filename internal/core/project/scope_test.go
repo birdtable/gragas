@@ -49,7 +49,7 @@ func TestTheNearestManifestNarrowsThePin(t *testing.T) {
 	w := porttest.NewWorld(t)
 	w.Seed(repoDir, monorepo())
 	tree := w.Ports().Tree
-	l, err := project.Load(t.Context(), tree, w.Ports().Remote, repoDir, pinName)
+	l, err := project.Load(t.Context(), tree, w.Ports().FileNames, w.Ports().Remote, repoDir, pinName)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestScopeOfReadsNothingOutsideTheProject(t *testing.T) {
 	w := porttest.NewWorld(t)
 	w.Seed(repoDir, git(map[string]string{"sub/.gragas/pin.yaml": cleanPin, "sub/rulebook/x.yaml": "x\n", "other/a.go": "package a\n"}))
 	tree := w.Ports().Tree
-	l, err := project.Load(t.Context(), tree, w.Ports().Remote, repoDir+"/sub", pinName)
+	l, err := project.Load(t.Context(), tree, w.Ports().FileNames, w.Ports().Remote, repoDir+"/sub", pinName)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestReadRecordsTakesAnAbsentFileAsNone(t *testing.T) {
 			}
 			w.Seed(repoDir, files)
 			tree := w.Ports().Tree
-			l, err := project.Load(t.Context(), tree, w.Ports().Remote, repoDir, pinName)
+			l, err := project.Load(t.Context(), tree, w.Ports().FileNames, w.Ports().Remote, repoDir, pinName)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -47,7 +47,7 @@ type ProjectAsk struct {
 // refused and a pin newer than this gragas reads are each ErrNotReady, in the
 // project's own words: the caller ends the run on not ready.
 func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (model.ProjectCheck, error) {
-	l, err := project.Load(ctx, p.Tree, p.Remote, start, pinFile)
+	l, err := project.Load(ctx, p.Tree, p.FileNames, p.Remote, start, pinFile)
 	if err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
@@ -70,6 +70,9 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 //
 // It reads nothing of the old engine: not the old Loaded, not .gragas/parts.
 func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.ProjectCheck, error) {
+	if err := refuseOpenRun(ctx, p, l.Rulebook); err != nil {
+		return model.ProjectCheck{}, err
+	}
 	rep, err := LoadBookNamed(ctx, p, l.Rulebook, ask.NamesFile)
 	if err != nil {
 		return model.ProjectCheck{}, err

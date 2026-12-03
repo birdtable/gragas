@@ -66,7 +66,7 @@ func engineMissingDecision(t *testing.T) []string {
 		t.Fatalf("the base fixture: %d rules, findings %v, %v", len(loaded.Book.Rules), loaded.Findings, err)
 	}
 	out := []string{}
-	for _, it := range lifecycle.Attend(loaded.Book, "2026-11-22").Items {
+	for _, it := range lifecycle.Attend(loaded.Book, nil, "2026-11-22").Items {
 		if it.Kind == model.AttentionNoDecision {
 			out = append(out, string(it.Rule))
 		}

@@ -9,5 +9,5 @@ Add these to the rulebook:
   the gate runs     gragas guard staged
   git ignore        .gragas/state.yaml
 
-  done       3 files written, run <id>
+  done       4 files written, run <id>
 --- stderr

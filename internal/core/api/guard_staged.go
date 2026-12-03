@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -128,6 +129,26 @@ type staged struct {
 	// dir is the rulebook's folder after, and hist its history.jsonl
 	dir, hist         string
 	headHist, staging []byte
+	// restart says history.jsonl after begins again at a restart of the one
+	// before (gragas history restart): its lines are replayed from the first.
+	restart bool
+}
+
+// from is the offset in staging of the first line to replay: the first
+// after the lines the history before holds, or the restart's.
+func (s *staged) from() int {
+	if s.restart {
+		return 0
+	}
+	return len(s.headHist)
+}
+
+// restarted is whether after begins again at a restart of before: its first
+// line is a restart entry that names before's last entry. Only gragas history
+// restart writes one; its line is then replayed as any other.
+func restarted(before, after []byte) bool {
+	r, ok := lifecycle.ReadFile(after).Restart()
+	return ok && r.Restarts != "" && r.Restarts == lifecycle.ReadFile(before).Last()
 }
 
 func guardStaged(ctx context.Context, p port.Ports, ask StagedAsk) (model.Guard, string, string, error) {
@@ -260,7 +281,8 @@ func (cache *revCache) open(ctx context.Context, p port.Ports, ask StagedAsk, fr
 	if s.staging, err = readOr(s.index, ask.Root, s.hist); err != nil {
 		return nil, g, "", "", err
 	}
-	if !bytes.HasPrefix(s.staging, s.headHist) {
+	s.restart = !bytes.HasPrefix(s.staging, s.headHist) && restarted(s.headHist, s.staging)
+	if !bytes.HasPrefix(s.staging, s.headHist) && !s.restart {
 		return nil, g, s.hist + " " + n.after + " does not keep every line " + n.before + " has, byte for byte: a line was rewritten, removed or put in another order", keepHistory, nil
 	}
 	return s, g, "", "", nil

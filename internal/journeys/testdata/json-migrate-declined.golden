@@ -12,6 +12,7 @@
     "would make rulebook.yaml",
     "would make structure.yaml",
     "would make parked.yaml",
+    "would make .gitattributes",
     "would append to history.jsonl"
   ],
   "data": {

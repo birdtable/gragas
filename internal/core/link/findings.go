@@ -1,0 +1,176 @@
+package link
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/canon"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// Facts is what the link's findings in a rulebook's check are made from
+// (S14, S8, S7). The caller reads every part through the ports and the
+// plugins; Findings reads no port and no clock, so the same facts give the
+// same findings. Nothing here names a tool: each tool's name comes from the
+// book, the plugins or the files read.
+type Facts struct {
+	// Book is the rulebook, read with no finding.
+	Book model.Book
+	// Conflicts are the book's entry conflicts, open and resolved.
+	Conflicts []model.Conflict
+	// Coverage is the book's coverage both ways, standing derived over the
+	// conflicts.
+	Coverage model.Coverage
+	// Today is the date the zero-by dates are held to, as YYYY-MM-DD.
+	Today string
+	// Unserved are the bound tools no installed plugin serves, less those the
+	// identity lists as hand-written.
+	Unserved []string
+	// OutOfRange are the bound tools whose plugin does not serve the version
+	// the tested set names.
+	OutOfRange []Range
+	// Stale are the committed preset files that are not what the book
+	// generates.
+	Stale []StalePreset
+}
+
+// Range is a tool whose chosen plugin serves Served, a tool version range,
+// and the tested set names Tested, outside it.
+type Range struct {
+	Tool, Tested, Served string
+}
+
+// StalePreset is a preset file below the root that differs from what the
+// book generates; First says where, as the preset check says it.
+type StalePreset struct {
+	Tool, Path, First string
+}
+
+// Findings are the link's findings in a rulebook's check, in the order of
+// model.LinkKinds and of one kind in the order of the facts: an open entry
+// conflict, a must or should rule planned past its zero-by, an upstream entry
+// no rule explains, a binding to a tool no plugin serves, a bound tool whose
+// tested version its plugin does not serve, and a committed preset that is
+// not what the book generates. Each names the rule it concerns, where there
+// is one, and offers its plan's command line as the fix.
+func Findings(f Facts) []model.GateFinding {
+	return slices.Concat(conflictFindings(f.Conflicts), zeroByFindings(f.Book, f.Coverage, f.Today),
+		unmappedFindings(f.Coverage), noAdapterFindings(f.Book, f.Unserved), rangeFindings(f.Book, f.OutOfRange),
+		presetFindings(f.Stale))
+}
+
+// gateFinding is a link finding of kind about entity, concerning rule.
+func gateFinding(kind model.GateKind, rule model.RuleID, entity, file, msg, fix string) model.GateFinding {
+	return model.GateFinding{Kind: kind, Rule: rule, Entity: entity, Msg: msg, Fix: fix, File: file}
+}
+
+// conflictFindings are the open conflicts, each concerning the first rule of
+// its sides. A conflict a decision settles blocks nothing and is none.
+func conflictFindings(cs []model.Conflict) []model.GateFinding {
+	var out []model.GateFinding
+	for _, c := range cs {
+		if !c.Open() || len(c.Sides) == 0 {
+			continue
+		}
+		rules := make([]string, len(c.Sides))
+		for i, s := range c.Sides {
+			rules[i] = string(s.Rule)
+		}
+		e := c.Entry
+		out = append(out, gateFinding(model.GateConflict, c.Sides[0].Rule, "entry:"+e.Tool+" "+string(e.Target)+": "+e.Key, "",
+			e.Tool+" "+string(e.Target)+": "+e.Key+" is set differently by "+strings.Join(rules, " and ")+" ("+strings.Join(c.Differs, ", ")+"), so neither binding ships",
+			"gragas rebind "+rules[0]))
+	}
+	return out
+}
+
+// zeroByFindings are the must and should rules no effective binding holds
+// whose zero-by date is before today. A rule with no zero-by has no date to
+// pass, and none is made up for it.
+func zeroByFindings(b model.Book, c model.Coverage, today string) []model.GateFinding {
+	strength := map[model.RuleID]model.Strength{}
+	for _, r := range b.Rules {
+		strength[r.ID] = r.Strength
+	}
+	var out []model.GateFinding
+	for _, r := range c.Rules {
+		s := strength[r.Rule]
+		if r.Held || r.Standing != model.StandingPlanned || r.ZeroBy == "" || r.ZeroBy >= today || (s != model.Must && s != model.Should) {
+			continue
+		}
+		out = append(out, gateFinding(model.GateZeroBy, r.Rule, string(r.Rule), "",
+			string(r.Rule)+" is a "+string(s)+" rule no effective binding holds, and its zero-by "+r.ZeroBy+" has passed",
+			"gragas bind "+string(r.Rule)))
+	}
+	return out
+}
+
+// unmappedFindings are the upstream entries no rule explains.
+func unmappedFindings(c model.Coverage) []model.GateFinding {
+	var out []model.GateFinding
+	for _, u := range c.Unmapped {
+		out = append(out, gateFinding(model.GateUnmapped, "", u.Tool+": "+u.Entry, "",
+			u.Tool+"'s upstream set holds "+u.Entry+", which no rule explains",
+			"gragas bind <id>, with a binding to "+u.Tool+" "+u.Entry))
+	}
+	return out
+}
+
+// boundBy is each active or trial rule of b that binds tool below the last
+// rung, in the book's order: the rules whose entries reach the tool's preset.
+func boundBy(b model.Book, tool string) []model.RuleID {
+	var out []model.RuleID
+	for _, r := range b.Rules {
+		if r.Status != model.Active && r.Status != model.Trial {
+			continue
+		}
+		if slices.ContainsFunc(r.Bindings, func(bd model.Binding) bool { return bd.Tool == tool && bd.Rung < model.MaxRung }) {
+			out = append(out, r.ID)
+		}
+	}
+	return out
+}
+
+// noAdapterFindings are, for each unserved tool, each rule that binds it.
+func noAdapterFindings(b model.Book, unserved []string) []model.GateFinding {
+	unserved = slices.Clone(unserved)
+	slices.SortFunc(unserved, canon.Compare)
+	var out []model.GateFinding
+	for _, tool := range unserved {
+		for _, id := range boundBy(b, tool) {
+			out = append(out, gateFinding(model.GateNoAdapter, id, string(id), "",
+				string(id)+" binds "+tool+", and no installed plugin writes a preset for it, so its entries reach no preset",
+				"gragas plugin add <folder>, with a plugin of "+tool))
+		}
+	}
+	return out
+}
+
+// rangeFindings are, for each tool out of its plugin's range, each rule that
+// binds it.
+func rangeFindings(b model.Book, rs []Range) []model.GateFinding {
+	rs = slices.Clone(rs)
+	slices.SortFunc(rs, func(x, y Range) int { return canon.Compare(x.Tool, y.Tool) })
+	var out []model.GateFinding
+	for _, r := range rs {
+		for _, id := range boundBy(b, r.Tool) {
+			out = append(out, gateFinding(model.GateOutOfRange, id, string(id), "",
+				string(id)+" binds "+r.Tool+", and the tested set names "+r.Tool+" "+r.Tested+", outside the tool versions "+r.Served+" its plugin serves",
+				"gragas plugin upgrade <source> <name>, to a plugin that serves "+r.Tool+" "+r.Tested))
+		}
+	}
+	return out
+}
+
+// presetFindings are the committed preset files with a diff.
+func presetFindings(stale []StalePreset) []model.GateFinding {
+	stale = slices.Clone(stale)
+	slices.SortFunc(stale, func(x, y StalePreset) int { return canon.Compare(x.Path, y.Path) })
+	var out []model.GateFinding
+	for _, s := range stale {
+		out = append(out, gateFinding(model.GatePreset, "", s.Path, s.Path,
+			s.Path+" is not what the book generates for "+s.Tool+": "+s.First,
+			"gragas preset --apply"))
+	}
+	return out
+}

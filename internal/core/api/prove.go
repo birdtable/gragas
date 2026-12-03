@@ -4,12 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"path"
-	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -25,20 +22,33 @@ var ErrProveTargets = errors.New("the bindings of one tool name more than one ta
 type ProveAsk struct {
 	Root    model.Root
 	Command string
-	Engine  string
+	// Engine is the engine's build as the journal records it.
+	Engine string
+	// MinimumEngine is the engine's release, a semver without its v: the
+	// minimum engine of the tested set the grid proposes.
+	MinimumEngine string
 	// Run is the journal id of the run; an empty one is made from the clock.
 	Run   string
 	Level model.Level
 	Force bool
 	Apply bool
+	// Only holds the run to the rules it names, each word a rule's id or a
+	// part's slug, or an alias of either; empty is every rule. The cells of the
+	// rules it leaves out are kept as they stand. A word that names neither is
+	// ErrNotInBook.
+	Only []string
 	// Hint, when not nil, is given the sandbox's own line once, as proof.Run
 	// gives it. It is shown to a person and decides nothing.
 	Hint func(line string)
+	// Judged, when not nil, is told how many of the run's cases are judged
+	// and of how many, each time some are: the work event a progress line
+	// redraws on (cli.commands.13). It decides nothing.
+	Judged func(done, of int)
 }
 
-// Proved is what Prove came to. Word is its closing word: done (every cell
-// passes or is reviewed, or there was nothing to prove), findings (a cell
-// failed or was not run), not ready (no tool the book binds can be run here),
+// Proved is what Prove came to. Word is its closing word: done (the grid
+// written has no proof finding, or there was nothing to prove), findings (the
+// classifier found something wrong with it, Findings), not ready (no tool the book binds can be run here),
 // or busy (another run holds the root lock).
 type Proved struct {
 	Word model.Word
@@ -48,8 +58,14 @@ type Proved struct {
 	// folder, relative to the root: a report write's plan is its file set and
 	// nothing else.
 	File string
-	// Nothing is a rulebook with no binding: there is nothing to prove.
+	// Nothing is a rulebook with no binding, or no binding among the rules
+	// Only names: there is nothing to prove.
 	Nothing bool
+	// Planned are the cases the run runs, or a dry run would, job by job.
+	Planned []ProveCase
+	// Current, on a dry run, is a plan with no case to run whose grid is the
+	// bytes already there: an apply would change nothing.
+	Current bool
 	// Run is how many cases the plan runs, and Kept how many cells it keeps.
 	Run, Kept int
 	// Unserved are the tools the book binds that no case of the run is for:
@@ -59,6 +75,13 @@ type Proved struct {
 	PairFindings []string
 	// Cells are the grid: as it stands on a dry run, as written on an apply.
 	Cells []model.Cell
+	// Findings are what is wrong with the proof of the book's bindings in the
+	// grid written, the one classifier's (proof.Classify), on an apply; they
+	// are why its word is findings.
+	Findings []model.GateFinding
+	// Names are the book's bindings as a person reads them, by the text a
+	// cell holds. Display only.
+	Names map[string]ProofName
 	// Proposal is the tested set the cells propose, on an apply.
 	Proposal TestedProposal
 	// Wrote is whether the grid file was written; an apply that would write
@@ -105,13 +128,20 @@ type TestedNote struct {
 // tool-paths, the grant's path, the tools file), and the grid proposes the set
 // from the cells. A cell this machine has no job for, of a tool it does not
 // serve or a version it does not run, is kept while its binding is in the
-// book: one machine's lack does not erase another machine's evidence.
+// book: one machine's lack does not erase another machine's evidence. A run
+// held to some rules (Only) keeps every other rule's cells as they stand.
 func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err error) {
-	book, dir, err := proveBook(ctx, p, ask.Root, &out)
+	rep, dir, err := proveBook(ctx, p, ask.Root, &out)
 	if err != nil {
 		return out, err
 	}
-	if !binds(book) {
+	book := rep.Book
+	out.Names = proofNames(book)
+	chosen, err := proveChosen(book, ask.Only)
+	if err != nil {
+		return out, err
+	}
+	if !bindsChosen(book, chosen) {
 		out.Word, out.Nothing = model.Done, true
 		return out, nil
 	}
@@ -152,101 +182,102 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	if err != nil {
 		return out, err
 	}
-	tools, unserved := proveTools(book, served, gen, versions)
-	out.Unserved = unserved
+	var tools []proof.Tool
+	tools, out.Unserved = proveTools(book, served, gen, versions)
 	jobs, err := proof.Jobs(book.Rules, pairs.Pairs, tools)
 	if err != nil {
 		return out, err
 	}
-	if len(jobs) == 0 {
-		out.Word, out.Why = model.NotReady, "no tool the book binds can be run on this machine: "+joinNames(unserved)
+	w := proveWriting{p: p, ask: ask, rep: rep, served: served}
+	return w.run(ctx, jobs, chosen, out)
+}
+
+// run is the run of jobs held to the chosen rules: not ready when none of
+// them is for a tool this machine runs, else the plan, and with Apply the
+// write.
+func (w proveWriting) run(ctx context.Context, jobs []proof.Job, chosen map[model.RuleID]bool, out Proved) (Proved, error) {
+	held, outside := proveOnly(jobs, chosen)
+	if len(held) == 0 {
+		out.Word, out.Why = model.NotReady, "no tool the book binds can be run on this machine: "+joinNames(out.Unserved)
+		if len(jobs) > 0 {
+			out.Why = "no tool the named rules bind can be run on this machine"
+		}
 		return out, nil
 	}
-	old, grid, err := proveGridAt(p, ask.Root, out.File)
-	if err != nil {
+	if err := w.plan(jobs, held, outside, &out); err != nil || !w.ask.Apply {
 		return out, err
 	}
-	planned := proof.Plan(jobs, grid.Cells, ask.Force)
-	planned.Kept = append(planned.Kept, provedElsewhere(book, jobs, grid.Cells)...)
-	for _, j := range planned.Jobs {
-		out.Run += len(j.Cases)
-	}
-	out.Kept = len(planned.Kept)
-	if !ask.Apply {
-		out.Cells, out.Word = grid.Cells, model.Done
-		return out, nil
-	}
-	w := proveWriting{p: p, ask: ask, book: book, served: served, planned: planned, old: old}
 	return w.write(ctx, out)
 }
 
 // proveBook reads the rulebook under root, refusing a root with none and a
-// book with findings, and sets out.File to the grid's path. The pairs are read
+// book with findings, and sets out.File to the grid's path. It hands back the
+// whole report, whose sites place the proof findings at their rules' lines. The pairs are read
 // in the rulebook's own folder, opened as a root of its own, which it returns;
 // the grid is read and written by the root and its path there, and the lock
 // and the journal are the root's, as for every other write of the rulebook's.
-func proveBook(ctx context.Context, p port.Ports, root model.Root, out *Proved) (model.Book, model.Root, error) {
+func proveBook(ctx context.Context, p port.Ports, root model.Root, out *Proved) (BookReport, model.Root, error) {
 	in, err := readBook(ctx, p, root)
 	if err != nil {
-		return model.Book{}, "", err
+		return BookReport{}, "", err
 	}
 	if !in.hasBook {
-		return model.Book{}, "", ErrNoBook
+		return BookReport{}, "", ErrNoBook
 	}
 	if n := len(in.rep.Findings); n > 0 {
-		return model.Book{}, "", &FindingsError{Count: n}
+		return BookReport{}, "", &FindingsError{Count: n}
 	}
 	out.File = path.Join(in.rep.Dir, proof.Path)
 	dir, err := p.Tree.OpenIn(root, in.rep.Dir)
 	if err != nil {
-		return model.Book{}, "", fmt.Errorf("the rulebook's folder could not be opened: %w", err)
+		return BookReport{}, "", fmt.Errorf("the rulebook's folder could not be opened: %w", err)
 	}
-	return in.rep.Book, dir, nil
+	return in.rep, dir, nil
 }
 
-// proveGridAt is the bytes of the grid at file below root, and its cells,
-// read as proof.Read reads them: a file that is not there is the empty grid,
-// and one that is there is decoded by the contract and held to proof.Validate.
-// It is read by the root and the path the write replaces, so the bytes a
-// second run compares are the bytes the first one wrote.
+// proveGridAt is the grid at file below root, proof.Path in a rulebook's
+// folder, as proof.Read reads it for explain too, and the bytes it was decoded
+// from: nil when there is no file. The bytes are taken as the read hands them
+// to the decoder, not read a second time, so the write keeps and compares the
+// very bytes whose cells it planned against. It is read by the root and the
+// path the write replaces, so the bytes a second run compares are the bytes
+// the first one wrote.
 func proveGridAt(p port.Ports, root model.Root, file string) ([]byte, model.ProofGrid, error) {
-	data, err := p.Tree.Read(root, file)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, model.ProofGrid{}, nil
-	}
+	var data []byte
+	decode := gridDecoder(p, p.Schema)
+	dir := strings.TrimSuffix(strings.TrimSuffix(file, proof.Path), "/")
+	grid, err := proof.Read(p.Tree, root, dir, func(b []byte) (model.ProofGrid, error) {
+		data = b
+		return decode(b)
+	})
 	if err != nil {
-		return nil, model.ProofGrid{}, fmt.Errorf("read %s: %w", file, err)
-	}
-	grid, err := contract.ReadGrid(data, contract.Schemas{Check: p.Schema, Files: p.Assets})
-	if err != nil {
-		return nil, model.ProofGrid{}, fmt.Errorf("read %s: %w", file, err)
-	}
-	if err := proof.Validate(grid.Cells); err != nil {
-		return nil, model.ProofGrid{}, fmt.Errorf("read %s: %w", file, err)
+		return nil, model.ProofGrid{}, err
 	}
 	return data, grid, nil
 }
 
-// proveWord is the word a grid of cells ends with: done when every cell passes
-// or is reviewed, findings otherwise. Until the proof marks land (M4-11), any
-// other cell is a finding, as S23 says.
-func proveWord(cells []model.Cell) (model.Word, string) {
-	if allProven(cells) {
-		return model.Done, ""
+// proofJudged is what is wrong with the proof of rep's bindings in cells, by
+// the one classifier of the grid (proof.Classify), each finding placed at its
+// rule's line: check in a rulebook lists them, and prove ends on them.
+func proofJudged(rep BookReport, cells []model.Cell) []model.GateFinding {
+	found := proof.Classify(rep.Book, cells)
+	for i, f := range found {
+		if at, ok := rep.sites[f.Entity]; ok {
+			found[i].File, found[i].Line = at.File, at.Line
+		}
 	}
-	return model.Findings, "a cell failed or was not run"
+	return found
 }
 
-// binds is whether any rule of book has a binding.
-func binds(book model.Book) bool {
-	return slices.ContainsFunc(book.Rules, func(r model.Rule) bool { return len(r.Bindings) > 0 })
-}
-
-// allProven is whether every cell passes or is reviewed.
-func allProven(cells []model.Cell) bool {
-	return !slices.ContainsFunc(cells, func(c model.Cell) bool {
-		return c.Result != model.TruthPass && c.Result != model.TruthReviewed
-	})
+// proveWord is the word a grid of cells ends with, what it is about, and the
+// findings behind it: findings when the classifier finds any, done when it
+// finds none (S23).
+func proveWord(rep BookReport, cells []model.Cell) (model.Word, string, []model.GateFinding) {
+	found := proofJudged(rep, cells)
+	if len(found) == 0 {
+		return model.Done, "", nil
+	}
+	return model.Findings, model.Plural(len(found), "proof finding"), found
 }
 
 // joinNames is names, comma-separated, or "none".

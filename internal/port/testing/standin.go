@@ -43,7 +43,13 @@ func standinPlan(in plugin.PlanRequest) (plugin.PlanResponse, error) {
 		return plugin.PlanResponse{}, standinError(plugin.CodeUnsupported, "/target", "the standin serves source only")
 	}
 	if in.For == plugin.ForRun {
-		return plugin.PlanResponse{Final: true, Steps: []plugin.Step{{Run: &plugin.Run{Program: "standin", Argv: []string{"--list"}}}}}, nil
+		// A run over fixtures checks them, so a proof's pair is judged; a run
+		// over none lists.
+		argv := []string{"--list"}
+		if len(in.Fixtures) > 0 {
+			argv = append([]string{"check"}, in.Fixtures...)
+		}
+		return plugin.PlanResponse{Final: true, Steps: []plugin.Step{{Run: &plugin.Run{Program: "standin", Argv: argv}}}}, nil
 	}
 	for i, c := range in.Config {
 		if text, isText := textOf(c.Data); isText {

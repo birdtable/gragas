@@ -43,7 +43,7 @@ rules:
 func overdueOn(t *testing.T, w *porttest.World, root model.Root, day time.Time) []string {
 	t.Helper()
 	w.Instant(day)
-	got, err := coreapi.Attention(t.Context(), w.Ports(), root)
+	got, err := coreapi.Attention(t.Context(), w.Ports(), root, w.Ports().Schema)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestAttentionOfAFolderWithNoRulebookIsNoBook(t *testing.T) {
 	w := porttest.NewWorld(t)
 	w.Instant(time.Date(2026, 11, 16, 0, 0, 0, 0, time.UTC))
 	root := w.Seed("repo", map[string]string{"README.md": "x"})
-	if _, err := coreapi.Attention(t.Context(), w.Ports(), root); !errors.Is(err, coreapi.ErrNoBook) {
+	if _, err := coreapi.Attention(t.Context(), w.Ports(), root, w.Ports().Schema); !errors.Is(err, coreapi.ErrNoBook) {
 		t.Fatalf("err = %v, want no book", err)
 	}
 }

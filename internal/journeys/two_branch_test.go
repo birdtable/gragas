@@ -1,8 +1,10 @@
 package journeys
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -343,7 +345,32 @@ func TestAnExclusionNumberBothBranchesTookIsSettledAsA38Says(t *testing.T) {
 	allowed(t, "guard staged on the exclusion made again", staged(t, dir, env))
 	commitAll(t, dir, env)
 	allowed(t, "validate after the way through", run(t, dir, env, "validate"))
-	if r := gateCheck(t, dir, env); r.code != 0 || !strings.Contains(flat(r.stdout), "0 gate findings against base") {
-		t.Fatalf("check after the way through: exit %d, want done (0) with no finding\n%s%s", r.code, r.stdout, r.stderr)
+	historyGatePasses(t, dir, env)
+}
+
+// historyGatePasses runs check over the overlay fixture and holds that the
+// gate finds nothing in its history: every gate finding is one of the link's.
+// The fixture's bindings are proved by no grid and two of them set wrapcheck
+// differently, so check ends on findings there whatever the history holds;
+// A38's claim is that the way through leaves the history the gate passes.
+func historyGatePasses(t *testing.T, dir string, env map[string]string) {
+	t.Helper()
+	// the gate's kinds that judge the book's bindings against its tools
+	// (M3-17), not its history: the fixture's own bindings give some, as its
+	// unproven bindings give proof findings, whatever its history.
+	linkKinds := []string{"entry conflict", "planned past its zero-by", "unmapped tool entry", "binding with no adapter",
+		"entry outside the adapter's tool range", "generated preset differs"}
+	r := gateCheck(t, dir, env, "--json")
+	var doc struct {
+		Command string
+		Gate    []struct{ Kind, Msg string }
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &doc); err != nil || doc.Command != "check" {
+		t.Fatalf("check after the way through: exit %d, not check's one document: %v\n%s%s", r.code, err, r.stdout, r.stderr)
+	}
+	for _, f := range doc.Gate {
+		if !slices.Contains(linkKinds, f.Kind) {
+			t.Errorf("check after the way through: a %s finding of the history: %s", f.Kind, f.Msg)
+		}
 	}
 }

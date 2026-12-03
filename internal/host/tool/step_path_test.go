@@ -7,7 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-testkit/fake"
+
 	"github.com/birdtable/gragas/internal/host/tool"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -33,7 +34,7 @@ func TestAZeroScopeRunsItsStepOnThePinnedPath(t *testing.T) {
 				t.Fatal(err)
 			}
 			outside := pathFolder()
-			prog := program(t, private(t)+"/lint-a", answering(configtest.Vars("PATH")))
+			prog := program(t, private(t)+"/lint-a", answering(fake.PrintEnv("PATH")))
 			tl := tool.New(tool.Config{
 				Paths: map[string]map[string]string{root: {"lint-a@1.2.3": prog}},
 				Path:  pathList(inside, outside), Lang: "C", VersionWait: versionWait,

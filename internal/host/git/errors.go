@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/birdtable/go-gitrun/gitrun"
+
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -140,3 +142,61 @@ var errBadRev = errors.New("not a revision this adapter runs")
 // that climbs, is absolute, has an empty, "." or ".." part, names .git, or
 // holds a control character, a backslash or bytes that are not UTF-8.
 var errBadPath = errors.New("not a path of a tree")
+
+// answer is err as a method answers it, in this adapter's words: the
+// check's not ready or refused as it is, gitrun's not ready with this
+// adapter's sentence and fix where it has one and gitrun's own where it has
+// none, gitrun's missing revision and merge base as this adapter's, a
+// refused revision or path as this adapter's, and anything else a failure
+// of what, or of gitrun's own what, with the run id.
+func (g *Git) answer(what string, err error) error {
+	if nr, ok := errors.AsType[*NotReady](err); ok {
+		return nr
+	}
+	if rf, ok := errors.AsType[*Refused](err); ok {
+		return rf
+	}
+	if nr, ok := errors.AsType[*gitrun.NotReady](err); ok {
+		return notReadyOf(nr)
+	}
+	if m, ok := errors.AsType[*gitrun.Missing](err); ok {
+		return &Missing{Rev: m.Rev}
+	}
+	if nb, ok := errors.AsType[*gitrun.NoBase](err); ok {
+		return &NoBase{A: nb.A, B: nb.B, Bases: nb.Bases}
+	}
+	switch {
+	case errors.Is(err, gitrun.ErrBadRev):
+		return fmt.Errorf("%w: %w", errBadRev, err)
+	case errors.Is(err, gitrun.ErrBadPath):
+		return fmt.Errorf("%w: %w", errBadPath, err)
+	}
+	if f, ok := errors.AsType[*gitrun.Failed](err); ok {
+		return g.failed(f.What, f.Err)
+	}
+	return g.failed(what, err)
+}
+
+// notReadyOf is gitrun's not ready in this adapter's words, with the line
+// that fixes it.
+func notReadyOf(e *gitrun.NotReady) error {
+	switch e.Reason {
+	case gitrun.TooOld:
+		return tooOld(e.Found)
+	case gitrun.PartialClone:
+		return partialClone(e.Found)
+	case gitrun.Shallow:
+		return shallowClone("the commits asked for")
+	case gitrun.BelowTop:
+		return belowTop()
+	case gitrun.MergeInProgress:
+		return mergeInProgress()
+	case gitrun.NoIdentity:
+		return noIdentity(e.Missing)
+	case gitrun.HookConfig, gitrun.InitGitDir, gitrun.NoRepository, gitrun.FilterConfig,
+		gitrun.FileTransport, gitrun.MergeDriverConfig, gitrun.Submodule:
+		// gitrun's own words and fix line, which name the setting or the
+		// folder to change
+	}
+	return notReady(e.Error(), e.Fix())
+}

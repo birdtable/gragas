@@ -128,11 +128,13 @@ func (s *staged) sideBook(tree port.Tree, name string) (model.Book, string, stri
 	return l.Book, "", ""
 }
 
-// mergedLines is why history.jsonl after the merge is not ours's lines and
-// then, byte for byte, each line the other side added since the merge base
-// that ours lacks, in that side's order and each ended by a newline; ""
-// when it is.
+// mergedLines is why history.jsonl after the merge is not ours's lines and then, byte for byte,
+// each line the other side added since the merge base that ours lacks, in that side's order and
+// each ended by a newline, or holds a restart; "" when it is ours's lines and those.
 func (s *staged) mergedLines(baseHist, theirHist []byte) string {
+	if s.restart {
+		return fmt.Sprintf("%s after the merge begins again at a restart: gragas history restart is made in a commit of its own, never in a merge", s.hist)
+	}
 	for _, h := range []struct {
 		name string
 		data []byte
@@ -154,8 +156,7 @@ func (s *staged) mergedLines(baseHist, theirHist []byte) string {
 		}
 	}
 	tail := s.staging[len(s.headHist):]
-	n := lineAt(s.staging, len(s.headHist))
-	got := 0
+	n, got := lineAt(s.staging, len(s.headHist)), 0
 	for ; len(tail) > 0; n++ {
 		l, rest, ended := bytes.Cut(tail, []byte("\n"))
 		switch {
