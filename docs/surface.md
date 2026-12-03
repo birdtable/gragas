@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:d2e118714fda4f8d2bd663d85717483ea76e88e17fd9844ab8e3b698af0e9622`
+Listing digest: `sha256:f7d7aa903708f97f6008dcd1c440858c5d1860e356b13d3cfd1758ee7880dcdd`
 
-Listing sum: `607851808c5df9b837e3b55a57763978a5608dabb1b8eabfc264ddae792936e5`
+Listing sum: `ff499a44d8ffd7a9db301bec11403feafccf5775ed9151b1f1e7112114da81a6`
 
 ## internal/port
 
-134 exported names.
+138 exported names.
 
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
 - `Assets.List` (method) **experimental**: `func(dir string) ([]string, error)` - List answers the paths of the embedded files below dir, "" being the whole folder, sorted.
@@ -33,6 +33,7 @@ Listing sum: `607851808c5df9b837e3b55a57763978a5608dabb1b8eabfc264ddae792936e5`
 - `Clock` (type) **experimental**: `interface{}` - Clock tells the time.
 - `Clock.Now` (method) **experimental**: `func() time.Time` - Now answers the present instant in UTC.
 - `ErrCarried` (var) **experimental** - ErrCarried is what each method of Trust, Journal and Lock answers, matching this, when the state folder it keeps its records in lies inside a folder whose files another person may have written: the working folder, the repository around it, the root the call names, or gragas's cache folder, where every rulebook a run fetches is kept.
+- `ErrChanged` (var) **experimental** - ErrChanged is what the error of Writer.ReplaceHeld and Writer.RemoveHeld matches when the file does not hold what the caller named.
 - `ErrContract` (var) **experimental** - ErrContract is what Open's error matches for a manifest of another contract number than the engine's.
 - `ErrDigest` (var) **experimental** - ErrDigest is what Open's error matches when a digest does not hold: the module's is not the one its manifest names, or the bundle's is not the one the lock holds.
 - `ErrFeature` (var) **experimental** - ErrFeature is what Open's error matches for a manifest that needs a feature the engine lacks.
@@ -53,6 +54,7 @@ Listing sum: `607851808c5df9b837e3b55a57763978a5608dabb1b8eabfc264ddae792936e5`
 - `ErrNotOwner` (var) **experimental** - ErrNotOwner is what Writer.Replace's and Lock.Take's error matches when the folder they write in by its path, the root or the state folder, is owned by another account than the one this process runs as, root included: its owner could swap a folder on that path while the write goes, and carry it out of the folder.
 - `ErrOutside` (var) **experimental** - ErrOutside is what an error matches when a path names something outside its root, by climbing, by an absolute path or through a link.
 - `ErrOwnedByOther` (var) **experimental** - ErrOwnedByOther is a file an account but this one or root owns.
+- `ErrOwnedFolderAbove` (var) **experimental** - ErrOwnedFolderAbove is a file below a folder on its way that another account can change, or a link on the way to one, the file there or not.
 - `ErrOwnedLink` (var) **experimental** - ErrOwnedLink is a link at the path, which the owned read never follows.
 - `ErrOwnedMount` (var) **experimental** - ErrOwnedMount is a file on a disk whose owners are not judged.
 - `ErrOwnedMountEntry` (var) **experimental** - ErrOwnedMountEntry is a mount the file is read through that is refused as an entry, before the file is opened.
@@ -90,7 +92,7 @@ Listing sum: `607851808c5df9b837e3b55a57763978a5608dabb1b8eabfc264ddae792936e5`
 - `Lock.Wait` (method) **experimental**: `func(ctx context.Context, root model.Root, which model.Lock) (model.Hold, error)` - Wait takes the lock as Take does, with the same checks and the same order, and waits for another process that holds it until ctx ends (gragas#1690).
 - `ManifestJudge` (type) **experimental**: `func(m plugin.Manifest) error` - ManifestJudge is the judgement of a plugin's manifest: nil for a manifest it has nothing against, and the refusal for one that holds what the manifest schema cannot.
 - `Owned` (type) **experimental**: `interface{}` - Owned reads the one kind of file that lies outside every root: a file the settings name by an absolute path, read whole, only when this account or root owns it and no one else can write it.
-- `Owned.ReadOwned` (method) **experimental**: `func(path string) ([]byte, error)` - ReadOwned answers the whole content of the file at path, an absolute, clean path the settings name and outside every root, when this account or root owns the file and neither its group nor others can write it.
+- `Owned.ReadOwned` (method) **experimental**: `func(path string) ([]byte, error)` - ReadOwned answers the whole content of the file at path, an absolute, clean path the settings name and outside every root, when this account or root owns the file and neither its group nor others can write it, and no folder on the way to it is one another account can change.
 - `Plugin` (type) **experimental**: `interface{}` - Plugin is one opened plugin.
 - `Plugin.Close` (method) **experimental**: `func() error` - Close frees what Open took.
 - `Plugin.Entries` (method) **experimental**: `func(ctx context.Context, in plugin.EntriesRequest) (plugin.EntriesResponse, error)` - Entries turns what the tool printed into entries, sorted by key.
@@ -115,7 +117,7 @@ Listing sum: `607851808c5df9b837e3b55a57763978a5608dabb1b8eabfc264ddae792936e5`
 - `Sandbox.Left` (method) **experimental**: `func() (int, error)` - Left answers how many folders Sweep would remove now (each an absolute folder Prepare could have made), by the same rule, and removes nothing: the count a clear's plan shows.
 - `Sandbox.Prepare` (method) **experimental**: `func(ctx context.Context, p model.Prepare) (model.Scratch, error)` - Prepare makes a scratch folder holding the fixtures and the config set of p, with a scrubbed environment and p's limits in seconds and mebibytes, and answers the absolute folder and the level it reached, which may be lower than asked.
 - `Sandbox.Release` (method) **experimental**: `func(s model.Scratch) error` - Release removes a scratch folder Prepare answered, an absolute folder, and every file in it.
-- `Sandbox.Sweep` (method) **experimental**: `func() (int, error)` - Sweep removes every scratch folder Prepare made that no run holds (each an absolute folder), and every file in it, and answers how many folders it removed.
+- `Sandbox.Sweep` (method) **experimental**: `func() (removed int, inUse []string, err error)` - Sweep removes every scratch folder Prepare made that no run holds (each an absolute folder), and every file in it, and answers how many folders it removed and the folders it left because a run holds them.
 - `Schema` (type) **experimental**: `interface{}` - Schema checks a document against a JSON Schema.
 - `Schema.Check` (method) **experimental**: `func(name string, doc []byte) ([]model.Problem, error)` - Check validates doc, one JSON document, against the schema named name, such as "rules.schema.json".
 - `StepRunner` (type) **experimental**: `interface{}` - StepRunner is the steps of one read, bound to one scope (Steps.Bind): the manifest's grants, the root, the scratch folder and the floor.
@@ -157,11 +159,13 @@ Listing sum: `607851808c5df9b837e3b55a57763978a5608dabb1b8eabfc264ddae792936e5`
 - `Writer` (type) **experimental**: `interface{}` - Writer replaces files inside a root, appends to them and removes one.
 - `Writer.Append` (method) **experimental**: `func(root model.Root, path string, lines []byte) error` - Append adds lines and one newline to the file at path, in one write, ending a torn last line first.
 - `Writer.Remove` (method) **experimental**: `func(root model.Root, path string) error` - Remove takes away the one regular file at path, slash-separated and relative to root, so a roll-back undoes a file a run made.
+- `Writer.RemoveHeld` (method) **experimental**: `func(root model.Root, path string, holds model.Digest) error` - RemoveHeld is Remove made only while the file at path holds what holds, the digest of its bytes, names.
 - `Writer.Replace` (method) **experimental**: `func(root model.Root, path string, data []byte) error` - Replace makes the file at path, slash-separated and relative to root, hold data, making its folder when it is missing.
+- `Writer.ReplaceHeld` (method) **experimental**: `func(root model.Root, path string, data []byte, holds model.Digest) error` - ReplaceHeld is Replace made only while the file at path holds what holds names: the digest of its bytes, or empty for no file there.
 
 ## internal/model
 
-569 exported names.
+604 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -187,6 +191,8 @@ Listing sum: `607851808c5df9b837e3b55a57763978a5608dabb1b8eabfc264ddae792936e5`
 - `BacksCheck` (const) **experimental**: `Backing = "check"` - The three things a citation backs.
 - `BacksRule` (const) **experimental**: `Backing = "rule"` - The three things a citation backs.
 - `BacksThreshold` (const) **experimental**: `Backing = "threshold"` - The three things a citation backs.
+- `Baseline` (type) **experimental**: `struct{ID string; Rule string; Tool string; Count int; Owner string; ZeroBy string; ToolFile string; Created Stamp; Counted Stamp}` - Baseline is one rule's counted debt for one tool (spec 16.7).
+- `Baselines` (type) **experimental**: `struct{Format int; Baselines []Baseline}` - Baselines is a project's baselines file (.gragas/baselines.yaml).
 - `BindRule` (type) **experimental**: `struct{ID string; Binding Binding; Files PlanFiles}` - BindRule is the request of bind: the rule takes one more binding, which is written as given.
 - `Binding` (type) **experimental**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Options map[string]any `json:"options,omitempty"`; Severity Severity `json:"severity"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy string `json:"remedy,omitempty"`; Pair int `json:"pair,omitempty"`; PairPath string `json:"pair_path,omitempty"`; Tightens RuleID `json:"tightens,omitempty"`; Checker string `json:"checker,omitempty"`} `` - Binding holds a rule in one entry of one tool.
 - `Binding.Ref` (method) **experimental**: `func(rule RuleID) BindingRef` - Ref is the reference to the binding b of the rule.
@@ -226,7 +232,10 @@ Listing sum: `607851808c5df9b837e3b55a57763978a5608dabb1b8eabfc264ddae792936e5`
 - `Citation` (type) **experimental**: `` struct{Ref string `json:"ref"`; Where string `json:"where,omitempty"`; Says string `json:"says,omitempty"`; Backs Backing `json:"backs"`} `` - Citation is one use of a source by a rule.
 - `Cites` (type) **experimental**: `` struct{Sources []string `json:"sources,omitempty"`; Rules []RuleID `json:"rules,omitempty"`; Bindings []string `json:"bindings,omitempty"`} `` - Cites are what a decision rests on.
 - `ClearPlan` (type) **experimental**: `` struct{Schema int `json:"schema"`; Runs []string `json:"runs"`; Remove int `json:"remove"`; Keep int `json:"keep"`; Open int `json:"open"`; Scratch int `json:"scratch"`; Tools int `json:"tools"`} `` - ClearPlan is what a clear would do: the closed runs older than the keep age, the closed runs it keeps, and the open runs it never touches.
-- `Cleared` (type) **experimental**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Removed int `json:"removed"`; Scratch int `json:"scratch"`; Tools int `json:"tools"`; Observed string `json:"observed,omitempty"`} `` - Cleared is how a clear ended.
+- `Cleared` (type) **experimental**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Removed int `json:"removed"`; Scratch int `json:"scratch"`; InUse []string `json:"in_use,omitempty"`; Tools int `json:"tools"`; Observed string `json:"observed,omitempty"`} `` - Cleared is how a clear ended.
+- `ClosedByHand` (const) **experimental**: `WaiverWhy = "by-hand"` - The reasons a waiver closes.
+- `ClosedOrphaned` (const) **experimental**: `WaiverWhy = "orphaned"` - The reasons a waiver closes.
+- `ClosedRedundant` (const) **experimental**: `WaiverWhy = "redundant"` - The reasons a waiver closes.
 - `Closing` (type) **experimental**: `struct{}` - Closing is the last block of a screen: the word, the sentence beside it, and the line to type when the word asks for one.
 - `Closing.Next` (method) **experimental**: `func() string` - Next is the line to type, empty when the word has none.
 - `Closing.What` (method) **experimental**: `func() string` - What is the sentence beside the word.
@@ -286,6 +295,7 @@ Listing sum: `607851808c5df9b837e3b55a57763978a5608dabb1b8eabfc264ddae792936e5`
 - `DiffValue` (const) **experimental**: `= "value"` - What two bindings of an entry can differ in.
 - `Digest` (type) **experimental**: `string` - Digest is a digest as canon writes it: "sha256:" and sixty-four lower-case hexadecimal digits.
 - `Digest.Formed` (method) **experimental**: `func() bool` - Formed is whether d is in the digest's text form: "sha256:" and exactly sixty-four lower-case hexadecimal digits, nothing before or after.
+- `Digested` (type) **experimental**: `struct{Name string; Digest string}` - Digested is a thing the lock holds by name or path and digest: "sha256:" and 64 lowercase hex digits.
 - `DocsOption` (type) **experimental**: `` struct{Option string `json:"option"`} `` - DocsOption is the option of a tool's config that sets a diagnostic's docs URL (S37).
 - `Done` (const) **experimental**: `Word = "done"` - The eight closing words.
 - `DraftGuide` (type) **experimental**: `struct{Part, Concern string; Guide GuideRef; Files PlanFiles}` - DraftGuide is the request of the draft step: the rules of one guide at its tag, drafted into one concern of one part.
@@ -452,7 +462,14 @@ Listing sum: `607851808c5df9b837e3b55a57763978a5608dabb1b8eabfc264ddae792936e5`
 - `Lifted` (type) **experimental**: `` struct{Decision string `json:"decision"`; Who string `json:"who"`; When string `json:"when"`} `` - Lifted is how an exclusion was lifted.
 - `Link` (type) **experimental**: `struct{Path string; Dir string}` - Link is a folder outside a scratch folder that a run reaches by a link inside it: the adapter's resolve-from folder (architecture 4.1).
 - `List` (type) **experimental**: `struct{Items []string}` - List is lines under one another, one item each.
-- `Lock` (type) **experimental**: `string` - Lock names one of the two locks a run takes.
+- `Lock` (type) **experimental**: `string` - Lock names one of the three locks a run takes.
+- `LockAdapter` (type) **experimental**: `struct{Name string; Version string}` - LockAdapter is one plugin a release was proven with.
+- `LockAgents` (type) **experimental**: `struct{Folders []string; Reviewer string}` - LockAgents is the opt-in of agent folders and the reviewer format.
+- `LockChecker` (type) **experimental**: `struct{Name string; Digest string; Publisher string}` - LockChecker is one artifact a tool loads.
+- `LockProvenance` (type) **experimental**: `struct{From string; To string; When string; Map string}` - LockProvenance is the last upgrade or switch.
+- `LockRelease` (type) **experimental**: `struct{Rulebook string; Version string; Format int; Contract string}` - LockRelease is the release a lock resolved.
+- `LockYes` (type) **experimental**: `struct{Who string; When string; Plan string; Command string}` - LockYes is one plan accepted.
+- `LogLock` (const) **experimental**: `Lock = "log"` - LogLock keeps the lines two runs add to the run log apart.
 - `Mark` (type) **experimental**: `string` - Mark is shown beside a standing and never replaces it (spec 17.3).
 - `MarkBlocked` (const) **experimental**: `Mark = "blocked"` - The three marks.
 - `MarkTrial` (const) **experimental**: `Mark = "trial"` - The three marks.
@@ -502,10 +519,11 @@ Listing sum: `607851808c5df9b837e3b55a57763978a5608dabb1b8eabfc264ddae792936e5`
 - `OutputJSON` (const) **experimental**: `OutputFormat = "json"` - The three output formats.
 - `OutputLines` (const) **experimental**: `OutputFormat = "lines"` - The three output formats.
 - `OutputSARIF` (const) **experimental**: `OutputFormat = "sarif"` - The three output formats.
+- `PackageManifest` (type) **experimental**: `struct{Format int; Parts []string; Kinds []string; Name string}` - PackageManifest is a package's manifest (<package>/.gragas/manifest.yaml, spec 16.5): it narrows the pin's parts and kinds for the package, never widens them.
 - `Pair` (type) **experimental**: `` struct{Number int `json:"number"`; Target TargetType `json:"target"`} `` - Pair is a rule's example pair: a good and a bad example in the folder pairs/<rule id>/<number>/.
 - `ParseRange` (func) **experimental**: `func(s string) (VersionRange, error)` - ParseRange parses a tool version range.
 - `Part` (type) **experimental**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Aliases []string `json:"aliases,omitempty"`; Owners []string `json:"owners,omitempty"`; Concerns []Concern `json:"concerns"`} `` - Part is a group of concerns with one guide.
-- `Pin` (type) **experimental**: `struct{Rulebook string; Source string; Parts []string; Format int; Version string; ContentHash string}` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.yaml).
+- `Pin` (type) **experimental**: `struct{Rulebook string; Source string; Parts []string; Format int; Version string; ContentHash string; Kinds []string; KeyFingerprint string}` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.yaml).
 - `PlaceConfig` (const) **experimental**: `Placeholder = "{config}"` - PlaceConfig is the config path.
 - `PlaceFixtures` (const) **experimental**: `Placeholder = "{fixtures}"` - PlaceFixtures is the fixture paths, one element each.
 - `PlaceOutput` (const) **experimental**: `Placeholder = "{output}"` - PlaceOutput is the path the tool writes its output to.
@@ -546,6 +564,8 @@ Listing sum: `607851808c5df9b837e3b55a57763978a5608dabb1b8eabfc264ddae792936e5`
 - `ProjectCheck.Unjudged` (method) **experimental**: `func() []NotChecked` - Unjudged are the rows of NotChecked that have a tool behind them.
 - `ProjectCheck.Word` (method) **experimental**: `func() Word` - Word is how check ends in a project, before --fail-on: not ready when a tool with bindings was not checked, whatever else was found, otherwise done.
 - `ProjectKinds` (func) **experimental**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
+- `ProjectLock` (type) **experimental**: `struct{Format int; Release LockRelease; BundleDigest string; Presets []Digested; Copied []Digested; Checkers []LockChecker; Adapters []LockAdapter; Agents LockAgents; Renderings []Digested; Yes []LockYes; Provenance *LockProvenance}` - ProjectLock is a project's lock (.gragas/lock.yaml, spec 16.3): what a yes decided and what the release fixed, committed beside the pin (S66).
+- `ProjectState` (type) **experimental**: `struct{Format int; Tools []StateTool; LastFetch string; Withdrawn []string}` - ProjectState is a project's state file on one machine (.gragas/state.yaml, spec 16.4), kept out of version control.
 - `PromoteRule` (type) **experimental**: `struct{ID string; Why Why; Releases int; PresetDiff string; Files PlanFiles}` - PromoteRule is the request of rule promote: a rule moves up one step of its life, proposed to trial for a must or a should, trial to active once a release has gone by, proposed to active for a may.
 - `ProofGrid` (type) **experimental**: `struct{Cells []Cell; TestedSet *Tested}` - ProofGrid is the proof grid document: its cells, in the order it holds them, and the set of versions the rulebook was last proven on, where the grid names one.
 - `ProofIsolated` (const) **experimental**: `ProofLevel = "isolated"` - The two levels third-party checker code can be asked to reach.
@@ -618,6 +638,7 @@ Listing sum: `607851808c5df9b837e3b55a57763978a5608dabb1b8eabfc264ddae792936e5`
 - `RunLand` (const) **experimental**: `RunPoint = "land"` - The seven run points.
 - `RunLevel` (type) **experimental**: `string` - RunLevel is how a proof run was held apart from the machine it ran on (spec 16.1, S23): the run level the grid records for each cell.
 - `RunLevels` (func) **experimental**: `func() []RunLevel` - RunLevels are the levels of a run, in the order of the contract.
+- `RunLock` (const) **experimental**: `Lock = "run"` - RunLock keeps two runs that write off one root: the recorder takes it without waiting when a run that writes begins, and holds it to the run's end.
 - `RunPair` (const) **experimental**: `RunLevel = "pair"` - The levels of a run, as the contract's proof result names them.
 - `RunPoint` (type) **experimental**: `string` - RunPoint is where in the work a binding runs.
 - `RunPoints` (func) **experimental**: `func() []RunPoint` - RunPoints is the closed set.
@@ -630,7 +651,6 @@ Listing sum: `607851808c5df9b837e3b55a57763978a5608dabb1b8eabfc264ddae792936e5`
 - `Sandboxed` (const) **experimental**: `Level = "sandboxed"` - Sandboxed is the same inside a container or the OS sandbox, denying network and file access beyond the folder.
 - `Scope` (type) **experimental**: `string` - Scope says which files of a root a listing names.
 - `Scratch` (type) **experimental**: `struct{Dir string; Level Level; Seconds int; MemoryMiB int}` - Scratch is a prepared folder and the level it reached.
-- `ScratchLock` (const) **experimental**: `Lock = "scratch"` - ScratchLock keeps proof runs and a clear off one another's scratch folders.
 - `Screen` (type) **experimental**: `struct{}` - A Screen is what a run shows a person: a list of blocks from a closed set, built only by NewScreen, so a screen that breaks the look's order cannot exist (cli.look.5, cli.look.6).
 - `Screen.Blocks` (method) **experimental**: `func() []Block` - Blocks is the screen's blocks in order, a copy; none for a Screen that NewScreen did not build.
 - `Section` (type) **experimental**: `struct{Title string; Lines []string}` - A Section is one part of the plan screen of spec 15.3: a heading and its lines.
@@ -662,6 +682,7 @@ Listing sum: `607851808c5df9b837e3b55a57763978a5608dabb1b8eabfc264ddae792936e5`
 - `SourceStandard` (const) **experimental**: `SourceKind = "standard"` - The seven kinds of source.
 - `SourceStudy` (const) **experimental**: `SourceKind = "study"` - The seven kinds of source.
 - `SourceVendorDocument` (const) **experimental**: `SourceKind = "vendor-document"` - The seven kinds of source.
+- `Stamp` (type) **experimental**: `struct{By string; On string}` - Stamp is who did a thing, and on which day (YYYY-MM-DD); a file writes it as who and when.
 - `Standing` (type) **experimental**: `string` - Standing is what a rule is held as, derived from its status, its effective bindings and their proof, and never typed (spec 17.2, S32).
 - `StandingAdvisory` (const) **experimental**: `Standing = "advisory"` - The six standings.
 - `StandingEnforced` (const) **experimental**: `Standing = "enforced"` - The six standings.
@@ -670,6 +691,7 @@ Listing sum: `607851808c5df9b837e3b55a57763978a5608dabb1b8eabfc264ddae792936e5`
 - `StandingRetired` (const) **experimental**: `Standing = "retired"` - The six standings.
 - `StandingReviewed` (const) **experimental**: `Standing = "reviewed"` - The six standings.
 - `Standings` (func) **experimental**: `func() []Standing` - Standings is the closed set, in the order spec 17.2 lists them.
+- `StateTool` (type) **experimental**: `struct{Name string; Version string; Tested bool; Step string}` - StateTool is one tool's version as found, against the tested set.
 - `Status` (type) **experimental**: `string` - Status is the state of a rule that people type.
 - `Statuses` (func) **experimental**: `func() []Status` - Statuses is the closed set.
 - `Strength` (type) **experimental**: `string` - Strength is how firmly a rule binds.
@@ -727,6 +749,23 @@ Listing sum: `607851808c5df9b837e3b55a57763978a5608dabb1b8eabfc264ddae792936e5`
 - `VersionOrdered` (func) **experimental**: `func(v string) bool` - VersionOrdered is whether CompareVersions orders v: a semver version, so no part has a leading zero.
 - `VersionRange` (type) **experimental**: `struct{Lower VersionBound; Upper VersionBound}` - VersionRange is a tool version range parsed: a lower bound, an upper bound, or both.
 - `VersionWhole` (func) **experimental**: `func(v string) bool` - VersionWhole is whether v is a semver version written whole, as major.minor.patch with any prerelease and no build: what semver's shorthand 1.0 or 1 is not, so one release has one spelling.
+- `Waiver` (type) **experimental**: `struct{ID string; Rule string; Path string; Reason string; Kind WaiverKind; Owner string; Expiry string; Ticket string; Created Stamp; Suppression string; State WaiverState; Closed *WaiverClosing}` - Waiver is one waived rule (spec 16.6).
+- `WaiverAcceptedRisk` (const) **experimental**: `WaiverKind = "accepted-risk"` - The four kinds of waiver.
+- `WaiverActive` (const) **experimental**: `WaiverState = "active"` - The four states of a waiver.
+- `WaiverClosed` (const) **experimental**: `WaiverState = "closed"` - The four states of a waiver.
+- `WaiverClosing` (type) **experimental**: `struct{Stamp; Why WaiverWhy}` - WaiverClosing is who closed a waiver, when, and why; the record stays.
+- `WaiverExpired` (const) **experimental**: `WaiverState = "expired"` - The four states of a waiver.
+- `WaiverFalsePositive` (const) **experimental**: `WaiverKind = "false-positive"` - The four kinds of waiver.
+- `WaiverKind` (type) **experimental**: `string` - WaiverKind is why a waiver stands.
+- `WaiverKinds` (func) **experimental**: `func() []WaiverKind` - WaiverKinds is every kind, in the order a refusal names them.
+- `WaiverLegacy` (const) **experimental**: `WaiverKind = "legacy"` - The four kinds of waiver.
+- `WaiverOrphaned` (const) **experimental**: `WaiverState = "orphaned"` - The four states of a waiver.
+- `WaiverPlannedFix` (const) **experimental**: `WaiverKind = "planned-fix"` - The four kinds of waiver.
+- `WaiverState` (type) **experimental**: `string` - WaiverState is where a waiver is in its life.
+- `WaiverStates` (func) **experimental**: `func() []WaiverState` - WaiverStates is every state, in the order a refusal names them.
+- `WaiverWhy` (type) **experimental**: `string` - WaiverWhy is why a waiver was closed.
+- `WaiverWhys` (func) **experimental**: `func() []WaiverWhy` - WaiverWhys is every reason, in the order a refusal names them.
+- `Waivers` (type) **experimental**: `struct{Format int; Waivers []Waiver}` - Waivers is a project's waivers file (.gragas/waivers.yaml).
 - `Why` (type) **experimental**: `struct{Cite string; New *NewDecision}` - Why is the decision a change of a rule's life stands on: one already in the book, cited by its slug, or a new one taken with the change.
 - `Wiring` (type) **experimental**: `` struct{Import *ImportAt `json:"import,omitempty"`; Install []string `json:"install,omitempty"`} `` - Wiring is how a project comes to use a preset.
 - `Word` (type) **experimental**: `string` - A Word is how a run ends, one of eight and nothing else (cli.look.5, S19).
@@ -1609,4 +1648,9 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `51eae2f053f93973541e77e18ab34c32a705f6fbe9e7b2ff58493a66e711149e` model.GateTwice, one lifecycle change made on two branches since the merge base, such as one rule promoted on each side, with GateKinds in their order, experimental
 - step `3d14f01569e18c92d8f4255c6094e3113959a94d40c8832341837d50be621da1` model.ExplainedBinding gains Cells (json cells, omitempty), the proof grid's cells of a binding, and Untested (json untested, omitempty), the tested versions it has no cell for, which read as not run; model gains ExplainedCell, one cell as explain tells it. explain reads the rulebook's proof grid and shows what made each binding's proof. Display only. Experimental, before release 1 ships.
 - step `1d7174497474f4fa5af833599d0f8de9b839dab937f35afe04dc670e46fc0cd3` model.ExplainedBinding gains OutsideTested (json outside_tested, omitempty): a tested set that names no version of the binding's tool, which reads the binding not run whatever its cells (fail closed, the ruling on the proof grid's partial proof). Display only. Experimental, before release 1 ships.
+- step `e6478080b7f4c20a9919737187bfb99b9a603f53eeb4acb9a52ec1c07f16350d` port.Writer gains ReplaceHeld and RemoveHeld, a replace and a remove made only while the file holds the digest the caller names, and port gains ErrChanged, their refusal: a roll-back puts files back through them, so a person's edit made between its check and its put stays. Experimental.
+- step `b0c48b7213500cca7578a2df7d0baf4c5fb3b52a80edba7ae99dcc51f77d28c2` the locks are per root and the log's: model.Lock gains RunLock, one per root for a writing run's life, and LogLock, one for the account around one line of the run log, and ScratchLock goes, as each scratch folder holds its own lock; model.Cleared gains InUse (json in_use, omitempty), the scratch folders a clear left as a running check holds them; Sandbox.Sweep answers them. Experimental, before release 1 ships.
+- step `ee53e4030668ed5a7260e9be2450a47f4bccb0b0650f45a45924ad6cf9bafb76` port gains ErrOwnedFolderAbove, an owned read refused for a folder above the file that another account can change, or a link on the way to one, so a reader that must not print the refusal's words says that reason's own fix. Experimental, before release 1 ships.
+- step `8f3a8298b97bb66747af457593c258d8644092599f18f4abd7ddb5b9a746bedf` model gains the files a project keeps beside its pin: ProjectLock (with LockRelease, Digested, LockChecker, LockAdapter, LockAgents, LockYes and LockProvenance), ProjectState and StateTool, PackageManifest, Waivers, Waiver and WaiverClosing with the WaiverKind, WaiverState and WaiverWhy values, Baselines and Baseline, and Stamp; model.Pin gains Kinds and KeyFingerprint, pin format 3's declared kinds and the fingerprint of the key its release is signed with. Experimental, before release 1 ships.
+- step `8a36d635c1786b5adaaa210cfceba032ad4d9241c80dc56d6fb34239841c329d` the project load and state file: project gains ReadRecords, Records, Names, ScopeOf, Scope, ConfigSet, ToolFiles, ConfigFile, Stale, Found, StateWrite and NotCheckedWithdrawn, and Loaded gains Folder and Records; coreapi gains ProjectNames, WriteState and the ProjectAsk fields Files and WithdrawnDays; model.StateTool gains Step; the setting withdrawn-age. Experimental, before release 1 ships.
 - step `5ec87664d979cf993201e3ad165a98aecb1bc20429ef48bb557198da18ac0bbd` model.GateDiverged, one lifecycle field moved two ways on two branches since the merge base, such as one rule promoted on one side and retired on the other, with GateKinds in their order, experimental
