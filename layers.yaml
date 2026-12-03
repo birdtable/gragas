@@ -526,7 +526,7 @@ layers:
       - internal/host/treepin
       - internal/host/trust
       - internal/model
-    why: "supply.intake.2, arch.layers.13: cmd/gragas-dev calls the generators in internal/dev, and of what the shipped binary links only internal/core/project, the one check of gate/exemptions.yaml, which the gate runs itself with its own clock (gates.exemptions.4), and the lap log of the push tier, which it writes through internal/host/fs's Writer.Replace (gate/shared.yaml, the atomic-write owner) with the model's Root; and the settings' mounts, through internal/config's Load with host/trust's owned read, so the names scan reads its hashed list on a disk GRAGAS_MOUNTS or the mounts setting names, as the product reads the names file"
+    why: "supply.intake.2, arch.layers.13: cmd/gragas-dev calls the generators in internal/dev, and of what the shipped binary links only internal/core/project, the one check of gate/exemptions.yaml, which the gate runs itself with its own clock (gates.exemptions.4); and the settings' mounts, through internal/config's Load with host/trust's owned read, so the names scan reads its hashed list on a disk GRAGAS_MOUNTS or the mounts setting names, as the product reads the names file"
 
   - layer: new-entry
     kind: edge

@@ -35,6 +35,9 @@ vars:
   BUDGET_ROW: '(?m)^  - id: (?P<id>\S+)\n(?:    [a-z_]+: .*\n)*?    limit: (?P<limit>[0-9]+)\n'
   BUDGET_CPU_ROW: '(?m)^  - id: (?P<id>\S+)\n(?:    [a-z_]+: .*\n)*?    cpu_limit: (?P<limit>[0-9]+)\n'
   BUDGET: "{{.TOOLS}}/hatch{{exeExt}} budget --cpu --cpu-row '{{.BUDGET_CPU_ROW}}' --budgets gate/budgets.yaml --row '{{.BUDGET_ROW}}' --prefix tier- --window 1 --advice 'move the heaviest member to the next tier, never skip it'"
+  # The tiers' timing: each member begins and ends its lap, and the push tier prints them slowest first. A lap is a
+  # note and never fails a member; hatch keeps them in .tools/lap.
+  LAP: "{{.TOOLS}}/hatch{{exeExt}} lap"
   # The files tools-check reads, each from the repository root: the lock the go tools are built against, and the file pinning the release tools.
   LOCK_FILE: tools/go.sum
   PINS_FILE: tools.yaml
@@ -286,11 +289,11 @@ tasks:
       # tools-check stays first and alone: the members run the tools it pins, and a member on an unpinned tool is worse than the time it saves (gragas#1349).
       - task: tools-check
         timeout: 1m
-      - cmd: '{{.GATE}} lap reset'
+      - cmd: '{{.LAP}} reset'
         timeout: 1m
         silent: true
       # The members' wall times, slowest first, printed when the tier ends, green or red: a defer runs after the budget line.
-      - defer: '{{.GATE}} lap report'
+      - defer: '{{.LAP}} report'
         timeout: 1m
         silent: true
       - cmd: '{{.BUDGET}} --tier pre-push --since {{.START}} -- {{.TASK_EXE}} pre-push-run SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'
@@ -654,10 +657,10 @@ tasks:
     status:
       - '[ "{{.CLI_FORCE}}" != true ] && [ "{{.STAGED_ONLY}}" = 1 ] && [ -z "$(git diff --cached --name-only -- {{.INPUTS}})" ]'
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}'
+      - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
       - cmd: |
@@ -782,10 +785,10 @@ tasks:
     status:
       - '[ "{{.CLI_FORCE}}" != true ] && [ "{{.STAGED_ONLY}}" = 1 ] && [ -z "$(git diff --cached --name-only -- {{.INPUTS}})" ]'
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}'
+      - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
       - cmd: "{{.TOOLS}}/node{{exeExt}} tools/.node/node_modules/prettier/bin/prettier.cjs --no-editorconfig --list-different {{.FORMAT_DIRS}}"
@@ -798,10 +801,10 @@ tasks:
     status:
       - '[ "{{.CLI_FORCE}}" != true ] && [ "{{.STAGED_ONLY}}" = 1 ] && [ -z "$(git diff --cached --name-only -- {{.INPUTS}})" ]'
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}'
+      - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
       - cmd: "{{.GATE}} boards check --node {{.TOOLS}}/node{{exeExt}} -C {{.BOARDS_ROOT}}"
@@ -814,10 +817,10 @@ tasks:
     status:
       - '[ "{{.CLI_FORCE}}" != true ] && [ "{{.STAGED_ONLY}}" = 1 ] && [ -z "$(git diff --cached --name-only -- {{.INPUTS}})" ]'
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}'
+      - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
       - cmd: go mod tidy -diff
@@ -839,10 +842,10 @@ tasks:
       - git diff --quiet {{.SKIP_BASE}} -- {{.INPUTS}}
       - '[ -z "$(git ls-files --others --exclude-standard -- {{.INPUTS}})" ]'
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}'
+      - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
       # A renamed test makes -run match nothing and go test exits 0, so the count of tests that ran is held above zero (as landing-goldens does).
@@ -900,10 +903,10 @@ tasks:
       - git diff --quiet {{.SKIP_BASE}} -- {{.INPUTS}}
       - '[ -z "$(git ls-files --others --exclude-standard -- {{.INPUTS}})" ]'
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}'
+      - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
       # Built in the stable temp folder and placed: a build that writes bin/gragas again moves its modification time, which Go's
@@ -951,10 +954,10 @@ tasks:
   secrets:
     desc: gitleaks over the commits past origin/main
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}'
+      - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
       - task: secrets-scan
@@ -964,10 +967,10 @@ tasks:
   workflows:
     desc: The pinned actionlint, then the pinned zizmor with no network (-o), over .github/workflows (supply.workflows.2)
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}'
+      - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
       - cmd: "{{.TOOLS}}/actionlint{{exeExt}} -shellcheck= -pyflakes="
@@ -1046,10 +1049,10 @@ tasks:
       - git diff --quiet {{.SKIP_BASE}} -- {{.INPUTS}}
       - '[ -z "$(git ls-files --others --exclude-standard -- {{.INPUTS}})" ]'
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}-{{.PLATFORM}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}-{{.PLATFORM}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}-{{.PLATFORM}}'
+      - defer: '{{.LAP}} end {{.TASK}}-{{.PLATFORM}}'
         timeout: 1m
         silent: true
       - cmd: |
@@ -1088,10 +1091,10 @@ tasks:
       - git diff --quiet {{.SKIP_BASE}} -- {{.INPUTS}}
       - '[ -z "$(git ls-files --others --exclude-standard -- {{.INPUTS}})" ]'
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}'
+      - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
       - cmd: |
@@ -1136,10 +1139,10 @@ tasks:
       - git diff --quiet {{.SKIP_BASE}} -- {{.INPUTS}}
       - '[ -z "$(git ls-files --others --exclude-standard -- {{.INPUTS}})" ]'
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}'
+      - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
       - cmd: |

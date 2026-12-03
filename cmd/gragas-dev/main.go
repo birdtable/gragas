@@ -26,7 +26,6 @@ import (
 	"github.com/birdtable/gragas/internal/dev/layers"
 	"github.com/birdtable/gragas/internal/dev/say"
 	"github.com/birdtable/gragas/internal/exit"
-	"github.com/birdtable/gragas/internal/host/clock"
 	"github.com/birdtable/gragas/internal/host/term"
 
 	whole "github.com/birdtable/go-files/write"
@@ -57,7 +56,6 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev tools-check --platform goos/goarch [--go name,...] [--pnpm dir,...] [--node-version file] [id...] [-C dir]
        gragas-dev tools-go --platform goos/goarch id=package... [-C dir]
        gragas-dev pnpm [-C dir] [--tools dir] [--program pnpm|node] [--env K=V]... -- args
-       gragas-dev lap [--dir folder] reset | begin name | end name | report
        gragas-dev secrets --scan staged|tree|revisions --gitleaks file --config file... [-C dir]
        gragas-dev names hash < names.txt > hashes.txt
        gragas-dev landing run | begin | check --tested sha | merge N --head sha --tested sha [-C dir]
@@ -111,9 +109,6 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
   pnpm     run the pinned pnpm (or node, with --program) in dir with the pinned tools folder first on PATH, joined
            with the system's own list separator, and pnpm kept from managing its own version; after "--" the words
            are the program's own, and its exit code is the command's
-  lap      time the members of a tier: reset at its start, begin and end around a member, report at its end (the
-           members slowest first, an unfinished one marked); the laps are lines of .tools/lap, and a lap never
-           fails the tier, whatever it cannot read or write
   secrets  one pass of the secret scan: gitleaks over the stage (staged), the tracked
            files as they are (tree) or a revision range, once a --config, each named by
            absolute path; red on a finding, a .gitleaksignore, a shallow clone or a
@@ -200,8 +195,6 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runToolsCheck(ctx, m.environ, args[1:], stdout, stderr)
 		case "tools-go":
 			return runToolsGo(ctx, m.environ, args[1:], stdout, stderr)
-		case "lap":
-			return runLap(ctx, args[1:], clock.Clock{}.Now, stdout, stderr)
 		case "pnpm":
 			return runPnpm(ctx, m.environ, args[1:], stdout, stderr)
 		case "secrets":
