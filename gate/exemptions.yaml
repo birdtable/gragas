@@ -9,7 +9,7 @@ exemptions:
   - id: cli-look-5
     rule: cli.look.5
     path: internal/host/term/
-    reason: "the kit's ending takes gragas's eight (ui.Endings, go-console v0.6.0), but Session.End prints every word but done on stderr where cli.output.7 puts it on stdout (the kit's ui.EndingsOnStdout, in v0.15.1 and so in the v0.17.0 pin, is the switch still to make), and gives a refusal or a failure with no line to type the command's help as its line, so host/term draws each of the eight from the kit's own helpers (A62); retired when the rule's source amends it to take the kit's ending, or host/term takes the kit's ending whole"
+    reason: "every ending but the accessible one is the kit's Session.End; the accessible ending puts a symbol beside the word, which the kit's ending has no way to draw, so host/term draws that one from the kit's own helpers (A62); retired when the kit's ending takes the symbol, or the rule's source drops it"
     exit: docs/self-check.md
     owner: engine-gate
     expires: "2027-03-31"
