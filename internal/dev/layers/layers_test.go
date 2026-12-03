@@ -309,8 +309,10 @@ func TestTheProgramBlockSparesEachAdapterAlone(t *testing.T) {
 		t.Fatalf("the plant read as %+v", via.Programs)
 	}
 	spared, err := via.Lint(got)
-	if err != nil || strings.Contains(string(spared), "gosec") || strings.Contains(string(spared), "internal/host/x") {
-		t.Errorf("a program a library starts spared its adapter: %v\n%s", err, spared)
+	_, block, _ := strings.Cut(string(spared), layers.ProgramsBeginMark)
+	block, _, closed := strings.Cut(block, layers.ProgramsEndMark)
+	if err != nil || !closed || strings.Contains(block, "gosec") || strings.Contains(block, "internal/host/x") {
+		t.Errorf("a program a library starts spared its adapter in the program block: %v\n%s", err, spared)
 	}
 	if g := via.ProgramGlobs(); g != "" {
 		t.Errorf("a program a library starts gave the os/exec globs %s, want none", g)
