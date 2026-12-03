@@ -125,6 +125,8 @@ rules:
     origin: authored
     reasoning:
       definition: "A retired module is one its owner has replaced and no longer releases. The project names each retired path, with the modules that take its place, in its own lint configuration; the rulebook and the presets carry no path. The require is refused by module and the import by package, and each refusal names what to use instead."
+      pros:
+        - "A retired module still builds, so nothing breaks when it comes back through a copied import or an old branch, and its fixes never arrive. Refusing it by name, with its replacement in the message, keeps a finished move finished."
     sources:
       - ref: go-modules-reference
         backs: rule
