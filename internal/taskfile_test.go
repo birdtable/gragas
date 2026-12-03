@@ -544,8 +544,8 @@ func TestTheListVarsKeepALastLineThatHasNoNewline(t *testing.T) {
 // (gragas#911): go-task's sources and generates make a member skip as "up to
 // date" on a checksum of fewer files than it reads, a stamp under another
 // name; Go's own caches key a package on what it reads. And no task writes
-// git config or the hooks folder: a clone arms its hooks with one command,
-// git config core.hooksPath hooks (docs/checks.md, Setup). It is also the
+// git config or the hooks folder: a clone arms its hooks through task hooks,
+// which runs hatch hook arm (docs/checks.md, Setup). It is also the
 // case of two worktrees at one tree: with no checksum or stamp to share, both
 // run every member. And no member is wrapped in a network
 // block (unshare --net, sandbox-exec, gragas-dev offline, a firewall): the loopback tests of #447
@@ -566,8 +566,8 @@ func TestNoTierMemberIsServedFromGoTasksChecksumsAndNoTaskNamesTheHooksPath(t *t
 	for _, bad := range pnpmLineProblems(text) {
 		t.Error(bad)
 	}
-	// Only the hooks task writes git config, and only the one line the test
-	// below holds it to (gragas#1220); armed reads the path and writes none.
+	// Only the hooks and armed tasks may speak of the hooks path; each is one
+	// hatch command (TestTaskHooksAndArmedEachRunOneCommandAndTakeNoVariable).
 	rest := strings.Replace(strings.Replace(text, taskSection(t, "hooks"), "", 1), taskSection(t, "armed"), "", 1)
 	for _, bad := range []string{"core.hooksPath", ".git/hooks", "git config"} {
 		if strings.Contains(rest, bad) {

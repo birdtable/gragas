@@ -629,46 +629,22 @@ tasks:
       - cmd: "{{if .RELEASE_TOOLS}}'{{.TOOLS}}/hatch{{exeExt}}' tools check --platform {{OS}}/{{ARCH}} --pins {{.PINS_FILE}} --bin '{{.TOOLS}}' {{.RELEASE_TOOLS}} || { echo 'tools-check: run task tools' >&2; exit 1; }{{end}}"
         timeout: 1m
 
-  # The one sanctioned way to arm a clone. It takes no variable and names one path, this
-  # repository's own hooks folder: .claude/settings.json refuses an agent the bare command, and this task must not become a
-  # way to set another path. It never replaces a different path a person set; it stops and says so. It holds no template: a
-  # variable of the command line (ROOT_DIR=) or of the environment (GIT_DIR) must not point it at another repository, so it
-  # runs where go-task runs it, the Taskfile's folder, and stops unless git's top level there is that folder.
+  # The one sanctioned way to arm a clone: hatch installs the hooks/ of origin/main into
+  # the clone's git dir, where no checkout, merge or rebase writes, so no branch's own hooks
+  # run. It builds the hatch beside them from origin/main's tools/go.mod. Neither task holds
+  # a template or takes a variable: a command line must not steer what is armed. hatch
+  # refuses a GIT_DIR or GIT_CONFIG variable, a folder that is not the top of its work tree,
+  # and any hooks path but hooks/ and its own install.
   hooks:
-    desc: Arm this clone, the one sanctioned way - core.hooksPath is set to this repository's own hooks folder and to nothing else; once per shared clone, its worktrees inherit it
+    desc: Arm this clone, the one sanctioned way - origin/main's hooks/ are installed in the git dir and core.hooksPath names that install; once per shared clone, its worktrees inherit it; again after main changes a hook or the hatch pin
     cmds:
-      - cmd: |
-          [ -z "${GIT_DIR:-}${GIT_WORK_TREE:-}${GIT_COMMON_DIR:-}${GIT_CONFIG:-}${GIT_CONFIG_PARAMETERS:-}${GIT_CONFIG_COUNT:-}" ] || { echo "hooks: GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR, GIT_CONFIG, GIT_CONFIG_PARAMETERS or GIT_CONFIG_COUNT is set: it could point git at another repository or another config, so nothing is armed: unset it" >&2; exit 1; }
-          top="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-          [ -n "$top" ] && [ "$top" -ef . ] || { echo "hooks: git's top level here ('${top:-none}') is not the folder of this Taskfile: nothing is armed; run it from the clone's own Taskfile" >&2; exit 1; }
-          for h in pre-commit pre-push; do
-            [ -f "hooks/$h" ] && [ ! -L "hooks/$h" ] || { echo "hooks: hooks/$h is not a regular file of this repository: nothing is armed" >&2; exit 1; }
-          done
-          now="$(git config --local --get core.hooksPath || true)"
-          case "$now" in
-            ""|hooks) ;;
-            *) echo "hooks: core.hooksPath is already '$now', not hooks: this task sets hooks alone and never replaces another path; a person looks at it first" >&2; exit 1 ;;
-          esac
-          git config --local core.hooksPath hooks
-          echo "hooks: armed: pre-commit and pre-push of hooks/ run in this clone and its worktrees (task armed proves it)"
-        timeout: 1m
+      - cmd: .tools/bin/hatch hook arm --tool tools/go.mod
+        timeout: 10m
 
   armed:
-    desc: Is this clone armed - core.hooksPath is exactly hooks, and both hooks are committed as programs, so git runs them
+    desc: Is this clone armed - core.hooksPath is the install in the git dir, and the install holds origin/main's hooks/ byte for byte, with the hatch its tools/go.mod pins
     cmds:
-      - cmd: |
-          [ -z "${GIT_DIR:-}${GIT_WORK_TREE:-}${GIT_COMMON_DIR:-}${GIT_CONFIG:-}${GIT_CONFIG_PARAMETERS:-}${GIT_CONFIG_COUNT:-}" ] || { echo "armed: GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR, GIT_CONFIG, GIT_CONFIG_PARAMETERS or GIT_CONFIG_COUNT is set: it could point git at another repository or another config, so what it reads is not this clone's: unset it" >&2; exit 1; }
-          top="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-          [ -n "$top" ] && [ "$top" -ef . ] || { echo "armed: git's top level here ('${top:-none}') is not the folder of this Taskfile: run it from the clone's own Taskfile" >&2; exit 1; }
-          now="$(git config --local --get core.hooksPath || true)"
-          [ "$now" = hooks ] || { echo "armed: core.hooksPath is '${now:-unset}', not hooks, so no hook runs in this clone. Run: task hooks" >&2; exit 1; }
-          for h in pre-commit pre-push; do
-            case "$(git ls-files -s "hooks/$h")" in
-              "100755 "*) ;;
-              *) echo "armed: hooks/$h is not committed as a program (mode 100755), so git would skip it" >&2; exit 1 ;;
-            esac
-          done
-          echo "armed: pre-commit and pre-push run in this clone: pre-commit runs task pre-commit, pre-push runs task pre-push"
+      - cmd: .tools/bin/hatch hook armed --tool tools/go.mod
         timeout: 1m
 
   format:
