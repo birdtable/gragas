@@ -60,6 +60,9 @@ vars:
   BOARDS_ROOT: .
   # The root generated-presets holds through the pinned plugins; a plant sets it on the command line to a copy.
   PRESET_ROOT: .
+  # The time limit of one plugin call the gragas generated-presets builds holds. Empty, the gate's, is the product's;
+  # only the member's test sets it, on the command line, so a loaded runner cannot turn a correct preset red.
+  CALL_LIMIT: ""
   # What format lists over, and the one misformatted file it must list (its exact path as gofmt prints it).
   GOFMT_DIRS: .
   # The SPDX allowlist licences reads.
@@ -760,11 +763,12 @@ tasks:
   # goreleaser and gragas are hand_written_presets, so preset --check names them and compares golangci-lint's file
   # alone. It is a member of generated-files since golangci-lint@1.0.1
   # makes the committed file byte for byte. A pinned plugin's manifest that asks for the mark has its file open with
-  # it: the mark taken away would make a copy-once file the project's, and this gate refuses that.
+  # it: the mark taken away would make a copy-once file the project's, and this gate refuses that. The member's test
+  # sets CALL_LIMIT, which gragas-dev stamps on the gragas it builds; the gate sets none.
   generated-presets:
     desc: The presets are what the plugins tools.yaml pins make, approved in a state folder of this run alone
     cmds:
-      - cmd: "{{.GATE}} preset-plugins -C {{shellQuote .PRESET_ROOT}}"
+      - cmd: "{{.GATE}} preset-plugins -C {{shellQuote .PRESET_ROOT}}{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}}"
         timeout: 3m
 
   gen:

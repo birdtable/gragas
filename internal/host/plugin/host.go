@@ -52,10 +52,11 @@ type Config struct {
 	// manifest that names one, by any case, is refused at open.
 	Reserved []string
 	// TimeLimit is how long one call may run; zero is the product's
-	// TimeLimit, which main leaves it at. Only a test sets another: one that
-	// runs a real guest under the race detector beside other tests, where a
-	// call held to the wall clock is the machine's load, not the plugin's.
-	// A negative limit is refused.
+	// TimeLimit, which main leaves it at unless a test's build stamped its
+	// callLimit (gragas-dev preset-plugins -call-limit). Only a test sets
+	// another: one that runs a real guest under the race detector beside
+	// other tests, where a call held to the wall clock is the machine's load,
+	// not the plugin's. A negative limit is refused.
 	TimeLimit time.Duration
 }
 
