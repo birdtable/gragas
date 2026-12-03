@@ -270,7 +270,8 @@ type FileNames interface {
 	// It is the one judge of that: core reads no system's form of a path, so
 	// a root spelt with a volume and one spelt with a slash are alike to it,
 	// and each is absolute where the host says so. It reads no disk and opens
-	// no root. An empty p is not absolute.
+	// no root. An empty p is not absolute. It never fails: a p it cannot
+	// read as a path from the system's root is not absolute.
 	Absolute(p string) bool
 }
 
