@@ -22,7 +22,7 @@ func encodeIndex(idx Index) canon.Object {
 			"statement": canon.String(r.Statement), "standing": canon.String(r.Standing), "scope": canonStrs(r.Scope),
 		})
 	}
-	return canon.Object{"lock": canon.String(idx.Lock), "manifests": ms, "rows": rows}
+	return canon.Object{"lock": canon.String(idx.Lock), "book": canon.String(idx.Book), "manifests": ms, "rows": rows}
 }
 
 // decodeIndex is the index body holds, and whether it is one whole.
@@ -30,6 +30,9 @@ func decodeIndex(body canon.Object) (Index, bool) {
 	var idx Index
 	var ok bool
 	if idx.Lock, ok = str(body["lock"]); !ok {
+		return Index{}, false
+	}
+	if idx.Book, ok = str(body["book"]); !ok {
 		return Index{}, false
 	}
 	ms, ok := body["manifests"].(canon.Array)

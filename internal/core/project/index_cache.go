@@ -85,10 +85,12 @@ type IndexRow struct {
 	Scope     []string
 }
 
-// Index is the explain index of one root: the lock digest and manifests it was
-// built from, and its rows. Lock is "" for a project with no lock.
+// Index is the explain index of one root: the lock digest, the book's key
+// (BookKey) and the manifests it was built from, and its rows. Lock is "" for
+// a project with no lock.
 type Index struct {
 	Lock      string
+	Book      string
 	Manifests []ManifestDigest
 	Rows      []IndexRow
 }
@@ -97,12 +99,34 @@ type Index struct {
 // so no file in the cache folder carries a project's name.
 func RootDigest(root model.Root) string { return digest.Hex([]byte(root)) }
 
-// Explain answers the explain index of l: the kept one when its lock digest
-// and every manifest digest it names still hold, read without the rulebook,
-// a listing or a child; otherwise the one build makes, which replaces the
-// kept file whole. lock is the lock's path relative to the folder that holds
-// .gragas/, "" for none. warm says whether the kept index was used.
-func (c Cache) Explain(l Loaded, lock string, build func() (Index, error)) (idx Index, warm bool, err error) {
+// BookKey is what the index keeps of the rulebook l reads, so an edit of the
+// book rebuilds it. A pinned release is its version and content hash, which
+// the cached copy is held to as it is opened. A folder of the repository is
+// the digest of the history.jsonl of the book whose rulebook.yaml is in dir,
+// relative to the book's root: every command that edits the book appends to
+// it. A folder book with no history is "folder none".
+func BookKey(tree port.Tree, l Loaded, dir string) (string, error) {
+	if l.Pin.Version != "" {
+		return "release " + l.Pin.Version + " " + l.Pin.ContentHash, nil
+	}
+	file := path.Join(dir, "history.jsonl")
+	data, err := tree.Read(l.Rulebook, file)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return "folder none", nil
+	case err != nil:
+		return "", fmt.Errorf("the rulebook's %s cannot be read: %w", file, err)
+	}
+	return "folder " + digest.Hex(data), nil
+}
+
+// Explain answers the explain index of l: the kept one when its lock digest,
+// its book key (BookKey, given as book) and every manifest digest it names
+// still hold, read without the rulebook's rules, a listing or a child;
+// otherwise the one build makes, which replaces the kept file whole. lock is
+// the lock's path relative to the folder that holds .gragas/, "" for none.
+// warm says whether the kept index was used.
+func (c Cache) Explain(l Loaded, lock, book string, build func() (Index, error)) (idx Index, warm bool, err error) {
 	rel := c.Rel(kindExplain, RootDigest(l.Root))
 	if rel == "" {
 		return Index{}, false, errors.New("the explain index has no place: the cache folder is not set")
@@ -112,7 +136,7 @@ func (c Cache) Explain(l Loaded, lock string, build func() (Index, error)) (idx 
 		return Index{}, false, err
 	}
 	if body, _, ok := c.read(rel, kindExplain); ok {
-		if kept, ok := decodeIndex(body); ok && c.holds(l, kept, lockDigest) {
+		if kept, ok := decodeIndex(body); ok && kept.Book == book && c.holds(l, kept, lockDigest) {
 			return kept, true, nil
 		}
 	}
@@ -120,7 +144,7 @@ func (c Cache) Explain(l Loaded, lock string, build func() (Index, error)) (idx 
 	if err != nil {
 		return Index{}, false, err
 	}
-	idx.Lock = lockDigest
+	idx.Lock, idx.Book = lockDigest, book
 	if err := c.write(rel, kindExplain, encodeIndex(idx)); err != nil {
 		return Index{}, false, err
 	}
@@ -280,6 +304,9 @@ func (c Cache) read(rel, kind string) (body canon.Object, made int64, ok bool) {
 // names the kind, the format, the version, when it was made and the digest of
 // the rest.
 func (c Cache) write(rel, kind string, body canon.Object) error {
+	if c.Version == "" || strings.ContainsAny(c.Version, " \t\r\n") {
+		return fmt.Errorf("the %s cache is not written: the version %q is no one word of its first line", kind, c.Version)
+	}
 	rest, err := canon.Encode(body, canon.Line)
 	if err != nil {
 		return fmt.Errorf("the %s cache could not be encoded: %w", kind, err)

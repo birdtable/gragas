@@ -107,6 +107,7 @@ func newCacheWorld(t testing.TB) *cacheWorld {
 		"a/.gragas/manifest.yaml": "a: 1\n",
 		"b/.gragas/manifest.yaml": "b: 1\n",
 		"rulebook/rules.yaml":     "rules: []\n",
+		"rulebook/history.jsonl":  "{\"n\":1}\n",
 	}
 	root := w.Seed(repoDir, files)
 	store := &cacheStore{files: map[string][]byte{}}
@@ -150,6 +151,16 @@ func (c *cacheWorld) build(n *int) func() (project.Index, error) {
 
 func hexOf(b []byte) string { return digest.Hex(b) }
 
+// book is the key of the world's folder book, read as the caller reads it.
+func (c *cacheWorld) book(t testing.TB) string {
+	t.Helper()
+	key, err := project.BookKey(c.tree, c.l, "rulebook")
+	if err != nil {
+		t.Fatalf("BookKey = %v", err)
+	}
+	return key
+}
+
 // change makes the file at p of the project hold content.
 func (c *cacheWorld) change(p, content string) {
 	c.files[p] = content
@@ -158,7 +169,7 @@ func (c *cacheWorld) change(p, content string) {
 
 func (c *cacheWorld) explain(t *testing.T, version string, builds *int) (project.Index, bool) {
 	t.Helper()
-	idx, warm, err := c.cache(version).Explain(c.l, ".gragas/lock.yaml", c.build(builds))
+	idx, warm, err := c.cache(version).Explain(c.l, ".gragas/lock.yaml", c.book(t), c.build(builds))
 	if err != nil {
 		t.Fatalf("Explain = %v", err)
 	}
@@ -170,8 +181,9 @@ func (c *cacheWorld) explainFile() string {
 }
 
 // TestAWarmExplainReadsOnlyTheLockAndManifests: the second explain uses the
-// kept index, reading the lock and the two manifests it names and nothing
-// else, no rulebook file, and makes no build, so starts no child.
+// kept index, reading the book's history, the lock and the two manifests it
+// names and nothing else, no rule file, and makes no build, so starts no
+// child.
 func TestAWarmExplainReadsOnlyTheLockAndManifests(t *testing.T) {
 	t.Parallel()
 	c := newCacheWorld(t)
@@ -185,7 +197,7 @@ func TestAWarmExplainReadsOnlyTheLockAndManifests(t *testing.T) {
 	if !warm || builds != 1 {
 		t.Fatalf("second explain: warm %v, builds %d, want the kept index", warm, builds)
 	}
-	want := []string{".gragas/lock.yaml", "a/.gragas/manifest.yaml", "b/.gragas/manifest.yaml"}
+	want := []string{"rulebook/history.jsonl", ".gragas/lock.yaml", "a/.gragas/manifest.yaml", "b/.gragas/manifest.yaml"}
 	if !slices.Equal(c.tree.read, want) {
 		t.Errorf("a warm explain read %q, want only %q", c.tree.read, want)
 	}
@@ -195,7 +207,8 @@ func TestAWarmExplainReadsOnlyTheLockAndManifests(t *testing.T) {
 }
 
 // TestTheIndexIsRebuiltWhenItsKeyChanges is a property: over seeded runs of
-// changes to the lock, a manifest and the gragas version, or none, an
+// changes to the lock, a manifest, the book (a command's line appended to its
+// history) and the gragas version, or none, an
 // explain is warm exactly when nothing changed since the index was written.
 func TestTheIndexIsRebuiltWhenItsKeyChanges(t *testing.T) {
 	t.Parallel()
@@ -207,7 +220,7 @@ func TestTheIndexIsRebuiltWhenItsKeyChanges(t *testing.T) {
 		c.explain(t, version, &builds)
 		for step := range 6 {
 			changed := true
-			switch g.next() % 4 {
+			switch g.next() % 5 {
 			case 0:
 				c.change(".gragas/lock.yaml", fmt.Sprintf("lock: %d-%d\n", seed, step))
 			case 1:
@@ -215,11 +228,13 @@ func TestTheIndexIsRebuiltWhenItsKeyChanges(t *testing.T) {
 				c.change(m, fmt.Sprintf("m: %d-%d\n", seed, step))
 			case 2:
 				version = fmt.Sprintf("1.0.%d", step+1)
+			case 3:
+				c.change("rulebook/history.jsonl", c.files["rulebook/history.jsonl"]+fmt.Sprintf("{\"n\":%d}\n", step+2))
 			default:
 				changed = false
 			}
 			before := builds
-			_, warm, err := c.cache(version).Explain(c.l, ".gragas/lock.yaml", c.build(&builds))
+			_, warm, err := c.cache(version).Explain(c.l, ".gragas/lock.yaml", c.book(t), c.build(&builds))
 			if err != nil {
 				t.Fatalf("seed %d step %d: Explain = %v", seed, step, err)
 			}
@@ -346,5 +361,46 @@ func TestSweepRemovesFilesPastKeep(t *testing.T) {
 	}
 	if len(c.store.files) != 0 {
 		t.Errorf("left %v", c.store.files)
+	}
+}
+
+// TestAVersionThatIsNotOneWordIsRefusedAtWrite: a version with a space or a
+// line break would make a first line no read parses, so every index would be
+// rebuilt and every clear would remove it; the write refuses it loudly and
+// keeps nothing.
+func TestAVersionThatIsNotOneWordIsRefusedAtWrite(t *testing.T) {
+	t.Parallel()
+	for _, v := range []string{"v0.1.0 go1.27.4", "(devel) (81254d2) go1.27.4", "1.0.0\n", ""} {
+		c := newCacheWorld(t)
+		builds := 0
+		_, _, err := c.cache(v).Explain(c.l, ".gragas/lock.yaml", c.book(t), c.build(&builds))
+		if err == nil || !strings.Contains(err.Error(), "no one word") {
+			t.Errorf("version %q: Explain = %v, want the write refused", v, err)
+		}
+		if len(c.store.files) != 0 {
+			t.Errorf("version %q: a file was kept: %v", v, c.store.files)
+		}
+	}
+}
+
+// TestTheBookKeyOfAReleaseIsItsVersionAndHash: a pinned release is keyed by
+// its version and content hash, read from no file; a folder book with no
+// history has a key of its own.
+func TestTheBookKeyOfAReleaseIsItsVersionAndHash(t *testing.T) {
+	t.Parallel()
+	c := newCacheWorld(t)
+	l := c.l
+	l.Pin = model.Pin{Version: "1.2.0", ContentHash: "t2:" + strings.Repeat("a", 64)}
+	c.tree.read = nil
+	key, err := project.BookKey(c.tree, l, "rulebook")
+	if err != nil || key != "release 1.2.0 t2:"+strings.Repeat("a", 64) || len(c.tree.read) != 0 {
+		t.Errorf("BookKey of a release = %q, %v, read %v", key, err, c.tree.read)
+	}
+	l.Pin.ContentHash = "t2:" + strings.Repeat("b", 64)
+	if other, _ := project.BookKey(c.tree, l, "rulebook"); other == key {
+		t.Errorf("another content hash kept the key %q", key)
+	}
+	if none, err := project.BookKey(c.tree, c.l, "nowhere"); err != nil || none != "folder none" {
+		t.Errorf("BookKey of a folder with no history = %q, %v", none, err)
 	}
 }

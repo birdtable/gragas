@@ -226,7 +226,7 @@ func folderItems(s kit.Session, scratch, tools, index int) []string {
 		items = append(items, s.Change("remove", model.Plural(tools, "tools' cache folder")+" of every project of this account"))
 	}
 	if index > 0 {
-		items = append(items, s.Change("remove", model.Plural(index, "explain index and config cache file")+" past keep or not whole"))
+		items = append(items, s.Change("remove", model.Plural(index, "explain index and config cache file")+" past keep, not whole or not trusted"))
 	}
 	return items
 }

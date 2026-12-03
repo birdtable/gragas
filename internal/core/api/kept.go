@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -78,17 +79,27 @@ func KeptSweep(ports port.Ports, k Kept, keepSeconds int64) (int, error) {
 	return c.Sweep(keepSeconds)
 }
 
+// CacheVersion is the version the cache files of a build are written for: the
+// digest of what the build says it is (its version, commit and toolchain),
+// one word with no space, so the first line of a file parses, and a build of
+// another commit keeps its own.
+func CacheVersion(build string) string { return digest.Hex([]byte(build)) }
+
 // keepIndex builds the explain index of l on its first need: when no index is
-// kept for its root, or the kept one's lock, manifests, format or version no
-// longer hold. A warm index is left as it is. An index that cannot be kept is
+// kept for its root, or the kept one's lock, book, manifests, format or
+// version no longer hold. dir is the folder of the book's rulebook.yaml. A warm index is left as it is. An index that cannot be kept is
 // no finding of the check, and is built again on its next need.
-func keepIndex(p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) {
+func keepIndex(p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book, dir string) {
 	c, ok, err := ask.Kept.cache(p)
 	if !ok || err != nil {
 		return
 	}
+	key, err := project.BookKey(p.Tree, l, dir)
+	if err != nil {
+		return // kept nowhere: the next need builds it again
+	}
 	names := project.Names(ask.Files)
-	if _, _, err := c.Explain(l, names.Lock, func() (project.Index, error) {
+	if _, _, err := c.Explain(l, names.Lock, key, func() (project.Index, error) {
 		ms, err := project.Manifests(p.Tree, l, names.Manifest)
 		if err != nil {
 			return project.Index{}, err

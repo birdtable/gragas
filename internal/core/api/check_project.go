@@ -90,7 +90,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if lacking := partsLacking(rep.Book, l.Pin.Parts); len(lacking) > 0 {
 		return model.ProjectCheck{}, fmt.Errorf("%w: %s names %s, which the rulebook does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
 	}
-	keepIndex(p, l, ask, rep.Book)
+	keepIndex(p, l, ask, rep.Book, rep.Dir)
 	repo, err := p.Tree.FS(l.Root)
 	if err != nil {
 		return model.ProjectCheck{}, fmt.Errorf("open the project to read: %w", err)
