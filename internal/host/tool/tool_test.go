@@ -81,7 +81,7 @@ func program(t *testing.T, path string, steps []fake.Step) string {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	path = configtest.Fake(t, filepath.Dir(path), filepath.Base(path), steps...)
+	path = configtest.OwnSteps().Program(t, filepath.Dir(path), filepath.Base(path), steps...)
 	if err := os.Chmod(path, 0o700); err != nil {
 		t.Fatal(err)
 	}

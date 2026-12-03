@@ -85,7 +85,7 @@ func hooked(t *testing.T, gitDir string) string {
 		t.Fatal(err)
 	}
 	for _, h := range []string{"pre-commit", "post-commit", "reference-transaction", "post-index-change", "pre-auto-gc", "post-checkout"} {
-		configtest.Fake(t, hooks, h, fake.AppendFile(mark, h+"\n"))
+		fake.Program(t, hooks, h, fake.AppendFile(mark, h+"\n"))
 	}
 	provesMark(t, filepath.Join(hooks, "pre-commit"), mark)
 	return mark
@@ -244,7 +244,7 @@ func TestACommitRunsNoProgramTheAttributesName(t *testing.T) {
 			w := newRemote(t, map[string]string{"rules.yaml": "one\n", ".gitattributes": attrs})
 			dir := string(w.root)
 			mark := filepath.Join(t.TempDir(), "program-ran")
-			prog := configtest.Fake(t, t.TempDir(), "mark", fake.AppendFile(mark, "ran\n"))
+			prog := fake.Program(t, t.TempDir(), "mark", fake.AppendFile(mark, "ran\n"))
 			provesMark(t, prog, mark)
 			writeFile(t, filepath.Join(dir, ".git", "info", "attributes"), attrs)
 			q := strconv.Quote(prog)
@@ -1085,7 +1085,7 @@ func TestATagIsAnnotatedAndNeverSigned(t *testing.T) {
 	head := story(t, w.home, dir, "rev-parse", "HEAD")
 	signed := filepath.Join(w.base, "sign-ran")
 	program := filepath.Join(w.base, "sign")
-	configtest.Fake(t, filepath.Dir(program), filepath.Base(program), fake.AppendFile(signed, "ran\n"), fake.Exit(1))
+	fake.Program(t, filepath.Dir(program), filepath.Base(program), fake.AppendFile(signed, "ran\n"), fake.Exit(1))
 	if err := runs(t, program); err == nil {
 		t.Fatal("the planted signer did not fail as planned")
 	}
