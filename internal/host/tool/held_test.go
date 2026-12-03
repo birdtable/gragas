@@ -74,8 +74,19 @@ func heldChild() (code int, ok bool) {
 	return 0, false
 }
 
+// fakeTempName is whether n is one of proc.TempEnv's names, as the held
+// child's own predicate answers.
+func fakeTempName(n string) bool {
+	self, err := os.Executable()
+	if err != nil {
+		return false
+	}
+	env, err := proc.TempEnv(self)
+	return err == nil && slices.Contains(env, n+"="+self)
+}
+
 func fakeChild(args []string) int {
-	h, err := exit.ParseHeld(args, func(p string) bool { return filepath.IsAbs(p) && filepath.Clean(p) == p })
+	h, err := exit.ParseHeld(args, func(p string) bool { return filepath.IsAbs(p) && filepath.Clean(p) == p }, fakeTempName)
 	if err != nil || len(h.ReadWrite) == 0 {
 		fmt.Fprintln(os.Stderr, "fake held child:", err)
 		return exit.Usage

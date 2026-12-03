@@ -53,8 +53,8 @@ type Held struct {
 	// TempNames is each variable the child points at Temp for itself, never
 	// for the tool: the names go-proc's proc.TempEnv gives, which the parent
 	// hands over so that no package of gragas names a system's variable. Each
-	// is a variable's name, upper-case letters, digits and _, and there is at
-	// least one.
+	// is a variable's name, upper-case letters, digits and _, one the
+	// caller's tempName takes, and there is at least one.
 	TempNames []string
 	// ReadWrite and ReadOnly are the folders of sandbox.Folders, absolute.
 	ReadWrite, ReadOnly []string
@@ -99,12 +99,15 @@ func (h Held) Argv() []string {
 // ParseHeld reads the argv after HeldWord, as Argv wrote it, and refuses
 // any other shape with ErrHeldUsage: a part missing or out of its order,
 // a path absClean does not answer true for, no temporary variable or one that
-// is not a variable's name, no folder at all, or no tool.
+// is not a variable's name or that tempName does not take, no folder at all,
+// or no tool.
 // What follows the tool's path is its arguments, whatever they are.
 // absClean is whether a path is absolute and in its clean form on this
 // system: the caller hands the system's own, since this package reads no
-// path itself.
-func ParseHeld(args []string, absClean func(string) bool) (Held, error) {
+// path itself. tempName is whether a name is one of go-proc's temporary
+// variables, the only ones the child may set: the caller hands proc.TempEnv's
+// names, since this package names no variable and imports no go-proc.
+func ParseHeld(args []string, absClean, tempName func(string) bool) (Held, error) {
 	var h Held
 	next := func(word string) (string, bool) {
 		if len(args) < 2 || args[0] != word || !absClean(args[1]) {
@@ -121,11 +124,7 @@ func ParseHeld(args []string, absClean func(string) bool) (Held, error) {
 	if h.Temp, ok = next(heldTemp); !ok {
 		return Held{}, ErrHeldUsage
 	}
-	for len(args) > 1 && args[0] == heldVar && varName(args[1]) {
-		h.TempNames = append(h.TempNames, args[1])
-		args = args[2:]
-	}
-	if len(h.TempNames) == 0 {
+	if h.TempNames, args, ok = tempVars(args, tempName); !ok {
 		return Held{}, ErrHeldUsage
 	}
 	for len(args) > 0 && args[0] == heldRW {
@@ -150,6 +149,20 @@ func ParseHeld(args []string, absClean func(string) bool) (Held, error) {
 	}
 	h.Args = append([]string(nil), args...)
 	return h, nil
+}
+
+// tempVars reads the tempvar pairs at the head of args, answering their
+// names and what follows: ok is false for none, or for a name that is not a
+// variable's name or that tempName does not take.
+func tempVars(args []string, tempName func(string) bool) (names, rest []string, ok bool) {
+	for len(args) > 0 && args[0] == heldVar {
+		if len(args) < 2 || !varName(args[1]) || !tempName(args[1]) {
+			return nil, nil, false
+		}
+		names = append(names, args[1])
+		args = args[2:]
+	}
+	return names, args, len(names) > 0
 }
 
 // varName is whether s is a variable's name as TempNames holds one: an

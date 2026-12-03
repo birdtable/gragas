@@ -4376,7 +4376,7 @@ linters:
             - pkg: github.com/tetratelabs/wazero/
               desc: "arch.ports.6: github.com/tetratelabs/wazero is imported by internal/host/plugin only"
         own-birdtable-go-proc-proc:
-          files: ["$all", "!**/internal/host/tool/*.go", "!**/internal/host/git/*.go", "!**/internal/platformgap/goproc/commondir/*.go", "!**/internal/config/testing/*.go", "!**/cmd/gragas-release/toolchain.go", "!**/cmd/gragas-release/verify.go", "!**/cmd/gragas-release/*_test.go", "!**/cmd/gragas-dev/fetch.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/tool/*.go", "!**/internal/host/git/*.go", "!**/internal/host/sandbox/held.go", "!**/internal/platformgap/goproc/commondir/*.go", "!**/internal/config/testing/*.go", "!**/cmd/gragas-release/toolchain.go", "!**/cmd/gragas-release/verify.go", "!**/cmd/gragas-release/*_test.go", "!**/cmd/gragas-dev/fetch.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
           deny:
             - pkg: github.com/birdtable/go-proc/proc$
               desc: "arch.ports.6: github.com/birdtable/go-proc/proc is imported by internal/host/tool only"
