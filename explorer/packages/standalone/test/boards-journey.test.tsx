@@ -1,0 +1,305 @@
+// The named parts against the boards' numbers (web.layout.1, #314): the shell in
+// a real browser, both engines, at the boards' three widths. The numbers are
+// the parts seed the boards are drawn from (explorer/core/parts.seed.yaml),
+// read with a YAML parser, and the frame's own gutter, row and control heights,
+// read from the board's frame element. A part the code draws under the board's
+// name is held to the board's width and height; a part the board does not draw
+// at a width is not drawn there. Counts follow the fixture, not the layout, and
+// are named here rather than held.
+import {
+  createExplorerClient,
+  documentBlocks,
+  type DataSource,
+} from "@gragas/core";
+import { RouterProvider } from "@tanstack/react-router";
+import { load } from "js-yaml";
+import { createRoot, type Root } from "react-dom/client";
+import { page } from "vitest/browser";
+import { afterAll, afterEach, describe, expect, test } from "vitest";
+import * as z from "zod";
+import seedText from "../../../core/parts.seed.yaml?raw";
+import phoneBoard from "../../../../docs/explorer-boards/canvas/RulesPhone.dc.html?raw";
+import tabletBoard from "../../../../docs/explorer-boards/canvas/RulesTablet.dc.html?raw";
+import desktopBoard from "../../../../docs/explorer-boards/canvas/RulesDesktop.dc.html?raw";
+import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
+import reportText from "../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
+import { createAppRouter, type AppRouter } from "../src/router.tsx";
+
+const widths = { phone: 390, tablet: 900, desktop: 1440 } as const;
+type Width = keyof typeof widths;
+
+const PerWidthSchema = z.union([
+  z.number(),
+  z.object({
+    phone: z.number().nullable(),
+    tablet: z.number().nullable(),
+    desktop: z.number().nullable(),
+  }),
+]);
+const SeedSchema = z.object({
+  views: z.array(
+    z.object({
+      view: z.string(),
+      parts: z.array(
+        z.object({
+          name: z.string(),
+          measured: z.record(z.string(), z.unknown()).optional(),
+        }),
+      ),
+    }),
+  ),
+});
+const seed = SeedSchema.parse(load(seedText));
+
+/** The numbers the code is held to: the box's own size. */
+const geometry = new Set(["width", "height", "min-height"]);
+/** The numbers that follow the fixture's data or name no box of their own. */
+const unheld = new Set([
+  "count",
+  "groups",
+  "rows",
+  "columns",
+  "links",
+  // The import rows carry no name of their own, so no box answers to it.
+  "row-min-height",
+]);
+
+/** The views whose parts the code draws under the board's names, each at its address and the part that says it has drawn. */
+const views = [
+  { view: "rules", hash: "#/rules", ready: "rules-count" },
+  { view: "rulebooks", hash: "#/rulebooks", ready: "rulebooks-chain" },
+  { view: "changelog", hash: "#/changelog", ready: "changelog-release" },
+  {
+    view: "relations",
+    hash: "#/relations/rule/go.errors.1",
+    ready: "relations-list",
+  },
+] as const;
+
+/** The parts of the board each view draws under the same name in the code. */
+const matched: Readonly<Record<string, readonly string[]>> = {
+  rules: ["rules-count", "rules-filters"],
+  rulebooks: [
+    "rulebooks-chain",
+    "rulebooks-imports",
+    "rulebooks-map",
+    "rulebooks-archived",
+  ],
+  changelog: [
+    "changelog-release",
+    "changelog-bump",
+    "changelog-kind",
+    "changelog-action",
+  ],
+  relations: [
+    "relations-row",
+    "relations-list",
+    "relations-graph",
+    "relations-node",
+  ],
+};
+
+type Frame = Readonly<{ gutter: number; row: number; control: number }>;
+
+/** The frame's own numbers, from the board's frame element as the browser parses it. */
+function frameOf(board: string): Frame {
+  const frame = new DOMParser()
+    .parseFromString(board, "text/html")
+    .querySelector<HTMLElement>("[data-part='frame']");
+  const px = (name: string): number =>
+    Number.parseFloat(frame?.style.getPropertyValue(name) ?? "");
+  return { gutter: px("--gut"), row: px("--row"), control: px("--ctl") };
+}
+
+const frames: Readonly<Record<Width, Frame>> = {
+  phone: frameOf(phoneBoard),
+  tablet: frameOf(tabletBoard),
+  desktop: frameOf(desktopBoard),
+};
+
+/** The number a part is held to at a width: null where the board does not draw it, undefined where it says nothing. */
+function at(value: unknown, width: Width): number | null | undefined {
+  const parsed = PerWidthSchema.safeParse(value);
+  if (!parsed.success) return undefined;
+  return typeof parsed.data === "number" ? parsed.data : parsed.data[width];
+}
+
+function partsOf(view: string): ReadonlyMap<string, Record<string, unknown>> {
+  const entry = seed.views.find((v) => v.view === view);
+  return new Map(
+    (entry?.parts ?? []).map((p) => [p.name, p.measured ?? {}] as const),
+  );
+}
+
+let root: Root | undefined;
+let router: AppRouter | undefined;
+let host: HTMLElement | undefined;
+const blocks: HTMLScriptElement[] = [];
+
+function inline(file: string, text: string): void {
+  const block = document.createElement("script");
+  block.type = "application/json";
+  block.dataset["file"] = file;
+  block.textContent = text;
+  document.head.append(block);
+  blocks.push(block);
+}
+
+function open(hash: string): void {
+  inline("bundle.json", bundleText);
+  inline("report.json", reportText);
+  window.location.hash = hash;
+  const source: DataSource = {
+    base: "http://127.0.0.1:9/",
+    inline: documentBlocks(document),
+  };
+  router = createAppRouter({ client: createExplorerClient(), source });
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  root.render(<RouterProvider router={router} />);
+}
+
+afterEach(() => {
+  root?.unmount();
+  router?.history.destroy();
+  host?.remove();
+  for (const b of blocks.splice(0)) b.remove();
+  root = undefined;
+  router = undefined;
+  host = undefined;
+  window.location.hash = "";
+});
+afterAll(async () => {
+  await page.viewport(414, 896);
+});
+
+const frame = (): Promise<void> =>
+  new Promise((resolve) => {
+    requestAnimationFrame(() => {
+      resolve();
+    });
+  });
+
+/** The drawn boxes of a named part: a part hidden or of no size is drawn nowhere. */
+function drawn(name: string): DOMRect[] {
+  return [...document.querySelectorAll<HTMLElement>(`[data-part="${name}"]`)]
+    .map((el) => el.getBoundingClientRect())
+    .filter((box) => box.width > 1 && box.height > 1);
+}
+
+const round = (n: number): string => String(Math.round(n));
+
+/** How each matched part differs from the board's numbers at a width. */
+function againstSeed(view: string, width: Width): string[] {
+  const off: string[] = [];
+  const parts = partsOf(view);
+  for (const name of matched[view] ?? []) {
+    const measured = parts.get(name);
+    if (measured === undefined) {
+      off.push(`${name}: the seed does not name it`);
+      continue;
+    }
+    const boxes = drawn(name);
+    for (const [key, value] of Object.entries(measured)) {
+      if (!geometry.has(key)) continue;
+      const want = at(value, width);
+      if (want === undefined) continue;
+      if (want === null) {
+        if (boxes.length > 0)
+          off.push(`${name}: drawn, the board does not draw it`);
+        continue;
+      }
+      if (boxes.length === 0) {
+        off.push(`${name}: not drawn, the board's ${key} is ${String(want)}`);
+        continue;
+      }
+      for (const box of boxes) {
+        const got = key === "width" ? box.width : box.height;
+        const fits =
+          key === "min-height" ? got >= want - 0.5 : Math.abs(got - want) <= 1;
+        if (!fits)
+          off.push(
+            `${name}: ${key} ${round(got)}, the board's ${String(want)}`,
+          );
+      }
+    }
+  }
+  return off;
+}
+
+/** How the view's rows, controls and edges differ from the frame's numbers at a width. */
+function againstFrame(width: Width): string[] {
+  const off: string[] = [];
+  const { gutter, row, control } = frames[width];
+  const edge = widths[width];
+  for (const el of document.querySelectorAll<HTMLElement>("main [data-part]")) {
+    const box = el.getBoundingClientRect();
+    if (box.width <= 1 || box.height <= 1) continue;
+    const name = el.dataset["part"] ?? "";
+    if (box.left < gutter - 1 || box.right > edge - gutter + 1) {
+      off.push(
+        `${name}: spans ${round(box.left)} to ${round(box.right)}, the gutter is ${String(gutter)}`,
+      );
+    }
+    if (name.endsWith("-row") && box.height < row - 0.5) {
+      off.push(
+        `${name}: height ${round(box.height)}, a row's is at least ${String(row)}`,
+      );
+    }
+  }
+  const controls = document.querySelectorAll<HTMLElement>(
+    "main :is(button, input, select, [role='button'], [role='combobox'])",
+  );
+  for (const el of controls) {
+    const box = el.getBoundingClientRect();
+    if (box.width <= 1 || box.height <= 1) continue;
+    if (box.height < control - 0.5) {
+      const name = el.dataset["part"] ?? el.tagName.toLowerCase();
+      off.push(
+        `${name}: height ${round(box.height)}, a control's is at least ${String(control)}`,
+      );
+    }
+  }
+  return off;
+}
+
+describe("the boards' numbers", () => {
+  test("are read from the seed and the frames", () => {
+    expect(frames).toEqual({
+      phone: { gutter: 16, row: 64, control: 44 },
+      tablet: { gutter: 24, row: 56, control: 44 },
+      desktop: { gutter: 40, row: 52, control: 32 },
+    });
+    for (const { view } of views) {
+      const parts = partsOf(view);
+      for (const name of matched[view] ?? []) {
+        const keys = Object.keys(parts.get(name) ?? {});
+        expect(keys.length, `${view} ${name}`).toBeGreaterThan(0);
+        // Every number the seed gives a matched part is held here or named as unheld.
+        expect(keys.filter((k) => !geometry.has(k) && !unheld.has(k))).toEqual(
+          [],
+        );
+      }
+    }
+  });
+});
+
+for (const width of ["phone", "tablet", "desktop"] as const) {
+  describe(`at ${String(widths[width])} pixels`, () => {
+    for (const { view, hash, ready } of views) {
+      test(`${view}: the named parts and the frame hold the board's numbers`, async () => {
+        await page.viewport(widths[width], 900);
+        open(hash);
+        await expect
+          .poll(() => document.querySelector(`[data-part="${ready}"]`))
+          .not.toBeNull();
+        await frame();
+        await frame();
+        expect([...againstSeed(view, width), ...againstFrame(width)]).toEqual(
+          [],
+        );
+      });
+    }
+  });
+}
