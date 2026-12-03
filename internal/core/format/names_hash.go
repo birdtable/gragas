@@ -11,7 +11,7 @@ import (
 // The hashed form of the names list (supply.secrets.4). A line of exactly 64
 // hexadecimal digits is the SHA-256 of one name: its words folded to lower
 // case and joined by one space, or, for a name of several words, the same
-// words run together. It is the line gragas-dev names hash writes for the
+// words run together. It is the line hatch names hash writes for the
 // push scan, so one file serves that scan and this check, and it matches the
 // scan's reading of a text word for word: a word is a run of letters, marks
 // and digits, split where its case turns, and a name is a run of one to

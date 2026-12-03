@@ -12,8 +12,7 @@
 # has no rows here.
 #
 # file	function	target
-cmd/gragas-dev/hook.go	parseGoPrivate	FuzzParseGoPrivate
-cmd/gragas-dev/hook.go	parseStore	FuzzParseStore
+cmd/gragas-dev/taskrun.go	parseGoPrivate	FuzzParseGoPrivate
 cmd/gragas-dev/presetplugins.go	readPresetCheck	FuzzReadPresetCheck
 cmd/gragas-dev/surface.go	withContractPackage	-	the surface diff's read of the export list gragas-generate writes in the tree
 cmd/gragas-release/built.go	readBuilt	FuzzReadBuilt

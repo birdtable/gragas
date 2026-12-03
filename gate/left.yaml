@@ -11,7 +11,7 @@ left:
   - class: "a head that does not merge"
     count: 2
     catch: hook
-    rule: cmd/gragas-dev/mergeable.go
+    rule: hooks/pre-push
     why: "a pushed head that conflicts with origin/main is refused before any member runs, naming the files"
   - class: "a reader that takes a duplicate key"
     count: 2

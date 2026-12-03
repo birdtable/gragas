@@ -47,6 +47,10 @@ func shapeExceptions() map[string]map[string]string {
 			"gh": "the release recipe publishes with the GitHub CLI of the machine that releases (not Windows)",
 		},
 		// secrets-scan needs none since gragas#1655 (X171): the pass is gragas-dev secrets.
+		// hooks and armed spell the folder out: a template is a place a command line could
+		// steer which program arms the clone.
+		"hooks": {".tools/bin/hatch": "the arming tasks hold no template and take no variable"},
+		"armed": {".tools/bin/hatch": "the arming tasks hold no template and take no variable"},
 	}
 }
 

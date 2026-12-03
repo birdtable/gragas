@@ -26,7 +26,7 @@ func TestLandingRunHandsItsBaseToTheTask(t *testing.T) {
 		{nil, []string{"landing @here"}, exitDone},
 		{[]string{"--base", "-x"}, nil, exitFailed},
 	} {
-		dir, log, _, _ := hookClone(t, fakeTaskConfig{}, "")
+		dir, log := taskClone(t, fakeTaskConfig{})
 		code, out := landingUnder(t, slices.DeleteFunc(configtest.Inherited(), isSwitch), landingGH{}, append([]string{"run", "-C", dir}, c.args...)...)
 		if code != c.code || !slices.Equal(taskCalls(t, log), c.want) {
 			t.Errorf("landing run %q = %d, task called as %q, want %d and %q\n%s", c.args, code, taskCalls(t, log), c.code, c.want, out)
