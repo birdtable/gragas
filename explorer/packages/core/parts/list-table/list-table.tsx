@@ -1,6 +1,7 @@
 // The list table: a captioned table of rows. Every column header is a real
 // header cell, numbers align right, and no rows is the empty frame, never a
-// header with nothing under it.
+// header with nothing under it. At the compact breakpoint each row is a
+// stack of its cells, each named by its column (web.layout.1).
 import type { ReactElement, ReactNode } from "react";
 import { EmptyFrame } from "../empty-frame/empty-frame.tsx";
 import { say } from "../say.ts";
@@ -61,6 +62,7 @@ export function ListTable({
               {columns.map((column) => (
                 <td
                   key={column.key}
+                  data-label={column.label}
                   data-numeric={column.numeric === true ? "" : undefined}
                 >
                   {row.cells[column.key]}
