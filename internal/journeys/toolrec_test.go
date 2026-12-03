@@ -35,8 +35,7 @@ func toolrecRun(t *testing.T, program, dir string, args ...string) result {
 	c.Dir, c.Stdout, c.Stderr = dir, &out, &errb
 	err := c.Run()
 	code := 0
-	var x *exec.ExitError
-	if errors.As(err, &x) {
+	if x, ok := errors.AsType[*exec.ExitError](err); ok {
 		code = x.ExitCode()
 	} else if err != nil {
 		t.Fatal(err)
