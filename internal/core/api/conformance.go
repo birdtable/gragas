@@ -1,10 +1,8 @@
 package coreapi
 
 import (
-	"context"
 	"errors"
 	"io/fs"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -106,37 +104,6 @@ type Tools struct {
 // LF one and never a part named `std\r`.
 func partsIn(raw string) []string {
 	return strings.FieldsFunc(raw, func(r rune) bool { return r == ' ' || r == ',' || r == '\n' || r == '\r' || r == '\t' })
-}
-
-// CheckConformance reads the repository's configs against the active,
-// preset-rule bindings of the parts it names in PartsFile. A rule with a live
-// row in gate/exemptions.yaml (today, YYYY-MM-DD, not past its expiry) is
-// exempt, not a finding. It runs no tool and writes no file.
-func CheckConformance(ctx context.Context, l Loaded, tools Tools, today func() string) Conformance {
-	if l.src == nil || l.book == nil {
-		return Conformance{}
-	}
-	raw, err := l.src.ReadFile(PartsFile)
-	if err != nil {
-		return Conformance{}
-	}
-	parts := partsIn(string(raw))
-	if len(parts) == 0 {
-		return Conformance{}
-	}
-	bs := slices.DeleteFunc(bindingsOf(l, parts), func(b audit.Binding) bool { return b.Tool == audit.Program && audit.Computed(b.Key) })
-	date := ""
-	if today != nil {
-		date = today()
-	}
-	// The legacy book has no tested set, so entries(nil) keeps the first plugin of a
-	// tool in List order where two serve it.
-	res := audit.Check(ctx, audit.Input{
-		Repo: l.src, Sources: sourcesOf(tools.Readers), Bindings: bs, Exempt: liveRows(l.src, date),
-		ExemptAt: liveRowsAt(l.src, date), Entries: tools.Plugins.entries(nil), TOML: audit.TOML(tools.TOML),
-	})
-	res = merge(res, audit.CheckTiers(audit.TierInput{Repo: l.src, Sources: sourcesOf(tools.Readers), Tiers: tools.Tiers.table, SystemsFile: SystemsFile, Systems: declaredSystems(l.src), Exempt: liveRows(l.src, date)}))
-	return conformanceOf(parts, res)
 }
 
 // sourcesOf is the readers table in the audit context's terms.
@@ -279,20 +246,4 @@ func TierContract(src fs.FS, rs []Reader, t TierTable, today string) Conformance
 		Repo: src, Sources: sourcesOf(rs), Tiers: t.table, SystemsFile: SystemsFile,
 		Systems: declaredSystems(src), Exempt: liveRows(src, today),
 	}))
-}
-
-// bindingsOf is the active preset-rule checks of the rules of the named parts.
-func bindingsOf(l Loaded, parts []string) []audit.Binding {
-	var bs []audit.Binding
-	for id, r := range l.book.Rules {
-		if r.Data == nil || r.Data.Str("status") != "active" || !slices.Contains(parts, r.Part) {
-			continue
-		}
-		for _, c := range ordered.Maps(r.Data.List("checks")) {
-			if c.Str("class") == "preset-rule" && c.Str("tool") != "" && c.Str("key") != "" {
-				bs = append(bs, audit.Binding{Rule: id, Tool: c.Str("tool"), Key: c.Str("key")})
-			}
-		}
-	}
-	return bs
 }

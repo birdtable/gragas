@@ -94,8 +94,6 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	switch w.Seed {
 	case "empty":
 		dir = newFolder(t)
-	case "v2":
-		dir = v2Folder(t)
 	case "history":
 		dir = historyRepo(t, "")
 	case "undo", "restart":

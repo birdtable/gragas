@@ -29,8 +29,8 @@ func TestAStateFolderAProjectCarriesEndsRefusedAndRecordsNothing(t *testing.T) {
 	p.World.Lock = refusingRunLock{err: carried()}
 	code, sc := execute(t.Context(), t, p)
 	said := sc.output()
-	if code != exit.Refused || len(f.Wrote) != 0 || len(f.Runs) != 0 {
-		t.Fatalf("exit %d, wrote %v, runs %d, want refused and nothing written or recorded; said:\n%s", code, f.Wrote, len(f.Runs), said)
+	if code != exit.Refused || len(f.Runs) != 0 {
+		t.Fatalf("exit %d, runs %d, want refused and nothing recorded; said:\n%s", code, len(f.Runs), said)
 	}
 	if !strings.Contains(said, "the state folder /made/up/project/.state lies in /made/up/project") {
 		t.Errorf("the run does not say the refusal:\n%s", said)

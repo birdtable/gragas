@@ -192,11 +192,3 @@ const carriedFix = "point the state folder at a folder outside every project and
 
 // joinArgv is argv as a person types it again.
 func joinArgv(argv []string) string { return strings.Join(argv, " ") }
-
-// wayBack records how the run is put back, for a person to read in the
-// record.
-func (r *recorder) wayBack(u port.Undo) {
-	if r.h != nil {
-		r.logged(r.ctx, func() { r.h.WayBack(u) })
-	}
-}

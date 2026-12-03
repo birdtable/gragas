@@ -10,10 +10,6 @@ $ gragas --help
   findings and notices
     gragas validate --json                       as one JSON
   document
-    gragas migrate --name rb --owner me          show the
-  plan
-    gragas migrate --name rb --owner me --apply  carry it
-  out
     gragas rule new                              add a draft
   rule
     gragas rule retire <id>                      retire a
@@ -46,7 +42,7 @@ $ gragas --help
   menu over the findings
     gragas fix --pick <rule>:confirm --apply     carry out
   the fixes picked
-    gragas attention                             list it
+    gragas attention                          list it
     gragas attention --json                      as one JSON
   document
     gragas history                               list the
@@ -65,20 +61,20 @@ $ gragas --help
   plan
     gragas unbind <id> --apply                   carry it
   out
-    gragas conflicts                             list them
+    gragas conflicts                          list them
     gragas conflicts --json                      as one JSON
   document
-    gragas coverage                              list it
+    gragas coverage                           list it
     gragas coverage --json                       as one JSON
   document
-    gragas tools                                 list them
+    gragas tools                              list them
     gragas tools --json                          as one JSON
   document
     gragas plugin test <folder>                  run the
   checks over one bundle
     gragas plugin contract --json                say the
   contract number and features, as one JSON document
-    gragas resolve                               list it
+    gragas resolve                            list it
     gragas resolve --json                        as one JSON
   document
     gragas explain <id>                          say what
@@ -95,14 +91,14 @@ $ gragas --help
   last proof grid, running nothing
     gragas init --kind rulebook                  show the
   plan for a rulebook
-    gragas init --kind rulebook --apply          write it
+    gragas init --kind rulebook --apply       write it
     gragas check                                 list the
   findings
     gragas check --json                          as one JSON
   document
     gragas fetch                                 say what it
   would fetch
-    gragas fetch --apply                         fetch it
+    gragas fetch --apply                      fetch it
     gragas contract validate <file>              check a
   document
     gragas contract fields rule                  list the
@@ -115,8 +111,8 @@ $ gragas --help
   runs
     gragas journal recover --apply               roll an
   interrupted run back
-    gragas cache list                            list it
-    gragas cache clear --apply                   clear it
+    gragas cache list                         list it
+    gragas cache clear --apply                clear it
 
   Environment:
     GRAGAS_NAMES_FILE  a private file of names public
@@ -190,9 +186,6 @@ $ gragas --help
     journal [command]                 List, recover or
                                       restore runs that
                                       wrote here
-    migrate [--flags]                 Move a rulebook to the
-                                      format this build
-                                      reads
     plugin [command]                  Prove, list, approve,
                                       add or upgrade a
                                       plugin, or say which

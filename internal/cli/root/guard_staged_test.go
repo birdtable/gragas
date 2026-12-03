@@ -131,7 +131,7 @@ func TestALineOfAPlanCommandWithItsOwnFlagsIsReplayable(t *testing.T) {
 	for _, args := range [][]string{
 		{"rule", "promote", "go.errors.2", "--decision-text", "It's the team's call.", "--decision-title", "Try it"},
 		{"term", "new", "--slug", "seam", "--term-definition", "Where two layers meet."},
-		{"migrate", "--name", "rb", "--owner", "me"},
+		{"init", "--kind", "rulebook", "--name", "rb", "--owner", "me"},
 	} {
 		if err := replayable(t.Context(), args); err != nil {
 			t.Errorf("%q is refused: %v", args, err)

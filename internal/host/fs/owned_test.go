@@ -2,7 +2,6 @@ package fs_test
 
 import (
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,7 +10,6 @@ import (
 	"github.com/birdtable/go-files/trust/trusttest"
 	testenv "github.com/birdtable/go-testkit"
 
-	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -72,33 +70,10 @@ func TestReadOwnedRefusesAPathThatIsNotClean(t *testing.T) {
 	}
 }
 
-// TestTheLegacyNamesFileIsReadOwned: the old engine's names read, Files.Open,
-// is the same owned read: a file its group can write is refused, matching
-// port.ErrNotOwned. The control is the same file before its group may write
-// it, which is read whole.
-func TestTheLegacyNamesFileIsReadOwned(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	write(t, dir, map[string]string{"list": "a\n"})
-	path := filepath.Join(dir, "list")
-	f, err := (hostfs.Files{}).Open(path)
-	if err != nil {
-		t.Fatalf("the control: Open = %v", err)
-	}
-	got, err := io.ReadAll(f)
-	if cerr := f.Close(); err != nil || cerr != nil || string(got) != "a\n" {
-		t.Fatalf("the control: read %q, %v, %v", got, err, cerr)
-	}
-	trusttest.Loosen(t, path, trusttest.GroupWrites)
-	if _, err := (hostfs.Files{}).Open(path); !errors.Is(err, port.ErrNotOwned) {
-		t.Errorf("Open of a file its group can write = %v; want port.ErrNotOwned", err)
-	}
-}
-
 // TestAnOwnedReadsRefusalMatchesItsReason: the owned
 // read's refusal matches the port's error of its reason, beside
-// port.ErrNotOwned, through the adapter's ReadOwned (the Owned port) and the old engine's
-// Files.Open alike, and no other reason's, so the core says each refusal's
+// port.ErrNotOwned, through the adapter's ReadOwned (the Owned port), and no
+// other reason's, so the core says each refusal's
 // own fix without reading its words, which name the path. The reasons
 // planted here are the ones a file of this account's can show: its group may
 // write it, a link at the name, a folder there, a file over 1 MiB, and its
@@ -155,11 +130,10 @@ func TestAnOwnedReadsRefusalMatchesItsReason(t *testing.T) {
 			}
 			c.plant(t, path)
 			_, tree := tr.ReadOwned(path)
-			_, legacy := (hostfs.Files{}).Open(path)
 			for _, got := range []struct {
 				by  string
 				err error
-			}{{"ReadOwned", tree}, {"Files.Open", legacy}} {
+			}{{"ReadOwned", tree}} {
 				if !errors.Is(got.err, port.ErrNotOwned) || !errors.Is(got.err, c.is) {
 					t.Errorf("%s: %s = %v; want port.ErrNotOwned and %v", c.name, got.by, got.err, c.is)
 				}

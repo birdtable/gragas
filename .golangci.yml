@@ -291,7 +291,6 @@ linters:
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
         layer-cmd-gragas-subset:
@@ -313,7 +312,6 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
         layer-cli-root:
@@ -325,7 +323,6 @@ linters:
           allow:
             - github.com/birdtable/gragas/internal/cli/cmd/
             - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/legacy$
             - github.com/birdtable/gragas/internal/cli/planned$
             - github.com/birdtable/gragas/internal/cli/root$
             - github.com/birdtable/gragas/internal/cli/run$
@@ -337,7 +334,6 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -351,7 +347,6 @@ linters:
             - github.com/birdtable/gragas/internal/cli/cmd/
             - github.com/birdtable/gragas/internal/cli/cmd/format$
             - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/legacy$
             - github.com/birdtable/gragas/internal/cli/planned$
             - github.com/birdtable/gragas/internal/cli/run$
             - github.com/birdtable/gragas/internal/config$
@@ -362,7 +357,6 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -376,7 +370,6 @@ linters:
             - github.com/birdtable/gragas/internal/cli/cmd/
             - github.com/birdtable/gragas/internal/cli/cmd/lifecycle$
             - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/legacy$
             - github.com/birdtable/gragas/internal/cli/planned$
             - github.com/birdtable/gragas/internal/cli/run$
             - github.com/birdtable/gragas/internal/config$
@@ -387,7 +380,6 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -401,7 +393,6 @@ linters:
             - github.com/birdtable/gragas/internal/cli/cmd/
             - github.com/birdtable/gragas/internal/cli/cmd/link$
             - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/legacy$
             - github.com/birdtable/gragas/internal/cli/planned$
             - github.com/birdtable/gragas/internal/cli/run$
             - github.com/birdtable/gragas/internal/config$
@@ -412,7 +403,6 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -426,7 +416,6 @@ linters:
             - github.com/birdtable/gragas/internal/cli/cmd/
             - github.com/birdtable/gragas/internal/cli/cmd/proof$
             - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/legacy$
             - github.com/birdtable/gragas/internal/cli/planned$
             - github.com/birdtable/gragas/internal/cli/run$
             - github.com/birdtable/gragas/internal/config$
@@ -437,7 +426,6 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -451,7 +439,6 @@ linters:
             - github.com/birdtable/gragas/internal/cli/cmd/
             - github.com/birdtable/gragas/internal/cli/cmd/release$
             - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/legacy$
             - github.com/birdtable/gragas/internal/cli/planned$
             - github.com/birdtable/gragas/internal/cli/run$
             - github.com/birdtable/gragas/internal/config$
@@ -462,7 +449,6 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -476,7 +462,6 @@ linters:
             - github.com/birdtable/gragas/internal/cli/cmd/
             - github.com/birdtable/gragas/internal/cli/cmd/project$
             - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/legacy$
             - github.com/birdtable/gragas/internal/cli/planned$
             - github.com/birdtable/gragas/internal/cli/run$
             - github.com/birdtable/gragas/internal/config$
@@ -487,7 +472,6 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -501,7 +485,6 @@ linters:
             - github.com/birdtable/gragas/internal/cli/cmd/
             - github.com/birdtable/gragas/internal/cli/cmd/publish$
             - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/legacy$
             - github.com/birdtable/gragas/internal/cli/planned$
             - github.com/birdtable/gragas/internal/cli/run$
             - github.com/birdtable/gragas/internal/config$
@@ -512,7 +495,6 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -526,7 +508,6 @@ linters:
             - github.com/birdtable/gragas/internal/cli/cmd/
             - github.com/birdtable/gragas/internal/cli/cmd/explorer$
             - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/legacy$
             - github.com/birdtable/gragas/internal/cli/planned$
             - github.com/birdtable/gragas/internal/cli/run$
             - github.com/birdtable/gragas/internal/config$
@@ -537,7 +518,6 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -551,7 +531,6 @@ linters:
             - github.com/birdtable/gragas/internal/cli/cmd/
             - github.com/birdtable/gragas/internal/cli/cmd/agents$
             - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/legacy$
             - github.com/birdtable/gragas/internal/cli/planned$
             - github.com/birdtable/gragas/internal/cli/run$
             - github.com/birdtable/gragas/internal/config$
@@ -562,7 +541,6 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -806,22 +784,6 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
-        layer-cli-cmd-migrate:
-          list-mode: lax
-          files: ["**/internal/cli/cmd/migrate/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.2: a command package reaches the core through its operations and the run through the kit's session; no adapter, no context, no root and no other command"
-          allow:
-            - github.com/birdtable/gragas/internal/cli/cmd/migrate$
-            - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/core/api$
-            - github.com/birdtable/gragas/internal/exit$
-            - github.com/birdtable/gragas/internal/model$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
         layer-cli-cmd-plugin:
           list-mode: lax
           files: ["**/internal/cli/cmd/plugin/**"]
@@ -1040,23 +1002,6 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
-        layer-cli-legacy:
-          list-mode: lax
-          files: ["**/internal/cli/legacy/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.2: a command reaches the core through its operations and the world through the ports the root hands it; no adapter, no context"
-          allow:
-            - github.com/birdtable/gragas/internal/cli/legacy$
-            - github.com/birdtable/gragas/internal/config$
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/core/api$
-            - github.com/birdtable/gragas/internal/model$
-            - github.com/birdtable/gragas/internal/port$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
         layer-core-api:
           list-mode: lax
           files: ["**/internal/core/api/**"]
@@ -1072,7 +1017,6 @@ linters:
             - github.com/birdtable/gragas/internal/core/audit$
             - github.com/birdtable/gragas/internal/core/contract$
             - github.com/birdtable/gragas/internal/core/format$
-            - github.com/birdtable/gragas/internal/core/generate$
             - github.com/birdtable/gragas/internal/core/lifecycle$
             - github.com/birdtable/gragas/internal/core/link$
             - github.com/birdtable/gragas/internal/core/plugins$
@@ -1081,7 +1025,6 @@ linters:
             - github.com/birdtable/gragas/internal/core/proof$
             - github.com/birdtable/gragas/internal/core/publish$
             - github.com/birdtable/gragas/internal/core/release$
-            - github.com/birdtable/gragas/internal/core/rulebook$
             - github.com/birdtable/gragas/internal/core/wire$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
@@ -1093,7 +1036,6 @@ linters:
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/rendered$
@@ -1304,36 +1246,6 @@ linters:
             - github.com/birdtable/gragas/internal/ordered$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
-        layer-core-rulebook:
-          list-mode: lax
-          files: ["**/internal/core/rulebook/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a domain imports the port and the leaves; another domain only through an interface it declares"
-          allow:
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/core/rulebook$
-            - github.com/birdtable/gragas/internal/model$
-            - github.com/birdtable/gragas/internal/ordered$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
-        layer-core-generate:
-          list-mode: lax
-          files: ["**/internal/core/generate/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a domain imports the port and the leaves; another domain only through an interface it declares"
-          allow:
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/core/generate$
-            - github.com/birdtable/gragas/internal/model$
-            - github.com/birdtable/gragas/internal/ordered$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
         layer-apply:
@@ -1665,7 +1577,6 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
         layer-cmd-gragas-release:
@@ -1745,7 +1656,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
         layer-port:
           list-mode: lax
-          files: ["**/internal/port/**", "!**/internal/port/legacy/**", "!**/internal/port/testing/**", "!**/internal/port/contracttest/**"]
+          files: ["**/internal/port/**", "!**/internal/port/testing/**", "!**/internal/port/contracttest/**"]
           deny:
             - pkg: github.com/birdtable/gragas
               desc: "arch.ports.10: the port package imports the model and nothing else of gragas's; internal/model/plugin is the plugin contract's types, which port.Plugin carries; context and time are the cancellation and the instant a port's method carries, and io/fs the read-only view Tree.FS answers"
@@ -1755,19 +1666,6 @@ linters:
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
-        layer-port-legacy:
-          list-mode: lax
-          files: ["**/internal/port/legacy/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.10: a port package imports nothing of gragas's"
-          allow:
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/port$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
         layer-host-assets:
@@ -1790,7 +1688,6 @@ linters:
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -1815,7 +1712,6 @@ linters:
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -1840,7 +1736,6 @@ linters:
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -1865,7 +1760,6 @@ linters:
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -1890,7 +1784,6 @@ linters:
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -1915,7 +1808,6 @@ linters:
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -1940,7 +1832,6 @@ linters:
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -1965,7 +1856,6 @@ linters:
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -1989,7 +1879,6 @@ linters:
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/gatetest$
@@ -2011,7 +1900,6 @@ linters:
             - github.com/birdtable/gragas/internal/ordered$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/wcag$
@@ -2279,7 +2167,6 @@ linters:
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
         layer-port-contracttest:
@@ -2297,7 +2184,6 @@ linters:
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
         layer-config-testing:
@@ -2315,7 +2201,6 @@ linters:
             - github.com/birdtable/gragas/internal/pluginbundle$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
         layer-journeys:
@@ -3227,70 +3112,6 @@ linters:
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
             - pkg: plugin
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-        pure-core-rulebook:
-          list-mode: strict
-          files: ["**/internal/core/rulebook/**", "!$test"]
-          allow:
-            - bufio$
-            - bytes$
-            - context$
-            - errors$
-            - fmt$
-            - io$
-            - io/fs$
-            - path$
-            - regexp$
-            - slices$
-            - strings$
-            - unicode$
-            - github.com/birdtable/gragas
-          deny:
-            - pkg: os
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: os/exec
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: net$
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: net/http
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: syscall
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: unsafe
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: plugin
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-        pure-core-generate:
-          list-mode: strict
-          files: ["**/internal/core/generate/**", "!$test"]
-          allow:
-            - bufio$
-            - bytes$
-            - context$
-            - errors$
-            - fmt$
-            - io$
-            - io/fs$
-            - path$
-            - regexp$
-            - slices$
-            - strings$
-            - unicode$
-            - github.com/birdtable/gragas
-          deny:
-            - pkg: os
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: os/exec
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: net$
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: net/http
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: syscall
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: unsafe
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: plugin
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
         pure-apply:
           list-mode: strict
           files: ["**/internal/apply/**", "!**/internal/apply/jwrite/**", "!$test"]
@@ -3825,35 +3646,12 @@ linters:
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
         pure-port:
           list-mode: strict
-          files: ["**/internal/port/**", "!**/internal/port/legacy/**", "!**/internal/port/testing/**", "!**/internal/port/contracttest/**", "!$test"]
+          files: ["**/internal/port/**", "!**/internal/port/testing/**", "!**/internal/port/contracttest/**", "!$test"]
           allow:
             - context$
             - errors$
             - io/fs$
             - time$
-            - github.com/birdtable/gragas
-          deny:
-            - pkg: os
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: os/exec
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: net$
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: net/http
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: syscall
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: unsafe
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: plugin
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-        pure-port-legacy:
-          list-mode: strict
-          files: ["**/internal/port/legacy/**", "!$test"]
-          allow:
-            - errors$
-            - io$
-            - io/fs$
             - github.com/birdtable/gragas
           deny:
             - pkg: os
@@ -4363,7 +4161,7 @@ linters:
         # Each library is imported by its one owner (arch.ports.6); test-only
         # packages are exempt.
         own-spf13-cobra:
-          files: ["$all", "!**/internal/cli/root/*.go", "!**/internal/cli/legacy/*.go", "!**/internal/host/term/*.go", "!**/internal/cli/cmd/**/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/cli/root/*.go", "!**/internal/host/term/*.go", "!**/internal/cli/cmd/**/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
           deny:
             - pkg: github.com/spf13/cobra$
               desc: "arch.ports.6: github.com/spf13/cobra is imported by internal/cli/root only"

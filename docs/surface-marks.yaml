@@ -385,3 +385,5 @@ changes:
     reason: "model.GateDiverged, one lifecycle field moved two ways on two branches since the merge base, such as one rule promoted on one side and retired on the other, with GateKinds in their order, experimental"
   - step: "c1350f89e44004f56f32a4d717910ca3c8669b181c92f36c78f6d2a9608bbfd1"
     reason: "Runs, Run, Undo and TOML move from the old commands' ports into internal/port, unchanged, so the new path's run record and TOML reader no longer import the old; host/fs keeps their adapter, all experimental"
+  - step: "200f1e9c40066bfda35eaf7e94095d3b7d3acc73d034bbd1e5895cbeb58766b9"
+    reason: "Run.WayBack and Undo go with the old gen --apply, the one writer of a way back: a run's record holds its command line, changes and ending, and nothing in gragas reads a way back. Experimental, before release 1 ships."

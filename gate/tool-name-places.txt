@@ -13,8 +13,6 @@ internal/core/audit/audit.go comment gitleaks # the secrets scanner's config fil
 internal/core/audit/extend.go comment gitleaks # the secrets scanner's [extend] rules, which the config checker follows; it leaves, stays by a recorded exception or is made general
 internal/core/audit/extend.go comment gitleaks # the secrets scanner's [extend] rules, which the config checker follows; it leaves, stays by a recorded exception or is made general
 internal/core/audit/tomlkeys.go comment gitleaks # the secrets scanner's [extend] read, in the config checker; it leaves, stays by a recorded exception or is made general
-internal/core/rulebook/standing.go comment golangci-lint # golangci-lint's standard linters as a Go list; they become the plugin's data
-internal/core/rulebook/standing.go string staticcheck # golangci-lint's standard linters as a Go list; they become the plugin's data
 internal/host/toml/toml.go comment gitleaks # the secrets scanner's config file, the one the TOML reader is for; it leaves, stays by a recorded exception or is made general
 internal/model/adapter.go comment golangci-lint # golangci-lint's fold, in a comment; the file gives way to the contract types
 internal/model/adapter.go comment ast-grep # ast-grep's rule files, the example of a file read, in a comment; the file gives way to the contract types

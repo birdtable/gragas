@@ -33,16 +33,15 @@ func projectEntries(t *testing.T, project string) int {
 
 // TestTheJournalAndTheLockRefuseAStateFolderAProjectCarries: a state folder in
 // the project, or the project itself, is refused
-// by every call of the Journal, by the Lock's take and by the old lock's
-// take, which the run recorder makes before it begins its record, matching
+// by every call of the Journal and by the Lock's take, which the run
+// recorder makes before it begins its record, matching
 // ErrCarried, before anything is read or made there, so the project holds
 // what it held. It is refused by the root the call names alone too, with no
-// other folder answered, the old lock's -C root among them,
+// other folder answered,
 // and RecordsOf, which cache list asks first, refuses it.
 // The control is the same state folder beside the project, which each takes.
 // Planted: runApart judging nothing (each call then makes its state folder in
-// the project, red here); the old lock leaving its root out, and RecordsOf
-// judging nothing (each their own call red).
+// the project, red here); RecordsOf judging nothing (its own call red).
 func TestTheJournalAndTheLockRefuseAStateFolderAProjectCarries(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -77,16 +76,6 @@ func TestTheJournalAndTheLockRefuseAStateFolderAProjectCarries(t *testing.T) {
 			calls["Lock.Take"] = err
 			if err == nil {
 				if err := lock.Release(h); err != nil {
-					t.Fatal(err)
-				}
-			}
-			// The old lock is handed the project as the folder -C names,
-			// so it judges it as the Lock judges its call's
-			// root, in the case that answers no other folder too.
-			old, err := hostfs.LegacyLocks{Clock: lockInstant(), Roots: roots}.Take(filepath.Join(dir, "gragas.lock"), project)
-			calls["LegacyLocks.Take"] = err
-			if err == nil {
-				if err := old.Release(); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -168,7 +157,7 @@ func TestFoldsNamesARuleWhereTheProbeFolds(t *testing.T) {
 // of it. On a volume that
 // reads a name in another case as the same name, the Mac's temp among them,
 // the first run would make the state folder and then the cache at its own
-// spelling, the same folder, so the old lock refuses it, matching ErrCarried,
+// spelling, the same folder, so the lock refuses it, matching ErrCarried,
 // and makes neither. On a volume that does not fold, the other case is another
 // folder, and it is taken. The cache's own name is refused on every volume,
 // and the control, another name, is taken on every volume. The folder the
@@ -208,15 +197,24 @@ func TestAStateFolderInACaseVariantOfAMissingCacheIsRefusedWhereTheVolumeFolds(t
 				cache := filepath.Join(caches, "gragas")
 				dir := filepath.Join(base, c.state)
 				roots := func() ([]string, error) { return []string{cache}, nil }
-				old, err := hostfs.LegacyLocks{Clock: lockInstant(), Roots: roots}.Take(filepath.Join(dir, "gragas.lock"), "")
+				project := filepath.Join(base, "project")
+				if err := os.Mkdir(project, 0o750); err != nil {
+					t.Fatal(err)
+				}
+				root, err := newTree(t).Open(project)
+				if err != nil {
+					t.Fatal(err)
+				}
+				lock := &hostfs.Lock{Dir: dir, Clock: lockInstant(), Roots: roots}
+				h, err := lock.Take(t.Context(), root, model.RootLock)
 				want := c.refused || (c.folded && folds)
 				switch {
 				case want && !errors.Is(err, port.ErrCarried):
-					t.Fatalf("the old lock in %s against a missing %s (the volume folds: %v) = %v, want ErrCarried", c.state, cache, folds, err)
+					t.Fatalf("the lock in %s against a missing %s (the volume folds: %v) = %v, want ErrCarried", c.state, cache, folds, err)
 				case !want && err != nil:
-					t.Fatalf("the old lock in %s against a missing %s (the volume folds: %v) = %v, want it taken", c.state, cache, folds, err)
+					t.Fatalf("the lock in %s against a missing %s (the volume folds: %v) = %v, want it taken", c.state, cache, folds, err)
 				case !want:
-					if err := old.Release(); err != nil {
+					if err := lock.Release(h); err != nil {
 						t.Fatal(err)
 					}
 					return

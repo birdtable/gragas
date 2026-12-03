@@ -9,13 +9,6 @@
       "points": 6
     },
     {
-      "command": "migrate",
-      "covers": ["migrate"],
-      "seed": "v2",
-      "args": ["migrate", "--name", "demo", "--owner", "team-a", "--apply"],
-      "points": 6
-    },
-    {
       "command": "rule",
       "covers": ["rule confirm", "rule demote", "rule edit", "rule exclude", "rule include", "rule new", "rule promote", "rule renumber", "rule replace", "rule restore", "rule retire"],
       "seed": "history",

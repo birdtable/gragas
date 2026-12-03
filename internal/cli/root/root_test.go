@@ -9,12 +9,10 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"testing/fstest"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -33,21 +31,10 @@ func TestMain(m *testing.M) {
 	os.Exit(configtest.NoLeaks(configtest.Main(m)))
 }
 
-// world is a rulebook in memory, with no generated file, so gen finds
-// every one stale, every document valid and no names file. Inputs read:
-// testdata/.
+// world is an empty run log and a TOML reader that reads nothing.
 func world(t *testing.T) *porttest.Fake {
 	t.Helper()
-	m := fstest.MapFS{}
-	for _, p := range []string{"rulebook/parts.yaml", "rulebook/products.yaml", "rulebook/sources.yaml", "rulebook/baseline.json",
-		"rulebook/base/arch/rules/layers.yaml", "rulebook/base/arch/tools.yaml", "rulebook/lang/go/rules/errors.yaml", "presets/layers.yml"} {
-		data, err := os.ReadFile(path.Join("testdata", p))
-		if err != nil {
-			t.Fatal(err)
-		}
-		m[p] = &fstest.MapFile{Data: data}
-	}
-	return &porttest.Fake{Repo: m, NamesErr: errors.New("no names file here")}
+	return &porttest.Fake{}
 }
 
 // process is a run of gragas in the world f, with args its arguments: none is
@@ -178,8 +165,8 @@ func TestTheWritingCommandsComeFromTheCode(t *testing.T) {
 		}
 	}
 	walk(s.newRoot(t.Context()))
-	if !slices.Equal(writing, []string{"bind", "clear", "fixture", "new", "supersede", "fetch", "fix", "restart", "import", "init", "recover", "migrate", "add", "approve", "record", "upgrade", "preset", "prove", "rebind", "confirm", "demote", "edit", "exclude", "include", "new", "promote", "renumber", "replace", "restore", "retire", "edit", "new", "remove", "edit", "new", "retire", "unbind", "undo"}) {
-		t.Errorf("writing commands = %v, want [bind clear fixture new supersede fetch fix restart import init recover migrate add approve record upgrade preset prove rebind confirm demote edit exclude include new promote renumber replace restore retire edit new remove edit new retire unbind undo]", writing)
+	if !slices.Equal(writing, []string{"bind", "clear", "fixture", "new", "supersede", "fetch", "fix", "restart", "import", "init", "recover", "add", "approve", "record", "upgrade", "preset", "prove", "rebind", "confirm", "demote", "edit", "exclude", "include", "new", "promote", "renumber", "replace", "restore", "retire", "edit", "new", "remove", "edit", "new", "retire", "unbind", "undo"}) {
+		t.Errorf("writing commands = %v, want [bind clear fixture new supersede fetch fix restart import init recover add approve record upgrade preset prove rebind confirm demote edit exclude include new promote renumber replace restore retire edit new remove edit new retire unbind undo]", writing)
 	}
 }
 
@@ -210,7 +197,7 @@ func TestEveryFlagIsSaid(t *testing.T) {
 // TestARunThatWritesHoldsTheLockAndKeepsItsRecord: the run lock is taken
 // once and dropped through the port, each line of the record is written
 // under the log lock, taken and dropped as often, and the record holds every
-// write, the way back and the ending (cli.commands.3).
+// write and the ending (cli.commands.3).
 func TestARunThatWritesHoldsTheLockAndKeepsItsRecord(t *testing.T) {
 	t.Parallel()
 	f := world(t)
@@ -223,11 +210,8 @@ func TestARunThatWritesHoldsTheLockAndKeepsItsRecord(t *testing.T) {
 		t.Fatalf("run lock taken %d, released %d, runs %d; want one of each", taken, released, len(f.Runs))
 	}
 	r := f.Runs[0]
-	// Begin, each change, the way back when there is one, and the close.
+	// Begin, each change and the close.
 	lines := 1 + len(r.Changes) + 1
-	if r.Undo != nil {
-		lines++
-	}
 	if taken, released := l.of(model.LogLock); taken != lines || released != lines {
 		t.Errorf("log lock taken %d, released %d; want %d of each, one a line of the record", taken, released, lines)
 	}

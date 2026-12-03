@@ -78,7 +78,6 @@ func holds(t *testing.T, dir string) []string {
 // turned to y. Every write under the lock still lands in x/state, the folder
 // the lock was taken in: the journal's record and its copy, the read of the
 // records back, and the removal of the note at Release. Nothing is made in y.
-// The old lock of gen --apply removes its note the same way.
 //
 // Plants, each run by hand: Journal.state back on the state folder's path
 // (j.byPath) puts the record and the copy in y/state, and the journal row is
@@ -129,29 +128,6 @@ func TestAWriteUnderTheLockGoesThroughTheFolderItWasTakenIn(t *testing.T) {
 		}
 		if slices.ContainsFunc(holds(t, state), func(n string) bool { return strings.HasSuffix(n, ".holder") }) {
 			t.Errorf("x/state holds %v after Release, want the note removed where it was written", holds(t, state))
-		}
-		if got := holds(t, s.y); got != nil {
-			t.Errorf("y holds %v after Release, want nothing", got)
-		}
-	})
-	t.Run("the old lock", func(t *testing.T) {
-		t.Parallel()
-		s := newSwappable(t)
-		old, err := hostfs.LegacyLocks{Clock: lockInstant()}.Take(filepath.Join(s.dir, "gragas.lock"), "")
-		if err != nil {
-			t.Fatal(err)
-		}
-		state := filepath.Join(s.x, "state")
-		if got := holds(t, state); !slices.Equal(got, []string{"gragas.lock", "gragas.lock.holder"}) {
-			t.Fatalf("control: x/state holds %v after the take, want the lock file and its note", got)
-		}
-
-		s.turn(t)
-		if err := old.Release(); err != nil {
-			t.Fatalf("release after the turn: %v", err)
-		}
-		if got := holds(t, state); !slices.Equal(got, []string{"gragas.lock"}) {
-			t.Errorf("x/state holds %v after Release, want the note removed where it was written", got)
 		}
 		if got := holds(t, s.y); got != nil {
 			t.Errorf("y holds %v after Release, want nothing", got)

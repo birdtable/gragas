@@ -52,8 +52,8 @@ func TestASettingsProblemEndsTheRunBeforeItLocksOrWrites(t *testing.T) {
 					t.Errorf("said nothing of %q:\n%s", s, said)
 				}
 			}
-			if taken, _ := l.of(model.RunLock); len(f.Wrote) != 0 || taken != 0 || len(f.Runs) != 0 {
-				t.Errorf("wrote %v, run lock taken %d, runs %d; want nothing", f.Wrote, taken, len(f.Runs))
+			if taken, _ := l.of(model.RunLock); taken != 0 || len(f.Runs) != 0 {
+				t.Errorf("run lock taken %d, runs %d; want nothing", taken, len(f.Runs))
 			}
 		})
 	}
@@ -101,15 +101,9 @@ func TestHelpPrintsWhenTheSettingsAreBad(t *testing.T) {
 	}
 }
 
-// unheld is every file the run in f wrote, locked or logged to that no row
-// of table holds, and how many it checked.
+// unheld is every file the run in f logged to that no row of table holds,
+// and how many it checked.
 func unheld(table []config.Kept, c config.Config, f *porttest.Fake) (missing []string, checked int) {
-	for _, p := range f.Wrote {
-		checked++
-		if _, ok := config.Holds(table, config.InRepository, p); !ok {
-			missing = append(missing, p)
-		}
-	}
 	var abs []string
 	for _, r := range f.Runs {
 		abs = append(abs, r.Path)

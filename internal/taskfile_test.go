@@ -1148,6 +1148,12 @@ func addedMembers() []string {
 	return []string{"gate-lists", "generated-files", "os-code", "standin", "workflows", "leak", "format"}
 }
 
+// retiredMembers are members of the old push that no tier holds any more, each gone with what it ran:
+// rulebook ran the old engine's gragas check over the in-tree book, and that check is deleted.
+func retiredMembers() []string {
+	return []string{"rulebook"}
+}
+
 // oldPushMembers are the members of pre-push as it stood before gragas#1619 cut it
 // (main at 7738a562b): what the push and full hold together, but lint-diff, and but rulebook, the
 // in-tree book's check, which left when gragas pinned its rulebook release (.gragas/pin.yaml).
@@ -1305,10 +1311,11 @@ func TestFullRunsEveryMemberThePushLeavesOutAsDeps(t *testing.T) {
 
 // tierMemberProblems holds the members the push and full reach through their members tasks
 // (gragas#1619): together they are the push's members before the cut, plus lint-diff and the members
-// added since, and only secrets is in both, so no cut lost a member.
+// added since, less the retired ones, and only secrets is in both, so no cut lost a member.
 func tierMemberProblems(push, full []string) []string {
 	var bad []string
 	want := slices.Concat(oldPushMembers(), []string{"lint-diff"}, addedMembers())
+	want = slices.DeleteFunc(want, func(n string) bool { return slices.Contains(retiredMembers(), n) })
 	for _, name := range want {
 		if !slices.Contains(push, name) && !slices.Contains(full, name) {
 			bad = append(bad, name+" is in neither the push nor full: a cut lost it")

@@ -13,10 +13,6 @@ $ gragas --help
   list the findings and notices
     gragas validate --json
   as one JSON document
-    gragas migrate --name rb --owner me
-  show the plan
-    gragas migrate --name rb --owner me
-  --apply  carry it out
     gragas rule new
   add a draft rule
     gragas rule retire <id>
@@ -239,10 +235,6 @@ $ gragas --help
     journal [command]    List, recover
                          or restore runs
                          that wrote here
-    migrate [--flags]    Move a rulebook
-                         to the format
-                         this build
-                         reads
     plugin [command]     Prove, list,
                          approve, add or
                          upgrade a

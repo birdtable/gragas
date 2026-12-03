@@ -1,12 +1,5 @@
 package port
 
-// Undo is how a run that wrote is put back, for a person to read in its
-// record: the lines to type, and why they work.
-type Undo struct {
-	Lines []string
-	Why   string
-}
-
 // Runs keeps the record of every run that writes.
 type Runs interface {
 	// Begin opens the record of a run in the log at path: the command line
@@ -21,8 +14,6 @@ type Run interface {
 	ID() string
 	// Change records one change the run really made.
 	Change(line string)
-	// WayBack records how the run is put back.
-	WayBack(u Undo)
 	// Finish closes the record with the exit code and the word the run
 	// ended on, and what it said.
 	Finish(code int, word, what string)

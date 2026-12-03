@@ -14,7 +14,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
-	"github.com/birdtable/gragas/internal/port/legacy"
 )
 
 // account is who a case takes this process to run as: as, in go-files' trust
@@ -232,105 +231,6 @@ func TestALockInAStateFolderAnotherAccountOwnsIsRefused(t *testing.T) {
 			// the file it names is not touched.
 			testenv.Link(t, aim, filepath.Join(state, lockName(root, model.RootLock)))
 			if _, err := l.Take(t.Context(), root, model.RootLock); !errors.Is(err, port.ErrNotOwner) {
-				t.Errorf("Take over a planted link = %v, want ErrNotOwner", err)
-			}
-			if got := read(t, aim); got != "keep\n" {
-				t.Errorf("the file the planted link names holds %q, want it as it was", got)
-			}
-		})
-	}
-}
-
-// TestTheOldWriterRefusesARepositoryAnotherAccountOwns: the old gen --apply
-// writes by a path through go-files, which the repository's owner could swap
-// on the way, so it refuses a repository another account owns before it
-// makes a folder or writes a file, matching the old port's error and the new
-// one's. Risk: root running gen --apply over another account's repository
-// raced into writing outside it.
-func TestTheOldWriterRefusesARepositoryAnotherAccountOwns(t *testing.T) {
-	t.Parallel()
-	for name, tc := range accounts(t, ownerOf(t, t.TempDir())) {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			dir := filepath.Join(t.TempDir(), "repo")
-			write(t, dir, map[string]string{"rulebook/rules.json": "old\n"})
-			owner := ownerOf(t, dir)
-			before := snapshot(t, dir)
-			w := hostfs.LegacyWriter{}
-			if !tc.real {
-				w = hostfs.LegacyWriterAs(tc.as)
-			}
-
-			err := w.Write(dir, "rulebook/base/x/README.md", []byte("# x\n"))
-
-			if !tc.refused {
-				if err != nil || read(t, filepath.Join(dir, "rulebook", "base", "x", "README.md")) != "# x\n" {
-					t.Errorf("Write = %v, want the owner's file written with its folders", err)
-				}
-				return
-			}
-			if !errors.Is(err, legacy.ErrNotOwner) {
-				t.Errorf("Write = %v, want legacy.ErrNotOwner as well", err)
-			}
-			notOwner(t, "Write", err, dir, owner, tc.says(t))
-			if after := snapshot(t, dir); !equalTrees(before, after) {
-				t.Errorf("the repository holds %q after the refusal, want it as it was, no folder made", after)
-			}
-		})
-	}
-}
-
-// TestTheOldLockRefusesAStateFolderAnotherAccountOwns: the old gen --apply
-// takes its lock through go-files by a path, so a link the folder's owner puts
-// at the lock's name would have the lock cut short the file it names. Take
-// refuses a folder another account owns before go-files opens anything, and a
-// link planted there is left as it is. Risk: root running gen --apply made to
-// truncate a file through the lock name.
-func TestTheOldLockRefusesAStateFolderAnotherAccountOwns(t *testing.T) {
-	t.Parallel()
-	for name, tc := range accounts(t, ownerOf(t, t.TempDir())) {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			state, aim := t.TempDir(), filepath.Join(t.TempDir(), "precious")
-			if err := os.WriteFile(aim, []byte("keep\n"), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			owner := ownerOf(t, state)
-			path := filepath.Join(state, "gragas.lock")
-			locks := hostfs.LegacyLocks{}
-			if !tc.real {
-				locks = hostfs.LegacyLocksAs(tc.as)
-			}
-			locks.Clock = lockInstant()
-
-			l, err := locks.Take(path, "")
-
-			if !tc.refused {
-				if err != nil {
-					t.Fatalf("Take = %v, want the owner's lock taken", err)
-				}
-				if err := l.Release(); err != nil {
-					t.Fatal(err)
-				}
-				return
-			}
-			if l != nil {
-				t.Errorf("Take answered a lock with its refusal")
-			}
-			if !errors.Is(err, legacy.ErrNotOwner) {
-				t.Errorf("Take = %v, want legacy.ErrNotOwner as well", err)
-			}
-			notOwner(t, "Take", err, state, owner, tc.says(t))
-			if errors.Is(err, legacy.ErrHeld) {
-				t.Errorf("Take = %v, which says busy: the refusal is not a held lock", err)
-			}
-			if entries, err := os.ReadDir(state); err != nil || len(entries) != 0 {
-				t.Errorf("the state folder holds %v (%v) after the refusal, want nothing", entries, err)
-			}
-			// The same refusal with a link planted at the lock's name: the
-			// file it names is not touched.
-			testenv.Link(t, aim, path)
-			if _, err := locks.Take(path, ""); !errors.Is(err, legacy.ErrNotOwner) {
 				t.Errorf("Take over a planted link = %v, want ErrNotOwner", err)
 			}
 			if got := read(t, aim); got != "keep\n" {

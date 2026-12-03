@@ -34,13 +34,6 @@ exemptions:
     exit: docs/self-check.md
     owner: engine-gate
     expires: "2027-06-30"
-  - id: arch-ports-2-legacy-rulebook
-    rule: arch.ports.2
-    path: internal/core/rulebook/
-    reason: "the legacy rulebook package names golangci-lint's standard linters in its code; the package goes whole, and the data moves to an adapter; retired when the old check and gen and their files are deleted"
-    exit: docs/self-check.md
-    owner: engine-gate
-    expires: "2027-06-30"
   - id: pages-cycle-3-boards
     rule: pages.cycle.3
     path: docs/explorer-boards/

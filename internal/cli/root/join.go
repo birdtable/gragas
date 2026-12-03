@@ -204,49 +204,6 @@ func listed[T any](ctx context.Context, k kitSession, list func(context.Context,
 	return list(ctx, k.s.p.World, root)
 }
 
-// Migrate plans the move of the working folder to the format and runs it
-// through the form of s.plan: the plan reads the files, and the screen and the
-// JSON document carry its count. A form the move refuses ends usage.
-func (k kitSession) Migrate(ctx context.Context, cmd kit.Cmd, form model.InitForm) int {
-	c, ok := cmd.(*cobra.Command)
-	if !ok {
-		return k.s.die("a plan was given a command it cannot run")
-	}
-	record, line, err := k.s.planLines(commandArgv(c, "gragas migrate", nil, nil))
-	if err != nil {
-		// no line to paste, not even a stand-in: the reason names the value
-		return k.s.end(ending{word: model.Usage, what: err.Error(), next: helpLine(c)})
-	}
-	change, err := k.migration(form, coreapi.Lines{Command: record, Applies: line, Who: c.CommandPath()})
-	if err != nil {
-		return k.s.end(ending{word: model.Usage, what: err.Error(), next: "gragas migrate --name my-rules --owner me"})
-	}
-	return k.s.plan(ctx, planRun{cmd: c, change: change, next: line, ask: k.s.canAsk()})
-}
-
-// migration makes the migrate change over the working folder.
-func (k kitSession) migration(form model.InitForm, lines coreapi.Lines) (changer, error) {
-	root, err := k.s.p.World.Tree.Open("")
-	if err != nil {
-		return nil, fmt.Errorf("the working folder could not be opened: %w", err)
-	}
-	run := k.s.rec.id()
-	if run == "" {
-		run = dryRun
-	}
-	world := k.s.p.World
-	h, err := k.s.p.History(run)
-	if err != nil {
-		return nil, fmt.Errorf("migrate needs git to say who migrated the rulebook: set programs.git in the settings file to the absolute path of git (%w)", err)
-	}
-	world.History = h
-	ch, err := coreapi.Migrate(world, root, form, coreapi.MigrateRun{Lines: lines, Run: run, Engine: k.s.build.Version}, func(m coreapi.Migration) { k.s.data = m })
-	if err != nil {
-		return nil, err
-	}
-	return ch, nil
-}
-
 // Tools lists the tools the rulebook of the working folder binds rules to.
 func (k kitSession) Tools(ctx context.Context) (model.ToolsListing, error) {
 	return listed(ctx, k, coreapi.ListTools)

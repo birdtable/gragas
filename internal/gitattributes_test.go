@@ -89,7 +89,6 @@ func hasLine(data string, fields ...string) bool {
 func hashedPaths() []string {
 	return []string{
 		"internal/journeys/testdata/history/x",
-		"internal/journeys/testdata/v2/x",
 		"internal/journeys/testdata/crash-x.golden",
 		"explorer/packages/tokens/fonts/ibm-plex-mono/LICENSE.txt",
 		"explorer/packages/tokens/fonts/PROVENANCE.json",

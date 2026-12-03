@@ -103,7 +103,7 @@ func replays() []string {
 		"gragas decision new", "gragas decision supersede",
 		"gragas fix",
 		"gragas history restart",
-		"gragas init", "gragas migrate",
+		"gragas init",
 		"gragas rule confirm", "gragas rule edit", "gragas rule exclude", "gragas rule include", "gragas rule new",
 		"gragas rule demote", "gragas rule promote", "gragas rule renumber", "gragas rule replace", "gragas rule restore", "gragas rule retire",
 		"gragas source edit", "gragas source new", "gragas source remove",
@@ -157,7 +157,6 @@ type noRun struct{}
 
 func (noRun) ID() string                 { return "" }
 func (noRun) Change(string)              {}
-func (noRun) WayBack(port.Undo)          {}
 func (noRun) Finish(int, string, string) {}
 func (noRun) Err() error                 { return errReplayHost }
 

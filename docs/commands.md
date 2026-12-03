@@ -14,7 +14,6 @@ Every command gragas has decided on, from the one registry the program is built 
 | Command | Context | Ends in | Writes | Closing words | JSON kind |
 |---|---|---|---|---|---|
 | validate | R | listing | nothing | done, findings | validate |
-| migrate | R | plan | every file of the rulebook that changes format, history.jsonl | done, declined, not ready | plan |
 | rule (new, edit, replace, retire, restore, renumber, promote, demote, confirm, exclude, include) | R | plan | the concern's rules file, history.jsonl | done, declined, refused | plan |
 | term (new, edit, retire) | R | plan | terms.yaml, history.jsonl | done, declined, refused | plan |
 | source (new, edit, remove) | R | plan | sources.yaml, history.jsonl | done, declined, refused | plan |
@@ -49,6 +48,7 @@ Every command gragas has decided on, from the one registry the program is built 
 
 | Command | Context | Ends in | Writes | Closing words | JSON kind |
 |---|---|---|---|---|---|
+| migrate | R | plan | every file of the rulebook that changes format, history.jsonl | done, declined, not ready | plan |
 | propose | B | plan | proposals/ | done, declined | proposal |
 | signals | R | listing | nothing | done, not ready | signals |
 | verify | P | report | nothing | done, findings, not ready | report |
@@ -75,6 +75,6 @@ Every command gragas has decided on, from the one registry the program is built 
 | rules | P | listing | nothing | done | rules |
 | review | P | listing, and in the opt-in form a plan | the review file | done, declined | review |
 
-Not built, as typed: propose, signals, verify, release, diff, changelog, health, archive, withdraw, index, docs, show, find, handbook, sarif, explorer, status, waive, baseline, upgrade, switch, report, agents, rules, review.
+Not built, as typed: migrate, propose, signals, verify, release, diff, changelog, health, archive, withdraw, index, docs, show, find, handbook, sarif, explorer, status, waive, baseline, upgrade, switch, report, agents, rules, review.
 
 Context: R a rulebook's repository, P a project, B both, A anywhere.
