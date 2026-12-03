@@ -206,6 +206,7 @@ func TestCommitsInAShallowCloneAreNotReady(t *testing.T) {
 	home, src := makeHistory(t, contracttest.TheHistory())
 	dir := filepath.Join(filepath.Dir(string(src)), "shallow")
 	story(t, home, filepath.Dir(dir), "clone", "-q", "--depth", "1", "--branch", "main", "file://"+string(src), dir)
+	configtest.QuietRepo(t, dir)
 	g := adapter(t, configtest.Git(t), home)
 	if got, err := g.Commits(t.Context(), model.Root(dir), "main", "main"); !isNotReady(err) || got != nil {
 		t.Errorf("Commits in a shallow clone = %+v, %v; want not ready", got, err)
