@@ -1388,7 +1388,6 @@ external:
     # reads a clock.
     also:
       - {owner: internal/cli/cmd/history, why: "the history's counts take their word from english.PluralWord", files: [command.go]}
-      - {owner: internal/host/sandbox, why: "gragas#923: the netblock adapter of the sandboxed level; its held child (exit.HeldWord), which host/tool starts through proc.Run, execs a step's tool through sandbox.RunHolding with its files held to the step's folders. The product's one importer of the block"}
   - path: go.yaml.in/yaml/v3
     owner: internal/ordered
     pure: true
