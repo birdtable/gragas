@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/birdtable/gragas/internal/exit"
@@ -52,10 +53,14 @@ func dial(ctx context.Context, addr string) error {
 	return c.Close()
 }
 
-// read reads the file at p whole.
+// read reads the file at p whole, in its folder held as a root.
 func read(p string) error {
-	_, err := os.ReadFile(p)
-	return err
+	root, err := os.OpenRoot(filepath.Dir(p))
+	if err != nil {
+		return err
+	}
+	_, err = root.ReadFile(filepath.Base(p))
+	return errors.Join(err, root.Close())
 }
 
 // met is what a try that ended with err met: reached for none, denied for a
