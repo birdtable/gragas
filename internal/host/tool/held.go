@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/birdtable/go-files/confine"
@@ -76,7 +77,7 @@ func (t *Tool) wrap(l launch, cmd *proc.Cmd) (*wrapper, error) {
 			"run gragas from its installed binary, or run the step at the isolated level")
 	}
 	grants := slices.Concat(l.hold.rw, l.hold.ro)
-	dir, remove, err := hosttrust.FreshFolder(grants, heldPrefix)
+	dir, remove, err := t.freshFolder(grants, heldPrefix)
 	if err != nil {
 		return nil, refused(l.name+"'s held run could not be given a temporary folder of its own apart from the folders it is granted: "+err.Error(),
 			"set TMPDIR to a folder outside every folder the step is granted")
@@ -103,6 +104,16 @@ func (t *Tool) wrap(l launch, cmd *proc.Cmd) (*wrapper, error) {
 	h := exit.Held{Code: filepath.Join(dir, codeName), Temp: dir, TempNames: names, ReadWrite: l.hold.rw, ReadOnly: l.hold.ro, Path: cmd.Path, Args: cmd.Args}
 	cmd.Path, cmd.Args = self, h.Argv()
 	return &wrapper{dir: dir, code: code, remove: remove}, nil
+}
+
+// freshFolder is hosttrust.FreshFolder, which makes the folder in the
+// account's temporary folder the process's variables name, or in a test
+// binary the stand-in a test of this package set.
+func (t *Tool) freshFolder(apart []string, prefix string) (string, func() error, error) {
+	if t.fresh != nil && testing.Testing() {
+		return t.fresh(apart, prefix)
+	}
+	return hosttrust.FreshFolder(apart, prefix)
 }
 
 // tempNames is the name of each variable go-proc's proc.TempEnv points at
