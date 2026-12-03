@@ -423,13 +423,14 @@ func TestTheLockConfinesItsPaths(t *testing.T) {
 		want string
 	}{
 		{row("copied", "../x.json"), 5, `copied preset ../x.json: path "../x.json"` + notPath},
-		{row("copied", "/etc/x.json"), 5, `copied preset /etc/x.json: path "/etc/x.json"` + notPath},
+		{row("copied", "/x.json"), 5, `copied preset /x.json: path "/x.json"` + notPath},
 		{row("copied", "a/../../x.json"), 5, `copied preset a/../../x.json: path "a/../../x.json"` + notPath},
 		{row("renderings", "../AGENTS.md"), 5, `rendering ../AGENTS.md: path "../AGENTS.md"` + notPath},
-		{row("renderings", `C:\AGENTS.md`), 5, `rendering C:\AGENTS.md: path "C:\\AGENTS.md"` + notPath},
+		{row("renderings", `\AGENTS.md`), 5, `rendering \AGENTS.md: path "\\AGENTS.md"` + notPath},
+		{row("renderings", "x:AGENTS.md"), 5, `rendering x:AGENTS.md: path "x:AGENTS.md"` + notPath},
 		{row("renderings", "."), 5, `rendering .: path "."` + notPath},
 		{head + "agents: {folders: [../.claude]}\n", 4, `agents: folders: "../.claude"` + notFolder},
-		{head + "agents: {folders: [/home/x/.claude]}\n", 4, `agents: folders: "/home/x/.claude"` + notFolder},
+		{head + "agents: {folders: [/.claude]}\n", 4, `agents: folders: "/.claude"` + notFolder},
 	} {
 		refusedAt(t, k, c.doc, c.line, c.want)
 	}

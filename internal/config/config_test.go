@@ -638,12 +638,12 @@ func TestProjectPathMakesEachFile(t *testing.T) {
 // is not a path in the project, makes no path.
 func TestProjectPathConfinesOf(t *testing.T) {
 	t.Parallel()
-	for _, of := range []string{"", ".", "..", "../..", "a/b", "/etc", `a\b`, "c:", "a/../b"} {
+	for _, of := range []string{"", ".", "..", "../..", "a/b", "/a", `\b`, "c:", "a/../b"} {
 		if got := config.ProjectPath(config.ProjectPresets, of); got != "" {
 			t.Errorf("the presets of %q are at %q; want no path", of, got)
 		}
 	}
-	for _, of := range []string{"..", "../x", "/x", "x/..", "a//b", `a\b`, "C:/x", "./x"} {
+	for _, of := range []string{"..", "../x", "/x", "x/..", "a//b", `\b`, "x:y", "./x"} {
 		if got := config.ProjectPath(config.ProjectManifest, of); got != "" {
 			t.Errorf("the manifest of %q is at %q; want no path", of, got)
 		}
