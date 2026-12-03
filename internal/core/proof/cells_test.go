@@ -20,7 +20,7 @@ func inputsJob() (proof.Job, proof.Case) {
 	rv := proof.Case{Rule: "go.errors.4",
 		Binding: model.Binding{Tool: "lint", Target: "code", Key: "doc", Rung: model.MaxRung, Pair: 1, PairPath: "c.go"},
 		Pair:    proof.Pair{Digest: "sha256:cc"}}
-	j := proof.Job{Tool: "lint", Version: "1.2.3", Adapter: "1.0.0", ConfigPath: "lint.yaml",
+	j := proof.Job{Tool: "lint", Version: "1.2.3", Adapter: "1.0.0", ConfigPath: "lint.yaml", Engine: "v1.2.3 (abc1234) go1.27.4", Level: model.Isolated,
 		Config: []model.File{{Path: "lint.yaml", Data: []byte("a: 1\n")}, {Path: "extra.yaml", Data: []byte("b: 2\n")}},
 		Cases:  []proof.Case{c, n, rv}}
 	return j, c
@@ -35,17 +35,20 @@ func TestEachInputOfACellChangesItsInputs(t *testing.T) {
 	j0, c0 := inputsJob()
 	before := proof.Inputs(j0, c0)
 	for name, change := range map[string]func(*proof.Job, *proof.Case){
-		"the pair":              func(_ *proof.Job, c *proof.Case) { c.Pair.Digest = "sha256:ab" },
-		"the binding's key":     func(_ *proof.Job, c *proof.Case) { c.Binding.Key = "no-y" },
-		"the binding's rung":    func(_ *proof.Job, c *proof.Case) { c.Binding.Rung = 4 },
-		"the rule":              func(_ *proof.Job, c *proof.Case) { c.Rule = "go.errors.3" },
-		"the tool":              func(j *proof.Job, _ *proof.Case) { j.Tool = "lint2" },
-		"the tool version":      func(j *proof.Job, _ *proof.Case) { j.Version = "1.2.4" },
-		"the adapter version":   func(j *proof.Job, _ *proof.Case) { j.Adapter = "1.0.1" },
-		"no adapter":            func(j *proof.Job, _ *proof.Case) { j.Adapter = "" },
-		"the config path":       func(j *proof.Job, _ *proof.Case) { j.ConfigPath = "extra.yaml" },
-		"a config file's bytes": func(j *proof.Job, _ *proof.Case) { j.Config[1].Data = []byte("b: 3\n") },
-		"a config file's path":  func(j *proof.Job, _ *proof.Case) { j.Config[1].Path = "other.yaml" },
+		"the pair":               func(_ *proof.Job, c *proof.Case) { c.Pair.Digest = "sha256:ab" },
+		"the binding's key":      func(_ *proof.Job, c *proof.Case) { c.Binding.Key = "no-y" },
+		"the binding's rung":     func(_ *proof.Job, c *proof.Case) { c.Binding.Rung = 4 },
+		"the rule":               func(_ *proof.Job, c *proof.Case) { c.Rule = "go.errors.3" },
+		"the tool":               func(j *proof.Job, _ *proof.Case) { j.Tool = "lint2" },
+		"the tool version":       func(j *proof.Job, _ *proof.Case) { j.Version = "1.2.4" },
+		"the adapter version":    func(j *proof.Job, _ *proof.Case) { j.Adapter = "1.0.1" },
+		"no adapter":             func(j *proof.Job, _ *proof.Case) { j.Adapter = "" },
+		"the config path":        func(j *proof.Job, _ *proof.Case) { j.ConfigPath = "extra.yaml" },
+		"the engine":             func(j *proof.Job, _ *proof.Case) { j.Engine = "v1.2.4 (abc1235) go1.27.4" },
+		"the engine's toolchain": func(j *proof.Job, _ *proof.Case) { j.Engine = "v1.2.3 (abc1234) go1.27.5" },
+		"the proof level":        func(j *proof.Job, _ *proof.Case) { j.Level = model.Sandboxed },
+		"a config file's bytes":  func(j *proof.Job, _ *proof.Case) { j.Config[1].Data = []byte("b: 3\n") },
+		"a config file's path":   func(j *proof.Job, _ *proof.Case) { j.Config[1].Path = "other.yaml" },
 		"a config file added": func(j *proof.Job, _ *proof.Case) {
 			j.Config = append(j.Config, model.File{Path: "z.yaml"})
 		},
