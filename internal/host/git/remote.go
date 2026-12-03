@@ -697,9 +697,9 @@ type change struct {
 // no filter, the tree is HEAD's with the named paths set in an index of
 // the run's own, so nothing else staged or changed is in it, and HEAD is
 // moved only if it still names the parent. No hook runs. Then the
-// repository's index is set for the named paths alone, which may run a
-// filter, so a repository whose own configuration defines one is not ready
-// (noFilter) and nothing is read or written. No path, a path named twice, a
+// repository's index is set for the named paths alone; a repository whose
+// own configuration defines a filter is not ready (noFilter), and nothing is
+// read or written. No path, a path named twice, a
 // path whose content is HEAD's, or an empty message is an error and makes
 // no commit.
 func (g *Git) Commit(ctx context.Context, root model.Root, paths []string, message string) (_ string, err error) {
@@ -806,11 +806,9 @@ func (g *Git) commitOn(ctx context.Context, dir string, w work, head value, chan
 // noFilter is nil when the repository's own configuration (local or worktree
 // scope, include.path followed), as gitrun's Programs reads it, defines no
 // filter: no filter.<driver>.clean, smudge or process. A commit's last step
-// writes the repository's index, and git, writing an index, reads again
-// through the clean or process filter each entry whose stat alone cannot
-// call it clean; no setting takes that back, since the repository picks the
-// driver's name, so gitrun asks a caller to read Programs and refuse first.
-// A filter found is gitrun's *NotReady, FilterConfig, naming the key, and
+// writes the repository's index, and gitrun has no index write that holds a
+// filter off, so a commit refuses first. That write is asked of gitrun, and
+// it lifts this refusal. A filter found is gitrun's *NotReady, FilterConfig, naming the key, and
 // nothing is written. A filter of the account's or the system's runs as git
 // runs it, as gitrun's Status holds. A setting written between this read
 // and the commit is not held.

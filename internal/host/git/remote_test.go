@@ -224,11 +224,8 @@ func TestACommitHoldsTheNamedPathsAlone(t *testing.T) {
 // update-index --index-info, which run no driver. The commit holds the bytes
 // on disk, and the work tree is as it was. With a clean, smudge or process
 // filter in it too, the commit is not ready, naming the key, and nothing is
-// written: writing the repository's index, git reads an entry its stat
-// cannot call clean through the filter, which no setting takes back.
-// Planted failure: noFilter left out, so the filter cases commit and, when
-// an entry is racily clean, run the program; hash-object run without
-// --no-filters; or read-tree with -u.
+// written. Planted failure: noFilter left out, so the filter cases commit;
+// hash-object run without --no-filters; or read-tree with -u.
 func TestACommitRunsNoProgramTheAttributesName(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
