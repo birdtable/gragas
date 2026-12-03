@@ -57,12 +57,12 @@ func CacheKinds() []CacheKind {
 const ToolsFolder = "tools"
 
 // ToolsDir is where a grant's cache folders are made under the cache folder
-// cache, "" when the machine has no cache folder.
+// cache, in the model's slash form, "" when the machine has no cache folder.
 func ToolsDir(cache string) string {
 	if cache == "" {
 		return ""
 	}
-	return filepath.Join(cache, ToolsFolder)
+	return filepath.ToSlash(filepath.Join(cache, ToolsFolder))
 }
 
 // KeepSeconds is how long the journal's copies and the caches are kept, in
