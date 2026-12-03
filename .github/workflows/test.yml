@@ -1,7 +1,8 @@
 # Runs go vet and go test on GitHub's hosted runners: on Linux, macOS and Windows for every pull
-# request, every push to main and every tag. Fuzzing is a long run, made on demand. It holds no secret,
-# and its token reads the repository's contents alone. Every module is fetched through the public Go
-# module proxy, and nothing is kept in the Actions cache.
+# request, every push to main and every tag. The long fuzz run and the heavy race run are
+# long-runs.yml's. It holds no secret; its token reads the repository's contents and, in the verdict
+# job alone, the run's own jobs. Every module is fetched through the public Go module proxy, and
+# nothing is kept in the Actions cache.
 name: test
 
 on:
@@ -10,11 +11,12 @@ on:
     branches: [main]
     tags: ['v*']
 
-# A newer push to the same branch, pull request or tag cancels the run it supersedes, so that run's
-# runners go back to the pool.
+# A newer push to the same pull request cancels the run it supersedes, so that run's runners go back
+# to the pool. A push to main or a tag is never cancelled: each such run is a group of its own, so
+# every commit on main keeps its whole run.
 concurrency:
-  group: test-${{ github.ref }}
-  cancel-in-progress: true
+  group: test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -24,7 +26,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macOS runs on two pools of hosted runners, arm64 (macos-latest) and Intel (macos-26-intel,
+        # the standard x64 image of the same macOS), since the arm64 pool at times acquires no runner.
+        os: [ubuntu-latest, windows-latest, macos-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     # No GOFLAGS or GOPROXY: go's defaults, -mod=readonly and the public proxy, so a go.mod or go.sum
@@ -214,3 +218,77 @@ jobs:
         env:
           BASE: ${{ github.base_ref }}
         run: ./.tools/bin/task --output=prefixed --concurrency 3 landing LANDING_BASE="$BASE"
+
+  # The run's one verdict. A leg GitHub cancels because no hosted runner took it ends cancelled,
+  # never failed, so a pull request's checks could read as passed by its absence. This job runs
+  # whatever the others ended and reads each job's conclusion and runner through the run's jobs. It
+  # names a job that never got a runner "not acquired", its own state, and is red unless:
+  # - every job but macOS passed (landing may be skipped off a pull request), a job not acquired
+  #   included;
+  # - and macOS, which has two legs on two pools of hosted runners, arm64 and Intel, had at least
+  #   one leg that ran and passed and no leg that ran and did not pass. A macOS leg not acquired is
+  #   named and the other leg stands for macOS; when neither ran, the run is red.
+  verdict:
+    if: ${{ always() }}
+    needs: [test, landing]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: every job ran and passed, and macOS on at least one pool
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.name != "verdict") | [.name, (.conclusion // .status), (.runner_name // "")] | @tsv')
+          red=
+          mac_passed=0
+          mac_ran=0
+          while IFS=$'\t' read -r name end runner; do
+            state=$end
+            if [ -z "$runner" ] && [ "$end" != skipped ]; then
+              state="not acquired"
+            fi
+            echo "$name: $state"
+            echo "- $name: $state" >> "$GITHUB_STEP_SUMMARY"
+            case "$name" in
+              *macos*)
+                if [ -n "$runner" ]; then
+                  mac_ran=$((mac_ran + 1))
+                  if [ "$end" = success ]; then
+                    mac_passed=$((mac_passed + 1))
+                  else
+                    red="${red:+$red; }$name ran and ended $end"
+                  fi
+                fi
+                ;;
+              landing)
+                if [ "$end" != success ] && { [ "$EVENT" = pull_request ] || [ "$end" != skipped ]; }; then
+                  red="${red:+$red; }$name: $state"
+                fi
+                ;;
+              *)
+                if [ "$state" != success ]; then
+                  red="${red:+$red; }$name: $state"
+                fi
+                ;;
+            esac
+          done <<< "$jobs"
+          if [ "$mac_ran" -eq 0 ]; then
+            red="${red:+$red; }no macOS leg was acquired, so macOS is not proved: rerun the run once"
+          elif [ "$mac_passed" -eq 0 ]; then
+            red="${red:+$red; }no macOS leg passed"
+          fi
+          if [ -n "$red" ]; then
+            echo "red: $red" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "every job ran and passed, macOS on $mac_passed of its legs" | tee -a "$GITHUB_STEP_SUMMARY"
