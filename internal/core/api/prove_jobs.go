@@ -75,6 +75,22 @@ func foundVersion(ctx context.Context, p port.Ports, ask ProveAsk, tool string, 
 	return steps.Tool().Version, nil
 }
 
+// keyJobs sets on each job what its cells are keyed by beside the tool: the
+// engine as the ask judges, the run level, and the digest of the checker code
+// the book's bindings name, read below dir, the rulebook's folder. The jobs
+// are planned as RunHeld keys the cells it writes, so a cell is stale under
+// another engine, another level or other checker code.
+func keyJobs(p port.Ports, dir model.Root, ask ProveAsk, book model.Book, jobs []proof.Job) error {
+	code, err := proof.CheckerCode(p.Tree, dir, book.Rules)
+	if err != nil {
+		return err
+	}
+	for i := range jobs {
+		jobs[i].Engine, jobs[i].Level, jobs[i].Checkers = ask.Judge, ask.Level, code
+	}
+	return nil
+}
+
 // provedElsewhere is the cells of grid no job of jobs is for, kept as they
 // are: a cell of a tool this machine does not serve, or of a version it does
 // not run, whose binding the book still has. With a tested set, only a cell of

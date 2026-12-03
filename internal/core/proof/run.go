@@ -80,6 +80,11 @@ type Job struct {
 	// run was not asked for.
 	Engine string
 	Level  model.Level
+	// Checkers is the digest of the checker code each case's binding names,
+	// by the checker's name (CheckerCode): the name is in the binding, and the
+	// code it stands for is here, so a cell is stale once that code changes.
+	// A checker missing from it is keyed as no code.
+	Checkers map[string]model.Digest
 }
 
 // Request is what Run is asked: the root, the level, the limits, the jobs and

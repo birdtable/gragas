@@ -192,8 +192,8 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	if err != nil {
 		return out, err
 	}
-	for i := range jobs {
-		jobs[i].Engine, jobs[i].Level = ask.Judge, ask.Level // planned as RunHeld keys the cells it writes
+	if err := keyJobs(p, dir, ask, book, jobs); err != nil {
+		return out, err
 	}
 	w := proveWriting{p: p, ask: ask, rep: rep, served: served}
 	return w.run(ctx, jobs, chosen, out)
