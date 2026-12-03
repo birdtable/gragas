@@ -621,11 +621,11 @@ func templateReads(file, content string, tracked map[string]bool) []string {
 // that leave the folder (conformance.test.ts reads internal/testdata/contract-v1) and holds each to the
 // explorer-test inputs, with a plant of a file that reaches another folder.
 func TestTheExplorerInputsNameEveryPathItsFilesClimbOutTo(t *testing.T) {
-	list, err := inRoot(nil, "git", "ls-files", "explorer").Output()
+	list, err := inRoot(nil, "git", configtest.GitArgs("ls-files", "explorer")...).Output()
 	if err != nil {
 		t.Fatalf("git ls-files: %v", err)
 	}
-	all, err := inRoot(nil, "git", "ls-files").Output()
+	all, err := inRoot(nil, "git", configtest.GitArgs("ls-files")...).Output()
 	if err != nil {
 		t.Fatalf("git ls-files: %v", err)
 	}

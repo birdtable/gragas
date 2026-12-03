@@ -100,10 +100,10 @@ func TestTheGoreleaserPresetPassesGoreleaserCheck(t *testing.T) {
 	// goreleaser reads the repository's remote to know where it would release.
 	check := func(edit func(string) string) (string, error) {
 		dir := presetCopy(t, "presets/goreleaser/base.yaml", ".goreleaser.yaml", edit)
-		if out, err := runIn(t, "", dir, exec.CommandContext(t.Context(), "git", "init", "-q", ".")); err != nil {
+		if out, err := runIn(t, "", dir, configtest.GitCommand(t.Context(), "init", "-q", ".")); err != nil {
 			t.Fatalf("git init: %v\n%s", err, out)
 		}
-		if out, err := runIn(t, "", dir, exec.CommandContext(t.Context(), "git", "remote", "add", "origin", "https://github.com/example/example.git")); err != nil {
+		if out, err := runIn(t, "", dir, configtest.GitCommand(t.Context(), "remote", "add", "origin", "https://github.com/example/example.git")); err != nil {
 			t.Fatalf("git remote add: %v\n%s", err, out)
 		}
 		return runIn(t, bin, dir, exec.CommandContext(t.Context(), "goreleaser", "check"))

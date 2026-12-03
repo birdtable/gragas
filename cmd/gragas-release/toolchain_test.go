@@ -2,13 +2,14 @@ package main
 
 import (
 	"errors"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/go-proc/proc"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // over sets each extra variable once, at extra's value, whatever environ held:
@@ -46,7 +47,7 @@ func TestTheToolchainsGitReadsTheFolderItIsGiven(t *testing.T) {
 		write(t, filepath.Join(dir, "f.txt"), dir+"\n")
 		repoGit(t, env, dir, "add", ".")
 		repoGit(t, env, dir, "commit", "-q", "-m", "base")
-		cmd := exec.CommandContext(t.Context(), "git", "rev-parse", "HEAD")
+		cmd := configtest.GitCommand(t.Context(), "rev-parse", "HEAD")
 		cmd.Dir, cmd.Env = dir, env
 		out, err := cmd.Output()
 		if err != nil {
