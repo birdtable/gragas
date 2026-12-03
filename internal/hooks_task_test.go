@@ -4,7 +4,6 @@ import (
 	"github.com/birdtable/go-files/filestest"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -19,7 +18,7 @@ import (
 // printed.
 func hooksGit(t *testing.T, dir string, args ...string) (string, error) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "git")
+	cmd := configtest.GitCommand(t.Context())
 	cmd.Args = append(cmd.Args, args...)
 	cmd.Dir = dir
 	cmd.Env = append(configtest.Inherited(),

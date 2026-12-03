@@ -48,7 +48,7 @@ func storyIn(t *testing.T, home, dir, stdin string, args ...string) string {
 func storyTry(t *testing.T, home, dir, stdin string, args ...string) (out, stderr string, err error) {
 	t.Helper()
 	who := contracttest.FixtureWho()
-	cmd := exec.CommandContext(t.Context(), "git")
+	cmd := configtest.GitCommand(t.Context())
 	cmd.Args = append(cmd.Args, args...)
 	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(stdin)
@@ -637,7 +637,7 @@ func TestAMergeInProgressIsNotReady(t *testing.T) {
 	story(t, home, dir, "checkout", "-q", "-f", "side")
 	write(t, dir, map[string]string{"rules/a.yaml": "side\n", "side.txt": "side\n"})
 	story(t, home, dir, "commit", "-q", "-a", "-m", "side two")
-	cmd := exec.CommandContext(t.Context(), "git", "merge", "-q", "main")
+	cmd := configtest.GitCommand(t.Context(), "merge", "-q", "main")
 	cmd.Dir = dir
 	cmd.Env = append(fixtureEnv(home), "GIT_AUTHOR_NAME=x", "GIT_AUTHOR_EMAIL=x@example.com", "GIT_COMMITTER_NAME=x", "GIT_COMMITTER_EMAIL=x@example.com")
 	if err := cmd.Run(); err == nil {
@@ -699,7 +699,7 @@ func TestAPartialCloneFetchesNothing(t *testing.T) {
 		t.Errorf("Blob of a blob the clone lacks: %v, want failed with the run id", err)
 	}
 	blob := story(t, home, string(src), "rev-parse", "v1:rules/a.yaml")
-	cmd := exec.CommandContext(t.Context(), "git")
+	cmd := configtest.GitCommand(t.Context())
 	cmd.Args = append(cmd.Args, "--no-lazy-fetch", "cat-file", "-e", blob)
 	cmd.Dir = dir
 	cmd.Env = fixtureEnv(home)

@@ -988,7 +988,7 @@ func rawTreeOf(t *testing.T, home, dir string, entries ...[2]string) string {
 		}
 		body = append(append(body, "100644 "+e[0]+"\x00"...), oid...)
 	}
-	cmd := exec.CommandContext(t.Context(), "git", "hash-object", "-t", "tree", "-w", "--literally", "--stdin")
+	cmd := configtest.GitCommand(t.Context(), "hash-object", "-t", "tree", "-w", "--literally", "--stdin")
 	cmd.Dir, cmd.Env, cmd.Stdin = dir, fixtureEnv(home), bytes.NewReader(body)
 	out, err := cmd.Output()
 	if err != nil {

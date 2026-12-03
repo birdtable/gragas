@@ -17,6 +17,8 @@ import (
 	"github.com/birdtable/gragas/internal/host/git"
 	"github.com/birdtable/gragas/internal/port/contracttest"
 	"golang.org/x/crypto/ssh"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // The ssh fetch against a server in this process, on the loopback TCP:
@@ -161,7 +163,7 @@ func serveSession(t *testing.T, ch ssh.Channel, requests <-chan *ssh.Request, re
 			continue
 		}
 		_ = r.Reply(true, nil)
-		cmd := exec.CommandContext(t.Context(), "git")
+		cmd := configtest.GitCommand(t.Context())
 		cmd.Args = append(cmd.Args, "upload-pack", repo)
 		cmd.Env = []string{"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "LC_ALL=C"}
 		cmd.Stdout, cmd.Stderr = ch, ch.Stderr()

@@ -2,7 +2,6 @@ package journeys
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -11,6 +10,8 @@ import (
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // The journeys of guard staged run the built binary over a real git
@@ -47,7 +48,7 @@ func gitEnv(env map[string]string) []string {
 // gitIn runs git in dir as the binary runs it, in gitEnv.
 func gitIn(t *testing.T, dir string, env map[string]string, args ...string) string {
 	t.Helper()
-	c := exec.CommandContext(t.Context(), "git", "-c", "commit.gpgsign=false")
+	c := configtest.GitCommand(t.Context(), "-c", "commit.gpgsign=false")
 	c.Args = append(c.Args, args...)
 	c.Dir = dir
 	c.Env = gitEnv(env)

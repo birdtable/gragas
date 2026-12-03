@@ -2,12 +2,13 @@ package journeys
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // The merge journeys of guard staged run the built binary over
@@ -20,7 +21,7 @@ import (
 // stops on a conflict the journey then resolves by hand.
 func gitTry(t *testing.T, dir string, env map[string]string, args ...string) error {
 	t.Helper()
-	c := exec.CommandContext(t.Context(), "git", "-c", "commit.gpgsign=false")
+	c := configtest.GitCommand(t.Context(), "-c", "commit.gpgsign=false")
 	c.Args = append(c.Args, args...)
 	c.Dir = dir
 	c.Env = gitEnv(env)
