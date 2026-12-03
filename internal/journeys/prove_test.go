@@ -227,6 +227,22 @@ func TestProveWithNoToolOfTheTestedSetIsNotReady(t *testing.T) {
 	}
 }
 
+// TestProveAtTheSandboxedLevelWithNoSandboxOrTestedSetIsNotReady: with no
+// tested set, the standin's version is found by running it, which at
+// sandboxed needs the sandbox this build never reaches. The tool is never run
+// below the level asked, so the run ends not ready (4) on gragas tools, says
+// the level needs a sandbox to find the standin's version, and writes no
+// grid. Risk: a version asked outside the sandbox the run was held to, or a
+// missing sandbox told as a missing plugin.
+func TestProveAtTheSandboxedLevelWithNoSandboxOrTestedSetIsNotReady(t *testing.T) {
+	t.Parallel()
+	dir, env := proveProject(t, "BAD\n")
+	proveGolden(t, dir, env, "sandboxed-unversioned", 4, "prove", "--apply", "--level", "sandboxed")
+	if gridAt(t, dir) != "" {
+		t.Error("a run with no version to prove at wrote proof/grid.json")
+	}
+}
+
 // TestProveWhileAnotherRunWritesInTheRootIsBusy: another run holds the run
 // lock of the project's root, since a time its note records; prove --apply
 // ends busy (3) naming the lock, its time and the line to type again, and

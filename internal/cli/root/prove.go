@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -103,11 +104,17 @@ func (s *session) provePlan(got coreapi.Proved) []model.Block {
 	return append(lead, model.Heading{Text: "what is written where"}, model.List{Items: []string{s.change("write", got.File)}})
 }
 
-// unserved notes each tool the book binds that this machine cannot run.
+// unserved notes each tool the book binds that this machine cannot run: for
+// one whose version the sandboxed level could not ask for, that the level
+// needs a sandbox.
 func (s *session) unserved(got coreapi.Proved) []model.Block {
 	var out []model.Block
 	for _, t := range got.Unserved {
-		out = append(out, model.Note{Text: t + ": no plugin here runs it at a tested version, so its cells are kept as they stand"})
+		why := "no plugin here runs it at a tested version"
+		if slices.Contains(got.Unversioned, t) {
+			why = "the sandboxed level needs a sandbox to find " + t + "'s version"
+		}
+		out = append(out, model.Note{Text: t + ": " + why + ", so its cells are kept as they stand"})
 	}
 	return out
 }

@@ -75,6 +75,9 @@ type Proved struct {
 	// Unserved are the tools the book binds that no case of the run is for:
 	// no plugin serves the tool, or the tested set names no version of it.
 	Unserved []string
+	// Unversioned are the tools of Unserved whose version this machine could
+	// not ask for: the sandboxed level, with no sandbox to give.
+	Unversioned []string
 	// PairFindings are what the pairs' load found, each in its own words.
 	PairFindings []string
 	// Cells are the grid: as it stands on a dry run, as written on an apply.
@@ -168,10 +171,11 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	if err != nil {
 		return out, err
 	}
-	versions, err := proveVersions(ctx, p, ask, book, served)
+	versions, unversioned, err := proveVersions(ctx, p, ask, book, served)
 	if err != nil {
 		return out, err
 	}
+	out.Unversioned = unversioned
 	var tools []proof.Tool
 	tools, out.Unserved = proveTools(book, served, gen, versions)
 	jobs, err := proof.Jobs(book.Rules, pairs.Pairs, tools)

@@ -21,14 +21,16 @@ import (
 // the run level, its version ask journalled under a read run of its own,
 // closed when the ask is answered, so a dry run leaves no open run. A tool
 // not found at a version its plugin serves, or a level the machine cannot
-// reach, has no version, and the tool is unserved.
-func proveVersions(ctx context.Context, p port.Ports, ask ProveAsk, book model.Book, served map[string]port.Plugin) (map[string][]string, error) {
-	versions := map[string][]string{}
+// reach, has no version, and the tool is unserved. Unversioned are those of
+// them whose version the sandboxed level could not ask for, since the machine
+// gives no sandbox: the run says so, not that no plugin serves them.
+func proveVersions(ctx context.Context, p port.Ports, ask ProveAsk, book model.Book, served map[string]port.Plugin) (versions map[string][]string, unversioned []string, err error) {
+	versions = map[string][]string{}
 	if t := book.Identity.Tested; t != nil {
 		for _, v := range t.Tools {
 			versions[v.Name] = append(versions[v.Name], v.Version)
 		}
-		return versions, nil
+		return versions, nil, nil
 	}
 	bound := boundTools(book)
 	for _, name := range canon.SortedKeys(served) {
@@ -36,16 +38,25 @@ func proveVersions(ctx context.Context, p port.Ports, ask ProveAsk, book model.B
 			continue
 		}
 		v, err := foundVersion(ctx, p, ask, name, served[name])
+		if errors.Is(err, errNoSandboxToAsk) {
+			unversioned = append(unversioned, name)
+			continue
+		}
 		if errors.Is(err, port.ErrStepNotReady) || errors.Is(err, port.ErrUnavailable) {
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		versions[name] = []string{v}
 	}
-	return versions, nil
+	return versions, unversioned, nil
 }
+
+// errNoSandboxToAsk is a version ask at the sandboxed level on a machine that
+// gives no sandbox (port.ErrUnavailable from Prepare): the tool is never run
+// below the level asked, so its version is not known.
+var errNoSandboxToAsk = errors.New("the sandboxed level needs a sandbox to ask a tool its version")
 
 // foundVersion is the version of tool the step runner finds on this machine
 // for pl's manifest, its ask journalled under a read run of its own.
@@ -60,6 +71,9 @@ func foundVersion(ctx context.Context, p port.Ports, ask ProveAsk, tool string, 
 		floor = plugin.LevelSandboxed
 	}
 	sc, err := p.Sandbox.Prepare(ctx, model.Prepare{Level: ask.Level, Seconds: lintersSeconds})
+	if ask.Level == model.Sandboxed && errors.Is(err, port.ErrUnavailable) {
+		return "", fmt.Errorf("%w: %w", errNoSandboxToAsk, err)
+	}
 	if err != nil {
 		return "", fmt.Errorf("the scratch folder to find %s in could not be made: %w", tool, err)
 	}
