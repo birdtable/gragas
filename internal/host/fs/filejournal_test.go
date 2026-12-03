@@ -5,7 +5,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
@@ -66,7 +65,7 @@ func TestTheFileJournalKeepsOneFolderARootInTheStateFolder(t *testing.T) {
 		t.Fatalf("Runs = %+v, %v", runs, err)
 	}
 	at := runs[0].Kept[0].At
-	if !strings.HasPrefix(at, dir+string(filepath.Separator)) {
+	if rel, err := filepath.Rel(dir, at); err != nil || !filepath.IsLocal(rel) {
 		t.Errorf("the copy is at %s, want it below the state folder %s", at, dir)
 	}
 	got, err := os.ReadFile(at)
