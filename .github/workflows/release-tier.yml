@@ -78,6 +78,14 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends tini
+      # The hosted Windows runner's D:\ is NETWORK SERVICE's, an owner the trust walk of the
+      # releases cache refuses, so pin-place under task tools fetches nothing. That is the runner
+      # host's own fact, as git's safe.directory is on it: the volume root alone, not its tree,
+      # is made the runner account's. Nothing in pin-place or the trust walk is loosened.
+      - name: volume owner
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: icacls 'D:\' /setowner $env:USERNAME
       - name: tools
         run: |
           echo "GOTOOLCHAIN=$(go env GOVERSION)" >> "$GITHUB_ENV"
