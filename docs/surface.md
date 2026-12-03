@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:965a94d8208d98cf4c469c4e62a9a42e231e84222c3aa933b722efcf36c14d5a`
+Listing digest: `sha256:17e199db6e69a183fc0be362e70b604d4bb0af66489cac1f899a708d553cb916`
 
-Listing sum: `da483854af40557fcfcbd61ea4a2ced26312c8fd432a6682318c2a2ca61717c7`
+Listing sum: `625dd3097317bd71c57e68a955ba59a7f8978f1b055dd81f92ba7a6f3b81939c`
 
 ## internal/port
 
@@ -161,7 +161,7 @@ Listing sum: `da483854af40557fcfcbd61ea4a2ced26312c8fd432a6682318c2a2ca61717c7`
 
 ## internal/model
 
-576 exported names.
+584 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -363,15 +363,19 @@ Listing sum: `da483854af40557fcfcbd61ea4a2ced26312c8fd432a6682318c2a2ca61717c7`
 - `GateBroken` (const) **experimental**: `GateKind = "history chain broken"` - GateBroken is an entry whose previous digest names no entry before it, or an entry after the first that names none.
 - `GateCause` (type) **experimental**: `string` - GateCause is why a row of the project check ends the run "not ready", as a word a caller switches on: what cures the run follows the cause.
 - `GateCauses` (func) **experimental**: `func() []GateCause` - GateCauses is every cause, so that a table with a line for each is whole.
+- `GateConflict` (const) **experimental**: `GateKind = "entry conflict"` - GateConflict is a tool entry two bindings name with different values, options or severity, which no decision settles (S8).
 - `GateCounts` (const) **experimental**: `GateKind = "counts"` - GateCounts is a debt marker or a lint directive that is new since the merge base, when the count of its kind rose.
 - `GateExemption` (const) **experimental**: `GateKind = "exemption"` - GateExemption is a row of the project's exemptions that is expired, names a retired rule, or names no rule.
-- `GateFinding` (type) **experimental**: `` struct{Kind GateKind `json:"kind"`; Finding} `` - GateFinding is one finding of the gate.
+- `GateFinding` (type) **experimental**: `` struct{Kind GateKind `json:"kind"`; Rule RuleID `json:"rule,omitempty"`; Finding} `` - GateFinding is one finding of the gate.
 - `GateGap` (const) **experimental**: `GateKind = "history gap"` - GateGap is a sequence number no entry holds although a higher one does.
 - `GateGovernance` (const) **experimental**: `GateKind = "governance changed without its entry"` - GateGovernance is a field of the governance that changed since the merge base: no command writes the governance with its entry yet, so every such change is one made by hand.
 - `GateKind` (type) **experimental**: `string` - GateKind is what one finding of a rulebook's gate is about: history held against the merge base, a pin, or a trial (S14, S40, A38).
-- `GateKinds` (func) **experimental**: `func() []GateKind` - GateKinds are the kinds in the order a listing groups them.
+- `GateKinds` (func) **experimental**: `func() []GateKind` - GateKinds are the kinds in the order a listing groups them: the history's, then the link's.
 - `GateNames` (const) **experimental**: `GateKind = "names"` - GateNames is a name of the private names list in a tracked file, in its path, in a commit message of the range or in a text handed in.
+- `GateNoAdapter` (const) **experimental**: `GateKind = "binding with no adapter"` - GateNoAdapter is a binding to a tool no installed plugin serves, which the identity does not list as hand-written.
+- `GateOutOfRange` (const) **experimental**: `GateKind = "entry outside the adapter's tool range"` - GateOutOfRange is a bound tool whose version the tested set names outside the tool versions its plugin serves.
 - `GatePin` (const) **experimental**: `GateKind = "pin changed without its upgrade entry"` - GatePin is a parent or import pin that changed since the merge base with no upgrade entry (S64).
+- `GatePreset` (const) **experimental**: `GateKind = "generated preset differs"` - GatePreset is a committed preset file that is not what the book generates: regenerating it would leave a diff (supply.provenance.4).
 - `GateProofBelow` (const) **experimental**: `GateKind = "proof below governance"` - GateProofBelow is a cell of a binding of checker code whose reached proof level is below the checker_proof the governance requires.
 - `GateProofFailing` (const) **experimental**: `GateKind = "proof failing"` - GateProofFailing is a cell of a binding that failed under a tool version: its bad example was not caught, or its good one was.
 - `GateProofNoPair` (const) **experimental**: `GateKind = "binding with no pair"` - GateProofNoPair is a binding below rung 6 with no example pair to be proven on.
@@ -381,8 +385,10 @@ Listing sum: `da483854af40557fcfcbd61ea4a2ced26312c8fd432a6682318c2a2ca61717c7`
 - `GateToolConfig` (const) **experimental**: `GateKind = "tool-config"` - GateToolConfig is a tool's config that holds a rule's binding weaker than the rule says, or does not hold it at all.
 - `GateTrackedFiles` (const) **experimental**: `GateKind = "tracked-files"` - GateTrackedFiles is a tracked file that is a symbolic link, or tracked paths that differ only by case.
 - `GateTrial` (const) **experimental**: `GateKind = "trial window passed"` - GateTrial is a rule still on trial in as many releases as the governance's trial_releases allows, or more.
+- `GateUnmapped` (const) **experimental**: `GateKind = "unmapped tool entry"` - GateUnmapped is an entry a tool's upstream set holds that no rule explains (S7, S47).
 - `GateUnreadable` (const) **experimental**: `GateKind = "history line unreadable"` - GateUnreadable is a line of history.jsonl that is not an entry: it is skipped, counted and listed.
 - `GateUnrecorded` (const) **experimental**: `GateKind = "lifecycle field changed without its entry"` - GateUnrecorded is a lifecycle field that differs from what the entries since the merge base leave it as: a change made with no entry, or an entry whose command cannot be made again.
+- `GateZeroBy` (const) **experimental**: `GateKind = "planned past its zero-by"` - GateZeroBy is a must or should rule that no effective binding holds (planned) past the zero-by date it names.
 - `Goal` (type) **experimental**: `struct{Files []Input}` - A Goal is what must hold once the plan is applied: the digest each written file has afterwards.
 - `Governance` (type) **experimental**: `` struct{Contribution Contribution `json:"contribution"`; CheckerPublishers []string `json:"checker_publishers,omitempty"`; CheckerSecondReviewer bool `json:"checker_second_reviewer,omitempty"`; CheckerProof ProofLevel `json:"checker_proof,omitempty"`; DecisionRequired bool `json:"decision_required"`; TrialReleases int `json:"trial_releases"`; ReviewDays int `json:"review_days"`} `` - Governance is what a rulebook publishes about changing it.
 - `GrantAdded` (const) **experimental**: `= "added"` - Grant changes, as a later approval is compared with the plugin's prior one by the grants' ids and digests.
@@ -455,6 +461,8 @@ Listing sum: `da483854af40557fcfcbd61ea4a2ced26312c8fd432a6682318c2a2ca61717c7`
 - `Lifecycle` (type) **experimental**: `` struct{Status Status `json:"status,omitempty"`; Owner string `json:"owner,omitempty"`; ReviewBy string `json:"review_by,omitempty"`; ZeroBy string `json:"zero_by,omitempty"`; ReplacedBy RuleID `json:"replaced_by,omitempty"`; Literal string `json:"literal,omitempty"`} `` - Lifecycle is the fields of an entity that a history entry guards: a change to one of them is made only with its entry.
 - `Lifted` (type) **experimental**: `` struct{Decision string `json:"decision"`; Who string `json:"who"`; When string `json:"when"`} `` - Lifted is how an exclusion was lifted.
 - `Link` (type) **experimental**: `struct{Path string; Dir string}` - Link is a folder outside a scratch folder that a run reaches by a link inside it: the adapter's resolve-from folder (architecture 4.1).
+- `LinkCheck` (func) **experimental**: `func(kind GateKind) string` - LinkCheck is the id a SARIF result of a link finding of kind carries, listed once in the tool's checks, and "" for a kind that is not the link's.
+- `LinkKinds` (func) **experimental**: `func() []GateKind` - LinkKinds are the kinds of the link's findings, in the order a listing groups them.
 - `List` (type) **experimental**: `struct{Items []string}` - List is lines under one another, one item each.
 - `Lock` (type) **experimental**: `string` - Lock names one of the two locks a run takes.
 - `Mark` (type) **experimental**: `string` - Mark is shown beside a standing and never replaces it (spec 17.3).
@@ -615,7 +623,7 @@ Listing sum: `da483854af40557fcfcbd61ea4a2ced26312c8fd432a6682318c2a2ca61717c7`
 - `RuleBlock` (type) **experimental**: `` struct{Anchor string `json:"anchor"`; Rules []Rule `json:"rules"`} `` - RuleBlock is the YAML of one fenced gragas block of a Markdown guide: the section's anchor, once, and the rules the section's prose shares.
 - `RuleID` (type) **experimental**: `string` - RuleID is a rule's id, part.concern.number, frozen at birth and never reused.
 - `RuleScope` (type) **experimental**: `` struct{Parts []string `json:"parts,omitempty"`; Paths []string `json:"paths,omitempty"`; Kinds []string `json:"kinds,omitempty"`} `` - RuleScope is where a rule applies.
-- `RulebookCheck` (type) **experimental**: `struct{Validation Validation; BaseRef, Base string; Commits int; Releases int; Gate []GateFinding; Proof []GateFinding; Unavailable []Unavailable}` - RulebookCheck is gragas check in a rulebook (S14, S40): validate's findings of the working folder, then the gate's over HEAD's history against the merge base of HEAD and the base ref the settings name.
+- `RulebookCheck` (type) **experimental**: `struct{Validation Validation; BaseRef, Base string; Commits int; Releases int; Presets int; Gate []GateFinding; Proof []GateFinding; Unavailable []Unavailable}` - RulebookCheck is gragas check in a rulebook (S14, S40): validate's findings of the working folder, then the gate's over HEAD's history against the merge base of HEAD and the base ref the settings name.
 - `RulebookCheck.Word` (method) **experimental**: `func() Word` - Word is how check ends in a rulebook: findings when validate, the gate or the proof grid found one, otherwise done.
 - `RulebookIdentity` (type) **experimental**: `` struct{Format int `json:"format"`; Name string `json:"name"`; Version string `json:"version"`; Kind IdentityKind `json:"kind"`; Licences Licences `json:"licences"`; Language string `json:"language"`; DocsURL string `json:"docs_url,omitempty"`; ExplorerURL string `json:"explorer_url,omitempty"`; Extends *Extends `json:"extends,omitempty"`; Imports []Import `json:"imports,omitempty"`; Owners []string `json:"owners"`; Governance Governance `json:"governance"`; Tested *Tested `json:"tested,omitempty"`; Budgets *Budgets `json:"budgets,omitempty"`; HandWrittenPresets []string `json:"hand_written_presets,omitempty"`} `` - RulebookIdentity is rulebook.yaml: who the rulebook is, what it extends and imports, who may change it and what it was tested on.
 - `RunCommit` (const) **experimental**: `RunPoint = "commit"` - The seven run points.
@@ -1619,6 +1627,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `40f7f4308577b73942342aefcf3be32a33e9406cde1e725f16af4ec2623c4936` port.Remote gains Fetched, the releases cache's copy of a tag read with no fetch, and Sum, a tree's content hash as a pin's content_hash holds it; port gains ErrNotFetched, a tag the cache holds no copy of, so a reading command reads a pinned release without reaching the network. Experimental, before release 1 ships.
 - step `36146050d82ddb3a102c04e746967a8537cdcb362e13f427a246a112b1bea61d` gragas fetch fetches the release a pin names into the releases cache and keeps it only at the pin's content hash: port.Remote gains Discard, which removes a copy Fetch placed and refuses any root outside the cache (port.ErrOutside); project gains FetchPlan, Fetch and HashRefused; coreapi gains FetchPlanAt and FetchAt; model gains Fetch, FetchSchema and the FetchState values; kit gains Releases in Session, and the word fetch in kit.BaseVerbs. Experimental, before release 1 ships.
 - step `c73608bc0df7c32fe14116befe04e31d6631ba9ca1b64cd7621a46a77ceeadcc` model.RemoveSource, the request of gragas source remove, and model.DemoteRule, the request of gragas rule demote, whose reason the history line keeps in the command it records; model.ExplainedRule gains Demoted (json demoted, omitempty), the reason of a proposed rule's last demote, which explain prints. Experimental, before release 1 ships.
+- step `683550dea5e5428a5ab48c2c56973c1fbf60145ab1795d29134bec572a8af87c` model gains the link's gate kinds (GateConflict, GateZeroBy, GateUnmapped, GateNoAdapter, GateOutOfRange, GatePreset), LinkKinds and LinkCheck, the SARIF check of each; GateKinds ends with them, GateFinding gains Rule (json rule), the rule a finding concerns, and RulebookCheck gains Presets (json presets), the preset files check compared (M3-17). Experimental, before release 1 ships.
 - step `3d14f01569e18c92d8f4255c6094e3113959a94d40c8832341837d50be621da1` model.ExplainedBinding gains Cells (json cells, omitempty), the proof grid's cells of a binding, and Untested (json untested, omitempty), the tested versions it has no cell for, which read as not run; model gains ExplainedCell, one cell as explain tells it. explain reads the rulebook's proof grid and shows what made each binding's proof. Display only. Experimental, before release 1 ships.
 - step `1d7174497474f4fa5af833599d0f8de9b839dab937f35afe04dc670e46fc0cd3` model.ExplainedBinding gains OutsideTested (json outside_tested, omitempty): a tested set that names no version of the binding's tool, which reads the binding not run whatever its cells (fail closed, the ruling on the proof grid's partial proof). Display only. Experimental, before release 1 ships.
 - step `97c65bc820ac1796958f01366805c1d349d3d53c3a20b1ce05b9dedd8b74df30` The contract goes 1.3 to 1.4, a minor: a proof result gains reached_level (isolated or sandboxed, null by default), the proof level the sandbox reported as reached, marked decides for the governance finding. model.Cell gains Reached, model.ContractVersion is 1.4, and the generated ProofResult gains ReachedLevel. A 1.3 grid still reads, its cells with no reached level, which is below any requirement (fail closed, as ruled on the proof grid). Experimental, before release 1 ships.
@@ -1626,3 +1635,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `b97bfc63479849545ef74ac89df8984dcf6e2785ae43fe7876c38bf6ef5b6185` model.ProveRequest, the request of gragas prove: the rules or parts it is held to, the run level, whether fresh cells run again, and whether it only shows the last grid. Experimental, before release 1 ships.
 - step `94b07020b4f9c2aa3415ac9c188882a4b7a2a99128ba87101b2f3e4a63f3bf89` model.EngineRelease, the release a build's version names as a tested set's minimum engine holds it: major.minor.patch, without the v, the prerelease or the build, and 0.0.0 for an untagged build. prove proposes it as the grid's minimum engine. Experimental, before release 1 ships.
 - step `78aac204e3e2d8dabd10ce403dcd737f2ba61d46f772ecedb78daeebf05a26e2` attention lists the unproven: model gains AttentionUnproven ("unproven binding", S13), a rule held with the unproven mark, grouped after missing source; lifecycle.Attend takes the held rows its caller derived, and coreapi.Attention takes the contracts and reads the rulebook's proof grid as explain does. Experimental, before release 1 ships.
+- step `1fe049d61df225679afe065e5a804eb5d624b1c310ba14744de263eb6adf8359` the merge of the link findings (#52) and the proof findings (#69) into one carry: model.RulebookCheck holds Presets and Proof together, experimental

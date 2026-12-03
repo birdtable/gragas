@@ -193,6 +193,42 @@ func TestTheCheckGoldens(t *testing.T) {
 	}
 }
 
+// TestTheCheckLinkFindingsGoldens: the promoted may rule given, in the
+// working folder, a binding to a tool no plugin serves is a link finding,
+// "binding with no adapter", and check ends findings (exit 1), as a pipe at
+// 80 and 40 columns against its golden, written only with -update by a
+// person who reads the diff (tests.generated.5). The plant is not committed,
+// so the gate's history finds nothing and no commit's digits are listed.
+// Risk: a binding that reaches no preset passing the gate; the listing's
+// shape the bind journey reads changing unseen.
+func TestTheCheckLinkFindingsGoldens(t *testing.T) {
+	t.Parallel()
+	for _, cols := range []string{"80", "40"} {
+		dir, env := gateRepo(t)
+		promoteApplied(t, dir, env, "go.errors.2")
+		commitAll(t, dir, env)
+		rules := filepath.Join(dir, "language", "go", "rules", "errors.yaml")
+		before := read(t, dir, filepath.Join("language", "go", "rules", "errors.yaml"))
+		bound := strings.Replace(before, "    statement: Log an error once.\n",
+			"    statement: Log an error once.\n    bindings:\n      - tool: zq-lint\n        target: source\n        key: log-once\n        value: true\n        severity: error\n        rung: 1\n        run_point: commit\n", 1)
+		if bound == before {
+			t.Fatal("the plant did not apply: go.errors.2's statement is not in errors.yaml")
+		}
+		if err := os.WriteFile(rules, []byte(bound), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		env["COLUMNS"] = cols
+		r := gateCheck(t, dir, env)
+		if r.code != 1 {
+			t.Fatalf("at %s: exit %d, want 1 (findings)\n%s%s", cols, r.code, r.stdout, r.stderr)
+		}
+		if said := flat(r.stdout); !strings.Contains(said, "go.errors.2 binds zq-lint, and no installed plugin writes a preset for it") || strings.Contains(said, "link reads only a rulebook with none") {
+			t.Fatalf("at %s: the listing holds no link finding\n%s", cols, r.stdout)
+		}
+		uitest.Golden(t, "check-gate-link-findings-"+cols, transcript([]string{"check"}, r))
+	}
+}
+
 // TestCheckTakesADeeperRulebookForNoBook: the shallowest rulebook.yaml
 // is the book, so one planted below the root is not a second book and check
 // ends done.

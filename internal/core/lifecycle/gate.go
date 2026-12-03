@@ -41,6 +41,10 @@ type GateIn struct {
 	Gone string
 	// GoneFile is the rulebook.yaml the merge base holds, for that finding.
 	GoneFile string
+	// Link are the enforcement link's findings of the working folder, each
+	// of a kind of model.LinkKinds. The caller has the link make them;
+	// lifecycle only lists them, in their kinds' place.
+	Link []model.GateFinding
 }
 
 // Release is one release of the rulebook and the entries it shipped with.
@@ -72,6 +76,11 @@ func Gate(in GateIn) []model.GateFinding {
 	out = append(out, pins(in, since)...)
 	out = append(out, governance(in)...)
 	out = append(out, trials(in, now)...)
+	for _, f := range in.Link {
+		if slices.Contains(model.LinkKinds(), f.Kind) {
+			out = append(out, f)
+		}
+	}
 	order := model.GateKinds()
 	slices.SortStableFunc(out, func(a, b model.GateFinding) int {
 		return cmp.Compare(slices.Index(order, a.Kind), slices.Index(order, b.Kind))
@@ -342,13 +351,20 @@ func orNone(v string) string {
 	return v
 }
 
+// LinkNotRead is the row a check lists in place of the link's findings when
+// validate found something: the link reads only a book with no finding, so
+// they are not judged, said and never passed in silence (gates.plants.8).
+func LinkNotRead() model.Unavailable {
+	return model.Unavailable{Name: "link findings: entry conflicts, coverage, the zero-by dates, the adapters and the presets",
+		Reason: "the rulebook has findings, and the link reads only a rulebook with none"}
+}
+
 // NotAvailable are the gate's values this build cannot give, each null with
 // why (cli.output.9): the truth Gate does not take yet, behind its pins,
 // which needs the fetched release, and review-by overdue, which waits for
 // attention's kinds.
 func NotAvailable() []model.Unavailable {
 	return []model.Unavailable{
-		{Name: "link findings: entry conflicts, coverage and the zero-by budgets", Reason: "check does not take them yet"},
 		{Name: "the version bump's size", Reason: "check does not take it yet"},
 		{Name: "checker code without tests", Reason: "check does not take it yet"},
 		{Name: "a pin behind its parent's or import's release", Reason: "it needs the fetched release"},

@@ -183,9 +183,15 @@ func failed(s kit.Session, err error) int {
 	return s.End(kit.Ending{Word: model.Failed, What: "the working folder could not be checked: " + err.Error()})
 }
 
-// notReady ends the run on a rulebook that cannot be read, as validate's.
+// notReady ends the run on a rulebook that cannot be read, as validate's, or
+// whose plugins cannot be opened here: one this machine has not approved
+// ends not ready on the approval that opens it, as tools does, for the link's
+// part of check fails closed.
 func notReady(s kit.Session, err error) int {
+	next, plugin := coreapi.PluginNext(err)
 	switch {
+	case plugin:
+		return s.End(kit.Ending{Word: model.NotReady, What: "the rulebook could not be checked: " + err.Error(), Next: next})
 	case coreapi.IsOpenRecord(err):
 		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: coreapi.RecoverLine})
 	case errors.Is(err, coreapi.ErrNotReady):
@@ -196,8 +202,9 @@ func notReady(s kit.Session, err error) int {
 
 // said is the sentence beside the closing word.
 func said(r model.RulebookCheck) string {
-	return fmt.Sprintf("%s, %s, %s against %s, %s, %s", model.Plural(len(r.Validation.Findings), "finding"),
-		model.Plural(len(r.Proof), "proof finding"), model.Plural(len(r.Gate), "gate finding"), r.BaseRef, model.Plural(r.Commits, "commit"), model.Plural(r.Releases, "release tag"))
+	return fmt.Sprintf("%s, %s, %s against %s, %s, %s, %s", model.Plural(len(r.Validation.Findings), "finding"),
+		model.Plural(len(r.Proof), "proof finding"), model.Plural(len(r.Gate), "gate finding"), r.BaseRef, model.Plural(r.Commits, "commit"), model.Plural(r.Releases, "release tag"),
+		model.Plural(r.Presets, "preset file")+" compared")
 }
 
 // gateTable is findings of the gate as rows: kind, entity, and the message

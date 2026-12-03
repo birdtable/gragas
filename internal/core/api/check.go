@@ -94,6 +94,9 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 	if ref != nil || err != nil {
 		return out, ref, err
 	}
+	if err := gateLink(ctx, p, ask.Root, rep, &in, &out); err != nil {
+		return out, nil, err
+	}
 	out.Gate = lifecycle.Gate(in)
 	return out, nil, ctx.Err()
 }

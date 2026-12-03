@@ -8,8 +8,6 @@ Notices
   names-file key or GRAGAS_NAMES_FILE
 
 Not available yet
-  link findings: entry conflicts, coverage and the zero-by budgets: check does
-  not take them yet
   the version bump's size: check does not take it yet
   checker code without tests: check does not take it yet
   a pin behind its parent's or import's release: it needs the fetched release
@@ -18,5 +16,5 @@ Not available yet
   judged: fetch the tags with git fetch --tags, then run check again
 
   done       0 findings, 0 proof findings, 0 gate findings against base, 1
-  commit, 0 release tags
+  commit, 0 release tags, 0 preset files compared
 --- stderr

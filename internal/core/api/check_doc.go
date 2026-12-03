@@ -20,6 +20,7 @@ type Check struct {
 	Base         string              `json:"base"`
 	Commits      int                 `json:"commits"`
 	Releases     int                 `json:"releases"`
+	Presets      int                 `json:"presets"`
 	Validate     Validation          `json:"validate"`
 	Gate         []model.GateFinding `json:"gate"`
 	Proof        []model.GateFinding `json:"proof"`
@@ -33,6 +34,6 @@ func CheckDoc(c model.RulebookCheck, limit int) Check {
 	v := ValidationDoc(c.Validation, limit, "")
 	v.Command = "check"
 	return Check{Schema: CheckSchema, Contract: model.ContractVersion, Command: "check", Word: string(c.Word()),
-		BaseRef: c.BaseRef, Base: c.Base, Commits: c.Commits, Releases: c.Releases, Validate: v,
+		BaseRef: c.BaseRef, Base: c.Base, Commits: c.Commits, Releases: c.Releases, Presets: c.Presets, Validate: v,
 		Gate: append([]model.GateFinding{}, c.Gate...), Proof: append([]model.GateFinding{}, c.Proof...), NotAvailable: append([]model.Unavailable{}, c.Unavailable...)}
 }
