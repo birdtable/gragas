@@ -328,7 +328,16 @@ func TestAnExclusionNumberBothBranchesTookIsSettledAsA38Says(t *testing.T) {
 	ours := read(t, dir, "history.jsonl")
 	_ = gitTry(t, dir, env, "merge", "-q", "--no-ff", "--no-commit", "side")
 	gitIn(t, dir, env, "checkout", "--ours", "--", "exclusions.yaml")
-	write(t, dir, "history.jsonl", ours+strings.TrimPrefix(gitIn(t, dir, env, "show", "side:history.jsonl"), gitIn(t, dir, env, "show", gateBase+":history.jsonl")))
+	// ours's lines, then side's since the merge base that ours lacks, as
+	// guard staged reads a merge: both excludes made in one second write one
+	// line byte for byte, which ours already holds.
+	merged := ours
+	for _, l := range strings.SplitAfter(strings.TrimPrefix(gitIn(t, dir, env, "show", "side:history.jsonl"), gitIn(t, dir, env, "show", gateBase+":history.jsonl")), "\n") {
+		if l != "" && !strings.Contains("\n"+ours, "\n"+l) {
+			merged += l
+		}
+	}
+	write(t, dir, "history.jsonl", merged)
 	gitIn(t, dir, env, "add", "-A")
 	refusedNaming(t, "two sides that took one exclusion number", staged(t, dir, env),
 		"both sides change the exclusion fixture-base/std.errors.3/2 of exclusions.yaml since the merge base")

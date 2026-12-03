@@ -201,28 +201,34 @@ func TestProveWithNoToolOfTheTestedSetIsNotReady(t *testing.T) {
 	}
 }
 
-// TestProveFindingTheScratchLockHeldIsBusy: another run holds the scratch
-// lock, one for the machine, since a time its note records; prove --apply
-// ends busy (3) naming it and the line to type again, and writes nothing.
-// Risk: two proofs at once sharing one scratch folder.
-func TestProveFindingTheScratchLockHeldIsBusy(t *testing.T) {
+// TestProveWhileAnotherRunWritesInTheRootIsBusy: another run holds the run
+// lock of the project's root, since a time its note records; prove --apply
+// ends busy (3) naming the lock, its time and the line to type again, and
+// writes nothing. The plugin's add and approval, writing runs in the root,
+// made the lock's file, so the test takes the lock by finding it, not by
+// naming it. Each scratch folder holds its own lock, so the root's is what
+// keeps two proofs apart. The lock names the root's path, so the ending is
+// held by its words, not a golden. Risk: two proofs at once writing one grid.
+func TestProveWhileAnotherRunWritesInTheRootIsBusy(t *testing.T) {
 	t.Parallel()
 	dir, env := proveProject(t, "BAD\n")
-	state := appFolders(t, env).State
-	if err := os.MkdirAll(state, 0o700); err != nil {
-		t.Fatal(err)
+	runLocks, err := filepath.Glob(filepath.Join(appFolders(t, env).State, "*.run.lock"))
+	if err != nil || len(runLocks) == 0 {
+		t.Fatalf("the plugin's add and approval left run locks %q (%v), want the one of the root", runLocks, err)
 	}
-	held := filepath.Join(state, "scratch.lock")
-	l, err := lock.Take(held, held+".holder")
-	if err != nil {
-		t.Fatalf("take the scratch lock: %v", err)
+	for _, held := range runLocks {
+		l, terr := lock.Take(held, held+".holder")
+		if terr != nil {
+			t.Fatalf("take the run lock: %v", terr)
+		}
+		t.Cleanup(func() { _ = l.Release() })
+		// the note a holder writes, at a second the test can name
+		if err := os.WriteFile(held+".holder", []byte(fmt.Sprintf(`{"pid":%d,"since":"2026-05-17T06:40:00Z"}`+"\n", os.Getpid())), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
-	defer func() { _ = l.Release() }()
-	// the note a holder writes, at a second the golden can hold
-	if err := os.WriteFile(held+".holder", []byte(fmt.Sprintf(`{"pid":%d,"since":"2026-05-17T06:40:00Z"}`+"\n", os.Getpid())), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	proveGolden(t, dir, env, "busy", 3, "prove", "--apply")
+	ends(t, "prove --apply", run(t, dir, env, "prove", "--apply"), 3, "busy", "another gragas run is writing in",
+		"is held by another run since 2026-05-17T06:40:00Z", "let it finish, then run this again: gragas prove --apply")
 	if gridAt(t, dir) != "" {
 		t.Error("a busy run wrote proof/grid.json")
 	}
