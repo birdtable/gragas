@@ -1,11 +1,21 @@
 package scan
 
 // plantGit is git's arguments with the stand-in of gate/standins.txt as the
-// committer, no signing, and no gc or maintenance run, which could detach and
-// hold the step's output after git ends.
+// committer, and no signing.
 func plantGit(args ...string) []string {
-	return append([]string{"-c", "user.name=alex", "-c", "user.email=alex@example.com", "-c", "commit.gpgsign=false",
-		"-c", "gc.auto=0", "-c", "maintenance.auto=false", "-c", "gc.autoDetach=false"}, args...)
+	return append([]string{"-c", "user.name=alex", "-c", "user.email=alex@example.com", "-c", "commit.gpgsign=false"}, args...)
+}
+
+// plantStart is the steps every plant repository starts with: its init on
+// branch, then its own config turning off git's gc and maintenance runs,
+// which could detach and hold a step's output after git ends.
+func plantStart(branch string) []plantStep {
+	return []plantStep{
+		gitStep("init", "--quiet", "--initial-branch="+branch, "."),
+		gitStep("config", "gc.auto", "0"),
+		gitStep("config", "maintenance.auto", "false"),
+		gitStep("config", "gc.autoDetach", "false"),
+	}
 }
 
 // firstLine is the first line of b, for a message.

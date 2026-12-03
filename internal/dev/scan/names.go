@@ -647,10 +647,12 @@ func (s namesScan) plant(ctx context.Context, p namesPlant) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	steps := []plantStep{gitStep("init", "--quiet", "--initial-branch="+p.branch, ".")}
+	steps := plantStart(p.branch)
 	if p.orphanBase {
-		if err := s.do(ctx, dir, steps[0]); err != nil {
-			return "", err
+		for _, step := range steps {
+			if err := s.do(ctx, dir, step); err != nil {
+				return "", err
+			}
 		}
 		if steps, err = s.orphan(ctx, dir, p.baseMessage); err != nil {
 			return "", err
