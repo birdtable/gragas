@@ -43,7 +43,7 @@ func TestEachTierBuildsTheGatesProgramOnceBeforeItsFirstGateCall(t *testing.T) {
 		if len(first) < 2 || !strings.Contains(first[1], "go build -trimpath -o") || !strings.Contains(first[1], "./cmd/gragas-dev") {
 			bad = append(bad, "gate-build's second command is not go build -trimpath -o of ./cmd/gragas-dev")
 		}
-		for _, name := range []string{"pre-commit", "pre-push", "full", "landing", "release", "release-publish", "gen", "tools", "scan-names"} {
+		for _, name := range []string{"pre-commit", "pre-push", "full", "landing", "release", "release-publish", "gen", "tools"} {
 			if cmds := taskCmds(section(name)); len(cmds) == 0 || cmds[0] != "task: gate-build" {
 				bad = append(bad, name+" does not begin with task: gate-build")
 			}

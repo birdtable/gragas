@@ -54,15 +54,19 @@ func TestBothHooksAreCommittedExecutable(t *testing.T) {
 			t.Errorf("%s is committed mode %s, not 100755, so git would skip it", h, mode[h])
 		}
 	}
-	// Each hook is one line past its comments, which runs gragas-dev hook for its own tier from
-	// the checkout's source (gragas#1655): the same Go on every system, which runs the clone's
-	// .tools/bin/task (cmd/gragas-dev/hook_test.go holds what it does). GOFLAGS and GOWORK are
-	// the Taskfile's own values, so a person's flags or workspace never change what the hook is
-	// built from, and the task the hook runs inherits values its go-environment guard accepts
-	// (an empty GOFLAGS it refuses).
+	// Each hook is one line past its comments, which runs hatch hook, at the version tools/go.mod
+	// pins, with the clone's .tools/bin/task for its own tier: the same Go on every system. GOFLAGS and
+	// GOWORK are the Taskfile's own values, so a person's flags or workspace never change what the hook
+	// is built from. hatch gives the task an allowlisted environment, and --keep adds the names below;
+	// pre-push alone keeps the names list's variable and the word that lets a push change hooks/.
+	const (
+		head = "exec env GOFLAGS=-mod=readonly GOWORK=off go tool -modfile=tools/go.mod hatch hook "
+		keep = "--tools .tools --keep SSH_AUTH_SOCK,SSL_CERT_FILE,SSL_CERT_DIR,HTTPS_PROXY,HTTP_PROXY,NO_PROXY,TERM,NO_COLOR,GATE_WEIGHT"
+	)
 	want := map[string]string{
-		"pre-commit": "exec env GOFLAGS=-mod=readonly GOWORK=off go run -trimpath ./cmd/gragas-dev hook pre-commit",
-		"pre-push":   `exec env GOFLAGS=-mod=readonly GOWORK=off go run -trimpath ./cmd/gragas-dev hook pre-push "$@"`,
+		"pre-commit": head + "pre-commit " + keep + " -- .tools/bin/task pre-commit",
+		"pre-push": head + `pre-push --remote="$1" --url="$2" --sources hooks/pre-commit,hooks/pre-push,tools/go.mod,tools/go.sum ` +
+			keep + ",GRAGAS_NAMES_FILE,HATCH_ALLOW_HOOKS --merges-into origin/main --prepare tools-pnpm -- .tools/bin/task pre-push",
 	}
 	for name, value := range map[string]string{"GOFLAGS": "-mod=readonly", "GOWORK": `"off"`} {
 		if !strings.Contains(read(t, "Taskfile.yml"), "\n  "+name+": "+value+"\n") {
