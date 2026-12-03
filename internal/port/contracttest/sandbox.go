@@ -36,13 +36,20 @@ func Sandbox(t *testing.T, build SandboxMaker) {
 	sandboxSweeping(t, build)
 }
 
-// prepared prepares p and fails the test when it is refused.
+// prepared prepares p and fails the test when it is refused. The folder is
+// released when the test ends, so no run's lock outlives it: a system that
+// removes no open file could not remove the cache folder otherwise.
 func prepared(t *testing.T, s SandboxSetup, p model.Prepare) model.Scratch {
 	t.Helper()
 	sc, err := s.Sandbox.Prepare(t.Context(), p)
 	if err != nil {
 		t.Fatalf("Prepare(%+v) = %v", p, err)
 	}
+	t.Cleanup(func() {
+		if err := s.Sandbox.Release(sc); err != nil {
+			t.Errorf("Release of %s at the test's end: %v", sc.Dir, err)
+		}
+	})
 	return sc
 }
 

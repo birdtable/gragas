@@ -69,6 +69,18 @@ func files(dir string) ([]string, bool) {
 	return out, true
 }
 
+// drop lets go of the lock of the folder sc when the test ends, for a folder
+// the test leaves held: its cache folder cannot be removed on every system
+// while a lock file in it is open.
+func drop(t *testing.T, s *sandbox.Sandbox, sc model.Scratch) {
+	t.Helper()
+	t.Cleanup(func() {
+		if err := sandbox.Abandon(s, sc); err != nil {
+			t.Errorf("the lock of %s: %v", sc.Dir, err)
+		}
+	})
+}
+
 // TestTheSandboxKeepsItsContract: the Sandbox suite against the adapter.
 func TestTheSandboxKeepsItsContract(t *testing.T) {
 	t.Parallel()
@@ -276,7 +288,9 @@ func TestACancelOrARefusalPastTheFolderLeavesNoFolder(t *testing.T) {
 		t.Errorf("left %v", left)
 	}
 	// The control's folder and its lock.
-	if sc, err := s.Prepare(t.Context(), many); err != nil || len(runs(t, dir)) != 2 {
+	sc, err := s.Prepare(t.Context(), many)
+	drop(t, s, sc)
+	if err != nil || len(runs(t, dir)) != 2 {
 		t.Errorf("the control: %+v, %v, %v", sc, err, runs(t, dir))
 	}
 }
