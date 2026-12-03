@@ -89,8 +89,8 @@ func TestACancelledContextMidWriteRollsEveryFileBackByteForByte(t *testing.T) {
 	// A second read before the put, with a put held to nothing after it, left
 	// a wider one.
 	tail := []string{
-		"read rules/a.yaml", "read state/new.yaml", "journal step", "remove state/new.yaml", "read state/new.yaml",
-		"journal step", "replace rules/a.yaml", "read rules/a.yaml",
+		"read rules/a.yaml", "read state/new.yaml", "journal step", "remove-held state/new.yaml", "read state/new.yaml",
+		"journal step", "replace-held rules/a.yaml", "read rules/a.yaml",
 		"journal close", "release root",
 	}
 	if log := f.spy.log; len(log) < len(tail) || !slices.Equal(log[len(log)-len(tail):], tail) {
