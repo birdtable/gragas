@@ -171,6 +171,69 @@ func TestEachFileReadsItsLeast(t *testing.T) {
 	}
 }
 
+// fixtureProjects is the conformance suite's projects: every file a project
+// keeps under a .gragas folder there is one these readers take.
+const fixtureProjects = "../../host/assets/fixture/projects"
+
+// TestTheFixtureProjectsAreRead: each YAML file under a .gragas folder of the
+// clean and weakened fixture projects is read by the reader of its name, and
+// what it reads renders, reads back and renders the same bytes. A file no reader is named
+// for is red, so the suite holds no file in a form nothing reads.
+func TestTheFixtureProjectsAreRead(t *testing.T) {
+	t.Parallel()
+	byName := map[string]kind{}
+	for _, k := range kinds() {
+		byName[filepath.Base(k.file)] = k
+	}
+	for _, p := range []string{"clean", "weakened"} {
+		read := 0
+		root := filepath.Join(fixtureProjects, p)
+		err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+			if err != nil || d.IsDir() || filepath.Ext(path) != ".yaml" || filepath.Base(filepath.Dir(path)) != ".gragas" {
+				return err
+			}
+			rel, err := filepath.Rel(root, path)
+			if err != nil {
+				return err
+			}
+			rel = filepath.ToSlash(rel)
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			read++
+			if filepath.Base(path) == "pin.yaml" {
+				if _, err := project.ParsePin(rel, data); err != nil {
+					t.Errorf("%s: %v", p, err)
+				}
+				return nil
+			}
+			k, ok := byName[filepath.Base(path)]
+			if !ok {
+				t.Errorf("%s: %s is no reader's file", p, rel)
+				return nil
+			}
+			got, err := k.parse(rel, data)
+			if err != nil {
+				t.Errorf("%s: %v", p, err)
+				return nil
+			}
+			out := k.render(got)
+			back, err := k.parse(rel, out)
+			if err != nil || !bytes.Equal(k.render(back), out) {
+				t.Errorf("%s: %s does not read back as it renders: %v", p, rel, err)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := 1 + len(kinds()) + 1; read != want {
+			t.Errorf("%s: read %d files under .gragas, want %d: the pin, one of each kind, and a second manifest", p, read, want)
+		}
+	}
+}
+
 // refusedAt holds k's parse of doc to one *FileError, "file:line: " and
 // then want, with no model.
 func refusedAt(t *testing.T, k kind, doc string, line int, want string) {
