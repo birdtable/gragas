@@ -955,10 +955,10 @@ tasks:
   leak:
     desc: "hatch leak over what is pushed: hooks diff, public text, names (the list GRAGAS_NAMES_FILE names) and secrets"
     cmds:
-      - cmd: '{{.GATE}} lap begin {{.TASK}}'
+      - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
         silent: true
-      - defer: '{{.GATE}} lap end {{.TASK}}'
+      - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
       - cmd: '{{.TOOLS}}/hatch{{exeExt}} leak --names-list-env GRAGAS_NAMES_FILE'
