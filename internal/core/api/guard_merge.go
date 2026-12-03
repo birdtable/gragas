@@ -66,9 +66,13 @@ func (s *staged) broughtIn(c model.Commit) (model.Guard, string, string, error) 
 // since the merge base leaves it: ours's where only ours changed it, theirs's
 // where only theirs did, the merge base's where neither did. Both sides
 // changing one field to two values is refused: no line of either records
-// the value a merge would pick.
+// the value a merge would pick. Sides with no one merge base are held to
+// their parents instead (byParents).
 func (s *staged) threeWay(g model.Guard, ours, theirs string) (model.Guard, string, string, error) {
 	base, err := s.p.History.Base(s.ctx, s.ask.Root, ours, theirs)
+	if errors.Is(err, port.ErrNoBase) {
+		return s.byParents(g, theirs)
+	}
 	if err != nil {
 		return g, "", "", err
 	}
@@ -108,6 +112,67 @@ func (s *staged) threeWay(g model.Guard, ours, theirs string) (model.Guard, stri
 		return g, why, mergeLines, nil
 	}
 	return s.mergedFields(g, baseBook, theirBook)
+}
+
+// byParents holds a merge of theirs into ours whose sides have no one merge
+// base, s's tree after, to its two parents alone: after a criss-cross merge
+// git has two merge bases and picks none, and a drain makes one each time a
+// branch merges the drain back. Every commit either side holds is judged on
+// its own, against its own parent, so a lifecycle value the merge holds as
+// one parent holds it came from that side, whose commits hold it to their
+// entries. A value neither parent holds is the merge's own change, which no
+// line of either records, and is refused. history.jsonl is held as threeWay
+// holds it, past the lines both parents begin with: ours's lines, then the
+// other side's lines ours lacks, in that side's order, and no other line.
+func (s *staged) byParents(g model.Guard, theirs string) (model.Guard, string, string, error) {
+	theirTree, err := s.cache.listed(s.ctx, s.p, s.ask, theirs)
+	if err != nil {
+		return g, "", "", err
+	}
+	if _, err := format.Find(theirTree, s.ask.Root); errors.Is(err, ErrTwoBooks) {
+		theirTree = theirTree.empty()
+	}
+	theirBook, why, hint := s.sideBook(theirTree, "the other side")
+	if why != "" {
+		return g, why, hint, nil
+	}
+	theirHist, err := readOr(theirTree, s.ask.Root, s.hist)
+	if err != nil {
+		return g, "", "", err
+	}
+	if why := s.mergedLines(sharedLines(s.headHist, theirHist), theirHist); why != "" {
+		return g, why, mergeLines, nil
+	}
+	ours, other, merged := lifecycle.Values(s.before, shown), lifecycle.Values(theirBook, shown), lifecycle.Values(s.after, shown)
+	var keys []string
+	for _, m := range []map[string]model.Guarded{ours, other, merged} {
+		for k := range m {
+			keys = append(keys, k)
+		}
+	}
+	slices.Sort(keys)
+	for _, k := range slices.Compact(keys) {
+		o, t, m := ours[k].After, other[k].After, merged[k].After
+		if m == o || m == t {
+			continue
+		}
+		v := firstHolding(k, merged, other, ours)
+		g.Changes = append(g.Changes, model.Guarded{Entity: v.Entity, Field: v.Field, Before: o, After: m, Command: commandOf(s.before, s.after, v)})
+		return g, fmt.Sprintf("the merge's sides have no one merge base, so it is held to its parents: it leaves %s of %s at %s, and %s holds %s and the other side %s, so no line of either records it", v.Field, v.Entity, orNone(m), s.n.before, orNone(o), orNone(t)), mergeParents, nil
+	}
+	return g, "", "", s.ctx.Err()
+}
+
+// sharedLines is the lines a and b both begin with, byte for byte, each
+// ended by a newline.
+func sharedLines(a, b []byte) []byte {
+	n := 0
+	for i := 0; i < min(len(a), len(b)) && a[i] == b[i]; i++ {
+		if a[i] == '\n' {
+			n = i + 1
+		}
+	}
+	return a[:n]
 }
 
 // sideBook is the book of one side of a merge, an empty one where the side

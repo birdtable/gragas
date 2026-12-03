@@ -73,7 +73,13 @@ func twoBranches(t *testing.T, dir string, env map[string]string, onSide, onMain
 // other file left in conflict fails the journey.
 func mergeSide(t *testing.T, dir string, env map[string]string, ours ...string) {
 	t.Helper()
-	if err := gitTry(t, dir, env, "merge", "-q", "--no-ff", "--no-commit", "side"); err == nil {
+	mergeRev(t, dir, env, "side", ours...)
+}
+
+// mergeRev is mergeSide of rev into the branch checked out.
+func mergeRev(t *testing.T, dir string, env map[string]string, rev string, ours ...string) {
+	t.Helper()
+	if err := gitTry(t, dir, env, "merge", "-q", "--no-ff", "--no-commit", rev); err == nil {
 		return
 	}
 	stages := t.TempDir()
