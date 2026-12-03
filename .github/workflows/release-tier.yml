@@ -2,6 +2,10 @@
 # by hand alone: never on a push, a tag or a pull request. It publishes nothing, makes no tag,
 # uploads nothing and holds no secret; its token reads the repository's contents alone.
 #
+# The journeys that run a real tool write what they recorded and counted to a folder of the
+# runner's temp, which the last step prints to the log: the recordings a pre-push journey replays
+# are copied from there and committed by hand, so no machine but CI's runs the tool.
+#
 # The input sha is the commit, as its full 40-character sha. Anything else is refused by each job's
 # first step, before any checkout, so the three jobs can only run one tree. The value reaches that
 # step through its environment and the checkout through its ref input, and is pasted into no script.
@@ -137,4 +141,20 @@ jobs:
           done
           go run ./cmd/gragas plugin list
       - name: task release
+        env:
+          GRAGAS_TOOL_RECORDINGS: ${{ runner.temp }}/tool-recordings
         run: ./.tools/bin/task --force --output=prefixed --concurrency 3 release SNAPSHOT=1 NAMES_NOT_ASKED=1
+      # What the real-tool journeys wrote: their transcripts and counts as text, then the folder as
+      # a gzipped tar in base64 between two marks, which a person decodes to commit the recordings.
+      - name: the tool recordings
+        if: always()
+        env:
+          DIR: ${{ runner.temp }}/tool-recordings
+        run: |
+          if [ ! -d "$DIR" ]; then echo "no tool recordings: the real-tool journeys did not run"; exit 0; fi
+          for f in "$DIR"/*.txt; do
+            if [ -f "$f" ]; then echo "--- $(basename "$f")"; cat "$f"; fi
+          done
+          echo "BEGIN TOOL RECORDINGS"
+          tar -C "$DIR" -czf - . | openssl base64
+          echo "END TOOL RECORDINGS"
