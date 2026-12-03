@@ -224,3 +224,7 @@ shared:
     export: Speaker
     status: local
     since: 0.1.0
+removed:
+  - capability: common-git-dir
+    decision: common-git-dir-read-where-used
+    why: "its one package is gone: the one user, a docs test, reads the common git dir itself in gitenv's environment, and go-gitrun reads it inside its own verbs"
