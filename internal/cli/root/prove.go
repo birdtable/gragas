@@ -1,0 +1,246 @@
+package root
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/birdtable/gragas/internal/cli/kit"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/exit"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// Prove runs the pairs of the rulebook's bindings and writes the proof grid
+// as a report write: the lock, the intent, the atomic write, the goal read
+// again and the close, with no yes record (architecture.md). The dry run
+// shows the cases and the file and ends declined on the apply line, or done,
+// nothing to do, when an apply would change nothing (cli.commands.2); --show
+// prints the last grid. The words live in internal/cli/cmd/prove.
+func (k kitSession) Prove(ctx context.Context, cmd kit.Cmd, req model.ProveRequest) int {
+	s := k.s
+	c, ok := cmd.(*cobra.Command)
+	if !ok {
+		return s.die("the prove command was run with %T, not a cobra command", cmd)
+	}
+	if req.Level != model.Isolated && req.Level != model.Sandboxed {
+		return s.end(ending{word: model.Usage, what: fmt.Sprintf("--level is isolated or sandboxed, not %q", req.Level), next: helpLine(c)})
+	}
+	root, ok := s.folder()
+	if !ok {
+		return exit.Failed
+	}
+	if req.Show {
+		return s.proveShow(ctx, root)
+	}
+	s.applied = applyGiven(c)
+	ask := coreapi.ProveAsk{Root: root, Command: "gragas prove", Engine: s.build.String(), MinimumEngine: model.EngineRelease(s.build.Version), Run: s.rec.id(),
+		Level: req.Level, Force: req.Force, Apply: s.applied, Only: req.Only,
+		Hint: func(line string) { s.say(line) }, Judged: s.proveProgress()}
+	got, err := coreapi.Prove(ctx, s.p.World, ask)
+	if err != nil {
+		return s.proveFailed(c, err)
+	}
+	s.data = coreapi.ProofReport{File: got.File, Run: got.Run, Kept: got.Kept, Planned: got.Planned,
+		Unserved: got.Unserved, Cells: coreapi.ProofRows(got.Cells, got.Names), Wrote: got.Wrote}
+	return s.proveEnded(c, req, got)
+}
+
+// proveEnded draws what the run came to and ends it.
+func (s *session) proveEnded(c *cobra.Command, req model.ProveRequest, got coreapi.Proved) int {
+	switch {
+	case got.Nothing:
+		return s.end(ending{word: model.Done, what: "nothing to prove"})
+	case got.Word == model.Busy:
+		return s.end(ending{word: model.Busy, what: got.Why, next: "let it finish, then run this again: " + joinArgv(s.proveArgv(req, s.applied))})
+	case got.Word == model.NotReady:
+		return s.end(ending{word: model.NotReady, what: got.Why, next: "gragas tools"}, s.unserved(got)...)
+	case !s.applied && got.Current:
+		return s.end(ending{word: model.Done, what: "nothing to do"}, s.unserved(got)...)
+	case !s.applied:
+		lead := s.provePlan(got)
+		lead = append(lead, model.DryRunFooter{Flag: applyFlag})
+		return s.end(ending{word: model.Declined, what: "nothing was changed", next: s.proveApplyLine(c, req)}, lead...)
+	}
+	lead := append(s.unserved(got), proveTable(coreapi.ProofRows(got.Cells, got.Names))...)
+	what := fmt.Sprintf("%s run, %s kept", model.Plural(got.Run, "case"), model.Plural(got.Kept, "cell"))
+	switch {
+	case got.Wrote:
+		s.change("write", got.File)
+		what += "; wrote " + got.File
+	default:
+		what += "; " + got.File + " is as it was"
+	}
+	if got.Word == model.Findings {
+		return s.end(ending{word: model.Findings, what: s.withRun(failedCells(got.Cells) + "; " + what), next: "gragas prove --show"}, lead...)
+	}
+	return s.end(ending{word: model.Done, what: s.withRun(what)}, lead...)
+}
+
+// provePlan is the dry run's screen: the cases that would run, the tools this
+// machine cannot run, and the one file the run writes (architecture.md: a
+// report write's plan is the file set).
+func (s *session) provePlan(got coreapi.Proved) []model.Block {
+	lead := s.unserved(got)
+	if len(got.Planned) > 0 {
+		var cases []string
+		for _, pc := range got.Planned {
+			cases = append(cases, pc.Rule+"  "+pc.Entry+"  "+pc.Version)
+		}
+		lead = append(lead, model.Heading{Text: "the cases that would run"}, model.List{Items: cases})
+	}
+	if got.Kept > 0 {
+		lead = append(lead, model.Note{Text: model.Plural(got.Kept, "cell") + " kept as it stands"})
+	}
+	return append(lead, model.Heading{Text: "what is written where"}, model.List{Items: []string{s.change("write", got.File)}})
+}
+
+// unserved notes each tool the book binds that this machine cannot run.
+func (s *session) unserved(got coreapi.Proved) []model.Block {
+	var out []model.Block
+	for _, t := range got.Unserved {
+		out = append(out, model.Note{Text: t + ": no plugin here runs it at a tested version, so its cells are kept as they stand"})
+	}
+	return out
+}
+
+// proveShow prints the last grid: its cells and its word, done or findings,
+// or not ready when the rulebook has none yet.
+func (s *session) proveShow(ctx context.Context, root model.Root) int {
+	shown, err := coreapi.ProveShow(ctx, s.p.World, root)
+	if err != nil {
+		return s.proveNotReady(err)
+	}
+	s.data = coreapi.ProofReport{File: shown.File, Show: true, Cells: coreapi.ProofRows(shown.Cells, shown.Names)}
+	switch {
+	case !shown.Exists:
+		return s.end(ending{word: model.NotReady, what: shown.Why + " (" + shown.File + ")", next: "gragas prove --apply"})
+	case shown.Word == model.Findings:
+		return s.end(ending{word: model.Findings, what: failedCells(shown.Cells) + " in " + shown.File, next: "gragas prove --apply"}, proveTable(coreapi.ProofRows(shown.Cells, shown.Names))...)
+	}
+	return s.end(ending{word: model.Done, what: fmt.Sprintf("%s in %s, each passing or reviewed", model.Plural(len(shown.Cells), "cell"), shown.File)}, proveTable(coreapi.ProofRows(shown.Cells, shown.Names))...)
+}
+
+// proveTable is the grid's cells, a row each: the binding by its rule and
+// entry, as explain names it, the tool's version, and the result in its word
+// and mark (spec 17.5), with why a cell was not run. The rule always shows, as
+// attention's does; a narrow screen drops the entry first, then the version.
+func proveTable(rows []coreapi.ProofCellRow) []model.Block {
+	if len(rows) == 0 {
+		return nil
+	}
+	t := model.Table{Columns: []model.Column{{Title: "rule", Priority: 9}, {Title: "entry", Priority: 6}, {Title: "version", Priority: 7}, {Title: "result", Priority: 8}}}
+	for _, r := range rows {
+		result := cellMark(model.Truth(r.Result)) + " " + r.Result
+		if r.Reason != "" {
+			result += ", " + r.Reason
+		}
+		t.Rows = append(t.Rows, []string{r.Rule, r.Entry, r.ToolVersion, result})
+	}
+	return []model.Block{t}
+}
+
+// cellMark is a result's mark (spec 17.5).
+func cellMark(t model.Truth) string {
+	switch t {
+	case model.TruthPass:
+		return "+"
+	case model.TruthFail:
+		return "!"
+	case model.TruthReviewed:
+		return "~"
+	case model.TruthNotRun:
+	}
+	return "." // not run, and a result this build does not know
+}
+
+// failedCells says how many cells failed or were not run, of how many.
+func failedCells(cells []model.Cell) string {
+	n := 0
+	for _, c := range cells {
+		if c.Result != model.TruthPass && c.Result != model.TruthReviewed {
+			n++
+		}
+	}
+	return fmt.Sprintf("%d of %s failed or did not run", n, model.Plural(len(cells), "cell"))
+}
+
+// proveFailed ends a run Prove could not make: usage for a filter word the
+// book does not have, else as proveNotReady.
+func (s *session) proveFailed(c *cobra.Command, err error) int {
+	if errors.Is(err, coreapi.ErrNotInBook) {
+		return s.end(ending{word: model.Usage, what: err.Error(), next: helpLine(c)})
+	}
+	return s.proveNotReady(err)
+}
+
+// proveNotReady ends a run whose rulebook cannot be proved as it stands: not
+// ready for a folder with no one rulebook, a rulebook with findings, a run
+// left open or a plugin missing, failed for any other.
+func (s *session) proveNotReady(err error) int {
+	var findings *coreapi.FindingsError
+	switch {
+	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):
+		return s.end(ending{word: model.NotReady, what: err.Error() + ". prove proves a rulebook's bindings", next: "gragas init"})
+	case errors.Is(err, coreapi.ErrNoPlugin):
+		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: "gragas plugin add <folder>"})
+	case errors.As(err, &findings):
+		return s.end(ending{word: model.NotReady, what: err.Error(), next: "gragas validate"})
+	case errors.Is(err, coreapi.ErrNotReady), coreapi.IsOpenRecord(err):
+		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: "gragas journal recover --apply"})
+	}
+	return s.end(ending{word: model.Failed, what: s.withRun("the proof could not be run: " + err.Error())})
+}
+
+// proveArgv is the run's line as a person types it again: the words of the
+// filter, then the flags that change the run.
+func (s *session) proveArgv(req model.ProveRequest, apply bool) []string {
+	argv := append([]string{"gragas", "prove"}, req.Only...)
+	if req.Force {
+		argv = append(argv, "--rerun")
+	}
+	if req.Level != model.Isolated {
+		argv = append(argv, "--level", string(req.Level))
+	}
+	if apply {
+		argv = append(argv, applyFlag)
+	}
+	return argv
+}
+
+// proveApplyLine is the dry run's line to type: the same run with --apply,
+// or the command's help where no line can carry a word of it.
+func (s *session) proveApplyLine(c *cobra.Command, req model.ProveRequest) string {
+	line, err := s.line(s.proveArgv(req, true))
+	if err != nil {
+		return helpLine(c)
+	}
+	return line
+}
+
+// proveProgress is the progress of a run's cases, told on each work event
+// and never on a timer (cli.commands.13): at a terminal a line each time
+// cases are judged, off one a plain line on standard error at most once a
+// minute, and nothing under --json.
+func (s *session) proveProgress() func(done, of int) {
+	if s.json {
+		return nil
+	}
+	if term := s.person(); term != nil && term.Width() > 0 {
+		return func(done, of int) {
+			s.say(fmt.Sprintf("  proving: %d of %s judged", done, model.Plural(of, "case")))
+		}
+	}
+	var last time.Time
+	return func(done, of int) {
+		now := s.p.World.Clock.Now()
+		if !last.IsZero() && now.Sub(last) < time.Minute {
+			return
+		}
+		last = now
+		s.diag("", fmt.Sprintf("proving: %d of %s judged", done, model.Plural(of, "case")))
+	}
+}

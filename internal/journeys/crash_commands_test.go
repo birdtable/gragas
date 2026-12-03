@@ -104,6 +104,8 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		dir = bindRepo(t)
 	case "bound", "unwritten":
 		dir = boundRepo(t)
+	case "proved":
+		dir = promoteRepo(t)
 	default:
 		t.Fatalf("%s: the seed %q is none the journey knows", w.Command, w.Seed)
 	}
@@ -132,6 +134,11 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		if r := root.runTo(t, nil, bindArgs("--apply")...); r.code != 0 {
 			t.Fatalf("%s: the seed's bind exited %d\n%s%s", w.Command, r.code, r.stdout, r.stderr)
 		}
+	}
+	if w.Seed == "proved" {
+		// the standin bound and installed in the crash child, so each root
+		// holds the same history, with a pair whose bad side it finds
+		serveProof(t, dir, env["GRAGAS_CONFIG"], "BAD\n", func(args ...string) result { return root.runTo(t, nil, args...) })
 	}
 	if w.Seed == "unwritten" {
 		// the bind wrote the preset; preset has something to write only where

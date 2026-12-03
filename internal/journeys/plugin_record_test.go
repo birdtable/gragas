@@ -166,14 +166,14 @@ func recordProject(t *testing.T, o recordOpts) (dir string, env map[string]strin
 
 var (
 	recordDigest = regexp.MustCompile(`sha256:[0-9a-f]{64}`)
-	recordRun    = regexp.MustCompile(`run [0-9a-f]{16}`)
+	recordRun    = regexp.MustCompile(`run(\s+)[0-9a-f]{16}`)
 )
 
 // recordMasked is a transcript with what moves from one build or run to the
 // next put back as a word: a digest (the module is built by this toolchain) and
 // a run's id.
 func recordMasked(args []string, r result) string {
-	return recordRun.ReplaceAllString(recordDigest.ReplaceAllString(transcript(args, r), "sha256:<digest>"), "run <id>")
+	return recordRun.ReplaceAllString(recordDigest.ReplaceAllString(transcript(args, r), "sha256:<digest>"), "run${1}<id>")
 }
 
 // TestPluginRecordFilesTheCaseAndTheRawOutputAndTheDryRunWritesNothing: the dry
@@ -216,7 +216,10 @@ func TestPluginRecordFilesTheCaseAndTheRawOutputAndTheDryRunWritesNothing(t *tes
 	if exit := read(t, dir, authorFolder+"/testdata/recordings/1.4.2/0-0.exit"); strings.TrimSpace(exit) == "" {
 		t.Error("the exit of the run step is not recorded")
 	}
-	for _, f := range []string{"testdata/cases/1-findings/request.json", "testdata/recordings/1.4.2/0-0.stderr"} {
+	if out := read(t, dir, authorFolder+"/testdata/recordings/1.4.2/0-0.stdout"); !strings.Contains(out, "src/a.txt:1:no-bad:") {
+		t.Errorf("the run step's stdout holds no finding on src/a.txt:\n%s", out)
+	}
+	for _, f := range []string{"testdata/cases/1-findings/request.json", "testdata/recordings/1.4.2/0-0.stdout"} {
 		if got := read(t, dir, authorFolder+"/"+f); strings.Contains(got, os.TempDir()) || strings.Contains(got, dir) {
 			t.Errorf("%s holds a path of this machine:\n%s", f, got)
 		}

@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:c0ba1d2c54514e538e1b8ccb4cc5e793898017b33b03ed8545204e6e28653bbc`
+Listing digest: `sha256:644167fd7fe2d46e7c12a4de35ed473d054a367ca2f3d46223de9ab0e4544c61`
 
-Listing sum: `137109cbcecb70a67fae1079b0544060b05bda9f74b8f40be80bb0ff626dcfd7`
+Listing sum: `619d764fcb5d7ca512bb07de66d55b53376cabb64bb7799479fe7b40b5bcf0e5`
 
 ## internal/port
 
@@ -161,7 +161,7 @@ Listing sum: `137109cbcecb70a67fae1079b0544060b05bda9f74b8f40be80bb0ff626dcfd7`
 
 ## internal/model
 
-573 exported names.
+575 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -299,6 +299,7 @@ Listing sum: `137109cbcecb70a67fae1079b0544060b05bda9f74b8f40be80bb0ff626dcfd7`
 - `EditSource` (type) **experimental**: `struct{Slug string; Title *string; Locator *string; Attribution *string; Files PlanFiles}` - EditSource is the request of source edit: the title, the locator or the attribution of a source.
 - `EditTerm` (type) **experimental**: `struct{Slug string; Literal *string; Files PlanFiles}` - EditTerm is the request of term edit: the lifecycle fields of a term, which is its literal.
 - `EnginePart` (const) **experimental**: `= "gragas"` - EnginePart is the first word of every id the engine's own checks carry, and a word the format reserves: both loaders refuse a part, or a part's alias, spelled so, and a rule's id or alias whose first word it is, for every status, each as a finding at its line.
+- `EngineRelease` (func) **experimental**: `func(version string) string` - EngineRelease is the release a build's version names, as a tested set's minimum engine holds it: major.minor.patch, without the v, the prerelease or the build.
 - `Entry` (type) **experimental**: `struct{Path string; Size int64; Dir bool; Exec bool; Link bool; Special bool; Object string}` - Entry is one file or folder of a root, as a listing sees it.
 - `EntryMap` (type) **experimental**: `` struct{Each string `json:"each"`; Key string `json:"key,omitempty"`; Value string `json:"value,omitempty"`; Options string `json:"options,omitempty"`; Severity string `json:"severity,omitempty"`; As string `json:"as,omitempty"`; Also []EntrySource `json:"also,omitempty"`} `` - EntryMap is where a tool's entries are in its printed config, each a JSON pointer (RFC 6901).
 - `EntryRef` (type) **experimental**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`} `` - EntryRef is a tool entry: the tool, the target type and the key.
@@ -565,6 +566,7 @@ Listing sum: `137109cbcecb70a67fae1079b0544060b05bda9f74b8f40be80bb0ff626dcfd7`
 - `ProposalStates` (func) **experimental**: `func() []ProposalState` - ProposalStates is the closed set.
 - `ProposalWithdrawn` (const) **experimental**: `ProposalState = "withdrawn"` - The four states of a proposal.
 - `Proposed` (const) **experimental**: `Status = "proposed"` - The four statuses.
+- `ProveRequest` (type) **experimental**: `struct{Only []string; Level Level; Force bool; Show bool}` - ProveRequest is the request of prove: which rules it is held to, the run level, whether fresh cells run again, and whether it only shows the last grid.
 - `Provenance` (type) **experimental**: `` struct{Layer string `json:"layer,omitempty"`; Decision string `json:"decision,omitempty"`; ExcludedBy *ExcludedBy `json:"excluded_by,omitempty"`} `` - Provenance is where an observed entry comes from: the layer and decision of the preset entry, and the overlay and decision that dropped it.
 - `Reads` (type) **experimental**: `struct{What string}` - Reads is a line saying what the run read, such as the folder.
 - `Reason` (type) **experimental**: `string` - Reason is why a cell was not run, as the contract's proof result names it.
@@ -1620,3 +1622,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `1d7174497474f4fa5af833599d0f8de9b839dab937f35afe04dc670e46fc0cd3` model.ExplainedBinding gains OutsideTested (json outside_tested, omitempty): a tested set that names no version of the binding's tool, which reads the binding not run whatever its cells (fail closed, the ruling on the proof grid's partial proof). Display only. Experimental, before release 1 ships.
 - step `97c65bc820ac1796958f01366805c1d349d3d53c3a20b1ce05b9dedd8b74df30` The contract goes 1.3 to 1.4, a minor: a proof result gains reached_level (isolated or sandboxed, null by default), the proof level the sandbox reported as reached, marked decides for the governance finding. model.Cell gains Reached, model.ContractVersion is 1.4, and the generated ProofResult gains ReachedLevel. A 1.3 grid still reads, its cells with no reached level, which is below any requirement (fail closed, as ruled on the proof grid). Experimental, before release 1 ships.
 - step `cbe5b5d84f346864385bb57791e629f6334930b79cb65338cda7c7b45d8cda1d` check in a rulebook judges its proof grid: model gains the four proof GateKinds (GateProofFailing, GateProofNotRun, GateProofNoPair, GateProofBelow), ProofKinds and ProofCheck, and RulebookCheck gains Proof; proof gains Classify, the one classifier, and Meets; contract gains ProofChecks and ProofResults; coreapi gains CheckSARIF and GateCheck, CheckAsk gains Contracts, and Check gains Proof (json proof). check takes --sarif in a rulebook. Experimental, before release 1 ships.
+- step `b97bfc63479849545ef74ac89df8984dcf6e2785ae43fe7876c38bf6ef5b6185` model.ProveRequest, the request of gragas prove: the rules or parts it is held to, the run level, whether fresh cells run again, and whether it only shows the last grid. Experimental, before release 1 ships.
+- step `94b07020b4f9c2aa3415ac9c188882a4b7a2a99128ba87101b2f3e4a63f3bf89` model.EngineRelease, the release a build's version names as a tested set's minimum engine holds it: major.minor.patch, without the v, the prerelease or the build, and 0.0.0 for an untagged build. prove proposes it as the grid's minimum engine. Experimental, before release 1 ships.

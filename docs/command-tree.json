@@ -1779,6 +1779,64 @@
       "json_kind": "plan"
     },
     {
+      "path": "gragas prove",
+      "state": "built",
+      "positionals": "[\u003cid\u003e ...]",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "level",
+          "type": "string",
+          "default": "isolated",
+          "usage": "The run level: isolated or sandboxed"
+        },
+        {
+          "name": "rerun",
+          "type": "bool",
+          "default": "false",
+          "usage": "Run every case again, fresh or not"
+        },
+        {
+          "name": "show",
+          "type": "bool",
+          "default": "false",
+          "usage": "Print the last grid and run nothing"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "findings",
+          "code": 1
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "report"
+    },
+    {
       "path": "gragas rebind",
       "state": "built",
       "positionals": "\u003cid\u003e",
@@ -3352,7 +3410,6 @@
     "fix",
     "signals",
     "verify",
-    "prove",
     "release",
     "diff",
     "changelog",

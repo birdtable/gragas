@@ -23,7 +23,7 @@ type ptyWorld struct {
 
 // ptyCase is one run of a journey.
 type ptyCase struct {
-	journey string // which of the six
+	journey string // which of the seven
 	name    string // the golden's name before the width
 	args    []string
 	steps   []ptyStep
@@ -49,8 +49,9 @@ func journalWorldOf(set func(w *journalWorld)) func(t *testing.T) ptyWorld {
 	}
 }
 
-// ptyCases are the six journeys: first run in neither context, help, the menu
-// in each context, one happy path, one refusal and one decision prompt.
+// ptyCases are the seven journeys: first run in neither context, help, the menu
+// in each context, one happy path, one refusal, one decision prompt, and a
+// proof run to its end with its progress.
 func ptyCases() []ptyCase {
 	rulebook := inFolder(func(t *testing.T) string {
 		t.Helper()
@@ -85,6 +86,12 @@ func ptyCases() []ptyCase {
 		w.closed("r4", "done", "a.txt", "new", "newer", 1779000310)
 		w.write(map[string]string{"a.txt": "newer"})
 	})
+	proving := func(t *testing.T) ptyWorld {
+		t.Helper()
+		dir, env := proveProject(t, "BAD\n")
+		delete(env, "COLUMNS") // the pipe's width; at a terminal its size decides
+		return ptyWorld{dir: dir, env: env, scrub: func(s string) string { return recordRun.ReplaceAllString(scrub(s, dir), "run${1}<run>") }}
+	}
 	return []ptyCase{
 		{journey: "first-run", name: "first-run", steps: answerMenu(), world: neither},
 		{journey: "help", name: "help", args: []string{"--help"}, world: rulebook},
@@ -94,6 +101,7 @@ func ptyCases() []ptyCase {
 		{journey: "happy-path", name: "journal-list", args: []string{"journal", "list"}, world: closedRun},
 		{journey: "refusal", name: "journal-restore-refused", args: []string{"journal", "restore", "r1"}, code: 5, world: movedFile},
 		{journey: "prompt", name: "term-retire-asked", args: []string{"term", "retire", "spare"}, steps: answerTitleOnly(), code: 6, world: rulebook},
+		{journey: "prove", name: "prove-apply", args: []string{"prove", "--apply"}, world: proving},
 	}
 }
 

@@ -920,3 +920,34 @@ func TestARunNothingRefusedLeavesNoRefusalRecord(t *testing.T) {
 		t.Errorf("tool missing: the journal holds %+v, want none", recs)
 	}
 }
+
+// TestJudgedIsToldOfEveryCaseAsItIsJudged: the cases judged with no run (no
+// pair, reviewed) are told at once, and a batch that runs is told after both
+// its sides, so the counts add up to every case and a progress line redraws
+// only on work done. A later job that is not here is told too.
+func TestJudgedIsToldOfEveryCaseAsItIsJudged(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.say(1, "")
+	r.say(2, "no-x src/a.go\n")
+	req := r.request(model.Isolated, theCase(3, ""), theCase(model.MaxRung, "src/b.go"), theCase(3, "src/a.go"))
+	gone := req.Jobs[0]
+	gone.Version, gone.Cases = "9.9.9", gone.Cases[2:]
+	req.Jobs = append(req.Jobs, gone)
+	var told []int
+	reads := map[int]int{}
+	req.Judged = func(j proof.Job, n int) {
+		told = append(told, n)
+		reads[len(told)] = len(r.calls)
+	}
+	if _, err := proof.Run(t.Context(), r.w.Ports(), req); err != nil {
+		t.Fatal(err)
+	}
+	if want := []int{2, 1, 1}; !slices.Equal(told, want) {
+		t.Fatalf("judged %v, want %v: the two cases with no run, the batch, the job not here", told, want)
+	}
+	if reads[1] != 0 || reads[2] != 2 {
+		t.Errorf("told after %d and %d reads, want 0 (before any run) and 2 (after both sides)", reads[1], reads[2])
+	}
+	r.free(t)
+}

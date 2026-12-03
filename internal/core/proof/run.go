@@ -91,6 +91,10 @@ type Request struct {
 	// to a person and never read by Run, and it is not put in a cell, which
 	// holds no host path (S57).
 	Hint func(line string)
+	// Judged, when not nil, is told each time cases of a job are judged, with
+	// how many: a work event a progress line redraws on, never a timer
+	// (cli.commands.13). Over a run the counts add up to every case asked.
+	Judged func(j Job, n int)
 }
 
 // Run runs every case's pair and judges each: the good example must draw no
@@ -205,6 +209,7 @@ func runJob(ctx context.Context, ports port.Ports, req Request, j Job) ([]model.
 			todo, at = append(todo, placed{c, pl}), append(at, i)
 		}
 	}
+	req.judged(j, len(j.Cases)-len(todo))
 	if len(todo) == 0 {
 		return cells, nil
 	}
@@ -263,6 +268,7 @@ func runBatches(ctx context.Context, ports port.Ports, req Request, j Job, todo 
 			for _, i := range idx {
 				out[i] = verdict{truth: model.TruthNotRun, reason: model.ReasonToolMissing}
 			}
+			req.judged(j, len(idx))
 			continue
 		}
 		batch := make([]placed, len(idx))
@@ -285,8 +291,17 @@ func runBatches(ctx context.Context, ports port.Ports, req Request, j Job, todo 
 		for k, i := range idx {
 			out[i] = judge(batch[k].c.Binding, good, bad, firstWhy(gwhy, bwhy))
 		}
+		req.judged(j, len(idx))
 	}
 	return out, nil
+}
+
+// judged tells Judged that n cases of j were judged, when it is set and n is
+// not 0.
+func (r Request) judged(j Job, n int) {
+	if r.Judged != nil && n > 0 {
+		r.Judged(j, n)
+	}
 }
 
 func firstWhy(a, b model.Reason) model.Reason {
