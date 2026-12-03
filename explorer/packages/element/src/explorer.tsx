@@ -24,6 +24,7 @@ import {
   useRef,
   useState,
   type ReactElement,
+  type ReactNode,
 } from "react";
 import {
   formatLocation,
@@ -216,23 +217,33 @@ export function Explorer(props: ExplorerProps): ReactElement {
     };
   }, [navigate]);
 
+  // One frame of three, chosen before the markup: a ternary's condition between
+  // two tags reads as JSX text to the sentence-literal guard.
+  let body: ReactNode;
+  if (source === null)
+    body = (
+      <section data-view="data" data-state="missing">
+        <p role="alert">{missingFrame("bundle.json")}</p>
+      </section>
+    );
+  else if (!resolved.ok)
+    body = (
+      <section data-view="error" data-state="refused">
+        <p role="alert">{refusalText(resolved.refusal)}</p>
+      </section>
+    );
+  else
+    body = (
+      <>
+        <Notices source={source} reader={reader} />
+        <View place={resolved.place} full={full} navigate={navigate} />
+      </>
+    );
+
   return (
     <QueryClientProvider client={client}>
       <div ref={root} data-explorer="" data-part="">
-        {source === null ? (
-          <section data-view="data" data-state="missing">
-            <p role="alert">{missingFrame("bundle.json")}</p>
-          </section>
-        ) : !resolved.ok ? (
-          <section data-view="error" data-state="refused">
-            <p role="alert">{refusalText(resolved.refusal)}</p>
-          </section>
-        ) : (
-          <>
-            <Notices source={source} reader={reader} />
-            <View place={resolved.place} full={full} navigate={navigate} />
-          </>
-        )}
+        {body}
       </div>
     </QueryClientProvider>
   );

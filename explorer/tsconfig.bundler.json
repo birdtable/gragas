@@ -1,11 +1,12 @@
 {
-  "$comment": "Bundler mode (ts.compiler.3): a package the bundler reads emits nothing; the bundler resolves its imports and a relative import carries its .ts extension. The contract is read from its source, never from its dist: its build writes into the tree, and the members (typecheck, lint, test) must write nothing under the checkout (test/members-write-nothing.test.ts). packages/core/vitest.config.ts carries the same two names. The element is read from its source in the same way by the two plugins that wrap it, so their type checks need no build of it; the root vitest.config.ts carries that name for the browser project.",
+  "$comment": "Bundler mode (ts.compiler.3): a package the bundler reads emits nothing; the bundler resolves its imports and a relative import carries its .ts extension. The contract is read from its source, never from its dist: its build writes into the tree, and the members (typecheck, lint, test) must write nothing under the checkout (test/members-write-nothing.test.ts). packages/core/vitest.config.ts carries the same two names. The element is read from its source in the same way by the two plugins that wrap it, so their type checks need no build of it; the root vitest.config.ts carries that name for the browser project. A workspace package whose build is published (the element) names its source under the \"source\" export condition, which customConditions reads, and publishConfig keeps that condition out of the packed manifest.",
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "module": "esnext",
     "moduleResolution": "bundler",
     "noEmit": true,
     "allowImportingTsExtensions": true,
+    "customConditions": ["source"],
     "paths": {
       "@gragas/contract": ["./packages/contract/src/main.ts"],
       "@gragas/contract/fixtures": [
