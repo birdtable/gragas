@@ -207,8 +207,9 @@ func TestProveWithNoToolOfTheTestedSetIsNotReady(t *testing.T) {
 // writes nothing. The plugin's add and approval, writing runs in the root,
 // made the lock's file, so the test takes the lock by finding it, not by
 // naming it. Each scratch folder holds its own lock, so the root's is what
-// keeps two proofs apart. The lock names the root's path, so the ending is
-// held by its words, not a golden. Risk: two proofs at once writing one grid.
+// keeps two proofs apart. The ending names the root's path, whose length is
+// the system's, so it is read at a width that wraps nothing and the path is
+// masked as $ROOT. Risk: two proofs at once writing one grid.
 func TestProveWhileAnotherRunWritesInTheRootIsBusy(t *testing.T) {
 	t.Parallel()
 	dir, env := proveProject(t, "BAD\n")
@@ -227,11 +228,29 @@ func TestProveWhileAnotherRunWritesInTheRootIsBusy(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	ends(t, "prove --apply", run(t, dir, env, "prove", "--apply"), 3, "busy", "another gragas run is writing in",
+	env["COLUMNS"] = "1000"
+	r := run(t, dir, env, "prove", "--apply")
+	ends(t, "prove --apply", r, 3, "busy", "another gragas run is writing in",
 		"is held by another run since 2026-05-17T06:40:00Z", "let it finish, then run this again: gragas prove --apply")
+	uitest.Golden(t, "prove-busy-wide", rootMasked(t, dir, recordMasked([]string{"prove", "--apply"}, r)))
 	if gridAt(t, dir) != "" {
 		t.Error("a busy run wrote proof/grid.json")
 	}
+}
+
+// rootMasked is s with the project's root, as given and as the system names
+// it (confine.Resolve), written $ROOT with forward slashes.
+func rootMasked(t *testing.T, dir, s string) string {
+	t.Helper()
+	physical, err := confine.Resolve(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{physical, dir} {
+		s = strings.ReplaceAll(s, p, "$ROOT")
+		s = strings.ReplaceAll(s, filepath.ToSlash(p), "$ROOT")
+	}
+	return s
 }
 
 // TestProveRefusesALevelAndAWordItDoesNotKnow: --level takes isolated or
