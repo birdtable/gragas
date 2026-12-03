@@ -97,16 +97,40 @@ func (g *Git) Files(ctx context.Context, root model.Root, rev string) ([]model.E
 // runs, and never enters git's argv: the file is found in the listing and
 // read by its object name. A path the rev lacks, or one that is a link or a
 // submodule, matches fs.ErrNotExist; a file past the cap is failed before it
-// is read; content of another length than the listing's is failed.
+// is read; content of another length than the listing's is failed. It is
+// gitrun's Blob, a cat-file of the one object, never a batch.
 func (g *Git) Blob(ctx context.Context, root model.Root, rev, path string) ([]byte, error) {
-	if err := checkPath(path); err != nil {
-		return nil, err
-	}
-	out, err := g.Blobs(ctx, root, rev, []string{path})
+	dir, err := dirOf(root)
 	if err != nil {
 		return nil, err
 	}
-	return out[0], nil
+	if err := checkPath(path); err != nil {
+		return nil, err
+	}
+	if rev != "" {
+		if _, err := parseRev(rev); err != nil {
+			return nil, err
+		}
+	}
+	r, err := g.runner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out, err := r.Blob(ctx, dir, rev, path)
+	return blobAnswer(g, out, err)
+}
+
+// blobAnswer is gitrun's answer for Blob or Blobs in this adapter's words: a
+// path the rev lacks matches fs.ErrNotExist, named as Blob names it.
+func blobAnswer[T any](g *Git, out T, err error) (T, error) {
+	var none T
+	if pe, ok := errors.AsType[*fs.PathError](err); ok && errors.Is(pe, fs.ErrNotExist) {
+		return none, &fs.PathError{Op: "blob", Path: pe.Path, Err: fs.ErrNotExist}
+	}
+	if err != nil {
+		return none, g.answer("git cat-file failed", err)
+	}
+	return out, nil
 }
 
 // Blobs answers the content of each of paths at rev, in the order given, as
@@ -137,13 +161,7 @@ func (g *Git) Blobs(ctx context.Context, root model.Root, rev string, paths []st
 		return nil, err
 	}
 	out, err := r.Blobs(ctx, dir, rev, paths)
-	if pe, ok := errors.AsType[*fs.PathError](err); ok && errors.Is(pe, fs.ErrNotExist) {
-		return nil, &fs.PathError{Op: "blob", Path: pe.Path, Err: fs.ErrNotExist}
-	}
-	if err != nil {
-		return nil, g.answer("git cat-file failed", err)
-	}
-	return out, nil
+	return blobAnswer(g, out, err)
 }
 
 // Tags answers every tag, by name, with the commit it names, a tag of a tag
