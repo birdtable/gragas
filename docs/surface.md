@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:093cf2efc940da15e6849055f83f3694f4ae658bc5a771697f33a7d363524c56`
+Listing digest: `sha256:a3334d637873dee009649180b6f55902ace721c8416632291be94a0bd17b59eb`
 
-Listing sum: `3ac443e2e474a5f29cacfa670791268f69984de0bcef419dbcddd093faccb5a2`
+Listing sum: `d54d301597a0bdef1476f8be2b6c300edc5ba3459891fddb4ec57c8064087932`
 
 ## internal/port
 
@@ -179,7 +179,7 @@ Listing sum: `3ac443e2e474a5f29cacfa670791268f69984de0bcef419dbcddd093faccb5a2`
 
 ## internal/model
 
-639 exported names.
+640 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -188,6 +188,7 @@ Listing sum: `3ac443e2e474a5f29cacfa670791268f69984de0bcef419dbcddd093faccb5a2`
 - `AdapterLayers` (func) **experimental**: `func() []AdapterLayer` - AdapterLayers is the closed set, from the least specific.
 - `AdapterOrigin` (type) **experimental**: `struct{Layer AdapterLayer; Path string}` - AdapterOrigin is where an adapter was read from.
 - `AdapterOutput` (type) **experimental**: `` struct{Format OutputFormat `json:"format"`; Each string `json:"each,omitempty"`; Fields *Fields `json:"fields,omitempty"`; Pattern string `json:"pattern,omitempty"`; OnlyForm bool `json:"only_form,omitempty"`; RanCodes []int `json:"ran_codes,omitempty"`; ErrorKeys []string `json:"error_keys,omitempty"`} `` - AdapterOutput is how a diagnostic is read from what a tool prints.
+- `AddPair` (type) **experimental**: `struct{ID string; Number int; Target TargetType; Good, Bad string; Taken []int; Files PlanFiles}` - AddPair is the request of rule pair: the rule lists one more example pair, and its good and bad files are written to pairs/<id>/<number>/.
 - `Approval` (type) **experimental**: `struct{Digest Digest; Ref string; Grants Digest; Held []GrantHeld}` - Approval is what a person said yes to when they approved a plugin to run on this machine: the digest of its bundle, the reference it was shown by, and the digest of the grants it asks for, as they were shown at the yes.
 - `AttentionComplete` (const) **experimental**: `AttentionKind = "nothing missing"` - AttentionComplete is a rule that misses nothing; only a book of proposed rules lists it, so that the whole book is listed.
 - `AttentionItem` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Kind AttentionKind `json:"kind"`; Status Status `json:"status"`; Why string `json:"why"`; Fix string `json:"fix"`} `` - AttentionItem is one rule in one kind of attention.
@@ -636,7 +637,7 @@ Listing sum: `3ac443e2e474a5f29cacfa670791268f69984de0bcef419dbcddd093faccb5a2`
 - `ReasonToolMissing` (const) **experimental**: `Reason = "tool missing"` - The reasons a cell was not run.
 - `Reasoning` (type) **experimental**: `` struct{Definition string `json:"definition,omitempty"`; Pros []string `json:"pros,omitempty"`; Cons []string `json:"cons,omitempty"`; Decision string `json:"decision,omitempty"`} `` - Reasoning is the explanation of a rule.
 - `Reasons` (func) **experimental**: `func() []Reason` - Reasons are the reasons a cell was not run, in the order of the contract.
-- `RebindRule` (type) **experimental**: `struct{ID string; Tool string; Target TargetType; Key string; ToTool *string; ToTarget *TargetType; ToKey *string; Value *any; Options map[string]any; Severity *Severity; Remedy *string; Loosens func(old, next Binding) bool; Why *Why; Files PlanFiles}` - RebindRule is the request of rebind: the binding of the rule at Tool, Target and Key is changed.
+- `RebindRule` (type) **experimental**: `struct{ID string; Tool string; Target TargetType; Key string; ToTool *string; ToTarget *TargetType; ToKey *string; Value *any; Options map[string]any; Severity *Severity; Remedy *string; Pair *int; PairPath *string; Loosens func(old, next Binding) bool; Why *Why; Files PlanFiles}` - RebindRule is the request of rebind: the binding of the rule at Tool, Target and Key is changed.
 - `Record` (type) **experimental**: `struct{Version int; Run string; Kind string; At int64; Command string; Plan string; Root string; Engine string; Detail []byte}` - Record is one line of a run's journal.
 - `RecordVersion` (const) **experimental**: `= 1` - RecordVersion is the version of the journal's line this engine writes and the newest it reads.
 - `RecoverAsk` (type) **experimental**: `struct{Run, Engine string}` - RecoverAsk is the run id the recovery is filed under and the engine's version, for the journal.
@@ -1723,3 +1724,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `8f3a8298b97bb66747af457593c258d8644092599f18f4abd7ddb5b9a746bedf` model gains the files a project keeps beside its pin: ProjectLock (with LockRelease, Digested, LockChecker, LockAdapter, LockAgents, LockYes and LockProvenance), ProjectState and StateTool, PackageManifest, Waivers, Waiver and WaiverClosing with the WaiverKind, WaiverState and WaiverWhy values, Baselines and Baseline, and Stamp; model.Pin gains Kinds and KeyFingerprint, pin format 3's declared kinds and the fingerprint of the key its release is signed with. Experimental, before release 1 ships.
 - step `8a36d635c1786b5adaaa210cfceba032ad4d9241c80dc56d6fb34239841c329d` the project load and state file: project gains ReadRecords, Records, Names, ScopeOf, Scope, ConfigSet, ToolFiles, ConfigFile, Stale, Found, StateWrite and NotCheckedWithdrawn, and Loaded gains Folder and Records; coreapi gains ProjectNames, WriteState and the ProjectAsk fields Files and WithdrawnDays; model.StateTool gains Step; the setting withdrawn-age. Experimental, before release 1 ships.
 - step `5ec87664d979cf993201e3ad165a98aecb1bc20429ef48bb557198da18ac0bbd` model.GateDiverged, one lifecycle field moved two ways on two branches since the merge base, such as one rule promoted on one side and retired on the other, with GateKinds in their order, experimental
+- step `9a88ec32b32c17fc77c9fe5723db097f72c35564dba2bc3d91e7abec693bc390` rule pair adds an example pair to a rule: model.AddPair is its request, coreapi.RulePair its change, lifecycle.PlanRulePair, NextPair and WithWritten its plan; model.RebindRule gains Pair and PairPath, so rebind sets the pair and its place in the fixture as bind does. Experimental, before release 1 ships.

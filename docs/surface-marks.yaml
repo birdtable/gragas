@@ -383,3 +383,5 @@ changes:
     reason: "the project load and state file: project gains ReadRecords, Records, Names, ScopeOf, Scope, ConfigSet, ToolFiles, ConfigFile, Stale, Found, StateWrite and NotCheckedWithdrawn, and Loaded gains Folder and Records; coreapi gains ProjectNames, WriteState and the ProjectAsk fields Files and WithdrawnDays; model.StateTool gains Step; the setting withdrawn-age. Experimental, before release 1 ships."
   - step: "5ec87664d979cf993201e3ad165a98aecb1bc20429ef48bb557198da18ac0bbd"
     reason: "model.GateDiverged, one lifecycle field moved two ways on two branches since the merge base, such as one rule promoted on one side and retired on the other, with GateKinds in their order, experimental"
+  - step: "9a88ec32b32c17fc77c9fe5723db097f72c35564dba2bc3d91e7abec693bc390"
+    reason: "rule pair adds an example pair to a rule: model.AddPair is its request, coreapi.RulePair its change, lifecycle.PlanRulePair, NextPair and WithWritten its plan; model.RebindRule gains Pair and PairPath, so rebind sets the pair and its place in the fixture as bind does. Experimental, before release 1 ships."

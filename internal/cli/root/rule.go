@@ -31,7 +31,7 @@ rule new seeds them once and never rewrites them.
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error { return c.Help() },
 	}
-	rule.AddCommand(s.ruleNew(ctx), s.ruleEdit(ctx), s.ruleReplace(ctx), s.ruleRetire(ctx), s.ruleRestore(ctx), s.ruleDemote(ctx), s.ruleConfirm(ctx))
+	rule.AddCommand(s.ruleNew(ctx), s.ruleEdit(ctx), s.rulePair(ctx), s.ruleReplace(ctx), s.ruleRetire(ctx), s.ruleRestore(ctx), s.ruleDemote(ctx), s.ruleConfirm(ctx))
 	rule.AddCommand(s.ruleDecided(ctx)...)
 	rule.AddCommand(s.ruleExclusions(ctx)...)
 	return rule
@@ -156,6 +156,42 @@ alone. A source no rule cites any more stays in the book.
 	f.StringSliceVar(&covers, "covers", nil, "Add a rule it covers; repeatable")
 	f.StringSliceVar(&cites, "cite", nil, "A source slug that backs it; repeatable")
 	f.StringSliceVar(&uncites, "uncite", nil, "A source slug it stops citing; repeatable")
+	f.BoolVar(&s.applied, "apply", false, "Write the files")
+	return c
+}
+
+func (s *session) rulePair(ctx context.Context) *cobra.Command {
+	var target, good, bad string
+	var number int
+	c := &cobra.Command{
+		Use:   "pair <id>",
+		Short: "Add an example pair to a rule",
+		Long: `Add a good and a bad example to rule <id>: the rule lists the
+pair with its target, and the two files, paths from the
+repository's root, are copied to pairs/<id>/<n>/good.<ext> and
+bad.<ext> in the rulebook's folder, where a binding's
+--pair <n> and --pair-path name them and prove runs them. The
+two files share an extension, the pair's language, and each
+holds at most 1 MiB. --number takes the next free one when it
+is left out. A number whose folder holds other files is
+refused. A second identical run ends "nothing to do".
+
+  gragas rule pair <id> --target config --good good.json --bad bad.json
+  gragas rule pair <id> --target config --good good.json --bad bad.json --apply`,
+		Args:        cobra.ExactArgs(1),
+		Annotations: map[string]string{writes: "with --apply"},
+	}
+	c.RunE = func(_ *cobra.Command, args []string) error {
+		req := model.AddPair{ID: args[0], Number: number, Target: model.TargetType(target), Good: good, Bad: bad}
+		return exitErr(s.ruleChange(ctx, c, args, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
+			return coreapi.RulePair(ctx, w, ask, req)
+		}))
+	}
+	f := c.Flags()
+	f.StringVar(&target, "target", "", "What the examples are, such as config or source")
+	f.StringVar(&good, "good", "", "The file of the good example, a path from the repository's root")
+	f.StringVar(&bad, "bad", "", "The file of the bad example, with the good one's extension")
+	f.IntVar(&number, "number", 0, "The pair's number; the next free one when left out")
 	f.BoolVar(&s.applied, "apply", false, "Write the files")
 	return c
 }
