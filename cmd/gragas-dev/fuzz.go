@@ -46,25 +46,11 @@ func fuzzTargets(dir string) (out []fuzzTarget, err error) {
 		return nil, err
 	}
 	for _, top := range []string{"cmd", "internal"} {
-		entries, err := tree.List(root, top, model.Every)
+		found, err := fuzzTargetsUnder(tree, root, dir, top)
 		if err != nil {
 			return nil, err
 		}
-		for _, e := range entries {
-			if e.Dir || !strings.HasSuffix(e.Path, "_test.go") {
-				continue
-			}
-			if e.Special {
-				return nil, fmt.Errorf("%s: %s is not a regular file, so its fuzz targets are not read", dir, e.Path)
-			}
-			b, err := tree.Read(root, e.Path)
-			if err != nil {
-				return nil, err
-			}
-			for _, m := range fuzzFunc.FindAllSubmatch(b, -1) {
-				out = append(out, fuzzTarget{name: string(m[1]), pkg: "./" + path.Dir(e.Path)})
-			}
-		}
+		out = append(out, found...)
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].pkg != out[j].pkg {
@@ -72,6 +58,32 @@ func fuzzTargets(dir string) (out []fuzzTarget, err error) {
 		}
 		return out[i].name < out[j].name
 	})
+	return out, nil
+}
+
+// fuzzTargetsUnder is the Fuzz functions of the _test.go files below top, a folder of root, the
+// root of dir: each file is read through Tree.Read, and one that is not a regular file is refused.
+func fuzzTargetsUnder(tree *hostfs.Tree, root model.Root, dir, top string) ([]fuzzTarget, error) {
+	entries, err := tree.List(root, top, model.Every)
+	if err != nil {
+		return nil, err
+	}
+	var out []fuzzTarget
+	for _, e := range entries {
+		if e.Dir || !strings.HasSuffix(e.Path, "_test.go") {
+			continue
+		}
+		if e.Special {
+			return nil, fmt.Errorf("%s: %s is not a regular file, so its fuzz targets are not read", dir, e.Path)
+		}
+		b, err := tree.Read(root, e.Path)
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range fuzzFunc.FindAllSubmatch(b, -1) {
+			out = append(out, fuzzTarget{name: string(m[1]), pkg: "./" + path.Dir(e.Path)})
+		}
+	}
 	return out, nil
 }
 
