@@ -21,15 +21,13 @@ func lockKeys() []string {
 // digest are required, every list may be missing or empty, and provenance
 // is there only after an upgrade or a switch. The yes entries are written
 // under accepted, and no key is a word a YAML 1.1 loader reads as a
-// boolean (yes, no, on, off), so an older loader reads the same lock. An engine key is refused by
-// name: the lock pins no engine, whose minimum is the release's tested set's.
+// boolean (yes, no, on, off), so an older loader reads the same lock. An
+// engine key is refused by name, after the format: the lock pins no engine,
+// whose minimum is the release's tested set's.
 func ParseLock(file string, data []byte) (model.ProjectLock, error) {
-	r := reader{file: file, name: "the lock"}
-	if v, err := ordered.ParseStrict(data); err == nil {
-		if m, ok := v.(*ordered.Map); ok && m.KeyLine("engine") > 0 {
-			return model.ProjectLock{}, r.refuse(m.KeyLine("engine"), "engine is not a key of the lock: the lock pins no engine, as the release's tested set holds the engine's minimum; take the key out")
-		}
-	}
+	r := reader{file: file, name: "the lock", refused: map[string]string{
+		"engine": "the lock pins no engine, as the release's tested set holds the engine's minimum; take the key out",
+	}}
 	m, format, err := r.open(data, LockFormat, lockKeys())
 	if err != nil {
 		return model.ProjectLock{}, err
@@ -46,8 +44,11 @@ func ParseLock(file string, data []byte) (model.ProjectLock, error) {
 	out.BundleDigest = f.digest("bundle_digest", true)
 	out.Presets = digested(f, "presets", "name", "preset")
 	out.Copied = digested(f, "copied", "path", "copied preset")
+	checkers := map[string]bool{}
 	for _, row := range f.rows("checkers", []string{"name", "digest", "publisher"}, rowName("checker", "name")) {
-		out.Checkers = append(out.Checkers, model.LockChecker{Name: row.str("name", true), Digest: row.digest("digest", true), Publisher: row.str("publisher", true)})
+		c := model.LockChecker{Name: row.str("name", true), Digest: row.digest("digest", true), Publisher: row.str("publisher", true)}
+		out.Checkers = append(out.Checkers, c)
+		once(row, checkers, "name", c.Name)
 		f.done(row)
 	}
 	for _, row := range f.rows("adapters_used", []string{"name", "version"}, rowName("adapter", "name")) {
@@ -79,18 +80,30 @@ func ParseLock(file string, data []byte) (model.ProjectLock, error) {
 }
 
 // digested reads the list at k of rows that each hold a name or path (by)
-// and a digest. A row read by path is confined to the project.
+// and a digest. A row read by path is confined to the project, and no name
+// or path is written twice: the lock holds one digest for each.
 func digested(f *fields, k, by, what string) []model.Digested {
 	var out []model.Digested
+	seen := map[string]bool{}
 	for _, row := range f.rows(k, []string{by, "digest"}, rowName(what, by)) {
 		name := row.str(by, true)
 		if by == "path" {
 			name = row.path(by, true)
 		}
 		out = append(out, model.Digested{Name: name, Digest: row.digest("digest", true)})
+		once(row, seen, by, name)
 		f.done(row)
 	}
 	return out
+}
+
+// once refuses a row whose name or path (by) an earlier row of its list
+// wrote: the lock holds one digest for each.
+func once(row *fields, seen map[string]bool, by, name string) {
+	if row.err == nil && seen[name] {
+		row.fail(row.at(by), "%s %s is written twice: the lock holds one digest for each", by, name)
+	}
+	seen[name] = true
 }
 
 // RenderLock writes l as the lock's bytes, in the order ParseLock reads, an

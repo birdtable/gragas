@@ -344,6 +344,18 @@ func TestTheLockRefusesAnEngine(t *testing.T) {
 	t.Parallel()
 	doc := string(golden(t, kinds()[0], "least.yaml")) + "engine: 1.0.0\n"
 	refusedAt(t, kinds()[0], doc, strings.Count(doc, "\n"), "engine is not a key of the lock: the lock pins no engine, as the release's tested set holds the engine's minimum; take the key out")
+	// The format is judged first: a newer lock that holds an engine is not
+	// ready, and a lock with no format is told to write one.
+	newer := strings.Replace(doc, "format: 1\n", "format: 7\n", 1)
+	if _, err := kinds()[0].parse(kinds()[0].file, []byte(newer)); !isNewer(err) {
+		t.Errorf("a format 7 lock with an engine: %v; want not ready", err)
+	}
+	refusedAt(t, kinds()[0], "engine: 1.0.0\n", 1, "has no format key: write format: 1")
+}
+
+func isNewer(err error) bool {
+	_, ok := errors.AsType[*project.NewerFile](err)
+	return ok
 }
 
 func TestTheManifestNeedsAPart(t *testing.T) {
@@ -370,6 +382,88 @@ func TestANewerFileIsNotReadyNamingBoth(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestAnEmptyListReadsAsNone: a list of names written empty reads as one left
+// out, so its render, which leaves it out, reads back as the same model.
+func TestAnEmptyListReadsAsNone(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ k, doc string }{
+		{"state", "format: 1\nwithdrawn: []\n"},
+		{"manifest", "format: 1\nparts: [base]\nkinds: []\n"},
+		{"lock", "format: 1\nrelease: {rulebook: r, version: 1.0.0, format: 1, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\nagents: {folders: []}\n"},
+	} {
+		k := kindNamed(t, c.k)
+		got, err := k.parse(k.file, []byte(c.doc))
+		if err != nil {
+			t.Fatalf("%s: %v", c.k, err)
+		}
+		again, err := k.parse(k.file, k.render(got))
+		if err != nil || !reflect.DeepEqual(again, got) {
+			t.Errorf("%s: %+v reads back as %+v, %v", c.k, got, again, err)
+		}
+	}
+}
+
+// TestTheLockConfinesItsPaths: a copied preset's path, a rendering's path
+// and an agents folder are each refused by file and line when they leave the
+// project's root or name it another system's way (store.state-files.8).
+func TestTheLockConfinesItsPaths(t *testing.T) {
+	t.Parallel()
+	k := kindNamed(t, "lock")
+	head := "format: 1\nrelease: {rulebook: r, version: 1.0.0, format: 1, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
+	row := func(list, path string) string {
+		return head + list + ":\n  - {path: " + strconv.Quote(path) + ", digest: \"" + sum + "\"}\n"
+	}
+	const notPath = " is not a path in the project: write it relative to the project's root, slash-separated, with no empty, . or .. step"
+	const notFolder = " is not a folder in the project: write it relative to the project's root, with no empty, . or .. step"
+	for _, c := range []struct {
+		doc  string
+		line int
+		want string
+	}{
+		{row("copied", "../x.json"), 5, `copied preset ../x.json: path "../x.json"` + notPath},
+		{row("copied", "/x.json"), 5, `copied preset /x.json: path "/x.json"` + notPath},
+		{row("copied", "a/../../x.json"), 5, `copied preset a/../../x.json: path "a/../../x.json"` + notPath},
+		{row("renderings", "../AGENTS.md"), 5, `rendering ../AGENTS.md: path "../AGENTS.md"` + notPath},
+		{row("renderings", `\AGENTS.md`), 5, `rendering \AGENTS.md: path "\\AGENTS.md"` + notPath},
+		{row("renderings", "x:AGENTS.md"), 5, `rendering x:AGENTS.md: path "x:AGENTS.md"` + notPath},
+		{row("renderings", "."), 5, `rendering .: path "."` + notPath},
+		{head + "agents: {folders: [../.claude]}\n", 4, `agents: folders: "../.claude"` + notFolder},
+		{head + "agents: {folders: [/.claude]}\n", 4, `agents: folders: "/.claude"` + notFolder},
+	} {
+		refusedAt(t, k, c.doc, c.line, c.want)
+	}
+}
+
+// TestTheLockHoldsOneDigestEach: a preset, copied path, checker or rendering
+// written twice in its list is refused at the second, by file and line.
+func TestTheLockHoldsOneDigestEach(t *testing.T) {
+	t.Parallel()
+	k := kindNamed(t, "lock")
+	head := "format: 1\nrelease: {rulebook: r, version: 1.0.0, format: 1, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
+	const once = " is written twice: the lock holds one digest for each"
+	for _, c := range []struct{ list, row, want string }{
+		{"presets", `{name: eslint, digest: "` + sum + `"}`, "preset eslint: name eslint" + once},
+		{"copied", `{path: a/b.json, digest: "` + sum + `"}`, "copied preset a/b.json: path a/b.json" + once},
+		{"checkers", `{name: c, digest: "` + sum + `", publisher: p}`, "checker c: name c" + once},
+		{"renderings", `{path: AGENTS.md, digest: "` + sum + `"}`, "rendering AGENTS.md: path AGENTS.md" + once},
+	} {
+		doc := head + c.list + ":\n  - " + c.row + "\n  - " + c.row + "\n"
+		refusedAt(t, k, doc, 6, c.want)
+	}
+}
+
+// kindNamed is the kind of that name.
+func kindNamed(t *testing.T, name string) kind {
+	t.Helper()
+	for _, k := range kinds() {
+		if k.name == name {
+			return k
+		}
+	}
+	t.Fatalf("no kind %s", name)
+	return kind{}
 }
 
 func TestEachFileRefusesAFormatBelowOneAndNone(t *testing.T) {

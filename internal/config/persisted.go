@@ -7,6 +7,7 @@ package config
 // hold; M0b-05 completes it for apply's writes.
 
 import (
+	"io/fs"
 	"path"
 	"path/filepath"
 	"strings"
@@ -111,7 +112,19 @@ func ProjectFiles() []ProjectFile {
 // and the package, relative to the root, whose manifest ProjectManifest
 // names ("" or "." for the root's own); the other files take "". A presets
 // folder ends in a slash.
+//
+// of is confined to the project: a tool is one name, and a package a path
+// in the project, relative to its root, slash-separated, with no empty, . or
+// .. step and no backslash or colon. Any other of, like an unknown f, makes
+// "", no path, so a writer that takes one from a file or a flag writes
+// nowhere outside. A pattern such as * or ** is a name, for the table.
 func ProjectPath(f ProjectFile, of string) string {
+	switch {
+	case f == ProjectPresets && (!inProject(of) || strings.Contains(of, "/")):
+		return ""
+	case f == ProjectManifest && of != "" && of != "." && !inProject(of):
+		return ""
+	}
 	switch f {
 	case ProjectPin:
 		return PinFile
@@ -131,6 +144,14 @@ func ProjectPath(f ProjectFile, of string) string {
 		return path.Join(of, ProjectDir, "manifest.yaml")
 	}
 	return ""
+}
+
+// inProject is whether s names a path inside the project, as the project's
+// readers hold it: relative, slash-separated and clean, never the root
+// itself, and with no backslash or colon, which another system reads as a
+// separator or a volume.
+func inProject(s string) bool {
+	return fs.ValidPath(s) && s != "." && !strings.ContainsAny(s, `\:`)
 }
 
 // Kept is one row of the table of kept files.

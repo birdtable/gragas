@@ -49,10 +49,13 @@ func (e *NewerFile) Error() string {
 func (e *NewerFile) Word() model.Word { return model.NotReady }
 
 // reader is one project file being read: its path, for the refusals, and
-// what the file is, as a message names it.
+// what the file is, as a message names it. refused holds keys the file's top
+// refuses by name, each with why, judged after the format with the other
+// unknown keys, so a newer file that holds one still ends not ready.
 type reader struct {
-	file string
-	name string
+	file    string
+	name    string
+	refused map[string]string
 }
 
 func (r reader) refuse(line int, format string, args ...any) error {
@@ -134,6 +137,10 @@ func (f *fields) at(k string) int {
 // known refuses the first key the mapping holds that keys does not name.
 func (f *fields) known(keys []string) {
 	for _, k := range f.m.Keys() {
+		if why, ok := f.r.refused[k]; ok && f.what == "" {
+			f.fail(f.at(k), "%s is not a key of %s: %s", k, f.whose(), why)
+			return
+		}
 		if !slices.Contains(keys, k) {
 			f.fail(f.at(k), "%s is not a key of %s: it holds %s", k, f.whose(), listOf(keys))
 			return
@@ -289,7 +296,9 @@ func (f *fields) names(k string, need bool) []string {
 		f.fail(f.at(k), "%s is empty: name at least one", k)
 		return nil
 	}
-	out := make([]string, 0, len(list))
+	// An empty list reads as none, nil, the same as a missing key: a render
+	// leaves both out, so each reads back as it was read.
+	var out []string
 	for i, v := range list {
 		s, ok := v.(string)
 		switch {
