@@ -201,6 +201,12 @@ type Plans interface {
 	Rebind(ctx context.Context, cmd Cmd, req model.RebindRule) int
 	// Unbind plans the removal of a binding of a rule.
 	Unbind(ctx context.Context, cmd Cmd, req model.UnbindRule) int
+	// Fix plans the corrections picked over the rulebook's findings, as one
+	// plan with one history entry for each. picks are the --pick values; with
+	// none, a person at a terminal picks from the menu, and off one the help is
+	// printed and the run ends on usage. The decision flags of cmd are asked
+	// for when a renumber is picked.
+	Fix(ctx context.Context, cmd Cmd, picks []string) int
 }
 
 // Sources are the plans of the sources a rule cites, each through the one

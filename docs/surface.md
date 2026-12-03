@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:17e199db6e69a183fc0be362e70b604d4bb0af66489cac1f899a708d553cb916`
+Listing digest: `sha256:0b45a9a9f17ff80198e50abdb802c1805f307644ea5c676f0926c5e98d34d210`
 
-Listing sum: `625dd3097317bd71c57e68a955ba59a7f8978f1b055dd81f92ba7a6f3b81939c`
+Listing sum: `fab67cd5fb4786414f6c56f706a0bae54c2a38e05e83e045a1fdcad22dcdbbbe`
 
 ## internal/port
 
@@ -161,7 +161,7 @@ Listing sum: `625dd3097317bd71c57e68a955ba59a7f8978f1b055dd81f92ba7a6f3b81939c`
 
 ## internal/model
 
-584 exported names.
+596 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -269,6 +269,12 @@ Listing sum: `625dd3097317bd71c57e68a955ba59a7f8978f1b055dd81f92ba7a6f3b81939c`
 - `ContributionOpen` (const) **experimental**: `Contribution = "open"` - The three contribution modes of a governance.
 - `ContributionProposals` (const) **experimental**: `Contribution = "proposals"` - The three contribution modes of a governance.
 - `Contributions` (func) **experimental**: `func() []Contribution` - Contributions is the closed set.
+- `CorrectCite` (const) **experimental**: `Correction = "cite"` - CorrectCite cites a source the book holds (rule edit --cite).
+- `CorrectConfirm` (const) **experimental**: `Correction = "confirm"` - CorrectConfirm moves an overdue review-by on (rule confirm).
+- `CorrectOwner` (const) **experimental**: `Correction = "owner"` - CorrectOwner names the rule's owner (rule edit --rule-owner).
+- `CorrectRenumber` (const) **experimental**: `Correction = "renumber"` - CorrectRenumber gives the later of two rules that took one id the next number its concern never held (rule renumber).
+- `Correction` (type) **experimental**: `string` - Correction is one way fix mends a finding: the name a pick gives it.
+- `Correction.Field` (method) **experimental**: `func() string` - Field is the field of the rule the correction sets: two picks that set one field of one rule are one too many.
 - `Count` (func) **experimental**: `func(n int) string` - Count is n as a person reads it, 165,440 and not 165440 (cli.look.3).
 - `CoverEntry` (type) **experimental**: `` struct{Tool string `json:"tool"`; Entry string `json:"entry"`; Rules []RuleID `json:"rules"`; Set string `json:"set,omitempty"`; Members []string `json:"members,omitempty"`} `` - CoverEntry is one entry, or one adopted upstream set, on the entries-to-rules side.
 - `CoverRule` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Standing Standing `json:"standing"`; Held bool `json:"held"`; Entries []string `json:"entries"`; ZeroBy string `json:"zero_by,omitempty"`} `` - CoverRule is one rule on the rules-to-entries side.
@@ -356,6 +362,12 @@ Listing sum: `625dd3097317bd71c57e68a955ba59a7f8978f1b055dd81f92ba7a6f3b81939c`
 - `FileRead` (type) **experimental**: `` struct{Config string `json:"config"`; Dirs string `json:"dirs"`; Ext []string `json:"ext"`} `` - FileRead is a config read of a tool that prints no effective config and keeps each entry in a file of its own, in folders its project config names ast-grep's rule files, which ruleDirs of sgconfig.yml names.
 - `Finding` (type) **experimental**: `` struct{Entity string `json:"entity"`; Msg string `json:"msg"`; Fix string `json:"fix,omitempty"`; File string `json:"-"`; Line int `json:"-"`} `` - A Finding is one thing a check, validation or proof says is wrong: the entity it names and the fix it offers.
 - `Findings` (const) **experimental**: `Word = "findings"` - The eight closing words.
+- `FixMenu` (type) **experimental**: `` struct{Offers []FixOffer `json:"offers"`; Unoffered []FixUnoffered `json:"unoffered"`} `` - FixMenu is what fix offers over one book, as of one day.
+- `FixOffer` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Correction Correction `json:"correction"`; Why string `json:"why"`; Does string `json:"does"`; Values []string `json:"values,omitempty"`; Takes string `json:"takes,omitempty"`} `` - FixOffer is one correction fix offers for one rule.
+- `FixOffer.Pick` (method) **experimental**: `func(value string) string` - Pick is the pick that takes the offer, with value as its value.
+- `FixPick` (type) **experimental**: `struct{Rule RuleID; Correction Correction; Value string; Files PlanFiles}` - FixPick is one correction picked: the rule, the correction and its value.
+- `FixRequest` (type) **experimental**: `struct{Picks []FixPick; Why Why}` - FixRequest is the request of fix: the picks, in the order given, and the decision a renumber stands on.
+- `FixUnoffered` (type) **experimental**: `` struct{What string `json:"what"`; Fix string `json:"fix"`} `` - FixUnoffered is a finding fix offers no correction for, with the command that mends it by hand.
 - `FixedLine` (type) **experimental**: `` struct{Key string `json:"key"`; Value string `json:"value,omitempty"`; Items []string `json:"items,omitempty"`} `` - FixedLine is one top-level key the preset file carries, with the same value in every file written: the tool's version marker, or the folder its main file reads rules from.
 - `FormatVersion` (const) **experimental**: `= 3` - FormatVersion is the format version these types and schemas describe.
 - `Found` (type) **experimental**: `struct{Path string; Script string; Version string; Step string}` - Found is a tool that was located.
@@ -1625,6 +1637,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `9144f9bbb38d28a49435083658ed405d7a15de44501e69f380b9c4e23906228a` model.Column loses Sentence: term.Strip escapes each ESC and every character the screen does not show as written, one rule for every field, so a column no longer needs a flag to send a cell of several outside values down a second path. Experimental, before release 1 ships.
 - step `0441578ff017c076681eb9eda30326dce64a005a69c8deb758b354fca279f893` model.Pin gains Version and ContentHash, pin format 2's release a project follows and the hash its tree must have, both or neither, and Source with a Version is where the release is fetched from; model gains VersionWhole, a semver version written whole with no build, so one release has one spelling, experimental
 - step `40f7f4308577b73942342aefcf3be32a33e9406cde1e725f16af4ec2623c4936` port.Remote gains Fetched, the releases cache's copy of a tag read with no fetch, and Sum, a tree's content hash as a pin's content_hash holds it; port gains ErrNotFetched, a tag the cache holds no copy of, so a reading command reads a pinned release without reaching the network. Experimental, before release 1 ships.
+- step `9858a9cc882fc8cf89edee4db0e6613d5392a9c5592608260f435062f24c2822` model gains Correction with its four corrections and Field, FixOffer, FixUnoffered, FixMenu, FixPick and FixRequest: what gragas fix offers over a rulebook's findings, and the corrections a person picks, which it folds into one plan with one history entry for each. Experimental, before release 1 ships.
 - step `36146050d82ddb3a102c04e746967a8537cdcb362e13f427a246a112b1bea61d` gragas fetch fetches the release a pin names into the releases cache and keeps it only at the pin's content hash: port.Remote gains Discard, which removes a copy Fetch placed and refuses any root outside the cache (port.ErrOutside); project gains FetchPlan, Fetch and HashRefused; coreapi gains FetchPlanAt and FetchAt; model gains Fetch, FetchSchema and the FetchState values; kit gains Releases in Session, and the word fetch in kit.BaseVerbs. Experimental, before release 1 ships.
 - step `c73608bc0df7c32fe14116befe04e31d6631ba9ca1b64cd7621a46a77ceeadcc` model.RemoveSource, the request of gragas source remove, and model.DemoteRule, the request of gragas rule demote, whose reason the history line keeps in the command it records; model.ExplainedRule gains Demoted (json demoted, omitempty), the reason of a proposed rule's last demote, which explain prints. Experimental, before release 1 ships.
 - step `683550dea5e5428a5ab48c2c56973c1fbf60145ab1795d29134bec572a8af87c` model gains the link's gate kinds (GateConflict, GateZeroBy, GateUnmapped, GateNoAdapter, GateOutOfRange, GatePreset), LinkKinds and LinkCheck, the SARIF check of each; GateKinds ends with them, GateFinding gains Rule (json rule), the rule a finding concerns, and RulebookCheck gains Presets (json presets), the preset files check compared (M3-17). Experimental, before release 1 ships.

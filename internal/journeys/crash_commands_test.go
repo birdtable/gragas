@@ -100,6 +100,8 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		dir = promoteRepo(t)
 	case "import":
 		dir = importRepo(t)
+	case "fix":
+		dir = fixRepo(t)
 	case "bind":
 		dir = bindRepo(t)
 	case "bound", "unwritten":

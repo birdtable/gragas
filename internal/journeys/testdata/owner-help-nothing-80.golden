@@ -16,6 +16,7 @@ Available Commands:
   decision    Record a decision or supersede one, with a history entry for each change
   explain     Explain a rule or a tool entry by what holds it
   fetch       Fetch the rulebook release the project's pin names
+  fix         Offer a fix for each finding and apply the ones you pick
   gen         Regenerate the generated files
   guard       Refuse a hand edit of a lifecycle field
   help        Help about any command

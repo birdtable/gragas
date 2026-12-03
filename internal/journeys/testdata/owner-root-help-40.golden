@@ -45,6 +45,10 @@ $ gragas --help
   show the plan
     gragas import <folder> --apply
   carry it out
+    gragas fix
+  show the menu over the findings
+    gragas fix --pick <rule>:confirm
+  --apply     carry out the fixes picked
     gragas attention
   list it
     gragas attention --json
@@ -207,6 +211,10 @@ $ gragas --help
                          release the
                          project's pin
                          names
+    fix [--flags]        Offer a fix for
+                         each finding
+                         and apply the
+                         ones you pick
     gen [--flags]        Regenerate the
                          generated files
     guard [command]      Refuse a hand
