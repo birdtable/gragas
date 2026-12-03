@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-files/trust/trusttest"
 
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
@@ -95,7 +96,7 @@ func TestTheNamesListIsReadOnlyBelowFoldersThisAccountHolds(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			t.Parallel()
 			list, named := row.make(t, t.TempDir())
-			if real, err := filepath.EvalSymlinks(named); named != "" && err == nil {
+			if real, err := confine.Resolve(named); named != "" && err == nil {
 				named = real
 			}
 			for how, read := range reads {
