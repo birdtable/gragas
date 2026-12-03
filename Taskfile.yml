@@ -597,7 +597,7 @@ tasks:
   # the clone's own install recorded and pnpm_config_offline=true, so the tree has its own node_modules and fetches
   # nothing. The flags stay in the hook's environment: each line here ends on its frozen install.
   tools-pnpm:
-    desc: The explorer's and tools/.node's pnpm installs, frozen to their locks; the pre-push hook runs it from the store alone in the tree it checks a pushed commit in
+    desc: The explorer's and tools/.node's pnpm installs, frozen to their locks; the pre-push hook runs it in the throwaway tree it checks a pushed commit in
     cmds:
       - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- install --frozen-lockfile --ignore-scripts'
         timeout: 20m

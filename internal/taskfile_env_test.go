@@ -28,7 +28,7 @@ import (
 //   - A for's as names a value each entry's cmd, task and vars are made with, over the file's (variables.go:246-266 in
 //     cmds, 299-315 in deps), so `as: GATE` runs another program under the pinned text.
 //   - The command line's NAME=value pairs are merged into the file's vars (cmd/task/task.go:183, args/args.go:29-41):
-//     a person's own words, which no file holds. gragas-dev hook passes SKIP_UNCHANGED alone (cmd/gragas-dev/hook.go).
+//     a person's own words, which no file holds. Neither hook passes one (hooks/).
 //   - The caller's own environment wins over every env of the file (internal/env/env.go:36-51), since the
 //     ENV_PRECEDENCE experiment is off (.taskrc.yml names none): this test holds what the file sets.
 

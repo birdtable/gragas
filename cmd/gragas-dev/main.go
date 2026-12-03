@@ -57,7 +57,6 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev pnpm [-C dir] [--tools dir] [--program pnpm|node] [--env K=V]... -- args
        gragas-dev secrets --scan staged|tree|revisions --gitleaks file --config file... [-C dir]
        gragas-dev landing run | begin | check --tested sha | merge N --head sha --tested sha [-C dir]
-       gragas-dev hook pre-commit | pre-push [remote url] < refs
 
   layers   render docs/layers.md, the ESLint boundary golden and the
            .golangci.yml (from the generated lint preset and lint/project.yml)
@@ -112,11 +111,6 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            absolute path; red on a finding, a .gitleaksignore, a shallow clone or a
            grafts file, a line git wrote to gitleaks's stderr, or a count of commits
            scanned that is not git's own log's
-  hook     what git's hooks run, one line each: pre-commit runs the clone's
-           .tools/bin/task pre-commit; pre-push reads git's ref lines and runs
-           task pre-push on each pushed tree, here when it is the clean
-           checkout's, else in a throwaway worktree, and refuses a commit whose
-           hook differs from the one that runs
   landing  run: the clone's task landing with no tool's switch from the caller (gragas#2169);
            begin: say which main the tree under landing was merged with and refuse a tree
            that does not hold it; check: fetch main and refuse, naming both shas, when it is
@@ -198,8 +192,6 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runCensus(ctx, m.environ, args[1:], stdout, stderr)
 		case "landing":
 			return runLanding(ctx, args[1:], m.environ, ghOver(m.environ), stdout, stderr)
-		case "hook":
-			return runHook(ctx, m.environ, args[1:], os.Stdin, stdout, stderr)
 		}
 	}
 	(&say.Speaker{W: stderr}).Text(usage)
