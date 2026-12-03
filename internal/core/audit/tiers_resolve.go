@@ -181,9 +181,11 @@ func (t *tierRun) readInclude(sc *scope, in include) ([]byte, string, bool) {
 	return nil, "", false
 }
 
-// rewritten says go-task changes an include's path before it reads it: a template, a variable or a leading ~.
+// rewritten says go-task changes an include's path before it reads it (a template, a variable, a leading ~)
+// or reads it as written from the root of the machine (an absolute path), which is no file under the root
+// of the repository this check reads.
 func rewritten(file string) bool {
-	return strings.Contains(file, "{{") || strings.Contains(file, "$") || strings.HasPrefix(file, "~")
+	return strings.Contains(file, "{{") || strings.Contains(file, "$") || strings.HasPrefix(file, "~") || path.IsAbs(file)
 }
 
 // leaves says an include's path, from the folder of the file that names it, goes up out of the repository.

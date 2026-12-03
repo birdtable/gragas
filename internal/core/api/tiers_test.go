@@ -14,6 +14,7 @@ import (
 	"testing/fstest"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/ordered"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -561,4 +562,35 @@ func TestAKeyThatStopsACallOrItsCalleeIsAFindingAndTheMemberCountsForNothing(t *
 	if got := tiersOfFiles(t, map[string]string{"Taskfile.yml": calledBy("      - task: lint\n        vars: {A: b}\n        silent: true\n")}); len(got) != 0 {
 		t.Errorf("a call with vars and silent: findings:\n%s", strings.Join(got, "\n"))
 	}
+}
+
+// TestTheTaskfileNamesAreGoTasksEight: the taskfiles row of the real tier table is the eight names go-task
+// v3.54.0 looks for in a folder, in its order (DefaultTaskfiles, taskfile/taskfile.go), the version
+// tools/go.mod pins; an include is resolved against them, so a name gone from the row is a file the audit no
+// longer reads.
+// Planted failure: taskfile.yml out of the row, or the order changed.
+func TestTheTaskfileNamesAreGoTasksEight(t *testing.T) {
+	t.Parallel()
+	want := []string{"Taskfile.yml", "taskfile.yml", "Taskfile.yaml", "taskfile.yaml", "Taskfile.dist.yml", "taskfile.dist.yml", "Taskfile.dist.yaml", "taskfile.dist.yaml"}
+	data, err := os.ReadFile("../../host/assets/audit/tiers.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := taskfileNames(t, string(data)); !slices.Equal(got, want) {
+		t.Errorf("tiers.yaml's taskfiles are %v, go-task v3.54.0's are %v", got, want)
+	}
+	if got := taskfileNames(t, strings.Replace(string(data), "taskfile.yml, ", "", 1)); slices.Equal(got, want) {
+		t.Error("the table with taskfile.yml taken out still equals go-task's eight: the test holds nothing")
+	}
+}
+
+// taskfileNames is the taskfiles row of a tier table's text.
+func taskfileNames(t *testing.T, text string) []string {
+	t.Helper()
+	v, err := ordered.ParseStrict([]byte(text))
+	doc, ok := v.(*ordered.Map)
+	if err != nil || !ok {
+		t.Fatalf("the tier table is no mapping: %v", err)
+	}
+	return ordered.Strings(doc.List("taskfiles"))
 }
