@@ -127,6 +127,9 @@ func (r reader) addRule(rule model.Rule, rm *ordered.Map, file string, off int) 
 	if rule.Reasoning != nil && rule.Reasoning.Decision != "" {
 		*r.slugs = append(*r.slugs, slugRef{id: rule.Reasoning.Decision, file: file, line: off + rm.Sub("reasoning").KeyLine("decision")})
 	}
+	for _, c := range ordered.Maps(rm.List("sources")) {
+		*r.cites = append(*r.cites, citeRef{rule: rule.ID, source: c.Str("ref"), file: file, line: off + c.KeyLine("ref")})
+	}
 	r.out.Sites["rule:"+string(rule.ID)] = Site{File: file, Line: line}
 	*r.prose = append(*r.prose, proseItems(rule, rm, file, off)...)
 	r.out.Book.Rules = append(r.out.Book.Rules, rule)

@@ -287,7 +287,7 @@ func loadBook(tree port.Tree, schema port.Schema, root model.Root, opts Options)
 	out.Sites = map[string]Site{}
 	out.Clashed = map[model.RuleID]Site{}
 	out.Doubled = map[string]Site{}
-	r := reader{tree: tree, schema: schema, root: root, dir: dir, out: &out, ids: map[model.RuleID]string{}, refs: &[]ref{}, slugs: &[]slugRef{}, prose: &[]proseItem{}, trans: &[]transEntry{}, opts: opts}
+	r := reader{tree: tree, schema: schema, root: root, dir: dir, out: &out, ids: map[model.RuleID]string{}, refs: &[]ref{}, slugs: &[]slugRef{}, cites: &[]citeRef{}, prose: &[]proseItem{}, trans: &[]transEntry{}, opts: opts}
 	if opts.Names == nil {
 		out.Notices = append(out.Notices, Finding{File: NamesNoticeFile, Msg: "the names check did not run: no names list was given; set the names-file key or GRAGAS_NAMES_FILE"})
 	}

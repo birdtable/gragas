@@ -143,3 +143,48 @@ func BenchmarkResolveTenThousandRules(b *testing.B) {
 		}
 	}
 }
+
+// TestARuleCitingAnOwnDecisionTheBookDoesNotHoldIsAFinding: a rule that cites
+// an own-decision source whose decision is no record of decisions.yaml is one
+// finding at the citation's line, naming the rule, the source and the missing
+// decision. An own decision the book holds, by its slug or as decision:<slug>,
+// and one whose record is outside the book (a repo: locator) are not.
+func TestARuleCitingAnOwnDecisionTheBookDoesNotHoldIsAFinding(t *testing.T) {
+	t.Parallel()
+	own := func(slug, locator string) string {
+		return "  - slug: " + slug + "\n    kind: own-decision\n    title: An own decision\n    locator: \"" + locator + "\"\n"
+	}
+	cite := func(slug string) string { return "    sources:\n      - ref: " + slug + "\n        backs: statement\n" }
+	cases := []struct{ name, source, want string }{
+		{"held by slug", own("ours", "wrap-errors"), ""},
+		{"held as decision:", own("ours", "decision:wrap-errors"), ""},
+		{"a record outside the book", own("ours", "repo:gragas/docs/reasons/where-rules-live.md"), ""},
+		{"missing by slug", own("ours", "no-such-decision"),
+			"language/go/rules/errors.yaml:12: go.errors.1 cites ours, an own decision whose decision no-such-decision decisions.yaml does not hold"},
+		{"missing as decision:", own("ours", "decision:57"),
+			"language/go/rules/errors.yaml:12: go.errors.1 cites ours, an own decision whose decision 57 decisions.yaml does not hold"},
+	}
+	for _, c := range cases {
+		files := fullBook(t)
+		files["sources.yaml"] += c.source
+		files["language/go/rules/errors.yaml"] = "format: 3\npart: go\nconcern: errors\nrules:\n" + rule("go.errors.1", cite("ours"))
+		w := porttest.NewWorld(t)
+		w.SeedSchemas(schemaNames()...)
+		got, err := load(t, w, w.Seed("repo", files))
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		var mine []string
+		for _, f := range got.Findings {
+			if strings.Contains(f.Msg, "own decision") {
+				mine = append(mine, f.String())
+			}
+		}
+		switch {
+		case c.want == "" && len(mine) != 0:
+			t.Errorf("%s: findings = %v", c.name, mine)
+		case c.want != "" && (len(mine) != 1 || !strings.HasPrefix(mine[0], c.want)):
+			t.Errorf("%s: findings = %v; want one starting %q", c.name, mine, c.want)
+		}
+	}
+}
