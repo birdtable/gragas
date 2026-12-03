@@ -267,9 +267,12 @@ func (c *fileChange) Replace(path string, data []byte, holds string) error {
 		opts := []files.Option{files.KeepMode(), files.Shared(), files.KeepOwner()}
 		if holds != "" {
 			var sum [32]byte
-			if n, err := hex.Decode(sum[:], []byte(holds)); len(holds) != 2*len(sum) || n != len(sum) || err != nil {
+			// The length is judged first: hex.Decode writes past sum on a longer one.
+			b, err := hex.DecodeString(holds)
+			if err != nil || len(b) != len(sum) {
 				return fmt.Errorf("%q is no SHA-256 in hex: %w", holds, errors.Join(err, fs.ErrInvalid))
 			}
+			copy(sum[:], b)
 			opts = append(opts, files.IfHolds(sum))
 		}
 		err := c.c.Replace(path, data, opts...)

@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/digest"
@@ -287,6 +288,7 @@ func fileJournalRefusals(t *testing.T, build FileJournalMaker) {
 	}{
 		{"another digest", digest.Hex([]byte("other")), port.ErrFileChanged},
 		{"no digest", "zz", fs.ErrInvalid},
+		{"a digest too long", strings.Repeat("a", 128), fs.ErrInvalid},
 	} {
 		t.Run("a replace under "+c.name+" fails the change and leaves the file", func(t *testing.T) {
 			s := build(t)
