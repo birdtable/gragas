@@ -211,6 +211,14 @@ type Tree interface {
 	// Within. A path no part of which is root matches ErrOutside; a relative or
 	// empty abs is an error.
 	Written(root model.Root, abs string) (string, error)
+	// Absolute answers whether p, a path slash-separated as a file writes one,
+	// is absolute on this system once each slash is the host's separator: it
+	// names a place from the system's own root, never from a working folder.
+	// It is the one judge of that: core reads no system's form of a path, so
+	// a root spelt with a volume and one spelt with a slash are alike to it,
+	// and each is absolute where the host says so. It reads no disk and opens
+	// no root. An empty p is not absolute.
+	Absolute(p string) bool
 	// OpenIn opens the folder at dir, slash-separated and relative to root,
 	// as a root of its own, and answers the same root each time for the same
 	// folder. An empty dir is root itself. A dir that leaves root, by .. or

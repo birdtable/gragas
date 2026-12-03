@@ -9,6 +9,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -282,15 +283,19 @@ func lowerHex(s string) bool {
 }
 
 // parseSource checks where a release is fetched from: an absolute, clean
-// path, or an https:// or ssh:// URL as parseURL holds one. Anything else,
-// a transport helper's <name>::, http://, file://, a relative path or
-// host:path, is refused.
+// path, or an https:// or ssh:// URL as parseURL holds one. A path comes as
+// the pin writes it, slash-separated, and is judged in this system's form
+// (filepath.FromSlash), so it is the folder this system names by it; its
+// slash form must be clean too (path.Clean), so a doubled slash at the start,
+// which a system may read as a share or a device, is refused as the pin
+// refuses it. Anything else, a transport helper's <name>::, http://, file://,
+// a relative path or host:path, is refused.
 func parseSource(from string) (value, error) {
 	if strings.HasPrefix(from, "https://") || strings.HasPrefix(from, "ssh://") {
 		return parseURL(from)
 	}
-	v, err := parsePath(from)
-	if err != nil || strings.Contains(from, "::") {
+	v, err := parsePath(filepath.FromSlash(from))
+	if err != nil || strings.Contains(from, "::") || path.Clean(from) != from {
 		return value{}, fmt.Errorf("a release is fetched from an absolute path on this machine or an https:// or ssh:// URL, and %q is none", clip([]byte(from)))
 	}
 	return v, nil

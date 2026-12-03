@@ -2,6 +2,7 @@ package git
 
 import (
 	"errors"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -166,11 +167,11 @@ func FuzzParseTag(f *testing.F) {
 
 // FuzzParseSource (tests.generated.1): whatever a caller hands as where a
 // release is fetched from, the check does not panic. A source it passes
-// is a path parsePath passes, with no transport helper's ::, or a host URL
-// that parseURL passes as it is; a host source it refuses is
-// refused as no host URL, never as a path.
+// is a path parsePath passes in this system's form, clean in its slash form
+// too, with no transport helper's ::, or a host URL that parseURL passes as
+// it is; a host source it refuses is refused as no host URL, never as a path.
 func FuzzParseSource(f *testing.F) {
-	for _, seed := range []string{"/repo/mirror.git", "https://example.org/r.git", "ssh://host/r.git", "ssh://git@host:22/r.git", "https://u@h/r", "ext::sh -c x", "/a::b", "host:path", "relative", "file:///repo/r.git", ""} {
+	for _, seed := range []string{"/repo/mirror.git", "//host/share/r.git", "https://example.org/r.git", "ssh://host/r.git", "ssh://git@host:22/r.git", "https://u@h/r", "ext::sh -c x", "/a::b", "host:path", "relative", "file:///repo/r.git", ""} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
@@ -190,8 +191,8 @@ func FuzzParseSource(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if p, perr := parsePath(s); perr != nil || p.text != v.text || strings.Contains(s, "::") {
-			t.Fatalf("the source %q passed as %+v, and is no path or holds ::", s, v)
+		if p, perr := parsePath(filepath.FromSlash(s)); perr != nil || p.text != v.text || strings.Contains(s, "::") || path.Clean(s) != s {
+			t.Fatalf("the source %q passed as %+v, and is no clean path or holds ::", s, v)
 		}
 	})
 }
@@ -211,4 +212,26 @@ func slotTakes(v value) bool {
 	}
 	_, err := k.Value(v.text)
 	return err == nil
+}
+
+// TestASourceInSlashFormIsTheFolderThisSystemNames: a pin writes a path in
+// slash form, and the source it names is the folder this system names by
+// it, so the slash form of an absolute folder passes as that folder, and
+// the same form with a step that climbs, or cut at its first slash and
+// rooted by a doubled one, as a share or a device is written, is refused.
+// Planted failure: parseSource judging the slash form as it is, red where
+// the system's separator is not the slash.
+func TestASourceInSlashFormIsTheFolderThisSystemNames(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "book.git")
+	slash := filepath.ToSlash(dir)
+	if v, err := parseSource(slash); err != nil || v.kind != kindPath || v.text != dir {
+		t.Errorf("parseSource(%q) = %+v, %v, want the path %q", slash, v, err, dir)
+	}
+	_, rest, _ := strings.Cut(slash, "/")
+	for _, s := range []string{slash + "/../book.git", "//" + rest} {
+		if v, err := parseSource(s); err == nil {
+			t.Errorf("the source %q passed as %+v", s, v)
+		}
+	}
 }

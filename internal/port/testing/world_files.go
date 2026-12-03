@@ -917,3 +917,10 @@ func (t *tree) below(dir string) *tree {
 	}
 	return sub
 }
+
+// Absolute answers whether p is absolute in the world's own slash form, or
+// as this system spells a path, the two the world's other methods take: a
+// fake run passes the pins the host would and the world's own /w paths.
+func (x treePort) Absolute(p string) bool {
+	return p != "" && absolute(p)
+}

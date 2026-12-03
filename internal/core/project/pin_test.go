@@ -11,6 +11,8 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // pinFile is the path every refusal names.
@@ -35,11 +37,15 @@ func with(key, value string) string {
 	return strings.Join(lines, "")
 }
 
+// pinTree is the Tree a pin's path is judged by: the fake world's, which
+// takes a slash-rooted path as absolute, as this system's own paths.
+func pinTree(t *testing.T) port.Tree { return porttest.NewWorld(t).Ports().Tree }
+
 // refused holds ParsePin of doc to the one refusal want, a *PinError with no
 // pin.
 func refused(t *testing.T, doc, want string) {
 	t.Helper()
-	pin, err := project.ParsePin(pinFile, []byte(doc))
+	pin, err := project.ParsePin(pinTree(t), pinFile, []byte(doc))
 	var pe *project.PinError
 	if !errors.As(err, &pe) || err.Error() != want || !reflect.DeepEqual(pin, model.Pin{}) {
 		t.Errorf("ParsePin of %q = %+v, %v; want it refused: %s", doc, pin, err, want)
@@ -61,7 +67,7 @@ func TestPinReadsACleanPin(t *testing.T) {
 		{with("source", "books/main"), model.Pin{Rulebook: "fixture-base", Source: "books/main", Parts: []string{"base", "go", "web"}, Format: 1}},
 		{"format: 1\nparts:\n  - base\nsource: rulebook\nrulebook: fixture-base\n", model.Pin{Rulebook: "fixture-base", Source: "rulebook", Parts: []string{"base"}, Format: 1}},
 	} {
-		if got, err := project.ParsePin(pinFile, []byte(tc.doc)); err != nil || !reflect.DeepEqual(got, tc.want) {
+		if got, err := project.ParsePin(pinTree(t), pinFile, []byte(tc.doc)); err != nil || !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("ParsePin of %q = %+v, %v; want %+v", tc.doc, got, err, tc.want)
 		}
 	}
@@ -158,7 +164,7 @@ func TestPinRefusesAnEmptyRulebookName(t *testing.T) {
 
 func TestPinFormatNewerIsNotReadyNamingBoth(t *testing.T) {
 	t.Parallel()
-	pin, err := project.ParsePin(pinFile, []byte(with("format", "3")+"kinds: [service]\n"))
+	pin, err := project.ParsePin(pinTree(t), pinFile, []byte(with("format", "3")+"kinds: [service]\n"))
 	var nr *project.PinNotReady
 	want := pinFile + ":4: the pin is format 3, and this gragas reads pin format 2: install a gragas that reads pin format 3"
 	if !errors.As(err, &nr) || err.Error() != want || !reflect.DeepEqual(pin, model.Pin{}) {
@@ -199,7 +205,7 @@ func FuzzPin(f *testing.F) {
 		f.Add([]byte(doc))
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
-		pin, err := project.ParsePin(pinFile, data)
+		pin, err := project.ParsePin(pinTree(t), pinFile, data)
 		if err != nil {
 			var pe *project.PinError
 			var nr *project.PinNotReady
@@ -247,7 +253,7 @@ func TestPinReadsARelease(t *testing.T) {
 	t.Parallel()
 	for _, source := range []string{"https://example.com/rulebook.git", "ssh://git@example.com/rulebook.git", "/mirrors/rulebook.git"} {
 		doc := release("source", "'"+source+"'")
-		pin, err := project.ParsePin(pinFile, []byte(doc))
+		pin, err := project.ParsePin(pinTree(t), pinFile, []byte(doc))
 		want := model.Pin{Rulebook: "rulebook", Source: source, Parts: []string{"base"}, Format: 2, Version: "1.0.0", ContentHash: hash}
 		if err != nil || !reflect.DeepEqual(pin, want) {
 			t.Errorf("ParsePin of %q = %+v, %v; want %+v", doc, pin, err, want)
@@ -257,7 +263,7 @@ func TestPinReadsARelease(t *testing.T) {
 
 func TestPinReadsAFormat1PinAsItIs(t *testing.T) {
 	t.Parallel()
-	pin, err := project.ParsePin(pinFile, []byte(cleanPin))
+	pin, err := project.ParsePin(pinTree(t), pinFile, []byte(cleanPin))
 	want := model.Pin{Rulebook: "fixture-base", Source: "rulebook", Parts: []string{"base", "go", "web"}, Format: 1}
 	if err != nil || !reflect.DeepEqual(pin, want) {
 		t.Errorf("ParsePin of a format 1 pin = %+v, %v; want %+v", pin, err, want)
@@ -326,13 +332,53 @@ func TestPinNeverShowsASecret(t *testing.T) {
 	} {
 		want := pinFile + ":2: source " + why + ": the pin names where a secret is asked for, never the secret, so source is not shown"
 		for _, doc := range []string{release("source", "'"+source+"'"), with("source", "'"+source+"'")} {
-			_, err := project.ParsePin(pinFile, []byte(doc))
+			_, err := project.ParsePin(pinTree(t), pinFile, []byte(doc))
 			if err == nil || err.Error() != want {
 				t.Errorf("ParsePin of %q = %v; want %s", doc, err, want)
 			}
 			if err != nil && strings.Contains(err.Error(), marker) {
 				t.Errorf("the refusal of %q shows the secret: %v", doc, err)
 			}
+		}
+	}
+}
+
+// rootedAt is a Tree whose system roots a path by root alone: Absolute is
+// whether a path starts with it, so a test names a root no system has and
+// the pin is seen to take the Tree's word, never a form of its own.
+type rootedAt struct {
+	port.Tree
+	root string
+}
+
+func (r rootedAt) Absolute(p string) bool { return strings.HasPrefix(p, r.root) }
+
+// TestPinTakesARootTheTreeCallsAbsolute: a release's path is absolute when
+// the Tree says so, whatever its root is spelt as, and is refused when the
+// Tree says not, a slash root included; the pin's own checks still hold on
+// what follows the root, so a doubled slash, a .. step or a colon past it is
+// refused whatever the Tree says. Planted failure: releaseSource reading a
+// slash root itself, which takes /mirrors where this Tree does not and
+// refuses vol:/mirrors where it does.
+func TestPinTakesARootTheTreeCallsAbsolute(t *testing.T) {
+	t.Parallel()
+	vol := rootedAt{pinTree(t), "vol:/"}
+	doc := release("source", "'vol:/mirrors/rulebook.git'")
+	if pin, err := project.ParsePin(vol, pinFile, []byte(doc)); err != nil || pin.Source != "vol:/mirrors/rulebook.git" {
+		t.Errorf("ParsePin of a source the Tree calls absolute = %+v, %v, want it read", pin, err)
+	}
+	for _, row := range []struct {
+		root, source string
+	}{
+		{"vol:/", "/mirrors/rulebook.git"},
+		{"", "//host/share/rulebook.git"},
+		{"v", "vol:/mirrors/../rulebook.git"},
+		{"v", "vol:/a:b/rulebook.git"},
+	} {
+		_, err := project.ParsePin(rootedAt{pinTree(t), row.root}, pinFile, []byte(release("source", "'"+row.source+"'")))
+		want := pinFile + ":2: source \"" + row.source + "\" is not where a release is fetched from: write an https:// or ssh:// URL, or an absolute, clean path with no .. step and no ::"
+		if err == nil || err.Error() != want {
+			t.Errorf("ParsePin of the source %q on a Tree rooted at %q = %v, want it refused", row.source, row.root, err)
 		}
 	}
 }

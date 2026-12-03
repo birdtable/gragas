@@ -131,6 +131,7 @@ func (x spyTree) Locate(a, m string) (model.Root, error)           { return x.s.
 func (x spyTree) Stat(r model.Root, p string) (model.Entry, error) { return x.s.inner.Tree.Stat(r, p) }
 func (x spyTree) Within(r model.Root, a string) (string, error)    { return x.s.inner.Tree.Within(r, a) }
 func (x spyTree) Written(r model.Root, a string) (string, error)   { return x.s.inner.Tree.Written(r, a) }
+func (x spyTree) Absolute(p string) bool                           { return x.s.inner.Tree.Absolute(p) }
 func (x spyTree) OpenIn(r model.Root, d string) (model.Root, error) {
 	return x.s.inner.Tree.OpenIn(r, d)
 }

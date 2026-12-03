@@ -18,8 +18,11 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path"
+	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -291,6 +294,7 @@ func Tree(t *testing.T, build TreeMaker) {
 	treeListing(t, open)
 	treeWithin(t, open)
 	treeWritten(t, open)
+	treeAbsolute(t, open)
 	treeOpenIn(t, open)
 	treeView(t, open, files)
 }
@@ -851,4 +855,31 @@ func treePlacing(t *testing.T, open opener, name string, place func(port.Tree, m
 type refuser interface {
 	error
 	Refusal() (why, fix string)
+}
+
+// treeAbsolute holds Absolute: the folder the suite opens and the file outside
+// every root, each in slash form as a file would write it, are absolute, and so
+// is a path below either, there or not. The file outside is at this system's
+// own absolute path, so its slash form is rooted however this system roots a
+// path, and the suite names no form. The same path cut at its first slash is
+// not absolute: what follows the slash, and the path with that slash taken
+// out, whatever came before it kept. Nor is a path from a working folder or an
+// empty one.
+func treeAbsolute(t *testing.T, open opener) {
+	t.Helper()
+	t.Run("Absolute: a path from the system's root is absolute, and one from a working folder is not", func(t *testing.T) {
+		tr, _, dir, outside := open(t)
+		host := filepath.ToSlash(outside.File)
+		for _, p := range []string{filepath.ToSlash(dir), filepath.ToSlash(dir) + "/rules/a.yaml", host, path.Dir(host) + "/no/such.git"} {
+			if !tr.Absolute(p) {
+				t.Errorf("Absolute(%q) = false, want true", p)
+			}
+		}
+		before, rest, _ := strings.Cut(host, "/")
+		for _, p := range []string{"", ".", "rules/a.yaml", "./rules/a.yaml", "../x", rest, before + rest} {
+			if tr.Absolute(p) {
+				t.Errorf("Absolute(%q) = true, want false", p)
+			}
+		}
+	})
 }

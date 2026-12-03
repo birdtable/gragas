@@ -118,7 +118,7 @@ func readPin(tree port.Tree, start, pinFile string, r pinReader) (model.Root, st
 	if err != nil {
 		return "", "", "", model.Pin{}, r, &PinError{Finding{Path: pinPath, Msg: fmt.Sprintf("cannot be read: %v", err)}}
 	}
-	r.file = pinPath
+	r.file, r.tree = pinPath, tree
 	pin, r, err := r.parse(data)
 	return root, pinPath, folder, pin, r, err
 }

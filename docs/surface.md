@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:14b37ac060331cf2e457e292e2c650565c235549c13478fe322ad7c14afa810d`
+Listing digest: `sha256:f76d1f76e5a58d67869e213a8c17c3a72c562862f780c3cfabfcb52d9ede768c`
 
-Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
+Listing sum: `a5c1c3d3c5af500071e73cc43eb65aa8b125446a7a1c873394bbe865304c8ee0`
 
 ## internal/port
 
-134 exported names.
+135 exported names.
 
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
 - `Assets.List` (method) **experimental**: `func(dir string) ([]string, error)` - List answers the paths of the embedded files below dir, "" being the whole folder, sorted.
@@ -137,6 +137,7 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 - `Terminal.Show` (method) **experimental**: `func(screen model.Screen) error` - Show draws screen, block by block, in the look of the terminal: colour where the output is a terminal that paints, plain text where it is not, in the columns Width gives.
 - `Terminal.Width` (method) **experimental**: `func() int` - Width answers the terminal's width in columns, or 0 when output is not a terminal.
 - `Tree` (type) **experimental**: `interface{}` - Tree reads a root's files, read-only.
+- `Tree.Absolute` (method) **experimental**: `func(p string) bool` - Absolute answers whether p, a path slash-separated as a file writes one, is absolute on this system once each slash is the host's separator: it names a place from the system's own root, never from a working folder.
 - `Tree.FS` (method) **experimental**: `func(root model.Root) (fs.FS, error)` - FS answers the files of root as the standard read-only fs.FS, the view a check that walks a tree takes, each file by its slash-separated path relative to root and read as its whole content.
 - `Tree.List` (method) **experimental**: `func(root model.Root, dir string, scope model.Scope) ([]model.Entry, error)` - List answers the files below dir, "" being the root, one entry per file and per folder, sorted by path, in the scope asked.
 - `Tree.Locate` (method) **experimental**: `func(start, marker string) (model.Root, error)` - Locate opens the nearest folder at or above start, an absolute folder, that holds a file named marker, walking up once.
@@ -1606,3 +1607,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `c73608bc0df7c32fe14116befe04e31d6631ba9ca1b64cd7621a46a77ceeadcc` model.RemoveSource, the request of gragas source remove, and model.DemoteRule, the request of gragas rule demote, whose reason the history line keeps in the command it records; model.ExplainedRule gains Demoted (json demoted, omitempty), the reason of a proposed rule's last demote, which explain prints. Experimental, before release 1 ships.
 - step `3d14f01569e18c92d8f4255c6094e3113959a94d40c8832341837d50be621da1` model.ExplainedBinding gains Cells (json cells, omitempty), the proof grid's cells of a binding, and Untested (json untested, omitempty), the tested versions it has no cell for, which read as not run; model gains ExplainedCell, one cell as explain tells it. explain reads the rulebook's proof grid and shows what made each binding's proof. Display only. Experimental, before release 1 ships.
 - step `1d7174497474f4fa5af833599d0f8de9b839dab937f35afe04dc670e46fc0cd3` model.ExplainedBinding gains OutsideTested (json outside_tested, omitempty): a tested set that names no version of the binding's tool, which reads the binding not run whatever its cells (fail closed, the ruling on the proof grid's partial proof). Display only. Experimental, before release 1 ships.
+- step `f5fccba866c45f54c023e2f8884e06117de66fbedc3a982e8011ddf7b6e07856` port.Tree gains Absolute, whether a path slash-separated as a file writes one is absolute on this system, so a pin's release path is judged by the host's own form of a root and core writes no system's form. Experimental, before release 1 ships.

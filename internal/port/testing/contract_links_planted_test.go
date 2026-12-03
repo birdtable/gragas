@@ -57,6 +57,7 @@ func (f follows) List(r model.Root, dir string, s model.Scope) ([]model.Entry, e
 }
 func (f follows) Within(r model.Root, a string) (string, error)  { return f.tree.Within(r, a) }
 func (f follows) Written(r model.Root, a string) (string, error) { return f.tree.Written(r, a) }
+func (f follows) Absolute(p string) bool                         { return f.tree.Absolute(p) }
 func (f follows) OpenIn(r model.Root, d string) (model.Root, error) {
 	return f.tree.OpenIn(r, d)
 }
