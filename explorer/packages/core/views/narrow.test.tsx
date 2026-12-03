@@ -46,7 +46,7 @@ const none = (): void => undefined;
 const file = "bundle.json";
 
 /** Each state a data region has, over `value` where it holds one. */
-function regions<T>(value: T): ReadonlyArray<readonly [string, DataState<T>]> {
+function regions<T>(value: T): readonly (readonly [string, DataState<T>])[] {
   return [
     ["Ready", { state: "ready", file, value }],
     ["Loading", { state: "loading", file }],
@@ -107,7 +107,7 @@ const { default: standingMeta, ...standingStories } = standing;
 const { default: termsMeta, ...termsStories } = terms;
 const { default: toolsMeta, ...toolsStories } = tools;
 
-const views: ReadonlyArray<readonly [string, Case[]]> = [
+const views: readonly (readonly [string, Case[]])[] = [
   ["attention", storied(attentionMeta, attentionStories)],
   ["changelog", storied(changelogMeta, changelogStories)],
   ["coverage", storied(coverageMeta, coverageStories)],
@@ -122,7 +122,7 @@ const views: ReadonlyArray<readonly [string, Case[]]> = [
 ];
 
 // The long text, in every state of the three views that show it.
-const longCases: ReadonlyArray<readonly [string, Case[]]> = [
+const longCases: readonly (readonly [string, Case[]])[] = [
   ["rule", rulePage(long())],
   [
     "rules",
@@ -203,6 +203,8 @@ describe("the overflow check", () => {
     const wide = document.createElement("p");
     wide.dataset["part"] = "plant";
     wide.style.width = "400px";
+    // A part with no height is skipped as drawn nowhere: the plant holds a word.
+    wide.textContent = "plant";
     document.body.append(wide);
     try {
       expect(overflow(320)).toContainEqual(

@@ -3,22 +3,23 @@
 // layout changes at the same three widths in every view and the shell. A
 // condition on a pointer or on motion names no width and is not this rule's.
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { extname, join, relative, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { extname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
 
-const explorer = fileURLToPath(new URL("..", import.meta.url));
+const root = new URL("..", import.meta.url);
+const explorer = fileURLToPath(root);
 const skipped = new Set(["node_modules", "dist", "coverage", ".turbo"]);
 
-const Tokens = z.object({
+const TokensSchema = z.object({
   breakpoints: z.object({
     compact: z.string(),
     medium: z.string(),
     wide: z.string(),
   }),
 });
-const tokens = Tokens.parse(
+const tokens = TokensSchema.parse(
   JSON.parse(
     readFileSync(join(explorer, "packages/tokens/tokens.json"), "utf8"),
   ),
@@ -60,7 +61,8 @@ describe("the breakpoints", () => {
     expect(all.length).toBeGreaterThan(10);
     const found = all
       .map((f) => ({
-        file: relative(explorer, f).split(sep).join("/"),
+        // A file URL names the file with forward slashes on every system.
+        file: pathToFileURL(f).href.slice(root.href.length),
         off: offToken(readFileSync(f, "utf8"), named),
       }))
       .filter((f) => f.off.length > 0);

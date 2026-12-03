@@ -1,5 +1,7 @@
 [data-view="tools"] {
   display: grid;
+  /* One column that may be narrower than its content, so a long key wraps. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--gr-space-4);
   font-family: var(--gr-font-sans);
   color: var(--gr-text-ink);
@@ -53,13 +55,14 @@
 
 .gr-tools-facts {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--gr-space-1) var(--gr-space-3);
   margin: 0 0 var(--gr-space-3);
 }
 
 .gr-tools-facts dd {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 40rem) {

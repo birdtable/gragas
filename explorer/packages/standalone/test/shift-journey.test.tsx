@@ -126,7 +126,10 @@ export function moved(before: readonly Box[], limit: number): string[] {
   });
 }
 
-const Shift = z.object({ value: z.number(), hadRecentInput: z.boolean() });
+const ShiftSchema = z.object({
+  value: z.number(),
+  hadRecentInput: z.boolean(),
+});
 const shifts =
   typeof PerformanceObserver !== "undefined" &&
   PerformanceObserver.supportedEntryTypes.includes("layout-shift");
@@ -139,7 +142,7 @@ async function measure(
   const observer = shifts
     ? new PerformanceObserver((list) => {
         for (const entry of list.getEntries()) {
-          const shift = Shift.parse(entry);
+          const shift = ShiftSchema.parse(entry);
           if (!shift.hadRecentInput) cls += shift.value;
         }
       })
@@ -153,7 +156,7 @@ async function measure(
   await frame();
   if (observer !== null) {
     for (const entry of observer.takeRecords()) {
-      const shift = Shift.parse(entry);
+      const shift = ShiftSchema.parse(entry);
       if (!shift.hadRecentInput) cls += shift.value;
     }
     observer.disconnect();
@@ -198,7 +201,8 @@ for (const width of [390, 900, 1440]) {
           document.documentElement.dataset["theme"] = theme;
           const { moved: found, cls } = await measure(hash);
           expect(found).toEqual([]);
-          if (cls !== null) expect(cls).toBeLessThanOrEqual(0.1);
+          // An engine that reports no layout shift sums none.
+          expect(cls ?? 0).toBeLessThanOrEqual(0.1);
         });
       }
     });
