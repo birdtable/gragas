@@ -82,9 +82,15 @@ func TestACancelledContextMidWriteRollsEveryFileBackByteForByte(t *testing.T) {
 	if after := f.snapshot(fixturePaths()...); !maps.Equal(after, before) {
 		t.Errorf("the tree after\n %q\nwant it as before\n %q", after, before)
 	}
+	// The roll-back reads each file once, to check it, and no second time before
+	// it puts one: the put itself is held to what that check read
+	// (Writer.ReplaceHeld, Writer.RemoveHeld), which refuses a file changed
+	// since, up to the windows go-files' write.IfHolds and write.RemoveIn name.
+	// A second read before the put, with a put held to nothing after it, left
+	// a wider one.
 	tail := []string{
-		"read state/new.yaml", "journal step", "remove state/new.yaml", "read state/new.yaml",
-		"read rules/a.yaml", "journal step", "replace rules/a.yaml", "read rules/a.yaml",
+		"read rules/a.yaml", "read state/new.yaml", "journal step", "remove state/new.yaml", "read state/new.yaml",
+		"journal step", "replace rules/a.yaml", "read rules/a.yaml",
 		"journal close", "release root",
 	}
 	if log := f.spy.log; len(log) < len(tail) || !slices.Equal(log[len(log)-len(tail):], tail) {
