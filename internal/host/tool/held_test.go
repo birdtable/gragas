@@ -108,7 +108,7 @@ func fakeChild(args []string) int {
 		// The exec, as near as a test comes without the block: the tool with
 		// the argv's words, this process's environment and its stdio.
 		res, err := proc.Run(context.Background(), proc.Cmd{Path: h.Path, Args: h.Args, Env: os.Environ(),
-			Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, Timeout: time.Minute, MaxOutput: 1 << 20})
+			Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, Timeout: time.Minute, MaxOutput: 1 << 20, Drain: 10 * time.Second})
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "fake held child:", err)
 			return exit.Failed
@@ -126,6 +126,17 @@ func fakeChild(args []string) int {
 		fmt.Fprintln(os.Stderr, "gragas held-run: the block returned")
 	}
 	return exit.Failed
+}
+
+// beneath is whether p is the folder d or a path below it, by name: p's
+// path from d climbs out of it by no "..".
+func beneath(d, p string) bool {
+	rel, err := filepath.Rel(d, p)
+	if err != nil {
+		return false
+	}
+	first, _, _ := strings.Cut(filepath.ToSlash(rel), "/")
+	return first != ".."
 }
 
 // self is this test binary, absolute and clean: the held runs' Self.
@@ -278,8 +289,8 @@ func TestAHeldStepIsHeldToItsFoldersAndNothingAbove(t *testing.T) {
 		if d == root || filepath.Dir(d) == d || slices.Contains(all[i+1:], d) {
 			t.Errorf("the folder %s is granted: the project root, a root of the system, or named twice (%q)", d, all)
 		}
-		if rel, err := filepath.Rel(d, h.Temp); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			t.Errorf("the code file's folder %s is the granted %s or beneath it (%s)", h.Temp, d, rel)
+		if beneath(d, h.Temp) {
+			t.Errorf("the code file's folder %s is the granted %s or beneath it", h.Temp, d)
 		}
 	}
 	if filepath.Dir(h.Code) != h.Temp {
@@ -303,10 +314,15 @@ func TestAHeldRunWhoseTemporaryFolderIsGrantedIsNotRun(t *testing.T) {
 	if err := os.Mkdir(inside, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("TMPDIR", inside)
-	t.Setenv("TMP", inside)
-	t.Setenv("TEMP", inside)
-	_, err := stepRunOf(t, r)
+	env, err := proc.TempEnv(inside)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kv := range env {
+		k, v, _ := strings.Cut(kv, "=")
+		t.Setenv(k, v)
+	}
+	_, err = stepRunOf(t, r)
 	if !errors.Is(err, port.ErrRefused) || errors.Is(err, port.ErrUnavailable) {
 		t.Errorf("a granted temporary folder = %v; want refused, and not unavailable", err)
 	}

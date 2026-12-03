@@ -376,7 +376,7 @@ func TestAValueIsHeldToItsShape(t *testing.T) {
 	tests := []struct{ name, data, says string }{
 		{"a table for a sandbox not named", "version: 1\nsandbox: userns\ncontainer: {}\n", filepath.Join(dir, "c", "s.yaml") + ":3: container is the options of sandbox: container, and sandbox is userns"},
 		{"a table with the default sandbox", "version: 1\nmacos: {}\n", filepath.Join(dir, "c", "s.yaml") + ":2: macos is the options of sandbox: macos, and sandbox is none"},
-		{"an unknown sandbox names the ones there are", "version: 1\nsandbox: docker\n", `sandbox must be none, container, userns or macos, and it is 'docker'`},
+		{"an unknown sandbox names the ones there are", "version: 1\nsandbox: docker\n", `sandbox must be none, netblock, container, userns or macos, and it is 'docker'`},
 		{"a relative program", "version: 1\nprograms: {git: git}\n", `programs.git must be an absolute path, and it is "git"`},
 		{"a program that climbs", fmt.Sprintf("version: 1\nprograms: {git: %q}\n", climb), fmt.Sprintf("programs.git must be a clean path: write %q", filepath.Clean(climb))},
 		{"a path with a newline", fmt.Sprintf("version: 1\nnames-file: %q\n", filepath.Join(dir, "n\nx")), "names-file holds a control character"},

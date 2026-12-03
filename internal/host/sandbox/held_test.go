@@ -13,12 +13,18 @@ import (
 	"testing"
 
 	gosandbox "github.com/birdtable/go-proc/sandbox"
+	testenv "github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/host/sandbox"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
+
+// heldVar is the temporary variable the tests hand the held child: a name
+// of the test's own, so that no test names a system's variable, and one the
+// test puts back with t.Setenv because the child sets it in this process.
+const heldVar = "GRAGAS_HELD_TEST_TEMP"
 
 // heldCase is one held child's argv over fresh folders, with its code file
 // made empty as the parent makes it.
@@ -30,7 +36,7 @@ type heldCase struct {
 func newHeld(t *testing.T) heldCase {
 	t.Helper()
 	w, s, bin := cache(t), cache(t), cache(t)
-	h := exit.Held{Code: filepath.Join(w, "code"), Temp: w, ReadWrite: []string{s}, ReadOnly: []string{bin},
+	h := exit.Held{Code: filepath.Join(w, "code"), Temp: w, TempNames: []string{heldVar}, ReadWrite: []string{s}, ReadOnly: []string{bin},
 		Path: filepath.Join(bin, "tool"), Args: []string{"--flag", "x"}}
 	if err := os.WriteFile(h.Code, nil, 0o600); err != nil {
 		t.Fatal(err)
@@ -55,16 +61,16 @@ func (c heldCase) answer(t *testing.T) string {
 // run with a folder, a word or a variable the parent never gave it, or a
 // probe folder made inside a grant.
 func TestTheHeldChildIsArmedBeforeTheBlockAndHandsItTheArgvAlone(t *testing.T) {
-	t.Setenv("TMPDIR", os.Getenv("TMPDIR")) // Child sets it; this puts it back
+	t.Setenv(heldVar, "") // Child sets it; this puts it back
 	c := newHeld(t)
-	environ := []string{"PATH=/usr/bin", "LANG=C.UTF-8"}
+	environ := []string{"A=1", "LANG=C.UTF-8"}
 	var (
 		atCall, tmp, path string
 		folders           gosandbox.Folders
 		args, env         []string
 	)
 	block := func(f gosandbox.Folders, p string, a, e []string) error {
-		atCall, tmp, folders, path, args, env = c.answer(t), os.Getenv("TMPDIR"), f, p, a, e
+		atCall, tmp, folders, path, args, env = c.answer(t), os.Getenv(heldVar), f, p, a, e
 		return fmt.Errorf("landlock: %w", gosandbox.ErrNoBlock)
 	}
 	var stderr bytes.Buffer
@@ -81,7 +87,7 @@ func TestTheHeldChildIsArmedBeforeTheBlockAndHandsItTheArgvAlone(t *testing.T) {
 		t.Errorf("the tool's environment = %q, want %q alone", env, environ)
 	}
 	if tmp != c.h.Temp {
-		t.Errorf("the child's TMPDIR at the block = %q, want its argv's %q", tmp, c.h.Temp)
+		t.Errorf("the child's %s at the block = %q, want its argv's %q", heldVar, tmp, c.h.Temp)
 	}
 	if got := c.answer(t); got != string(exit.HeldNoBlock) {
 		t.Errorf("after ErrNoBlock the code file holds %q, want %q", got, exit.HeldNoBlock)
@@ -96,7 +102,7 @@ func TestTheHeldChildIsArmedBeforeTheBlockAndHandsItTheArgvAlone(t *testing.T) {
 // child never runs the tool itself. Risk: a sandboxed cell that ran with no
 // block (the guard "no sandboxed run without the block").
 func TestABlockThatReturnsIsNeverArmed(t *testing.T) {
-	t.Setenv("TMPDIR", os.Getenv("TMPDIR"))
+	t.Setenv(heldVar, "")
 	for name, ret := range map[string]error{
 		"nil":        nil,
 		"usage":      fmt.Errorf("x: %w", gosandbox.ErrUsage),
@@ -111,12 +117,12 @@ func TestABlockThatReturnsIsNeverArmed(t *testing.T) {
 	}
 }
 
-// TestTheHeldChildSetsNothingOnABadArgvOrACodeFileItDidNotGet: a bad argv,
-// a code file that is not there and one that is a link are usage, the block
-// is never asked for, and nothing is made or written. Risk: a child that
-// makes its own answer file, or writes armed through a planted link.
+// TestTheHeldChildSetsNothingOnABadArgvOrACodeFileItDidNotGet: a bad argv
+// and a code file that is not there are usage, the block is never asked for,
+// and nothing is made or written. Risk: a child that makes its own answer
+// file.
 func TestTheHeldChildSetsNothingOnABadArgvOrACodeFileItDidNotGet(t *testing.T) {
-	t.Setenv("TMPDIR", os.Getenv("TMPDIR"))
+	t.Setenv(heldVar, "")
 	asked := false
 	block := func(gosandbox.Folders, string, []string, []string) error { asked = true; return nil }
 
@@ -136,7 +142,19 @@ func TestTheHeldChildSetsNothingOnABadArgvOrACodeFileItDidNotGet(t *testing.T) {
 		t.Errorf("the child made the code file: %v", err)
 	}
 
-	c = newHeld(t)
+	if asked {
+		t.Error("the block was asked for")
+	}
+}
+
+// TestTheHeldChildWritesNothingThroughALinkedCodeFile: a code file that is
+// a link is usage, the block is never asked for, and the link's target is
+// not written. Risk: a child that writes armed through a planted link.
+func TestTheHeldChildWritesNothingThroughALinkedCodeFile(t *testing.T) {
+	t.Setenv(heldVar, "")
+	asked := false
+	block := func(gosandbox.Folders, string, []string, []string) error { asked = true; return nil }
+	c := newHeld(t)
 	target := filepath.Join(cache(t), "target")
 	if err := os.WriteFile(target, nil, 0o600); err != nil {
 		t.Fatal(err)
@@ -144,13 +162,12 @@ func TestTheHeldChildSetsNothingOnABadArgvOrACodeFileItDidNotGet(t *testing.T) {
 	if err := os.Remove(c.h.Code); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(target, c.h.Code); err == nil {
-		if code := sandbox.Child(c.argv, nil, &bytes.Buffer{}, block); code != exit.Usage {
-			t.Errorf("a linked code file: Child = %d, want usage", code)
-		}
-		if b, err := os.ReadFile(target); err != nil || len(b) != 0 {
-			t.Errorf("the link's target holds %q, %v; want nothing written", b, err)
-		}
+	testenv.Link(t, target, c.h.Code)
+	if code := sandbox.Child(c.argv, nil, &bytes.Buffer{}, block); code != exit.Usage {
+		t.Errorf("a linked code file: Child = %d, want usage", code)
+	}
+	if b, err := os.ReadFile(target); err != nil || len(b) != 0 {
+		t.Errorf("the link's target holds %q, %v; want nothing written", b, err)
 	}
 	if asked {
 		t.Error("the block was asked for")

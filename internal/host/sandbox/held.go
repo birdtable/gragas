@@ -19,11 +19,6 @@ import (
 // run.
 type Block func(f sandbox.Folders, path string, args, environ []string) error
 
-// tempVar is the variable os.TempDir reads on Linux and macOS, the two
-// systems go-proc sets a block on. The child points it at the folder its
-// argv names, so go-proc makes the probe's folder outside every grant.
-const tempVar = "TMPDIR"
-
 // Child is gragas started as the held child of a sandboxed run, args being
 // what follows exit.HeldWord (exit.Held): it opens the code file the parent
 // made, writes exit.HeldArmed, sets the block with the tool's files held to
@@ -62,11 +57,15 @@ func armed(code *os.File, h exit.Held, environ []string, stderr io.Writer, block
 		return say(stderr, exit.Failed, fmt.Errorf("the code file %s could not be written, so the block is not asked for: %w", h.Code, err))
 	}
 	// The tool's environment is environ as the parent gave it; the child's
-	// own temporary folder is the one its argv names, set after environ was
-	// taken, so the tool never sees it.
+	// own temporary folder is the one its argv names, each variable of
+	// h.TempNames (go-proc's, by the parent) set to it after environ was
+	// taken, so the tool never sees it and go-proc makes the probe's folder
+	// outside every grant.
 	tool := append([]string(nil), environ...)
-	if err := os.Setenv(tempVar, h.Temp); err != nil {
-		return answer(code, stderr, exit.HeldNotStarted, fmt.Errorf("the temporary folder %s could not be set: %w", h.Temp, err))
+	for _, n := range h.TempNames {
+		if err := os.Setenv(n, h.Temp); err != nil {
+			return answer(code, stderr, exit.HeldNotStarted, fmt.Errorf("the temporary folder %s could not be set: %w", h.Temp, err))
+		}
 	}
 	err := block(sandbox.Folders{ReadWrite: h.ReadWrite, ReadOnly: h.ReadOnly}, h.Path, h.Args, tool)
 	if err == nil {
