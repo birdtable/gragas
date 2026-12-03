@@ -241,6 +241,9 @@ Each path below is named in this document and is not in the repository today. Th
 | `proof.json` | a rulebook | created in M5 |
 | `digests.txt` | a rulebook | created in M5 |
 | `signer.pub` | a rulebook | retired with release signing: no milestone creates it, and the records release-pin-by-hash superseded still name it |
+| `docs/schema-v2.md` | this repository | retired at M6: the record of the move to v2 is `docs/format/v2.md` now, and the table of section 15 still names the old path |
+| `internal/core/rulebook` | this repository | retired at M6 with the old engine: `core/format` and `core/link` took its work, and the table of section 15 still names it |
+| `internal/core/generate` | this repository | retired at M6 with the old engine: `core/publish`, `core/release` and `core/contract` took its work, and the table of section 15 still names it |
 | `withdrawn.yaml` | a rulebook | created in M5 |
 | `proposals/` | a rulebook | created in M9 |
 | `.gragas/state.yaml` | a project | created in M6 |
