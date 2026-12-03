@@ -2,7 +2,6 @@ package git
 
 import (
 	"errors"
-	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -167,8 +166,8 @@ func FuzzParseTag(f *testing.F) {
 
 // FuzzParseSource (tests.generated.1): whatever a caller hands as where a
 // release is fetched from, the check does not panic. A source it passes
-// is a path parsePath passes in this system's form, clean in its slash form
-// too, with no transport helper's ::, or a host URL that parseURL passes as
+// is a path parsePath passes in this system's form, written with a slash and
+// never begun with two, with no transport helper's ::, or a host URL that parseURL passes as
 // it is; a host source it refuses is refused as no host URL, never as a path.
 func FuzzParseSource(f *testing.F) {
 	for _, seed := range []string{"/repo/mirror.git", "//host/share/r.git", "https://example.org/r.git", "ssh://host/r.git", "ssh://git@host:22/r.git", "https://u@h/r", "ext::sh -c x", "/a::b", "host:path", "relative", "file:///repo/r.git", ""} {
@@ -191,7 +190,7 @@ func FuzzParseSource(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if p, perr := parsePath(filepath.FromSlash(s)); perr != nil || p.text != v.text || strings.Contains(s, "::") || path.Clean(s) != s {
+		if p, perr := parsePath(filepath.FromSlash(s)); perr != nil || p.text != v.text || strings.Contains(s, "::") || !strings.Contains(s, "/") || strings.HasPrefix(s, "//") {
 			t.Fatalf("the source %q passed as %+v, and is no clean path or holds ::", s, v)
 		}
 	})

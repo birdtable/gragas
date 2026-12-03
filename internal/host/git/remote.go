@@ -9,7 +9,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -270,6 +269,15 @@ func placed(rel string) bool {
 	return ok && len(src) == 32 && lowerHex(src) && (len(commit) == 40 || len(commit) == 64) && lowerHex(commit)
 }
 
+// slashClean is whether s, slash-separated, has a first slash and a clean
+// slash path after it (fs.ValidPath), the pin's rule for a release's path:
+// what comes before the slash is the root as this system spells it, and is
+// filepath's to judge.
+func slashClean(s string) bool {
+	_, rest, rooted := strings.Cut(s, "/")
+	return rooted && fs.ValidPath(rest)
+}
+
 // lowerHex says whether s is lowercase hexadecimal digits alone.
 func lowerHex(s string) bool {
 	return strings.Trim(s, "0123456789abcdef") == ""
@@ -279,16 +287,17 @@ func lowerHex(s string) bool {
 // path, or an https:// or ssh:// URL as parseURL holds one. A path comes as
 // the pin writes it, slash-separated, and is judged in this system's form
 // (filepath.FromSlash), so it is the folder this system names by it; its
-// slash form must be clean too (path.Clean), so a doubled slash at the start,
-// which a system may read as a share or a device, is refused as the pin
-// refuses it. Anything else, a transport helper's <name>::, http://, file://,
+// slash form must be clean too, by the pin's own rule: what follows its first
+// slash is a clean slash path (fs.ValidPath: no empty, . or .. step), so a
+// doubled slash at the start, which a system may read as a share or a device,
+// is refused as the pin refuses it. Anything else, a transport helper's <name>::, http://, file://,
 // a relative path or host:path, is refused.
 func parseSource(from string) (value, error) {
 	if strings.HasPrefix(from, "https://") || strings.HasPrefix(from, "ssh://") {
 		return parseURL(from)
 	}
 	v, err := parsePath(filepath.FromSlash(from))
-	if err != nil || strings.Contains(from, "::") || path.Clean(from) != from {
+	if err != nil || strings.Contains(from, "::") || !slashClean(from) {
 		return value{}, fmt.Errorf("a release is fetched from an absolute path on this machine or an https:// or ssh:// URL, and %q is none", clip([]byte(from)))
 	}
 	return v, nil
