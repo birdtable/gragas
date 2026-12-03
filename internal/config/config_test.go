@@ -597,6 +597,43 @@ func TestTheDocSaysWhatTheTableSays(t *testing.T) {
 	}
 }
 
+// TestProjectPathMakesEachFile: each of a project's files has its one
+// path, and the table holds every one of them.
+func TestProjectPathMakesEachFile(t *testing.T) {
+	t.Parallel()
+	want := map[config.ProjectFile]string{
+		config.ProjectPin:       ".gragas/pin.yaml",
+		config.ProjectLock:      ".gragas/lock.yaml",
+		config.ProjectWaivers:   ".gragas/waivers.yaml",
+		config.ProjectBaselines: ".gragas/baselines.yaml",
+		config.ProjectReport:    ".gragas/report.json",
+		config.ProjectPresets:   ".gragas/presets/golangci/",
+		config.ProjectState:     ".gragas/state.yaml",
+		config.ProjectManifest:  "svc/api/.gragas/manifest.yaml",
+	}
+	of := map[config.ProjectFile]string{config.ProjectPresets: "golangci", config.ProjectManifest: "svc/api"}
+	if got := config.ProjectPath(config.ProjectManifest, "."); got != ".gragas/manifest.yaml" {
+		t.Errorf("the root's manifest is at %q", got)
+	}
+	table := config.Persisted()
+	for _, f := range config.ProjectFiles() {
+		got := config.ProjectPath(f, of[f])
+		if got != want[f] {
+			t.Errorf("project file %d is at %q, want %q", f, got, want[f])
+		}
+		held := got
+		if f == config.ProjectPresets {
+			held += "golangci.yml"
+		}
+		if _, ok := config.Holds(table, config.InProject, held); !ok {
+			t.Errorf("no row holds %s", held)
+		}
+	}
+	if len(config.ProjectFiles()) != len(want) {
+		t.Errorf("ProjectFiles lists %d files, want %d", len(config.ProjectFiles()), len(want))
+	}
+}
+
 // TestTheTableHoldsWhatItLists: a kept file is held by its row in its place,
 // and a file no row lists is not held.
 func TestTheTableHoldsWhatItLists(t *testing.T) {
@@ -617,6 +654,21 @@ func TestTheTableHoldsWhatItLists(t *testing.T) {
 		{config.InRepository, "gragas.lock", false},
 		{config.InState, "rulebook/rules.json", false},
 		{config.InState, "notes.txt", false},
+		{config.InProject, ".gragas/pin.yaml", true},
+		{config.InProject, ".gragas/lock.yaml", true},
+		{config.InProject, ".gragas/waivers.yaml", true},
+		{config.InProject, ".gragas/baselines.yaml", true},
+		{config.InProject, ".gragas/report.json", true},
+		{config.InProject, ".gragas/state.yaml", true},
+		{config.InProject, ".gragas/presets/golangci/golangci.yml", true},
+		{config.InProject, ".gragas/presets/eslint/rules/base.json", true},
+		{config.InProject, ".gragas/manifest.yaml", true},
+		{config.InProject, "svc/api/.gragas/manifest.yaml", true},
+		{config.InProject, ".gragas/presets/golangci", false},
+		{config.InProject, ".gragas/notes.yaml", false},
+		{config.InProject, "svc/.gragas/lock.yaml", false},
+		{config.InProject, "svc/manifest.yaml", false},
+		{config.InState, ".gragas/pin.yaml", false},
 	} {
 		if _, held := config.Holds(table, tc.place, tc.name); held != tc.held {
 			t.Errorf("%s in %s: held %v, want %v", tc.name, tc.place, held, tc.held)
