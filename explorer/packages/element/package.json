@@ -9,8 +9,17 @@
   },
   "exports": {
     ".": {
+      "source": "./src/index.ts",
       "types": "./dist/types/element/src/index.d.ts",
       "default": "./dist/index.js"
+    }
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/types/element/src/index.d.ts",
+        "default": "./dist/index.js"
+      }
     }
   },
   "files": [
