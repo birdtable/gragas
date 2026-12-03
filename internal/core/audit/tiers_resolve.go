@@ -181,15 +181,19 @@ func (t *tierRun) readInclude(sc *scope, in include) ([]byte, string, bool) {
 	return nil, "", false
 }
 
-// rewritten says go-task changes an include's path before it reads it (a template, a variable, a leading ~)
-// or reads it as written from the root of the machine (an absolute path), which is no file under the root
-// of the repository this check reads.
+// driveLetter is a path's start that names a volume.
+var driveLetter = regexp.MustCompile(`^[A-Za-z]:`)
+
+// rewritten says go-task changes an include's path before it reads it (a template, a variable, a leading ~),
+// or the path's text does not name one file under the root of the repository this check reads: an absolute
+// path, and a backslash or a drive letter, which go-task may read as a path out of the repository.
 func rewritten(file string) bool {
-	return strings.Contains(file, "{{") || strings.Contains(file, "$") || strings.HasPrefix(file, "~") || strings.HasPrefix(file, "/")
+	return strings.Contains(file, "{{") || strings.Contains(file, "$") || strings.HasPrefix(file, "~") ||
+		strings.HasPrefix(file, "/") || strings.Contains(file, `\`) || driveLetter.MatchString(file)
 }
 
 // leaves says a relative include's path, from the folder of the file that names it, goes up out of the repository;
-// an absolute one is named before the read (rewritten).
+// an absolute one, and one with a backslash or a drive letter, is named before the read (rewritten).
 func leaves(base, file string) bool {
 	p := path.Join(base, file)
 	return p == ".." || strings.HasPrefix(p, "../")
