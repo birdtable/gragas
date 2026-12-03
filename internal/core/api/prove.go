@@ -93,21 +93,6 @@ type Proved struct {
 	Wrote bool
 }
 
-// TestedProposal is the tested set a grid's cells propose (S7): the set,
-// what it says against the identity's set, each for the person who says yes
-// at release, and why part of it is not proposed. None refuses.
-type TestedProposal struct {
-	Set      model.Tested
-	Findings []TestedNote
-	Unknown  string
-}
-
-// TestedNote is one finding of a proposal: what it says, whether it is of a
-// tool or an adapter, and which.
-type TestedNote struct {
-	Says, Of, Name, Version string
-}
-
 // Prove brings the rulebook's proof grid up to date (M4-12). It loads the
 // book and its pairs, builds a job for every tool version of the tested set
 // that a binding names, with the config set the tool's plugin generates from

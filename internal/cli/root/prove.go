@@ -48,7 +48,7 @@ func (k kitSession) Prove(ctx context.Context, cmd kit.Cmd, req model.ProveReque
 		return s.proveFailed(c, err)
 	}
 	s.data = coreapi.ProofReport{File: got.File, Run: got.Run, Kept: got.Kept, Planned: got.Planned,
-		Unserved: got.Unserved, Cells: coreapi.ProofRows(got.Cells, got.Names), Findings: append([]model.GateFinding{}, got.Findings...), Wrote: got.Wrote}
+		Unserved: got.Unserved, Cells: coreapi.ProofRows(got.Cells, got.Names), Findings: append([]model.GateFinding{}, got.Findings...), Wrote: got.Wrote, Proposal: proposalOf(got.Proposal)}
 	return s.proveEnded(c, req, got)
 }
 
@@ -77,6 +77,7 @@ func (s *session) proveEnded(c *cobra.Command, req model.ProveRequest, got corea
 	default:
 		what += "; " + got.File + " is as it was"
 	}
+	lead = append(lead, proposalBlocks(got.Proposal)...)
 	if got.Word == model.Findings {
 		lead = append(lead, proofFindings(got.Findings)...)
 		return s.end(ending{word: model.Findings, what: s.withRun(got.Why + "; " + what), next: "gragas prove --show"}, lead...)
