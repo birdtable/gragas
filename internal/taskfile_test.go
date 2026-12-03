@@ -1961,7 +1961,7 @@ func TestVulnLicencesAndVetRunTheirSystemsSideBySide(t *testing.T) {
 			t.Fatalf("%s-system has no command to plant a red in", name)
 		}
 		dir := t.TempDir()
-		file := "version: \"3\"\nvars:\n  CROSS: [linux/amd64, plan9/arm64]\n  GATE: \"true\"\ntasks:\n  " + name + ":\n" + strings.SplitN(member, "\n", 2)[1] + "\n  " + name + "-system:\n" + strings.SplitN(cmd, "\n", 2)[1]
+		file := "version: \"3\"\nvars:\n  CROSS: [linux/amd64, plan9/arm64]\n  GATE: \"true\"\n  LAP: \"true\"\ntasks:\n  " + name + ":\n" + strings.SplitN(member, "\n", 2)[1] + "\n  " + name + "-system:\n" + strings.SplitN(cmd, "\n", 2)[1]
 		if err := os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(file), 0o600); err != nil {
 			t.Fatal(err)
 		}

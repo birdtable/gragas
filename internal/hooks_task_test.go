@@ -2,6 +2,7 @@ package internal
 
 import (
 	"github.com/birdtable/go-files/filestest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -85,19 +86,33 @@ func placeHatch(t *testing.T, dir string) {
 // hooksTaskIn runs the pinned task in dir with args and extra in the environment,
 // and returns what it printed and whether it succeeded. The system's git config
 // is switched off with GIT_CONFIG_NOSYSTEM: hatch refuses GIT_CONFIG_SYSTEM,
-// which taskWith sets.
+// which taskWith sets. hatch builds the pinned hatch with an environment of its
+// own that drops GOMODCACHE, and the test's home holds no modules, so GOPROXY,
+// which hatch hands on, names the downloads of the run's module cache: no network.
 func hooksTaskIn(t *testing.T, dir string, extra []string, args ...string) (string, bool) {
 	t.Helper()
 	res, err := proc.Run(t.Context(), proc.Cmd{
 		Path:      pinnedTask(t),
 		Args:      args,
 		Dir:       dir,
-		Env:       append(append(configtest.Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1"), extra...),
+		Env:       append(append(configtest.Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GOPROXY="+moduleProxy(t)), extra...),
 		Timeout:   5 * time.Minute,
 		MaxOutput: 4 << 20,
 		Drain:     10 * time.Second,
 	})
 	return string(res.Stdout) + string(res.Stderr), err == nil && res.Code == 0
+}
+
+// moduleProxy is the run's module cache as a proxy of files, the form go reads
+// on every system.
+func moduleProxy(t *testing.T) string {
+	t.Helper()
+	cache := os.Getenv("GOMODCACHE")
+	if cache == "" {
+		t.Fatal("GOMODCACHE is unset: the test environment pins it")
+	}
+	path := filepath.ToSlash(filepath.Join(cache, "cache", "download"))
+	return (&url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(path, "/")}).String()
 }
 
 // hooksPathOf is the core.hooksPath of the repository at dir, "" when unset.
@@ -156,14 +171,15 @@ func TestTaskHooksArmsAFreshCloneAndTaskArmedIsRedUntilItDoes(t *testing.T) {
 
 // TestAWorktreeAtABranchRunsNoneOfThatBranchsHooks: a branch whose hooks/
 // holds a post-checkout that writes a marker leaves no marker when a worktree
-// is added at it in an armed clone. The control: with core.hooksPath at the
-// tracked hooks/, the same worktree add writes it.
+// is added at it, or it is checked out, in an armed clone. The control: with
+// core.hooksPath at the tracked hooks/, checking it out writes the marker.
 func TestAWorktreeAtABranchRunsNoneOfThatBranchsHooks(t *testing.T) {
 	t.Parallel()
 	dir := hooksClone(t)
 	marker := filepath.Join(t.TempDir(), "ran")
 	mustGit(t, dir, "checkout", "-q", "-b", "planted")
-	filestest.WriteProgram(t, filepath.Join(dir, "hooks", "post-checkout"), []byte("#!/bin/sh\necho ran > '"+filepath.ToSlash(marker)+"'\n"))
+	shebang, _, _ := strings.Cut(read(t, "hooks/pre-commit"), "\n") // the line git already runs this repository's hooks by
+	filestest.WriteProgram(t, filepath.Join(dir, "hooks", "post-checkout"), []byte(shebang+"\necho ran > '"+filepath.ToSlash(marker)+"'\n"))
 	mustGit(t, dir, "add", "hooks/post-checkout")
 	mustGit(t, dir, "update-index", "--chmod=+x", "hooks/post-checkout")
 	mustGit(t, dir, "commit", "-q", "-m", "planted")
@@ -173,11 +189,15 @@ func TestAWorktreeAtABranchRunsNoneOfThatBranchsHooks(t *testing.T) {
 	}
 	installed := hooksPathOf(t, dir)
 	mustGit(t, dir, "worktree", "add", "-q", "--detach", filepath.Join(t.TempDir(), "armed"), "planted")
+	mustGit(t, dir, "checkout", "-q", "planted")
 	if _, err := os.Stat(marker); !os.IsNotExist(err) {
-		t.Fatalf("a worktree add at the branch ran its post-checkout in a clone armed at %s: %v", installed, err)
+		t.Fatalf("a worktree add or a checkout at the branch ran its post-checkout in a clone armed at %s: %v", installed, err)
 	}
+	mustGit(t, dir, "checkout", "-q", "main")
 	mustGit(t, dir, "config", "core.hooksPath", "hooks")
-	mustGit(t, dir, "worktree", "add", "-q", "--detach", filepath.Join(t.TempDir(), "tracked"), "planted")
+	// The control checks the branch out here: git looks a relative hooks path up from
+	// where it was started, so a worktree add from main finds no hook of the branch.
+	mustGit(t, dir, "checkout", "-q", "planted")
 	if _, err := os.Stat(marker); err != nil {
 		t.Errorf("the control: at the tracked hooks/ the branch's post-checkout did not run, so the plant proves nothing: %v", err)
 	}
