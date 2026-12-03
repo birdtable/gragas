@@ -136,25 +136,30 @@ const explainGrid = `{
 // the cells behind each binding's proof. A passing cell makes go.errors.1
 // enforced; with a tested set that names a second version of the tool, that
 // version has no cell, reads not run, and the rule is planned and unproven
-// again (S32). A not-run cell names its reason. Risk: an explain that still
-// reads the empty grid, or a truth shown with no cell behind it.
+// again (S32). A failing cell leaves it planned and unproven, the cell shown
+// failing. A not-run cell names its reason. Risk: an explain that still reads
+// the empty grid, a failing pair counted as enforced, or a truth shown with no
+// cell behind it.
 func TestExplainShowsTheProofGridsCells(t *testing.T) {
 	t.Parallel()
 	tested := vIdentity + "tested:\n  tools:\n    - {name: golangci-lint, version: 2.1.0}\n    - {name: golangci-lint, version: 2.2.0}\n  min_engine: 0.1.0\n"
+	failing := strings.Replace(explainGrid, `"result": "pass"`, `"result": "fail"`, 1)
 	cases := []struct {
 		name     string
 		identity string
+		grid     string
 		args     []string
 		wants    string
 	}{
-		{"explain-grid-pass", vIdentity, []string{"explain", "go.errors.1"}, "go.errors.1: enforced"},
-		{"explain-grid-untested", tested, []string{"explain", "go.errors.1"}, "not in the grid"},
-		{"explain-grid-not-run", vIdentity, []string{"explain", "go.errors.2"}, "no pair"},
+		{"explain-grid-pass", vIdentity, explainGrid, []string{"explain", "go.errors.1"}, "go.errors.1: enforced"},
+		{"explain-grid-fail", vIdentity, failing, []string{"explain", "go.errors.1"}, "go.errors.1: planned, unproven"},
+		{"explain-grid-untested", tested, explainGrid, []string{"explain", "go.errors.1"}, "not in the grid"},
+		{"explain-grid-not-run", vIdentity, explainGrid, []string{"explain", "go.errors.2"}, "no pair"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			dir := rulebook(t, map[string]string{"rulebook.yaml": tc.identity, "language/go/rules/errors.yaml": explainRules(), "proof/grid.json": explainGrid})
+			dir := rulebook(t, map[string]string{"rulebook.yaml": tc.identity, "language/go/rules/errors.yaml": explainRules(), "proof/grid.json": tc.grid})
 			r := explainRun(t, dir, tc.args...)
 			if r.code != 0 || !strings.Contains(r.stdout, tc.wants) {
 				t.Errorf("exit %d, want 0 naming %q\n%s%s", r.code, tc.wants, r.stdout, r.stderr)
