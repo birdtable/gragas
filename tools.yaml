@@ -228,6 +228,8 @@ tools:
 
   # Our own module: a release tag of github.com/birdtable/ is no young release. hatch is a go tool of tools/go.mod, which
   # carries the go-proc (v0.26.1) and go-files (v0.22.0) that hatch requires. It prints no version through a flag, so the build info is the read-back.
+  # go-gitrun is raised to v0.3.1 over hatch's v0.3.0, so the hook's throwaway-tree checkout refuses an index-writing git where the
+  # repository's own settings define a filter or an include.
   # v0.15.1's four sums were built on darwin/arm64 with the stated build, twice for each platform, the two alike; no Linux run
   # measured its own, so linux/amd64 is built across here as linux/arm64 and darwin/amd64 are.
   # hatch and go-proc come from their public tags, so tools/go.mod has no replace by a private repository for either.
@@ -240,10 +242,10 @@ tools:
     run: [budget, --load, --window, "1"]
     no-windows: "the sha256 of a GOOS=windows build with the flags task tools builds with, which waits for a Windows run of task tools"
     platforms:
-      darwin/arm64: {sha256: 233791047dfc2fa6d77e606188c0949d552efecdc625638c11e2a3f67b020c83}
-      darwin/amd64: {sha256: 83e9b1b655eb6c77f6615bc5debd18b5e1ba166a9560860f5d066e5b1a989917}
-      linux/amd64: {sha256: 9ac814f058c19e0cafaf53d081450b04bb9336afb572173e9e1c59734237d299}
-      linux/arm64: {sha256: cbc9ea2f3e89d29a20ff4b8ca4b420a66c3708d87d015a64f43f9fc1380ac925}
+      darwin/arm64: {sha256: 38e4cb3c9d0be5236a394ee85c0707bb01047d7dd8a514bc7a57c4c2bbe74ba7}
+      darwin/amd64: {sha256: ec2749d434f9a38d3f67640c3eb482f9f577e897b4a85dae91f2083ce9f096d5}
+      linux/amd64: {sha256: 41d2a436836ff54d8f24af63a45241c5e90d18caf8320852bd6f4b29d5809eea}
+      linux/arm64: {sha256: 0028200dcdd27c0ce9760645745da77896a2193c7bab9fe43b177fac628e6998}
 
   - id: changie
     why: the changelog writer, which loads the changie preset and batches a fixture, and the changelog and the next version, .changie.yaml
