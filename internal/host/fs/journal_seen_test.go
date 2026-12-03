@@ -202,16 +202,15 @@ func TestARecordsThatFindsAnOlderLineForgetsWhatTheHoldRead(t *testing.T) {
 	}
 }
 
-// TestUnderTheScratchLockAloneACloseReadsTheJournal: the
-// scratch lock keeps no other gragas out of a root's journal, so its hold
-// keeps nothing seen, and a close under it reads: a line of an older form
-// planted after the intent refuses it. With what was seen kept under any
-// hold, the close is taken.
-func TestUnderTheScratchLockAloneACloseReadsTheJournal(t *testing.T) {
+// TestUnderTheLogLockAloneACloseReadsTheJournal: the log lock keeps no other
+// gragas out of a root's journal, so its hold keeps nothing seen, and a close
+// under it reads: a line of an older form planted after the intent refuses
+// it. With what was seen kept under any hold, the close is taken.
+func TestUnderTheLogLockAloneACloseReadsTheJournal(t *testing.T) {
 	t.Parallel()
 	j, l, root, dir := heldJournal(t)
 	ctx := t.Context()
-	h, err := l.Take(ctx, root, model.ScratchLock)
+	h, err := l.Take(ctx, root, model.LogLock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,6 +228,6 @@ func TestUnderTheScratchLockAloneACloseReadsTheJournal(t *testing.T) {
 	behindTheLock(t, dir, olderLine)
 	var oe *model.OlderJournalError
 	if err := j.Append(ctx, root, model.Record{Run: "run-1", Kind: model.KindClose}); !errors.As(err, &oe) {
-		t.Errorf("a close under the scratch lock alone = %v, want the OlderJournalError of the planted line", err)
+		t.Errorf("a close under the log lock alone = %v, want the OlderJournalError of the planted line", err)
 	}
 }

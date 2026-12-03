@@ -1,0 +1,19 @@
+format: 3
+part: go
+concern: errors
+rules:
+  - id: go.errors.1
+    statement: Wrap an error.
+    strength: must
+    status: proposed
+    origin: authored
+  - id: go.errors.2
+    statement: Name an error.
+    strength: should
+    status: proposed
+    origin: authored
+  - id: go.errors.1
+    statement: Return an error.
+    strength: must
+    status: proposed
+    origin: authored

@@ -1,0 +1,11 @@
+$ gragas prove --apply
+--- 80 columns
+--- screen at the end
+  proving: 1 of 1 case judged
+
+rule         entry                   version  result
+go.errors.1  standin source: no-bad  1.4.2    + pass
+
+  done       1 case run, 0 cells kept; wrote proof/grid.json (run
+  <run>)
+--- exit 0

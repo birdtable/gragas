@@ -13,6 +13,8 @@ import (
 	"github.com/birdtable/go-files/trust"
 	"github.com/birdtable/go-files/trust/trusttest"
 
+	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -58,6 +60,50 @@ func TestAReplaceKeepsTheModeAndOwnerOfTheFileItReplaces(t *testing.T) {
 	if by := ownerOf(t, p); by != owner {
 		t.Errorf("the new file's owner is %s; want %s", by, owner)
 	}
+	trusttest.Perm(t, p, 0o640)
+}
+
+// TestAHeldReplacePutsBytesBackUnderTheFilesModeNotTheCopys: a file with a
+// mode of its own is replaced by a run, then put back as a roll-back puts it,
+// from the copy the journal stores at the store's own mode, held to what the
+// run wrote. The file has its bytes and the mode it had, never the copy's.
+// Risk: a roll-back that restores the bytes and leaves a file more, or less,
+// readable than it was.
+func TestAHeldReplacePutsBytesBackUnderTheFilesModeNotTheCopys(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, dir, map[string]string{"f": "old"})
+	p := filepath.Join(dir, "f")
+	if err := os.Chmod(p, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	owner := ownerOf(t, p)
+	me, err := trust.Account()
+	if err != nil || me == "" {
+		t.Fatalf("trust.Account = %q, %v", me, err)
+	}
+	tr, w, root := opened(t, dir)
+	if err := w.Replace(root, "copies/f", []byte("old")); err != nil {
+		t.Fatal(err)
+	}
+	trusttest.Perm(t, filepath.Join(dir, "copies", "f"), 0o644)
+
+	err = w.Replace(root, "f", []byte("new"))
+	if owner != me {
+		// as TestAReplaceKeepsTheModeAndOwnerOfTheFileItReplaces holds it
+		if !errors.Is(err, errors.ErrUnsupported) {
+			t.Errorf("Replace over a file %s owns, run as %s = %v, want go-files' ErrNoOwner", owner, me, err)
+		}
+		return
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.ReplaceHeld(root, "f", []byte("old"), model.Digest(digest.Prefixed([]byte("new")))); err != nil {
+		t.Fatal(err)
+	}
+
+	holdsFile(t, tr, root, "f", "old")
 	trusttest.Perm(t, p, 0o640)
 }
 

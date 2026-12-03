@@ -13,7 +13,7 @@ import (
 // releases cache alone. A pin that cannot be read, no repository or no pin,
 // and no git are ErrNotReady with project's words.
 func FetchPlanAt(ctx context.Context, p port.Ports, start, pinFile string) (model.Fetch, error) {
-	got, err := project.FetchPlan(ctx, p.Tree, p.Remote, start, pinFile)
+	got, err := project.FetchPlan(ctx, p.Tree, p.FileNames, p.Remote, start, pinFile)
 	return got, projectNotReady(err)
 }
 
@@ -22,6 +22,6 @@ func FetchPlanAt(ctx context.Context, p port.Ports, start, pinFile string) (mode
 // not the pin's is a *project.HashRefused, which ends refused; the rest is
 // as FetchPlanAt says.
 func FetchAt(ctx context.Context, p port.Ports, start, pinFile string) (model.Fetch, error) {
-	got, err := project.Fetch(ctx, p.Tree, p.Remote, start, pinFile)
+	got, err := project.Fetch(ctx, p.Tree, p.FileNames, p.Remote, start, pinFile)
 	return got, projectNotReady(err)
 }

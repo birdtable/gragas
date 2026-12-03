@@ -63,10 +63,21 @@ keep: 14d
 - **The file names programs gragas runs, so who may write it is checked** (A48,
   cli.config.12). It is read only when this account or root owns it and neither its group nor
   others can write it, and it is a regular file. Otherwise the run is refused with the line
-  that fixes it, such as `chmod go-w '/home/alex/.config/gragas/settings.yaml'`. The check is
-  made on the open file, on every read, never on its folder. The tools file gets the same check,
-  when it exists, whether or not a settings file does. On a system with no owner or mode bits
-  (Windows), a settings file that exists ends the run not ready, so the check fails closed.
+  that fixes it, such as `chmod go-w '/home/someone/.config/gragas/settings.yaml'`. The check is
+  made on the open file, on every read. Every folder on the way to the file is judged first, as
+  the programs gragas runs are, links on the way included (gragas#1800). An account that can
+  write a folder above the file could put another file at its name, so a file in a folder another
+  account can write is refused, there or not, with the line that fixes that folder, such as
+  `chmod go-w '/home/someone/.config/gragas'`. Where an account's umask leaves a folder it makes
+  writable by its group (a umask of 002 and a group of its own make every `mkdir` 0775), each
+  folder above the file is refused for a group of any size, because gragas cannot tell a group
+  that holds only its owner from one that holds others. The walk goes from the top and a
+  refusal names the first folder it stops at: `/home/someone/.config` before the gragas folder
+  below it, and that one even where the gragas folder is not there. So run the line the refusal
+  prints, and the next one if a second run names another folder; that is usually one or two
+  lines. The tools file and the names file get the same check. The tools file gets it whether
+  or not a settings file exists. On a system with no owner or mode bits (Windows), a settings
+  file that exists ends the run not ready, so the check fails closed.
 - **A setting with several implementations names one, and takes its options in a table named
   after it** (cli.config.11): `sandbox: container` with a `container:` table. A table for an
   implementation that is not the one named is refused. This build has no options for any of
@@ -89,6 +100,7 @@ keep: 14d
 | `tool-paths` | none | a table: per project root, written with no link in it (as pwd -P prints it; a root written through a link matches no project), a table of tool@version to the tool's absolute path | a root or path that is not absolute and clean, or a name that is not tool@version |  |
 | `mirrors` | none | a table: a rulebook source to a mirror of it, each an absolute path or an https, ssh or file URL | a value that is neither, a URL with a password in it, a user on any but ssh, or a value, host or user that starts with a dash |  |
 | `keep` | 30d | how long the journal's copies and the caches are kept: a count of days (d) or hours (h) | not a whole number from 1 to 9999 followed by d or h |  |
+| `withdrawn-age` | 7d | how old a project's last fetch may be before check reads the withdrawn list as not checked: a count of days (d) | not a whole number from 1 to 9999 followed by d |  |
 | `names-file` | none: the names check is skipped | the private file of names public text must not hold, one regular expression a line | a path that is not absolute and clean | `GRAGAS_NAMES_FILE` |
 | `base-ref` | none: check in a rulebook is not ready | the branch, tag or commit check in a rulebook holds HEAD's history against, by the merge base of the two, such as origin/main | a name git could read as an option or as more than one revision: empty, longer than 255 bytes, a space or control byte, one of \~^:?*[, a start of -, / or ., a .., @{, // or /., or an end of /, . or .lock | `GRAGAS_BASE_REF` |
 | `mounts` | none: a disk mounted nosuid, or noexec without nosuid, is refused | a list of the folders root mounted a disk on for this machine, each the root of a mount itself, no link, and below no folder an account but root can change; a folder on such a disk is judged by its owners in place of refused, on Linux. The settings and tools files are read with GRAGAS_MOUNTS alone | not a list, or an entry that is not an absolute, clean path | `GRAGAS_MOUNTS` |

@@ -43,6 +43,11 @@ type Repo struct {
 	// either order, as the full object name; "" is histories with no commit
 	// in common.
 	Bases map[[2]string]string
+	// Many are the merge bases of each pair of revs that has more than one,
+	// as after a criss-cross merge, by the pair in either order, each a full
+	// object name: Base answers an error matching ErrNoBase for such a pair,
+	// and Bases the list, sorted. A pair here is never read from Bases.
+	Many map[[2]string][]string
 	// Revs are the commits that are neither a tag nor a branch, such as the
 	// commits a branch holds below its head, found by Commit.
 	Revs []Rev
@@ -193,6 +198,9 @@ func (x historyPort) Base(_ context.Context, root model.Root, a, b string) (stri
 	if err != nil {
 		return "", err
 	}
+	if many, ok := r.many(a, b); ok {
+		return "", fmt.Errorf("%q and %q have %d merge bases, and none is picked: %w", a, b, len(many), port.ErrNoBase)
+	}
 	for k, v := range r.Bases {
 		if k == [2]string{a, b} || k == [2]string{b, a} {
 			if v == "" {
@@ -202,6 +210,45 @@ func (x historyPort) Base(_ context.Context, root model.Root, a, b string) (stri
 		}
 	}
 	return "", x.w.unseeded("History.Base", "no merge base of %q and %q was seeded", a, b)
+}
+
+// many is the seeded merge bases of a and b, in either order, when the pair
+// has more than one.
+func (r Repo) many(a, b string) ([]string, bool) {
+	for k, v := range r.Many {
+		if k == [2]string{a, b} || k == [2]string{b, a} {
+			return v, true
+		}
+	}
+	return nil, false
+}
+
+func (x historyPort) Bases(_ context.Context, root model.Root, a, b string) ([]string, error) {
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	r, err := x.w.repoOf("History.Bases", root)
+	if err != nil {
+		return nil, err
+	}
+	if many, ok := r.many(a, b); ok {
+		out := slices.Clone(many)
+		slices.Sort(out)
+		return out, nil
+	}
+	for k, v := range r.Bases {
+		if k == [2]string{a, b} || k == [2]string{b, a} {
+			if v == "" {
+				return []string{}, nil
+			}
+			return []string{v}, nil
+		}
+	}
+	for _, rev := range []string{a, b} {
+		if _, ok := r.rev(rev); !ok && r.Parents[rev] == nil {
+			return nil, fmt.Errorf("the revision %q does not exist: %w", rev, port.ErrNoRev)
+		}
+	}
+	return nil, x.w.unseeded("History.Bases", "no merge base of %q and %q was seeded", a, b)
 }
 
 func (x historyPort) Files(_ context.Context, root model.Root, rev string) ([]model.Entry, error) {
@@ -717,29 +764,56 @@ func (x sandboxPort) Release(s model.Scratch) error {
 		return fmt.Errorf("release: %q is no scratch folder", s.Dir)
 	}
 	delete(x.w.roots, model.Root(s.Dir))
+	delete(x.w.stopped, model.Root(s.Dir))
 	return nil
 }
 
-// Sweep removes every folder Prepare made and Release has not, as the adapter
-// removes every scratch folder no run holds, and answers how many.
-func (x sandboxPort) Sweep() (int, error) { return x.left(true), nil }
+// Sweep removes every folder Prepare made whose run StopScratch stopped, as
+// the adapter removes every scratch folder no run holds, and answers how
+// many, and the folders it left because a run still holds them, sorted.
+func (x sandboxPort) Sweep() (int, []string, error) {
+	n, inUse := x.left(true)
+	return n, inUse, nil
+}
 
 // Left counts the folders Sweep would remove, and removes none.
-func (x sandboxPort) Left() (int, error) { return x.left(false), nil }
+func (x sandboxPort) Left() (int, error) {
+	n, _ := x.left(false)
+	return n, nil
+}
 
-func (x sandboxPort) left(remove bool) int {
+func (x sandboxPort) left(remove bool) (int, []string) {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
-	n := 0
+	n, inUse := 0, []string(nil)
 	for r := range x.w.roots {
-		if path.Dir(string(r)) == scratchRoot() {
-			if remove {
-				delete(x.w.roots, r)
-			}
-			n++
+		if path.Dir(string(r)) != scratchRoot() {
+			continue
 		}
+		if !x.w.stopped[r] {
+			inUse = append(inUse, string(r))
+			continue
+		}
+		if remove {
+			delete(x.w.roots, r)
+			delete(x.w.stopped, r)
+		}
+		n++
 	}
-	return n
+	slices.Sort(inUse)
+	return n, inUse
+}
+
+// StopScratch stops the run that holds the scratch folder s, as a run that
+// ends without its Release: the folder stays, and no run holds it, so a
+// Sweep removes it.
+func (w *World) StopScratch(s model.Scratch) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.stopped == nil {
+		w.stopped = map[model.Root]bool{}
+	}
+	w.stopped[model.Root(s.Dir)] = true
 }
 
 // Scratch is every file in the folder a Sandbox.Prepare answered, sorted,

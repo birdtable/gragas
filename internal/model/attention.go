@@ -1,8 +1,8 @@
 package model
 
 // AttentionKind is one way a rule needs its maintainer, read from the book
-// alone. The proof-mark kinds are added with the bindings, and the kinds that
-// need a git history or a count of releases with the tickets that supply them.
+// and the standing its proof grid derives. The kinds that need a git history
+// or a count of releases are added with the tickets that supply them.
 type AttentionKind string
 
 const (
@@ -10,6 +10,9 @@ const (
 	AttentionOverdue AttentionKind = "overdue review-by"
 	// AttentionNoSource is a rule that cites no source.
 	AttentionNoSource AttentionKind = "missing source"
+	// AttentionUnproven is a rule held with the unproven mark: a binding of it
+	// whose proof is missing, failing or not run (S13, S32).
+	AttentionUnproven AttentionKind = "unproven binding"
 	// AttentionNoPair is a rule that has no example pair where it needs one.
 	AttentionNoPair AttentionKind = "missing example pair"
 	// AttentionNoDecision is a rule whose reasoning names no decision where the
@@ -25,7 +28,7 @@ const (
 // AttentionKinds are the kinds a listing is made of, in the order it groups
 // them.
 func AttentionKinds() []AttentionKind {
-	return []AttentionKind{AttentionOverdue, AttentionNoSource, AttentionNoPair, AttentionNoDecision, AttentionNoOwner, AttentionComplete}
+	return []AttentionKind{AttentionOverdue, AttentionNoSource, AttentionUnproven, AttentionNoPair, AttentionNoDecision, AttentionNoOwner, AttentionComplete}
 }
 
 // AttentionItem is one rule in one kind of attention.

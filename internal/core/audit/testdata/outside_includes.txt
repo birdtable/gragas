@@ -1,0 +1,7 @@
+# Include paths another system reads as out of the repository, as written in a
+# Taskfile: a drive letter with each separator, a share's name, a step up. One a
+# line, read as it stands.
+C:/outside/T.yml
+C:\outside\T.yml
+\\host\share\T.yml
+..\T.yml

@@ -293,12 +293,17 @@ func quote(s string) string {
 func (t *Table) programsDoc(w *doc) {
 	w.add("## The outside programs", "", "Each outside program is started from one adapter package, by the absolute path its setting names, checked, with a fixed argv (arch.ports.6, cli.process.1). "+
 		"gosec's G204 sees a variable path there, and the ban of exec.Command and exec.CommandContext holds everywhere a test or a project's own row does not spare, so a generated block in `"+t.LintFile+"` spares the non-test files of these adapters from both, and of no other package. "+
-		"A program joins this table in the pull request that builds its adapter.", "", "| Program | Adapter |", "|---|---|")
+		"A program a library starts for its adapter names that library under Started by: the adapter checks the path and hands it on, starts nothing itself, and is spared neither. "+
+		"A program joins this table in the pull request that builds its adapter.", "", "| Program | Adapter | Started by |", "|---|---|---|")
 	for _, pr := range t.Programs {
-		w.add(fmt.Sprintf("| `%s` | `%s` |", pr.Name, pr.Adapter))
+		by := "the adapter"
+		if pr.Via != "" {
+			by = "`" + pr.Via + "`"
+		}
+		w.add(fmt.Sprintf("| `%s` | `%s` | %s |", pr.Name, pr.Adapter, by))
 	}
 	if len(t.Programs) == 0 {
-		w.add("| none yet | |")
+		w.add("| none yet | | |")
 	}
 	w.add("")
 }
@@ -540,7 +545,7 @@ func (t *Table) programRows() string {
 	for _, pkg := range adapters {
 		var names []string
 		for _, pr := range t.Programs {
-			if pr.Adapter == pkg {
+			if pr.Adapter == pkg && pr.Via == "" {
 				names = append(names, pr.Name)
 			}
 		}

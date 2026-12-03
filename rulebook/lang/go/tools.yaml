@@ -20,9 +20,9 @@ tools:
     role: >-
       Runs the Go linters and analyzers the preset enables, with the settings the preset gives them.
     binding: go
-    ships: presets/golangci/base.yml, the shared preset a Go repository copies
+    ships: presets/golangci-lint/.golangci.yml, the shared preset a Go repository copies
     state: chosen
-    preset: presets/golangci/base.yml
+    preset: presets/golangci-lint/.golangci.yml
     key_source: golangci-lint help linters
     note: >-
       Added by schema v2: a check's key names a linter the preset enables, or a dotted setting of it.

@@ -237,6 +237,12 @@ func PresetCheck(ctx context.Context, p port.Ports, root model.Root) (PresetRepo
 	if err != nil {
 		return PresetReport{}, err
 	}
+	return comparePresets(p, root, made)
+}
+
+// comparePresets is PresetCheck over the files made: each compared with the
+// tree, the copies a project owns named and not counted.
+func comparePresets(p port.Ports, root model.Root, made presetsMade) (PresetReport, error) {
 	by := map[string]PresetFile{}
 	have := map[string][]byte{}
 	owned := map[string]bool{}

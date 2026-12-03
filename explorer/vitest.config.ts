@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { playwright } from "@vitest/browser-playwright";
+import { builtElement } from "./packages/element/test/built-element.ts";
 import { defineConfig, type Plugin } from "vitest/config";
 
 // MSW's browser worker script is served from the package itself at the path the
@@ -52,7 +53,18 @@ const scanned = [
   "packages/core/parts/**/*.test.tsx",
   "packages/core/views/**/*.test.tsx",
   "packages/standalone/test/**/*.test.tsx",
+  "packages/element/test/**/*.test.tsx",
+  "packages/element/test/host-libraries.html",
+  "packages/plugin-docs/test/**/*.test.tsx",
+  "packages/plugin-portal/test/**/*.test.tsx",
 ];
+
+// The plugins import the element by its package name, whose entry is its
+// library build. The browser tests read its public entry from source, as the
+// plugins' type checks do (their tsconfig paths), so no build runs first.
+const elementEntry = fileURLToPath(
+  new URL("./packages/element/src/index.ts", import.meta.url),
+);
 
 export default defineConfig({
   optimizeDeps: { entries: scanned },
@@ -80,6 +92,7 @@ export default defineConfig({
       {
         extends: true,
         plugins: [mswWorker()],
+        resolve: { alias: { "@gragas/element": elementEntry } },
         // The data tests read the engine's fixture folder, one level above the
         // workspace, as text the page imports.
         server: { fs: { allow: [".."] } },
@@ -92,6 +105,9 @@ export default defineConfig({
             "packages/core/parts/**/*.test.tsx",
             "packages/core/views/**/*.test.tsx",
             "packages/standalone/test/**/*.test.tsx",
+            "packages/element/test/**/*.test.tsx",
+            "packages/plugin-docs/test/**/*.test.tsx",
+            "packages/plugin-portal/test/**/*.test.tsx",
           ],
           testTimeout: 30_000,
           // Each test file runs in an iframe of one page per engine; files side
@@ -106,7 +122,7 @@ export default defineConfig({
             headless: true,
             provider: playwright(),
             instances: [{ browser: "chromium" }, { browser: "webkit" }],
-            commands: { freePort },
+            commands: { freePort, builtElement },
           },
         },
       },

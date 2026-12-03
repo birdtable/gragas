@@ -13,6 +13,7 @@ import (
 	decisioncmd "github.com/birdtable/gragas/internal/cli/cmd/decision"
 	explaincmd "github.com/birdtable/gragas/internal/cli/cmd/explain"
 	fetchcmd "github.com/birdtable/gragas/internal/cli/cmd/fetch"
+	fixcmd "github.com/birdtable/gragas/internal/cli/cmd/fix"
 	guardcmd "github.com/birdtable/gragas/internal/cli/cmd/guard"
 	historycmd "github.com/birdtable/gragas/internal/cli/cmd/history"
 	importercmd "github.com/birdtable/gragas/internal/cli/cmd/importer"
@@ -20,6 +21,7 @@ import (
 	migratecmd "github.com/birdtable/gragas/internal/cli/cmd/migrate"
 	plugincmd "github.com/birdtable/gragas/internal/cli/cmd/plugin"
 	presetcmd "github.com/birdtable/gragas/internal/cli/cmd/preset"
+	provecmd "github.com/birdtable/gragas/internal/cli/cmd/prove"
 	rebindcmd "github.com/birdtable/gragas/internal/cli/cmd/rebind"
 	resolvecmd "github.com/birdtable/gragas/internal/cli/cmd/resolve"
 	sourcecmd "github.com/birdtable/gragas/internal/cli/cmd/source"
@@ -44,6 +46,7 @@ func built() []builtCommand {
 		{Row: decisioncmd.Row(), New: decisioncmd.New},
 		{Row: explaincmd.Row(), New: explaincmd.New},
 		{Row: fetchcmd.Row(), New: fetchcmd.New},
+		{Row: fixcmd.Row(), New: fixcmd.New},
 		{Row: guardcmd.Row(), New: guardcmd.New},
 		{Row: historycmd.Row(), New: historycmd.New},
 		{Row: importercmd.Row(), New: importercmd.New},
@@ -51,6 +54,7 @@ func built() []builtCommand {
 		{Row: migratecmd.Row(), New: migratecmd.New},
 		{Row: plugincmd.Row(), New: plugincmd.New},
 		{Row: presetcmd.Row(), New: presetcmd.New},
+		{Row: provecmd.Row(), New: provecmd.New},
 		{Row: rebindcmd.Row(), New: rebindcmd.New},
 		{Row: resolvecmd.Row(), New: resolvecmd.New},
 		{Row: sourcecmd.Row(), New: sourcecmd.New},

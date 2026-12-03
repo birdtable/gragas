@@ -5,12 +5,15 @@ package trust
 // nor others can write it (cli.config.12). go-files' ReadOwned makes the
 // check on the file itself, through the descriptor it reads, never on a path
 // checked first and opened after, and never through a link at the name or
-// on a pipe that would wait.
+// on a pipe that would wait. Every folder on the way to the file is judged
+// first, with Walk, so no account but this one or root can put another file
+// at the name (gragas#1800).
 
 import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -64,6 +67,10 @@ const (
 	// MountEntry is a folder of the mounts handed in that go-files refuses as
 	// an entry, before the file is opened.
 	MountEntry
+	// FolderAbove is a file below a name on its way that another account
+	// can change: a folder its group or others can write, or a link to one,
+	// judged by the walk before the file is opened, the file there or not.
+	FolderAbove
 )
 
 // reasonOf is the Reason of go-files' refusal err of the file at path. A
@@ -98,8 +105,9 @@ func (o *Owned) Unwrap() error { return o.err }
 func (o *Owned) Refusal() (why, fix string) { return o.Why, o.Fix }
 
 // ReadOwned reads the whole file at path when this account owns it, or
-// root does, and neither its group nor others can write it. A missing file
-// is an error that matches fs.ErrNotExist. Root's is read only once this
+// root does, and neither its group nor others can write it, and no folder
+// on the way to it is one another account can change (above). A missing
+// file is an error that matches fs.ErrNotExist. Root's is read only once this
 // account's read is refused for its owner alone, and each read checks the
 // descriptor it reads. mounts are GRAGAS_MOUNTS's folders, as config hands
 // them, on whose disks a file mounted nosuid is judged by its owners in
@@ -120,6 +128,9 @@ func ReadOwned(path string, mounts []string) ([]byte, error) {
 // package names, so it sees another account's file refused and root's read
 // with no second account.
 func readOwned(path, me, root string, mounts []string) ([]byte, error) {
+	if err := above(path, mounts); err != nil {
+		return nil, err
+	}
 	data, err := read(path, me, mounts)
 	if errors.Is(err, gotrust.ErrNotOwners) && !errors.Is(err, gotrust.ErrMount) && me != root {
 		var again error
@@ -132,6 +143,58 @@ func readOwned(path, me, root string, mounts []string) ([]byte, error) {
 		return data, nil
 	}
 	return nil, owned(path, me, err)
+}
+
+// above judges every name on the way to the file at path, the folder that
+// holds it and each name above that, with Walk, as git's and the tools'
+// programs are judged (gragas#1800). go-files' ReadOwned judges the file
+// alone, so an account that may write a folder on the way could move the
+// file aside and put another file of this account's at the name, a hard link
+// among them, or turn a link on the way to a folder that holds another. A
+// folder the walk passes only this account or root can change, so the read
+// after it reads what the walk judged. It fails closed: a folder another
+// account can write is refused, the file there or not, with the walk's line
+// that fixes that folder, or, where go-files gives none, the line that makes
+// it this account's only. A missing folder is not there to be read, so it is
+// answered as the read would answer it, matching fs.ErrNotExist; a name the
+// walk cannot read is its *Failed.
+func above(path string, mounts []string) error {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return &Failed{What: "the folder of " + path + " could not be found", Err: err}
+	}
+	dir := filepath.Dir(abs)
+	_, err = Walk(Subject{Name: "the folder", File: "the file", Last: Folder, Bare: true}, dir, Who{Mounts: mounts})
+	u, ok := errors.AsType[*Unsafe](err)
+	if !ok {
+		return err
+	}
+	return aboveOwned(path, dir, u)
+}
+
+// aboveOwned is the walk's refusal u of the folder dir, on the way to the
+// file at path, as the owned read's refusal, with the reason, words and fix
+// the read itself would give the same cause.
+func aboveOwned(path, dir string, u *Unsafe) *Owned {
+	switch {
+	case u.Entry:
+		// A mount of the variable the walk refused as an entry: the mount is
+		// why, in the words and with the fix the read gives it, since the
+		// mounts setting is in the file this refuses (gragas#1659).
+		return &Owned{Path: path, Why: "is read with the mounts " + MountsVar + " names, and " + u.Observed, Fix: readMountEntryFix, Reason: MountEntry, err: errors.Join(gotrust.ErrMountEntry, u)}
+	case u.Unjudged:
+		// A name whose writers the walk cannot judge: a disk whose owners
+		// go-files does not judge, or a volume that ignores ownership. The
+		// disk is why, not another account, and the read gives it OnMount
+		// and readMountFix, since the mounts setting is in the file this
+		// refuses.
+		return &Owned{Path: path, Why: "is below a name on a disk whose owners are not judged: " + u.Observed, Fix: readMountFix, Reason: OnMount, err: errors.Join(gotrust.ErrMount, u)}
+	}
+	fix := u.Fix
+	if fix == "" {
+		fix = "make " + dir + " this account's only, or move the file to a folder that is"
+	}
+	return &Owned{Path: path, Why: "is below a name another account can change: " + u.Observed, Fix: fix, Reason: FolderAbove, err: errors.Join(gotrust.ErrNotOwners, u)}
 }
 
 // read is go-files's ReadOwned of path for owner, with mounts as its

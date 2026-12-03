@@ -101,12 +101,13 @@ func TestTheLegacyNamesFileIsReadOwned(t *testing.T) {
 // Files.Open alike, and no other reason's, so the core says each refusal's
 // own fix without reading its words, which name the path. The reasons
 // planted here are the ones a file of this account's can show: its group may
-// write it, a link at the name, a folder there, and a file over 1 MiB. The
-// control is each path before its plant, a file read whole. Planted: the
-// adapter's refusal with no reason (every row red here).
+// write it, a link at the name, a folder there, a file over 1 MiB, and its
+// folder others may write (gragas#1897). The control is each path before its
+// plant, a file read whole. Planted: the adapter's refusal with no reason
+// (every row red here); trust.FolderAbove not mapped (its row red).
 func TestAnOwnedReadsRefusalMatchesItsReason(t *testing.T) {
 	t.Parallel()
-	reasons := []error{port.ErrOwnedByOther, port.ErrOwnedWritable, port.ErrOwnedLink, port.ErrOwnedNotRegular, port.ErrOwnedTooLong, port.ErrOwnedMount, port.ErrOwnedMountEntry}
+	reasons := []error{port.ErrOwnedByOther, port.ErrOwnedWritable, port.ErrOwnedLink, port.ErrOwnedNotRegular, port.ErrOwnedTooLong, port.ErrOwnedMount, port.ErrOwnedMountEntry, port.ErrOwnedFolderAbove}
 	for _, c := range []struct {
 		name  string
 		plant func(t *testing.T, path string)
@@ -138,6 +139,10 @@ func TestAnOwnedReadsRefusalMatchesItsReason(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, port.ErrOwnedTooLong},
+		{"its folder others can write", func(t *testing.T, path string) {
+			t.Helper()
+			trusttest.Loosen(t, filepath.Dir(path), trusttest.OthersWrite)
+		}, port.ErrOwnedFolderAbove},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

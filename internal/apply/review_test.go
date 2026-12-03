@@ -159,6 +159,11 @@ func (w flagWriter) Replace(r model.Root, p string, data []byte) error {
 	return w.Writer.Replace(r, p, data)
 }
 
+func (w flagWriter) ReplaceHeld(r model.Root, p string, data []byte, holds model.Digest) error {
+	w.flag.wrote = true
+	return w.Writer.ReplaceHeld(r, p, data, holds)
+}
+
 func (w flagWriter) Append(r model.Root, p string, line []byte) error {
 	w.flag.wrote = true
 	return w.Writer.Append(r, p, line)

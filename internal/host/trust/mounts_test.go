@@ -223,8 +223,11 @@ func TestTheWalksNosuidRefusalNamesTheMountAndItsFix(t *testing.T) {
 // TestASettingsReadWithAMountGragasCannotTrustIsRefused: a
 // mount of the variable that go-files refuses as an entry refuses the read,
 // naming the variable and the mount, with the variable's fix and never the
-// disk's; the same file read with no mounts is read. Planted: ErrMountEntry
-// answered as ErrMount (readMountFix).
+// disk's, and the reason MountEntry, which the walk of the folders above
+// gives it as the read would (gragas#1897); the same file read with no
+// mounts is read. Planted: ErrMountEntry answered as ErrMount (readMountFix);
+// the walk's refusal of the entry with no reason (Other); mountEntry's
+// refusal not marked Entry (red, as FolderAbove).
 func TestASettingsReadWithAMountGragasCannotTrustIsRefused(t *testing.T) {
 	t.Parallel()
 	mine, _ := mountsHome(t)
@@ -243,7 +246,7 @@ func TestASettingsReadWithAMountGragasCannotTrustIsRefused(t *testing.T) {
 		return
 	}
 	o, ok := errors.AsType[*Owned](err)
-	if !ok || !strings.Contains(o.Why, MountsVar) || !strings.Contains(o.Why, "the mount "+mine) || o.Fix != readMountEntryFix || !errors.Is(err, gotrust.ErrMountEntry) {
-		t.Errorf("a read with a mount of this account's = %#v; want refused, naming %s and the mount, with readMountEntryFix", err, MountsVar)
+	if !ok || !strings.Contains(o.Why, MountsVar) || !strings.Contains(o.Why, "the mount "+mine) || o.Fix != readMountEntryFix || !errors.Is(err, gotrust.ErrMountEntry) || o.Reason != MountEntry {
+		t.Errorf("a read with a mount of this account's = %#v; want refused, naming %s and the mount, with readMountEntryFix and the reason MountEntry", err, MountsVar)
 	}
 }

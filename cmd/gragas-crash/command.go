@@ -19,7 +19,6 @@ import (
 	"github.com/birdtable/gragas/internal/host/toml"
 	"github.com/birdtable/gragas/internal/host/tool"
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
-	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	"github.com/birdtable/gragas/internal/port/legacy"
 )
@@ -93,7 +92,7 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 		Readers:     coreapi.LoadReaders(w.Assets),
 		Tiers:       coreapi.LoadTiers(w.Assets),
 		Diagnostics: term.New(term.Options{Out: stderr}),
-		History:     history,
+		History:     history(w.Tree),
 		Remote:      root.NoGitRemote,
 		Draw:        out.Execute,
 	})
@@ -128,6 +127,9 @@ func world(out port.Terminal, cfg config.Config, clk port.Clock, b *bounds) port
 		Bundles:  bundles,
 		Remote:   root.NoRemote{},
 		Terminal: out, FileNames: tree,
+
+		// No command writes through it yet, so no write of it is counted.
+		FileJournal: hostfs.FileJournal{Tree: tree, Dir: cfg.StateDir, Mounts: cfg.Mounts},
 	}
 }
 
@@ -145,22 +147,11 @@ func legacyPorts(cfg config.Config, clk port.Clock) legacy.Ports {
 	}
 }
 
-// who is the History port of a run: one fixed account, so the history line
-// a command records is the same on every run and the crash journey can hold
-// every end to a golden, and no git is started, which the trust walk refuses
-// inside the PID namespace the crash journeys run in (its / belongs to the
-// overflow account; go-files' Who.Overflow, which trusts it there, is a test
-// binary's alone and refused in this program, gragas#1607). A plan records its
-// command's name as who (gragas#1977), so no crash command asks; any other
-// question reaches the nil port and panics, which fails its run loudly.
-type who struct{ port.History }
-
-func (who) Who(context.Context, model.Root) (model.Identity, error) {
-	return model.Identity{Name: "Test Person", Email: "test@example.test"}, nil
+// history hands every run the one-commit history over the disk (oneCommit),
+// read through the run's own tree, the one that opens its root.
+func history(tree port.Tree) func(string) (port.History, error) {
+	return func(string) (port.History, error) { return oneCommit{tree: tree}, nil }
 }
-
-// history hands every run the fixed account.
-func history(string) (port.History, error) { return who{}, nil }
 
 // isRecord is whether path, from the root, is a record of the yes: the
 // history file of a rulebook at the root or in a folder of it. The path is

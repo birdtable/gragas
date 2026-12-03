@@ -10,6 +10,10 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
+// reasonUsage is --reason's one meaning in every command (cli.commands.11):
+// why the change is made, on one line, as its history line keeps it.
+const reasonUsage = "Why it is done, on one line, as the history line keeps it"
+
 // ruleDemote is `gragas rule demote`: an active or trial rule back to
 // proposed, on a reason the history line keeps in the command it records.
 func (s *session) ruleDemote(ctx context.Context) *cobra.Command {
@@ -38,7 +42,7 @@ is refused, since restore brings it back.
 			return coreapi.RuleDemote(ctx, w, ask, req)
 		}))
 	}
-	c.Flags().StringVar(&reason, "reason", "", "Why the rule goes back to proposed, on one line")
+	c.Flags().StringVar(&reason, "reason", "", reasonUsage)
 	c.Flags().BoolVar(&s.applied, "apply", false, "Write the files")
 	return c
 }

@@ -3,12 +3,15 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-files/filestest"
 
 	"github.com/birdtable/gragas/internal/cli/root"
 	"github.com/birdtable/gragas/internal/config"
@@ -53,11 +56,11 @@ func TestMainFillsEveryRequiredPort(t *testing.T) {
 	}
 }
 
-// TestTheStateFolderWalksTrustTheConfiguredMounts: main hands the lock, the journal and the old lock the configured
+// TestTheStateFolderWalksTrustTheConfiguredMounts: main hands the lock, the journal, the file journal and the old lock the configured
 // mounts, as it hands the sandbox and git, so their walks of the state folder
 // trust a nosuid disk GRAGAS_MOUNTS names, as every other walk does. Risk: a
 // state folder on such a disk refused, with a fix line that names the
-// setting the person already set. Planted: one of the three left without
+// setting the person already set. Planted: one of the four left without
 // them (red here).
 func TestTheStateFolderWalksTrustTheConfiguredMounts(t *testing.T) {
 	t.Parallel()
@@ -65,9 +68,10 @@ func TestTheStateFolderWalksTrustTheConfiguredMounts(t *testing.T) {
 	w := world(nil, cfg)
 	l, lok := w.Lock.(*hostfs.Lock)
 	j, jok := w.Journal.(hostfs.Journal)
+	f, fok := w.FileJournal.(hostfs.FileJournal)
 	old, ook := ports(cfg).Locks.(hostfs.LegacyLocks)
-	if !lok || !jok || !ook || !slices.Equal(l.Mounts, cfg.Mounts) || !slices.Equal(j.Mounts, cfg.Mounts) || !slices.Equal(old.Mounts, cfg.Mounts) {
-		t.Errorf("the lock, the journal and the old lock trust %v; want each to trust the configured %v", [][]string{l.Mounts, j.Mounts, old.Mounts}, cfg.Mounts)
+	if !lok || !jok || !fok || !ook || !slices.Equal(f.Mounts, cfg.Mounts) || !slices.Equal(l.Mounts, cfg.Mounts) || !slices.Equal(j.Mounts, cfg.Mounts) || !slices.Equal(old.Mounts, cfg.Mounts) {
+		t.Errorf("the lock, the journal, the file journal and the old lock trust %v; want each to trust the configured %v", [][]string{l.Mounts, j.Mounts, f.Mounts, old.Mounts}, cfg.Mounts)
 	}
 }
 
@@ -148,9 +152,7 @@ func TestTheStepsPortLooksWhereTheSettingsSayFirst(t *testing.T) {
 // so it runs before the package's parallel tests resume.
 func TestHistoryForReachesTheRealGitTheSettingsName(t *testing.T) {
 	home := t.TempDir()
-	if err := os.WriteFile(filepath.Join(home, ".gitconfig"), []byte("[user]\n\tname = A Person\n\temail = a@example.test\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(home, ".gitconfig"), []byte("[user]\n\tname = A Person\n\temail = a@example.test\n"))
 	// The home variable appdirs names is set, and git is handed its home by
 	// value alone, go-gitrun's gitenv.Home of the Home historyFor gives
 	// over gitenv.Env, which reads nothing of this process: no
@@ -199,9 +201,7 @@ func TestARelativeHomeGivesGitNoAccountConfig(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(repo, "planted"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(repo, "planted", ".gitconfig"), []byte("[user]\n\tname = Planted Name\n\temail = planted@example.test\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(repo, "planted", ".gitconfig"), []byte("[user]\n\tname = Planted Name\n\temail = planted@example.test\n"))
 	root, err := newTree(t).Open(repo)
 	if err != nil {
 		t.Fatal(err)
@@ -239,5 +239,38 @@ func TestMainHandsTheWorldAPluginHost(t *testing.T) {
 	t.Parallel()
 	if world(nil, config.Config{StateDir: t.TempDir()}).Plugins == nil {
 		t.Error("main's world has no Plugins; want host's")
+	}
+}
+
+// TestDiagnosticsOffATerminalStayOneLineEach: standard error that is a pipe
+// gets no width, so a refusal's refused: line longer than any screen reaches
+// the script that reads it as one line (M2-17). On a terminal it
+// is broken to the measured width: the owner pty journey's narrow runs hold
+// that. Planted failure: diagnostics given a width off a terminal, the line is
+// broken.
+func TestDiagnosticsOffATerminalStayOneLineEach(t *testing.T) {
+	t.Parallel()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	d := diagnostics(w)
+	if d.Width() != 0 {
+		t.Errorf("diagnostics on a pipe have width %d, want none", d.Width())
+	}
+	line := "refused: " + strings.Repeat("a staged field with no history line ", 6)
+	if err := d.Say(line); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != line+"\n" {
+		t.Errorf("a pipe got %q, want the line whole: %q", got, line+"\n")
 	}
 }

@@ -151,7 +151,7 @@ func TestToolsJSONCarriesTheContractVersionAndEveryEntryWithItsRules(t *testing.
 	if err := json.Unmarshal([]byte(r.stdout), &d); err != nil {
 		t.Fatalf("stdout is not one JSON document: %v\n%s", err, r.stdout)
 	}
-	if r.code != 4 || d.Contract != "1.3" || d.Schema != 2 || d.Command != "tools" || d.Word != "not ready" || strings.Join(d.Unserved, ",") != "eslint,golangci-lint,stylelint" || d.Rules != 2 || d.Entries != 4 ||
+	if r.code != 4 || d.Contract != "1.4" || d.Schema != 2 || d.Command != "tools" || d.Word != "not ready" || strings.Join(d.Unserved, ",") != "eslint,golangci-lint,stylelint" || d.Rules != 2 || d.Entries != 4 ||
 		d.Unexplained == nil || len(d.Unexplained) != 0 || len(d.Tools) != 4 {
 		t.Fatalf("exit %d, doc %+v", r.code, d)
 	}

@@ -45,6 +45,29 @@ func (f *fake) Replace(path string, data []byte) error {
 	return nil
 }
 
+func (f *fake) ReplaceHeld(path string, data []byte, holds string) error {
+	if f.digestOf(path) != holds {
+		return jwrite.ErrChanged
+	}
+	return f.Replace(path, data)
+}
+
+func (f *fake) RemoveHeld(path, holds string) error {
+	if f.digestOf(path) != holds {
+		return jwrite.ErrChanged
+	}
+	return f.Remove(path)
+}
+
+// digestOf is the digest of the file at path, empty when there is none.
+func (f *fake) digestOf(path string) string {
+	b, ok := f.files[path]
+	if !ok {
+		return ""
+	}
+	return digest.Prefixed(b)
+}
+
 func (f *fake) AppendLine(path string, line []byte) error {
 	f.log = append(f.log, "append "+path)
 	f.files[path] = jwrite.Expected(f.files[path], jwrite.File{Data: line, Append: true})

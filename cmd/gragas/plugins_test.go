@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	hostplugin "github.com/birdtable/gragas/internal/host/plugin"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -134,6 +135,13 @@ func TestAFreshMachineOpensAPluginOnlyOnceApproved(t *testing.T) {
 	bundles.Put("/project", ref, standinManifest(wasm), wasm)
 	state := filepath.Join(t.TempDir(), "state") // not made: a fresh machine
 	w := world(nil, config.Config{StateDir: state})
+	// The approval leaves the state folder held open, and a system may refuse
+	// to remove one that is.
+	t.Cleanup(func() {
+		if err := w.Tree.(*hostfs.Tree).Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	host, ok := pluginsOf(w.FileNames, w.Trust, bundles, 0).(*hostplugin.Host)
 	if !ok {
 		t.Fatal("pluginsOf makes no *plugin.Host")

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 	testenv "github.com/birdtable/go-testkit"
 )
 
@@ -367,9 +368,7 @@ func TestTheGuardRefusesAnEmptyNewStringBeforeALinesEnd(t *testing.T) {
 	if commented == string(data) {
 		t.Fatal("the rules file holds no status: proposed line")
 	}
-	if err := os.WriteFile(file, []byte(commented), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, file, []byte(commented))
 	if r := guardRun(t, dir, env, hookEdit(t, dir, guardRules, " #ZZ", "")); r.code != 5 || !strings.Contains(r.stdout+r.stderr, "line's end") {
 		t.Errorf("an empty new_string before a line's end: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}

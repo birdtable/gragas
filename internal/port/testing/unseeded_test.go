@@ -30,7 +30,7 @@ type unseededCase struct {
 	pure bool
 }
 
-// unseededTable is every method of the seventeen ports.
+// unseededTable is every method of the eighteen ports.
 func unseededTable() []unseededCase {
 	root := model.Root("/x")
 	return []unseededCase{
@@ -46,6 +46,8 @@ func unseededTable() []unseededCase {
 		{method: "Tree.OpenIn", call: func(_ context.Context, p port.Ports) error { _, err := p.Tree.OpenIn(root, "a"); return err }},
 		{method: "Tree.FS", call: func(_ context.Context, p port.Ports) error { _, err := p.Tree.FS(root); return err }},
 		{method: "Writer.Replace", call: func(_ context.Context, p port.Ports) error { return p.Writer.Replace(root, "a", nil) }},
+		{method: "Writer.ReplaceHeld", call: func(_ context.Context, p port.Ports) error { return p.Writer.ReplaceHeld(root, "a", nil, "") }},
+		{method: "Writer.RemoveHeld", call: func(_ context.Context, p port.Ports) error { return p.Writer.RemoveHeld(root, "a", "sha256:0") }},
 		{method: "Writer.Append", call: func(_ context.Context, p port.Ports) error { return p.Writer.Append(root, "a", nil) }},
 		{method: "Writer.Remove", call: func(_ context.Context, p port.Ports) error { return p.Writer.Remove(root, "a") }},
 		{method: "Lock.Take", call: func(ctx context.Context, p port.Ports) error {
@@ -76,8 +78,16 @@ func unseededTable() []unseededCase {
 			return err
 		}},
 		{method: "Journal.Sweep", call: func(ctx context.Context, p port.Ports) error { _, err := p.Journal.Sweep(ctx, root); return err }},
+		{method: "FileJournal.Begin", call: func(_ context.Context, p port.Ports) error { _, err := p.FileJournal.Begin(root, "r", nil); return err }},
+		{method: "FileJournal.Recover", call: func(_ context.Context, p port.Ports) error { return p.FileJournal.Recover(root) }},
+		{method: "FileJournal.Runs", call: func(_ context.Context, p port.Ports) error { _, err := p.FileJournal.Runs(root); return err }},
+		{method: "FileJournal.Forget", call: func(_ context.Context, p port.Ports) error { return p.FileJournal.Forget(root, "r") }},
 		{method: "History.Base", call: func(ctx context.Context, p port.Ports) error {
 			_, err := p.History.Base(ctx, root, "a", "b")
+			return err
+		}},
+		{method: "History.Bases", call: func(ctx context.Context, p port.Ports) error {
+			_, err := p.History.(mergeBases).Bases(ctx, root, "a", "b")
 			return err
 		}},
 		{method: "History.Files", call: func(ctx context.Context, p port.Ports) error { _, err := p.History.Files(ctx, root, "v1"); return err }},
@@ -145,7 +155,7 @@ func unseededTable() []unseededCase {
 			return errAnswered
 		}},
 		{method: "Sandbox.Sweep", answers: errAnswered, call: func(_ context.Context, p port.Ports) error {
-			if _, err := p.Sandbox.Sweep(); err != nil {
+			if _, _, err := p.Sandbox.Sweep(); err != nil {
 				return err
 			}
 			return errAnswered
@@ -192,6 +202,14 @@ func unseededTable() []unseededCase {
 		{method: "Terminal.Say", call: func(_ context.Context, p port.Ports) error { return p.Terminal.Say("hi") }},
 		{method: "Terminal.Line", call: func(ctx context.Context, p port.Ports) error { _, err := p.Terminal.Line(ctx); return err }},
 		{method: "FileNames.Portable", answers: fs.ErrInvalid, call: func(_ context.Context, p port.Ports) error { _, err := p.FileNames.Portable(""); return err }},
+		// Absolute judges the path it is given and reads nothing a World
+		// holds, so it needs no seeding; an empty path is not absolute.
+		{method: "FileNames.Absolute", pure: true, call: func(_ context.Context, p port.Ports) error {
+			if p.FileNames.Absolute("") {
+				return errors.New("an empty path is absolute")
+			}
+			return nil
+		}},
 		// A machine that never approved anything has no record: Approved is
 		// no and not an error, as an empty record is, Prior is
 		// a first approval, matching fs.ErrNotExist, Approve
@@ -290,7 +308,9 @@ var (
 	errWrongAnswer = errors.New("not the answer the port always gives")
 )
 
-// methodsOf is every "Port.Method" the seventeen ports declare.
+// methodsOf is every "Port.Method" the eighteen ports declare, and each of
+// History's capability Bases (mergeBases), which every History of the
+// module answers, as History's own.
 func methodsOf() []string {
 	var out []string
 	for f := range reflect.TypeFor[port.Ports]().Fields() {
@@ -298,11 +318,14 @@ func methodsOf() []string {
 			out = append(out, f.Name+"."+m.Name)
 		}
 	}
+	for m := range reflect.TypeFor[mergeBases]().Methods() {
+		out = append(out, "History."+m.Name)
+	}
 	return out
 }
 
 // TestTheUnseededTableCoversEveryMethod: the table names each method of the
-// seventeen ports once and no other, so a new method fails here until it has a
+// eighteen ports once and no other, so a new method fails here until it has a
 // row. Planted: a table with one row gone.
 func TestTheUnseededTableCoversEveryMethod(t *testing.T) {
 	t.Parallel()

@@ -1,6 +1,9 @@
 // supply.install.8 and arch.ports.8: each package declares exactly the sibling
 // packages that layers.yaml lets its modules import, no more and no fewer. The
 // table is read from docs/explorer-boundaries.json, which gragas-dev renders.
+// A sibling a package's build inlines (core and tokens in the element) is a
+// development dependency, so the published manifest names only what a
+// consumer installs; both lists together are held to the table.
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
@@ -14,6 +17,7 @@ const TableSchema = z.object({
 const PackageSchema = z.object({
   name: z.string(),
   dependencies: z.record(z.string(), z.string()).optional(),
+  devDependencies: z.record(z.string(), z.string()).optional(),
 });
 
 const table = TableSchema.parse(
@@ -54,7 +58,10 @@ describe("each package's declared siblings", () => {
         readFileSync(root(`explorer/packages/${name}/package.json`), "utf8"),
       ),
     );
-    const declared = Object.entries(manifest.dependencies ?? {})
+    const declared = Object.entries({
+      ...manifest.dependencies,
+      ...manifest.devDependencies,
+    })
       .filter(([k]) => k.startsWith("@gragas/"))
       .map(([k, v]) => {
         expect(v).toBe("workspace:*");
