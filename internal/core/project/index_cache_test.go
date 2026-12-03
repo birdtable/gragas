@@ -96,7 +96,7 @@ type cacheWorld struct {
 	l     project.Loaded
 }
 
-func newCacheWorld(t *testing.T) *cacheWorld {
+func newCacheWorld(t testing.TB) *cacheWorld {
 	w := porttest.NewWorld(t)
 	files := map[string]string{
 		".gragas/lock.yaml":       "lock: 1\n",
