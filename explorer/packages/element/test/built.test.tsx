@@ -11,12 +11,16 @@ import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { commands } from "vitest/browser";
 
 const src = `${location.origin}/hosted-built/bundle.json`;
+// The worker reports each request after the page makes it, in order: a request
+// for this, made after the import, is reported after any the import made.
+const sentinel = `${location.origin}/hosted-built/sentinel`;
 const worker = setupWorker(
   http.get(src, () =>
     HttpResponse.text(bundleText, {
       headers: { "Content-Type": "application/json" },
     }),
   ),
+  http.get(sentinel, () => new HttpResponse(null, { status: 204 })),
 );
 const requests: Request[] = [];
 worker.events.on("request:start", ({ request }) => {
@@ -58,10 +62,14 @@ test("importing the built element is pure, and the drawn element styles nothing 
   const sockets = vi.spyOn(window, "WebSocket");
   const seen = requests.length;
   const entry: unknown = await import(/* @vite-ignore */ path);
+  await fetch(sentinel);
+  await expect
+    .poll(() => requests.slice(seen).some((r) => r.url === sentinel))
+    .toBe(true);
   const asked = requests
     .slice(seen)
     .map((r) => r.url)
-    .filter((url) => !isModule(url));
+    .filter((url) => url !== sentinel && !isModule(url));
   const timed = timers.map((spy) => spy.mock.calls.length);
   const opened = sockets.mock.calls.length;
   vi.restoreAllMocks();

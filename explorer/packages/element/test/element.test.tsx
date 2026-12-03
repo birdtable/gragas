@@ -83,6 +83,17 @@ const text = (element: Element): string => shadow(element).textContent;
 const viewRoot = (id: string): string =>
   id === "rules" ? '[data-part="rules-view"]' : `[data-view="${id}"]`;
 
+// frames resolves after n animation frames: React commits an update made in an
+// event by then.
+async function frames(n: number): Promise<void> {
+  for (let i = 0; i < n; i += 1)
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => {
+        resolve();
+      });
+    });
+}
+
 async function ready(element: Element, id: string): Promise<Element> {
   await expect
     .poll(() => find(element, viewRoot(id))?.getAttribute("data-state"), {
@@ -344,7 +355,10 @@ describe("navigation", () => {
     link.click();
     expect(seen).toEqual([`/rules/${ruleId}`]);
     expect(location.hash).toBe("");
+    // A move the element made would have committed by the second frame.
+    await frames(2);
     expect(find(element, '[data-view="rule"]')).toBeNull();
+    expect(find(element, viewRoot("rules"))).not.toBeNull();
     element.setAttribute("location", `/rules/${ruleId}`);
     await ready(element, "rule");
 
