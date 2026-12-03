@@ -8,6 +8,7 @@
 package check
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 
@@ -186,7 +187,8 @@ func failed(s kit.Session, err error) int {
 // notReady ends the run on a rulebook that cannot be read, as validate's, or
 // whose plugins cannot be opened here: one this machine has not approved
 // ends not ready on the approval that opens it, as tools does, for the link's
-// part of check fails closed.
+// part of check fails closed; or on a project whose pin did not load, with
+// the edit to make as its line.
 func notReady(s kit.Session, err error) int {
 	next, plugin := coreapi.PluginNext(err)
 	switch {
@@ -195,7 +197,7 @@ func notReady(s kit.Session, err error) int {
 	case coreapi.IsOpenRecord(err):
 		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):
-		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: "gragas version"})
+		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, "gragas check"), "gragas version")})
 	}
 	return s.End(kit.Ending{Word: model.Failed, What: "the rulebook could not be checked: " + err.Error()})
 }

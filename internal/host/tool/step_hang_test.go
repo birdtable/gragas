@@ -67,10 +67,17 @@ func TestAGlobOfManyStarsEndsAtOnce(t *testing.T) {
 // TestAPipeIsRefusedAndHoldsNoRead: a pipe in the scratch folder whose writer is held open, which a
 // step's program may leave behind, is refused by a read that matches it and
 // by a collect that names it, matching port.ErrRefused, and neither waits for
-// its writer. Planted: the walk keeping what is no regular file (the read
-// row red at the bound), the walk skipping it in place of refusing it (the
-// read row red: no refusal), and readCapped reading what it opened with no
-// look at its type (the collect row red at the bound).
+// its writer. testenv.HoldRead's pipe is in t.TempDir on a system whose pipes
+// are files, and on its pipes share on one whose pipes have a namespace of
+// their own: a folder whose walk from its root lists nothing, though its
+// ReadDir lists the pipe, and where confine opens no name.
+// Planted: the walk keeping what is no regular file (the read row red at the
+// bound), the walk skipping it in place of refusing it (the read row red: no
+// refusal), readCapped reading what it opened with no look at its type (the
+// collect row red at the bound), the read walking a root that is no folder
+// (the read row red where the pipe is on its share: no file, no refusal), and
+// readCapped passing on confine's refusal of a device or a pipe by its name
+// as it is (the collect row red there: not port.ErrRefused).
 func TestAPipeIsRefusedAndHoldsNoRead(t *testing.T) {
 	t.Parallel()
 	for name, read := range map[string]func(*os.Root, string) ([]plugin.File, error){

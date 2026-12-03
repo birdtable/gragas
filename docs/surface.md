@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:a030a64664b0721823f9184c078d78d81e51c0744af46d5f644f6b240304e6de`
+Listing digest: `sha256:cd78b342104233e4ced1715ed50bb7bc54d29c56fcc901e67ef1b120770a3cb0`
 
-Listing sum: `abcb46bae5ad81746ca11231a07fd82e97d9e767e1cea5f0d3b4fc1312aa0658`
+Listing sum: `9531604adab77ee83eba206c8a137c8dd5e7be688622ea6797907a40be5a7a12`
 
 ## internal/port
 
-138 exported names.
+139 exported names.
 
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
 - `Assets.List` (method) **experimental**: `func(dir string) ([]string, error)` - List answers the paths of the embedded files below dir, "" being the whole folder, sorted.
@@ -65,7 +65,8 @@ Listing sum: `abcb46bae5ad81746ca11231a07fd82e97d9e767e1cea5f0d3b4fc1312aa0658`
 - `ErrStepNotReady` (var) **experimental** - ErrStepNotReady is what a step's error matches when the tool it runs or the sandbox level it needs is missing on this machine: not ready, and no failure of the plugin's (host's step runner answers it).
 - `ErrTrap` (var) **experimental** - ErrTrap is what a call's error matches when the module crashed or left with a non-zero code.
 - `ErrUnavailable` (var) **experimental** - ErrUnavailable is what every method of a port answers, matching this, when the platform cannot serve that port, such as no sandbox.
-- `FileNames` (type) **experimental**: `interface{}` - FileNames answers what a disk does with a file's name: the key a disk that folds names gives it, or a refusal for a name no system can hold.
+- `FileNames` (type) **experimental**: `interface{}` - FileNames answers what a system does with a file's name and a path's root: the key a disk that folds names gives a name, or a refusal for a name no system can hold, and whether a path is absolute here.
+- `FileNames.Absolute` (method) **experimental**: `func(p string) bool` - Absolute answers whether p, a path slash-separated as a file writes one, is absolute on this system once each slash is the host's separator: it names a place from the system's own root, never from a working folder.
 - `FileNames.Portable` (method) **experimental**: `func(name string) (key string, err error)` - Portable answers whether name, one part of a slash-separated path, means one file, and the same one, on every system there is, and its key: the form two names share when a folder that folds case or a canonical normal form reads them as one.
 - `History` (type) **experimental**: `interface{}` - History reads a repository's own history, read-only.
 - `History.Base` (method) **experimental**: `func(ctx context.Context, root model.Root, a, b string) (string, error)` - Base answers the full object name of the merge base of revs a and b.
@@ -1696,6 +1697,8 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `94b07020b4f9c2aa3415ac9c188882a4b7a2a99128ba87101b2f3e4a63f3bf89` model.EngineRelease, the release a build's version names as a tested set's minimum engine holds it: major.minor.patch, without the v, the prerelease or the build, and 0.0.0 for an untagged build. prove proposes it as the grid's minimum engine. Experimental, before release 1 ships.
 - step `78aac204e3e2d8dabd10ce403dcd737f2ba61d46f772ecedb78daeebf05a26e2` attention lists the unproven: model gains AttentionUnproven ("unproven binding", S13), a rule held with the unproven mark, grouped after missing source; lifecycle.Attend takes the held rows its caller derived, and coreapi.Attention takes the contracts and reads the rulebook's proof grid as explain does. Experimental, before release 1 ships.
 - step `1fe049d61df225679afe065e5a804eb5d624b1c310ba14744de263eb6adf8359` the merge of the link findings (#52) and the proof findings (#69) into one carry: model.RulebookCheck holds Presets and Proof together, experimental
+- step `f5fccba866c45f54c023e2f8884e06117de66fbedc3a982e8011ddf7b6e07856` port.Tree gains Absolute, whether a path slash-separated as a file writes one is absolute on this system, so a pin's release path is judged by the host's own form of a root and core writes no system's form. Experimental, before release 1 ships.
+- step `f3694de78e459e1f11f52b4261459e4dc0276741c819ac4843c9a035f4cffb64` Absolute moves from port.Tree to port.FileNames, the port of what a system does with a name and a root, which reads no disk and takes no root, so Tree stays at ten methods; project.Load, Fetch, FetchPlan and ParsePin take the FileNames port a pin's release path is judged by. Experimental, before release 1 ships.
 - step `e6478080b7f4c20a9919737187bfb99b9a603f53eeb4acb9a52ec1c07f16350d` port.Writer gains ReplaceHeld and RemoveHeld, a replace and a remove made only while the file holds the digest the caller names, and port gains ErrChanged, their refusal: a roll-back puts files back through them, so a person's edit made between its check and its put stays. Experimental.
 - step `b0c48b7213500cca7578a2df7d0baf4c5fb3b52a80edba7ae99dcc51f77d28c2` the locks are per root and the log's: model.Lock gains RunLock, one per root for a writing run's life, and LogLock, one for the account around one line of the run log, and ScratchLock goes, as each scratch folder holds its own lock; model.Cleared gains InUse (json in_use, omitempty), the scratch folders a clear left as a running check holds them; Sandbox.Sweep answers them. Experimental, before release 1 ships.
 - step `ee53e4030668ed5a7260e9be2450a47f4bccb0b0650f45a45924ad6cf9bafb76` port gains ErrOwnedFolderAbove, an owned read refused for a folder above the file that another account can change, or a link on the way to one, so a reader that must not print the refusal's words says that reason's own fix. Experimental, before release 1 ships.

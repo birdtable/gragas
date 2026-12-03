@@ -56,7 +56,12 @@ func runPnpm(ctx context.Context, environ []string, args []string, stdout, stder
 		talk.Text("gragas-dev pnpm: " + err.Error() + ": run task tools\n")
 		return exitFailed
 	}
-	res, err := progRun{name: path, dir: *dir, args: rest, env: pnpmEnv(environ, bin, extra), timeout: pnpmTimeout, stdout: stdout, stderr: stderr}.do(ctx)
+	env, err := pnpmEnv(environ, bin, extra)
+	if err != nil {
+		talk.Text("gragas-dev pnpm: " + err.Error() + "\n")
+		return exitFailed
+	}
+	res, err := progRun{name: path, dir: *dir, args: rest, env: env, timeout: pnpmTimeout, stdout: stdout, stderr: stderr}.do(ctx)
 	code, why := taskEnd(res.Code, err)
 	if why != "" {
 		talk.Text("gragas-dev pnpm: " + *prog + " " + why + "\n")
@@ -70,9 +75,13 @@ func runPnpm(ctx context.Context, environ []string, args []string, stdout, stder
 const pnpmTimeout = 30 * time.Minute
 
 // pnpmEnv is environ with bin first on PATH (pathFirst) and pnpm told not to manage its own version,
-// and then the variables the caller gave, which win.
-func pnpmEnv(environ []string, bin string, extra []string) []string {
-	out := withoutVars(pathFirst(environ, bin), []string{"npm_config_manage_package_manager_versions"})
+// and then the variables the caller gave, which win. A PATH pathFirst refuses is refused here.
+func pnpmEnv(environ []string, bin string, extra []string) ([]string, error) {
+	env, err := pathFirst(environ, bin)
+	if err != nil {
+		return nil, err
+	}
+	out := withoutVars(env, []string{"npm_config_manage_package_manager_versions"})
 	out = append(out, "npm_config_manage_package_manager_versions=false")
-	return append(out, extra...)
+	return append(out, extra...), nil
 }

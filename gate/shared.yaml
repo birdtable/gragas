@@ -238,16 +238,7 @@ shared:
     export: Speaker
     status: local
     since: 0.1.0
-  # Where a checkout keeps what its worktrees share (git rev-parse
-  # --git-common-dir, made absolute): no platform library has it (go-run,
-  # go-proc and go-files hold none). It lives in platformgap, the place for
-  # generic code a library lacks, until go-proc gives gitenv the helper; the
-  # swap is one import. No primitive is banned: a
-  # git rev-parse is a run of the git adapter's own and has no name of its own.
+removed:
   - capability: common-git-dir
-    owner: internal/platformgap/goproc/commondir
-    export: CommonDir
-    status: later
-    until: "go-gitrun's gitenv gives the common git dir"
-    decision: common-git-dir-waits-on-go-gitrun
-    since: 0.1.0
+    decision: common-git-dir-read-where-used
+    why: "its one package is gone: the one user, a docs test, reads the common git dir itself in gitenv's environment, and go-gitrun reads it inside its own verbs"

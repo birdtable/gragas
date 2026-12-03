@@ -194,6 +194,14 @@ func unseededTable() []unseededCase {
 		{method: "Terminal.Say", call: func(_ context.Context, p port.Ports) error { return p.Terminal.Say("hi") }},
 		{method: "Terminal.Line", call: func(ctx context.Context, p port.Ports) error { _, err := p.Terminal.Line(ctx); return err }},
 		{method: "FileNames.Portable", answers: fs.ErrInvalid, call: func(_ context.Context, p port.Ports) error { _, err := p.FileNames.Portable(""); return err }},
+		// Absolute judges the path it is given and reads nothing a World
+		// holds, so it needs no seeding; an empty path is not absolute.
+		{method: "FileNames.Absolute", pure: true, call: func(_ context.Context, p port.Ports) error {
+			if p.FileNames.Absolute("") {
+				return errors.New("an empty path is absolute")
+			}
+			return nil
+		}},
 		// A machine that never approved anything has no record: Approved is
 		// no and not an error, as an empty record is, Prior is
 		// a first approval, matching fs.ErrNotExist, Approve

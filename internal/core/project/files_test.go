@@ -203,7 +203,7 @@ func TestTheFixtureProjectsAreRead(t *testing.T) {
 			}
 			read++
 			if filepath.Base(path) == "pin.yaml" {
-				if _, err := project.ParsePin(rel, data); err != nil {
+				if _, err := project.ParsePin(pinNames(t), rel, data); err != nil {
 					t.Errorf("%s: %v", p, err)
 				}
 				return nil
