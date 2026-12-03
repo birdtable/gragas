@@ -167,6 +167,9 @@ describe("the moved check", () => {
     still.textContent = "still";
     const pushed = document.createElement("p");
     pushed.textContent = "pushed";
+    // No margins: the two p margins collapse into one, and a block put between
+    // them splits it, which would add a margin to the push.
+    for (const p of [still, pushed]) p.style.margin = "0";
     document.body.append(still, pushed);
     try {
       const before = [still, pushed].map((el) => {
