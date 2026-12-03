@@ -21,8 +21,8 @@ import (
 // binary as that child, so it sets the block and execs the member, and runs
 // no test.
 //
-// The tests start it under three names of their own (standin_test.go): as task, the
-// stand-in task, and as hookrun, gragas-dev itself; the tools-check tests start it as node.
+// The tests start it under two names of their own (standin_test.go): as task, the
+// stand-in task; the tools-check tests start it as node.
 func TestMain(m *testing.M) {
 	if code, ok := blockedChild(); ok {
 		os.Exit(code)
@@ -388,7 +388,7 @@ func TestThePnpmEnvPutsTheToolsFolderFirstAndTurnsTheVersionSwitchOff(t *testing
 // pathFirst drops an empty element of the PATH it is handed, which a reader
 // takes for the working folder, and refuses a pinned folder the list cannot
 // hold as one element, joining nothing (go-proc's proc.LocalPathList). Risk:
-// a hook's task, or pnpm, finding a program of that name in the folder it
+// landing's task, or pnpm, finding a program of that name in the folder it
 // runs in, a clone's own; or a pinned folder whose path holds the separator
 // read as two folders. Planted failure: the old list kept as one string.
 func TestPathFirstDropsTheWorkingFolderAndRefusesAFolderItCannotJoin(t *testing.T) {

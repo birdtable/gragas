@@ -60,24 +60,38 @@ func TestTheReleaseTierKeepsWhatATreeMustPassBeforeATag(t *testing.T) {
 // the recipe's one step with the network open, so the build runs with the
 // module proxy off and the module graph read-only. The build is gragas-release
 // build (gragas#1655, X211), which clones twice, holds each clone's sources
-// before goreleaser runs (gragas#1206), and compares and unpacks what it
-// built; its own tests hold each of those, and this one the order in its file.
+// before goreleaser runs (gragas#1206), and compares what it built; hatch
+// release check and gragas-release verify then hold the first folder; its own tests hold each of those, and this one the order in its file.
 func TestTheReleaseBuildFetchesNothing(t *testing.T) {
 	t.Parallel()
 	build := taskSection(t, "release-build")
 	for _, want := range []string{
 		"GOPROXY: \"off\"", "GOFLAGS: -mod=readonly",
-		"go run -trimpath ./cmd/gragas-release build -out '{{.RELEASE_DIR}}' -goreleaser '{{.TOOLS}}/goreleaser{{exeExt}}' -systems '{{join \",\" .CROSS}}'",
+		"go run -trimpath ./cmd/gragas-release build -out '{{.RELEASE_DIR}}' -goreleaser '{{.TOOLS}}/goreleaser{{exeExt}}'",
 		"{{if .PUBLISH}} -publish -tag \"$('{{.TOOLS}}/changie{{exeExt}}' latest)\" -notes '{{.ROOT_DIR}}/.changes'{{end}}",
 	} {
 		if !strings.Contains(build, want) {
 			t.Errorf("release-build lacks %q", want)
 		}
 	}
+	// the folder is held by hatch before gragas unpacks an archive or runs a
+	// binary, with an archive named for each system of CROSS
+	last := 0
+	for _, want := range []string{
+		"./cmd/gragas-release build ",
+		`'{{.TOOLS}}/hatch{{exeExt}}' release check --dist '{{.RELEASE_DIR}}/a/dist' --wrapped{{range .CROSS}} "gragas_${v}_{{replace "/" "_" .}}.tar.gz"{{end}}`,
+		`./cmd/gragas-release verify -C '{{.RELEASE_DIR}}/a' -dist '{{.RELEASE_DIR}}/a/dist' -tag "$tag" -systems '{{join "," .CROSS}}' -record '{{.RELEASE_DIR}}/unpack.json'`,
+	} {
+		i := strings.Index(build, want)
+		if i < last {
+			t.Errorf("release-build lacks %q, or runs it before the step ahead of it", want)
+		}
+		last = max(last, i)
+	}
 	step := read(t, "cmd/gragas-release/build.go")
 	// buildStep, then the cleanClones it calls first, below it in the file
 	order := []string{
-		"heldGoreleaser(", "cleanClones(", `"GOCACHE="`, "tc.Release(", "compareStep(", "verified(",
+		"heldGoreleaser(", "cleanClones(", `"GOCACHE="`, "tc.Release(", "compareStep(",
 		`"clone", "-q", "--no-local", "--no-checkout"`, `"checkout", "-q", "--detach"`, "sourcesStep(",
 	}
 	at := -1

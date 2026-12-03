@@ -1,7 +1,8 @@
 #!/bin/sh
-# git runs this at the top of the tree, with the pushed refs on stdin. gragas-dev hook
-# pre-push runs the clone's .tools/bin/task pre-push on the tree each pushed ref carries,
-# so nothing reaches GitHub that the checks have not seen: gragas has no CI on a push or
-# a pull request (docs/checks.md, The Taskfile). Armed once per clone, by the one command
-# docs/checks.md (Setup) gives. To push past it, `git push --no-verify`, and say why.
-exec env GOFLAGS=-mod=readonly GOWORK=off go run -trimpath ./cmd/gragas-dev hook pre-push "$@"
+# git runs this at the top of the tree, with the pushed refs on stdin. hatch hook, at the version
+# tools/go.mod pins, runs the clone's .tools/bin/task pre-push on the tree each pushed ref carries.
+# That is the leak tier, which looks at what leaves this machine and the form of what changed. It
+# runs no test: CI proves a change on its pull request (docs/checks.md, The Taskfile). A pushed
+# commit must carry the --sources as this checkout holds them, and must merge into origin/main.
+# Armed once per clone, by the one command docs/checks.md (Setup) gives.
+exec env GOFLAGS=-mod=readonly GOWORK=off go tool -modfile=tools/go.mod hatch hook pre-push --remote="$1" --url="$2" --sources hooks/pre-commit,hooks/pre-push,tools/go.mod,tools/go.sum --tools .tools --keep SSH_AUTH_SOCK,SSL_CERT_FILE,SSL_CERT_DIR,HTTPS_PROXY,HTTP_PROXY,NO_PROXY,TERM,NO_COLOR,GATE_WEIGHT,GRAGAS_NAMES_FILE,HATCH_ALLOW_HOOKS --merges-into origin/main --prepare tools-pnpm -- .tools/bin/task pre-push
