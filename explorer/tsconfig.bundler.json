@@ -1,5 +1,5 @@
 {
-  "$comment": "Bundler mode (ts.compiler.3): a package the bundler reads emits nothing; the bundler resolves its imports and a relative import carries its .ts extension. The contract is read from its source, never from its dist: its build writes into the tree, and the members (typecheck, lint, test) must write nothing under the checkout (test/members-write-nothing.test.ts). packages/core/vitest.config.ts carries the same two names.",
+  "$comment": "Bundler mode (ts.compiler.3): a package the bundler reads emits nothing; the bundler resolves its imports and a relative import carries its .ts extension. The contract is read from its source, never from its dist: its build writes into the tree, and the members (typecheck, lint, test) must write nothing under the checkout (test/members-write-nothing.test.ts). packages/core/vitest.config.ts carries the same two names. The element is read from its source in the same way by the two plugins that wrap it, so their type checks need no build of it; the root vitest.config.ts carries that name for the browser project.",
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "module": "esnext",
@@ -8,7 +8,10 @@
     "allowImportingTsExtensions": true,
     "paths": {
       "@gragas/contract": ["./packages/contract/src/main.ts"],
-      "@gragas/contract/fixtures": ["./packages/contract/src/fixtures/index.ts"]
+      "@gragas/contract/fixtures": [
+        "./packages/contract/src/fixtures/index.ts"
+      ],
+      "@gragas/element": ["./packages/element/src/index.ts"]
     }
   }
 }
