@@ -10,7 +10,6 @@ import (
 	"os"
 
 	"github.com/birdtable/gragas/internal/dev/say"
-	"github.com/birdtable/gragas/internal/dev/scan"
 	"github.com/birdtable/gragas/internal/dev/tokens"
 )
 
@@ -104,7 +103,7 @@ func tokensCommand(dir string, check bool, out *say.Speaker) (err error) {
 	if len(stale) == 0 {
 		out.Text("the token files are current\n")
 		if check {
-			out.Text(scan.CountLine(len(files), "files") + "\n")
+			out.Text(fmt.Sprintf("count: %d files\n", len(files)))
 		}
 		return out.Err
 	}
