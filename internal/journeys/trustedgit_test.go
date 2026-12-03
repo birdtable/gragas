@@ -2,16 +2,17 @@ package journeys
 
 import (
 	"errors"
-	"github.com/birdtable/go-files/filestest"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-files/trust"
 	"github.com/birdtable/go-files/trust/trusttest"
 	testenv "github.com/birdtable/go-testkit"
+	"github.com/birdtable/go-testkit/fake"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
@@ -40,7 +41,7 @@ func journeyGit(t *testing.T) string {
 	if strings.ContainsRune(stand, '=') {
 		t.Fatalf("the stand-in for git is at %s, whose path holds =, where the process library starts no program; set TMPDIR to a folder whose path holds none", stand)
 	}
-	stand = configtest.Fake(t, dir, "git", configtest.Exec(real))
+	stand = configtest.Fake(t, dir, "git", fake.Exec(real))
 	if g := refusedFolder(stand); g != "" {
 		// A failure: the golden would reach the host's directory service, and
 		// a journey that can time out there is a known flake.
@@ -82,7 +83,7 @@ func TestTheCheckForAGroupFolderSeesOneAndFollowsALink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stand := configtest.Fake(t, plant, "git", configtest.Exec(real))
+	stand := configtest.Fake(t, plant, "git", fake.Exec(real))
 	if got := refusedFolder(stand); got != real {
 		t.Errorf("a folder another account can write was not refused and named: got %q, want %q", got, real)
 	}
@@ -91,7 +92,7 @@ func TestTheCheckForAGroupFolderSeesOneAndFollowsALink(t *testing.T) {
 	if got := refusedFolder(filepath.Join(link, "git")); got != real {
 		t.Errorf("a link to a folder another account can write was not followed: got %q, want %q", got, real)
 	}
-	if got := refusedFolder(configtest.Fake(t, filestest.Private(t), "git", configtest.Exec(real))); got != "" {
+	if got := refusedFolder(configtest.Fake(t, filestest.Private(t), "git", fake.Exec(real))); got != "" {
 		t.Errorf("a private folder was refused as one another account can write: %q", got)
 	}
 }

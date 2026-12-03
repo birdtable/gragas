@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/hex"
 	"errors"
-	"github.com/birdtable/go-files/filestest"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -14,9 +13,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-files/trust/trusttest"
 	"github.com/birdtable/go-gitrun/gitenv"
 	testenv "github.com/birdtable/go-testkit"
+	"github.com/birdtable/go-testkit/fake"
+
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/git"
 	"github.com/birdtable/gragas/internal/model"
@@ -83,7 +85,7 @@ func hooked(t *testing.T, gitDir string) string {
 		t.Fatal(err)
 	}
 	for _, h := range []string{"pre-commit", "post-commit", "reference-transaction", "post-index-change", "pre-auto-gc", "post-checkout"} {
-		configtest.Fake(t, hooks, h, configtest.Step{Write: mark, Text: h + "\n", Append: true})
+		configtest.Fake(t, hooks, h, fake.AppendFile(mark, h+"\n"))
 	}
 	provesMark(t, filepath.Join(hooks, "pre-commit"), mark)
 	return mark
@@ -1083,7 +1085,7 @@ func TestATagIsAnnotatedAndNeverSigned(t *testing.T) {
 	head := story(t, w.home, dir, "rev-parse", "HEAD")
 	signed := filepath.Join(w.base, "sign-ran")
 	program := filepath.Join(w.base, "sign")
-	configtest.Fake(t, filepath.Dir(program), filepath.Base(program), configtest.Step{Write: signed, Text: "ran\n", Append: true}, configtest.Exit(1))
+	configtest.Fake(t, filepath.Dir(program), filepath.Base(program), fake.AppendFile(signed, "ran\n"), fake.Exit(1))
 	if err := runs(t, program); err == nil {
 		t.Fatal("the planted signer did not fail as planned")
 	}

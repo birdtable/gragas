@@ -4,14 +4,15 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
-	"github.com/birdtable/go-files/filestest"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/birdtable/go-files/filestest"
 	testenv "github.com/birdtable/go-testkit"
+	"github.com/birdtable/go-testkit/fake"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/tool"
@@ -85,7 +86,7 @@ func stepManifest() plugin.Manifest {
 // says lint-a 1.2.3 for --version and otherwise does body's steps, a scratch
 // folder that reached reached, and the scope over them with the floor and the
 // note n. It answers the scope, the adapter and the program's path.
-func steps(t *testing.T, reached model.Level, floor plugin.Level, n *notes, body ...configtest.Step) (plugin.Scope, *tool.Tool, string) {
+func steps(t *testing.T, reached model.Level, floor plugin.Level, n *notes, body ...fake.Step) (plugin.Scope, *tool.Tool, string) {
 	t.Helper()
 	root := private(t)
 	prog := program(t, private(t)+"/lint-a", answering(body...))
@@ -237,7 +238,7 @@ func TestAStepRunsAtTheHigherLevel(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			n := &notes{}
-			s, tl, _ := steps(t, c.reached, c.floor, n, configtest.Exit(0))
+			s, tl, _ := steps(t, c.reached, c.floor, n, fake.Exit(0))
 			st := runOf()
 			st.Run.Level = c.asked
 			_, err := bind(t, tl, s).Run(t.Context(), 0, 0, st)
@@ -264,7 +265,7 @@ func TestAStepIsJournalledBeforeItRuns(t *testing.T) {
 	t.Run("the note", func(t *testing.T) {
 		t.Parallel()
 		n := &notes{}
-		s, tl, prog := steps(t, model.Isolated, plugin.LevelIsolated, n, configtest.PrintArgs())
+		s, tl, prog := steps(t, model.Isolated, plugin.LevelIsolated, n, fake.PrintArgs())
 		if _, err := bind(t, tl, s).Run(t.Context(), 1, 2, runOf("check", "{scratch}/a")); err != nil {
 			t.Fatal(err)
 		}
@@ -281,7 +282,7 @@ func TestAStepIsJournalledBeforeItRuns(t *testing.T) {
 	t.Run("a note that fails", func(t *testing.T) {
 		t.Parallel()
 		n := &notes{fail: errors.New("the journal is full")}
-		s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, n, configtest.Exit(0))
+		s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, n, fake.Exit(0))
 		st := runOf()
 		st.Run.Place = []plugin.File{{Path: "a.txt", Data: plugin.Bytes{Text: new("one")}}}
 		_, err := bind(t, tl, s).Run(t.Context(), 0, 0, st)
@@ -308,7 +309,7 @@ func TestAStepRunsItsWordsAndItsStdin(t *testing.T) {
 	t.Parallel()
 	t.Run("words, exit and stderr", func(t *testing.T) {
 		t.Parallel()
-		s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, &notes{}, configtest.PrintArgs(), configtest.Err("oops"), configtest.Exit(3))
+		s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, &notes{}, fake.PrintArgs(), fake.Err("oops"), fake.Exit(3))
 		res, err := bind(t, tl, s).Run(t.Context(), 0, 0, runOf("check", "{scratch}"))
 		want := "check\n" + filepath.FromSlash(s.Scratch.Dir) + "\n"
 		if err != nil || res.Exit == nil || *res.Exit != 3 || text(t, res.Stdout) != want || text(t, res.Stderr) != "oops" || res.Cut == nil || *res.Cut {
@@ -354,7 +355,7 @@ func TestAStepRunsItsWordsAndItsStdin(t *testing.T) {
 	}
 	t.Run("stdin at the cap", func(t *testing.T) {
 		t.Parallel()
-		s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, &notes{}, configtest.Exit(0))
+		s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, &notes{}, fake.Exit(0))
 		st := runOf()
 		st.Run.Stdin = &plugin.Bytes{Text: new(strings.Repeat("x", plugin.MaxStdin))}
 		if _, err := bind(t, tl, s).Run(t.Context(), 0, 0, st); err != nil {
@@ -368,7 +369,7 @@ func TestAStepRunsItsWordsAndItsStdin(t *testing.T) {
 // Planted: the step run at the adapter's cap.
 func TestAStreamIsCutAtItsCap(t *testing.T) {
 	t.Parallel()
-	s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, &notes{}, configtest.Flood("x"))
+	s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, &notes{}, fake.Flood("x"))
 	res, err := bind(t, tl, s).Run(t.Context(), 0, 0, runOf())
 	if err != nil || res.Cut == nil || !*res.Cut || res.Exit != nil || len(text(t, res.Stdout)) != plugin.MaxStream {
 		t.Fatalf("Run = cut %v, exit %v, %d bytes, %v; want cut at %d with no exit", res.Cut, res.Exit, len(text(t, res.Stdout)), err, plugin.MaxStream)
@@ -384,7 +385,7 @@ func TestAStepPlacesAndCollectsBelowItsScratch(t *testing.T) {
 	t.Parallel()
 	t.Run("placed and collected", func(t *testing.T) {
 		t.Parallel()
-		s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, &notes{}, configtest.Exit(0))
+		s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, &notes{}, fake.Exit(0))
 		st := runOf()
 		st.Run.Place = []plugin.File{{Path: "in/a.txt", Data: plugin.Bytes{Text: new("one")}}}
 		st.Run.Collect = []string{"in/a.txt", "none.txt"}
@@ -411,7 +412,7 @@ func TestAStepPlacesAndCollectsBelowItsScratch(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, &notes{}, configtest.Exit(0))
+			s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, &notes{}, fake.Exit(0))
 			if c.before != nil {
 				c.before(t, s.Scratch.Dir)
 			}
