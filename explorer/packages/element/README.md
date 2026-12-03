@@ -75,3 +75,16 @@ and reduced-motion handling. The element makes no promise for its host page:
 focus order, landmarks, headings and name references across the boundary
 belong to the page that holds it. This is why the promise is stated only for
 the hosts above.
+
+## Inside a React host router
+
+`Hosted` is the element drawn by React at the address a host router holds. The
+docs and portal plugins are built on it. It defines the element when it mounts,
+sets `location` from the router, and cancels each `gragas-navigate`, handing
+the address to `onNavigate` so that the router writes its own URL.
+
+```tsx
+import { Hosted } from "@gragas/element";
+
+<Hosted src="/rulebook/bundle.json" location={address} onNavigate={go} />;
+```
