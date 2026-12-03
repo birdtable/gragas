@@ -2,10 +2,10 @@
 # One command per tier: task pre-commit, task pre-push, task full, task release. pre-commit
 # lists tools-check, then pre-commit-members, whose deps run side by side.
 # pre-push lists tools-check, then pre-push-members,
-# then the budget: the commit-level members, and the commit's that read the tree,
-# are the deps of pre-push-members, which go-task runs side by side.
+# then the budget: the leak tier, whose members are the deps of
+# pre-push-members, which go-task runs side by side.
 # full holds every other member, the same way: landing
-# runs the push tier and then full. No tier runs task tools, which needs the network.
+# runs warm and then full. No tier runs task tools, which needs the network.
 # release lists tools-check, then release-members, the
 # push and full members but test, and its own, as deps. Without failfast go-task lets every dep finish and
 # returns the first error, so every red member prints and names itself. Every
@@ -304,12 +304,11 @@ tasks:
         timeout: 15m
 
   # The push members, run together as go-task deps. Without --failfast a red dep does not stop the
-  # others, so one run reports every red member; the tier ends red when any is. The push holds the commit-level
-  # checks alone: push-checks and the lint of the diff. Every other member is full's,
-  # which landing and release run. commit-checks (the commit's members that read the tree, not the stage) is a
-  # push check; secrets-staged reads the stage, which a push leaves empty, and secrets scans the
-  # pushed commits. tools-check is before them and the budget line after. task tools is no member of a push: it
-  # needs the network and installs pnpm packages, so a person runs it when tools-check names it.
+  # others, so one run reports every red member; the tier ends red when any is. The push is the leak tier: hatch
+  # leak, gofmt, the lint of the diff and the secrets scan. Nothing that builds or tests the tree is in it; full
+  # holds those, which landing and release run. secrets-staged reads the stage, which a push leaves empty, and
+  # secrets scans the pushed commits. tools-check is before them and the budget line after. task tools is no member
+  # of a push: it needs the network and installs pnpm packages, so a person runs it when tools-check names it.
   pre-push-members:
     internal: true
     deps:
@@ -320,8 +319,8 @@ tasks:
       - task: lint-diff
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
 
-  # The commit-level members a push runs and the release runs again, whole. lint-diff is the push's alone: the
-  # release and full run the whole-tree lint.
+  # The commit-level checks, with build and vet, which full and the release run. commit-checks is the commit's
+  # members that read the tree, not the stage.
   push-checks:
     internal: true
     deps:
@@ -341,11 +340,11 @@ tasks:
       - task: standin
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
 
-  # Every member the push leaves out: the lander runs it on the merged tree (task
+  # Every member the push leaves out: CI runs it on a pull request's merged tree (task
   # landing), the release runs its members.
   # tools-check is first and alone and the budget line last, as in the push.
   full:
-    desc: "Every member the push leaves out: landing runs full on the release machine; a tag needs task release green on the release machine"
+    desc: "Every member the push leaves out: CI runs it in task landing on a pull request's merged tree; a tag needs the release tier green in CI"
     vars:
       START: '{{now | unixEpoch}}'
     cmds:
@@ -369,7 +368,7 @@ tasks:
   # The cold compile of full's tests is a cost of its own, apart from their run: full cold was far over its line and full warm far under on one tree, so
   # its line timed the compile. warm compiles every test package full's members run, -race as test runs them, with go
   # list -export, which compiles a test package and every package it imports into Go's build cache and links and runs
-  # nothing: what is left to full is each test's link and run. landing runs it after the push tier, right before full;
+  # nothing: what is left to full is each test's link and run. landing runs it right before full;
   # release right before its members. Its own budget line is tier-warm's.
   warm:
     desc: "Compile every test package full runs, -race as test runs them, and run none: full's budget then times the tests, not a cold compile"
@@ -442,15 +441,12 @@ tasks:
       - task: subset-build
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
 
-  # The lander's merged-tree check: the lander runs it on the merged tree before it lands. It is the push tier and
-  # then full, each whole with its budget line, so every
-  # member the push used to run runs on the merged tree before main; warm between them compiles full's
-  # tests, so full's line times their run, not a cold compile. Then the golden journeys
-  # afresh: full's journeys-goldens may come from Go's test cache, and a cached journeys run replays green
-  # over a broken gragas. Neither ever passes -update.
-  # It begins with gragas-dev landing begin: the tree is merged with a main it names, and the lander runs landing check
-  # right before the merge, which refuses when origin/main is no longer that main.
-  # gragas-dev landing members runs the four, each under its own timeout and every one whatever the one before it
+  # The merged-tree check, which CI runs on every pull request (.github/workflows/test.yml): full, whole with its
+  # budget line; warm before it compiles full's tests, so full's line times their run, not a cold compile. Then
+  # the golden journeys afresh: full's journeys-goldens may come from Go's test cache, and a cached journeys run
+  # replays green over a broken gragas. Neither ever passes -update.
+  # It begins with gragas-dev landing begin: the tree is merged with a main it names.
+  # gragas-dev landing members runs the three, each under its own timeout and every one whatever the one before it
   # ended, and ends failed, naming each red member, when any was red (gragas#2600): go-task's cmds stop at the first
   # red, and a known red early on hid the goldens' result.
   landing:
@@ -464,7 +460,7 @@ tasks:
         timeout: 95m
 
   release:
-    desc: "What a tree must pass before a tag: the guard, the push tier and what moved out of it"
+    desc: "What a tree must pass before a tag: the guard, every member of full but test, and its own"
     # The release never skips a member whose inputs are the base's: it runs with --force, which this holds.
     preconditions:
       - sh: '[ "{{.CLI_FORCE}}" = true ]'
@@ -980,7 +976,7 @@ tasks:
       - defer: '{{.GATE}} lap end {{.TASK}}'
         timeout: 1m
         silent: true
-      - cmd: '{{.TOOLS}}/hatch{{exeExt}} leak --names-list-env GRAGAS_NAMES_FILE --timeout 4m'
+      - cmd: '{{.TOOLS}}/hatch{{exeExt}} leak --names-list-env GRAGAS_NAMES_FILE'
         timeout: 5m
 
   secrets:
