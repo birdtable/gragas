@@ -85,7 +85,7 @@ func Render(tree port.Tree, schema port.Schema, root model.Root, l Loaded, d mod
 		case strings.HasPrefix(files[f][0].Entity, "proposal:"):
 			next, err = renderProposal(schema, f, strings.TrimPrefix(files[f][0].Entity, "proposal:"), old, exists, files[f])
 		case isEntry:
-			next, err = renderEntries(schema, entryTarget{efile, eschema, ek}, old, exists, files[f])
+			next, err = renderEntries(schema, entryTarget{efile, eschema, ek}, old, exists, doubledPins(l, files[f]), files[f])
 		case path.Ext(f) == ".md" && len(clashPins(l, files[f])) > 0:
 			err = unsupported(f, 1, "a rule written in a guide that took an id another rule holds is renumbered by hand: give it an id of its own in the guide")
 		case path.Ext(f) == ".md":
@@ -197,6 +197,28 @@ func clashPins(l Loaded, changes []model.Change) map[string]Site {
 				pins = map[string]Site{}
 			}
 			pins[key] = s
+		}
+	}
+	return pins
+}
+
+// doubledPins are the entries a delta gives a slug of their own that the book
+// holds twice: for each slug a change of the delta sets (the field slug)
+// while the load found a later entry with that slug, the line of the later
+// entry. Every change of the delta to that slug lands there, as clashPins
+// does for a rule, and not on the entry that keeps the slug.
+func doubledPins(l Loaded, changes []model.Change) map[string]int {
+	var pins map[string]int
+	for _, c := range changes {
+		_, slug, _ := strings.Cut(c.Entity, ":")
+		if c.Field != "slug" {
+			continue
+		}
+		if s, ok := l.Doubled[c.Entity]; ok {
+			if pins == nil {
+				pins = map[string]int{}
+			}
+			pins[slug] = s.Line
 		}
 	}
 	return pins

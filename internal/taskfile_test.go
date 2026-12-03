@@ -284,28 +284,28 @@ func hatchFlagsProblems(flags string) []string {
 
 // landingMembers is the landing's run of its members: each in order under its own timeout, every one run whatever the one
 // before it ended, so a known red early on hides no later member's result (gragas#2600).
-const landingMembers = "cmd: '{{.GATE}} landing members pre-push:15m landing-warm:18m full:60m landing-goldens:15m'"
+const landingMembers = "cmd: '{{.GATE}} landing members landing-warm:18m full:60m landing-goldens:15m'"
 
 // landingProblems is what is wrong with the landing task, the goldens run it
 // adds and the push's own goldens member, given their texts and the flags every
 // test member passes hatch tests. task landing is
-// the lander's one proof on the merged tree (gates.land.1): it runs the push
-// tier, then warm and full (gragas#1619), then landing-goldens, by one landing members, nothing before, between or after them.
+// CI's proof of a pull request's merged tree (gates.land.1): it runs warm and full
+// (gragas#1619), then landing-goldens, by one landing members, nothing before, between or after them.
 // landing-goldens is compared afresh, never served from the test cache (a
 // cached journeys run replays green over a broken gragas, gragas#1222), and
 // neither goldens run is ever rewritten.
 func landingProblems(landing, goldens, pushGoldens, flags string) []string {
 	var out []string
 	if got, want := taskCmds(landing), []string{"task: gate-build", `cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main"}}'`, landingMembers}; !slices.Equal(got, want) {
-		out = append(out, fmt.Sprintf("landing runs %q, want %q: landing begin, then landing members with the push tier, warm, full, and then the goldens afresh, each to its end whatever the one before it ended (gragas#2600), and nothing else", got, want))
+		out = append(out, fmt.Sprintf("landing runs %q, want %q: landing begin, then landing members with warm, full, and then the goldens afresh, each to its end whatever the one before it ended (gragas#2600), and nothing else", got, want))
 	}
-	out = append(out, landingMembersEntryProblems(landing)...)
+	out = append(out, landingEntryProblems(landing)...)
 	for name, text := range map[string]string{"landing-goldens": goldens, "journeys-goldens": pushGoldens} {
 		for line := range strings.SplitSeq(text, "\n") {
 			// The description says "(no -update)"; every other line, a var's
 			// included, is what runs.
 			if strings.Contains(line, "-update") && !strings.HasPrefix(line, "    desc:") {
-				out = append(out, name+" names -update: the lander would land over goldens it just rewrote")
+				out = append(out, name+" names -update: the landing would pass goldens it just rewrote")
 			}
 		}
 	}
@@ -333,38 +333,49 @@ func landingProblems(landing, goldens, pushGoldens, flags string) []string {
 	return out
 }
 
-// landingMembersEntryProblems holds the landing's landing members entry to its cmd and a timeout, and nothing else.
-// docs/self-check.md carries the audit's land-rule findings on this task as known rows, so the audit no longer reads the
-// entry's keys; this does. ignore_error ends task landing at 0 over a red member, and platforms or if can skip the
-// entry so the landing ends at 0 having run nothing (gragas#2600). landing is the landing task's text.
-func landingMembersEntryProblems(landing string) []string {
-	const entry = "      - cmd: '{{.GATE}} landing members "
-	_, rest, ok := strings.Cut(landing, entry)
+// landingEntryProblems holds every entry of the landing task: a command entry to its cmd and a timeout, and nothing else,
+// a task: entry to the keys the audit's landCallKeys allows: task, silent and timeout. docs/self-check.md carries the audit's land-rule findings on this
+// task as known rows, so the audit no longer reads the entries' keys; this does. ignore_error ends task landing at 0 over
+// a red entry (landing begin's refusal of a tree that does not hold origin/main, or a red member), and platforms, if,
+// for, vars or any key go-task adds can skip or weaken an entry so the landing ends at 0 having run nothing (gragas#2600, gragas#2619).
+// landing is the landing task's text.
+func landingEntryProblems(landing string) []string {
+	_, rest, ok := strings.Cut(landing, "\n    cmds:\n")
 	if !ok {
-		return nil // landingProblems names a landing with no members entry
+		return nil // landingProblems names a landing with no cmds
 	}
-	_, rest, _ = strings.Cut(rest, "\n")
+	// A call may carry what the audit's landCallKeys allows: no vars, which can replace the called task's commands, and no for,
+	// which can run it zero times.
+	allowed := []string{"task", "silent", "timeout"}
 	var out []string
+	entry, isTask := "", false
 	for line := range strings.SplitSeq(rest, "\n") {
-		if strings.TrimSpace(line) == "" {
-			continue
-		}
-		if !strings.HasPrefix(line, "        ") {
-			break // the next entry, or the end of the task
-		}
-		if !strings.HasPrefix(line, "        timeout: ") {
-			out = append(out, fmt.Sprintf("the landing members entry holds %q: it may hold its cmd and a timeout alone, as a key like ignore_error, platforms or if can end task landing at 0 over a red or unrun member", strings.TrimSpace(line)))
+		switch {
+		case strings.TrimSpace(line) == "", strings.HasPrefix(line, "      # "):
+		case strings.HasPrefix(line, "      - "):
+			entry = strings.TrimSpace(strings.TrimPrefix(line, "      - "))
+			isTask = strings.HasPrefix(entry, "task:")
+			if !isTask && !strings.HasPrefix(entry, "cmd:") {
+				out = append(out, fmt.Sprintf("the landing entry %q is neither a cmd nor a task call", entry))
+			}
+		case strings.HasPrefix(line, "        "):
+			key, _, _ := strings.Cut(strings.TrimSpace(line), ":")
+			if (isTask && !slices.Contains(allowed, key)) || (!isTask && key != "timeout") {
+				out = append(out, fmt.Sprintf("the landing entry %q holds %q: a cmd entry may hold its cmd and a timeout alone and a task entry task, silent and timeout alone (the audit's landCallKeys), as a key like ignore_error, platforms or if can end task landing at 0 over a red or unrun entry", entry, strings.TrimSpace(line)))
+			}
+		default:
+			return out // the next task, or the end of this one
 		}
 	}
 	return out
 }
 
-// TestLandingRunsThePushTierThenTheGoldensAfreshAndNeverRewritesThem holds
+// TestLandingRunsFullThenTheGoldensAfreshAndNeverRewritesThem holds
 // task landing as text: with the judge and
-// scripts/land gone, nothing else turns red when landing loses the push tier,
+// scripts/land gone, nothing else turns red when landing loses full,
 // or its goldens run gains -update or loses -count=1. Each of those is planted
 // over the Taskfile's own text and must be found; the text as it is must not.
-func TestLandingRunsThePushTierThenTheGoldensAfreshAndNeverRewritesThem(t *testing.T) {
+func TestLandingRunsFullThenTheGoldensAfreshAndNeverRewritesThem(t *testing.T) {
 	t.Parallel()
 	landing, goldens, push := taskSection(t, "landing"), taskSection(t, "landing-goldens"), taskSection(t, "journeys-goldens")
 	flags := varLine(read(t, "Taskfile.yml"), "HATCH_TESTS_FLAGS")
@@ -375,19 +386,26 @@ func TestLandingRunsThePushTierThenTheGoldensAfreshAndNeverRewritesThem(t *testi
 		name                          string
 		landing, goldens, push, flags string
 	}{
-		{"pre-push dropped", strings.Replace(landing, " pre-push:15m", "", 1), goldens, push, flags},
 		{"warm dropped", strings.Replace(landing, " landing-warm:18m", "", 1), goldens, push, flags},
 		{"full dropped", strings.Replace(landing, " full:60m", "", 1), goldens, push, flags},
-		{"full before pre-push", strings.Replace(landing, "pre-push:15m landing-warm:18m full:60m", "full:60m landing-warm:18m pre-push:15m", 1), goldens, push, flags},
-		{"the goldens before pre-push", strings.Replace(landing, "pre-push:15m landing-warm:18m full:60m landing-goldens:15m", "landing-goldens:15m landing-warm:18m full:60m pre-push:15m", 1), goldens, push, flags},
+		{"full before warm", strings.Replace(landing, "landing-warm:18m full:60m", "full:60m landing-warm:18m", 1), goldens, push, flags},
+		{"the goldens before full", strings.Replace(landing, "full:60m landing-goldens:15m", "landing-goldens:15m full:60m", 1), goldens, push, flags},
 		{"--base dropped", strings.Replace(landing, ` --base {{.LANDING_BASE | default "main"}}`, "", 1), goldens, push, flags},
 		{"a member after the goldens", landing + "      - task: gen\n", goldens, push, flags},
 		{"the goldens dropped", strings.Replace(landing, " landing-goldens:15m", "", 1), goldens, push, flags},
 		{"the push's cached goldens in place of the fresh ones", strings.Replace(landing, "landing-goldens:15m", "journeys-goldens:15m", 1), goldens, push, flags},
-		{"back to task calls, which stop at the first red", strings.Replace(landing, "      - cmd: '{{.GATE}} landing members pre-push:15m landing-warm:18m full:60m landing-goldens:15m'\n", "      - task: pre-push\n      - task: warm\n      - task: full\n      - task: landing-goldens\n", 1), goldens, push, flags},
-		{"ignore_error on the members entry", strings.Replace(landing, "        timeout: 110m\n", "        timeout: 110m\n        ignore_error: true\n", 1), goldens, push, flags},
-		{"platforms on the members entry", strings.Replace(landing, "        timeout: 110m\n", "        platforms: [windows]\n        timeout: 110m\n", 1), goldens, push, flags},
-		{"if on the members entry", strings.Replace(landing, "        timeout: 110m\n", "        timeout: 110m\n        if: 'false'\n", 1), goldens, push, flags},
+		{"back to task calls, which stop at the first red", strings.Replace(landing, "      - cmd: '{{.GATE}} landing members landing-warm:18m full:60m landing-goldens:15m'\n", "      - task: warm\n      - task: full\n      - task: landing-goldens\n", 1), goldens, push, flags},
+		{"ignore_error on the members entry", strings.Replace(landing, "        timeout: 95m\n", "        timeout: 95m\n        ignore_error: true\n", 1), goldens, push, flags},
+		{"platforms on the members entry", strings.Replace(landing, "        timeout: 95m\n", "        platforms: [windows]\n        timeout: 95m\n", 1), goldens, push, flags},
+		{"if on the members entry", strings.Replace(landing, "        timeout: 95m\n", "        timeout: 95m\n        if: 'false'\n", 1), goldens, push, flags},
+		{"ignore_error on the landing begin entry", strings.Replace(landing, "        timeout: 1m\n", "        timeout: 1m\n        ignore_error: true\n", 1), goldens, push, flags},
+		{"platforms on the landing begin entry", strings.Replace(landing, "        timeout: 1m\n", "        timeout: 1m\n        platforms: [windows]\n", 1), goldens, push, flags},
+		{"if on the landing begin entry", strings.Replace(landing, "        timeout: 1m\n", "        timeout: 1m\n        if: 'false'\n", 1), goldens, push, flags},
+		{"ignore_error on the gate-build entry", strings.Replace(landing, "        timeout: 5m\n", "        timeout: 5m\n        ignore_error: true\n", 1), goldens, push, flags},
+		{"platforms on the gate-build entry", strings.Replace(landing, "        timeout: 5m\n", "        timeout: 5m\n        platforms: [windows]\n", 1), goldens, push, flags},
+		{"if on the gate-build entry", strings.Replace(landing, "        timeout: 5m\n", "        timeout: 5m\n        if: 'false'\n", 1), goldens, push, flags},
+		{"for on the gate-build entry", strings.Replace(landing, "        timeout: 5m\n", "        timeout: 5m\n        for: {var: NONE}\n", 1), goldens, push, flags},
+		{"vars on the gate-build entry", strings.Replace(landing, "        timeout: 5m\n", "        timeout: 5m\n        vars: {GUARD: 'true'}\n", 1), goldens, push, flags},
 		{"-update added", landing, strings.Replace(goldens, "./internal/journeys", "./internal/journeys -update", 1), push, flags},
 		{"-update in the environment", landing, strings.Replace(goldens, "{{.TOOLS}}/hatch{{exeExt}} tests", "GOFLAGS=-update {{.TOOLS}}/hatch{{exeExt}} tests", 1), push, flags},
 		{"-update in a var", landing, strings.Replace(goldens, "    cmds:\n", "    vars:\n      ARGS: -update\n    cmds:\n", 1), push, flags},
@@ -544,8 +562,8 @@ func TestTheListVarsKeepALastLineThatHasNoNewline(t *testing.T) {
 // (gragas#911): go-task's sources and generates make a member skip as "up to
 // date" on a checksum of fewer files than it reads, a stamp under another
 // name; Go's own caches key a package on what it reads. And no task writes
-// git config or the hooks folder: a clone arms its hooks with one command,
-// git config core.hooksPath hooks (docs/checks.md, Setup). It is also the
+// git config or the hooks folder: a clone arms its hooks through task hooks,
+// which runs hatch hook arm (docs/checks.md, Setup). It is also the
 // case of two worktrees at one tree: with no checksum or stamp to share, both
 // run every member. And no member is wrapped in a network
 // block (unshare --net, sandbox-exec, gragas-dev offline, a firewall): the loopback tests of #447
@@ -566,8 +584,8 @@ func TestNoTierMemberIsServedFromGoTasksChecksumsAndNoTaskNamesTheHooksPath(t *t
 	for _, bad := range pnpmLineProblems(text) {
 		t.Error(bad)
 	}
-	// Only the hooks task writes git config, and only the one line the test
-	// below holds it to (gragas#1220); armed reads the path and writes none.
+	// Only the hooks and armed tasks may speak of the hooks path; each is one
+	// hatch command (TestTaskHooksAndArmedEachRunOneCommandAndTakeNoVariable).
 	rest := strings.Replace(strings.Replace(text, taskSection(t, "hooks"), "", 1), taskSection(t, "armed"), "", 1)
 	for _, bad := range []string{"core.hooksPath", ".git/hooks", "git config"} {
 		if strings.Contains(rest, bad) {
@@ -774,8 +792,8 @@ func TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot
 // TestGolangciLintHasOnePinTheReleaseSha (gragas#911):
 // golangci-lint is a release program, so tools.yaml's sha256 is its
 // one pin. It is not in the Taskfile's go tools, nor in tools/go.mod's tool
-// block, and tools and tools-check both name gragas-dev fetch for it, which
-// holds the archive and the program to that sha256 (cmd/gragas-dev).
+// block, and tools and tools-check both name hatch tools for it, which
+// holds the archive and the program to that sha256.
 func TestGolangciLintHasOnePinTheReleaseSha(t *testing.T) {
 	t.Parallel()
 	task := read(t, "Taskfile.yml")
@@ -784,11 +802,15 @@ func TestGolangciLintHasOnePinTheReleaseSha(t *testing.T) {
 			t.Errorf("GO_TOOLS builds golangci-lint: %s", line)
 		}
 	}
-	if want := "{{.GATE}} fetch golangci-lint --platform {{OS}}/{{ARCH}}\""; !strings.Contains(taskSection(t, "tools"), want) {
+	if want := "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} golangci-lint\""; !strings.Contains(taskSection(t, "tools"), want) {
 		t.Errorf("tools has no %s", want)
 	}
-	if !strings.Contains(task, "RELEASE_TOOLS: golangci-lint ") || !strings.Contains(taskSection(t, "tools-check"), "{{.RELEASE_TOOLS}}") {
-		t.Error("tools-check does not hand golangci-lint to gragas-dev tools-check through RELEASE_TOOLS")
+	if want := "'{{.TOOLS}}/hatch{{exeExt}}' tools fetch "; !strings.Contains(varLine(task, "TOOLS_FETCH"), want) {
+		t.Errorf("TOOLS_FETCH is not %s", want)
+	}
+	check := taskSection(t, "tools-check")
+	if !strings.Contains(task, "RELEASE_TOOLS: golangci-lint ") || !strings.Contains(check, "hatch{{exeExt}}' tools check ") || !strings.Contains(check, "{{.RELEASE_TOOLS}}") {
+		t.Error("tools-check does not hand golangci-lint to hatch tools check through RELEASE_TOOLS")
 	}
 	if strings.Contains(read(t, "tools/go.mod"), "cmd/golangci-lint") {
 		t.Error("tools/go.mod's tool block holds golangci-lint, a second pin of a release program")
@@ -811,7 +833,7 @@ func pnpmLineProblems(text string) []string {
 		if strings.Contains(l, "corepack") {
 			out = append(out, "a task line runs corepack, which is no pinned program: "+l)
 		}
-		if strings.Contains(l, "{{.GATE}} fetch pnpm ") || strings.Contains(l, "{{.GATE}} tools-check ") || strings.Contains(l, "{{.GATE}} pnpm -C ") || strings.HasPrefix(l, "RELEASE_TOOLS:") {
+		if strings.Contains(l, "{{.TOOLS_FETCH}} ") || strings.Contains(l, "hatch{{exeExt}}' tools check ") || strings.Contains(l, "{{.GATE}} tools-check ") || strings.Contains(l, "{{.GATE}} pnpm -C ") || strings.HasPrefix(l, "RELEASE_TOOLS:") {
 			continue
 		}
 		if word.MatchString(l) {
@@ -827,7 +849,7 @@ func pnpmLineProblems(text string) []string {
 func TestAPnpmLineThatIsBareOrLeavesTheVersionSwitchOnIsRedAndThePinnedOneIsNot(t *testing.T) {
 	t.Parallel()
 	const pinned = `      - '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test'`
-	if got := pnpmLineProblems(pinned + "\n      - \"{{.GATE}} fetch pnpm --platform x\"\n    desc: pnpm is pinned\n"); len(got) != 0 {
+	if got := pnpmLineProblems(pinned + "\n      - \"{{.TOOLS_FETCH}} --platform x pnpm\"\n    desc: pnpm is pinned\n"); len(got) != 0 {
 		t.Fatalf("the pinned line is green: %v", got)
 	}
 	for _, bad := range []string{
@@ -1099,30 +1121,31 @@ func TestNoTaskLineJoinsAPathWithABareColonAndTheNodeCheckCallsTheToolsNode(t *t
 }
 
 // pushMembers are the members of pre-push, which run side by side as the deps of
-// pre-push-members and push-checks (gragas#1158): the commit-level checks alone
-// (gragas#1619). tools-check comes first and the budget last, in
+// pre-push-members: the leak tier. tools-check comes first and the budget last, in
 // pre-push's own cmds. task tools is no part of the push (gragas#1215):
 // tools-check holds the tools instead.
 func pushMembers() []string {
-	return []string{"commit-checks", "build", "secrets", "vet", "lint-diff"}
+	return []string{"leak", "format", "secrets", "lint-diff"}
 }
 
-// fullMembers are the members of full, the deps of full-members and full-checks:
+// checkMembers are the deps of push-checks, which full and the release run: the commit-level
+// checks the push held before it came down to the leak tier. secrets is the push's too.
+func checkMembers() []string {
+	return []string{"commit-checks", "build", "secrets", "vet", "gate-lists", "generated-files", "os-code", "standin", "workflows"}
+}
+
+// fullMembers are the deps of full-members and full-checks beside push-checks:
 // every member the push ran before gragas#1619 but its commit-level ones.
 func fullMembers() []string {
 	return []string{"wide-packages", "rulebook", "gate-registry", "vuln", "licences", "lint", "test", "journeys-smoke", "journeys-goldens", "explorer-typecheck", "explorer-lint", "explorer-test", "subset-build"}
 }
 
-// addedPushMembers are the members the push gained after the cut: gate-lists (gragas#1733), which runs the
-// list tests that hold the gate's own lists, and workflows, which runs actionlint and zizmor over .github/workflows.
-func addedPushMembers() []string {
-	return []string{"gate-lists", "generated-files", "os-code", "standin", "workflows"}
-}
-
-// addedFullMembers are the members full gained after the cut: not in the old push, so the union test holds them as
-// well as the old push's. None since the namespace tasks went.
-func addedFullMembers() []string {
-	return nil
+// addedMembers are the members the tiers gained after the cut, not in the old push, so the union test
+// holds them as well as the old push's: gate-lists (gragas#1733), which runs the list tests that hold the
+// gate's own lists, workflows, which runs actionlint and zizmor over .github/workflows, and the leak
+// tier's leak and format.
+func addedMembers() []string {
+	return []string{"gate-lists", "generated-files", "os-code", "standin", "workflows", "leak", "format"}
 }
 
 // oldPushMembers are the members of pre-push as it stood before gragas#1619 cut it
@@ -1139,13 +1162,13 @@ func budgetsMembers(text, tier, members string) bool {
 	return regexp.MustCompile(re).MatchString(text)
 }
 
-// pushShapeProblems holds of the text of pre-push, pre-push-members and push-checks that
+// pushShapeProblems holds of the text of pre-push and pre-push-members that
 // pre-push calls tools-check and pre-push-members, in that order, and
 // ends on the budget (no pre-commit prefix, gragas#1210; no task tools, gragas#1215);
-// that pre-push-members has deps and no cmds; that every push member is among those
-// deps and no full member is; and that no member is called in pre-push's cmds and
-// no staged member is a dep.
-func pushShapeProblems(push, members, checks string) []string {
+// that pre-push-members is deps alone, and those are the push members and no other,
+// so nothing that builds or tests the tree is in the push; and that no member is
+// called in pre-push's cmds.
+func pushShapeProblems(push, members string) []string {
 	var bad []string
 	calls := callsIn(push)
 	if want := []string{"tools-check"}; !slices.Equal(calls, want) {
@@ -1154,30 +1177,11 @@ func pushShapeProblems(push, members, checks string) []string {
 	if !budgetsMembers(push, "pre-push", "pre-push-run") {
 		bad = append(bad, "pre-push does not run pre-push-members under its budget")
 	}
-	if !strings.Contains(members, "\n    deps:\n") || strings.Contains(members, "\n    cmds:\n") {
+	if !depsAlone(members) {
 		bad = append(bad, "pre-push-members is not deps alone: its members run in order, not side by side")
 	}
-	if got, want := callsIn(members), []string{"push-checks", "lint-diff"}; !slices.Equal(got, want) {
-		bad = append(bad, fmt.Sprintf("pre-push-members has deps %v, want %v: lint-diff is the push's alone, the rest are push-checks, which the release takes", got, want))
-	}
-	if !depsAlone(checks) {
-		bad = append(bad, "push-checks is not deps alone: its members run in order, not side by side")
-	}
-	deps := append(callsIn(members), callsIn(checks)...)
-	for _, name := range pushMembers() {
-		if !slices.Contains(deps, name) {
-			bad = append(bad, name+" is not a dep of pre-push-members")
-		}
-	}
-	for _, name := range fullMembers() {
-		if slices.Contains(deps, name) || slices.Contains(callsIn(push), name) {
-			bad = append(bad, name+" is in the push: it is full's, which landing runs (gragas#1619)")
-		}
-	}
-	for _, name := range []string{"secrets-staged", "pre-commit", "pre-commit-members"} {
-		if slices.Contains(deps, name) || slices.Contains(callsIn(push), name) {
-			bad = append(bad, name+" is in the push: the stage is empty at push, and secrets scans the pushed commits")
-		}
+	if got, want := callsIn(members), pushMembers(); !slices.Equal(got, want) {
+		bad = append(bad, fmt.Sprintf("pre-push-members has deps %v, want %v: the push is the leak tier, and every other member is full's", got, want))
 	}
 	return bad
 }
@@ -1186,56 +1190,40 @@ func pushShapeProblems(push, members, checks string) []string {
 // member moved back into pre-push's cmds, or a members task with cmds, to be red.
 func TestPrePushRunsItsIndependentMembersAsDeps(t *testing.T) {
 	t.Parallel()
-	push, members, checks := taskSection(t, "pre-push"), taskSection(t, "pre-push-members"), taskSection(t, "push-checks")
-	if bad := pushShapeProblems(push, members, checks); len(bad) != 0 {
+	push, members := taskSection(t, "pre-push"), taskSection(t, "pre-push-members")
+	if bad := pushShapeProblems(push, members); len(bad) != 0 {
 		t.Errorf("pre-push (gragas#1158): %v", bad)
 	}
-	movedBack := strings.Replace(push, "      - task: tools-check\n", "      - task: tools-check\n      - task: vet\n", 1)
-	if len(pushShapeProblems(movedBack, members, checks)) == 0 {
-		t.Error("a member called in pre-push's cmds is not red")
-	}
-	inOrder := strings.Replace(members, "    deps:\n", "    cmds:\n", 1)
-	if len(pushShapeProblems(push, inOrder, checks)) == 0 {
-		t.Error("pre-push-members with cmds in place of deps is not red")
-	}
-	missing := strings.Replace(checks, "      - task: vet\n", "", 1)
-	if len(pushShapeProblems(push, members, missing)) == 0 {
-		t.Error("an independent member missing from the deps is not red")
-	}
-	for _, name := range []string{"test", "rulebook", "vuln"} {
-		heavy := strings.Replace(checks, "    deps:\n", "    deps:\n      - task: "+name+"\n", 1)
-		if len(pushShapeProblems(push, members, heavy)) == 0 {
-			t.Errorf("%s, a member of full, planted in push-checks is not red (gragas#1619)", name)
+	for _, p := range []struct{ what, in, from, to string }{
+		{"a member called in pre-push's cmds", "push", "      - task: tools-check\n", "      - task: tools-check\n      - task: vet\n"},
+		{"wide-packages called in pre-push's cmds (gragas#1349)", "push", "      - task: tools-check\n", "      - task: tools-check\n      - task: wide-packages\n"},
+		{"a pre-commit prefix in pre-push (gragas#1210)", "push", "      - task: tools-check\n", "      - task: pre-commit\n      - task: tools-check\n"},
+		{"pre-push-members with cmds", "members", "    deps:\n", "    cmds:\n"},
+		{"leak gone", "members", "      - task: leak\n", ""},
+		{"lint-diff gone (gragas#1619)", "members", "      - task: lint-diff\n", ""},
+		{"test in the push", "members", "    deps:\n", "    deps:\n      - task: test\n"},
+		{"build in the push", "members", "    deps:\n", "    deps:\n      - task: build\n"},
+		{"push-checks in the push", "members", "    deps:\n", "    deps:\n      - task: push-checks\n"},
+		{"secrets-staged in the push (gragas#1210)", "members", "    deps:\n", "    deps:\n      - task: secrets-staged\n"},
+	} {
+		c, m := push, members
+		target := map[string]*string{"push": &c, "members": &m}[p.in]
+		if !strings.Contains(*target, p.from) {
+			t.Fatalf("%s: no %q", p.what, p.from)
 		}
-	}
-	noDiff := strings.Replace(members, "      - task: lint-diff\n", "", 1)
-	if len(pushShapeProblems(push, noDiff, checks)) == 0 {
-		t.Error("a push without lint-diff is not red (gragas#1619)")
-	}
-	wideFirst := strings.Replace(push, "      - task: tools-check\n", "      - task: tools-check\n      - task: wide-packages\n", 1)
-	if len(pushShapeProblems(wideFirst, members, checks)) == 0 {
-		t.Error("wide-packages called in pre-push's cmds, ahead of the members, is not red (gragas#1349)")
-	}
-	noChecks := strings.Replace(checks, "      - task: commit-checks\n", "", 1)
-	if len(pushShapeProblems(push, members, noChecks)) == 0 {
-		t.Error("commit-checks missing from the deps is not red")
-	}
-	prefix := strings.Replace(push, "      - task: tools-check\n", "      - task: pre-commit\n      - task: tools-check\n", 1)
-	if len(pushShapeProblems(prefix, members, checks)) == 0 {
-		t.Error("a pre-commit prefix in pre-push is not red (gragas#1210)")
-	}
-	planted := strings.Replace(checks, "    deps:\n", "    deps:\n      - task: secrets-staged\n", 1)
-	if len(pushShapeProblems(push, members, planted)) == 0 {
-		t.Error("secrets-staged among the push's deps is not red (gragas#1210)")
+		*target = strings.Replace(*target, p.from, p.to, 1)
+		if len(pushShapeProblems(c, m)) == 0 {
+			t.Errorf("%s is not red", p.what)
+		}
 	}
 }
 
-// fullShapeProblems holds of the text of full, full-members and full-checks (gragas#1619) that
+// fullShapeProblems holds of the text of full, full-members, push-checks and full-checks (gragas#1619) that
 // full calls tools-check and full-members, in that order, and ends on its own budget; that
-// full-members is deps alone, full-checks and test; that full-checks is deps alone, with
-// wide-packages and without test, which the release leaves out; that every full member is among
-// those deps and no push member is.
-func fullShapeProblems(full, members, checks string) []string {
+// full-members is deps alone, push-checks, full-checks and test; that push-checks and full-checks are
+// deps alone, the latter with wide-packages and without test, which the release leaves out; that
+// every check and full member is among those deps, and that the leak and the lint of the diff are not.
+func fullShapeProblems(full, members, push, checks string) []string {
 	var bad []string
 	if got, want := callsIn(full), []string{"tools-check"}; !slices.Equal(got, want) {
 		bad = append(bad, fmt.Sprintf("full calls %v in its cmds, want %v: a member belongs in the deps of full-members", got, want))
@@ -1246,11 +1234,11 @@ func fullShapeProblems(full, members, checks string) []string {
 	if !depsAlone(members) {
 		bad = append(bad, "full-members is not deps alone: its members run in order, not side by side")
 	}
-	if got, want := callsIn(members), []string{"full-checks", "test"}; !slices.Equal(got, want) {
-		bad = append(bad, fmt.Sprintf("full-members has deps %v, want %v: test is the member the release leaves out, the rest are full-checks", got, want))
+	if got, want := callsIn(members), []string{"push-checks", "full-checks", "test"}; !slices.Equal(got, want) {
+		bad = append(bad, fmt.Sprintf("full-members has deps %v, want %v: test is the member the release leaves out, the release takes the other two", got, want))
 	}
-	if !depsAlone(checks) {
-		bad = append(bad, "full-checks is not deps alone: its members run in order, not side by side")
+	if !depsAlone(push) || !depsAlone(checks) {
+		bad = append(bad, "push-checks or full-checks is not deps alone: its members run in order, not side by side")
 	}
 	if !slices.Contains(callsIn(checks), "wide-packages") {
 		bad = append(bad, "full-checks has no wide-packages: full and the release tell a wide change beside the members (gragas#1349)")
@@ -1258,15 +1246,20 @@ func fullShapeProblems(full, members, checks string) []string {
 	if slices.Contains(callsIn(checks), "test") {
 		bad = append(bad, "full-checks holds test: the release tier takes full-checks, and test-uncached covers test")
 	}
+	for _, name := range checkMembers() {
+		if !slices.Contains(callsIn(push), name) {
+			bad = append(bad, name+" is not a dep of push-checks")
+		}
+	}
 	deps := append(callsIn(members), callsIn(checks)...)
 	for _, name := range fullMembers() {
 		if !slices.Contains(deps, name) {
 			bad = append(bad, name+" is not a dep of full-members")
 		}
 	}
-	for _, name := range pushMembers() {
-		if slices.Contains(deps, name) {
-			bad = append(bad, name+" is in full: it is the push's, and a member stays in one place")
+	for _, name := range []string{"leak", "lint-diff"} {
+		if slices.Contains(append(deps, callsIn(push)...), name) {
+			bad = append(bad, name+" is in full: it reads what is pushed, and is the push's alone")
 		}
 	}
 	return bad
@@ -1277,52 +1270,56 @@ func fullShapeProblems(full, members, checks string) []string {
 // member planted in are red.
 func TestFullRunsEveryMemberThePushLeavesOutAsDeps(t *testing.T) {
 	t.Parallel()
-	full, members, checks := taskSection(t, "full"), taskSection(t, "full-members"), taskSection(t, "full-checks")
-	if bad := fullShapeProblems(full, members, checks); len(bad) != 0 {
+	full, members := taskSection(t, "full"), taskSection(t, "full-members")
+	push, checks := taskSection(t, "push-checks"), taskSection(t, "full-checks")
+	if bad := fullShapeProblems(full, members, push, checks); len(bad) != 0 {
 		t.Errorf("full (gragas#1619): %v", bad)
 	}
-	if !strings.Contains(full, "landing runs full on the release machine; a tag needs task release green on the release machine") {
-		t.Error("full's desc does not say landing runs it on the release machine and a tag needs the release green on the release machine")
+	if !strings.Contains(full, "CI runs it in task landing on a pull request's merged tree; a tag needs the release tier green in CI") {
+		t.Error("full's desc does not say CI runs it in task landing and a tag needs the release tier green in CI")
 	}
 	for _, p := range []struct{ what, in, from, to string }{
 		{"a member called in full's cmds", "full", "      - task: tools-check\n", "      - task: tools-check\n      - task: vuln\n"},
 		{"vuln gone from full-checks", "checks", "      - task: vuln\n", ""},
 		{"wide-packages gone from full-checks", "checks", "      - task: wide-packages\n", ""},
+		{"vet gone from push-checks", "push", "      - task: vet\n", ""},
+		{"commit-checks gone from push-checks", "push", "      - task: commit-checks\n", ""},
+		{"push-checks gone from full-members", "members", "      - task: push-checks\n", ""},
 		{"test gone from full-members", "members", "      - task: test\n", ""},
 		{"the cached test in full-checks", "checks", "    deps:\n", "    deps:\n      - task: test\n"},
-		{"a push member in full-checks", "checks", "    deps:\n", "    deps:\n      - task: build\n"},
+		{"the push's lint-diff in full-checks", "checks", "    deps:\n", "    deps:\n      - task: lint-diff\n"},
 		{"full-members with cmds", "members", "    deps:\n", "    cmds:\n"},
 	} {
-		f, m, c := full, members, checks
-		target := map[string]*string{"full": &f, "members": &m, "checks": &c}[p.in]
+		f, m, c, k := full, members, push, checks
+		target := map[string]*string{"full": &f, "members": &m, "push": &c, "checks": &k}[p.in]
 		if !strings.Contains(*target, p.from) {
 			t.Fatalf("%s: no %q", p.what, p.from)
 		}
 		*target = strings.Replace(*target, p.from, p.to, 1)
-		if len(fullShapeProblems(f, m, c)) == 0 {
+		if len(fullShapeProblems(f, m, c, k)) == 0 {
 			t.Errorf("%s is not red", p.what)
 		}
 	}
 }
 
 // tierMemberProblems holds the members the push and full reach through their members tasks
-// (gragas#1619): together they are the push's members before the cut, plus lint-diff, and no
-// member is in both, so the cut lost no member and runs none twice.
+// (gragas#1619): together they are the push's members before the cut, plus lint-diff and the members
+// added since, and only secrets is in both, so no cut lost a member.
 func tierMemberProblems(push, full []string) []string {
 	var bad []string
-	want := slices.Concat(oldPushMembers(), []string{"lint-diff"}, addedPushMembers(), addedFullMembers())
+	want := slices.Concat(oldPushMembers(), []string{"lint-diff"}, addedMembers())
 	for _, name := range want {
 		if !slices.Contains(push, name) && !slices.Contains(full, name) {
-			bad = append(bad, name+" is in neither the push nor full: the cut lost it")
+			bad = append(bad, name+" is in neither the push nor full: a cut lost it")
 		}
 	}
 	for _, name := range append(slices.Clone(push), full...) {
 		if !slices.Contains(want, name) {
-			bad = append(bad, name+" is in the push or full but was no push member")
+			bad = append(bad, name+" is in the push or full but is no member of either")
 		}
 	}
 	for _, name := range push {
-		if slices.Contains(full, name) {
+		if name != "secrets" && slices.Contains(full, name) {
 			bad = append(bad, name+" is in both the push and full")
 		}
 	}
@@ -1330,14 +1327,13 @@ func tierMemberProblems(push, full []string) []string {
 }
 
 // TestThePushAndFullTogetherAreThePushBeforeTheCut is the union test of gragas#1619: the
-// members of the push and of full are the old push's, plus lint-diff, each in one place. A
+// members of the push and of full are the old push's, plus lint-diff and those added since. A
 // member dropped and a member in both are red.
 func TestThePushAndFullTogetherAreThePushBeforeTheCut(t *testing.T) {
 	t.Parallel()
-	push := slices.Concat(callsIn(taskSection(t, "pre-push-members")), callsIn(taskSection(t, "push-checks")))
-	full := slices.Concat(callsIn(taskSection(t, "full-members")), callsIn(taskSection(t, "full-checks")))
-	push = slices.DeleteFunc(push, func(n string) bool { return n == "push-checks" })
-	full = slices.DeleteFunc(full, func(n string) bool { return n == "full-checks" })
+	push := callsIn(taskSection(t, "pre-push-members"))
+	full := slices.Concat(callsIn(taskSection(t, "full-members")), callsIn(taskSection(t, "push-checks")), callsIn(taskSection(t, "full-checks")))
+	full = slices.DeleteFunc(full, func(n string) bool { return n == "push-checks" || n == "full-checks" })
 	if bad := tierMemberProblems(push, full); len(bad) != 0 {
 		t.Errorf("the push and full (gragas#1619): %v", bad)
 	}
@@ -1345,7 +1341,7 @@ func TestThePushAndFullTogetherAreThePushBeforeTheCut(t *testing.T) {
 	if len(tierMemberProblems(push, dropped)) == 0 {
 		t.Error("a member dropped from full is not red")
 	}
-	if len(tierMemberProblems(push, append(slices.Clone(full), "vet"))) == 0 {
+	if len(tierMemberProblems(push, append(slices.Clone(full), "lint-diff"))) == 0 {
 		t.Error("a member in both the push and full is not red")
 	}
 	if len(tierMemberProblems(append(slices.Clone(push), "names"), full)) == 0 {
@@ -1369,7 +1365,7 @@ func TestFullHoldsTheVulnScanThatLandingRuns(t *testing.T) {
 		}
 		return bad
 	}
-	full, push := callsIn(taskSection(t, "full-checks")), callsIn(taskSection(t, "push-checks"))
+	full, push := callsIn(taskSection(t, "full-checks")), callsIn(taskSection(t, "pre-push-members"))
 	if bad := vulnIn(full, push); len(bad) != 0 {
 		t.Errorf("vuln (gragas#1619): %v", bad)
 	}
@@ -1437,7 +1433,7 @@ func TestNoTierRunsTheToolsTaskAndThePushNamesNoNetworkStep(t *testing.T) {
 	}
 	for _, name := range []string{"tools-check", "pre-commit", "pre-push", "pre-push-members", "commit-checks", "push-checks", "full", "full-members", "full-checks"} {
 		section := taskSection(t, name)
-		if strings.Contains(section, "{{.GATE}} fetch ") || strings.Contains(section, "pnpm\" install") || strings.Contains(section, "go build -C tools") {
+		if strings.Contains(section, "{{.TOOLS_FETCH}}") || strings.Contains(section, "tools fetch ") || strings.Contains(section, "pnpm\" install") || strings.Contains(section, "go build -C tools") {
 			t.Errorf("%s fetches or installs something", name)
 		}
 	}
@@ -1522,7 +1518,7 @@ func TestToolsCheckHoldsWhatTaskToolsInstalls(t *testing.T) {
 		t.Error("task tools does not call tools-pnpm, which holds the pnpm installs")
 	}
 	var fetched, installed []string
-	for _, m := range regexp.MustCompile(`\{\{\.GATE\}\} fetch ([a-z0-9-]+) `).FindAllStringSubmatch(tools, -1) {
+	for _, m := range regexp.MustCompile(`\{\{\.TOOLS_FETCH\}\} --platform \{\{OS\}\}/\{\{ARCH\}\} ([a-z0-9-]+)"`).FindAllStringSubmatch(tools, -1) {
 		fetched = append(fetched, m[1])
 	}
 	for _, m := range regexp.MustCompile(`(?m)^\s+- (?:cmd: )?'\{\{\.GATE\}\} pnpm -C (\S+) --tools "\{\{\.TOOLS\}\}" -- install `).FindAllStringSubmatch(taskSection(t, "tools-pnpm"), -1) {
@@ -1965,7 +1961,7 @@ func TestVulnLicencesAndVetRunTheirSystemsSideBySide(t *testing.T) {
 			t.Fatalf("%s-system has no command to plant a red in", name)
 		}
 		dir := t.TempDir()
-		file := "version: \"3\"\nvars:\n  CROSS: [linux/amd64, plan9/arm64]\n  GATE: \"true\"\ntasks:\n  " + name + ":\n" + strings.SplitN(member, "\n", 2)[1] + "\n  " + name + "-system:\n" + strings.SplitN(cmd, "\n", 2)[1]
+		file := "version: \"3\"\nvars:\n  CROSS: [linux/amd64, plan9/arm64]\n  GATE: \"true\"\n  LAP: \"true\"\ntasks:\n  " + name + ":\n" + strings.SplitN(member, "\n", 2)[1] + "\n  " + name + "-system:\n" + strings.SplitN(cmd, "\n", 2)[1]
 		if err := os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(file), 0o600); err != nil {
 			t.Fatal(err)
 		}

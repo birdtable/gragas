@@ -75,9 +75,9 @@ func commitCalls(t *testing.T, taskfile, task string) []string {
 	// The Taskfile is staged, an input of every staged-only member, so each runs.
 	gitOut(t, dir, "init", "-q")
 	gitOut(t, dir, "add", "Taskfile.yml")
-	// GATE is the binary gate-build builds (gragas#2367), and this folder has none: the gate's own calls answer nothing,
-	// as the recorder does for go, so a member that runs the gate does not stop the run before the members that run go.
-	cmd := exec.CommandContext(t.Context(), task, "commit-under-test", "GATE=true")
+	// GATE is the binary gate-build builds (gragas#2367) and LAP is the pinned hatch's, and this folder has neither: their
+	// calls answer nothing, as the recorder does for go, so neither stops a member before it runs go.
+	cmd := exec.CommandContext(t.Context(), task, "commit-under-test", "GATE=true", "LAP=true")
 	cmd.Dir = dir
 	// A test's own GOPROXY=off (configtest) is left out: go-task
 	// lets a variable it inherits win over the file's env:, so it would hold
