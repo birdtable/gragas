@@ -87,6 +87,9 @@ type recordOpts struct {
 // golden holds are the same on every machine.
 const authorFolder = "author/standin/1.0.0"
 
+// standinFile is the name of the standin program's file.
+const standinFile = "standin.exe"
+
 // recordProject is a rulebook with the standin plugin added from the author's
 // folder and approved. The folder's plugin.wasm is the installed module.
 func recordProject(t *testing.T, o recordOpts) (dir string, env map[string]string) {
@@ -124,9 +127,11 @@ func recordProject(t *testing.T, o recordOpts) (dir string, env map[string]strin
 		t.Fatal(err)
 	}
 	// A pinned find passes over a place at or below the project, so the program
-	// is named by the settings from a folder of its own.
+	// is named by the settings from a folder of its own. Its file ends .exe on
+	// every system: Windows starts no program file that ends otherwise, and no
+	// other system reads the ending.
 	tools := t.TempDir()
-	filestest.WriteProgram(t, filepath.Join(tools, "standin"), binary)
+	filestest.WriteProgram(t, filepath.Join(tools, standinFile), binary)
 	physical, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -139,7 +144,7 @@ func recordProject(t *testing.T, o recordOpts) (dir string, env map[string]strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings = append(settings, "tool-paths:\n  "+physical+":\n    standin@1.4.2: "+filepath.Join(tools, "standin")+"\n"...)
+	settings = append(settings, "tool-paths:\n  "+physical+":\n    standin@1.4.2: "+filepath.Join(tools, standinFile)+"\n"...)
 	filestest.WriteFile(t, env["GRAGAS_CONFIG"], settings)
 	if o.unadded {
 		return dir, env
