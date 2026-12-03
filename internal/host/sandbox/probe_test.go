@@ -3,10 +3,12 @@ package sandbox_test
 import (
 	"bytes"
 	"errors"
+	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/exit"
@@ -112,23 +114,27 @@ func TestTheProbeTakesOnlyTheArgvTheParentWrites(t *testing.T) {
 	}
 }
 
-// TestTheProbeReadsARefusalForWantOfPermissionAsDenied: a file this account
-// may not read is denied, the word the block's refusal gives, where the
-// system refuses it at all (an account that reads every file is skipped by
-// name). Risk: the block's EPERM and EACCES read as failed, so a block that
-// held reads as none.
+// TestTheProbeReadsARefusalForWantOfPermissionAsDenied: a try that ended
+// in EPERM (macOS's profile, Linux's filter) or EACCES (Landlock) is denied,
+// as the path error the dial and the read give it; any other fault is
+// failed, and none is reached. Risk: the block's refusal read as failed, so a
+// block that held reads as none, or a host's own fault read as the block's.
 func TestTheProbeReadsARefusalForWantOfPermissionAsDenied(t *testing.T) {
 	t.Parallel()
-	addr, file := listening(t), outsideFile(t)
-	if err := os.Chmod(file, 0); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.ReadFile(file); !errors.Is(err, os.ErrPermission) {
-		t.Skipf("this account reads a file of mode 0 (%v), so no refusal for want of permission is planted here", err)
-	}
-	var out bytes.Buffer
-	want := exit.ProbeLine(probeNonce, exit.ProbeReached, exit.ProbeDenied)
-	if code := sandbox.Probe(t.Context(), []string{probeNonce, addr, file}, &out, &bytes.Buffer{}); code != exit.Done || out.String() != want+"\n" {
-		t.Errorf("Probe of an unreadable file = %d, %q; want done and %q", code, out.String(), want)
+	for _, row := range []struct {
+		claim string
+		err   error
+		want  string
+	}{
+		{"none", nil, exit.ProbeReached},
+		{"EPERM", &fs.PathError{Op: "open", Path: "/x", Err: syscall.EPERM}, exit.ProbeDenied},
+		{"EACCES", &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connect", syscall.EACCES)}, exit.ProbeDenied},
+		{"not there", &fs.PathError{Op: "open", Path: "/x", Err: syscall.ENOENT}, exit.ProbeFailed},
+		{"refused", &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}, exit.ProbeFailed},
+		{"another", errors.New("a fault"), exit.ProbeFailed},
+	} {
+		if got := sandbox.Met(row.err); got != row.want {
+			t.Errorf("%s: met = %q, want %q", row.claim, got, row.want)
+		}
 	}
 }

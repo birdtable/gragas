@@ -26,6 +26,9 @@ const markWait = 5 * time.Second
 // file.
 const probePrefix = "probe-"
 
+// outsideName is the name of the start check's outside file in its folder.
+const outsideName = "outside"
+
 // accepted is one connection the listener took: where it came from, and
 // the fault of closing it.
 type accepted struct {
@@ -132,14 +135,23 @@ func outsideFile(grants []string) (file string, remove func() error, err error) 
 	if _, err := rand.Read(b[:]); err != nil {
 		return "", nil, errors.Join(err, cleanup(remove))
 	}
-	file = filepath.Join(dir, "outside")
-	f, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err := writeNew(dir, outsideName, b[:]); err != nil {
+		return "", nil, errors.Join(err, cleanup(remove))
+	}
+	return filepath.Join(dir, outsideName), remove, nil
+}
+
+// writeNew makes the file name in dir, held as a root, exclusive at mode
+// 0600, and writes b to it.
+func writeNew(dir, name string, b []byte) error {
+	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return "", nil, errors.Join(err, cleanup(remove))
+		return err
 	}
-	_, werr := f.Write(b[:])
-	if err := errors.Join(werr, f.Close()); err != nil {
-		return "", nil, errors.Join(err, cleanup(remove))
+	f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return errors.Join(err, root.Close())
 	}
-	return file, remove, nil
+	_, werr := f.Write(b)
+	return errors.Join(werr, f.Close(), root.Close())
 }
