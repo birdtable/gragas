@@ -289,12 +289,6 @@ func TestAnExclusionNumberBothBranchesTookIsSettledAsA38Says(t *testing.T) {
 	historyGatePasses(t, dir, env)
 }
 
-// linkKinds are the gate's kinds that judge the book's bindings against its
-// tools (M3-17), not its history: the overlay fixture's own bindings give
-// some, as its unproven bindings give proof findings, whatever its history.
-var linkKinds = []string{"entry conflict", "planned past its zero-by", "unmapped tool entry", "binding with no adapter",
-	"entry outside the adapter's tool range", "generated preset differs"}
-
 // historyGatePasses runs check over the overlay fixture and holds that the
 // gate finds nothing in its history: every gate finding is one of the link's.
 // The fixture's bindings are proved by no grid and two of them set wrapcheck
@@ -302,6 +296,11 @@ var linkKinds = []string{"entry conflict", "planned past its zero-by", "unmapped
 // A38's claim is that the way through leaves the history the gate passes.
 func historyGatePasses(t *testing.T, dir string, env map[string]string) {
 	t.Helper()
+	// the gate's kinds that judge the book's bindings against its tools
+	// (M3-17), not its history: the fixture's own bindings give some, as its
+	// unproven bindings give proof findings, whatever its history.
+	linkKinds := []string{"entry conflict", "planned past its zero-by", "unmapped tool entry", "binding with no adapter",
+		"entry outside the adapter's tool range", "generated preset differs"}
 	r := gateCheck(t, dir, env, "--json")
 	var doc struct {
 		Command string
