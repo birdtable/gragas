@@ -174,7 +174,7 @@ layers:
       - slices
       - strconv
       - strings
-    why: "arch.layers.1: the kit is a leaf of the command tree; it imports the model, the standard packages it lists, no library, no adapter, no root"
+    why: "arch.layers.1: the kit is a leaf of the command tree; it imports the model and the standard packages it lists, no library, no adapter, no root"
 
   - layer: cli-run
     kind: edge

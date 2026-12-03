@@ -984,7 +984,7 @@ linters:
           files: ["**/internal/cli/kit/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.1: the kit is a leaf of the command tree; it imports the model, the standard packages it lists, no library, no adapter, no root"
+              desc: "arch.layers.1: the kit is a leaf of the command tree; it imports the model and the standard packages it lists, no library, no adapter, no root"
           allow:
             - github.com/birdtable/gragas/internal/cli/kit$
             - github.com/birdtable/gragas/internal/config/testing$
