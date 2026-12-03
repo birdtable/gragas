@@ -1,13 +1,12 @@
 package main
 
 import (
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/birdtable/go-files/confine"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestTheBoardsDiffListsWhatIsInOneTreeAloneAndWhatDiffers holds diffTrees, now read through
@@ -63,14 +62,7 @@ func TestTheBoardsDiffRefusesALinkInATree(t *testing.T) {
 	outside := t.TempDir()
 	put(t, outside, "a.html", "a")
 	put(t, want, "out/a.html", "a")
-	root, err := os.OpenRoot(have)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
-	if err := confine.LinkFolder(root, outside, "out"); err != nil {
-		t.Fatal(err)
-	}
+	testenv.Link(t, outside, filepath.Join(have, "out"))
 	got, err := diffTrees(have, want)
 	if err == nil || !strings.Contains(err.Error(), "out is not a regular file") {
 		t.Errorf("a link in the tree: %q, %v; want it refused by its path", got, err)

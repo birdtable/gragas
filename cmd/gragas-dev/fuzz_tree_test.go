@@ -1,13 +1,12 @@
 package main
 
 import (
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/birdtable/go-files/confine"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestTheFuzzTargetsAreListedByPackageFromTheTreesListing holds fuzzTargets, now read through
@@ -55,14 +54,7 @@ func TestATestFileThatIsALinkIsRefused(t *testing.T) {
 	dir := fuzzRepo(t)
 	outside := t.TempDir()
 	put(t, outside, "x.go", "package x\n")
-	root, err := os.OpenRoot(filepath.Join(dir, "internal", "a"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
-	if err := confine.LinkFolder(root, outside, "linked_test.go"); err != nil {
-		t.Fatal(err)
-	}
+	testenv.Link(t, outside, filepath.Join(dir, "internal", "a", "linked_test.go"))
 	got, err := fuzzTargets(dir)
 	if err == nil || !strings.Contains(err.Error(), "internal/a/linked_test.go is not a regular file") {
 		t.Errorf("a link named as a test file: %v, %v; want it refused by its path", got, err)
