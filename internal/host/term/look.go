@@ -309,12 +309,15 @@ type Ending struct {
 // gate/exemptions.yaml: the kit's ending puts no symbol beside the word.
 func (l Look) Closing(e Ending) string {
 	table, err := exit.NewTable()
-	if l.Accessible || err != nil { // main runs nothing on a table that is not whole
-		return l.draw(func(s *ui.Session) { accessibleEnding(s, e) })
+	if !l.Accessible && err == nil { // main runs nothing on a table that is not whole
+		end := table.End(string(displayWord(e.Word)), e.What, e.Next)
+		var failed error // the kit's End answers nil
+		said := l.draw(func(s *ui.Session) { failed = s.End(end) }, ui.Endings(table, endKinds()), ui.NoHelpLine())
+		if failed == nil {
+			return said
+		}
 	}
-	end := table.End(string(displayWord(e.Word)), e.What, e.Next)
-	return l.draw(func(s *ui.Session) { _ = s.End(end) }, // End's error is always nil
-		ui.Endings(table, endKinds()), ui.NoHelpLine())
+	return l.draw(func(s *ui.Session) { accessibleEnding(s, e) })
 }
 
 // accessibleEnding draws any of the eight words with its symbol beside it, in

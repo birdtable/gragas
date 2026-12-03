@@ -7,10 +7,10 @@
 package wcag
 
 import (
+	hexcode "encoding/hex"
 	"errors"
 	"fmt"
 	"image/color"
-	"strconv"
 
 	"github.com/birdtable/go-console/measure"
 )
@@ -47,9 +47,9 @@ func parse(hex string) (color.NRGBA, error) {
 	if len(hex) != 7 || hex[0] != '#' {
 		return color.NRGBA{}, fmt.Errorf("%q is %w", hex, ErrColour)
 	}
-	v, err := strconv.ParseUint(hex[1:], 16, 32)
+	b, err := hexcode.DecodeString(hex[1:])
 	if err != nil {
 		return color.NRGBA{}, fmt.Errorf("%q is %w", hex, ErrColour)
 	}
-	return color.NRGBA{R: uint8(v >> 16), G: uint8(v >> 8), B: uint8(v), A: 0xff}, nil
+	return color.NRGBA{R: b[0], G: b[1], B: b[2], A: 0xff}, nil
 }

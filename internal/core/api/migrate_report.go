@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/dustin/go-humanize/english"
-
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -124,7 +122,7 @@ func MigrateLines(m Migration) []string {
 func strengthsLine(s []Strength) string {
 	parts := make([]string, 0, len(s))
 	for _, f := range s {
-		parts = append(parts, english.WordSeries(f.From, "and")+" to "+f.To+", "+model.Plural(f.Rules, "rule"))
+		parts = append(parts, andList(f.From)+" to "+f.To+", "+model.Plural(f.Rules, "rule"))
 	}
 	return "strengths: " + strings.Join(parts, "; ") + "; the parked file keeps each word folded with another"
 }
@@ -141,6 +139,14 @@ func relationsLine(r []Relation, wins int) string {
 		kept += ", and the " + model.Plural(wins, "winner") + " named, since at format 3 a winner is a decision"
 	}
 	return "relations: " + strings.Join(parts, "; ") + kept
+}
+
+// andList is words as a person writes them: "a", "a and b", "a, b and c".
+func andList(words []string) string {
+	if len(words) < 2 {
+		return strings.Join(words, "")
+	}
+	return strings.Join(words[:len(words)-1], ", ") + " and " + words[len(words)-1]
 }
 
 // statementsLine says what the history entry records of the statements: a

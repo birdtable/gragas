@@ -4,8 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
-
-	"github.com/dustin/go-humanize/english"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -107,11 +106,11 @@ func PlanRuleInclude(b model.Book, p Parent, r model.IncludeRule, m Moment) (Pla
 		numbers = append(numbers, strconv.Itoa(e.Number))
 	}
 	changes = append([]string{fmt.Sprintf("%s of %s %s: included again in %s, exclusion %s lifted, decision %s. The record stays",
-		r.ID, p.Rulebook, p.Version, b.Identity.Name, english.WordSeries(numbers, "and"), slug)}, changes...)
+		r.ID, p.Rulebook, p.Version, b.Identity.Name, joinWords(numbers), slug)}, changes...)
 	if cover := coveredBy(b, id); len(cover) > 0 {
-		changes = append(changes, fmt.Sprintf("both apply: %s of %s cover %s", english.WordSeries(cover, "and"), b.Identity.Name, r.ID))
+		changes = append(changes, fmt.Sprintf("both apply: %s of %s cover %s", joinWords(cover), b.Identity.Name, r.ID))
 	}
-	written = append([]string{r.Files.Exclusions + ": marks exclusion " + english.WordSeries(numbers, "and") + " of " + r.ID + " lifted"}, written...)
+	written = append([]string{r.Files.Exclusions + ": marks exclusion " + joinWords(numbers) + " of " + r.ID + " lifted"}, written...)
 	written = append(written, r.Files.History+": appends one entry (include)")
 	return Plan{Delta: d, Record: exclusionRecord("include", open[len(open)-1], model.Active, model.Retired, slug),
 		Sections: sections(changes, written, fmt.Sprintf("projects that pin %s are held to %s again", b.Identity.Name, r.ID))}, nil
@@ -183,4 +182,14 @@ func coveredBy(b model.Book, id model.RuleID) []string {
 		}
 	}
 	return out
+}
+
+func joinWords(s []string) string {
+	switch len(s) {
+	case 0:
+		return ""
+	case 1:
+		return s[0]
+	}
+	return strings.Join(s[:len(s)-1], ", ") + " and " + s[len(s)-1]
 }

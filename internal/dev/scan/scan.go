@@ -20,8 +20,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-
-	"github.com/dustin/go-humanize/english"
 )
 
 // Result is what one run of a program gave back.
@@ -171,12 +169,20 @@ type Refusal struct {
 
 func (r *Refusal) Error() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s: %d %s\n", r.Scan, len(r.Findings), english.PluralWord(len(r.Findings), "finding", "findings"))
+	fmt.Fprintf(&b, "%s: %d %s\n", r.Scan, len(r.Findings), plural(len(r.Findings), "finding", "findings"))
 	for _, f := range r.Findings {
 		b.WriteString("  " + f + "\n")
 	}
 	fmt.Fprintf(&b, "  home: %s\n  fix: %s", r.Home, r.Fix)
 	return b.String()
+}
+
+// plural is one or many, by n.
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }
 
 // ErrEmpty is a scan given no input: it fails closed, since a scan of

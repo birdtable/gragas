@@ -984,7 +984,7 @@ linters:
           files: ["**/internal/cli/kit/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.1: the kit is a leaf of the command tree; it imports the model, the standard packages it lists and go-console/measure (external, below), no adapter, no root"
+              desc: "arch.layers.1: the kit is a leaf of the command tree; it imports the model, the standard packages it lists, no library, no adapter, no root"
           allow:
             - github.com/birdtable/gragas/internal/cli/kit$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -3903,6 +3903,7 @@ linters:
           files: ["**/internal/ordered/**", "!$test"]
           allow:
             - bytes$
+            - encoding/hex$
             - encoding/json/jsontext$
             - errors$
             - fmt$
@@ -3937,6 +3938,7 @@ linters:
           files: ["**/internal/markdown/**", "!$test"]
           allow:
             - bytes$
+            - encoding/hex$
             - encoding/json/jsontext$
             - errors$
             - fmt$
@@ -3971,6 +3973,7 @@ linters:
           files: ["**/internal/model/**", "!**/internal/model/contract/**", "!**/internal/model/plugin/**", "!$test"]
           allow:
             - bytes$
+            - encoding/hex$
             - encoding/json/jsontext$
             - errors$
             - fmt$
@@ -4006,6 +4009,7 @@ linters:
           files: ["**/internal/rendered/**", "!$test"]
           allow:
             - bytes$
+            - encoding/hex$
             - encoding/json/jsontext$
             - errors$
             - fmt$
@@ -4039,6 +4043,7 @@ linters:
           files: ["**/internal/wcag/**", "!$test"]
           allow:
             - bytes$
+            - encoding/hex$
             - encoding/json/jsontext$
             - errors$
             - fmt$
@@ -4602,14 +4607,14 @@ linters:
             - pkg: github.com/birdtable/go-proc/sandbox/
               desc: "arch.ports.6: github.com/birdtable/go-proc/sandbox is imported by cmd/gragas-release only"
         own-birdtable-go-console-measure:
-          files: ["$all", "!**/internal/wcag/*.go", "!**/internal/cli/kit/session.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/wcag/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
           deny:
             - pkg: github.com/birdtable/go-console/measure$
               desc: "arch.ports.6: github.com/birdtable/go-console/measure is imported by internal/wcag only"
             - pkg: github.com/birdtable/go-console/measure/
               desc: "arch.ports.6: github.com/birdtable/go-console/measure is imported by internal/wcag only"
         own-dustin-go-humanize:
-          files: ["$all", "!**/internal/model/*.go", "!**/internal/cli/cmd/history/command.go", "!**/internal/core/api/migrate_report.go", "!**/internal/core/audit/osfiles.go", "!**/internal/core/lifecycle/rule_exclude.go", "!**/internal/dev/scan/names.go", "!**/internal/dev/scan/scan.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/model/*.go", "!**/internal/cli/cmd/history/command.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
           deny:
             - pkg: github.com/dustin/go-humanize$
               desc: "arch.ports.6: github.com/dustin/go-humanize is imported by internal/model only"
