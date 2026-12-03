@@ -24,25 +24,24 @@ budgets:
     exit: "the tiers reach their targets: commit 2 s, push 10 s, release 15 s"
     floor: unmeasured
     floor_by: M0b
-  # CPU, one host, seven runs: 79.7, 76.1, 80.2, 104.3 (on a push, load 127), 136.2 (the tree with release-1 merged twice), 216.5 and 150.1 (two pushes of one tree, load 21 and 15). 325 is the worst of them, 216.5, with a margin of half again. CPU is not load-free: one tree took 216.5 on one push and 150.1 on the next.
-  # Re-measured under load, four more runs, each green in every member: 398.1 and 357.2 (load 19.0 and 20.9 at the end, 11 CPUs), 419.5 (load 26.8) and 709.5 (load 19.2). 1065 is the worst of all eleven runs, 709.5, with a margin of half again; it replaces 325, the worst of the first seven.
+  # The limit is the ruled wall time for a push. cpu_limit is the figure measured on the larger tier this one replaced, kept until the leak tier is measured.
   - id: tier-pre-push
     kind: tier
-    scope: "task pre-push: the commit-level members a push must pass, gate-lists among them"
+    scope: "task pre-push: the leak tier, what leaves, gofmt and the lint of the diff"
     unit: seconds
-    limit: 360
+    limit: 10
     cpu_limit: 1065
     gd80_target: 10
     exit: "the tiers reach their targets: commit 2 s, push 10 s, release 15 s"
     floor: unmeasured
     floor_by: M0b
-  # Provisional: no green run of full has been measured yet (the runs so far ended red, before hatch prints the CPU line). It is set from the three green runs once full passes.
+  # Provisional: no green run of full has been measured yet (the runs so far ended red, before hatch prints the CPU line). 5700 is half again over the most CPU one such run on a hosted runner of 4 CPUs could have used, its whole wall time on each (CI run 47079966244). It is set from the first three green landing runs on main, at half again over the largest.
   - id: tier-full
     kind: tier
     scope: "task full: every member the push leaves out, which landing runs"
     unit: seconds
     limit: 360
-    cpu_limit: 1500
+    cpu_limit: 5700
     gd80_target: 10
     exit: "the tiers reach their targets: commit 2 s, push 10 s, release 15 s"
     floor: unmeasured
@@ -52,13 +51,13 @@ budgets:
   # less its warm time, the most a cold compile of full's tests cost there, and
   # a margin of a third of that for a slower host and a tree that grows, rounded
   # up to the next hundred. The times stay in that record (docs.freshness.4).
-  # CPU, one host: 51.4 cold, 3.5 and 3.6 warm. 80 is the cold run with a margin of half again.
+  # CPU, one host: 51.4 cold, 3.5 and 3.6 warm. A hosted Linux runner of 4 CPUs with an empty build cache, where landing now runs: 297.3 (CI run 47079966244). 450 is the worst of them with a margin of half again. Provisional: it is set from the first three green landing runs on main, at half again over the largest.
   - id: tier-warm
     kind: tier
     scope: "task warm: every test package full runs, compiled and run never (landing and release, before full)"
     unit: seconds
     limit: 300
-    cpu_limit: 80
+    cpu_limit: 450
     gd80_target: 10
     exit: "the tiers reach their targets: commit 2 s, push 10 s, release 15 s"
     floor: unmeasured

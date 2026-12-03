@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// These lines are what gragas-dev names hash (internal/dev/scan NameHashes)
+// These lines are what the names hasher gragas held before hatch's (gragas#1801)
 // writes for the stand-in names below: the SHA-256 of
 // the words folded to lower case and joined by a space, then of the words run
 // together. They were made by that hasher, not by this package, so a reader
