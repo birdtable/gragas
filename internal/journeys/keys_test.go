@@ -18,23 +18,7 @@ import (
 // added turns this red, so the move is seen and decided by a person. A new
 // optional key is added here in the same commit that adds it to the writer.
 //
-// Which transcript each later move task must re-run (arch.structure.8):
-//   - a move of the check path (reading, schemas, cross checks, baselines):
-//     TestTheOwnersTranscripts for check, check --json and not-a-repository,
-//     TestTheGoldensHoldWhatAPersonReads and TestJSONIsOneDocumentWithASchemaNumber.
-//   - a move of the gen path (renderers, layers, depguard, stale files):
-//     TestTheOwnersTranscripts for gen, gen --check, gen --apply and every
-//     --json document of them, TestGenWritesOnlyWithApplyRecordsTheRunAndIsSafeTwice,
-//     and this file, since the JSON file is gen's output.
-//   - a move of the command tree or the flags: TestEveryCommandAndFlagHasATranscript
-//     and every help transcript.
-//   - a move of anything that prints: all of them, at 80, 60 and 40 columns.
-//
-// A transcript is rewritten only by a person who reads the diff:
-//
-//	go test ./internal/journeys -run 'TestTheOwnersTranscripts|TestTheGoldens|TestJSONIs' -update
-//
-// No make target, hook or workflow passes -update (TestNoGateRewritesAGolden).
+// It goes with rulebook/, which the rulebook release replaces.
 
 // shape is what one JSON file must hold: its top-level keys, and for each
 // list or map of records the keys every record has and the ones some have.

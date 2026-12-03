@@ -41,7 +41,6 @@ func TestHelpAndVersionJSONAtThreeWidths(t *testing.T) {
 	}{
 		{"help", []string{"help", "--json"}},
 		{"version", []string{"version", "--json"}},
-		{"help-check", []string{"check", "--help", "--json"}},
 	} {
 		var first string
 		for _, cols := range []string{"80", "60", "40"} {

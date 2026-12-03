@@ -31,7 +31,7 @@ Environment:
   ` + config.NamesFileVar + `  a private file of names public
                      text must not hold, one regular
                      expression a line; unset skips it
-  ` + stateVarHelp() + `where gen --apply keeps its lock
+  ` + stateVarHelp() + `where --apply keeps its lock
                      and run record (gragas/ in it),
                      else the user's state folder
   CI                 set: no colour, banner or question

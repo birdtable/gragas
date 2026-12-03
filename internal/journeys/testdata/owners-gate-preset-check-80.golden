@@ -1,0 +1,8 @@
+$ gragas preset --check
+--- exit 4
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  not ready  no plugin is installed for golangci-lint, so no preset is made
+    gragas plugin add <folder>
+--- stderr

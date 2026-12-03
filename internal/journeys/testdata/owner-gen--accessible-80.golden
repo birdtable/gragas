@@ -1,8 +1,0 @@
-$ gragas gen --accessible
---- stdout
-gragas  v1.2.3 (abc1234) go<version>
-reading rulebook/ in .
-
-  * done       the generated files are current
---- stderr
---- exit 0

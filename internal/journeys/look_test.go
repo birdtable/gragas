@@ -13,34 +13,27 @@ import (
 // toolchain and is put back as a word in the goldens.
 var goVersion = regexp.MustCompile(`go1\.[0-9]+(\.[0-9]+)?`)
 
-// TestTheGoldensHoldWhatAPersonReads: help, version and check, as a pipe at
-// 80, 60 and 40 columns (cli.look.8), each compared with its golden and never
-// rewritten by the gate (cli.output.3, tests.generated.5). A golden is
+// TestTheGoldensHoldWhatAPersonReads: help, version, init and a mistyped
+// command, as a pipe at 80, 60 and 40 columns (cli.look.8), each compared
+// with its golden and never rewritten by the gate (cli.output.3,
+// tests.generated.5). A golden is
 // written only by go test -run TestTheGoldens -update, and a person reads
 // the diff. Risk: a help or a report that changes shape unseen.
 func TestTheGoldensHoldWhatAPersonReads(t *testing.T) {
 	t.Parallel()
 	repo := fixture(t)
-	genRepo := genFixture(t, false)
 	for _, cols := range []string{"80", "60", "40"} {
 		for _, tc := range []struct {
 			name string
 			args []string
 		}{
 			{"help", []string{"--help"}},
-			{"gen-help", []string{"gen", "--help"}},
 			{"version", []string{"version"}},
-			{"check", []string{"check"}},
-			{"gen-dry-run", []string{"gen"}},
 			{"init", []string{"init"}},
 			{"mistyped", []string{"chek"}},
 		} {
 			t.Run(tc.name+"-"+cols, func(t *testing.T) {
-				dir := repo
-				if tc.name == "gen-dry-run" {
-					dir = genRepo
-				}
-				r := run(t, dir, map[string]string{"COLUMNS": cols}, tc.args...)
+				r := run(t, repo, map[string]string{"COLUMNS": cols}, tc.args...)
 				got := "$ gragas " + strings.Join(tc.args, " ") + "\n--- stdout\n" + r.stdout + "--- stderr\n" + r.stderr
 				uitest.Golden(t, tc.name+"-"+cols, scrub(got, ""))
 			})
@@ -57,7 +50,6 @@ func TestTheGoldensHoldWhatAPersonReads(t *testing.T) {
 func TestJSONIsOneDocumentWithASchemaNumber(t *testing.T) {
 	t.Parallel()
 	repo := fixture(t)
-	genRepo := genFixture(t, true)
 	for _, tc := range []struct {
 		name     string
 		args     []string
@@ -65,18 +57,12 @@ func TestJSONIsOneDocumentWithASchemaNumber(t *testing.T) {
 		schema   float64
 		contract string
 	}{
-		{"check", []string{"check", "--json"}, 0, 2, ""},
 		{"version", []string{"version", "--json"}, 0, 0, "1.4"},
-		{"gen-dry-run", []string{"gen", "--json"}, 0, 2, ""},
 		{"init", []string{"init", "--json"}, 4, 2, ""},
 		{"mistyped", []string{"chek", "--json"}, 2, 2, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := repo
-			if tc.name == "gen-dry-run" {
-				dir = genRepo
-			}
-			r := run(t, dir, nil, tc.args...)
+			r := run(t, repo, nil, tc.args...)
 			if r.code != tc.code {
 				t.Fatalf("exit %d, want %d\n%s%s", r.code, tc.code, r.stdout, r.stderr)
 			}
