@@ -13,7 +13,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { useEffect, useState, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { page, userEvent } from "vitest/browser";
-import { afterAll, afterEach, describe, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
 import { createAppRouter, type AppRouter } from "../src/router.tsx";
@@ -191,6 +191,15 @@ function cutCells(): { checked: number; cut: string[] } {
 }
 
 describe("keys after the palette closes", () => {
+  // The palette has no exit animation, yet Base UI waits a frame before it
+  // unmounts, and WebKit can hold that frame past the poll: close at once.
+  beforeAll(() => {
+    Reflect.set(globalThis, "BASE_UI_ANIMATIONS_DISABLED", true);
+  });
+  afterAll(() => {
+    Reflect.deleteProperty(globalThis, "BASE_UI_ANIMATIONS_DISABLED");
+  });
+
   test("reach the page", async () => {
     let ran = "";
     mount(
@@ -210,8 +219,8 @@ describe("keys after the palette closes", () => {
       .element(page.getByRole("searchbox", { name: "Command palette" }))
       .toHaveFocus();
     await userEvent.keyboard("rules{Enter}");
+    await expect.poll(() => ran).toBe("rules");
     await expect.poll(overlays).toBe(0);
-    expect(ran).toBe("rules");
     const heard = await keysThePageHears(() => userEvent.keyboard("abc"));
     expect(heard).toBe("abc");
   });
