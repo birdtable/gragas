@@ -3,12 +3,15 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-files/filestest"
 
 	"github.com/birdtable/gragas/internal/cli/root"
 	"github.com/birdtable/gragas/internal/config"
@@ -149,11 +152,9 @@ func TestTheStepsPortLooksWhereTheSettingsSayFirst(t *testing.T) {
 // so it runs before the package's parallel tests resume.
 func TestHistoryForReachesTheRealGitTheSettingsName(t *testing.T) {
 	home := t.TempDir()
-	if err := os.WriteFile(filepath.Join(home, ".gitconfig"), []byte("[user]\n\tname = A Person\n\temail = a@example.test\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(home, ".gitconfig"), []byte("[user]\n\tname = A Person\n\temail = a@example.test\n"))
 	// The home variable appdirs names is set, and git is handed its home by
-	// value alone, go-proc's gitenv.Home of the Home historyFor gives
+	// value alone, go-gitrun's gitenv.Home of the Home historyFor gives
 	// over gitenv.Env, which reads nothing of this process: no
 	// other variable of this process reaches git (the git adapter's
 	// TestTheChildsEnvironmentIsBare), so a Home read from another name, or
@@ -200,9 +201,7 @@ func TestARelativeHomeGivesGitNoAccountConfig(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(repo, "planted"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(repo, "planted", ".gitconfig"), []byte("[user]\n\tname = Planted Name\n\temail = planted@example.test\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(repo, "planted", ".gitconfig"), []byte("[user]\n\tname = Planted Name\n\temail = planted@example.test\n"))
 	root, err := newTree(t).Open(repo)
 	if err != nil {
 		t.Fatal(err)
@@ -240,5 +239,38 @@ func TestMainHandsTheWorldAPluginHost(t *testing.T) {
 	t.Parallel()
 	if world(nil, config.Config{StateDir: t.TempDir()}).Plugins == nil {
 		t.Error("main's world has no Plugins; want host's")
+	}
+}
+
+// TestDiagnosticsOffATerminalStayOneLineEach: standard error that is a pipe
+// gets no width, so a refusal's refused: line longer than any screen reaches
+// the script that reads it as one line (M2-17). On a terminal it
+// is broken to the measured width: the owner pty journey's narrow runs hold
+// that. Planted failure: diagnostics given a width off a terminal, the line is
+// broken.
+func TestDiagnosticsOffATerminalStayOneLineEach(t *testing.T) {
+	t.Parallel()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	d := diagnostics(w)
+	if d.Width() != 0 {
+		t.Errorf("diagnostics on a pipe have width %d, want none", d.Width())
+	}
+	line := "refused: " + strings.Repeat("a staged field with no history line ", 6)
+	if err := d.Say(line); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != line+"\n" {
+		t.Errorf("a pipe got %q, want the line whole: %q", got, line+"\n")
 	}
 }

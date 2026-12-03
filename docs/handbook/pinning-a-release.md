@@ -23,6 +23,7 @@ This page is for a project that uses a rulebook, and for the rulebook's owner. A
 ## The withdrawn list
 
 - The rulebook's own repository holds a list of withdrawn releases. It is read unsigned, at the pinned source and over the fetch's own transport.
+- `.gragas/state.yaml` records the last fetch. When that file is missing, or the fetch is older than the `withdrawn-age` setting, `check` says "withdrawn: not checked on this machine". Git must not track the file.
 - A withdrawal warns at `status` and blocks an upgrade to the release it names. It never changes anything by itself.
 - A forged list can fake a withdrawal, and it can also hide one, so you can stay on a withdrawn release with no warning. Forging it takes the same access as replacing a release itself: a push to the rulebook's repository, or the transport.
 

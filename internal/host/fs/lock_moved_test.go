@@ -14,7 +14,7 @@ import (
 
 // TestALockWhoseFolderIsSwappedBeforeTheTakeIsTakenInTheCheckedFolder: Take and
 // Wait each take the lock in the state folder they checked, never in one put at
-// its path after the check, for the root lock and the scratch lock.
+// its path after the check, for the run lock, the root lock and the log lock.
 //
 // The seam is the adapter's taking step (hostfs.LockTaking). It runs after
 // the state folder is opened as a root and its owner checked, and before the
@@ -39,7 +39,7 @@ func TestALockWhoseFolderIsSwappedBeforeTheTakeIsTakenInTheCheckedFolder(t *test
 		{"Take", (*hostfs.Lock).Take},
 		{"Wait", (*hostfs.Lock).Wait},
 	} {
-		for _, which := range []model.Lock{model.RootLock, model.ScratchLock} {
+		for _, which := range []model.Lock{model.RunLock, model.RootLock, model.LogLock} {
 			t.Run(caller.name+" "+string(which), func(t *testing.T) {
 				t.Parallel()
 				a, b, root, _ := twoRuns(t)
@@ -121,7 +121,7 @@ func TestALockWhoseFolderIsSwappedBeforeTheTakeIsTakenInTheCheckedFolder(t *test
 // step it is removed with confine.Remove and made again to another. The lock
 // is taken by its name below the checked folder's handle, so its file and its
 // note are in the first folder and the second holds nothing, for Take and Wait
-// and the root and the scratch lock. The controls: the same adapter takes and
+// and the run, root and log locks. The controls: the same adapter takes and
 // releases the lock before the turn, and a second run after the release takes
 // it at the link's new target.
 func TestALockWhoseStateFolderIsALinkTurnedBeforeTheTakeIsTakenInTheCheckedFolder(t *testing.T) {
@@ -133,7 +133,7 @@ func TestALockWhoseStateFolderIsALinkTurnedBeforeTheTakeIsTakenInTheCheckedFolde
 		{"Take", (*hostfs.Lock).Take},
 		{"Wait", (*hostfs.Lock).Wait},
 	} {
-		for _, which := range []model.Lock{model.RootLock, model.ScratchLock} {
+		for _, which := range []model.Lock{model.RunLock, model.RootLock, model.LogLock} {
 			t.Run(caller.name+" "+string(which), func(t *testing.T) {
 				t.Parallel()
 				base := t.TempDir()

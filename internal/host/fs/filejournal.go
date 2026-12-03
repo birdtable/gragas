@@ -167,7 +167,7 @@ func (f FileJournal) Runs(root model.Root) (out []model.FileRun, err error) {
 		for _, k := range r.Kept {
 			run.Kept = append(run.Kept, model.FileKept{
 				Path: k.Name, At: filepath.Join(o.path, filepath.FromSlash(k.Copy)), Existed: k.Existed,
-				Before: sumOf(k.Before), After: sumOf(k.After),
+				Before: hexOf(k.Before), After: hexOf(k.After),
 			})
 		}
 		out = append(out, run)
@@ -175,9 +175,9 @@ func (f FileJournal) Runs(root model.Root) (out []model.FileRun, err error) {
 	return out, nil
 }
 
-// sumOf is a digest of go-files' journal in lower-case hex, "" for the zero
+// hexOf is a digest of go-files' journal in lower-case hex, "" for the zero
 // one, which is no file.
-func sumOf(s [32]byte) string {
+func hexOf(s [32]byte) string {
 	if s == ([32]byte{}) {
 		return ""
 	}

@@ -2,6 +2,7 @@ package fs
 
 import (
 	"bytes"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"github.com/birdtable/go-files/trust"
 	"github.com/birdtable/go-files/write"
 
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -47,7 +49,43 @@ type Writer struct {
 // followed, inside the root or out of it. A root another account
 // owns is refused before anything, as port.ErrNotOwner, and root running over
 // another account's tree is no exception.
-func (w Writer) Replace(root model.Root, path string, data []byte) (err error) {
+func (w Writer) Replace(root model.Root, path string, data []byte) error {
+	return w.replace(root, path, data, nil)
+}
+
+// ReplaceHeld is Replace held to what holds names, by go-files' write.IfHolds,
+// and with write.NoReplace when holds is empty and no file may be there. Both
+// refusals are port.ErrChanged.
+func (w Writer) ReplaceHeld(root model.Root, path string, data []byte, holds model.Digest) error {
+	if holds == "" {
+		return w.replace(root, path, data, &heldWrite{opts: []write.Option{write.Shared(), write.NoReplace()}})
+	}
+	sum, err := sumOf(holds)
+	if err != nil {
+		return fmt.Errorf("replace %s: %w", path, err)
+	}
+	return w.replace(root, path, data, &heldWrite{there: true, opts: append(options(), write.IfHolds(sum))})
+}
+
+// heldWrite is what a held Replace asks: whether a file must be there, and FileIn's
+// options that hold the write to it.
+type heldWrite struct {
+	there bool
+	opts  []write.Option
+}
+
+// sumOf is the SHA-256 a digest names.
+func sumOf(d model.Digest) (sum [digest.Size]byte, err error) {
+	h, ok := strings.CutPrefix(string(d), digest.Prefix)
+	b, err := hex.DecodeString(h)
+	if !ok || err != nil || len(b) != len(sum) {
+		return sum, fmt.Errorf("%q is not a digest", d)
+	}
+	return [digest.Size]byte(b), nil
+}
+
+// replace is Replace, and ReplaceHeld when h is not nil.
+func (w Writer) replace(root model.Root, path string, data []byte, h *heldWrite) (err error) {
 	s, name, err := w.at(root, path)
 	if err != nil {
 		return fmt.Errorf("replace: %w", err)
@@ -62,6 +100,13 @@ func (w Writer) Replace(root model.Root, path string, data []byte) (err error) {
 	if old != nil && !old.Mode().IsRegular() {
 		return fmt.Errorf("replace %s: it is a %s, and only a file is replaced", path, kindOf(old.Mode()))
 	}
+	opts := options()
+	if h != nil {
+		if (old != nil) != h.there {
+			return fmt.Errorf("replace %s: %w", path, port.ErrChanged)
+		}
+		opts = h.opts
+	}
 	if err := s.parent(name); err != nil {
 		return s.refused("replace", path, name, err)
 	}
@@ -70,7 +115,10 @@ func (w Writer) Replace(root model.Root, path string, data []byte) (err error) {
 		return err
 	}
 	defer func() { err = errClosed(err, dir.Close()) }()
-	err = write.FileIn(dir, base, data, options()...)
+	err = write.FileIn(dir, base, data, opts...)
+	if h != nil && (errors.Is(err, write.ErrChanged) || !h.there && errors.Is(err, fs.ErrExist)) {
+		return fmt.Errorf("replace %s: %w: %w", path, port.ErrChanged, err)
+	}
 	if r := replaceRefused(path, err); r != nil {
 		return r
 	}
@@ -220,6 +268,46 @@ func (w Writer) Remove(root model.Root, path string) (err error) {
 	}
 	if err := write.SyncFolder(dir, "."); err != nil {
 		return fmt.Errorf("remove %s: the file is gone, but its folder could not be flushed, so a power cut now could bring it back: %w", path, err)
+	}
+	return nil
+}
+
+// RemoveHeld is Remove held to what holds names, by go-files' write.RemoveIn,
+// which removes the file only while it holds it and flushes the folder.
+func (w Writer) RemoveHeld(root model.Root, path string, holds model.Digest) (err error) {
+	sum, err := sumOf(holds)
+	if err != nil {
+		return fmt.Errorf("remove %s: %w", path, err)
+	}
+	s, name, err := w.at(root, path)
+	if err != nil {
+		return fmt.Errorf("remove: %w", err)
+	}
+	if err := mine("the root", s.root, w.as); err != nil {
+		return fmt.Errorf("remove %s: %w", path, err)
+	}
+	old, err := s.walk("remove", path, name)
+	switch {
+	case err != nil:
+		return err
+	case old == nil:
+		return fmt.Errorf("remove %s: %w", path, port.ErrChanged)
+	case !old.Mode().IsRegular():
+		return fmt.Errorf("remove %s: it is a %s, and only a file is removed", path, kindOf(old.Mode()))
+	}
+	dir, base, err := s.folderOf("remove", path, name)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errClosed(err, dir.Close()) }()
+	err = write.RemoveIn(dir, base, sum)
+	switch {
+	case errors.Is(err, write.ErrChanged):
+		return fmt.Errorf("remove %s: %w: %w", path, port.ErrChanged, err)
+	case errors.Is(err, write.ErrNotDurable):
+		return fmt.Errorf("remove %s: the file is gone, but its folder could not be flushed, so a power cut now could bring it back: %w", path, err)
+	case err != nil:
+		return s.fail("remove", path, name, err)
 	}
 	return nil
 }

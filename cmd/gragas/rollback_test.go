@@ -30,6 +30,11 @@ func (c cancelling) Replace(r model.Root, p string, data []byte) error {
 	return c.Writer.Replace(r, p, data)
 }
 
+func (c cancelling) ReplaceHeld(r model.Root, p string, data []byte, holds model.Digest) error {
+	defer c.tick()
+	return c.Writer.ReplaceHeld(r, p, data, holds)
+}
+
 func (c cancelling) Append(r model.Root, p string, line []byte) error {
 	defer c.tick()
 	return c.Writer.Append(r, p, line)

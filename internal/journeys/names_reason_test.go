@@ -23,9 +23,7 @@ func TestValidateOnABadNamesLineEndsNotReadyAndItsJSONHoldsNeitherThePatternNorT
 	env["GRAGAS_NAMES_FILE"] = list
 	plant := func(body string) {
 		t.Helper()
-		if err := os.WriteFile(list, []byte(body), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, list, []byte(body))
 	}
 	plant("\\bacme\\b\n")
 	if r := run(t, dir, env, "validate", "--json"); r.code != 0 {
@@ -61,9 +59,7 @@ func TestValidateOnANamesFilePathThatIsNotCleanHoldsNoPartOfIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	list := filepath.Join(private, "list.txt")
-	if err := os.WriteFile(list, []byte("\\bacme\\b\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, list, []byte("\\bacme\\b\n"))
 	env["GRAGAS_NAMES_FILE"] = list
 	if r := run(t, dir, env, "validate", "--json"); r.code != 0 {
 		t.Fatalf("the control: exit %d\n%s%s", r.code, r.stdout, r.stderr)

@@ -113,7 +113,7 @@ describe("the default story", () => {
 
   test("shows each item with its rule, date and owner", () => {
     shown = render(draw(args("Default")));
-    expect(items()).toHaveLength(21);
+    expect(items()).toHaveLength(23);
     const blocked = shown.container.querySelector(
       '[data-part="attention-group"][data-kind="blocked"] [data-part="attention-item"]',
     );
@@ -133,9 +133,25 @@ describe("the default story", () => {
     const text = shown.container.querySelector(
       '[data-part="attention-group"][data-kind="missing"]',
     )?.textContent;
-    expect(text).toContain("an example pair and a source");
-    expect(text).toContain("Decision:");
-    expect(text).toContain("no decision field on a rule yet");
+    expect(text).toContain("an example pair, a source and a decision");
+    expect(text).not.toContain("Decision:");
+  });
+
+  test("dashes the decision, with its reason, for a bundle older than 1.2", () => {
+    shown = render(
+      draw({
+        ...args("Default"),
+        region: {
+          state: "ready",
+          file: "bundle.json",
+          value: { ...bundleOf(), contract: "1.1" },
+        },
+      }),
+    );
+    const dashed = shown.container.querySelector(
+      '[data-part="attention-decision"]',
+    );
+    expect(dashed?.textContent).toContain("older than contract 1.2");
   });
 
   test("says the override rate is not computed, and shows no item for it", () => {

@@ -20,7 +20,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/trust/trusttest"
-	"github.com/birdtable/go-proc/gitenv"
+	"github.com/birdtable/go-gitrun/gitenv"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/git"
 	"github.com/birdtable/gragas/internal/port/contracttest"

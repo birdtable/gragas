@@ -30,12 +30,14 @@ type Store interface {
 }
 
 // A Back is one roll back: the run it undoes, the run that does it, which
-// its close names as "by", and Unsafe, which says why a path is not one a
-// plan may name, empty when it is.
+// its close names as "by", Unsafe, which says why a path is not one a plan
+// may name, empty when it is, and Appended, each line the run's intent
+// appends to a file, by its path, in the order the run writes them.
 type Back struct {
-	Run    Run
-	By     string
-	Unsafe func(path string) string
+	Run      Run
+	By       string
+	Unsafe   func(path string) string
+	Appended map[string][][]byte
 }
 
 // A copied file is one copy record of a run: the file it names, whether it
@@ -54,10 +56,15 @@ type copied struct {
 // Every copy record is read and checked before the first file is
 // touched, and so is every file: it must hold what the run could have left
 // there, its digest before or the digest after of one of the run's own steps
-// on it, so a file a person changed since is never overwritten or removed. A
+// on it, or its bytes before and a prefix of what the run's appends add, an
+// append cut short, so a file a person changed since is never overwritten or
+// removed. A
 // step is journalled before each file is put back (store.consistency.4). A
 // file that already holds its copy is left as it is, so a roll-back run
-// again writes only what is still out of place.
+// again writes only what is still out of place. Each put is held to what the
+// check read (Files.ReplaceHeld, Files.RemoveHeld), so a person's edit made
+// between the check and the put stays, and is refused as one made before it,
+// except in go-files' named window (port.Writer.ReplaceHeld).
 func RollBack(j Store, fs Files, b Back, lines []Line) error {
 	var copies []copied
 	left := map[string][]string{}
@@ -78,30 +85,81 @@ func RollBack(j Store, fs Files, b Back, lines []Line) error {
 			left[p] = append(left[p], after)
 		}
 	}
-	var changed []changedFile
-	for _, c := range copies {
-		now, err := digestNow(fs, c.path)
-		if err != nil {
-			return err
-		}
-		if !slices.Contains(left[c.path], now) {
-			changed = append(changed, changedFile{c, now, left[c.path]})
-		}
+	held, changed, err := b.changedOf(j, fs, copies, left)
+	if err != nil {
+		return err
 	}
 	if len(changed) > 0 {
 		return b.changedSince(j, changed)
 	}
 	var back []Written
 	for _, c := range slices.Backward(copies) {
-		w, err := b.restore(j, fs, c)
+		w, err := b.restore(j, fs, c, held[c.path], left[c.path])
 		if err != nil {
 			return err
 		}
+		held[c.path] = w.After
 		back = append(back, w)
 	}
 	detail := CloseDetail("rolled back", "", back)
 	detail["by"] = b.By
 	return journal(j, b.Run, KindClose, detail)
+}
+
+// changedOf reads each copied file once and answers the digest it holds, by
+// its path, and each file that holds none of what the run could have left
+// there, by left, and is no append of the run's cut short.
+func (b Back) changedOf(j Store, fs Files, copies []copied, left map[string][]string) (map[string]string, []changedFile, error) {
+	held := map[string]string{}
+	var changed []changedFile
+	for _, c := range copies {
+		got, now, err := readNow(fs, c.path)
+		if err != nil {
+			return nil, nil, err
+		}
+		held[c.path] = now
+		if slices.Contains(left[c.path], now) {
+			continue
+		}
+		torn := false
+		if now != "" {
+			if torn, err = b.torn(j, c, got); err != nil {
+				return nil, nil, err
+			}
+		}
+		if !torn {
+			changed = append(changed, changedFile{c, now, left[c.path]})
+		}
+	}
+	return held, changed, nil
+}
+
+// torn says got, what the file c names holds, is what the run's own append
+// left when it was cut short: the bytes before, as the run kept them, and then
+// a prefix of what its appends add. It is a byte-prefix check against the
+// lines the intent kept, never a guess from the content, so any other change
+// is a person's and stays theirs.
+func (b Back) torn(j Store, c copied, got []byte) (bool, error) {
+	lines := b.Appended[c.path]
+	if len(lines) == 0 {
+		return false, nil
+	}
+	var old []byte
+	if c.existed {
+		kept, err := j.Kept(b.Run.ID, c.path)
+		if err != nil {
+			return false, fmt.Errorf("the copy of %s could not be read: %w", c.path, err)
+		}
+		if digest.Prefixed(kept) != c.before {
+			return false, nil
+		}
+		old = kept
+	}
+	want := old
+	for _, l := range lines {
+		want = Expected(want, File{Path: c.path, Data: l, Append: true})
+	}
+	return len(got) >= len(old) && strings.HasPrefix(string(got), string(old)) && strings.HasPrefix(string(want), string(got)), nil
 }
 
 // A changedFile is a copied file that holds neither its before nor the
@@ -259,35 +317,43 @@ func shownAll(ds []string) []string {
 
 // restore puts one file back as its copy says: the kept bytes when it
 // existed, which must have the digest the copy record names, or no file
-// when it did not. It reads the file back after.
-func (b Back) restore(j Store, fs Files, c copied) (Written, error) {
-	now, err := digestNow(fs, c.path)
-	if err != nil {
-		return Written{}, err
-	}
-	if now != c.before {
-		if err := b.put(j, fs, c); err != nil {
+// when it did not. held is what the check read there, and the put is made
+// only while the file still holds it. It reads the file back after. A file
+// that changed since the check is a person's version, refused as changedSince
+// refuses one, with left what the run could have left there.
+func (b Back) restore(j Store, fs Files, c copied, held string, left []string) (Written, error) {
+	// refused is whether the file stopped holding what the check read, so
+	// whatever it holds in place of its copy is a person's.
+	refused := held == c.before
+	if held != c.before {
+		err := b.put(j, fs, c, held)
+		switch {
+		case errors.Is(err, ErrChanged):
+			refused = true
+		case err != nil:
 			return Written{}, err
 		}
 	}
 	after, err := digestNow(fs, c.path)
-	if err != nil {
+	switch {
+	case err != nil:
 		return Written{}, err
+	case after == c.before:
+		return Written{Path: c.path, Before: held, After: after}, nil
+	case refused:
+		return Written{}, b.changedSince(j, []changedFile{{c, after, left}})
 	}
-	if after != c.before {
-		return Written{}, fmt.Errorf("%s does not hold its copy once it is put back", c.path)
-	}
-	return Written{Path: c.path, Before: now, After: after}, nil
+	return Written{}, fmt.Errorf("%s does not hold its copy once it is put back", c.path)
 }
 
-// put journals the step and makes it: the copy written back whole, or the
-// file the run made removed.
-func (b Back) put(j Store, fs Files, c copied) error {
+// put journals the step and makes it, while the file holds held: the copy
+// written back whole, or the file the run made removed.
+func (b Back) put(j Store, fs Files, c copied, held string) error {
 	if !c.existed {
 		if err := journal(j, b.Run, KindStep, StepDetail(c.path, "remove", "")); err != nil {
 			return err
 		}
-		if err := fs.Remove(c.path); err != nil {
+		if err := fs.RemoveHeld(c.path, held); err != nil {
 			return fmt.Errorf("%s, which the run made, could not be removed: %w", c.path, err)
 		}
 		return nil
@@ -302,7 +368,7 @@ func (b Back) put(j Store, fs Files, c copied) error {
 	if err := journal(j, b.Run, KindStep, StepDetail(c.path, "restore", c.before)); err != nil {
 		return err
 	}
-	if err := fs.Replace(c.path, old); err != nil {
+	if err := fs.ReplaceHeld(c.path, old, held); err != nil {
 		return fmt.Errorf("%s could not be put back: %w", c.path, err)
 	}
 	return nil
@@ -311,12 +377,19 @@ func (b Back) put(j Store, fs Files, c copied) error {
 // digestNow is the digest of the file at p as the tree holds it now, empty
 // when it is not there.
 func digestNow(fs Files, p string) (string, error) {
+	_, d, err := readNow(fs, p)
+	return d, err
+}
+
+// readNow is the file at p as the tree holds it now: its bytes and their
+// digest, both empty when it is not there.
+func readNow(fs Files, p string) ([]byte, string, error) {
 	got, err := fs.Read(p)
 	switch {
 	case errors.Is(err, ErrAbsent):
-		return "", nil
+		return nil, "", nil
 	case err != nil:
-		return "", fmt.Errorf("%s could not be read: %w", p, err)
+		return nil, "", fmt.Errorf("%s could not be read: %w", p, err)
 	}
-	return digest.Prefixed(got), nil
+	return got, digest.Prefixed(got), nil
 }

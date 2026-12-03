@@ -34,7 +34,7 @@ func TestEachShellGetsTheApplyLineWrittenForIt(t *testing.T) {
 		{"cmd gives no line for a percent", "cmd", "", "50%off", "gragas help migrate", 2},
 		{"the key, with no variable", "", "cmd", "A B", `gragas migrate --name demo --owner ^"A B^" --apply`, 6},
 		{"the variable over the key", "powershell", "cmd", "O'Neil", `gragas migrate --name demo --owner 'O''Neil' --apply`, 6},
-		{"a name that is no shell", "bash", "", "A B", "unset GRAGAS_SHELL, or set it to auto, posix, powershell or cmd", 5},
+		{"a name that is no shell", "bash", "", "A B", "unset GRAGAS_SHELL, or set it to auto, posix, powershell, cmd or msys", 5},
 		{"powershell gives no line for a double quote", "powershell", "", `x" --apply "y`, "gragas help migrate", 2},
 		{"powershell gives no line for an empty owner", "powershell", "", "", "gragas help migrate", 2},
 		{"powershell gives no line for a spaced word ending in a backslash", "powershell", "", `a b\`, "gragas help migrate", 2},

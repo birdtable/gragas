@@ -43,11 +43,9 @@ var (
 	commit  = "" //nolint:gochecknoglobals // stamped by the linker, as version is; nothing writes it at run time
 )
 
-// ports are the adapters, each in the port the core asks for. The old lock's
-// walk trusts the configured mounts, as every walk does, and
-// its folder, the state folder, is judged against the folders a clone carries
-// as world's lock is, with the root -C names, so the run
-// recorder neither takes its lock nor begins its record in one.
+// ports are the adapters, each in the port the core asks for. No run takes
+// the old lock now: the run recorder takes world's run lock of its root. It
+// stays filled, judged as world's lock is, until the old port goes.
 func ports(cfg config.Config) legacy.Ports {
 	return legacy.Ports{
 		Files:   hostfs.Files{},
@@ -203,14 +201,25 @@ func tools(cfg config.Config, d shell.Dialect) *tool.Tool {
 // terminals are standard output, where a person's answer goes, drawn as the
 // terminal it is (its measured width, COLUMNS over it, and COLUMNS alone off
 // a terminal) and the environment and the flags say, and standard error, where
-// the diagnostics go, which are plain lines and never a screen. A menu is
-// drawn under the process's environment, which main alone reads for it.
+// the diagnostics go (diagnostics). A menu is drawn under the process's
+// environment, which main alone reads for it.
 func terminals(cfg config.Config, args []string) (out, diag *term.Terminal) {
 	tty, width := term.Measure(os.Stdout)
 	l := cfg.Look(tty, width, root.Flags(args))
 	return term.New(term.Options{Out: os.Stdout, In: os.Stdin, Err: os.Stderr, Env: os.Environ(),
 			Columns: l.Columns, PipeColumns: cfg.Columns, ColorBits: l.ColorBits, Accessible: l.Accessible}),
-		term.New(term.Options{Out: os.Stderr})
+		diagnostics(os.Stderr)
+}
+
+// diagnostics is the terminal the diagnostics are said on: plain lines, never
+// a screen, with no colour and no COLUMNS. On a terminal they are broken at
+// spaces to its measured width, since a refusal's refused: and instead: lines
+// share the screen with the answer and a narrow one would draw them past its
+// edge (M2-17); off a terminal each stays one line, for the
+// script that reads it.
+func diagnostics(f *os.File) *term.Terminal {
+	_, width := term.Measure(f)
+	return term.New(term.Options{Out: f, Columns: width})
 }
 
 // endings is whether the table of endings the kit is given is whole, as

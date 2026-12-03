@@ -225,17 +225,17 @@ func (c *takingEnds) Err() error {
 	}
 }
 
-// TestWaitPastItsDeadlineIsHeldAndTheDeadline: a scratch lock another process
+// TestWaitPastItsDeadlineIsHeldAndTheDeadline: a log lock another process
 // holds past the Wait's deadline ends in an error that is both port.ErrHeld,
 // a HeldError with the holder's start time, and context.DeadlineExceeded.
 // Planted failures: the HeldError alone, or ctx's error alone.
 func TestWaitPastItsDeadlineIsHeldAndTheDeadline(t *testing.T) {
 	t.Parallel()
 	a, _, root, _ := twoRuns(t)
-	e := holdElsewhere(t, a.Dir, root, model.ScratchLock)
+	e := holdElsewhere(t, a.Dir, root, model.LogLock)
 	defer e.ended(t)
 	defer e.letGo(t)
-	h, err := a.Wait(endsOnTaking(t, a), root, model.ScratchLock)
+	h, err := a.Wait(endsOnTaking(t, a), root, model.LogLock)
 	if err == nil {
 		t.Fatalf("Wait took a lock another process holds: %+v", h)
 	}
@@ -243,15 +243,15 @@ func TestWaitPastItsDeadlineIsHeldAndTheDeadline(t *testing.T) {
 		t.Errorf("Wait past its deadline: %v, want port.ErrHeld and context.DeadlineExceeded", err)
 	}
 	var held *hostfs.HeldError
-	if !errors.As(err, &held) || held.Which != model.ScratchLock || held.Since <= 0 {
-		t.Errorf("Wait past its deadline: %v, want a HeldError of the scratch lock with the holder's start time", err)
+	if !errors.As(err, &held) || held.Which != model.LogLock || held.Since <= 0 {
+		t.Errorf("Wait past its deadline: %v, want a HeldError of the log lock with the holder's start time", err)
 	}
 }
 
 // TestWaitNeverWaitsForThisAdapter: a lock this adapter holds is refused by
 // Wait at once as held, with its own hold's start time, and never with the
 // deadline, as only this adapter's Release could free it; the root lock while
-// it holds the scratch lock is refused as Take refuses it, and a Wait whose
+// it holds the log lock is refused as Take refuses it, and a Wait whose
 // context has ended takes nothing. Planted failure: a Wait that skips the
 // check of its own holds, which waits out the deadline.
 func TestWaitNeverWaitsForThisAdapter(t *testing.T) {
@@ -278,12 +278,12 @@ func TestWaitNeverWaitsForThisAdapter(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	s, err := b.Take(t.Context(), other, model.ScratchLock)
+	s, err := b.Take(t.Context(), other, model.LogLock)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.Wait(ctx, root, model.RootLock); err == nil || errors.Is(err, port.ErrHeld) || !strings.Contains(err.Error(), "before the scratch lock") {
-		t.Errorf("Wait for the root lock while the scratch lock is held: %v, want the order refused", err)
+	if _, err := b.Wait(ctx, root, model.RootLock); err == nil || errors.Is(err, port.ErrHeld) || !strings.Contains(err.Error(), "this run holds the log lock") {
+		t.Errorf("Wait for the root lock while the log lock is held: %v, want the order refused", err)
 	}
 	if err := b.Release(s); err != nil {
 		t.Fatal(err)
