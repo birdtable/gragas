@@ -145,3 +145,85 @@ func TestTheTestWorkflowRunsEveryLegOnADrainAndTheUbuntuLegOnABuilderBranch(t *t
 		t.Errorf("with the drain- term taken out, a drain head still gets every leg: the test reads nothing")
 	}
 }
+
+// concurrencyOf is the concurrency block of the workflow at path.
+func concurrencyOf(t *testing.T, path string) (group, cancel string) {
+	t.Helper()
+	var w struct {
+		Concurrency struct {
+			Group  string `yaml:"group"`
+			Cancel string `yaml:"cancel-in-progress"`
+		} `yaml:"concurrency"`
+	}
+	if err := yaml.Unmarshal([]byte(read(t, path)), &w); err != nil {
+		t.Fatal(err)
+	}
+	return w.Concurrency.Group, w.Concurrency.Cancel
+}
+
+// cancelOf evaluates cancel, one GitHub expression of terms joined by &&, each an event test or a
+// negated head-branch prefix, against e. A term of another shape fails the test, so the condition
+// cannot grow a clause this test does not read.
+func cancelOf(t *testing.T, cancel string, e ciEvent) bool {
+	t.Helper()
+	cond, ok := strings.CutPrefix(cancel, "${{ ")
+	cond, ok2 := strings.CutSuffix(cond, " }}")
+	if !ok || !ok2 || cond == "" {
+		t.Fatalf("cancel-in-progress is not one expression: %q", cancel)
+	}
+	isEvent := regexp.MustCompile(`^github\.event_name == '([^']+)'$`)
+	notHead := regexp.MustCompile(`^!startsWith\(github\.head_ref, '([^']+)'\)$`)
+	on := true
+	for term := range strings.SplitSeq(cond, " && ") {
+		switch term = strings.TrimSpace(term); {
+		case isEvent.MatchString(term):
+			on = on && e.event == isEvent.FindStringSubmatch(term)[1]
+		case notHead.MatchString(term):
+			on = on && !strings.HasPrefix(e.headRef, notHead.FindStringSubmatch(term)[1])
+		default:
+			t.Fatalf("cancel-in-progress has a term this test does not read: %q", term)
+		}
+	}
+	return on
+}
+
+// TestOnlyABuildersPullRequestCancelsItsSupersededRun: in test.yml and public-text.yml, a newer
+// push to a builder's pull request cancels the run it supersedes, and a drain-* head, a push to
+// main and a tag never cancel. public-text.yml has a group, one to a ref. Planted failure: the
+// condition with its drain- term taken out, test.yml's before this test, cancels a drain head's
+// run, and the test says so. Risk: a drain's proof cancelled by its own next push, main's baseline
+// cut short, or stale public-text runs that hold the runner pool.
+func TestOnlyABuildersPullRequestCancelsItsSupersededRun(t *testing.T) {
+	t.Parallel()
+	drain := ciEvent{"drain pull request", "pull_request", "drain-3dec-3", nil}
+	for _, path := range []string{".github/workflows/test.yml", ".github/workflows/public-text.yml"} {
+		group, cancel := concurrencyOf(t, path)
+		if group == "" {
+			t.Errorf("%s has no concurrency group", path)
+		}
+		for _, tc := range []struct {
+			e      ciEvent
+			cancel bool
+		}{
+			{ciEvent{"push to main", "push", "", nil}, false},
+			{ciEvent{"tag", "push", "", nil}, false},
+			{drain, false},
+			{ciEvent{"builder", "pull_request", "195-link-journey", []string{"gate"}}, true},
+			{ciEvent{"builder with drain- inside its name", "pull_request", "fix-drain-3dec-3", nil}, true},
+		} {
+			if got := cancelOf(t, cancel, tc.e); got != tc.cancel {
+				t.Errorf("%s: %s cancels %v, want %v", path, tc.e.name, got, tc.cancel)
+			}
+		}
+		planted := strings.Replace(cancel, " && !startsWith(github.head_ref, 'drain-')", "", 1)
+		if planted == cancel {
+			t.Fatalf("%s: cancel-in-progress has no drain- term to plant its absence: %q", path, cancel)
+		}
+		if !cancelOf(t, planted, drain) {
+			t.Errorf("%s: with the drain- term taken out, a drain head is still not cancelled: the test reads nothing", path)
+		}
+	}
+	if group, _ := concurrencyOf(t, ".github/workflows/public-text.yml"); group != "public-text-${{ github.ref }}" {
+		t.Errorf("public-text.yml's group is %q, want one to a ref", group)
+	}
+}

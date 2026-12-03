@@ -14,12 +14,13 @@ on:
     branches: [main]
     tags: ['v*']
 
-# A newer push to the same pull request cancels the run it supersedes, so that run's runners go back
-# to the pool. A push to main or a tag is never cancelled: each such run is a group of its own, so
-# every commit on main keeps its whole run.
+# A newer push to a builder's pull request cancels the run it supersedes, so that run's runners go
+# back to the pool. A drain-* head is never cancelled: its run is the drain's proof. Nor is a push to
+# main or a tag: each such run is a group of its own, and never cancels, so every commit on main
+# keeps its whole run. internal/ci_matrix_test.go holds the condition.
 concurrency:
   group: test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'drain-') }}
 
 permissions:
   contents: read
