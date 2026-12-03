@@ -45,87 +45,89 @@ type osBanPlant struct {
 
 // osBanPlants is a plant of each ban that turned on, and of the forms a
 // method, a field and a composite literal's key take.
-var osBanPlants = []osBanPlant{
-	{"os.Process.Pid", `"os"`, "p *os.Process", "_ = p.Pid", banProc, "forbidigo"},
-	{"os.Process.Release", `"os"`, "p *os.Process", "_ = p.Release", banProc, "forbidigo"},
-	{"os.Process.Signal", `"os"`, "p *os.Process", "_ = p.Signal", banProc, "forbidigo"},
-	{"os.Process.Signal", `"os/exec"`, "c *exec.Cmd", "_ = c.Process.Signal", banProc, "forbidigo"},
-	{"os.Process.Wait", `"os"`, "p *os.Process", "_ = p.Wait", banProc, "forbidigo"},
-	{"os.Process.WithHandle", `"os"`, "p *os.Process", "_ = p.WithHandle", banProc, "forbidigo"},
-	{"os.ProcessState", `"os"`, "", "var _ *os.ProcessState", banProc, "forbidigo"},
-	{"os.ProcessState.String", `"os/exec"`, "c *exec.Cmd", "_ = c.ProcessState.String", banProc, "forbidigo"},
-	{"os.ProcessState.Sys", `"os/exec"`, "e *exec.ExitError", "_ = e.Sys", banProc, "forbidigo"},
-	{"os.ProcessState.SysUsage", `"os/exec"`, "e *exec.ExitError", "_ = e.SysUsage", banProc, "forbidigo"},
-	{"os.ProcessState.SystemTime", `"os/exec"`, "e *exec.ExitError", "_ = e.SystemTime", banProc, "forbidigo"},
-	{"os.ProcessState.UserTime", `"os/exec"`, "e *exec.ExitError", "_ = e.UserTime", banProc, "forbidigo"},
-	{"os.ProcessState.String", `"os/exec"`, "e *exec.ExitError", "_ = e.String", banProc, "forbidigo"},
-	{"os.ProcAttr", `"os"`, "", "var _ *os.ProcAttr", banProc, "forbidigo"},
-	{"os.ProcAttr.Files", `"os"`, "a *os.ProcAttr", "_ = a.Files", banProc, "forbidigo"},
-	{"os.ProcAttr.Sys", `"os"`, "a *os.ProcAttr", "_ = a.Sys", banProc, "forbidigo"},
-	{"os/exec.Cmd.ExtraFiles", `"os/exec"`, "c *exec.Cmd", "_ = c.ExtraFiles", banProc, "forbidigo"},
-	{"os/exec.Cmd.SysProcAttr", `"os/exec"`, "c *exec.Cmd", "_ = c.SysProcAttr", banProc, "forbidigo"},
-	{"os/exec.Cmd.ExtraFiles", `"os/exec"`, "", "_ = &exec.Cmd{\n\tExtraFiles: nil, // plant\n}", banProc, "forbidigo"},
-	{"os/exec.Cmd.SysProcAttr", `"os/exec"`, "", "_ = &exec.Cmd{\n\tSysProcAttr: nil, // plant\n}", banProc, "forbidigo"},
-	{"os.Kill", `"os"`, "", "_ = os.Kill", banProc, "forbidigo"},
-	{"os.Symlink", `"os"`, "", "_ = os.Symlink", banLink, "forbidigo"},
-	{"os.Root.Chmod", `"os"`, "r *os.Root", "_ = r.Chmod", banLink, "forbidigo"},
-	{"os.Root.Link", `"os"`, "r *os.Root", "_ = r.Link", banLink, "forbidigo"},
-	{"os.Root.Readlink", `"os"`, "r *os.Root", "_ = r.Readlink", banLink, "forbidigo"},
-	{"os.Root.RemoveAll", `"os"`, "r *os.Root", "_ = r.RemoveAll", banLink, "forbidigo"},
-	{"os.Root.Rename", `"os"`, "r *os.Root", "_ = r.Rename", banLink, "forbidigo"},
-	{"os.Root.Symlink", `"os"`, "r *os.Root", "_ = r.Symlink", banLink, "forbidigo"},
-	{"os.Chdir", `"os"`, "", "_ = os.Chdir", banRun, "forbidigo"},
-	{"os.File.Chdir", `"os"`, "f *os.File", "_ = f.Chdir", banRun, "forbidigo"},
-	{"os.Clearenv", `"os"`, "", "_ = os.Clearenv", banRun, "forbidigo"},
-	{"os.ExpandEnv", `"os"`, "", "_ = os.ExpandEnv", banRun, "forbidigo"},
-	{"os.Hostname", `"os"`, "", "_ = os.Hostname", banRun, "forbidigo"},
-	{"os.Hostname", `"os"`, "", "_ = os.Hostname //permit:os.Hostname", banRun, "forbidigo"},
-	{"os.Unsetenv", `"os"`, "", "_ = os.Unsetenv", banRun, "forbidigo"},
-	{"io/ioutil.TempDir", `"io/ioutil"`, "", "_ = ioutil.TempDir", banTemp, "forbidigo"},
-	{"io/ioutil.TempFile", `"io/ioutil"`, "", "_ = ioutil.TempFile", banTemp, "forbidigo"},
-	{"os.IsPathSeparator", `"os"`, "", "_ = os.IsPathSeparator", banPath, "forbidigo"},
-	{"os.PathSeparator", `"os"`, "", "_ = os.PathSeparator", banPath, "forbidigo"},
-	{"path/filepath.HasPrefix", `"path/filepath"`, "", "_ = filepath.HasPrefix", banPath, "forbidigo"},
-	{"path/filepath.Match", `"path/filepath"`, "", "_ = filepath.Match", banPath, "forbidigo"},
-	{"path/filepath.Separator", `"path/filepath"`, "", "_ = filepath.Separator", banPath, "forbidigo"},
-	{"path/filepath.VolumeName", `"path/filepath"`, "", "_ = filepath.VolumeName", banPath, "forbidigo"},
-	{"html/template.ParseGlob", `"html/template"`, "", "_ = template.ParseGlob", banPath, "forbidigo"},
-	{"html/template.Template.ParseGlob", `"html/template"`, "t *template.Template", "_ = t.ParseGlob", banPath, "forbidigo"},
-	{"text/template.ParseGlob", `"text/template"`, "", "_ = template.ParseGlob", banPath, "forbidigo"},
-	{"text/template.Template.ParseGlob", `"text/template"`, "t *template.Template", "_ = t.ParseGlob", banPath, "forbidigo"},
-	{"log.Default", `"log"`, "", "_ = log.Default", banWrite, "forbidigo"},
-	{"log.Output", `"log"`, "", "_ = log.Output", banWrite, "forbidigo"},
-	{"log.Panic", `"log"`, "", "_ = log.Panic", banWrite, "forbidigo"},
-	{"log.Panicf", `"log"`, "", "_ = log.Panicf", banWrite, "forbidigo"},
-	{"log.Panicln", `"log"`, "", "_ = log.Panicln", banWrite, "forbidigo"},
-	{"log.Print", `"log"`, "", "_ = log.Print", banWrite, "forbidigo"},
-	{"log.Printf", `"log"`, "", "_ = log.Printf", banWrite, "forbidigo"},
-	{"log.Println", `"log"`, "", "_ = log.Println", banWrite, "forbidigo"},
-	{"log.Logger.Fatal", `"log"`, "l *log.Logger", "_ = l.Fatal", banWrite, "forbidigo"},
-	{"log.Logger.Fatalf", `"log"`, "l *log.Logger", "_ = l.Fatalf", banWrite, "forbidigo"},
-	{"log.Logger.Fatalln", `"log"`, "l *log.Logger", "_ = l.Fatalln", banWrite, "forbidigo"},
-	{"go/ast.Print", `"go/ast"`, "", "_ = ast.Print", banWrite, "forbidigo"},
-	{"runtime/debug.PrintStack", `"runtime/debug"`, "", "_ = debug.PrintStack", banWrite, "forbidigo"},
-	{"net.DialIP", `"net"`, "", "_ = net.DialIP", banSocket, "forbidigo"},
-	{"net.DialUnix", `"net"`, "", "_ = net.DialUnix", banSocket, "forbidigo"},
-	{"net.Dialer.DialIP", `"net"`, "d *net.Dialer", "_ = d.DialIP", banSocket, "forbidigo"},
-	{"net.Dialer.DialUnix", `"net"`, "d *net.Dialer", "_ = d.DialUnix", banSocket, "forbidigo"},
-	{"net.FileConn", `"net"`, "", "_ = net.FileConn", banSocket, "forbidigo"},
-	{"net.FileListener", `"net"`, "", "_ = net.FileListener", banSocket, "forbidigo"},
-	{"net.FilePacketConn", `"net"`, "", "_ = net.FilePacketConn", banSocket, "forbidigo"},
-	{"net.ListenIP", `"net"`, "", "_ = net.ListenIP", banSocket, "forbidigo"},
-	{"net.ListenUnix", `"net"`, "", "_ = net.ListenUnix", banSocket, "forbidigo"},
-	{"net.ListenUnixgram", `"net"`, "", "_ = net.ListenUnixgram", banSocket, "forbidigo"},
-	{"net.UDPConn.ReadMsgUDP", `"net"`, "c *net.UDPConn", "_ = c.ReadMsgUDP", banSocket, "forbidigo"},
-	{"net/http/fcgi.Serve", `"net/http/fcgi"`, "", "_ = fcgi.Serve", banSocket, "forbidigo"},
-	{"go/importer.Default", `"go/importer"`, "", "_ = importer.Default", banExport, "forbidigo"},
-	{"go/importer.For", `"go/importer"`, "", "_ = importer.For", banExport, "forbidigo"},
-	{"go/build.*", `_ "go/build"`, "", "", banBuild, "depguard"},
-	{"log/syslog.*", `_ "log/syslog"`, "", "", banSyslog, "depguard"},
-	{"net/rpc.*", `_ "net/rpc"`, "", "", banRPC, "depguard"},
-	{"net/rpc/jsonrpc.*", `_ "net/rpc/jsonrpc"`, "", "", banRPC, "depguard"},
-	{"os/user.*", `_ "os/user"`, "", "", banUser, "depguard"},
-	{"unsafe.*", `_ "unsafe"`, "", "", banUnsafe, "depguard"},
+func osBanPlants() []osBanPlant {
+	return []osBanPlant{
+		{"os.Process.Pid", `"os"`, "p *os.Process", "_ = p.Pid", banProc, "forbidigo"},
+		{"os.Process.Release", `"os"`, "p *os.Process", "_ = p.Release", banProc, "forbidigo"},
+		{"os.Process.Signal", `"os"`, "p *os.Process", "_ = p.Signal", banProc, "forbidigo"},
+		{"os.Process.Signal", `"os/exec"`, "c *exec.Cmd", "_ = c.Process.Signal", banProc, "forbidigo"},
+		{"os.Process.Wait", `"os"`, "p *os.Process", "_ = p.Wait", banProc, "forbidigo"},
+		{"os.Process.WithHandle", `"os"`, "p *os.Process", "_ = p.WithHandle", banProc, "forbidigo"},
+		{"os.ProcessState", `"os"`, "", "var _ *os.ProcessState", banProc, "forbidigo"},
+		{"os.ProcessState.String", `"os/exec"`, "c *exec.Cmd", "_ = c.ProcessState.String", banProc, "forbidigo"},
+		{"os.ProcessState.Sys", `"os/exec"`, "e *exec.ExitError", "_ = e.Sys", banProc, "forbidigo"},
+		{"os.ProcessState.SysUsage", `"os/exec"`, "e *exec.ExitError", "_ = e.SysUsage", banProc, "forbidigo"},
+		{"os.ProcessState.SystemTime", `"os/exec"`, "e *exec.ExitError", "_ = e.SystemTime", banProc, "forbidigo"},
+		{"os.ProcessState.UserTime", `"os/exec"`, "e *exec.ExitError", "_ = e.UserTime", banProc, "forbidigo"},
+		{"os.ProcessState.String", `"os/exec"`, "e *exec.ExitError", "_ = e.String", banProc, "forbidigo"},
+		{"os.ProcAttr", `"os"`, "", "var _ *os.ProcAttr", banProc, "forbidigo"},
+		{"os.ProcAttr.Files", `"os"`, "a *os.ProcAttr", "_ = a.Files", banProc, "forbidigo"},
+		{"os.ProcAttr.Sys", `"os"`, "a *os.ProcAttr", "_ = a.Sys", banProc, "forbidigo"},
+		{"os/exec.Cmd.ExtraFiles", `"os/exec"`, "c *exec.Cmd", "_ = c.ExtraFiles", banProc, "forbidigo"},
+		{"os/exec.Cmd.SysProcAttr", `"os/exec"`, "c *exec.Cmd", "_ = c.SysProcAttr", banProc, "forbidigo"},
+		{"os/exec.Cmd.ExtraFiles", `"os/exec"`, "", "_ = &exec.Cmd{\n\tExtraFiles: nil, // plant\n}", banProc, "forbidigo"},
+		{"os/exec.Cmd.SysProcAttr", `"os/exec"`, "", "_ = &exec.Cmd{\n\tSysProcAttr: nil, // plant\n}", banProc, "forbidigo"},
+		{"os.Kill", `"os"`, "", "_ = os.Kill", banProc, "forbidigo"},
+		{"os.Symlink", `"os"`, "", "_ = os.Symlink", banLink, "forbidigo"},
+		{"os.Root.Chmod", `"os"`, "r *os.Root", "_ = r.Chmod", banLink, "forbidigo"},
+		{"os.Root.Link", `"os"`, "r *os.Root", "_ = r.Link", banLink, "forbidigo"},
+		{"os.Root.Readlink", `"os"`, "r *os.Root", "_ = r.Readlink", banLink, "forbidigo"},
+		{"os.Root.RemoveAll", `"os"`, "r *os.Root", "_ = r.RemoveAll", banLink, "forbidigo"},
+		{"os.Root.Rename", `"os"`, "r *os.Root", "_ = r.Rename", banLink, "forbidigo"},
+		{"os.Root.Symlink", `"os"`, "r *os.Root", "_ = r.Symlink", banLink, "forbidigo"},
+		{"os.Chdir", `"os"`, "", "_ = os.Chdir", banRun, "forbidigo"},
+		{"os.File.Chdir", `"os"`, "f *os.File", "_ = f.Chdir", banRun, "forbidigo"},
+		{"os.Clearenv", `"os"`, "", "_ = os.Clearenv", banRun, "forbidigo"},
+		{"os.ExpandEnv", `"os"`, "", "_ = os.ExpandEnv", banRun, "forbidigo"},
+		{"os.Hostname", `"os"`, "", "_ = os.Hostname", banRun, "forbidigo"},
+		{"os.Hostname", `"os"`, "", "_ = os.Hostname //permit:os.Hostname", banRun, "forbidigo"},
+		{"os.Unsetenv", `"os"`, "", "_ = os.Unsetenv", banRun, "forbidigo"},
+		{"io/ioutil.TempDir", `"io/ioutil"`, "", "_ = ioutil.TempDir", banTemp, "forbidigo"},
+		{"io/ioutil.TempFile", `"io/ioutil"`, "", "_ = ioutil.TempFile", banTemp, "forbidigo"},
+		{"os.IsPathSeparator", `"os"`, "", "_ = os.IsPathSeparator", banPath, "forbidigo"},
+		{"os.PathSeparator", `"os"`, "", "_ = os.PathSeparator", banPath, "forbidigo"},
+		{"path/filepath.HasPrefix", `"path/filepath"`, "", "_ = filepath.HasPrefix", banPath, "forbidigo"},
+		{"path/filepath.Match", `"path/filepath"`, "", "_ = filepath.Match", banPath, "forbidigo"},
+		{"path/filepath.Separator", `"path/filepath"`, "", "_ = filepath.Separator", banPath, "forbidigo"},
+		{"path/filepath.VolumeName", `"path/filepath"`, "", "_ = filepath.VolumeName", banPath, "forbidigo"},
+		{"html/template.ParseGlob", `"html/template"`, "", "_ = template.ParseGlob", banPath, "forbidigo"},
+		{"html/template.Template.ParseGlob", `"html/template"`, "t *template.Template", "_ = t.ParseGlob", banPath, "forbidigo"},
+		{"text/template.ParseGlob", `"text/template"`, "", "_ = template.ParseGlob", banPath, "forbidigo"},
+		{"text/template.Template.ParseGlob", `"text/template"`, "t *template.Template", "_ = t.ParseGlob", banPath, "forbidigo"},
+		{"log.Default", `"log"`, "", "_ = log.Default", banWrite, "forbidigo"},
+		{"log.Output", `"log"`, "", "_ = log.Output", banWrite, "forbidigo"},
+		{"log.Panic", `"log"`, "", "_ = log.Panic", banWrite, "forbidigo"},
+		{"log.Panicf", `"log"`, "", "_ = log.Panicf", banWrite, "forbidigo"},
+		{"log.Panicln", `"log"`, "", "_ = log.Panicln", banWrite, "forbidigo"},
+		{"log.Print", `"log"`, "", "_ = log.Print", banWrite, "forbidigo"},
+		{"log.Printf", `"log"`, "", "_ = log.Printf", banWrite, "forbidigo"},
+		{"log.Println", `"log"`, "", "_ = log.Println", banWrite, "forbidigo"},
+		{"log.Logger.Fatal", `"log"`, "l *log.Logger", "_ = l.Fatal", banWrite, "forbidigo"},
+		{"log.Logger.Fatalf", `"log"`, "l *log.Logger", "_ = l.Fatalf", banWrite, "forbidigo"},
+		{"log.Logger.Fatalln", `"log"`, "l *log.Logger", "_ = l.Fatalln", banWrite, "forbidigo"},
+		{"go/ast.Print", `"go/ast"`, "", "_ = ast.Print", banWrite, "forbidigo"},
+		{"runtime/debug.PrintStack", `"runtime/debug"`, "", "_ = debug.PrintStack", banWrite, "forbidigo"},
+		{"net.DialIP", `"net"`, "", "_ = net.DialIP", banSocket, "forbidigo"},
+		{"net.DialUnix", `"net"`, "", "_ = net.DialUnix", banSocket, "forbidigo"},
+		{"net.Dialer.DialIP", `"net"`, "d *net.Dialer", "_ = d.DialIP", banSocket, "forbidigo"},
+		{"net.Dialer.DialUnix", `"net"`, "d *net.Dialer", "_ = d.DialUnix", banSocket, "forbidigo"},
+		{"net.FileConn", `"net"`, "", "_ = net.FileConn", banSocket, "forbidigo"},
+		{"net.FileListener", `"net"`, "", "_ = net.FileListener", banSocket, "forbidigo"},
+		{"net.FilePacketConn", `"net"`, "", "_ = net.FilePacketConn", banSocket, "forbidigo"},
+		{"net.ListenIP", `"net"`, "", "_ = net.ListenIP", banSocket, "forbidigo"},
+		{"net.ListenUnix", `"net"`, "", "_ = net.ListenUnix", banSocket, "forbidigo"},
+		{"net.ListenUnixgram", `"net"`, "", "_ = net.ListenUnixgram", banSocket, "forbidigo"},
+		{"net.UDPConn.ReadMsgUDP", `"net"`, "c *net.UDPConn", "_ = c.ReadMsgUDP", banSocket, "forbidigo"},
+		{"net/http/fcgi.Serve", `"net/http/fcgi"`, "", "_ = fcgi.Serve", banSocket, "forbidigo"},
+		{"go/importer.Default", `"go/importer"`, "", "_ = importer.Default", banExport, "forbidigo"},
+		{"go/importer.For", `"go/importer"`, "", "_ = importer.For", banExport, "forbidigo"},
+		{"go/build.*", `_ "go/build"`, "", "", banBuild, "depguard"},
+		{"log/syslog.*", `_ "log/syslog"`, "", "", banSyslog, "depguard"},
+		{"net/rpc.*", `_ "net/rpc"`, "", "", banRPC, "depguard"},
+		{"net/rpc/jsonrpc.*", `_ "net/rpc/jsonrpc"`, "", "", banRPC, "depguard"},
+		{"os/user.*", `_ "os/user"`, "", "", banUser, "depguard"},
+		{"unsafe.*", `_ "unsafe"`, "", "", banUnsafe, "depguard"},
+	}
 }
 
 // osBanControl uses the names beside the bans that stay allowed or later:
@@ -177,8 +179,9 @@ func osBanFile(i int, p osBanPlant) (string, int) {
 	return strings.Join(lines, "\n") + "\n", at
 }
 
-// osBanModule is the plants and the control as a module.
-func osBanModule(t *testing.T) (map[string]string, []int) {
+// osBanModule is the plants and the control as a module, and the line of
+// each plant that must be reported.
+func osBanModule(t *testing.T, plants []osBanPlant) (map[string]string, []int) {
 	t.Helper()
 	mod, err := os.ReadFile(filepath.Join(root, "go.mod"))
 	if err != nil {
@@ -198,8 +201,8 @@ func osBanModule(t *testing.T) (map[string]string, []int) {
 		"go.mod":             "module example.com/planted\n\n" + goLine + "\n",
 		"control/control.go": osBanControl,
 	}
-	lines := make([]int, len(osBanPlants))
-	for i, p := range osBanPlants {
+	lines := make([]int, len(plants))
+	for i, p := range plants {
 		text, line := osBanFile(i, p)
 		files[fmt.Sprintf("plants/p%02d.go", i)] = text
 		lines[i] = line
@@ -221,12 +224,13 @@ func TestEachOsBanThatTurnedOnFiresOnItsPlant(t *testing.T) {
 		t.Fatal(err)
 	}
 	bans := strings.Split(string(list), "\n")
-	for _, p := range osBanPlants {
+	plants := osBanPlants()
+	for _, p := range plants {
 		if !slices.Contains(bans, p.name+" ban arch.ports.24") {
 			t.Errorf("%s has a plant here and no line %q in gate/os-api.txt", p.name, p.name+" ban arch.ports.24")
 		}
 	}
-	files, lines := osBanModule(t)
+	files, lines := osBanModule(t, plants)
 	bin := pinnedLint(t)
 	dir := writeModule(t, files)
 	out, ok := lint(t, bin, dir, exec.CommandContext(t.Context(), "golangci-lint", "run",
@@ -235,7 +239,7 @@ func TestEachOsBanThatTurnedOnFiresOnItsPlant(t *testing.T) {
 		t.Fatalf("no plant is reported:\n%s", out)
 	}
 	report := strings.Split(out, "\n")
-	for i, p := range osBanPlants {
+	for i, p := range plants {
 		at := fmt.Sprintf("plants/p%02d.go:%d:", i, lines[i])
 		if !slices.ContainsFunc(report, func(l string) bool {
 			return strings.HasPrefix(l, at) && strings.Contains(l, p.says) && strings.HasSuffix(strings.TrimSpace(l), "("+p.linter+")")
