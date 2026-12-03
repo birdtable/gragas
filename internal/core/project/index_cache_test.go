@@ -1,0 +1,344 @@
+package project_test
+
+import (
+	"fmt"
+	"io/fs"
+	"path"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/gragas/internal/canon"
+	"github.com/birdtable/gragas/internal/config"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
+)
+
+const cacheAbs = "/cache"
+
+// cacheStore is the cache folder: Replace and Remove write it, ReadOwned
+// reads it at its absolute path, and a folder another account can write
+// refuses every read.
+type cacheStore struct {
+	port.Writer
+	files    map[string][]byte
+	notOwned bool
+}
+
+func (s *cacheStore) Replace(_ model.Root, p string, data []byte) error {
+	s.files[p] = slices.Clone(data)
+	return nil
+}
+
+func (s *cacheStore) Remove(_ model.Root, p string) error {
+	if _, ok := s.files[p]; !ok {
+		return fs.ErrNotExist
+	}
+	delete(s.files, p)
+	return nil
+}
+
+func (s *cacheStore) ReadOwned(abs string) ([]byte, error) {
+	if s.notOwned {
+		return nil, fmt.Errorf("%s: %w", abs, port.ErrNotOwned)
+	}
+	data, ok := s.files[strings.TrimPrefix(abs, cacheAbs+"/")]
+	if !ok {
+		return nil, fs.ErrNotExist
+	}
+	return data, nil
+}
+
+// countingTree is the project's tree, naming each file it is asked to read.
+type countingTree struct {
+	port.Tree
+	read []string
+}
+
+func (c *countingTree) Read(root model.Root, p string) ([]byte, error) {
+	c.read = append(c.read, p)
+	return c.Tree.Read(root, p)
+}
+
+type fixedClock struct{ at time.Time }
+
+func (c *fixedClock) Now() time.Time { return c.at }
+
+// cacheWorld is a project with a lock, two manifests and a rulebook, and an
+// empty cache folder.
+type cacheWorld struct {
+	w     *porttest.World
+	files map[string]string
+	tree  *countingTree
+	store *cacheStore
+	clock *fixedClock
+	l     project.Loaded
+}
+
+func newCacheWorld(t *testing.T) *cacheWorld {
+	w := porttest.NewWorld(t)
+	files := map[string]string{
+		".gragas/lock.yaml":       "lock: 1\n",
+		"a/.gragas/manifest.yaml": "a: 1\n",
+		"b/.gragas/manifest.yaml": "b: 1\n",
+		"rulebook/rules.yaml":     "rules: []\n",
+	}
+	root := w.Seed(repoDir, files)
+	return &cacheWorld{
+		w:     w,
+		files: files,
+		tree:  &countingTree{Tree: w.Ports().Tree},
+		store: &cacheStore{files: map[string][]byte{}},
+		clock: &fixedClock{at: time.Unix(1_800_000_000, 0)},
+		l:     project.Loaded{Root: root, Rulebook: root},
+	}
+}
+
+func (c *cacheWorld) cache(version string) project.Cache {
+	return project.Cache{
+		Tree: c.tree, Owned: c.store, Writer: c.store, Folder: model.Root(cacheAbs),
+		Rel: config.CachePath, Abs: func(rel string) string { return path.Join(cacheAbs, rel) },
+		Version: version, Clock: c.clock,
+	}
+}
+
+// build is the index a cold explain makes, reading the rulebook and the
+// manifests, and how many times it ran.
+func (c *cacheWorld) build(n *int) func() (project.Index, error) {
+	return func() (project.Index, error) {
+		*n++
+		if _, err := c.tree.Read(c.l.Root, "rulebook/rules.yaml"); err != nil {
+			return project.Index{}, err
+		}
+		idx := project.Index{Rows: []project.IndexRow{{ID: "go.errors.1", Aliases: []string{"E1"}, Entries: []string{"vet"}, Statement: "wrap", Standing: "in force", Scope: []string{"**/*.go"}}}}
+		for _, m := range []string{"a/.gragas/manifest.yaml", "b/.gragas/manifest.yaml"} {
+			data, err := c.tree.Read(c.l.Root, m)
+			if err != nil {
+				return project.Index{}, err
+			}
+			idx.Manifests = append(idx.Manifests, project.ManifestDigest{Path: m, Digest: hexOf(data)})
+		}
+		return idx, nil
+	}
+}
+
+func hexOf(b []byte) string { return digest.Hex(b) }
+
+// change makes the file at p of the project hold content.
+func (c *cacheWorld) change(p, content string) {
+	c.files[p] = content
+	c.w.Seed(repoDir, c.files)
+}
+
+func (c *cacheWorld) explain(t *testing.T, version string, builds *int) (project.Index, bool) {
+	t.Helper()
+	idx, warm, err := c.cache(version).Explain(c.l, ".gragas/lock.yaml", c.build(builds))
+	if err != nil {
+		t.Fatalf("Explain = %v", err)
+	}
+	return idx, warm
+}
+
+func (c *cacheWorld) explainFile() string {
+	return config.CachePath(config.ExplainFolder, project.RootDigest(c.l.Root))
+}
+
+// TestAWarmExplainReadsOnlyTheLockAndManifests: the second explain uses the
+// kept index, reading the lock and the two manifests it names and nothing
+// else, no rulebook file, and makes no build, so starts no child.
+func TestAWarmExplainReadsOnlyTheLockAndManifests(t *testing.T) {
+	t.Parallel()
+	c := newCacheWorld(t)
+	builds := 0
+	cold, warm := c.explain(t, "1.0.0", &builds)
+	if warm || builds != 1 {
+		t.Fatalf("first explain: warm %v, builds %d, want a cold build", warm, builds)
+	}
+	c.tree.read = nil
+	got, warm := c.explain(t, "1.0.0", &builds)
+	if !warm || builds != 1 {
+		t.Fatalf("second explain: warm %v, builds %d, want the kept index", warm, builds)
+	}
+	want := []string{".gragas/lock.yaml", "a/.gragas/manifest.yaml", "b/.gragas/manifest.yaml"}
+	if !slices.Equal(c.tree.read, want) {
+		t.Errorf("a warm explain read %q, want only %q", c.tree.read, want)
+	}
+	if fmt.Sprint(got) != fmt.Sprint(cold) {
+		t.Errorf("the kept index = %v, want what was built, %v", got, cold)
+	}
+}
+
+// TestTheIndexIsRebuiltWhenItsKeyChanges is a property: over seeded runs of
+// changes to the lock, a manifest and the gragas version, or none, an
+// explain is warm exactly when nothing changed since the index was written.
+func TestTheIndexIsRebuiltWhenItsKeyChanges(t *testing.T) {
+	t.Parallel()
+	for seed := range uint64(300) {
+		g := gen{s: seed}
+		c := newCacheWorld(t)
+		version := "1.0.0"
+		builds := 0
+		c.explain(t, version, &builds)
+		for step := range 6 {
+			changed := true
+			switch g.next() % 4 {
+			case 0:
+				c.change(".gragas/lock.yaml", fmt.Sprintf("lock: %d-%d\n", seed, step))
+			case 1:
+				m := []string{"a", "b"}[g.next()%2] + "/.gragas/manifest.yaml"
+				c.change(m, fmt.Sprintf("m: %d-%d\n", seed, step))
+			case 2:
+				version = fmt.Sprintf("1.0.%d", step+1)
+			default:
+				changed = false
+			}
+			before := builds
+			_, warm, err := c.cache(version).Explain(c.l, ".gragas/lock.yaml", c.build(&builds))
+			if err != nil {
+				t.Fatalf("seed %d step %d: Explain = %v", seed, step, err)
+			}
+			if warm == changed || (builds > before) != changed {
+				t.Fatalf("seed %d step %d: changed %v, warm %v, builds %d -> %d", seed, step, changed, warm, before, builds)
+			}
+		}
+	}
+}
+
+// gen is splitmix64, so each seed makes the same run.
+type gen struct{ s uint64 }
+
+func (g *gen) next() uint64 {
+	g.s += 0x9e3779b97f4a7c15
+	z := g.s
+	z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9
+	z = (z ^ (z >> 27)) * 0x94d049bb133111eb
+	return z ^ (z >> 31)
+}
+
+// TestACacheFileThatCannotBeTrustedIsRebuilt plants a kept index cut short,
+// with another digest, of another format, kind or version, or in a folder
+// another account can write: each is rebuilt, and never half used.
+func TestACacheFileThatCannotBeTrustedIsRebuilt(t *testing.T) {
+	t.Parallel()
+	plants := map[string]func(c *cacheWorld, data []byte) []byte{
+		"cut short":     func(_ *cacheWorld, d []byte) []byte { return d[:len(d)-7] },
+		"no first line": func(_ *cacheWorld, d []byte) []byte { return d[:20] },
+		"empty":         func(_ *cacheWorld, _ []byte) []byte { return nil },
+		"not its digest": func(_ *cacheWorld, d []byte) []byte {
+			return []byte(strings.Replace(string(d), "go.errors.1", "go.errors.2", 1))
+		},
+		"another format":  func(_ *cacheWorld, d []byte) []byte { return field(d, 2, "2") },
+		"another kind":    func(_ *cacheWorld, d []byte) []byte { return field(d, 1, "config") },
+		"another version": func(_ *cacheWorld, d []byte) []byte { return field(d, 3, "0.9.0") },
+		"no time":         func(_ *cacheWorld, d []byte) []byte { return field(d, 4, "0") },
+		"not owned": func(c *cacheWorld, d []byte) []byte {
+			c.store.notOwned = true
+			return d
+		},
+	}
+	for name, plant := range plants {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := newCacheWorld(t)
+			builds := 0
+			c.explain(t, "1.0.0", &builds)
+			f := c.explainFile()
+			c.store.files[f] = plant(c, c.store.files[f])
+			idx, warm := c.explain(t, "1.0.0", &builds)
+			if warm || builds != 2 || len(idx.Rows) != 1 || idx.Rows[0].ID != "go.errors.1" {
+				t.Errorf("explain over a planted file: warm %v, builds %d, rows %v; want a rebuild", warm, builds, idx.Rows)
+			}
+		})
+	}
+}
+
+// field is data with the nth field of its first line set to v.
+func field(data []byte, n int, v string) []byte {
+	head, rest, _ := strings.Cut(string(data), "\n")
+	f := strings.Split(head, " ")
+	f[n] = v
+	return []byte(strings.Join(f, " ") + "\n" + rest)
+}
+
+// TestTheConfigCacheKeepsEachSet: a set is read once and then kept, and a
+// second set of the same root is kept beside the first.
+func TestTheConfigCacheKeepsEachSet(t *testing.T) {
+	t.Parallel()
+	c := newCacheWorld(t)
+	reads := 0
+	read := func(name string) func() ([]plugin.Entry, error) {
+		return func() ([]plugin.Entry, error) {
+			reads++
+			return []plugin.Entry{{Key: name, On: true, Value: canon.String(name)}}, nil
+		}
+	}
+	files := []project.ConfigFile{{Tool: "vet", Path: "a/.gragas/manifest.yaml"}}
+	one, err := project.ConfigSetDigest(c.tree, c.l, "vet", "1", files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	two, _ := project.ConfigSetDigest(c.tree, c.l, "vet", "2", files)
+	if one == two {
+		t.Fatalf("the tool's version does not change the set's digest")
+	}
+	steps := []struct {
+		set  string
+		warm bool
+		want string
+	}{{one, false, "one"}, {one, true, "one"}, {two, false, "two"}, {one, true, "one"}, {two, true, "two"}}
+	for i, s := range steps {
+		got, warm, err := c.cache("1.0.0").Config(c.l, s.set, read(s.want))
+		if err != nil || warm != s.warm || len(got) != 1 || got[0].Key != s.want {
+			t.Errorf("step %d: Config = %v, warm %v, %v; want %s, warm %v", i, got, warm, err, s.want, s.warm)
+		}
+	}
+	if reads != 2 {
+		t.Errorf("the tools were read %d times, want 2", reads)
+	}
+}
+
+// TestSweepRemovesFilesPastKeep: a file older than keep and one that cannot
+// be trusted are removed; a fresh one stays.
+func TestSweepRemovesFilesPastKeep(t *testing.T) {
+	t.Parallel()
+	c := newCacheWorld(t)
+	builds := 0
+	c.explain(t, "1.0.0", &builds)
+	cfg := config.CachePath(config.ConfigFolder, project.RootDigest(c.l.Root))
+	c.store.files[cfg] = []byte("garbage")
+	cache := c.cache("1.0.0")
+	n, err := cache.Sweep([]string{c.explainFile(), cfg}, 3600)
+	if err != nil || n != 1 {
+		t.Fatalf("Sweep now = %d, %v; want the untrusted file alone removed", n, err)
+	}
+	c.clock.at = c.clock.at.Add(2 * time.Hour)
+	if n, err = cache.Sweep([]string{c.explainFile()}, 3600); err != nil || n != 1 {
+		t.Fatalf("Sweep past keep = %d, %v; want 1", n, err)
+	}
+	if len(c.store.files) != 0 {
+		t.Errorf("left %v", c.store.files)
+	}
+}
+
+// TestCachePathNamesOnlyTheKindsAndDigests: a folder other than the two
+// kinds, or a name not a digest, has no path.
+func TestCachePathNamesOnlyTheKindsAndDigests(t *testing.T) {
+	t.Parallel()
+	d := strings.Repeat("ab", 32)
+	for _, c := range []struct{ folder, digest, want string }{
+		{config.ExplainFolder, d, "explain/" + d},
+		{config.ConfigFolder, d, "config/" + d},
+		{"journal", d, ""},
+		{config.ExplainFolder, "../x", ""},
+		{config.ExplainFolder, strings.ToUpper(d), ""},
+	} {
+		if got := config.CachePath(c.folder, c.digest); got != c.want {
+			t.Errorf("CachePath(%q, %q) = %q, want %q", c.folder, c.digest, got, c.want)
+		}
+	}
+}

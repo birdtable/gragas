@@ -1,0 +1,45 @@
+package config
+
+// The paths of the explain index and the config cache, made in one place
+// (cli.config.5, store.state-files.1). Each is one file per root, under the
+// engine's cache folder, named by the root's digest alone: nothing in the
+// cache folder carries a project's name.
+
+import (
+	"path"
+	"path/filepath"
+	"strings"
+)
+
+// The kinds' folders under the cache folder, as CacheKinds and Persisted
+// name them.
+const (
+	ExplainFolder = "explain"
+	ConfigFolder  = "config"
+)
+
+// CachePath is the file of the folder (ExplainFolder or ConfigFolder) kept
+// for the root whose digest is rootDigest, slash-separated and relative to
+// the cache folder. Any other folder, or a digest that is not 64 lower-case
+// hex digits, makes "", no path, so a name from outside writes nowhere.
+func CachePath(folder, rootDigest string) string {
+	if folder != ExplainFolder && folder != ConfigFolder || !isHexDigest(rootDigest) {
+		return ""
+	}
+	return path.Join(folder, rootDigest)
+}
+
+// CacheFile is where rel, a path CachePath made, is on this machine: the
+// cache folder joined with rel in the system's form, "" when the machine has
+// no cache folder or rel is "".
+func (c Config) CacheFile(rel string) string {
+	if c.CacheDir == "" || rel == "" {
+		return ""
+	}
+	return filepath.Join(c.CacheDir, filepath.FromSlash(rel))
+}
+
+// isHexDigest is whether s is a SHA-256 in 64 lower-case hex digits.
+func isHexDigest(s string) bool {
+	return len(s) == 64 && strings.Trim(s, "0123456789abcdef") == ""
+}
