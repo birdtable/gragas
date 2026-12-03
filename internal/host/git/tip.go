@@ -99,7 +99,7 @@ func (g *Git) TipFile(ctx context.Context, from, path string) (_ model.TipFile, 
 		return model.TipFile{}, err
 	}
 	if reach == nil {
-		reach = g.fetchInto(ctx, repo, w, tipOf(fetch), src, vals, "the tip of the default branch")
+		reach = g.fetchInto(ctx, repo, w, tipOf(fetch), src, vals)
 		if reach != nil && !unreached(src, reach) {
 			return model.TipFile{}, reach
 		}
