@@ -119,7 +119,7 @@ func TestCheckerCodeRefusesAFileOverItsBoundAndANameThatIsNoFolder(t *testing.T)
 	if _, err := proof.CheckerCode(big, "r", checkerRules()); err == nil || !strings.Contains(err.Error(), "checkers/a/rule.yml is over") {
 		t.Errorf("a file over the bound: %v", err)
 	}
-	for _, name := range []string{"..", ".", "a/../../x", `a\b`} {
+	for _, name := range []string{"..", ".", "a/../../x", "a" + `\` + "b"} {
 		rules := []model.Rule{{ID: "go.errors.1", Bindings: []model.Binding{{Tool: "lint", Checker: name}}}}
 		if _, err := proof.CheckerCode(checkerTree{files: checkerFiles()}, "r", rules); err == nil {
 			t.Errorf("the checker %q was listed", name)
