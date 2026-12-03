@@ -24,13 +24,12 @@ budgets:
     exit: "the tiers reach their targets: commit 2 s, push 10 s, release 15 s"
     floor: unmeasured
     floor_by: M0b
-  # CPU, one host, seven runs: 79.7, 76.1, 80.2, 104.3 (on a push, load 127), 136.2 (the tree with release-1 merged twice), 216.5 and 150.1 (two pushes of one tree, load 21 and 15). 325 is the worst of them, 216.5, with a margin of half again. CPU is not load-free: one tree took 216.5 on one push and 150.1 on the next.
-  # Re-measured under load, four more runs, each green in every member: 398.1 and 357.2 (load 19.0 and 20.9 at the end, 11 CPUs), 419.5 (load 26.8) and 709.5 (load 19.2). 1065 is the worst of all eleven runs, 709.5, with a margin of half again; it replaces 325, the worst of the first seven.
+  # The limit is the ruled one for a push, 10 s of wall. cpu_limit is the figure measured on the larger tier this one replaced, kept until the leak tier is measured.
   - id: tier-pre-push
     kind: tier
-    scope: "task pre-push: the commit-level members a push must pass, gate-lists among them"
+    scope: "task pre-push: the leak tier, what leaves, gofmt and the lint of the diff"
     unit: seconds
-    limit: 360
+    limit: 10
     cpu_limit: 1065
     gd80_target: 10
     exit: "the tiers reach their targets: commit 2 s, push 10 s, release 15 s"
