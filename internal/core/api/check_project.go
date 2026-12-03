@@ -41,10 +41,6 @@ type ProjectAsk struct {
 	WithdrawnDays int
 }
 
-// ProjectNames are the names of a project's files beside its pin, as the
-// layer above gives them.
-type ProjectNames = project.Names
-
 // CheckProjectAt finds the project the working folder start is in, with the
 // pin at pinFile, and checks it (project.Load, then CheckProject). A project
 // that is not there to load (no repository, a source not there), a pin that is
@@ -55,34 +51,11 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 	if err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
-	if l.Records, err = project.ReadRecords(p.Tree, l, ask.Files); err != nil {
+	if l.Records, err = project.ReadRecords(p.Tree, l, project.Names(ask.Files)); err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
 	return checkProject(ctx, p, l, ask)
 }
-
-// projectNotReady is err as ErrNotReady, with the words of err, when err is
-// one project.Load or project.ReadRecords answers for a project it cannot go
-// on from: a *project.NotReady, a *project.PinError, a *project.PinNotReady,
-// a *project.FileError or a *project.NewerFile. Any other error is returned
-// as it is.
-func projectNotReady(err error) error {
-	var nr *project.NotReady
-	var pe *project.PinError
-	var pn *project.PinNotReady
-	var fe *project.FileError
-	var nf *project.NewerFile
-	if errors.As(err, &nr) || errors.As(err, &pe) || errors.As(err, &pn) || errors.As(err, &fe) || errors.As(err, &nf) {
-		return &loadNotReady{err}
-	}
-	return err
-}
-
-// loadNotReady says what the project says and is ErrNotReady.
-type loadNotReady struct{ err error }
-
-func (e *loadNotReady) Error() string   { return e.err.Error() }
-func (e *loadNotReady) Unwrap() []error { return []error{ErrNotReady, e.err} }
 
 // checkProject holds the project l was loaded from (project.Load) to the
 // bindings of the rulebook its pin names. The parts are the

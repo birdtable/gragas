@@ -30,3 +30,35 @@ func WriteState(tree port.Tree, w port.Writer, root model.Root, file string, nex
 	}
 	return true, nil
 }
+
+// ProjectNames are the names of a project's files beside its pin, each
+// slash-separated and relative to the folder that holds .gragas/, as the
+// layer above gives them. An empty name is a file not read.
+type ProjectNames struct {
+	Lock, Waivers, Baselines, State string
+	// Manifest is a package's manifest, relative to the package's folder.
+	Manifest string
+}
+
+// projectNotReady is err as ErrNotReady, with the words of err, when err is
+// one project.Load or project.ReadRecords answers for a project it cannot go
+// on from: a *project.NotReady, a *project.PinError, a *project.PinNotReady,
+// a *project.FileError or a *project.NewerFile. Any other error is returned
+// as it is.
+func projectNotReady(err error) error {
+	var nr *project.NotReady
+	var pe *project.PinError
+	var pn *project.PinNotReady
+	var fe *project.FileError
+	var nf *project.NewerFile
+	if errors.As(err, &nr) || errors.As(err, &pe) || errors.As(err, &pn) || errors.As(err, &fe) || errors.As(err, &nf) {
+		return &loadNotReady{err}
+	}
+	return err
+}
+
+// loadNotReady says what the project says and is ErrNotReady.
+type loadNotReady struct{ err error }
+
+func (e *loadNotReady) Error() string   { return e.err.Error() }
+func (e *loadNotReady) Unwrap() []error { return []error{ErrNotReady, e.err} }
