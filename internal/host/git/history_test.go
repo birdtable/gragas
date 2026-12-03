@@ -14,8 +14,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/birdtable/go-files/trust/trusttest"
 	testenv "github.com/birdtable/go-testkit"
@@ -566,16 +564,16 @@ func TestANameGitWouldQuoteIsListedAndRead(t *testing.T) {
 // TestAnOddPathInATreeIsRefused: a path git allows in a tree but this
 // adapter does not pass on, a control character or a backslash, fails the
 // listing with the run id, rather than reaching a caller. The listing is not
-// quoted, so each is refused for what it holds: the escape and the newline
-// by checkPath's control-character test, the backslash for itself. Planted
-// failure: the path not checked.
+// quoted, so each is refused for what it holds, in gitrun's words, which
+// quote the path, so the byte to look for is named in it. Planted failure:
+// the path not checked.
 func TestAnOddPathInATreeIsRefused(t *testing.T) {
 	t.Parallel()
 	for _, r := range pathTable(t, "odd-tree-paths.txt") {
 		p := r.path
-		// What the refusal names: the first rune checkPath stops at, the escape and the newline as
-		// control characters, the backslash for itself.
-		holds := "holds " + strconv.QuoteRune(oddRune(p))
+		// What the refusal names: the path, quoted, so the escape, the newline and the backslash
+		// each show as a byte, and what it holds.
+		holds := strconv.Quote(p) + " holds a control character or a backslash"
 		t.Run(r.what, func(t *testing.T) {
 			home, root := makeHistory(t, contracttest.TheHistory())
 			dir := string(root)
@@ -610,16 +608,6 @@ func TestAnOddPathInATreeIsRefused(t *testing.T) {
 			}
 		})
 	}
-}
-
-// oddRune is the first rune of p that checkPath refuses: a control character or a backslash.
-func oddRune(p string) rune {
-	for _, r := range p {
-		if unicode.IsControl(r) || r == '\\' {
-			return r
-		}
-	}
-	return utf8.RuneError
 }
 
 func isFailed(err error) bool {
