@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -22,10 +23,16 @@ func initForm() model.InitForm {
 
 func initWorld(t *testing.T) (*porttest.World, model.Root) {
 	t.Helper()
+	return initWorldWith(t, map[string]string{})
+}
+
+// initWorldWith is initWorld with files in the folder before init.
+func initWorldWith(t *testing.T, files map[string]string) (*porttest.World, model.Root) {
+	t.Helper()
 	w := porttest.NewWorld(t)
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/history.schema.json")
 	w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
-	root := w.Seed("repo", map[string]string{})
+	root := w.Seed("repo", files)
 	w.SeedRepo(root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a@example.test"}})
 	return w, root
 }
@@ -46,7 +53,7 @@ func TestInitWritesIdentityStructureAndTheFirstHistoryLine(t *testing.T) {
 	t.Parallel()
 	w, root := initWorld(t)
 	out := newInit(t, w, root, initForm()).Apply(t.Context(), "")
-	if out.Word != model.Done || out.Nothing || len(out.Changes) != 3 {
+	if out.Word != model.Done || out.Nothing || len(out.Changes) != 4 {
 		t.Fatalf("outcome = %+v", out)
 	}
 	plan := string(out.Plan.Digest)
@@ -57,6 +64,9 @@ func TestInitWritesIdentityStructureAndTheFirstHistoryLine(t *testing.T) {
 	}
 	if got, _ := w.File(root, "rulebook.yaml"); !strings.Contains(got, "version: 1.0.0\n") || !strings.Contains(got, "kind: base\n") {
 		t.Fatalf("rulebook.yaml = %q", got)
+	}
+	if got, _ := w.File(root, ".gitattributes"); got != "/history.jsonl merge=union\n" {
+		t.Fatalf(".gitattributes = %q", got)
 	}
 	l, err := format.Load(t.Context(), w.Ports().Tree, w.Ports().Schema, root)
 	if err != nil || len(l.Findings) != 0 {
@@ -76,13 +86,44 @@ func TestInitTwiceChangesNothingTheSecondTime(t *testing.T) {
 	}
 }
 
+// TestInitAddsTheUnionLineToAnAttributesFileAndKeepsItsLines: a folder whose
+// .gitattributes holds lines of its own keeps each as it was, the union line
+// added at the end, one with no newline at its end given one first; a file
+// that already holds the line, anchored or not, is not in the plan.
+func TestInitAddsTheUnionLineToAnAttributesFileAndKeepsItsLines(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ name, have, want string }{
+		{"lines of its own", "* text=auto eol=lf\n*.png binary\n", "* text=auto eol=lf\n*.png binary\n/history.jsonl merge=union\n"},
+		{"no newline at the end", "* text=auto eol=lf", "* text=auto eol=lf\n/history.jsonl merge=union\n"},
+		{"the line already", "* text=auto\n/history.jsonl merge=union\n", "* text=auto\n/history.jsonl merge=union\n"},
+		{"the line unanchored", "history.jsonl merge=union\n", "history.jsonl merge=union\n"},
+		{"another merge later", "history.jsonl merge=union\nhistory.jsonl -merge\n", "history.jsonl merge=union\nhistory.jsonl -merge\n/history.jsonl merge=union\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			w, root := initWorldWith(t, map[string]string{".gitattributes": c.have})
+			out := newInit(t, w, root, initForm()).Apply(t.Context(), "")
+			if out.Word != model.Done {
+				t.Fatalf("outcome = %+v", out)
+			}
+			if got, _ := w.File(root, ".gitattributes"); got != c.want {
+				t.Fatalf(".gitattributes = %q\nwant           %q", got, c.want)
+			}
+			touched := slices.Contains(out.Changes, ".gitattributes")
+			if touched != (c.have != c.want) {
+				t.Fatalf("changes = %v", out.Changes)
+			}
+		})
+	}
+}
+
 // TestInitDryRunWritesNothing: the preview shows the plan and leaves the
 // folder empty.
 func TestInitDryRunWritesNothing(t *testing.T) {
 	t.Parallel()
 	w, root := initWorld(t)
 	out, ok := newInit(t, w, root, initForm()).Preview(t.Context())
-	if !ok || len(out.Plan.Files) != 2 || out.Plan.Digest == "" {
+	if !ok || len(out.Plan.Files) != 3 || out.Plan.Digest == "" {
 		t.Fatalf("preview = %+v, ok %v", out, ok)
 	}
 	if _, there := w.File(root, "rulebook.yaml"); there {

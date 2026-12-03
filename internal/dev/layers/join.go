@@ -165,10 +165,14 @@ func (t *Table) expand(text string) string {
 
 // ProgramGlobs are the files of the programs' adapters as depguard globs, each
 // the whole package or, where the table names a file, that file alone: the
-// places that may import os/exec.
+// places that may import os/exec. A program a library starts (via) spares
+// none of its adapter's files.
 func (t *Table) ProgramGlobs() string {
 	var globs []string
 	for _, pr := range t.Programs {
+		if pr.Via != "" {
+			continue
+		}
 		g := "!**/" + pr.Adapter + "/**"
 		if pr.File != "" {
 			g = "!**/" + pr.Adapter + "/" + pr.File

@@ -7,7 +7,8 @@ Lifecycle fields the staged change does
 not record
 about             field
 rule:go.errors.2  status
-3 columns not shown: the command, before, after
+3 columns not shown: the command,
+before, after
 
   refused    status of rule:go.errors.2
   is staged with no line of

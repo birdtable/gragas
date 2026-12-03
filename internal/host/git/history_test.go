@@ -14,8 +14,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/birdtable/go-files/trust/trusttest"
 	testenv "github.com/birdtable/go-testkit"
@@ -200,11 +198,14 @@ func TestARepositoryWithNoTagHasAnEmptyList(t *testing.T) {
 	contracttest.NoTags(t, adapter(t, configtest.Git(t), home), root)
 }
 
-// TestEveryHistoryRunIsOfTheTableWithThePrefix: each run of each method is a
-// verb of the table, by the absolute path, with the prefix, and, on a git
-// of 2.44 or later, --no-lazy-fetch on every verb that reads objects. The
-// version is read once. Planted failure: the prefix left off a verb.
-func TestEveryHistoryRunIsOfTheTableWithThePrefix(t *testing.T) {
+// TestEveryHistoryReadOfObjectsTakesNoLazyFetch: each run of each method is
+// git by the absolute path, in the root, exit 0, and, on a git of 2.44 or
+// later, every verb that reads objects runs with --no-lazy-fetch first, so
+// a partial clone fetches no missing object. The rest of the prefix, the
+// pins and the order of the runs are gitrun's, which its own tests hold.
+// Planted failure: gitrun's noLazyFetch answering false (a local replace of
+// go-gitrun).
+func TestEveryHistoryReadOfObjectsTakesNoLazyFetch(t *testing.T) {
 	t.Parallel()
 	home, root := makeHistory(t, contracttest.TheHistory())
 	g := adapter(t, configtest.Git(t), home)
@@ -226,27 +227,24 @@ func TestEveryHistoryRunIsOfTheTableWithThePrefix(t *testing.T) {
 	if _, err := g.Commits(t.Context(), root, "v1", "v2"); err != nil {
 		t.Fatal(err)
 	}
-	var verbs []string
+	reads := map[string]bool{
+		"resolve-commit": true, "merge-base": true, "tree-files": true, "index-files": true, "blob": true,
+		"blob-objects": true, "tags": true, "commits-between": true, "commit-objects": true,
+	}
+	seen := map[string]bool{}
 	for _, r := range g.Ran() {
-		verbs = append(verbs, r.Verb)
+		seen[r.Verb] = true
 		if !filepath.IsAbs(r.Argv[0]) || r.Dir != string(root) || r.Code != 0 {
 			t.Errorf("the run %s: want git by its absolute path, in the root, exit 0", git.Shown([]git.Ran{r}))
 		}
-		pre := []string{"--no-replace-objects", "-c", "core.commitGraph=false", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "advice.graftFileDeprecated=false"}
-		if reads := r.Verb != "version" && r.Verb != "is-shallow" && r.Verb != "config-promisor" && r.Verb != "merge-head-path" && r.Verb != "work-top"; reads {
-			pre = append([]string{"--no-lazy-fetch"}, pre...)
-		}
-		if len(r.Argv) < len(pre)+1 || !slices.Equal(r.Argv[1:len(pre)+1], pre) {
-			t.Errorf("the run %s: %q, want it to start %q", r.Verb, r.Argv, pre)
+		if reads[r.Verb] && (len(r.Argv) < 2 || r.Argv[1] != "--no-lazy-fetch") {
+			t.Errorf("the run %s reads objects, without --no-lazy-fetch first", git.Shown([]git.Ran{r}))
 		}
 	}
-	want := []string{
-		"version", "is-shallow", "resolve-commit", "resolve-commit", "merge-base",
-		"work-top", "resolve-commit", "tree-files", "blob", "work-top", "index-files", "blob", "tags",
-		"merge-head-path", "is-shallow", "resolve-commit", "resolve-commit", "commits-between",
-	}
-	if !slices.Equal(verbs, want) {
-		t.Errorf("the runs were %q, want %q", verbs, want)
+	for _, v := range []string{"merge-base", "tags", "commits-between"} {
+		if !seen[v] {
+			t.Errorf("no run of %s among %s", v, git.Shown(g.Ran()))
+		}
 	}
 }
 
@@ -311,7 +309,8 @@ func isMissing(err error) bool {
 }
 
 // TestNoCommitInCommonIsNoBase: histories with none in common are a *NoBase
-// of 0, never a name. Planted failure: exit 1 read as a failure.
+// of 0, never a name, and have no Bases, an empty list. Planted failure:
+// exit 1 read as a failure.
 func TestNoCommitInCommonIsNoBase(t *testing.T) {
 	t.Parallel()
 	home, root := makeHistory(t, contracttest.TheHistory())
@@ -321,6 +320,9 @@ func TestNoCommitInCommonIsNoBase(t *testing.T) {
 	}
 	if !errors.Is(err, port.ErrNoBase) || errors.Is(err, port.ErrNoRev) {
 		t.Errorf("Base(main, lone): %v matches ErrNoBase %t and ErrNoRev %t; want only ErrNoBase", err, errors.Is(err, port.ErrNoBase), errors.Is(err, port.ErrNoRev))
+	}
+	if got, err := adapter(t, configtest.Git(t), home).Bases(t.Context(), root, "main", "lone"); err != nil || got == nil || len(got) != 0 {
+		t.Errorf("Bases(main, lone) = %#v, %v; want an empty list and no error", got, err)
 	}
 }
 
@@ -465,7 +467,8 @@ func TestACommitGraphSwapsNoParent(t *testing.T) {
 
 // TestTwoMergeBasesAreAnErrorAndNoneIsPicked: after a criss-cross merge two
 // commits are each a best common ancestor; Base refuses rather than picking
-// one. Planted failure: merge-base without --all, or the first line read.
+// one, and Bases answers both, sorted. Planted failure: merge-base without
+// --all, or the first line read.
 func TestTwoMergeBasesAreAnErrorAndNoneIsPicked(t *testing.T) {
 	t.Parallel()
 	home, root := makeHistory(t, contracttest.TheHistory())
@@ -485,6 +488,13 @@ func TestTwoMergeBasesAreAnErrorAndNoneIsPicked(t *testing.T) {
 	}
 	if !errors.Is(err, port.ErrNoBase) {
 		t.Errorf("Base(a, b) after a criss-cross: %v does not match ErrNoBase", err)
+	}
+	want := []string{story(t, home, dir, "rev-parse", "a~1"), story(t, home, dir, "rev-parse", "b~1")}
+	slices.Sort(want)
+	for _, pair := range [][2]string{{"a", "b"}, {"b", "a"}} {
+		if got, err := adapter(t, configtest.Git(t), home).Bases(t.Context(), root, pair[0], pair[1]); err != nil || !slices.Equal(got, want) {
+			t.Errorf("Bases(%s, %s) after a criss-cross = %q, %v; want both, sorted: %q", pair[0], pair[1], got, err, want)
+		}
 	}
 }
 
@@ -566,16 +576,16 @@ func TestANameGitWouldQuoteIsListedAndRead(t *testing.T) {
 // TestAnOddPathInATreeIsRefused: a path git allows in a tree but this
 // adapter does not pass on, a control character or a backslash, fails the
 // listing with the run id, rather than reaching a caller. The listing is not
-// quoted, so each is refused for what it holds: the escape and the newline
-// by checkPath's control-character test, the backslash for itself. Planted
-// failure: the path not checked.
+// quoted, so each is refused for what it holds, in gitrun's words, which
+// quote the path, so the byte to look for is named in it. Planted failure:
+// the path not checked.
 func TestAnOddPathInATreeIsRefused(t *testing.T) {
 	t.Parallel()
 	for _, r := range pathTable(t, "odd-tree-paths.txt") {
 		p := r.path
-		// What the refusal names: the first rune checkPath stops at, the escape and the newline as
-		// control characters, the backslash for itself.
-		holds := "holds " + strconv.QuoteRune(oddRune(p))
+		// What the refusal names: the path, quoted, so the escape, the newline and the backslash
+		// each show as a byte, and what it holds.
+		holds := strconv.Quote(p) + " holds a control character or a backslash"
 		t.Run(r.what, func(t *testing.T) {
 			home, root := makeHistory(t, contracttest.TheHistory())
 			dir := string(root)
@@ -610,16 +620,6 @@ func TestAnOddPathInATreeIsRefused(t *testing.T) {
 			}
 		})
 	}
-}
-
-// oddRune is the first rune of p that checkPath refuses: a control character or a backslash.
-func oddRune(p string) rune {
-	for _, r := range p {
-		if unicode.IsControl(r) || r == '\\' {
-			return r
-		}
-	}
-	return utf8.RuneError
 }
 
 func isFailed(err error) bool {

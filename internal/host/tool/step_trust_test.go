@@ -52,7 +52,7 @@ func TestAStepsToolOthersCouldSwapIsRefusedAndNotPassedOver(t *testing.T) {
 				}
 				root := private(t)
 				store := root + "/store"
-				p := program(t, store+"/lint-a", echo)
+				p := program(t, store+"/lint-a", echo())
 				if c.noExec {
 					if err := os.Chmod(p, 0o600); err != nil {
 						t.Fatal(err)

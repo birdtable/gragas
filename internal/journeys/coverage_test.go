@@ -118,7 +118,7 @@ func TestTheAdoptedSetIsOneUnitInTheListingAndInTheJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.stdout), &d); err != nil {
 		t.Fatalf("stdout is not one JSON document: %v\n%s", err, r.stdout)
 	}
-	if r.code != 0 || d.Contract != "1.3" || d.Schema != 1 || d.Command != "coverage" || d.Word != "done" || d.EntriesExplained != 2 ||
+	if r.code != 0 || d.Contract != "1.4" || d.Schema != 1 || d.Command != "coverage" || d.Word != "done" || d.EntriesExplained != 2 ||
 		len(d.Coverage.BindingsToRules) != 2 || len(d.Unmapped) != 1 || d.Unmapped[0].Entry != "unused" {
 		t.Fatalf("exit %d, doc %+v", r.code, d)
 	}

@@ -48,9 +48,7 @@ func repoProject(t *testing.T) (dir string, env map[string]string) {
 	}
 	put(t, dir, files)
 	list := filepath.Join(filestest.Private(t), "list.txt")
-	if err := os.WriteFile(list, []byte("zorbquux\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, list, []byte("zorbquux\n"))
 	env["GRAGAS_NAMES_FILE"], env["GRAGAS_BASE_REF"] = list, gateBase
 	gitIn(t, dir, env, "init", "-q")
 	commitAll(t, dir, env)

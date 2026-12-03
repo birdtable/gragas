@@ -91,57 +91,82 @@ func lockTaking(t *testing.T, build LockMaker) {
 
 func lockSeparate(t *testing.T, build LockMaker) {
 	t.Helper()
-	t.Run("the root lock and the scratch lock, and two roots, are separate", func(t *testing.T) {
+	t.Run("the run lock, the root lock and the log lock, and two roots, are separate", func(t *testing.T) {
 		s := build(t)
 		a, b, root, other := s.A, s.B, s.Root, s.Other
-		cases := []struct {
+		type lock struct {
 			root  model.Root
 			which model.Lock
-		}{{root, model.ScratchLock}, {other, model.RootLock}}
-		if len(cases) == 0 {
-			t.Fatal("no lock to take beside the root lock")
 		}
-		for _, c := range cases {
-			h := takeFor(t, a, root, model.RootLock)
-			giveBack(t, b, takeFor(t, b, c.root, c.which))
+		// Each pair is taken in the order, the run lock first and the log lock
+		// last, as A and B may be one Lock that holds both.
+		for _, pair := range [][2]lock{
+			{{root, model.RunLock}, {root, model.RootLock}},
+			{{root, model.RootLock}, {root, model.LogLock}},
+			{{root, model.RootLock}, {other, model.RootLock}},
+			{{other, model.RunLock}, {root, model.RootLock}},
+		} {
+			h := takeFor(t, a, pair[0].root, pair[0].which)
+			giveBack(t, b, takeFor(t, b, pair[1].root, pair[1].which))
 			giveBack(t, a, h)
 		}
 	})
-	// The scratch folders of every root are made in one folder, so a clear
-	// from one root that took only its own scratch lock would remove the
-	// folder a run of another root holds.
-	t.Run("the scratch lock is one for every root", func(t *testing.T) {
+	// A writing run holds the run lock of its root for its life: a second
+	// writing run of that root is busy, and a run of another root is not.
+	t.Run("the run lock is one for each root", func(t *testing.T) {
 		s := build(t)
 		a, b, root, other := s.A, s.B, s.Root, s.Other
-		h := takeFor(t, a, root, model.ScratchLock)
-		if got, err := b.Take(t.Context(), other, model.ScratchLock); !errors.Is(err, port.ErrHeld) || got != (model.Hold{}) {
-			t.Errorf("the scratch lock of another root while one is held = %+v, %v, want ErrHeld and no hold", got, err)
+		h := takeFor(t, a, root, model.RunLock)
+		if got, err := b.Take(t.Context(), root, model.RunLock); !errors.Is(err, port.ErrHeld) || got != (model.Hold{}) {
+			t.Errorf("the run lock of a root while it is held = %+v, %v, want ErrHeld and no hold", got, err)
+		}
+		giveBack(t, b, takeFor(t, b, other, model.RunLock))
+		giveBack(t, a, h)
+	})
+	// Every root's runs append to one file of the account, so the lock held
+	// around one line of it is one for every root.
+	t.Run("the log lock is one for every root", func(t *testing.T) {
+		s := build(t)
+		a, b, root, other := s.A, s.B, s.Root, s.Other
+		h := takeFor(t, a, root, model.LogLock)
+		if got, err := b.Take(t.Context(), other, model.LogLock); !errors.Is(err, port.ErrHeld) || got != (model.Hold{}) {
+			t.Errorf("the log lock of another root while one is held = %+v, %v, want ErrHeld and no hold", got, err)
 		}
 		giveBack(t, a, h)
-		giveBack(t, b, takeFor(t, b, other, model.ScratchLock))
+		giveBack(t, b, takeFor(t, b, other, model.LogLock))
 	})
 }
 
 func lockOrder(t *testing.T, build LockMaker) {
 	t.Helper()
-	t.Run("root then scratch is the order", func(t *testing.T) {
+	// An --apply run holds its run lock and then takes its own root lock, as
+	// apply does: the two are apart, so it never waits on itself.
+	t.Run("run, then root, then log is the order", func(t *testing.T) {
 		su := build(t)
 		a, root := su.A, su.Root
+		run := takeFor(t, a, root, model.RunLock)
 		r := takeFor(t, a, root, model.RootLock)
-		s := takeFor(t, a, root, model.ScratchLock)
-		giveBack(t, a, s)
+		l := takeFor(t, a, root, model.LogLock)
+		giveBack(t, a, l)
 		giveBack(t, a, r)
+		giveBack(t, a, run)
 	})
-	t.Run("scratch then root is refused, and not as held", func(t *testing.T) {
-		su := build(t)
-		a, root := su.A, su.Root
-		s := takeFor(t, a, root, model.ScratchLock)
-		if h, err := a.Take(t.Context(), root, model.RootLock); err == nil || errors.Is(err, port.ErrHeld) || h != (model.Hold{}) {
-			t.Errorf("root after scratch = %+v, %v, want an error of its own and no hold", h, err)
-		}
-		giveBack(t, a, s)
-		giveBack(t, a, takeFor(t, a, root, model.RootLock))
-	})
+	for _, c := range []struct{ first, then model.Lock }{
+		{model.LogLock, model.RootLock},
+		{model.LogLock, model.RunLock},
+		{model.RootLock, model.RunLock},
+	} {
+		t.Run(string(c.first)+" then "+string(c.then)+" is refused, and not as held", func(t *testing.T) {
+			su := build(t)
+			a, root := su.A, su.Root
+			h := takeFor(t, a, root, c.first)
+			if got, err := a.Take(t.Context(), root, c.then); err == nil || errors.Is(err, port.ErrHeld) || got != (model.Hold{}) {
+				t.Errorf("%s after %s = %+v, %v, want an error of its own and no hold", c.then, c.first, got, err)
+			}
+			giveBack(t, a, h)
+			giveBack(t, a, takeFor(t, a, root, c.then))
+		})
+	}
 }
 
 func lockReleasing(t *testing.T, build LockMaker) {

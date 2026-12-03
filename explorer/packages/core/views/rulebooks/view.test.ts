@@ -41,9 +41,24 @@ describe("the fixture overlay", () => {
         rulebook: "fixture-other",
         version: "0.3.0",
         parts: ["ui"],
+        contentHash: bundle.identity.imports[0]?.content_hash,
       },
     ]);
     expect(view.chain[2]?.parts).toEqual(["ui"]);
+  });
+
+  it("calls an empty content hash unrecorded, never an empty value", () => {
+    const unrecorded = rulebooksView({
+      ...bundle,
+      identity: {
+        ...bundle.identity,
+        imports: bundle.identity.imports.map((i) => ({
+          ...i,
+          content_hash: "",
+        })),
+      },
+    });
+    expect(unrecorded.imports.map((i) => i.contentHash)).toEqual([null]);
   });
 
   it("counts the rule map as kept, tighter, weaker, gone and new", () => {

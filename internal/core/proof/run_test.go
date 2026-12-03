@@ -131,19 +131,17 @@ func (r *rig) request(level model.Level, cases ...proof.Case) proof.Request {
 		Jobs: []proof.Job{{Tool: "lint", Version: lintVersion, Adapter: "1.0.0", Cases: cases}}}
 }
 
-// free fails t unless both locks of the root can be taken and put back, as a
-// run that ended on any path leaves them.
+// free fails t unless the root lock of the root can be taken and put back,
+// as a run that ended on any path leaves it.
 func (r *rig) free(t *testing.T) {
 	t.Helper()
 	l := r.w.Ports().Lock
-	for _, which := range []model.Lock{model.RootLock, model.ScratchLock} {
-		h, err := l.Take(t.Context(), r.root, which)
-		if err != nil {
-			t.Fatalf("the %s lock is still held: %v", which, err)
-		}
-		if err := l.Release(h); err != nil {
-			t.Fatal(err)
-		}
+	h, err := l.Take(t.Context(), r.root, model.RootLock)
+	if err != nil {
+		t.Fatalf("the root lock is still held: %v", err)
+	}
+	if err := l.Release(h); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -183,9 +181,10 @@ func TestCellsAreJudgedOnTheBadExampleFlaggedAndTheGoodOneNot(t *testing.T) {
 			if err != nil || len(got) != 1 {
 				t.Fatalf("Run = %v, %v, want one cell", got, err)
 			}
-			// The cell carries its tool and what it was proven on, which a later Plan compares.
+			// The cell carries its tool and what it was proven on, which a later Plan compares,
+			// and the level its run reached, which prepare held to the one asked.
 			inputs := proof.Inputs(r.request(model.Isolated, one).Jobs[0], one)
-			want := model.Cell{Binding: got[0].Binding, ToolVersion: lintVersion, Result: c.want, Rung: 3, Level: model.RunPair, Adapter: "1.0.0", Tool: "lint", Inputs: inputs}
+			want := model.Cell{Binding: got[0].Binding, ToolVersion: lintVersion, Result: c.want, Rung: 3, Level: model.RunPair, Adapter: "1.0.0", Tool: "lint", Inputs: inputs, Reached: model.ProofIsolated}
 			if got[0] != want || !strings.HasPrefix(got[0].Binding, "go.x.1#") {
 				t.Errorf("cell = %+v, want %+v", got[0], want)
 			}
@@ -195,14 +194,19 @@ func TestCellsAreJudgedOnTheBadExampleFlaggedAndTheGoodOneNot(t *testing.T) {
 	}
 }
 
+// notRun says the cell is not run for the reason why, and reached no level.
+func notRun(c model.Cell, why model.Reason) bool {
+	return c.Result == model.TruthNotRun && c.Reason == why && c.Reached == ""
+}
+
 func TestACellThatIsNotRunSaysWhy(t *testing.T) {
 	t.Parallel()
 	t.Run("a binding with no pair path is not run, no pair", func(t *testing.T) {
 		t.Parallel()
 		r := newRig(t)
 		got, err := r.run(model.Isolated, theCase(3, ""))
-		if err != nil || got[0].Result != model.TruthNotRun || got[0].Reason != model.ReasonNoPair {
-			t.Errorf("Run = %+v, %v, want not run, no pair", got, err)
+		if err != nil || !notRun(got[0], model.ReasonNoPair) {
+			t.Errorf("Run = %+v, %v, want not run, no pair, no level reached", got, err)
 		}
 		if len(r.w.Prepared) != 0 {
 			t.Errorf("a folder was prepared for a cell with no pair: %v", r.w.Prepared)
@@ -212,8 +216,8 @@ func TestACellThatIsNotRunSaysWhy(t *testing.T) {
 		t.Parallel()
 		r := newRig(t)
 		got, err := r.run(model.Isolated, theCase(model.MaxRung, "src/a.go"))
-		if err != nil || got[0].Result != model.TruthReviewed || got[0].Reason != "" || len(r.w.Prepared) != 0 {
-			t.Errorf("Run = %+v, %v, prepared %d, want reviewed with no run", got, err, len(r.w.Prepared))
+		if err != nil || got[0].Result != model.TruthReviewed || got[0].Reason != "" || got[0].Reached != "" || len(r.w.Prepared) != 0 {
+			t.Errorf("Run = %+v, %v, prepared %d, want reviewed with no run and no level reached", got, err, len(r.w.Prepared))
 		}
 	})
 	t.Run("a tool that is nowhere at the version is not run, tool missing, and the next job runs", func(t *testing.T) {
@@ -231,8 +235,8 @@ func TestACellThatIsNotRunSaysWhy(t *testing.T) {
 		if err != nil || len(got) != 2 {
 			t.Fatalf("Run = %v, %v, want two cells", got, err)
 		}
-		if got[0].Result != model.TruthNotRun || got[0].Reason != model.ReasonToolMissing || got[1].Result != model.TruthPass {
-			t.Errorf("cells = %+v, want not run, tool missing, then pass", got)
+		if !notRun(got[0], model.ReasonToolMissing) || got[1].Result != model.TruthPass || got[1].Reached != model.ProofIsolated {
+			t.Errorf("cells = %+v, want not run, tool missing, no level reached, then pass, isolated reached", got)
 		}
 		if len(r.calls) != 3 {
 			t.Errorf("%d reads, want 3: the missing job's good side only, then both sides of the next", len(r.calls))
@@ -573,21 +577,43 @@ func TestOneProcessASideUntilTwoCellsShareAPath(t *testing.T) {
 	}
 }
 
-func TestAnotherProofRunHoldingTheScratchLockEndsBusyAndReleasesTheRootLock(t *testing.T) {
+func TestAnotherRunHoldingTheRootLockEndsBusyAndMakesNothing(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	r.w.HoldLock(r.root, model.ScratchLock, 1)
+	r.w.HoldLock(r.root, model.RootLock, 1)
 	got, err := r.run(model.Isolated, theCase(3, "src/a.go"))
 	if !errors.Is(err, port.ErrHeld) || got != nil || len(r.w.Prepared) != 0 || len(r.calls) != 0 {
 		t.Errorf("Run = %+v, %v, want ErrHeld and nothing made", got, err)
 	}
-	h, terr := r.w.Ports().Lock.Take(t.Context(), r.root, model.RootLock)
-	if terr != nil {
-		t.Fatalf("the root lock was left held: %v", terr)
+}
+
+// TestAProofRunOfAnotherRootHoldsNothingThisOneWaitsOn: a run of another root
+// that holds every lock of its own and a scratch folder leaves this root's
+// run to run whole, and its folder whole. Risk: proof runs of two projects
+// serialising on one lock of the machine, as the scratch lock made them.
+func TestAProofRunOfAnotherRootHoldsNothingThisOneWaitsOn(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	other := r.w.Seed("/other", map[string]string{"x": "x"})
+	for _, which := range []model.Lock{model.RunLock, model.RootLock} {
+		r.w.HoldLock(other, which, 1)
 	}
-	if err := r.w.Ports().Lock.Release(h); err != nil {
+	theirs, err := r.w.Ports().Sandbox.Prepare(t.Context(), model.Prepare{Level: model.Isolated, Fixtures: []model.File{{Path: "a.go", Data: []byte("x")}}})
+	if err != nil {
 		t.Fatal(err)
 	}
+	// The folder of the run of another root is the first; this run's are
+	// the next two.
+	r.say(2, "")
+	r.say(3, "")
+	got, err := r.run(model.Isolated, theCase(3, "src/a.go"))
+	if err != nil || len(got) != 1 {
+		t.Fatalf("Run while a run of another root holds its locks = %+v, %v, want its one cell", got, err)
+	}
+	if _, there := r.w.Scratch(theirs); !there {
+		t.Error("the folder the run of another root holds is gone")
+	}
+	r.free(t)
 }
 
 func TestACancelledRunLeavesNothingHeldOrMade(t *testing.T) {
@@ -913,4 +939,35 @@ func TestARunNothingRefusedLeavesNoRefusalRecord(t *testing.T) {
 	if recs := r.recordsOf(t); len(recs) != 0 {
 		t.Errorf("tool missing: the journal holds %+v, want none", recs)
 	}
+}
+
+// TestJudgedIsToldOfEveryCaseAsItIsJudged: the cases judged with no run (no
+// pair, reviewed) are told at once, and a batch that runs is told after both
+// its sides, so the counts add up to every case and a progress line redraws
+// only on work done. A later job that is not here is told too.
+func TestJudgedIsToldOfEveryCaseAsItIsJudged(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.say(1, "")
+	r.say(2, "no-x src/a.go\n")
+	req := r.request(model.Isolated, theCase(3, ""), theCase(model.MaxRung, "src/b.go"), theCase(3, "src/a.go"))
+	gone := req.Jobs[0]
+	gone.Version, gone.Cases = "9.9.9", gone.Cases[2:]
+	req.Jobs = append(req.Jobs, gone)
+	var told []int
+	reads := map[int]int{}
+	req.Judged = func(j proof.Job, n int) {
+		told = append(told, n)
+		reads[len(told)] = len(r.calls)
+	}
+	if _, err := proof.Run(t.Context(), r.w.Ports(), req); err != nil {
+		t.Fatal(err)
+	}
+	if want := []int{2, 1, 1}; !slices.Equal(told, want) {
+		t.Fatalf("judged %v, want %v: the two cases with no run, the batch, the job not here", told, want)
+	}
+	if reads[1] != 0 || reads[2] != 2 {
+		t.Errorf("told after %d and %d reads, want 0 (before any run) and 2 (after both sides)", reads[1], reads[2])
+	}
+	r.free(t)
 }

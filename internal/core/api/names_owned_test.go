@@ -132,8 +132,11 @@ func (r reasoned) Refusal() (why, fix string) {
 // says the why and the fix of its own reason, told by the port's error
 // alone, in the new engine and the old, and no other reason's fix: a list over
 // 1 MiB, a folder or a pipe at the name is not told to be given to this
-// account. No line holds any part of the path. Planted: refusedFor answering
-// the closed words of every reason whatever the error (every row red here).
+// account, and a list below a folder another account can change says its own
+// fix, not the combined row's (gragas#1897). No line holds any part of the
+// path. Planted: refusedFor answering the closed words of every reason
+// whatever the error (every row red here); the folder-above row taken out of
+// refusals (its row red).
 func TestEachNamesRefusalSaysItsOwnFix(t *testing.T) {
 	t.Parallel()
 	const give = "give the names file to this account"
@@ -148,6 +151,7 @@ func TestEachNamesRefusalSaysItsOwnFix(t *testing.T) {
 		{port.ErrOwnedTooLong, "holds more than 1 MiB, the most it may hold", "keep the names file to 1 MiB or less"},
 		{port.ErrOwnedMount, "is on a disk whose owners are not judged", "set GRAGAS_MOUNTS to the folder it is mounted on"},
 		{port.ErrOwnedMountEntry, "is read through a GRAGAS_MOUNTS entry that is refused", "let each GRAGAS_MOUNTS entry name the folder a disk is mounted on itself"},
+		{port.ErrOwnedFolderAbove, "is below a folder another account can change, or a link on the way to one", "let no other account write any folder above the names file, or move it to a folder that is this account's alone"},
 	} {
 		w, root := namesBook(t)
 		w.SeedRefused(zebraFile, porttest.Refused{Why: "is refused at " + zebraFile, Fix: "chmod 600 " + zebraFile, Reason: c.is})

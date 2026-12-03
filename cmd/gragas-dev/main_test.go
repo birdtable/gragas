@@ -3,12 +3,14 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-proc/proc"
 	testenv "github.com/birdtable/go-testkit"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -304,7 +306,7 @@ func TestTheSharedRegistryIsHeldToTheRepositorysSchema(t *testing.T) {
 		{"a schema that asks for more", "gate/schema/shared.schema.json", `"required": ["capability", "owner", `, `"required": ["planted", "capability", "owner", `, "planted"},
 		{"an owner the table lacks", "gate/shared.yaml", "owner: internal/host/fs", "owner: internal/host/gone", "owner internal/host/gone is not a package of layers.yaml"},
 		{"a later row that names no wait", "gate/shared.yaml", "    status: later\n    until: \"the old engine and migrate are deleted\"\n", "    status: later\n", "'until' is a required property"},
-		{"an until on a row that is not later", "gate/shared.yaml", "    status: later\n    until: \"the fourteen product sites that walk call host/fs Tree.List\"\n", "    status: local\n    until: \"the fourteen product sites that walk call host/fs Tree.List\"\n", "/until: false schema"},
+		{"an until on a row that is not later", "gate/shared.yaml", "    status: later\n    until: \"the old engine and migrate are deleted\"\n", "    status: local\n    until: \"the old engine and migrate are deleted\"\n", "/until: false schema"},
 		{"an until that names an issue by its number", "gate/shared.yaml", "    until: \"the old engine and migrate are deleted\"\n", "    until: \"#1748\"\n", "until: '#1748' does not match '^[a-z][^#]*$'"},
 		{"a reprieve that ends on an issue number", "gate/shared.yaml", "      until: \"the test files' raw calls move onto go-files' write helper\"\n", "      until: \"go-files#374\"\n", "tests/until: 'go-files#374' does not match '^[a-z][^#]*$'"},
 	} {
@@ -341,13 +343,13 @@ func TestTheDecisionKeysAreReadByLayersCheckToo(t *testing.T) {
 		{"      - {package: internal/journeys, why: ", "      - {decision: embedded-data-folders, package: internal/journeys, why: "},
 		{"      until: \"the test files' raw calls move onto go-files' write helper\"\n", "      until: \"the test files' raw calls move onto go-files' write helper\"\n      decision: embedded-data-folders\n"},
 		{"  - capability: digest\n", "  - capability: digest\n    decision: embedded-data-folders\n"},
+		{"\nremoved:\n", "\nremoved:\n  - {capability: sort, decision: embedded-data-folders, why: \"folded into digest\"}\n"},
 	} {
 		if !strings.Contains(plant, c.from) {
 			t.Fatalf("gate/shared.yaml holds no %q", c.from)
 		}
 		plant = strings.Replace(plant, c.from, c.to, 1)
 	}
-	plant += "removed:\n  - {capability: sort, decision: embedded-data-folders, why: \"folded into digest\"}\n"
 	if err := os.WriteFile(filepath.Join(dir, "gate/shared.yaml"), []byte(plant), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -358,7 +360,10 @@ func TestTheDecisionKeysAreReadByLayersCheckToo(t *testing.T) {
 
 func TestThePnpmEnvPutsTheToolsFolderFirstAndTurnsTheVersionSwitchOff(t *testing.T) {
 	t.Parallel()
-	got := pnpmEnv([]string{"A=1", "Path=oldlist", "npm_config_manage_package_manager_versions=true"}, "toolsbin", []string{"X=2"})
+	got, err := pnpmEnv([]string{"A=1", "Path=oldlist", "npm_config_manage_package_manager_versions=true"}, "toolsbin", []string{"X=2"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	var path string
 	for _, kv := range got {
 		if v, ok := strings.CutPrefix(kv, "PATH="); ok {
@@ -375,8 +380,35 @@ func TestThePnpmEnvPutsTheToolsFolderFirstAndTurnsTheVersionSwitchOff(t *testing
 	if !slices.Equal(got, want) {
 		t.Errorf("env = %v, want %v", got, want)
 	}
-	if got := pnpmEnv(nil, "toolsbin", nil); !slices.Contains(got, "PATH=toolsbin") {
-		t.Errorf("with no PATH the folder stands alone: %v", got)
+	if got, err := pnpmEnv(nil, "toolsbin", nil); err != nil || !slices.Contains(got, "PATH=toolsbin") {
+		t.Errorf("with no PATH the folder stands alone: %v, %v", got, err)
+	}
+}
+
+// pathFirst drops an empty element of the PATH it is handed, which a reader
+// takes for the working folder, and refuses a pinned folder the list cannot
+// hold as one element, joining nothing (go-proc's proc.LocalPathList). Risk:
+// landing's task, or pnpm, finding a program of that name in the folder it
+// runs in, a clone's own; or a pinned folder whose path holds the separator
+// read as two folders. Planted failure: the old list kept as one string.
+func TestPathFirstDropsTheWorkingFolderAndRefusesAFolderItCannotJoin(t *testing.T) {
+	t.Parallel()
+	sep := string(os.PathListSeparator)
+	got, err := pathFirst([]string{"A=1", "PATH=" + strings.Join([]string{"a", "", "b", ""}, sep)}, "toolsbin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := proc.LocalPathList("toolsbin", "a", "b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got, []string{"A=1", "PATH=" + want}) {
+		t.Errorf("pathFirst = %q, want PATH=%q with no empty element", got, want)
+	}
+	for _, dir := range []string{"tools" + sep + "bin", "tools\x00bin", ""} {
+		if got, err := pathFirst([]string{"PATH=a"}, dir); !errors.Is(err, proc.ErrPathElement) || got != nil {
+			t.Errorf("pathFirst with the pinned folder %q = %q, %v; want refused by proc.ErrPathElement", dir, got, err)
+		}
 	}
 }
 

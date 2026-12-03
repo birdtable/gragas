@@ -39,7 +39,7 @@ import (
 // each with the line to type.
 func PluginUpgradeFrom(ctx context.Context, p port.Ports, source, ref string, ask model.ChangeAsk) (*Change, *model.Refusal, error) {
 	name, version, named := strings.Cut(ref, "@")
-	if !pluginbundle.NameFormed(name) || (named && !pluginbundle.VersionFormed(version)) {
+	if !pluginbundle.NameFormed(name) || (named && !pluginbundle.VersionShaped(version)) {
 		r, err := model.NewRefusal(model.Usage, fmt.Sprintf("%s is not <name> or <name>@<version> of a plugin", modelplugin.Shown(ref)), nil, "gragas plugin upgrade <source> <name>[@<version>]")
 		if err != nil {
 			return nil, nil, err
@@ -165,7 +165,7 @@ func newestIn(p port.Ports, src model.Root, source, name string) (string, error)
 			continue
 		}
 		v, below, inside := strings.Cut(rest, "/")
-		if !inside || below == "" || !pluginbundle.VersionFormed(v) {
+		if !inside || below == "" || !pluginbundle.VersionShaped(v) {
 			continue
 		}
 		if !model.VersionOrdered(v) {

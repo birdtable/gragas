@@ -1,0 +1,8 @@
+$ gragas prove --level pair
+--- exit 2
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  usage      --level is isolated or sandboxed, not "pair"
+    gragas help prove
+--- stderr

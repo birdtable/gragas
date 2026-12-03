@@ -12,7 +12,7 @@ import (
 // JSON encodes v with the given indent (spaces per level), keeping key order,
 // leaving non-ASCII text unescaped, and writing floats in shortest round-trip
 // form. With indent < 0 it writes one line with ", " and ": " separators.
-// This is the byte layout of the committed rules.json and bindings.json.
+// This is the byte layout of the committed rules.json.
 // The text goes through encoding/json/jsontext (A59):
 // its string escaping is the layout (only the quote, the backslash and the
 // control characters below U+0020 are escaped; invalid UTF-8 becomes U+FFFD),

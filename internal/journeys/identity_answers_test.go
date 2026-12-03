@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-files/filestest"
 )
 
 // identityAnswers is the part of rulebook/identity-answers.yaml that migrate
@@ -145,9 +147,7 @@ func TestTheOwnersIdentityAnswersMigrateACopyWithNoIdentityFinding(t *testing.T)
 	if bad == string(id) {
 		t.Fatalf("the plant found no version line to change\n%s", id)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "rulebook.yaml"), []byte(bad), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(dir, "rulebook.yaml"), []byte(bad))
 	if v := validateRun(t, dir, "200"); v.code == 0 || !strings.Contains(v.stdout+v.stderr, "rulebook.yaml") {
 		t.Errorf("a refused version did not fail validate in the identity file: exit %d\n%s%s", v.code, v.stdout, v.stderr)
 	}

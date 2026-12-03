@@ -2,14 +2,11 @@ package coreapi
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"slices"
 
-	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/port"
 )
 
 // merge judges a merge of theirs into ours. Every commit the
@@ -57,122 +54,6 @@ func (s *staged) broughtIn(c model.Commit) (model.Guard, string, string, error) 
 		return t.threeWay(g, c.Parents[0], c.Parents[1])
 	}
 	return t.replay(g)
-}
-
-// threeWay holds a merge of theirs into ours, s's tree after, to its merge
-// base (A38, agents.guards.1). history.jsonl is ours's lines, then the other
-// side's lines since the merge base that ours lacks, in that side's order,
-// and no other line. Each lifecycle field is as the side that changed it
-// since the merge base leaves it: ours's where only ours changed it, theirs's
-// where only theirs did, the merge base's where neither did. Both sides
-// changing one field to two values is refused: no line of either records
-// the value a merge would pick.
-func (s *staged) threeWay(g model.Guard, ours, theirs string) (model.Guard, string, string, error) {
-	base, err := s.p.History.Base(s.ctx, s.ask.Root, ours, theirs)
-	if err != nil {
-		return g, "", "", err
-	}
-	baseTree, err := s.cache.listed(s.ctx, s.p, s.ask, base)
-	if err != nil {
-		return g, "", "", err
-	}
-	theirTree, err := s.cache.listed(s.ctx, s.p, s.ask, theirs)
-	if err != nil {
-		return g, "", "", err
-	}
-	// A side with no one book in force, more than one rulebook.yaml at its
-	// shallowest depth, is read as a tree with nothing in it, as any commit
-	// is judged. The tree after was read first, and holds one.
-	for _, t := range []**revTree{&baseTree, &theirTree} {
-		if _, err := format.Find(*t, s.ask.Root); errors.Is(err, ErrTwoBooks) {
-			*t = (*t).empty()
-		}
-	}
-	baseBook, why, hint := s.sideBook(baseTree, "the merge base")
-	if why != "" {
-		return g, why, hint, nil
-	}
-	theirBook, why, hint := s.sideBook(theirTree, "the other side")
-	if why != "" {
-		return g, why, hint, nil
-	}
-	baseHist, err := readOr(baseTree, s.ask.Root, s.hist)
-	if err != nil {
-		return g, "", "", err
-	}
-	theirHist, err := readOr(theirTree, s.ask.Root, s.hist)
-	if err != nil {
-		return g, "", "", err
-	}
-	if why := s.mergedLines(baseHist, theirHist); why != "" {
-		return g, why, mergeLines, nil
-	}
-	return s.mergedFields(g, baseBook, theirBook)
-}
-
-// sideBook is the book of one side of a merge, an empty one where the side
-// holds none, with why it cannot be judged: its rulebook cannot be read, or
-// stands in another folder than the merge's. A side read at the merge's
-// folder while its rulebook stands elsewhere would read as empty, and every
-// change on it would pass as the merge base's.
-func (s *staged) sideBook(tree port.Tree, name string) (model.Book, string, string) {
-	l, err := format.Load(s.ctx, tree, s.p.Schema, s.ask.Root)
-	switch {
-	case errors.Is(err, ErrNoBook):
-		return model.Book{}, "", ""
-	case err != nil:
-		return model.Book{}, name + "'s rulebook could not be read: " + err.Error(), "gragas validate"
-	case l.Dir != s.dir:
-		return model.Book{}, fmt.Sprintf("%s holds the rulebook in %s, and the merge in %s: a merge is judged only where the rulebook stands on every side", name, orRoot(l.Dir), orRoot(s.dir)), mergeMoved
-	}
-	return l.Book, "", ""
-}
-
-// mergedLines is why history.jsonl after the merge is not ours's lines and
-// then, byte for byte, each line the other side added since the merge base
-// that ours lacks, in that side's order and each ended by a newline; ""
-// when it is.
-func (s *staged) mergedLines(baseHist, theirHist []byte) string {
-	for _, h := range []struct {
-		name string
-		data []byte
-	}{{"the other side's", theirHist}, {s.n.before + "'s", s.headHist}} {
-		if !bytes.HasPrefix(h.data, baseHist) {
-			return fmt.Sprintf("%s %s does not keep every line the merge base has, byte for byte", h.name, s.hist)
-		}
-	}
-	ours := map[string]bool{}
-	for _, l := range lifecycle.Lines(s.headHist) {
-		ours[string(l)] = true
-	}
-	theirs := map[string]bool{}
-	var want [][]byte
-	for _, l := range lifecycle.Lines(theirHist[len(baseHist):]) {
-		theirs[string(l)] = true
-		if !ours[string(l)] {
-			want = append(want, l)
-		}
-	}
-	tail := s.staging[len(s.headHist):]
-	n := lineAt(s.staging, len(s.headHist))
-	got := 0
-	for ; len(tail) > 0; n++ {
-		l, rest, ended := bytes.Cut(tail, []byte("\n"))
-		switch {
-		case !ended:
-			return fmt.Sprintf("line %d of %s is not ended by a newline", n, s.hist)
-		case !theirs[string(l)]:
-			return fmt.Sprintf("line %d of %s is new in this merge: the other side's history does not hold it as it is", n, s.hist)
-		case got >= len(want) || !bytes.Equal(l, want[got]):
-			return fmt.Sprintf("line %d of %s is the other side's, out of that side's order or twice", n, s.hist)
-		}
-		got++
-		tail = rest
-	}
-	if got < len(want) {
-		return fmt.Sprintf("the merge leaves out a line the other side's %s holds, %d of the %d it adds that %s lacks: %s", s.hist, got+1, len(want), s.n.before, want[got])
-	}
-	return ""
 }
 
 // mergedFields refuses a lifecycle value the merge holds otherwise than the

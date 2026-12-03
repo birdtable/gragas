@@ -192,12 +192,33 @@ func mountsJudged(t *testing.T, dir string) bool {
 }
 
 // private is a folder of this account's that the trust walk passes on every
-// system, its links resolved, so a test's own names are all it plants.
+// system, named as a Tree names a root, so a test's own names are all it
+// plants.
 func private(t *testing.T) string {
 	t.Helper()
-	d, err := confine.Resolve(filestest.Private(t))
+	return systemNameOf(t, filestest.Private(t))
+}
+
+// systemNameOf is path as a Tree names the folder or the file there: its
+// links followed, in the system's own spelling (go-files' confine.Resolve and
+// confine.Final). The folder above is asked for a file, since Final answers
+// folders alone on macOS.
+func systemNameOf(t *testing.T, path string) string {
+	t.Helper()
+	real, err := confine.Resolve(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return d
+	dir, tail := real, ""
+	if info, err := os.Stat(real); err != nil || !info.IsDir() {
+		dir, tail = filepath.Dir(real), filepath.Base(real)
+	}
+	name, err := confine.Final(dir)
+	if errors.Is(err, errors.ErrUnsupported) {
+		return real
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Join(name, tail)
 }

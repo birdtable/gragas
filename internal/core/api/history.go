@@ -41,6 +41,9 @@ type (
 // is an empty history with a note, not an error; a rev that does not exist, or
 // a file that cannot be read, is.
 func History(ctx context.Context, p port.Ports, ask HistoryAsk) (HistoryListing, error) {
+	if err := refuseOpenRun(ctx, p, ask.Root); err != nil {
+		return HistoryListing{}, err
+	}
 	book, err := LoadBook(ctx, p, ask.Root)
 	if err != nil {
 		return HistoryListing{}, err

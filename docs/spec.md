@@ -671,7 +671,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 2 | fix | B | plan (the menu over findings) | done; declined |
 | 2 | signals | R | listing | done; not ready |
 | 2 | attention | R | listing; two batches as optional input | done |
-| 2 | history | R | listing | done |
+| 2 | history | R | listing; history restart, the history begun again at one restart entry, from a book check ends done on | done; declined; refused |
 | 3 | bind, rebind, unbind | R | plan | done; declined; refused; not ready |
 | 3 | conflicts | R | listing, offering the three resolutions | done; findings |
 | 3 | coverage | R | listing | done |
@@ -681,7 +681,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 3 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing, one row to a check | done; findings; not ready; refused; declined |
 | 3 | preset | R | plan | done; findings; declined; refused; not ready |
 | 3 | verify | P | report | done; findings; not ready |
-| 4 | prove | R | report (the proof grid) | done; findings; not ready; busy |
+| 4 | prove | R | report (the proof grid) | done; findings; declined; not ready; busy |
 | 5 | release | R | plan | done; declined; refused; findings |
 | 5 | diff | B | listing | done |
 | 5 | changelog | B | listing | done |

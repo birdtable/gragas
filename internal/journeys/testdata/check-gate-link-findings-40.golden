@@ -1,0 +1,45 @@
+$ gragas check
+--- exit 1
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+Gate
+about        what is wrong, and the fix
+go.errors.2  go.errors.2 binds zq-lint,
+             and no installed plugin
+             writes a preset for it, so
+             its entries reach no preset
+             Fix: gragas plugin add
+             <folder>, with a plugin of
+             zq-lint
+1 column not shown: kind
+
+Notices
+  names check: the names check did not
+  run: no names list was given; set the
+  names-file key or GRAGAS_NAMES_FILE
+  history.jsonl: git merges it line by
+  line, so two branches that each add
+  entries conflict on it: add the line
+  /history.jsonl merge=union to
+  .gitattributes
+
+Not available yet
+  the version bump's size: check does
+  not take it yet
+  checker code without tests: check does
+  not take it yet
+  a pin behind its parent's or import's
+  release: it needs the fetched release
+  review-by overdue: it comes with
+  attention's kinds
+  trial findings against a release: no
+  release tag was read, so no trial is
+  judged: fetch the tags with git fetch
+  --tags, then run check again
+
+  findings   0 findings, 0 proof
+  findings, 1 gate finding against base,
+  1 commit, 0 release tags, 0 preset
+  files compared
+--- stderr

@@ -19,8 +19,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/go-files/confine"
-	"github.com/birdtable/go-files/lock"
+	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-run/runlog"
 	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/digest"
@@ -129,6 +128,10 @@ var errDisk = errors.New("the disk is full")
 func (failing) Replace(model.Root, string, []byte) error { return errDisk }
 func (failing) Append(model.Root, string, []byte) error  { return errDisk }
 func (failing) Remove(model.Root, string) error          { return errDisk }
+func (failing) ReplaceHeld(model.Root, string, []byte, model.Digest) error {
+	return errDisk
+}
+func (failing) RemoveHeld(model.Root, string, model.Digest) error { return errDisk }
 
 // TestAJournalThatCannotBeWrittenStopsTheEffect: a record runlog cannot
 // write, or a copy the Writer cannot, is an error the caller sees, so it makes
@@ -349,10 +352,7 @@ func TestALineOfAnOlderFormIsRefusedByName(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The journal names its path by the state folder resolved, as KeptAt does.
-	real, err := confine.Resolve(name)
-	if err != nil {
-		t.Fatal(err)
-	}
+	real := systemNameOf(t, name)
 	// The planted line is the file's third: the run's entry line, then its
 	// record line, then the older one.
 	got, _, err := j.Records(t.Context(), root)
@@ -798,10 +798,7 @@ func TestWhereACopyLiesIsTheFileKeptReads(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		real, err := confine.Resolve(state)
-		if err != nil {
-			t.Fatal(err)
-		}
+		real := systemNameOf(t, state)
 		if in, err := filepath.Rel(real, at); err != nil || strings.HasPrefix(in, "..") {
 			t.Errorf("KeptAt(%s, %s) = %s, outside the state folder %s", c.run, c.path, at, state)
 		}
@@ -828,15 +825,18 @@ func TestAJournalHeldByAnotherIsAWriteThatFails(t *testing.T) {
 	}
 	name := journalFile(t, dir)
 	before := journalBytes(t, dir)
-	held, err := lock.Take(name, "")
+	held, err := os.OpenRoot(filepath.Dir(name))
 	if err != nil {
-		t.Fatalf("holding the journal = %v", err)
+		t.Fatalf("opening the journal's folder = %v", err)
 	}
 	t.Cleanup(func() {
-		if err := held.Release(); err != nil {
+		if err := held.Close(); err != nil {
 			t.Error(err)
 		}
 	})
+	// The journal is held as another Append in progress holds it, so a read
+	// of it passes on every system and an Append waits.
+	filestest.HoldLog(t, held, filepath.Base(name))
 	ctx := context.WithoutCancel(t.Context())
 	records := []model.Record{{Run: "run-1", Kind: model.KindCopy}, {Run: "run-2", Kind: model.KindIntent}}
 	errs := make(chan error, len(records))

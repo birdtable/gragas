@@ -153,6 +153,7 @@ func TestUndoTakesBackEveryKindOfEntryInItsClass(t *testing.T) {
 		{kind: "unbind", book: bookWith(lc(model.Active), histEntry(1, "unbind", rule, new(lc(model.Active)), lc(model.Active))), hint: "gragas bind"},
 		{kind: "init", book: bookWith(lc(model.Active), histEntry(1, "init", "rulebook:o@1", nil, lc(model.Active))), hint: "created or migrated"},
 		{kind: "migrate", book: bookWith(lc(model.Active), histEntry(1, "migrate", "rulebook:o@1", nil, lc(model.Active))), hint: "created or migrated"},
+		{kind: "restart", book: bookWith(lc(model.Active), histEntry(1, "restart", lifecycle.RestartEntity, nil, model.Lifecycle{})), hint: "a restart begins the history"},
 	}
 	ran := map[string]bool{}
 	for _, c := range cases {

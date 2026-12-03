@@ -1,0 +1,8 @@
+$ gragas prove go.nothing.9
+--- exit 2
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  usage      "go.nothing.9" names no rule and no part of the rulebook
+    gragas help prove
+--- stderr

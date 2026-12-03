@@ -113,14 +113,14 @@ func TestEveryFileIsMadeByOneFunction(t *testing.T) {
 	c := config.FromEnv(env(e))
 	for f, want := range map[config.File]string{
 		config.FileSettings: filepath.Join(at.Config, "settings.yaml"), config.FileTools: filepath.Join(at.Config, "tools.yaml"),
-		config.FileLock: filepath.Join(at.State, "gragas.lock"), config.FileRunLog: filepath.Join(at.State, "runs.jsonl"),
+		config.FileRunLog: filepath.Join(at.State, "runs.jsonl"),
 	} {
 		if got := c.Path(f); got != want {
 			t.Errorf("Path(%d) = %q, want %q", f, got, want)
 		}
 	}
-	if c.LockPath() != c.Path(config.FileLock) || c.RunLog() != c.Path(config.FileRunLog) || c.SettingsFile != c.Path(config.FileSettings) {
-		t.Errorf("lock %q, log %q, settings %q: not Path's", c.LockPath(), c.RunLog(), c.SettingsFile)
+	if c.RunLog() != c.Path(config.FileRunLog) || c.SettingsFile != c.Path(config.FileSettings) {
+		t.Errorf("log %q, settings %q: not Path's", c.RunLog(), c.SettingsFile)
 	}
 	moved := config.FromEnv(env(map[string]string{appdirs.HomeVar: filepath.Join(dir, "h"), config.ConfigVar: filepath.Join(dir, "elsewhere", "s.yaml")}))
 	if moved.SettingsFile != filepath.Join(dir, "elsewhere", "s.yaml") || !moved.Named || moved.Path(config.FileSettings) != filepath.Join(dir, "elsewhere", "s.yaml") {
@@ -130,8 +130,8 @@ func TestEveryFileIsMadeByOneFunction(t *testing.T) {
 	if moved.Path(config.FileTools) != filepath.Join(dir, "t", "tools.yaml") {
 		t.Errorf("the tools key: %q", moved.Path(config.FileTools))
 	}
-	if none := config.FromEnv(env(nil)); none.Path(config.FileLock) != "" || none.SettingsFile != "" {
-		t.Errorf("no folder: lock %q, settings %q, want none", none.Path(config.FileLock), none.SettingsFile)
+	if none := config.FromEnv(env(nil)); none.Path(config.FileRunLog) != "" || none.SettingsFile != "" {
+		t.Errorf("no folder: run log %q, settings %q, want none", none.Path(config.FileRunLog), none.SettingsFile)
 	}
 }
 
@@ -193,22 +193,23 @@ func TestEveryKeyHasADefaultAReaderADocRowAndARefusal(t *testing.T) {
 	}
 	// A bad value of each key, on line 2 of a file whose line 1 is the version.
 	bad := map[string]string{
-		"version":    "version: two",
-		"language":   "language: fr",
-		"colour":     "colour: no",
-		"shell":      "shell: bash",
-		"programs":   "programs: {git: usr/bin/git}",
-		"sandbox":    "sandbox: docker",
-		"container":  "container: x",
-		"userns":     "userns: yes",
-		"macos":      "macos: []",
-		"tools":      "tools: " + filepath.Join(dir, "etc") + "/../tools.yaml",
-		"tool-paths": fmt.Sprintf("tool-paths: {%q: {golangci: %q}}", filepath.Join(dir, "src"), filepath.Join(dir, "bin", "golangci")),
-		"mirrors":    "mirrors: {\"https://example.com/rules\": \"https://alex:hunter2@example.com/rules\"}",
-		"keep":       "keep: 30 days",
-		"names-file": "names-file: names.txt",
-		"base-ref":   "base-ref: --upload-pack=x",
-		"mounts":     "mounts: [srv/data]",
+		"version":       "version: two",
+		"language":      "language: fr",
+		"colour":        "colour: no",
+		"shell":         "shell: bash",
+		"programs":      "programs: {git: usr/bin/git}",
+		"sandbox":       "sandbox: docker",
+		"container":     "container: x",
+		"userns":        "userns: yes",
+		"macos":         "macos: []",
+		"tools":         "tools: " + filepath.Join(dir, "etc") + "/../tools.yaml",
+		"tool-paths":    fmt.Sprintf("tool-paths: {%q: {golangci: %q}}", filepath.Join(dir, "src"), filepath.Join(dir, "bin", "golangci")),
+		"mirrors":       "mirrors: {\"https://example.com/rules\": \"https://alex:hunter2@example.com/rules\"}",
+		"keep":          "keep: 30 days",
+		"withdrawn-age": "withdrawn-age: 12h",
+		"names-file":    "names-file: names.txt",
+		"base-ref":      "base-ref: --upload-pack=x",
+		"mounts":        "mounts: [srv/data]",
 	}
 	for _, k := range keys {
 		line, ok := bad[k.Name]
@@ -261,6 +262,7 @@ mirrors:
   https://example.com/rulebook: %s
   ssh://git@example.com/rulebook: file:///srv/mirror/rulebook
 keep: 12h
+withdrawn-age: 30d
 names-file: %s
 base-ref: origin/main
 mounts: [%s]
@@ -283,13 +285,13 @@ mounts: [%s]
 		// A tool's root and path are held in the slash form.
 		ToolPaths: map[string]map[string]string{filepath.ToSlash(filepath.Join(dir, "src", "app")): {"golangci-lint@2.1.6": filepath.ToSlash(filepath.Join(dir, "opt", "golangci", "bin", "golangci-lint"))}},
 		Mirrors:   map[string]string{"https://example.com/rulebook": filepath.Join(dir, "srv", "mirror", "rulebook"), "ssh://git@example.com/rulebook": "file:///srv/mirror/rulebook"},
-		Keep:      "12h", NamesFile: filepath.Join(dir, "home", "alex", "names.txt"), BaseRef: "origin/main",
+		Keep:      "12h", WithdrawnAge: "30d", NamesFile: filepath.Join(dir, "home", "alex", "names.txt"), BaseRef: "origin/main",
 		Mounts: []string{filepath.Join(dir, "srv", "data")}}
 	if !equal(s, want) {
 		t.Errorf("settings\n%+v\nwant\n%+v", s, want)
 	}
 	d := config.Defaults()
-	if d.Colour == s.Colour || d.Shell == s.Shell || d.Sandbox == s.Sandbox || d.Keep == s.Keep || d.NamesFile == s.NamesFile || d.BaseRef == s.BaseRef || d.Programs == s.Programs {
+	if d.Colour == s.Colour || d.Shell == s.Shell || d.Sandbox == s.Sandbox || d.Keep == s.Keep || d.WithdrawnAge == s.WithdrawnAge || d.NamesFile == s.NamesFile || d.BaseRef == s.BaseRef || d.Programs == s.Programs {
 		t.Errorf("a value read is its default: %+v", d)
 	}
 	if s, err := config.Parse(filepath.Join(dir, "c", "settings.yaml"), []byte("version: 1\n")); err != nil || !equal(s, d) {
@@ -597,6 +599,65 @@ func TestTheDocSaysWhatTheTableSays(t *testing.T) {
 	}
 }
 
+// TestProjectPathMakesEachFile: each of a project's files has its one
+// path, and the table holds every one of them.
+func TestProjectPathMakesEachFile(t *testing.T) {
+	t.Parallel()
+	want := map[config.ProjectFile]string{
+		config.ProjectPin:       ".gragas/pin.yaml",
+		config.ProjectLock:      ".gragas/lock.yaml",
+		config.ProjectWaivers:   ".gragas/waivers.yaml",
+		config.ProjectBaselines: ".gragas/baselines.yaml",
+		config.ProjectReport:    ".gragas/report.json",
+		config.ProjectPresets:   ".gragas/presets/golangci/",
+		config.ProjectState:     ".gragas/state.yaml",
+		config.ProjectManifest:  "svc/api/.gragas/manifest.yaml",
+	}
+	of := map[config.ProjectFile]string{config.ProjectPresets: "golangci", config.ProjectManifest: "svc/api"}
+	if got := config.ProjectPath(config.ProjectManifest, "."); got != ".gragas/manifest.yaml" {
+		t.Errorf("the root's manifest is at %q", got)
+	}
+	table := config.Persisted()
+	for _, f := range config.ProjectFiles() {
+		got := config.ProjectPath(f, of[f])
+		if got != want[f] {
+			t.Errorf("project file %d is at %q, want %q", f, got, want[f])
+		}
+		held := got
+		if f == config.ProjectPresets {
+			held += "golangci.yml"
+		}
+		if _, ok := config.Holds(table, config.InProject, held); !ok {
+			t.Errorf("no row holds %s", held)
+		}
+	}
+	if len(config.ProjectFiles()) != len(want) {
+		t.Errorf("ProjectFiles lists %d files, want %d", len(config.ProjectFiles()), len(want))
+	}
+}
+
+// TestProjectPathConfinesOf: a tool that is not one name, or a package that
+// is not a path in the project, makes no path.
+func TestProjectPathConfinesOf(t *testing.T) {
+	t.Parallel()
+	for _, of := range []string{"", ".", "..", "../..", "a/b", "/a", `\b`, "c:", "a/../b"} {
+		if got := config.ProjectPath(config.ProjectPresets, of); got != "" {
+			t.Errorf("the presets of %q are at %q; want no path", of, got)
+		}
+	}
+	for _, of := range []string{"..", "../x", "/x", "x/..", "a//b", `\b`, "x:y", "./x"} {
+		if got := config.ProjectPath(config.ProjectManifest, of); got != "" {
+			t.Errorf("the manifest of %q is at %q; want no path", of, got)
+		}
+	}
+	if got := config.ProjectPath(config.ProjectPresets, "*"); got != ".gragas/presets/*/" {
+		t.Errorf("the presets of * are at %q", got)
+	}
+	if got := config.ProjectPath(config.ProjectManifest, "**"); got != "**/.gragas/manifest.yaml" {
+		t.Errorf("the manifests of ** are at %q", got)
+	}
+}
+
 // TestTheTableHoldsWhatItLists: a kept file is held by its row in its place,
 // and a file no row lists is not held.
 func TestTheTableHoldsWhatItLists(t *testing.T) {
@@ -608,7 +669,12 @@ func TestTheTableHoldsWhatItLists(t *testing.T) {
 		name  string
 		held  bool
 	}{
-		{config.InState, "gragas.lock", true},
+		{config.InState, "0123abcd.run.lock", true},
+		{config.InState, "0123abcd.root.lock", true},
+		{config.InState, "log.lock", true},
+		{config.InState, "log.lock.holder", true},
+		{config.InState, "0123abcd.run.lock.holder", true},
+		{config.InState, "gragas.lock", false},
 		{config.InState, "runs.jsonl", true},
 		{config.InRepository, "rulebook/rules.json", true},
 		{config.InRepository, "./rulebook/ids.lock", true},
@@ -617,6 +683,21 @@ func TestTheTableHoldsWhatItLists(t *testing.T) {
 		{config.InRepository, "gragas.lock", false},
 		{config.InState, "rulebook/rules.json", false},
 		{config.InState, "notes.txt", false},
+		{config.InProject, ".gragas/pin.yaml", true},
+		{config.InProject, ".gragas/lock.yaml", true},
+		{config.InProject, ".gragas/waivers.yaml", true},
+		{config.InProject, ".gragas/baselines.yaml", true},
+		{config.InProject, ".gragas/report.json", true},
+		{config.InProject, ".gragas/state.yaml", true},
+		{config.InProject, ".gragas/presets/golangci/golangci.yml", true},
+		{config.InProject, ".gragas/presets/eslint/rules/base.json", true},
+		{config.InProject, ".gragas/manifest.yaml", true},
+		{config.InProject, "svc/api/.gragas/manifest.yaml", true},
+		{config.InProject, ".gragas/presets/golangci", false},
+		{config.InProject, ".gragas/notes.yaml", false},
+		{config.InProject, "svc/.gragas/lock.yaml", false},
+		{config.InProject, "svc/manifest.yaml", false},
+		{config.InState, ".gragas/pin.yaml", false},
 	} {
 		if _, held := config.Holds(table, tc.place, tc.name); held != tc.held {
 			t.Errorf("%s in %s: held %v, want %v", tc.name, tc.place, held, tc.held)
@@ -629,10 +710,10 @@ func TestTheTableHoldsWhatItLists(t *testing.T) {
 	}
 	e := moving(t, map[string]string{appdirs.HomeVar: filepath.Join(dir, "h")}, func(f string) string { return filepath.Join(dir, f) })
 	c := config.FromEnv(env(e))
-	if place, name, ok := c.Where(c.LockPath()); !ok || place != config.InState || name != "gragas.lock" {
-		t.Errorf("the lock is at %v %q %v", place, name, ok)
+	if place, name, ok := c.Where(c.RunLog()); !ok || place != config.InState || name != "runs.jsonl" {
+		t.Errorf("the run log is at %v %q %v", place, name, ok)
 	}
-	if _, _, ok := c.Where(filepath.Join(dir, "elsewhere", "gragas.lock")); ok {
+	if _, _, ok := c.Where(filepath.Join(dir, "elsewhere", "runs.jsonl")); ok {
 		t.Error("a path in none of the folders has a place")
 	}
 	// A path that climbs out of the state folder has no place only where it

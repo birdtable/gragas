@@ -20,8 +20,9 @@ import (
 )
 
 // Lock is the adapter of port.Lock: a kernel advisory lock on a file in the
-// engine's state folder: one file for each root's root lock, named by the
-// digest of the root, and one for the machine's scratch lock (lockName), taken
+// engine's state folder: one file for each root's run lock and root lock,
+// named by the digest of the root, and one for the account's log lock
+// (lockName), taken
 // through go-files' lock (the shared
 // module's lock.Take, gate/shared.yaml). The kernel drops the lock when the
 // process ends, however it ends, so a killed holder leaves nothing held
@@ -103,7 +104,20 @@ type holding struct {
 	seen  *seen
 }
 
-var errOrder = errors.New("the root lock is taken before the scratch lock, never after it")
+var errOrder = errors.New("the run lock is taken first, the root lock next and the log lock last, never out of that order")
+
+// rank is which's place in the order: a lock is never taken while this
+// adapter holds one of a later place.
+func rank(which model.Lock) int {
+	switch which {
+	case model.RunLock:
+		return 0
+	case model.RootLock:
+		return 1
+	default:
+		return 2
+	}
+}
 
 // errNotALockFile is a lock file's name that holds a link or anything but a
 // file. go-files opens the name with no link followed, and this refusal,
@@ -112,8 +126,8 @@ var errNotALockFile = errors.New("the lock file's name holds a link or something
 
 // Take takes the lock which on root, or fails at once. A lock held by another
 // process, or by this one, matches port.ErrHeld and says in its text since
-// when. Taking the root lock while this adapter holds a scratch lock is
-// refused whatever the root: the order is root first, scratch second.
+// when. Taking a lock while this adapter holds one later in the order is
+// refused whatever the root: the order is run, then root, then log.
 func (l *Lock) Take(ctx context.Context, root model.Root, which model.Lock) (model.Hold, error) {
 	return l.hold(ctx, root, which, false)
 }
@@ -140,8 +154,8 @@ func (l *Lock) hold(ctx context.Context, root model.Root, which model.Lock, wait
 		return model.Hold{}, err
 	}
 	switch {
-	case which != model.RootLock && which != model.ScratchLock:
-		return model.Hold{}, fmt.Errorf("take: %q is neither the root lock nor the scratch lock", which)
+	case which != model.RunLock && which != model.RootLock && which != model.LogLock:
+		return model.Hold{}, fmt.Errorf("take: %q is not the run lock, the root lock or the log lock", which)
 	case root == "":
 		return model.Hold{}, errors.New("take: no root")
 	case l.Dir == "":
@@ -149,11 +163,9 @@ func (l *Lock) hold(ctx context.Context, root model.Root, which model.Lock, wait
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if which == model.RootLock {
-		for h := range l.held {
-			if h.Which == model.ScratchLock {
-				return model.Hold{}, fmt.Errorf("take the root lock of %s: this run holds the scratch lock of %s: %w", root, h.Root, errOrder)
-			}
+	for h := range l.held {
+		if rank(h.Which) > rank(which) {
+			return model.Hold{}, fmt.Errorf("take the %s lock of %s: this run holds the %s lock of %s: %w", which, root, h.Which, h.Root, errOrder)
 		}
 	}
 	key := model.Hold{Root: root, Which: which}
@@ -166,7 +178,7 @@ func (l *Lock) hold(ctx context.Context, root model.Root, which model.Lock, wait
 	}
 	taken.root = l.Tree.adopt(taken.state)
 	// Only the root lock keeps another gragas out of the root's journal, so
-	// only its hold keeps what was seen of it; under the scratch lock alone
+	// only its hold keeps what was seen of it; under the run or log lock alone
 	// every intent and close reads.
 	if which == model.RootLock {
 		taken.seen = &seen{}
@@ -315,13 +327,13 @@ func lockFile(dir string, mounts, apart []string, root model.Root, which model.L
 	return state, name, nil
 }
 
-// lockName is the lock file's name in the state folder. The root lock is one
-// for each root, named by the root's digest. The scratch lock is one for the
-// machine, whatever the root (model.ScratchLock): the scratch folders are
-// made in one folder for every root, so a clear from one root would otherwise
-// remove the folder a run of another holds.
+// lockName is the lock file's name in the state folder. The run lock and the
+// root lock are one for each root, named by the root's digest, each a file of
+// its own, so a run that holds its run lock takes its root lock beside it.
+// The log lock is one for the account, whatever the root (model.LogLock):
+// the run log is one file for every root.
 func lockName(root model.Root, which model.Lock) string {
-	if which == model.ScratchLock {
+	if which == model.LogLock {
 		return string(which) + ".lock"
 	}
 	return digest.Hex([]byte(root)) + "." + string(which) + ".lock"

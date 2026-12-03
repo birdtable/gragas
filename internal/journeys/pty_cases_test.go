@@ -3,6 +3,7 @@ package journeys
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -23,7 +24,7 @@ type ptyWorld struct {
 
 // ptyCase is one run of a journey.
 type ptyCase struct {
-	journey string // which of the six
+	journey string // which of the seven
 	name    string // the golden's name before the width
 	args    []string
 	steps   []ptyStep
@@ -49,8 +50,10 @@ func journalWorldOf(set func(w *journalWorld)) func(t *testing.T) ptyWorld {
 	}
 }
 
-// ptyCases are the six journeys: first run in neither context, help, the menu
-// in each context, one happy path, one refusal and one decision prompt.
+// ptyCases are the seven journeys: first run in neither context, help, the menu
+// in each context, one happy path, one refusal, one decision prompt, a proof
+// run to its end with its progress, and the owner's flow in a rulebook under
+// git (M2-17).
 func ptyCases() []ptyCase {
 	rulebook := inFolder(func(t *testing.T) string {
 		t.Helper()
@@ -85,6 +88,12 @@ func ptyCases() []ptyCase {
 		w.closed("r4", "done", "a.txt", "new", "newer", 1779000310)
 		w.write(map[string]string{"a.txt": "newer"})
 	})
+	proving := func(t *testing.T) ptyWorld {
+		t.Helper()
+		dir, env := proveProject(t, "BAD\n")
+		delete(env, "COLUMNS") // the pipe's width; at a terminal its size decides
+		return ptyWorld{dir: dir, env: env, scrub: func(s string) string { return recordRun.ReplaceAllString(scrub(s, dir), "run${1}<run>") }}
+	}
 	return []ptyCase{
 		{journey: "first-run", name: "first-run", steps: answerMenu(), world: neither},
 		{journey: "help", name: "help", args: []string{"--help"}, world: rulebook},
@@ -94,6 +103,36 @@ func ptyCases() []ptyCase {
 		{journey: "happy-path", name: "journal-list", args: []string{"journal", "list"}, world: closedRun},
 		{journey: "refusal", name: "journal-restore-refused", args: []string{"journal", "restore", "r1"}, code: 5, world: movedFile},
 		{journey: "prompt", name: "term-retire-asked", args: []string{"term", "retire", "spare"}, steps: answerTitleOnly(), code: 6, world: rulebook},
+		{journey: "prove", name: "prove-apply", args: []string{"prove", "--apply"}, world: proving},
+		{journey: "owner", name: "owner-rule-new", args: append(newArgs(), "--apply"), world: ownerWorld(func(*testing.T, string, map[string]string) {})},
+		{journey: "owner", name: "owner-rule-promote", args: with([]string{"rule", "promote", "go.errors.2"}, append(decide(), "--apply")...),
+			world: ownerWorld(func(*testing.T, string, map[string]string) {})},
+		{journey: "owner", name: "owner-hand-edit-refused", args: []string{"guard", "staged"}, code: 5, world: ownerWorld(func(t *testing.T, dir string, env map[string]string) {
+			t.Helper()
+			handPromote(t, dir)
+			gitIn(t, dir, env, "add", "-A")
+		})},
+		{journey: "owner", name: "owner-check", args: []string{"check"}, world: ownerWorld(func(t *testing.T, dir string, env map[string]string) {
+			t.Helper()
+			promoteApplied(t, dir, env, "go.errors.2")
+			commitAll(t, dir, env)
+		})},
+	}
+}
+
+// day is a date as the binary writes one from its clock, which no test sets.
+var day = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}\b`)
+
+// ownerWorld is the owner's rulebook as check reads it: guard staged's promote
+// rulebook under git, its one commit branched as the base the environment
+// names, then made by set. A date the clock gives is <day> in the transcript,
+// and the run a write ends with is run <id>, as init's goldens mask it.
+func ownerWorld(set func(t *testing.T, dir string, env map[string]string)) func(t *testing.T) ptyWorld {
+	return func(t *testing.T) ptyWorld {
+		t.Helper()
+		dir, env := gateRepo(t)
+		set(t, dir, env)
+		return ptyWorld{dir: dir, env: env, scrub: func(s string) string { return runMasked(day.ReplaceAllString(scrub(s, dir), "<day>")) }}
 	}
 }
 
