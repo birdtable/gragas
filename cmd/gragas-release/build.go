@@ -12,19 +12,13 @@ import (
 	"strings"
 )
 
-// snapshotTag is the tag goreleaser's --snapshot builds name the archives with,
-// and the one the unpack step holds a dry release to.
-const snapshotTag = "v0.0.0-snapshot"
-
 // buildRequest is what build's flags asked for: the repository, the folder the
-// clones and the record are made in, goreleaser's path (held to its pin before
-// it runs), the systems, and for
-// a publish the tag and the folder of its notes.
+// clones are made in, goreleaser's path (held to its pin before it runs), and
+// for a publish the tag and the folder of its notes.
 type buildRequest struct {
 	repo, out, goreleaser string
 	publish               bool
 	tag, notes            string
-	systems               []system
 }
 
 // goreleaserRun is one start of goreleaser: the program at program, an
@@ -40,9 +34,8 @@ func buildFlags(args []string, diag *say.Speaker) (buildRequest, bool) {
 	set := flag.NewFlagSet("gragas-release build", flag.ContinueOnError)
 	set.SetOutput(diag.W)
 	repo := set.String("C", ".", "the repository whose HEAD is built")
-	out := set.String("out", "", "the folder the two clones and unpack.json are made in, emptied first")
+	out := set.String("out", "", "the folder the two clones are made in, emptied first")
 	goreleaser := set.String("goreleaser", "", "goreleaser, by its absolute path; refused unless its sha256 is the one tools.yaml pins for this host")
-	systems := set.String("systems", "", "every system an archive is built for, os/arch, comma-separated")
 	publish := set.Bool("publish", false, "make the first build a draft release")
 	tag := set.String("tag", "", "the tag of a publish, vX.Y.Z")
 	notes := set.String("notes", "", "the folder of a publish's release notes, <tag>.md in it")
@@ -65,17 +58,9 @@ func buildFlags(args []string, diag *say.Speaker) (buildRequest, bool) {
 	case *publish && *notes == "":
 		return bad("-notes names no folder, and a publish takes its notes from it")
 	case !*publish && (*tag != "" || *notes != ""):
-		return bad("-tag and -notes are a publish's, and a snapshot is " + snapshotTag)
+		return bad("-tag and -notes are a publish's, and a snapshot takes neither")
 	}
-	list, err := parseSystems(*systems)
-	if err != nil {
-		return bad(err.Error())
-	}
-	req := buildRequest{repo: *repo, out: *out, goreleaser: *goreleaser, publish: *publish, tag: *tag, notes: *notes, systems: list}
-	if !req.publish {
-		req.tag = snapshotTag
-	}
-	return req, true
+	return buildRequest{repo: *repo, out: *out, goreleaser: *goreleaser, publish: *publish, tag: *tag, notes: *notes}, true
 }
 
 // buildStep is the release's build (supply.release.6, .11),
@@ -83,8 +68,8 @@ func buildFlags(args []string, diag *say.Speaker) (buildRequest, bool) {
 // and goreleaser twice. goreleaser runs twice, from two clean clones of HEAD
 // in out, each clone's sources first held to plain files (sourcesStep), the
 // second with a cold build cache; the two checksum files are
-// compared, then the first folder is unpacked and what it found recorded in
-// out/unpack.json. With publish the first build is the draft release, made with
+// compared. The Taskfile then holds the first folder with hatch release check
+// and unpacks it with verify. With publish the first build is the draft release, made with
 // GITHUB_TOKEN and the tag's notes, and the second publishes nothing and is
 // given no token. Before any of it, the goreleaser named is held to the
 // sha256 tools.yaml pins for this host (heldGoreleaser), so only the pinned
@@ -119,10 +104,7 @@ func buildStep(ctx context.Context, tc toolchain, req buildRequest, out, diag *s
 			return err
 		}
 	}
-	if err := compareStep(filepath.Join(a, "dist", sumsName), filepath.Join(b, "dist", sumsName), out); err != nil {
-		return err
-	}
-	return verified(ctx, tc, request{repo: a, dist: filepath.Join(a, "dist"), tag: req.tag, systems: req.systems, record: filepath.Join(dir, "unpack.json")}, out)
+	return compareStep(filepath.Join(a, "dist", sumsName), filepath.Join(b, "dist", sumsName), out)
 }
 
 // publishNotes is the absolute path of a publish's notes, <tag>.md in its

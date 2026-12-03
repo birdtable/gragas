@@ -1,15 +1,15 @@
 // Command gragas-release is what gragas keeps of its release: goreleaser
 // builds the archives and their checksum file from .goreleaser.yaml, and this
 // command checks what it reads and what it built. It has five steps,
-// which Taskfile.yml runs, and build, which runs three of them around
-// goreleaser:
+// which Taskfile.yml runs, build among them, which runs two of the others
+// around goreleaser:
 //
 //   - build is the release's build, the Taskfile's release-build: it empties
 //     holds the goreleaser it is given to the sha256 tools.yaml pins for this
 //     host and starts nothing else (pin.go), empties its folder, makes two
 //     clean clones of HEAD in it, runs sources in each, starts that
 //     goreleaser in each, the second with a cold build
-//     cache, then compare and verify (build.go). It was a sh script of rm,
+//     cache, then compare (build.go). It was a sh script of rm,
 //     mkdir, a clone loop and goreleaser twice.
 //   - sources runs before goreleaser, in each clean clone: it reads every
 //     source .goreleaser.yaml names under files: and its like, and holds each
@@ -18,9 +18,10 @@
 //   - compare holds two checksum files, of two builds from two clean clones,
 //     to each other: the same archives, each the same bytes
 //     (supply.release.11).
-//   - verify is the unpack step (supply.release.6): it reads the checksum file
-//     back, holds each archive to its line and the folder to the file both
-//     ways, unpacks each archive, refuses a name that leaves its folder, holds
+//   - verify is the unpack step (supply.release.6), run after hatch release
+//     check has held the folder to the checksum file both ways and each
+//     archive's entries to plain files with safe names in one folder: it reads
+//     the checksum file back, holds each archive to its line, unpacks it, holds
 //     the licence and notices in it to the tree's, holds the binary to the one
 //     goreleaser built (artifacts.json), and runs the host's binary behind
 //     go-proc's block, refused where the system gives none: version, which
@@ -148,7 +149,7 @@ var (
 	systemForm = regexp.MustCompile(`^[a-z0-9]+/[a-z0-9]+$`)
 )
 
-const usage = "usage: gragas-release build -out <folder> -goreleaser <program> -systems <os/arch,...> [-C <repository>] [-publish -tag <vX.Y.Z> -notes <folder>]\n" +
+const usage = "usage: gragas-release build -out <folder> -goreleaser <program> [-C <repository>] [-publish -tag <vX.Y.Z> -notes <folder>]\n" +
 	"       gragas-release sources [-C <clone>]\n" +
 	"       gragas-release verify -dist <folder> -tag <vX.Y.Z> -systems <os/arch,...> [-C <repository>]\n" +
 	"       gragas-release compare <checksums.txt> <checksums.txt>\n" +
