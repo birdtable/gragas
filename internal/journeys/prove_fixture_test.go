@@ -344,15 +344,12 @@ func TestProveTheMigratedCopyOfTheOwnersRulebookCountsItsStandings(t *testing.T)
 }
 
 // machineFree fails the test for each recording in dir that holds a path of
-// this machine: the checkout, the temp folder or the home. The release tier
+// this machine: the checkout or the temp folder, which holds each run's home
+// (ruleEnv). The release tier
 // prints the recordings to a public log, and a replay elsewhere would hold
 // them too.
 func machineFree(t *testing.T, dir string) {
 	t.Helper()
-	home, err := os.UserHomeDir()
-	if err != nil {
-		t.Fatal(err)
-	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -362,7 +359,7 @@ func machineFree(t *testing.T, dir string) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, p := range []string{moduleRoot(), os.TempDir(), home} {
+		for _, p := range []string{moduleRoot(), os.TempDir()} {
 			if strings.Contains(string(b), p) || strings.Contains(string(b), filepath.ToSlash(p)) || strings.Contains(string(b), strings.ReplaceAll(p, `\`, `\\`)) {
 				t.Errorf("the recording %s holds the path %s of this machine", e.Name(), p)
 			}
