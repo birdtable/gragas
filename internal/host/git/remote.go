@@ -697,9 +697,11 @@ type change struct {
 // no filter, the tree is HEAD's with the named paths set in an index of
 // the run's own, so nothing else staged or changed is in it, and HEAD is
 // moved only if it still names the parent. No hook runs. Then the
-// repository's index is set for the named paths alone. No path, a path
-// named twice, a path whose content is HEAD's, or an empty message is an
-// error and makes no commit.
+// repository's index is set for the named paths alone, which may run a
+// filter, so a repository whose own configuration defines one is not ready
+// (noFilter) and nothing is read or written. No path, a path named twice, a
+// path whose content is HEAD's, or an empty message is an error and makes
+// no commit.
 func (g *Git) Commit(ctx context.Context, root model.Root, paths []string, message string) (_ string, err error) {
 	dir, err := dirOf(root)
 	if err != nil {
@@ -726,6 +728,9 @@ func (g *Git) Commit(ctx context.Context, root model.Root, paths []string, messa
 		return "", err
 	}
 	if err := g.atTop(ctx, dir); err != nil {
+		return "", err
+	}
+	if err := g.noFilter(ctx, dir); err != nil {
 		return "", err
 	}
 	headRev, err := parseRev("HEAD")
@@ -796,6 +801,45 @@ func (g *Git) commitOn(ctx context.Context, dir string, w work, head value, chan
 		return commit.text, g.failed("the commit "+commit.text+" is made, but the index could not be set to it for the named paths", err)
 	}
 	return commit.text, nil
+}
+
+// noFilter is nil when the repository's own configuration (local or worktree
+// scope, include.path followed), as gitrun's Programs reads it, defines no
+// filter: no filter.<driver>.clean, smudge or process. A commit's last step
+// writes the repository's index, and git, writing an index, reads again
+// through the clean or process filter each entry whose stat alone cannot
+// call it clean; no setting takes that back, since the repository picks the
+// driver's name, so gitrun asks a caller to read Programs and refuse first.
+// A filter found is gitrun's *NotReady, FilterConfig, naming the key, and
+// nothing is written. A filter of the account's or the system's runs as git
+// runs it, as gitrun's Status holds. A setting written between this read
+// and the commit is not held.
+func (g *Git) noFilter(ctx context.Context, dir string) error {
+	r, err := g.runner(ctx)
+	if err != nil {
+		return err
+	}
+	set, err := r.Programs(ctx, dir)
+	if err != nil {
+		return g.answer("git config could not be read", err)
+	}
+	for _, s := range set {
+		if (s.Scope == "local" || s.Scope == "worktree") && filterKey(s.Key) {
+			return notReadyOf(&gitrun.NotReady{Reason: gitrun.FilterConfig, Found: s.Key})
+		}
+	}
+	return nil
+}
+
+// filterKey is whether key, as git prints it (section and name in lower
+// case), is filter.<driver>.clean, smudge or process.
+func filterKey(key string) bool {
+	section, rest, ok := strings.Cut(key, ".")
+	i := strings.LastIndexByte(rest, '.')
+	if !ok || section != "filter" || i < 0 {
+		return false
+	}
+	return slices.Contains([]string{"clean", "smudge", "process"}, rest[i+1:])
 }
 
 // atTop is nil when dir is the top of its repository: a named path is

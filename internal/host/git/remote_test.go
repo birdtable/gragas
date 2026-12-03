@@ -216,41 +216,70 @@ func TestACommitHoldsTheNamedPathsAlone(t *testing.T) {
 }
 
 // TestACommitRunsNoProgramTheAttributesName: the repository's own
-// .gitattributes, and its info/attributes, give every file a filter (clean,
-// smudge and process), a textconv and a merge driver, each a program that
-// leaves a mark, which the repository's config names. A commit of a changed
-// file runs none of them: its blob is hashed with --no-filters, and the
-// index is written by read-tree with no -u and update-index --index-info,
-// which read no attribute. The commit holds the bytes on disk, and the work
-// tree is as it was. Planted failure: hash-object run without
-// --no-filters, or read-tree with -u.
+// .gitattributes, and its info/attributes, give every file a filter, a
+// textconv and a merge driver, each a program that leaves a mark, which the
+// repository's config names. With the textconv and the merge driver alone
+// in it, a commit of a changed file runs neither: its blob is hashed with
+// --no-filters, and the index is written by read-tree with no -u and
+// update-index --index-info, which run no driver. The commit holds the bytes
+// on disk, and the work tree is as it was. With a clean, smudge or process
+// filter in it too, the commit is not ready, naming the key, and nothing is
+// written: writing the repository's index, git reads an entry its stat
+// cannot call clean through the filter, which no setting takes back.
+// Planted failure: noFilter left out, so the filter cases commit and, when
+// an entry is racily clean, run the program; hash-object run without
+// --no-filters; or read-tree with -u.
 func TestACommitRunsNoProgramTheAttributesName(t *testing.T) {
 	t.Parallel()
-	attrs := "* filter=mark diff=mark merge=mark\n"
-	w := newRemote(t, map[string]string{"rules.yaml": "one\n", ".gitattributes": attrs})
-	dir := string(w.root)
-	mark := filepath.Join(t.TempDir(), "program-ran")
-	prog := configtest.Fake(t, t.TempDir(), "mark", configtest.Step{Write: mark, Text: "ran\n", Append: true})
-	provesMark(t, prog, mark)
-	writeFile(t, filepath.Join(dir, ".git", "info", "attributes"), attrs)
-	q := strconv.Quote(prog)
-	for _, kv := range [][2]string{
-		{"filter.mark.clean", q}, {"filter.mark.smudge", q}, {"filter.mark.process", q}, {"filter.mark.required", "true"},
-		{"diff.mark.textconv", q}, {"merge.mark.driver", q},
+	for _, tc := range []struct {
+		name, filter string
+	}{
+		{"drivers alone", ""},
+		{"a clean filter", "filter.mark.clean"},
+		{"a smudge filter", "filter.mark.smudge"},
+		{"a process filter", "filter.mark.process"},
 	} {
-		story(t, w.home, dir, "config", kv[0], kv[1])
-	}
-	writeFile(t, filepath.Join(dir, "rules.yaml"), "two\n")
-	id, err := w.adapter(t).Commit(t.Context(), w.root, []string{"rules.yaml"}, "release two")
-	if err != nil {
-		t.Fatal(err)
-	}
-	noMark(t, mark)
-	if got := story(t, w.home, dir, "cat-file", "blob", id+":rules.yaml"); got != "two" {
-		t.Errorf("the commit's rules.yaml is %q, want the bytes on disk, two", got)
-	}
-	if b, err := os.ReadFile(filepath.Join(dir, "rules.yaml")); err != nil || string(b) != "two\n" {
-		t.Errorf("the work tree's rules.yaml is %q, %v; want it as it was", b, err)
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			attrs := "* filter=mark diff=mark merge=mark\n"
+			w := newRemote(t, map[string]string{"rules.yaml": "one\n", ".gitattributes": attrs})
+			dir := string(w.root)
+			mark := filepath.Join(t.TempDir(), "program-ran")
+			prog := configtest.Fake(t, t.TempDir(), "mark", configtest.Step{Write: mark, Text: "ran\n", Append: true})
+			provesMark(t, prog, mark)
+			writeFile(t, filepath.Join(dir, ".git", "info", "attributes"), attrs)
+			q := strconv.Quote(prog)
+			set := [][2]string{{"diff.mark.textconv", q}, {"merge.mark.driver", q}}
+			if tc.filter != "" {
+				set = append(set, [2]string{tc.filter, q}, [2]string{"filter.mark.required", "true"})
+			}
+			for _, kv := range set {
+				story(t, w.home, dir, "config", kv[0], kv[1])
+			}
+			head := story(t, w.home, dir, "rev-parse", "HEAD")
+			writeFile(t, filepath.Join(dir, "rules.yaml"), "two\n")
+			id, err := w.adapter(t).Commit(t.Context(), w.root, []string{"rules.yaml"}, "release two")
+			noMark(t, mark)
+			if b, rerr := os.ReadFile(filepath.Join(dir, "rules.yaml")); rerr != nil || string(b) != "two\n" {
+				t.Errorf("the work tree's rules.yaml is %q, %v; want it as it was", b, rerr)
+			}
+			if tc.filter != "" {
+				var nr *git.NotReady
+				if !errors.As(err, &nr) || nr.Word() != model.NotReady || !strings.Contains(nr.Observed(), tc.filter) {
+					t.Errorf("Commit with %s set = %q, %v; want not ready naming it", tc.filter, id, err)
+				}
+				if got := story(t, w.home, dir, "rev-parse", "HEAD"); got != head {
+					t.Errorf("HEAD is %s after a refused commit, want %s", got, head)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := story(t, w.home, dir, "cat-file", "blob", id+":rules.yaml"); got != "two" {
+				t.Errorf("the commit's rules.yaml is %q, want the bytes on disk, two", got)
+			}
+		})
 	}
 }
 
