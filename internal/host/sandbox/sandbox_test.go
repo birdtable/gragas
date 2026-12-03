@@ -36,7 +36,7 @@ func blockedChild() (code int, ok bool) {
 	if len(os.Args) < 2 || os.Args[1] != exit.HeldWord {
 		return 0, false
 	}
-	return sandbox.Child(os.Args[2:], os.Environ(), os.Stderr, sandbox.RunHolding), true
+	return sandbox.Child(os.Args[2:], os.Environ(), os.Setenv, os.Stderr, sandbox.RunHolding), true
 }
 
 // cache is a cache folder of the test's own, its links resolved, so a path
