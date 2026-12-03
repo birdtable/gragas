@@ -634,6 +634,28 @@ func TestProjectPathMakesEachFile(t *testing.T) {
 	}
 }
 
+// TestProjectPathConfinesOf: a tool that is not one name, or a package that
+// is not a path in the project, makes no path.
+func TestProjectPathConfinesOf(t *testing.T) {
+	t.Parallel()
+	for _, of := range []string{"", ".", "..", "../..", "a/b", "/etc", `a\b`, "c:", "a/../b"} {
+		if got := config.ProjectPath(config.ProjectPresets, of); got != "" {
+			t.Errorf("the presets of %q are at %q; want no path", of, got)
+		}
+	}
+	for _, of := range []string{"..", "../x", "/x", "x/..", "a//b", `a\b`, "C:/x", "./x"} {
+		if got := config.ProjectPath(config.ProjectManifest, of); got != "" {
+			t.Errorf("the manifest of %q is at %q; want no path", of, got)
+		}
+	}
+	if got := config.ProjectPath(config.ProjectPresets, "*"); got != ".gragas/presets/*/" {
+		t.Errorf("the presets of * are at %q", got)
+	}
+	if got := config.ProjectPath(config.ProjectManifest, "**"); got != "**/.gragas/manifest.yaml" {
+		t.Errorf("the manifests of ** are at %q", got)
+	}
+}
+
 // TestTheTableHoldsWhatItLists: a kept file is held by its row in its place,
 // and a file no row lists is not held.
 func TestTheTableHoldsWhatItLists(t *testing.T) {
