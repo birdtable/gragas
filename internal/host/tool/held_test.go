@@ -307,6 +307,8 @@ func TestAHeldStepIsHeldToItsFoldersAndNothingAbove(t *testing.T) {
 // refused, not the sandbox missing, and nothing is started. Risk: a tool
 // that writes armed itself, or a cell read as "sandbox missing" for what a
 // setting caused.
+//
+//nolint:paralleltest // serial: it points go-proc's temporary variables at a folder inside the scratch folder
 func TestAHeldRunWhoseTemporaryFolderIsGrantedIsNotRun(t *testing.T) {
 	r, tl, s, mark := heldStep(t, private(t))
 	before := len(tl.Ran())
