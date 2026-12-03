@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -26,20 +27,30 @@ import (
 // (tool.Config.Self) with exit.HeldWord: it reads the argv as the product's
 // child does and answers on the code file as the mode file in its first
 // read-write folder says, with no kernel block. "armed" writes exit.HeldArmed
-// and runs the tool, as the exec does; every other mode writes what it names
-// and runs nothing. It keeps the argv it was given beside the mode file, so a
-// test reads the folders the step was held to. With exit.ProbeWord it is the
-// start check's program, as cmd/gragas's.
+// and runs the tool, as the exec does, with fakeBlocked set in its
+// environment, the fake block; so do the probe's modes; every other mode
+// writes what it names and runs nothing. It keeps the argv it was given
+// beside the mode file, so a test reads the folders the step was held to.
+// With exit.ProbeWord it is the start check's program (fakeProbe).
 const (
-	fakeMode = "fake-mode"
-	fakeHeld = "fake-held.json"
+	fakeMode    = "fake-mode"
+	fakeHeld    = "fake-held.json"
+	fakeBlocked = "GRAGAS_FAKE_BLOCKED"
 )
+
+// probeModes are the fake probe's modes, each a way the start check must not pass but for
+// the first: "armed" reaches both with no block and is denied both behind
+// the fake one; "probe dials" dials the listener behind it and says denied;
+// "probe reads" reads the file behind it; "host refuses" is a control that
+// tries nothing and says failed and denied; "no nonce" answers another
+// nonce in both runs.
+func probeModes() []string { return []string{"probe dials", "probe reads", "host refuses", "no nonce"} }
 
 // fakeAnswer is the code file content the fake child leaves in mode, and
 // whether the mode is one it knows.
 func fakeAnswer(mode string) (string, bool) {
 	switch mode {
-	case "armed":
+	case "armed", "probe dials", "probe reads", "host refuses", "no nonce":
 		return string(exit.HeldArmed), true
 	case "no block":
 		return string(exit.HeldNoBlock), true
@@ -63,11 +74,7 @@ func heldChild() (code int, ok bool) {
 	}
 	switch os.Args[1] {
 	case exit.ProbeWord:
-		if len(os.Args) != 3 {
-			return exit.Usage, true
-		}
-		fmt.Println(os.Args[2])
-		return exit.Done, true
+		return fakeProbe(os.Args[2:]), true
 	case exit.HeldWord:
 		return fakeChild(os.Args[2:]), true
 	}
@@ -103,20 +110,21 @@ func fakeChild(args []string) int {
 		fmt.Fprintln(os.Stderr, "fake held child:", err)
 		return exit.Failed
 	}
-	switch mode {
-	case "armed":
+	switch {
+	case answer == string(exit.HeldArmed):
 		// The exec, as near as a test comes without the block: the tool with
-		// the argv's words, this process's environment and its stdio.
-		res, err := proc.Run(context.Background(), proc.Cmd{Path: h.Path, Args: h.Args, Env: os.Environ(),
+		// the argv's words, this process's environment with the fake block
+		// marked, and its stdio.
+		res, err := proc.Run(context.Background(), proc.Cmd{Path: h.Path, Args: h.Args, Env: append(os.Environ(), fakeBlocked+"=1"),
 			Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, Timeout: time.Minute, MaxOutput: 1 << 20})
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "fake held child:", err)
 			return exit.Failed
 		}
 		return res.Code
-	case "no block":
+	case mode == "no block":
 		fmt.Fprintln(os.Stderr, "gragas held-run: landlock: this kernel has no Landlock")
-	case "lies":
+	case mode == "lies":
 		// Words that say the tool ran, on both streams, and a code of
 		// success: the code file decides, and says not started.
 		fmt.Println("armed")
@@ -126,6 +134,61 @@ func fakeChild(args []string) int {
 		fmt.Fprintln(os.Stderr, "gragas held-run: the block returned")
 	}
 	return exit.Failed
+}
+
+// fakeProbe is the start check's program, as host/sandbox's Probe answers,
+// with the mode file in the folder it runs in deciding how it lies:
+// behind the fake block (fakeBlocked) it says denied of both and tries
+// neither, and with no block it tries both, but as probeModes says.
+func fakeProbe(args []string) int {
+	if len(args) != 3 {
+		return exit.Usage
+	}
+	nonce, addr, file := args[0], args[1], args[2]
+	mode := "armed"
+	if b, err := os.ReadFile(fakeMode); err == nil {
+		mode = strings.TrimSpace(string(b))
+	}
+	if mode == "no nonce" {
+		nonce = strings.Repeat("0", len(nonce))
+	}
+	dial, read := exit.ProbeDenied, exit.ProbeDenied
+	switch blocked := os.Getenv(fakeBlocked) != ""; {
+	case !blocked && mode == "host refuses":
+		dial = exit.ProbeFailed
+	case !blocked:
+		dial, read = tried(fakeDial(addr)), tried(fakeRead(file))
+	case mode == "probe dials":
+		if fakeDial(addr) != nil {
+			dial = exit.ProbeFailed
+		}
+	case mode == "probe reads":
+		read = tried(fakeRead(file))
+	}
+	fmt.Println(exit.ProbeLine(nonce, dial, read))
+	return exit.Done
+}
+
+func fakeDial(addr string) error {
+	d := net.Dialer{Timeout: 5 * time.Second}
+	c, err := d.DialContext(context.Background(), "tcp", addr)
+	if err != nil {
+		return err
+	}
+	return c.Close()
+}
+
+func fakeRead(file string) error {
+	_, err := os.ReadFile(file)
+	return err
+}
+
+// tried is reached for no error, failed for any.
+func tried(err error) string {
+	if err != nil {
+		return exit.ProbeFailed
+	}
+	return exit.ProbeReached
 }
 
 // self is this test binary, absolute and clean: the held runs' Self.
@@ -333,25 +396,65 @@ func TestAHeldRunWithNoAbsoluteSelfIsNotRun(t *testing.T) {
 	}
 }
 
-// TestTheStartCheckPassesOnlyOnItsNonceBehindTheBlock: the start check
-// passes when gragas's own binary, run behind the block, answers its nonce,
-// and is the sandbox missing when the block could not be set or no binary
-// was given. Risk: a level answered sandboxed on a machine where nothing has
-// ever started behind the block.
-func TestTheStartCheckPassesOnlyOnItsNonceBehindTheBlock(t *testing.T) {
+// TestAHeldStepWhoseProgramFolderHoldsTheRootOrTheHomeIsNotRun: a program
+// whose folder holds the project root, is the account's home, or holds the
+// home is refused at the sandboxed level, naming the folder, and the tool
+// never runs: its folder would be granted read-only. Risk: a step behind
+// the block that reads the whole project or every file of the account
+// through its program's folder.
+func TestAHeldStepWhoseProgramFolderHoldsTheRootOrTheHomeIsNotRun(t *testing.T) {
+	t.Parallel()
+	for _, row := range []struct {
+		claim      string
+		root, home func(folder string) string
+	}{
+		{"holds the project root", func(f string) string { return f + "/proj" }, func(string) string { return private(t) }},
+		{"is the home", func(string) string { return private(t) }, func(f string) string { return f }},
+		{"holds the home", func(string) string { return private(t) }, func(f string) string { return f + "/me" }},
+	} {
+		folder, mark := private(t), private(t)+"/ran"
+		root, home := row.root(folder), row.home(folder)
+		for _, d := range []string{root, home} {
+			if err := os.MkdirAll(filepath.FromSlash(d), 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		prog := program(t, folder+"/lint-a", answering(configtest.LogArgs(mark)))
+		tl := tool.New(tool.Config{Paths: map[string]map[string]string{root: {"lint-a@1.2.3": prog}}, Path: pathFolder(), Lang: "C",
+			VersionWait: versionWait, Self: self(t), AccountHome: filepath.FromSlash(home)})
+		s := plugin.Scope{Manifest: stepManifest(), Root: model.Root(root), Floor: plugin.LevelSandboxed, Note: (&notes{}).note,
+			Scratch: model.Scratch{Dir: private(t), Level: model.Sandboxed, Seconds: 60}}
+		_, err := stepRunOf(t, bind(t, tl, s))
+		if !errors.Is(err, port.ErrRefused) || !strings.Contains(fmt.Sprint(err), "granted read-only") || fileThere(mark) {
+			t.Errorf("a program whose folder %s: %v, the tool ran %v; want refused naming the read-only grant, nothing run", row.claim, err, fileThere(mark))
+		}
+	}
+}
+
+// TestTheStartCheckPassesOnlyOnAControlReachedAndABlockDenied: the start
+// check passes when the probe with no block reaches the listener and the
+// file and the probe behind the block is denied both, the listener taking
+// nothing; a held child with no block or one that lies, a probe that dials
+// or reads behind the block, a control the host refuses, and an answer of
+// another nonce are each unavailable, as is no Self. Risk: a cell recorded
+// as sandboxed behind a block that let the network or a file through, or
+// on a host whose own refusals read as the block's.
+func TestTheStartCheckPassesOnlyOnAControlReachedAndABlockDenied(t *testing.T) {
 	t.Parallel()
 	tl := tool.New(tool.Config{Path: pathFolder(), Lang: "C", Self: self(t)})
 	dir := private(t)
 	if err := tl.StartCheck(t.Context(), filepath.FromSlash(dir)); err != nil {
 		t.Errorf("the start check = %v, want it passed", err)
 	}
-	setMode(t, dir, "no block")
-	if err := tl.StartCheck(t.Context(), filepath.FromSlash(dir)); !errors.Is(err, port.ErrUnavailable) {
-		t.Errorf("the start check with no block = %v, want unavailable", err)
+	for _, mode := range append([]string{"no block", "lies"}, probeModes()...) {
+		setMode(t, dir, mode)
+		if err := tl.StartCheck(t.Context(), filepath.FromSlash(dir)); !errors.Is(err, port.ErrUnavailable) {
+			t.Errorf("the start check, %s = %v, want unavailable", mode, err)
+		}
 	}
-	setMode(t, dir, "lies")
-	if err := tl.StartCheck(t.Context(), filepath.FromSlash(dir)); !errors.Is(err, port.ErrUnavailable) {
-		t.Errorf("the start check of a child that lies = %v, want unavailable", err)
+	setMode(t, dir, "host refuses")
+	if err := tl.StartCheck(t.Context(), filepath.FromSlash(dir)); err == nil || !strings.Contains(err.Error(), "the control") {
+		t.Errorf("the start check of a host that refuses = %v, want it named as the control's", err)
 	}
 	none := tool.New(tool.Config{Path: pathFolder(), Lang: "C"})
 	if err := none.StartCheck(t.Context(), filepath.FromSlash(private(t))); !errors.Is(err, port.ErrUnavailable) {

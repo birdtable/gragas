@@ -195,7 +195,7 @@ func stateRoots(cfg config.Config, home func() (string, error), roots func() ([]
 // are said in words.
 func tools(cfg config.Config, d shell.Dialect) *tool.Tool {
 	return tool.New(tool.Config{Paths: cfg.Settings.ToolPaths, Machine: cfg.Machine.Tools,
-		Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Dialect: d, Cache: config.ToolsDir(cfg.CacheDir), Self: self()})
+		Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Dialect: d, Cache: config.ToolsDir(cfg.CacheDir), Self: self(), AccountHome: systemHome()})
 }
 
 // netblock is the sandbox setting's value for go-proc's block (gragas#923).
@@ -223,6 +223,17 @@ func self() string {
 	return filepath.Clean(p)
 }
 
+// systemHome is the account's home as the system records it, absolute and
+// clean (config.SystemHome), for the sandboxed level's refusal of a
+// program's folder that holds it; "" when the system records none.
+func systemHome() string {
+	h, err := config.SystemHome()
+	if err != nil || !filepath.IsAbs(h) {
+		return ""
+	}
+	return filepath.Clean(h)
+}
+
 // blockedChild is gragas started by itself behind the block, before anything
 // else runs and with nothing of the settings read: as the held child of a
 // sandboxed run (exit.HeldWord), which sets go-proc's block and execs the
@@ -244,38 +255,9 @@ func dispatched(args []string, stdout, stderr io.Writer) (code int, ok bool) {
 	case exit.HeldWord:
 		return sandbox.Child(args[1:], os.Environ(), stderr, sandbox.RunHolding), true
 	case exit.ProbeWord:
-		return probe(args[1:], stdout, stderr), true
+		return sandbox.Probe(context.Background(), args[1:], stdout, stderr), true
 	}
 	return 0, false
-}
-
-// probe is the start check's program: it writes its one argument, the
-// parent's nonce of 32 lower-case hex digits, to stdout and is done. Any
-// other argv is usage.
-func probe(args []string, stdout, stderr io.Writer) int {
-	if len(args) != 1 || !nonce(args[0]) {
-		if _, err := fmt.Fprintf(stderr, "usage: %s <nonce of 32 lower-case hex digits>\n", exit.ProbeWord); err != nil {
-			return exit.Failed
-		}
-		return exit.Usage
-	}
-	if _, err := fmt.Fprintln(stdout, args[0]); err != nil {
-		return exit.Failed
-	}
-	return exit.Done
-}
-
-// nonce is whether s is 32 lower-case hex digits, the start check's nonce.
-func nonce(s string) bool {
-	if len(s) != 32 {
-		return false
-	}
-	for _, r := range s {
-		if (r < '0' || r > '9') && (r < 'a' || r > 'f') {
-			return false
-		}
-	}
-	return true
 }
 
 // terminals are standard output, where a person's answer goes, drawn as the

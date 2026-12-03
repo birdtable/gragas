@@ -206,13 +206,56 @@ func linuxBlock() (gosandbox.Block, error) {
 	return gosandbox.Block{Network: true, Daemons: true, Terminal: true, Signals: true, ServiceManager: true}, nil
 }
 
-// TestASandboxedPrepareAsksTheStartCheckOnlyOfABlockThatProvesItself: a
-// system that gives no block, and one whose block leaves the service manager
-// open, as macOS's does, with no probe of its own, are the sandbox missing,
-// naming why, and the start check is never asked and no folder is left: the
-// nonce alone proves only that the binary ran, not that the block held.
-// Risk: a cell recorded as sandboxed behind a block nothing proved.
-func TestASandboxedPrepareAsksTheStartCheckOnlyOfABlockThatProvesItself(t *testing.T) {
+// macBlock is the block go-proc gives on macOS: launchd and the signals
+// open, the network, the daemons and the terminal closed.
+func macBlock() (gosandbox.Block, error) {
+	return gosandbox.Block{Network: true, Daemons: true, Terminal: true}, nil
+}
+
+// TestABlockThatLeavesTheServiceManagerOpenIsProvedByTheStartCheck: macOS's
+// block, which leaves launchd and the signals open and has no probe of its
+// own, reaches the sandboxed level when the start check passes, and is the
+// sandbox missing, naming the check's reason, when it does not. Risk: the
+// macOS cell missing for good, or recorded as sandboxed with nothing that
+// proved the block.
+func TestABlockThatLeavesTheServiceManagerOpenIsProvedByTheStartCheck(t *testing.T) {
+	t.Parallel()
+	for name, row := range map[string]struct {
+		check error
+		level model.Level
+	}{
+		"the check passes": {nil, model.Sandboxed},
+		"the check fails":  {fmt.Errorf("the listener was reached 1 times, not 0: %w", port.ErrUnavailable), ""},
+	} {
+		dir := cache(t)
+		asked := 0
+		s := sandbox.New(sandbox.Config{Dir: dir, Block: true, Gives: macBlock, StartCheck: func(context.Context, string) error { asked++; return row.check }})
+		sc, err := s.Prepare(t.Context(), model.Prepare{Level: model.Sandboxed})
+		switch {
+		case asked != 1:
+			t.Errorf("%s: the check asked %d times, want once", name, asked)
+		case row.check == nil && (err != nil || sc.Level != model.Sandboxed):
+			t.Errorf("%s: %+v, %v; want the sandboxed level", name, sc, err)
+		case row.check != nil && (!errors.Is(err, port.ErrUnavailable) || !strings.Contains(fmt.Sprint(err), "reached 1 times") || sc.Level != row.level):
+			t.Errorf("%s: %+v, %v; want unavailable naming the check's reason", name, sc, err)
+		}
+		if row.check == nil {
+			if err := s.Release(sc); err != nil {
+				t.Errorf("%s: Release = %v", name, err)
+			}
+		}
+		if left := runs(t, dir); len(left) != 0 {
+			t.Errorf("%s: left %v", name, left)
+		}
+	}
+}
+
+// TestASandboxedPrepareAsksTheStartCheckOnlyOfABlockThatClosesTheNetwork:
+// a system that gives no block, and one whose block leaves the network
+// open, are the sandbox missing, naming why, and the start check is never
+// asked and no folder is left. Risk: a cell recorded as sandboxed behind a
+// block that lets the tool reach the network.
+func TestASandboxedPrepareAsksTheStartCheckOnlyOfABlockThatClosesTheNetwork(t *testing.T) {
 	t.Parallel()
 	for name, row := range map[string]struct {
 		gives func() (gosandbox.Block, error)
@@ -221,9 +264,9 @@ func TestASandboxedPrepareAsksTheStartCheckOnlyOfABlockThatProvesItself(t *testi
 		"no block": {func() (gosandbox.Block, error) {
 			return gosandbox.Block{}, fmt.Errorf("landlock ABI 4: %w", gosandbox.ErrNoBlock)
 		}, "landlock ABI 4"},
-		"the service manager open": {func() (gosandbox.Block, error) {
-			return gosandbox.Block{Network: true, Daemons: true, Terminal: true}, nil
-		}, "service manager"},
+		"the network open": {func() (gosandbox.Block, error) {
+			return gosandbox.Block{Daemons: true, Terminal: true, Signals: true, ServiceManager: true}, nil
+		}, "network open"},
 	} {
 		dir := cache(t)
 		asked := false

@@ -122,6 +122,12 @@ type Config struct {
 	// child that sets the block and execs the tool, and so is the start
 	// check. Empty, every sandboxed run and start check is refused.
 	Self string
+	// AccountHome is the account's home as the system records it, absolute
+	// and clean (config.SystemHome), never a variable's: a sandboxed step
+	// whose program's folder holds it is refused, since that folder is
+	// granted read-only. Empty, the home is not compared, and the project
+	// root and the root of the volume still are.
+	AccountHome string
 }
 
 // Tool locates and runs enforcer tools for one run. Make it with New.

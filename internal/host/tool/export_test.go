@@ -23,7 +23,7 @@ func (t *Tool) Bound(wait time.Duration, maxOutput int) { t.wait, t.max = wait, 
 // answer planted, so the mapping is held on every system with no process
 // started.
 func Outcome(t *Tool, ctx context.Context, mib int, res proc.Result, err error) (model.Output, error) {
-	return t.outcome(ctx, launch{name: "lint-a", shape: shapeStep, path: "/tools/lint-a", wait: t.wait, mib: mib}, false, res, err)
+	return t.outcome(ctx, launch{name: "lint-a", shape: shapeStep, path: "/tools/lint-a", wait: t.wait, mib: mib}, "", false, res, err)
 }
 
 // OverMemory is the end of a run named name, whose peak was peak MiB of
