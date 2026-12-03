@@ -152,7 +152,7 @@ func TestHistoryForReachesTheRealGitTheSettingsName(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The home variable appdirs names is set, and git is handed its home by
-	// value alone, go-proc's gitenv.Home of the Home historyFor gives
+	// value alone, go-gitrun's gitenv.Home of the Home historyFor gives
 	// over gitenv.Env, which reads nothing of this process: no
 	// other variable of this process reaches git (the git adapter's
 	// TestTheChildsEnvironmentIsBare), so a Home read from another name, or
