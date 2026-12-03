@@ -25,6 +25,7 @@ import {
   EmptyFrame,
   ErrorFrame,
   FilterBar,
+  FilterSheet,
   Link,
   ListTable,
   SidePanel,
@@ -32,6 +33,7 @@ import {
   StatusMark,
   Tile,
   type Row,
+  useSheet,
 } from "../../parts/index.ts";
 import { say } from "../../parts/say.ts";
 import type { Dashable } from "../../messages/index.ts";
@@ -63,7 +65,10 @@ export type ToolsBodyProps = Readonly<{
   state: DataState<ToolsView>;
   /** What the address carries now: the next address is built from it. */
   query: ToolsQuery;
-  onQuery: (next: ToolsQuery) => void;
+  /** "push" when the filter sheet opens, so Back closes it. */
+  onQuery: (next: ToolsQuery, how?: "push") => void;
+  /** Back one address; without it the sheet closes by a replace. */
+  onBack?: (() => void) | undefined;
   onRetry: () => void;
 }>;
 
@@ -252,11 +257,14 @@ function Ready({
   view,
   query,
   onQuery,
+  onBack,
 }: {
   readonly view: ToolsView;
   readonly query: ToolsQuery;
-  readonly onQuery: (next: ToolsQuery) => void;
+  readonly onQuery: (next: ToolsQuery, how?: "push") => void;
+  readonly onBack: (() => void) | undefined;
 }): ReactElement {
+  const sheet = useSheet(query, { onSearch: onQuery, onBack });
   const rows: Row[] = view.tools.map((tool) => ({
     id: tool.tool,
     cells: {
@@ -296,49 +304,56 @@ function Ready({
             />
           ))}
         </div>
-        <div role="group" aria-label={say("tools.filter.tool")}>
-          <span className="gr-tools-label">{say("tools.filter.tool")}</span>
-          {view.tools.map((t) => (
+        <FilterSheet
+          open={sheet.open}
+          count={view.applied.length}
+          onOpen={sheet.onOpen}
+          onClose={sheet.onClose}
+        >
+          <div role="group" aria-label={say("tools.filter.tool")}>
+            <span className="gr-tools-label">{say("tools.filter.tool")}</span>
+            {view.tools.map((t) => (
+              <Toggle
+                key={t.tool}
+                pressed={query.tool === t.tool}
+                label={t.tool}
+                onPress={() => {
+                  onQuery(
+                    patched(query, {
+                      tool: query.tool === t.tool ? undefined : t.tool,
+                    }),
+                  );
+                }}
+              />
+            ))}
+          </div>
+          <div role="group" aria-label={say("tools.filter.kind")}>
+            <span className="gr-tools-label">{say("tools.filter.kind")}</span>
+            {view.kinds.map((k) => (
+              <Toggle
+                key={k}
+                pressed={query.kind === k}
+                label={k}
+                onPress={() => {
+                  onQuery(
+                    patched(query, { kind: query.kind === k ? undefined : k }),
+                  );
+                }}
+              />
+            ))}
             <Toggle
-              key={t.tool}
-              pressed={query.tool === t.tool}
-              label={t.tool}
+              pressed={query.unmapped === true}
+              label={say("tools.filter.unmapped")}
               onPress={() => {
                 onQuery(
                   patched(query, {
-                    tool: query.tool === t.tool ? undefined : t.tool,
+                    unmapped: query.unmapped === true ? undefined : true,
                   }),
                 );
               }}
             />
-          ))}
-        </div>
-        <div role="group" aria-label={say("tools.filter.kind")}>
-          <span className="gr-tools-label">{say("tools.filter.kind")}</span>
-          {view.kinds.map((k) => (
-            <Toggle
-              key={k}
-              pressed={query.kind === k}
-              label={k}
-              onPress={() => {
-                onQuery(
-                  patched(query, { kind: query.kind === k ? undefined : k }),
-                );
-              }}
-            />
-          ))}
-          <Toggle
-            pressed={query.unmapped === true}
-            label={say("tools.filter.unmapped")}
-            onPress={() => {
-              onQuery(
-                patched(query, {
-                  unmapped: query.unmapped === true ? undefined : true,
-                }),
-              );
-            }}
-          />
-        </div>
+          </div>
+        </FilterSheet>
         <FilterBar
           filters={view.applied}
           onRemove={(name) => {
@@ -423,6 +438,7 @@ export function ToolsBody({
   state,
   query,
   onQuery,
+  onBack,
   onRetry,
 }: ToolsBodyProps): ReactElement {
   return (
@@ -444,7 +460,12 @@ export function ToolsBody({
             </Banner>
           ) : null}
           <p className="gr-tools-intro">{say("tools.intro")}</p>
-          <Ready view={state.value} query={query} onQuery={onQuery} />
+          <Ready
+            view={state.value}
+            query={query}
+            onQuery={onQuery}
+            onBack={onBack}
+          />
         </>
       )}
     </section>
@@ -454,11 +475,16 @@ export function ToolsBody({
 export type ToolsPageProps = Readonly<{
   search: ToolsSearch;
   params?: Readonly<Record<string, string>>;
-  onSearch?: (next: ToolsSearch) => void;
+  onSearch?: (next: ToolsSearch, how?: "push") => void;
+  onBack?: (() => void) | undefined;
 }>;
 
 /** The one orchestrator: the address in, the loaded bundle in, plain values out. */
-export function ToolsPage({ search, onSearch }: ToolsPageProps): ReactElement {
+export function ToolsPage({
+  search,
+  onSearch,
+  onBack,
+}: ToolsPageProps): ReactElement {
   const client = useQueryClient();
   // The shell has loaded the bundle before it draws a page; this only reads it.
   const snapshot = useQuery<Loaded<BundleValue>>({
@@ -475,10 +501,11 @@ export function ToolsPage({ search, onSearch }: ToolsPageProps): ReactElement {
     <ToolsBody
       state={state}
       query={search}
-      onQuery={(next) => {
+      onQuery={(next, how) => {
         const { unmapped, ...rest } = next;
-        onSearch?.(unmapped === true ? { ...rest, unmapped } : rest);
+        onSearch?.(unmapped === true ? { ...rest, unmapped } : rest, how);
       }}
+      onBack={onBack}
       onRetry={() => {
         void retryLoad(client, "bundle.json");
       }}
