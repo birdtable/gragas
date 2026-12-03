@@ -50,6 +50,10 @@ land:
 # as tests count, as gragas-dev's was until gragas's own members moved to hatch tests.
 # A tests member may also be hatch tests, which judges an empty run itself; the empty rule reads
 # gotestsum's members alone, so whether hatch tests's --red-when names none-ran is not read yet.
+# The file names go-task looks for in a folder an include names, in its order: DefaultTaskfiles of go-task
+# v3.54.0 (taskfile/taskfile.go), the version tools/go.mod pins. An include is resolved from the including
+# file's folder alone, and one whose path is not exactly one of these under it is a could-not-run row.
+taskfiles: [Taskfile.yml, taskfile.yml, Taskfile.yaml, taskfile.yaml, Taskfile.dist.yml, taskfile.dist.yml, Taskfile.dist.yaml, taskfile.dist.yaml]
 empty: ["EMPTY", "DONE 0 tests", "tests count"]
 tiers:
   - name: pre-commit

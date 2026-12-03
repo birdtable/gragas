@@ -232,6 +232,7 @@ func TestTheTierTableIsRefusedAsAWholeWhenItIsNotWhole(t *testing.T) {
 		"a land rule no rule id": {"  land: gates.command.1\n", "  land: gates\n", "is not a rule id"},
 		"a hook of no tier":      {"  calls: [\"task pre-push\"]\n", "  calls: [\"make check\"]\n", "its hook calls no tier of the table"},
 		"a bad rule id":          {"tier: gates.command.1", "tier: gates", "is not a rule id"},
+		"no taskfile names":      {"\ntaskfiles: [", "\nother: [", "names no taskfiles"},
 		"a member no id":         {"{id: tidy,", "{id: '',", "needs an id"},
 		"a flag no rule":         {", flag_rule: gates.command.22", "", "needs an id"},
 		"a tier misnamed":        {"name: pre-commit", "name: precommit", "want \"pre-commit\""},

@@ -57,6 +57,8 @@ type Tiers struct {
 	HookCalls []string
 	// Empty is the words of a member that makes a run with no tests red.
 	Empty []string
+	// Taskfiles is the file names go-task looks for in a folder an include names, in its order.
+	Taskfiles []string
 	// Land is the land job's task and the tiers it calls, in order.
 	Land  Land
 	Rules TierRules
