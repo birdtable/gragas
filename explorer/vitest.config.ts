@@ -4,6 +4,7 @@ import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig, type Plugin } from "vitest/config";
+import { engines } from "./test/engines.ts";
 
 // MSW's browser worker script is served from the package itself at the path the
 // worker registers, so no copy of a third-party file is kept here.
@@ -61,8 +62,9 @@ export default defineConfig({
   test: {
     // The node tests read config and run the linter; the browser tests run a
     // real component in Chromium's headless shell and in WebKit, with no DOM
-    // shim. Playwright's browsers are the folder the gate pins
-    // (tools.yaml, browsers:), placed in .tools/playwright by task tools.
+    // shim; test/engines.ts says when a run names fewer. Playwright's browsers
+    // are the folder the gate pins (tools.yaml, browsers:), placed in
+    // .tools/playwright by task tools.
     reporters: ["default", "./count-reporter.ts"],
     projects: [
       {
@@ -105,7 +107,7 @@ export default defineConfig({
             enabled: true,
             headless: true,
             provider: playwright(),
-            instances: [{ browser: "chromium" }, { browser: "webkit" }],
+            instances: engines.map((browser) => ({ browser })),
             commands: { freePort },
           },
         },
