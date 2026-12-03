@@ -228,22 +228,22 @@ tools:
 
   # Our own module: a release tag of github.com/birdtable/ is no young release. hatch is a go tool of tools/go.mod, which
   # carries the go-proc (v0.26.1) and go-files (v0.22.0) that hatch requires. It prints no version through a flag, so the build info is the read-back.
-  # v0.15.0's four sums were built on darwin/arm64 with the stated build, twice for each platform, the two alike; no Linux run
+  # v0.15.1's four sums were built on darwin/arm64 with the stated build, twice for each platform, the two alike; no Linux run
   # measured its own, so linux/amd64 is built across here as linux/arm64 and darwin/amd64 are.
   # hatch and go-proc come from their public tags, so tools/go.mod has no replace by a private repository for either.
   - id: hatch
     why: the tier's closing budget line, its CPU time against gate/budgets.yaml (hatch budget --cpu)
-    version: v0.15.0
+    version: v0.15.1
     from: go
     module: github.com/birdtable/hatch
     package: github.com/birdtable/hatch/cmd/hatch
     run: [budget, --load, --window, "1"]
     no-windows: "the sha256 of a GOOS=windows build with the flags task tools builds with, which waits for a Windows run of task tools"
     platforms:
-      darwin/arm64: {sha256: 2c128cc781059c0bbf594d03fa82e862ca7d6d9c2c653e0841fd36b965d09247}
-      darwin/amd64: {sha256: a7a22d8054be20d35d30f581e2e8e18bb24e965ff2d23fe0f35238faa013b6da}
-      linux/amd64: {sha256: 947701da35abf56a2c7c7c58d4e076f2c58d6650aa41d12f2d70caf0aecce1f3}
-      linux/arm64: {sha256: f73ec8a30a98cb24c2df31983f2ea0e280f0a14bc4279de8f20c3853d81e6800}
+      darwin/arm64: {sha256: 233791047dfc2fa6d77e606188c0949d552efecdc625638c11e2a3f67b020c83}
+      darwin/amd64: {sha256: 83e9b1b655eb6c77f6615bc5debd18b5e1ba166a9560860f5d066e5b1a989917}
+      linux/amd64: {sha256: 9ac814f058c19e0cafaf53d081450b04bb9336afb572173e9e1c59734237d299}
+      linux/arm64: {sha256: cbc9ea2f3e89d29a20ff4b8ca4b420a66c3708d87d015a64f43f9fc1380ac925}
 
   - id: changie
     why: the changelog writer, which loads the changie preset and batches a fixture, and the changelog and the next version, .changie.yaml
