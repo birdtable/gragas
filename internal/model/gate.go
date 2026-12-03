@@ -1,6 +1,9 @@
 package model
 
-import "slices"
+import (
+	"slices"
+	"strconv"
+)
 
 // GateKind is what one finding of a rulebook's gate is about: history held
 // against the merge base, a pin, or a trial (S14, S40, A38).
@@ -79,14 +82,17 @@ type RulebookCheck struct {
 	Releases int
 	// Gate is the gate's findings, in the order of GateKinds.
 	Gate []GateFinding
+	// Proof is the proof findings of the rulebook's proof grid, ordered by
+	// kind and then by rule and binding (proof.Classify).
+	Proof []GateFinding
 	// Unavailable are the gate's values this build cannot give yet.
 	Unavailable []Unavailable
 }
 
-// Word is how check ends in a rulebook: findings when validate or the gate
-// found one, otherwise done. A notice never changes it (S40).
+// Word is how check ends in a rulebook: findings when validate, the gate or
+// the proof grid found one, otherwise done. A notice never changes it (S40).
 func (c RulebookCheck) Word() Word {
-	if len(c.Gate) > 0 {
+	if len(c.Gate) > 0 || len(c.Proof) > 0 {
 		return Findings
 	}
 	return c.Validation.Word()
@@ -122,6 +128,39 @@ const (
 // groups them.
 func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts}
+}
+
+// The kinds of a proof finding of check in a rulebook (S13, S32): a closed
+// set, declared once here and listed by ProofKinds. proof.Classify sets them,
+// from the book and the cells of its proof grid.
+const (
+	// GateProofFailing is a cell of a binding that failed under a tool
+	// version: its bad example was not caught, or its good one was.
+	GateProofFailing GateKind = "proof failing"
+	// GateProofNotRun is a cell of a binding that was not run, with its
+	// reason, or a version of the tested set the binding has no cell for.
+	GateProofNotRun GateKind = "proof not run"
+	// GateProofNoPair is a binding below rung 6 with no example pair to be
+	// proven on.
+	GateProofNoPair GateKind = "binding with no pair"
+	// GateProofBelow is a cell of a binding of checker code whose reached
+	// proof level is below the checker_proof the governance requires.
+	GateProofBelow GateKind = "proof below governance"
+)
+
+// ProofKinds are the kinds of a proof finding, in the order a listing groups
+// them.
+func ProofKinds() []GateKind {
+	return []GateKind{GateProofFailing, GateProofNotRun, GateProofNoPair, GateProofBelow}
+}
+
+// ProofCheck is the id SARIF names a proof finding of kind k by, one for each
+// kind, and "" for a kind that is not a proof kind.
+func ProofCheck(k GateKind) string {
+	if i := slices.Index(ProofKinds(), k); i >= 0 {
+		return EnginePart + ".proof." + strconv.Itoa(i+1)
+	}
+	return ""
 }
 
 // GateCause is why a row of the project check ends the run "not ready", as a

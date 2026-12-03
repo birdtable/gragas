@@ -33,6 +33,10 @@ type CheckAsk struct {
 	NamesFile   string
 	Replay      Replayer
 	OpenHistory func() (port.History, error)
+	// Contracts is the Schema port over the contract's schemas, which the
+	// proof grid is read by. A nil Contracts refuses a rulebook that holds a
+	// grid, and reads one that holds none as the empty grid.
+	Contracts port.Schema
 }
 
 // CheckRulebook is gragas check in a rulebook (S14, S40, A38): validate's
@@ -61,11 +65,14 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 		}
 		return checkGone(ctx, p, ask, err)
 	}
-	v, err := Validate(ctx, p, ask.Root, ask.NamesFile)
+	rep, v, err := validated(ctx, p, ask.Root, ask.NamesFile)
 	if err != nil {
 		return model.RulebookCheck{}, nil, err
 	}
 	out := model.RulebookCheck{Validation: v, BaseRef: ask.BaseRef, Unavailable: lifecycle.NotAvailable()}
+	if err := proofFindings(p, ask, rep, &out); err != nil {
+		return out, nil, err
+	}
 	if ask.BaseRef == "" {
 		r, err := model.NewRefusal(model.NotReady,
 			"no base ref is named, so there is no merge base to hold the history to: set "+BaseRefKey+" in the settings file, or "+BaseRefVar, nil,
@@ -263,38 +270,4 @@ func gitRefusal(err error, ref string) (*model.Refusal, bool) {
 	}
 	out, nerr := model.NewRefusal(model.NotReady, why, nil, hint)
 	return &out, nerr == nil
-}
-
-// CheckSchema is the schema number of Check, the document check in a
-// rulebook writes under --json.
-const CheckSchema = 1
-
-// Check is check's document under --json in a rulebook. Validate is
-// validate's own document of the working folder; Gate the gate's findings,
-// in the order of their kinds; NotAvailable each value this build cannot
-// give, null with the ticket that adds it. Base is the merge base's full
-// name, "" when the run ended before it was found.
-type Check struct {
-	Schema       int                 `json:"schema"`
-	Contract     string              `json:"contract"`
-	Command      string              `json:"command"`
-	Word         string              `json:"word"`
-	BaseRef      string              `json:"base_ref"`
-	Base         string              `json:"base"`
-	Commits      int                 `json:"commits"`
-	Releases     int                 `json:"releases"`
-	Validate     Validation          `json:"validate"`
-	Gate         []model.GateFinding `json:"gate"`
-	NotAvailable []model.Unavailable `json:"not_available"`
-}
-
-// CheckDoc is c as the document, listing at most limit of validate's
-// findings. Every gate finding is listed: a gate finding is a commit's or a
-// line's, and there are as many as the branch made.
-func CheckDoc(c model.RulebookCheck, limit int) Check {
-	v := ValidationDoc(c.Validation, limit, "")
-	v.Command = "check"
-	return Check{Schema: CheckSchema, Contract: model.ContractVersion, Command: "check", Word: string(c.Word()),
-		BaseRef: c.BaseRef, Base: c.Base, Commits: c.Commits, Releases: c.Releases, Validate: v,
-		Gate: append([]model.GateFinding{}, c.Gate...), NotAvailable: append([]model.Unavailable{}, c.Unavailable...)}
 }
