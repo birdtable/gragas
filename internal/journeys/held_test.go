@@ -57,12 +57,16 @@ func newHeldRun(t *testing.T) held {
 }
 
 // argv is the held child's argv as host/tool writes it, the writer its tool.
-func (h held) argv() []string {
+func (h held) argv() []string { return h.argvOf(h.ro, h.writer) }
+
+// argvOf is the held child's argv as host/tool writes it, with ro the
+// read-only folder and tool the tool's path and its arguments.
+func (h held) argvOf(ro string, tool ...string) []string {
 	a := []string{heldWord, "code", h.code, "temp", h.temp}
 	for _, n := range h.tempNames {
 		a = append(a, "tempvar", n)
 	}
-	return append(a, "rw", h.rw, "ro", h.ro, "--", h.writer)
+	return append(append(a, "rw", h.rw, "ro", ro, "--"), tool...)
 }
 
 // shortTemp is the held child's temporary folder, made directly in the run's
@@ -262,7 +266,7 @@ func TestTheHeldProbeIsDeniedTheListenerAndTheFileOutside(t *testing.T) {
 	if err := os.WriteFile(h.code, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r := run(t, h.rw, nil, heldWord, "code", h.code, "temp", h.temp, "rw", h.rw, "ro", filepath.Dir(bin), "--", bin, probeWord, nonce, addr, file)
+	r := run(t, h.rw, nil, h.argvOf(filepath.Dir(bin), bin, probeWord, nonce, addr, file)...)
 	said, err := os.ReadFile(h.code)
 	if err != nil {
 		t.Fatal(err)
