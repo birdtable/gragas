@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/go-proc/gitenv"
+	"github.com/birdtable/go-gitrun/gitenv"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )

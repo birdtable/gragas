@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/go-proc/gitenv"
+	"github.com/birdtable/go-gitrun/gitenv"
 )
 
 // TestEachHostFetchRowPinsItsOptions: each option a host
@@ -49,7 +49,7 @@ func TestEachHostFetchRowPinsItsOptions(t *testing.T) {
 
 // TestAHostFetchReadsNothingOfTheAccountsButWhatItNames: the cache's init
 // and every fetch run with GIT_CONFIG_GLOBAL at the null device; the https
-// fetch with no helper with go-proc's gitenv.NoHome at the run's own empty
+// fetch with no helper with go-gitrun's gitenv.NoHome at the run's own empty
 // folder, so curl reads no ~/.netrc; the ssh fetch alone is handed the
 // agent's socket. Planted failures: noAccount off a row; noHome off the
 // https row; agent on the https row. The home is given in the model's slash
