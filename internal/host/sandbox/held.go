@@ -42,17 +42,15 @@ const tempVar = "TMPDIR"
 func Child(args, environ []string, stderr io.Writer, block Block) int {
 	h, err := exit.ParseHeld(args, absClean)
 	if err != nil {
-		say(stderr, err)
-		return exit.Usage
+		return say(stderr, exit.Usage, err)
 	}
 	code, err := openCode(h.Code)
 	if err != nil {
-		say(stderr, err)
-		return exit.Usage
+		return say(stderr, exit.Usage, err)
 	}
 	ended := armed(code, h, environ, stderr, block)
 	if err := code.Close(); err != nil {
-		say(stderr, fmt.Errorf("the code file %s could not be closed: %w", h.Code, err))
+		ended = say(stderr, ended, fmt.Errorf("the code file %s could not be closed: %w", h.Code, err))
 	}
 	return ended
 }
@@ -61,8 +59,7 @@ func Child(args, environ []string, stderr io.Writer, block Block) int {
 // it returns, answers why on the code file: the tool did not run.
 func armed(code *os.File, h exit.Held, environ []string, stderr io.Writer, block Block) int {
 	if _, err := code.WriteAt([]byte{exit.HeldArmed}, 0); err != nil {
-		say(stderr, fmt.Errorf("the code file %s could not be written, so the block is not asked for: %w", h.Code, err))
-		return exit.Failed
+		return say(stderr, exit.Failed, fmt.Errorf("the code file %s could not be written, so the block is not asked for: %w", h.Code, err))
 	}
 	// The tool's environment is environ as the parent gave it; the child's
 	// own temporary folder is the one its argv names, set after environ was
@@ -108,13 +105,16 @@ func answer(code *os.File, stderr io.Writer, b byte, why error) int {
 	if _, err := code.WriteAt([]byte{b}, 0); err != nil {
 		why = errors.Join(why, fmt.Errorf("and the code file could not be written: %w", err))
 	}
-	say(stderr, why)
-	return exit.Failed
+	return say(stderr, exit.Failed, why)
 }
 
-// say writes err on stderr as the held child's line.
-func say(stderr io.Writer, err error) {
-	fmt.Fprintf(stderr, "gragas %s: %v\n", exit.HeldWord, err)
+// say writes err on stderr as the held child's line and is the code the
+// child ends on: ended, or Failed when the line could not be written.
+func say(stderr io.Writer, ended int, err error) int {
+	if _, werr := fmt.Fprintf(stderr, "gragas %s: %v\n", exit.HeldWord, err); werr != nil {
+		return exit.Failed
+	}
+	return ended
 }
 
 // RunHolding is the product's Block: go-proc's sandbox.RunHolding.
