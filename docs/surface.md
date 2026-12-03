@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:14b37ac060331cf2e457e292e2c650565c235549c13478fe322ad7c14afa810d`
+Listing digest: `sha256:58fe44f6672fb9daa01a64cfc8bac702cafc6fd7078fe06235ed510911705321`
 
-Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
+Listing sum: `960c78ac16dfb2b64adccd3d3e280e32cd9f13ff8c969bbeb9d8cc2df8824b97`
 
 ## internal/port
 
-134 exported names.
+137 exported names.
 
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
 - `Assets.List` (method) **experimental**: `func(dir string) ([]string, error)` - List answers the paths of the embedded files below dir, "" being the whole folder, sorted.
@@ -33,6 +33,7 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 - `Clock` (type) **experimental**: `interface{}` - Clock tells the time.
 - `Clock.Now` (method) **experimental**: `func() time.Time` - Now answers the present instant in UTC.
 - `ErrCarried` (var) **experimental** - ErrCarried is what each method of Trust, Journal and Lock answers, matching this, when the state folder it keeps its records in lies inside a folder whose files another person may have written: the working folder, the repository around it, the root the call names, or gragas's cache folder, where every rulebook a run fetches is kept.
+- `ErrChanged` (var) **experimental** - ErrChanged is what the error of Writer.ReplaceHeld and Writer.RemoveHeld matches when the file does not hold what the caller named.
 - `ErrContract` (var) **experimental** - ErrContract is what Open's error matches for a manifest of another contract number than the engine's.
 - `ErrDigest` (var) **experimental** - ErrDigest is what Open's error matches when a digest does not hold: the module's is not the one its manifest names, or the bundle's is not the one the lock holds.
 - `ErrFeature` (var) **experimental** - ErrFeature is what Open's error matches for a manifest that needs a feature the engine lacks.
@@ -157,7 +158,9 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 - `Writer` (type) **experimental**: `interface{}` - Writer replaces files inside a root, appends to them and removes one.
 - `Writer.Append` (method) **experimental**: `func(root model.Root, path string, lines []byte) error` - Append adds lines and one newline to the file at path, in one write, ending a torn last line first.
 - `Writer.Remove` (method) **experimental**: `func(root model.Root, path string) error` - Remove takes away the one regular file at path, slash-separated and relative to root, so a roll-back undoes a file a run made.
+- `Writer.RemoveHeld` (method) **experimental**: `func(root model.Root, path string, holds model.Digest) error` - RemoveHeld is Remove made only while the file at path holds what holds, the digest of its bytes, names.
 - `Writer.Replace` (method) **experimental**: `func(root model.Root, path string, data []byte) error` - Replace makes the file at path, slash-separated and relative to root, hold data, making its folder when it is missing.
+- `Writer.ReplaceHeld` (method) **experimental**: `func(root model.Root, path string, data []byte, holds model.Digest) error` - ReplaceHeld is Replace made only while the file at path holds what holds names: the digest of its bytes, or empty for no file there.
 
 ## internal/model
 
@@ -1606,3 +1609,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `c73608bc0df7c32fe14116befe04e31d6631ba9ca1b64cd7621a46a77ceeadcc` model.RemoveSource, the request of gragas source remove, and model.DemoteRule, the request of gragas rule demote, whose reason the history line keeps in the command it records; model.ExplainedRule gains Demoted (json demoted, omitempty), the reason of a proposed rule's last demote, which explain prints. Experimental, before release 1 ships.
 - step `3d14f01569e18c92d8f4255c6094e3113959a94d40c8832341837d50be621da1` model.ExplainedBinding gains Cells (json cells, omitempty), the proof grid's cells of a binding, and Untested (json untested, omitempty), the tested versions it has no cell for, which read as not run; model gains ExplainedCell, one cell as explain tells it. explain reads the rulebook's proof grid and shows what made each binding's proof. Display only. Experimental, before release 1 ships.
 - step `1d7174497474f4fa5af833599d0f8de9b839dab937f35afe04dc670e46fc0cd3` model.ExplainedBinding gains OutsideTested (json outside_tested, omitempty): a tested set that names no version of the binding's tool, which reads the binding not run whatever its cells (fail closed, the ruling on the proof grid's partial proof). Display only. Experimental, before release 1 ships.
+- step `e6478080b7f4c20a9919737187bfb99b9a603f53eeb4acb9a52ec1c07f16350d` port.Writer gains ReplaceHeld and RemoveHeld, a replace and a remove made only while the file holds the digest the caller names, and port gains ErrChanged, their refusal: a roll-back puts files back through them, so a person's edit made between its check and its put stays. Experimental.

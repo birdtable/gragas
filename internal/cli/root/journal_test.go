@@ -103,6 +103,16 @@ func (o onlyReads) Append(model.Root, string, []byte) error {
 	o.t.Error("Writer.Append was called")
 	return errors.New("no")
 }
+func (o onlyReads) ReplaceHeld(model.Root, string, []byte, model.Digest) error {
+	o.t.Error("Writer.ReplaceHeld was called")
+	return errors.New("no writes")
+}
+
+func (o onlyReads) RemoveHeld(model.Root, string, model.Digest) error {
+	o.t.Error("Writer.RemoveHeld was called")
+	return errors.New("no writes")
+}
+
 func (o onlyReads) Remove(model.Root, string) error {
 	o.t.Error("Writer.Remove was called")
 	return errors.New("no")

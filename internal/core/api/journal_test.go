@@ -144,6 +144,16 @@ func (r refuseWriting) Append(model.Root, string, []byte) error {
 	r.t.Error("Writer.Append was called")
 	return errors.New("no writes")
 }
+func (r refuseWriting) ReplaceHeld(model.Root, string, []byte, model.Digest) error {
+	r.t.Error("Writer.ReplaceHeld was called")
+	return errors.New("no writes")
+}
+
+func (r refuseWriting) RemoveHeld(model.Root, string, model.Digest) error {
+	r.t.Error("Writer.RemoveHeld was called")
+	return errors.New("no writes")
+}
+
 func (r refuseWriting) Remove(model.Root, string) error {
 	r.t.Error("Writer.Remove was called")
 	return errors.New("no writes")

@@ -82,6 +82,11 @@ var ErrNoBase = errors.New("no one merge base")
 // cache holds no copy of the tag asked for: the release was never fetched.
 var ErrNotFetched = errors.New("the release has not been fetched")
 
+// ErrChanged is what the error of Writer.ReplaceHeld and Writer.RemoveHeld
+// matches when the file does not hold what the caller named. Nothing was
+// written or removed.
+var ErrChanged = errors.New("the file changed since it was read")
+
 // ErrNotOwner is what Writer.Replace's and Lock.Take's error matches when the
 // folder they write in by its path, the root or the state folder, is owned by
 // another account than the one this process runs as, root included: its
@@ -384,6 +389,18 @@ type Writer interface {
 	// never followed. A path that leaves the root is refused and matches
 	// ErrOutside. The folder that held the file stays.
 	Remove(root model.Root, path string) error
+	// ReplaceHeld is Replace made only while the file at path holds what
+	// holds names: the digest of its bytes, or empty for no file there. A
+	// file that holds anything else, one that is there when holds is empty
+	// and one that is gone when it is not are refused, match ErrChanged, and
+	// nothing is written over them. A roll-back puts a file back through it,
+	// so a person's edit made since the roll-back read the file stays.
+	ReplaceHeld(root model.Root, path string, data []byte, holds model.Digest) error
+	// RemoveHeld is Remove made only while the file at path holds what holds,
+	// the digest of its bytes, names. A file that holds anything else, and
+	// one that is not there, are refused and match ErrChanged; an empty
+	// holds is an error. A roll-back takes a file a run made away through it.
+	RemoveHeld(root model.Root, path string, holds model.Digest) error
 }
 
 // Lock keeps two runs that write from writing at once. A run takes the root

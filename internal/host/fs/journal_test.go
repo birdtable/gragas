@@ -129,6 +129,10 @@ var errDisk = errors.New("the disk is full")
 func (failing) Replace(model.Root, string, []byte) error { return errDisk }
 func (failing) Append(model.Root, string, []byte) error  { return errDisk }
 func (failing) Remove(model.Root, string) error          { return errDisk }
+func (failing) ReplaceHeld(model.Root, string, []byte, model.Digest) error {
+	return errDisk
+}
+func (failing) RemoveHeld(model.Root, string, model.Digest) error { return errDisk }
 
 // TestAJournalThatCannotBeWrittenStopsTheEffect: a record runlog cannot
 // write, or a copy the Writer cannot, is an error the caller sees, so it makes

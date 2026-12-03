@@ -17,6 +17,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
@@ -219,9 +220,19 @@ func (w *World) failing(p string) error {
 }
 
 func (x writerPort) Replace(root model.Root, p string, data []byte) error {
+	return x.replace("Writer.Replace", root, p, data, nil)
+}
+
+// ReplaceHeld is Replace while the file at p holds what holds names.
+func (x writerPort) ReplaceHeld(root model.Root, p string, data []byte, holds model.Digest) error {
+	return x.replace("Writer.ReplaceHeld", root, p, data, &holds)
+}
+
+// replace is Replace, held to holds when it is not nil.
+func (x writerPort) replace(method string, root model.Root, p string, data []byte, holds *model.Digest) error {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
-	t, err := x.w.rootOf("Writer.Replace", root)
+	t, err := x.w.rootOf(method, root)
 	if err != nil {
 		return err
 	}
@@ -233,6 +244,9 @@ func (x writerPort) Replace(root model.Root, p string, data []byte) error {
 	}
 	if err := x.w.failing(p); err != nil {
 		return err
+	}
+	if holds != nil && t.digestOf(p) != *holds {
+		return fmt.Errorf("replace %s: %w", p, port.ErrChanged)
 	}
 	t.unname(p)
 	t.files[p] = string(data)
@@ -275,9 +289,22 @@ func (x writerPort) Append(root model.Root, p string, line []byte) error {
 // Remove takes the file at p away. The fake holds no links, so a folder, a
 // path some file lies below, is the one thing it refuses.
 func (x writerPort) Remove(root model.Root, p string) error {
+	return x.remove("Writer.Remove", root, p, nil)
+}
+
+// RemoveHeld is Remove while the file at p holds what holds names.
+func (x writerPort) RemoveHeld(root model.Root, p string, holds model.Digest) error {
+	if holds == "" {
+		return fmt.Errorf("remove %q: no digest names what the file holds", p)
+	}
+	return x.remove("Writer.RemoveHeld", root, p, &holds)
+}
+
+// remove is Remove, held to holds when it is not nil.
+func (x writerPort) remove(method string, root model.Root, p string, holds *model.Digest) error {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
-	t, err := x.w.rootOf("Writer.Remove", root)
+	t, err := x.w.rootOf(method, root)
 	if err != nil {
 		return err
 	}
@@ -293,6 +320,9 @@ func (x writerPort) Remove(root model.Root, p string) error {
 	if err := x.w.failing(p); err != nil {
 		return err
 	}
+	if holds != nil && t.digestOf(p) != *holds {
+		return fmt.Errorf("remove %s: %w", p, port.ErrChanged)
+	}
 	if _, ok := t.files[p]; !ok {
 		return nil
 	}
@@ -301,6 +331,15 @@ func (x writerPort) Remove(root model.Root, p string) error {
 	t.unname(p)
 	x.w.Writes = append(x.w.Writes, Write{Op: "remove", Root: root, Path: p})
 	return nil
+}
+
+// digestOf is the digest of the file at p, empty when there is none.
+func (t *tree) digestOf(p string) model.Digest {
+	data, ok := t.files[p]
+	if !ok {
+		return ""
+	}
+	return model.Digest(digest.Prefixed([]byte(data)))
 }
 
 func firstErr(errs ...error) error {

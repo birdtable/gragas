@@ -180,6 +180,14 @@ func (f seamFiles) Remove(path string) error {
 	return notOwner(f.r.p.Writer.Remove(f.r.root, path))
 }
 
+func (f seamFiles) ReplaceHeld(path string, data []byte, holds string) error {
+	return changed(notOwner(f.r.p.Writer.ReplaceHeld(f.r.root, path, data, model.Digest(holds))))
+}
+
+func (f seamFiles) RemoveHeld(path, holds string) error {
+	return changed(notOwner(f.r.p.Writer.RemoveHeld(f.r.root, path, model.Digest(holds))))
+}
+
 func (f seamFiles) AppendLine(path string, line []byte) error {
 	return notOwner(f.r.p.Writer.Append(f.r.root, path, line))
 }
@@ -314,6 +322,23 @@ func (r *run) fail(kind model.Kind, cause error) Outcome {
 	}
 	r.out.Word, r.out.Failure, r.out.Cause = model.Failed, &f, cause
 	return r.out
+}
+
+// changedError is an error of a held write that keeps its words and also
+// matches jwrite.ErrChanged.
+type changedError struct{ err error }
+
+func (e changedError) Error() string        { return e.err.Error() }
+func (e changedError) Unwrap() error        { return e.err }
+func (e changedError) Is(target error) bool { return target == jwrite.ErrChanged }
+
+// changed marks an error of the port that means the file changed, for the
+// journalled write, which knows no port.
+func changed(err error) error {
+	if errors.Is(err, port.ErrChanged) {
+		return changedError{err}
+	}
+	return err
 }
 
 // ownerError is an error of a write that keeps its words and also matches

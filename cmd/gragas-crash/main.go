@@ -444,6 +444,17 @@ func (c countingWriter) Remove(r model.Root, path string) error {
 	return err
 }
 
+func (c countingWriter) ReplaceHeld(r model.Root, path string, data []byte, holds model.Digest) error {
+	return c.write(path, func() error { return c.Writer.ReplaceHeld(r, path, data, holds) })
+}
+
+func (c countingWriter) RemoveHeld(r model.Root, path string, holds model.Digest) error {
+	c.b.at()
+	err := c.Writer.RemoveHeld(r, path, holds)
+	c.b.at()
+	return err
+}
+
 type countingJournal struct {
 	port.Journal
 	b *bounds

@@ -197,6 +197,10 @@ type noWriter struct{}
 func (noWriter) Replace(model.Root, string, []byte) error { return errReplayWrites }
 func (noWriter) Append(model.Root, string, []byte) error  { return errReplayWrites }
 func (noWriter) Remove(model.Root, string) error          { return errReplayWrites }
+func (noWriter) ReplaceHeld(model.Root, string, []byte, model.Digest) error {
+	return errReplayWrites
+}
+func (noWriter) RemoveHeld(model.Root, string, model.Digest) error { return errReplayWrites }
 
 // reached is a replay that reached for a port a plan has no use for: a plan
 // reads the tree before it, its clock and its history, and never takes a

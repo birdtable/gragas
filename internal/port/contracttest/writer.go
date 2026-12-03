@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -47,7 +48,54 @@ func Writer(t *testing.T, build WriterMaker) {
 	writerAppend(t, open)
 	writerRemove(t, open)
 	writerRemoveRefuses(t, open)
+	writerHeld(t, open)
 	writerRefuses(t, open)
+}
+
+// writerHeld holds ReplaceHeld and RemoveHeld to what they name: a file that
+// holds it is written or removed, and one that holds anything else stays.
+func writerHeld(t *testing.T, open writerOpener) {
+	t.Helper()
+	of := func(s string) model.Digest { return model.Digest(digest.Prefixed([]byte(s))) }
+	t.Run("a held replace writes only over what it names", func(t *testing.T) {
+		tr, w, root := open(t)
+		for _, h := range []model.Digest{of("other\n"), ""} {
+			if err := w.ReplaceHeld(root, "old.txt", []byte("new\n"), h); !errors.Is(err, port.ErrChanged) {
+				t.Errorf("ReplaceHeld(old.txt, holds %q) = %v, want ErrChanged", h, err)
+			}
+		}
+		holds(t, tr, root, "old.txt", "old\n")
+		if err := w.ReplaceHeld(root, "old.txt", []byte("new\n"), of("old\n")); err != nil {
+			t.Errorf("ReplaceHeld of what the file holds = %v", err)
+		}
+		holds(t, tr, root, "old.txt", "new\n")
+		if err := w.ReplaceHeld(root, "gone.txt", []byte("x\n"), of("x\n")); !errors.Is(err, port.ErrChanged) {
+			t.Errorf("ReplaceHeld of a file that is gone = %v, want ErrChanged", err)
+		}
+		if err := w.ReplaceHeld(root, "made/new.txt", []byte("x\n"), ""); err != nil {
+			t.Errorf("ReplaceHeld where no file is = %v", err)
+		}
+		holds(t, tr, root, "made/new.txt", "x\n")
+	})
+	t.Run("a held remove takes only what it names", func(t *testing.T) {
+		tr, w, root := open(t)
+		if err := w.RemoveHeld(root, "old.txt", of("other\n")); !errors.Is(err, port.ErrChanged) {
+			t.Errorf("RemoveHeld of what the file does not hold = %v, want ErrChanged", err)
+		}
+		holds(t, tr, root, "old.txt", "old\n")
+		if err := w.RemoveHeld(root, "old.txt", ""); err == nil {
+			t.Error("RemoveHeld naming nothing was made")
+		}
+		if err := w.RemoveHeld(root, "old.txt", of("old\n")); err != nil {
+			t.Errorf("RemoveHeld of what the file holds = %v", err)
+		}
+		if _, err := tr.Read(root, "old.txt"); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("the removed file reads %v", err)
+		}
+		if err := w.RemoveHeld(root, "old.txt", of("old\n")); !errors.Is(err, port.ErrChanged) {
+			t.Errorf("RemoveHeld of a file that is gone = %v, want ErrChanged", err)
+		}
+	})
 }
 
 // holds fails the test unless the file at path in root holds want.
