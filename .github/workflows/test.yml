@@ -43,14 +43,24 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      # The hosted Windows runner's D:\ is NETWORK SERVICE's, an owner the trust walk of the
-      # releases cache refuses, so pin-place under task tools fetches nothing. That is the runner
-      # host's own fact, as git's safe.directory is on it: the volume root alone, not its tree,
-      # is made the runner account's. Nothing in pin-place or the trust walk is loosened.
+      # The hosted Windows runner's D:\ is NETWORK SERVICE's, and D:\a, the checkout's folder,
+      # inherits a grant that lets BUILTIN\Users write it: the trust walk of the releases cache
+      # refuses both, so pin-place under task tools fetches nothing. Those are the runner host's own
+      # facts, as git's safe.directory is on it: the volume root is made the runner account's, and
+      # D:\a keeps no inherited grant and no grant of Users or Authenticated Users, only the runner
+      # account's, SYSTEM's and Administrators', which its tree inherits. The step prints what D:\a
+      # is left with. Nothing in pin-place or the trust walk is loosened.
       - name: volume owner
         if: runner.os == 'Windows'
         shell: pwsh
-        run: icacls 'D:\' /setowner $env:USERNAME
+        run: |
+          icacls 'D:\' /setowner $env:USERNAME
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          icacls 'D:\a' /inheritance:r /grant:r "${env:USERNAME}:(OI)(CI)F" '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          icacls 'D:\a' /remove:g '*S-1-5-32-545' '*S-1-5-11'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          icacls 'D:\a'
       # REPO-SPECIFIC STEP 1 of 2 (the only lines a sibling repo changes in this job, with step 2).
       # The tests run the pinned tools and read the module graph of every system with GOPROXY off, so
       # the runner first builds go-task from the pinned tools module (docs/checks.md, Setup), lets
