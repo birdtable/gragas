@@ -108,6 +108,14 @@ export const defaultMessages = {
   "shell.error.search":
     "This address carries a value the page does not accept.",
   "shell.error.unexpected": "The page could not be drawn.",
+
+  // The words of the element (<gragas-explorer>): its refusals and its link
+  // to the full explorer for a view wider than a part page's slot.
+  "element.view.here":
+    "The here view is not offered in an embedded explorer. Pick another view.",
+  "element.view.unknown": "{view} is not one of the explorer's views.",
+  "element.view.needs-rule": "The {view} view needs a rule attribute.",
+  "element.open-full": "Open in the full explorer",
   "shell.view.rules": "Rules",
   "shell.view.rule": "Rule",
   "shell.view.relations": "Relations",
@@ -165,6 +173,7 @@ export const defaultMessages = {
   "coverage.question":
     "Rules to entries and entries to rules: what is held, what explains nothing, what is planned?",
   "coverage.ratios": "The two ratios",
+  "coverage.no-part": "No part has the short {part} in this bundle.",
   "coverage.held": "Rules held",
   "coverage.held.of": "{n} of {m} live rules have an entry",
   "coverage.explained": "Entries explained",
