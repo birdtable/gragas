@@ -562,8 +562,8 @@ func TestTheListVarsKeepALastLineThatHasNoNewline(t *testing.T) {
 // (gragas#911): go-task's sources and generates make a member skip as "up to
 // date" on a checksum of fewer files than it reads, a stamp under another
 // name; Go's own caches key a package on what it reads. And no task writes
-// git config or the hooks folder: a clone arms its hooks with one command,
-// git config core.hooksPath hooks (docs/checks.md, Setup). It is also the
+// git config or the hooks folder: a clone arms its hooks through task hooks,
+// which runs hatch hook arm (docs/checks.md, Setup). It is also the
 // case of two worktrees at one tree: with no checksum or stamp to share, both
 // run every member. And no member is wrapped in a network
 // block (unshare --net, sandbox-exec, gragas-dev offline, a firewall): the loopback tests of #447
@@ -584,8 +584,8 @@ func TestNoTierMemberIsServedFromGoTasksChecksumsAndNoTaskNamesTheHooksPath(t *t
 	for _, bad := range pnpmLineProblems(text) {
 		t.Error(bad)
 	}
-	// Only the hooks task writes git config, and only the one line the test
-	// below holds it to (gragas#1220); armed reads the path and writes none.
+	// Only the hooks and armed tasks may speak of the hooks path; each is one
+	// hatch command (TestTaskHooksAndArmedEachRunOneCommandAndTakeNoVariable).
 	rest := strings.Replace(strings.Replace(text, taskSection(t, "hooks"), "", 1), taskSection(t, "armed"), "", 1)
 	for _, bad := range []string{"core.hooksPath", ".git/hooks", "git config"} {
 		if strings.Contains(rest, bad) {
@@ -792,8 +792,8 @@ func TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot
 // TestGolangciLintHasOnePinTheReleaseSha (gragas#911):
 // golangci-lint is a release program, so tools.yaml's sha256 is its
 // one pin. It is not in the Taskfile's go tools, nor in tools/go.mod's tool
-// block, and tools and tools-check both name gragas-dev fetch for it, which
-// holds the archive and the program to that sha256 (cmd/gragas-dev).
+// block, and tools and tools-check both name hatch tools for it, which
+// holds the archive and the program to that sha256.
 func TestGolangciLintHasOnePinTheReleaseSha(t *testing.T) {
 	t.Parallel()
 	task := read(t, "Taskfile.yml")
@@ -802,11 +802,15 @@ func TestGolangciLintHasOnePinTheReleaseSha(t *testing.T) {
 			t.Errorf("GO_TOOLS builds golangci-lint: %s", line)
 		}
 	}
-	if want := "{{.GATE}} fetch golangci-lint --platform {{OS}}/{{ARCH}}\""; !strings.Contains(taskSection(t, "tools"), want) {
+	if want := "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} golangci-lint\""; !strings.Contains(taskSection(t, "tools"), want) {
 		t.Errorf("tools has no %s", want)
 	}
-	if !strings.Contains(task, "RELEASE_TOOLS: golangci-lint ") || !strings.Contains(taskSection(t, "tools-check"), "{{.RELEASE_TOOLS}}") {
-		t.Error("tools-check does not hand golangci-lint to gragas-dev tools-check through RELEASE_TOOLS")
+	if want := "'{{.TOOLS}}/hatch{{exeExt}}' tools fetch "; !strings.Contains(varLine(task, "TOOLS_FETCH"), want) {
+		t.Errorf("TOOLS_FETCH is not %s", want)
+	}
+	check := taskSection(t, "tools-check")
+	if !strings.Contains(task, "RELEASE_TOOLS: golangci-lint ") || !strings.Contains(check, "hatch{{exeExt}}' tools check ") || !strings.Contains(check, "{{.RELEASE_TOOLS}}") {
+		t.Error("tools-check does not hand golangci-lint to hatch tools check through RELEASE_TOOLS")
 	}
 	if strings.Contains(read(t, "tools/go.mod"), "cmd/golangci-lint") {
 		t.Error("tools/go.mod's tool block holds golangci-lint, a second pin of a release program")
@@ -829,7 +833,7 @@ func pnpmLineProblems(text string) []string {
 		if strings.Contains(l, "corepack") {
 			out = append(out, "a task line runs corepack, which is no pinned program: "+l)
 		}
-		if strings.Contains(l, "{{.GATE}} fetch pnpm ") || strings.Contains(l, "{{.GATE}} tools-check ") || strings.Contains(l, "{{.GATE}} pnpm -C ") || strings.HasPrefix(l, "RELEASE_TOOLS:") {
+		if strings.Contains(l, "{{.TOOLS_FETCH}} ") || strings.Contains(l, "hatch{{exeExt}}' tools check ") || strings.Contains(l, "{{.GATE}} tools-check ") || strings.Contains(l, "{{.GATE}} pnpm -C ") || strings.HasPrefix(l, "RELEASE_TOOLS:") {
 			continue
 		}
 		if word.MatchString(l) {
@@ -845,7 +849,7 @@ func pnpmLineProblems(text string) []string {
 func TestAPnpmLineThatIsBareOrLeavesTheVersionSwitchOnIsRedAndThePinnedOneIsNot(t *testing.T) {
 	t.Parallel()
 	const pinned = `      - '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test'`
-	if got := pnpmLineProblems(pinned + "\n      - \"{{.GATE}} fetch pnpm --platform x\"\n    desc: pnpm is pinned\n"); len(got) != 0 {
+	if got := pnpmLineProblems(pinned + "\n      - \"{{.TOOLS_FETCH}} --platform x pnpm\"\n    desc: pnpm is pinned\n"); len(got) != 0 {
 		t.Fatalf("the pinned line is green: %v", got)
 	}
 	for _, bad := range []string{
@@ -1429,7 +1433,7 @@ func TestNoTierRunsTheToolsTaskAndThePushNamesNoNetworkStep(t *testing.T) {
 	}
 	for _, name := range []string{"tools-check", "pre-commit", "pre-push", "pre-push-members", "commit-checks", "push-checks", "full", "full-members", "full-checks"} {
 		section := taskSection(t, name)
-		if strings.Contains(section, "{{.GATE}} fetch ") || strings.Contains(section, "pnpm\" install") || strings.Contains(section, "go build -C tools") {
+		if strings.Contains(section, "{{.TOOLS_FETCH}}") || strings.Contains(section, "tools fetch ") || strings.Contains(section, "pnpm\" install") || strings.Contains(section, "go build -C tools") {
 			t.Errorf("%s fetches or installs something", name)
 		}
 	}
@@ -1514,7 +1518,7 @@ func TestToolsCheckHoldsWhatTaskToolsInstalls(t *testing.T) {
 		t.Error("task tools does not call tools-pnpm, which holds the pnpm installs")
 	}
 	var fetched, installed []string
-	for _, m := range regexp.MustCompile(`\{\{\.GATE\}\} fetch ([a-z0-9-]+) `).FindAllStringSubmatch(tools, -1) {
+	for _, m := range regexp.MustCompile(`\{\{\.TOOLS_FETCH\}\} --platform \{\{OS\}\}/\{\{ARCH\}\} ([a-z0-9-]+)"`).FindAllStringSubmatch(tools, -1) {
 		fetched = append(fetched, m[1])
 	}
 	for _, m := range regexp.MustCompile(`(?m)^\s+- (?:cmd: )?'\{\{\.GATE\}\} pnpm -C (\S+) --tools "\{\{\.TOOLS\}\}" -- install `).FindAllStringSubmatch(taskSection(t, "tools-pnpm"), -1) {

@@ -254,10 +254,12 @@ builds or publishes a release, which runs on a person's machine.
   never sees (gragas#1206). It then runs GoReleaser in each clone
   with the module proxy off, the second with a cold build cache, and runs
   `cmd/gragas-release`: `compare` holds the two checksum files to each other
-  (supply.release.11), and `verify` holds the first folder to its checksums both
-  ways, unpacks each archive, refuses a name that leaves its folder, holds the
-  licence and notices to the tree's, and runs the host's binary, whose `version`
-  must print the tag (supply.release.6).
+  (supply.release.11). The pinned `hatch release check` then holds the first
+  folder to its checksum file both ways, with an archive for each system, and
+  every entry to a plain file or a folder with a safe name under its archive's one
+  folder, and `verify` holds each archive to its line, unpacks it, holds the
+  licence and notices to the tree's and the binary to the one built, and runs the
+  host's binary, whose `version` must print the tag (supply.release.6).
 - `task release-publish`, from the annotated tag a person made and pushed, runs the
   fetch, `tools-check`, the guard in `--tagged` mode (HEAD is the tag, and the remote's tag is the
   same commit), `release-build` with the first build a draft release, and then
