@@ -21,13 +21,15 @@ type libraryRowPlant struct {
 
 // libraryRowPlants is each path the two rows deny. go-landlock is planted at
 // its package, below the module the row names, as a real import would be.
-var libraryRowPlants = []libraryRowPlant{
-	{"github.com/google/renameio", "github.com/google/renameio", "no-atomic-write-module", "github.com/birdtable/go-files/write"},
-	{"github.com/moby/sys/atomicwriter", "github.com/moby/sys/atomicwriter", "no-atomic-write-module", "github.com/birdtable/go-files/write"},
-	{"github.com/natefinch/atomic", "github.com/natefinch/atomic", "no-atomic-write-module", "github.com/birdtable/go-files/write"},
-	{"github.com/dchest/safefile", "github.com/dchest/safefile", "no-atomic-write-module", "github.com/birdtable/go-files/write"},
-	{"tailscale.com/atomicfile", "tailscale.com/atomicfile", "no-atomic-write-module", "github.com/birdtable/go-files/write"},
-	{"github.com/landlock-lsm/go-landlock/landlock", "github.com/landlock-lsm/go-landlock", "no-landlock", "github.com/birdtable/go-proc/sandbox"},
+func libraryRowPlants() []libraryRowPlant {
+	return []libraryRowPlant{
+		{"github.com/google/renameio", "github.com/google/renameio", "no-atomic-write-module", "github.com/birdtable/go-files/write"},
+		{"github.com/moby/sys/atomicwriter", "github.com/moby/sys/atomicwriter", "no-atomic-write-module", "github.com/birdtable/go-files/write"},
+		{"github.com/natefinch/atomic", "github.com/natefinch/atomic", "no-atomic-write-module", "github.com/birdtable/go-files/write"},
+		{"github.com/dchest/safefile", "github.com/dchest/safefile", "no-atomic-write-module", "github.com/birdtable/go-files/write"},
+		{"tailscale.com/atomicfile", "tailscale.com/atomicfile", "no-atomic-write-module", "github.com/birdtable/go-files/write"},
+		{"github.com/landlock-lsm/go-landlock/landlock", "github.com/landlock-lsm/go-landlock", "no-landlock", "github.com/birdtable/go-proc/sandbox"},
+	}
 }
 
 // libraryRowModule is a module of the plants under the given config: one
@@ -37,7 +39,7 @@ var libraryRowPlants = []libraryRowPlant{
 func libraryRowModule(config string) map[string]string {
 	files := map[string]string{".golangci.yml": config}
 	var requires, replaces strings.Builder
-	for i, p := range libraryRowPlants {
+	for i, p := range libraryRowPlants() {
 		n := strconv.Itoa(i)
 		stub := "stub/s" + n
 		files[stub+"/go.mod"] = "module " + p.Module + "\n\ngo 1.23.0\n"
@@ -68,7 +70,7 @@ func TestEachAtomicWriteAndLandlockImportIsRefusedWithItsLibrary(t *testing.T) {
 		t.Fatalf("the plants are not reported:\n%s", out)
 	}
 	lines := strings.Split(out, "\n")
-	for i, p := range libraryRowPlants {
+	for i, p := range libraryRowPlants() {
 		prefix := "d" + strconv.Itoa(i) + "/x.go:4:"
 		var found bool
 		for _, l := range lines {
