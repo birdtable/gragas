@@ -71,10 +71,10 @@ func (e *PinNotReady) Error() string {
 // format 1. Then each key's value: rulebook a name, parts a list of at least
 // one name, and source a folder of the repository (sourceFault), or, with a
 // version, where the release is fetched from (releaseValues). Whether a
-// path written there is absolute on this system is tree's to answer
-// (port.Tree.Absolute), and tree is asked nothing else: no file is read.
-func ParsePin(tree port.Tree, file string, data []byte) (model.Pin, error) {
-	pin, _, err := pinReader{file: file, tree: tree}.parse(data)
+// path written there is absolute on this system is names' to answer
+// (port.FileNames.Absolute), and names is asked nothing else: no file is read.
+func ParsePin(names port.FileNames, file string, data []byte) (model.Pin, error) {
+	pin, _, err := pinReader{file: file, names: names}.parse(data)
 	return pin, err
 }
 
@@ -107,12 +107,12 @@ func (r pinReader) parse(data []byte) (model.Pin, pinReader, error) {
 // pinReader is one pin being read: its path, for the refusals, and its
 // mapping once parsed. first is whether a version with no content_hash is
 // read, as a first pin, whose hash fetch says: only fetch reads one so.
-// tree answers whether a release's path is absolute (releaseSource).
+// names answers whether a release's path is absolute (releaseSource).
 type pinReader struct {
 	file  string
 	doc   *ordered.Map
 	first bool
-	tree  port.Tree
+	names port.FileNames
 }
 
 func (r pinReader) refuse(line int, format string, args ...any) error {
@@ -244,10 +244,10 @@ func (r pinReader) releaseValues(source string) (version, hash string, err error
 // releaseSource is whether source has one of the three forms a release is
 // fetched from, the forms the Remote adapter takes (port.Remote.Fetch): an
 // https:// or ssh:// URL, or a path that is absolute on this system, as the
-// Tree answers (port.Tree.Absolute), whose rest past its first slash is a
+// FileNames port answers (port.FileNames.Absolute), whose rest past its first slash is a
 // clean slash path (fs.ValidPath: no empty, . or .. step, no slash at the
 // end) with no colon. What comes before that slash is the root as this system
-// spells it, nothing on one and a volume on another, and is the Tree's to
+// spells it, nothing on one and a volume on another, and is that port's to
 // judge, never this package's: no system's form is written here. So a doubled
 // slash at the start, where some system names a share or a device, is no
 // clean rest and is refused. No form holds :: (a transport helper's name) or a
@@ -266,7 +266,7 @@ func (r pinReader) releaseSource(source string) bool {
 		}
 	}
 	_, rest, rooted := strings.Cut(source, "/")
-	return rooted && rest != "." && fs.ValidPath(rest) && !strings.Contains(rest, ":") && r.tree.Absolute(source)
+	return rooted && rest != "." && fs.ValidPath(rest) && !strings.Contains(rest, ":") && r.names.Absolute(source)
 }
 
 // secretFault is which part of a URL in source holds what only a secret

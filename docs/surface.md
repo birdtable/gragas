@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:f76d1f76e5a58d67869e213a8c17c3a72c562862f780c3cfabfcb52d9ede768c`
+Listing digest: `sha256:96d07aee783e866391bd8befef5ce9f9b25a31ef4f3a33e25e5b303fe53240e6`
 
-Listing sum: `a5c1c3d3c5af500071e73cc43eb65aa8b125446a7a1c873394bbe865304c8ee0`
+Listing sum: `992b11bb53f4ee1f83dc68069ffbf8f6714cabac4236337bd885889b251c8a44`
 
 ## internal/port
 
@@ -63,7 +63,8 @@ Listing sum: `a5c1c3d3c5af500071e73cc43eb65aa8b125446a7a1c873394bbe865304c8ee0`
 - `ErrStepNotReady` (var) **experimental** - ErrStepNotReady is what a step's error matches when the tool it runs or the sandbox level it needs is missing on this machine: not ready, and no failure of the plugin's (host's step runner answers it).
 - `ErrTrap` (var) **experimental** - ErrTrap is what a call's error matches when the module crashed or left with a non-zero code.
 - `ErrUnavailable` (var) **experimental** - ErrUnavailable is what every method of a port answers, matching this, when the platform cannot serve that port, such as no sandbox.
-- `FileNames` (type) **experimental**: `interface{}` - FileNames answers what a disk does with a file's name: the key a disk that folds names gives it, or a refusal for a name no system can hold.
+- `FileNames` (type) **experimental**: `interface{}` - FileNames answers what a system does with a file's name and a path's root: the key a disk that folds names gives a name, or a refusal for a name no system can hold, and whether a path is absolute here.
+- `FileNames.Absolute` (method) **experimental**: `func(p string) bool` - Absolute answers whether p, a path slash-separated as a file writes one, is absolute on this system once each slash is the host's separator: it names a place from the system's own root, never from a working folder.
 - `FileNames.Portable` (method) **experimental**: `func(name string) (key string, err error)` - Portable answers whether name, one part of a slash-separated path, means one file, and the same one, on every system there is, and its key: the form two names share when a folder that folds case or a canonical normal form reads them as one.
 - `History` (type) **experimental**: `interface{}` - History reads a repository's own history, read-only.
 - `History.Base` (method) **experimental**: `func(ctx context.Context, root model.Root, a, b string) (string, error)` - Base answers the full object name of the merge base of revs a and b.
@@ -137,7 +138,6 @@ Listing sum: `a5c1c3d3c5af500071e73cc43eb65aa8b125446a7a1c873394bbe865304c8ee0`
 - `Terminal.Show` (method) **experimental**: `func(screen model.Screen) error` - Show draws screen, block by block, in the look of the terminal: colour where the output is a terminal that paints, plain text where it is not, in the columns Width gives.
 - `Terminal.Width` (method) **experimental**: `func() int` - Width answers the terminal's width in columns, or 0 when output is not a terminal.
 - `Tree` (type) **experimental**: `interface{}` - Tree reads a root's files, read-only.
-- `Tree.Absolute` (method) **experimental**: `func(p string) bool` - Absolute answers whether p, a path slash-separated as a file writes one, is absolute on this system once each slash is the host's separator: it names a place from the system's own root, never from a working folder.
 - `Tree.FS` (method) **experimental**: `func(root model.Root) (fs.FS, error)` - FS answers the files of root as the standard read-only fs.FS, the view a check that walks a tree takes, each file by its slash-separated path relative to root and read as its whole content.
 - `Tree.List` (method) **experimental**: `func(root model.Root, dir string, scope model.Scope) ([]model.Entry, error)` - List answers the files below dir, "" being the root, one entry per file and per folder, sorted by path, in the scope asked.
 - `Tree.Locate` (method) **experimental**: `func(start, marker string) (model.Root, error)` - Locate opens the nearest folder at or above start, an absolute folder, that holds a file named marker, walking up once.
@@ -1608,3 +1608,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `3d14f01569e18c92d8f4255c6094e3113959a94d40c8832341837d50be621da1` model.ExplainedBinding gains Cells (json cells, omitempty), the proof grid's cells of a binding, and Untested (json untested, omitempty), the tested versions it has no cell for, which read as not run; model gains ExplainedCell, one cell as explain tells it. explain reads the rulebook's proof grid and shows what made each binding's proof. Display only. Experimental, before release 1 ships.
 - step `1d7174497474f4fa5af833599d0f8de9b839dab937f35afe04dc670e46fc0cd3` model.ExplainedBinding gains OutsideTested (json outside_tested, omitempty): a tested set that names no version of the binding's tool, which reads the binding not run whatever its cells (fail closed, the ruling on the proof grid's partial proof). Display only. Experimental, before release 1 ships.
 - step `f5fccba866c45f54c023e2f8884e06117de66fbedc3a982e8011ddf7b6e07856` port.Tree gains Absolute, whether a path slash-separated as a file writes one is absolute on this system, so a pin's release path is judged by the host's own form of a root and core writes no system's form. Experimental, before release 1 ships.
+- step `f3694de78e459e1f11f52b4261459e4dc0276741c819ac4843c9a035f4cffb64` Absolute moves from port.Tree to port.FileNames, the port of what a system does with a name and a root, which reads no disk and takes no root, so Tree stays at ten methods; project.Load, Fetch, FetchPlan and ParsePin take the FileNames port a pin's release path is judged by. Experimental, before release 1 ships.

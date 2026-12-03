@@ -122,11 +122,11 @@ func (t *Tree) Written(root model.Root, abs string) (string, error) {
 	return "", fmt.Errorf("written %s: %w", abs, port.ErrOutside)
 }
 
-// Absolute answers whether p, slash-separated as a file writes a path, is
-// absolute once each slash is this system's separator: filepath.IsAbs of
-// filepath.FromSlash, the standard library's own judge, so the form of a root
-// this system takes is the library's, and no rule of this package says which
-// forms there are.
+// Absolute answers, for the FileNames port, whether p, slash-separated as a
+// file writes a path, is absolute once each slash is this system's separator:
+// filepath.IsAbs of filepath.FromSlash, the standard library's own judge, so
+// the form of a root this system takes is the library's, and no rule of this
+// package says which forms there are.
 func (t *Tree) Absolute(p string) bool {
 	return p != "" && filepath.IsAbs(filepath.FromSlash(p))
 }

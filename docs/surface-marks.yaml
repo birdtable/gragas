@@ -343,3 +343,5 @@ changes:
     reason: "model.ExplainedBinding gains OutsideTested (json outside_tested, omitempty): a tested set that names no version of the binding's tool, which reads the binding not run whatever its cells (fail closed, the ruling on the proof grid's partial proof). Display only. Experimental, before release 1 ships."
   - step: "f5fccba866c45f54c023e2f8884e06117de66fbedc3a982e8011ddf7b6e07856"
     reason: "port.Tree gains Absolute, whether a path slash-separated as a file writes one is absolute on this system, so a pin's release path is judged by the host's own form of a root and core writes no system's form. Experimental, before release 1 ships."
+  - step: "f3694de78e459e1f11f52b4261459e4dc0276741c819ac4843c9a035f4cffb64"
+    reason: "Absolute moves from port.Tree to port.FileNames, the port of what a system does with a name and a root, which reads no disk and takes no root, so Tree stays at ten methods; project.Load, Fetch, FetchPlan and ParsePin take the FileNames port a pin's release path is judged by. Experimental, before release 1 ships."
