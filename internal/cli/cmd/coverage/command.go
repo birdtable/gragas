@@ -84,7 +84,7 @@ func notReady(s kit.Session, err error) int {
 	case errors.As(err, &refused):
 		return s.End(kit.Ending{Word: model.Refused, What: err.Error() + ": write the file again, or remove it", Next: "gragas coverage"})
 	case coreapi.IsOpenRecord(err):
-		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: coreapi.RecoverLine})
+		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):
 		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: "gragas version"})
 	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):

@@ -193,7 +193,7 @@ func notReady(s kit.Session, err error) int {
 	case plugin:
 		return s.End(kit.Ending{Word: model.NotReady, What: "the rulebook could not be checked: " + err.Error(), Next: next})
 	case coreapi.IsOpenRecord(err):
-		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: coreapi.RecoverLine})
+		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):
 		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: "gragas version"})
 	}

@@ -42,6 +42,9 @@ type AttentionDocument struct {
 // ErrNoBook, one in a newer format is ErrNotReady, and a grid that cannot be
 // read is its error.
 func Attention(ctx context.Context, p port.Ports, root model.Root, contracts port.Schema) (model.AttentionListing, error) {
+	if err := refuseOpenRun(ctx, p, root); err != nil {
+		return model.AttentionListing{}, err
+	}
 	book, err := LoadBook(ctx, p, root)
 	if err != nil {
 		return model.AttentionListing{}, err

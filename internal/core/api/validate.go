@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -14,11 +15,20 @@ import (
 const ValidateSchema = 1
 
 // OpenRecordError is a root whose journal holds a run that never closed. A
-// reading command ends "not ready" on it, naming journal recover, because what
-// the files say may be half of a run (cli.errors.1). It matches ErrNotReady.
-type OpenRecordError struct{ Run string }
+// run that was interrupted ends a reading command "not ready", naming journal
+// recover, because what the files say may be half of a run (cli.errors.1); a
+// run that holds the root lock is writing it now, and ends it "busy" (A37).
+// Busy is what apply.Standing says of that run, empty for an interrupted one.
+// It matches ErrNotReady.
+type OpenRecordError struct {
+	Run  string
+	Busy string
+}
 
 func (e *OpenRecordError) Error() string {
+	if e.Busy != "" {
+		return e.Busy
+	}
 	return "a run that wrote here never closed (run " + e.Run + ")"
 }
 
@@ -27,6 +37,27 @@ func (e *OpenRecordError) Is(target error) bool { return target == ErrNotReady }
 
 // RecoverLine is what to type to settle an open run.
 const RecoverLine = "gragas journal recover --apply"
+
+// WaitLine is what to do about a run writing the root now.
+const WaitLine = "wait for the other run to end, then type the command again"
+
+// OpenWord is the word a reading command ends on for an open record (an err
+// IsOpenRecord): busy while a run writes the root, not ready otherwise.
+func OpenWord(err error) model.Word {
+	if open, ok := errors.AsType[*OpenRecordError](err); ok && open.Busy != "" {
+		return model.Busy
+	}
+	return model.NotReady
+}
+
+// OpenNext is the line to type after OpenWord: wait for a run writing the
+// root, recover an interrupted one.
+func OpenNext(err error) string {
+	if OpenWord(err) == model.Busy {
+		return WaitLine
+	}
+	return RecoverLine
+}
 
 // Validate reads the rulebook at root through the ports and says what is
 // wrong with it and what is only worth saying. An open run in the root's
@@ -111,16 +142,20 @@ func ValidationDoc(v model.Validation, limit int, next string) Validation {
 }
 
 // refuseOpenRun is an OpenRecordError when the root's journal holds a run that
-// never closed, nil otherwise: every reading command asks it first.
+// never closed, busy when that run holds the root lock now, nil otherwise:
+// every reading command asks it first. The standing is apply.Stand's, which
+// writes nothing, so the rule of busy and interrupted is the writers' own.
 func refuseOpenRun(ctx context.Context, p port.Ports, root model.Root) error {
-	listing, err := JournalList(ctx, p, root)
+	st, err := apply.Stand(ctx, p, root)
 	if err != nil {
 		return err
 	}
-	for _, r := range listing.Runs {
-		if r.State == "open" {
-			return &OpenRecordError{Run: r.Run}
-		}
+	if len(st.Open) == 0 {
+		return nil
 	}
-	return nil
+	open := &OpenRecordError{Run: st.Open[0].Run}
+	if st.Held != nil {
+		open.Busy = st.Says()
+	}
+	return open
 }

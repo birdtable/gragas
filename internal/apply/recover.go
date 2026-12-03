@@ -168,39 +168,88 @@ func Ready(ctx context.Context, p port.Ports, root model.Root, c Check) (Outcome
 	if c.Run == "" || c.Command == "" || c.Recover == "" {
 		return r.fail(FailWiring, errors.New("the check needs a run id, the command and the line that recovers")), false
 	}
-	open, err := Open(ctx, p, root)
-	if err != nil || len(open) == 0 {
-		return r.readyOr(err)
-	}
-	hold, err := p.Lock.Take(ctx, root, model.RootLock)
-	if errors.Is(err, port.ErrHeld) {
-		return r.refuseOpen(context.WithoutCancel(ctx), model.Busy, open, err.Error()+": "+runsOf(open)+" is writing this root now",
-			"wait for the other run to end, then type "+c.Command+" again"), false
-	}
-	if errors.Is(err, port.ErrNotOwner) {
-		return r.notMine(err), false
+	st, err := Stand(ctx, p, root)
+	if se, ok := errors.AsType[*StandError](err); ok {
+		return r.fail(se.Kind, se.Err), false
 	}
 	if err != nil {
-		return r.fail(FailLock, err), false
+		return r.notMine(err), false
+	}
+	switch {
+	case len(st.Open) == 0:
+		return r.out, true
+	case st.Held != nil:
+		return r.refuseOpen(context.WithoutCancel(ctx), model.Busy, st.Open, st.Says(),
+			"wait for the other run to end, then type "+c.Command+" again"), false
+	}
+	return r.refuseOpen(context.WithoutCancel(ctx), model.NotReady, st.Open, st.Says(), c.Recover), false
+}
+
+// A Standing is what the journal and the root lock say of a root's open
+// records (A37, architecture 5.2): none, a run writing the root now, or runs
+// that were interrupted.
+type Standing struct {
+	// Open are the runs with a record and no close, oldest first. None is a
+	// root a command may read.
+	Open []Interrupted
+	// Held is what the lock said of its holder when another run holds the
+	// root lock: Open is that run writing now, busy, and not interrupted.
+	Held error
+}
+
+// Says is the sentence of a standing with open runs: busy or interrupted,
+// naming each run.
+func (s Standing) Says() string {
+	if s.Held != nil {
+		return s.Held.Error() + ": " + runsOf(s.Open) + " is writing this root now"
+	}
+	return runsOf(s.Open) + " was interrupted and its record is open, so the files may be half written"
+}
+
+// A StandError is a standing that could not be found, and the kind of
+// failure it is: the journal could not be read, or the lock could not be
+// taken or put back.
+type StandError struct {
+	Kind model.Kind
+	Err  error
+}
+
+func (e *StandError) Error() string { return e.Err.Error() }
+func (e *StandError) Unwrap() error { return e.Err }
+
+// Stand is the standing of root, and writes nothing: the journal's open
+// runs, and when there are any, whether a run holds the root lock now. One
+// that does is writing them; when the lock is free it is taken, the journal
+// is read again under it, so a run that closed in between is not called
+// interrupted, and the lock is put back. Ready is Stand and the close it
+// journals; a reading command asks Stand alone. A folder of another account
+// is the lock's port.ErrNotOwner, as it is; any other failure is a
+// *StandError.
+func Stand(ctx context.Context, p port.Ports, root model.Root) (Standing, error) {
+	open, err := Open(ctx, p, root)
+	if err != nil {
+		return Standing{}, &StandError{FailJournal, err}
+	}
+	if len(open) == 0 {
+		return Standing{}, nil
+	}
+	hold, err := p.Lock.Take(ctx, root, model.RootLock)
+	switch {
+	case errors.Is(err, port.ErrHeld):
+		return Standing{Open: open, Held: err}, nil
+	case errors.Is(err, port.ErrNotOwner):
+		return Standing{}, err
+	case err != nil:
+		return Standing{}, &StandError{FailLock, err}
 	}
 	open, err = Open(ctx, p, root)
 	if rerr := p.Lock.Release(hold); rerr != nil {
-		return r.fail(FailLock, errors.Join(fmt.Errorf("the lock could not be put back: %w", rerr), err)), false
+		return Standing{}, &StandError{FailLock, errors.Join(fmt.Errorf("the lock could not be put back: %w", rerr), err)}
 	}
-	if err != nil || len(open) == 0 {
-		return r.readyOr(err)
-	}
-	return r.refuseOpen(context.WithoutCancel(ctx), model.NotReady, open, runsOf(open)+" was interrupted and its record is open, so the files may be half written",
-		c.Recover), false
-}
-
-// readyOr is Ready's answer when the journal said no run is open, or could
-// not be read.
-func (r *run) readyOr(err error) (Outcome, bool) {
 	if err != nil {
-		return r.fail(FailJournal, err), false
+		return Standing{}, &StandError{FailJournal, err}
 	}
-	return r.out, true
+	return Standing{Open: open}, nil
 }
 
 // refuseOpen journals the refusal under ctx and builds it.
