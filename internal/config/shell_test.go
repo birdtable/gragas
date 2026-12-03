@@ -91,7 +91,7 @@ func TestTheShellRefusalNamesEveryDialectTheKitHas(t *testing.T) {
 		}
 	}
 	_, err := config.Load(env(with(e, config.ShellVar, "bash")), "", reader(nil, nil))
-	if p, ok := errors.AsType[*config.Problem](err); !ok || p.Next != "unset GRAGAS_SHELL, or set it to auto, posix, powershell or cmd" {
+	if p, ok := errors.AsType[*config.Problem](err); !ok || p.Next != "unset GRAGAS_SHELL, or set it to auto, posix, powershell, cmd or msys" {
 		t.Errorf("GRAGAS_SHELL=bash: %v; want the fix to name the variable and the values", err)
 	}
 	if _, err := shell.ParseDialect("bash"); !errors.Is(err, shell.ErrDialect) {
