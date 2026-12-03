@@ -149,6 +149,33 @@ describe("the lint step", () => {
     expect(found).toEqual([]);
   });
 
+  it("fails the element importing the here view (arch.ports.8)", async () => {
+    const found = await lint(
+      "packages/element/src/plant.ts",
+      'import { one } from "../../standalone/src/here/plant-target.ts";\n\nexport const two: number = one();\n',
+      ["packages/standalone/src/here/plant-target.ts"],
+    );
+    expect(found.some((m) => m.startsWith("boundaries/"))).toBe(true);
+  });
+
+  it("fails the here view importing the shell around it (arch.ports.8)", async () => {
+    const found = await lint(
+      "packages/standalone/src/here/plant.ts",
+      'import { one } from "../plant-target.ts";\n\nexport const two: number = one();\n',
+      ["packages/standalone/src/plant-target.ts"],
+    );
+    expect(found.some((m) => m.startsWith("boundaries/"))).toBe(true);
+  });
+
+  it("passes a route importing the here view (the control for the two above)", async () => {
+    const found = await lint(
+      "packages/standalone/src/routes/plant-ok.ts",
+      'import { one } from "../here/plant-target.ts";\n\nexport const two: number = one();\n',
+      ["packages/standalone/src/here/plant-target.ts"],
+    );
+    expect(found).toEqual([]);
+  });
+
   it("fails a forced assertion and a console write (ts.type-safety.2, ts.errors.4)", async () => {
     const found = await lint(
       "packages/core/data/plant-assert.ts",
