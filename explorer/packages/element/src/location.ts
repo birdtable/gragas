@@ -72,12 +72,13 @@ const refused = (refusal: Refusal): Resolved => ({ ok: false, refusal });
 export function parseLocation(location: string): Resolved {
   const mark = location.indexOf("?");
   const path = mark < 0 ? location : location.slice(0, mark);
-  const query: Record<string, unknown> = {};
-  for (const [key, value] of searchPairs(
-    mark < 0 ? "" : location.slice(mark + 1),
-  )) {
-    query[key] = readValue(value);
-  }
+  // Built from the pairs, never by assignment, so a key such as __proto__ is
+  // a key and not the object's prototype.
+  const query: Query = Object.fromEntries(
+    searchPairs(mark < 0 ? "" : location.slice(mark + 1)).map(
+      ([key, value]): [string, unknown] => [key, readValue(value)],
+    ),
+  );
   const place = (view: ViewId, params = {}): Resolved => ({
     ok: true,
     place: { view, path, params, query },

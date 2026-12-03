@@ -140,6 +140,41 @@ describe("the lint step", () => {
     expect(found.some((m) => m.startsWith("boundaries/"))).toBe(true);
   });
 
+  it("fails the element importing a here module, even through a path its boundaries allow (S38)", async () => {
+    const found = await lint(
+      "packages/element/src/plant.ts",
+      'import { one } from "../../core/views/here/plant-target.ts";\n\nexport const two: number = one();\n',
+      ["packages/core/views/here/plant-target.ts"],
+    );
+    expect(
+      found.some(
+        (m) => m.startsWith("no-restricted-imports:") && m.includes("S38"),
+      ),
+    ).toBe(true);
+  });
+
+  it("fails a plugin importing a here module by file name (S38)", async () => {
+    const found = await lint(
+      "packages/plugin-docs/src/plant.ts",
+      'import { one } from "../../core/views/rules/here.ts";\n\nexport const two: number = one();\n',
+      ["packages/core/views/rules/here.ts"],
+    );
+    expect(
+      found.some(
+        (m) => m.startsWith("no-restricted-imports:") && m.includes("S38"),
+      ),
+    ).toBe(true);
+  });
+
+  it("passes the element importing a view it may import (the control for the two above)", async () => {
+    const found = await lint(
+      "packages/element/src/plant-ok.ts",
+      'import { one } from "../../core/views/rules/plant-target.ts";\n\nexport const two: number = one();\n',
+      ["packages/core/views/rules/plant-target.ts"],
+    );
+    expect(found).toEqual([]);
+  });
+
   it("passes standalone importing a view it may import (the control for the two above)", async () => {
     const found = await lint(
       "packages/standalone/src/plant-ok.ts",

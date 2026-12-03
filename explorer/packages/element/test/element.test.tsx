@@ -173,6 +173,133 @@ describe("the view attribute", () => {
   });
 });
 
+// The journeys atlas's seven embedded cases: each view renders in the host's
+// theme, with its filters preset by attributes, and reads no project report.
+describe("the atlas's embedded cases", () => {
+  const ink = "rgb(1, 2, 3)";
+  const themed = (): void => {
+    hostStyle(
+      `gragas-explorer[data-host] { --gr-text-ink: ${ink}; --gr-font-sans: HostSans, serif; }`,
+    );
+  };
+  const reportReads = (): { count: number } => {
+    const seen = { count: 0 };
+    worker.use(
+      http.get(`${base}report.json`, () => {
+        seen.count += 1;
+        return new HttpResponse(null, { status: 404 });
+      }),
+    );
+    return seen;
+  };
+  const inTheme = (root: Element): void => {
+    const drawn = [...root.querySelectorAll("[data-part]")].filter(
+      (node) => getComputedStyle(node).color === ink,
+    );
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(
+      drawn.every((node) =>
+        getComputedStyle(node).fontFamily.startsWith("HostSans"),
+      ),
+    ).toBe(true);
+  };
+
+  test.each<
+    [string, Readonly<Record<string, string>>, (root: Element) => void]
+  >([
+    [
+      "rules",
+      { part: "go" },
+      (root) => {
+        const groups = [...root.querySelectorAll('[data-part="rules-group"]')];
+        expect(groups.map((g) => g.getAttribute("data-group"))).toEqual(["go"]);
+        expect(
+          groups[0]?.querySelectorAll('a[href^="#/rules/go."]').length,
+        ).toBeGreaterThan(0);
+      },
+    ],
+    [
+      "rule",
+      { rule: ruleId },
+      (root) => {
+        expect(root.textContent).toContain(ruleId);
+      },
+    ],
+    [
+      "tools",
+      {},
+      (root) => {
+        expect(root.textContent).not.toBe("");
+      },
+    ],
+    [
+      "coverage",
+      { part: "go" },
+      (root) => {
+        const rows = [...root.querySelectorAll('[data-part="coverage-part"]')];
+        expect(rows.map((r) => r.getAttribute("data-part-slug"))).toEqual([
+          "go",
+        ]);
+      },
+    ],
+    [
+      "standing",
+      {},
+      (root) => {
+        expect(
+          root.querySelectorAll('[data-part="stacked-standing-bar"]').length,
+        ).toBeGreaterThan(0);
+      },
+    ],
+    [
+      "health",
+      {},
+      (root) => {
+        expect(root.querySelectorAll('[data-part="health-tile"]')).toHaveLength(
+          7,
+        );
+      },
+    ],
+    [
+      "terms",
+      {},
+      (root) => {
+        expect(
+          root.querySelectorAll('[data-part="terms-term"]').length,
+        ).toBeGreaterThan(0);
+      },
+    ],
+  ])(
+    "%s renders in the host's theme with its presets and no report",
+    async (id, presets, shows) => {
+      themed();
+      const element = mount({ src, view: id, "data-host": "", ...presets });
+      const reads = reportReads();
+      const root = await ready(element, id);
+      shows(root);
+      inTheme(root);
+      expect(reads.count).toBe(0);
+    },
+  );
+
+  test("a rule link goes to the host, which routes it to its own rule page", async () => {
+    const element = mount({ src, view: "rules", part: "go" });
+    const root = await ready(element, "rules");
+    const asked: string[] = [];
+    element.addEventListener(navigateEvent, (event) => {
+      if (!(event instanceof CustomEvent)) return;
+      const detail: NavigateDetail = event.detail;
+      asked.push(detail.location);
+      event.preventDefault();
+    });
+    const link = root.querySelector('a[href^="#/rules/go."]');
+    if (!(link instanceof HTMLElement)) throw new Error("no link to a go rule");
+    link.click();
+    expect(asked).toEqual([link.getAttribute("href")?.slice(1)]);
+    expect(location.hash).toBe("");
+  });
+});
+
 describe("a coverage journey", () => {
   test("part preset shows that part's row and its two bars, and links to the full explorer", async () => {
     const element = mount({
@@ -253,6 +380,9 @@ describe("the host page", () => {
       fontSize,
       margin,
     ]);
+    // Host markup that shares the element's names, and the page's root, are
+    // held against the built element in built.test.tsx: here the test server
+    // puts the views' own CSS in the page, as it does for every source test.
   });
 
   test("the terms view takes its colours from the element's tokens, and the host's theme overrides them", async () => {
