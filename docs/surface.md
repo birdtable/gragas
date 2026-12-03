@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:14b37ac060331cf2e457e292e2c650565c235549c13478fe322ad7c14afa810d`
+Listing digest: `sha256:3d8c2102fb05abdac1c04d1b3f69f78b7fea8ff3e27505da0f3ba9e4ce941204`
 
-Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
+Listing sum: `045819c25dfc679049a90eff372297aff99e5e24dc7fd40e0162268b1f4d5280`
 
 ## internal/port
 
@@ -161,7 +161,7 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 
 ## internal/model
 
-567 exported names.
+569 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -188,9 +188,10 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 - `BacksRule` (const) **experimental**: `Backing = "rule"` - The three things a citation backs.
 - `BacksThreshold` (const) **experimental**: `Backing = "threshold"` - The three things a citation backs.
 - `BindRule` (type) **experimental**: `struct{ID string; Binding Binding; Files PlanFiles}` - BindRule is the request of bind: the rule takes one more binding, which is written as given.
-- `Binding` (type) **experimental**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Options map[string]any `json:"options,omitempty"`; Severity Severity `json:"severity"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy string `json:"remedy,omitempty"`; Pair int `json:"pair,omitempty"`; PairPath string `json:"pair_path,omitempty"`; Tightens RuleID `json:"tightens,omitempty"`; Checker string `json:"checker,omitempty"`} `` - Binding holds a rule in one entry of one tool.
+- `Binding` (type) **experimental**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Options map[string]any `json:"options,omitempty"`; Severity Severity `json:"severity"`; Reason string `json:"reason,omitempty"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy string `json:"remedy,omitempty"`; Pair int `json:"pair,omitempty"`; PairPath string `json:"pair_path,omitempty"`; Tightens RuleID `json:"tightens,omitempty"`; Checker string `json:"checker,omitempty"`} `` - Binding holds a rule in one entry of one tool.
 - `Binding.Ref` (method) **experimental**: `func(rule RuleID) BindingRef` - Ref is the reference to the binding b of the rule.
 - `BindingRef` (type) **experimental**: `struct{Rule RuleID; Binding string}` - BindingRef names one binding of a rule by what decides it: the rule and the binding's deciding fields (every field but the remedy, which is display only), never its place in the rule's Bindings.
+- `BindingSeverities` (func) **experimental**: `func() []Severity` - BindingSeverities is the closed set a rule's binding takes: Severities, then off, below every one of them.
 - `Block` (type) **experimental**: `interface{}` - A Block is one part of a Screen.
 - `Book` (type) **experimental**: `` struct{Identity RulebookIdentity; Structure Structure; Rules []Rule; Clashed []Rule `json:"-"`; Anchors map[RuleID]string; Terms []Term; Sources []Source; Decisions []Decision; Exclusions []Exclusion; Proposals []Proposal; Translations []Translation; BindingRecords []Opaque; History []HistoryEntry} `` - Book is one rulebook as the format context loads it: the identity and the structure, and every entity of the other files.
 - `Budgets` (type) **experimental**: `` struct{StatementWords int `json:"statement_words,omitempty"`; ReasoningWords int `json:"reasoning_words,omitempty"`} `` - Budgets are the length limits of the prose lint.
@@ -568,7 +569,7 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 - `ReasonToolMissing` (const) **experimental**: `Reason = "tool missing"` - The reasons a cell was not run.
 - `Reasoning` (type) **experimental**: `` struct{Definition string `json:"definition,omitempty"`; Pros []string `json:"pros,omitempty"`; Cons []string `json:"cons,omitempty"`; Decision string `json:"decision,omitempty"`} `` - Reasoning is the explanation of a rule.
 - `Reasons` (func) **experimental**: `func() []Reason` - Reasons are the reasons a cell was not run, in the order of the contract.
-- `RebindRule` (type) **experimental**: `struct{ID string; Tool string; Target TargetType; Key string; ToTool *string; ToTarget *TargetType; ToKey *string; Value *any; Options map[string]any; Severity *Severity; Remedy *string; Loosens func(old, next Binding) bool; Why *Why; Files PlanFiles}` - RebindRule is the request of rebind: the binding of the rule at Tool, Target and Key is changed.
+- `RebindRule` (type) **experimental**: `struct{ID string; Tool string; Target TargetType; Key string; ToTool *string; ToTarget *TargetType; ToKey *string; Value *any; Options map[string]any; Severity *Severity; Reason *string; Remedy *string; Loosens func(old, next Binding) bool; Why *Why; Files PlanFiles}` - RebindRule is the request of rebind: the binding of the rule at Tool, Target and Key is changed.
 - `Record` (type) **experimental**: `struct{Version int; Run string; Kind string; At int64; Command string; Plan string; Root string; Engine string; Detail []byte}` - Record is one line of a run's journal.
 - `RecordVersion` (const) **experimental**: `= 1` - RecordVersion is the version of the journal's line this engine writes and the newest it reads.
 - `RecoverAsk` (type) **experimental**: `struct{Run, Engine string}` - RecoverAsk is the run id the recovery is filed under and the engine's version, for the journal.
@@ -632,18 +633,19 @@ Listing sum: `afc4f82b5eeaf0abb1c359cbb6685497333ed4ab9de1ef0514aa0a6d796c168a`
 - `Screen` (type) **experimental**: `struct{}` - A Screen is what a run shows a person: a list of blocks from a closed set, built only by NewScreen, so a screen that breaks the look's order cannot exist (cli.look.5, cli.look.6).
 - `Screen.Blocks` (method) **experimental**: `func() []Block` - Blocks is the screen's blocks in order, a copy; none for a Screen that NewScreen did not build.
 - `Section` (type) **experimental**: `struct{Title string; Lines []string}` - A Section is one part of the plan screen of spec 15.3: a heading and its lines.
-- `Severities` (func) **experimental**: `func() []Severity` - Severities is the closed set.
+- `Severities` (func) **experimental**: `func() []Severity` - Severities is the closed set a tool reports at, the strongest first.
 - `Severity` (type) **experimental**: `string` - Severity is how loudly a tool reports a binding's entry.
-- `SeverityError` (const) **experimental**: `Severity = "error"` - The three severities.
+- `SeverityError` (const) **experimental**: `Severity = "error"` - The three severities a tool reports at, and off.
 - `SeverityForm` (type) **experimental**: `string` - SeverityForm is how a tool keeps an entry's severity (S53).
 - `SeverityForms` (func) **experimental**: `func() []SeverityForm` - SeverityForms is the closed set.
-- `SeverityInfo` (const) **experimental**: `Severity = "info"` - The three severities.
+- `SeverityInfo` (const) **experimental**: `Severity = "info"` - The three severities a tool reports at, and off.
 - `SeverityItem` (type) **experimental**: `` struct{Shape Shape `json:"shape,omitempty"`; Key string `json:"key,omitempty"`; KeyForm KeyForm `json:"key_form,omitempty"`; Level string `json:"level,omitempty"`} `` - SeverityItem is how one override of the severity table is written.
 - `SeverityLevel` (const) **experimental**: `SeverityForm = "level"` - SeverityLevel is a severity on each entry.
 - `SeverityLevelName` (type) **experimental**: `` struct{Name string `json:"name"`; Is Severity `json:"is"`} `` - SeverityLevelName is one of a tool's severity words.
+- `SeverityOff` (const) **experimental**: `Severity = "off"` - SeverityOff is a binding that switches its entry off, with a reason: it holds nothing, so it is never one of Severities, a tool reports nothing at it, and a binding record, which tightens, never takes it.
 - `SeverityScale` (type) **experimental**: `` struct{Form SeverityForm `json:"form"`; Levels []SeverityLevelName `json:"levels"`; Warning string `json:"warning,omitempty"`; Default string `json:"default,omitempty"`; Off []string `json:"off_words,omitempty"`} `` - SeverityScale is a tool's severities.
 - `SeverityTable` (const) **experimental**: `SeverityForm = "table"` - SeverityTable is a table of overrides keyed by entry.
-- `SeverityWarning` (const) **experimental**: `Severity = "warning"` - The three severities.
+- `SeverityWarning` (const) **experimental**: `Severity = "warning"` - The three severities a tool reports at, and off.
 - `Shape` (type) **experimental**: `string` - Shape is how a preset file holds its entries.
 - `ShapeFiles` (const) **experimental**: `Shape = "files"` - ShapeFiles is one file per entry in a folder.
 - `ShapeList` (const) **experimental**: `Shape = "list"` - ShapeList is a list at a place in the file: each item is an entry, a text or a map with its key at Key.
@@ -1606,3 +1608,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `c73608bc0df7c32fe14116befe04e31d6631ba9ca1b64cd7621a46a77ceeadcc` model.RemoveSource, the request of gragas source remove, and model.DemoteRule, the request of gragas rule demote, whose reason the history line keeps in the command it records; model.ExplainedRule gains Demoted (json demoted, omitempty), the reason of a proposed rule's last demote, which explain prints. Experimental, before release 1 ships.
 - step `3d14f01569e18c92d8f4255c6094e3113959a94d40c8832341837d50be621da1` model.ExplainedBinding gains Cells (json cells, omitempty), the proof grid's cells of a binding, and Untested (json untested, omitempty), the tested versions it has no cell for, which read as not run; model gains ExplainedCell, one cell as explain tells it. explain reads the rulebook's proof grid and shows what made each binding's proof. Display only. Experimental, before release 1 ships.
 - step `1d7174497474f4fa5af833599d0f8de9b839dab937f35afe04dc670e46fc0cd3` model.ExplainedBinding gains OutsideTested (json outside_tested, omitempty): a tested set that names no version of the binding's tool, which reads the binding not run whatever its cells (fail closed, the ruling on the proof grid's partial proof). Display only. Experimental, before release 1 ships.
+- step `54932196ff1176e497e5b53380ba4318c65f89793e9de508ecb81c1da5e13bf6` a binding can switch its entry off with a reason: model.SeverityOff, model.BindingSeverities, Binding.Reason and RebindRule.Reason, plugin.FeatureOffEntries and PresetEntry.Off on the wire, audit.Binding's Off and Reason, all experimental

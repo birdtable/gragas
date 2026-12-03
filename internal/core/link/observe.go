@@ -79,6 +79,9 @@ func observeEntry(key string, preset []model.PresetEntry, held []plugin.Entry) m
 	p := preset[live]
 	o := model.Observation{Key: key, Provenance: provenance(p)}
 	switch {
+	case len(held) == 0 && p.Binding.Severity == model.SeverityOff:
+		// an entry bound off that the config does not hold is off, as set
+		o.Word = model.ObservedAsSet
 	case len(held) == 0:
 		o.Word = model.ObservedAbsent
 	case len(held) > 1:
@@ -273,6 +276,8 @@ func severityRank(s model.Severity) int {
 		return 2
 	case model.SeverityInfo:
 		return 1
+	case model.SeverityOff:
+		return 0
 	}
 	return -1
 }

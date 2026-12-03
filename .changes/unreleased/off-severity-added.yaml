@@ -1,0 +1,12 @@
+kind: Added
+body: >-
+  **A binding can switch its tool's entry off, with a reason.** `gragas bind --severity off --reason
+  "<why>"` records that a rule wants the entry off; a bare off is refused, and `gragas rebind` takes
+  `--reason` too. An off binding holds nothing: it never counts toward the rule's standing, so a rule
+  whose only bindings are off stays planned. It ranks below info, so moving a binding to off loosens it,
+  and an entry bound at error by one rule and off by another is a conflict. The audit finds an entry that
+  is on against a binding at off, and holds one that is absent or off. A plugin is sent an entry that is
+  off only when its manifest needs the new feature `off-entries`, and gragas refuses to write the preset
+  of any other plugin that has one, naming the plugin and the feature. Format 3 gains `off` and
+  `reason` with no new version, since no release of gragas has been cut.
+time: 2026-12-03T20:30:00.000000+01:00

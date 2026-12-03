@@ -32,15 +32,16 @@ func Row() kit.Command {
 // New is the cobra command, drawn through the session of the run.
 func New(s kit.Session) *cobra.Command {
 	var req model.RebindRule
-	var target, toTarget, toTool, toKey, severity, remedy, value, decision string
+	var target, toTarget, toTool, toKey, severity, reason, remedy, value, decision string
 	var options []string
 	c := &cobra.Command{
 		Use:   "rebind <id>",
 		Short: "Move a rule's binding to another tool setting",
 		Long: `Change the binding of rule <id> found by --tool, --target and --key:
 move it with --to-tool, --to-target or --to-key, or change its
---value, --severity or --remedy. A move to another entry, a severity
-that reports less loudly, and a value that reports less or that the
+--value, --severity, --reason or --remedy. A move to another entry, a
+severity that reports less loudly (off the least), and a value that
+reports less or that the
 tool's scale cannot rank are refused unless --decision names the
 decision that says why. The
 plan shows the tool entries that move and the standing before and
@@ -82,6 +83,9 @@ with --apply.
 			sv := model.Severity(severity)
 			req.Severity = &sv
 		}
+		if ch("reason") {
+			req.Reason = &reason
+		}
 		if ch("remedy") {
 			req.Remedy = &remedy
 		}
@@ -99,7 +103,8 @@ with --apply.
 	f.StringVar(&toKey, "to-key", "", "Move it to this entry")
 	f.StringVar(&value, "value", "", "The entry's value: true, false, a number or a word")
 	f.StringArrayVar(&options, "option", nil, "An option of the entry, name=value; a name given twice holds a list")
-	f.StringVar(&severity, "severity", "", "How loudly the tool reports it: error, warning or info")
+	f.StringVar(&severity, "severity", "", "How loudly the tool reports it: error, warning or info, or off")
+	f.StringVar(&reason, "reason", "", "Why the entry is off, required with --severity off")
 	f.StringVar(&remedy, "remedy", "", "The tool's fixer, shown and never run")
 	f.StringVar(&decision, "decision", "", "The slug of a decision the book holds")
 	f.Bool("apply", false, "Write the files")

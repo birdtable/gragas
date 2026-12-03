@@ -3,6 +3,7 @@ package format
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/markdown"
 	"github.com/birdtable/gragas/internal/model"
@@ -123,6 +124,7 @@ func (r reader) addRule(rule model.Rule, rm *ordered.Map, file string, off int) 
 		r.out.at.rules[id] = ref{id: id, file: file, line: line, what: "rule"}
 	}
 	r.tightens(rule, rm, file, off)
+	r.offReasons(rule, rm, file, off)
 	*r.refs = append(*r.refs, ruleRefs(rule, rm, file, off)...)
 	if rule.Reasoning != nil && rule.Reasoning.Decision != "" {
 		*r.slugs = append(*r.slugs, slugRef{id: rule.Reasoning.Decision, file: file, line: off + rm.Sub("reasoning").KeyLine("decision")})
@@ -146,5 +148,27 @@ func (r reader) tightens(rule model.Rule, rm *ordered.Map, file string, off int)
 			line = off + maps[i].KeyLine("tightens")
 		}
 		r.out.at.tightens = append(r.out.at.tightens, ref{id: b.Tightens, file: file, line: line, what: "tightens"})
+	}
+}
+
+// offReasons is a finding for each binding of rule that is off with no reason,
+// or gives a reason at another severity: only an entry switched off carries
+// one, and it always does. A plain off is YAML 1.1's false, so it is named
+// with the quotes it needs.
+func (r reader) offReasons(rule model.Rule, rm *ordered.Map, file string, off int) {
+	maps := ordered.Maps(rm.List("bindings"))
+	for i, b := range rule.Bindings {
+		line := off + rm.Line
+		if i < len(maps) {
+			line = off + maps[i].Line
+		}
+		switch {
+		case i < len(maps) && maps[i].Val("severity") == false:
+			r.add(file, line, fmt.Sprintf("the severity of the binding of %s at %s %s is off written plain, which YAML reads as false: write it \"off\", in quotes", rule.ID, b.Tool, b.Key))
+		case b.Severity == model.SeverityOff && strings.TrimSpace(b.Reason) == "":
+			r.add(file, line, fmt.Sprintf("the binding of %s at %s %s is off with no reason: say why the entry is off in reason", rule.ID, b.Tool, b.Key))
+		case b.Severity != model.SeverityOff && b.Reason != "":
+			r.add(file, line, fmt.Sprintf("the binding of %s at %s %s gives a reason at severity %s: only an entry switched off carries one", rule.ID, b.Tool, b.Key, b.Severity))
+		}
 	}
 }

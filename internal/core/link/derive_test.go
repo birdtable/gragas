@@ -17,6 +17,12 @@ func bind(rung model.Rung, pair int) model.Binding {
 	return model.Binding{Tool: "lint", Key: fmt.Sprintf("k%d.%d", rung, pair), Rung: rung, Pair: pair}
 }
 
+// offBind is b switched off, with a reason: it holds nothing.
+func offBind(b model.Binding) model.Binding {
+	b.Severity, b.Reason = model.SeverityOff, "switched off"
+	return b
+}
+
 func rule(id string, st model.Status, s model.Strength, bs ...model.Binding) model.Rule {
 	r := model.Rule{ID: model.RuleID(id), Status: st, Strength: s, Bindings: bs}
 	r.Pairs = []model.Pair{{Number: 1}}
@@ -61,6 +67,9 @@ func TestDeriveSaysWhatSpec17PrintsForEachCase(t *testing.T) {
 		{"planned, trial, unproven", rule("a.b.1", model.Trial, model.Must, bind(1, 0)), nil, nil, "planned, trial, unproven"},
 		{"advisory", rule("a.b.1", model.Active, model.May), nil, nil, "advisory"},
 		{"advisory, unproven", rule("a.b.1", model.Active, model.May, bind(1, 0)), nil, []int{0}, "advisory, unproven"},
+		{"planned, only off", rule("a.b.1", model.Active, model.Must, offBind(bind(1, 0))), nil, nil, "planned"},
+		{"advisory, only off", rule("a.b.1", model.Active, model.May, offBind(bind(1, 0))), nil, nil, "advisory"},
+		{"enforced beside an off one", rule("a.b.1", model.Active, model.Must, offBind(bind(1, 0)), bind(2, 0)), []int{1}, nil, "enforced"},
 		{"enforced with one failing binding", rule("a.b.1", model.Active, model.Must, bind(1, 0), bind(2, 0)), []int{1}, []int{0}, "enforced, unproven"},
 	}
 	for _, c := range cases {

@@ -35,6 +35,9 @@ func PlanBind(b model.Book, r model.BindRule, m Moment) (Plan, error) {
 	if len(nb.Options) > 0 {
 		bound += ", options " + optionsText(nb.Options)
 	}
+	if nb.Severity == model.SeverityOff {
+		bound += ", off because " + nb.Reason
+	}
 	changes := []string{bound}
 	written := []string{r.Files.Rules + ": adds a binding to " + r.ID, r.Files.History + ": appends one entry (bind)"}
 	return Plan{Delta: d, Record: Record{Kind: "bind", Entity: entity, Before: &before, After: before}, Sections: sections(changes, written, "none")}, nil
@@ -85,6 +88,7 @@ func PlanRebind(b model.Book, r model.RebindRule, m Moment) (Plan, error) {
 		set("severity", *r.Severity != old.Severity, old.Severity, *r.Severity)
 		next.Severity = *r.Severity
 	}
+	next.Reason = reasonOf(r, old, next, set)
 	if r.Remedy != nil {
 		set("remedy", *r.Remedy != old.Remedy, old.Remedy, *r.Remedy)
 		next.Remedy = *r.Remedy
@@ -180,8 +184,12 @@ func checkBinding(rule model.Rule, b model.Binding) error {
 		return refuse("choose one of "+joinTargets(), "the target %q of the binding is not one of %s", b.Target, joinTargets())
 	case b.Key == "" || !clean(b.Key):
 		return refuse("name the tool's entry with --key", "the key of the binding of %s is empty or holds a control character", id)
-	case !slices.Contains(model.Severities(), b.Severity):
-		return refuse("choose error, warning or info", "the severity %q of the binding is not one of error, warning, info", b.Severity)
+	case !slices.Contains(model.BindingSeverities(), b.Severity):
+		return refuse("choose error, warning, info or off", "the severity %q of the binding is not one of error, warning, info, off", b.Severity)
+	case b.Severity == model.SeverityOff && (strings.TrimSpace(b.Reason) == "" || !clean(b.Reason)):
+		return refuse("say why the entry is off with --reason", "the binding of %s at %s is off with no reason, and a bare off is refused: an entry switched off carries its reason", id, entryName(b))
+	case b.Severity != model.SeverityOff && b.Reason != "":
+		return refuse("drop --reason, or bind the entry off", "the binding of %s at %s gives a reason at severity %s, and only an entry switched off carries one", id, entryName(b), b.Severity)
 	case b.Rung < 0 || b.Rung > model.MaxRung:
 		return refuse("choose a rung from 0 to 6", "the rung %d of the binding is not from 0 to %d", b.Rung, model.MaxRung)
 	case !slices.Contains(model.RunPoints(), b.RunPoint):
@@ -246,7 +254,7 @@ func entryName(b model.Binding) string { return fmt.Sprintf("%s %s %s", b.Tool, 
 // then info); a value the tool's scale ranks below the old, or one it cannot
 // rank, which stands on a decision as a loosening does.
 func loosens(r model.RebindRule, old, next model.Binding) string {
-	rank := func(s model.Severity) int { return slices.Index(model.Severities(), s) }
+	rank := func(s model.Severity) int { return slices.Index(model.BindingSeverities(), s) }
 	switch {
 	case next.Tool != old.Tool || next.Target != old.Target || next.Key != old.Key:
 		return "entry"
@@ -372,6 +380,9 @@ func bindingRecord(b model.Binding) string {
 		}
 	}
 	line("severity", scalar(string(b.Severity)))
+	if b.Reason != "" {
+		line("reason", scalar(b.Reason))
+	}
 	line("rung", strconv.Itoa(int(b.Rung)))
 	line("run_point", scalar(string(b.RunPoint)))
 	if b.Remedy != "" {
@@ -410,4 +421,18 @@ func sortedKeys(o map[string]any) []string {
 	}
 	slices.Sort(ks)
 	return ks
+}
+
+// reasonOf is the reason the binding a rebind makes carries, and says the
+// change through set: the request's where it gives one, else the old one, which
+// a move away from off drops, as only an entry switched off carries a reason.
+func reasonOf(r model.RebindRule, old, next model.Binding, set func(string, bool, any, any)) string {
+	reason := old.Reason
+	if r.Reason != nil {
+		reason = *r.Reason
+	} else if next.Severity != model.SeverityOff {
+		reason = ""
+	}
+	set("reason", reason != old.Reason, orNone(old.Reason), orNone(reason))
+	return reason
 }

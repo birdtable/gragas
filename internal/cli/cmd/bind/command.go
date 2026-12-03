@@ -47,7 +47,9 @@ the same entry again ends "nothing to do"; the same entry with other
 fields is refused, naming gragas rebind. A rule the rulebook borrows,
 a parent's or an import's, is never written: a binding that tightens
 it is a record in bindings/, and one that weakens it is refused,
-naming the field. Writes only with --apply.
+naming the field. An entry switched off is bound at --severity off
+with --reason, why it is off; a bare off is refused. Writes only with
+--apply.
 
   gragas bind <id> --tool lint-a --target config --key wrap-errors --severity error --rung 1 --run-point commit
   gragas bind <id> --apply`,
@@ -73,7 +75,8 @@ naming the field. Writes only with --apply.
 	f.StringVar(&b.Key, "key", "", "The tool's entry")
 	f.StringVar(&value, "value", "", "The entry's value: true, false, a number or a word")
 	f.StringArrayVar(&options, "option", nil, "An option of the entry, name=value; a name given twice holds a list")
-	f.StringVar(&severity, "severity", "", "How loudly the tool reports it: error, warning or info")
+	f.StringVar(&severity, "severity", "", "How loudly the tool reports it: error, warning or info, or off")
+	f.StringVar(&b.Reason, "reason", "", "Why the entry is off, required with --severity off")
 	f.IntVar(&rung, "rung", 0, "How the binding holds the rule, 0 to 6")
 	f.StringVar(&runPoint, "run-point", "", "Where in the work it runs: edit, commit, push, land, review, release or deploy")
 	f.StringVar(&b.Remedy, "remedy", "", "The tool's fixer, shown and never run")

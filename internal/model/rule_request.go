@@ -300,8 +300,10 @@ type RebindRule struct {
 	// Value and Options replace the entry's value and options.
 	Value   *any
 	Options map[string]any
-	// Severity and Remedy replace the binding's own.
+	// Severity, Reason and Remedy replace the binding's own. A severity
+	// other than off drops the reason, which only off carries.
 	Severity *Severity
+	Reason   *string
 	Remedy   *string
 	// Loosens says whether a binding moves to a value or severity that reports
 	// less than the old one, by the tool's own scale of values. It is a value

@@ -28,6 +28,10 @@ import (
 // it: the rule, the tool and the key the tool's config must carry.
 type Binding struct {
 	Rule, Tool, Key string
+	// Off says the rule binds the entry off, with Reason the why: the entry
+	// on is then the finding, and the entry absent or off holds.
+	Off    bool
+	Reason string
 }
 
 // Finding is one rule the repository's config does not implement.
@@ -244,6 +248,10 @@ func judgeSource(ctx context.Context, in Input, src Source, bs []Binding, res *R
 	}
 	slices.SortStableFunc(bs, func(x, y Binding) int { return strings.Compare(x.Rule, y.Rule) })
 	for _, b := range bs {
+		if b.Off && src.Kind != KindEntries {
+			res.NotChecked = append(res.NotChecked, NotChecked{Tool: src.Tool, Why: b.Rule + " binds " + b.Key + " off, and only a plugin's entries tell an entry that is off"})
+			continue
+		}
 		missing := judge(b)
 		if missing == "" {
 			continue
