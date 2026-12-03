@@ -131,6 +131,44 @@ async function delayOf(
 /** The longest a press may wait for what it opens: the limit of a response felt as instant. */
 const INSTANT_MS = 100;
 
+/**
+ * The quickest of three presses, each closed before the next. A busy runner
+ * can stall any one press; a press that waits on purpose waits every time.
+ */
+async function quickestOf(
+  selector: string,
+  press: () => Promise<void>,
+  close: () => Promise<void>,
+): Promise<number> {
+  const delays: number[] = [];
+  for (let round = 0; round < 3; round += 1) {
+    delays.push(await delayOf(selector, press));
+    await close();
+    await expect.poll(() => document.querySelector(selector)).toBeNull();
+  }
+  return Math.min(...delays);
+}
+
+/**
+ * Whether the element is drawn nowhere: it, or a box around it that clips what
+ * it holds, is a pixel or less. The stacked table's visually hidden header is
+ * one such box: its cells keep their full size inside a 1 px clipped head.
+ */
+function drawnNowhere(element: HTMLElement): boolean {
+  for (
+    let at: HTMLElement | null = element;
+    at !== null;
+    at = at.parentElement
+  ) {
+    const box = at.getBoundingClientRect();
+    if (box.width > 1 && box.height > 1) continue;
+    if (at === element) return true;
+    const shown = getComputedStyle(at);
+    if (shown.overflow !== "visible" || shown.clipPath !== "none") return true;
+  }
+  return false;
+}
+
 /** The drawn cells of every table whose text is cut: clipped inside the cell or past the viewport's edge. */
 function cutCells(): { checked: number; cut: string[] } {
   const cut: string[] = [];
@@ -138,9 +176,8 @@ function cutCells(): { checked: number; cut: string[] } {
   for (const cell of document.querySelectorAll<HTMLElement>(
     "table :is(td, th)",
   )) {
+    if (drawnNowhere(cell)) continue;
     const box = cell.getBoundingClientRect();
-    // A visually hidden header (the stacked table's) is drawn nowhere.
-    if (box.width <= 1 || box.height <= 1) continue;
     checked += 1;
     const clipped = cell.scrollWidth > cell.clientWidth + 1;
     const past = box.right > window.innerWidth + 1 || box.left < -1;
@@ -167,6 +204,11 @@ describe("keys after the palette closes", () => {
     );
     await page.getByRole("button", { name: "Commands" }).click();
     await expect.poll(overlays).toBe(1);
+    // The dialog moves focus to its input a frame after it opens; WebKit's
+    // click leaves focus on the page, so a key typed sooner lands there.
+    await expect
+      .element(page.getByRole("searchbox", { name: "Command palette" }))
+      .toHaveFocus();
     await userEvent.keyboard("rules{Enter}");
     await expect.poll(overlays).toBe(0);
     expect(ran).toBe("rules");
@@ -256,8 +298,10 @@ describe("a row", () => {
     open("#/tools");
     const opener = page.getByRole("button", { name: /^Open / }).first();
     await expect.element(opener).toBeInTheDocument();
-    const delay = await delayOf("[data-part='side-panel']", () =>
-      opener.click(),
+    const delay = await quickestOf(
+      "[data-part='side-panel']",
+      () => opener.click(),
+      () => page.getByRole("button", { name: "Close panel" }).click(),
     );
     expect(delay).toBeLessThanOrEqual(INSTANT_MS);
   });
@@ -278,13 +322,26 @@ describe("a row", () => {
           >
             Open late
           </button>
-          {shown ? <aside data-part="side-panel">late</aside> : null}
+          {shown ? (
+            <aside data-part="side-panel">
+              <button
+                type="button"
+                onClick={() => {
+                  setShown(false);
+                }}
+              >
+                Close panel
+              </button>
+            </aside>
+          ) : null}
         </>
       );
     }
     mount(<Waits />);
-    const delay = await delayOf("[data-part='side-panel']", () =>
-      page.getByRole("button", { name: "Open late" }).click(),
+    const delay = await quickestOf(
+      "[data-part='side-panel']",
+      () => page.getByRole("button", { name: "Open late" }).click(),
+      () => page.getByRole("button", { name: "Close panel" }).click(),
     );
     expect(delay).toBeGreaterThan(INSTANT_MS);
   });
@@ -306,8 +363,11 @@ describe("at 390 pixels", () => {
 
   test("plant: a cell that clips its text fails the check", async () => {
     await page.viewport(390, 900);
+    // A fixed layout holds the column to its width (a cell's max-width binds
+    // nothing in an auto table), and the table sits well inside the viewport,
+    // so the one cut is the clipped cell, not the page's margin.
     style(
-      ".plant-cut { width: 390px } .plant-cut td { max-width: 80px; overflow: hidden; white-space: nowrap }",
+      ".plant-cut { width: 300px; table-layout: fixed } .plant-cut td:first-child { width: 80px; overflow: hidden; white-space: nowrap }",
     );
     mount(
       <table className="plant-cut">
@@ -319,6 +379,10 @@ describe("at 390 pixels", () => {
         </tbody>
       </table>,
     );
+    // The root renders on its own schedule: measure once the cells are in.
+    await expect
+      .poll(() => document.querySelectorAll(".plant-cut td").length)
+      .toBe(2);
     const { checked, cut } = cutCells();
     expect(checked).toBe(2);
     expect(cut).toHaveLength(1);
