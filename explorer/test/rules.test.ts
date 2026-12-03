@@ -1,4 +1,6 @@
-// explorer/rules.yaml holds to the tree: every rule id is listed once, each
+// explorer/rules.yaml holds to the rulebook and the tree: it lists every web,
+// react and ts rule of rulebook/rules.json once, with the rulebook's status,
+// and no other id. Each
 // row has exactly one of a check, a task, a reason it has no subject here or
 // the word that it is retired, and every check names a file in the repository
 // or a lint rule the explorer's config turns on. No row is left 'later': a
@@ -35,13 +37,21 @@ interface Tree {
   readonly lints: (rule: string) => boolean;
 }
 
+/** The rulebook's web, react and ts rules: each id with its status. */
+type Book = ReadonlyMap<string, string>;
+
 /** What in the list does not hold, in plain words; empty when all of it holds. */
-export function unheld(list: Rules, tree: Tree): string[] {
+export function unheld(list: Rules, tree: Tree, book: Book): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
   for (const row of list.rules) {
     if (seen.has(row.id)) out.push(`${row.id}: listed twice`);
     seen.add(row.id);
+    const status = book.get(row.id);
+    if (status === undefined) out.push(`${row.id}: not in the rulebook`);
+    else if (status !== row.status) {
+      out.push(`${row.id}: status ${row.status}, the rulebook's ${status}`);
+    }
     const given = kinds.filter((k) => row[k] !== undefined);
     if (given.length !== 1) {
       out.push(
@@ -62,11 +72,27 @@ export function unheld(list: Rules, tree: Tree): string[] {
       out.push(`${row.id}: no file ${row.check}`);
     }
   }
+  for (const id of book.keys()) {
+    if (!seen.has(id)) out.push(`${id}: in the rulebook, not listed`);
+  }
   return out;
 }
 
 const listed = RulesSchema.parse(
   load(readFileSync(`${explorer}rules.yaml`, "utf8")),
+);
+
+const BookSchema = z.object({
+  rules: z.array(
+    z.object({ id: z.string(), part: z.string(), status: z.string() }),
+  ),
+});
+const rulebook: Book = new Map(
+  BookSchema.parse(
+    JSON.parse(readFileSync(`${repo}rulebook/rules.json`, "utf8")),
+  )
+    .rules.filter((r) => ["web", "react", "ts"].includes(r.part))
+    .map((r) => [r.id, r.status]),
 );
 
 let lintRules = new Set<string>();
@@ -90,12 +116,15 @@ beforeAll(async () => {
 
 const fromTree: Tree = {
   has: (path) => existsSync(`${repo}${path}`),
-  lints: (rule) => rule === "jsx-a11y" || lintRules.has(rule),
+  // A plugin's name alone holds when the config turns on any of its rules.
+  lints: (rule) =>
+    lintRules.has(rule) ||
+    [...lintRules].some((on) => on.startsWith(`${rule}/`)),
 };
 
 describe("explorer/rules.yaml", () => {
-  it("holds to the tree: one row an id, one kind a row, every check there", () => {
-    expect(unheld(listed, fromTree)).toEqual([]);
+  it("holds to the rulebook and the tree: every rule once, its status, one kind a row, every check there", () => {
+    expect(unheld(listed, fromTree, rulebook)).toEqual([]);
   });
 
   it("leaves no row 'later' without its check or task", () => {
@@ -111,31 +140,36 @@ describe("plants", () => {
     has: (path) => path === "here.ts",
     lints: (rule) => rule === "no-console",
   };
+  const book: Book = new Map([["web.states.1", "active"]]);
   const row = (extra: Record<string, string>): Rules => ({
     rules: [{ id: "web.states.1", status: "active", ...extra }],
   });
 
   it("a check that names no file fails the list", () => {
-    expect(unheld(row({ check: "gone.ts" }), tree)).toEqual([
+    expect(unheld(row({ check: "gone.ts" }), tree, book)).toEqual([
       "web.states.1: no file gone.ts",
     ]);
   });
 
   it("a check that names a lint rule the config lacks fails the list", () => {
-    expect(unheld(row({ check: "eslint:no-alert" }), tree)).toEqual([
+    expect(unheld(row({ check: "eslint:no-alert" }), tree, book)).toEqual([
       "web.states.1: the lint has no rule no-alert",
     ]);
   });
 
   it("a row with no kind fails the list", () => {
-    expect(unheld(row({}), tree)).toEqual([
+    expect(unheld(row({}), tree, book)).toEqual([
       "web.states.1: has none of check, task, not-this-product, retired",
     ]);
   });
 
   it("a row with two kinds fails the list", () => {
     expect(
-      unheld(row({ check: "here.ts", task: "on the private tracker" }), tree),
+      unheld(
+        row({ check: "here.ts", task: "on the private tracker" }),
+        tree,
+        book,
+      ),
     ).toHaveLength(1);
   });
 
@@ -146,17 +180,37 @@ describe("plants", () => {
         { id: "web.states.1", status: "active", check: "here.ts" },
       ],
     };
-    expect(unheld(twice, tree)).toEqual(["web.states.1: listed twice"]);
+    expect(unheld(twice, tree, book)).toEqual(["web.states.1: listed twice"]);
+  });
+
+  it("a rule the rulebook has and the list lacks fails the list", () => {
+    const more: Book = new Map([...book, ["web.states.2", "proposed"]]);
+    expect(unheld(row({ check: "here.ts" }), tree, more)).toEqual([
+      "web.states.2: in the rulebook, not listed",
+    ]);
+  });
+
+  it("a status other than the rulebook's fails the list", () => {
+    const later: Book = new Map([["web.states.1", "later"]]);
+    expect(unheld(row({ check: "here.ts" }), tree, later)).toEqual([
+      "web.states.1: status active, the rulebook's later",
+    ]);
+  });
+
+  it("an id the rulebook does not have fails the list", () => {
+    expect(unheld(row({ check: "here.ts" }), tree, new Map())).toEqual([
+      "web.states.1: not in the rulebook",
+    ]);
   });
 
   it("a row that says retired of a live rule fails the list", () => {
-    expect(unheld(row({ retired: "nothing owed" }), tree)).toEqual([
+    expect(unheld(row({ retired: "nothing owed" }), tree, book)).toEqual([
       "web.states.1: retired, but its status is active",
     ]);
   });
 
   it("passes rows the tree holds (the control for the plants above)", () => {
-    expect(unheld(row({ check: "here.ts" }), tree)).toEqual([]);
-    expect(unheld(row({ check: "eslint:no-console" }), tree)).toEqual([]);
+    expect(unheld(row({ check: "here.ts" }), tree, book)).toEqual([]);
+    expect(unheld(row({ check: "eslint:no-console" }), tree, book)).toEqual([]);
   });
 });

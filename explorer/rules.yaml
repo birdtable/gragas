@@ -2,8 +2,9 @@
 # explorer: each row's check in this repository, or the ticket that builds
 # it (on the private tracker), or why the row has no subject here. A
 # `status` is the rulebook's. explorer/test/rules.test.ts holds this file to
-# the tree: every id once, every check path there, no row without one of
-# check, task, not-this-product or retired.
+# rulebook/rules.json and the tree: every web, react and ts rule once, with
+# its status, every check path there, no row without one of check, task,
+# not-this-product or retired.
 rules:
   - id: web.accessibility.1
     status: proposed
@@ -287,6 +288,9 @@ rules:
   - id: web.permissions.16
     status: proposed
     not-this-product: "no identity or roles in a static explorer"
+  - id: web.permissions.17
+    status: active
+    task: on the private tracker
   - id: web.speed.1
     status: proposed
     check: explorer/packages/standalone/test/page.test.ts
@@ -308,6 +312,9 @@ rules:
   - id: web.speed.7
     status: proposed
     check: explorer/packages/standalone/test/file-journey.test.ts
+  - id: web.speed.8
+    status: proposed
+    not-this-product: "no field data: the static explorer sends nothing back from the reader's browser"
   - id: web.states.1
     status: proposed
     check: explorer/packages/core/test/words.test.ts
@@ -411,8 +418,8 @@ rules:
     status: proposed
     check: explorer/vitest.config.ts
   - id: web.testing.3
-    status: proposed
-    task: on the private tracker
+    status: retired
+    retired: nothing owed
   - id: web.testing.4
     status: proposed
     task: on the private tracker
@@ -511,6 +518,30 @@ rules:
     task: on the private tracker
   - id: web.tokens.21
     status: proposed
+    task: on the private tracker
+  - id: web.cycle.1
+    status: active
+    task: on the private tracker
+  - id: web.cycle.2
+    status: active
+    task: on the private tracker
+  - id: web.cycle.3
+    status: active
+    task: on the private tracker
+  - id: web.cycle.4
+    status: active
+    task: on the private tracker
+  - id: web.cycle.5
+    status: active
+    task: on the private tracker
+  - id: web.cycle.6
+    status: active
+    task: on the private tracker
+  - id: web.cycle.7
+    status: active
+    task: on the private tracker
+  - id: web.cycle.8
+    status: active
     task: on the private tracker
   - id: react.client-state.1
     status: active
@@ -614,6 +645,21 @@ rules:
   - id: react.testing.5
     status: proposed
     task: on the private tracker
+  - id: react.cycle.1
+    status: active
+    task: on the private tracker
+  - id: react.cycle.2
+    status: active
+    task: on the private tracker
+  - id: react.cycle.3
+    status: active
+    task: on the private tracker
+  - id: react.cycle.4
+    status: active
+    task: on the private tracker
+  - id: react.cycle.5
+    status: active
+    task: on the private tracker
   - id: ts.compiler.1
     status: active
     check: Taskfile.yml
@@ -630,7 +676,7 @@ rules:
     status: active
     check: explorer/test/compiler-flags.test.ts
   - id: ts.compiler.6
-    status: later
+    status: proposed
     task: on the private tracker
   - id: ts.errors.1
     status: active
@@ -743,3 +789,36 @@ rules:
   - id: ts.type-safety.11
     status: active
     check: explorer/packages/core/test/purity.test.ts
+  - id: ts.type-safety.5
+    status: active
+    task: on the private tracker
+  - id: ts.packages.1
+    status: active
+    not-this-product: "no published package: every explorer package is private and ships inside the built site"
+  - id: ts.cycle.1
+    status: active
+    task: on the private tracker
+  - id: ts.cycle.2
+    status: active
+    task: on the private tracker
+  - id: ts.cycle.3
+    status: active
+    task: on the private tracker
+  - id: ts.cycle.4
+    status: active
+    task: on the private tracker
+  - id: ts.cycle.5
+    status: active
+    task: on the private tracker
+  - id: ts.cycle.6
+    status: active
+    task: on the private tracker
+  - id: ts.cycle.7
+    status: active
+    task: on the private tracker
+  - id: ts.cycle.8
+    status: active
+    task: on the private tracker
+  - id: ts.cycle.9
+    status: active
+    task: on the private tracker
