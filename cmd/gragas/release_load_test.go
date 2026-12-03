@@ -49,7 +49,9 @@ func TestAPinnedReleaseIsReadThroughTheRealTree(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	p := world(nil, config.Config{})
+	// A check reads the journal for an open run first, so the world has a state
+	// folder, as every real run does.
+	p := world(nil, config.Config{StateDir: filepath.Join(t.TempDir(), "state")})
 	p.Remote = cachedRemote{dir: copied, sum: sum}
 	_, err := coreapi.CheckProjectAt(t.Context(), p, repo, ".gragas/pin.yaml", coreapi.ProjectAsk{})
 	if err == nil || !strings.Contains(err.Error(), "no rulebook.yaml here") {
