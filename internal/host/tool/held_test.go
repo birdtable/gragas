@@ -312,35 +312,46 @@ func TestAHeldStepIsHeldToItsFoldersAndNothingAbove(t *testing.T) {
 	}
 }
 
-// TestAHeldRunWhoseTemporaryFolderIsGrantedIsNotRun: with the temporary
-// folder inside the scratch folder, the held run's own folder would be
-// beneath a grant, where the tool could reach its answer: the step is
-// refused, not the sandbox missing, and nothing is started. Risk: a tool
-// that writes armed itself, or a cell read as "sandbox missing" for what a
+// TestAHeldRunWhoseTemporaryFolderIsGrantedIsNotRun: a held run whose own
+// folder would be beneath a grant, where the tool could reach its answer,
+// is refused, not the sandbox missing, and nothing is started: both when
+// no fresh folder apart from the grants is given (hosttrust.FreshFolder's
+// answer for a temporary folder inside one) and when one is made inside
+// the scratch folder anyway (the apart check after it). Risk: a tool that
+// writes armed itself, or a cell read as "sandbox missing" for what a
 // setting caused.
-//
-//nolint:paralleltest // serial: it points go-proc's temporary variables at a folder inside the scratch folder
 func TestAHeldRunWhoseTemporaryFolderIsGrantedIsNotRun(t *testing.T) {
-	r, tl, s, mark := heldStep(t, private(t))
-	before := len(tl.Ran())
-	inside := filepath.Join(filepath.FromSlash(s.Scratch.Dir), "tmp")
-	if err := os.Mkdir(inside, 0o700); err != nil {
-		t.Fatal(err)
+	t.Parallel()
+	cases := []struct {
+		name  string
+		fresh func(scratch string) func(apart []string, prefix string) (string, func() error, error)
+	}{
+		{"none given apart from the grants", func(string) func([]string, string) (string, func() error, error) {
+			return func([]string, string) (string, func() error, error) {
+				return "", nil, errors.New("the account's temporary folder is inside a folder the step is granted")
+			}
+		}},
+		{"made inside the scratch folder", func(scratch string) func([]string, string) (string, func() error, error) {
+			return func(_ []string, prefix string) (string, func() error, error) {
+				dir := filepath.Join(scratch, prefix+"inside")
+				return dir, func() error { return os.Remove(dir) }, os.Mkdir(dir, 0o700)
+			}
+		}},
 	}
-	env, err := proc.TempEnv(inside)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, kv := range env {
-		k, v, _ := strings.Cut(kv, "=")
-		t.Setenv(k, v)
-	}
-	_, err = stepRunOf(t, r)
-	if !errors.Is(err, port.ErrRefused) || errors.Is(err, port.ErrUnavailable) {
-		t.Errorf("a granted temporary folder = %v; want refused, and not unavailable", err)
-	}
-	if fileThere(mark) || len(tl.Ran()) != before {
-		t.Errorf("something started: the mark there %v, runs %d after %d", fileThere(mark), len(tl.Ran()), before)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			r, tl, s, mark := heldStep(t, private(t))
+			tool.FreshIn(tl, c.fresh(filepath.FromSlash(s.Scratch.Dir)))
+			before := len(tl.Ran())
+			_, err := stepRunOf(t, r)
+			if !errors.Is(err, port.ErrRefused) || errors.Is(err, port.ErrUnavailable) {
+				t.Errorf("a granted temporary folder = %v; want refused, and not unavailable", err)
+			}
+			if fileThere(mark) || len(tl.Ran()) != before {
+				t.Errorf("something started: the mark there %v, runs %d after %d", fileThere(mark), len(tl.Ran()), before)
+			}
+		})
 	}
 }
 

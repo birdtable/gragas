@@ -132,6 +132,11 @@ type Tool struct {
 	// MaxOutput, unless a test of this package set them lower.
 	wait time.Duration
 	max  int
+	// fresh stands in for hosttrust.FreshFolder in a held run's wrap when a
+	// test of this package set it, so the test places the run's own folder
+	// with no change to the process's temporary variables. It is read only
+	// in a test binary.
+	fresh func(apart []string, prefix string) (string, func() error, error)
 
 	mu  sync.Mutex
 	ran []Ran
