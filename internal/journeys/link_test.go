@@ -91,7 +91,11 @@ func TestTheLinkJourney(t *testing.T) {
 		goldenShown(t, "link-"+name+"-80", linkMasked(dir, args, r))
 		return r
 	}
-	lines := hist(t, dir)
+	// The world holds no history until a command writes one.
+	lines := 0
+	if _, err := os.Stat(filepath.Join(dir, "history.jsonl")); err == nil {
+		lines = hist(t, dir)
+	}
 
 	step("rule-new", 0, append(newArgs(), "--apply")...)
 	if hist(t, dir) != lines+1 || lastEnding(t, env) != "done" {
