@@ -7,8 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"path"
 	"strings"
+
+	"github.com/birdtable/go-files/confine"
 )
 
 // entry is one file of an archive.
@@ -71,11 +72,9 @@ func admit(h *tar.Header) (skip bool, err error) {
 }
 
 // safeName says whether name stays inside the folder it is unpacked into: a
-// relative, clean, slash-separated path that never climbs above it.
+// name of a file or folder below it, as go-files' confine.Local reads a path
+// inside a root on every system.
 func safeName(name string) bool {
-	if name == "" || strings.HasPrefix(name, "/") || strings.Contains(name, `\`) {
-		return false
-	}
-	clean := path.Clean(name)
-	return clean == name && clean != ".." && !strings.HasPrefix(clean, "../")
+	local, err := confine.Local(name)
+	return err == nil && local != "."
 }
