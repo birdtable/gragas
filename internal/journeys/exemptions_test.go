@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 
 	testenv "github.com/birdtable/go-testkit"
 )
@@ -101,13 +102,9 @@ func TestAnExemptionsExitLearnsNothingOfAFileOutsideTheProject(t *testing.T) {
 	if planted == string(data) {
 		t.Fatal("the plant changed nothing")
 	}
-	if err := os.WriteFile(filepath.Join(repo, "gate", "exemptions.yaml"), []byte(planted), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(repo, "gate", "exemptions.yaml"), []byte(planted))
 	testenv.Link(t, outside, filepath.Join(repo, "linked.md"))
-	if err := os.WriteFile(outside, []byte("a page\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, outside, []byte("a page\n"))
 	there := run(t, repo, nil, "check")
 	if err := os.Remove(outside); err != nil {
 		t.Fatal(err)

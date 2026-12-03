@@ -162,7 +162,7 @@ func refusedIn(t *testing.T, op, path string, do func(w hostfs.Writer, root mode
 	for name, tc := range accounts(t, ownerOf(t, probe)) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			dir := filepath.Join(t.TempDir(), "root")
+			dir := filepath.Join(systemNameOf(t, t.TempDir()), "root")
 			write(t, dir, map[string]string{"sub/f": "old\n"})
 			owner := ownerOf(t, dir)
 			tr := newTree(t)

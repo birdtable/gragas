@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
+	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -40,6 +41,8 @@ func TestASettingsProblemEndsTheRunBeforeItLocksOrWrites(t *testing.T) {
 			f := world(t)
 			p, _ := process(t, f, "gen", "--apply")
 			p.Problem = tc.problem
+			l := &countingLock{}
+			p.World.Lock = l
 			code, said := executeSaid(t.Context(), t, p)
 			if code != tc.code {
 				t.Errorf("exit %d, want %d; said:\n%s", code, tc.code, said)
@@ -49,8 +52,8 @@ func TestASettingsProblemEndsTheRunBeforeItLocksOrWrites(t *testing.T) {
 					t.Errorf("said nothing of %q:\n%s", s, said)
 				}
 			}
-			if len(f.Wrote) != 0 || f.Locked != 0 || len(f.Took) != 0 || len(f.Runs) != 0 {
-				t.Errorf("wrote %v, locked %d, took %v, runs %d; want nothing", f.Wrote, f.Locked, f.Took, len(f.Runs))
+			if taken, _ := l.of(model.RunLock); len(f.Wrote) != 0 || taken != 0 || len(f.Runs) != 0 {
+				t.Errorf("wrote %v, run lock taken %d, runs %d; want nothing", f.Wrote, taken, len(f.Runs))
 			}
 		})
 	}
@@ -58,8 +61,13 @@ func TestASettingsProblemEndsTheRunBeforeItLocksOrWrites(t *testing.T) {
 		t.Parallel()
 		f := world(t)
 		p, _ := process(t, f, "gen", "--apply")
-		if code, said := executeSaid(t.Context(), t, p); code != exit.Done || len(f.Wrote) == 0 || f.Locked != 1 {
-			t.Errorf("exit %d, wrote %v, locked %d; said:\n%s", code, f.Wrote, f.Locked, said)
+		l := &countingLock{}
+		p.World.Lock = l
+		if code, said := executeSaid(t.Context(), t, p); code != exit.Done || len(f.Wrote) == 0 {
+			t.Errorf("exit %d, wrote %v; said:\n%s", code, f.Wrote, said)
+		}
+		if taken, _ := l.of(model.RunLock); taken != 1 {
+			t.Errorf("run lock taken %d, want once", taken)
 		}
 	})
 }
@@ -104,7 +112,7 @@ func unheld(table []config.Kept, c config.Config, f *porttest.Fake) (missing []s
 			missing = append(missing, p)
 		}
 	}
-	abs := append([]string{}, f.Took...)
+	var abs []string
 	for _, r := range f.Runs {
 		abs = append(abs, r.Path)
 	}
@@ -122,10 +130,11 @@ func unheld(table []config.Kept, c config.Config, f *porttest.Fake) (missing []s
 	return missing, checked
 }
 
-// TestEveryFileARunKeepsIsInTheTable: what gen --apply writes, the lock it
-// takes and the run log it adds are each a row of config.Persisted, and a
-// table without the run log's row misses it. Risk: a file gragas keeps that
-// docs/settings.md does not say it keeps.
+// TestEveryFileARunKeepsIsInTheTable: what gen --apply writes and the run
+// log it adds are each a row of config.Persisted, and a table without the
+// run log's row misses it; the lock files the host names are held to the
+// table in cmd/gragas (TestEveryLockFileIsInThePersistedFilesTable). Risk: a
+// file gragas keeps that docs/settings.md does not say it keeps.
 func TestEveryFileARunKeepsIsInTheTable(t *testing.T) {
 	t.Parallel()
 	f := world(t)
@@ -133,8 +142,8 @@ func TestEveryFileARunKeepsIsInTheTable(t *testing.T) {
 	if code, said := executeSaid(t.Context(), t, p); code != exit.Done {
 		t.Fatalf("exit %d, said:\n%s", code, said)
 	}
-	if len(f.Wrote) == 0 || len(f.Took) == 0 || len(f.Runs) == 0 {
-		t.Fatalf("wrote %v, took %v, runs %d: the walk below checks nothing", f.Wrote, f.Took, len(f.Runs))
+	if len(f.Wrote) == 0 || len(f.Runs) == 0 {
+		t.Fatalf("wrote %v, runs %d: the walk below checks nothing", f.Wrote, len(f.Runs))
 	}
 	if missing, checked := unheld(config.Persisted(), p.Config, f); len(missing) != 0 || checked < 3 {
 		t.Errorf("not in the table: %v (checked %d)", missing, checked)

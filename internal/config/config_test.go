@@ -113,14 +113,14 @@ func TestEveryFileIsMadeByOneFunction(t *testing.T) {
 	c := config.FromEnv(env(e))
 	for f, want := range map[config.File]string{
 		config.FileSettings: filepath.Join(at.Config, "settings.yaml"), config.FileTools: filepath.Join(at.Config, "tools.yaml"),
-		config.FileLock: filepath.Join(at.State, "gragas.lock"), config.FileRunLog: filepath.Join(at.State, "runs.jsonl"),
+		config.FileRunLog: filepath.Join(at.State, "runs.jsonl"),
 	} {
 		if got := c.Path(f); got != want {
 			t.Errorf("Path(%d) = %q, want %q", f, got, want)
 		}
 	}
-	if c.LockPath() != c.Path(config.FileLock) || c.RunLog() != c.Path(config.FileRunLog) || c.SettingsFile != c.Path(config.FileSettings) {
-		t.Errorf("lock %q, log %q, settings %q: not Path's", c.LockPath(), c.RunLog(), c.SettingsFile)
+	if c.RunLog() != c.Path(config.FileRunLog) || c.SettingsFile != c.Path(config.FileSettings) {
+		t.Errorf("log %q, settings %q: not Path's", c.RunLog(), c.SettingsFile)
 	}
 	moved := config.FromEnv(env(map[string]string{appdirs.HomeVar: filepath.Join(dir, "h"), config.ConfigVar: filepath.Join(dir, "elsewhere", "s.yaml")}))
 	if moved.SettingsFile != filepath.Join(dir, "elsewhere", "s.yaml") || !moved.Named || moved.Path(config.FileSettings) != filepath.Join(dir, "elsewhere", "s.yaml") {
@@ -130,8 +130,8 @@ func TestEveryFileIsMadeByOneFunction(t *testing.T) {
 	if moved.Path(config.FileTools) != filepath.Join(dir, "t", "tools.yaml") {
 		t.Errorf("the tools key: %q", moved.Path(config.FileTools))
 	}
-	if none := config.FromEnv(env(nil)); none.Path(config.FileLock) != "" || none.SettingsFile != "" {
-		t.Errorf("no folder: lock %q, settings %q, want none", none.Path(config.FileLock), none.SettingsFile)
+	if none := config.FromEnv(env(nil)); none.Path(config.FileRunLog) != "" || none.SettingsFile != "" {
+		t.Errorf("no folder: run log %q, settings %q, want none", none.Path(config.FileRunLog), none.SettingsFile)
 	}
 }
 
@@ -608,7 +608,12 @@ func TestTheTableHoldsWhatItLists(t *testing.T) {
 		name  string
 		held  bool
 	}{
-		{config.InState, "gragas.lock", true},
+		{config.InState, "0123abcd.run.lock", true},
+		{config.InState, "0123abcd.root.lock", true},
+		{config.InState, "log.lock", true},
+		{config.InState, "log.lock.holder", true},
+		{config.InState, "0123abcd.run.lock.holder", true},
+		{config.InState, "gragas.lock", false},
 		{config.InState, "runs.jsonl", true},
 		{config.InRepository, "rulebook/rules.json", true},
 		{config.InRepository, "./rulebook/ids.lock", true},
@@ -629,10 +634,10 @@ func TestTheTableHoldsWhatItLists(t *testing.T) {
 	}
 	e := moving(t, map[string]string{appdirs.HomeVar: filepath.Join(dir, "h")}, func(f string) string { return filepath.Join(dir, f) })
 	c := config.FromEnv(env(e))
-	if place, name, ok := c.Where(c.LockPath()); !ok || place != config.InState || name != "gragas.lock" {
-		t.Errorf("the lock is at %v %q %v", place, name, ok)
+	if place, name, ok := c.Where(c.RunLog()); !ok || place != config.InState || name != "runs.jsonl" {
+		t.Errorf("the run log is at %v %q %v", place, name, ok)
 	}
-	if _, _, ok := c.Where(filepath.Join(dir, "elsewhere", "gragas.lock")); ok {
+	if _, _, ok := c.Where(filepath.Join(dir, "elsewhere", "runs.jsonl")); ok {
 		t.Error("a path in none of the folders has a place")
 	}
 	// A path that climbs out of the state folder has no place only where it

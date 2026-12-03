@@ -37,7 +37,7 @@ func makeHome(h string) (err error) {
 		}
 		// Each folder is made in the handle of the one above it, and a link at any of them is
 		// refused, so no run's HOME is a folder a link leads to.
-		made, err := confine.Mkdir(root, filepath.ToSlash(rel), 0o700)
+		made, err := confine.Mkdir(root, rel, 0o700)
 		if err != nil {
 			return err
 		}

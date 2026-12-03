@@ -1,6 +1,16 @@
 package sandbox
 
-import "io/fs"
+import (
+	"io/fs"
+	"path"
+
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// Abandon drops the lock of the folder sc as a run that stopped drops it:
+// the lock is let go and its file and the folder stay, as they stay when the
+// process that held them ends.
+func Abandon(s *Sandbox, sc model.Scratch) error { return s.let(path.Base(sc.Dir)).Release() }
 
 // Judge is judge, for the owner a test cannot plant without root.
 func Judge(path, owner, me string) error { return judge(path, owner, me) }

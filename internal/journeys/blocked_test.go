@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-proc/sandbox"
 	testenv "github.com/birdtable/go-testkit"
 
@@ -57,9 +58,7 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 	if err == nil {
 		err = c.Close()
 	}
-	if err := os.WriteFile(args[0], []byte(outcome(err)), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, args[0], []byte(outcome(err)))
 }
 
 // outcome is how a row's dial went: ok, refused (a permission error, which a
