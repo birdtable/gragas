@@ -721,8 +721,10 @@ func fileSet(t *testing.T, root string) map[string]string {
 // still one, with no link, no submodule and no .git; the cache holds no
 // folder of a fetch in progress; no hook of the cache runs; and each fetch
 // runs with every protocol but file refused, no credential helper and
-// every object checked. Planted failures: a link written; the mode
-// dropped; a pin taken out of the fetch's row.
+// every object checked: the configuration's leave never, and file alone
+// in GIT_ALLOW_PROTOCOL, which git reads over every protocol key. Planted
+// failures: a link written; the mode dropped; a pin taken out of the
+// fetch's row; the fetch's transport not file.
 func TestAFetchIsTheTagsFilesAloneFromAPathOrAMirror(t *testing.T) {
 	t.Parallel()
 	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
@@ -778,7 +780,7 @@ func TestAFetchIsTheTagsFilesAloneFromAPathOrAMirror(t *testing.T) {
 		t.Fatal(err)
 	}
 	noMark(t, mark)
-	pins := []string{"protocol.allow=never", "protocol.file.allow=always", "credential.helper=", "transfer.fsckObjects=true", "gc.auto=0"}
+	pins := []string{"protocol.allow=never", "credential.helper=", "transfer.fsckObjects=true", "gc.auto=0"}
 	for _, r := range g.Ran() {
 		if r.Verb != "fetch-tag" {
 			continue
@@ -787,6 +789,9 @@ func TestAFetchIsTheTagsFilesAloneFromAPathOrAMirror(t *testing.T) {
 			if !slices.Contains(r.Argv, p) {
 				t.Errorf("a fetch ran %q, without %s", r.Argv, p)
 			}
+		}
+		if !slices.Contains(r.Env, "GIT_ALLOW_PROTOCOL=file") {
+			t.Errorf("a fetch ran %q without GIT_ALLOW_PROTOCOL=file in its environment", r.Argv)
 		}
 		if !slices.ContainsFunc(r.Argv, func(a string) bool {
 			p, ok := strings.CutPrefix(a, "core.hooksPath=")
