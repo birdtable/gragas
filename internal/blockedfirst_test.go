@@ -12,8 +12,9 @@ import (
 // blockedMains lists the programs whose main starts the blocked child first
 // (gragas#1759, #1769): go-proc's block leaves open a descriptor another
 // goroutine makes without syscall.ForkLock, so sandbox.Run is called from a
-// process that has started no such goroutine.
-func blockedMains() []string { return []string{"cmd/gragas-dev", "cmd/gragas-release"} }
+// process that has started no such goroutine. cmd/gragas is one since
+// gragas#923: its held child calls sandbox.RunHolding.
+func blockedMains() []string { return []string{"cmd/gragas-dev", "cmd/gragas-release", "cmd/gragas"} }
 
 // blockedFirst holds the order of each blocked main (gragas#1769): the first
 // statement of main that does work is the dispatch, an if whose init calls

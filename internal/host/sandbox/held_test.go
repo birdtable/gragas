@@ -1,0 +1,269 @@
+package sandbox_test
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	gosandbox "github.com/birdtable/go-proc/sandbox"
+	testenv "github.com/birdtable/go-testkit"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/exit"
+	"github.com/birdtable/gragas/internal/host/sandbox"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// heldCase is one held child's argv over fresh folders, with its code file
+// made empty as the parent makes it. Its temporary variables are go-proc's
+// (configtest.TempNames), the only names the child takes, so that no test
+// names a system's variable, and set records what the child sets through
+// setenv in place of this process's environment, so each test runs in
+// parallel.
+type heldCase struct {
+	h    exit.Held
+	argv []string
+	set  map[string]string
+}
+
+// setenv is the child's Setenv for c: it records, and changes nothing.
+func (c heldCase) setenv(k, v string) error {
+	c.set[k] = v
+	return nil
+}
+
+func newHeld(t *testing.T) heldCase {
+	t.Helper()
+	w, s, bin := cache(t), cache(t), cache(t)
+	h := exit.Held{Code: filepath.Join(w, "code"), Temp: w, TempNames: configtest.TempNames(t), ReadWrite: []string{s}, ReadOnly: []string{bin},
+		Path: filepath.Join(bin, "tool"), Args: []string{"--flag", "x"}}
+	if err := os.WriteFile(h.Code, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return heldCase{h: h, argv: h.Argv()[1:], set: map[string]string{}}
+}
+
+// answer is the code file's content.
+func (c heldCase) answer(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile(c.h.Code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// TestTheHeldChildIsArmedBeforeTheBlockAndHandsItTheArgvAlone: the child
+// writes armed before it asks for the block, hands the block exactly the
+// folders, the tool and the words of its argv, and the environment it was
+// started with, its own temporary folder set for itself alone. Risk: a tool
+// run with a folder, a word or a variable the parent never gave it, or a
+// probe folder made inside a grant.
+func TestTheHeldChildIsArmedBeforeTheBlockAndHandsItTheArgvAlone(t *testing.T) {
+	t.Parallel()
+	c := newHeld(t)
+	environ := []string{"A=1", "LANG=C.UTF-8"}
+	var (
+		atCall, path string
+		tmp          map[string]string
+		folders      gosandbox.Folders
+		args, env    []string
+	)
+	block := func(f gosandbox.Folders, p string, a, e []string) error {
+		atCall, tmp, folders, path, args, env = c.answer(t), maps.Clone(c.set), f, p, a, e
+		return fmt.Errorf("landlock: %w", gosandbox.ErrNoBlock)
+	}
+	var stderr bytes.Buffer
+	if code := sandbox.Child(c.argv, environ, c.setenv, &stderr, block); code != exit.Failed {
+		t.Errorf("Child = %d, want %d", code, exit.Failed)
+	}
+	if atCall != string(exit.HeldArmed) {
+		t.Errorf("the code file held %q when the block was asked for, want %q", atCall, exit.HeldArmed)
+	}
+	if !slices.Equal(folders.ReadWrite, c.h.ReadWrite) || !slices.Equal(folders.ReadOnly, c.h.ReadOnly) || path != c.h.Path || !slices.Equal(args, c.h.Args) {
+		t.Errorf("the block was handed %+v, %q, %q; want %v %v, %q, %q", folders, path, args, c.h.ReadWrite, c.h.ReadOnly, c.h.Path, c.h.Args)
+	}
+	if !slices.Equal(env, environ) {
+		t.Errorf("the tool's environment = %q, want %q alone", env, environ)
+	}
+	want := map[string]string{}
+	for _, n := range c.h.TempNames {
+		want[n] = c.h.Temp
+	}
+	if !maps.Equal(tmp, want) {
+		t.Errorf("the child had set %q at the block, want %q, each of its argv's names at its folder alone", tmp, want)
+	}
+	if got := c.answer(t); got != string(exit.HeldNoBlock) {
+		t.Errorf("after ErrNoBlock the code file holds %q, want %q", got, exit.HeldNoBlock)
+	}
+	if !strings.Contains(stderr.String(), "landlock") {
+		t.Errorf("stderr = %q, want the block's reason", stderr.String())
+	}
+}
+
+// TestABlockThatReturnsIsNeverArmed: every return of the block but
+// ErrNoBlock, nil among them, leaves the code file not started, and the
+// child never runs the tool itself. Risk: a sandboxed cell that ran with no
+// block (the guard "no sandboxed run without the block").
+func TestABlockThatReturnsIsNeverArmed(t *testing.T) {
+	t.Parallel()
+	for name, ret := range map[string]error{
+		"nil":        nil,
+		"usage":      fmt.Errorf("x: %w", gosandbox.ErrUsage),
+		"any other":  errors.New("exec format error"),
+		"a deadline": context.DeadlineExceeded,
+	} {
+		c := newHeld(t)
+		code := sandbox.Child(c.argv, nil, c.setenv, &bytes.Buffer{}, func(gosandbox.Folders, string, []string, []string) error { return ret })
+		if got := c.answer(t); code != exit.Failed || got != string(exit.HeldNotStarted) {
+			t.Errorf("%s: Child = %d with the code file %q, want %d and %q", name, code, got, exit.Failed, exit.HeldNotStarted)
+		}
+	}
+}
+
+// TestTheHeldChildSetsNothingOnABadArgvOrACodeFileItDidNotGet: a bad argv
+// and a code file that is not there are usage, the block is never asked for,
+// and nothing is made or written. Risk: a child that makes its own answer
+// file.
+func TestTheHeldChildSetsNothingOnABadArgvOrACodeFileItDidNotGet(t *testing.T) {
+	t.Parallel()
+	asked := false
+	block := func(gosandbox.Folders, string, []string, []string) error { asked = true; return nil }
+
+	c := newHeld(t)
+	if code := sandbox.Child(c.argv[:len(c.argv)-3], nil, c.setenv, &bytes.Buffer{}, block); code != exit.Usage || c.answer(t) != "" {
+		t.Errorf("a cut argv: Child = %d, code file %q; want usage and nothing written", code, c.answer(t))
+	}
+
+	c = newHeld(t)
+	if err := os.Remove(c.h.Code); err != nil {
+		t.Fatal(err)
+	}
+	if code := sandbox.Child(c.argv, nil, c.setenv, &bytes.Buffer{}, block); code != exit.Usage {
+		t.Errorf("no code file: Child = %d, want usage", code)
+	}
+	if _, err := os.Lstat(c.h.Code); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the child made the code file: %v", err)
+	}
+
+	if asked {
+		t.Error("the block was asked for")
+	}
+}
+
+// TestTheHeldChildWritesNothingThroughALinkedCodeFile: a code file that is
+// a link is usage, the block is never asked for, and the link's target is
+// not written. Risk: a child that writes armed through a planted link.
+func TestTheHeldChildWritesNothingThroughALinkedCodeFile(t *testing.T) {
+	t.Parallel()
+	asked := false
+	block := func(gosandbox.Folders, string, []string, []string) error { asked = true; return nil }
+	c := newHeld(t)
+	target := filepath.Join(cache(t), "target")
+	if err := os.WriteFile(target, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(c.h.Code); err != nil {
+		t.Fatal(err)
+	}
+	testenv.Link(t, target, c.h.Code)
+	if code := sandbox.Child(c.argv, nil, c.setenv, &bytes.Buffer{}, block); code != exit.Usage {
+		t.Errorf("a linked code file: Child = %d, want usage", code)
+	}
+	if b, err := os.ReadFile(target); err != nil || len(b) != 0 {
+		t.Errorf("the link's target holds %q, %v; want nothing written", b, err)
+	}
+	if asked {
+		t.Error("the block was asked for")
+	}
+}
+
+// TestASandboxedPrepareAnswersTheLevelOnlyOnceTheStartCheckPassed: with
+// netblock set, a start check that fails is the sandbox missing
+// (ErrUnavailable) with its reason, and leaves no folder; one that passes
+// makes the level sandboxed, with the linked folder named, and is not asked
+// again; with no start check wired the level is missing. Risk: a cell
+// recorded as sandboxed on a machine whose chain never ran a program behind
+// the block.
+func TestASandboxedPrepareAnswersTheLevelOnlyOnceTheStartCheckPassed(t *testing.T) {
+	t.Parallel()
+	dir, deps := cache(t), cache(t)
+	if sc, err := sandbox.New(sandbox.Config{Dir: dir, Block: true, Gives: linuxBlock}).Prepare(t.Context(), model.Prepare{Level: model.Sandboxed}); !errors.Is(err, port.ErrUnavailable) || sc != (model.Scratch{}) {
+		t.Errorf("no start check: %+v, %v; want unavailable", sc, err)
+	}
+	var asked []string
+	pass := false
+	s := sandbox.New(sandbox.Config{Dir: dir, Block: true, Gives: linuxBlock, StartCheck: func(_ context.Context, d string) error {
+		if fi, err := os.Stat(d); err != nil || !fi.IsDir() {
+			t.Errorf("the start check was handed %q, which is no folder: %v", d, err)
+		}
+		asked = append(asked, d)
+		if !pass {
+			return errors.New("the held child answered no block: landlock ABI 3")
+		}
+		return nil
+	}})
+	p := model.Prepare{Level: model.Sandboxed, Resolve: model.Link{Path: "node_modules", Dir: filepath.ToSlash(deps)}}
+	sc, err := s.Prepare(t.Context(), p)
+	if !errors.Is(err, port.ErrUnavailable) || !strings.Contains(fmt.Sprint(err), "landlock ABI 3") || sc != (model.Scratch{}) {
+		t.Errorf("a failed check: %+v, %v; want unavailable with its reason", sc, err)
+	}
+	if left := runs(t, dir); len(left) != 0 {
+		t.Errorf("a failed check left %v", left)
+	}
+	pass = true
+	sc, err = s.Prepare(t.Context(), p)
+	if err != nil || sc.Level != model.Sandboxed || sc.Linked != filepath.ToSlash(deps) {
+		t.Fatalf("a passed check: %+v, %v; want the sandboxed level with %s linked", sc, err, deps)
+	}
+	if _, err := s.Prepare(t.Context(), p); err != nil || len(asked) != 2 {
+		t.Errorf("a second Prepare: %v, the check asked %d times; want it asked twice in all", err, len(asked))
+	}
+}
+
+// linuxBlock is the block go-proc gives on Linux, for a start check tried on
+// any host.
+func linuxBlock() (gosandbox.Block, error) {
+	return gosandbox.Block{Network: true, Daemons: true, Terminal: true, Signals: true, ServiceManager: true}, nil
+}
+
+// TestASandboxedPrepareAsksTheStartCheckOnlyOfABlockThatProvesItself: a
+// system that gives no block, and one whose block leaves the service manager
+// open, as macOS's does, with no probe of its own, are the sandbox missing,
+// naming why, and the start check is never asked and no folder is left: the
+// nonce alone proves only that the binary ran, not that the block held.
+// Risk: a cell recorded as sandboxed behind a block nothing proved.
+func TestASandboxedPrepareAsksTheStartCheckOnlyOfABlockThatProvesItself(t *testing.T) {
+	t.Parallel()
+	for name, row := range map[string]struct {
+		gives func() (gosandbox.Block, error)
+		says  string
+	}{
+		"no block": {func() (gosandbox.Block, error) {
+			return gosandbox.Block{}, fmt.Errorf("landlock ABI 4: %w", gosandbox.ErrNoBlock)
+		}, "landlock ABI 4"},
+		"the service manager open": {func() (gosandbox.Block, error) {
+			return gosandbox.Block{Network: true, Daemons: true, Terminal: true}, nil
+		}, "service manager"},
+	} {
+		dir := cache(t)
+		asked := false
+		s := sandbox.New(sandbox.Config{Dir: dir, Block: true, Gives: row.gives, StartCheck: func(context.Context, string) error { asked = true; return nil }})
+		sc, err := s.Prepare(t.Context(), model.Prepare{Level: model.Sandboxed})
+		if !errors.Is(err, port.ErrUnavailable) || !strings.Contains(fmt.Sprint(err), row.says) || sc != (model.Scratch{}) || asked {
+			t.Errorf("%s: %+v, %v, the check asked %v; want unavailable naming %q, the check never asked", name, sc, err, asked, row.says)
+		}
+		if left := runs(t, dir); len(left) != 0 {
+			t.Errorf("%s: left %v", name, left)
+		}
+	}
+}

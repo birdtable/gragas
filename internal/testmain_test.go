@@ -58,6 +58,10 @@ func beforeRun() []string {
 		// its hook tests (gragas#1655): in a run of the tests, named
 		// gragas-dev.test, it answers from os.Args[0] alone and reads nothing
 		"standInChild",
+		// host/tool's held child and probe, this test binary rerun with
+		// gragas's held word or probe word first (the sandboxed level): in a
+		// run of the tests it answers from os.Args[1] alone and reads nothing
+		"heldChild",
 	}
 }
 
