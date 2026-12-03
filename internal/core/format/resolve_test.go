@@ -145,9 +145,9 @@ func BenchmarkResolveTenThousandRules(b *testing.B) {
 }
 
 // TestARuleCitingAnOwnDecisionTheBookDoesNotHoldIsAFinding: a rule that cites
-// an own-decision source whose decision is no record of decisions.yaml is one
-// finding at the citation's line, naming the rule, the source and the missing
-// decision. An own decision the book holds, by its slug or as decision:<slug>,
+// an own-decision source whose decision is no record of decisions.yaml, or a
+// source sources.yaml does not hold, is one finding at the citation's line,
+// naming the rule, the source and, for an own decision, the missing decision. An own decision the book holds, by its slug or as decision:<slug>,
 // and one whose record is outside the book (a repo: locator) are not.
 func TestARuleCitingAnOwnDecisionTheBookDoesNotHoldIsAFinding(t *testing.T) {
 	t.Parallel()
@@ -163,6 +163,7 @@ func TestARuleCitingAnOwnDecisionTheBookDoesNotHoldIsAFinding(t *testing.T) {
 			"language/go/rules/errors.yaml:12: go.errors.1 cites ours, an own decision whose decision no-such-decision decisions.yaml does not hold"},
 		{"missing as decision:", own("ours", "decision:57"),
 			"language/go/rules/errors.yaml:12: go.errors.1 cites ours, an own decision whose decision 57 decisions.yaml does not hold"},
+		{"no source at all", "", "language/go/rules/errors.yaml:12: go.errors.1 cites ours, which sources.yaml does not hold"},
 	}
 	for _, c := range cases {
 		files := fullBook(t)
@@ -176,7 +177,7 @@ func TestARuleCitingAnOwnDecisionTheBookDoesNotHoldIsAFinding(t *testing.T) {
 		}
 		var mine []string
 		for _, f := range got.Findings {
-			if strings.Contains(f.Msg, "own decision") {
+			if strings.Contains(f.Msg, " cites ") {
 				mine = append(mine, f.String())
 			}
 		}
