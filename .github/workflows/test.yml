@@ -26,7 +26,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macOS runs on two pools of hosted runners, arm64 (macos-latest) and Intel (macos-26-intel,
+        # the standard x64 image of the same macOS), since the arm64 pool at times acquires no runner.
+        os: [ubuntu-latest, windows-latest, macos-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     # No GOFLAGS or GOPROXY: go's defaults, -mod=readonly and the public proxy, so a go.mod or go.sum
@@ -217,11 +219,15 @@ jobs:
           BASE: ${{ github.base_ref }}
         run: ./.tools/bin/task --output=prefixed --concurrency 3 landing LANDING_BASE="$BASE"
 
-  # The run's one verdict. A job that never ran, as a matrix leg GitHub cancelled because no hosted
-  # runner took it, shows as cancelled or skipped, never as failed, so a pull request's checks could
-  # read as passed by its absence. This job runs whatever the others ended, names every job of the
-  # run and how it ended, and is red unless every test leg passed and landing passed (or, off a pull
-  # request, was skipped). A leg that never got a runner is named as such: rerun it once.
+  # The run's one verdict. A leg GitHub cancels because no hosted runner took it ends cancelled,
+  # never failed, so a pull request's checks could read as passed by its absence. This job runs
+  # whatever the others ended and reads each job's conclusion and runner through the run's jobs. It
+  # names a job that never got a runner "not acquired", its own state, and is red unless:
+  # - every job but macOS passed (landing may be skipped off a pull request), a job not acquired
+  #   included;
+  # - and macOS, which has two legs on two pools of hosted runners, arm64 and Intel, had at least
+  #   one leg that ran and passed and no leg that ran and did not pass. A macOS leg not acquired is
+  #   named and the other leg stands for macOS; when neither ran, the run is red.
   verdict:
     if: ${{ always() }}
     needs: [test, landing]
@@ -233,35 +239,56 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: every job ran and passed
+      - name: every job ran and passed, and macOS on at least one pool
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
           ATTEMPT: ${{ github.run_attempt }}
           EVENT: ${{ github.event_name }}
-          TEST: ${{ needs.test.result }}
-          LANDING: ${{ needs.landing.result }}
         run: |
           jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
-            --jq '.jobs[] | select(.name != "verdict") | [.name, (.conclusion // .status), (if (.runner_name // "") == "" then "no runner" else .runner_name end)] | @tsv')
-          while IFS=$'\t' read -r name end runner; do
-            line="$name: $end"
-            if [ "$runner" = "no runner" ] && [ "$end" != skipped ]; then
-              line="$line, never got a runner: rerun it once"
-            fi
-            echo "$line"
-            echo "- $line" >> "$GITHUB_STEP_SUMMARY"
-          done <<< "$jobs"
+            --jq '.jobs[] | select(.name != "verdict") | [.name, (.conclusion // .status), (.runner_name // "")] | @tsv')
           red=
-          if [ "$TEST" != success ]; then
-            red="test ended $TEST"
-          fi
-          if [ "$LANDING" != success ] && { [ "$EVENT" = pull_request ] || [ "$LANDING" != skipped ]; }; then
-            red="${red:+$red; }landing ended $LANDING"
+          mac_passed=0
+          mac_ran=0
+          while IFS=$'\t' read -r name end runner; do
+            state=$end
+            if [ -z "$runner" ] && [ "$end" != skipped ]; then
+              state="not acquired"
+            fi
+            echo "$name: $state"
+            echo "- $name: $state" >> "$GITHUB_STEP_SUMMARY"
+            case "$name" in
+              *macos*)
+                if [ -n "$runner" ]; then
+                  mac_ran=$((mac_ran + 1))
+                  if [ "$end" = success ]; then
+                    mac_passed=$((mac_passed + 1))
+                  else
+                    red="${red:+$red; }$name ran and ended $end"
+                  fi
+                fi
+                ;;
+              landing)
+                if [ "$end" != success ] && { [ "$EVENT" = pull_request ] || [ "$end" != skipped ]; }; then
+                  red="${red:+$red; }$name: $state"
+                fi
+                ;;
+              *)
+                if [ "$state" != success ]; then
+                  red="${red:+$red; }$name: $state"
+                fi
+                ;;
+            esac
+          done <<< "$jobs"
+          if [ "$mac_ran" -eq 0 ]; then
+            red="${red:+$red; }no macOS leg was acquired, so macOS is not proved: rerun the run once"
+          elif [ "$mac_passed" -eq 0 ]; then
+            red="${red:+$red; }no macOS leg passed"
           fi
           if [ -n "$red" ]; then
             echo "red: $red" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-          echo "every job ran and passed" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "every job ran and passed, macOS on $mac_passed of its legs" | tee -a "$GITHUB_STEP_SUMMARY"
