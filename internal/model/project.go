@@ -122,6 +122,9 @@ type StateTool struct {
 	Version string
 	// Tested is whether the version is in the release's tested set.
 	Tested bool
+	// Step is the step of the locate order that held the tool (Found.Step):
+	// settings, adapter or tools-file; "" when it is not recorded.
+	Step string
 }
 
 // PackageManifest is a package's manifest (<package>/.gragas/manifest.yaml, spec

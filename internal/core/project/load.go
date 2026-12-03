@@ -24,6 +24,11 @@ type Loaded struct {
 	Pin model.Pin
 	// PinPath is the pin's path, slash-separated and relative to Root.
 	PinPath string
+	// Folder is the folder that holds .gragas/, slash-separated and relative
+	// to Root, "" for the root itself.
+	Folder string
+	// Records are the files beside the pin, once ReadRecords read them.
+	Records Records
 	// Rulebook is the rulebook's root: a folder opened inside Root, never
 	// above it, or, for a pinned release, the cache's copy of its tag, whose
 	// tree has the pin's content hash.
@@ -87,13 +92,13 @@ func Load(ctx context.Context, tree port.Tree, remote port.Remote, start, pinFil
 		if err != nil {
 			return Loaded{}, fmt.Errorf("%s: open the cached copy of release %s of %s: %w", pinPath, pin.Version, pin.Rulebook, err)
 		}
-		return Loaded{Root: root, Pin: pin, PinPath: pinPath, Rulebook: book}, nil
+		return Loaded{Root: root, Pin: pin, PinPath: pinPath, Folder: folder, Rulebook: book}, nil
 	}
 	book, err := openSource(tree, root, pinPath, path.Join(folder, pin.Source))
 	if err != nil {
 		return Loaded{}, err
 	}
-	return Loaded{Root: root, Pin: pin, PinPath: pinPath, Rulebook: book}, nil
+	return Loaded{Root: root, Pin: pin, PinPath: pinPath, Folder: folder, Rulebook: book}, nil
 }
 
 // readPin finds the repository around start and the nearest pin in it, as
@@ -160,7 +165,7 @@ func findPin(tree port.Tree, root model.Root, here, pinFile string) (pinPath, fo
 			break
 		}
 	}
-	return "", "", &NotReady{Why: fmt.Sprintf("no %s in %s or a folder above it, up to the repository's root %s", pinFile, shown(here), root)}
+	return "", "", &NotReady{Why: fmt.Sprintf("no %s in %s or a folder above it, up to the repository's root %s: run gragas init", pinFile, shown(here), root)}
 }
 
 // up is the folder above dir, "" being the root's.

@@ -13,6 +13,10 @@ const (
 	BaselinesFormat = 1
 )
 
+// locateSteps are the steps of the order a tool is located by, as
+// model.Found.Step names them.
+func locateSteps() []string { return []string{"settings", "adapter", "tools-file"} }
+
 // ParseState reads a project's state file (spec 16.4). Every fault is a
 // *FileError naming the file and line; a newer format is a *NewerFile.
 func ParseState(file string, data []byte) (model.ProjectState, error) {
@@ -23,8 +27,8 @@ func ParseState(file string, data []byte) (model.ProjectState, error) {
 	}
 	f := r.fields(m, "")
 	out := model.ProjectState{Format: format}
-	for _, row := range f.rows("tools", []string{"name", "version", "tested"}, rowName("tool", "name")) {
-		out.Tools = append(out.Tools, model.StateTool{Name: row.str("name", true), Version: row.str("version", true), Tested: row.flag("tested")})
+	for _, row := range f.rows("tools", []string{"name", "version", "tested", "step"}, rowName("tool", "name")) {
+		out.Tools = append(out.Tools, model.StateTool{Name: row.str("name", true), Version: row.str("version", true), Tested: row.flag("tested"), Step: row.oneOf("step", false, locateSteps())})
 		f.done(row)
 	}
 	out.LastFetch = f.date("last_fetch", false)
@@ -39,7 +43,7 @@ func ParseState(file string, data []byte) (model.ProjectState, error) {
 func RenderState(s model.ProjectState) []byte {
 	var tools []any
 	for _, t := range s.Tools {
-		tools = append(tools, newDoc().put("name", t.Name).put("version", t.Version).put("tested", t.Tested).m)
+		tools = append(tools, newDoc().put("name", t.Name).put("version", t.Version).put("tested", t.Tested).opt("step", t.Step).m)
 	}
 	return newDoc().put("format", int64(s.Format)).rows("tools", tools).
 		opt("last_fetch", s.LastFetch).list("withdrawn", s.Withdrawn).yaml()

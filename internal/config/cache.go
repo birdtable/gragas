@@ -79,6 +79,16 @@ func (s Settings) KeepSeconds() (int64, error) {
 	return int64(count) * 3600, nil
 }
 
+// WithdrawnDays is the withdrawn-age setting in days.
+func (s Settings) WithdrawnDays() (int, error) {
+	n, days := strings.CutSuffix(s.WithdrawnAge, "d")
+	count, err := strconv.Atoi(n)
+	if err != nil || !days || count < 1 {
+		return 0, fmt.Errorf("withdrawn-age is %q, not a whole number followed by d", s.WithdrawnAge)
+	}
+	return count, nil
+}
+
 // ScratchFolder is the folder of the cache the scratch folders of a run are
 // made in, the scratch kind's place: the Sandbox adapter's Folder is this
 // name, which a test holds.

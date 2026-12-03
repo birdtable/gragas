@@ -33,7 +33,17 @@ type ProjectAsk struct {
 	// merge base with HEAD the counts are taken against, "" for DefaultBase.
 	OpenHistory func() (port.History, error)
 	BaseRef     string
+	// Files names the project's files beside the pin; a file with no name is
+	// not read.
+	Files ProjectNames
+	// WithdrawnDays is how old the last fetch may be before the withdrawn
+	// list is read as not checked.
+	WithdrawnDays int
 }
+
+// ProjectNames are the names of a project's files beside its pin, as the
+// layer above gives them.
+type ProjectNames = project.Names
 
 // CheckProjectAt finds the project the working folder start is in, with the
 // pin at pinFile, and checks it (project.Load, then CheckProject). A project
@@ -45,18 +55,24 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 	if err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
+	if l.Records, err = project.ReadRecords(p.Tree, l, ask.Files); err != nil {
+		return model.ProjectCheck{}, projectNotReady(err)
+	}
 	return checkProject(ctx, p, l, ask)
 }
 
 // projectNotReady is err as ErrNotReady, with the words of err, when err is
-// one project.Load answers for a project it cannot go on from: a
-// *project.NotReady, a *project.PinError or a *project.PinNotReady. Any other
-// error is returned as it is.
+// one project.Load or project.ReadRecords answers for a project it cannot go
+// on from: a *project.NotReady, a *project.PinError, a *project.PinNotReady,
+// a *project.FileError or a *project.NewerFile. Any other error is returned
+// as it is.
 func projectNotReady(err error) error {
 	var nr *project.NotReady
 	var pe *project.PinError
 	var pn *project.PinNotReady
-	if errors.As(err, &nr) || errors.As(err, &pe) || errors.As(err, &pn) {
+	var fe *project.FileError
+	var nf *project.NewerFile
+	if errors.As(err, &nr) || errors.As(err, &pe) || errors.As(err, &pn) || errors.As(err, &fe) || errors.As(err, &nf) {
 		return &loadNotReady{err}
 	}
 	return err
@@ -166,7 +182,8 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date)...)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
-	return repoChecks(ctx, p.FileNames, l, rep, repo, ask).AddTo(out), halt
+	out = repoChecks(ctx, p.FileNames, l, rep, repo, ask).AddTo(out)
+	return stateChecks(ctx, p.Tree, l, date, ask, out), halt
 }
 
 // partsLacking is the parts, in the pin's order, that the book's structure
