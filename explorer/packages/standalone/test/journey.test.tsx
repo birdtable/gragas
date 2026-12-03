@@ -10,7 +10,7 @@ import {
 import { RouterProvider } from "@tanstack/react-router";
 import { createRoot, type Root } from "react-dom/client";
 import { page, userEvent } from "vitest/browser";
-import { afterAll, afterEach, describe, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
 import { createAppRouter, type AppRouter } from "../src/router.tsx";
@@ -299,6 +299,14 @@ describe("the tools view", () => {
 });
 
 describe("the standing view", () => {
+  // From the compact token up, where the filters sit in the page rather than
+  // behind the sheet's button.
+  beforeAll(async () => {
+    await page.viewport(1024, 800);
+  });
+  afterAll(async () => {
+    await page.viewport(414, 896);
+  });
   const toggle = (label: string): HTMLButtonElement | undefined =>
     [...document.querySelectorAll<HTMLButtonElement>("main button")].find(
       (b) => b.textContent === label,
@@ -353,7 +361,13 @@ describe("the standing view", () => {
 // `sheet=filters` on the address, a filter set in it is written there, and the
 // browser's own Back, or Close, closes it on the same view with the filter kept.
 describe("the filter sheet at 390 pixels", () => {
+  // The sheet has no exit animation, yet Base UI waits a frame before it
+  // unmounts, and WebKit can hold that frame past the poll: close at once.
+  beforeAll(() => {
+    Reflect.set(globalThis, "BASE_UI_ANIMATIONS_DISABLED", true);
+  });
   afterAll(async () => {
+    Reflect.deleteProperty(globalThis, "BASE_UI_ANIMATIONS_DISABLED");
     await page.viewport(414, 896);
     delete document.documentElement.dataset["theme"];
   });

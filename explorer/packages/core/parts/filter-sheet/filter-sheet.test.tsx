@@ -19,9 +19,11 @@ afterAll(async () => {
   await page.viewport(414, 896);
 });
 
+// The trigger and the inline controls are children of the part's root; the
+// sheet is the part itself, drawn in a portal.
 const region = (name: string): HTMLElement | null =>
   document.querySelector<HTMLElement>(
-    `[data-part='filter-sheet'][data-region='${name}']`,
+    `[data-part='filter-sheet'] > [data-region='${name}'], [data-part='filter-sheet'][data-region='${name}']`,
   );
 const showing = (name: string): boolean => {
   const el = region(name);
