@@ -1,3 +1,0 @@
-go test fuzz v1
-[]byte("acme-corp\n\\bwidgetco\\b\n")
-string("made by Acme-Corp and WidgetCo")

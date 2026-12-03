@@ -2,7 +2,9 @@ package model
 
 // Pin is a project's pin, the one small file in which a repository names its
 // rulebook (.gragas/pin.yaml). Format 1 holds four keys; format 2 adds the
-// release a pin follows, Version and ContentHash, both or neither.
+// release a pin follows, Version and ContentHash, both or neither; format 3
+// adds the kinds the project declares and the fingerprint of the key its
+// releases are signed with.
 type Pin struct {
 	// Rulebook is the rulebook's short name, never empty.
 	Rulebook string
@@ -28,4 +30,13 @@ type Pin struct {
 	// tree's listing, every folder, file and link but .git, by path, in path
 	// order, a file by the sha256 of its bytes. Set exactly when Version is.
 	ContentHash string
+	// Kinds are the kinds the project declares (spec 16.2, S73), in the pin's
+	// order, none empty and none twice; empty when the pin names none.
+	// Status and the agent files filter by them, and a manifest narrows them.
+	Kinds []string
+	// KeyFingerprint is the fingerprint of the key the release's signature
+	// must verify with, written key in the pin, as canon.Fingerprint makes it ("SHA256:" and 43
+	// unpadded base64 characters); empty when the pin names none. Set only
+	// with a Version: a folder of the repository is not signed.
+	KeyFingerprint string
 }

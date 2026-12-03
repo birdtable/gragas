@@ -231,6 +231,11 @@ Every field of the model's rulebook types is a row: the field, and the file that
 | HistoryEntry.command | `base/history.jsonl` |
 | HistoryEntry.reverts | `base/history.jsonl` |
 | HistoryEntry.statements | `other/history.jsonl` |
+| HistoryEntry.restarts | `other/history.jsonl` |
+| HistoryEntry.tree | `other/history.jsonl` |
+| HistoryEntry.ids_lock | `other/history.jsonl` |
+| HistoryEntry.engine | `other/history.jsonl` |
+| HistoryEntry.reason | `other/history.jsonl` |
 | Lifecycle.status | `base/history.jsonl` |
 | Lifecycle.owner | `base/history.jsonl` |
 | Lifecycle.review_by | `base/history.jsonl` |

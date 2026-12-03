@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 )
 
 // golangciBundle is the installed golangci-lint bundle of the version the repository
@@ -43,20 +44,20 @@ func TestInstallingTheRealGolangciLintPluginAddsLocksApprovesAndListsIt(t *testi
 	t.Parallel()
 	const key = "golangci-lint@1.0.2"
 	pin := toolsPin(t, key)
-	dir := rulebookFrom(t, fixtureCopy(t, "base"))
+	dir := longName(t, rulebookFrom(t, fixtureCopy(t, "base")))
 	env := ruleEnv(t)
 	// The bundle is added from a copy below a test folder, as the other add
 	// journeys' bundles are: the closing hint breaks the path by its length,
 	// so a path that is long on every system breaks the same way everywhere.
-	bundle := filepath.Join(t.TempDir(), "golangci-lint", "1.0.2")
+	bundle := filepath.Join(longName(t, t.TempDir()), "golangci-lint", "1.0.2")
 	copyTree(t, golangciBundle("1.0.2"), bundle)
 	for _, s := range []struct {
 		name string
 		args []string
 		code int
 	}{
-		{"plugin-add-golangci-dry-run", []string{"plugin", "add", bundle}, 6},
-		{"plugin-add-golangci-apply", []string{"plugin", "add", bundle, "--apply"}, 0},
+		{"plugin-add-golangci-dry-run", []string{"plugin", "add", filepath.ToSlash(bundle)}, 6},
+		{"plugin-add-golangci-apply", []string{"plugin", "add", filepath.ToSlash(bundle), "--apply"}, 0},
 		{"plugin-list-golangci-before-the-yes", []string{"plugin", "list"}, 0},
 		{"plugin-approve-golangci-apply", []string{"plugin", "approve", key, "--digest", pin, "--apply"}, 0},
 		{"plugin-list-golangci-after-the-yes", []string{"plugin", "list"}, 0},
@@ -124,9 +125,7 @@ func TestAFreshCloneWithTheRealPluginsInstalledLoadsNoneAndItsCheckIsNotReady(t 
 		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, p, []byte(body))
 	}
 	env := ruleEnv(t)
 	env["COLUMNS"] = "200"

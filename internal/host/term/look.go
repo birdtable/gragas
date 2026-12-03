@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/go-console/ui"
 
+	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -31,12 +32,12 @@ type Look struct {
 	Accessible bool
 }
 
-// draw runs f over a session of the kit of its own, writing into a buffer,
-// painted or plain as l says, and answers what was written. A session is
-// one draw, so two draws share nothing and may run at once.
-func (l Look) draw(f func(s *ui.Session)) string {
+// draw runs f over a session of the kit of its own, made with opts and writing
+// into a buffer, painted or plain as l says, and answers what was written. A
+// session is one draw, so two draws share nothing and may run at once.
+func (l Look) draw(f func(s *ui.Session), opts ...ui.SessionOption) string {
 	var b bytes.Buffer
-	s := l.session(&b, false)
+	s := l.session(&b, false, opts...)
 	s.Capture(&b, func() { f(s) })
 	return b.String()
 }
@@ -46,10 +47,10 @@ func (l Look) draw(f func(s *ui.Session)) string {
 // on a dark ground, as the kit drew before it could be told the ground. The
 // terminal draws UTF-8, as the look always has: no locale is read.
 // shown is true only for the banner, which the kit draws on a terminal alone.
-func (l Look) session(w io.Writer, shown bool) *ui.Session {
+func (l Look) session(w io.Writer, shown bool, opts ...ui.SessionOption) *ui.Session {
 	rich := l.Rich && !l.Accessible
-	return ui.New(ui.Out(w), ui.Err(w), ui.MaxWidth(maxLine), ui.WithTheme(ui.Contrast()),
-		ui.On(ui.Terminal{Colour: rich, ErrColour: rich, Width: widthOf(l), Interactive: shown, Accessible: l.Accessible, Dark: true, Unicode: true}))
+	return ui.New(append([]ui.SessionOption{ui.Out(w), ui.Err(w), ui.MaxWidth(maxLine), ui.WithTheme(ui.Contrast()),
+		ui.On(ui.Terminal{Colour: rich, ErrColour: rich, Width: widthOf(l), Interactive: shown, Accessible: l.Accessible, Dark: true, Unicode: true})}, opts...)...)
 }
 
 // wrapSaid is a line Say writes, broken by the kit's Wrap at the spaces so
@@ -213,7 +214,13 @@ func table(s *ui.Session, cols []Column, rows [][]string, width int) string {
 		b.WriteString(rowText(s, texts, widths, false))
 	}
 	if len(dropped) > 0 {
-		b.WriteString(s.Note(fmt.Sprintf("%s not shown: %s", model.Plural(len(dropped), "column"), strings.Join(dropped, ", "))) + "\n")
+		// The note is wrapped to the width as the cells are, each line styled
+		// alone: at 40 columns three dropped titles are wider than the screen
+		// (M2-17).
+		note := s.Wrap(0, fmt.Sprintf("%s not shown: %s", model.Plural(len(dropped), "column"), strings.Join(dropped, ", ")))
+		for line := range strings.SplitSeq(note, "\n") {
+			b.WriteString(s.Note(line) + "\n")
+		}
 	}
 	return b.String()
 }
@@ -299,40 +306,24 @@ type Ending struct {
 }
 
 // Closing is e as the last lines of a run: the word in its colour, the
-// sentence beside it, the line to type under it (cli.look.5).
+// sentence beside it, the line to type under it (cli.look.5). It is the kit's
+// own ending (Session.End) over gragas's eight (endKinds), with no help line
+// put under a refusal or a failure that gives none. A word outside the eight
+// is drawn as failed: the closed set stays closed.
 //
-// The kit's own ending takes gragas's eight (ui.Endings), but it prints every
-// word but done on stderr and names the command's help as the
-// line to type on a refusal that gives none, so each of the eight is drawn here
-// from the kit's helpers, under the waiver of cli.look.5 in
-// gate/exemptions.yaml: a gap, the word in a gutter eleven wide with the
-// sentence beside it, and the line to type indented under. Done is good;
-// findings, refused and failed are bad; the four that wait on somebody or
-// something are amber. A word outside the eight is drawn as failed: the closed
-// set stays closed.
+// The accessible form is drawn here, under the waiver of cli.look.5 in
+// gate/exemptions.yaml: the kit's ending puts no symbol beside the word.
 func (l Look) Closing(e Ending) string {
-	if l.Accessible {
-		return l.draw(func(s *ui.Session) { accessibleEnding(s, e) })
+	table, err := exit.NewTable()
+	if !l.Accessible && err == nil { // main runs nothing on a table that is not whole
+		end := table.End(string(displayWord(e.Word)), e.What, e.Next)
+		var failed error // the kit's End answers nil
+		said := l.draw(func(s *ui.Session) { failed = s.End(end) }, ui.Endings(table, endKinds()), ui.NoHelpLine())
+		if failed == nil {
+			return said
+		}
 	}
-	return l.draw(func(s *ui.Session) {
-		if !s.EndsBlank() {
-			s.Log("")
-		}
-		w := displayWord(e.Word)
-		var paint func(string) string
-		switch w {
-		case model.Done:
-			paint = s.Good
-		case model.Findings, model.Refused, model.Failed:
-			paint = s.Bad
-		case model.Usage, model.Busy, model.NotReady, model.Declined:
-			paint = s.Attn
-		}
-		s.Info("%s%s", ui.Column(paint(string(w)), 11), e.What)
-		if e.Next != "" {
-			s.Log("    %s", s.Action(e.Next))
-		}
-	})
+	return l.draw(func(s *ui.Session) { accessibleEnding(s, e) })
 }
 
 // accessibleEnding draws any of the eight words with its symbol beside it, in

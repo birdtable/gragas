@@ -7,7 +7,9 @@ import (
 	"flag"
 	"fmt"
 	"github.com/birdtable/gragas/internal/dev/say"
+	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
+	"github.com/birdtable/gragas/internal/model"
 	"io"
 	"io/fs"
 	"os"
@@ -138,27 +140,38 @@ func copyBoardInputs(root, tmp string) error {
 }
 
 // readTree reads every file below dir, by its slash path; a folder that is not there is empty.
-func readTree(dir string) (map[string][]byte, error) {
-	m := map[string][]byte{}
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		rel, err := filepath.Rel(dir, p)
-		if err != nil {
-			return err
-		}
-		data, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		m[filepath.ToSlash(rel)] = data
-		return nil
-	})
+// It lists dir through host/fs's Tree.List, the walk row's owner in gate/shared.yaml, and reads
+// each file through Tree.Read, which follows no link. A link, or anything else that is neither a
+// folder nor a regular file, is refused by its path, never read through.
+func readTree(dir string) (m map[string][]byte, err error) {
+	tree := &hostfs.Tree{}
+	defer func() { err = errors.Join(err, tree.Close()) }()
+	root, err := tree.Open(dir)
 	if errors.Is(err, fs.ErrNotExist) {
-		return m, nil
+		return map[string][]byte{}, nil
 	}
-	return m, err
+	if err != nil {
+		return nil, err
+	}
+	entries, err := tree.List(root, "", model.Every)
+	if err != nil {
+		return nil, err
+	}
+	m = map[string][]byte{}
+	for _, e := range entries {
+		switch {
+		case e.Dir:
+			continue
+		case e.Special:
+			return nil, fmt.Errorf("%s: %s is not a regular file, so it is not compared", dir, e.Path)
+		}
+		data, err := tree.Read(root, e.Path)
+		if err != nil {
+			return nil, err
+		}
+		m[e.Path] = data
+	}
+	return m, nil
 }
 
 // diffTrees lists, as diff -r does, what is in one folder and not the other and what differs.

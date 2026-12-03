@@ -9,6 +9,9 @@ export type ProofResultRunLevel = z.infer<typeof ProofResultRunLevel>;
 export const ProofResultReason = z.enum(["no pair", "tool missing", "limit hit", "sandbox missing"]);
 export type ProofResultReason = z.infer<typeof ProofResultReason>;
 
+export const ProofResultReachedLevel = z.enum(["isolated", "sandboxed"]);
+export type ProofResultReachedLevel = z.infer<typeof ProofResultReachedLevel>;
+
 /** Proof result of one binding under one tool version (entity, spec 16.1). */
 export const ProofResult = z.strictObject({
   binding: Text,
@@ -20,5 +23,6 @@ export const ProofResult = z.strictObject({
   reason: ProofResultReason.default("no pair"),
   inputs: DigestOrEmpty.default(""),
   tool: TextOrEmpty.default(""),
+  reached_level: ProofResultReachedLevel.nullable().default(null),
 });
 export type ProofResult = z.infer<typeof ProofResult>;

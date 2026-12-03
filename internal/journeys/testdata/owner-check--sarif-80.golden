@@ -1,0 +1,7 @@
+$ gragas check --sarif
+--- stdout
+--- stderr
+
+  usage      --sarif is check's answer in a folder that holds one rulebook.yaml; here, use --json
+    gragas check --json
+--- exit 2

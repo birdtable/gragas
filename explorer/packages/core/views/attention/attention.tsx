@@ -99,13 +99,11 @@ function Why({ item }: Readonly<{ item: AttentionItem }>): ReactElement {
   if (item.kind === "missing") {
     return (
       <p>
-        {item.missing.length === 0
-          ? null
-          : say("attention.why.missing", {
-              what: format.list(
-                item.missing.map((m) => say(`attention.missing.${m}`)),
-              ),
-            })}{" "}
+        {say("attention.why.missing", {
+          what: format.list(
+            item.missing.map((m) => say(`attention.missing.${m}`)),
+          ),
+        })}{" "}
         {item.decision === null ? null : (
           <span data-part="attention-decision">
             {say("attention.decision.label")}{" "}

@@ -19,8 +19,8 @@ type HeldError struct {
 
 func (e *HeldError) Error() string {
 	name := "the " + string(e.Which) + " lock of " + string(e.Root) + " is held by another run"
-	if e.Which == model.ScratchLock {
-		name = "the scratch lock, one for every folder on this machine, is held by another run"
+	if e.Which == model.LogLock {
+		name = "the log lock, one for every folder this account runs in, is held by another run"
 	}
 	if e.Since <= 0 {
 		return name + ", since a time it has not recorded"

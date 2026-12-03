@@ -50,7 +50,9 @@ func TestAFetchAtItsDeadlineEndsItsSSH(t *testing.T) {
 		select {
 		case <-reached:
 		default:
-			if wait > 30*time.Second {
+			// gitrun's WithDeadline takes no more than ten seconds, so the
+			// last try is at eight (a fetch's twelve times it)
+			if wait >= 8*time.Second {
 				t.Fatalf("the ssh never reached the server's git-upload-pack, even given a wait of %s", wait)
 			}
 			continue

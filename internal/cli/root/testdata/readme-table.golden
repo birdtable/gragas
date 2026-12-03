@@ -10,7 +10,7 @@
 | `gragas guard` | Refuse a hand edit of a lifecycle field. Takes edit, staged | yes |
 | `gragas import` | Bring a guide and a tool's config in as rules | yes |
 | `gragas propose` | Propose a change to a rulebook you do not own | not yet |
-| `gragas fix` | Offer a fix for each finding and apply the ones you pick | not yet |
+| `gragas fix` | Offer a fix for each finding and apply the ones you pick | yes |
 | `gragas signals` | List the signals about the rules that need a look | not yet |
 | `gragas attention` | List what needs the owner's attention first | yes |
 | `gragas history` | List the history of a rule or of the rulebook | yes |
@@ -25,7 +25,7 @@
 | `gragas explain` | Explain a rule or a tool entry by what holds it | yes |
 | `gragas preset` | Write every tool's preset from the rulebook's bindings | yes |
 | `gragas verify` | Prove that the tools hold the rules this project took | not yet |
-| `gragas prove` | Run every rule's pairs through its tool and write the proof grid | not yet |
+| `gragas prove` | Run every rule's pairs through its tool and write the proof grid | yes |
 | `gragas release` | Cut a release of the rulebook | not yet |
 | `gragas diff` | List what changed between two releases | not yet |
 | `gragas changelog` | List the changes of a release, each with what a consumer does | not yet |

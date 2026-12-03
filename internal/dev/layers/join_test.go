@@ -146,47 +146,12 @@ func TestTheProgramGlobsNameTheAdapterOrItsOneFile(t *testing.T) {
 	}
 }
 
-// TestThePresetIsTheBaseAndTheLintFileHasNoSlotLines: the shared preset's
-// settings file is lint/base.yml byte for byte, but for the switch list: the
-// base's linters.enable entries are the rulebook's bindings' to write, so the
-// settings file holds the two markers in their place (gragas#1743). The lint
-// file written from the base holds no slot line. Risk: a preset that drifts
-// from the base projects copy.
-func TestThePresetIsTheBaseAndTheLintFileHasNoSlotLines(t *testing.T) {
+// TestTheLintFileHasNoSlotLines: gragas's own lint file, joined from the
+// preset and lint/project.yml, holds no slot line. Risk: a slot the join left
+// unfilled.
+func TestTheLintFileHasNoSlotLines(t *testing.T) {
 	t.Parallel()
 	root := filepath.Join("..", "..", "..")
-	base, err := os.ReadFile(filepath.Join(root, "lint", "base.yml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	preset, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", "settings.yml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var want, got []string
-	entries, inList := 0, false
-	for l := range strings.SplitSeq(string(base), "\n") {
-		if inList && strings.HasPrefix(l, "    - ") {
-			entries++
-			continue
-		}
-		inList = l == "  enable:"
-		want = append(want, l)
-	}
-	markers := 0
-	for l := range strings.SplitSeq(string(preset), "\n") {
-		if l == "    # generated:linters:begin" || l == "    # generated:linters:end" {
-			markers++
-			continue
-		}
-		got = append(got, l)
-	}
-	if entries == 0 || markers != 2 {
-		t.Fatalf("lint/base.yml holds %d linters.enable entries and the settings file %d marker lines; want some and 2", entries, markers)
-	}
-	if strings.Join(want, "\n") != strings.Join(got, "\n") {
-		t.Error("presets/golangci-lint/settings.yml is not lint/base.yml with the markers in place of its linters.enable entries")
-	}
 	lint, err := os.ReadFile(filepath.Join(root, ".golangci.yml"))
 	if err != nil {
 		t.Fatal(err)

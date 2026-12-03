@@ -9,10 +9,13 @@ import (
 
 // Attend lists what needs the maintainer in a book, as of today, a day as
 // YYYY-MM-DD that the caller read from the clock: this function reads none, so
-// the same book and day give the same list (arch.ports.1, S55). A retired rule
+// the same book and day give the same list (arch.ports.1, S55). held is the
+// standing the caller derived from the book's proof grid: a rule held with
+// the unproven mark is an unproven binding. This reads no grid; nil held
+// judges no proof. A retired rule
 // asks for nothing. When every rule is proposed, each rule is listed, under
 // the kinds it misses or as complete, so the whole book is read at once.
-func Attend(b model.Book, today string) model.AttentionListing {
+func Attend(b model.Book, held []model.Held, today string) model.AttentionListing {
 	out := model.AttentionListing{Today: today, Items: []model.AttentionItem{}, Findings: []model.Finding{}}
 	var live []model.Rule
 	for _, r := range b.Rules {
@@ -21,8 +24,16 @@ func Attend(b model.Book, today string) model.AttentionListing {
 		}
 	}
 	out.AllProposed = len(live) > 0 && !slices.ContainsFunc(live, func(r model.Rule) bool { return r.Status != model.Proposed })
+	unproven := map[model.RuleID]bool{}
+	for _, h := range held {
+		unproven[h.Rule] = h.Has(model.MarkUnproven)
+	}
 	for _, r := range live {
 		items := attentionOf(b, r, today)
+		if unproven[r.ID] {
+			items = append(items, model.AttentionItem{Rule: r.ID, Kind: model.AttentionUnproven, Status: r.Status,
+				Why: "a binding of it has a proof that is missing, failing or not run", Fix: "gragas explain " + string(r.ID)})
+		}
 		if len(items) == 0 && out.AllProposed {
 			items = []model.AttentionItem{{Rule: r.ID, Kind: model.AttentionComplete, Status: r.Status,
 				Why: "it has a source, an example pair, a decision and an owner", Fix: "gragas rule promote " + string(r.ID)}}

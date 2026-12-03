@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/appdirs"
+	"github.com/birdtable/go-files/filestest"
 	testenv "github.com/birdtable/go-testkit"
 )
 
@@ -20,12 +21,7 @@ func settingsFile(t *testing.T, body string) (file, dir string) {
 	t.Helper()
 	dir = testenv.ShortDir(t)
 	file = filepath.Join(dir, "settings.yaml")
-	if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chmod(file, 0o600); err != nil { // past the umask
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, file, []byte(body))
 	return file, dir
 }
 

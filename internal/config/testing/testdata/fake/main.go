@@ -5,11 +5,10 @@
 // of gragas.
 //
 // The library's steps (out, err, exit, write, append, args, env, pid, exec, flood, spin, hold and the cases)
-// are the library's. A step of these names is gragas's own and is a Custom step of the library:
+// are the library's, and a test names them by go-testkit's fake package. A step of these names is gragas's own and is a Custom step of the library:
 //
 //	version     with "--version" as its first argument, it says the line and ends with 0 (after writing "x"
 //	            to the path in mark, when there is one); with another first argument it goes on
-//	cat-last    a path it appends "config <last argument>" to, then the lines of the file the last argument names
 //	script      the line script=<first argument>, then the other arguments one to a line
 //	empty-cwd   ends it with code 7 when the folder it runs in holds anything
 //	stdin       its standard input copied to stdout, to its end
@@ -20,8 +19,6 @@
 //	only-first  ends it with code 0 unless its first argument is this word, so later steps are for it alone
 //	write-args  a path it writes its arguments, its first argument or its environment to
 //	run-path    a program it starts by name through PATH, its output dropped
-//	zero-err    that many zero bytes on stderr
-//	env-err     its environment on stderr, sorted, each variable ended by the byte 1
 //	vars-to     a path and variable names (JSON): the values of the variables joined by |, "unset" for one it has not, written to the path
 package main
 
@@ -32,8 +29,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -43,7 +38,6 @@ import (
 func main() {
 	fake.Main(map[string]func(string, []string) (int, bool){
 		"version":    version,
-		"cat-last":   catLast,
 		"script":     script,
 		"empty-cwd":  emptyCwd,
 		"stdin":      stdin,
@@ -51,8 +45,6 @@ func main() {
 		"only-first": onlyFirst,
 		"write-args": writeArgs,
 		"run-path":   runPath,
-		"zero-err":   zeroErr,
-		"env-err":    envErr,
 		"vars-to":    varsTo,
 	})
 }
@@ -77,25 +69,6 @@ func version(arg string, args []string) (int, bool) {
 	}
 	fmt.Fprintln(os.Stdout, v.Line)
 	return 0, true
-}
-
-func catLast(path string, args []string) (int, bool) {
-	if len(args) == 0 {
-		return 0, false
-	}
-	last := args[len(args)-1]
-	body, err := os.ReadFile(last) //nolint:gosec // G304: the file the call names
-	if err != nil {
-		return fail("its last argument "+last, err)
-	}
-	text := "config " + last + "\n" + string(body)
-	if !strings.HasSuffix(text, "\n") {
-		text += "\n"
-	}
-	if err := appendTo(path, text); err != nil {
-		return fail("its log "+path, err)
-	}
-	return 0, false
 }
 
 func script(_ string, args []string) (int, bool) {
@@ -216,31 +189,6 @@ func runPath(arg string, _ []string) (int, bool) {
 		return fail("its run step", fmt.Errorf("%v", err))
 	}
 	_ = exec.Command(argv[0], argv[1:]...).Run() //nolint:gosec // G204: the program a test named
-	return 0, false
-}
-
-func zeroErr(arg string, _ []string) (int, bool) {
-	n, err := strconv.Atoi(arg)
-	if err != nil {
-		return fail("its zero-err step", err)
-	}
-	block := make([]byte, 32*1024)
-	for n > 0 {
-		k := min(n, len(block))
-		if _, err := os.Stderr.Write(block[:k]); err != nil {
-			break
-		}
-		n -= k
-	}
-	return 0, false
-}
-
-func envErr(string, []string) (int, bool) {
-	env := os.Environ()
-	slices.Sort(env)
-	for _, kv := range env {
-		fmt.Fprint(os.Stderr, kv+"\x01")
-	}
 	return 0, false
 }
 

@@ -1,3 +1,4 @@
+format: 1
 parts: [base, go]
 kinds: [service]
 name: api

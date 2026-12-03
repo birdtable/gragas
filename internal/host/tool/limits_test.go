@@ -4,14 +4,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-testkit/fake"
+
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/tool"
 )
 
-// hog is a tool body that holds a 4 MiB string, doubled from one byte by the
-// shell alone, so it needs no PATH: the shell holds tens of MiB at its peak
-// doing so, and prints "done" once it has.
-func hog() string { return answering(configtest.Memory(4), configtest.Out("done")) }
+// hog is a program that fills and keeps 4 MiB, and prints "done" once it has.
+func hog() []fake.Step { return answering(fake.Hold(4), fake.Out("done")) }
 
 // The three answers go-proc gives a run held to a memory limit here
 // (memoryHold): its tree held to a bound while it runs, its peak judged after

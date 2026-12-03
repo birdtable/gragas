@@ -48,11 +48,16 @@ var (
 // hyphen. A name that is formed holds no slash, dot or other step of a path.
 func NameFormed(name string) bool { return len(name) <= 64 && nameForm.MatchString(name) }
 
-// VersionFormed is whether version has the shape of a plugin's version: three
-// whole numbers joined by dots, a leading zero allowed, so a caller can refuse
-// one semver cannot order by name. The lock holds only one with no leading
-// zero.
-func VersionFormed(version string) bool { return zeroLed.MatchString(version) }
+// VersionFormed is whether version is a plugin's version as the lock and the
+// manifest hold one: three whole numbers joined by dots, each 0 or with no
+// leading zero, so semver orders it. 02.0.0 is not one.
+func VersionFormed(version string) bool { return versionForm.MatchString(version) }
+
+// VersionShaped is whether version has the shape of a plugin's version with a
+// leading zero allowed: three whole numbers joined by dots. A caller that
+// reads names it did not write takes one that is shaped but not formed, such
+// as 02.0.0, and refuses it by name, as semver cannot order it.
+func VersionShaped(version string) bool { return zeroLed.MatchString(version) }
 
 // LockEntry is one plugin the lock holds: its ref, where it was added from,
 // and the digest of its bundle's folder.

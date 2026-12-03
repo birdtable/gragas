@@ -100,13 +100,12 @@ type notReadyCase struct {
 }
 
 // notReadyCases are the ways in the order they are told, after the plugins'
-// (coreapi.PluginNext): an open run, a rulebook newer than this engine, no
-// rulebook or two, and a rulebook with findings.
+// (coreapi.PluginNext) and an open run's (coreapi.OpenWord): a rulebook newer
+// than this engine, no rulebook or two, and a rulebook with findings.
 func notReadyCases() []notReadyCase {
 	var findings *coreapi.FindingsError
 	text := func(err error) string { return err.Error() }
 	return []notReadyCase{
-		{coreapi.IsOpenRecord, coreapi.Reason, coreapi.RecoverLine},
 		{func(err error) bool { return errors.Is(err, coreapi.ErrNotReady) }, coreapi.Reason, "gragas version"},
 		{func(err error) bool { return errors.Is(err, coreapi.ErrNoBook) || errors.Is(err, coreapi.ErrTwoBooks) },
 			func(err error) string { return err.Error() + ". conflicts lists a rulebook's conflicts" }, "gragas init"},
@@ -120,6 +119,9 @@ func notReadyCases() []notReadyCase {
 func (l listing) notReady(err error) int {
 	if next, ok := coreapi.PluginNext(err); ok {
 		return l.s.End(kit.Ending{Word: model.NotReady, What: err.Error(), Next: next})
+	}
+	if coreapi.IsOpenRecord(err) {
+		return l.s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	}
 	for _, c := range notReadyCases() {
 		if c.is(err) {

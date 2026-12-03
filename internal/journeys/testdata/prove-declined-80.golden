@@ -1,0 +1,15 @@
+$ gragas prove
+--- exit 6
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+the cases that would run
+  go.errors.1  standin source: no-bad  1.4.2
+
+what is written where
+  would write      proof/grid.json
+This was a dry run and nothing was changed. Add --apply to make these changes.
+
+  declined   nothing was changed
+    gragas prove --apply
+--- stderr

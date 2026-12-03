@@ -279,3 +279,25 @@ func TestMigrateRecordsItsCommandAsWhoAndReadsNoIdentity(t *testing.T) {
 		t.Errorf("the history line = %s, want who gragas migrate", h)
 	}
 }
+
+// TestMigrateGivesTheHistoryUnionAndKeepsTheAttributesLines (A38): the moved
+// rulebook's .gitattributes gives history.jsonl git's union merge, as init's
+// does, and a line the folder held is kept.
+func TestMigrateGivesTheHistoryUnionAndKeepsTheAttributesLines(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	w.SeedSchemas(allSchemas()...)
+	w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
+	root := w.Seed("repo", map[string]string{"parts.yaml": v2Parts, "sources.yaml": v2Sources, "products.yaml": v2Products, "base/arch/rules/layers.yaml": v2Layers, ".gitattributes": "* text=auto eol=lf\n"})
+	w.SeedRepo(root, porttest.Repo{Who: &model.Identity{Name: "Ada", Email: "ada@example.org"}})
+	c, err := coreapi.Migrate(w.Ports(), root, migrateForm(), coreapi.MigrateRun{Command: "gragas migrate", Applies: "gragas migrate --apply", Who: "gragas migrate", Run: "run-1", Engine: "v0.0.0-test"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out := c.Apply(t.Context(), ""); out.Word != model.Done || out.Nothing {
+		t.Fatalf("apply ended %q (%v)", out.Word, out.Cause)
+	}
+	if got, want := read(t, w, root, ".gitattributes"), "* text=auto eol=lf\n/history.jsonl merge=union\n"; got != want {
+		t.Fatalf(".gitattributes = %q, want %q", got, want)
+	}
+}

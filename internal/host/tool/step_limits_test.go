@@ -6,7 +6,8 @@ import (
 	"testing"
 	"time"
 
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-testkit/fake"
+
 	"github.com/birdtable/gragas/internal/host/tool"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -14,7 +15,7 @@ import (
 // stepFound is a Tool over a project root and a program lint-a with body,
 // found by the settings outside the root: the run of a step of it is held to
 // what the Scratch says, which stepBoundTo gives it.
-func stepFound(t *testing.T, body string) (*tool.Tool, string) {
+func stepFound(t *testing.T, body []fake.Step) (*tool.Tool, string) {
 	t.Helper()
 	root := private(t)
 	prog := program(t, private(t)+"/lint-a", body)
@@ -123,7 +124,7 @@ func TestAStepsRunHeldToALimitRecordsThePeakGoProcRead(t *testing.T) {
 // or the step is refused where nothing is held).
 func TestAStepsRunInAScratchFolderWithNoMemoryLimitRunsOnEveryHost(t *testing.T) {
 	t.Parallel()
-	tl, root := stepFound(t, echo)
+	tl, root := stepFound(t, echo())
 	res, err := stepRunOf(t, stepBoundTo(t, tl, root, 60, 0))
 	ran := tl.Ran()
 	if err != nil || len(ran) != 2 {
@@ -162,7 +163,7 @@ func TestAStepsRunInAScratchFolderWithNoMemoryLimitRunsOnEveryHost(t *testing.T)
 // second half red after the host's minute, the cell naming it).
 func TestAStepPastItsDeadlineIsEndedAndTheRunSaysSo(t *testing.T) {
 	t.Parallel()
-	tl, root := stepFound(t, answering(configtest.Spin()))
+	tl, root := stepFound(t, answering(fake.Spin()))
 	tl.Bound(300*time.Millisecond, 1024)
 	// The test's own ctx has no deadline, so only the host's or the scratch
 	// folder's can end the step, however long a loaded machine takes to
@@ -180,7 +181,7 @@ func TestAStepPastItsDeadlineIsEndedAndTheRunSaysSo(t *testing.T) {
 	if got := lastRan(tl); got.Shape != "step" || got.Ended != tool.EndedDeadline {
 		t.Errorf("the record: %+v", got)
 	}
-	tl, root = stepFound(t, answering(configtest.Spin()))
+	tl, root = stepFound(t, answering(fake.Spin()))
 	tl.Bound(time.Minute, 1024)
 	_, err = stepBoundTo(t, tl, root, 1, 0).Run(t.Context(), 1, 1, runOf())
 	if !errors.As(err, &e) || e.Why != tool.EndedDeadline {

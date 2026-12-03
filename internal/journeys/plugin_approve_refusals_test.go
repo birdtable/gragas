@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 )
 
 // TestPluginApproveRefusalsAndScreenGoldens: the approve screen and each of its
@@ -27,9 +28,7 @@ func TestPluginApproveRefusalsAndScreenGoldens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(b, []byte(strings.Replace(string(body), `"warning": true`, `"warning": false`, 1)), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, b, []byte(strings.Replace(string(body), `"warning": true`, `"warning": false`, 1)))
 	wrong := strings.Repeat("0", len(ds["lint-a@1.0.0"]))
 	cases := []struct {
 		name string

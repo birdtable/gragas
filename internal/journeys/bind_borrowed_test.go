@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 )
 
 // bindingFiles are the files of the overlay's bindings/, each with its text.
@@ -121,9 +122,7 @@ func TestABorrowedRuleIsTightenedAndNeverWeakened(t *testing.T) {
 
 	// a record written by hand that weakens the imported rule
 	weak := "subject: base.errors.1\ntool: golangci-lint\ntarget: config\nkey: errorlint\nvalue: true\nseverity: warning\nrung: 0\nrun_point: edit\n"
-	if err := os.WriteFile(filepath.Join(dir, "bindings", "base-errors-1.yaml"), []byte(weak), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(dir, "bindings", "base-errors-1.yaml"), []byte(weak))
 	r = run(t, dir, env, "validate")
 	if r.code != 1 || !strings.Contains(flat(r.stdout), "the record of base.errors.1 weakens the binding an import lends at golangci-lint config errorlint, at its severity") ||
 		!strings.Contains(flat(r.stdout), `remove the record "bindings/base-errors-1.yaml" from the repository with git rm`) || strings.Contains(r.stdout, "this rulebook's own") {

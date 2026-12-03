@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/dustin/go-humanize/english"
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/gragas/internal/cli/kit"
@@ -29,6 +30,9 @@ func Row() kit.Command {
 		{Line: "gragas history <id>", Does: "list the entries for one rule"},
 	})
 	c.Context = kit.InRulebook
+	// restart, joined by the root, begins the history again at one entry
+	c.Exits = []model.Word{model.Done, model.Declined, model.Refused}
+	c.Writes = []string{"history.jsonl, replaced by one restart entry (restart)", "decisions.yaml (restart, with a new decision)"}
 	return c
 }
 
@@ -79,6 +83,8 @@ func run(c *cobra.Command, s kit.Session, ask model.HistoryAsk) int {
 		return s.End(kit.Ending{Word: model.Failed, What: said.What})
 	case errors.Is(err, coreapi.ErrNoBook):
 		return s.End(kit.Ending{Word: model.NotReady, What: "this folder holds no rulebook, so it has no history. Run it in a rulebook's repository", Next: "gragas help history"})
+	case coreapi.IsOpenRecord(err):
+		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):
 		return s.End(kit.Ending{Word: model.NotReady, What: err.Error()})
 	case err != nil:
@@ -139,8 +145,5 @@ func summary(l model.HistoryListing) string {
 
 // plural is n in digits and the noun that goes with it.
 func plural(n int, one, many string) string {
-	if n == 1 {
-		return "1 " + one
-	}
-	return strconv.Itoa(n) + " " + many
+	return strconv.Itoa(n) + " " + english.PluralWord(n, one, many)
 }

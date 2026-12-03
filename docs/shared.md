@@ -18,7 +18,8 @@ One line to a capability of `gate/shared.yaml`: what to use, the package that ow
 - version: use `Version` of `internal/ordered`.
 - archive: use `ReadArchive` of `cmd/gragas-release`; outside it the lint refuses archive/tar, archive/zip, compress; `cmd/gragas-dev` may reach them too: fetch unpacks a pinned tool's download, a gzipped tar or a zip, to the one member it checks; test files are spared until the test files' archive and compress uses go through one helper: test files build tar, zip and gzip archives to feed the readers they test.
 - fetch: use `FetchHTTPS` of `cmd/gragas-dev`; outside it the lint refuses net/http; test files are spared until the test files' net/http uses go through one helper: test files serve and fetch from httptest servers.
-- walk: use `Tree.List` of `internal/host/fs`; later, until the fourteen product sites that walk call host/fs Tree.List, the lint will refuse path/filepath.WalkDir, io/fs.WalkDir; test files are spared until the fourteen product sites that walk call host/fs Tree.List: test files walk the temp trees they build.
+- walk: use `Tree.List` of `internal/host/fs`; outside it the lint refuses path/filepath.WalkDir; test files are spared until the test files that walk the temp trees they build call host/fs Tree.List: test files walk the temp trees they build.
+- walk-fs: use `Tree.List` of `internal/host/fs`; later, until the nine product sites that walk an fs.FS call host/fs Tree.List: internal/host/assets/assets.go, internal/host/tool/step_read.go, internal/core/audit/osfiles.go, internal/port/contracttest/contracttest.go, cmd/gragas-dev/main.go, cmd/gragas-generate/main.go, internal/dev/gate/rules.go, internal/dev/newcommand/newcommand.go and internal/repo/gatetest/gatetest.go, the lint will refuse io/fs.WalkDir; test files are spared until the nine product sites that walk an fs.FS call host/fs Tree.List: internal/host/assets/assets.go, internal/host/tool/step_read.go, internal/core/audit/osfiles.go, internal/port/contracttest/contracttest.go, cmd/gragas-dev/main.go, cmd/gragas-generate/main.go, internal/dev/gate/rules.go, internal/dev/newcommand/newcommand.go and internal/repo/gatetest/gatetest.go: test files walk the temp trees they build.
 - ordered-yaml: use `ParseStrict` of `internal/ordered`.
 - canonical-json: use `Encode` of `internal/canon`.
 - marker-splice: use `Splice` of `internal/rendered`; later, until the old engine and migrate are deleted.
@@ -26,4 +27,3 @@ One line to a capability of `gate/shared.yaml`: what to use, the package that ow
 - journal-copy: use `Journal.Keep` of `internal/host/fs`; later, until a go-files tag keeps and restores a file over two roots.
 - private-dir: use `Private` of `internal/host/trust` (trust.MkdirPrivate of go-files).
 - first-error-writer: use `Speaker` of `internal/dev/say`.
-- common-git-dir: use `CommonDir` of `internal/platformgap/goproc/commondir`; later, until go-gitrun's gitenv gives the common git dir.

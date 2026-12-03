@@ -24,7 +24,7 @@ export const attentionKinds = [
 export type AttentionKind = (typeof attentionKinds)[number];
 
 /** What a rule in the "missing" kind lacks. */
-export type Missing = "pair" | "source";
+export type Missing = "pair" | "source" | "decision";
 
 export interface Filters {
   readonly kind?: AttentionKind | undefined;
@@ -38,9 +38,9 @@ export interface AttentionItem {
   readonly date: Dashable<string>;
   /** Who answers for the rule; a dash with its reason when nobody does. */
   readonly owner: Dashable<string>;
-  /** For "missing": what the rule lacks, in the order pair, source. */
+  /** For "missing": what the rule lacks, in the order pair, source, decision. */
   readonly missing: readonly Missing[];
-  /** For "missing": whether the rule has a decision; the bundle has no field for it yet. */
+  /** For "missing": a dash when the bundle is too old to say whether the rule names a decision. */
   readonly decision: Extract<Dashable<never>, { kind: "dash" }> | null;
   /** For "trial-overrun": releases shipped in trial against the window. */
   readonly trial: { readonly shipped: number; readonly allowed: number } | null;
@@ -115,7 +115,15 @@ function blank(
   };
 }
 
-function missingOf(rule: Bundle["rules"][number]): readonly Missing[] {
+// `rules[].reasoning_decision` arrived in contract 1.2. The parser defaults it to
+// null, so only the bundle's own version tells "no decision" from "not said".
+const statesDecisions = (contract: string): boolean =>
+  Number(contract.split(".")[1]) >= 2;
+
+function missingOf(
+  rule: Bundle["rules"][number],
+  wantsDecision: boolean,
+): readonly Missing[] {
   const out: Missing[] = [];
   // A may needs a pair only once it is bound (S24).
   if (
@@ -125,6 +133,7 @@ function missingOf(rule: Bundle["rules"][number]): readonly Missing[] {
     out.push("pair");
   }
   if (rule.sources.length === 0) out.push("source");
+  if (wantsDecision && rule.reasoning_decision === null) out.push("decision");
   return out;
 }
 
@@ -155,6 +164,12 @@ export function staleRenderings(bundle: Bundle): readonly StaleRendering[] {
 
 function itemsOf(bundle: Bundle, today: string): readonly AttentionItem[] {
   const governance = bundle.identity.governance;
+  const known = statesDecisions(bundle.contract);
+  const wantsDecision = known && governance.decision_required;
+  const unsaid: AttentionItem["decision"] =
+    !known && governance.decision_required
+      ? { kind: "dash", reason: "absent.decision-gap" }
+      : null;
   const held = new Map<string, StaleRendering>();
   for (const stale of staleRenderings(bundle)) {
     // A linter now holds the rule: it is enforced, yet a review-text rendering
@@ -172,12 +187,12 @@ function itemsOf(bundle: Bundle, today: string): readonly AttentionItem[] {
     if (rule.marks.includes("unproven")) {
       out.push(blank(rule, "unproven", null));
     }
-    const missing = missingOf(rule);
+    const missing = missingOf(rule, wantsDecision);
     if (missing.length > 0)
       out.push({
         ...blank(rule, "missing", null),
         missing,
-        decision: { kind: "dash", reason: "absent.decision-gap" },
+        decision: unsaid,
       });
     if (
       rule.status === "active" &&

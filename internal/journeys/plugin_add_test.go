@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 )
 
 // bundleFolder writes the bundle of name at version below a new folder that is
@@ -22,8 +23,20 @@ func bundleFolder(t *testing.T, name, version string, extra map[string]string) (
 	for p, body := range extra {
 		files[name+"/"+version+"/"+p] = body
 	}
-	root = rulebookFrom(t, files)
+	root = longName(t, rulebookFrom(t, files))
 	return filepath.ToSlash(filepath.Join(root, name, version)), root
+}
+
+// longName is dir as the product names a folder it opened: its links followed
+// and, on a system with short names, each name long, so a screen that holds
+// the folder holds the spelling the test masks.
+func longName(t *testing.T, dir string) string {
+	t.Helper()
+	real, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return real
 }
 
 var addRunID = regexp.MustCompile(`files written, run [0-9a-f]+`)
@@ -40,6 +53,7 @@ func addScrub(tr, dir string, bundleRoots ...string) string {
 		}
 	}
 	// "3 files written, run 041a7adf5a570f33": the run's id is new each time.
+	tr = strings.ReplaceAll(tr, filepath.ToSlash(dir), "<repo>")
 	tr = addRunID.ReplaceAllString(scrub(tr, dir), "files written, run <run>")
 	if real, err := filepath.EvalSymlinks(dir); err == nil {
 		tr = strings.ReplaceAll(tr, real, "<repo>")
@@ -58,7 +72,7 @@ func addScrub(tr, dir string, bundleRoots ...string) string {
 // approves.
 func TestPluginAddDryRunApplyAndASecondRun(t *testing.T) {
 	t.Parallel()
-	dir := rulebookFrom(t, fixtureCopy(t, "base"))
+	dir := longName(t, rulebookFrom(t, fixtureCopy(t, "base")))
 	env := ruleEnv(t)
 	out, outRoot := bundleFolder(t, "lint-a", "1.0.0", nil)
 	// A bundle below the project, so its source is a path in it.
@@ -160,9 +174,7 @@ func TestPluginAddRefusals(t *testing.T) {
 	if err := os.MkdirAll(stray, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(stray, "plugin.wasm"), []byte("left behind"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(stray, "plugin.wasm"), []byte("left behind"))
 	cases := []struct {
 		name string
 		dir  string

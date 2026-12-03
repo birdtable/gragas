@@ -78,11 +78,11 @@ func InitRecord(tree port.Tree, schema port.Schema, root model.Root, f model.Ini
 	return HistoryRecord(tree, schema, root, Loaded{}, InitEntry(f))
 }
 
-// InitInputs reads the three files init could meet, for the plan's input
+// InitInputs reads the four files init could meet, for the plan's input
 // set: the digest of each, the empty digest for one that is not there.
 func InitInputs(tree port.Tree, root model.Root) ([]model.Input, error) {
 	var out []model.Input
-	for _, p := range append(InitFiles(), HistoryFile) {
+	for _, p := range append(InitFiles(), AttributesFile, HistoryFile) {
 		b, err := tree.Read(root, p)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):

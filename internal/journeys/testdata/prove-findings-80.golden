@@ -1,0 +1,21 @@
+$ gragas prove --apply
+--- exit 1
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+rule         entry                   version  result
+go.errors.1  standin source: no-bad  1.4.2    ! fail
+
+Proof findings
+kind           what is wrong, and the fix
+proof failing  go.errors.1: the binding of standin to no-bad: it failed under
+               standin 1.4.2: the tool did not catch the bad example, or caught
+               the good one Fix: mend the binding or the rule's pair until the
+               bad example is caught and the good one passes, then prove it
+               again
+
+  findings   1 proof finding; 1 case run, 0 cells kept; wrote proof/grid.json
+  (run <id>)
+    gragas prove --show
+--- stderr
+proving: 1 of 1 case judged

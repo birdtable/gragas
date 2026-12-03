@@ -45,7 +45,7 @@ func Migrate(p port.Ports, root model.Root, f model.InitForm, r MigrateRun, repo
 	m := &migrator{p: p, root: root, form: f, command: r.Command, who: r.Who, report: report}
 	return NewChange(p, root, Spec{
 		Command: r.Command, Applies: r.Applies, Engine: r.Engine, Run: r.Run,
-		Scope:  []string{"*.yaml", "*/*.yaml", "*/*/rules/*.yaml", "*/*/*/rules/*.yaml", "history.jsonl", "*/history.jsonl"},
+		Scope:  []string{"*.yaml", "*/*.yaml", "*/*/rules/*.yaml", "*/*/*/rules/*.yaml", "history.jsonl", "*/history.jsonl", format.AttributesFile, "*/" + format.AttributesFile},
 		Plan:   m.plan,
 		Render: func(model.Delta) ([]model.Target, error) { return m.targets, nil },
 		Record: func(y model.Yes) (model.Target, error) {
@@ -104,7 +104,12 @@ func (m *migrator) plan(ctx context.Context) (model.Plan, error) {
 	if err != nil {
 		return model.Plan{}, err
 	}
-	if pl.Delta.Changes, err = m.changed(mig.Targets); err != nil {
+	attrsIn, attrs, err := m.attributes()
+	if err != nil {
+		return model.Plan{}, err
+	}
+	pl.Inputs = append(pl.Inputs, attrsIn)
+	if pl.Delta.Changes, err = m.changed(append(mig.Targets, attrs)); err != nil {
 		return model.Plan{}, err
 	}
 	doc := migrationOf(mig, prose)
@@ -135,6 +140,23 @@ func (m *migrator) read(all []string) (format.V2, []model.Input, error) {
 		inputs = append(inputs, model.Input{Path: full, Digest: apply.DigestBytes(b)})
 	}
 	return v2, inputs, nil
+}
+
+// attributes is the folder's .gitattributes as the plan reads it and as the
+// format holds it: history.jsonl given git's union merge, every line it held
+// kept (A38), as init writes it.
+func (m *migrator) attributes() (model.Input, model.Target, error) {
+	path := format.InFolder(m.dir, format.AttributesFile)
+	in := model.Input{Path: path}
+	have, err := m.p.Tree.Read(m.root, path)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return in, model.Target{}, fmt.Errorf("%s could not be read: %w", path, err)
+	default:
+		in.Digest = apply.DigestBytes(have)
+	}
+	return in, model.Target{Path: path, Data: format.WithHistoryUnion(have)}, nil
 }
 
 // changed keeps in m.targets each file whose bytes differ from the tree's, with

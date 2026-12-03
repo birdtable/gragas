@@ -199,7 +199,16 @@ func plan(b obj) []byte {
 	}
 	done := plugin.PlanResponse{Steps: []plugin.Step{}, Final: true}
 	if get[string](b["for"]) == string(plugin.ForRun) {
-		return doc(wire.Canonical(plugin.PlanResponse{Final: true, Steps: []plugin.Step{{Run: &plugin.Run{Program: "standin", Argv: []string{"--list"}}}}}.ToCanon()))
+		// A run over fixtures checks them, a line holding BAD a finding of
+		// no-bad, so a proof's pair is judged; a run over none lists.
+		argv := []string{"--list"}
+		if fixtures := get[list](b["fixtures"]); len(fixtures) > 0 {
+			argv = []string{"check"}
+			for _, f := range fixtures {
+				argv = append(argv, get[string](f))
+			}
+		}
+		return doc(wire.Canonical(plugin.PlanResponse{Final: true, Steps: []plugin.Step{{Run: &plugin.Run{Program: "standin", Argv: argv}}}}.ToCanon()))
 	}
 	configs := get[list](b["config"])
 	for i, c := range configs {

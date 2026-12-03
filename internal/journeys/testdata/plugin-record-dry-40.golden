@@ -4,7 +4,8 @@ $ gragas plugin record author/standin/1.0.0 --op findings --fixture src/a.txt
 gragas  v1.2.3 (abc1234) go<version>
 
 Record standin@1.0.0
-  round 0, step 0 runs standin --list
+  round 0, step 0 runs standin check
+  src/a.txt
   the tool is 1.4.2: its version was
   asked, and nothing else was run
 
