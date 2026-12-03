@@ -24,9 +24,7 @@ func ruleEnv(t *testing.T) map[string]string {
 		settings:                          "version: 1\nprograms: {git: " + git + "}\n",
 	}
 	for p, body := range files {
-		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, p, []byte(body))
 	}
 	env[homeKey], env["GRAGAS_CONFIG"] = home, settings
 	return env
@@ -127,9 +125,7 @@ func TestAHandEditOfALifecycleFieldAfterRuleNewIsNotUndone(t *testing.T) {
 	if !strings.Contains(edited, "owner: team-a") {
 		edited = strings.Replace(read(t, dir, "language/go/rules/errors.yaml"), "strength: must\n    status: proposed", "strength: must\n    owner: team-a\n    status: proposed", 2)
 	}
-	if err := os.WriteFile(p, []byte(edited), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, p, []byte(edited))
 	if r := run(t, dir, env, append(newArgs(), "--apply")...); r.code != 0 {
 		t.Fatalf("exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}

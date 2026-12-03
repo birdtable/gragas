@@ -1278,7 +1278,8 @@ external:
       - {owner: internal/host/tool, why: "its tests plant a private folder, a program and a file through filestest.Private, WriteProgram and WriteFile", files: [tests]}
       - {owner: internal/host/trust, why: "its tests plant a private folder, a program and a file through filestest.Private, WriteProgram and WriteFile", files: [tests]}
       - {owner: internal/journeys, why: "its tests plant a private folder, a program and a file through filestest.Private, WriteProgram and WriteFile", files: [tests]}
-      - {owner: internal/journeys/overflow, why: "its test plants a program through filestest.WriteProgram", files: [tests]}
+      - {owner: internal/journeys/overflow, why: "its test plants a program through filestest.WriteProgram and its settings file through filestest.WriteFile", files: [tests]}
+      - {owner: cmd/gragas, why: "its tests plant a file through filestest.WriteFile, which names no mode", files: [tests]}
   - path: github.com/birdtable/go-files/treesum
     # The pinned digest of the browsers folder Playwright's own install places:
     # one owner, a host adapter; gragas-dev reads it through that.

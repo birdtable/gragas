@@ -3,7 +3,6 @@ package overflow
 import (
 	"errors"
 	"github.com/birdtable/go-files/filestest"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -69,9 +68,7 @@ func runInit(t *testing.T) (said string, code int) {
 	t.Helper()
 	home := filestest.Private(t)
 	settings := filepath.Join(home, "settings.yaml")
-	if err := os.WriteFile(settings, []byte("version: 1\nprograms:\n  git: "+testenv.GitPath(t)+"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, settings, []byte("version: 1\nprograms:\n  git: "+testenv.GitPath(t)+"\n"))
 	kit := testenv.Build("cmd/gragas").Trimpath()
 	if kit.Path() == "" {
 		t.Fatalf("could not build gragas:\n%s", configtest.GoSaid(kit.Run().Stderr))

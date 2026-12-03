@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/filestest"
+
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/host/sandbox"
@@ -91,9 +93,7 @@ func TestCacheListAndClearReachTheWiredSandboxsNestedFolders(t *testing.T) {
 		if err := os.MkdirAll(filepath.Dir(f), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(f, []byte("x"), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, f, []byte("x"))
 	}
 	plan, err := coreapi.CacheClearPlan(t.Context(), p, root, 30*86400)
 	if err != nil || plan.Scratch != 2 {

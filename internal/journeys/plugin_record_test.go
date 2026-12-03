@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
@@ -125,9 +126,7 @@ func recordProject(t *testing.T, o recordOpts) (dir string, env map[string]strin
 	// A pinned find passes over a place at or below the project, so the program
 	// is named by the settings from a folder of its own.
 	tools := t.TempDir()
-	if err := os.WriteFile(filepath.Join(tools, "standin"), binary, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteProgram(t, filepath.Join(tools, "standin"), binary)
 	physical, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -141,9 +140,7 @@ func recordProject(t *testing.T, o recordOpts) (dir string, env map[string]strin
 		t.Fatal(err)
 	}
 	settings = append(settings, "tool-paths:\n  "+physical+":\n    standin@1.4.2: "+filepath.Join(tools, "standin")+"\n"...)
-	if err := os.WriteFile(env["GRAGAS_CONFIG"], settings, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, env["GRAGAS_CONFIG"], settings)
 	if o.unadded {
 		return dir, env
 	}
@@ -266,9 +263,7 @@ func TestPluginRecordRefusesBeforeAnyStepRuns(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(wasm, append(body, 0), 0o644); err != nil {
-				t.Fatal(err)
-			}
+			filestest.WriteFile(t, wasm, append(body, 0))
 		}, []string{"--op", "entries", "--apply"}, 5, []string{"plugin.wasm", "gragas plugin add " + authorFolder}, true},
 		{"plugin-record-not-approved", "", recordOpts{unapproved: true}, nil, []string{"--op", "entries", "--apply"}, 5, []string{"approved", "gragas plugin approve standin@1.0.0"}, false},
 		{"plugin-record-outside-range", "", recordOpts{versions: ">=2.0.0 <3.0.0"}, nil, []string{"--op", "entries", "--apply"}, 4, []string{"2.0.0"}, false},

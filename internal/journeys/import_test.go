@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-files/filestest"
 )
 
 // importRepo is the history rulebook with a guide folder beside it: the guide's
@@ -22,9 +24,7 @@ func guideInto(t *testing.T, dir string) {
 	t.Helper()
 	copyTree(t, filepath.Join(moduleRoot(), "internal/journeys/testdata/import/guide"), filepath.Join(dir, "guide"))
 	structure := strings.Replace(read(t, dir, "structure.yaml"), "            name: Errors\n", "            name: Errors\n          - slug: style\n            name: Style\n", 1)
-	if err := os.WriteFile(filepath.Join(dir, "structure.yaml"), []byte(structure), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(dir, "structure.yaml"), []byte(structure))
 }
 
 func importArgs(more ...string) []string {
@@ -106,9 +106,7 @@ func TestImportOfAConfigWithNoPluginIsRefusedNamingTheTool(t *testing.T) {
 	t.Parallel()
 	dir, env := importRepo(t), ruleEnv(t)
 	env["COLUMNS"] = "200"
-	if err := os.WriteFile(filepath.Join(dir, "eslint.json"), []byte(`{"rules":{"no-console":[2],"eqeqeq":[1,"always"]}}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(dir, "eslint.json"), []byte(`{"rules":{"no-console":[2],"eqeqeq":[1,"always"]}}`))
 	r := run(t, dir, env, importArgs("--tool", "eslint", "--target", "source", "--config", "eslint.json", "--apply")...)
 	said := strings.Join(strings.Fields(r.stdout+r.stderr), " ")
 	if r.code == 0 || !strings.Contains(said, "no plugin is installed for eslint") || !strings.Contains(said, "gragas plugin add") || histN(t, dir) != 0 {

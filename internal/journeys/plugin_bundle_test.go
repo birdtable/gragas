@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-files/filestest"
 )
 
 // The module every journey bundle holds, and its digest as plugin.yaml names
@@ -82,8 +84,6 @@ func pluginRulebook(t *testing.T, rows ...lockRow) (dir string, digests map[stri
 	for _, x := range l.Rows {
 		digests[x.Name+"@"+x.Version] = x.Digest
 	}
-	if err := os.WriteFile(filepath.Join(dir, "plugins", "lock.yaml"), []byte(lockOf(rows, digests)), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(dir, "plugins", "lock.yaml"), []byte(lockOf(rows, digests)))
 	return dir, digests
 }

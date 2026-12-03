@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 )
 
 // golangciBundle is the installed golangci-lint bundle of the version the repository
@@ -124,9 +125,7 @@ func TestAFreshCloneWithTheRealPluginsInstalledLoadsNoneAndItsCheckIsNotReady(t 
 		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, p, []byte(body))
 	}
 	env := ruleEnv(t)
 	env["COLUMNS"] = "200"

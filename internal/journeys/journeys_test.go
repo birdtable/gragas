@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-files/lock"
 	"github.com/birdtable/go-files/trust/trusttest"
 	testenv "github.com/birdtable/go-testkit"
@@ -25,9 +26,7 @@ func TestEveryExitCodeIsTheOneTheTableNames(t *testing.T) {
 	repo := fixture(t)
 	genRepo := genFixture(t, true)
 	stale := genFixture(t, true)
-	if err := os.WriteFile(filepath.Join(stale, "rulebook/rules.json"), []byte("{}\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(stale, "rulebook/rules.json"), []byte("{}\n"))
 	unknownKey, _ := settingsFile(t, "version: 1\ncolr: never\n")
 	newer, _ := settingsFile(t, "version: 2\n")
 	// The settings file's reader refuses each of these two before a byte is
@@ -55,9 +54,7 @@ func TestEveryExitCodeIsTheOneTheTableNames(t *testing.T) {
 	twice, _ := settingsFile(t, "version: 1\ncolour: never\ncolour: always\n")
 	good, _ := settingsFile(t, "version: 1\n")
 	badNames := filepath.Join(t.TempDir(), "names")
-	if err := os.WriteFile(badNames, []byte("(unclosed\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, badNames, []byte("(unclosed\n"))
 	tests := []struct {
 		name string
 		dir  string
@@ -110,9 +107,7 @@ func TestEveryExitCodeIsTheOneTheTableNames(t *testing.T) {
 func TestARunThatFindsTheLockHeldIsBusy(t *testing.T) {
 	t.Parallel()
 	repo := genFixture(t, true)
-	if err := os.WriteFile(filepath.Join(repo, "rulebook/rules.json"), []byte("{}\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(repo, "rulebook/rules.json"), []byte("{}\n"))
 	// go-files' lock.Take makes no folder; gragas makes its state folder
 	// before it takes the lock, and so does this test.
 	if err := os.MkdirAll(stateDir(t), 0o700); err != nil {
@@ -149,9 +144,7 @@ func TestGenWritesOnlyWithApplyRecordsTheRunAndIsSafeTwice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(target, []byte("edited by hand\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, target, []byte("edited by hand\n"))
 	dry := run(t, repo, nil, "gen")
 	if dry.code != 6 || !strings.Contains(dry.stdout, "would write") ||
 		!strings.HasSuffix(strings.TrimSpace(dry.stdout), "gragas gen --apply") {

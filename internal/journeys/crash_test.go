@@ -19,6 +19,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/filestest"
+
 	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
@@ -198,9 +200,7 @@ func TestARecoveryThatCannotPutAFileBackLeavesTheRunOpenAndTheCheckerRed(t *test
 		t.Fatalf("no kept copy of run-1 to change (%v)", err)
 	}
 	for _, c := range copies {
-		if err := os.WriteFile(c, []byte("changed after the kill\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, c, []byte("changed after the kill\n"))
 	}
 	res := w.recoverRun(t)
 	rep := reportOf(t, res)
@@ -311,9 +311,7 @@ func cutsAt(t *testing.T, seed string) {
 		t.Helper()
 		w := newCrashRoot(t, 1)
 		if seed != "" {
-			if err := os.WriteFile(filepath.Join(w.root, crashRecord), []byte(seed), 0o644); err != nil {
-				t.Fatal(err)
-			}
+			filestest.WriteFile(t, filepath.Join(w.root, crashRecord), []byte(seed))
 		}
 		return w
 	}
@@ -365,9 +363,7 @@ func cutsAt(t *testing.T, seed string) {
 		t.Parallel()
 		w := torn(t, 3)
 		edited := append(slices.Clone(line[:3]), '#')
-		if err := os.WriteFile(filepath.Join(w.root, crashRecord), edited, 0o644); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, filepath.Join(w.root, crashRecord), edited)
 		res := w.recoverRun(t)
 		if rep := reportOf(t, res); res.code == 0 || rep.Word == "done" || !strings.Contains(res.stderr, crashRecord+" changed since run run-1") {
 			t.Errorf("the recovery over a person's edit exited %d with %+v, stderr %q; want it refused, naming %s", res.code, rep, res.stderr, crashRecord)
@@ -516,9 +512,7 @@ func newCrashRoot(t *testing.T, n int) *crashRoot {
 	}
 	for _, p := range crashData(n) {
 		if strings.HasPrefix(p, "rules/") {
-			if err := os.WriteFile(filepath.Join(w.root, p), []byte(crashBefore), 0o644); err != nil {
-				t.Fatal(err)
-			}
+			filestest.WriteFile(t, filepath.Join(w.root, p), []byte(crashBefore))
 		}
 	}
 	return w

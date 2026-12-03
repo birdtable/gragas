@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 )
 
 // bundleFolder writes the bundle of name at version below a new folder that is
@@ -160,9 +161,7 @@ func TestPluginAddRefusals(t *testing.T) {
 	if err := os.MkdirAll(stray, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(stray, "plugin.wasm"), []byte("left behind"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(stray, "plugin.wasm"), []byte("left behind"))
 	cases := []struct {
 		name string
 		dir  string
