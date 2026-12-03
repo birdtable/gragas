@@ -173,8 +173,9 @@ func (s *Sandbox) Release(sc model.Scratch) (err error) {
 func (s *Sandbox) Sweep() (int, []string, error) { return s.left(true) }
 
 // Left counts the scratch folders Sweep would remove now (port.Sandbox), by
-// the same rule and over the same checked base, and removes nothing: a lock
-// it takes to learn whether a folder is held it drops at once.
+// the same rule and over the same checked base, and makes and removes
+// nothing: where a folder has a lock file, the lock it takes to learn whether
+// the folder is held it drops at once.
 func (s *Sandbox) Left() (int, error) {
 	n, _, err := s.left(false)
 	return n, err
