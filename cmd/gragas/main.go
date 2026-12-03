@@ -255,7 +255,9 @@ func dispatched(args []string, stdout, stderr io.Writer) (code int, ok bool) {
 // other argv is usage.
 func probe(args []string, stdout, stderr io.Writer) int {
 	if len(args) != 1 || !nonce(args[0]) {
-		fmt.Fprintf(stderr, "usage: %s <nonce of 32 lower-case hex digits>\n", exit.ProbeWord)
+		if _, err := fmt.Fprintf(stderr, "usage: %s <nonce of 32 lower-case hex digits>\n", exit.ProbeWord); err != nil {
+			return exit.Failed
+		}
 		return exit.Usage
 	}
 	if _, err := fmt.Fprintln(stdout, args[0]); err != nil {
