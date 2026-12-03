@@ -217,9 +217,9 @@ jobs:
           install=()
           while IFS= read -r word; do install+=("$word"); done < <(awk '/^wiring:/ {w = 1; next} w && /^  install:/ {i = 1; next} i && /^    - / {print substr($0, 7); next} i {exit}' "$bundle/plugin.yaml")
           if [ "${#install[@]}" -ne 3 ] || [ "${install[0]}" != go ] || [ "${install[1]}" != install ]; then
-            echo "the manifest's install line is not go install <module>@<version>: ${install[*]}"; exit 1
+            echo "the manifest's install line is not the three words go, install and <module>@<version>: ${install[*]}"; exit 1
           fi
-          GOBIN="$project/.tools/bin" go install "${install[2]}"
+          CGO_ENABLED=0 GOBIN="$project/.tools/bin" go install "${install[2]}"
           {
             echo "dir=$project"
             echo "version=$version"
