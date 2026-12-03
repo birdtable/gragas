@@ -56,9 +56,8 @@ vars:
   # Skipping a member whose inputs are the base's: go-task's status: runs git, and writes no checksum or stamp,
   # so a run that is killed or red leaves nothing behind that a later run could take for a pass. A member is skipped only when
   # every input path equals SKIP_BASE's and no untracked file lies under it, which holds when the base passed the member.
-  # It is off by default: SKIP_UNCHANGED is 0 here, which outranks the environment and a .env. hooks/pre-push turns it on with
-  # a command-line var, and only when no pushed ref is main (the push that lands runs whole); the release passes 0, and any
-  # --force, gentle or not, runs every member.
+  # It is off by default: SKIP_UNCHANGED is 0 here, which outranks the environment and a .env. Only a command-line var turns
+  # it on, and the hooks pass none; the release passes 0, and any --force, gentle or not, runs every member.
   # The paths are variables, and Taskfile.yml is one of them; a test holds each list to what go list says the module reads.
   SKIP_BASE: origin/main
   SKIP_UNCHANGED: "0"

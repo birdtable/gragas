@@ -4,5 +4,5 @@
 # member gate-lists runs, is red on a file of hooks/ this list lacks, a line whose file is gone and a file whose
 # bytes are not its line's, naming each. A change to hooks/ needs the gate lead's ruling (CONTRIBUTING.md), and
 # this list changes in the same pull request: write the digest the failing test names.
-pre-commit sha256:09385adc5d3b6368fed6a7825c589cb09b6b7ad0c283c177fd63c05d91818ddc
-pre-push sha256:61653a2b8235ec965295b9875710a27007c00fd7e217881cc00d2a0a8344787a
+pre-commit sha256:929ed72f0efcbfa92841a1a28291b67a15f71bd22475d7ef59f1fa50662d2f12
+pre-push sha256:6225fbd838a757db5eaa3e6f3d6b2fb622593a8499e1e2f637274a850f86f33c
