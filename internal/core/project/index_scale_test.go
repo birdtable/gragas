@@ -52,10 +52,10 @@ func (c *cacheWorld) coldBuild(book model.Book, n *int) func() (project.Index, e
 }
 
 // TestAWarmIndexAtScaleReadsEachKeyFileOnce: at ten thousand rules and three
-// hundred manifests, a warm explain reads the book's history, the lock and
-// each manifest once, lists nothing and builds nothing, and answers every row
-// the cold one built. The cost of a warm load is held by count here; its time
-// is the benchmark's below.
+// hundred manifests, a warm explain reads the lock and each manifest once,
+// lists nothing and builds nothing, and answers every row the cold one built.
+// The cost of a warm load is held by count here; its time is the benchmark's
+// below.
 func TestAWarmIndexAtScaleReadsEachKeyFileOnce(t *testing.T) {
 	t.Parallel()
 	c, book := scaleWorld(t)
@@ -69,8 +69,8 @@ func TestAWarmIndexAtScaleReadsEachKeyFileOnce(t *testing.T) {
 	if err != nil || !warm || builds != 1 {
 		t.Fatalf("warm: warm %v, builds %d, %v", warm, builds, err)
 	}
-	if len(c.tree.read) != 2+scaleManifests {
-		t.Errorf("a warm load read %d files, want the history, the lock and %d manifests", len(c.tree.read), scaleManifests)
+	if len(c.tree.read) != 1+scaleManifests {
+		t.Errorf("a warm load read %d files, want the lock and %d manifests", len(c.tree.read), scaleManifests)
 	}
 	seen := map[string]bool{}
 	for _, p := range c.tree.read {

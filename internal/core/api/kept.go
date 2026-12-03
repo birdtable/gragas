@@ -87,16 +87,17 @@ func CacheVersion(build string) string { return digest.Hex([]byte(build)) }
 
 // keepIndex builds the explain index of l on its first need: when no index is
 // kept for its root, or the kept one's lock, book, manifests, format or
-// version no longer hold. dir is the folder of the book's rulebook.yaml. A warm index is left as it is. An index that cannot be kept is
-// no finding of the check, and is built again on its next need.
-func keepIndex(p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book, dir string) {
+// version no longer hold. A warm index is left as it is. A folder book keeps
+// none (project.BookKey). An index that cannot be kept is no finding of the
+// check, and is built again on its next need.
+func keepIndex(p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) {
+	key, ok := project.BookKey(l)
+	if !ok {
+		return
+	}
 	c, ok, err := ask.Kept.cache(p)
 	if !ok || err != nil {
 		return
-	}
-	key, err := project.BookKey(p.Tree, l, dir)
-	if err != nil {
-		return // kept nowhere: the next need builds it again
 	}
 	names := project.Names(ask.Files)
 	if _, _, err := c.Explain(l, names.Lock, key, func() (project.Index, error) {

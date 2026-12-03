@@ -99,34 +99,31 @@ type Index struct {
 // so no file in the cache folder carries a project's name.
 func RootDigest(root model.Root) string { return digest.Hex([]byte(root)) }
 
-// BookKey is what the index keeps of the rulebook l reads, so an edit of the
-// book rebuilds it. A pinned release is its version and content hash, which
-// the cached copy is held to as it is opened. A folder of the repository is
-// the digest of the history.jsonl of the book whose rulebook.yaml is in dir,
-// relative to the book's root: every command that edits the book appends to
-// it. A folder book with no history is "folder none".
-func BookKey(tree port.Tree, l Loaded, dir string) (string, error) {
-	if l.Pin.Version != "" {
-		return "release " + l.Pin.Version + " " + l.Pin.ContentHash, nil
+// BookKey is what the index keeps of the rulebook l reads, so another book
+// rebuilds it: a pinned release's version and content hash, which the cached
+// copy is held to as it is opened. A folder of the repository has no key, and
+// false: any of its files may be edited by hand with no line in its history
+// (S59), and only reading every file would show it, which is the cost the
+// index is kept to save. A folder book is built on each need and never kept.
+func BookKey(l Loaded) (string, bool) {
+	if l.Pin.Version == "" {
+		return "", false
 	}
-	file := path.Join(dir, "history.jsonl")
-	data, err := tree.Read(l.Rulebook, file)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return "folder none", nil
-	case err != nil:
-		return "", fmt.Errorf("the rulebook's %s cannot be read: %w", file, err)
-	}
-	return "folder " + digest.Hex(data), nil
+	return "release " + l.Pin.Version + " " + l.Pin.ContentHash, true
 }
 
 // Explain answers the explain index of l: the kept one when its lock digest,
 // its book key (BookKey, given as book) and every manifest digest it names
 // still hold, read without the rulebook's rules, a listing or a child;
-// otherwise the one build makes, which replaces the kept file whole. lock is
+// otherwise the one build makes, which replaces the kept file whole. A book
+// with no key, "", is built and neither read from the cache nor kept. lock is
 // the lock's path relative to the folder that holds .gragas/, "" for none.
 // warm says whether the kept index was used.
 func (c Cache) Explain(l Loaded, lock, book string, build func() (Index, error)) (idx Index, warm bool, err error) {
+	if book == "" {
+		idx, err = build()
+		return idx, false, err
+	}
 	rel := c.Rel(kindExplain, RootDigest(l.Root))
 	if rel == "" {
 		return Index{}, false, errors.New("the explain index has no place: the cache folder is not set")

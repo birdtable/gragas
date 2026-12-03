@@ -107,7 +107,6 @@ func newCacheWorld(t testing.TB) *cacheWorld {
 		"a/.gragas/manifest.yaml": "a: 1\n",
 		"b/.gragas/manifest.yaml": "b: 1\n",
 		"rulebook/rules.yaml":     "rules: []\n",
-		"rulebook/history.jsonl":  "{\"n\":1}\n",
 	}
 	root := w.Seed(repoDir, files)
 	store := &cacheStore{files: map[string][]byte{}}
@@ -117,7 +116,7 @@ func newCacheWorld(t testing.TB) *cacheWorld {
 		tree:  &countingTree{Tree: w.Ports().Tree, store: store},
 		store: store,
 		clock: &fixedClock{at: time.Unix(1_800_000_000, 0)},
-		l:     project.Loaded{Root: root, Rulebook: root},
+		l:     project.Loaded{Root: root, Rulebook: root, Pin: model.Pin{Version: "2.0.0", ContentHash: "t2:" + strings.Repeat("a", 64)}},
 	}
 }
 
@@ -151,12 +150,12 @@ func (c *cacheWorld) build(n *int) func() (project.Index, error) {
 
 func hexOf(b []byte) string { return digest.Hex(b) }
 
-// book is the key of the world's folder book, read as the caller reads it.
+// book is the key of the world's pinned release.
 func (c *cacheWorld) book(t testing.TB) string {
 	t.Helper()
-	key, err := project.BookKey(c.tree, c.l, "rulebook")
-	if err != nil {
-		t.Fatalf("BookKey = %v", err)
+	key, ok := project.BookKey(c.l)
+	if !ok {
+		t.Fatal("the world's book has no key")
 	}
 	return key
 }
@@ -181,9 +180,8 @@ func (c *cacheWorld) explainFile() string {
 }
 
 // TestAWarmExplainReadsOnlyTheLockAndManifests: the second explain uses the
-// kept index, reading the book's history, the lock and the two manifests it
-// names and nothing else, no rule file, and makes no build, so starts no
-// child.
+// kept index, reading the lock and the two manifests it names and nothing
+// else, no rulebook file, and makes no build, so starts no child.
 func TestAWarmExplainReadsOnlyTheLockAndManifests(t *testing.T) {
 	t.Parallel()
 	c := newCacheWorld(t)
@@ -197,7 +195,7 @@ func TestAWarmExplainReadsOnlyTheLockAndManifests(t *testing.T) {
 	if !warm || builds != 1 {
 		t.Fatalf("second explain: warm %v, builds %d, want the kept index", warm, builds)
 	}
-	want := []string{"rulebook/history.jsonl", ".gragas/lock.yaml", "a/.gragas/manifest.yaml", "b/.gragas/manifest.yaml"}
+	want := []string{".gragas/lock.yaml", "a/.gragas/manifest.yaml", "b/.gragas/manifest.yaml"}
 	if !slices.Equal(c.tree.read, want) {
 		t.Errorf("a warm explain read %q, want only %q", c.tree.read, want)
 	}
@@ -207,8 +205,8 @@ func TestAWarmExplainReadsOnlyTheLockAndManifests(t *testing.T) {
 }
 
 // TestTheIndexIsRebuiltWhenItsKeyChanges is a property: over seeded runs of
-// changes to the lock, a manifest, the book (a command's line appended to its
-// history) and the gragas version, or none, an
+// changes to the lock, a manifest, the book (another release's content hash)
+// and the gragas version, or none, an
 // explain is warm exactly when nothing changed since the index was written.
 func TestTheIndexIsRebuiltWhenItsKeyChanges(t *testing.T) {
 	t.Parallel()
@@ -229,7 +227,7 @@ func TestTheIndexIsRebuiltWhenItsKeyChanges(t *testing.T) {
 			case 2:
 				version = fmt.Sprintf("1.0.%d", step+1)
 			case 3:
-				c.change("rulebook/history.jsonl", c.files["rulebook/history.jsonl"]+fmt.Sprintf("{\"n\":%d}\n", step+2))
+				c.l.Pin.ContentHash = fmt.Sprintf("t2:%064x", seed*10+uint64(step)+1)
 			default:
 				changed = false
 			}
@@ -384,23 +382,37 @@ func TestAVersionThatIsNotOneWordIsRefusedAtWrite(t *testing.T) {
 }
 
 // TestTheBookKeyOfAReleaseIsItsVersionAndHash: a pinned release is keyed by
-// its version and content hash, read from no file; a folder book with no
-// history has a key of its own.
+// its version and content hash, and another hash is another key; a folder
+// book has no key.
 func TestTheBookKeyOfAReleaseIsItsVersionAndHash(t *testing.T) {
 	t.Parallel()
-	c := newCacheWorld(t)
-	l := c.l
-	l.Pin = model.Pin{Version: "1.2.0", ContentHash: "t2:" + strings.Repeat("a", 64)}
-	c.tree.read = nil
-	key, err := project.BookKey(c.tree, l, "rulebook")
-	if err != nil || key != "release 1.2.0 t2:"+strings.Repeat("a", 64) || len(c.tree.read) != 0 {
-		t.Errorf("BookKey of a release = %q, %v, read %v", key, err, c.tree.read)
+	l := project.Loaded{Pin: model.Pin{Version: "1.2.0", ContentHash: "t2:" + strings.Repeat("a", 64)}}
+	key, ok := project.BookKey(l)
+	if !ok || key != "release 1.2.0 t2:"+strings.Repeat("a", 64) {
+		t.Errorf("BookKey of a release = %q, %v", key, ok)
 	}
 	l.Pin.ContentHash = "t2:" + strings.Repeat("b", 64)
-	if other, _ := project.BookKey(c.tree, l, "rulebook"); other == key {
+	if other, _ := project.BookKey(l); other == key {
 		t.Errorf("another content hash kept the key %q", key)
 	}
-	if none, err := project.BookKey(c.tree, c.l, "nowhere"); err != nil || none != "folder none" {
-		t.Errorf("BookKey of a folder with no history = %q, %v", none, err)
+	if none, ok := project.BookKey(project.Loaded{}); ok || none != "" {
+		t.Errorf("BookKey of a folder book = %q, %v, want no key", none, ok)
+	}
+}
+
+// TestAFolderBookIsBuiltOnEachNeedAndNeverKept: a book with no key is built
+// on every explain, and the cache is neither read nor written, so a hand edit
+// of a statement, which leaves no history line, is never answered stale.
+func TestAFolderBookIsBuiltOnEachNeedAndNeverKept(t *testing.T) {
+	t.Parallel()
+	c := newCacheWorld(t)
+	builds := 0
+	for range 2 {
+		if _, warm, err := c.cache("1.0.0").Explain(c.l, ".gragas/lock.yaml", "", c.build(&builds)); err != nil || warm {
+			t.Fatalf("Explain of a folder book = warm %v, %v", warm, err)
+		}
+	}
+	if builds != 2 || len(c.store.files) != 0 {
+		t.Errorf("a folder book: %d builds, kept %d files; want 2 builds and none kept", builds, len(c.store.files))
 	}
 }
