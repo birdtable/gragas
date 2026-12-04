@@ -44,6 +44,9 @@ type reader struct {
 	// once everything is read.
 	refs  *[]ref
 	slugs *[]slugRef
+	// cites are the rules' citations, checked once sources.yaml and
+	// decisions.yaml are read.
+	cites *[]citeRef
 	prose *[]proseItem
 	trans *[]transEntry
 	opts  Options
