@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:8fd174fb0b8c396c8f8d55808d6b90d080690fe2ad5bc8b8f9732a5270fa4b33`
+Listing digest: `sha256:b35f1d1b3650de00f4fe97f285a940bb28731e9abfe1e5a9d12665c3d460177f`
 
-Listing sum: `83abdccb6c94cc9263514d91aa24aa1e7c71801cbb4813f608b87488fffac800`
+Listing sum: `4cedd2fea642ec5b16264606174da8a649e9116993da411e4aa5bf89d3d57866`
 
 ## internal/port
 
@@ -180,7 +180,7 @@ Listing sum: `83abdccb6c94cc9263514d91aa24aa1e7c71801cbb4813f608b87488fffac800`
 
 ## internal/model
 
-652 exported names.
+663 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -445,6 +445,17 @@ Listing sum: `83abdccb6c94cc9263514d91aa24aa1e7c71801cbb4813f608b87488fffac800`
 - `Guarded` (type) **experimental**: `` struct{Entity string `json:"entity"`; Field string `json:"field"`; Before string `json:"before"`; After string `json:"after"`; Command string `json:"command"`} `` - Guarded is one lifecycle field a proposed edit changes by hand, and the command that changes it with its history entry (S59, A29).
 - `GuideRef` (type) **experimental**: `struct{Slug string; Title string; URL string; Tag string; Attribution string}` - GuideRef names a guide at one release.
 - `Heading` (type) **experimental**: `struct{Text string}` - Heading is a line that names the screen: the command and what it is about.
+- `HealthAttentionSize` (const) **experimental**: `HealthName = "attention-size"` - The seven health numbers, in S29's order.
+- `HealthCompleteness` (const) **experimental**: `HealthName = "completeness"` - The seven health numbers, in S29's order.
+- `HealthDaysToActiveMedian` (const) **experimental**: `HealthName = "days-to-active-median"` - The seven health numbers, in S29's order.
+- `HealthDerivation` (type) **experimental**: `struct{Name HealthName; Derivation string}` - HealthDerivation is how one health number is derived, in words, as the contract's field reference prints it.
+- `HealthDerivations` (func) **experimental**: `func() []HealthDerivation` - HealthDerivations are the seven numbers in S29's order, each with its derivation.
+- `HealthEntriesExplained` (const) **experimental**: `HealthName = "entries-explained"` - The seven health numbers, in S29's order.
+- `HealthName` (type) **experimental**: `string` - HealthName is the slug of one of the seven health numbers of a release (spec S29).
+- `HealthNoRules` (const) **experimental**: `= "no rules"` - HealthNoRules is the reason every number of a rulebook with no rules is unknown: it is shown as "no rules", never as zero (S29, cli.output.9).
+- `HealthProofPassRate` (const) **experimental**: `HealthName = "proof-pass-rate"` - The seven health numbers, in S29's order.
+- `HealthReviewCurrency` (const) **experimental**: `HealthName = "review-currency"` - The seven health numbers, in S29's order.
+- `HealthRulesHeld` (const) **experimental**: `HealthName = "rules-held"` - The seven health numbers, in S29's order.
 - `Held` (type) **experimental**: `struct{Rule RuleID; Standing Standing; Marks []Mark}` - Held is a rule's derived standing and its marks, in the order of Marks.
 - `Held.Has` (method) **experimental**: `func(m Mark) bool` - Has says whether the mark is shown beside the standing.
 - `Held.String` (method) **experimental**: `func() string` - String is the words as a person reads them: "enforced, trial".
@@ -1740,3 +1751,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `33d5c35dfae7001413318d58513e2bf18396033158b40013fc74ba77fe288c1b` model.ProjectStatus and its rows (Told, StatusGroup, StatusRule, StatusTool, StatusWarning and the warning kinds), what status says of a project, all experimental
 - step `abb80d8c0962903aadf4fba4e78db50acfcbf3d3b628a103797ccc5ab198ec35` port.Remote gains TipFile, one named file read at the tip of a source's default branch and never at a tag, with the commit it came from, and from the tip the releases cache kept when the source cannot be reached, marked so; model gains TipFile, its answer, so the live withdrawn list can be read. Experimental, before release 1 ships.
 - step `6959c7fe83d69651057dca2d69c7a292bf773b36ef7c3140d5e91d22556c9a0e` ProjectLock.ReleaseVersion, the release a lock holds or empty when there is no lock, so status compares a version and never tests a lock record for nil, experimental
+- step `c941f63339ae1fc8b2d4f8746d28fe87cd77914cd8922d2841ed4b00d3dab066` model gains the health numbers of a release: HealthName with its seven constants, HealthNoRules, HealthDerivation and HealthDerivations, which the engine computes by and the contract's field reference prints. Experimental, before release 1 ships.

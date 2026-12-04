@@ -389,3 +389,5 @@ changes:
     reason: "port.Remote gains TipFile, one named file read at the tip of a source's default branch and never at a tag, with the commit it came from, and from the tip the releases cache kept when the source cannot be reached, marked so; model gains TipFile, its answer, so the live withdrawn list can be read. Experimental, before release 1 ships."
   - step: "6959c7fe83d69651057dca2d69c7a292bf773b36ef7c3140d5e91d22556c9a0e"
     reason: "ProjectLock.ReleaseVersion, the release a lock holds or empty when there is no lock, so status compares a version and never tests a lock record for nil, experimental"
+  - step: "c941f63339ae1fc8b2d4f8746d28fe87cd77914cd8922d2841ed4b00d3dab066"
+    reason: "model gains the health numbers of a release: HealthName with its seven constants, HealthNoRules, HealthDerivation and HealthDerivations, which the engine computes by and the contract's field reference prints. Experimental, before release 1 ships."
