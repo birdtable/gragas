@@ -315,6 +315,10 @@ budgets:
   # raised by 16, from 11298 to 11314, the count on the tree merged with main 59e1d3850: gragas-crash run takes
   # -tag, the tags of its one commit, so withdraw's crash row holds a release to its v1.0.0 tag (cmd/gragas-crash/
   # command.go: the flag and its usage line, 8; history.go: oneCommit's tags and Tags, 8)
-    limit: 11314
+  # raised by 1, from 11314 to 11315, the count on the tree merged with main f9e52e094: gragas-crash stamps the
+  # commit History names (cmd/gragas-crash/command.go, Commit: theCommit), since prove keys its cells by the engine's
+  # commit and an unstamped build would move the grid's digest with every commit the journey is built at; its comment
+  # is reworded in the lines it had
+    limit: 11315
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"
