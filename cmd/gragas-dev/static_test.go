@@ -12,7 +12,7 @@ import (
 
 // TestStaticMembersFollowTheChange: vet, lint and the generated files run for any change;
 // explorer's checks for a change explorer's checks read; vuln and licences for a change to a module
-// graph, the tools or the pnpm lock; every member for a change to what runs them, and for a diff
+// graph, a package manifest, the tools or the pnpm lock; every member for a change to what runs them, and for a diff
 // that could not be read. Planted failure: an explorer/ change whose list leaves out explorer's
 // checks is red here, as is a go.sum in a nested module that leaves out vuln. Risk: a red that
 // only landing caught, the generated files and explorer most of all, merged from a builder's
@@ -20,7 +20,7 @@ import (
 func TestStaticMembersFollowTheChange(t *testing.T) {
 	t.Parallel()
 	base := []string{"vet:15m", "lint:20m", "generated-files:15m"}
-	explorer := []string{"explorer-typecheck:10m", "explorer-lint:10m", "explorer-test:20m"}
+	explorer := []string{"explorer-format:5m", "explorer-typecheck:10m", "explorer-lint:10m", "explorer-test:20m"}
 	modules := []string{"vuln:10m", "licences:10m"}
 	var all []string
 	for _, m := range staticMembers {
@@ -38,6 +38,7 @@ func TestStaticMembersFollowTheChange(t *testing.T) {
 		{"a contract fixture", []string{"internal/testdata/contract-v1/run.json"}, true, slices.Concat(base, explorer)},
 		{"go.mod", []string{"go.mod"}, true, slices.Concat(base, modules)},
 		{"a nested go.sum", []string{"tools/go.sum"}, true, slices.Concat(base, modules)},
+		{"a package manifest", []string{"explorer/packages/core/package.json"}, true, all},
 		{"the pnpm lock", []string{"explorer/pnpm-lock.yaml"}, true, all},
 		{"the Taskfile", []string{"Taskfile.yml"}, true, all},
 		{"a workflow", []string{".github/workflows/test.yml"}, true, all},

@@ -29,6 +29,7 @@ var staticMembers = []staticMember{
 	{"vet", "15m", nil},
 	{"lint", "20m", nil},
 	{"generated-files", "15m", nil},
+	{"explorer-format", "5m", staticExplorer},
 	{"explorer-typecheck", "10m", staticExplorer},
 	{"explorer-lint", "10m", staticExplorer},
 	{"explorer-test", "20m", staticExplorer},
@@ -43,10 +44,10 @@ var staticExplorer = []string{
 	"internal/testdata/contract-v1/", "internal/host/assets/contract/fixture/",
 }
 
-// staticModules is what vuln and licences read: the module graphs, the pinned tools and the
-// pnpm lock.
+// staticModules is what vuln and licences read: the module graphs, the package manifests, the
+// pinned tools and the pnpm lock.
 var staticModules = []string{
-	"*/go.mod", "*/go.sum", "tools/", "explorer/pnpm-lock.yaml",
+	"*/go.mod", "*/go.sum", "*/package.json", "tools/", "explorer/pnpm-lock.yaml",
 	"gate/licence-sources.txt", "gate/licences.txt",
 }
 

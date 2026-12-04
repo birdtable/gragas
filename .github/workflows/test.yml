@@ -271,8 +271,8 @@ jobs:
   # A builder's pull request (neither FULL nor DRAIN) gets no landing, so its second ubuntu job runs
   # the landing members most reds that only landing caught came from, through gragas-dev landing
   # members as landing does: vet, lint and the generated files always; explorer's checks when the
-  # change touches what they read; vuln and licences when it touches a module graph, the tools or
-  # the pnpm lock. gragas-dev static-members reads the change from the merged tree against its first
+  # change touches what they read; vuln and licences when it touches a module graph, a package
+  # manifest, the tools or the pnpm lock. gragas-dev static-members reads the change from the merged tree against its first
   # parent and fails closed: every member when it cannot. cmd/gragas-dev/static.go holds the path
   # rules and internal/ci_matrix_test.go the condition.
   static:
