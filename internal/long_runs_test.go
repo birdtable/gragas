@@ -235,3 +235,39 @@ func TestTheNightlySummariesNameTheCommitThatRan(t *testing.T) {
 		t.Error("a summary that prints GITHUB_SHA is judged sound")
 	}
 }
+
+// longRunsBashProblems is what is wrong with the shell long-runs.yml's scripts assume: a job on a
+// macOS runner runs /bin/bash, which is 3.2, so no script may use a builtin it lacks, mapfile or
+// readarray; race-macos died on mapfile there with exit 127.
+func longRunsBashProblems(text string) []string {
+	var out []string
+	for i, line := range strings.Split(text, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		for _, word := range []string{"mapfile", "readarray"} {
+			if strings.Contains(trimmed, word+" ") {
+				out = append(out, "line "+strconv.Itoa(i+1)+" uses "+word+", which bash 3.2 on macOS lacks: "+trimmed)
+			}
+		}
+	}
+	return out
+}
+
+// TestTheNightlyScriptsRunOnMacOSBash: no script uses mapfile or readarray. Plant: race-macos's own
+// line that read the packages with mapfile.
+func TestTheNightlyScriptsRunOnMacOSBash(t *testing.T) {
+	t.Parallel()
+	text := read(t, longRunsFile)
+	for _, p := range longRunsBashProblems(text) {
+		t.Error(p)
+	}
+	planted := strings.Replace(text, "pkgs=()\n", "mapfile -t pkgs < <(go run ./cmd/gragas-dev race-packages)\n", 1)
+	if planted == text {
+		t.Fatalf("%s holds no pkgs=() for race-macos", longRunsFile)
+	}
+	if len(longRunsBashProblems(planted)) == 0 {
+		t.Error("a script that uses mapfile is judged sound")
+	}
+}
