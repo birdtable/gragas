@@ -297,7 +297,9 @@ jobs:
         uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
       - name: go test -race, the push's packages
         run: |
-          mapfile -t pkgs < <(go run ./cmd/gragas-dev race-packages)
+          # No mapfile: macOS's bash is 3.2, which has none (internal/long_runs_test.go).
+          pkgs=()
+          while IFS= read -r pkg; do pkgs+=("$pkg"); done < <(go run ./cmd/gragas-dev race-packages)
           status=0
           go test -race -shuffle=on -count=1 -timeout 100m "${pkgs[@]}" > "$RUNNER_TEMP/race.txt" 2>&1 || status=$?
           cat "$RUNNER_TEMP/race.txt"
