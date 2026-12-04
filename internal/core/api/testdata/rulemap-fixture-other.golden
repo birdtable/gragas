@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "rows": [
+    {
+      "declared": false,
+      "left": "base.naming.2",
+      "mark": "none",
+      "reason": "replaced by base.naming.1"
+    },
+    {
+      "arrived": "go.errors.1",
+      "declared": false,
+      "left": "go.errors.1",
+      "mark": "weaker",
+      "reason": "The arrival asks wrapcheck only; errorlint is not asked."
+    },
+    {
+      "arrived": "go.errors.2",
+      "declared": true,
+      "left": "go.errors.2",
+      "mark": "tighter",
+      "reason": "The arrival has it active; here it is proposed."
+    },
+    {
+      "declared": false,
+      "left": "go.layout.1",
+      "mark": "none",
+      "reason": "The arrival has no layout rule."
+    },
+    {
+      "arrived": "ui.forms.1",
+      "declared": false,
+      "left": "web.forms.1",
+      "mark": "same",
+      "reason": "The same check on the same key at the same severity."
+    }
+  ],
+  "rulebook": "fixture-base",
+  "toward": "fixture-other"
+}

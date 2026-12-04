@@ -113,7 +113,7 @@ func coveredTypes() []any {
 		model.Version{}, model.Budgets{}, model.Structure{}, model.Layer{}, model.Part{}, model.Concern{}, model.ProgramKind{},
 		model.Rule{}, model.RuleScope{}, model.Exemption{}, model.Reasoning{}, model.Pair{}, model.Relations{}, model.Citation{},
 		model.Binding{}, model.Term{}, model.Source{}, model.Decision{}, model.Cites{}, model.Exclusion{}, model.Lifted{},
-		model.Translation{}, model.Proposal{}, model.HistoryEntry{}, model.Lifecycle{},
+		model.Translation{}, model.Proposal{}, model.HistoryEntry{}, model.Lifecycle{}, model.RuleMapDecl{}, model.RuleMapRow{},
 	}
 }
 
@@ -379,6 +379,11 @@ func TestEveryMemberOfAClosedSetIsUsedButTheOnesTheReadmeNames(t *testing.T) {
 		for _, p := range b.Proposals {
 			use("proposal", string(p.State))
 		}
+		for _, m := range b.RuleMaps {
+			for _, row := range m.Rows {
+				use("mark", string(row.Mark))
+			}
+		}
 	}
 	sets := []struct {
 		name    string
@@ -387,7 +392,7 @@ func TestEveryMemberOfAClosedSetIsUsedButTheOnesTheReadmeNames(t *testing.T) {
 		{"kind", strs(model.IdentityKinds())}, {"contribution", strs(model.Contributions())}, {"proof", strs(model.ProofLevels())},
 		{"strength", strs(model.Strengths())}, {"status", strs(model.Statuses())}, {"origin", strs(model.Origins())},
 		{"backs", strs(model.Backings())}, {"target", strs(model.TargetTypes())}, {"severity", strs(model.Severities())},
-		{"runpoint", strs(model.RunPoints())}, {"source", strs(model.SourceKinds())}, {"proposal", strs(model.ProposalStates())},
+		{"runpoint", strs(model.RunPoints())}, {"source", strs(model.SourceKinds())}, {"proposal", strs(model.ProposalStates())}, {"mark", strs(model.MapMarks())},
 	}
 	notHeld := map[string][]string{"kind": {"companion", "fork", "archived"}, "contribution": {"closed"}, "proof": {"isolated"}}
 	readme, _ := readmeAndFiles(t)
