@@ -14,9 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
-	"time"
 
 	"github.com/birdtable/go-files/filestest"
 
@@ -106,17 +104,24 @@ func build() (dir, bin string, err error) {
 
 // copiedInto copies the binary the kit built into dir and answers the copy's
 // path, named gragas, with the extension the kit's file has, so a script finds it
-// on its PATH by that name and the host starts it.
+// on its PATH by that name and the host starts it. The copy is a hard link where
+// the system gives one: a file written here would stay open for writing in the
+// child of any parallel test's fork until it execs, and starting it in that time
+// fails with "text file busy". No test writes the copy, and the kit's own file is
+// never open for writing once built. Where a link is not made the bytes are copied.
 func copiedInto(dir string, kit *testenv.Binary) (string, error) {
 	src := kit.Path()
 	if src == "" {
 		return "", errors.New("could not build gragas:\n" + configtest.GoSaid(kit.Run().Stderr))
 	}
+	dst := filepath.Join(dir, "gragas"+filepath.Ext(src))
+	if os.Link(src, dst) == nil {
+		return dst, nil
+	}
 	data, err := os.ReadFile(src)
 	if err != nil {
 		return "", err
 	}
-	dst := filepath.Join(dir, "gragas"+filepath.Ext(src))
 	return dst, os.WriteFile(dst, data, 0o755)
 }
 
@@ -148,16 +153,11 @@ type result struct {
 // Its stdout is a pipe, never a terminal.
 func run(t *testing.T, dir string, env map[string]string, args ...string) result {
 	t.Helper()
+	c := command(t, dir, env, args...)
 	var out, errb strings.Builder
+	c.Stdout, c.Stderr = &out, &errb
 	code := 0
-	err := whileBusy(func() error {
-		out.Reset()
-		errb.Reset()
-		c := command(t, dir, env, args...)
-		c.Stdout, c.Stderr = &out, &errb
-		return c.Run()
-	})
-	if err != nil {
+	if err := c.Run(); err != nil {
 		var ee *exec.ExitError
 		if !errors.As(err, &ee) {
 			t.Fatalf("could not run gragas: %v", err)
@@ -352,30 +352,11 @@ func buildInto(t *testing.T, dir string) string {
 	return bin
 }
 
-// whileBusy is try, run again for as long as it fails to start because the binary is busy (ETXTBSY): a binary
-// this suite copied a moment ago is still open for writing in a child that another test's fork made, until that
-// child execs, which is a matter of milliseconds. A busy binary that stays busy is still the error.
-func whileBusy(try func() error) error {
-	err := try()
-	for range 100 {
-		if !errors.Is(err, syscall.ETXTBSY) {
-			return err
-		}
-		time.Sleep(50 * time.Millisecond)
-		err = try()
-	}
-	return err
-}
-
 // printed is what the binary at bin writes on standard output for args, run
 // in dir.
 func printed(t *testing.T, bin, dir string, args ...string) string {
 	t.Helper()
-	var out []byte
-	err := whileBusy(func() (err error) {
-		out, err = commandOf(t, bin, dir, nil, args...).Output()
-		return err
-	})
+	out, err := commandOf(t, bin, dir, nil, args...).Output()
 	if err != nil {
 		t.Fatalf("%s %v failed: %v", bin, args, err)
 	}
