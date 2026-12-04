@@ -61,6 +61,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev race-packages [-C dir]
        gragas-dev static-members [-C dir]
        gragas-dev test-times [--budgets file] [--summary file] [--top n] go-test.json...
+       gragas-dev proved --on push --repo owner/name --tree sha | --on tag --repo owner/name --sha sha
 
   layers   render docs/layers.md, the ESLint boundary golden and the
            .golangci.yml (from the generated lint preset and lint/project.yml)
@@ -133,6 +134,11 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
   test-times  print the slowest top-level tests of go test -json files, 20 unless --top,
            and warn (::warning, never red) for each over its row of kind test in
            gate/budgets.yaml; --summary writes the same as markdown to that file
+  proved   push: say whether a drain's green run of test.yml already proved the tree on Linux,
+           read from GitHub's record of that run and never from what the run wrote, so main's
+           push skips its ubuntu leg and runs Windows and macOS; any doubt runs every leg.
+           tag: say whether a green run of test.yml on a push to main is at the tagged commit;
+           red when none is, since a tag runs no tests
 `
 
 func main() {
@@ -217,6 +223,8 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runStaticMembers(ctx, m.environ, args[1:], stdout, stderr)
 		case "test-times":
 			return runTestTimes(args[1:], stdout, stderr)
+		case "proved":
+			return runProved(ctx, args[1:], provedOver(m.environ), stdout, stderr)
 		}
 	}
 	(&say.Speaker{W: stderr}).Text(usage)
