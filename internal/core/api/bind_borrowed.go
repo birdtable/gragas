@@ -30,6 +30,9 @@ import (
 // ErrNotReady, "parent not fetched", naming the pin. A value of a tool no
 // installed plugin serves, compared with the lender's, is UnservedTools.
 func Bind(ctx context.Context, p port.Ports, ask OverlayAsk, req model.BindRule) (*Change, *model.Refusal, error) {
+	if r, refused, err := refusalOf(confinePairPath(&req.Binding.PairPath)); refused || err != nil {
+		return nil, r, err
+	}
 	return bindPlans().to(ctx, p, ask, req.ID, &req, &req.Files)
 }
 
@@ -39,6 +42,9 @@ func Bind(ctx context.Context, p port.Ports, ask OverlayAsk, req model.BindRule)
 // op's word of the plugin that serves the tool, asked afresh at each reading;
 // a value of a tool no installed plugin serves, compared, is UnservedTools.
 func Rebind(ctx context.Context, p port.Ports, ask OverlayAsk, req model.RebindRule) (*Change, *model.Refusal, error) {
+	if r, refused, err := refusalOf(confinePairPath(req.PairPath)); refused || err != nil {
+		return nil, r, err
+	}
 	return rebindPlans().to(ctx, p, ask, req.ID, &req, &req.Files)
 }
 
@@ -56,10 +62,18 @@ type plans[R any] struct {
 	own    func(model.Book, R, lifecycle.Moment) (lifecycle.Plan, error)
 	lent   func(model.Book, lifecycle.Lent, R, lifecycle.Compare, lifecycle.Moment) (lifecycle.Plan, error)
 	ranked func(R, func(tool string) link.Rank) R
+	// valueAt is the path of the request's value file, "" for none; nil
+	// for a request that takes no value file.
+	valueAt func(R) string
+	// valued is the request with the value its value file holds, given
+	// that value; nil for a request that takes no value file.
+	valued func(R, any) (R, error)
 }
 
 func bindPlans() plans[model.BindRule] {
-	return plans[model.BindRule]{own: lifecycle.PlanBind, lent: lifecycle.PlanBindBorrowed}
+	return plans[model.BindRule]{own: lifecycle.PlanBind, lent: lifecycle.PlanBindBorrowed,
+		valueAt: func(r model.BindRule) string { return r.ValueFile },
+		valued:  bindValued}
 }
 
 // rebindPlans rank a changed value of the rulebook's own rule by the
@@ -71,7 +85,9 @@ func rebindPlans() plans[model.RebindRule] {
 				r.Loosens = func(old, next model.Binding) bool { return link.Loosens(rank(old.Tool), old, next) }
 			}
 			return r
-		}}
+		},
+		valueAt: func(r model.RebindRule) string { return r.ValueFile },
+		valued:  rebindValued}
 }
 
 func unbindPlans() plans[model.UnbindRule] {
@@ -96,24 +112,33 @@ func (pl plans[R]) to(ctx context.Context, p port.Ports, ask OverlayAsk, id stri
 		}
 		return byID(id, false)(l)
 	}
-	return composeTo(ctx, p, ask.ChangeAsk, at, func(ctx context.Context, b model.Book, f model.PlanFiles, m lifecycle.Moment) (lifecycle.Plan, error) {
+	// fetched says what a reading of this change fetched, "" for nothing,
+	// as overParent's does.
+	fetched := ""
+	valueAt, extra := pl.valueFileOf(*req)
+	return sayFetched(&fetched)(composeWith(ctx, p, ask.ChangeAsk, at, func(ctx context.Context, b model.Book, f model.PlanFiles, m lifecycle.Moment) (lifecycle.Plan, error) {
 		*files = f
+		r, err := pl.withValue(p.Tree, ask.Root, *req, valueAt)
+		if err != nil {
+			return lifecycle.Plan{}, err
+		}
 		rk := newRankers(p.Plugins, ask.Root).reading(b.Identity)
-		out, err := pl.plan(ctx, asked{p, ask, model.RuleID(id)}, b, *req, rk, m)
+		out, err := pl.plan(ctx, asked{p, ask, model.RuleID(id), &fetched}, b, r, rk, m)
 		cerr := rk.close()
 		if _, refused := errors.AsType[*lifecycle.Refusal](err); cerr != nil && (err == nil || refused) {
 			return lifecycle.Plan{}, cerr
 		}
 		return out, err
-	})
+	}, func() extraFiles { return extra }))
 }
 
 // asked is what a request is planned against: the ports, the overlay
-// asked of and the rule.
+// asked of and the rule, and what a reading has fetched of the parent.
 type asked struct {
-	p   port.Ports
-	ask OverlayAsk
-	id  model.RuleID
+	p       port.Ports
+	ask     OverlayAsk
+	id      model.RuleID
+	fetched *string
 }
 
 // plan is one reading's plan of req, ranked by rk.
@@ -124,13 +149,19 @@ func (pl plans[R]) plan(ctx context.Context, a asked, b model.Book, req R, rk *r
 	if !borrows(b, a.id) {
 		return pl.own(b, req, m)
 	}
-	l, err := lentOf(a.p, a.ask, b, a.id)
+	l, rel, err := lentOf(ctx, a.p, a.ask, b, a.id)
 	if err != nil {
 		return lifecycle.Plan{}, err
+	}
+	if rel != nil && rel.fresh {
+		*a.fetched = rel.fetched()
 	}
 	out, err := pl.lent(b, l, req, guard(rk.of(ctx)), m)
 	if err != nil || len(out.Delta.Changes) == 0 {
 		return out, err
+	}
+	if rel != nil {
+		out.Sections = append([]model.Section{rel.section(*a.fetched != "")}, out.Sections...)
 	}
 	return withBorrowedStanding(out, l)
 }
@@ -147,12 +178,13 @@ func borrows(b model.Book, id model.RuleID) bool {
 }
 
 // lentOf is the borrowed rule id as its lender holds it, with the book's
-// records of it. A record of bindings/ that cannot be read refuses the plan:
-// what the rule is held to is not known while one is unread.
-func lentOf(p port.Ports, ask OverlayAsk, b model.Book, id model.RuleID) (lifecycle.Lent, error) {
+// records of it, and the parent's release when the parent lends it. A
+// record of bindings/ that cannot be read refuses the plan: what the rule is
+// held to is not known while one is unread.
+func lentOf(ctx context.Context, p port.Ports, ask OverlayAsk, b model.Book, id model.RuleID) (lifecycle.Lent, *pinnedRelease, error) {
 	read, bad := link.ReadRecords(b.BindingRecords)
 	if len(bad) > 0 {
-		return lifecycle.Lent{}, &lifecycle.Refusal{Msg: "a binding record cannot be read, so what a borrowed rule is held to is not known: " + bad[0].String(),
+		return lifecycle.Lent{}, nil, &lifecycle.Refusal{Msg: "a binding record cannot be read, so what a borrowed rule is held to is not known: " + bad[0].String(),
 			Hint: "gragas validate lists each record it cannot read; mend the record, then plan again"}
 	}
 	var mine []model.Tightening
@@ -162,25 +194,25 @@ func lentOf(p port.Ports, ask OverlayAsk, b model.Book, id model.RuleID) (lifecy
 		}
 	}
 	if i := slices.IndexFunc(b.Rules, func(r model.Rule) bool { return r.ID == id }); i >= 0 {
-		return lifecycle.Lent{From: importOf(b, id), Imported: true, Rule: b.Rules[i], Records: mine}, nil
+		return lifecycle.Lent{From: importOf(b, id), Imported: true, Rule: b.Rules[i], Records: mine}, nil, nil
 	}
-	doc, err := parentBundle(p, ask.Contracts, ask.Cache, b)
+	rel, err := planParent(ctx, p, ask.releases(), b)
 	if err != nil {
-		return lifecycle.Lent{}, err
+		return lifecycle.Lent{}, nil, err
 	}
 	e := b.Identity.Extends
 	pin := e.Rulebook + " " + e.Version
-	layer := parentLayer(e.Rulebook, doc)
+	layer := parentLayer(e.Rulebook, &rel.doc)
 	i := slices.IndexFunc(layer.Book.Rules, func(r model.Rule) bool { return r.ID == id })
 	if i < 0 {
-		return lifecycle.Lent{}, &lifecycle.Refusal{Msg: fmt.Sprintf("%s is no rule of this rulebook, nor of its parent %s", id, pin),
+		return lifecycle.Lent{}, nil, &lifecycle.Refusal{Msg: fmt.Sprintf("%s is no rule of this rulebook, nor of its parent %s", id, pin),
 			Hint: "list the rules of the chain with gragas resolve"}
 	}
 	if slices.ContainsFunc(b.Exclusions, func(x model.Exclusion) bool { return x.Rule == id && x.Lifted == nil }) {
-		return lifecycle.Lent{}, &lifecycle.Refusal{Msg: fmt.Sprintf("%s is excluded from this overlay, so it holds no binding to tighten", id),
+		return lifecycle.Lent{}, nil, &lifecycle.Refusal{Msg: fmt.Sprintf("%s is excluded from this overlay, so it holds no binding to tighten", id),
 			Hint: "bring it back first with gragas rule include " + string(id)}
 	}
-	return lifecycle.Lent{From: "the parent " + pin, Rule: layer.Book.Rules[i], Records: mine}, nil
+	return lifecycle.Lent{From: "the parent " + pin, Rule: layer.Book.Rules[i], Records: mine}, rel, nil
 }
 
 // importOf names the import a rule of the book came from: the one whose

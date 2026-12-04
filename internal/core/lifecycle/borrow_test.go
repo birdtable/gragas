@@ -119,7 +119,7 @@ func TestARecordTheBorrowerHoldsIsWhatTheNextChangeIsHeldTo(t *testing.T) {
 }
 
 // TestEachWayOfWeakeningABorrowedRuleIsRefusedNamingTheField. Risk: a
-// borrower that loosens, moves or unbinds a rule it was lent.
+// borrower that loosens, switches off, moves or unbinds a rule it was lent.
 func TestEachWayOfWeakeningABorrowedRuleIsRefusedNamingTheField(t *testing.T) {
 	t.Parallel()
 	str := func(s string) *string { return &s }
@@ -153,6 +153,18 @@ func TestEachWayOfWeakeningABorrowedRuleIsRefusedNamingTheField(t *testing.T) {
 			_, err := lifecycle.PlanRebindBorrowed(book(), l, rebind(func(r *model.RebindRule) { r.ToTarget = tt(model.TargetSource) }), held, moment())
 			return err
 		}, "entry", "at the other entry", "at the other entry"},
+		"off at an entry the rule holds no binding at": {func(l lifecycle.Lent) error {
+			_, err := lifecycle.PlanBindBorrowed(book(), l, bind(func(b *model.Binding) {
+				b.Key, b.Severity, b.Reason = "wrap-other", model.SeverityOff, "too loud here"
+			}), held, moment())
+			return err
+		}, "severity", "gragas rule exclude go.errors.1", "import without the part"},
+		"a rebind to off at the entry it holds": {func(l lifecycle.Lent) error {
+			_, err := lifecycle.PlanRebindBorrowed(book(), l, rebind(func(r *model.RebindRule) {
+				r.Severity, r.Reason = sev(model.SeverityOff), str("too loud here")
+			}), held, moment())
+			return err
+		}, "severity", "gragas rule exclude go.errors.1", "import without the part"},
 		"a rung change": {func(l lifecycle.Lent) error {
 			_, err := lifecycle.PlanBindBorrowed(book(), l, bind(func(b *model.Binding) { b.Rung = 3 }), held, moment())
 			return err

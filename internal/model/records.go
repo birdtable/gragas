@@ -114,6 +114,10 @@ type ClearPlan struct {
 	// Tools is how many folders of a grant's caches, kept from one step to
 	// the next, a clear removes with them.
 	Tools int `json:"tools"`
+	// Index is how many files of the explain index and the config cache, one
+	// a project root, were written longer ago than the keep age or cannot be
+	// read whole, which a clear removes with them.
+	Index int `json:"index"`
 }
 
 // Cleared is how a clear ended.
@@ -128,6 +132,9 @@ type Cleared struct {
 	InUse []string `json:"in_use,omitempty"`
 	// Tools is how many folders of a grant's caches it removed.
 	Tools int `json:"tools"`
+	// Index is how many files of the explain index and the config cache it
+	// removed.
+	Index int `json:"index"`
 	// Observed says why a clear ended busy.
 	Observed string `json:"observed,omitempty"`
 }

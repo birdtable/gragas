@@ -625,8 +625,11 @@ type Remote interface {
 	// from Fetch would refuse is refused the same way. When from cannot be
 	// reached, the file is read at the last tip the cache kept for from, and
 	// answered marked Cached, naming that commit; with no tip kept, the error
-	// matches ErrNotFetched. A refusal is answered as it is, never with the
-	// cache's.
+	// matches ErrNotFetched. A path the kept tip holds no file at is the error
+	// matching fs.ErrNotExist beside an answer marked Cached, naming that
+	// commit, with no bytes, so a caller never takes a kept tip for a live
+	// one; online, that error is answered with nothing. A refusal is answered
+	// as it is, never with the cache's.
 	TipFile(ctx context.Context, from, path string) (model.TipFile, error)
 	// Sum answers go-files' treesum digest of the tree at root, a folder
 	// Fetch or Fetched answered, as treesum gives it ("t2:" and 64 lowercase

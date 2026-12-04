@@ -228,8 +228,34 @@ entry or a `deps` entry holds it (go-task ignores one on the task itself).
 
 gragas releases with GoReleaser and changie, both pinned in `tools.yaml`, from
 `.goreleaser.yaml`, run by the Taskfile (gragas#914). The release tier runs in CI,
-by `.github/workflows/release-tier.yml`, dispatched at a commit; no workflow
-builds or publishes a release, which runs on a person's machine.
+by `.github/workflows/release-tier.yml`, dispatched at a commit and called from
+long-runs.yml each night; a tag may read the record of that nightly call. No
+workflow publishes a release, which runs on a person's machine.
+
+- `.github/workflows/release.yml` proves a pushed `v*` tag, with a token that
+  reads and never writes, and no secret, and runs no test again. Its record job
+  reads the proof the commit already has, through `gragas-dev proved --on tag`: a
+  green run of main's push at the tagged commit. It is the one verdict on a tag,
+  since the test workflow runs on no tag; a run on main that is red or not yet
+  finished, or no such run, is red for the tag, and no drain run stands in. When
+  a drain had proved the tree, main's push ran no test leg and is green on the
+  drain's proof: Linux is the drain's, and Windows and macOS were not proved for
+  the tag. The run's summary says so plainly, and names how the last nightly's
+  Windows and macOS jobs ended, for information alone and never as a condition
+  of the tag. It also reads the vuln job of the last scheduled long-runs workflow run on main, at
+  most two days old. That job read main's module graph at its own commit, so the
+  root's and `tools/`'s `go.mod` and `go.sum` there must be the tag's, blob for
+  blob; with no vuln job, or another graph, the tag is red. Beside it, goreleaser
+  builds the tag twice on two runners at once, each from a clean checkout with the module proxy
+  off and its sources first held to plain files, the second with a cold build
+  cache. Its compare job then runs `compare`, `hatch release check` and `verify`
+  over the first build as `release-build` does, and uploads the archives, the
+  checksum file and what verify found as the run's `release` artifact. Last, its
+  install job calls `.github/workflows/install-run.yml` over the first build's
+  archives, the ones compare held: gragas installed from the tag's own archive on
+  Linux, Windows and macOS, each from a new, empty home, the plugin approved once
+  by digest, and `gragas check` over a fresh project ending green, the Windows leg
+  reported, not required. `internal/release_workflow_test.go` holds it.
 
 - `task release` is the tier a tree must pass before a tag: `hatch tag`,
   then the checks of full without its `test`, the heavy tests, the tests again uncached with `-race`, the

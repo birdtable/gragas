@@ -43,7 +43,8 @@
           {"tool": "tool-b", "target": "commit", "key": "entry", "severity": "info", "rung": 1, "run_point": "commit"},
           {"tool": "tool-b", "target": "telemetry-registry", "key": "entry", "severity": "error", "rung": 2, "run_point": "push"},
           {"tool": "tool-b", "target": "dependency", "key": "entry", "severity": "warning", "rung": 3, "run_point": "land"},
-          {"tool": "tool-b", "target": "package", "key": "entry", "severity": "info", "rung": 4, "run_point": "review"}
+          {"tool": "tool-b", "target": "package", "key": "entry", "severity": "info", "rung": 4, "run_point": "review"},
+          {"tool": "tool-b", "target": "source", "key": "other-entry", "severity": "off", "reason": "the compiler holds it", "rung": 1, "run_point": "commit"}
         ]
       },
       {"id": "go.errors.2", "statement": "Name the error a function returns for a missing item.", "strength": "should", "status": "trial", "origin": "imported", "sources": [{"ref": "a-guide", "backs": "rule"}]},

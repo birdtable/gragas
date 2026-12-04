@@ -31,7 +31,7 @@ import (
 // journey can hold every end to a golden; it is never a terminal and stamps
 // no commit. Those are its differences from cmd/gragas.
 
-const runUsage = `usage: gragas-crash run [-stop n] [-at unix] [-plant intent-late] -- <gragas arguments>
+const runUsage = `usage: gragas-crash run [-stop n] [-at unix] [-plant intent-late] [-tag name]... -- <gragas arguments>
 
   run the gragas command line in this folder as cmd/gragas runs it, with the
   clock at -at; with -stop n, say "stopped n <stage>" on stderr at boundary
@@ -39,7 +39,8 @@ const runUsage = `usage: gragas-crash run [-stop n] [-at unix] [-plant intent-la
   stderr once the command ends; -plant intent-late is a planted bug: the
   write path journals nothing before it writes, and the run says
   "stopped n planted"
-  once its first file is written, and waits to be killed`
+  once its first file is written, and waits to be killed; each -tag names a
+  tag of the one commit the run's history holds`
 
 // fixedAt is the clock of a run when -at is not given: a moment in 2026.
 const fixedAt = 1794132000
@@ -65,6 +66,8 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 	at := fl.Int("stop", -1, "the boundary to stop at")
 	when := fl.Int64("at", fixedAt, "the clock, in Unix seconds")
 	plant := fl.String("plant", "", "a planted bug: intent-late")
+	var tags []string
+	fl.Func("tag", "a tag of the one commit", func(s string) error { tags = append(tags, s); return nil })
 	if err := fl.Parse(args); err != nil || fl.NArg() == 0 || (*plant != "" && *plant != "intent-late") {
 		errs.line("%s", runUsage)
 		return exit.Usage
@@ -92,7 +95,7 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 		Readers:     coreapi.LoadReaders(w.Assets),
 		Tiers:       coreapi.LoadTiers(w.Assets),
 		Diagnostics: term.New(term.Options{Out: stderr}),
-		History:     history(w.Tree),
+		History:     history(w.Tree, tags),
 		Remote:      root.NoGitRemote,
 		Draw:        out.Execute,
 	})
@@ -149,9 +152,10 @@ func legacyPorts(cfg config.Config, clk port.Clock) legacy.Ports {
 }
 
 // history hands every run the one-commit history over the disk (oneCommit),
-// read through the run's own tree, the one that opens its root.
-func history(tree port.Tree) func(string) (port.History, error) {
-	return func(string) (port.History, error) { return oneCommit{tree: tree}, nil }
+// read through the run's own tree, the one that opens its root, with the
+// tags -tag named on the one commit.
+func history(tree port.Tree, tags []string) func(string) (port.History, error) {
+	return func(string) (port.History, error) { return oneCommit{tree: tree, tags: tags}, nil }
 }
 
 // isRecord is whether path, from the root, is a record of the yes: the

@@ -28,7 +28,7 @@ import (
 	"github.com/birdtable/gragas/internal/dev/layers"
 )
 
-func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
+func TestMain(m *testing.M) { os.Exit(configtest.MainVacuous(m)) }
 
 // root is the module's root, from this package's folder.
 const root = ".."
@@ -435,23 +435,36 @@ func TestEveryPackageHasALayer(t *testing.T) {
 func TestTheTreeKeepsTheTable(t *testing.T) {
 	t.Parallel() // tree hands each caller its own copy of the snapshot's world (gragas#1194)
 	tb, w := tree(t)
-	checks := map[string][]string{
-		"imports":       edges(tb, w),
-		"layout":        layout(tb, w),
-		"pure imports":  pureImports(tb, w),
-		"owners":        owners(tb, w),
-		"test closures": closures(tb, w),
-		"build recipes": releaseTags(recipes(t, w)),
-		"refused names": refusedNames(tb, w),
-		"line limit":    lineLimit(tb, w, func(rel string) ([]byte, error) { return os.ReadFile(filepath.Join(root, filepath.FromSlash(rel))) }),
+	checks := map[string]func(*testing.T) []string{
+		"imports":       func(*testing.T) []string { return edges(tb, w) },
+		"layout":        func(*testing.T) []string { return layout(tb, w) },
+		"pure imports":  func(*testing.T) []string { return pureImports(tb, w) },
+		"owners":        func(*testing.T) []string { return owners(tb, w) },
+		"test closures": func(*testing.T) []string { return closures(tb, w) },
+		"build recipes": func(t *testing.T) []string {
+			t.Helper()
+			return releaseTags(recipes(t, w))
+		},
+		"refused names": func(*testing.T) []string { return refusedNames(tb, w) },
+		"line limit": func(*testing.T) []string {
+			return lineLimit(tb, w, func(rel string) ([]byte, error) { return os.ReadFile(filepath.Join(root, filepath.FromSlash(rel))) })
+		},
+		"layer files": func(*testing.T) []string { _, out := layerFiles(tb, w); return out },
+		"exceptions": func(t *testing.T) []string {
+			t.Helper()
+			return exceptionChecks(t, sources(t, w))
+		},
 	}
 	maps.Copy(checks, sourceChecks(t, tb, w))
-	_, checks["layer files"] = layerFiles(tb, w)
-	checks["exceptions"] = exceptionChecks(t, sources(t, w))
-	for name, findings := range checks {
-		for _, f := range findings {
-			t.Errorf("%s: %s", name, f)
-		}
+	// Each check is a subtest of its own that runs beside the others, so the test takes the longest
+	// check's time and not their sum, and the run's events time each one.
+	for name, check := range checks {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			for _, f := range check(t) {
+				t.Error(f)
+			}
+		})
 	}
 	t.Run("no suite is vacuous", func(t *testing.T) { noVacuousSuite(t, w) })
 }

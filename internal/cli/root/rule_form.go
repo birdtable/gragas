@@ -84,7 +84,9 @@ func ruleArgv(c *cobra.Command, args []string) ([]string, int) {
 		argv = append(argv, args...)
 	}
 	c.Flags().Visit(func(f *pflag.Flag) {
-		if f.Name == "apply" {
+		if f.Name == "apply" || f.Name == "confirm" {
+			// the yes and the name are answers, not the command: the record
+			// is the same however they were given
 			return
 		}
 		if f.Value.Type() == "bool" {

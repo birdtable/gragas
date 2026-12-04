@@ -71,15 +71,23 @@ func TargetTypes() []TargetType {
 // Severity is how loudly a tool reports a binding's entry.
 type Severity string
 
-// The three severities.
+// The three severities a tool reports at, and off.
 const (
 	SeverityError   Severity = "error"
 	SeverityWarning Severity = "warning"
 	SeverityInfo    Severity = "info"
+	// SeverityOff is a binding that switches its entry off, with a reason: it
+	// holds nothing, so it is never one of Severities, a tool reports nothing
+	// at it, and a binding record, which tightens, never takes it.
+	SeverityOff Severity = "off"
 )
 
-// Severities is the closed set.
+// Severities is the closed set a tool reports at, the strongest first.
 func Severities() []Severity { return []Severity{SeverityError, SeverityWarning, SeverityInfo} }
+
+// BindingSeverities is the closed set a rule's binding takes: Severities, then
+// off, below every one of them.
+func BindingSeverities() []Severity { return append(Severities(), SeverityOff) }
 
 // RunPoint is where in the work a binding runs. It is a field beside the
 // rung: the rung says how the rule is held, the run point when.
@@ -252,8 +260,11 @@ type Binding struct {
 	Value any `json:"value,omitempty"`
 	// Options are the entry's options. Decides.
 	Options map[string]any `json:"options,omitempty"`
-	// Severity is how loudly the tool reports the entry. Decides.
+	// Severity is how loudly the tool reports the entry, or off. Decides.
 	Severity Severity `json:"severity"`
+	// Reason is why the entry is switched off: required at severity off and
+	// refused at any other, prose a reader acts on. Display only.
+	Reason string `json:"reason,omitempty"`
 	// Rung is how the binding holds the rule. Decides.
 	Rung Rung `json:"rung"`
 	// RunPoint is where in the work the binding runs. Decides.

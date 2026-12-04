@@ -13,6 +13,10 @@ import (
 // nothing else: it reads no file and calls no port, so retiring a rule
 // changes no row but its own.
 //
+// A binding at severity off holds nothing: it records that its entry is
+// switched off and why, so it is no effective binding and no unproven one, and
+// a rule whose only bindings are off reads as a rule with none.
+//
 // A binding at rung 0 to 5 is effective when the grid says pass for that
 // binding, found by what decides it (model.Binding.Ref), not by its place: a
 // cell recorded for a binding since unbound or changed matches nothing, and
@@ -65,6 +69,7 @@ func derive(r model.Rule, grid model.Grid, chain model.Chain) (model.Held, error
 	var strong, reviewed, unproven, blocked bool
 	for _, b := range r.Bindings {
 		switch {
+		case b.Severity == model.SeverityOff:
 		case b.Rung < model.MaxRung && chain.Blocks(b.Ref(r.ID)):
 			blocked = true
 		case !effective(r, b, grid):

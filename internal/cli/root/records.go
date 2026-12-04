@@ -7,6 +7,7 @@ package root
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/birdtable/gragas/internal/cli/kit"
 	"github.com/birdtable/gragas/internal/config"
@@ -79,7 +80,20 @@ func (k kitSession) CacheClearPlan(ctx context.Context) (model.ClearPlan, error)
 	if err != nil {
 		return model.ClearPlan{}, err
 	}
-	return coreapi.CacheClearPlan(ctx, k.s.p.World, root, secs)
+	plan, err := coreapi.CacheClearPlan(ctx, k.s.p.World, root, secs)
+	if err != nil {
+		return plan, err
+	}
+	if plan.Index, err = coreapi.KeptStale(k.s.p.World, k.kept(), secs); err != nil {
+		return model.ClearPlan{}, fmt.Errorf("the explain index and the config cache could not be read: %w", err)
+	}
+	return plan, nil
+}
+
+// kept is where the explain index and the config cache are on this machine.
+func (k kitSession) kept() coreapi.Kept {
+	parent, name := k.s.p.Config.CacheParent()
+	return coreapi.Kept{Parent: parent, Name: name, Version: coreapi.CacheVersion(k.s.build.String()), Rel: config.CachePath, Abs: k.s.p.Config.CacheFile}
 }
 
 // CacheClear removes the closed runs past the keep age.
@@ -88,7 +102,20 @@ func (k kitSession) CacheClear(ctx context.Context) (model.Cleared, error) {
 	if err != nil {
 		return model.Cleared{}, err
 	}
-	return coreapi.CacheClear(ctx, k.s.p.World, root)
+	secs, err := k.keepSeconds()
+	if err != nil {
+		return model.Cleared{}, err
+	}
+	got, err := coreapi.CacheClear(ctx, k.s.p.World, root)
+	if err != nil || got.Word != model.Done {
+		return got, err
+	}
+	if got.Index, err = coreapi.KeptSweep(k.s.p.World, k.kept(), secs); err != nil {
+		got.Word = model.Failed
+		return got, fmt.Errorf("%s removed, and then the explain index and the config cache could not be swept: %w",
+			model.Plural(got.Index, "cache file"), err)
+	}
+	return got, nil
 }
 
 // JournalList lists the runs that wrote on the working folder.

@@ -9,7 +9,6 @@ package internal
 import (
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -49,7 +48,7 @@ func trackedLinks(listing string) []string {
 func linksIn(t *testing.T, dir string) []string {
 	t.Helper()
 	if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
-		cmd := exec.CommandContext(t.Context(), "git", "ls-files", "-s", "-z")
+		cmd := configtest.GitCommand(t.Context(), "ls-files", "-s", "-z")
 		cmd.Dir = dir
 		cmd.Env = append(configtest.Inherited(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull)
 		out, err := cmd.Output()

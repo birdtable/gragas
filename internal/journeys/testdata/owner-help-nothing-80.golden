@@ -39,6 +39,7 @@ Available Commands:
   undo        Take back the last change the history records, with a new entry
   validate    Check a rulebook and list what is wrong in it
   version     Print this build
+  withdraw    Withdraw a release, with the reason, for good
 
 Flags:
       --accessible      Plain questions (ACCESSIBLE)

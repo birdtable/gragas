@@ -1,0 +1,547 @@
+package coreapi_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"reflect"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
+)
+
+// fixtureAssembled is the bundle of the base fixture rulebook seeded at dir,
+// with the versions and the release of the contract's fixture bundle. The
+// world's clock is never fixed, so a read of it fails the test: the release's
+// date is the one the ask gives.
+func fixtureAssembled(t *testing.T, dir string, released bool) (model.Bundle, port.Ports) {
+	t.Helper()
+	golden := fixtureBundleDoc(t)
+	w := porttest.NewWorld(t)
+	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
+		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
+		"v3/proposals.schema.json", "v3/block.schema.json", "v3/translations.schema.json", "v3/checker.schema.json")
+	p := w.Ports()
+	root := w.Seed(dir, filesBelow(t, fixtureBase))
+	b, err := coreapi.AssembleBundle(t.Context(), p, coreapi.BundleAsk{
+		Root:     root,
+		Engine:   string(golden.Versions.Engine),
+		Release:  model.BundleRelease{Version: string(golden.Release.Version), Date: string(golden.Release.Date), Note: string(golden.Release.ReleaseNote)},
+		Released: released,
+	})
+	if err != nil {
+		t.Fatalf("AssembleBundle of the base fixture at %s: %v", dir, err)
+	}
+	return b, p
+}
+
+// docBytes is the canonical bytes of b's assembled fields.
+func docBytes(t *testing.T, b model.Bundle) []byte {
+	t.Helper()
+	doc, err := contract.BundleDoc(b)
+	if err != nil {
+		t.Fatalf("BundleDoc: %v", err)
+	}
+	out, err := contract.Encode(contract.Bundle, doc)
+	if err != nil || len(out) == 0 {
+		t.Fatalf("Encode the bundle: %d bytes, %v", len(out), err)
+	}
+	return out
+}
+
+// TestABundleIsTheSameFromTwoFolders: one tree assembled from two folders is
+// one bundle, byte for byte, and names neither folder. Control: the same tree
+// with another release date is other bytes, so the comparison sees a change.
+func TestABundleIsTheSameFromTwoFolders(t *testing.T) {
+	t.Parallel()
+	one, _ := fixtureAssembled(t, "one/repo", true)
+	two, _ := fixtureAssembled(t, "two/deeper/repo", true)
+	a, b := docBytes(t, one), docBytes(t, two)
+	if !bytes.Equal(a, b) {
+		t.Errorf("the bundle from one/repo is %d bytes, from two/deeper/repo %d; want the same bytes", len(a), len(b))
+	}
+	for _, dir := range []string{"one/repo", "two/deeper/repo", "deeper"} {
+		if bytes.Contains(a, []byte(dir)) || bytes.Contains(b, []byte(dir)) {
+			t.Errorf("the bundle names the folder %q it was built from", dir)
+		}
+	}
+	other := two
+	other.Release.Date = "2001-01-01"
+	if bytes.Equal(a, docBytes(t, other)) {
+		t.Error("control: another release date wrote the same bytes, so the comparison cannot see a change")
+	}
+}
+
+// TestTheDigestListAndTheBundleAgreeOnCheckerCode: the base fixture's checker
+// code, assembled from two folders, is one record, under its publisher, at
+// the digest of its folder's files; and the base fixture's files, as a
+// release's, are a digest list Fetch reads back, which lists each of that
+// artifact's files at the digest of its bytes and names no folder of the
+// machine.
+func TestTheDigestListAndTheBundleAgreeOnCheckerCode(t *testing.T) {
+	t.Parallel()
+	one, _ := fixtureAssembled(t, "one/repo", true)
+	two, _ := fixtureAssembled(t, "two/deeper/repo", true)
+	if !reflect.DeepEqual(one.Code, two.Code) {
+		t.Errorf("the checker code from one/repo is %+v, from two/deeper/repo %+v; want the same", one.Code, two.Code)
+	}
+	const folder = "checkers/wrapcheck-plugin/"
+	var files, code []model.File
+	for p, s := range filesBelow(t, fixtureBase) {
+		files = append(files, model.File{Path: p, Data: []byte(s)})
+		if rest, ok := strings.CutPrefix(p, folder); ok {
+			code = append(code, model.File{Path: rest, Data: []byte(s)})
+		}
+	}
+	d, err := release.CodeDigest(code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(one.Code) != 1 || one.Code[0].Name != "wrapcheck-plugin" || one.Code[0].Publisher != "alex" || one.Code[0].Digest != d || !release.IsDigest(d) {
+		t.Errorf("control: the fixture's checker code is %+v; want wrapcheck-plugin by alex at %s, the digest of its %d files", one.Code, d, len(code))
+	}
+	l, err := release.DigestList(model.FormatVersion, one.Contract, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := release.MarshalList(l)
+	if back, err := release.ParseList(data); err != nil || !reflect.DeepEqual(back, l) {
+		t.Fatalf("ParseList of the fixture's digest list is %+v, %v; want it as written", back, err)
+	}
+	listed := 0
+	for _, e := range l.Files {
+		if !strings.HasPrefix(e.Path, folder) {
+			continue
+		}
+		i := slices.IndexFunc(code, func(f model.File) bool { return folder+f.Path == e.Path })
+		if i < 0 {
+			t.Errorf("the digest list holds %s, which the artifact's folder does not", e.Path)
+			continue
+		}
+		if e.Digest != digest.Hex(code[i].Data) {
+			t.Errorf("the digest list holds %s at %s; want the sha256 of its bytes", e.Path, e.Digest)
+		}
+		listed++
+	}
+	if listed != len(code) || listed == 0 {
+		t.Errorf("the digest list holds %d of the artifact's %d files", listed, len(code))
+	}
+	for _, dir := range []string{"one/repo", "two/deeper/repo", "fixture/base", "assets"} {
+		if bytes.Contains(data, []byte(dir)) {
+			t.Errorf("the digest list names the folder %q", dir)
+		}
+	}
+}
+
+// TestUnreviewedCheckerCodeIsRefusedByTheWriter: the base fixture requires a
+// second reviewer of checker code and its history records no review, so the
+// release is refused naming the artifact and the reason, and nothing else of
+// its checker code, which has tests and a publisher the governance names.
+// The refusal is the writer's, as a gap is, so the bundle still assembles, and
+// the writer names it ahead of the gaps.
+func TestUnreviewedCheckerCodeIsRefusedByTheWriter(t *testing.T) {
+	t.Parallel()
+	b, p := fixtureAssembled(t, "repo", true)
+	if len(b.Refusals) != 1 || b.Refusals[0].Subject != "checker code wrapcheck-plugin" || !strings.Contains(b.Refusals[0].Why, "requires a second reviewer") {
+		t.Fatalf("the fixture's refusals are %v; want the one of wrapcheck-plugin, unreviewed", b.Refusals)
+	}
+	out, err := coreapi.EncodeBundle(p, b, p.Schema)
+	r, ok := errors.AsType[*contract.Refused](err)
+	if !ok || out != nil || !strings.Contains(r.Why, "checker code wrapcheck-plugin: the governance requires a second reviewer") {
+		t.Fatalf("EncodeBundle of unreviewed checker code: %d bytes, %v; want it refused naming the artifact and why", len(out), err)
+	}
+}
+
+// TestAnUnreleasedBundleSaysSo: a working build is written released false, a
+// release true, and nothing else of the two differs.
+func TestAnUnreleasedBundleSaysSo(t *testing.T) {
+	t.Parallel()
+	working, _ := fixtureAssembled(t, "repo", false)
+	released, _ := fixtureAssembled(t, "repo", true)
+	w, err := contract.BundleDoc(working)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := contract.BundleDoc(released)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w.Released || !r.Released {
+		t.Fatalf("released: the working build wrote %v, the release %v; want false and true", w.Released, r.Released)
+	}
+	working.Released = true
+	if !bytes.Equal(docBytes(t, working), docBytes(t, released)) {
+		t.Error("the working build differs from the release in more than released")
+	}
+}
+
+// TestABundleWithAGapIsRefusedNamingEach: the writer refuses a bundle while a
+// field's input is not built, naming every such field, and writes no bytes.
+func TestABundleWithAGapIsRefusedNamingEach(t *testing.T) {
+	t.Parallel()
+	b, p := fixtureAssembled(t, "repo", true)
+	gaps := release.Gaps()
+	if len(gaps) == 0 || !reflect.DeepEqual(b.Gaps, gaps) {
+		t.Fatalf("the bundle's gaps are %v; want release.Gaps(), %d of them", b.Gaps, len(gaps))
+	}
+	var fields []string
+	for _, g := range gaps {
+		fields = append(fields, g.Field)
+	}
+	if want := contract.BundleUnwritten(); !slices.Equal(fields, want) {
+		t.Fatalf("release.Gaps() are the fields %q; want the writer's own list, %q", fields, want)
+	}
+	b.Refusals = nil // the fixture's unreviewed checker code, which the writer names first
+	out, err := coreapi.EncodeBundle(p, b, p.Schema)
+	r, ok := errors.AsType[*contract.Refused](err)
+	if !ok || out != nil {
+		t.Fatalf("EncodeBundle with %d gaps: %d bytes, %v; want a refusal and no bytes", len(gaps), len(out), err)
+	}
+	for _, g := range gaps {
+		if !strings.Contains(r.Why, g.Field+" (") {
+			t.Errorf("the refusal %q does not name the gap %s", r.Why, g.Field)
+		}
+	}
+}
+
+// bundleFields are the fields of docs/spec.md 16.9 by the contract's names:
+// versions is the contract's versions and release, and the content hash is
+// no field (it is computed over digests.txt).
+func bundleFields() []string {
+	return []string{
+		"versions", "release", "identity", "structure", "terms", "rules", "released", "bindings",
+		"adapters_used", "presets", "checker_code", "proof_grid", "coverage", "conflicts",
+		"decisions", "sources", "history", "changelog", "tested_set", "health", "rule_map",
+		"rendering_manifest",
+	}
+}
+
+// asJSON is v as a reader of its JSON holds it.
+func asJSON(t *testing.T, v any) map[string]any {
+	t.Helper()
+	data, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(data, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// writtenFields are the fields of doc by their JSON names, each with whether
+// it is written: a list or a pointer that is not nil, an empty list among
+// them, which a JSON encoding with omitempty would leave out; any other field
+// always.
+func writtenFields(doc any) map[string]bool {
+	out := map[string]bool{}
+	v := reflect.ValueOf(doc)
+	for i := range v.NumField() {
+		name, _, _ := strings.Cut(v.Type().Field(i).Tag.Get("json"), ",")
+		f := v.Field(i)
+		switch f.Kind() {
+		case reflect.Slice, reflect.Pointer, reflect.Map, reflect.Interface:
+			out[name] = !f.IsNil()
+		default:
+			out[name] = true
+		}
+	}
+	return out
+}
+
+// TestEveryFieldOfTheBundleIsWrittenOrAGap: each field of 16.9 is in the
+// assembled document, or the bundle names it as a gap with why. Control: a
+// field the bundle leaves nil is read as not written.
+func TestEveryFieldOfTheBundleIsWrittenOrAGap(t *testing.T) {
+	t.Parallel()
+	b, _ := fixtureAssembled(t, "repo", true)
+	doc, err := contract.BundleDoc(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	written := writtenFields(doc)
+	blank := doc
+	blank.Bindings = nil
+	if writtenFields(blank)["bindings"] || !written["bindings"] {
+		t.Fatal("control: nil bindings read as written, or the fixture's as not")
+	}
+	for _, f := range bundleFields() {
+		ok := written[f]
+		gap := slices.IndexFunc(b.Gaps, func(g model.BundleGap) bool { return g.Field == f })
+		switch {
+		case !ok && gap < 0:
+			t.Errorf("%s: not written and not a gap", f)
+		case gap >= 0 && b.Gaps[gap].Why == "":
+			t.Errorf("%s: a gap with no why", f)
+		}
+	}
+}
+
+// knownDifferences are the paths where the assembled base fixture differs from
+// the contract's fixture bundle, which was written by hand before the
+// assembler, each with why. A path listed here that no longer differs is red
+// too, so the list only shrinks. The fixture bundle stays as written while the
+// explorer's views read it; each path here is one the assembler writes as the
+// book and 16.9 say.
+func knownDifferences() map[string]string {
+	const (
+		noGrid = "the base fixture has no proof grid, so no binding has a proof summary and a rule the fixture bundle " +
+			"shows proved is planned and unproven"
+		noPlugin = "the test's world serves no plugin, so no tool used an adapter"
+		pairText = "16.9 writes a pair by its number and target, its texts staying in the release tree; the contract " +
+			"allows the texts absent, and the fixture bundle carries them for the explorer's rule view"
+		gateWords = "the bundle carries the gate's finding as the gate words it; the fixture bundle's was worded by hand"
+		apart     = "the base fixture and the fixture bundle were written apart, and the base fixture's book differs here"
+		codeBytes = "the fixture bundle's checker code digest was written by hand; the assembled one is the digest of " +
+			"the base fixture's checkers/wrapcheck-plugin files"
+		unreviewed = "the base fixture's history reviews its checker code only at the fixture bundle's hand-written " +
+			"digest, not at the assembled one, the case the writer refuses in TestUnreviewedCheckerCodeIsRefusedByTheWriter"
+	)
+	out := map[string]string{
+		"proof_grid":         noGrid,
+		"rules[6].standing":  noGrid,
+		"rules[6].marks[1]":  noGrid,
+		"rules[12].standing": noGrid,
+		"rules[12].marks":    noGrid,
+
+		"adapters_used": noPlugin,
+
+		"rules[6].pairs[0].bad":  pairText,
+		"rules[6].pairs[0].good": pairText,
+
+		"conflicts[0].entity":   gateWords,
+		"conflicts[0].fix":      gateWords,
+		"conflicts[0].location": gateWords,
+		"conflicts[0].message":  gateWords,
+
+		// the base fixture's history goes on past the fixture bundle's: entry
+		// 14 records its command, entry 15 undoes it, and entry 16 reviews
+		// its checker code
+		"history[13].command": apart,
+		"history[14]":         apart,
+		"history[15]":         apart,
+		// a base rulebook names no successor, and the identity format has no
+		// field for one yet
+		"identity.successor": apart,
+		"rules[1].owner":     apart,
+		"rules[6].cons[0]":   apart,
+		"rules[6].pros[0]":   apart,
+		"rules[6].pros[1]":   apart,
+		"rules[6].translations[0].authoritative_hash": apart,
+		"rules[6].translations[1].stale":              apart,
+		"terms[0].translations[0].authoritative_hash": apart,
+		// a term the base fixture holds for the stale-word finding
+		"terms[2]": apart,
+
+		"checker_code[0].digest":         codeBytes,
+		"release.checker_code[0].digest": codeBytes,
+		"checker_code[0].reviewed_by":    unreviewed,
+	}
+	for i := range 19 {
+		// the off binding at 12 is no proved entry: it asks nothing of code
+		if i != 12 {
+			out[fmt.Sprintf("bindings[%d].proof", i)] = noGrid
+		}
+	}
+	return out
+}
+
+// fieldOf is a path differ writes as the field it is of, its list indexes
+// dropped: rules[8].trial_shipped is rules.trial_shipped, as a gap names it.
+func fieldOf(at string) string {
+	var b strings.Builder
+	for at != "" {
+		i := strings.IndexByte(at, '[')
+		if i < 0 {
+			b.WriteString(at)
+			break
+		}
+		b.WriteString(at[:i])
+		end := strings.IndexByte(at[i:], ']')
+		if end < 0 {
+			b.WriteString(at[i:])
+			break
+		}
+		at = at[i+end+1:]
+	}
+	return b.String()
+}
+
+// TestTheAssembledBundleIsTheFixtureBundle: the base fixture rulebook,
+// assembled, is the contract's fixture bundle in every field whose input is
+// built, but the known differences; a gap's field is not compared.
+func TestTheAssembledBundleIsTheFixtureBundle(t *testing.T) {
+	t.Parallel()
+	b, _ := fixtureAssembled(t, "repo", true)
+	doc, err := contract.BundleDoc(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	known := knownDifferences()
+	var got []string
+	assembled, fixture := asJSON(t, doc), asJSON(t, fixtureBundleDoc(t))
+	differ("", assembled, fixture, func(at string) bool {
+		f := fieldOf(at)
+		return slices.ContainsFunc(b.Gaps, func(g model.BundleGap) bool {
+			return f == g.Field || strings.HasPrefix(f, g.Field+".")
+		})
+	}, &got)
+	for _, at := range got {
+		if _, ok := known[at]; !ok {
+			t.Errorf("%s: the assembled bundle differs from the fixture bundle: assembled %s, fixture %s",
+				at, shown(valueAt(assembled, at)), shown(valueAt(fixture, at)))
+		}
+	}
+	for at := range known {
+		if !slices.Contains(got, at) {
+			t.Errorf("%s: listed as a known difference, and no longer differs", at)
+		}
+	}
+}
+
+// TestTheBundleDifferSeesADifference: control for the comparison above, a
+// changed term definition and a dropped rule are each a difference at their
+// path, and a gap's field is not compared.
+func TestTheBundleDifferSeesADifference(t *testing.T) {
+	t.Parallel()
+	a := map[string]any{"terms": []any{map[string]any{"definition": "x"}}, "rules": []any{1.0, 2.0}, "health": 1.0}
+	b := map[string]any{"terms": []any{map[string]any{"definition": "y"}}, "rules": []any{1.0}, "health": 2.0}
+	var got []string
+	differ("", a, b, func(at string) bool { return at == "health" }, &got)
+	want := []string{"rules[1]", "terms[0].definition"}
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("differences %v; want %v", got, want)
+	}
+	// The values a difference shows are read at its path, from each side.
+	for _, c := range []struct {
+		doc  any
+		at   string
+		want string
+	}{{a, "terms[0].definition", `"x"`}, {b, "terms[0].definition", `"y"`}, {a, "rules[1]", "2"}, {b, "rules[1]", "(none)"}, {a, "terms[0].none", "null"}} {
+		if s := shown(valueAt(c.doc, c.at)); s != c.want {
+			t.Errorf("the value shown at %s is %s; want %s", c.at, s, c.want)
+		}
+	}
+	// A path inside a list is of the field a gap names without the index.
+	for at, want := range map[string]string{
+		"rules[8].trial_shipped": "rules.trial_shipped", "presets[0]": "presets", "rules[1].pairs[0].good": "rules.pairs.good",
+		"release.health": "release.health",
+	} {
+		if got := fieldOf(at); got != want {
+			t.Errorf("fieldOf(%s) is %s; want %s", at, got, want)
+		}
+	}
+}
+
+// differ adds to out each path where a and b differ, a JSON value each, but
+// the paths skip says not to compare.
+func differ(at string, a, b any, skip func(string) bool, out *[]string) {
+	if skip(at) {
+		return
+	}
+	switch x := a.(type) {
+	case map[string]any:
+		y, ok := b.(map[string]any)
+		if !ok {
+			*out = append(*out, at)
+			return
+		}
+		keys := map[string]bool{}
+		for k := range x {
+			keys[k] = true
+		}
+		for k := range y {
+			keys[k] = true
+		}
+		for _, k := range slices.Sorted(maps.Keys(keys)) {
+			differ(strings.TrimPrefix(at+"."+k, "."), x[k], y[k], skip, out)
+		}
+	case []any:
+		y, ok := b.([]any)
+		if !ok {
+			*out = append(*out, at)
+			return
+		}
+		for i := range max(len(x), len(y)) {
+			var xi, yi any = missing{}, missing{}
+			if i < len(x) {
+				xi = x[i]
+			}
+			if i < len(y) {
+				yi = y[i]
+			}
+			differ(fmt.Sprintf("%s[%d]", at, i), xi, yi, skip, out)
+		}
+	default:
+		if !reflect.DeepEqual(a, b) {
+			*out = append(*out, at)
+		}
+	}
+}
+
+// missing is the side of a list that is shorter than the other.
+type missing struct{}
+
+// valueAt is the JSON value at a path differ writes, such as rules[3].pairs:
+// missing where a list is shorter or a step is not there.
+func valueAt(v any, at string) any {
+	for at != "" {
+		switch at[0] {
+		case '.':
+			at = at[1:]
+		case '[':
+			end := strings.IndexByte(at, ']')
+			l, ok := v.([]any)
+			if end < 0 || !ok {
+				return missing{}
+			}
+			i, err := strconv.Atoi(at[1:end])
+			if err != nil || i < 0 || i >= len(l) {
+				return missing{}
+			}
+			v, at = l[i], at[end+1:]
+		default:
+			end := strings.IndexAny(at, ".[")
+			if end < 0 {
+				end = len(at)
+			}
+			m, ok := v.(map[string]any)
+			if !ok {
+				return missing{}
+			}
+			v, at = m[at[:end]], at[end:]
+		}
+	}
+	return v
+}
+
+// shownLimit is how much of a value a difference shows.
+const shownLimit = 300
+
+// shown is v as compact JSON, cut at shownLimit bytes, for a difference's line.
+func shown(v any) string {
+	if _, ok := v.(missing); ok {
+		return "(none)"
+	}
+	data, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Sprintf("%v", v)
+	}
+	if len(data) > shownLimit {
+		return string(data[:shownLimit]) + "..."
+	}
+	return string(data)
+}

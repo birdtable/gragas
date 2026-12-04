@@ -83,6 +83,7 @@ func taskClone(t *testing.T, cfg fakeTaskConfig) (dir, log string) {
 	t.Helper()
 	dir = t.TempDir()
 	gitIn(t, dir, "init", "-q", "-b", "topic")
+	configtest.QuietRepo(t, dir)
 	put(t, dir, "a.txt", "one\n")
 	gitIn(t, dir, "add", "-A")
 	gitIn(t, dir, "commit", "-q", "-m", "one")
@@ -259,6 +260,26 @@ func TestGateKeptGivesEachNameItsReason(t *testing.T) {
 		seen[strings.ToUpper(k.name)] = true
 		if slices.ContainsFunc(system, func(n string) bool { return strings.EqualFold(n, k.name) }) {
 			t.Errorf("%s is a system variable, which go-proc names, not the gate", k.name)
+		}
+	}
+}
+
+// TestTheBrowserEnginesReachTheMembers: GRAGAS_BROWSER_ENGINES, which CI's landing and a builder's static job set
+// to chromium on the run of their members, reaches explorer-test through the allowlist in any case, as a name the
+// table does not hold does not. Planted failure: the name left out of gateKept was dropped, so the static job ran
+// WebKit with Chromium's libraries alone and was red (gragas#138).
+func TestTheBrowserEnginesReachTheMembers(t *testing.T) {
+	t.Parallel()
+	for _, kv := range []string{"GRAGAS_BROWSER_ENGINES=chromium", "gragas_browser_engines=chromium"} {
+		got, err := allowed(t.Context(), append(configtest.Inherited(), kv, "GRAGAS_NOT_KEPT=1"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Contains(got, kv) {
+			t.Errorf("%s is dropped from the members' environment, so explorer-test runs both engines", kv)
+		}
+		if slices.Contains(got, "GRAGAS_NOT_KEPT=1") {
+			t.Error("GRAGAS_NOT_KEPT, a name no table holds, reaches the members")
 		}
 	}
 }

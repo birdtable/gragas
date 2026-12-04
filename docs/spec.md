@@ -538,7 +538,7 @@ One card per domain, and one for the terminal. "Context" says where a command ru
 - **Invariants.** The bump is computed from the diff of rules, bindings and presets against the last tag and never typed by hand, and the first release, which has no tag to diff, publishes the version identity declares (S68); a release names the format and contract versions; every asset is listed by digest; checker code is listed by digest and publisher; a release with an unresolved entry conflict is refused; a release whose checker code lacks tests or the required review is refused; health is recomputed at every release and never edited; the withdrawn list is read unsigned (S11).
 - **States.** Release: planned → tagged → withdrawn (by the list) or archived (with a successor). Bump: patch (explanations, translations, remedies), minor (new rules, tightened bindings, new presets), major (a must removed, retired or weakened; an id retired without a successor; a preset entry removed).
 - **Findings.** Bump size larger than the owner expected (listed, not refused); an unproven binding shipping (listed, release proceeds on a yes); a blocked entry (refused); checker code without tests or review (refused); a tested-set version with no proof column; a rule map entry pointing at a retired id.
-- **Closing words.** release: done after a yes, declined, refused on a blocking finding, findings when a dry listing is asked and findings exist. diff, changelog, health, index: done. archive, withdraw: done after a yes, declined.
+- **Closing words.** release: done after a yes, declined, refused on a blocking finding, findings when a dry listing is asked and findings exist. diff, changelog, health, index: done. archive: done after a yes, declined. withdraw: done after a yes, declined, refused on a release with no tag or a list it cannot hold, not ready outside a rulebook.
 - **Empty and error states.** release on a rulebook where every rule is proposed shows an empty preset in the plan and says so first. release with no change since the last tag ends "done, nothing to release". health on a rulebook with zero rules shows every number as "no rules" rather than zero. diff between two identical releases ends "done, no change".
 - **Never.** Types a version by hand; signs a release; pushes; hosts a registry; marks another rulebook's release withdrawn; folds signals into health.
 
@@ -687,7 +687,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 5 | changelog | B | listing | done |
 | 5 | health | B | listing | done |
 | 5 | archive | R | plan | done; declined |
-| 5 | withdraw | R | plan | done; declined |
+| 5 | withdraw | R | plan | done; declined; refused; not ready |
 | 5 | index | B | listing | done |
 | 6 | docs | B | report (the export and its manifest); in the accept form, a plan | done; findings; declined; not ready |
 | 6 | show | B | listing | done |
@@ -895,12 +895,12 @@ Per machine, outside version control; the handbook says so and init prints the i
 | identity | the rulebook's identity, governance and licences per kind |
 | structure | layers, parts, concerns, kinds, guides and chapters as rendered text |
 | terms | every term with its literal and translations |
-| rules | every rule with every field of 16.1, its aliases and translations; retired rules included and marked; an overlay's exclusions with their decisions |
+| rules | every rule with every field of 16.1, its aliases and translations; retired rules included and marked; an overlay's exclusions with their decisions. A pair is written by its number and target: its good and bad texts stay in the release tree, listed by digest in digests.txt. A translation of a list item, a decision or a source has no field in contract 1.4, and the writer refuses it by name |
 | released | whether this bundle is a release or a working build marked unreleased |
 | bindings | every binding with its proof summary |
 | adapters used | by tool and plugin version (the field's name stays in release 1, gragas#2071) |
 | presets | each preset by name and digest; the flattened upstream sets |
-| checker code | each artifact by digest and publisher, with tests and review recorded |
+| checker code | each artifact by digest and publisher, with tests and review recorded: the rulebook's own at the digest of its files, with the reviewers a checker-review history line records at that digest; a parent's or an import's by reference at the digest its rulebook gives. The writer refuses a release over own code with no tests, by a publisher the governance does not name, or with no review where the governance requires a second reviewer, and over a reference with no digest |
 | proof grid | every cell with result and level |
 | coverage | both directions, with the upstream unit folded |
 | conflicts | open entry conflicts, if the release was made over them on a yes |
@@ -911,7 +911,7 @@ Per machine, outside version control; the handbook says so and init prints the i
 | health | the seven numbers; two sets for an overlay |
 | rule map | toward each mapped rulebook |
 | rendering manifest | the renderings the release ships, with source hashes |
-| content hash | the release's content hash |
+| content hash | the release's content hash: not a field of the bundle, which cannot hold its own digest, and not in the contract's schema. It is computed over digests.txt beside the bundle, which lists the digest of each asset and checker code artifact, the bundle's among them |
 
 ## 17. The standing and status palette
 

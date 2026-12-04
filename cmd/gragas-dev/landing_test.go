@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -19,10 +18,12 @@ func landingFixture(t *testing.T) (origin, clone string) {
 	t.Helper()
 	origin = fixture(t, map[string]string{"a.txt": "one\n"})
 	git(t, origin, "init", "-q", "-b", "main")
+	configtest.QuietRepo(t, origin)
 	git(t, origin, "add", "-A")
 	git(t, origin, "commit", "-q", "-m", "one")
 	clone = t.TempDir()
 	git(t, clone, "clone", "-q", origin, ".")
+	configtest.QuietRepo(t, clone)
 	git(t, clone, "checkout", "-q", "-b", "pr")
 	return origin, clone
 }
@@ -37,7 +38,7 @@ func landingMoves(t *testing.T, origin, file string) {
 
 func landingSha(t *testing.T, dir, rev string) string {
 	t.Helper()
-	got, err := withArgs(exec.CommandContext(t.Context(), "git"), []string{"-C", dir, "rev-parse", rev}).Output()
+	got, err := withArgs(configtest.GitCommand(t.Context()), []string{"-C", dir, "rev-parse", rev}).Output()
 	if err != nil {
 		t.Fatal(err)
 	}

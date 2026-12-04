@@ -170,6 +170,29 @@ export async function loadProofGrid(
 }
 
 /**
+ * The base a hosted copy's documents sit beside when the build names none: the
+ * folder of the page itself (`https://wiki.example/explorer/`), so the
+ * iframe output fetches `bundle.json` from beside its own `index.html`.
+ */
+export function pageBase(page: Document): string {
+  return new URL(".", page.baseURI).href;
+}
+
+/**
+ * The origin a host declared in the page's own query string
+ * (`index.html?origin=https://wiki.example#/rules?embed=1`), when the value is
+ * an http or https origin and nothing more; anything else is no declaration.
+ * The iframe entry posts to it (standalone/host-effects.ts).
+ */
+export function declaredOrigin(search: string): string | undefined {
+  const value = new URLSearchParams(search).get("origin");
+  if (value === null || !URL.canParse(value)) return undefined;
+  const url = new URL(value);
+  if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
+  return url.origin === value ? value : undefined;
+}
+
+/**
  * The folder a hosted bundle's documents sit in, as a `DataSource.base`: `src`
  * read against the page's address, itself when it ends in a slash, else the
  * folder that holds it.

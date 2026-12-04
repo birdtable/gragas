@@ -89,16 +89,28 @@
           "usage": "The tool's entry"
         },
         {
+          "name": "off-reason",
+          "type": "string",
+          "default": "",
+          "usage": "Why the entry is off, required with --severity off"
+        },
+        {
           "name": "option",
           "type": "stringArray",
           "default": "[]",
-          "usage": "An option of the entry, name=value; a name given twice holds a list"
+          "usage": "An option of the entry, name=value; a name given twice, or spelled name[]=value, holds a list"
         },
         {
           "name": "pair",
           "type": "int",
           "default": "0",
-          "usage": "The number of the pair that proves it"
+          "usage": "The number of the pair that proves it; 0 for none"
+        },
+        {
+          "name": "pair-path",
+          "type": "string",
+          "default": "",
+          "usage": "Where the pair stands in the fixture, a relative path; empty for none"
         },
         {
           "name": "remedy",
@@ -122,13 +134,13 @@
           "name": "severity",
           "type": "string",
           "default": "",
-          "usage": "How loudly the tool reports it: error, warning or info"
+          "usage": "How loudly the tool reports it: error, warning or info, or off"
         },
         {
           "name": "target",
           "type": "string",
           "default": "",
-          "usage": "What the entry is about, such as config"
+          "usage": "The target type, such as config or source"
         },
         {
           "name": "tool",
@@ -141,6 +153,12 @@
           "type": "string",
           "default": "",
           "usage": "The entry's value: true, false, a number or a word"
+        },
+        {
+          "name": "value-file",
+          "type": "string",
+          "default": "",
+          "usage": "A YAML file, from the repository's root, whose one document is the entry's value, such as a mapping"
         }
       ],
       "exits": [
@@ -1154,7 +1172,7 @@
           "name": "target",
           "type": "string",
           "default": "",
-          "usage": "What the entry is about, such as config"
+          "usage": "The target type, such as config or source"
         },
         {
           "name": "tool",
@@ -2004,10 +2022,28 @@
           "usage": "The tool's entry"
         },
         {
+          "name": "off-reason",
+          "type": "string",
+          "default": "",
+          "usage": "Why the entry is off, required with --severity off"
+        },
+        {
           "name": "option",
           "type": "stringArray",
           "default": "[]",
-          "usage": "An option of the entry, name=value; a name given twice holds a list"
+          "usage": "An option of the entry, name=value; a name given twice, or spelled name[]=value, holds a list"
+        },
+        {
+          "name": "pair",
+          "type": "int",
+          "default": "0",
+          "usage": "The number of the pair that proves it; 0 for none"
+        },
+        {
+          "name": "pair-path",
+          "type": "string",
+          "default": "",
+          "usage": "Where the pair stands in the fixture, a relative path; empty for none"
         },
         {
           "name": "remedy",
@@ -2019,13 +2055,13 @@
           "name": "severity",
           "type": "string",
           "default": "",
-          "usage": "How loudly the tool reports it: error, warning or info"
+          "usage": "How loudly the tool reports it: error, warning or info, or off"
         },
         {
           "name": "target",
           "type": "string",
           "default": "",
-          "usage": "What the entry is about, such as config"
+          "usage": "The target type, such as config or source"
         },
         {
           "name": "to-key",
@@ -2056,6 +2092,12 @@
           "type": "string",
           "default": "",
           "usage": "The entry's value: true, false, a number or a word"
+        },
+        {
+          "name": "value-file",
+          "type": "string",
+          "default": "",
+          "usage": "A YAML file, from the repository's root, whose one document is the entry's value, such as a mapping"
         }
       ],
       "exits": [
@@ -2564,6 +2606,70 @@
           "type": "string",
           "default": "",
           "usage": "How firmly it binds: must, should or may"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
+    },
+    {
+      "path": "gragas rule pair",
+      "state": "built",
+      "positionals": "\u003cid\u003e",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "bad",
+          "type": "string",
+          "default": "",
+          "usage": "The file of the bad example, with the good one's extension"
+        },
+        {
+          "name": "good",
+          "type": "string",
+          "default": "",
+          "usage": "The file of the good example, a path from the repository's root"
+        },
+        {
+          "name": "number",
+          "type": "int",
+          "default": "0",
+          "usage": "The pair's number; the next free one when left out"
+        },
+        {
+          "name": "target",
+          "type": "string",
+          "default": "",
+          "usage": "The target type, such as config or source"
         }
       ],
       "exits": [
@@ -3429,7 +3535,7 @@
           "name": "target",
           "type": "string",
           "default": "",
-          "usage": "What the entry is about, such as config"
+          "usage": "The target type, such as config or source"
         },
         {
           "name": "tool",
@@ -3572,6 +3678,58 @@
         }
       ],
       "json_kind": "version"
+    },
+    {
+      "path": "gragas withdraw",
+      "state": "built",
+      "positionals": "\u003crelease\u003e",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "confirm",
+          "type": "string",
+          "default": "",
+          "usage": "The release again, to write it: a withdrawal is never taken back"
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "default": "",
+          "usage": "Why it is done, on one line, as the history line keeps it"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
     }
   ],
   "not_built": [
@@ -3583,7 +3741,6 @@
     "changelog",
     "health",
     "archive",
-    "withdraw",
     "index",
     "docs",
     "show",

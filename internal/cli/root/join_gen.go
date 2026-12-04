@@ -31,6 +31,7 @@ import (
 	undocmd "github.com/birdtable/gragas/internal/cli/cmd/undo"
 	validatecmd "github.com/birdtable/gragas/internal/cli/cmd/validate"
 	versioncmd "github.com/birdtable/gragas/internal/cli/cmd/version"
+	withdrawcmd "github.com/birdtable/gragas/internal/cli/cmd/withdraw"
 )
 
 // built are the command packages below internal/cli/cmd, by name: the row each
@@ -65,5 +66,6 @@ func built() []builtCommand {
 		{Row: undocmd.Row(), New: undocmd.New},
 		{Row: validatecmd.Row(), New: validatecmd.New},
 		{Row: versioncmd.Row(), New: versioncmd.New},
+		{Row: withdrawcmd.Row(), New: withdrawcmd.New},
 	}
 }

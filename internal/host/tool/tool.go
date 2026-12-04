@@ -118,6 +118,17 @@ type Config struct {
 	// zero Dialect, as when that shell has no safe quoting, says the step in
 	// words, and so does an argv shell.Quote refuses.
 	Dialect shell.Dialect
+	// Self is gragas's own binary, absolute and clean (os.Executable): a step
+	// at the sandboxed level is started as it, with exit.HeldWord, the held
+	// child that sets the block and execs the tool, and so is the start
+	// check. Empty, every sandboxed run and start check is refused.
+	Self string
+	// AccountHome is the account's home as the system records it, absolute
+	// and clean (config.SystemHome), never a variable's: a sandboxed step
+	// whose program's folder holds it is refused, since that folder is
+	// granted read-only. Empty, the home is not compared, and the project
+	// root and the root of the volume still are.
+	AccountHome string
 }
 
 // Tool locates and runs enforcer tools for one run. Make it with New.
@@ -127,6 +138,11 @@ type Tool struct {
 	// MaxOutput, unless a test of this package set them lower.
 	wait time.Duration
 	max  int
+	// fresh stands in for hosttrust.FreshFolder in a held run's wrap when a
+	// test of this package set it, so the test places the run's own folder
+	// with no change to the process's temporary variables. It is read only
+	// in a test binary.
+	fresh func(apart []string, prefix string) (string, func() error, error)
 
 	mu  sync.Mutex
 	ran []Ran
@@ -158,6 +174,9 @@ type Ran struct {
 	PeakKind    string
 	JudgedAfter bool
 	Left        bool
+	// Held is the held child's answer of a run at the sandboxed level
+	// (HeldArmed, HeldNoBlock or HeldNotStarted), "" for a run with no block.
+	Held string
 }
 
 // Ran answers every run this adapter started, in order, a copy.

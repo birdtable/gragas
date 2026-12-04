@@ -29,7 +29,8 @@ func staticEverything() []string {
 // from the generated files and from explorer, so both are on the pull request.
 func staticMembers() []staticMember {
 	return []staticMember{
-		{"vet", "15m", nil},
+		{"vet-linux", "15m", nil},
+		{"vet-other", "15m", nil},
 		{"lint", "20m", nil},
 		{"generated-files", "15m", nil},
 		{"explorer-format", "5m", staticExplorer()},

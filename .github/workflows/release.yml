@@ -1,0 +1,276 @@
+# The release path of a tag: what a pushed v* tag must hold before a person publishes it. It proves the
+# tag and publishes nothing: its token reads the repository's contents, and in the record job alone the
+# Actions runs it reads; it holds no secret, and publishing stays with task release-publish on a
+# person's machine (docs/self-check.md, Releases). It runs no test again. The tree was proved before it
+# was tagged, so the record job reads that proof instead:
+# - the verdict: a green test.yml run of main's push at the tagged commit, as gragas-dev proved
+#   --on tag says. This is the one verdict on a tag: test.yml runs on no tag, so there is one
+#   definition of proved and no second verdict to disagree. A run on main that is red or not yet
+#   finished, or no such run, is red for the tag; no drain run stands in. When a drain had proved
+#   the tree (gragas-dev proved --on push), main's push ran no test leg and its verdict is green on
+#   the drain's proof: the drain's run proved Linux, and Windows and macOS were not proved for this
+#   tag. The step summary says so plainly, and names the last nightly's Windows and macOS jobs and
+#   how they ended, for information alone and never as a condition of the tag.
+# - the known vulnerabilities: the vuln job of the last scheduled long-runs.yml run on main, which
+#   ran in the last two days. It read main's module graph at its own commit, so that commit's go.mod
+#   and go.sum, the root's and tools/'s, must be the tag's, blob for blob. A run with no vuln job, or
+#   at a different graph, is red: the tag fails closed.
+# Beside it, goreleaser builds the tag twice, a and b, on two runners at once, each from its own clean
+# checkout with the module proxy off, b with a cold build cache. The compare job then holds the two
+# checksum files to each other (supply.release.11), holds a's folder to its checksum file both ways with
+# the pinned hatch, an archive for each system of the Taskfile's CROSS, and runs gragas-release verify:
+# each archive unpacked, the licence and notices held to the tree's, each binary to the one built, and
+# the host's started behind the network block (supply.release.6). It uploads the archives, the
+# checksum file and what verify found as the run's release artifact. Last, the install job calls
+# install-run.yml over a's archives, the ones compare held: gragas installed from the tag's own
+# archive on Linux, Windows and macOS, each from a new, empty home, the golangci-lint plugin added
+# by path and approved once by digest, and gragas check over a fresh project ending green; its last
+# job holds the Linux and macOS legs to one digest and reports the Windows leg's.
+# The release tier and the full-history secrets scan are the nightly's, not the tag's. hatch and
+# goreleaser are the pinned ones: hatch is run by go tool at the version tools/go.mod pins, as the
+# hooks run it, and it fetches goreleaser held to the sha256 tools.yaml pins. No cache is restored.
+# internal/release_workflow_test.go holds this file.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+# Each tag's run is a group of its own, and never cancels.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # The Taskfile's CROSS, the systems an archive is built for; the test holds the two the same.
+  SYSTEMS: linux/amd64,linux/arm64,darwin/arm64,windows/amd64,freebsd/amd64
+  GOFLAGS: -mod=readonly
+  GOWORK: 'off'
+  GOTOOLCHAIN: local
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # Built in a step that holds no token, as test.yml's decide builds it.
+      - name: build gragas-dev
+        run: CGO_ENABLED=0 go build -o "$RUNNER_TEMP/gragas-dev" ./cmd/gragas-dev
+      - name: the tag's commit is proved and the nightly found no known vulnerability
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; echo "- red: $1" >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+          if ! [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+            fail "$TAG is not a release tag, v and a semantic version"
+          fi
+          # The one proof of a tag: a green run of main's push at the commit.
+          if ! out=$("$RUNNER_TEMP/gragas-dev" proved --on tag --repo "$REPO" --sha "$SHA"); then
+            fail "gragas-dev proved --on tag: no green run of test.yml on a push to main is at $SHA; a tag runs no tests, and no drain run stands in"
+          fi
+          [[ $out =~ run=([0-9]+) ]] || fail "gragas-dev proved --on tag named no run: $out"
+          run=${BASH_REMATCH[1]}
+          # What main's green run ran, said in the summary; its verdict is accepted as it stands. A
+          # tree a drain proved runs no test leg on main's push: its test job is listed once, skipped,
+          # and the verdict is green on the drain's proof. Any other tree runs every leg, a job a leg
+          # and a shard, and the verdict is green only when each passed. A green run that lists no
+          # test job, or ran some and skipped others, or a job that ended otherwise, contradicts its
+          # own verdict, and the tag fails closed.
+          legs=$(gh api --paginate "repos/$REPO/actions/runs/$run/jobs?filter=latest&per_page=100" --jq '.jobs[] | select(.name == "test" or (.name | startswith("test ("))) | .conclusion // "unfinished"') ||
+            fail "reading the jobs of main's run $run at $SHA failed, so what it proved is unknown"
+          ran=0
+          skipped=0
+          while read -r end; do
+            case "$end" in
+              '') ;;
+              success) ran=$((ran + 1)) ;;
+              skipped) skipped=$((skipped + 1)) ;;
+              *) fail "a test job of main's run $run at $SHA ended '$end', though the run is green" ;;
+            esac
+          done <<< "$legs"
+          if [ "$ran" -eq 0 ] && [ "$skipped" -gt 0 ]; then
+            os=unproved
+            echo "- verdict: main's push at $SHA, run $run, ran no test leg and is green on a drain's proof of its tree: Linux was proved by the drain's run of the same tree, which that run's verdict names (gragas-dev proved --on push); Windows and macOS were not proved for this tag" >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$ran" -gt 0 ] && [ "$skipped" -eq 0 ]; then
+            os=proved
+            echo "- verdict: main's push at $SHA, run $run, ran $ran test jobs and each passed: it proved every system, Linux, Windows and macOS" >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$ran" -eq 0 ]; then
+            fail "main's run $run at $SHA lists no test job, so what it proved is unknown"
+          else
+            fail "main's run $run at $SHA ran $ran test jobs and skipped $skipped, neither every leg nor a drain's proof"
+          fi
+          last=$(gh api "repos/$REPO/actions/workflows/long-runs.yml/runs?event=schedule&branch=main&status=completed&per_page=1" --jq '.workflow_runs[] | "\(.id) \(.created_at)"')
+          [ -n "$last" ] || fail "no scheduled long-runs run on main has completed, so no vuln job was read"
+          id=${last%% *}
+          at=${last#* }
+          age=$(( $(date -u +%s) - $(date -u -d "$at" +%s) ))
+          [ "$age" -le 172800 ] || fail "the last scheduled long-runs run on main, run $id, began $at, more than two days ago"
+          # The nightly read main's graph at its own commit: hold that graph to the tag's, by blob.
+          night=$(gh api "repos/$REPO/actions/runs/$id" --jq .head_sha)
+          # For information alone, never a condition of the tag: when main's push ran no test leg,
+          # the last nightly's Windows and macOS jobs and how they ended. A failed read says so.
+          if [ "$os" = unproved ]; then
+            nightly_os=$(gh api "repos/$REPO/actions/runs/$id/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select((.name | startswith("os (")) or .name == "race-macos") | "\(.name) \(.conclusion // "unfinished")"] | join(", ")') ||
+              nightly_os="unknown, its jobs could not be read"
+            echo "- Windows and macOS, for information alone and no condition of this tag: long-runs run $id of $at, at $night: ${nightly_os:-no Windows or macOS job}" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # blob PATH REF: the file's blob sha, or absent when the API answers 404; any other error is
+          # red, so two errors never compare equal. Each is assigned on its own line, so set -e ends
+          # the step on a red one.
+          blob() {
+            local out
+            if out=$(gh api "repos/$REPO/contents/$1?ref=$2" --jq .sha 2>&1); then echo "$out"; return; fi
+            case "$out" in
+              *"HTTP 404"*) echo absent ;;
+              *) fail "reading $1 at $2: $out" >&2 ;;
+            esac
+          }
+          for f in go.mod go.sum tools/go.mod tools/go.sum; do
+            a=$(blob "$f" "$night")
+            b=$(blob "$f" "$SHA")
+            [ "$a" = "$b" ] || fail "$f at the nightly's commit $night is not the tag's: long-runs run $id read another module graph, so the tag fails closed"
+          done
+          vuln=$(gh api "repos/$REPO/actions/runs/$id/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select(.name == "vuln") | .conclusion] | join(",")')
+          case "$vuln" in
+            success) echo "- vuln: passed in long-runs run $id of $at, at $night, whose go.mod and go.sum, the root's and tools/'s, are the tag's" >> "$GITHUB_STEP_SUMMARY" ;;
+            '') fail "long-runs run $id has no job named vuln, so the tag fails closed" ;;
+            *) fail "the vuln job of long-runs run $id ended $vuln" ;;
+          esac
+
+  build:
+    strategy:
+      fail-fast: true
+      matrix:
+        build: [a, b]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # The whole history and its tags: goreleaser reads the tag from git.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: goreleaser, held to its pin
+        run: go tool -modfile=tools/go.mod hatch tools fetch --pins tools.yaml --bin .tools/bin --platform "$(go env GOOS)/$(go env GOARCH)" goreleaser
+      # The Taskfile's release-fetch: the one step with the network open, each zip held to go.sum and
+      # the unpacked folders to it after.
+      - name: the modules of every system
+        run: |
+          set -euo pipefail
+          for s in ${SYSTEMS//,/ }; do
+            GOOS=${s%/*} GOARCH=${s#*/} go mod download
+          done
+          go mod verify
+      # goreleaser follows a source that is a link and ships what it points to (gragas#1206).
+      - name: the sources are plain files
+        run: go run -trimpath ./cmd/gragas-release sources -C .
+      - name: goreleaser
+        env:
+          GOPROXY: 'off'
+          GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
+          BUILD: ${{ matrix.build }}
+        run: |
+          set -euo pipefail
+          if [ "$BUILD" = b ]; then
+            GOCACHE="$RUNNER_TEMP/cache-b"
+            export GOCACHE
+          fi
+          ./.tools/bin/goreleaser release --clean --skip=publish
+      # a's whole folder, which verify reads; b's checksum file alone, which compare reads.
+      - if: matrix.build == 'a'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-a
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+      - if: matrix.build == 'b'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-b
+          path: dist/checksums.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  compare:
+    needs: [record, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-a
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-b
+          path: ${{ runner.temp }}/dist-b
+      - name: the two builds are the same bytes
+        run: go run -trimpath ./cmd/gragas-release compare dist/checksums.txt "$RUNNER_TEMP/dist-b/checksums.txt"
+      - name: hatch release check
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          v=${TAG#v}
+          names=()
+          for s in ${SYSTEMS//,/ }; do
+            names+=("gragas_${v}_${s%/*}_${s#*/}.tar.gz")
+          done
+          go tool -modfile=tools/go.mod hatch release check --dist dist --wrapped "${names[@]}"
+      - name: user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: verify
+        env:
+          TAG: ${{ github.ref_name }}
+        run: go run -trimpath ./cmd/gragas-release verify -C . -dist dist -tag "$TAG" -systems "$SYSTEMS" -record unpack.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            dist/*.tar.gz
+            dist/checksums.txt
+            unpack.json
+          if-no-files-found: error
+
+  # The tag's own archives installed, once compare has held them; no second build. It takes the
+  # workflow's token, contents: read, and install-run.yml's jobs ask no more.
+  install:
+    needs: [compare]
+    uses: ./.github/workflows/install-run.yml # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+    with:
+      sha: ${{ github.sha }}
+      tag: ${{ github.ref_name }}
+      archives: dist-a

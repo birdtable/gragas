@@ -112,8 +112,8 @@ type ChangeAsk struct {
 	// NamesFile is the absolute path of the private names list as the system
 	// writes it (the product reads it through a port), "" for none.
 	NamesFile string
-	// Cache is the absolute cache folder, "" for none: a parent's bundle is
-	// read from its releases (A50).
+	// Cache is the releases cache, the folder below the cache folder a
+	// pinned release is fetched into and read from, "" for none (A50).
 	Cache string
 }
 
@@ -271,6 +271,28 @@ func (f PlanFiles) RuleFilesOf(ids []RuleID) []string {
 	return out
 }
 
+// AddPair is the request of rule pair: the rule lists one more example pair,
+// and its good and bad files are written to pairs/<id>/<number>/. A pair the
+// rule lists already, with the same target and the same files, plans nothing.
+type AddPair struct {
+	// ID is the rule's current id.
+	ID string
+	// Number is the pair's folder number; 0 takes the next free one, one past
+	// the highest the rule lists and the highest folder pairs/<id>/ holds.
+	Number int
+	// Target is what the pair's files are.
+	Target TargetType
+	// Good and Bad are the paths, relative to the root, of the files that
+	// become good.<ext> and bad.<ext>. Each keeps its extension, and the two
+	// share one.
+	Good, Bad string
+	// Taken are the numbers of the folders pairs/<id>/ holds, which the next
+	// free number passes over. The caller lists them.
+	Taken []int
+	// Files are the paths the plan writes to.
+	Files PlanFiles
+}
+
 // BindRule is the request of bind: the rule takes one more binding, which is
 // written as given. A binding the rule holds already plans nothing.
 type BindRule struct {
@@ -279,6 +301,10 @@ type BindRule struct {
 	// Binding is the new binding: tool, target, key or value, options,
 	// severity, rung, run point, remedy and pair path.
 	Binding Binding
+	// ValueFile is the path, from the repository's root, of a YAML file
+	// whose one document is the binding's value, read when the plan is
+	// made; "" for none. Binding.Value is then left empty.
+	ValueFile string
 	// Files are the paths the plan writes to.
 	Files PlanFiles
 }
@@ -300,9 +326,20 @@ type RebindRule struct {
 	// Value and Options replace the entry's value and options.
 	Value   *any
 	Options map[string]any
-	// Severity and Remedy replace the binding's own.
+	// ValueFile is the path, from the repository's root, of a YAML file
+	// whose one document replaces the value, read when the plan is made;
+	// "" for none. Value is then nil.
+	ValueFile string
+	// Severity, Reason and Remedy replace the binding's own. A severity
+	// other than off drops the reason, which only off carries.
 	Severity *Severity
+	Reason   *string
 	Remedy   *string
+	// Pair and PairPath replace the number of the pair that proves the
+	// binding and the path it stands at in the fixture; 0 and "" take each
+	// away.
+	Pair     *int
+	PairPath *string
 	// Loosens says whether a binding moves to a value or severity that reports
 	// less than the old one, by the tool's own scale of values. It is a value
 	// the caller supplies (the plan reads no adapter); none means a changed

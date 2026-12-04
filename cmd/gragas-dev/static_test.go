@@ -19,7 +19,7 @@ import (
 // pull request that never ran the member.
 func TestStaticMembersFollowTheChange(t *testing.T) {
 	t.Parallel()
-	base := []string{"vet:15m", "lint:20m", "generated-files:15m"}
+	base := []string{"vet-linux:15m", "vet-other:15m", "lint:20m", "generated-files:15m"}
 	explorer := []string{"explorer-format:5m", "explorer-typecheck:10m", "explorer-lint:10m", "explorer-test:20m"}
 	modules := []string{"vuln:10m", "licences:10m"}
 	var all []string

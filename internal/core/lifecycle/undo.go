@@ -40,6 +40,7 @@ const (
 // is refused too: source new records it again. Bind, rebind and unbind move a binding,
 // which is no lifecycle field, so the entry holds the same fields before and
 // after and undo refuses it, naming the command that puts the binding back.
+// A withdrawal is refused: nothing takes one back (A9).
 func undoKinds() map[string]UndoClass {
 	return map[string]UndoClass{
 		"new":                 UndoRetires,
@@ -62,9 +63,11 @@ func undoKinds() map[string]UndoClass {
 		"bind":                UndoRefuses,
 		"rebind":              UndoRefuses,
 		"unbind":              UndoRefuses,
+		"pair":                UndoRefuses,
 		"init":                UndoRefuses,
 		"migrate":             UndoRefuses,
 		"restart":             UndoRefuses,
+		"withdraw":            UndoRefuses,
 	}
 }
 
@@ -348,12 +351,16 @@ func refusedHint(e model.HistoryEntry) string {
 		return "move the binding back with gragas rebind"
 	case "unbind":
 		return "put the binding back with gragas bind"
+	case "pair":
+		return "a pair is taken out by hand: delete its folder under pairs/ and its record in the rule's pairs"
 	case "undo":
 		return "undo goes one step at a time, back from the last change"
 	case "init", "migrate":
 		return "a rulebook is created or migrated, not undone: make a change with gragas rule, term, source or decision first"
 	case "new":
 		return "a " + strings.SplitN(e.Entity, ":", 2)[0] + " is never removed: change it with its own command"
+	case "withdraw":
+		return "a withdrawal is never taken back (A9): publish a release that fixes it, and withdraw nothing more"
 	case "restart":
 		return "a restart begins the history, and keeps no line before it to go back to: make a change with gragas rule, term, source or decision first"
 	}
