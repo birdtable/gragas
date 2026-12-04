@@ -114,7 +114,7 @@ async function opensWithoutWaiting(
 ): Promise<boolean> {
   const real = window.setTimeout;
   const held: (() => void)[] = [];
-  let holding = true;
+  let holding = false;
   const hold = (
     handler: TimerHandler,
     delay?: number,
