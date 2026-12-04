@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/generate"
 	"github.com/birdtable/gragas/internal/model"
@@ -16,6 +17,10 @@ import (
 // StaleGenerated is the generated files of the format-3 rulebook at root that
 // are missing or differ from what its sources make: rules.json and ids.lock,
 // in that order, each an Output, or none when both are what the sources make.
+// An Output is Committed when the book's committed_generated names it, or
+// when the book has no such list: ids.lock always is, and rules.json is a
+// build output where the list leaves it out (gen --check holds only the
+// committed ones; docs/format/identity.md).
 // rules.json holds no standing, so the proof grid is not read. No bindings or
 // coverage file is made: nothing reads one (docs/format/README.md).
 //
@@ -38,9 +43,11 @@ func StaleGenerated(ctx context.Context, p port.Ports, root model.Root) ([]Outpu
 	if err != nil {
 		return nil, err
 	}
+	listed := rep.Book.Identity.CommittedGenerated
+	committed := func(name string) bool { return len(listed) == 0 || slices.Contains(listed, name) }
 	made := []Output{
-		{Path: path.Join(rep.Dir, generate.RulesJSON), Data: generate.RulesJSONOf(rep.Book)},
-		{Path: lockPath, Data: generate.IDsLock(rep.Book, lock)},
+		{Path: path.Join(rep.Dir, generate.RulesJSON), Data: generate.RulesJSONOf(rep.Book), Committed: committed(generate.RulesJSON)},
+		{Path: lockPath, Data: generate.IDsLock(rep.Book, lock), Committed: true},
 	}
 	var stale []Output
 	for _, o := range made {

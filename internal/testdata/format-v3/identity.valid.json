@@ -28,7 +28,8 @@
       "min_engine": "1.0.0"
     },
     "budgets": {"statement_words": 30, "reasoning_words": 200},
-    "hand_written_presets": ["lint-a", "lint-b"]
+    "hand_written_presets": ["lint-a", "lint-b"],
+    "committed_generated": ["ids.lock"]
   },
   {
     "format": 3, "name": "house-overlay", "version": "0.1.0", "kind": "overlay",

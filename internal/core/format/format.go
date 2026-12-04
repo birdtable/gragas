@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -268,6 +269,11 @@ func loadBook(tree port.Tree, schema port.Schema, root model.Root, opts Options)
 	out.Findings = append(out.Findings, found...)
 	if id != nil && len(found) == 0 {
 		out.Book.Identity = identityOf(id)
+		if c := out.Book.Identity.CommittedGenerated; len(c) > 0 && !slices.Contains(c, LockFile) {
+			out.Findings = append(out.Findings, Finding{File: idFile, Line: id.KeyLine("committed_generated"),
+				Msg: "committed_generated leaves out " + LockFile + ": a new rule id would reach the book with no lock line, and gen --check would not see it",
+				Fix: "add " + LockFile + " to committed_generated"})
+		}
 		for _, im := range ordered.Maps(id.List("imports")) {
 			out.at.imports = append(out.at.imports, im.KeyLine("parts"))
 		}

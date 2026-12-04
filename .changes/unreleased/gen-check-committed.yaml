@@ -1,0 +1,9 @@
+kind: Changed
+body: >-
+  **`gragas gen --check` holds the generated files a rulebook commits, and no other.** A new
+  `committed_generated` key in `rulebook.yaml` names them: `ids.lock`, which the list must hold, and
+  `rules.json` when it is committed too. With `[ids.lock]`, `rules.json` is a build output that
+  `gragas gen --apply` writes on demand, so a rulebook's CI can run `gen --check` on a clean tree and
+  still refuse a new rule id with no lock line. With the key left out, both files are checked, as
+  before.
+time: 2026-12-04T03:20:00.00000Z

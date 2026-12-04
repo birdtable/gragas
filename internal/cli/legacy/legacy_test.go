@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -268,5 +269,44 @@ func TestASignalAtAnyStepOfGensReadEndsOnTheStop(t *testing.T) {
 				t.Errorf("the load answered %v with %d files stale; want it finished, two stale", got.loadErr, got.loadStale)
 			}
 		})
+	}
+}
+
+// TestGenCheckHoldsOnlyTheFilesTheRepositoryCommits: gen --check ends done
+// when the one stale file is a rules.json the book does not commit, and on
+// findings naming ids.lock when the lock is stale too; gen without --check
+// still plans both. Risk: a rulebook that keeps rules.json a build output
+// whose CI check is red on a clean main, or a
+// check that lets a new id land without its lock line. Planted red: with
+// the filter taken out, the first run ends on findings.
+func TestGenCheckHoldsOnlyTheFilesTheRepositoryCommits(t *testing.T) {
+	t.Parallel()
+	rulesJSON := coreapi.Output{Path: "rulebook/rules.json", Data: []byte("{}\n")}
+	lock := coreapi.Output{Path: "rulebook/ids.lock", Data: []byte("a.b.1\n"), Committed: true}
+	for _, tc := range []struct {
+		name  string
+		stale []coreapi.Output
+		check bool
+		word  model.Word
+		plan  string
+	}{
+		{"a build output alone", []coreapi.Output{rulesJSON}, true, model.Done, ""},
+		{"the lock stale too", []coreapi.Output{rulesJSON, lock}, true, model.Findings, "write rulebook/ids.lock"},
+		{"the plan without --check", []coreapi.Output{rulesJSON, lock}, false, model.Declined, "write rulebook/rules.json write rulebook/ids.lock"},
+	} {
+		h := &recorder{}
+		c := &commands{h: h, d: Deps{Stale: func(context.Context, string) ([]coreapi.Output, error) {
+			return slices.Clone(tc.stale), nil
+		}}}
+		c.gen(t.Context(), ".", tc.check)
+		var plan []string
+		for _, b := range h.lead {
+			if l, ok := b.(model.List); ok {
+				plan = append(plan, l.Items...)
+			}
+		}
+		if h.ending.Word != tc.word || strings.Join(plan, " ") != tc.plan {
+			t.Errorf("%s: ended %s with %q, want %s with %q", tc.name, h.ending.Word, strings.Join(plan, " "), tc.word, tc.plan)
+		}
 	}
 }

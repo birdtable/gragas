@@ -365,6 +365,12 @@ func (c *commands) gen(ctx context.Context, dir string, check bool) int {
 	case err != nil:
 		return c.h.End(Ending{Word: model.Failed, What: c.h.WithRun(err.Error() + "; `gragas check` lists them")})
 	}
+	if check {
+		// gen --check holds the files the repository commits; a build
+		// output it does not commit, such as an untracked rules.json, is
+		// written on demand and never a finding.
+		stale = slices.DeleteFunc(stale, func(o coreapi.Output) bool { return !o.Committed })
+	}
 	paths := make([]string, len(stale))
 	for i, o := range stale {
 		paths[i] = o.Path
@@ -401,10 +407,23 @@ func (c *commands) gen(ctx context.Context, dir string, check bool) int {
 	case err != nil:
 		return c.h.End(Ending{Word: model.Failed, What: c.h.WithRun(err.Error() + ". Run it again: `" + apply + "`"), Said: apply}, lead...)
 	}
-	if u, err := genWayBack(c.h, dir, paths); err != nil {
-		c.h.Warn("no line to put the files back is printed: %v", err)
-	} else {
-		c.h.WayBack(u)
+	var tracked, built []string
+	for _, o := range stale {
+		if o.Committed {
+			tracked = append(tracked, o.Path)
+		} else {
+			built = append(built, o.Path)
+		}
+	}
+	if len(built) > 0 {
+		c.h.Say(strings.Join(built, ", ") + " is a build output the repository does not commit (committed_generated): delete it to take it back")
+	}
+	if len(tracked) > 0 {
+		if u, err := genWayBack(c.h, dir, tracked); err != nil {
+			c.h.Warn("no line to put the files back is printed: %v", err)
+		} else {
+			c.h.WayBack(u)
+		}
 	}
 	return c.h.End(Ending{Word: model.Done, What: "wrote " + model.Plural(len(stale), "generated file")}, lead...)
 }

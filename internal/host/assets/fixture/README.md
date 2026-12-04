@@ -76,6 +76,7 @@ Every field of the model's rulebook types is a row: the field, and the file that
 | RulebookIdentity.tested | `base/rulebook.yaml` |
 | RulebookIdentity.budgets | `base/rulebook.yaml` |
 | RulebookIdentity.hand_written_presets | `base/rulebook.yaml` |
+| RulebookIdentity.committed_generated | `base/rulebook.yaml` |
 | Licences.rules | `base/rulebook.yaml` |
 | Licences.checker_code | `base/rulebook.yaml` |
 | Licences.presets | `base/rulebook.yaml` |
