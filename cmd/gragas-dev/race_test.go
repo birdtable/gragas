@@ -44,7 +44,7 @@ func TestRacePackagesLeavesOutWhatTheListNamesAndKeepsTheRest(t *testing.T) {
 func TestEveryPackageTheRaceRunLeavesOutSaysWhy(t *testing.T) {
 	t.Parallel()
 	seen := map[string]bool{}
-	for _, l := range raceLeftOut {
+	for _, l := range raceLeftOut() {
 		if !strings.HasPrefix(l.pattern+"/", module+"/") || seen[l.pattern] {
 			t.Errorf("%q is not a path of %s, or is listed twice", l.pattern, module)
 		}

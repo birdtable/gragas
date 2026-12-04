@@ -23,7 +23,7 @@ func TestStaticMembersFollowTheChange(t *testing.T) {
 	explorer := []string{"explorer-format:5m", "explorer-typecheck:10m", "explorer-lint:10m", "explorer-test:20m"}
 	modules := []string{"vuln:10m", "licences:10m"}
 	var all []string
-	for _, m := range staticMembers {
+	for _, m := range staticMembers() {
 		all = append(all, m.task+":"+m.timeout)
 	}
 	for _, c := range []struct {
@@ -63,7 +63,7 @@ func TestEveryStaticMemberIsALandingTask(t *testing.T) {
 	}
 	taskfile := string(data)
 	seen := map[string]bool{}
-	for _, m := range staticMembers {
+	for _, m := range staticMembers() {
 		if _, ms, ok := landingMembersParse([]string{m.task + ":" + m.timeout}, io.Discard); !ok || len(ms) != 1 || seen[m.task] {
 			t.Errorf("%s:%s is not a member landing members reads, or is named twice", m.task, m.timeout)
 		}

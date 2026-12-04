@@ -249,14 +249,18 @@ func (p *ciParser) primary() any {
 }
 
 // The kinds of run test.yml tells apart.
-var (
-	ciMain     = ciEvent{"push to main", "push", "", nil}
-	ciTag      = ciEvent{"tag", "push", "", nil}
-	ciDrain    = ciEvent{"drain pull request", "pull_request", "drain-3dec-3", nil}
-	ciLabelled = ciEvent{"builder labelled full-matrix", "pull_request", "windows-forward", []string{"gate", "full-matrix"}}
-	ciBuilder  = ciEvent{"builder", "pull_request", "195-link-journey", []string{"gate"}}
-	ciInside   = ciEvent{"builder with drain- inside its name", "pull_request", "fix-drain-3dec-3", nil}
-)
+func ciMain() ciEvent  { return ciEvent{"push to main", "push", "", nil} }
+func ciTag() ciEvent   { return ciEvent{"tag", "push", "", nil} }
+func ciDrain() ciEvent { return ciEvent{"drain pull request", "pull_request", "drain-3dec-3", nil} }
+func ciLabelled() ciEvent {
+	return ciEvent{"builder labelled full-matrix", "pull_request", "windows-forward", []string{"gate", "full-matrix"}}
+}
+func ciBuilder() ciEvent {
+	return ciEvent{"builder", "pull_request", "195-link-journey", []string{"gate"}}
+}
+func ciInside() ciEvent {
+	return ciEvent{"builder with drain- inside its name", "pull_request", "fix-drain-3dec-3", nil}
+}
 
 // TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds: a push to main, a tag and a builder's pull
 // request labelled full-matrix get the four legs (FULL); a drain-* pull request gets the ubuntu leg
@@ -294,12 +298,12 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 		legs            []string
 		landing, static bool
 	}{
-		{ciMain, all, false, false},
-		{ciTag, all, false, false},
-		{ciLabelled, all, true, false},
-		{ciDrain, light, true, false},
-		{ciBuilder, light, false, true},
-		{ciInside, light, false, true},
+		{ciMain(), all, false, false},
+		{ciTag(), all, false, false},
+		{ciLabelled(), all, true, false},
+		{ciDrain(), light, true, false},
+		{ciBuilder(), light, false, true},
+		{ciInside(), light, false, true},
 	} {
 		legs, ok := ciExpr(t, w.Jobs["test"].Strategy.Matrix.OS, tc.e, "").([]string)
 		if !ok || !slices.Equal(legs, tc.legs) {
@@ -314,7 +318,7 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 		if got := truthy(ciExpr(t, vs.Env["FULL"], tc.e, "")); got != slices.Equal(tc.legs, all) {
 			t.Errorf("%s: the verdict's FULL is %v and the matrix's legs %q", tc.e.name, got, tc.legs)
 		}
-		if got := truthy(ciExpr(t, vs.Env["DRAIN"], tc.e, "")); got != (tc.e.name == ciDrain.name) {
+		if got := truthy(ciExpr(t, vs.Env["DRAIN"], tc.e, "")); got != (tc.e.name == ciDrain().name) {
 			t.Errorf("%s: the verdict's DRAIN is %v", tc.e.name, got)
 		}
 	}
@@ -327,8 +331,8 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 			t.Errorf("%s: with %q taken out, a %s is judged as before: the test reads nothing", what, cut, e.name)
 		}
 	}
-	plant("landing", w.Jobs["landing"].If, " || startsWith(github.head_ref, 'drain-')", ciDrain, false)
-	plant("static", w.Jobs["static"].If, " && !startsWith(github.head_ref, 'drain-')", ciDrain, true)
+	plant("landing", w.Jobs["landing"].If, " || startsWith(github.head_ref, 'drain-')", ciDrain(), false)
+	plant("static", w.Jobs["static"].If, " && !startsWith(github.head_ref, 'drain-')", ciDrain(), true)
 }
 
 // TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu: every leg runs go test over
@@ -374,14 +378,14 @@ func TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu(t *testing.
 		t.Errorf("the counts' RACE_OUTCOME is %q and the race step's id %q", counts.Env["RACE_OUTCOME"], race.ID)
 	}
 	for _, os := range []string{"ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"} {
-		if got := truthy(ciExpr(t, race.If, ciMain, os)); got != (os == "ubuntu-latest") {
+		if got := truthy(ciExpr(t, race.If, ciMain(), os)); got != (os == "ubuntu-latest") {
 			t.Errorf("the race step on %s: %v", os, got)
 		}
 	}
 	for _, tc := range []struct {
 		e    ciEvent
 		race bool
-	}{{ciMain, true}, {ciTag, true}, {ciDrain, true}, {ciLabelled, true}, {ciBuilder, false}, {ciInside, false}} {
+	}{{ciMain(), true}, {ciTag(), true}, {ciDrain(), true}, {ciLabelled(), true}, {ciBuilder(), false}, {ciInside(), false}} {
 		if got := truthy(ciExpr(t, race.If, tc.e, "ubuntu-latest")); got != tc.race {
 			t.Errorf("%s: the race step on ubuntu %v, want %v", tc.e.name, got, tc.race)
 		}
@@ -389,7 +393,7 @@ func TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu(t *testing.
 			t.Errorf("%s: the counts' RACE is %v, want %v", tc.e.name, got, tc.race)
 		}
 	}
-	if truthy(ciExpr(t, strings.Replace(race.If, " || startsWith(github.head_ref, 'drain-')", "", 1), ciDrain, "ubuntu-latest")) {
+	if truthy(ciExpr(t, strings.Replace(race.If, " || startsWith(github.head_ref, 'drain-')", "", 1), ciDrain(), "ubuntu-latest")) {
 		t.Errorf("with its drain- term taken out, the race step still runs on a drain head: the test reads nothing")
 	}
 	if !strings.Contains(counts.Run, `"$RACE" != true`) {
@@ -398,17 +402,17 @@ func TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu(t *testing.
 	for _, tc := range []struct {
 		e     ciEvent
 		short string
-	}{{ciMain, ""}, {ciTag, ""}, {ciDrain, "-short"}, {ciLabelled, "-short"}, {ciBuilder, "-short"}} {
+	}{{ciMain(), ""}, {ciTag(), ""}, {ciDrain(), "-short"}, {ciLabelled(), "-short"}, {ciBuilder(), "-short"}} {
 		for _, s := range []ciStep{plain, race} {
 			if got := ciExpr(t, s.Env["SHORT"], tc.e, "ubuntu-latest"); got != tc.short {
 				t.Errorf("%s: %s's SHORT is %q, want %q", tc.e.name, s.Name, got, tc.short)
 			}
 		}
 	}
-	if truthy(ciExpr(t, strings.Replace(race.If, "matrix.os == 'ubuntu-latest' && ", "", 1), ciMain, "windows-latest")) != true {
+	if truthy(ciExpr(t, strings.Replace(race.If, "matrix.os == 'ubuntu-latest' && ", "", 1), ciMain(), "windows-latest")) != true {
 		t.Errorf("with its leg term taken out, the race step still stays off Windows: the test reads nothing")
 	}
-	if planted := strings.Replace(plain.Env["SHORT"], "github.event_name == 'pull_request' && ", "", 1); ciExpr(t, planted, ciMain, "") != "-short" {
+	if planted := strings.Replace(plain.Env["SHORT"], "github.event_name == 'pull_request' && ", "", 1); ciExpr(t, planted, ciMain(), "") != "-short" {
 		t.Errorf("with its event term taken out, SHORT still gives main no -short: the test reads nothing")
 	}
 	members := stepOf(t, w.Jobs["static"], "members").Run

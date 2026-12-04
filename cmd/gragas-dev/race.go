@@ -18,11 +18,13 @@ const module = "github.com/birdtable/gragas"
 // tested without -race on every leg; this list names only where the race detector finds nothing
 // worth its time. A pattern that matches no package is refused, so the list cannot keep an entry
 // for a package that moved.
-var raceLeftOut = []struct{ pattern, why string }{
-	{module + "/internal", "the repository's own checks: they read the tree and start no goroutine of their own to race, and -race makes them the leg's longest package (Taskfile.yml's NO_RACE_PUSH)"},
-	{module + "/internal/repo/...", "the rulebook's and the gate's checks over the tree, read as the root's are (NO_RACE_PUSH)"},
-	{module + "/internal/journeys", "the journeys run the built gragas as a child process, which -race on the test does not instrument"},
-	{module + "/cmd/...", "the programs' own wiring: the packages each calls are raced where they live"},
+func raceLeftOut() []struct{ pattern, why string } {
+	return []struct{ pattern, why string }{
+		{module + "/internal", "the repository's own checks: they read the tree and start no goroutine of their own to race, and -race makes them the leg's longest package (Taskfile.yml's NO_RACE_PUSH)"},
+		{module + "/internal/repo/...", "the rulebook's and the gate's checks over the tree, read as the root's are (NO_RACE_PUSH)"},
+		{module + "/internal/journeys", "the journeys run the built gragas as a child process, which -race on the test does not instrument"},
+		{module + "/cmd/...", "the programs' own wiring: the packages each calls are raced where they live"},
+	}
 }
 
 // raceMatch says whether the go pattern p, a path or a path ending "/...", names pkg.
@@ -36,10 +38,10 @@ func raceMatch(p, pkg string) bool {
 // racePackages is all without the packages raceLeftOut names, in all's order, and each pattern
 // of raceLeftOut that names none of all.
 func racePackages(all []string) (keep, stale []string) {
-	used := make([]bool, len(raceLeftOut))
+	used := make([]bool, len(raceLeftOut()))
 	for _, pkg := range all {
 		left := false
-		for i, l := range raceLeftOut {
+		for i, l := range raceLeftOut() {
 			if raceMatch(l.pattern, pkg) {
 				used[i], left = true, true
 			}
@@ -48,7 +50,7 @@ func racePackages(all []string) (keep, stale []string) {
 			keep = append(keep, pkg)
 		}
 	}
-	for i, l := range raceLeftOut {
+	for i, l := range raceLeftOut() {
 		if !used[i] {
 			stale = append(stale, l.pattern)
 		}
@@ -84,6 +86,6 @@ func runRacePackages(ctx context.Context, environ, args []string, stdout, stderr
 		return exitFailed
 	}
 	(&say.Speaker{W: stdout}).Text(strings.Join(keep, "\n") + "\n")
-	talk.Text(fmt.Sprintf("%s%d packages under -race, %d patterns left out\n", reportMark, len(keep), len(raceLeftOut)))
+	talk.Text(fmt.Sprintf("%s%d packages under -race, %d patterns left out\n", reportMark, len(keep), len(raceLeftOut())))
 	return exitDone
 }

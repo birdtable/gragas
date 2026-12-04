@@ -21,34 +21,42 @@ type staticMember struct {
 }
 
 // staticEverything is the paths whose change runs every member: what each member is run by.
-var staticEverything = []string{"Taskfile.yml", ".github/", "tools.yaml", "cmd/gragas-dev/"}
+func staticEverything() []string {
+	return []string{"Taskfile.yml", ".github/", "tools.yaml", "cmd/gragas-dev/"}
+}
 
 // staticMembers is the static job's list, in run order. Most reds that only landing caught came
 // from the generated files and from explorer, so both are on the pull request.
-var staticMembers = []staticMember{
-	{"vet", "15m", nil},
-	{"lint", "20m", nil},
-	{"generated-files", "15m", nil},
-	{"explorer-format", "5m", staticExplorer},
-	{"explorer-typecheck", "10m", staticExplorer},
-	{"explorer-lint", "10m", staticExplorer},
-	{"explorer-test", "20m", staticExplorer},
-	{"vuln", "10m", staticModules},
-	{"licences", "10m", staticModules},
+func staticMembers() []staticMember {
+	return []staticMember{
+		{"vet", "15m", nil},
+		{"lint", "20m", nil},
+		{"generated-files", "15m", nil},
+		{"explorer-format", "5m", staticExplorer()},
+		{"explorer-typecheck", "10m", staticExplorer()},
+		{"explorer-lint", "10m", staticExplorer()},
+		{"explorer-test", "20m", staticExplorer()},
+		{"vuln", "10m", staticModules()},
+		{"licences", "10m", staticModules()},
+	}
 }
 
 // staticExplorer is what explorer's checks read beyond explorer/ itself (Taskfile.yml's
 // EXPLORER_TEST_INPUTS).
-var staticExplorer = []string{
-	"explorer/", "presets/prettier/", ".node-version", "tools/.node/",
-	"internal/testdata/contract-v1/", "internal/host/assets/contract/fixture/",
+func staticExplorer() []string {
+	return []string{
+		"explorer/", "presets/prettier/", ".node-version", "tools/.node/",
+		"internal/testdata/contract-v1/", "internal/host/assets/contract/fixture/",
+	}
 }
 
 // staticModules is what vuln and licences read: the module graphs, the package manifests, the
 // pinned tools and the pnpm lock.
-var staticModules = []string{
-	"*/go.mod", "*/go.sum", "*/package.json", "tools/", "explorer/pnpm-lock.yaml",
-	"gate/licence-sources.txt", "gate/licences.txt",
+func staticModules() []string {
+	return []string{
+		"*/go.mod", "*/go.sum", "*/package.json", "tools/", "explorer/pnpm-lock.yaml",
+		"gate/licence-sources.txt", "gate/licences.txt",
+	}
 }
 
 // staticTouches says whether the changed path p is one the path rule w names.
@@ -67,12 +75,12 @@ func staticTouches(w, p string) bool {
 func staticPick(changed []string, known bool) []string {
 	all := !known
 	for _, p := range changed {
-		for _, w := range staticEverything {
+		for _, w := range staticEverything() {
 			all = all || staticTouches(w, p)
 		}
 	}
 	var out []string
-	for _, m := range staticMembers {
+	for _, m := range staticMembers() {
 		run := all || len(m.when) == 0
 		for _, p := range changed {
 			for _, w := range m.when {
@@ -110,6 +118,6 @@ func runStaticMembers(ctx context.Context, environ, args []string, stdout, stder
 	}
 	picked := staticPick(changed, known)
 	(&say.Speaker{W: stdout}).Text(strings.Join(picked, "\n") + "\n")
-	talk.Text(fmt.Sprintf("%s%d of %d members for %d changed paths\n", reportMark, len(picked), len(staticMembers), len(changed)))
+	talk.Text(fmt.Sprintf("%s%d of %d members for %d changed paths\n", reportMark, len(picked), len(staticMembers()), len(changed)))
 	return exitDone
 }
