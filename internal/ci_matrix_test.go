@@ -10,30 +10,59 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// testWorkflow is the parts of .github/workflows/test.yml that decide which legs run: the test
-// job's matrix, landing's condition and the verdict's FULL.
-type testWorkflow struct {
-	Jobs struct {
-		Test struct {
-			Strategy struct {
-				Matrix struct {
-					OS string `yaml:"os"`
-				} `yaml:"matrix"`
-			} `yaml:"strategy"`
-		} `yaml:"test"`
-		Landing struct {
-			If string `yaml:"if"`
-		} `yaml:"landing"`
-		Verdict struct {
-			Steps []struct {
-				Env map[string]string `yaml:"env"`
-				Run string            `yaml:"run"`
-			} `yaml:"steps"`
-		} `yaml:"verdict"`
-	} `yaml:"jobs"`
+// ciStep and ciJob are the parts of a job of .github/workflows/test.yml that decide what runs.
+type ciStep struct {
+	Name string            `yaml:"name"`
+	ID   string            `yaml:"id"`
+	If   string            `yaml:"if"`
+	Env  map[string]string `yaml:"env"`
+	Run  string            `yaml:"run"`
 }
 
-// ciEvent is what a run's condition reads: the event, a pull request's head branch and its labels.
+type ciJob struct {
+	If       string   `yaml:"if"`
+	Needs    []string `yaml:"needs"`
+	Strategy struct {
+		Matrix struct {
+			OS string `yaml:"os"`
+		} `yaml:"matrix"`
+	} `yaml:"strategy"`
+	Steps []ciStep `yaml:"steps"`
+}
+
+// testWorkflow is .github/workflows/test.yml's jobs.
+type testWorkflow struct {
+	Jobs map[string]ciJob `yaml:"jobs"`
+}
+
+func readTestWorkflow(t *testing.T) testWorkflow {
+	t.Helper()
+	var w testWorkflow
+	if err := yaml.Unmarshal([]byte(read(t, ".github/workflows/test.yml")), &w); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"test", "static", "landing", "verdict"} {
+		if _, ok := w.Jobs[name]; !ok {
+			t.Fatalf("test.yml has no %s job", name)
+		}
+	}
+	return w
+}
+
+// stepOf is the step of job named name.
+func stepOf(t *testing.T, job ciJob, name string) ciStep {
+	t.Helper()
+	for _, s := range job.Steps {
+		if s.Name == name {
+			return s
+		}
+	}
+	t.Fatalf("no step %q", name)
+	return ciStep{}
+}
+
+// ciEvent is what a run's conditions read: the event, a pull request's head branch and its labels,
+// and the leg a step runs on.
 type ciEvent struct {
 	name    string
 	event   string
@@ -41,108 +70,327 @@ type ciEvent struct {
 	labels  []string
 }
 
-// fullOf evaluates cond, a GitHub expression of terms joined by ||, each one of three shapes the
-// workflow uses, against e. A term of another shape fails the test, so the condition cannot grow a
-// clause this test does not read.
-func fullOf(t *testing.T, cond string, e ciEvent) bool {
+// ciExpr evaluates a GitHub expression, with or without its ${{ }}, against e on the leg os, as
+// GitHub does: && and || give one of their operands, && before ||, and false, ” and null are
+// false. It reads the shapes the workflow uses and fails the test on any other, so a condition
+// cannot grow a clause this test does not read. A step's own state reads as a run that has gone
+// well so far: cancelled() is false and steps.*.outcome is success.
+func ciExpr(t *testing.T, expr string, e ciEvent, os string) any {
 	t.Helper()
-	notEvent := regexp.MustCompile(`^github\.event_name != '([^']+)'$`)
-	headPrefix := regexp.MustCompile(`^startsWith\(github\.head_ref, '([^']+)'\)$`)
-	label := regexp.MustCompile(`^contains\(github\.event\.pull_request\.labels\.\*\.name, '([^']+)'\)$`)
-	full := false
-	for term := range strings.SplitSeq(cond, " || ") {
-		term = strings.TrimSpace(term)
-		switch {
-		case notEvent.MatchString(term):
-			full = full || e.event != notEvent.FindStringSubmatch(term)[1]
-		case headPrefix.MatchString(term):
-			full = full || (e.event == "pull_request" && strings.HasPrefix(e.headRef, headPrefix.FindStringSubmatch(term)[1]))
-		case label.MatchString(term):
-			full = full || (e.event == "pull_request" && slices.Contains(e.labels, label.FindStringSubmatch(term)[1]))
-		default:
-			t.Fatalf("the full-matrix condition has a term this test does not read: %q", term)
+	if in, ok := strings.CutPrefix(expr, "${{ "); ok {
+		expr, ok = strings.CutSuffix(in, " }}")
+		if !ok {
+			t.Fatalf("an expression with no end: %q", expr)
 		}
 	}
-	return full
+	toks := regexp.MustCompile(`\s*('[^']*'|&&|\|\||==|!=|[!(),]|[A-Za-z_][A-Za-z0-9_.*-]*)`).FindAllStringSubmatch(expr, -1)
+	var joined strings.Builder
+	var list []string
+	for _, m := range toks {
+		joined.WriteString(m[0])
+		list = append(list, m[1])
+	}
+	if strings.TrimSpace(joined.String()) != strings.TrimSpace(expr) {
+		t.Fatalf("an expression this test cannot read: %q", expr)
+	}
+	p := &ciParser{t: t, toks: list, e: e, os: os}
+	v := p.or()
+	if p.i != len(list) {
+		t.Fatalf("an expression with more after its end: %q", expr)
+	}
+	return v
 }
 
-// legsOf is the matrix's legs for e: the expression fromJSON((cond) && 'full' || 'light').
-func legsOf(t *testing.T, matrix, cond string, e ciEvent) []string {
-	t.Helper()
-	m := regexp.MustCompile(`^\$\{\{ fromJSON\(\((.+)\) && '(\[[^']+\])' \|\| '(\[[^']+\])'\) \}\}$`).FindStringSubmatch(matrix)
-	if m == nil || m[1] != cond {
-		t.Fatalf("the test job's matrix is not fromJSON((FULL) && 'full' || 'light') over the verdict's FULL:\n%s", matrix)
-	}
-	list := m[3]
-	if fullOf(t, cond, e) {
-		list = m[2]
-	}
-	var legs []string
-	if err := json.Unmarshal([]byte(list), &legs); err != nil {
-		t.Fatalf("the matrix list %s: %v", list, err)
-	}
-	return legs
+type ciParser struct {
+	t    *testing.T
+	toks []string
+	i    int
+	e    ciEvent
+	os   string
 }
 
-// TestTheTestWorkflowRunsEveryLegOnADrainAndTheUbuntuLegOnABuilderBranch: a push to main, a tag,
-// a drain-* pull request and a builder's pull request labelled full-matrix get the four legs, and
-// landing on the pull requests; a builder's pull request, one from a branch that has drain- inside
-// its name and not at its start among them, gets the ubuntu leg alone and no landing. The matrix,
-// landing and the verdict read one condition, written the same in each. Planted failure: the same
-// condition with its drain- term taken out gives a drain head the ubuntu leg alone, and the test
-// says so. Risk: a drain or main that lands proved on Linux alone, or a builder's pull request that
-// still holds three hosted pools for legs its drain runs again.
-func TestTheTestWorkflowRunsEveryLegOnADrainAndTheUbuntuLegOnABuilderBranch(t *testing.T) {
+func truthy(v any) bool {
+	switch v := v.(type) {
+	case bool:
+		return v
+	case string:
+		return v != ""
+	case []string:
+		return true
+	}
+	return false
+}
+
+func (p *ciParser) peek() string {
+	if p.i < len(p.toks) {
+		return p.toks[p.i]
+	}
+	return ""
+}
+
+func (p *ciParser) take(want string) {
+	p.t.Helper()
+	if p.peek() != want {
+		p.t.Fatalf("expression: %q where %q was wanted", p.peek(), want)
+	}
+	p.i++
+}
+
+func (p *ciParser) or() any {
+	v := p.and()
+	for p.peek() == "||" {
+		p.i++
+		r := p.and()
+		if !truthy(v) {
+			v = r
+		}
+	}
+	return v
+}
+
+func (p *ciParser) and() any {
+	v := p.cmp()
+	for p.peek() == "&&" {
+		p.i++
+		r := p.cmp()
+		if truthy(v) {
+			v = r
+		}
+	}
+	return v
+}
+
+func (p *ciParser) cmp() any {
+	v := p.unary()
+	if op := p.peek(); op == "==" || op == "!=" {
+		p.i++
+		r := p.unary()
+		a, ok := v.(string)
+		b, ok2 := r.(string)
+		if !ok || !ok2 {
+			p.t.Fatalf("expression: %s between %v and %v, not two strings", op, v, r)
+		}
+		return (a == b) == (op == "==")
+	}
+	return v
+}
+
+func (p *ciParser) unary() any {
+	if p.peek() == "!" {
+		p.i++
+		return !truthy(p.unary())
+	}
+	return p.primary()
+}
+
+func (p *ciParser) primary() any {
+	p.t.Helper()
+	tok := p.peek()
+	p.i++
+	switch {
+	case tok == "(":
+		v := p.or()
+		p.take(")")
+		return v
+	case strings.HasPrefix(tok, "'"):
+		return strings.Trim(tok, "'")
+	case tok == "fromJSON":
+		p.take("(")
+		s, ok := p.or().(string)
+		p.take(")")
+		var v []string
+		if !ok || json.Unmarshal([]byte(s), &v) != nil {
+			p.t.Fatalf("fromJSON of %q, not a list of strings", s)
+		}
+		return v
+	case tok == "startsWith" || tok == "contains":
+		p.take("(")
+		a := p.or()
+		p.take(",")
+		b, ok := p.or().(string)
+		p.take(")")
+		if !ok {
+			p.t.Fatalf("%s with a second argument that is not a string", tok)
+		}
+		if list, isList := a.([]string); isList && tok == "contains" {
+			return slices.Contains(list, b)
+		}
+		s, isString := a.(string)
+		if !isString {
+			p.t.Fatalf("%s over %v", tok, a)
+		}
+		if tok == "startsWith" {
+			return strings.HasPrefix(s, b)
+		}
+		return strings.Contains(s, b)
+	case tok == "cancelled":
+		p.take("(")
+		p.take(")")
+		return false
+	case tok == "github.event_name":
+		return p.e.event
+	case tok == "github.head_ref":
+		if p.e.event != "pull_request" {
+			return ""
+		}
+		return p.e.headRef
+	case tok == "github.event.pull_request.labels.*.name":
+		if p.e.event != "pull_request" {
+			return []string{}
+		}
+		return slices.Clone(p.e.labels)
+	case tok == "matrix.os":
+		return p.os
+	case regexp.MustCompile(`^steps\.[a-z-]+\.outcome$`).MatchString(tok):
+		return "success"
+	}
+	p.t.Fatalf("expression: a term this test does not read: %q", tok)
+	return nil
+}
+
+// The kinds of run test.yml tells apart.
+var (
+	ciMain     = ciEvent{"push to main", "push", "", nil}
+	ciTag      = ciEvent{"tag", "push", "", nil}
+	ciDrain    = ciEvent{"drain pull request", "pull_request", "drain-3dec-3", nil}
+	ciLabelled = ciEvent{"builder labelled full-matrix", "pull_request", "windows-forward", []string{"gate", "full-matrix"}}
+	ciBuilder  = ciEvent{"builder", "pull_request", "195-link-journey", []string{"gate"}}
+	ciInside   = ciEvent{"builder with drain- inside its name", "pull_request", "fix-drain-3dec-3", nil}
+)
+
+// TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds: a push to main, a tag and a builder's pull
+// request labelled full-matrix get the four legs (FULL); a drain-* pull request gets the ubuntu leg
+// and landing (DRAIN); any other pull request, a builder's, one with drain- inside its name and not
+// at its start among them, gets the ubuntu leg and the static job, two ubuntu jobs. Landing runs on
+// a FULL or DRAIN pull request, the static job on a builder's alone. The verdict's FULL and DRAIN
+// are the matrix's and landing's, it waits on all three jobs, and it names the legs and jobs a
+// kind leaves out. Planted failures: landing's condition with its drain- term taken out gives a
+// drain head no landing; the static job's with its drain- term taken out runs it on a drain head
+// beside landing. Risk: a drain or main that lands proved on less than it should, or a builder's
+// pull request that holds hosted pools for legs its drain runs again, or that merges a red only
+// landing would have caught.
+func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 	t.Parallel()
-	var w testWorkflow
-	if err := yaml.Unmarshal([]byte(read(t, ".github/workflows/test.yml")), &w); err != nil {
-		t.Fatal(err)
+	w := readTestWorkflow(t)
+	all := []string{"ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"}
+	light := []string{"ubuntu-latest"}
+	verdict := w.Jobs["verdict"]
+	if len(verdict.Steps) != 1 {
+		t.Fatalf("the verdict has %d steps, want 1", len(verdict.Steps))
 	}
-	if len(w.Jobs.Verdict.Steps) != 1 {
-		t.Fatalf("the verdict has %d steps, want 1", len(w.Jobs.Verdict.Steps))
+	vs := verdict.Steps[0]
+	for _, need := range []string{"test", "static", "landing"} {
+		if !slices.Contains(verdict.Needs, need) {
+			t.Errorf("the verdict does not wait on %s", need)
+		}
 	}
-	step := w.Jobs.Verdict.Steps[0]
-	cond, ok := strings.CutPrefix(step.Env["FULL"], "${{ ")
-	cond, ok2 := strings.CutSuffix(cond, " }}")
-	if !ok || !ok2 || cond == "" {
-		t.Fatalf("the verdict's FULL is not one expression: %q", step.Env["FULL"])
-	}
-	if want := "${{ github.event_name == 'pull_request' && (" + cond + ") }}"; w.Jobs.Landing.If != want {
-		t.Errorf("landing's condition is\n%s\nwant\n%s", w.Jobs.Landing.If, want)
-	}
-	for _, s := range []string{`"$FULL" != true`, "not run: builder branch"} {
-		if !strings.Contains(step.Run, s) {
+	for _, s := range []string{`"$FULL" != true`, `"$DRAIN" = true`, "not run: builder branch", `kind="drain head"`, "not run: landing holds its members"} {
+		if !strings.Contains(vs.Run, s) {
 			t.Errorf("the verdict's script does not read %q", s)
 		}
 	}
-	all := []string{"ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"}
-	light := []string{"ubuntu-latest"}
-	drain := ciEvent{"drain pull request", "pull_request", "drain-3dec-3", nil}
 	for _, tc := range []struct {
-		e       ciEvent
-		legs    []string
-		landing bool
+		e               ciEvent
+		legs            []string
+		landing, static bool
 	}{
-		{ciEvent{"push to main", "push", "", nil}, all, false},
-		{ciEvent{"tag", "push", "", nil}, all, false},
-		{drain, all, true},
-		{ciEvent{"builder labelled full-matrix", "pull_request", "windows-forward", []string{"gate", "full-matrix"}}, all, true},
-		{ciEvent{"builder", "pull_request", "195-link-journey", []string{"gate"}}, light, false},
-		{ciEvent{"builder with drain- inside its name", "pull_request", "fix-drain-3dec-3", nil}, light, false},
+		{ciMain, all, false, false},
+		{ciTag, all, false, false},
+		{ciLabelled, all, true, false},
+		{ciDrain, light, true, false},
+		{ciBuilder, light, false, true},
+		{ciInside, light, false, true},
 	} {
-		if got := legsOf(t, w.Jobs.Test.Strategy.Matrix.OS, cond, tc.e); !slices.Equal(got, tc.legs) {
-			t.Errorf("%s: legs %q, want %q", tc.e.name, got, tc.legs)
+		legs, ok := ciExpr(t, w.Jobs["test"].Strategy.Matrix.OS, tc.e, "").([]string)
+		if !ok || !slices.Equal(legs, tc.legs) {
+			t.Errorf("%s: legs %q, want %q", tc.e.name, legs, tc.legs)
 		}
-		if got := tc.e.event == "pull_request" && fullOf(t, cond, tc.e); got != tc.landing {
+		if got := truthy(ciExpr(t, w.Jobs["landing"].If, tc.e, "")); got != tc.landing {
 			t.Errorf("%s: landing %v, want %v", tc.e.name, got, tc.landing)
 		}
+		if got := truthy(ciExpr(t, w.Jobs["static"].If, tc.e, "")); got != tc.static {
+			t.Errorf("%s: static %v, want %v", tc.e.name, got, tc.static)
+		}
+		if got := truthy(ciExpr(t, vs.Env["FULL"], tc.e, "")); got != slices.Equal(tc.legs, all) {
+			t.Errorf("%s: the verdict's FULL is %v and the matrix's legs %q", tc.e.name, got, tc.legs)
+		}
+		if got := truthy(ciExpr(t, vs.Env["DRAIN"], tc.e, "")); got != (tc.e.name == ciDrain.name) {
+			t.Errorf("%s: the verdict's DRAIN is %v", tc.e.name, got)
+		}
 	}
-	planted := strings.Replace(cond, " || startsWith(github.head_ref, 'drain-')", "", 1)
-	if planted == cond {
-		t.Fatalf("the condition has no drain- term to plant its absence: %q", cond)
+	plant := func(what, cond, cut string, e ciEvent, want bool) {
+		planted := strings.Replace(cond, cut, "", 1)
+		if planted == cond {
+			t.Fatalf("%s: no %q to take out of %q", what, cut, cond)
+		}
+		if truthy(ciExpr(t, planted, e, "")) != want {
+			t.Errorf("%s: with %q taken out, a %s is judged as before: the test reads nothing", what, cut, e.name)
+		}
 	}
-	if fullOf(t, planted, drain) {
-		t.Errorf("with the drain- term taken out, a drain head still gets every leg: the test reads nothing")
+	plant("landing", w.Jobs["landing"].If, " || startsWith(github.head_ref, 'drain-')", ciDrain, false)
+	plant("static", w.Jobs["static"].If, " && !startsWith(github.head_ref, 'drain-')", ciDrain, true)
+}
+
+// TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu: every leg runs go test over
+// every package without -race, shuffled and never from the cache; the ubuntu leg alone then runs
+// go test -race over the packages gragas-dev race-packages names, and the counts judge both runs.
+// A pull request's runs, a builder's and a drain's, pass -short; main's push and a tag do not.
+// The static job runs the members gragas-dev static-members names through landing members.
+// Planted failures: the race step's condition with its leg term taken out runs -race on Windows;
+// SHORT as a bare '-short' passes it on main. Risk: -race doubling every leg again, a leg that
+// proves nothing under -race, or main's baseline run on the reduced forms.
+func TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu(t *testing.T) {
+	t.Parallel()
+	w := readTestWorkflow(t)
+	job := w.Jobs["test"]
+	plain, race, counts := stepOf(t, job, "go test"), stepOf(t, job, "go test -race"), stepOf(t, job, "test counts")
+	for _, s := range []string{"go test -json ", `${SHORT:+"$SHORT"}`, "-shuffle=on -count=1", " ./... "} {
+		if !strings.Contains(plain.Run, s) {
+			t.Errorf("go test does not run %q:\n%s", s, plain.Run)
+		}
+	}
+	if strings.Contains(plain.Run, "-race") || strings.Contains(plain.Run, "$race") {
+		t.Errorf("go test on every leg runs -race:\n%s", plain.Run)
+	}
+	for _, s := range []string{"go run ./cmd/gragas-dev race-packages", "go test -json -race ", `${SHORT:+"$SHORT"}`, "-shuffle=on -count=1", `"${pkgs[@]}"`, "go-test-race.json"} {
+		if !strings.Contains(race.Run, s) {
+			t.Errorf("go test -race does not run %q:\n%s", s, race.Run)
+		}
+	}
+	for _, s := range []string{"go-test-race.json", "$RACE_OUTCOME"} {
+		if !strings.Contains(counts.Run, s) {
+			t.Errorf("the counts do not read %q", s)
+		}
+	}
+	if counts.Env["RACE_OUTCOME"] != "${{ steps.race.outcome }}" || race.ID != "race" {
+		t.Errorf("the counts' RACE_OUTCOME is %q and the race step's id %q", counts.Env["RACE_OUTCOME"], race.ID)
+	}
+	for _, os := range []string{"ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"} {
+		if got := truthy(ciExpr(t, race.If, ciBuilder, os)); got != (os == "ubuntu-latest") {
+			t.Errorf("the race step on %s: %v", os, got)
+		}
+	}
+	for _, tc := range []struct {
+		e     ciEvent
+		short string
+	}{{ciMain, ""}, {ciTag, ""}, {ciDrain, "-short"}, {ciLabelled, "-short"}, {ciBuilder, "-short"}} {
+		for _, s := range []ciStep{plain, race} {
+			if got := ciExpr(t, s.Env["SHORT"], tc.e, "ubuntu-latest"); got != tc.short {
+				t.Errorf("%s: %s's SHORT is %q, want %q", tc.e.name, s.Name, got, tc.short)
+			}
+		}
+	}
+	if truthy(ciExpr(t, strings.Replace(race.If, "matrix.os == 'ubuntu-latest' && ", "", 1), ciBuilder, "windows-latest")) != true {
+		t.Errorf("with its leg term taken out, the race step still stays off Windows: the test reads nothing")
+	}
+	if planted := strings.Replace(plain.Env["SHORT"], "github.event_name == 'pull_request' && ", "", 1); ciExpr(t, planted, ciMain, "") != "-short" {
+		t.Errorf("with its event term taken out, SHORT still gives main no -short: the test reads nothing")
+	}
+	members := stepOf(t, w.Jobs["static"], "members").Run
+	for _, s := range []string{"go run ./cmd/gragas-dev static-members", `go run ./cmd/gragas-dev landing members "${members[@]}"`} {
+		if !strings.Contains(members, s) {
+			t.Errorf("the static job does not run %q:\n%s", s, members)
+		}
 	}
 }
 
