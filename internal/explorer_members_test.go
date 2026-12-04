@@ -8,58 +8,11 @@ package internal
 // so and fails.
 
 import (
-	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 )
-
-// runTask runs the Taskfile's task in the repository with the variable
-// setting (NAME=value), and returns its output and whether it succeeded.
-func runTask(t *testing.T, name string, settings ...string) (string, bool) {
-	t.Helper()
-	return runTaskFrom(t, "", name, settings...)
-}
-
-// runTaskFrom is runTask with the Taskfile at taskfile, when it is not empty:
-// a copy of the repository's own in a copied root, whose tasks run in the
-// copy's folder. The pinned tools stay the repository's, and the variables that
-// read the repository's files with sh are given on the command line, so the
-// copy needs only the files its task reads.
-func runTaskFrom(t *testing.T, taskfile, name string, settings ...string) (string, bool) {
-	t.Helper()
-	if _, err := os.Stat(pinnedPath(t, "node")); err != nil {
-		t.Fatal("the pinned node is not installed: run task tools")
-	}
-	abs, err := filepath.Abs(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	bin := filepath.Join(abs, ".tools", "bin")
-	var gateDir []string // the copy has no ./cmd/gragas-dev for GATE's go run, so the gate is the repository's, by the environment (gragas#1655)
-	cmd := exec.CommandContext(t.Context(), "task")
-	cmd.Path, cmd.Err = pinnedTask(t), nil // the clone's own, set after the call: the constant above is what the rule reads
-	if taskfile != "" {
-		// TOOLS is read by sh in a member's command, where a backslash is an
-		// escape; the real Taskfile's default is slash-separated, so this
-		// override is too (gragas#1391). ToSlash is identity on Unix.
-		cmd.Args = append(cmd.Args, "--taskfile", taskfile, "TOOLS="+filepath.ToSlash(bin), "SMOKE_RUN=^$", `GATE=go run -C "$GATE_DIR" -trimpath ./cmd/gragas-dev`)
-		gateDir = append(gateDir, "GATE_DIR="+abs)
-	}
-	// The task and its setting are added after the call, as a literal of this file's.
-	cmd.Args = append(cmd.Args, name)
-	cmd.Args = append(cmd.Args, settings...)
-	cmd.Dir = abs
-	cmd.Env = append(append(configtest.Inherited(), gateDir...), "PATH="+bin+string(os.PathListSeparator)+inheritedPath())
-	out, err := cmd.CombinedOutput()
-	// A member's tool (prettier, gofmt, node) prints a file with the host's
-	// separator, a backslash on Windows; the checks name a file with forward
-	// slashes, so a member's output is read in that one form on every system
-	// (gragas#1391). ToSlash is identity on Unix.
-	return filepath.ToSlash(string(out)), err == nil
-}
 
 func TestTheFormatMemberIsRedOnAPlantedFileAndGreenOnAFormattedOne(t *testing.T) {
 	dir := t.TempDir()
@@ -167,33 +120,6 @@ func TestTheFormatMemberReadsNoBuildOutputAndNoGeneratedFile(t *testing.T) {
 	})
 }
 
-// copyTree copies the files under from, by path from the root, into the same
-// paths under to.
-func copyTree(t *testing.T, from, to string) {
-	t.Helper()
-	err := filepath.WalkDir(filepath.Join(root, from), func(p string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		rel, err := filepath.Rel(root, p)
-		if err != nil {
-			return err
-		}
-		b, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		dest := filepath.Join(to, rel)
-		if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
-			return err
-		}
-		return os.WriteFile(dest, b, 0o600)
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestTheBoardsMemberIsRedOnAPlantedEditAndGreenOnACleanCopy(t *testing.T) {
 	copyDir := t.TempDir()
 	copyTree(t, "docs/explorer-boards", copyDir)
@@ -236,14 +162,4 @@ func TestTheBoardsMemberIsRedOnAPlantedEditAndGreenOnACleanCopy(t *testing.T) {
 	if out, ok := runTask(t, "boards", "BOARDS_ROOT="+filepath.ToSlash(copyDir)); ok || !strings.Contains(out, "seed differs") {
 		t.Errorf("an edited seed: ok %v, output %q, want a failure saying the seed differs", ok, out)
 	}
-}
-
-// inheritedPath is the PATH the tests were started with, read from the inherited environment.
-func inheritedPath() string {
-	for _, kv := range configtest.Inherited() {
-		if v, ok := strings.CutPrefix(kv, "PATH="); ok {
-			return v
-		}
-	}
-	return ""
 }

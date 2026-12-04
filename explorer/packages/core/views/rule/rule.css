@@ -39,7 +39,7 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 40rem) {
   .gr-rule-fields {
     grid-template-columns: 1fr;
   }
