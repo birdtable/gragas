@@ -50,7 +50,7 @@ func TestTheHostServesStandinWasmAsTheCasesSay(t *testing.T) {
 	bundles := &porttest.Bundles{}
 	bundles.Put("/project", ref, standinManifest(wasm), wasm)
 	names := world(nil, config.Config{StateDir: t.TempDir()}).FileNames
-	host, ok := pluginsOf(names, approving{}, bundles, standinCallLimit).(*hostplugin.Host)
+	host, ok := pluginsOf(names, approving{}, bundles, hostCalls{limit: standinCallLimit}).(*hostplugin.Host)
 	if !ok {
 		t.Fatal("pluginsOf makes no *plugin.Host")
 	}

@@ -61,8 +61,9 @@ describe("the filter names", () => {
     expect(planted).not.toEqual(specFilters());
   });
 
-  it("are the keys of the search schema, with q", () => {
-    expect(Object.keys(filtersSchema.shape)).toEqual([...searchNames]);
+  it("are the keys of the search schema, with q and the open sheet", () => {
+    // `sheet` is the filter sheet's place in the address (web.states.13), not a filter.
+    expect(Object.keys(filtersSchema.shape)).toEqual([...searchNames, "sheet"]);
     expect(searchNames).toEqual([...specFilters(), "q"]);
   });
 

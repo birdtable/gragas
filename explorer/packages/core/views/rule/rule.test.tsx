@@ -1,14 +1,11 @@
 // The rule view's page in a real browser, both engines (gragas#2396): it draws
-// each panel from the fixture bundle, a retired rule says so, and each term a
-// rule uses links to its entry in the terms view and the terms view links
-// back to the rule: followed both ways (gragas#1685, line 1).
+// each panel from the fixture bundle, and a retired rule says so. The links
+// between a rule and its terms are followed both ways in ../linked.test.tsx.
 import { createElement, type ReactElement } from "react";
 import { afterEach, describe, expect, test } from "vitest";
 import { render, type Rendered } from "../../test/render.tsx";
-import { bundleOf } from "../terms/fixture.ts";
-import { termsSearchSchema, TermsRegion } from "../terms/terms.tsx";
-import { termsUsedBy } from "../terms/selectors.ts";
-import { RuleRegion, ruleSearchSchema, termHref } from "./rule.tsx";
+import { bundleOf } from "./fixture.ts";
+import { RuleRegion, ruleSearchSchema } from "./rule.tsx";
 
 let shown: Rendered | undefined;
 afterEach(() => {
@@ -58,48 +55,5 @@ describe("the rule page", () => {
     expect(shown.container.textContent).toContain(
       "No rule goes by no.such.rule",
     );
-  });
-});
-
-describe("a term and a rule, linked both ways", () => {
-  const bundle = bundleOf();
-  const rule = bundle.rules.find((r) => termsUsedBy(bundle, r.id).length > 0);
-
-  test("the fixture has a rule that uses a term", () => {
-    expect(rule).toBeDefined();
-  });
-
-  test("each term a rule uses links to its entry, and that entry links back", () => {
-    if (rule === undefined) throw new Error("no rule uses a term");
-    shown = render(draw(rule.id));
-    const links = [
-      ...shown.container.querySelectorAll('[data-part="rule-term"] a'),
-    ].map((a) => a.getAttribute("href"));
-    expect(links).toEqual(termsUsedBy(bundle, rule.id).map(termHref));
-    shown.unmount();
-
-    for (const link of links) {
-      const query = new URLSearchParams((link ?? "").split("?")[1]);
-      const search = termsSearchSchema.parse(Object.fromEntries(query));
-      expect(search.term).toBeDefined();
-      shown = render(
-        createElement(TermsRegion, {
-          region,
-          focus: search.term,
-          onRetry: retry,
-        }),
-      );
-      const entry = shown.container.querySelector(
-        `#term-${CSS.escape(search.term ?? "")}`,
-      );
-      expect(entry?.getAttribute("data-focused")).toBe("true");
-      expect(
-        entry?.querySelector(
-          `a[href="#/rules/${encodeURIComponent(rule.id)}"]`,
-        ),
-      ).not.toBeNull();
-      shown.unmount();
-    }
-    shown = undefined;
   });
 });

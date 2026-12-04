@@ -1,8 +1,9 @@
 // The one place a view meets the router (arch.ports.13): a route
 // hands it the view's manifest, the validated search and the address's
 // parameters, and it gives the page `onSearch`, which writes a new search to
-// the URL. A value the view's own schema refuses is not written, so the
-// address never holds a search the route would then reject.
+// the URL (a replace, or a push Back returns from), and `onBack`. A value the
+// view's own schema refuses is not written, so the address never holds a
+// search the route would then reject.
 import { useLocation, useRouter } from "@tanstack/react-router";
 import { useCallback, type ReactElement } from "react";
 import type * as z from "zod";
@@ -35,15 +36,20 @@ export function ViewHost<S extends Search>({
   const pathname = useLocation({ select: (l) => l.pathname });
   const { Page } = manifest;
   const onSearch = useCallback(
-    (next: z.input<S>): void => {
+    (next: z.input<S>, how?: "push"): void => {
       const accepted = acceptSearch(manifest.search, next);
       if (!accepted.ok) return;
       // The path is this route's own, so the search is all that changes.
-      router.history.replace(
-        `${pathname}${router.options.stringifySearch(accepted.search)}`,
-      );
+      const to = `${pathname}${router.options.stringifySearch(accepted.search)}`;
+      if (how === "push") router.history.push(to);
+      else router.history.replace(to);
     },
     [manifest, router, pathname],
   );
-  return <Page search={search} params={params} onSearch={onSearch} />;
+  const onBack = useCallback((): void => {
+    router.history.back();
+  }, [router]);
+  return (
+    <Page search={search} params={params} onSearch={onSearch} onBack={onBack} />
+  );
 }
