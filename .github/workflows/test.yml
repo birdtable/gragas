@@ -7,12 +7,15 @@
 # long-runs.yml's. It holds no secret; its token reads the repository's contents and, in the verdict
 # job alone, the run's own jobs. Every module is fetched through the public Go module proxy, and
 # nothing is kept in the Actions cache.
+# A push to a red/** branch runs it too, as a push: a red branch holds the planted breaks that prove
+# a pull request's guards, and its run is their red line. It gets this same read-only token and no
+# secret, and saves no cache; red/** is not main. internal/golden_update_test.go holds that.
 name: test
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'red/**']
     tags: ['v*']
 
 # A newer push to a builder's pull request cancels the run it supersedes, so that run's runners go
