@@ -95,7 +95,7 @@ refused, naming the field. Writes only with --apply.
 	}
 	f := c.Flags()
 	f.StringVar(&req.Tool, "tool", "", "The tool's slug, as gragas tools shows")
-	f.StringVar(&target, "target", "", "What the entry is about, such as config")
+	f.StringVar(&target, "target", "", "The target type, such as config or source")
 	f.StringVar(&req.Key, "key", "", "The tool's entry")
 	f.StringVar(&toTool, "to-tool", "", "Move it to this tool")
 	f.StringVar(&toTarget, "to-target", "", "Move it to this target type")
@@ -106,8 +106,8 @@ refused, naming the field. Writes only with --apply.
 	f.StringArrayVar(&options, "option", nil, "An option of the entry, name=value; a name given twice holds a list")
 	f.StringVar(&severity, "severity", "", "How loudly the tool reports it: error, warning or info")
 	f.StringVar(&remedy, "remedy", "", "The tool's fixer, shown and never run")
-	f.IntVar(&pair, "pair", 0, "The number of the pair that proves it; 0 takes it away")
-	f.StringVar(&pairPath, "pair-path", "", "Where the pair stands in the fixture; empty takes it away")
+	f.IntVar(&pair, "pair", 0, "The number of the pair that proves it; 0 for none")
+	f.StringVar(&pairPath, "pair-path", "", "Where the pair stands in the fixture, a relative path; empty for none")
 	f.StringVar(&decision, "decision", "", "The slug of a decision the book holds")
 	f.Bool("apply", false, "Write the files")
 	return c

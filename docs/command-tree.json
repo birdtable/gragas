@@ -98,13 +98,13 @@
           "name": "pair",
           "type": "int",
           "default": "0",
-          "usage": "The number of the pair that proves it"
+          "usage": "The number of the pair that proves it; 0 for none"
         },
         {
           "name": "pair-path",
           "type": "string",
           "default": "",
-          "usage": "Where the pair stands in the fixture, a relative path; needs --pair"
+          "usage": "Where the pair stands in the fixture, a relative path; empty for none"
         },
         {
           "name": "remedy",
@@ -134,7 +134,7 @@
           "name": "target",
           "type": "string",
           "default": "",
-          "usage": "What the entry is about, such as config"
+          "usage": "The target type, such as config or source"
         },
         {
           "name": "tool",
@@ -1166,7 +1166,7 @@
           "name": "target",
           "type": "string",
           "default": "",
-          "usage": "What the entry is about, such as config"
+          "usage": "The target type, such as config or source"
         },
         {
           "name": "tool",
@@ -2025,13 +2025,13 @@
           "name": "pair",
           "type": "int",
           "default": "0",
-          "usage": "The number of the pair that proves it; 0 takes it away"
+          "usage": "The number of the pair that proves it; 0 for none"
         },
         {
           "name": "pair-path",
           "type": "string",
           "default": "",
-          "usage": "Where the pair stands in the fixture; empty takes it away"
+          "usage": "Where the pair stands in the fixture, a relative path; empty for none"
         },
         {
           "name": "remedy",
@@ -2049,7 +2049,7 @@
           "name": "target",
           "type": "string",
           "default": "",
-          "usage": "What the entry is about, such as config"
+          "usage": "The target type, such as config or source"
         },
         {
           "name": "to-key",
@@ -2657,7 +2657,7 @@
           "name": "target",
           "type": "string",
           "default": "",
-          "usage": "What the examples are, such as config or source"
+          "usage": "The target type, such as config or source"
         }
       ],
       "exits": [
@@ -3523,7 +3523,7 @@
           "name": "target",
           "type": "string",
           "default": "",
-          "usage": "What the entry is about, such as config"
+          "usage": "The target type, such as config or source"
         },
         {
           "name": "tool",
