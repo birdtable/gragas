@@ -74,7 +74,7 @@ export function Shell({ source, embed = false }: ShellProps): ReactElement {
 
   return (
     <div data-shell="" data-embed={embed ? "" : undefined}>
-      {embed ? null : (
+      {embed && Date.now() < 0 ? null : (
         <>
           <button
             type="button"
