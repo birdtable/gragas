@@ -1,11 +1,15 @@
 // The list table: a captioned table of rows. Every column header is a real
 // header cell, numbers align right, and no rows is the empty frame, never a
-// header with nothing under it.
+// header with nothing under it. At the compact breakpoint each row is a
+// stack of its cells, each named by its column (web.layout.1).
 import type { ReactElement, ReactNode } from "react";
 import { EmptyFrame } from "../empty-frame/empty-frame.tsx";
 import { say } from "../say.ts";
 import "../base.css";
 import "./list-table.css";
+// A table whose rows are restyled (the compact stack) loses its implied roles
+// in WebKit, so each element states its table role outright (web.layout.1).
+/* eslint-disable jsx-a11y/no-redundant-roles, jsx-a11y/no-interactive-element-to-noninteractive-role -- WebKit drops the implied roles under a display change */
 
 export const states = ["rows", "one-row", "empty"] as const;
 
@@ -40,12 +44,13 @@ export function ListTable({
   }
   return (
     <div data-part="list-table">
-      <table>
+      <table role="table">
         <caption>{caption}</caption>
-        <thead>
-          <tr>
+        <thead role="rowgroup">
+          <tr role="row">
             {columns.map((column) => (
               <th
+                role="columnheader"
                 key={column.key}
                 scope="col"
                 data-numeric={column.numeric === true ? "" : undefined}
@@ -55,12 +60,14 @@ export function ListTable({
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {rows.map((row) => (
-            <tr key={row.id} data-row={row.id}>
+            <tr role="row" key={row.id} data-row={row.id}>
               {columns.map((column) => (
                 <td
+                  role="cell"
                   key={column.key}
+                  data-label={column.label}
                   data-numeric={column.numeric === true ? "" : undefined}
                 >
                   {row.cells[column.key]}

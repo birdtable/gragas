@@ -51,6 +51,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -84,9 +85,10 @@ type toolchain interface {
 	// Host answers the system this machine runs, as the go command reports it.
 	Host(ctx context.Context) (system, error)
 	// Start runs the binary the unpack step wrote in dir, with one of the
-	// start tests, and answers what it printed; name is its file name there. Its home,
-	// configuration, cache, state and temp folders are startEnv's, beneath
-	// dir/startHome, which the step makes.
+	// start tests, in startFolder(dir), and answers what it printed; name is
+	// its file name in dir. Its home, configuration, cache, state and temp
+	// folders are startEnv's, beneath dir/startHome, beside the folder it runs
+	// in and never below it; the step makes both.
 	Start(ctx context.Context, dir, name string, test startTest) (string, error)
 	// Network says how a start test is kept from the network, for the
 	// listing and the record.
@@ -113,12 +115,22 @@ const (
 )
 
 // startHome is the folder inside a start test's folder that its home,
-// configuration, cache, state and temp folders are made beneath, and
-// startFixtureDir the folder contract fixture writes into there.
+// configuration, cache, state and temp folders are made beneath; startWork
+// the folder beside it that the binary runs in, and startFixtureDir the
+// folder contract fixture writes into there. The two are siblings: gragas
+// refuses a state folder that lies in the folder a run works in
+// (port.ErrCarried), so a home below the working folder would end every
+// start test that keeps state.
 const (
 	startHome       = "home"
+	startWork       = "work"
 	startFixtureDir = "fixture"
 )
+
+// startFolder is the folder a start test of the binary in dir runs in.
+func startFolder(dir string) string {
+	return filepath.Join(dir, startWork)
+}
 
 // String is the start test as the record and the listing name it: its
 // command line.

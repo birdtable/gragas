@@ -1,0 +1,79 @@
+// The element's built output, as a host's bundler gets it (S38, ts.compiler.3):
+// the vite library build writes one ES module and no stylesheet, inlines no
+// CommonJS that requires a library left to the host (it throws in an ES
+// module), and no module of the here view is in it. The build runs in memory from the package's own
+// vite.config.ts. A plant adds a here module to the entry and is named.
+import { fileURLToPath } from "node:url";
+import { build, type Plugin, type Rolldown } from "vite";
+import { describe, expect, it } from "vitest";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+
+// The here view's modules, by any path: a folder or a file named here.
+const herePath = /(^|[/\\])here([/\\]|\.[a-z]+$)/;
+
+type Output = Rolldown.OutputChunk | Rolldown.OutputAsset;
+
+async function built(plugins: Plugin[] = []): Promise<Output[]> {
+  const result = await build({
+    root,
+    configFile: fileURLToPath(new URL("../vite.config.ts", import.meta.url)),
+    logLevel: "silent",
+    plugins,
+    build: { write: false },
+  });
+  const outputs = Array.isArray(result) ? result : [result];
+  return outputs.flatMap((o) => ("output" in o ? o.output : []));
+}
+
+// hereModules is each module of the output whose path is a here module's.
+export function hereModules(output: readonly Output[]): string[] {
+  return output.flatMap((o) =>
+    o.type === "chunk" ? o.moduleIds.filter((id) => herePath.test(id)) : [],
+  );
+}
+
+// A here module the entry imports, as an import of it would add one.
+function plantHere(): Plugin {
+  const planted = fileURLToPath(
+    new URL("../../core/views/here/plant.ts", import.meta.url),
+  );
+  return {
+    name: "plant-here",
+    resolveId: (source) => (source === planted ? planted : null),
+    load: (id) =>
+      id === planted ? 'export const here = "planted-here";\n' : null,
+    transform: (code, id) =>
+      id.endsWith("/src/index.ts")
+        ? `${code}\nexport { here } from ${JSON.stringify(planted)};\n`
+        : null,
+  };
+}
+
+describe("the element's build", () => {
+  it("writes one ES module and no stylesheet", async () => {
+    const output = await built();
+    expect(output.map((o) => o.fileName)).toEqual(["index.js"]);
+  });
+
+  it("inlines no CommonJS require of a library left to the host", async () => {
+    const output = await built();
+    const code = output.flatMap((o) => (o.type === "chunk" ? [o.code] : []));
+    expect(code.filter((c) => c.includes("Calling `require`"))).toEqual([]);
+  });
+
+  it("holds no here module", async () => {
+    const output = await built();
+    expect(
+      output.some((o) => o.type === "chunk" && o.moduleIds.length > 10),
+    ).toBe(true);
+    expect(hereModules(output)).toEqual([]);
+  });
+
+  it("names a planted here module (the plant for the case above)", async () => {
+    const output = await built([plantHere()]);
+    expect(hereModules(output)).toEqual([
+      expect.stringMatching(/core[/\\]views[/\\]here[/\\]plant\.ts$/),
+    ]);
+  });
+});
