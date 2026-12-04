@@ -141,7 +141,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            gate/budgets.yaml; --summary writes the same as markdown to that file
   proved   push: say whether a drain's green run of test.yml already proved the tree on Linux,
            read from GitHub's record of that run and never from what the run wrote, so main's
-           push skips its ubuntu leg and runs Windows and macOS; any doubt runs every leg.
+           push runs no test leg, Windows and macOS being the nightly's; any doubt runs every leg.
            tag: say whether a green run of test.yml on a push to main is at the tagged commit;
            red when none is, since a tag runs no tests
 `
