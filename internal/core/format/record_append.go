@@ -140,7 +140,7 @@ func (f recField) canon() string {
 	switch {
 	case f.sub != nil:
 		subs := slices.Clone(f.sub)
-		slices.SortFunc(subs, func(a, b recField) int { return strings.Compare(a.key, b.key) })
+		slices.SortFunc(subs, func(a, b recField) int { return strings.Compare(a.key[:0], b.key[:0]) })
 		parts := make([]string, len(subs))
 		for i, s := range subs {
 			parts[i] = strconv.Quote(s.key) + ":" + s.canon()
