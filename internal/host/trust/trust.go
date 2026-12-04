@@ -83,12 +83,16 @@ type Who struct {
 // on a volume that ignores ownership, or with an access list it does not
 // read. Entry marks a folder of Who.Mounts that go-files refuses as an
 // entry (mountEntry), told by the field, never by the fix line's words.
+// NotPlain marks a name on the way of another kind than the walk asked for
+// (go-files's ErrNotPlain): a file where a folder is, on Windows a path that
+// names a device or a pipe, or a link where none is followed.
 type Unsafe struct {
 	Observed, Fix string
 	Owned         bool
 	Inside        string
 	Unjudged      bool
 	Entry         bool
+	NotPlain      bool
 }
 
 func (e *Unsafe) Error() string { return e.Observed }
@@ -179,7 +183,7 @@ func (s Subject) unsafe(set string, u *gotrust.Unsafe, err error) *Unsafe {
 	if fix == "" {
 		fix = s.moveLine(err)
 	}
-	r := &Unsafe{Observed: observed, Fix: fix, Owned: owned, Unjudged: unjudged(err)}
+	r := &Unsafe{Observed: observed, Fix: fix, Owned: owned, Unjudged: unjudged(err), NotPlain: errors.Is(err, gotrust.ErrNotPlain)}
 	if errors.Is(err, gotrust.ErrInside) {
 		r.Inside = u.Path
 	}

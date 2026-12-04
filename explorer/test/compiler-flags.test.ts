@@ -42,8 +42,20 @@ const floor: Record<string, unknown> = {
   allowJs: false,
 };
 
-const published = ["contract", "element", "plugin-docs", "plugin-portal"];
-const bundled = ["tokens", "core", "standalone"];
+// The element inlines core, which is not published, so it is built by the
+// bundler in library mode with emitted declarations
+// (ts.compiler.3); test/published-declarations.test.ts holds
+// what it ships. The two plugins wrap the element and read it from its source
+// in the same way, so they are built and checked as it is.
+const published = ["contract"];
+const bundled = [
+  "tokens",
+  "core",
+  "standalone",
+  "element",
+  "plugin-docs",
+  "plugin-portal",
+];
 
 describe("the compiler base", () => {
   const base = BaseSchema.parse(read("tsconfig.base.json"));

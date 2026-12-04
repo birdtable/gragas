@@ -74,6 +74,7 @@ export const defaultMessages = {
   "part.copy": "Copy",
   "part.copied": "Copied",
   "part.filters": "Filters",
+  "part.filters.set": "Filters, {count} set",
   "part.filters.clear": "Clear filters",
   "part.filter.remove": "Remove filter {name}",
   "part.palette.label": "Command palette",
@@ -108,6 +109,14 @@ export const defaultMessages = {
   "shell.error.search":
     "This address carries a value the page does not accept.",
   "shell.error.unexpected": "The page could not be drawn.",
+
+  // The words of the element (<gragas-explorer>): its refusals and its link
+  // to the full explorer for a view wider than a part page's slot.
+  "element.view.here":
+    "The here view is not offered in an embedded explorer. Pick another view.",
+  "element.view.unknown": "{view} is not one of the explorer's views.",
+  "element.view.needs-rule": "The {view} view needs a rule attribute.",
+  "element.open-full": "Open in the full explorer",
   "shell.view.rules": "Rules",
   "shell.view.rule": "Rule",
   "shell.view.relations": "Relations",
@@ -165,6 +174,7 @@ export const defaultMessages = {
   "coverage.question":
     "Rules to entries and entries to rules: what is held, what explains nothing, what is planned?",
   "coverage.ratios": "The two ratios",
+  "coverage.no-part": "No part has the short {part} in this bundle.",
   "coverage.held": "Rules held",
   "coverage.held.of": "{n} of {m} live rules have an entry",
   "coverage.explained": "Entries explained",
@@ -549,6 +559,35 @@ export const defaultMessages = {
     "The bundle could not be read again; this is the last good copy, {age} old.",
   "tools.loading": "Loading the tools",
   "tools.error": "The tools could not be drawn.",
+
+  "here.heading": "Here",
+  "here.question": "What does this project's last report say about its rules?",
+  "here.counts": "Observations",
+  "here.count": "{word}: {count}",
+  "here.count.absent": "not in this report",
+  "here.observation.edited-copy": "edited copy",
+  "here.entries": "Entries",
+  "here.entries.none":
+    "The report names no entry that differs from the rulebook.",
+  "here.rules": "Rules in section {section}",
+  "here.rule.held": "held",
+  "here.rule.not-held": "not held",
+  "here.rule.not-observed": "not observed",
+  "here.rule.from": "from layer {layer}, decision {decision}",
+  "here.waivers": "Waivers",
+  "here.waiver": "{slug} on {rule}, {age}, expires {expires}",
+  "here.waiver.age": { one: "{count} day old", other: "{count} days old" },
+  "here.source": "Report",
+  "here.source.written": "Written {when}",
+  "here.source.rulebook": "Rulebook {rulebook} {version}",
+  "here.source.lock": "Lock {lock}",
+  "here.source.local": "Read from a file on this machine; nothing was sent.",
+  "here.open": "Open another report",
+  "here.empty": "There is no report to show",
+  "here.empty.hint":
+    "no report; run report in a project and point here at the file (.gragas/report.json).",
+  "here.empty.open": "Open a report file",
+  "here.error": "This file is not a gragas report.",
 } as const satisfies Readonly<Record<string, Entry>>;
 
 export type PluralForms = Readonly<
