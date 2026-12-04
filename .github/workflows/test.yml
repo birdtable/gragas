@@ -10,6 +10,9 @@
 # A push to a red/** branch runs it too, as a push: a red branch holds the planted breaks that prove
 # a pull request's guards, and its run is their red line. It gets this same read-only token and no
 # secret, and saves no cache; red/** is not main. internal/golden_update_test.go holds that.
+# A red run (RED: a push to red/** or a pull request titled "red:") is the ubuntu leg alone, with no
+# race run, static job or landing, so its breaks hold no macOS, Windows or static runner from the
+# queue. internal/ci_matrix_test.go holds the condition in each place it is read.
 name: test
 
 on:
@@ -38,7 +41,7 @@ jobs:
         # the standard x64 image of the same macOS), since the arm64 pool at times acquires no runner.
         # A builder's pull request runs the ubuntu leg alone. The full-matrix label is read from the
         # event, so it takes hold at the pull request's next push, or a close and reopen.
-        os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix')) && '["ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"]' || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix')) && !(startsWith(github.ref, 'refs/heads/red/') || startsWith(github.event.pull_request.title, 'red:')) && '["ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     # No GOFLAGS or GOPROXY: go's defaults, -mod=readonly and the public proxy, so a go.mod or go.sum
@@ -90,7 +93,7 @@ jobs:
         run: go test -json ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 15m ./... > "$RUNNER_TEMP/go-test.json"
       - name: go test -race
         id: race
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && steps.test.outcome != 'skipped' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && steps.test.outcome != 'skipped' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) && !(startsWith(github.ref, 'refs/heads/red/') || startsWith(github.event.pull_request.title, 'red:')) }}
         env:
           SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}
         run: |
@@ -138,7 +141,7 @@ jobs:
           TEST_OUTCOME: ${{ steps.test.outcome }}
           MOUNTS_OUTCOME: ${{ steps.mounts.outcome }}
           RACE_OUTCOME: ${{ steps.race.outcome }}
-          RACE: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-') }}
+          RACE: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) && !(startsWith(github.ref, 'refs/heads/red/') || startsWith(github.event.pull_request.title, 'red:')) }}
         run: |
           events="$RUNNER_TEMP/go-test.json"
           mounts="$RUNNER_TEMP/go-test-mounts.json"
@@ -207,7 +210,7 @@ jobs:
   # golden journeys afresh, and refuses a tree that does not hold its base. On a drain's pull request
   # or one labelled full-matrix; a builder's is landed in its drain.
   landing:
-    if: ${{ github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) }}
+    if: ${{ github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) && !startsWith(github.event.pull_request.title, 'red:') }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     defaults:
@@ -296,7 +299,7 @@ jobs:
   # parent and fails closed: every member when it cannot. cmd/gragas-dev/static.go holds the path
   # rules and internal/ci_matrix_test.go the condition.
   static:
-    if: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-matrix') && !startsWith(github.head_ref, 'drain-') }}
+    if: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-matrix') && !startsWith(github.head_ref, 'drain-') && !startsWith(github.event.pull_request.title, 'red:') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -371,7 +374,8 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           ATTEMPT: ${{ github.run_attempt }}
           EVENT: ${{ github.event_name }}
-          FULL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') }}
+          FULL: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix')) && !(startsWith(github.ref, 'refs/heads/red/') || startsWith(github.event.pull_request.title, 'red:')) }}
+          RED: ${{ startsWith(github.ref, 'refs/heads/red/') || startsWith(github.event.pull_request.title, 'red:') }}
           DRAIN: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') }}
         run: |
           jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
@@ -385,7 +389,9 @@ jobs:
               state="not acquired"
             fi
             skip=''
-            if [ "$FULL" != true ] && [ "$DRAIN" != true ] && [ "$name" = landing ] && [ "$end" = skipped ]; then
+            if [ "$RED" = true ] && { [ "$name" = landing ] || [ "$name" = static ]; } && [ "$end" = skipped ]; then
+              skip="not run: red branch"
+            elif [ "$FULL" != true ] && [ "$DRAIN" != true ] && [ "$name" = landing ] && [ "$end" = skipped ]; then
               skip="not run: builder branch"
             elif { [ "$FULL" = true ] || [ "$DRAIN" = true ]; } && [ "$name" = static ] && [ "$end" = skipped ]; then
               skip="not run: landing holds its members"
@@ -424,6 +430,9 @@ jobs:
             kind="builder branch" proof="are proved in its drain's run on main and the nightly"
             if [ "$DRAIN" = true ]; then
               kind="drain head" proof="are proved in the run on main it lands as and the nightly"
+            fi
+            if [ "$RED" = true ]; then
+              kind="red branch" proof="are left out: a red run shows its breaks on ubuntu alone"
             fi
             for leg in windows-latest macos-latest macos-26-intel; do
               echo "test ($leg): not run: $kind"
