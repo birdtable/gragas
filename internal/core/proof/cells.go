@@ -58,7 +58,6 @@ func Inputs(j Job, c Case) model.Digest {
 	part(j.Adapter)
 	part(string(j.Plugin))
 	part(j.ConfigPath)
-	part(string(j.Checkers[c.Binding.Checker]))
 	files := slices.SortedFunc(slices.Values(j.Config), func(x, y model.File) int { return cmp.Compare(x.Path, y.Path) })
 	part(strconv.Itoa(len(files)))
 	for _, f := range files {
