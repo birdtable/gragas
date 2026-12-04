@@ -160,12 +160,15 @@ func TestStampsQuoteTheReportPath(t *testing.T) {
 func TestRunGragasRefusesWhatItCannotRun(t *testing.T) {
 	t.Parallel()
 	for name, args := range map[string][]string{
-		"no separator":     {"run-gragas", "check"},
-		"nothing after it": {"run-gragas", "--"},
-		"a word before it": {"run-gragas", "check", "--", "check"},
-		"no duration":      {"run-gragas", "-call-limit", "soon", "--", "check"},
-		"a negative limit": {"run-gragas", "-call-limit", "-1s", "--", "check"},
-		"an unknown flag":  {"run-gragas", "-nope", "--", "check"},
+		"no separator":         {"run-gragas", "gragas", "check"},
+		"nothing after it":     {"run-gragas", "--"},
+		"gragas given no word": {"run-gragas", "--", "gragas"},
+		"no program named":     {"run-gragas", "--", "check"},
+		"another program":      {"run-gragas", "--", "go", "check"},
+		"a word before it":     {"run-gragas", "check", "--", "gragas", "check"},
+		"no duration":          {"run-gragas", "-call-limit", "soon", "--", "gragas", "check"},
+		"a negative limit":     {"run-gragas", "-call-limit", "-1s", "--", "gragas", "check"},
+		"an unknown flag":      {"run-gragas", "-nope", "--", "gragas", "check"},
 	} {
 		var out, errb bytes.Buffer
 		if code := run(t.Context(), args, &out, &errb); code != exitUsage || out.Len() != 0 {

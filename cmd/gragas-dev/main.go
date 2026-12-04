@@ -51,7 +51,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev census [-C dir]
        gragas-dev fetch id --platform goos/goarch [--check] [-C dir]
        gragas-dev preset-plugins [-C root] [-call-limit duration]
-       gragas-dev run-gragas [-call-limit duration] -- args
+       gragas-dev run-gragas [-call-limit duration] -- gragas args
        gragas-dev place src dst
        gragas-dev tools-check --platform goos/goarch [--go name,...] [--pnpm dir,...] [--node-version file] [id...] [-C dir]
        gragas-dev tools-go --platform goos/goarch id=package... [-C dir]
