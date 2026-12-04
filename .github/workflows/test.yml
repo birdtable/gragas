@@ -531,14 +531,15 @@ jobs:
           retention-days: 3
 
   # The merged tree a pull request would put on its base: the Taskfile's LANDING_FULL, every member of
-  # full but test, journeys-smoke and journeys-goldens, which this run's test legs and landing-goldens
-  # run, and landing-goldens, the golden journeys afresh. It runs in five groups, a runner a group, each
-  # by task landing-group, which refuses a tree that does not hold its base and a member LANDING_FULL
-  # does not hold, and runs every member of its group whatever the one before it ended, each plugin
-  # call held to CI's call limit. Each word is task:timeout, as gragas-dev landing members reads it.
-  # internal/ci_landing_test.go holds the groups to LANDING_FULL and LANDING_FULL to full. On a drain's
-  # pull request or one labelled full-matrix; a builder's is landed in its drain. It waits for
-  # buildcache, and runs whatever buildcache ended: without a build cache it builds cold.
+  # full but test, journeys-smoke and journeys-goldens, which this run's test job proves: its
+  # ubuntu-latest leg runs every package, the journeys' goldens among them, afresh. It runs in five
+  # groups, a runner a group, each by task landing-group, which refuses a tree that does not hold its
+  # base and a member LANDING_FULL does not hold, and runs every member of its group whatever the one
+  # before it ended, each plugin call held to CI's call limit. Each word is task:timeout, as gragas-dev
+  # landing members reads it. internal/ci_landing_test.go holds the groups to LANDING_FULL, LANDING_FULL
+  # to full, and the test job to what landing leaves to it. On a drain's pull request or one labelled
+  # full-matrix; a builder's is landed in its drain. It waits for buildcache, and runs whatever
+  # buildcache ended: without a build cache it builds cold.
   landing:
     needs: [buildcache]
     if: ${{ !cancelled() && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) }}
@@ -556,7 +557,7 @@ jobs:
           - group: vet
             members: vet:20m vuln:15m
           - group: build
-            members: build:20m subset-build:20m wide-packages:20m rulebook:20m landing-goldens:15m
+            members: build:20m subset-build:20m wide-packages:20m rulebook:20m
     runs-on: ubuntu-latest
     timeout-minutes: 90
     defaults:
