@@ -77,6 +77,15 @@ func bothValues() error {
 		Hint: "give the value one way: --value for a single value, --value-file for a structured one"}
 }
 
+// valueFileOf is the path of req's value file, "" for none, and the files a
+// change reads beside the book's for it: the value file itself.
+func (pl plans[R]) valueFileOf(req R) (string, extraFiles) {
+	if pl.valueAt == nil || pl.valueAt(req) == "" {
+		return "", extraFiles{}
+	}
+	return pl.valueAt(req), extraFiles{read: []string{pl.valueAt(req)}}
+}
+
 // withValue is req with the value the file at valueAt holds, read afresh at
 // each reading, so the apply writes the bytes it judged; req as it is for
 // none.

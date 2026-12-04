@@ -73,7 +73,7 @@ func notReady(s kit.Session, err error) int {
 	var findings *coreapi.FindingsError
 	switch {
 	case errors.As(err, &parent):
-		return s.End(kit.Ending{Word: model.NotReady, What: err.Error(), Next: "gragas validate"})
+		return s.End(kit.Ending{Word: model.NotReady, What: err.Error(), Next: coreapi.NextOf(err, "gragas validate")})
 	case coreapi.IsOpenRecord(err):
 		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):
