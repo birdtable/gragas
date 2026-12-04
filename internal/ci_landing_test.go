@@ -45,8 +45,14 @@ func landingLeftOut() []string { return []string{"test", "journeys-smoke", "jour
 // testShardedRun is the go test step of test.yml's test job, whole: the shard's own packages and -run or -skip from
 // gragas-dev test-shard, never from the test cache, no -update. Every test of the tree runs in exactly one shard of
 // the ubuntu leg: TestEveryTestOfTheTreeRunsInExactlyOneShard and ciShards hold that.
-const testShardedRun = "list=$(go run ./cmd/gragas-dev test-shard \"$SHARD\")\nmapfile -t args <<< \"$list\"\n" +
+const testShardedRun = "list=$(go run ./cmd/gragas-dev test-shard \"$SHARD\")\n" +
+	"# No mapfile: this step runs on macOS, whose bash is 3.2 and has none (internal/long_runs_test.go).\n" +
+	"args=()\nwhile IFS= read -r arg; do args+=(\"$arg\"); done <<< \"$list\"\n" +
 	`go test -json ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 15m "${args[@]}" > "$RUNNER_TEMP/go-test.json"`
+
+// testVacuous is VACUOUS_CHECK in that step's env: here on the ubuntu leg, where the root internal's check that no
+// package's tests pass emptied runs, elsewhere on the others (gragas#2655).
+const testVacuous = `${{ matrix.os == 'ubuntu-latest' && 'here' || 'elsewhere' }}`
 
 // testShort is SHORT in that step's env: a drain's -short. The step's env holds it and SHARD, and nothing else that
 // could narrow the run.
@@ -87,12 +93,17 @@ func testProvesProblems(t *testing.T, workflow string, journeys map[string]strin
 	if run := strings.TrimSpace(step.Run); run != testShardedRun {
 		out = append(out, fmt.Sprintf("test (ubuntu-latest): go test runs %q, want its shard's packages afresh:\n%s", run, testShardedRun))
 	}
-	if got := slices.Sorted(maps.Keys(step.Env)); !slices.Equal(got, []string{"SHARD", "SHORT"}) || step.Env["SHORT"] != testShort {
-		out = append(out, fmt.Sprintf("test (ubuntu-latest): go test has the env %q, want SHARD and SHORT (%q) alone", step.Env, testShort))
+	if got := slices.Sorted(maps.Keys(step.Env)); !slices.Equal(got, []string{"SHARD", "SHORT", "VACUOUS_CHECK"}) || step.Env["SHORT"] != testShort || step.Env["VACUOUS_CHECK"] != testVacuous {
+		out = append(out, fmt.Sprintf("test (ubuntu-latest): go test has the env %q, want SHARD, SHORT (%q) and VACUOUS_CHECK (%q) alone", step.Env, testShort, testVacuous))
 	}
 	for _, sh := range w.Jobs["test"].Strategy.Matrix.Shard {
 		if got := ciShardExpr(t, step.Env["SHARD"], ciMain(), "ubuntu-latest", sh); got != sh {
 			out = append(out, fmt.Sprintf("test (ubuntu-latest, %s): go test's SHARD is %v, want %s", sh, got, sh))
+		}
+	}
+	for _, sh := range w.Jobs["test"].Strategy.Matrix.Shard {
+		if got := ciShardExpr(t, step.Env["VACUOUS_CHECK"], ciMain(), "ubuntu-latest", sh); got != "here" {
+			out = append(out, fmt.Sprintf("test (ubuntu-latest, %s): go test's VACUOUS_CHECK is %v, want here on every ubuntu job", sh, got))
 		}
 	}
 	for where, env := range map[string]ciTexts{"the workflow": raw.Env, "the test job": raw.Jobs.Test.Env} {
@@ -149,6 +160,9 @@ func TestTheTestJobProvesWhatLandingLeavesIt(t *testing.T) {
 		{"an include", "      matrix:\n        # macOS runs", "      matrix:\n        include:\n          - os: ubuntu-latest\n        # macOS runs"},
 		{"every package but the journeys", args, instead("$(go list ./... | grep -v /internal/journeys)")},
 		{"one folder", args, instead("./internal")},
+		{"a go test step that reads its arguments with mapfile", "args=()\n          while IFS= read -r arg; do args+=(\"$arg\"); done <<< \"$list\"\n", "mapfile -t args <<< \"$list\"\n"},
+		{"a VACUOUS_CHECK that is not here on ubuntu", "VACUOUS_CHECK: ${{ matrix.os == 'ubuntu-latest' &&", "VACUOUS_CHECK: ${{ matrix.os == 'windows-latest' &&"},
+		{"a VACUOUS_CHECK of another text", "'here' || 'elsewhere' }}", "'here' || 'there' }}"},
 		{"a SHARD that is not the matrix's on ubuntu", "          SHARD: ${{ ", "          SHARD: ${{ 'all' || "},
 		{"from the test cache", "-shuffle=on -count=1 -timeout 15m \"${args[@]}\"", "-shuffle=on -timeout 15m \"${args[@]}\""},
 		{"go test under a condition", "      - name: go test\n        id: test\n", "      - name: go test\n        if: matrix.os != 'ubuntu-latest'\n        id: test\n"},
