@@ -113,7 +113,7 @@ jobs:
       run:
         shell: bash
     env:
-      # The closing line of a screen is printed whole, never broken at the runner's width.
+      # A wide screen, so each table shows in the log whole where it fits.
       COLUMNS: '300'
       # The hosted ubuntu image sets XDG_CONFIG_HOME to the runner's own config folder. Each XDG
       # folder is set empty here for every step, which names no folder (gragas reads an empty or
@@ -132,6 +132,21 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      # The folder that holds the binary, the project, the plugin's bundle, the home and on Windows
+      # LOCALAPPDATA. gragas refuses a settings file, a tool or a state file below a folder another
+      # account can change, and on the hosted Windows image D:\, where RUNNER_TEMP is, is owned by
+      # NETWORK SERVICE ("D:\ is owned by S-1-5-20, which is not trusted here"). So on Windows the
+      # folder is in the runner account's own profile on C:, in the mixed form bash and gragas both
+      # read; elsewhere it is RUNNER_TEMP.
+      - name: the run's folder
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            work="$(cygpath -m "$USERPROFILE")/install-run"
+          else
+            work="$RUNNER_TEMP"
+          fi
+          mkdir -p "$work"
+          echo "WORK=$work" >> "$GITHUB_ENV"
       - name: the archives
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -174,7 +189,7 @@ jobs:
           if [ "$got" != "$want" ]; then
             echo "$archive is sha256 $got, and checksums.txt says $want"; exit 1
           fi
-          bin="$RUNNER_TEMP/gragas-release"
+          bin="$WORK/gragas-release"
           mkdir "$bin"
           # tar is given no path at all: it reads the archive from stdin and writes in the folder it
           # starts in. GNU tar on Windows takes a name with a drive letter for a remote host, and
@@ -209,7 +224,7 @@ jobs:
       - name: the project and its golangci-lint
         id: project
         run: |
-          project="$RUNNER_TEMP/project"
+          project="$WORK/project"
           mkdir "$project"
           cp -R internal/journeys/testdata/rulebook-v2 "$project/rulebook"
           mkdir -p "$project/presets/golangci" "$project/.gragas"
@@ -227,7 +242,11 @@ jobs:
           if [ -z "$digest" ]; then
             echo "tools.yaml's golangci-lint@$version pin holds no digest"; exit 1
           fi
-          bundle="$GITHUB_WORKSPACE/plugins/golangci-lint/$version"
+          # The bundle is added by path from the run's folder, as a person adds one from a folder of
+          # their own; a byte-for-byte copy, so its digest is the checkout's.
+          mkdir -p "$WORK/plugins/golangci-lint"
+          cp -R "plugins/golangci-lint/$version" "$WORK/plugins/golangci-lint/$version"
+          bundle="$WORK/plugins/golangci-lint/$version"
           install=()
           while IFS= read -r word; do install+=("$word"); done < <(awk '/^wiring:/ {w = 1; next} w && /^  install:/ {i = 1; next} i && /^    - / {print substr($0, 7); next} i {exit}' "$bundle/plugin.yaml")
           if [ "${#install[@]}" -ne 3 ] || [ "${install[0]}" != go ] || [ "${install[1]}" != install ]; then
@@ -249,12 +268,12 @@ jobs:
           for v in XDG_STATE_HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME; do
             if [ -n "${!v:-}" ]; then echo "$v names ${!v} on this runner, so the home is not the only state"; exit 1; fi
           done
-          home="$RUNNER_TEMP/home"
+          home="$WORK/home"
           mkdir "$home"
           echo "HOME=$home" >> "$GITHUB_ENV"
           if [ "$RUNNER_OS" = Windows ]; then
-            mkdir "$RUNNER_TEMP/localappdata"
-            echo "LOCALAPPDATA=$RUNNER_TEMP/localappdata" >> "$GITHUB_ENV"
+            mkdir "$WORK/localappdata"
+            echo "LOCALAPPDATA=$WORK/localappdata" >> "$GITHUB_ENV"
           else
             ( umask 022 && mkdir -p "$home/.config/gragas" && printf 'version: 1\nprograms:\n  git: %s\n' "$(command -v git)" > "$home/.config/gragas/settings.yaml" )
           fi
@@ -280,7 +299,9 @@ jobs:
             echo "plugin list holds $rows plugins, $approved approved; the run needs golangci-lint alone, not approved"; exit 1
           fi
       # The approval screen ends on the line to type; its digest must be the one the lock and
-      # tools.yaml pin, and that line, with --apply, records it.
+      # tools.yaml pin, and that line, with --apply, records it. Off a terminal gragas breaks that
+      # line at a space whatever COLUMNS says ("--digest" ends one line, "sha256:..." starts the
+      # next), so the screen's lines are joined before the line is read.
       - name: plugin approve, once, by digest
         id: approve
         working-directory: ${{ steps.project.outputs.dir }}
@@ -290,7 +311,7 @@ jobs:
         run: |
           shown=$(gragas plugin approve "golangci-lint@$VERSION")
           printf '%s\n' "$shown"
-          line=$(printf '%s\n' "$shown" | tr -d '\r' | grep -oE "gragas plugin approve golangci-lint@${VERSION//./\\.} --digest sha256:[0-9a-f]{64} --apply" || true)
+          line=$(printf '%s\n' "$shown" | tr -d '\r' | tr '\n' ' ' | tr -s ' ' | grep -oE "gragas plugin approve golangci-lint@${VERSION//./\\.} --digest sha256:[0-9a-f]{64} --apply" || true)
           if [ "$(printf '%s\n' "$line" | grep -c .)" -ne 1 ]; then
             echo "the approval screen ends on no one line to type"; exit 1
           fi
