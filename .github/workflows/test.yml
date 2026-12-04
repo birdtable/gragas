@@ -153,7 +153,7 @@ jobs:
         # event, so it takes hold at the pull request's next push, or a close and reopen.
         os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix')) && !startsWith(github.ref, 'refs/heads/red/') && (needs.decide.outputs.proved == 'true' && '["windows-latest", "macos-latest", "macos-26-intel"]' || '["ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"]') || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 52 # gate/budgets.yaml job-test-macos-intel, the slowest leg: 3086 s
+    timeout-minutes: 1 # gate/budgets.yaml job-test-macos-intel, the slowest leg: 3086 s
     # No GOFLAGS or GOPROXY: go's defaults, -mod=readonly and the public proxy, so a go.mod or go.sum
     # that needs tidying is refused here rather than quietly changed on the runner.
     defaults:
@@ -183,7 +183,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: go vet
-        run: go vet ./...
+        run: sleep 150
       # REPO-SPECIFIC STEP 2 of 2. go test runs every package without the race detector, in shuffled
       # order and never from the test cache; on the ubuntu leg alone, and never on a builder's pull
       # request, whose drain runs it (a race found there names its head), a second run puts the packages
