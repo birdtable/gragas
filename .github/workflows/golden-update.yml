@@ -96,7 +96,10 @@ jobs:
         run: go test -count=1 -run "$PATTERN" "$PKG" -update
       # Run even when a test failed, since a test can fail after it wrote its golden. A changed
       # file outside a testdata/ folder is named: -update writes goldens alone, so it is a test's
-      # own doing, and the person reads it before committing anything.
+      # own doing, and the person reads it before committing anything. The artifact is readable by
+      # anyone signed in, so a changed path that is a symlink, or that resolves outside the
+      # checkout, is refused by name and never copied (a link would copy what it points to on the
+      # runner), and the copy follows no link.
       - name: the changed goldens
         if: ${{ !cancelled() }}
         run: |
@@ -104,16 +107,28 @@ jobs:
           mkdir -p "$out/files"
           git add --all --intent-to-add .
           git diff --binary > "$out/goldens.diff"
+          top=$(pwd -P)
           n=0
+          refused=0
           while IFS= read -r -d '' f; do
             n=$((n + 1))
+            if [ -L "$f" ]; then
+              echo "::error file=$f::$f is a symlink: it is not copied into the artifact"
+              refused=1
+              continue
+            fi
+            if [ "$(realpath -m -- "$f")" != "$top/$f" ]; then
+              echo "::error file=$f::$f resolves to $(realpath -m -- "$f"), outside the checkout or through a link: it is not copied into the artifact"
+              refused=1
+              continue
+            fi
             case "/$f" in
               */testdata/*) ;;
               *) echo "::warning file=$f::changed outside a testdata/ folder" ;;
             esac
             if [ -f "$f" ]; then
               mkdir -p "$out/files/$(dirname "$f")"
-              cp -p "$f" "$out/files/$f"
+              cp --no-dereference --preserve=mode,timestamps -- "$f" "$out/files/$f"
             fi
           done < <(git diff --name-only -z)
           if [ "$n" -eq 0 ]; then
@@ -121,6 +136,10 @@ jobs:
           else
             echo "$n file(s) changed:"
             git diff --stat
+          fi
+          if [ "$refused" -ne 0 ]; then
+            echo "a changed path was refused (named above), so this step fails"
+            exit 1
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}

@@ -37,8 +37,10 @@ type goldenUpdateWorkflow struct {
 // TestTheGoldenUpdateWorkflowPushesNothing: golden-update.yml runs by dispatch alone, reads the
 // repository and writes nothing to it, its checkout keeps no credential and no step pushes, so a
 // push from it fails; it passes -update to go test, and no other workflow passes it, since no gate
-// does. Risk: a workflow that rewrites goldens and commits them, so a gate passes the goldens it
-// just wrote. Planted failures: each way the workflow could gain a push is judged unsound.
+// does. No input is pasted into a script, and the copy into the artifact, which anyone signed in
+// can read, refuses a symlink and a path outside the checkout and follows no link. Risk: a
+// workflow that rewrites goldens and commits them, so a gate passes the goldens it just wrote, or
+// that uploads a file of the runner through a link. Planted failures: each is judged unsound.
 func TestTheGoldenUpdateWorkflowPushesNothing(t *testing.T) {
 	text := read(t, goldenUpdateFile)
 	for _, p := range goldenUpdateProblems(text) {
@@ -53,6 +55,10 @@ func TestTheGoldenUpdateWorkflowPushesNothing(t *testing.T) {
 		{"a step reads a secret", `          PKG: ${{ inputs.package }}` + "\n          PATTERN", `          PKG: ${{ inputs.package }}` + "\n          TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          PATTERN"},
 		{"a push runs it", "on:\n  workflow_dispatch:\n", "on:\n  push:\n  workflow_dispatch:\n"},
 		{"go test runs without -update", `"$PKG" -update`, `"$PKG"`},
+		{"an input is pasted into a script", `-run "$PATTERN" "$PKG" -update`, `-run "${{ inputs.pattern }}" "$PKG" -update`},
+		{"the copy follows a link", "cp --no-dereference --preserve=mode,timestamps", "cp -p"},
+		{"a symlink is not refused", `if [ -L "$f" ]; then`, `if false; then`},
+		{"a path outside the checkout is not refused", `if [ "$(realpath -m -- "$f")" != "$top/$f" ]; then`, `if false; then`},
 	} {
 		planted := strings.Replace(text, plant.old, plant.new, 1)
 		if planted == text {
@@ -119,6 +125,12 @@ func goldenUpdateProblems(text string) []string {
 				if vs, ok := v.(string); ok && strings.Contains(vs, "secrets.") {
 					out = append(out, "step "+s.Name+" hands an action a secret")
 				}
+			}
+			if strings.Contains(s.Run, "${{") {
+				out = append(out, "step "+s.Name+" pastes an expression into its script: an input reaches a step through its env alone")
+			}
+			if strings.Contains(s.Run, "cp ") && (!strings.Contains(s.Run, "cp --no-dereference ") || !strings.Contains(s.Run, `[ -L "$f" ]`) || !strings.Contains(s.Run, `if [ "$(realpath -m -- "$f")" != "$top/$f" ]; then`)) {
+				out = append(out, "step "+s.Name+" copies a golden without refusing a symlink and a path outside the checkout and without --no-dereference: the artifact is public")
 			}
 			if strings.Contains(s.Run, "go test") && strings.Contains(s.Run, "-update") {
 				update++
