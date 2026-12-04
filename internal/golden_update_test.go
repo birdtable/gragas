@@ -212,7 +212,7 @@ func goldenUpdateBranchProblems(w goldenUpdateWorkflow) []string {
 	return out
 }
 
-// testWorkflowFile is the workflow that runs the tests: on a pull request, on main and a tag, and on a
+// testWorkflowFile is the workflow that runs the tests: on a pull request, on main, and on a
 // push to a red/** branch, whose planted breaks prove a pull request's guards.
 const testWorkflowFile = ".github/workflows/test.yml"
 
