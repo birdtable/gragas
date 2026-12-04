@@ -20,7 +20,9 @@ func files(body string) []model.File {
 }
 
 // strict is a governance that names alex and requires a second reviewer.
-var strict = model.Governance{CheckerPublishers: []string{"alex"}, CheckerSecondReviewer: true}
+func strict() model.Governance {
+	return model.Governance{CheckerPublishers: []string{"alex"}, CheckerSecondReviewer: true}
+}
 
 // reviewOf is a checker-review entry of name at the digest d, by who.
 func reviewOf(name, who, d string) model.HistoryEntry {
@@ -38,7 +40,7 @@ func clean(t *testing.T) release.CheckerInputs {
 	return release.CheckerInputs{
 		Declared:   []model.Checker{own("wrapcheck-plugin")},
 		Files:      map[string][]model.File{"wrapcheck-plugin": files("name: wrapcheck-plugin\n")},
-		Governance: strict,
+		Governance: strict(),
 		History:    []model.HistoryEntry{reviewOf("wrapcheck-plugin", "alex", d)},
 	}
 }
@@ -100,7 +102,7 @@ func TestAParentsArtifactIsListedByReferenceAtItsDigest(t *testing.T) {
 		return release.CheckerInputs{
 			Declared:   []model.Checker{ref},
 			Carried:    map[string][]model.CheckerArtifact{"base-rules": carried},
-			Governance: strict,
+			Governance: strict(),
 		}
 	}
 	got, refused := release.CheckerCode(in([]model.CheckerArtifact{{Name: "errcheck-policy", Publisher: "box", Tool: "golangci-lint", Digest: parent}}))
