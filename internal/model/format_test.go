@@ -246,6 +246,7 @@ func typeMap() []typed {
 		{"v3/sources.schema.json", "/properties/sources/items", reflect.TypeFor[model.Source]()},
 		{"v3/decisions.schema.json", "/properties/decisions/items", reflect.TypeFor[model.Decision]()},
 		{"v3/exclusions.schema.json", "/properties/exclusions/items", reflect.TypeFor[model.Exclusion]()},
+		{"v3/rulemap.schema.json", "", reflect.TypeFor[model.RuleMapDecl]()},
 		{"v3/rulemap.schema.json", "/properties/rows/items", reflect.TypeFor[model.RuleMapRow]()},
 		{"v3/proposals.schema.json", "", reflect.TypeFor[model.Proposal]()},
 		{"v3/translations.schema.json", "/properties/translations/items", reflect.TypeFor[model.Translation]()},

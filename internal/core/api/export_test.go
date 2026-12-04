@@ -14,6 +14,10 @@ import (
 // tests of the capped read.
 const MaxRead = maxRead
 
+// RuleMapCompare is ruleMapCompare for the golden of the fixture's map; no
+// operation publishes a map yet, and none carries a domain's type.
+var RuleMapCompare = ruleMapCompare
+
 // Shown is the guard's show function, for the table test of it.
 func Shown(v any) string { return shown(v) }
 

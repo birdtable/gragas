@@ -45,7 +45,7 @@ func (r reader) ruleMaps() error {
 
 // ruleMapOf reads one rule map and keeps each row's left to be checked.
 func (r reader) ruleMapOf(file string, doc *ordered.Map) model.RuleMapDecl {
-	d := model.RuleMapDecl{Toward: doc.Str("toward")}
+	d := model.RuleMapDecl{Format: model.FormatVersion, Toward: doc.Str("toward")}
 	first := map[model.RuleID]int{}
 	for _, m := range ordered.Maps(doc.List("rows")) {
 		row := model.RuleMapRow{Left: model.RuleID(m.Str("left")), Arrived: model.RuleID(m.Str("arrived")),

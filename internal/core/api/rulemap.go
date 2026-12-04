@@ -10,10 +10,10 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// RuleMapCompare is link's MapMark as the release's Compare: the bindings of
+// ruleMapCompare is link's MapMark as the release's Compare: the bindings of
 // the rule left against those of the rule arrived at, each binding's value
 // ranked by the plugin of its tool, which rank answers.
-func RuleMapCompare(rank func(tool string) link.Rank) release.Compare {
+func ruleMapCompare(rank func(tool string) link.Rank) release.Compare {
 	return func(left, arrived model.Rule) (model.MapMark, bool) {
 		return link.MapMark(rank, left.Bindings, arrived.Bindings)
 	}

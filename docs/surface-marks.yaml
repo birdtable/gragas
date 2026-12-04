@@ -389,3 +389,5 @@ changes:
     reason: "port.Remote gains TipFile, one named file read at the tip of a source's default branch and never at a tag, with the commit it came from, and from the tip the releases cache kept when the source cannot be reached, marked so; model gains TipFile, its answer, so the live withdrawn list can be read. Experimental, before release 1 ships."
   - step: "6959c7fe83d69651057dca2d69c7a292bf773b36ef7c3140d5e91d22556c9a0e"
     reason: "ProjectLock.ReleaseVersion, the release a lock holds or empty when there is no lock, so status compares a version and never tests a lock record for nil, experimental"
+  - step: "c724af73d7bc9cf4eabe592a54c5396c60e96c2608eba331a18aea87db10d92d"
+    reason: "the rule map toward another rulebook: model gains MapMark and its values, RuleMapRow, RuleMapDecl and Book.RuleMaps; core/release lays a map out and judges it, and core/link compares two rules' bindings, all experimental"

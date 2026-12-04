@@ -37,6 +37,8 @@ type RuleMapRow struct {
 // RuleMapDecl is one file of rulemap/: the rows a rulebook declares toward
 // one other rulebook, read in the direction from this one to that one (S28).
 type RuleMapDecl struct {
+	// Format is the format version the file is written in.
+	Format int `json:"format"`
 	// Toward is the name of the mapped rulebook, which the file is named for.
 	// Decides.
 	Toward string `json:"toward"`
