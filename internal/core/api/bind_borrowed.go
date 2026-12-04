@@ -115,14 +115,7 @@ func (pl plans[R]) to(ctx context.Context, p port.Ports, ask OverlayAsk, id stri
 	// fetched says what a reading of this change fetched, "" for nothing,
 	// as overParent's does.
 	fetched := ""
-	valueAt := ""
-	if pl.valueAt != nil {
-		valueAt = pl.valueAt(*req)
-	}
-	var extra extraFiles
-	if valueAt != "" {
-		extra.read = []string{valueAt}
-	}
+	valueAt, extra := pl.valueFileOf(*req)
 	return sayFetched(&fetched)(composeWith(ctx, p, ask.ChangeAsk, at, func(ctx context.Context, b model.Book, f model.PlanFiles, m lifecycle.Moment) (lifecycle.Plan, error) {
 		*files = f
 		r, err := pl.withValue(p.Tree, ask.Root, *req, valueAt)
