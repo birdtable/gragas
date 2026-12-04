@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:8fd174fb0b8c396c8f8d55808d6b90d080690fe2ad5bc8b8f9732a5270fa4b33`
+Listing digest: `sha256:b873c8ee57f6297aebba09254a13b366d13f2045e0793c857d80e213f1c46fcd`
 
-Listing sum: `83abdccb6c94cc9263514d91aa24aa1e7c71801cbb4813f608b87488fffac800`
+Listing sum: `a0079895522e76c4cf43ca6661f3bd978bdf99a647aba90ff9bb510f3550fac6`
 
 ## internal/port
 
@@ -180,7 +180,7 @@ Listing sum: `83abdccb6c94cc9263514d91aa24aa1e7c71801cbb4813f608b87488fffac800`
 
 ## internal/model
 
-652 exported names.
+657 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -216,6 +216,11 @@ Listing sum: `83abdccb6c94cc9263514d91aa24aa1e7c71801cbb4813f608b87488fffac800`
 - `Block` (type) **experimental**: `interface{}` - A Block is one part of a Screen.
 - `Book` (type) **experimental**: `` struct{Identity RulebookIdentity; Structure Structure; Rules []Rule; Clashed []Rule `json:"-"`; Anchors map[RuleID]string; Terms []Term; Sources []Source; Decisions []Decision; Exclusions []Exclusion; Proposals []Proposal; Translations []Translation; BindingRecords []Opaque; History []HistoryEntry} `` - Book is one rulebook as the format context loads it: the identity and the structure, and every entity of the other files.
 - `Budgets` (type) **experimental**: `` struct{StatementWords int `json:"statement_words,omitempty"`; ReasoningWords int `json:"reasoning_words,omitempty"`} `` - Budgets are the length limits of the prose lint.
+- `Bundle` (type) **experimental**: `` struct{Contract string `json:"contract"`; Engine string `json:"engine"`; Release BundleRelease `json:"release"`; Released bool `json:"released"`; Book Book `json:"book"`; Held []Held `json:"held"`; Translations []BundleTranslation `json:"translations"`; Guides map[string]string `json:"guides,omitempty"`; Grid ProofGrid `json:"grid"`; Proofs map[BindingRef]Cell `json:"-"`; Coverage Coverage `json:"coverage"`; Conflicts []GateFinding `json:"conflicts,omitempty"`; Checkers []Checker `json:"checkers,omitempty"`; Adapters []BundleAdapter `json:"adapters,omitempty"`; Gaps []BundleGap `json:"gaps,omitempty"`} `` - Bundle is one bundle of a rulebook: the book as it stands, what the contexts derived from it, and the fields whose input is not built yet, each named as a gap.
+- `BundleAdapter` (type) **experimental**: `` struct{Tool string `json:"tool"`; Version string `json:"version"`} `` - BundleAdapter is the plugin that serves one tool.
+- `BundleGap` (type) **experimental**: `` struct{Field string `json:"field"`; Why string `json:"why"`} `` - BundleGap is one field of 16.9 the bundle cannot fill yet.
+- `BundleRelease` (type) **experimental**: `` struct{Version string `json:"version"`; Date string `json:"date"`; Note string `json:"note,omitempty"`} `` - BundleRelease is what a bundle says of its release.
+- `BundleTranslation` (type) **experimental**: `` struct{Translation; Stale bool `json:"stale"`} `` - BundleTranslation is one translation with whether it is stale: the text it translated has changed since its hash was recorded.
 - `Busy` (const) **experimental**: `Word = "busy"` - The eight closing words.
 - `CacheKindRow` (type) **experimental**: `` struct{Kind string `json:"kind"`; Holds string `json:"holds"`; Built bool `json:"built"`; Files int `json:"files"`; Size *int64 `json:"size"`; SizeNote string `json:"size_note,omitempty"`; Oldest *int64 `json:"oldest"`; Age *int64 `json:"age"`; OldestNote string `json:"oldest_note,omitempty"`; Open *int `json:"open,omitempty"`; ClearedAfter string `json:"cleared_after"`} `` - CacheKindRow is one kind.
 - `CacheListing` (type) **experimental**: `` struct{Schema int `json:"schema"`; Keep string `json:"keep"`; Kinds []CacheKindRow `json:"kinds"`} `` - CacheListing is the answer: one row a kind, in the order asked.
@@ -1740,3 +1745,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `33d5c35dfae7001413318d58513e2bf18396033158b40013fc74ba77fe288c1b` model.ProjectStatus and its rows (Told, StatusGroup, StatusRule, StatusTool, StatusWarning and the warning kinds), what status says of a project, all experimental
 - step `abb80d8c0962903aadf4fba4e78db50acfcbf3d3b628a103797ccc5ab198ec35` port.Remote gains TipFile, one named file read at the tip of a source's default branch and never at a tag, with the commit it came from, and from the tip the releases cache kept when the source cannot be reached, marked so; model gains TipFile, its answer, so the live withdrawn list can be read. Experimental, before release 1 ships.
 - step `6959c7fe83d69651057dca2d69c7a292bf773b36ef7c3140d5e91d22556c9a0e` ProjectLock.ReleaseVersion, the release a lock holds or empty when there is no lock, so status compares a version and never tests a lock record for nil, experimental
+- step `1c5bbbc9e599aa326bf27cd4b7cf13790f6e19898c639519f102dc86355632c6` model.Bundle and its parts (BundleAdapter, BundleGap, BundleRelease, BundleTranslation), the bundle of a rulebook that 16.9 names and the contract writes, each field whose input is not built yet named as a gap, all experimental
