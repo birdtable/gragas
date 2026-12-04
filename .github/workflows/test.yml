@@ -283,7 +283,7 @@ jobs:
       - name: task landing
         env:
           BASE: ${{ github.base_ref }}
-        run: ./.tools/bin/task --output=prefixed --concurrency 3 landing LANDING_BASE="$BASE"
+        run: ./.tools/bin/task --output=prefixed --concurrency 3 landing LANDING_BASE="$BASE" CALL_LIMIT=2m0s
 
   # A builder's pull request (neither FULL nor DRAIN) gets no landing, so its second ubuntu job runs
   # the landing members most reds that only landing caught came from, through gragas-dev landing
@@ -332,7 +332,7 @@ jobs:
       - name: members
         run: |
           mapfile -t members < "$RUNNER_TEMP/static-members"
-          go run ./cmd/gragas-dev landing members "${members[@]}"
+          go run ./cmd/gragas-dev landing members -call-limit 2m0s "${members[@]}"
 
   # The run's one verdict. A leg GitHub cancels because no hosted runner took it ends cancelled,
   # never failed, so a pull request's checks could read as passed by its absence. This job runs
