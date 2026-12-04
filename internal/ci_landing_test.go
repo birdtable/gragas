@@ -16,11 +16,13 @@ const landingRun = `./.tools/bin/task --output=prefixed landing-group LANDING_BA
 
 // landingGroupChecks are what landing-group's own text must hold: the LANDING_FULL check of each word of MEMBERS, and
 // each word handed to landing members quoted, so the shell reads none of it.
-var landingGroupChecks = []string{
-	`{{range splitList " " .MEMBERS}}{{if not (has (index (splitList ":" .) 0) (splitList " " $.LANDING_FULL))}}{{$ok = false}}{{end}}{{end}}{{$ok}}" = true ]'`,
-	`'{{.GATE}} landing members{{range splitList " " .MEMBERS}} {{shellQuote .}}{{end}}'`,
-	`{{.GATE}} landing begin --base {{.LANDING_BASE | default "main"}}`,
-	`[ "{{.SKIP_UNCHANGED}}" = 0 ] && [ "{{.STAGED_ONLY}}" = 0 ]`,
+func landingGroupChecks() []string {
+	return []string{
+		`{{range splitList " " .MEMBERS}}{{if not (has (index (splitList ":" .) 0) (splitList " " $.LANDING_FULL))}}{{$ok = false}}{{end}}{{end}}{{$ok}}" = true ]'`,
+		`'{{.GATE}} landing members{{range splitList " " .MEMBERS}} {{shellQuote .}}{{end}}'`,
+		`{{.GATE}} landing begin --base {{.LANDING_BASE | default "main"}}`,
+		`[ "{{.SKIP_UNCHANGED}}" = 0 ] && [ "{{.STAGED_ONLY}}" = 0 ]`,
+	}
 }
 
 // landingGroupsAtMost is the most jobs the landing may take: each pays the whole setup, and a drain's run keeps
@@ -29,7 +31,7 @@ const landingGroupsAtMost = 5
 
 // landingLeftOut are the members of full that CI's landing leaves out: the pull request's test legs run test, and
 // landing-goldens runs the goldens afresh, which journeys-smoke and journeys-goldens would run from the test cache.
-var landingLeftOut = []string{"test", "journeys-smoke", "journeys-goldens"}
+func landingLeftOut() []string { return []string{"test", "journeys-smoke", "journeys-goldens"} }
 
 // landingFullProblems holds test.yml's landing groups to the Taskfile's LANDING_FULL, and LANDING_FULL to full's
 // members but landingLeftOut, with landing-goldens: full's members are the deps of push-checks, full-checks and
@@ -96,7 +98,7 @@ func landingFullProblems(t *testing.T, taskfile, workflow string) []string {
 	}
 	var want []string
 	for _, name := range slices.Concat(callsIn(sectionOf(t, taskfile, "push-checks")), callsIn(sectionOf(t, taskfile, "full-checks")), callsIn(sectionOf(t, taskfile, "full-members"))) {
-		if name != "push-checks" && name != "full-checks" && !slices.Contains(landingLeftOut, name) {
+		if name != "push-checks" && name != "full-checks" && !slices.Contains(landingLeftOut(), name) {
 			want = append(want, name)
 		}
 	}
@@ -111,7 +113,7 @@ func landingFullProblems(t *testing.T, taskfile, workflow string) []string {
 		out = append(out, fmt.Sprintf("landing's groups hold %v, not LANDING_FULL %v", grouped, list))
 	}
 	if !sameMembers(list, want) {
-		out = append(out, fmt.Sprintf("LANDING_FULL %v is not full's members but %v, with landing-goldens: %v", list, landingLeftOut, want))
+		out = append(out, fmt.Sprintf("LANDING_FULL %v is not full's members but %v, with landing-goldens: %v", list, landingLeftOut(), want))
 	}
 	var runs []string
 	for _, s := range job.Steps {
@@ -126,7 +128,7 @@ func landingFullProblems(t *testing.T, taskfile, workflow string) []string {
 		out = append(out, fmt.Sprintf("landing runs %q, want the one run\n%s", runs, landingRun))
 	}
 	group := sectionOf(t, taskfile, "landing-group")
-	for _, s := range landingGroupChecks {
+	for _, s := range landingGroupChecks() {
 		if !strings.Contains(group, s) {
 			out = append(out, fmt.Sprintf("task landing-group does not hold %s", s))
 		}

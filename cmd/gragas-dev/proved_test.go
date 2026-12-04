@@ -3,8 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -29,32 +29,21 @@ type provedGHOf struct {
 	err   error
 }
 
-func (g *provedGHOf) gh(t *testing.T) provedGH {
-	lines := func(vs ...any) []byte {
-		var b bytes.Buffer
-		for _, v := range vs {
-			data, err := json.Marshal(v)
-			if err != nil {
-				t.Fatal(err)
-			}
-			b.Write(append(data, '\n'))
-		}
-		return b.Bytes()
-	}
+func (g *provedGHOf) gh() provedGH {
 	return provedGH{
 		artifacts: func(context.Context, string, string) ([]byte, error) {
-			vs := make([]any, len(g.arts))
-			for i, a := range g.arts {
-				vs[i] = a
+			var b strings.Builder
+			for _, a := range g.arts {
+				b.WriteString(provedArtLine(a))
 			}
-			return lines(vs...), g.err
+			return []byte(b.String()), g.err
 		},
 		run: func(_ context.Context, _ string, id int64) ([]byte, error) {
 			r, ok := g.runs[id]
 			if !ok {
 				return nil, errors.New("HTTP 404: Not Found")
 			}
-			return lines(r), nil
+			return []byte(provedRunLine(r)), nil
 		},
 		tree: func(_ context.Context, _, sha string) (string, error) {
 			tree, ok := g.trees[sha]
@@ -64,13 +53,25 @@ func (g *provedGHOf) gh(t *testing.T) provedGH {
 			return tree, nil
 		},
 		pushRuns: func(context.Context, string, string) ([]byte, error) {
-			vs := make([]any, len(g.push))
-			for i, r := range g.push {
-				vs[i] = r
+			var b strings.Builder
+			for _, r := range g.push {
+				b.WriteString(provedRunLine(r))
 			}
-			return lines(vs...), g.err
+			return []byte(b.String()), g.err
 		},
 	}
+}
+
+// provedArtLine is a as one line of the listing's JSON, as gh api --jq '.artifacts[]' writes it. The test's
+// values are ASCII, so %q writes each string as JSON reads it.
+func provedArtLine(a provedArtifact) string {
+	return fmt.Sprintf(`{"name": %q, "expired": %t, "workflow_run": {"id": %d}}`+"\n", a.Name, a.Expired, a.WorkflowRun.ID)
+}
+
+// provedRunLine is r as one line of a run's JSON, as gh api writes it, the test's ASCII values quoted by %q.
+func provedRunLine(r provedRun) string {
+	return fmt.Sprintf(`{"id": %d, "path": %q, "event": %q, "status": %q, "conclusion": %q, "head_sha": %q, "head_branch": %q, "repository": {"full_name": %q}, "head_repository": {"full_name": %q}}`+"\n",
+		r.ID, r.Path, r.Event, r.Status, r.Conclusion, r.HeadSHA, r.HeadBranch, r.Repository.FullName, r.HeadRepository.FullName)
 }
 
 // provedArt is the artifact the verdict uploads for tree in run id.
@@ -103,13 +104,19 @@ func provedDrain() *provedGHOf {
 func provedCall(t *testing.T, g *provedGHOf, args ...string) (int, string, string) {
 	t.Helper()
 	var out, errs bytes.Buffer
-	code := runProved(t.Context(), args, g.gh(t), &out, &errs)
+	code := runProved(t.Context(), args, g.gh(), &out, &errs)
 	return code, out.String(), errs.String()
 }
 
-var provedPush = []string{"--on", "push", "--repo", provedTestRepo, "--tree", provedTestTree}
+// provedPush is the arguments of a push to main's decision on provedTestTree.
+func provedPush() []string {
+	return []string{"--on", "push", "--repo", provedTestRepo, "--tree", provedTestTree}
+}
 
-var provedTagArgs = []string{"--on", "tag", "--repo", provedTestRepo, "--sha", provedTestTag}
+// provedTagArgs is the arguments of a tag's decision at provedTestTag.
+func provedTagArgs() []string {
+	return []string{"--on", "tag", "--repo", provedTestRepo, "--sha", provedTestTag}
+}
 
 // TestProvedCountsOnlyAGreenDrainRunOfThisTree (one proof per tree): a push to main whose tree a drain's green run
 // proved on Linux skips its ubuntu leg, and every other record runs every leg. A record counts only by what GitHub
@@ -121,7 +128,7 @@ var provedTagArgs = []string{"--on", "tag", "--repo", provedTestRepo, "--sha", p
 // run's own word, and lands untested on Linux.
 func TestProvedCountsOnlyAGreenDrainRunOfThisTree(t *testing.T) {
 	t.Parallel()
-	code, out, errs := provedCall(t, provedDrain(), provedPush...)
+	code, out, errs := provedCall(t, provedDrain(), provedPush()...)
 	if code != exitDone || out != "proved=true\nrun=7\n" {
 		t.Fatalf("a drain's green run of the tree: exit %d, out %q, want proved by run 7\n%s", code, out, errs)
 	}
@@ -151,7 +158,7 @@ func TestProvedCountsOnlyAGreenDrainRunOfThisTree(t *testing.T) {
 	} {
 		g := provedDrain()
 		tc.plant(g)
-		code, out, errs := provedCall(t, g, provedPush...)
+		code, out, errs := provedCall(t, g, provedPush()...)
 		if code != exitDone || out != "proved=false\n" {
 			t.Errorf("%s: exit %d, out %q, want proved=false, every leg run\n%s", tc.name, code, out, errs)
 		}
@@ -169,7 +176,7 @@ func TestProvedCountsOnlyAGreenDrainRunOfThisTree(t *testing.T) {
 func TestProvedTagIsRedWithNoProof(t *testing.T) {
 	t.Parallel()
 	pushed := &provedGHOf{push: []provedRun{provedGreen(9, "push", "main", provedTestTag)}}
-	if code, out, errs := provedCall(t, pushed, provedTagArgs...); code != exitDone || out != "proved=true\nrun=9\n" {
+	if code, out, errs := provedCall(t, pushed, provedTagArgs()...); code != exitDone || out != "proved=true\nrun=9\n" {
 		t.Errorf("a tag of a commit main's push proved: exit %d, out %q\n%s", code, out, errs)
 	}
 	for _, tc := range []struct {
@@ -186,7 +193,7 @@ func TestProvedTagIsRedWithNoProof(t *testing.T) {
 	} {
 		g := &provedGHOf{push: []provedRun{provedGreen(9, "push", "main", provedTestTag)}}
 		tc.plant(g)
-		code, out, errs := provedCall(t, g, provedTagArgs...)
+		code, out, errs := provedCall(t, g, provedTagArgs()...)
 		if code != exitFailed || out != "proved=false\n" {
 			t.Errorf("%s: exit %d, out %q, want red\n%s", tc.name, code, out, errs)
 		}
