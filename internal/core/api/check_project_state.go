@@ -92,35 +92,10 @@ func withdrawnChecks(ctx context.Context, p port.Ports, l project.Loaded, s stat
 	version := l.Pin.Version
 	stale := project.Stale(s.file, s.held, s.present, s.today, ask.WithdrawnDays)
 	list, day := s.held.Withdrawn, s.held.LastFetch
-	if s.notOwn != "" {
-		day = ""
-	}
 	if s.notOwn != "" || stale != "" {
-		var kept []string
-		if s.notOwn == "" {
-			kept = s.held.Withdrawn
-		}
-		read, err := release.ReadWithdrawn(ctx, p.Remote, l.Pin.Source, kept)
-		if _, refused := errors.AsType[*release.Refused](err); refused {
-			return notCheckedWithdrawn(out, "the withdrawn list was refused: "+err.Error())
-		}
-		if err != nil {
-			return notCheckedWithdrawn(out, "the withdrawn list could not be read: "+err.Error())
-		}
-		list = release.Releases(read.List)
-		if read.Cached {
-			if stale != "" {
-				out = notCheckedWithdrawn(out, stale)
-			}
-		} else {
-			day = s.today
-		}
-		if s.notOwn == "" && s.today != "" {
-			next := s.held
-			next.LastFetch, next.Withdrawn = day, slices.Sorted(slices.Values(list))
-			if _, err := WriteState(p.Tree, p.Writer, l.Root, s.file, next); err != nil {
-				out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the withdrawn list was read but not recorded: " + err.Error()})
-			}
+		var why string
+		if list, day, why = readWithdrawn(ctx, p, l, s, stale, &out); why != "" {
+			return notCheckedWithdrawn(out, why)
 		}
 	}
 	if slices.Contains(list, version) {
@@ -132,6 +107,44 @@ func withdrawnChecks(ctx context.Context, p port.Ports, l project.Loaded, s stat
 			"warning: release "+version+" is withdrawn, "+asOf, "upgrade to a release the withdrawn list does not name"))
 	}
 	return out
+}
+
+// readWithdrawn reads the list at the tip of the pin's source and, in a file
+// that is this machine's own with the date known, records it. It answers the
+// list and the day it speaks as of (the run's own for a live read, the file's
+// last fetch for a cached one, "" when the file is not this machine's), or why
+// the list could not be taken. A cached list past its limit adds the row
+// (stale) to out.
+func readWithdrawn(ctx context.Context, p port.Ports, l project.Loaded, s stateAt, stale string, out *model.ProjectCheck) (list []string, day, why string) {
+	day = s.held.LastFetch
+	var kept []string
+	if s.notOwn == "" {
+		kept = s.held.Withdrawn
+	} else {
+		day = ""
+	}
+	read, err := release.ReadWithdrawn(ctx, p.Remote, l.Pin.Source, kept)
+	if _, refused := errors.AsType[*release.Refused](err); refused {
+		return nil, "", "the withdrawn list was refused: " + err.Error()
+	}
+	if err != nil {
+		return nil, "", "the withdrawn list could not be read: " + err.Error()
+	}
+	list = release.Releases(read.List)
+	switch {
+	case !read.Cached:
+		day = s.today
+	case stale != "":
+		*out = notCheckedWithdrawn(*out, stale)
+	}
+	if s.notOwn == "" && s.today != "" {
+		next := s.held
+		next.LastFetch, next.Withdrawn = day, slices.Sorted(slices.Values(list))
+		if _, err := WriteState(p.Tree, p.Writer, l.Root, s.file, next); err != nil {
+			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the withdrawn list was read but not recorded: " + err.Error()})
+		}
+	}
+	return list, day, ""
 }
 
 // notCheckedWithdrawn is out with the row that says the withdrawn list was
