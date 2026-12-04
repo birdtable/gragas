@@ -2,6 +2,8 @@
 # The list only falls: a module linked and not listed fails, and a module listed and
 # no longer linked is taken off. Read with cgo off for each platform gate.ShippedPlatforms
 # names (darwin, freebsd, linux and windows, amd64 and arm64), joined (A67).
+# 2026-12-04: go-landlock and libcap/psx, the Linux sandboxed level through go-proc/sandbox
+# (psx is go-landlock's all-threads helper, so the block is set on every thread).
 charm.land/bubbles/v2
 charm.land/bubbletea/v2
 charm.land/fang/v2
