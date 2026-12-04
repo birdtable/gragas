@@ -52,9 +52,6 @@ func CheckerCode(tree port.Tree, root model.Root, rules []model.Rule) (map[strin
 
 // checkerDigest is the digest of the files below checkers/<name>/ in root.
 func checkerDigest(tree port.Tree, root model.Root, name string) (model.Digest, error) {
-	if name == "." || name == ".." || strings.ContainsAny(name, `/\`) {
-		return "", fmt.Errorf("the checker %s is not a name of a folder of %s/", clip(name), model.CheckersDir)
-	}
 	dir := path.Join(model.CheckersDir, name)
 	entries, err := tree.List(root, dir, model.Every)
 	if err != nil {
@@ -70,9 +67,6 @@ func checkerDigest(tree port.Tree, root model.Root, name string) (model.Digest, 
 	}
 	part(strconv.Itoa(len(entries)))
 	for _, e := range entries {
-		if e.Size > MostCheckerFile {
-			return "", fmt.Errorf("the checker code file %s is over %d bytes", clip(e.Path), MostCheckerFile)
-		}
 		data, err := tree.ReadSoleWithin(root, e.Path, MostCheckerFile)
 		if err != nil {
 			return "", fmt.Errorf("the checker code file %s could not be read: %w", clip(e.Path), err)
