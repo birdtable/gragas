@@ -51,7 +51,7 @@ jobs:
   # both.
   decide:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 2 # gate/budgets.yaml job-decide: 65 s
     permissions:
       contents: read
       actions: read
@@ -94,11 +94,57 @@ jobs:
             "$RUNNER_TEMP/gragas-dev" proved --on push --repo "$REPO" --tree "$TREE" >> "$GITHUB_OUTPUT"
           fi
 
+  # The tests main's own last run already had red, so a pull request is judged by the reds it adds.
+  # Its own job, since it alone of the legs reads run records and artifacts (actions: read): the
+  # test job holds no such token (internal/ci_proof_test.go). The run is found from GitHub's record
+  # of it alone, test.yml on a push to main at the merge base, completed, and its go-test artifact
+  # is read only when its name carries that sha, as data, never run. gragas-dev baseline is built
+  # in a step that holds no token. Any doubt, no run, two, no artifact, or more than 20 reds on a
+  # leg, gives an empty list, so every red fails. The legs print each red they excuse by name as
+  # known on main.
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      known: ${{ steps.known.outputs.known }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # Built in a step that holds no token.
+      - name: build gragas-dev
+        run: CGO_ENABLED=0 go build -o "$RUNNER_TEMP/gragas-dev" ./cmd/gragas-dev
+      - name: known reds
+        id: known
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          base=$(git merge-base origin/main "$HEAD" || true)
+          if [ -z "$base" ]; then
+            echo 'known={}' >> "$GITHUB_OUTPUT"
+            echo "no merge base with main, so every red fails"
+            exit 0
+          fi
+          "$RUNNER_TEMP/gragas-dev" baseline --repo "$REPO" --sha "$base" --os ubuntu-latest:base+crash+internal-a+internal-b,windows-latest,macos-latest,macos-26-intel >> "$GITHUB_OUTPUT" || echo 'known={}' >> "$GITHUB_OUTPUT"
+
   # Never on a tag, whose proof is decide's alone, and never on a push whose tree decide found a
   # drain proved, whose proof is that drain's run: the verdict names every leg "not run: tree
   # proved by run <id>". A decide that failed proves nothing, so every leg runs.
   test:
-    needs: [decide]
+    needs: [decide, baseline]
     if: ${{ !cancelled() && !startsWith(github.ref, 'refs/tags/') && needs.decide.outputs.proved != 'true' }}
     strategy:
       fail-fast: false
@@ -126,7 +172,7 @@ jobs:
           - {os: macos-26-intel, shard: internal-a}
           - {os: macos-26-intel, shard: internal-b}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 52 # gate/budgets.yaml job-test-macos-intel, the slowest leg: 3086 s
     # No GOFLAGS or GOPROXY: go's defaults, -mod=readonly and the public proxy, so a go.mod or go.sum
     # that needs tidying is refused here rather than quietly changed on the runner.
     defaults:
@@ -168,11 +214,14 @@ jobs:
       # counts to read. A pull request's runs, a builder's and a drain's, pass -short, so a test that
       # reads testing.Short runs its reduced form; main's push and a tag pass none, nor does the
       # nightly. internal/ci_matrix_test.go holds the two steps and the flag.
+      # continue-on-error: the step's own failure does not end the job; test counts judges it, and is red
+      # on any red main did not already have (steps.test.outcome is still failure).
       # gragas-dev test-shard gives the job's packages and its -run or -skip, one a line, and the
       # count of top-level tests it runs; it is red when the shards would not run every test of the
       # tree exactly once. Off ubuntu it gives ./... alone.
       - name: go test
         id: test
+        continue-on-error: true
         env:
           SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}
           SHARD: ${{ matrix.os == 'ubuntu-latest' && matrix.shard || 'all' }}
@@ -240,6 +289,8 @@ jobs:
           TEST_OUTCOME: ${{ steps.test.outcome }}
           MOUNTS_OUTCOME: ${{ steps.mounts.outcome }}
           RACE_OUTCOME: ${{ steps.race.outcome }}
+          KNOWN: ${{ needs.baseline.outputs.known }}
+          LEG: ${{ matrix.os }}
           SHARD: ${{ matrix.os == 'ubuntu-latest' && matrix.shard || 'all' }}
           RACE: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) && !startsWith(github.ref, 'refs/heads/red/') }}
         run: |
@@ -255,7 +306,20 @@ jobs:
           fi
           count() { jq -R -n --arg a "$1" '[inputs | fromjson? | select(.Test != null and .Action == $a)] | length' "$events" | tr -d '\r'; }
           passed=$(count pass)
-          failed=$(count fail)
+          # The reds main's own run already had are excused and printed by name; any other failed test,
+          # and a package that failed with none of its own, is a new red. A go test that failed with no
+          # red at all, as one that wrote no events, is a new red too.
+          if [ -n "$KNOWN" ]; then known="$KNOWN"; else known='{}'; fi
+          printf '%s' "$known" > "$RUNNER_TEMP/known.json"
+          failed=0
+          reds=$(go run ./cmd/gragas-dev test-reds --known "$RUNNER_TEMP/known.json" --os "$LEG" "$events" | tr -d '\r') || failed=1
+          if [ "$TEST_OUTCOME" != success ] && [ -z "$reds" ]; then
+            failed=1
+          fi
+          if [ -n "$reds" ]; then
+            printf '%s\n' "$reds"
+            printf '%s\n' "$reds" | { grep '^known on main: ' || true; } >> "$GITHUB_STEP_SUMMARY"
+          fi
           skipped=$(count skip)
           elsewhere=$(jq -R -n --arg os "$RUNNER_OS" '[inputs | fromjson? | select(.Test != null)] as $e
             | ($e | map(select(.Action == "output" and (.Output | test("_test\\.go:[0-9]+: "))))
@@ -304,7 +368,7 @@ jobs:
           fi
           echo "$line"
           echo "$line" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$MOUNTS_OUTCOME" = failure ] || [ "$TEST_OUTCOME" != success ] || [ "$failed" -ne 0 ] || [ "$skipped" -ne "$elsewhere" ] || [ "$passed" -eq 0 ] || [ "$race_red" -ne 0 ]; then
+          if [ "$MOUNTS_OUTCOME" = failure ] || [ "$failed" -ne 0 ] || [ "$skipped" -ne "$elsewhere" ] || [ "$passed" -eq 0 ] || [ "$race_red" -ne 0 ]; then
             exit 1
           fi
       # The leg's 20 slowest top-level tests, of the plain run and the mount namespace's (the race
@@ -324,10 +388,10 @@ jobs:
         if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: go-test-${{ matrix.os }}
+          name: go-test-${{ matrix.os }}-${{ matrix.shard }}-${{ github.sha }}
           path: ${{ runner.temp }}/go-test*.json
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7
 
   # The caches .github/actions/tools restores, written from main's push alone, by a job of their
   # own: it needs no other job, so it runs whether or not main's push runs the test legs. It is
@@ -340,7 +404,7 @@ jobs:
   cache:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5 # gate/budgets.yaml job-cache: 264 s
     defaults:
       run:
         shell: bash
@@ -573,7 +637,7 @@ jobs:
     if: ${{ always() }}
     needs: [decide, test, static, landing]
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 1 # gate/budgets.yaml job-verdict: 6 s
     permissions:
       actions: read
     defaults:

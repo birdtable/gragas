@@ -58,6 +58,12 @@ const (
 // and nothing else of it.
 const RestartKind = "restart"
 
+// CheckerReviewKind is the kind of the entry that records a review of a
+// checker code artifact: entity checker:<name>, the reviewer in who, and the
+// artifact's digest in reviewed, which it must hold. It changes no lifecycle
+// field, so it has no after.
+const CheckerReviewKind = model.CheckerReviewKind
+
 // Restart is the chain's restart entry, the first of its file, and whether it
 // has one.
 func (c Chain) Restart() (Entry, bool) {
@@ -251,8 +257,9 @@ func entryOf(line []byte) (Entry, error) {
 			return Entry{}, err
 		}
 	}
-	// A restart names what it replaced; any other entry may not carry it.
-	restart := e.Kind == RestartKind
+	// A restart names what it replaced; any other entry may not carry it. A
+	// checker review names the digest it is of.
+	restart, review := e.Kind == RestartKind, e.Kind == CheckerReviewKind
 	for _, s := range []struct {
 		key      string
 		to       *string
@@ -262,12 +269,13 @@ func entryOf(line []byte) (Entry, error) {
 		{"decision", &e.Decision, false}, {"reverts", (*string)(&e.Reverts), false}, {"command", &e.Command, false},
 		{"restarts", (*string)(&e.Restarts), restart}, {"tree", (*string)(&e.Tree), restart},
 		{"ids_lock", (*string)(&e.IDsLock), restart}, {"engine", &e.Engine, false}, {"reason", &e.Reason, restart},
+		{"reviewed", (*string)(&e.Reviewed), review},
 	} {
 		if *s.to, err = textField(o, s.key, s.required); err != nil {
 			return Entry{}, err
 		}
 	}
-	if e.After, err = lifecycleField(o, "after", e.Kind != RestartKind); err != nil {
+	if e.After, err = lifecycleField(o, "after", !restart && !review); err != nil {
 		return Entry{}, err
 	}
 	if _, has := o["before"]; has {
