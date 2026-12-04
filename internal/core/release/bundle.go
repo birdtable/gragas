@@ -1,10 +1,11 @@
-// Package release is the release context: what a release ships, assembled
-// from the book and from what the other contexts derived (docs/spec.md 16.9).
-// It is pure: it reads no file, calls no port and reads no clock, so the
-// release's date is an argument like the rest. What another context derives,
-// the standing, the coverage, the conflicts and the grid, arrives here as an
-// argument, since no context imports another (arch.ports.8), and the bundle's
-// bytes are the contract context's to write.
+// This file is what a release ships, assembled from the book and from what
+// the other contexts derived (docs/spec.md 16.9). It is pure: it reads no
+// file, calls no port and reads no clock, so the release's date is an
+// argument like the rest. What another context derives, the standing, the
+// coverage, the conflicts and the grid, arrives here as an argument, since no
+// context imports another (arch.ports.8), and the bundle's bytes are the
+// contract context's to write. The package's doc is fetch.go's.
+
 package release
 
 import (
