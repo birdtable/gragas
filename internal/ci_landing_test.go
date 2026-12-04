@@ -46,19 +46,26 @@ func landingLeftOut() []string { return []string{"test", "journeys-smoke", "jour
 // -run or -skip, no -update.
 const testEveryPackage = `go test -json ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 15m ./... > "$RUNNER_TEMP/go-test.json"`
 
+// testShort is the whole env of that step: a drain's -short, and nothing else that could narrow the run.
+const testShort = `${{ github.event_name == 'pull_request' && '-short' || '' }}`
+
 // testProvesProblems is what is wrong with CI's landing leaving test and the journeys to the test job (gragas#2655),
 // over the kinds of run es: wherever landing runs, the job test runs and has the leg test (ubuntu-latest), and that
-// leg's step go test has no condition and is testEveryPackage. The job's matrix is os alone, so test (ubuntu-latest)
-// is one job: a second axis, such as shards, or an include or exclude, can leave a package to no leg, and whoever
-// adds one states here how every package still runs. journeys holds the text of internal/journeys' Go files by name:
-// a drain's go test passes -short, so none of them may read testing.Short. workflow is test.yml's text.
+// leg's step go test has no condition, is testEveryPackage, and has SHORT, as testShort, for its whole env; neither
+// the workflow's env nor the job's sets GOFLAGS, which would reach go test unseen. The job's matrix is os alone, so
+// test (ubuntu-latest) is one job: a second axis, such as shards, or an include or exclude, can leave a package to no
+// leg, and whoever adds one states here how every package still runs. journeys holds the text of internal/journeys'
+// Go files by name: a drain's go test passes -short, so none of them may read testing.Short. workflow is test.yml's
+// text.
 func testProvesProblems(t *testing.T, workflow string, journeys map[string]string, es []ciEvent) []string {
 	t.Helper()
 	var w testWorkflow
 	ciDocInto(t, workflow, &w)
 	var raw struct {
+		Env  ciTexts `json:"env"`
 		Jobs struct {
 			Test struct {
+				Env      ciTexts `json:"env"`
 				Strategy struct {
 					Matrix map[string]json.RawMessage `json:"matrix"`
 				} `json:"strategy"`
@@ -76,6 +83,14 @@ func testProvesProblems(t *testing.T, workflow string, journeys map[string]strin
 	}
 	if run := strings.TrimSpace(step.Run); run != testEveryPackage {
 		out = append(out, fmt.Sprintf("test (ubuntu-latest): go test runs %q, want every package afresh:\n%s", run, testEveryPackage))
+	}
+	if want := (ciTexts{"SHORT": testShort}); !maps.Equal(step.Env, want) {
+		out = append(out, fmt.Sprintf("test (ubuntu-latest): go test has the env %q, want %q alone", step.Env, want))
+	}
+	for where, env := range map[string]ciTexts{"the workflow": raw.Env, "the test job": raw.Jobs.Test.Env} {
+		if flags, ok := env["GOFLAGS"]; ok {
+			out = append(out, fmt.Sprintf("test (ubuntu-latest): %s sets GOFLAGS=%q, which can narrow go test", where, flags))
+		}
 	}
 	for _, e := range es {
 		if !truthy(ciExpr(t, w.Jobs["landing"].If, e, "")) {
@@ -98,8 +113,9 @@ func testProvesProblems(t *testing.T, workflow string, journeys map[string]strin
 
 // TestTheTestJobProvesWhatLandingLeavesIt holds test.yml to testProvesProblems over every kind of run. Planted
 // failures: a shard axis; a shard's list of packages in place of every package; every package but the journeys; one
-// folder; a run from the test cache; go test under a condition; a drain's legs without ubuntu-latest; and a journey
-// that reads testing.Short. Risk: a drain lands on goldens, or a package's tests, that no job of its run ran.
+// folder; a run from the test cache; go test under a condition; a -run in SHORT; GOFLAGS on the step, the job and the
+// workflow; a drain's legs without ubuntu-latest; and a journey that reads testing.Short. Risk: a drain lands on
+// goldens, or a package's tests, that no job of its run ran.
 func TestTheTestJobProvesWhatLandingLeavesIt(t *testing.T) {
 	t.Parallel()
 	workflow := read(t, ".github/workflows/test.yml")
@@ -118,6 +134,8 @@ func TestTheTestJobProvesWhatLandingLeavesIt(t *testing.T) {
 	}
 	const every = ` -timeout 15m ./... > "$RUNNER_TEMP/go-test.json"`
 	instead := func(packages string) string { return strings.Replace(every, "./...", packages, 1) }
+	const stepEnv = "        id: test\n        env:\n          SHORT: " + testShort + "\n"
+	const jobKey = "    # No GOFLAGS or GOPROXY"
 	for _, p := range []struct{ name, from, to string }{
 		{"a shard axis", "      matrix:\n        # macOS runs", "      matrix:\n        shard: [1, 2]\n        # macOS runs"},
 		{"a shard's list in place of every package", every, instead(`$(cat "gate/shard-$SHARD.txt")`)},
@@ -125,6 +143,10 @@ func TestTheTestJobProvesWhatLandingLeavesIt(t *testing.T) {
 		{"one folder", every, instead("./internal")},
 		{"from the test cache", "-shuffle=on -count=1 -timeout 15m ./...", "-shuffle=on -timeout 15m ./..."},
 		{"go test under a condition", "      - name: go test\n        id: test\n", "      - name: go test\n        if: matrix.os != 'ubuntu-latest'\n        id: test\n"},
+		{"a -run in SHORT", stepEnv, strings.Replace(stepEnv, testShort, "-run=TestX", 1)},
+		{"GOFLAGS on the step", stepEnv, stepEnv + "          GOFLAGS: -run=TestX\n"},
+		{"GOFLAGS on the test job", jobKey, "    env:\n      GOFLAGS: -run=TestX\n" + jobKey},
+		{"GOFLAGS on the workflow", "\njobs:\n", "\nenv:\n  GOFLAGS: -run=TestX\njobs:\n"},
 		{"a drain with no ubuntu leg", `|| '["ubuntu-latest"]') }}`, `|| '["windows-latest"]') }}`},
 	} {
 		planted := strings.Replace(workflow, p.from, p.to, 1)
