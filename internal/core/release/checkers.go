@@ -126,3 +126,24 @@ func CodeDigest(files []model.File) (string, error) {
 	}
 	return digest.Prefixed([]byte(b.String())), nil
 }
+
+// IsDigest says d is a digest in the prefixed form: sha256: and 64 lowercase
+// hex digits.
+func IsDigest(d string) bool {
+	hex, ok := strings.CutPrefix(d, digest.Prefix)
+	return ok && isHex64(hex)
+}
+
+// lastField is why f cannot end a line of CodeDigest's: it is empty, holds a
+// newline, or has a leading or trailing space.
+func lastField(f string) error {
+	switch {
+	case f == "":
+		return fmt.Errorf("it is empty")
+	case strings.ContainsAny(f, "\n\r"):
+		return fmt.Errorf("it holds a newline")
+	case strings.TrimSpace(f) != f:
+		return fmt.Errorf("it has a leading or trailing space")
+	}
+	return nil
+}

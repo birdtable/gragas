@@ -2,22 +2,16 @@ package configtest
 
 import (
 	"encoding/json"
-	"testing"
 
 	"github.com/birdtable/go-testkit/fake"
 )
 
-// fakeSource is the stand-in program's folder: go-testkit's fake.Main with the steps only gragas has as
-// handlers; fake.From builds it once for the test binary's run, whoever asks.
-const fakeSource = "internal/config/testing/testdata/fake"
-
-// Fake puts a built program in folder under name, which does steps when it is run, and is the path of
-// it: go-testkit's fake.From(fakeSource).Program, so a program may mix the library's steps with the ones
-// only gragas has, below. The folder is the test's own, and name is one file name in it.
-func Fake(t testing.TB, folder, name string, steps ...fake.Step) string {
-	t.Helper()
-	return fake.From(fakeSource).Program(t, folder, name, steps...)
-}
+// OwnSteps builds the stand-in programs that do the steps only gragas has, the
+// ones below, beside go-testkit's own: its fake.Main with a handler for each,
+// from testdata/fake, built once for the test binary's run, whoever asks. A
+// program that needs none of them is go-testkit's fake.Program's. It is a
+// function, so no package-level variable builds a stand-in before TestMain.
+func OwnSteps() fake.Builder { return fake.From("internal/config/testing/testdata/fake") }
 
 // custom is the Custom step of testdata/fake named name, with arg as its JSON.
 func custom(name string, arg any) fake.Step {

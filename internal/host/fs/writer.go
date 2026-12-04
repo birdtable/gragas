@@ -32,6 +32,11 @@ type Writer struct {
 	// a test sees another account's root refused without a second account.
 	// It is never set outside a test binary.
 	as func() string
+	// creating, when a test of this package sets it, is called by Append
+	// with the file's path in root after its walk and before its open that
+	// makes the file, so a test makes the file in that gap for certain
+	// rather than racing for it. It is never set outside a test binary.
+	creating func(path string)
 }
 
 // Replace makes the file at path in root hold data, through go-files'
@@ -203,6 +208,9 @@ func (w Writer) Append(root model.Root, path string, line []byte) (err error) {
 	// it: a file another process made in between is walked again, opened as
 	// it is, and keeps its mode.
 	open := os.O_RDWR | os.O_APPEND
+	if w.creating != nil {
+		w.creating(path)
+	}
 	f, err := confine.Open(s.root, name, open|os.O_CREATE|os.O_EXCL, 0o644)
 	made := err == nil
 	if errors.Is(err, fs.ErrExist) {

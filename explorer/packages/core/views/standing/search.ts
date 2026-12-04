@@ -7,6 +7,7 @@ export const searchSchema = z.strictObject({
   by: z.enum(["part", "kind"]).optional(),
   part: z.string().min(1).optional(),
   kind: z.string().min(1).optional(),
+  sheet: z.literal("filters").optional(),
 });
 
 export type StandingSearch = z.output<typeof searchSchema>;

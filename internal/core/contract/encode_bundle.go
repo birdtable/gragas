@@ -40,7 +40,7 @@ func EncodeBundle(b model.Bundle, s Schemas) ([]byte, error) {
 // release.Gaps.
 func BundleUnwritten() []string {
 	return []string{
-		"release.bump", "release.assets", "release.health", "presets",
+		"release.bump", "release.assets", "release.health", "rules.trial_shipped", "presets",
 		"changelog", "health", "rule_map", "rendering_manifest",
 	}
 }
@@ -117,8 +117,8 @@ func bundleDocOf(b model.Bundle) (mc.BundleDocument, error) {
 		ProofGrid:  listed(mapped(b.Grid.Cells, resultOf)),
 		Coverage:   coverageOf(b.Coverage),
 		Conflicts:  w.conflicts(),
-		Decisions:  listed(mapped(b.Book.Decisions, decisionOf)),
-		Sources:    listed(mapped(b.Book.Sources, sourceOf)),
+		Decisions:  listed(w.decisions()),
+		Sources:    listed(w.sources()),
 		History:    listed(mapped(b.Book.History, historyOf)),
 		Changelog:  []mc.ChangelogEntry{},
 		// the adapters used, as 16.9 names the field
@@ -219,13 +219,22 @@ func (w *bundleWriter) terms() []mc.Term {
 	return out
 }
 
+// byID is the book's rules in the order of their ids: the bundle lists a rule
+// where its id sorts, so moving a rule from one file to another, or from a
+// rules file into a guide, does not move it in the bundle.
+func (w *bundleWriter) byID() []model.Rule {
+	out := slices.Clone(w.b.Book.Rules)
+	slices.SortStableFunc(out, func(a, b model.Rule) int { return canon.Compare(string(a.ID), string(b.ID)) })
+	return out
+}
+
 func (w *bundleWriter) rules() []mc.Rule {
 	held := map[model.RuleID]model.Held{}
 	for _, h := range w.b.Held {
 		held[h.Rule] = h
 	}
 	var out []mc.Rule
-	for _, r := range w.b.Book.Rules {
+	for _, r := range w.byID() {
 		h, ok := held[r.ID]
 		if !ok {
 			w.refuse("rule %s: it has no standing", r.ID)
@@ -252,7 +261,7 @@ func (w *bundleWriter) rule(r model.Rule, h model.Held) mc.Rule {
 		Relations:    relationsOf(r.Relations),
 		Origin:       mc.Origin(r.Origin),
 		Sources:      citedOf(r.Sources),
-		Bindings:     mapped(r.Bindings, func(x model.Binding) mc.Text { return mc.Text(x.Tool + "/" + x.Key) }),
+		Bindings:     mapped(r.Bindings, func(x model.Binding) mc.Text { return entryText(x.Tool, x.Key) }),
 		Translations: w.translationsOf("rule:" + string(r.ID)),
 		Anchor:       mc.TextOrEmpty(w.b.Book.Anchors[r.ID]),
 	}
@@ -337,11 +346,19 @@ func citedOf(in []model.Citation) []mc.Slug {
 	return out
 }
 
-// bindings are every binding of every rule, in the order of the rules and
-// of each rule's bindings, each with its proof summary where the grid has one.
+// entryText is a tool's entry as the bundle names it wherever no rule is
+// meant: tool/key, as a rule's bindings, the coverage and a decision's cites
+// write it.
+func entryText(tool, key string) mc.Text {
+	return mc.Text(tool + "/" + key)
+}
+
+// bindings are every binding of every rule, in the order of the rules' ids
+// and of each rule's bindings, each with its proof summary where the grid has
+// one.
 func (w *bundleWriter) bindings() []mc.Binding {
 	var out []mc.Binding
-	for _, r := range w.b.Book.Rules {
+	for _, r := range w.byID() {
 		for _, x := range r.Bindings {
 			out = append(out, w.binding(r.ID, x))
 		}
@@ -496,7 +513,19 @@ func exclusionOf(e model.Exclusion) mc.Exclusion {
 	return out
 }
 
-func decisionOf(d model.Decision) mc.Decision {
+func (w *bundleWriter) decisions() []mc.Decision {
+	var out []mc.Decision
+	for _, d := range w.b.Book.Decisions {
+		out = append(out, w.decision(d))
+	}
+	return out
+}
+
+// decision is d as the contract holds it. A cited binding, which the book
+// writes "<rule id> <tool> <key>", is the tool's entry it cites, tool/key, as
+// a rule's bindings name it; its rule is among the cited rules where the
+// decision names it. A cite of another shape is refused by name.
+func (w *bundleWriter) decision(d model.Decision) mc.Decision {
 	out := mc.Decision{
 		Slug:         mc.Slug(d.Slug),
 		Title:        mc.Text(d.Title),
@@ -509,18 +538,53 @@ func decisionOf(d model.Decision) mc.Decision {
 	}
 	if c := d.Cites; c != nil {
 		out.Cites = &mc.DecisionCites{
-			Sources:  mapped(c.Sources, func(v string) mc.Slug { return mc.Slug(v) }),
-			Rules:    mapped(c.Rules, func(v model.RuleID) mc.ID { return mc.ID(v) }),
-			Bindings: mapped(c.Bindings, func(v string) mc.Text { return mc.Text(v) }),
+			Sources: mapped(c.Sources, func(v string) mc.Slug { return mc.Slug(v) }),
+			Rules:   mapped(c.Rules, func(v model.RuleID) mc.ID { return mc.ID(v) }),
+		}
+		for _, v := range c.Bindings {
+			f := strings.Fields(v)
+			if len(f) != 3 {
+				w.refuse("decision %s: the cited binding %q is not <rule id> <tool> <key>", d.Slug, v)
+				continue
+			}
+			out.Cites.Bindings = append(out.Cites.Bindings, entryText(f[1], f[2]))
 		}
 	}
 	return out
 }
 
-func sourceOf(s model.Source) mc.Source {
+func (w *bundleWriter) sources() []mc.Source {
+	var out []mc.Source
+	for _, s := range w.b.Book.Sources {
+		out = append(out, w.source(s))
+	}
+	return out
+}
+
+// sourceKinds are the contract's words for the format's kinds of source: the
+// format writes a kind of two words with a hyphen, the contract with a space.
+func sourceKinds() map[model.SourceKind]mc.SourceKind {
+	return map[model.SourceKind]mc.SourceKind{
+		model.SourceStandard:       mc.SourceKindStandard,
+		model.SourceGuide:          mc.SourceKindGuide,
+		model.SourceStudy:          mc.SourceKindStudy,
+		model.SourceIncident:       mc.SourceKindIncident,
+		model.SourceDecisionRecord: mc.SourceKindDecisionRecord,
+		model.SourceVendorDocument: mc.SourceKindVendorDocument,
+		model.SourceOwnDecision:    mc.SourceKindOwnDecision,
+	}
+}
+
+// source is s as the contract holds it, its kind in the contract's words. A
+// kind the contract has no word for is refused by name.
+func (w *bundleWriter) source(s model.Source) mc.Source {
+	kind, ok := sourceKinds()[s.Kind]
+	if !ok {
+		w.refuse("source %s: contract %s has no kind %q", s.Slug, w.b.Contract, s.Kind)
+	}
 	return mc.Source{
 		Slug:        mc.Slug(s.Slug),
-		Kind:        mc.SourceKind(s.Kind),
+		Kind:        kind,
 		Title:       mc.Text(s.Title),
 		Locator:     mc.TextOrEmpty(s.Locator),
 		Attribution: mc.TextOrEmpty(s.Attribution),
@@ -588,8 +652,11 @@ func lifecycleOf(l model.Lifecycle) canon.Object {
 	return out
 }
 
-// coverageOf is both directions as the bundle lists them: each rule a binding
-// explains an entry for, and each entry, as tool/entry, a rule explains.
+// coverageOf is both directions as the bundle lists them, each in its order
+// as text: each rule a binding explains an entry for, and each entry a rule
+// explains, as tool/key, once, as a rule's bindings name it. The coverage's
+// unit is a tool's entry at a target, "target: key"; the bundle names an entry
+// without its target wherever it names one.
 func coverageOf(c model.Coverage) *mc.BundleDocumentCoverage {
 	out := &mc.BundleDocumentCoverage{}
 	for _, r := range c.Rules {
@@ -597,11 +664,16 @@ func coverageOf(c model.Coverage) *mc.BundleDocumentCoverage {
 			out.RulesToBindings = append(out.RulesToBindings, mc.ID(r.Rule))
 		}
 	}
+	seen := map[string]bool{}
 	for _, e := range c.Entries {
-		if len(e.Rules) > 0 {
-			out.BindingsToRules = append(out.BindingsToRules, mc.Text(e.Tool+"/"+e.Entry))
+		_, key, _ := strings.Cut(e.Entry, ": ")
+		if t := e.Tool + "/" + key; len(e.Rules) > 0 && !seen[t] {
+			seen[t] = true
+			out.BindingsToRules = append(out.BindingsToRules, entryText(e.Tool, key))
 		}
 	}
+	slices.SortFunc(out.RulesToBindings, func(a, b mc.ID) int { return canon.Compare(string(a), string(b)) })
+	slices.SortFunc(out.BindingsToRules, func(a, b mc.Text) int { return canon.Compare(string(a), string(b)) })
 	return out
 }
 
