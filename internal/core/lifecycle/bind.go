@@ -186,7 +186,7 @@ func checkBinding(rule model.Rule, b model.Binding) error {
 		return refuse("name the tool's entry with --key", "the key of the binding of %s is empty or holds a control character", id)
 	case !slices.Contains(model.BindingSeverities(), b.Severity):
 		return refuse("choose error, warning, info or off", "the severity %q of the binding is not one of error, warning, info, off", b.Severity)
-	case b.Severity == model.SeverityOff && (strings.TrimSpace(b.Reason) == "" || !clean(b.Reason)):
+	case b.Severity == model.SeverityOff && !clean(b.Reason):
 		return refuse("say why the entry is off with --reason", "the binding of %s at %s is off with no reason, and a bare off is refused: an entry switched off carries its reason", id, entryName(b))
 	case b.Severity != model.SeverityOff && b.Reason != "":
 		return refuse("drop --reason, or bind the entry off", "the binding of %s at %s gives a reason at severity %s, and only an entry switched off carries one", id, entryName(b), b.Severity)
