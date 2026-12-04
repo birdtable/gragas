@@ -432,7 +432,7 @@ func BindingCommand(id, field, before, after string) string {
 	}
 	switch {
 	case before == "":
-		return "gragas bind " + id
+		return "gragas rebind " + id
 	case after == "":
 		return "gragas unbind " + id
 	}
