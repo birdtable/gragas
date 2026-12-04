@@ -3,11 +3,12 @@
 # Actions runs it reads; it holds no secret, and publishing stays with task release-publish on a
 # person's machine (docs/self-check.md, Releases). It runs no test again. The tree was proved before it
 # was tagged, so the record job reads that proof instead:
-# - the verdict: the test.yml run of main's push at the tagged commit, whose verdict job passed. It
-#   is the one proof test.yml's own tag run reads too, so the two never disagree: a tree a drain
-#   proved on Linux is reported proved by that run's verdict, which still runs Windows and macOS.
-#   A verdict on main that is red or not yet finished, or no such run, is red for the tag; no drain
-#   run stands in.
+# - the verdict: a green test.yml run of main's push at the tagged commit, as gragas-dev proved
+#   --on tag says. test.yml's own tag run asks the same command, so the two have one definition of
+#   proved and never disagree. A run on main that is red or not yet finished, or no such run, is red
+#   for the tag; no drain run stands in. When main's run skipped its ubuntu leg because a drain had
+#   proved the tree (gragas-dev proved --on push), main proved Windows and macOS and the drain
+#   Linux, and the step summary says so.
 # - the known vulnerabilities: the vuln job of the last scheduled long-runs.yml run on main, which
 #   ran in the last two days. It read main's module graph at its own commit, so that commit's go.mod
 #   and go.sum, the root's and tools/'s, must be the tag's, blob for blob. A run with no vuln job, or
@@ -51,12 +52,22 @@ defaults:
 jobs:
   record:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
       actions: read
     steps:
-      - name: the tag's tree is proved and the nightly found no known vulnerability
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # Built in a step that holds no token, as test.yml's decide builds it.
+      - name: build gragas-dev
+        run: CGO_ENABLED=0 go build -o "$RUNNER_TEMP/gragas-dev" ./cmd/gragas-dev
+      - name: the tag's commit is proved and the nightly found no known vulnerability
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -68,23 +79,19 @@ jobs:
           if ! [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
             fail "$TAG is not a release tag, v and a semantic version"
           fi
-          # verdict ID: the status/conclusion of the run's job named verdict, its latest attempt;
-          # empty while the run has no such job yet.
-          verdict() {
-            gh api "repos/$REPO/actions/runs/$1/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select(.name == "verdict") | "\(.status)/\(.conclusion // "")"] | join(",")'
-          }
-          # main's push at the tagged commit, the one proof test.yml's tag run reads too.
-          ids=$(gh api "repos/$REPO/actions/workflows/test.yml/runs?head_sha=$SHA&event=push&per_page=100" --jq '.workflow_runs[] | select(.head_branch == "main") | .id')
-          [ -n "$ids" ] || fail "no test.yml run of a push to main is at $SHA: a tag stands only on a commit main's push proved"
-          proof=""
-          seen=""
-          for id in $ids; do
-            v=$(verdict "$id")
-            seen="${seen:+$seen, }run $id ${v:-with no verdict yet}"
-            if [ "$v" = completed/success ]; then proof="run $id"; break; fi
-          done
-          [ -n "$proof" ] || fail "no test.yml run of main's push at $SHA has a verdict that passed ($seen): a red or unfinished verdict on main is red for the tag"
-          echo "- verdict: main's push at $SHA passed in $proof" >> "$GITHUB_STEP_SUMMARY"
+          # The one proof of a tag, test.yml's own: a green run of main's push at the commit.
+          if ! out=$("$RUNNER_TEMP/gragas-dev" proved --on tag --repo "$REPO" --sha "$SHA"); then
+            fail "gragas-dev proved --on tag: no green run of test.yml on a push to main is at $SHA; a tag runs no tests, and no drain run stands in"
+          fi
+          [[ $out =~ run=([0-9]+) ]] || fail "gragas-dev proved --on tag named no run: $out"
+          run=${BASH_REMATCH[1]}
+          # Whether main's run left its ubuntu leg to the drain that proved the tree.
+          linux=$(gh api "repos/$REPO/actions/runs/$run/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select(.name == "test (ubuntu-latest)") | .conclusion] | join(",")')
+          case "$linux" in
+            success) echo "- verdict: main's push at $SHA, run $run, proved every system" >> "$GITHUB_STEP_SUMMARY" ;;
+            skipped) echo "- verdict: main's push at $SHA, run $run, proved Windows and macOS; Linux was proved by the drain's run of the same tree, which that run's verdict names (gragas-dev proved --on push)" >> "$GITHUB_STEP_SUMMARY" ;;
+            *) fail "the ubuntu leg of main's run $run at $SHA ended '$linux', neither run nor left to a drain" ;;
+          esac
           last=$(gh api "repos/$REPO/actions/workflows/long-runs.yml/runs?event=schedule&branch=main&status=completed&per_page=1" --jq '.workflow_runs[] | "\(.id) \(.created_at)"')
           [ -n "$last" ] || fail "no scheduled long-runs run on main has completed, so no vuln job was read"
           id=${last%% *}
