@@ -733,7 +733,7 @@ func nightlyWebKitProblems(w testWorkflow) []string {
 		out = append(out, "the webkit job does not install WebKit's system libraries")
 	}
 	run := slices.IndexFunc(job.Steps, func(s ciStep) bool {
-		return strings.Contains(s.Run, "gragas-dev landing members explorer-test:")
+		return strings.Contains(s.Run, "gragas-dev landing members -call-limit 2m0s explorer-test:")
 	})
 	switch {
 	case run < 0:
