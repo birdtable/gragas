@@ -2,7 +2,6 @@ package rulebook
 
 import (
 	"io/fs"
-	"os"
 	"path"
 	"regexp"
 	"slices"
@@ -75,11 +74,11 @@ func namings(fields []proseField, names []string) []string {
 }
 
 // replacedTools is the key of every row whose state is replaced, in every
-// tools.yaml under rulebook/ of fsys.
+// tools.yaml of fsys, the pinned release's book.
 func replacedTools(t *testing.T, fsys fs.FS) []string {
 	t.Helper()
 	var out []string
-	err := fs.WalkDir(fsys, "rulebook", func(p string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || path.Base(p) != "tools.yaml" {
 			return err
 		}
@@ -116,7 +115,7 @@ func replacedTools(t *testing.T, fsys fs.FS) []string {
 // rulebook replaced, and the project fetches it.
 func TestNoActiveRuleNamesARetiredOrDroppedTool(t *testing.T) {
 	t.Parallel()
-	names := replacedTools(t, os.DirFS(root))
+	names := replacedTools(t, gatetest.Of(t, root).Rulebook)
 	for _, d := range theRegister(t).Dropped {
 		names = append(names, d.Name)
 	}

@@ -34,3 +34,17 @@ func TestTheSelfCheckIsGreenOnlyOnACheckThatEndedDone(t *testing.T) {
 		}
 	}
 }
+
+// FuzzJudgeSelfCheck: any exit code, answer and stderr gets a verdict and
+// never a panic; green is only on exit 0 with an answer that ended done.
+func FuzzJudgeSelfCheck(f *testing.F) {
+	f.Add(0, []byte(`{"ended":"done","msg":"no finding"}`), []byte(""))
+	f.Add(1, []byte(`{"ended":"refused","msg":"2 findings"}`), []byte(""))
+	f.Add(2, []byte(``), []byte("panic: boom"))
+	f.Fuzz(func(t *testing.T, code int, out, stderr []byte) {
+		_, err := judgeSelfCheck(code, out, stderr)
+		if err == nil && code != 0 {
+			t.Errorf("exit %d judged green", code)
+		}
+	})
+}

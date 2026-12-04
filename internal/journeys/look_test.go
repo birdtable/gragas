@@ -168,11 +168,11 @@ func TestHelpIsDrawnAsTheNamedSettingsFileSays(t *testing.T) {
 // cli.config.6's test of each switch at its non-default).
 func TestPlainAndAccessibleSayTheSame(t *testing.T) {
 	t.Parallel()
-	repo := fixture(t)
-	want := run(t, repo, nil, "check").stdout
+	repo, env := gateRepo(t)
+	want := run(t, repo, env, "check").stdout
 	symbol := regexp.MustCompile(`(?m)^  [*!#/&%<>] `)
 	for _, flag := range []string{"--plain", "--accessible"} {
-		r := run(t, repo, nil, "check", flag)
+		r := run(t, repo, env, "check", flag)
 		got := r.stdout
 		if flag == "--accessible" {
 			got = symbol.ReplaceAllString(got, "  ") // the symbol is the decoration the accessible form adds

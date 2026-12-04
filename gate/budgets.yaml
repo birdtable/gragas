@@ -189,12 +189,6 @@ budgets:
     package: internal/core/api
     unit: seconds
     limit: 212
-  # measured 90.1
-  - id: TestMigrateCountsTheOwnersRelationsByKind
-    kind: test
-    package: internal/core/format
-    unit: seconds
-    limit: 136
   # measured 80.9
   - id: TestEveryIdentifierThatDiffersBySystemIsDecided
     kind: test
@@ -207,12 +201,6 @@ budgets:
     package: internal
     unit: seconds
     limit: 122
-  # measured 79.1
-  - id: TestMigrateWritesEveryLeafOfTheOldFilesSomewhere
-    kind: test
-    package: internal/core/format
-    unit: seconds
-    limit: 119
 
 # The standalone page's bytes, per kind of file, measured on the built output
 # (web.speed.4; A47). A limit is a CEILING over today's build with

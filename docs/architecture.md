@@ -211,6 +211,19 @@ Each path below is named in this document and is not in the repository today. Th
 | `internal/host/assets/contract/schema/vN/` | this repository | created in M1 |
 | `adapters/` | a rulebook or a project | created in M3 |
 | `profiles/` | a rulebook or a project | created in M7 |
+| `rulebook` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
+| `rulebook/ids.lock` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
+| `rulebook/rules.json` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
+| `rulebook/parts.yaml` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
+| `rulebook/products.yaml` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
+| `rulebook/baseline.json` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
+| `rulebook/schema/rules-json.schema.json` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
+| `parts.yaml` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
+| `products.yaml` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
+| `rules.json` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
+| `ids.lock` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
+| `schema/rules-json.schema.json` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
+| `docs/self-check.md` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
 | `core/data` | the explorer workspace | created in M8 |
 | `core/selectors` | the explorer workspace | created in M8 |
 | `core/messages` | the explorer workspace | created in M8 |

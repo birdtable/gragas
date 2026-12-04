@@ -59,8 +59,8 @@ vars:
   # full's members and to test.yml's landing groups.
   LANDING_FULL: >-
     commit-checks generated-files os-code build secrets vet gate-lists workflows standin
-    wide-packages rulebook gate-registry vuln licences lint explorer-typecheck explorer-lint explorer-test subset-build
-    landing-goldens
+    wide-packages gate-registry vuln licences lint explorer-typecheck explorer-lint explorer-test subset-build
+    self-check landing-goldens
   # Every system of the list (arch.ports.4), this list.
   CROSS: [linux/amd64, linux/arm64, darwin/arm64, windows/amd64, freebsd/amd64]
   # What explorer-format lists over, and the root boards rebuilds in; a plant sets either on the command line.

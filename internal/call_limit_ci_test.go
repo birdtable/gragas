@@ -198,9 +198,6 @@ func TestEveryRealPresetCheckCarriesTheCallLimit(t *testing.T) {
 	}
 
 	for _, p := range []struct{ name, from, to string }{
-		{"rulebook back to go run", "{{.GATE}} run-gragas" + callLimitClause + " -- gragas check", "go run ./cmd/gragas check"},
-		{"rulebook on a built gragas", "{{.GATE}} run-gragas" + callLimitClause + " -- gragas check", "{{.TOOLS}}/gragas{{exeExt}} check"},
-		{"rulebook's clause dropped", "run-gragas" + callLimitClause, "run-gragas"},
 		{"generated-presets's clause dropped", "{{shellQuote .PRESET_ROOT}}" + callLimitClause, "{{shellQuote .PRESET_ROOT}}"},
 		{"landing members's clause dropped", "landing members" + callLimitClause, "landing members"},
 		{"full-run's forward dropped", "SKIP_UNCHANGED={{.SKIP_UNCHANGED}}" + callLimitForward + "'\n        timeout: 56m", "SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'\n        timeout: 56m"},

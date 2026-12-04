@@ -4,6 +4,7 @@ import (
 	"maps"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -47,7 +48,7 @@ func TestEveryExitCodeIsTheOneTheTableNames(t *testing.T) {
 		"a settings file others may write": regexp.MustCompile(`can be written by|lets \S+ change it`),
 	}
 	twice, _ := settingsFile(t, "version: 1\ncolour: never\ncolour: always\n")
-	good, _ := settingsFile(t, "version: 1\n")
+	good, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+strconv.Quote(journeyGit(t))+"\n") // the release is read through git, so the file names it
 	tests := []struct {
 		name string
 		dir  string
