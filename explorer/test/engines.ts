@@ -1,9 +1,10 @@
 // The browser engines the explorer's tests run in: both, Chromium's headless
 // shell and WebKit, unless GRAGAS_BROWSER_ENGINES names fewer as a comma list.
-// CI's landing job names chromium alone when a change leaves the explorer, its
-// browsers and their config alone (test.yml); main's runs, tags and the long
-// runs name none, so they keep both. A name that is not an engine, or an empty
-// list, ends the run here rather than testing in fewer engines than meant.
+// `pnpm run test:chromium` and `pnpm run test:webkit` (scripts/engine-test.ts)
+// name one engine each and run every test that starts one, so a CI job runs an
+// engine on its own; `pnpm run test` with the variable unset keeps both. A name
+// that is not an engine, or an empty list, ends the run here rather than
+// testing in fewer engines than meant.
 export const known = ["chromium", "webkit"] as const;
 export type Engine = (typeof known)[number];
 
@@ -26,3 +27,9 @@ export function enginesFrom(value: string | undefined): Engine[] {
 export const engines: Engine[] = enginesFrom(
   process.env["GRAGAS_BROWSER_ENGINES"],
 );
+
+// The vitest project of the browser tests in one engine (vitest.config.ts), as
+// `vitest run --project` names it.
+export function project(engine: Engine): string {
+  return `browser-${engine}`;
+}
