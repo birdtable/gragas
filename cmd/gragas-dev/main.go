@@ -51,7 +51,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev gate check [-C dir]
        gragas-dev census [-C dir]
        gragas-dev fetch id --platform goos/goarch [--check] [-C dir]
-       gragas-dev preset-plugins [-C root] [-call-limit duration]
+       gragas-dev preset-plugins [-gragas path] [-C root] [-call-limit duration]
        gragas-dev run-gragas [-call-limit duration] -- gragas args
        gragas-dev place src dst
        gragas-dev tools-check --platform goos/goarch [--go name,...] [--pnpm dir,...] [--node-version file] [id...] [-C dir]
@@ -100,9 +100,10 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
   preset-plugins hold root's plugins/lock.yaml to the pins of tools.yaml's plugins:
            block, approve each pinned plugin by its digest in a state folder made for
            the run alone (never the account's), and run gragas preset --check in root
-           through them; gragas is built from the module here; any step that cannot
-           be done is red, and nothing is skipped
-  run-gragas  build gragas from the module here, as preset-plugins does, and run it here
+           through them; gragas is built from the module here, or with -gragas is the
+           program at path, built from it already; any step that cannot be done is
+           red, and nothing is skipped
+  run-gragas  build gragas from the module here, as preset-plugins does without -gragas, and run it here
            with the words after "--"; its exit code is the command's. With -call-limit,
            the build holds each plugin call to that limit, for a CI run over a real
            preset; with none, to the product's

@@ -76,7 +76,7 @@ func TestTheApprovalStaysOutOfTheAccountsStateFolder(t *testing.T) {
 	v, src := fakeGragasModule(t)
 	account := t.TempDir()
 	environ := append(slices.Clone(configtest.Inherited()), v+"="+account)
-	n, marked, said, err := presetPlugins(t.Context(), environ, src, "../..", 0)
+	n, marked, said, err := presetPlugins(t.Context(), environ, src, "../..", "", 0)
 	// The member names each pinned plugin no rule binds before the check's
 	// answer, so the fake's line is the last.
 	lines := strings.Split(said, "\n")
@@ -139,7 +139,7 @@ func TestTheMembersCallLimitIsStampedOnTheGragasItBuilds(t *testing.T) {
 		{2 * time.Minute, "the fake: 1 preset file compared, its calls held to 2m0s", "each plugin call held to a limit of 2m0s this run's build stamped"},
 	} {
 		environ := append(slices.Clone(configtest.Inherited()), v+"="+t.TempDir())
-		_, _, said, err := presetPlugins(t.Context(), environ, src, "../..", row.limit)
+		_, _, said, err := presetPlugins(t.Context(), environ, src, "../..", "", row.limit)
 		lines := strings.Split(said, "\n")
 		if err != nil || lines[len(lines)-1] != row.last || !strings.HasPrefix(lines[0], "gragas preset --check ran in ") || !strings.HasSuffix(lines[0], row.held) {
 			t.Errorf("the member with a call limit of %s: said %q, error %v; want its first line to end %q and its last %q", row.limit, said, err, row.held, row.last)

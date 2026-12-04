@@ -51,6 +51,11 @@ func gateBinary(t *testing.T, abs string) string {
 	return repotest.GateBinary(t, abs, configtest.Inherited())
 }
 
+func goEXE(t *testing.T) string {
+	t.Helper()
+	return repotest.GoEXE(t, configtest.Inherited())
+}
+
 func toolchainPin(t *testing.T) string {
 	t.Helper()
 	return repotest.ToolchainPin(t, root)
