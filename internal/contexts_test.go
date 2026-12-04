@@ -1,14 +1,11 @@
 package internal
 
 import (
-	"debug/buildinfo"
 	"fmt"
 	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
-	"runtime/debug"
 	"slices"
 	"strings"
 	"testing"
@@ -16,7 +13,6 @@ import (
 	"github.com/birdtable/go-testkit/fake"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
@@ -66,116 +62,9 @@ func contextModule(t *testing.T, imports string) string {
 	})
 }
 
-// toolPin is a tool's pin in tools.yaml, doc: the line its version run
-// says and the sha256 of its program on each platform tools.yaml names. It
-// fails on a file that pins no such tool, pins it twice, has no line, or
-// has a platform with no sum or none at all, so a missing pin never reads as
-// any binary. The test holds the program to every platform's sum, not this
-// one's: arch.ports.1 keeps the platform out of a test, and a program pinned
-// for another platform does not run here, so its version run fails.
-func toolPin(doc *ordered.Map, id string) (says string, sums []string, err error) {
-	found := 0
-	built := false
-	for _, v := range doc.List("tools") {
-		tool, ok := v.(*ordered.Map)
-		if !ok || tool.Str("id") != id {
-			continue
-		}
-		found++
-		says = tool.Str("says")
-		built = tool.Str("from") == "go"
-		p := tool.Sub("platforms")
-		if p == nil {
-			continue
-		}
-		for _, name := range p.Keys() {
-			sum := ""
-			if pin := p.Sub(name); pin != nil {
-				sum = pin.Str("sha256")
-			}
-			if !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(sum) {
-				return "", nil, fmt.Errorf("tools.yaml pins no sha256 of %s for %s", id, name)
-			}
-			sums = append(sums, sum)
-		}
-	}
-	switch {
-	case found != 1:
-		return "", nil, fmt.Errorf("tools.yaml pins %s %d times, want once", id, found)
-	case says == "":
-		return "", nil, fmt.Errorf("tools.yaml's %s says nothing its version run must print", id)
-	case len(sums) == 0 && !built:
-		return "", nil, fmt.Errorf("tools.yaml pins %s on no platform", id)
-	}
-	return says, sums, nil
-}
-
-// builtPinned holds the program at bin, a go tool built from the tools module,
-// the way task tools-check holds it (builtFromTheLock of cmd/gragas-dev): its
-// build info (go version -m) names the main module and every dependency that has
-// a sum, each as a line of tools/go.sum, so a program built before a pin moved,
-// or against other dependencies than the lock's, is refused. A source build
-// carries no release sha, so none is read (gragas#1288): a sha256 pins a
-// downloaded release program, and this holds a program the hook builds itself.
-func builtPinned(bin string) error {
-	info, err := buildinfo.ReadFile(bin)
-	if err != nil {
-		return fmt.Errorf("%s has no build info: %w; task tools builds it", bin, err)
-	}
-	sums, err := os.ReadFile(filepath.Join(root, "tools", "go.sum"))
-	if err != nil {
-		return err
-	}
-	lines := map[string]bool{}
-	for line := range strings.SplitSeq(string(sums), "\n") {
-		lines[line] = true
-	}
-	held := func(m *debug.Module) error {
-		if m.Sum == "" {
-			return fmt.Errorf("%s: module %s has no sum in its build info; task tools builds it", bin, m.Path)
-		}
-		if !lines[m.Path+" "+m.Version+" "+m.Sum] {
-			return fmt.Errorf("%s: %s %s %s is no line of tools/go.sum; task tools builds the pinned one", bin, m.Path, m.Version, m.Sum)
-		}
-		return nil
-	}
-	if err := held(&info.Main); err != nil {
-		return err
-	}
-	for _, d := range info.Deps {
-		if d.Replace != nil {
-			if err := held(d.Replace); err != nil {
-				return err
-			}
-			continue
-		}
-		if d.Sum == "" {
-			continue // as the shell reads a dep line that has none
-		}
-		if err := held(d); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // lintPin is golangci-lint's pin in tools.yaml.
 func lintPin(doc *ordered.Map) (says string, sums []string, err error) {
 	return toolPin(doc, "golangci-lint")
-}
-
-// sumPinned holds the program at bin to the sums tools.yaml pins: it is refused,
-// naming bin, when its sha256 is on no platform's line. A wrapper that runs the
-// real binary says what the real one says, so only this check refuses it.
-func sumPinned(bin string, sums []string) error {
-	prog, err := os.ReadFile(bin)
-	if err != nil {
-		return fmt.Errorf("%w; task tools places it", err)
-	}
-	if got := digest.Hex(prog); !slices.Contains(sums, got) {
-		return fmt.Errorf("%s has sha256 %s, which tools.yaml pins on no platform; task tools places the pinned one", bin, got)
-	}
-	return nil
 }
 
 // pinnedLint puts the golangci-lint the gate runs first on this test's PATH:
@@ -505,7 +394,7 @@ func TestAWrapperInPlaceOfTheLintBinaryIsRefusedByItsSum(t *testing.T) {
 	if err := os.MkdirAll(wrapperDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	wrapper := configtest.Fake(t, wrapperDir, "golangci-lint", fake.Exec(real))
+	wrapper := fake.Program(t, wrapperDir, "golangci-lint", fake.Exec(real))
 	err = sumPinned(wrapper, sums)
 	if err == nil || !strings.Contains(err.Error(), wrapper) {
 		t.Errorf("sumPinned(wrapper) = %v, want a refusal naming %s", err, wrapper)

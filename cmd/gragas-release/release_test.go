@@ -102,10 +102,17 @@ func (f *fakeChain) Start(_ context.Context, dir, name string, test startTest) (
 	if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
 		return "", err
 	}
+	if fi, err := os.Stat(startFolder(dir)); err != nil || !fi.IsDir() {
+		return "", fmt.Errorf("the folder the start test runs in, %s, is not a folder: %w", startFolder(dir), err)
+	}
 	for _, kv := range startEnv(dir) {
 		if _, v, _ := strings.Cut(kv, "="); beneath(dir, v) {
 			if fi, err := os.Stat(v); err != nil || !fi.IsDir() {
 				return "", fmt.Errorf("the start test's folder %s is not a folder: %w", kv, err)
+			}
+			// gragas refuses a state folder in the folder it works in
+			if beneath(startFolder(dir), v) {
+				return "", fmt.Errorf("the start test's folder %s lies in the folder it runs in", kv)
 			}
 		}
 	}
@@ -119,10 +126,10 @@ func (f *fakeChain) Start(_ context.Context, dir, name string, test startTest) (
 		return f.says, nil
 	case startFixture:
 		if !f.noFixture {
-			if err := os.MkdirAll(filepath.Join(dir, startFixtureDir), 0o700); err != nil {
+			if err := os.MkdirAll(filepath.Join(startFolder(dir), startFixtureDir), 0o700); err != nil {
 				return "", err
 			}
-			if err := os.WriteFile(filepath.Join(dir, startFixtureDir, "rulebook.yaml"), []byte("x\n"), 0o600); err != nil {
+			if err := os.WriteFile(filepath.Join(startFolder(dir), startFixtureDir, "rulebook.yaml"), []byte("x\n"), 0o600); err != nil {
 				return "", err
 			}
 		}

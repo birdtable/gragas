@@ -13,6 +13,7 @@ import (
 	gotrust "github.com/birdtable/go-files/trust"
 	"github.com/birdtable/go-files/trust/trusttest"
 	testenv "github.com/birdtable/go-testkit"
+	"github.com/birdtable/go-testkit/fake"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
@@ -135,7 +136,7 @@ func program(t *testing.T, who ...trusttest.Who) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := configtest.Fake(t, dir, "git")
+	p := fake.Program(t, dir, "git")
 	for _, w := range who {
 		trusttest.Loosen(t, p, w)
 	}

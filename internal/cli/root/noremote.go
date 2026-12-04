@@ -29,6 +29,11 @@ func (NoRemote) Fetched(context.Context, string, string) (model.Root, error) {
 	return "", noGit("read the releases cache")
 }
 
+// TipFile answers port.ErrUnavailable.
+func (NoRemote) TipFile(context.Context, string, string) (model.TipFile, error) {
+	return model.TipFile{}, noGit("read a source's tip")
+}
+
 // Sum answers port.ErrUnavailable.
 func (NoRemote) Sum(context.Context, model.Root) (string, error) {
 	return "", noGit("sum a release")
