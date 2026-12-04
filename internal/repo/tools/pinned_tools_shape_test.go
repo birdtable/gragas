@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// The task tools half of gragas#1088 (W-2 A, B and C) is held in Go since the node check and
+// The task tools half of gragas#1088 (its parts A, B and C) is held in Go since the node check and
 // the go tools' loop left the Taskfile (gragas#1655): cmd/gragas-dev's
 // TestToolsCheckHoldsNodeToNodeVersionWhateverTheLineEnds and
 // TestToolsGoHoldsAWindowsToolByItsExeNameWithoutAnExecuteBit.
