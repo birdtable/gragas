@@ -99,6 +99,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | sections[].name | textOrEmpty | 1.0 | `""` | to be written |
 | sections[].per_rule | array | 1.0 | required | to be written |
 | sections[].per_rule[].bindings | array | 1.0 | `[]` | to be written |
+| sections[].per_rule[].entry_observation |  | 1.5 | `null` | to be written |
 | sections[].per_rule[].marks | array | 1.0 | `[]` | to be written |
 | sections[].per_rule[].observation | enum | 1.0 | `"held"` | to be written |
 | sections[].per_rule[].provenance | object | 1.0 | `{}` | to be written |

@@ -110,6 +110,28 @@
                   "x-introduced": "1.0",
                   "default": "held"
                 },
+                "entry_observation": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "as-set",
+                        "tighter",
+                        "weaker",
+                        "absent",
+                        "unmapped",
+                        "excluded"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "how the project runs the rule's entry, against the preset that ships it: as set, tighter, weaker, absent, unmapped, or excluded, where an overlay dropped the rule with a decision and provenance names the overlay (layer) and the decision; absent or null when the run did not read the tool's effective config, so no observation was made",
+                  "x-decides": "the observation the explorer's here view shows for the rule, and whether it is greyed as excluded with the overlay and decision that excluded it",
+                  "x-introduced": "1.5",
+                  "default": null
+                },
                 "provenance": {
                   "type": "object",
                   "additionalProperties": false,

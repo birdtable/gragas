@@ -40,6 +40,33 @@ func CheckSARIF(c model.RulebookCheck, tag string) ([]byte, error) {
 	return contract.EncodeFindings(tool, append(results, contract.ProofResults(c.Proof)...))
 }
 
+// ProjectSARIF is check below a pin as one SARIF document of the contract
+// (cli.output.2): each finding under its kind's check (model.ProjectCheckID),
+// at the file and line it is about, then each finding an exemption excuses
+// and each row that says something was not judged, at level note, since
+// neither changes what the findings say. Every one is written, whatever the
+// listing's limit. tag is as for ValidationSARIF.
+func ProjectSARIF(p model.ProjectCheck, tag string) ([]byte, error) {
+	tool := contract.Tool{Name: "gragas", Version: sarifVersion(tag)}
+	for _, k := range model.ProjectKinds() {
+		tool.Checks = append(tool.Checks, contract.Check{ID: model.ProjectCheckID(k), Text: "The project check: " + string(k)})
+	}
+	tool.Checks = append(tool.Checks,
+		contract.Check{ID: model.ExemptID, Text: "A finding an exemption row excuses, until its end date"},
+		contract.Check{ID: model.NotCheckedID, Text: "Something the project check did not judge, and why"})
+	results := make([]contract.Result, 0, len(p.Findings)+len(p.Exempt)+len(p.NotChecked))
+	for _, f := range p.Findings {
+		results = append(results, contract.Result{Check: model.ProjectCheckID(f.Kind), File: f.File, Line: f.Line, Msg: f.Msg, Fix: f.Fix})
+	}
+	for _, e := range p.Exempt {
+		results = append(results, contract.Result{Check: model.ExemptID, Msg: e, Notice: true})
+	}
+	for _, n := range p.NotChecked {
+		results = append(results, contract.Result{Check: model.NotCheckedID, Msg: n.Msg, Notice: true})
+	}
+	return contract.EncodeFindings(tool, results)
+}
+
 // validationResults is every finding of v, then every notice at level note.
 func validationResults(v model.Validation) []contract.Result {
 	results := make([]contract.Result, 0, len(v.Findings)+len(v.Notices))

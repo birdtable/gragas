@@ -199,6 +199,26 @@ func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts}
 }
 
+// ProjectCheckID is the id a finding of the project check of kind carries in
+// SARIF, gragas.project.n with n its place in ProjectKinds, and "" for a kind
+// that is not the project check's. A kind added later takes the next n, so
+// an id never changes its kind.
+func ProjectCheckID(kind GateKind) string {
+	i := slices.Index(ProjectKinds(), kind)
+	if i < 0 {
+		return ""
+	}
+	return EnginePart + ".project." + strconv.Itoa(i+1)
+}
+
+// NotCheckedID is the id a row of the project check that says something was
+// not judged carries in SARIF, at level note.
+const NotCheckedID = EnginePart + ".not-checked.1"
+
+// ExemptID is the id a finding an exemption row excuses carries in SARIF, at
+// level note.
+const ExemptID = EnginePart + ".exempt.1"
+
 // The kinds of a proof finding of check in a rulebook (S13, S32): a closed
 // set, declared once here and listed by ProofKinds. proof.Classify sets them,
 // from the book and the cells of its proof grid.

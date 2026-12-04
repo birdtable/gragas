@@ -66,7 +66,7 @@ func TestJSONIsOneDocumentWithASchemaNumber(t *testing.T) {
 		contract string
 	}{
 		{"check", []string{"check", "--json"}, 0, 2, ""},
-		{"version", []string{"version", "--json"}, 0, 0, "1.4"},
+		{"version", []string{"version", "--json"}, 0, 0, "1.5"},
 		{"gen-dry-run", []string{"gen", "--json"}, 0, 2, ""},
 		{"init", []string{"init", "--json"}, 4, 2, ""},
 		{"mistyped", []string{"chek", "--json"}, 2, 2, ""},

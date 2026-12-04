@@ -151,6 +151,13 @@ The weakened report's release carries `withdrawn`, and its `trust.release_state`
 says so, so the field is present in a document; `switch` is present, `null`,
 on the provenance of `go.errors.1`.
 
+Five rules of the weakened report carry `entry_observation` (1.5): `weaker`
+for `base.errors.1`, `absent` for `base.errors.2`, `as-set` for `go.layout.1`,
+`tighter` for `web.forms.1`, and `excluded` for `base.targets.2`, whose
+provenance names the `go` overlay that dropped it and the `wrap-errors`
+decision. The other rules leave it out, as a run that read no effective
+config does, and so does every rule of the clean report.
+
 ## What is not here
 
 - Of the schemas' fields only `deprecation.since` and `removed_in` are in no

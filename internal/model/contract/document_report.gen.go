@@ -172,6 +172,37 @@ func (v *ReportDocumentSectionsPerRuleObservation) fromAt(c canon.Value, at stri
 	return err
 }
 
+// ReportDocumentSectionsPerRuleEntryObservation is has the shape the schema gives it.
+type ReportDocumentSectionsPerRuleEntryObservation string
+
+// The values of ReportDocumentSectionsPerRuleEntryObservation.
+const (
+	ReportDocumentSectionsPerRuleEntryObservationAsSet    ReportDocumentSectionsPerRuleEntryObservation = "as-set"
+	ReportDocumentSectionsPerRuleEntryObservationTighter  ReportDocumentSectionsPerRuleEntryObservation = "tighter"
+	ReportDocumentSectionsPerRuleEntryObservationWeaker   ReportDocumentSectionsPerRuleEntryObservation = "weaker"
+	ReportDocumentSectionsPerRuleEntryObservationAbsent   ReportDocumentSectionsPerRuleEntryObservation = "absent"
+	ReportDocumentSectionsPerRuleEntryObservationUnmapped ReportDocumentSectionsPerRuleEntryObservation = "unmapped"
+	ReportDocumentSectionsPerRuleEntryObservationExcluded ReportDocumentSectionsPerRuleEntryObservation = "excluded"
+)
+
+// ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentSectionsPerRuleEntryObservation.
+func (v ReportDocumentSectionsPerRuleEntryObservation) ToCanon() canon.Value {
+	return textOf(string(v))
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member ReportDocumentSectionsPerRuleEntryObservation has no
+// field for, under its exact name, is refused.
+func (v *ReportDocumentSectionsPerRuleEntryObservation) FromCanon(c canon.Value) error {
+	return v.fromAt(c, "")
+}
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *ReportDocumentSectionsPerRuleEntryObservation) fromAt(c canon.Value, at string) error {
+	x, err := readText(c, at)
+	*v = ReportDocumentSectionsPerRuleEntryObservation(x)
+	return err
+}
+
 // ReportDocumentSectionsPerRuleProvenance is has the shape the schema gives it.
 type ReportDocumentSectionsPerRuleProvenance struct {
 	// Display only.
@@ -232,6 +263,11 @@ type ReportDocumentSectionsPerRule struct {
 	// Since contract 1.0.
 	// Absent means "held".
 	Observation *ReportDocumentSectionsPerRuleObservation `json:"observation,omitempty"`
+	// how the project runs the rule's entry, against the preset that ships it: as set, tighter, weaker, absent, unmapped, or excluded, where an overlay dropped the rule with a decision and provenance names the overlay (layer) and the decision; absent or null when the run did not read the tool's effective config, so no observation was made.
+	// Decides: the observation the explorer's here view shows for the rule, and whether it is greyed as excluded with the overlay and decision that excluded it.
+	// Since contract 1.5.
+	// Absent means null.
+	EntryObservation *ReportDocumentSectionsPerRuleEntryObservation `json:"entry_observation,omitempty"`
 	// Display only.
 	// Since contract 1.0.
 	// Absent means {}.
@@ -249,6 +285,7 @@ func (v ReportDocumentSectionsPerRule) ToCanon() canon.Value {
 	o["standing"] = v.Standing.ToCanon()
 	keep(o, "marks", listOf(v.Marks, Slug.ToCanon), len(v.Marks) > 0)
 	keepPtr(o, "observation", v.Observation, ReportDocumentSectionsPerRuleObservation.ToCanon)
+	keepPtr(o, "entry_observation", v.EntryObservation, ReportDocumentSectionsPerRuleEntryObservation.ToCanon)
 	keepPtr(o, "provenance", v.Provenance, ReportDocumentSectionsPerRuleProvenance.ToCanon)
 	keep(o, "bindings", listOf(v.Bindings, Text.ToCanon), len(v.Bindings) > 0)
 	return o
@@ -260,7 +297,7 @@ func (v *ReportDocumentSectionsPerRule) FromCanon(c canon.Value) error { return 
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *ReportDocumentSectionsPerRule) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "rule", "standing", "marks", "observation", "provenance", "bindings")
+	o, err := objectAt(c, at, "rule", "standing", "marks", "observation", "entry_observation", "provenance", "bindings")
 	if o == nil {
 		return err
 	}
@@ -269,6 +306,7 @@ func (v *ReportDocumentSectionsPerRule) fromAt(c canon.Value, at string) error {
 		field(o, at, "standing", &v.Standing, readVia[Standing]),
 		field(o, at, "marks", &v.Marks, listRead(readVia[Slug])),
 		field(o, at, "observation", &v.Observation, ptrRead(readVia[ReportDocumentSectionsPerRuleObservation])),
+		field(o, at, "entry_observation", &v.EntryObservation, ptrRead(readVia[ReportDocumentSectionsPerRuleEntryObservation])),
 		field(o, at, "provenance", &v.Provenance, ptrRead(readVia[ReportDocumentSectionsPerRuleProvenance])),
 		field(o, at, "bindings", &v.Bindings, listRead(readVia[Text])),
 	)

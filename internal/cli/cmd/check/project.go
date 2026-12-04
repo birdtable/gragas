@@ -89,6 +89,14 @@ func runProject(s kit.Session, failOn []model.GateKind, p model.ProjectCheck, re
 		s.Document(coreapi.ProjectDocOf(p, word))
 		return s.End(end) // draws nothing under --json
 	}
+	if s.SARIF() {
+		doc, err := coreapi.ProjectSARIF(p, s.Build().Version)
+		if err != nil {
+			return s.End(kit.Ending{Word: model.Failed, What: "the findings could not be written as SARIF: " + err.Error()})
+		}
+		s.Encoded(doc)
+		return s.End(end) // on standard error under --sarif
+	}
 	end.Lead = projectLead(p)
 	return s.End(end)
 }

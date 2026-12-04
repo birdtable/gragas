@@ -257,20 +257,41 @@ func TestUnderSARIFTheDocumentIsEveryFinding(t *testing.T) {
 	}
 }
 
-// TestSARIFOutsideARulebookIsRefused: the old check and the project check
-// write no SARIF, so --sarif there ends on usage and runs neither, never
-// taking their words for a document (refusal case).
-func TestSARIFOutsideARulebookIsRefused(t *testing.T) {
+// TestSARIFWhereTheOldCheckRunsIsRefused: the old check writes no SARIF, so
+// --sarif there ends on usage and runs it not, never taking its words for a
+// document (refusal case).
+func TestSARIFWhereTheOldCheckRunsIsRefused(t *testing.T) {
 	t.Parallel()
 	old := newInBook()
 	old.sarif, old.err = true, coreapi.ErrNoBook
 	runCheck(t, old)
-	project := newInBook()
-	project.sarif, project.pinned = true, true
-	runCheck(t, project)
-	for name, s := range map[string]inBook{"the old check": old, "a project": project} {
-		if e := *s.ended; e.Word != model.Usage || e.Next == "" || *s.oldRan || *s.projectAsked || len(*s.encoded) != 0 {
-			t.Errorf("%s: ended %+v, old ran %t, project asked %t; want usage and neither run", name, e, *s.oldRan, *s.projectAsked)
+	if e := *old.ended; e.Word != model.Usage || e.Next == "" || *old.oldRan || len(*old.encoded) != 0 {
+		t.Errorf("ended %+v, old ran %t; want usage and the old check not run", e, *old.oldRan)
+	}
+}
+
+// TestUnderSARIFTheProjectDocumentIsEveryFindingAndTheNotes: --sarif below a
+// pin writes one SARIF document holding each finding under its kind's check,
+// and what an exemption excuses and what was not checked at level note; it
+// ends on the closing word the listing would, and draws nothing.
+func TestUnderSARIFTheProjectDocumentIsEveryFindingAndTheNotes(t *testing.T) {
+	t.Parallel()
+	p := model.ProjectCheck{
+		Findings:   []model.GateFinding{{Kind: model.GateExemption, Finding: model.Finding{Msg: "the row expired on 2026-10-01", File: "gate/exemptions.yaml", Line: 4}}},
+		Exempt:     []string{"arch.ports.24 is exempt until 2026-12-31"},
+		NotChecked: []model.NotChecked{{Msg: "names: no list named"}},
+	}
+	s := inProject(p)
+	s.sarif = true
+	runCheck(t, s, "--fail-on", "exemption")
+	doc := string(*s.encoded)
+	for _, want := range []string{model.ProjectCheckID(model.GateExemption), "gate/exemptions.yaml", "the row expired", model.ExemptID,
+		"arch.ports.24 is exempt", model.NotCheckedID, "names: no list named", `"note"`} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("the SARIF does not hold %q: %s", want, doc)
 		}
+	}
+	if e := *s.ended; e.Word != model.Findings || len(e.Lead) != 0 || !*s.projectAsked {
+		t.Errorf("ended %+v, project asked %t; want findings, asked, and nothing drawn", e, *s.projectAsked)
 	}
 }

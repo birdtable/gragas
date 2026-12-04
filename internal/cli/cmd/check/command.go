@@ -43,8 +43,7 @@ second is a finding. With no base ref it is not ready.
 The rulebook's proof grid is judged too: a failing cell, a
 cell not run and why, a binding with no example pair, and
 checker code proven below the governance's checker_proof.
---sarif writes every finding as one SARIF document, here
-only.`
+--sarif writes every finding as one SARIF document.`
 
 // projectLong is what the help adds for a project.
 const projectLong = `
@@ -55,7 +54,9 @@ bindings of the rulebook the pin names, its tier contract
 and its exemptions. It ends done with the findings listed;
 --fail-on names the kinds of finding that end it on
 findings. A tool with bindings that could not be asked
-ends it not ready.`
+ends it not ready. --sarif writes every finding as one
+SARIF document, with what an exemption excuses and what
+was not checked as notes.`
 
 // Row is the one declaration of check (cli.commands.20, .26).
 func Row() kit.Command {
@@ -110,8 +111,8 @@ func New(s kit.Session) *cobra.Command {
 	return c
 }
 
-// sarifOnlyHere is why --sarif is refused outside a rulebook.
-const sarifOnlyHere = "--sarif is check's answer in a folder that holds one rulebook.yaml; here, use --json"
+// sarifOnlyHere is why --sarif is refused where the old check runs.
+const sarifOnlyHere = "--sarif is check's answer in a folder that holds one rulebook.yaml or below a .gragas/pin.yaml; here, use --json"
 
 // sarifInstead is the line to type in its place.
 const sarifInstead = "gragas check --json"
@@ -167,9 +168,6 @@ func inProject(cmd *cobra.Command, s kit.Session) (bool, error) {
 	}
 	if !pinned {
 		return false, nil
-	}
-	if s.SARIF() {
-		return true, s.Exit(s.End(kit.Ending{Word: model.Usage, What: sarifOnlyHere, Next: sarifInstead}))
 	}
 	kinds, err := failOnOf(cmd)
 	if err != nil {

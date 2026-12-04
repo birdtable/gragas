@@ -10,7 +10,7 @@
       "zero_by": "2026-10-01"
     }
   ],
-  "contract": "1.4",
+  "contract": "1.5",
   "drift": [
     {
       "entry": "errorlint",
@@ -61,7 +61,7 @@
         "publisher": "alex"
       }
     ],
-    "contract": "1.4",
+    "contract": "1.5",
     "date": "2026-11-07",
     "format": 3,
     "health": {
@@ -151,6 +151,7 @@
           "bindings": [
             "golangci-lint/errorlint"
           ],
+          "entry_observation": "weaker",
           "marks": [
             "unproven"
           ],
@@ -162,6 +163,7 @@
           "bindings": [
             "golangci-lint/nilerr"
           ],
+          "entry_observation": "absent",
           "marks": [
             "trial",
             "unproven"
@@ -195,10 +197,16 @@
           "standing": "planned"
         },
         {
+          "entry_observation": "excluded",
           "marks": [
             "unproven"
           ],
           "observation": "not observed",
+          "provenance": {
+            "decision": "wrap-errors",
+            "layer": "go",
+            "switch": null
+          },
           "rule": "base.targets.2",
           "standing": "planned"
         },
@@ -237,6 +245,7 @@
           "bindings": [
             "review/layout-reviewed"
           ],
+          "entry_observation": "as-set",
           "observation": "held",
           "rule": "go.layout.1",
           "standing": "reviewed"
@@ -262,6 +271,7 @@
           "bindings": [
             "stylelint/field-label"
           ],
+          "entry_observation": "tighter",
           "observation": "held",
           "rule": "web.forms.1",
           "standing": "enforced"
@@ -285,7 +295,7 @@
     "signature": "verified"
   },
   "versions": {
-    "contract": "1.4",
+    "contract": "1.5",
     "engine": "0.1.0",
     "format": 3
   },

@@ -15,6 +15,9 @@ export type ReportDocumentPin = z.infer<typeof ReportDocumentPin>;
 export const ReportDocumentSectionsPerRuleObservation = z.enum(["held", "not held", "not observed"]);
 export type ReportDocumentSectionsPerRuleObservation = z.infer<typeof ReportDocumentSectionsPerRuleObservation>;
 
+export const ReportDocumentSectionsPerRuleEntryObservation = z.enum(["as-set", "tighter", "weaker", "absent", "unmapped", "excluded"]);
+export type ReportDocumentSectionsPerRuleEntryObservation = z.infer<typeof ReportDocumentSectionsPerRuleEntryObservation>;
+
 export const ReportDocumentSectionsPerRuleProvenance = z.strictObject({
   layer: Slug.nullable().default(null),
   decision: Slug.nullable().default(null),
@@ -27,6 +30,7 @@ export const ReportDocumentSectionsPerRule = z.strictObject({
   standing: Standing,
   marks: z.array(Slug).default([]),
   observation: ReportDocumentSectionsPerRuleObservation.default("held"),
+  entry_observation: ReportDocumentSectionsPerRuleEntryObservation.nullable().default(null),
   provenance: ReportDocumentSectionsPerRuleProvenance.prefault({}),
   bindings: z.array(Text).default([]),
 });

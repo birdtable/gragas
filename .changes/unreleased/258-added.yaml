@@ -1,0 +1,12 @@
+kind: Added
+body: >-
+  **Contract 1.5: a report says how the project runs each rule's entry.** A rule of a report's
+  section gains `entry_observation`, one of the six observations a project sees: as-set, tighter,
+  weaker, absent, unmapped or excluded. Excluded means an overlay dropped the rule with a decision,
+  and the rule's provenance names both: the overlay as its layer, and the decision. `observation`
+  keeps its meaning, whether the rule was held. The field is null where the run did not read the
+  tool's effective config, so no observation was made. Consumer action: a reader of 1.4 keeps
+  working and drops the field; a reader of 1.5 shows an absent or null `entry_observation` as not
+  observed, never as as-set, and shows an excluded rule with the overlay and decision its
+  provenance names.
+time: 2026-12-04T05:15:00.00000+01:00

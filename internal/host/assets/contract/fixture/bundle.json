@@ -436,7 +436,7 @@
       "rule": "go.errors.1"
     }
   ],
-  "contract": "1.4",
+  "contract": "1.5",
   "coverage": {
     "bindings_to_rules": [
       "container-lint/one-process",
@@ -972,7 +972,7 @@
         "publisher": "alex"
       }
     ],
-    "contract": "1.4",
+    "contract": "1.5",
     "date": "2026-11-07",
     "format": 3,
     "health": {
@@ -1672,7 +1672,7 @@
     ]
   },
   "versions": {
-    "contract": "1.4",
+    "contract": "1.5",
     "engine": "0.1.0",
     "format": 3
   }

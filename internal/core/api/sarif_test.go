@@ -237,3 +237,51 @@ func TestCoverageSARIFNamesEachUnmappedEntryInTheFileOfItsFlattenedSet(t *testin
 		t.Errorf("an empty coverage has a result: %v\n%s", err, doc)
 	}
 }
+
+// TestProjectSARIFListsEachFindingUnderItsKindThenTheNotes: below a pin, each
+// finding is a result under its kind's check at its file and line, and each
+// exempt and not-checked row a note with no location; every kind of the
+// project check is listed as a check, so a clean run is still a document.
+func TestProjectSARIFListsEachFindingUnderItsKindThenTheNotes(t *testing.T) {
+	t.Parallel()
+	p := model.ProjectCheck{
+		Findings: []model.GateFinding{
+			{Kind: model.GateToolConfig, Finding: model.Finding{Msg: "errors.1 (examplelint unused): not set", File: "lint.yaml", Line: 7, Fix: "set unused in lint.yaml as the rule says"}},
+			{Kind: model.GateNames, Finding: model.Finding{Msg: "a listed name in a tracked file"}},
+		},
+		Exempt:     []string{"arch.ports.24 is exempt until 2026-12-31"},
+		NotChecked: []model.NotChecked{{Tool: "examplelint", Bindings: 2, Msg: "the pinned linter was not found"}},
+	}
+	doc, err := coreapi.ProjectSARIF(p, "v1.2.3")
+	if err != nil {
+		t.Fatalf("ProjectSARIF: %v", err)
+	}
+	results, ids := sarifResults(t, doc)
+	for _, k := range model.ProjectKinds() {
+		if !strings.Contains(strings.Join(ids, " "), model.ProjectCheckID(k)) {
+			t.Errorf("the checks %v do not list %s's id", ids, k)
+		}
+	}
+	want := []struct {
+		rule, level, file string
+		line              int
+	}{
+		{model.ProjectCheckID(model.GateToolConfig), "", "lint.yaml", 7},
+		{model.ProjectCheckID(model.GateNames), "", "", 0},
+		{model.ExemptID, "note", "", 0},
+		{model.NotCheckedID, "note", "", 0},
+	}
+	if len(results) != len(want) {
+		t.Fatalf("%d results; want %d: %s", len(results), len(want), doc)
+	}
+	for i, w := range want {
+		file, line, _ := where(results[i])
+		if results[i].RuleID != w.rule || results[i].Level != w.level || file != w.file || line != w.line {
+			t.Errorf("result %d is %s at %s:%d level %q; want %s at %s:%d level %q", i, results[i].RuleID, file, line, results[i].Level, w.rule, w.file, w.line, w.level)
+		}
+	}
+	clean, err := coreapi.ProjectSARIF(model.ProjectCheck{}, "")
+	if results, _ := sarifResults(t, clean); err != nil || len(results) != 0 {
+		t.Errorf("a clean run is %d results, %v; want an empty document", len(results), err)
+	}
+}

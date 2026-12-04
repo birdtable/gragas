@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:220f1f32406ad64b27fb7a358acf5581469337e4a54c1fc7b7598da8fd53e2ac`
+Listing digest: `sha256:688bf6b2ccf992212551c14cfa39d0f44fcd896f274a471f3e77efea08eac3e6`
 
-Listing sum: `e67c516eedd7362d4aa1f60bef1edb9a396441b47317e2a1365a9ceeac65a1d7`
+Listing sum: `4d66438be89d0ce86bfecac82c6369c377e8d429c77b4b60b40b661e7b98f118`
 
 ## internal/port
 
@@ -180,7 +180,7 @@ Listing sum: `e67c516eedd7362d4aa1f60bef1edb9a396441b47317e2a1365a9ceeac65a1d7`
 
 ## internal/model
 
-640 exported names.
+643 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -287,7 +287,7 @@ Listing sum: `e67c516eedd7362d4aa1f60bef1edb9a396441b47317e2a1365a9ceeac65a1d7`
 - `ContractFixture` (type) **experimental**: `` struct{Schema int `json:"schema"`; Out string `json:"out"`; Files []string `json:"files"`; Wrote bool `json:"wrote"`} `` - ContractFixture is what `contract fixture` writes, or would write, to --out.
 - `ContractFixtureSchema` (const) **experimental**: `= 1` - ContractCheckSchema, ContractFieldsSchema and ContractFixtureSchema are the schema numbers of the documents the contract commands answer with under --json.
 - `ContractNotReady` (type) **experimental**: `` struct{Found string `json:"found"`; Reads string `json:"reads"`} `` - ContractNotReady names the two versions of a document in a newer major.
-- `ContractVersion` (const) **experimental**: `= "1.4"` - ContractVersion is the version of the contract, the documents gragas emits under --json: the one place it is written.
+- `ContractVersion` (const) **experimental**: `= "1.5"` - ContractVersion is the version of the contract, the documents gragas emits under --json: the one place it is written.
 - `Contribution` (type) **experimental**: `string` - Contribution is how a rulebook takes changes from others.
 - `ContributionClosed` (const) **experimental**: `Contribution = "closed"` - The three contribution modes of a governance.
 - `ContributionOpen` (const) **experimental**: `Contribution = "open"` - The three contribution modes of a governance.
@@ -353,6 +353,7 @@ Listing sum: `e67c516eedd7362d4aa1f60bef1edb9a396441b47317e2a1365a9ceeac65a1d7`
 - `ExcludeRule` (type) **experimental**: `struct{ID string; Why Why; Files PlanFiles}` - ExcludeRule is the request of rule exclude: an overlay drops a rule of its parent, on a decision (S4).
 - `ExcludedBy` (type) **experimental**: `` struct{Overlay string `json:"overlay"`; Decision string `json:"decision"`} `` - ExcludedBy names the overlay that dropped a rule and the decision that says why.
 - `Exclusion` (type) **experimental**: `` struct{Overlay string `json:"overlay"`; Rule RuleID `json:"rule"`; Number int `json:"number"`; Decision string `json:"decision"`; Who string `json:"who"`; When string `json:"when"`; Lifted *Lifted `json:"lifted,omitempty"`} `` - Exclusion is an overlay dropping a parent's rule, with a decision.
+- `ExemptID` (const) **experimental**: `= EnginePart + ".exempt.1"` - ExemptID is the id a finding an exemption row excuses carries in SARIF, at level note.
 - `Exemption` (type) **experimental**: `` struct{Paths []string `json:"paths,omitempty"`; Kinds []string `json:"kinds,omitempty"`; Reason string `json:"reason"`} `` - Exemption is a scope exception by path or kind.
 - `Explained` (type) **experimental**: `` struct{Asked string `json:"asked"`; Alias RuleID `json:"alias,omitempty"`; Tool string `json:"tool,omitempty"`; Entry string `json:"entry,omitempty"`; Rules []ExplainedRule `json:"rules"`; Unmapped bool `json:"unmapped"`} `` - Explained is the answer to one explain: the rules that hold what was asked.
 - `ExplainedBinding` (type) **experimental**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Severity Severity `json:"severity"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Proof Truth `json:"proof"`; Cells []ExplainedCell `json:"cells,omitempty"`; Untested []string `json:"untested,omitempty"`; OutsideTested bool `json:"outside_tested,omitempty"`; Preset string `json:"preset,omitempty"`} `` - ExplainedBinding is one binding of an explained rule.
@@ -539,6 +540,7 @@ Listing sum: `e67c516eedd7362d4aa1f60bef1edb9a396441b47317e2a1365a9ceeac65a1d7`
 - `NewerRecordError` (type) **experimental**: `struct{Run string; Entry int; Found int; Reads int}` - NewerRecordError is the error of a journal that holds a record written by a newer engine: the run, the record's place in the run's list from 1, its version, and the newest this engine reads.
 - `NewerRecordError.Error` (method) **experimental**: `func() string`
 - `NotChecked` (type) **experimental**: `` struct{Tool string `json:"tool,omitempty"`; Bindings int `json:"bindings,omitempty"`; Cause GateCause `json:"cause,omitempty"`; Msg string `json:"msg"`} `` - NotChecked is a row of the project check that says something was not judged.
+- `NotCheckedID` (const) **experimental**: `= EnginePart + ".not-checked.1"` - NotCheckedID is the id a row of the project check that says something was not judged carries in SARIF, at level note.
 - `NotReady` (const) **experimental**: `Word = "not ready"` - The eight closing words.
 - `Note` (type) **experimental**: `struct{Text string}` - Note is a supporting line, less loud than the rest.
 - `Notice` (type) **experimental**: `` struct{Entity string `json:"entity"`; Msg string `json:"msg"`; File string `json:"-"`; Line int `json:"-"`} `` - A Notice is one thing a check lists as information.
@@ -607,6 +609,7 @@ Listing sum: `e67c516eedd7362d4aa1f60bef1edb9a396441b47317e2a1365a9ceeac65a1d7`
 - `ProjectCheck.FailOn` (method) **experimental**: `func(kinds []GateKind) bool` - FailOn is whether a finding of one of the kinds listed is in the check.
 - `ProjectCheck.Unjudged` (method) **experimental**: `func() []NotChecked` - Unjudged are the rows of NotChecked that have a tool behind them.
 - `ProjectCheck.Word` (method) **experimental**: `func() Word` - Word is how check ends in a project, before --fail-on: not ready when a tool with bindings was not checked, whatever else was found, otherwise done.
+- `ProjectCheckID` (func) **experimental**: `func(kind GateKind) string` - ProjectCheckID is the id a finding of the project check of kind carries in SARIF, gragas.project.n with n its place in ProjectKinds, and "" for a kind that is not the project check's.
 - `ProjectKinds` (func) **experimental**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
 - `ProjectLock` (type) **experimental**: `struct{Format int; Release LockRelease; BundleDigest string; Presets []Digested; Copied []Digested; Checkers []LockChecker; Adapters []LockAdapter; Agents LockAgents; Renderings []Digested; Yes []LockYes; Provenance *LockProvenance}` - ProjectLock is a project's lock (.gragas/lock.yaml, spec 16.3): what a yes decided and what the release fixed, committed beside the pin (S66).
 - `ProjectState` (type) **experimental**: `struct{Format int; Tools []StateTool; LastFetch string; Withdrawn []string}` - ProjectState is a project's state file on one machine (.gragas/state.yaml, spec 16.4), kept out of version control.
@@ -825,7 +828,7 @@ Listing sum: `e67c516eedd7362d4aa1f60bef1edb9a396441b47317e2a1365a9ceeac65a1d7`
 
 ## internal/model/contract
 
-565 exported names.
+574 exported names.
 
 - `Baseline` (type) **experimental**: `` struct{Slug Slug `json:"slug"`; Rule ID `json:"rule"`; Tool Text `json:"tool"`; Count int `json:"count"`; Owner Text `json:"owner"`; ZeroBy Date `json:"zero_by"`; AgeDays int `json:"age_days,omitempty"`} `` - Baseline is Baseline as a report counts it (entity, spec 16.7).
 - `Baseline.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Baseline has no field for, under its exact name, is refused.
@@ -1100,9 +1103,18 @@ Listing sum: `e67c516eedd7362d4aa1f60bef1edb9a396441b47317e2a1365a9ceeac65a1d7`
 - `ReportDocumentSections` (type) **experimental**: `` struct{Manifest Digest `json:"manifest"`; Name TextOrEmpty `json:"name,omitempty"`; PerRule []ReportDocumentSectionsPerRule `json:"per_rule"`} `` - ReportDocumentSections is has the shape the schema gives it.
 - `ReportDocumentSections.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentSections has no field for, under its exact name, is refused.
 - `ReportDocumentSections.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentSections.
-- `ReportDocumentSectionsPerRule` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Standing Standing `json:"standing"`; Marks []Slug `json:"marks,omitempty"`; Observation *ReportDocumentSectionsPerRuleObservation `json:"observation,omitempty"`; Provenance *ReportDocumentSectionsPerRuleProvenance `json:"provenance,omitempty"`; Bindings []Text `json:"bindings,omitempty"`} `` - ReportDocumentSectionsPerRule is has the shape the schema gives it.
+- `ReportDocumentSectionsPerRule` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Standing Standing `json:"standing"`; Marks []Slug `json:"marks,omitempty"`; Observation *ReportDocumentSectionsPerRuleObservation `json:"observation,omitempty"`; EntryObservation *ReportDocumentSectionsPerRuleEntryObservation `json:"entry_observation,omitempty"`; Provenance *ReportDocumentSectionsPerRuleProvenance `json:"provenance,omitempty"`; Bindings []Text `json:"bindings,omitempty"`} `` - ReportDocumentSectionsPerRule is has the shape the schema gives it.
 - `ReportDocumentSectionsPerRule.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentSectionsPerRule has no field for, under its exact name, is refused.
 - `ReportDocumentSectionsPerRule.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentSectionsPerRule.
+- `ReportDocumentSectionsPerRuleEntryObservation` (type) **experimental**: `string` - ReportDocumentSectionsPerRuleEntryObservation is has the shape the schema gives it.
+- `ReportDocumentSectionsPerRuleEntryObservation.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentSectionsPerRuleEntryObservation has no field for, under its exact name, is refused.
+- `ReportDocumentSectionsPerRuleEntryObservation.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentSectionsPerRuleEntryObservation.
+- `ReportDocumentSectionsPerRuleEntryObservationAbsent` (const) **experimental**: `ReportDocumentSectionsPerRuleEntryObservation = "absent"` - The values of ReportDocumentSectionsPerRuleEntryObservation.
+- `ReportDocumentSectionsPerRuleEntryObservationAsSet` (const) **experimental**: `ReportDocumentSectionsPerRuleEntryObservation = "as-set"` - The values of ReportDocumentSectionsPerRuleEntryObservation.
+- `ReportDocumentSectionsPerRuleEntryObservationExcluded` (const) **experimental**: `ReportDocumentSectionsPerRuleEntryObservation = "excluded"` - The values of ReportDocumentSectionsPerRuleEntryObservation.
+- `ReportDocumentSectionsPerRuleEntryObservationTighter` (const) **experimental**: `ReportDocumentSectionsPerRuleEntryObservation = "tighter"` - The values of ReportDocumentSectionsPerRuleEntryObservation.
+- `ReportDocumentSectionsPerRuleEntryObservationUnmapped` (const) **experimental**: `ReportDocumentSectionsPerRuleEntryObservation = "unmapped"` - The values of ReportDocumentSectionsPerRuleEntryObservation.
+- `ReportDocumentSectionsPerRuleEntryObservationWeaker` (const) **experimental**: `ReportDocumentSectionsPerRuleEntryObservation = "weaker"` - The values of ReportDocumentSectionsPerRuleEntryObservation.
 - `ReportDocumentSectionsPerRuleObservation` (type) **experimental**: `string` - ReportDocumentSectionsPerRuleObservation is has the shape the schema gives it.
 - `ReportDocumentSectionsPerRuleObservation.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentSectionsPerRuleObservation has no field for, under its exact name, is refused.
 - `ReportDocumentSectionsPerRuleObservation.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentSectionsPerRuleObservation.
@@ -1395,7 +1407,7 @@ Listing sum: `e67c516eedd7362d4aa1f60bef1edb9a396441b47317e2a1365a9ceeac65a1d7`
 
 ## explorer/packages/contract
 
-145 exported names.
+146 exported names.
 
 - `Baseline` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Baseline as a report counts it (entity, spec 16.7)
 - `Binding` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Binding of a rule to a tool key (entity, spec 16.1)
@@ -1470,6 +1482,7 @@ Listing sum: `e67c516eedd7362d4aa1f60bef1edb9a396441b47317e2a1365a9ceeac65a1d7`
 - `ReportDocumentRenderingsState` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `ReportDocumentSections` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `ReportDocumentSectionsPerRule` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `ReportDocumentSectionsPerRuleEntryObservation` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `ReportDocumentSectionsPerRuleObservation` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `ReportDocumentSectionsPerRuleProvenance` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `ReportDocumentTrust` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
@@ -1726,3 +1739,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `8a36d635c1786b5adaaa210cfceba032ad4d9241c80dc56d6fb34239841c329d` the project load and state file: project gains ReadRecords, Records, Names, ScopeOf, Scope, ConfigSet, ToolFiles, ConfigFile, Stale, Found, StateWrite and NotCheckedWithdrawn, and Loaded gains Folder and Records; coreapi gains ProjectNames, WriteState and the ProjectAsk fields Files and WithdrawnDays; model.StateTool gains Step; the setting withdrawn-age. Experimental, before release 1 ships.
 - step `5ec87664d979cf993201e3ad165a98aecb1bc20429ef48bb557198da18ac0bbd` model.GateDiverged, one lifecycle field moved two ways on two branches since the merge base, such as one rule promoted on one side and retired on the other, with GateKinds in their order, experimental
 - step `abb80d8c0962903aadf4fba4e78db50acfcbf3d3b628a103797ccc5ab198ec35` port.Remote gains TipFile, one named file read at the tip of a source's default branch and never at a tag, with the commit it came from, and from the tip the releases cache kept when the source cannot be reached, marked so; model gains TipFile, its answer, so the live withdrawn list can be read. Experimental, before release 1 ships.
+- step `66e9f21cfac5d6bb215cd4bc3d448e293e849275546368bf7db0c92fcf334f41` contract 1.5: a report entry gains entry_observation (the per-rule entry's own observation); model gains ProjectCheckID, NotCheckedID and ExemptID, the ids of a project check's SARIF results, and coreapi gains ProjectSARIF, the one SARIF document of a check below a pin. Experimental, before release 1 ships.
