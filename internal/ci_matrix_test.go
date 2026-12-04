@@ -1011,14 +1011,17 @@ func TestTheToolsAreCachedFromMainAloneAndRestoredOnLinuxAlone(t *testing.T) {
 	})
 }
 
-// ciToolsSteps: every job but the verdict and decide gets its tools from the action, passing it no
-// input but restore, runs task tools nowhere else, and only the cache job saves a cache,
-// with actions/cache/save, at the key the action gave. decide takes no tools (ciDecideTakesNoTools).
+// ciToolsSteps: every job but the verdict, decide, the baseline and buildcache gets its tools from
+// the action, passing it no input but restore and build-cache, runs task tools nowhere else, and only
+// the cache job saves a cache, with actions/cache/save, at the key the action gave. build-cache is
+// buildcache's found, word for word, in a job that needs buildcache; the cache job, which restores
+// nothing, passes none. decide and the baseline take no tools (ciDecideTakesNoTools), and buildcache
+// neither checks out nor builds (ciBuildCacheJobFaults).
 func ciToolsSteps(t *testing.T, w testWorkflow) {
 	t.Helper()
 	const action = "./.github/actions/tools"
 	for name, job := range w.Jobs {
-		if name == "verdict" {
+		if name == "verdict" || name == "buildcache" {
 			continue
 		}
 		if name == "decide" || name == "baseline" {
@@ -1029,9 +1032,12 @@ func ciToolsSteps(t *testing.T, w testWorkflow) {
 		if tools.Uses != action {
 			t.Errorf("%s: the tools step is %q; want %s", name, tools.Uses, action)
 		}
-		for in := range tools.With {
-			if in != "restore" {
-				t.Errorf("%s: the tools step passes the action %q, which it does not take", name, in)
+		for in, v := range tools.With {
+			switch {
+			case in == "restore":
+			case in == "build-cache" && name != "cache" && slices.Contains(job.Needs, "buildcache") && v == ciBuildCacheFound:
+			default:
+				t.Errorf("%s: the tools step passes the action %s: %q, which it does not take", name, in, v)
 			}
 		}
 		for _, st := range job.Steps {

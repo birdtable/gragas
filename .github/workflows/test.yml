@@ -7,8 +7,9 @@
 # internal/ci_matrix_test.go holds them the same. The long fuzz run and the heavy race run are
 # long-runs.yml's. It holds no secret; its token reads the repository's contents and, in the verdict
 # job alone, the run's own jobs. Every module is fetched through the public Go module proxy. On
-# Linux the tools and Go's module and build caches come from the Actions cache, written from main's
-# push alone (.github/actions/tools); Windows and macOS keep none.
+# Linux the release programs and Go's module cache come from the Actions cache, written from main's
+# push alone, and Go's build cache from an artifact main's push run uploaded, which the buildcache
+# job copies into this run (.github/actions/tools); Windows and macOS keep none.
 # A push to a red/** branch runs it too, as a push: a red branch holds the planted breaks that prove
 # a pull request's guards, and its run is their red line. It gets this same read-only token and no
 # secret, and saves no cache, which main's push alone writes. internal/golden_update_test.go holds that.
@@ -140,11 +141,70 @@ jobs:
           fi
           "$RUNNER_TEMP/gragas-dev" baseline --repo "$REPO" --sha "$base" --os ubuntu-latest:base+crash+internal-a+internal-b,windows-latest,macos-latest,macos-26-intel >> "$GITHUB_OUTPUT" || echo 'known={}' >> "$GITHUB_OUTPUT"
 
+  # Go's build cache for this run's Linux jobs, which hold no actions scope and so cannot read another
+  # run's artifact: this job copies main's into this run, as the artifact gocache. Main's is found from
+  # GitHub's record alone: the newest run of test.yml on a push to main of this repository that ended
+  # in success, and its one artifact gocache-main, which that run's cache job uploaded, cold, from
+  # main's tree. No other event, branch or workflow is read: a dispatch at a pull request's head runs
+  # on main but is no push, and the Actions cache, which any job on main may write, is never read for
+  # a build cache. It checks nothing out and builds nothing, so the token reaches no code of the tree.
+  # Any doubt, no run, more than one, no artifact, two, or one that holds other than the archive,
+  # uploads nothing: found is false and the jobs build cold. internal/ci_matrix_test.go holds it, and
+  # internal/ci_proof_test.go that it alone of the jobs that build holds the actions scope.
+  buildcache:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+    outputs:
+      found: ${{ steps.relay.outputs.artifact-id != '' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: find main's build cache
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          doubt() {
+            echo "no build cache: $1; this run's jobs build cold"
+            exit 0
+          }
+          runs=$(gh api "repos/$REPO/actions/workflows/test.yml/runs?event=push&branch=main&status=success&per_page=1" \
+            --jq '.workflow_runs[] | [.id, .event, .head_branch, .path, .head_repository.full_name, .conclusion] | @tsv') ||
+            doubt "GitHub's record of main's runs could not be read"
+          [ -n "$runs" ] || doubt "no push run of test.yml on main ended in success"
+          [ "$(printf '%s\n' "$runs" | wc -l)" -eq 1 ] || doubt "more than one run was given"
+          IFS=$'\t' read -r id event branch path repo conclusion <<< "$runs"
+          [ "$event $branch $path $repo $conclusion" = "push main .github/workflows/test.yml $REPO success" ] ||
+            doubt "run $id is $event on $branch of $path in $repo, $conclusion: not a push to main of test.yml here that passed"
+          n=$(gh api "repos/$REPO/actions/runs/$id/artifacts?name=gocache-main" --jq '[.artifacts[] | select(.name == "gocache-main" and (.expired | not))] | length') ||
+            doubt "run $id's artifacts could not be read"
+          [ "$n" = 1 ] || doubt "run $id has $n artifacts gocache-main, not one"
+          gh run download "$id" --repo "$REPO" --name gocache-main --dir "$RUNNER_TEMP/gocache" ||
+            doubt "run $id's gocache-main did not download"
+          [ "$(ls -A "$RUNNER_TEMP/gocache")" = gocache.tar.zst ] || doubt "run $id's gocache-main holds other than gocache.tar.zst"
+          echo "run=$id" >> "$GITHUB_OUTPUT"
+          echo "Go's build cache of main's push run $id"
+      - name: relay
+        id: relay
+        if: steps.find.outputs.run != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gocache
+          path: ${{ runner.temp }}/gocache/gocache.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
   # Never on a tag, whose proof is decide's alone, and never on a push whose tree decide found a
   # drain proved, whose proof is that drain's run: the verdict names every leg "not run: tree
   # proved by run <id>". A decide that failed proves nothing, so every leg runs.
   test:
-    needs: [decide, baseline]
+    needs: [decide, baseline, buildcache]
     if: ${{ !cancelled() && !startsWith(github.ref, 'refs/tags/') && needs.decide.outputs.proved != 'true' }}
     strategy:
       fail-fast: false
@@ -193,9 +253,11 @@ jobs:
       # The tests run the pinned tools and read the module graph of every system with GOPROXY off, so
       # the runner first builds go-task from the pinned tools module (docs/checks.md, Setup), lets
       # `task tools` build and fetch the rest into .tools, and fills the module cache: .github/actions/tools, which on Linux first restores the caches
-      # main wrote.
+      # main wrote, and Go's build cache when buildcache found main's.
       - name: tools
         uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+        with:
+          build-cache: ${{ needs.buildcache.outputs.found }}
       # The tests run programs in a user and mount namespace of their own. Ubuntu's hosted runners
       # refuse an unprivileged one by default; this lifts that for the job's runner alone.
       - name: user namespaces
@@ -398,9 +460,11 @@ jobs:
   # cold: it runs the action with restore 'false', so it restores no cache, and saves only what the
   # tools step fetched and downloaded from main's tree, the release programs by name and Go's module
   # cache. No go tool and no build cache is saved. A save at a key that is already written is
-  # refused with a warning. A pull request or a drain reads the caches and never writes one. The
-  # verdict reports this job and does not wait for it or count it: a failed save never holds main's
-  # verdict.
+  # refused with a warning. A pull request or a drain reads the caches and never writes one. Go's
+  # build cache, as the cold tools step left it and nothing else ran into it, goes instead into an
+  # artifact of this run alone, gocache-main, which no other run can write: buildcache copies it into
+  # the runs that follow. The verdict reports this job and does not wait for it or count it: a failed
+  # save never holds main's verdict.
   cache:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -439,6 +503,16 @@ jobs:
         with:
           path: ~/go/pkg/mod
           key: ${{ steps.tools.outputs.go-key }}
+      - name: pack Go's build cache
+        run: tar -C "$(go env GOCACHE)" -cf - . | zstd -T0 -3 -q -o "$RUNNER_TEMP/gocache.tar.zst"
+      - name: keep Go's build cache
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gocache-main
+          path: ${{ runner.temp }}/gocache.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
 
   # The merged tree a pull request would put on its base: the Taskfile's LANDING_FULL, every member of
   # full but test, journeys-smoke and journeys-goldens, which this run's test legs and landing-goldens
@@ -447,9 +521,11 @@ jobs:
   # does not hold, and runs every member of its group whatever the one before it ended, each plugin
   # call held to CI's call limit. Each word is task:timeout, as gragas-dev landing members reads it.
   # internal/ci_landing_test.go holds the groups to LANDING_FULL and LANDING_FULL to full. On a drain's
-  # pull request or one labelled full-matrix; a builder's is landed in its drain.
+  # pull request or one labelled full-matrix; a builder's is landed in its drain. It waits for
+  # buildcache, and runs whatever buildcache ended: without a build cache it builds cold.
   landing:
-    if: ${{ github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) }}
+    needs: [buildcache]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) }}
     name: landing (${{ matrix.group }})
     strategy:
       fail-fast: false
@@ -483,6 +559,8 @@ jobs:
           cache: false
       - name: tools
         uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+        with:
+          build-cache: ${{ needs.buildcache.outputs.found }}
       - name: user namespaces and tini
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
@@ -561,9 +639,11 @@ jobs:
   # change touches what they read; vuln and licences when it touches a module graph, a package
   # manifest, the tools or the pnpm lock. gragas-dev static-members reads the change from the merged tree against its first
   # parent and fails closed: every member when it cannot. cmd/gragas-dev/static.go holds the path
-  # rules and internal/ci_matrix_test.go the condition.
+  # rules and internal/ci_matrix_test.go the condition. Like landing, it runs whatever buildcache
+  # ended.
   static:
-    if: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-matrix') && !startsWith(github.head_ref, 'drain-') }}
+    needs: [buildcache]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-matrix') && !startsWith(github.head_ref, 'drain-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -580,6 +660,8 @@ jobs:
           cache: false
       - name: tools
         uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+        with:
+          build-cache: ${{ needs.buildcache.outputs.found }}
       # The members are picked first, so the browsers' system libraries are installed only when
       # explorer-test, which starts the pinned browsers, is one of them.
       - name: pick the members

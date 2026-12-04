@@ -74,10 +74,11 @@ func ciGrantsOf(t *testing.T, doc string) map[string]ciGrant {
 	return jobs
 }
 
-// ciProofHeld is what the workflow doc does that the one proof per tree forbids: a job other than decide and
-// the verdict that holds the actions scope (it reads run records and artifacts, which decide's word rests on),
-// any job that holds a scope of every kind or a write, and a job other than the test legs and the verdict that
-// needs decide or reads its outputs (it would be skipped, or act, on decide's word).
+// ciProofHeld is what the workflow doc does that the one proof per tree forbids: a job other than decide, the
+// baseline, buildcache and the verdict that holds the actions scope (it reads run records and artifacts, which
+// decide's word rests on, and another run's build cache, which buildcache alone copies in), any job that holds a
+// scope of every kind or a write, and a job other than the test legs and the verdict that needs decide or reads
+// its outputs (it would be skipped, or act, on decide's word).
 func ciProofHeld(t *testing.T, doc string) []string {
 	t.Helper()
 	var bad []string
@@ -92,8 +93,8 @@ func ciProofHeld(t *testing.T, doc string) []string {
 				bad = append(bad, name+" holds "+scope+": "+level)
 			}
 		}
-		if _, ok := j.perms["actions"]; ok && name != "decide" && name != "verdict" && name != "baseline" {
-			bad = append(bad, name+" holds actions, which only decide, the baseline and the verdict may")
+		if _, ok := j.perms["actions"]; ok && !slices.Contains([]string{"decide", "baseline", "buildcache", "verdict"}, name) {
+			bad = append(bad, name+" holds actions, which only decide, the baseline, buildcache and the verdict may")
 		}
 		reads := slices.Contains(j.needs, "decide") || strings.Contains(j.text, "needs.decide")
 		if reads && name != "test" && name != "verdict" {
@@ -103,12 +104,13 @@ func ciProofHeld(t *testing.T, doc string) []string {
 	return bad
 }
 
-// TestOnlyTheLegsAndTheVerdictReadWhatDecideDecides (one proof per tree): in test.yml, decide and the verdict
-// alone hold the actions scope, no job holds a write or every scope, the workflow's own token reads contents
-// alone, and only the test legs and the verdict need decide or read its outputs. Planted failures: a cache-save
-// job that saves only when decide found the tree proved, a test job given actions: read, and a job given
-// write-all, are each named. Risk: a job other than the legs skipped, or set going, by decide's word (a cache
-// saved, or not, for a tree nobody tested), or a job that can read or delete the records decide rests on.
+// TestOnlyTheLegsAndTheVerdictReadWhatDecideDecides (one proof per tree): in test.yml, decide, the baseline,
+// buildcache and the verdict alone hold the actions scope, no job holds a write or every scope, the workflow's
+// own token reads contents alone, and only the test legs and the verdict need decide or read its outputs.
+// Planted failures: a cache-save job that saves only when decide found the tree proved, a test job, landing and
+// the static job each given actions: read, and a job given write-all, are each named. Risk: a job other than
+// the legs skipped, or set going, by decide's word (a cache saved, or not, for a tree nobody tested), or a job
+// that builds the tree and can read or delete the records decide rests on, or another run's build cache.
 func TestOnlyTheLegsAndTheVerdictReadWhatDecideDecides(t *testing.T) {
 	t.Parallel()
 	doc := read(t, ".github/workflows/test.yml")
@@ -126,8 +128,8 @@ func TestOnlyTheLegsAndTheVerdictReadWhatDecideDecides(t *testing.T) {
 	if _, ok := jobs["decide"]; !ok {
 		t.Fatal("test.yml has no decide job")
 	}
-	if got := jobs["test"].needs; !slices.Equal(got, []string{"decide", "baseline"}) {
-		t.Errorf("the test legs need %q, want decide and baseline", got)
+	if got := jobs["test"].needs; !slices.Equal(got, []string{"decide", "baseline", "buildcache"}) {
+		t.Errorf("the test legs need %q, want decide, baseline and buildcache", got)
 	}
 	for _, tc := range []struct {
 		name, job, want string
@@ -164,12 +166,18 @@ func TestOnlyTheLegsAndTheVerdictReadWhatDecideDecides(t *testing.T) {
 			t.Errorf("%s: the check says\n%s\nwant it to name %q", tc.name, bad, tc.want)
 		}
 	}
-	planted := strings.Replace(doc, "  test:\n    needs: [decide, baseline]\n", "  test:\n    needs: [decide, baseline]\n    permissions:\n      actions: read\n", 1)
-	if planted == doc {
-		t.Fatal("test.yml's test job does not start with needs: [decide, baseline], so actions: read cannot be planted on it")
-	}
-	if bad := strings.Join(ciProofHeld(t, planted), "\n"); !strings.Contains(bad, "test holds actions") {
-		t.Errorf("a test job given actions: read: the check says\n%s", bad)
+	for job, head := range map[string]string{
+		"test":    "  test:\n    needs: [decide, baseline, buildcache]\n",
+		"landing": "  landing:\n    needs: [buildcache]\n",
+		"static":  "  static:\n    needs: [buildcache]\n",
+	} {
+		planted := strings.Replace(doc, head, head+"    permissions:\n      actions: read\n", 1)
+		if planted == doc {
+			t.Fatalf("test.yml's %s job does not start with %q, so actions: read cannot be planted on it", job, head)
+		}
+		if bad := strings.Join(ciProofHeld(t, planted), "\n"); !strings.Contains(bad, job+" holds actions") {
+			t.Errorf("a %s job given actions: read: the check says\n%s", job, bad)
+		}
 	}
 }
 
