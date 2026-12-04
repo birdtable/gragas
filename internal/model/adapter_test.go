@@ -48,8 +48,9 @@ func unmarked(t *testing.T, name, src string) []string {
 func TestEveryFieldOfTheAdapterSaysWhatItDecides(t *testing.T) {
 	t.Parallel()
 	// What the adapter reads and what Observe answers is data from a program
-	// or a rulebook the engine does not control too.
-	for _, name := range []string{"adapter.go", "observed.go", "observation.go"} {
+	// or a rulebook the engine does not control too, and so is a file read
+	// at a source's tip.
+	for _, name := range []string{"adapter.go", "observed.go", "observation.go", "tip.go"} {
 		src, err := os.ReadFile(name)
 		if err != nil {
 			t.Fatal(err)

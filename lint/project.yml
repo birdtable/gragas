@@ -29,6 +29,16 @@ owner-exec: |
   - path: ^internal/(journeys|config/testing)/
     linters: [forbidigo]
     text: "cli\\.process\\.1: a program starts through the runner"
+  # internal/repo/repotest is test support, imported from _test.go files only
+  # (layers.yaml's gate-tests row, its depguard rule and a plant), whose
+  # helpers run go and task and read and write the temp trees the tests build:
+  # it is spared what a _test.go file is spared there, and nothing more.
+  - path: ^internal/repo/repotest/[^/]+\.go$
+    linters: [forbidigo]
+    text: "cli\\.process\\.1: a program starts through the runner"
+  - path: ^internal/repo/repotest/[^/]+\.go$
+    linters: [gosec]
+    text: "G(122|304|703):"
   - path: ^cmd/gragas-dev/
     linters: [forbidigo]
     text: "cli\\.process\\.1: a program starts through the runner"

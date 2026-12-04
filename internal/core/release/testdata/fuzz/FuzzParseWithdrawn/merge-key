@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("format: 1\narchived:\n  <<: {successor: x}\n  date: 2026-12-02\n")
