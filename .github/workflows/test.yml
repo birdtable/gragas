@@ -578,16 +578,18 @@ jobs:
   # manifest, the tools or the pnpm lock. gragas-dev static-members reads the change from the merged tree against its first
   # parent and fails closed: every member when it cannot. cmd/gragas-dev/static.go holds the path
   # rules and internal/ci_matrix_test.go the condition.
-  # It is three jobs, a runner each, so it takes its longest group's time and not the sum: vet, the
-  # vet of every system (the slowest member by far); explorer, the members that start with explorer-;
-  # and rest, every other member, a new one included. Each job picks the members and keeps its own
-  # group's, and a group the change leaves no member in ends at once. The jobs are named static (<group>).
+  # It is five jobs, a runner each, so it takes its longest group's time and not the sum (no job over
+  # about 360 s, gragas-private#2646): vet-linux and vet-other, the vet of the two halves of the
+  # systems (Taskfile.yml's VET_LINUX and VET_OTHER); explorer, the members that start with explorer-
+  # but explorer-test; explorer-test, which starts the browsers; and rest, every other member, a new
+  # one included. Each job picks the members and keeps its own group's, and a group the change leaves
+  # no member in ends at once. The jobs are named static (<group>).
   static:
     if: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-matrix') && !startsWith(github.head_ref, 'drain-') }}
     strategy:
       fail-fast: false
       matrix:
-        group: [vet, explorer, rest]
+        group: [vet-linux, vet-other, explorer, explorer-test, rest]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -612,7 +614,7 @@ jobs:
           GROUP: ${{ matrix.group }}
         run: |
           go run ./cmd/gragas-dev static-members > "$RUNNER_TEMP/static-members"
-          if [ "$GROUP" = explorer ] && grep -q '^explorer-test:' "$RUNNER_TEMP/static-members"; then
+          if [ "$GROUP" = explorer-test ] && grep -q '^explorer-test:' "$RUNNER_TEMP/static-members"; then
             echo "explorer=true" >> "$GITHUB_OUTPUT"
           else
             echo "explorer=false" >> "$GITHUB_OUTPUT"
@@ -636,9 +638,10 @@ jobs:
           GROUP: ${{ matrix.group }}
         run: |
           case "$GROUP" in
-            vet) mapfile -t members < <(grep '^vet:' "$RUNNER_TEMP/static-members" || true) ;;
-            explorer) mapfile -t members < <(grep '^explorer-' "$RUNNER_TEMP/static-members" || true) ;;
-            *) mapfile -t members < <(grep -v -E '^(vet:|explorer-)' "$RUNNER_TEMP/static-members" || true) ;;
+            vet-linux|vet-other) mapfile -t members < <(grep "^$GROUP:" "$RUNNER_TEMP/static-members" || true) ;;
+            explorer) mapfile -t members < <(grep '^explorer-' "$RUNNER_TEMP/static-members" | grep -v '^explorer-test:' || true) ;;
+            explorer-test) mapfile -t members < <(grep '^explorer-test:' "$RUNNER_TEMP/static-members" || true) ;;
+            *) mapfile -t members < <(grep -v -E '^(vet-|explorer-)' "$RUNNER_TEMP/static-members" || true) ;;
           esac
           if [ "${#members[@]}" -eq 0 ]; then
             echo "no member of the $GROUP group for this change"

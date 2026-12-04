@@ -1972,6 +1972,47 @@ func TestVulnLicencesAndVetRunTheirSystemsSideBySide(t *testing.T) {
 	}
 }
 
+// TestTheTwoVetHalvesRunEverySystemOnce holds (gragas-private#2646) that the static job's two vet
+// members, vet-linux and vet-other, are deps alone that call vet-system once for each system of
+// their own list, and that VET_LINUX and VET_OTHER together are CROSS, each system in one half.
+// Planted failure: a half that leaves out a system of CROSS, or lists one twice, is red here.
+// Risk: a system whose vet no static member runs, so a builder's pull request is green on it.
+func TestTheTwoVetHalvesRunEverySystemOnce(t *testing.T) {
+	t.Parallel()
+	taskfile := read(t, "Taskfile.yml")
+	list := func(name string) []string {
+		m := regexp.MustCompile(`(?m)^  ` + name + `: \[([^\]]*)\]$`).FindStringSubmatch(taskfile)
+		if m == nil {
+			t.Fatalf("Taskfile.yml sets no %s list", name)
+		}
+		return strings.Fields(strings.ReplaceAll(m[1], ",", " "))
+	}
+	for _, c := range []struct{ task, vars string }{{"vet-linux", "VET_LINUX"}, {"vet-other", "VET_OTHER"}} {
+		member := taskSection(t, c.task)
+		if !depsAlone(member) || !strings.Contains(member, "for: {matrix: {PLATFORM: {ref: ."+c.vars+"}}}") || !strings.Contains(member, "task: vet-system\n") {
+			t.Errorf("%s does not call vet-system once for each system of %s as deps:\n%s", c.task, c.vars, member)
+		}
+	}
+	if why := vetHalvesProblem(list("CROSS"), list("VET_LINUX"), list("VET_OTHER")); why != "" {
+		t.Error(why)
+	}
+	if vetHalvesProblem([]string{"a", "b", "c"}, []string{"a"}, []string{"b"}) == "" || vetHalvesProblem([]string{"a", "b"}, []string{"a", "b"}, []string{"b"}) == "" {
+		t.Errorf("plant: a half that leaves a system out, or lists one twice, is judged sound")
+	}
+}
+
+// vetHalvesProblem is what is wrong with two lists as the halves of cross: a system in neither or in both.
+func vetHalvesProblem(cross, a, b []string) string {
+	all := slices.Concat(a, b)
+	slices.Sort(all)
+	want := slices.Clone(cross)
+	slices.Sort(want)
+	if !slices.Equal(all, want) {
+		return fmt.Sprintf("the vet halves %q and %q are not CROSS %q, each system once", a, b, cross)
+	}
+	return ""
+}
+
 // timeoutProblems holds of the Taskfile's text (gragas#1135) that TEST_TIMEOUT is set once, to a
 // duration go accepts, and that every line that runs go test or hatch tests passes
 // -timeout {{.TEST_TIMEOUT}} and no other -timeout. HATCH_TIMEOUT, hatch tests' own --timeout for the
