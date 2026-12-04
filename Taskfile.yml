@@ -59,7 +59,7 @@ vars:
   # internal/ci_landing_test.go holds this list to full's members and to test.yml's landing groups and test job.
   LANDING_FULL: >-
     commit-checks generated-files os-code build secrets vet gate-lists workflows standin
-    wide-packages rulebook gate-registry vuln licences lint explorer-typecheck explorer-lint explorer-test subset-build
+    wide-packages rulebook gate-registry vuln licences lint explorer-typecheck explorer-lint explorer-test subset-build landing-goldens
   # Every system of the list (arch.ports.4), this list.
   CROSS: [linux/amd64, linux/arm64, darwin/arm64, windows/amd64, freebsd/amd64]
   # What explorer-format lists over, and the root boards rebuilds in; a plant sets either on the command line.
@@ -1181,7 +1181,7 @@ tasks:
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -timeout {{.TEST_TIMEOUT}} \
             $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.NO_RACE_PUSH}} {{.JOURNEYS}}) || exit 1
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -timeout {{.TEST_TIMEOUT}} \
-            {{.NO_RACE_PUSH}} {{.JOURNEYS}}
+            {{.NO_RACE_PUSH}}
         timeout: 45m
 
   wide-packages:

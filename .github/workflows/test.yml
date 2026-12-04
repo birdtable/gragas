@@ -151,7 +151,7 @@ jobs:
         id: test
         env:
           SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}
-        run: go test -json ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 15m ./... > "$RUNNER_TEMP/go-test.json"
+        run: go test -json ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 15m ./internal/... > "$RUNNER_TEMP/go-test.json"
       - name: go test -race
         id: race
         if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && steps.test.outcome != 'skipped' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) && !startsWith(github.ref, 'refs/heads/red/') }}
@@ -339,7 +339,7 @@ jobs:
           - group: vet
             members: vet:20m vuln:15m
           - group: build
-            members: build:20m subset-build:20m wide-packages:20m rulebook:20m
+            members: build:20m subset-build:20m wide-packages:20m rulebook:20m landing-goldens:15m
     runs-on: ubuntu-latest
     timeout-minutes: 90
     defaults:
