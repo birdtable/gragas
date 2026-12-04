@@ -128,8 +128,8 @@ func fetched(s kit.Session, f model.Fetch) int {
 // withdrawn are the lines a run with --apply says of the withdrawn list: a
 // warning when it withdraws the pin's release, the commit it was read at and,
 // for a list read from the cache, how old it is, and the line that says it
-// does not speak for this machine when it does not. A tip with no list says
-// nothing.
+// does not speak for this machine when it does not. A live tip with no list
+// says nothing of it; a kept one says it is from the cache and how old.
 func withdrawn(f model.Fetch) []model.Block {
 	w := f.Withdrawn
 	if w == nil {
