@@ -1,0 +1,4 @@
+go test fuzz v1
+[]byte("{\"name\": 5}")
+[]byte("{\"workflow_run\": {\"id\": -1}}")
+[]byte("{\"id\": 7, \"head_sha\": null}")

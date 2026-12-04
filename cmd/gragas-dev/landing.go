@@ -208,7 +208,8 @@ func landingBegin(ctx context.Context, environ []string, dir, base string, out *
 		return err.Error()
 	}
 	if _, err := output(ctx, environ, dir, nil, "git", "merge-base", "--is-ancestor", held, "HEAD"); err != nil {
-		return "refused: the tree does not hold origin/" + base + " " + held + ": merge it into the tree and run the landing again"
+		return "refused: the tree does not hold origin/" + base + " " + held + ": " + base + " moved to " + held +
+			" while this waited, or the tree was never merged with it. Rebuild the drain on it, or merge it into the tree, and run the landing again"
 	}
 	out.Text("landing: the tree is merged with " + base + " " + held + "\n")
 	return ""
