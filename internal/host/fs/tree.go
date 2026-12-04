@@ -615,6 +615,9 @@ func local(p string) (string, error) {
 // exclusive open or a rename, none of which follows a link at its new name.
 func (s *store) walk(op, path, name string) (fs.FileInfo, error) {
 	info, err := confine.NoLinks(s.root, name)
+	if errors.Is(err, confine.ErrOutside) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, s.refused(op, path, name, err)
 	}
