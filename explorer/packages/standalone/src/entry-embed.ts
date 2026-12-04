@@ -29,7 +29,7 @@ const source: DataSource = {
 const router = createAppRouter({
   client: createExplorerClient(),
   source,
-  history: createPageHistory(["embed"]),
+  history: createPageHistory(),
   embed,
 });
 
