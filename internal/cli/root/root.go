@@ -346,7 +346,7 @@ func draw(d Draw) Draw {
 		if err != nil {
 			onError(tree.ErrOrStderr(), err)
 		}
-		return err
+		return err //nolint:wrapcheck // the cobra tree's own error, classified by onError and the exit code, so its identity stays
 	}
 }
 

@@ -20,20 +20,20 @@ func (o overlay) Read(root model.Root, path string) ([]byte, error) {
 	if b, ok := o.files[path]; ok {
 		return b, nil
 	}
-	return o.Tree.Read(root, path)
+	return o.Tree.Read(root, path) //nolint:wrapcheck // the tree's own error, passed through as the port returns it
 }
 
 func (o overlay) Stat(root model.Root, path string) (model.Entry, error) {
 	if b, ok := o.files[path]; ok {
 		return model.Entry{Path: path, Size: int64(len(b))}, nil
 	}
-	return o.Tree.Stat(root, path)
+	return o.Tree.Stat(root, path) //nolint:wrapcheck // the tree's own error, passed through as the port returns it
 }
 
 func (o overlay) List(root model.Root, dir string, scope model.Scope) ([]model.Entry, error) {
 	have, err := o.Tree.List(root, dir, scope)
 	if err != nil {
-		return nil, err
+		return nil, err //nolint:wrapcheck // the tree's own error, passed through as the port returns it
 	}
 	seen := map[string]bool{}
 	for _, e := range have {

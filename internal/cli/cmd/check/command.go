@@ -142,27 +142,27 @@ func inProject(cmd *cobra.Command, s kit.Session) (bool, error) {
 	ctx := cmd.Context()
 	here, err := s.HoldsRulebook(ctx)
 	if err != nil {
-		return true, s.Exit(failed(s, err))
+		return true, s.Exit(failed(s, err)) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 	}
 	if here {
 		return false, nil
 	}
 	pinned, err := s.HoldsPin(ctx)
 	if err != nil {
-		return true, s.Exit(failed(s, err))
+		return true, s.Exit(failed(s, err)) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 	}
 	if !pinned {
 		return false, nil
 	}
 	if s.SARIF() {
-		return true, s.Exit(s.End(kit.Ending{Word: model.Usage, What: sarifOnlyHere, Next: sarifInstead}))
+		return true, s.Exit(s.End(kit.Ending{Word: model.Usage, What: sarifOnlyHere, Next: sarifInstead})) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 	}
 	kinds, err := failOnOf(cmd)
 	if err != nil {
-		return true, s.Exit(s.End(kit.Ending{Word: model.Usage, What: err.Error()}))
+		return true, s.Exit(s.End(kit.Ending{Word: model.Usage, What: err.Error()})) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 	}
 	p, ref, err := s.CheckProject(ctx)
-	return true, s.Exit(runProject(s, kinds, p, ref, err))
+	return true, s.Exit(runProject(s, kinds, p, ref, err)) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 }
 
 // failed ends the run on a working folder that could not be asked.

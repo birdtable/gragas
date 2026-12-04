@@ -220,6 +220,20 @@ func admitted() []string {
 		"nolint cmd/gragas/standin_module_test.go paralleltest",
 		"nolint internal/port/runs.go iface",
 		"nolint internal/port/runs.go iface",
+		"nolint internal/cli/cmd/check/command.go wrapcheck",
+		"nolint internal/cli/cmd/check/command.go wrapcheck",
+		"nolint internal/cli/cmd/check/command.go wrapcheck",
+		"nolint internal/cli/cmd/check/command.go wrapcheck",
+		"nolint internal/cli/cmd/check/command.go wrapcheck",
+		"nolint internal/cli/root/root.go wrapcheck",
+		"nolint internal/core/api/names_reason_test.go wrapcheck",
+		"nolint internal/core/api/names_reason_test.go wrapcheck",
+		"nolint internal/core/api/names_reason_test.go wrapcheck",
+		"nolint internal/core/api/names_reason_test.go wrapcheck",
+		"nolint internal/core/api/names_reason_test.go wrapcheck",
+		"nolint internal/core/api/overlay.go wrapcheck",
+		"nolint internal/core/api/overlay.go wrapcheck",
+		"nolint internal/core/api/overlay.go wrapcheck",
 	}
 }
 

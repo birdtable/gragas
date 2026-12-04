@@ -75,3 +75,17 @@ exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-
 exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
 exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
 exec-args internal/warm_test.go # test: runs the built warm with the case's words
+nolint internal/cli/cmd/check/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+nolint internal/cli/cmd/check/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+nolint internal/cli/cmd/check/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+nolint internal/cli/cmd/check/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+nolint internal/cli/cmd/check/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+nolint internal/cli/root/root.go wrapcheck # the cobra tree's own error, classified by onError and the exit code, so its identity stays
+nolint internal/core/api/names_reason_test.go wrapcheck # the closed reason the test holds, read by coreapi.Reason
+nolint internal/core/api/names_reason_test.go wrapcheck # the closed reason the test holds, read by coreapi.Reason
+nolint internal/core/api/names_reason_test.go wrapcheck # the closed reason the test holds, read by coreapi.Reason
+nolint internal/core/api/names_reason_test.go wrapcheck # the closed reason the test holds, read by coreapi.Reason
+nolint internal/core/api/names_reason_test.go wrapcheck # the closed reason the test holds, read by coreapi.Reason
+nolint internal/core/api/overlay.go wrapcheck # the tree's own error, passed through as the port returns it
+nolint internal/core/api/overlay.go wrapcheck # the tree's own error, passed through as the port returns it
+nolint internal/core/api/overlay.go wrapcheck # the tree's own error, passed through as the port returns it
