@@ -19,6 +19,8 @@ export interface StandingQuery {
   readonly by?: By | undefined;
   readonly part?: string | undefined;
   readonly kind?: string | undefined;
+  /** The filter sheet, open: not a filter, so the view ignores it. */
+  readonly sheet?: "filters" | undefined;
 }
 
 export interface Segment {

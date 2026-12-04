@@ -13,9 +13,17 @@ export interface PageProps<S extends Search> {
   readonly params: Params;
   /**
    * Writes a new search to the URL; the host refuses a value the view's own
-   * schema does not accept. Absent where nothing owns an address (an embed).
+   * schema does not accept. It replaces the address, or with "push" adds one
+   * Back returns from (a sheet opening). Absent where nothing owns an address
+   * (an embed); a host with no history may treat "push" as a replace.
    */
-  readonly onSearch?: (next: z.input<S>) => void;
+  readonly onSearch?: (next: z.input<S>, how?: "push") => void;
+  /**
+   * Goes back one address, as the browser's Back does. A host gives it only
+   * when it also honours "push"; a page whose host gives none closes what it
+   * opened by a replace.
+   */
+  readonly onBack?: () => void;
 }
 
 export interface ViewManifest<S extends Search = Search> {

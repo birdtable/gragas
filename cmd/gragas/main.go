@@ -39,15 +39,20 @@ import (
 
 // version and commit are stamped at build time by the Taskfile, and are
 // empty in a plain `go build`. callLimit is the plugin host's time limit of
-// one call, as a Go duration, stamped only by gragas-dev preset-plugins
-// -call-limit for a test that bounds its own call; empty, as the Taskfile and
-// every release build leave it, is the product's TimeLimit. No release names
-// one (TestNoReleaseBuildStampsACallLimit). commit and callLimit share a line,
-// so the one suppression of them is the list's one row for this file.
+// one call, as a Go duration, stamped only by gragas-dev's preset-plugins and
+// run-gragas -call-limit, for a test or a CI landing that bounds its own call;
+// empty, as a person's run and every release build leave it, is the product's
+// TimeLimit. callReport is the path of a file the run writes its slowest plugin
+// call to (call_report.go), stamped only by gragas-dev's run-gragas for a CI
+// landing; empty, as every other build leaves it, times no call. No release
+// names either (TestNoReleaseBuildStampsACallLimit), and gragas-release
+// refuses a binary that holds a report's name. commit, callLimit and
+// callReport share a line, so the one suppression of them is the list's one
+// row for this file.
 var (
 	version = ""
 
-	commit, callLimit = "", "" //nolint:gochecknoglobals // strings the linker stamps, as version is; nothing writes them at run time
+	commit, callLimit, callReport = "", "", "" //nolint:gochecknoglobals // strings the linker stamps, as version is; nothing writes them at run time
 )
 
 // callLimitOf is the time limit stamp names: zero, the product's, for an
@@ -102,7 +107,7 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 	lock := &hostfs.Lock{Dir: cfg.StateDir, Mounts: cfg.Mounts, Clock: clock.Clock{}, Tree: tree, Roots: judged}
 	trust := hostfs.NewApprovals(writer, clock.Clock{}, cfg.StateDir, cfg.Mounts, roots)
 	bundles := hostfs.NewBundles(tree, hostfs.DefaultLimits())
-	plugins := pluginsOf(tree, trust, bundles, callLimitOf(callLimit))
+	plugins := pluginsOf(tree, trust, bundles, callsOf(tree, callLimit, callReport))
 	return port.Ports{
 		Tree:      tree,
 		Owned:     tree,
@@ -131,10 +136,11 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 // the same the core's Bundles port reads, so plugin list and an Open read
 // one bundle the same way. The host makes its runtime at the first Open, so
 // a run that opens no plugin holds none, and the process's end lets the
-// runtime go. limit is the host's time limit of one call: world passes zero,
-// the product's TimeLimit, unless the binary was stamped with a callLimit for
-// a test; only a test passes another.
-func pluginsOf(names port.FileNames, trust port.Trust, bundles port.Bundles, limit time.Duration) port.Plugins {
+// runtime go. calls.limit is the host's time limit of one call: world passes
+// zero, the product's TimeLimit, unless the binary was stamped with a
+// callLimit for a test; only a test passes another. calls.done, set only by a
+// callReport stamp, is told each call's time by the system clock.
+func pluginsOf(names port.FileNames, trust port.Trust, bundles port.Bundles, calls hostCalls) port.Plugins {
 	host, err := hostplugin.New(hostplugin.Config{
 		Bundles:   bundles,
 		Trust:     trust,
@@ -142,7 +148,9 @@ func pluginsOf(names port.FileNames, trust port.Trust, bundles port.Bundles, lim
 		Codec:     wire.New(names),
 		Features:  wire.Features(),
 		Reserved:  tool.Reserved(),
-		TimeLimit: limit,
+		TimeLimit: calls.limit,
+		CallDone:  calls.done,
+		Clock:     clock.Clock{},
 	})
 	if err != nil {
 		panic(err) // New refuses only a nil Judge or Codec, no reserved names or a negative limit, and none is so here

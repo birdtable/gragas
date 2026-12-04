@@ -38,6 +38,7 @@ Every command gragas has decided on, from the one registry the program is built 
 | prove | R | report | proof/grid.json | done, findings, declined, not ready, busy | report |
 | withdraw | R | plan | the withdrawn list, history.jsonl | done, declined, refused, not ready | plan |
 | init | A | plan | the pin and the presets of a project, rulebook.yaml, structure.yaml and the first line of history.jsonl for a rulebook | done, declined, refused, not ready | plan |
+| status | P | listing | nothing | done, not ready | status |
 | check | B | listing | nothing | done, findings | check |
 | fetch | P | plan | the releases cache, this machine's state file, .gragas/state.yaml | done, refused, not ready | fetch |
 | contract (validate, fields, fixture) | A | listing | the fixture's documents, with --apply | done, findings, not ready | contract |
@@ -66,7 +67,6 @@ Every command gragas has decided on, from the one registry the program is built 
 | handbook | A | listing | nothing | done | handbook |
 | sarif | P | report | the SARIF file | done | sarif |
 | explorer | B | report | the explorer bundle | done, not ready | report |
-| status | P | listing | nothing | done, not ready | status |
 | waive | P | plan | .gragas/waivers.yaml | done, declined | plan |
 | baseline | P | plan | .gragas/baselines.yaml | done, declined | plan |
 | upgrade | B | plan | .gragas/pin.yaml, .gragas/lock.yaml | done, declined, refused | plan |
@@ -76,6 +76,6 @@ Every command gragas has decided on, from the one registry the program is built 
 | rules | P | listing | nothing | done | rules |
 | review | P | listing, and in the opt-in form a plan | the review file | done, declined | review |
 
-Not built, as typed: propose, signals, verify, release, diff, changelog, health, archive, index, docs, show, find, handbook, sarif, explorer, status, waive, baseline, upgrade, switch, report, agents, rules, review.
+Not built, as typed: propose, signals, verify, release, diff, changelog, health, archive, index, docs, show, find, handbook, sarif, explorer, waive, baseline, upgrade, switch, report, agents, rules, review.
 
 Context: R a rulebook's repository, P a project, B both, A anywhere.
