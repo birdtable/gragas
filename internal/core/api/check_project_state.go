@@ -126,15 +126,19 @@ func notCheckedWithdrawn(out model.ProjectCheck, why string) model.ProjectCheck 
 // version, in a build that reads none. A file that lists the release is
 // quoted, however old; then a file too old, or none, says so (stale); and a
 // recent one that may be committed says that its list is not taken, since a
-// committed file is no fetch of this machine's.
+// committed file is no fetch of this machine's. A recent file of this
+// machine's own (status, which asks git nothing) says only that the build
+// reads no list.
 func withdrawnWhy(s stateAt, stale, version string) string {
 	switch {
 	case slices.Contains(s.held.Withdrawn, version):
 		return s.file + " lists release " + version + " as withdrawn, and this build does not confirm the list"
 	case stale != "":
 		return stale
+	case s.notOwn != "":
+		return s.notOwn + ", so its list is not taken, and this build does not read the withdrawn list yet"
 	}
-	return s.notOwn + ", so its list is not taken, and this build does not read the withdrawn list yet"
+	return "this build does not read the withdrawn list yet"
 }
 
 // trackedAt is whether the repository's index holds file.
