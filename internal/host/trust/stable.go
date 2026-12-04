@@ -37,7 +37,7 @@ func StableTemp(apart []string) (string, error) {
 	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("open root: %w", err)
 	}
 	tmp, err := confine.Mkdir(root, "tmp", 0o700)
 	if err != nil {
@@ -58,10 +58,17 @@ func StableTemp(apart []string) (string, error) {
 func accountTemp(app string, who gotrust.Who) (string, error) {
 	if testing.Testing() {
 		if dir, err := appdirs.TempOverflow(app, who); !errors.Is(err, gotrust.ErrOverflow) {
-			return dir, err
+			if err != nil {
+				return dir, fmt.Errorf("appdirs temp overflow: %w", err)
+			}
+			return dir, nil
 		}
 	}
-	return appdirs.Temp(app, who)
+	dir, err := appdirs.Temp(app, who)
+	if err != nil {
+		return "", fmt.Errorf("appdirs temp: %w", err)
+	}
+	return dir, nil
 }
 
 // workTrees is apart as appdirs.Temp takes it: no empty entry, each absolute
@@ -74,7 +81,7 @@ func workTrees(apart []string) ([]string, error) {
 		}
 		abs, err := filepath.Abs(a)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("abs: %w", err)
 		}
 		if _, err := os.Stat(abs); err != nil {
 			return nil, &Unsafe{Observed: "the work tree " + Quote(abs) + " cannot be checked: " + err.Error(), Fix: "run in a folder that exists"}
@@ -159,7 +166,7 @@ func fresh(app string, apart []string, prefix string) (dir string, remove func()
 	}
 	root, err := os.OpenRoot(parent)
 	if err != nil {
-		return "", nil, err
+		return "", nil, fmt.Errorf("open root: %w", err)
 	}
 	made, name, err := confine.MkdirFresh(root, prefix)
 	if err != nil {
@@ -195,12 +202,12 @@ func SweepHomes(apart []string, older time.Duration) (err error) {
 	}
 	root, err := os.OpenRoot(parent)
 	if err != nil {
-		return err
+		return fmt.Errorf("open root: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	dir, err := root.Open(".")
 	if err != nil {
-		return err
+		return fmt.Errorf("root open: %w", err)
 	}
 	entries, err := dir.ReadDir(-1)
 	if cerr := dir.Close(); err == nil {

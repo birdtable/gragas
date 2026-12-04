@@ -2,6 +2,7 @@ package trust
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -41,9 +42,13 @@ func Private(dir string, s Subject, who Who) (*os.Root, error) {
 		if _, err := Walk(s, dir, who); err != nil {
 			return nil, err
 		}
-		return os.OpenRoot(dir)
+		root, err := os.OpenRoot(dir)
+		if err != nil {
+			return nil, fmt.Errorf("open root: %w", err)
+		}
+		return root, nil
 	case !errors.Is(err, fs.ErrNotExist):
-		return nil, err
+		return nil, fmt.Errorf("lstat: %w", err)
 	}
 	admin, err := group()
 	if err != nil {
@@ -64,10 +69,17 @@ func mkdirPrivate(dir string, who gotrust.Who) (*os.Root, error) {
 		in := who
 		in.Overflow = true
 		if made, err := gotrust.MkdirPrivate(dir, in); !errors.Is(err, gotrust.ErrOverflow) {
-			return made, err
+			if err != nil {
+				return made, fmt.Errorf("trust mkdir private: %w", err)
+			}
+			return made, nil
 		}
 	}
-	return gotrust.MkdirPrivate(dir, who)
+	made, err := gotrust.MkdirPrivate(dir, who)
+	if err != nil {
+		return nil, fmt.Errorf("trust mkdir private: %w", err)
+	}
+	return made, nil
 }
 
 // Nearest is the longest part of dir that is there, dir itself included:
@@ -82,7 +94,7 @@ func Nearest(dir string) (string, error) {
 		}
 		up := filepath.Dir(top)
 		if !errors.Is(err, fs.ErrNotExist) || up == top {
-			return "", err
+			return "", fmt.Errorf("lstat: %w", err)
 		}
 		top = up
 	}
