@@ -22,6 +22,8 @@ import { Dash } from "../../parts/dash/dash.tsx";
 import { EmptyFrame } from "../../parts/empty-frame/empty-frame.tsx";
 import { ErrorFrame } from "../../parts/error-frame/error-frame.tsx";
 import { FilterBar } from "../../parts/filter-bar/filter-bar.tsx";
+import { FilterSheet } from "../../parts/filter-sheet/filter-sheet.tsx";
+import { useSheet } from "../../parts/filter-sheet/sheet.ts";
 import { ListTable, type Row } from "../../parts/list-table/list-table.tsx";
 import { say } from "../../parts/say.ts";
 import { StatusMark } from "../../parts/status-mark/status-mark.tsx";
@@ -60,7 +62,10 @@ export const states = [
 export type RulesViewProps = Readonly<{
   region: DataState<Bundle>;
   filters: Filters;
-  onFilters: (next: Filters) => void;
+  /** Writes the filters; "push" when the filter sheet opens, so Back closes it. */
+  onFilters: (next: Filters, how?: "push") => void;
+  /** Back one address; without it the sheet closes by a replace. */
+  onBack?: (() => void) | undefined;
   onRetry: () => void;
   /** Where a rule's own page is; the standalone's by default, the portal's in an embed. */
   ruleHref?: (id: string) => string;
@@ -255,17 +260,20 @@ function Loaded({
   bundle,
   filters,
   onFilters,
+  onBack,
   ruleHref,
 }: Readonly<{
   bundle: Bundle;
   filters: Filters;
-  onFilters: (next: Filters) => void;
+  onFilters: (next: Filters, how?: "push") => void;
+  onBack: (() => void) | undefined;
   ruleHref: (id: string) => string;
 }>): ReactElement {
   const { structure } = bundle;
   const counts = countsFor(bundle.rules, filters, structure.parts);
   const shown = filterRules(bundle.rules, filters, structure.parts);
   const groups = groupByPart(shown, structure.parts);
+  const sheet = useSheet(filters, { onSearch: onFilters, onBack });
   const set = (name: SearchName, value: string | undefined): void => {
     onFilters({
       ...without(filters, name),
@@ -292,17 +300,24 @@ function Loaded({
             }}
           />
         </div>
-        {filterNames.map((name) => (
-          <Facet
-            key={name}
-            name={name}
-            values={counts.facets[name]}
-            value={filters[name]}
-            onChange={(next) => {
-              set(name, next);
-            }}
-          />
-        ))}
+        <FilterSheet
+          open={sheet.open}
+          count={applied(filters).filter(({ name }) => name !== "q").length}
+          onOpen={sheet.onOpen}
+          onClose={sheet.onClose}
+        >
+          {filterNames.map((name) => (
+            <Facet
+              key={name}
+              name={name}
+              values={counts.facets[name]}
+              value={filters[name]}
+              onChange={(next) => {
+                set(name, next);
+              }}
+            />
+          ))}
+        </FilterSheet>
       </div>
       <FilterBar
         filters={applied(filters).map(({ name, value }) => ({
@@ -363,6 +378,7 @@ export function RulesView({
   region,
   filters,
   onFilters,
+  onBack,
   onRetry,
   ruleHref = ruleAddress,
 }: RulesViewProps): ReactElement {
@@ -370,7 +386,7 @@ export function RulesView({
     <div data-part="rules-view" data-state={region.state}>
       <h1>{say("shell.view.rules")}</h1>
       <p className="gr-rules-question">{say("rules.question")}</p>
-      {body(region, filters, onFilters, onRetry, ruleHref)}
+      {body(region, filters, onFilters, onBack, onRetry, ruleHref)}
     </div>
   );
 }
@@ -378,7 +394,8 @@ export function RulesView({
 function body(
   region: DataState<Bundle>,
   filters: Filters,
-  onFilters: (next: Filters) => void,
+  onFilters: (next: Filters, how?: "push") => void,
+  onBack: (() => void) | undefined,
   onRetry: () => void,
   ruleHref: (id: string) => string,
 ): ReactElement {
@@ -409,6 +426,7 @@ function body(
             bundle={region.value}
             filters={filters}
             onFilters={onFilters}
+            onBack={onBack}
             ruleHref={ruleHref}
           />
         </>
@@ -419,6 +437,7 @@ function body(
           bundle={region.value}
           filters={filters}
           onFilters={onFilters}
+          onBack={onBack}
           ruleHref={ruleHref}
         />
       );

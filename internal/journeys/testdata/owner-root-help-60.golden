@@ -96,6 +96,9 @@ $ gragas --help
     gragas init --kind rulebook                  show the
   plan for a rulebook
     gragas init --kind rulebook --apply          write it
+    gragas status                                say it
+    gragas status --json                         as one JSON
+  document
     gragas check                                 list the
   findings
     gragas check --json                          as one JSON
@@ -219,6 +222,9 @@ $ gragas --help
     source [command]                  Record, change or
                                       remove a source, with
                                       its history
+    status                            Say what applies to
+                                      this project and which
+                                      versions are in play
     term [command]                    Add, change or retire
                                       a term, with its
                                       history

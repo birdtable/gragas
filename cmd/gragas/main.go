@@ -39,11 +39,12 @@ import (
 
 // version and commit are stamped at build time by the Taskfile, and are
 // empty in a plain `go build`. callLimit is the plugin host's time limit of
-// one call, as a Go duration, stamped only by gragas-dev preset-plugins
-// -call-limit for a test that bounds its own call; empty, as the Taskfile and
-// every release build leave it, is the product's TimeLimit. No release names
-// one (TestNoReleaseBuildStampsACallLimit). commit and callLimit share a line,
-// so the one suppression of them is the list's one row for this file.
+// one call, as a Go duration, stamped only by gragas-dev's preset-plugins and
+// run-gragas -call-limit, for a test or a CI landing that bounds its own call;
+// empty, as a person's run and every release build leave it, is the product's
+// TimeLimit. No release names one (TestNoReleaseBuildStampsACallLimit). commit
+// and callLimit share a line, so the one suppression of them is the list's one
+// row for this file.
 var (
 	version = ""
 

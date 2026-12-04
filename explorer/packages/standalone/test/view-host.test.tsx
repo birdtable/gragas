@@ -1,7 +1,7 @@
-// The host in a real browser: a view's onSearch updates the
-// address, and a value the schema refuses leaves it alone. The page is a stub
-// that calls onSearch from two buttons; the router, the route tree and the
-// address are the shell's own.
+// The host in a real browser: a view's onSearch replaces the address or
+// pushes one that onBack returns from, and a value the schema refuses leaves
+// it alone. The page is a stub that calls onSearch and onBack from its buttons;
+// the router, the route tree and the address are the shell's own.
 import {
   createExplorerClient,
   documentBlocks,
@@ -23,9 +23,28 @@ import { ViewHost } from "../src/view-host.tsx";
 // An empty q is a value the schema refuses; the route's own schema takes q.
 const searchSchema = z.strictObject({ q: z.string().min(1).optional() });
 
-function Page({ onSearch }: PageProps<typeof searchSchema>): ReactElement {
+function Page({
+  onSearch,
+  onBack,
+}: PageProps<typeof searchSchema>): ReactElement {
   return (
     <div>
+      <button
+        type="button"
+        onClick={() => {
+          onSearch?.({ q: "sheet" }, "push");
+        }}
+      >
+        push
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          onBack?.();
+        }}
+      >
+        back
+      </button>
       <button
         type="button"
         onClick={() => {
@@ -96,6 +115,17 @@ test("a search the schema refuses leaves the address alone", async () => {
   const made = await mount();
   await userEvent.click(page.getByRole("button", { name: "bad" }));
   await userEvent.click(page.getByRole("button", { name: "good" }));
+  await expect.poll(() => searchOf(made)).toBe("?q=wrap");
+  expect(made.history.location.pathname).toBe("/rules");
+});
+
+test("a pushed search is a new address, and onBack returns to the one before", async () => {
+  const made = await mount();
+  await userEvent.click(page.getByRole("button", { name: "good" }));
+  await expect.poll(() => searchOf(made)).toBe("?q=wrap");
+  await userEvent.click(page.getByRole("button", { name: "push" }));
+  await expect.poll(() => searchOf(made)).toBe("?q=sheet");
+  await userEvent.click(page.getByRole("button", { name: "back" }));
   await expect.poll(() => searchOf(made)).toBe("?q=wrap");
   expect(made.history.location.pathname).toBe("/rules");
 });

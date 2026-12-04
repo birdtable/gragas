@@ -113,16 +113,13 @@ func recordProject(t *testing.T, o recordOpts) (dir string, env map[string]strin
 	// A pinned find passes over a place at or below the project, so the program
 	// is named by the settings from a folder of its own. testkit places it under
 	// the file name this system starts a program by, and the root is keyed as
-	// gragas names it (confine.Resolve, arch.ports.24).
+	// gragas names it (rootName, arch.ports.24).
 	tools, err := confine.Resolve(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	program := testenv.Build("internal/host/tool/testdata/standin/prog").Trimpath().Install(t, tools, "standin")
-	physical, err := confine.Resolve(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	physical := rootName(t, dir)
 	settings, err := os.ReadFile(env["GRAGAS_CONFIG"])
 	if err != nil {
 		t.Fatal(err)

@@ -359,11 +359,34 @@ func TestLandingMembersStopsWhenItIsStopped(t *testing.T) {
 	}
 }
 
+// TestLandingMembersGivesEachMemberTheCallLimit: landing members with -call-limit gives each member's task CALL_LIMIT on
+// its command line, the duration as Go writes it, and with none gives none. Risk: the members run with the environment
+// cut to the allowlist, so a limit on task landing's own command line reaches no member, and the rulebook member's
+// gragas check holds each plugin call to the product's 5 s on a loaded runner, red over a correct rulebook. The row
+// with no limit is the in-test control: the same members, called with no variable.
+func TestLandingMembersGivesEachMemberTheCallLimit(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		flags, want []string
+	}{
+		{nil, []string{"warm @here", "full @here"}},
+		{[]string{"-call-limit", "2m"}, []string{"warm CALL_LIMIT=2m0s @here", "full CALL_LIMIT=2m0s @here"}},
+	} {
+		dir, log := taskClone(t, fakeTaskConfig{})
+		args := append(append([]string{"members", "-C", dir}, c.flags...), "warm:1m", "full:1m")
+		if code, out := landingRunOf(t, landingGH{}, args...); code != exitDone || !slices.Equal(taskCalls(t, log), c.want) {
+			t.Errorf("landing members %q = %d, task called as %q, want done and %q\n%s", c.flags, code, taskCalls(t, log), c.want, out)
+		}
+	}
+}
+
 // TestLandingMembersRefusesWhatIsNoMemberList: landing members with no member, a name that is no task name, a member
-// named twice or a timeout that is no positive duration is a usage error, and no task is called.
+// named twice, a timeout that is no positive duration or a call limit that is no duration or is below zero is a usage
+// error, and no task is called.
 func TestLandingMembersRefusesWhatIsNoMemberList(t *testing.T) {
 	t.Parallel()
-	for _, args := range [][]string{{}, {"pre-push"}, {"pre-push:"}, {"pre-push:0s"}, {"pre-push:-1m"}, {"pre-push:soon"}, {"-x:1m"}, {"Pre-push:1m"}, {"a b:1m"}, {"full:1m", "full:1m"}} {
+	for _, args := range [][]string{{}, {"pre-push"}, {"pre-push:"}, {"pre-push:0s"}, {"pre-push:-1m"}, {"pre-push:soon"}, {"-x:1m"}, {"Pre-push:1m"}, {"a b:1m"}, {"full:1m", "full:1m"},
+		{"-call-limit", "-1s", "full:1m"}, {"-call-limit", "soon", "full:1m"}, {"-call-limit", "2m"}} {
 		dir, log := taskClone(t, fakeTaskConfig{})
 		if code, out := landingRunOf(t, landingGH{}, append([]string{"members", "-C", dir}, args...)...); code != exitUsage || len(taskCalls(t, log)) != 0 {
 			t.Errorf("landing members %q = %d, task called as %q, want usage and no call\n%s", args, code, taskCalls(t, log), out)

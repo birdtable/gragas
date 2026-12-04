@@ -12,10 +12,13 @@ import * as z from "zod";
 
 const published = ["contract", "element", "plugin-docs", "plugin-portal"];
 
+const ExportsSchema = z.record(z.string(), z.record(z.string(), z.string()));
+
 const ManifestSchema = z.object({
   version: z.string().regex(/^\d+\.\d+\.\d+$/),
   files: z.array(z.string()).min(1),
-  exports: z.record(z.string(), z.record(z.string(), z.string())),
+  exports: ExportsSchema,
+  publishConfig: z.object({ exports: ExportsSchema.optional() }).optional(),
   main: z.never().optional(),
   module: z.never().optional(),
   types: z.never().optional(),
@@ -29,6 +32,28 @@ const read = (name: string): unknown =>
       "utf8",
     ),
   );
+
+// packed is the manifest as pnpm writes it into the tarball: publishConfig's
+// exports replace the workspace's. The workspace map may name a "source"
+// condition first, for the workspace's own tests and type checks to read the
+// source with nothing built; the packed map names only what files holds.
+export const packed = (manifest: Manifest): Manifest => ({
+  ...manifest,
+  exports: manifest.publishConfig?.exports ?? manifest.exports,
+});
+
+// The first target of a map's "." entry under the given conditions, in the
+// map's own order, as a resolver walks it.
+export function resolves(
+  exports: Manifest["exports"],
+  conditions: readonly string[],
+): string | undefined {
+  const entry = exports["."] ?? {};
+  const key = Object.keys(entry).find(
+    (k) => k === "default" || conditions.includes(k),
+  );
+  return key === undefined ? undefined : entry[key];
+}
 
 // problems says what is wrong with one package's manifest.
 export function problems(manifest: Manifest): string[] {
@@ -49,10 +74,24 @@ describe("a published package", () => {
   it.each(published)(
     "%s has an exports map, no legacy entry field and files that hold its entries",
     (name) => {
-      const manifest = ManifestSchema.parse(read(name));
+      const manifest = packed(ManifestSchema.parse(read(name)));
       expect(problems(manifest)).toEqual([]);
     },
   );
+
+  it("resolves the element to its source in the workspace and to dist once packed", () => {
+    const manifest = ManifestSchema.parse(read("element"));
+    expect(resolves(manifest.exports, ["source", "import"])).toBe(
+      "./src/index.ts",
+    );
+    const published = packed(manifest).exports;
+    expect(resolves(published, ["source", "import"])).toBe("./dist/index.js");
+    expect(resolves(published, ["import"])).toBe("./dist/index.js");
+    expect(resolves(published, ["types"])).toBe(
+      "./dist/types/element/src/index.d.ts",
+    );
+    expect(Object.keys(published["."] ?? {})).not.toContain("source");
+  });
 
   it("refuses a legacy entry field, an entry outside files and a map without types", () => {
     const good = ManifestSchema.parse(read("contract"));

@@ -6,4 +6,4 @@ export {
   TermsRegion,
   type TermsRegionProps,
 } from "./terms.tsx";
-export { termsUsedBy, termsView, type TermsView } from "./selectors.ts";
+export { termsView, type TermsView } from "./selectors.ts";
