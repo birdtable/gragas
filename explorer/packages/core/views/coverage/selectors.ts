@@ -87,7 +87,8 @@ export function coverageView(bundle: Bundle, chosen: Chosen): CoverageView {
   const liveRules = bundle.rules.filter((r) => live(r) && wanted(r.id));
   const entries = new Map<string, { tool: string; rules: Set<string> }>();
   for (const b of bundle.bindings) {
-    if (!wanted(b.rule)) continue;
+    // an off binding asks nothing of code, so it traces no entry
+    if (b.severity === "off" || !wanted(b.rule)) continue;
     const key = entryOf(b);
     const found = entries.get(key) ?? {
       tool: b.tool,

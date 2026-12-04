@@ -18,9 +18,9 @@ func releaseSources() []audit.Source {
 
 func releaseBindings() []audit.Binding {
 	return []audit.Binding{
-		{"supply.licences.6", "goreleaser", "archives"},
-		{"supply.release.5", "goreleaser", "changelog.disable"},
-		{"supply.release.5", "changie", "unreleasedDir"},
+		{Rule: "supply.licences.6", Tool: "goreleaser", Key: "archives"},
+		{Rule: "supply.release.5", Tool: "goreleaser", Key: "changelog.disable"},
+		{Rule: "supply.release.5", Tool: "changie", Key: "unreleasedDir"},
 	}
 }
 
@@ -159,7 +159,7 @@ func TestAReleaseConfigThatIsNotAMappingIsNotChecked(t *testing.T) {
 func TestAKeyTheYAMLReaderDoesNotKnowIsAFinding(t *testing.T) {
 	t.Parallel()
 	repo := fstest.MapFS{".goreleaser.yaml": {Data: []byte(cleanGoreleaser)}}
-	got := audit.Check(t.Context(), audit.Input{Sources: releaseSources(), Repo: repo, Bindings: []audit.Binding{{"x.y.1", "goreleaser", "snapshot"}}})
+	got := audit.Check(t.Context(), audit.Input{Sources: releaseSources(), Repo: repo, Bindings: []audit.Binding{{Rule: "x.y.1", Tool: "goreleaser", Key: "snapshot"}}})
 	if len(got.Findings) != 1 || !strings.Contains(got.Findings[0].Missing, "does not read the key snapshot") {
 		t.Fatalf("findings = %v", got.Findings)
 	}
