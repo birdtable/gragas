@@ -36,6 +36,7 @@ const (
 	againstEntry    = "entry"
 	againstRung     = "rung"
 	againstRunPoint = "run_point"
+	againstSeverity = "severity"
 )
 
 // PlanBindBorrowed plans a binding of a borrowed rule: a record under the
@@ -50,6 +51,9 @@ func PlanBindBorrowed(b model.Book, l Lent, r model.BindRule, cmp Compare, m Mom
 	}
 	nb := r.Binding
 	nb.Tightens = ""
+	if err := notOff(l, nb); err != nil {
+		return Plan{}, err
+	}
 	if err := checkBorrowed(l.Rule, nb); err != nil {
 		return Plan{}, err
 	}
@@ -107,6 +111,9 @@ func PlanRebindBorrowed(b model.Book, l Lent, r model.RebindRule, cmp Compare, m
 	if r.Remedy != nil {
 		next.Remedy = *r.Remedy
 	}
+	if err := notOff(l, next); err != nil {
+		return Plan{}, err
+	}
 	if err := checkBorrowed(l.Rule, next); err != nil {
 		return Plan{}, err
 	}
@@ -154,6 +161,15 @@ func lendable(l Lent, verb string) error {
 	if l.Rule.Status == model.Retired {
 		return refuse("choose a rule "+l.From+" holds, as gragas rule list shows",
 			"%s is retired in %s, and a retired rule takes no %s", l.Rule.ID, l.From, verb)
+	}
+	return nil
+}
+
+// notOff refuses a borrowed binding switched off, at any entry: a record
+// holds only a tightening, and an entry switched off never tightens (S34).
+func notOff(l Lent, b model.Binding) error {
+	if b.Severity == model.SeverityOff {
+		return against(l, againstSeverity, "an entry switched off never tightens")
 	}
 	return nil
 }

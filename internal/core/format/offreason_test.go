@@ -6,9 +6,10 @@ import (
 )
 
 // TestABindingOffCarriesAReasonAndNoOtherDoes: a binding at severity off with
-// a reason reads with no finding; one with none, and one at error that gives
-// a reason, are each a finding at the binding's line. Planted failure: the
-// check dropped reads both with no finding.
+// a reason reads with no finding; one with none, one whose reason holds a
+// control character, and one at error that gives a reason, are each a finding
+// at the binding's line. Planted failure: the check dropped reads them with no
+// finding.
 // Risk: a hand-written rulebook that switches an entry off and says no why.
 func TestABindingOffCarriesAReasonAndNoOtherDoes(t *testing.T) {
 	t.Parallel()
@@ -23,6 +24,7 @@ func TestABindingOffCarriesAReasonAndNoOtherDoes(t *testing.T) {
 		{"off with a reason", `"off"`, "the compiler holds it", ""},
 		{"a bare off", `"off"`, "", "language/go/rules/errors.yaml:12: the binding of go.errors.1 at lint-a no-shadow is off with no reason"},
 		{"off written plain", "off", "why", "language/go/rules/errors.yaml:12: the severity of the binding of go.errors.1 at lint-a no-shadow is off written plain"},
+		{"a reason with a control character", `"off"`, `"why\u0007"`, "language/go/rules/errors.yaml:12: the reason of the binding of go.errors.1 at lint-a no-shadow holds a control character"},
 		{"a reason at error", "error", "why", "language/go/rules/errors.yaml:12: the binding of go.errors.1 at lint-a no-shadow gives a reason at severity error"},
 	} {
 		got := loadWith(t, rule("go.errors.1", binding(c.sev, c.reason)), rule("go.layout.1", ""))

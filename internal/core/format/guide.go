@@ -167,6 +167,8 @@ func (r reader) offReasons(rule model.Rule, rm *ordered.Map, file string, off in
 			r.add(file, line, fmt.Sprintf("the severity of the binding of %s at %s %s is off written plain, which YAML reads as false: write it \"off\", in quotes", rule.ID, b.Tool, b.Key))
 		case b.Severity == model.SeverityOff && strings.TrimSpace(b.Reason) == "":
 			r.add(file, line, fmt.Sprintf("the binding of %s at %s %s is off with no reason: say why the entry is off in reason", rule.ID, b.Tool, b.Key))
+		case strings.ContainsFunc(b.Reason, func(c rune) bool { return c < 0x20 || c == 0x7f }):
+			r.add(file, line, fmt.Sprintf("the reason of the binding of %s at %s %s holds a control character: write it as one line of text", rule.ID, b.Tool, b.Key))
 		case b.Severity != model.SeverityOff && b.Reason != "":
 			r.add(file, line, fmt.Sprintf("the binding of %s at %s %s gives a reason at severity %s: only an entry switched off carries one", rule.ID, b.Tool, b.Key, b.Severity))
 		}
