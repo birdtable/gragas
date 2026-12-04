@@ -24,8 +24,8 @@ func (f filesFail) Files(context.Context, model.Root, string) ([]model.Entry, er
 
 // TestACommittedRulesJSONCannotBeCalledABuildOutput: a committed_generated
 // that leaves out rules.json while the repository tracks it is a finding at
-// the key's line, so the check cannot be switched off for a file that lands as
-// committed. A history that cannot be read, or none at all, is a notice and no
+// the key's line, so a tracked file is not called a build output while it lands
+// as committed. A history that cannot be read, or none at all, is a notice and no
 // finding. Risk: one line in rulebook.yaml lets a hand-edited rules.json
 // through as if it were generated.
 func TestACommittedRulesJSONCannotBeCalledABuildOutput(t *testing.T) {

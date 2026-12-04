@@ -26,9 +26,9 @@ func rulesTracking(ctx context.Context, p port.Ports, root model.Root, dir strin
 }
 
 // trackedBuildFindings is the finding at load of a committed_generated that
-// calls rules.json a build output while the repository tracks it: the check
-// holds only the files the list names, so the list would switch off the check
-// of a file that lands as committed. A history that cannot be read is a
+// calls rules.json a build output while the repository tracks it: the list
+// names the files the repository commits, so a tracked file it leaves out is
+// called a build output while it lands as committed. A history that cannot be read is a
 // notice, and rules.json is then held as committed.
 func trackedBuildFindings(ctx context.Context, p port.Ports, root model.Root, l format.Loaded) (found, notices []format.Finding) {
 	listed := l.Book.Identity.CommittedGenerated
@@ -46,6 +46,6 @@ func trackedBuildFindings(ctx context.Context, p port.Ports, root model.Root, l 
 	}
 	rules := path.Join(l.Dir, rulesJSON)
 	return []format.Finding{{File: file, Line: l.CommittedAt,
-		Msg: "committed_generated calls " + rulesJSON + " a build output, but the repository tracks " + rules + ", and the check would not hold it to the sources",
+		Msg: "committed_generated calls " + rulesJSON + " a build output, but the repository tracks " + rules + ", which the list calls a build output",
 		Fix: "add " + rulesJSON + " to committed_generated, or stop tracking " + rules}}, nil
 }
