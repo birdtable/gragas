@@ -22,13 +22,8 @@ const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const vitest = join(root, "node_modules", "vitest", "vitest.mjs");
 
 const arg = process.argv.slice(2);
-if (arg.length !== 1) {
-  throw new Error("usage: node scripts/engine-test.ts <chromium|webkit>");
-}
-const [engine, ...more] = enginesFrom(arg[0]);
-if (engine === undefined || more.length > 0) {
-  throw new Error(`${JSON.stringify(arg[0])} is not one engine`);
-}
+const [engine] = enginesFrom(arg[0]);
+if (engine === undefined) throw new Error("no engine");
 
 // Each run is vitest through this node, so no shell or .cmd shim stands between, on any system.
 const runs: { cwd: string; args: string[] }[] = [

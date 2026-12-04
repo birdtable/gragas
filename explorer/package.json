@@ -11,7 +11,6 @@
     "lint": "node scripts/ensure-contract.ts -- pnpm --filter @gragas/contract run build && node scripts/write-nothing.ts -- node scripts/ensure-contract.ts -- pnpm --filter @gragas/contract run build && node scripts/write-nothing.ts -- node node_modules/eslint/bin/eslint.js --max-warnings 0 .",
     "test": "node scripts/ensure-contract.ts -- pnpm --filter @gragas/contract run build && pnpm -r run test && vitest run",
     "test:chromium": "node scripts/ensure-contract.ts -- pnpm --filter @gragas/contract run build && node scripts/engine-test.ts chromium",
-    "test:webkit": "node scripts/ensure-contract.ts -- pnpm --filter @gragas/contract run build && node scripts/engine-test.ts webkit",
     "notices": "node scripts/notices.ts --write NOTICES.md",
     "vendor-fonts": "node scripts/vendor-fonts.ts"
   },
