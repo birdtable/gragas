@@ -56,7 +56,7 @@ func NextPair(rule model.Rule, taken []int) int {
 		most = max(most, p.Number)
 	}
 	for _, t := range taken {
-		most = max(most, t)
+		most = max(most, t-1)
 	}
 	return most + 1
 }
