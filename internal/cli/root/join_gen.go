@@ -25,6 +25,7 @@ import (
 	rebindcmd "github.com/birdtable/gragas/internal/cli/cmd/rebind"
 	resolvecmd "github.com/birdtable/gragas/internal/cli/cmd/resolve"
 	sourcecmd "github.com/birdtable/gragas/internal/cli/cmd/source"
+	statuscmd "github.com/birdtable/gragas/internal/cli/cmd/status"
 	toolscmd "github.com/birdtable/gragas/internal/cli/cmd/tools"
 	unbindcmd "github.com/birdtable/gragas/internal/cli/cmd/unbind"
 	undocmd "github.com/birdtable/gragas/internal/cli/cmd/undo"
@@ -58,6 +59,7 @@ func built() []builtCommand {
 		{Row: rebindcmd.Row(), New: rebindcmd.New},
 		{Row: resolvecmd.Row(), New: resolvecmd.New},
 		{Row: sourcecmd.Row(), New: sourcecmd.New},
+		{Row: statuscmd.Row(), New: statuscmd.New},
 		{Row: toolscmd.Row(), New: toolscmd.New},
 		{Row: unbindcmd.Row(), New: unbindcmd.New},
 		{Row: undocmd.Row(), New: undocmd.New},

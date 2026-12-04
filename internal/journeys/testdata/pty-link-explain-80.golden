@@ -1,0 +1,11 @@
+$ gragas explain go.errors.1
+--- 80 columns
+--- screen at the end
+
+
+go.errors.1: planned, trial, unproven (trial)
+entry                            severity  rung  proof    preset
+golangci-lint source: errorlint  error     1     not run  standin.conf
+
+  done       go.errors.1: planned, trial, unproven
+--- exit 0
