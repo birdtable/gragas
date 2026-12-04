@@ -89,7 +89,8 @@ function browserProject(
     // The data tests read the engine's fixture folder, one level above the
     // workspace, as text the page imports; the element's build for its tests
     // is written outside the checkout (built-element.ts).
-    server: { fs: { allow: ["..", builtDir] } },
+    server: { fs: { allow: [".."] } },
+    ...(builtDir === "" ? {} : {}),
     test: {
       name,
       include,

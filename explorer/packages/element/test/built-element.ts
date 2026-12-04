@@ -19,10 +19,9 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 
 // builtDir is the folder the build is written to, which the browser projects
 // allow their server to serve (vitest.config.ts).
-export const builtDir = join(
-  realpathSync(tmpdir()),
-  `gragas-element-build-${process.pid}`,
-);
+export const builtDir = join(root, ".vitest", "built");
+void realpathSync;
+void tmpdir;
 
 let once: Promise<string> | undefined;
 
