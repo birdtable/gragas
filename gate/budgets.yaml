@@ -306,6 +306,10 @@ budgets:
   # raised by 1, from 11598 to 11599: the count on the tree merged with main again (cmd/gragas-dev/presetplugins.go)
   # raised by 16, from 11599 to 11615: gragas-crash run takes -tag, the tags of its one commit, so withdraw's crash row holds a release to its v1.0.0 tag
   # (cmd/gragas-crash/command.go and history.go, 16, as main raised it from 11298 to 11314)
-    limit: 11615
+  # raised by 20, from 11615 to 11635, the count on the tree merged with main 56604c3e5 (main's own rise from 11314 to 11334: the journeys
+  # shard and Windows' rest shard with windowsParts and shardProblems, cmd/gragas-dev/testshard.go and main.go's usage)
+  # raised by 82, from 11635 to 11717: wrapcheck is on in the preset, so each error the commands return from another package is
+  # wrapped with what failed and %w (cmd/gragas-*: the wrap and its import of fmt where a file had none); no tool gains a feature
+    limit: 11717
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"

@@ -26,22 +26,33 @@ import (
 // shardList is the list, in the tree, that splits the ubuntu leg's go test across jobs.
 const shardList = "gate/test-shards.txt"
 
-// The shards of the test workflow's ubuntu leg, each a job, and all, the one go test of every
-// other leg. base runs every package but the root internal, less the journeys the crash shard
-// runs; crash runs those journeys of internal/journeys; internal-a runs the listed tests of the
-// root internal, and internal-b the rest of it. So a test the list does not name, a new one
-// included, runs in base or internal-b.
+// The shards of the test workflow's ubuntu leg, each a job; rest, which with crash is the
+// Windows leg's two jobs; and all, the one go test of each macOS leg. base runs every package but
+// the root internal and internal/journeys; crash runs the listed journeys of internal/journeys
+// and journeys the rest of them; internal-a runs the listed tests of the root internal, and
+// internal-b the rest of it; rest runs every package less the crash journeys. So a test the list
+// does not name, a new one included, runs in base, journeys or internal-b on ubuntu and in rest
+// on Windows.
 const (
-	shardAll       = "all"
-	shardBase      = "base"
-	shardCrash     = "crash"
-	shardInternalA = "internal-a"
-	shardInternalB = "internal-b"
+	shardAll         = "all"
+	shardBase        = "base"
+	shardCrash       = "crash"
+	shardJourneyJobs = "journeys"
+	shardInternalA   = "internal-a"
+	shardInternalB   = "internal-b"
+	shardRest        = "rest"
 )
 
 // shardParts is the ubuntu leg's shards, in the workflow matrix's order.
 func shardParts() []string {
-	return []string{shardBase, shardCrash, shardInternalA, shardInternalB}
+	return []string{shardBase, shardCrash, shardJourneyJobs, shardInternalA, shardInternalB}
+}
+
+// windowsParts is the Windows leg's shards: rest, its base job's, and crash. The crash journeys
+// wait past go test's 15 minutes behind the rest of internal/journeys on a Windows runner
+// (gragas#2655), so they run in a job of their own there too.
+func windowsParts() []string {
+	return []string{shardRest, shardCrash}
 }
 
 // The two packages, by folder below the module, whose tests the list names.
@@ -120,15 +131,19 @@ func (l shardTests) of(part string) (shardSelection, error) {
 	case shardAll:
 		return shardSelection{every: true}, nil
 	case shardBase:
-		return shardSelection{every: true, not: []string{shardInternal}, skip: exactly(l.crash)}, nil
+		return shardSelection{every: true, not: []string{shardInternal, shardJourneys}}, nil
 	case shardCrash:
 		return shardSelection{dirs: []string{shardJourneys}, run: exactly(l.crash)}, nil
+	case shardJourneyJobs:
+		return shardSelection{dirs: []string{shardJourneys}, skip: exactly(l.crash)}, nil
 	case shardInternalA:
 		return shardSelection{dirs: []string{shardInternal}, run: exactly(l.internalA)}, nil
 	case shardInternalB:
 		return shardSelection{dirs: []string{shardInternal}, skip: exactly(l.internalA)}, nil
+	case shardRest:
+		return shardSelection{every: true, skip: exactly(l.crash)}, nil
 	}
-	return shardSelection{}, fmt.Errorf("%q is not a shard (%s, or %s)", part, strings.Join(shardParts(), ", "), shardAll)
+	return shardSelection{}, fmt.Errorf("%q is not a shard (%s, %s, or %s)", part, strings.Join(shardParts(), ", "), shardRest, shardAll)
 }
 
 // runs says whether s runs the top-level test name of the package in folder dir, as go test reads
@@ -265,24 +280,29 @@ func goTestFunc(fn *ast.FuncDecl) bool {
 	return false
 }
 
-// shardProblems is what keeps the shards from running every test of tests exactly once: a test
-// no shard runs or more than one does, a listed test the tree does not have, and a test of the
-// mount namespace's rerun (DiskIs in its name) listed in internal-a, whose job has no such rerun.
+// shardProblems is what keeps the shards of either split leg, ubuntu's or Windows', from running
+// every test of tests exactly once: a test no shard of the leg runs or more than one does, a
+// listed test the tree does not have, and a test of the mount namespace's rerun (DiskIs in its
+// name) listed in internal-a, whose job has no such rerun.
 func shardProblems(tests map[string][]string, l shardTests) []string {
-	var sels []shardSelection
-	for _, part := range shardParts() {
-		s, err := l.of(part)
-		if err != nil {
-			return []string{err.Error()}
+	var out []string
+	for _, parts := range [][]string{shardParts(), windowsParts()} {
+		var sels []shardSelection
+		for _, part := range parts {
+			s, err := l.of(part)
+			if err != nil {
+				return []string{err.Error()}
+			}
+			sels = append(sels, s)
 		}
-		sels = append(sels, s)
+		out = append(out, placementProblems(tests, parts, sels)...)
 	}
-	return append(placementProblems(tests, sels), listProblems(tests, l)...)
+	return append(out, listProblems(tests, l)...)
 }
 
-// placementProblems is each test of tests that the shards sels, in shardParts' order, run in no
-// shard or in more than one.
-func placementProblems(tests map[string][]string, sels []shardSelection) []string {
+// placementProblems is each test of tests that the shards sels, named by parts in the same
+// order, run in no shard or in more than one.
+func placementProblems(tests map[string][]string, parts []string, sels []shardSelection) []string {
 	var out []string
 	dirs := slices.Sorted(maps.Keys(tests))
 	for _, d := range dirs {
@@ -290,7 +310,7 @@ func placementProblems(tests map[string][]string, sels []shardSelection) []strin
 			var in []string
 			for i, s := range sels {
 				if s.runs(d, name) {
-					in = append(in, shardParts()[i])
+					in = append(in, parts[i])
 				}
 			}
 			if len(in) != 1 {
