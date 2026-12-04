@@ -104,6 +104,15 @@ func (g *Git) TipFile(ctx context.Context, from, path string) (_ model.TipFile, 
 			return model.TipFile{}, reach
 		}
 	}
+	return g.tipAnswer(ctx, repo, path, from, reach)
+}
+
+// tipAnswer reads path at the tip repo holds, and answers it: live when
+// reach, what reaching from answered, is nil, else as the kept tip's, marked
+// Cached. A kept tip with no file at path is its commit, Cached, beside the
+// fs.ErrNotExist, so a blocked fetch is never taken for a live one; a cache
+// that kept no tip is port.ErrNotFetched.
+func (g *Git) tipAnswer(ctx context.Context, repo, path, from string, reach error) (model.TipFile, error) {
 	f, err := g.tipRead(ctx, repo, path)
 	if reach == nil {
 		if err != nil {
@@ -116,8 +125,6 @@ func (g *Git) TipFile(ctx context.Context, from, path string) (_ model.TipFile, 
 			fmt.Errorf("%w: %s could not be reached, and the cache kept no tip of it", port.ErrNotFetched, clip([]byte(from))))
 	}
 	if err != nil && errors.Is(err, fs.ErrNotExist) && f.Commit != "" {
-		// the kept tip holds no file at path: said as the kept tip's, so a
-		// blocked fetch is never taken for a live one
 		return model.TipFile{Commit: f.Commit, Cached: true}, errors.Join(reach, err)
 	}
 	if err != nil {
