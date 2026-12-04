@@ -59,6 +59,7 @@ func Remote(t *testing.T, build RemoteMaker) {
 	t.Run("a discarded copy is fetched afresh, and a root outside the cache is refused", func(t *testing.T) { remoteDiscard(t, build(t)) })
 	t.Run("a tip file is read at the default branch's latest commit, never at the tag", func(t *testing.T) { remoteTip(t, build(t)) })
 	t.Run("offline, a tip file is read at the tip the cache kept, naming its commit", func(t *testing.T) { remoteTipOffline(t, build(t)) })
+	t.Run("offline, a file the kept tip lacks is fs.ErrNotExist beside the kept commit, cached", func(t *testing.T) { remoteTipOfflineMissing(t, build(t)) })
 	t.Run("offline with no tip kept, a tip file is port.ErrNotFetched", func(t *testing.T) { remoteTipNone(t, build(t)) })
 	t.Run("a tip file at another path, a tag's or no file's, is refused", func(t *testing.T) { remoteTipRefuses(t, build(t)) })
 	t.Run("a commit of a change answers its name, and the same again is an error", func(t *testing.T) { remoteCommit(t, build(t)) })
