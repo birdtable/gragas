@@ -38,7 +38,7 @@ func Names(fsys fs.FS) ([]string, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read dir: %w", err)
 	}
 	var out, bad []string
 	for _, e := range entries {
@@ -47,7 +47,7 @@ func Names(fsys fs.FS) ([]string, error) {
 		}
 		files, err := fs.ReadDir(fsys, CmdDir+"/"+e.Name())
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("read dir: %w", err)
 		}
 		if !slices.ContainsFunc(files, func(f fs.DirEntry) bool {
 			return !f.IsDir() && strings.HasSuffix(f.Name(), ".go") && !strings.HasSuffix(f.Name(), "_test.go")
