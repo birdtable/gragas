@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
@@ -86,6 +87,10 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 			open = append(open, f)
 		}
 	}
+	code, err := checkerFiles(p, ask.Root, rep.Dir, rep.Checkers)
+	if err != nil {
+		return model.Bundle{}, err
+	}
 	texts := format.NewTexts(book)
 	return release.AssembleBundle(release.Inputs{
 		Book:     book,
@@ -104,8 +109,42 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		Coverage:  link.Coverage(book, held, up),
 		Conflicts: open,
 		Checkers:  rep.Checkers,
-		Adapters:  adapters,
+		// the files each own artifact is digested from, and the parent's and
+		// imports' code its references are listed against
+		CheckerFiles: code,
+		Carried:      rep.Carried,
+		Adapters:     adapters,
 	}), nil
+}
+
+// checkerFiles are the files of each of the rulebook's own checker code
+// artifacts, by name: every file under checkers/<name>/ below the rulebook's
+// folder dir, in every scope, since a tool loads an untracked file as readily
+// as a tracked one, each path relative to the artifact's folder. An import's
+// artifact, declared by reference, has no files here.
+func checkerFiles(p port.Ports, root model.Root, dir string, declared []model.Checker) (map[string][]model.File, error) {
+	out := map[string][]model.File{}
+	for _, c := range declared {
+		if c.From != "" {
+			continue
+		}
+		base := path.Join(dir, model.CheckersDir, c.Name)
+		entries, err := p.Tree.List(root, base, model.Every)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range entries {
+			if e.Dir {
+				continue
+			}
+			data, err := p.Tree.Read(root, e.Path)
+			if err != nil {
+				return nil, err
+			}
+			out[c.Name] = append(out[c.Name], model.File{Path: strings.TrimPrefix(e.Path, base+"/"), Data: data})
+		}
+	}
+	return out, nil
 }
 
 // adaptersOf is the plugin that serves each tool the book's bindings name,

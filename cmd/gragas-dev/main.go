@@ -64,6 +64,8 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev static-members [-C dir]
        gragas-dev test-times [--budgets file] [--summary file] [--top n] go-test.json...
        gragas-dev proved --on push --repo owner/name --tree sha | --on tag --repo owner/name --sha sha
+       gragas-dev baseline --repo owner/name --sha sha --os name,...
+       gragas-dev test-reds --known file --os name go-test.json...
 
   layers   render docs/layers.md, the ESLint boundary golden and the
            .golangci.yml (from the generated lint preset and lint/project.yml)
@@ -148,6 +150,10 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            push runs no test leg, Windows and macOS being the nightly's; any doubt runs every leg.
            tag: say whether a green run of test.yml on a push to main is at the tagged commit;
            red when none is, since a tag runs no tests
+  baseline  name the tests already red on main at the merge base, per leg, from the go-test artifact
+           of main's one completed push run there; any doubt names none, so every red fails
+  test-reds  say which failed tests of go-test -json files main's list excuses ("known on main")
+           and which are new; red on any new one
 `
 
 func main() {
@@ -236,6 +242,10 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runStaticMembers(ctx, m.environ, args[1:], stdout, stderr)
 		case "test-times":
 			return runTestTimes(args[1:], stdout, stderr)
+		case "baseline":
+			return runBaseline(ctx, args[1:], baselineOver(m.environ), stdout, stderr)
+		case "test-reds":
+			return runTestReds(args[1:], stdout, stderr, os.ReadFile)
 		case "proved":
 			return runProved(ctx, args[1:], provedOver(m.environ), stdout, stderr)
 		}
