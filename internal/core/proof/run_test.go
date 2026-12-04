@@ -128,7 +128,7 @@ func (r *rig) run(level model.Level, cases ...proof.Case) ([]model.Cell, error) 
 
 func (r *rig) request(level model.Level, cases ...proof.Case) proof.Request {
 	return proof.Request{Root: r.root, Level: level, Findings: r.read,
-		Jobs: []proof.Job{{Tool: "lint", Version: lintVersion, Adapter: "1.0.0", Cases: cases}}}
+		Jobs: []proof.Job{{Tool: "lint", Version: lintVersion, Adapter: "1.0.0", Level: level, Cases: cases}}}
 }
 
 // free fails t unless the root lock of the root can be taken and put back,

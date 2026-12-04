@@ -24,7 +24,8 @@ type Planned struct {
 // whose Inputs are the case's Inputs now, and whose result is pass, fail or
 // reviewed. Any other cell is stale:
 //   - one with no Inputs, as every cell written before they were;
-//   - one whose pair, binding, tool, versions or config set has changed;
+//   - one whose pair, binding, tool, versions or config set has changed, or
+//     that another engine or another proof level made;
 //   - one not run, since tool missing and limit hit say what this machine had
 //     at that run, not what the inputs are, and a no-pair cell costs no run;
 //   - one whose examples are placed, when any other placed case of its job is

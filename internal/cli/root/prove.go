@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -37,7 +39,9 @@ func (k kitSession) Prove(ctx context.Context, cmd kit.Cmd, req model.ProveReque
 		return s.proveShow(ctx, root)
 	}
 	s.applied = applyGiven(c)
-	ask := coreapi.ProveAsk{Root: root, Command: "gragas prove", Engine: s.build.String(), MinimumEngine: model.EngineRelease(s.build.Version), Run: s.rec.id(),
+	judge := s.build
+	judge.Go = "" // the toolchain says nothing of gragas, so a Go release stales no cell
+	ask := coreapi.ProveAsk{Root: root, Command: "gragas prove", Engine: s.build.String(), Judge: strings.TrimSpace(judge.String()), MinimumEngine: model.EngineRelease(s.build.Version), Run: s.rec.id(),
 		Level: req.Level, Force: req.Force, Apply: s.applied, Only: req.Only,
 		Hint: func(line string) { s.say(line) }, Judged: s.proveProgress()}
 	got, err := coreapi.Prove(ctx, s.p.World, ask)
@@ -45,7 +49,7 @@ func (k kitSession) Prove(ctx context.Context, cmd kit.Cmd, req model.ProveReque
 		return s.proveFailed(c, err)
 	}
 	s.data = coreapi.ProofReport{File: got.File, Run: got.Run, Kept: got.Kept, Planned: got.Planned,
-		Unserved: got.Unserved, Cells: coreapi.ProofRows(got.Cells, got.Names), Findings: append([]model.GateFinding{}, got.Findings...), Wrote: got.Wrote}
+		Unserved: got.Unserved, Cells: coreapi.ProofRows(got.Cells, got.Names), Findings: append([]model.GateFinding{}, got.Findings...), Wrote: got.Wrote, Proposal: proposalOf(got.Proposal)}
 	return s.proveEnded(c, req, got)
 }
 
@@ -74,6 +78,7 @@ func (s *session) proveEnded(c *cobra.Command, req model.ProveRequest, got corea
 	default:
 		what += "; " + got.File + " is as it was"
 	}
+	lead = append(lead, proposalBlocks(got.Proposal)...)
 	if got.Word == model.Findings {
 		lead = append(lead, proofFindings(got.Findings)...)
 		return s.end(ending{word: model.Findings, what: s.withRun(got.Why + "; " + what), next: "gragas prove --show"}, lead...)
@@ -99,11 +104,17 @@ func (s *session) provePlan(got coreapi.Proved) []model.Block {
 	return append(lead, model.Heading{Text: "what is written where"}, model.List{Items: []string{s.change("write", got.File)}})
 }
 
-// unserved notes each tool the book binds that this machine cannot run.
+// unserved notes each tool the book binds that this machine cannot run: for
+// one whose version the sandboxed level could not ask for, that the level
+// needs a sandbox.
 func (s *session) unserved(got coreapi.Proved) []model.Block {
 	var out []model.Block
 	for _, t := range got.Unserved {
-		out = append(out, model.Note{Text: t + ": no plugin here runs it at a tested version, so its cells are kept as they stand"})
+		why := "no plugin here runs it at a tested version"
+		if slices.Contains(got.Unversioned, t) {
+			why = "the sandboxed level needs a sandbox to find " + t + "'s version"
+		}
+		out = append(out, model.Note{Text: t + ": " + why + ", so its cells are kept as they stand"})
 	}
 	return out
 }

@@ -3,6 +3,7 @@ package coreapi
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/birdtable/gragas/internal/canon"
@@ -12,6 +13,21 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
+
+// holdApply takes the root lock for an apply and hands back its release. A
+// dry run writes nothing, so it holds no lock: it never waits on a writer nor
+// blocks one. A lock another run holds comes back as held, the run's busy
+// ending, with no error.
+func holdApply(ctx context.Context, p port.Ports, ask ProveAsk) (release func() error, held, err error) {
+	if !ask.Apply {
+		return func() error { return nil }, nil, nil
+	}
+	release, err = proof.Hold(ctx, p.Lock, ask.Root)
+	if errors.Is(err, port.ErrHeld) {
+		return nil, err, nil
+	}
+	return release, nil, err
+}
 
 // judged is the count of judged cases of a run of of cases, told to the ask's
 // Judged; nil when it has none.
@@ -210,6 +226,24 @@ func proveRecord(ctx context.Context, p port.Ports, ask ProveAsk, run, kind stri
 		return fmt.Errorf("the prove run could not be journalled: %w", err)
 	}
 	return nil
+}
+
+// TestedProposal is the tested set a grid's cells propose (S7): the set,
+// what it says against the identity's set, each for the person who says yes
+// at release, and why part of it is not proposed. None refuses.
+type TestedProposal struct {
+	Set      model.Tested `json:"set"`
+	Findings []TestedNote `json:"findings"`
+	Unknown  string       `json:"unknown,omitempty"`
+}
+
+// TestedNote is one finding of a proposal: what it says, whether it is of a
+// tool or an adapter, and which.
+type TestedNote struct {
+	Says    string `json:"says"`
+	Of      string `json:"of"`
+	Name    string `json:"name,omitempty"`
+	Version string `json:"version"`
 }
 
 // testedProposal is proof's proposal as Prove answers it.

@@ -6,6 +6,12 @@ gragas  v1.2.3 (abc1234) go<version>
 rule         entry                   version  result
 go.errors.1  standin source: no-bad  1.4.2    ! fail
 
+the tested set these cells propose
+  standin 1.4.2
+  standin adapter 1.0.0
+  gragas 1.2.3 or later
+not proposed: plugins and kits: no proof run records their versions yet
+
 Proof findings
 kind           what is wrong, and the fix
 proof failing  go.errors.1: the binding of standin to no-bad: it failed under
