@@ -21,7 +21,7 @@ on:
         required: true
         type: string
   # The nightly (long-runs.yml) runs it at its own commit.
-  workflow_call:
+  workflow_dispatchx:
     inputs:
       sha:
         description: the commit to run the release tier at, as its full 40-character sha
