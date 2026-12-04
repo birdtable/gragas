@@ -104,16 +104,6 @@ func V2Files(all []string) []string {
 	return out
 }
 
-// IsV2 says the folder holds the old layout: a parts file, and no identity.
-func IsV2(files []string) bool {
-	var parts, identity bool
-	for _, p := range files {
-		parts = parts || p == "parts.yaml"
-		identity = identity || p == IdentityFile
-	}
-	return parts && !identity
-}
-
 type migrator struct {
 	v2  V2
 	m   Migration

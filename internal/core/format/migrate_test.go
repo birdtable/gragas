@@ -3,17 +3,7 @@ package format
 import (
 	"strings"
 	"testing"
-
-	"github.com/birdtable/gragas/internal/model"
 )
-
-func migrateForm() model.InitForm {
-	return model.InitForm{
-		Name: "demo", Kind: model.KindBase, Version: "1.0.0", Language: "en",
-		Licences: model.Licences{Rules: "CC-BY-4.0", Presets: "MIT"}, Owners: []string{"team-a"},
-		Governance: model.Governance{Contribution: model.ContributionProposals, DecisionRequired: true, TrialReleases: 3, ReviewDays: 90},
-	}
-}
 
 const v2Parts = `layers:
   - key: base
