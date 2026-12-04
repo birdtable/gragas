@@ -437,7 +437,7 @@ func TestLandingRunsFullThenTheGoldensAfreshAndNeverRewritesThem(t *testing.T) {
 }
 
 // landingMembersLine is the member list of the landing's landing members call.
-var landingMembersLine = regexp.MustCompile(`\{\{\.GATE\}\} landing members ([^'\n]*)'`)
+var landingMembersLine = regexp.MustCompile(`\{\{\.GATE\}\} landing members(?:\{\{if \.CALL_LIMIT\}\} -call-limit \{\{shellQuote \.CALL_LIMIT\}\}\{\{end\}\})? ([^'\n]*)'`)
 
 // landingMemberTaskProblems names each member of the landing members line that a command line cannot start: a name
 // that is no task of the Taskfile, or an internal task. landing members starts each as `task <name>`, and go-task

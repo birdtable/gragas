@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/gragas/internal/dev/say"
 )
 
-const runGragasUsage = `usage: gragas-dev run-gragas [-call-limit duration] -- args
+const runGragasUsage = `usage: gragas-dev run-gragas [-call-limit duration] -- gragas args
 `
 
 // runGragasTimeout ends a gragas run-gragas starts that hangs. It is a backstop past the longest step the Taskfile
@@ -19,8 +19,9 @@ const runGragasUsage = `usage: gragas-dev run-gragas [-call-limit duration] -- a
 const runGragasTimeout = 35 * time.Minute
 
 // runRunGragas is `run-gragas`: gragas built from the module in the folder the command runs in, as preset-plugins
-// builds it (buildGragas), and run there with the words after "--", in the caller's environment, its streams and its
-// exit code passed through. A call limit past zero is stamped on that build as main's callLimit, so a member that runs
+// builds it (buildGragas), and run there with the words after "-- gragas", in the caller's environment, its streams and
+// its exit code passed through. The line names the program it runs, so a task's command reads as the gragas run it is,
+// and the tier table's check member ("gragas check") finds it. A call limit past zero is stamped on that build as main's callLimit, so a member that runs
 // gragas over a real preset on a loaded CI runner holds each plugin call to CI's bound; with none, nothing is stamped
 // and the binary holds the product's limit. The Taskfile names no stamp of its own (TestNoReleaseBuildStampsACallLimit),
 // so a task gives a limit only through here or preset-plugins.
@@ -29,9 +30,10 @@ func runRunGragas(ctx context.Context, environ []string, args []string, stdout, 
 	fl := flag.NewFlagSet("run-gragas", flag.ContinueOnError)
 	fl.SetOutput(stderr)
 	limit := fl.Duration("call-limit", 0, "the time limit of one plugin call the gragas this run builds holds, for a CI run that bounds its own calls; none is the product's")
-	// Flags end at the first "--": every word after it is gragas's own, whatever it looks like.
+	// Flags end at the first "--", the word after it names gragas, and every word after that is gragas's own, whatever
+	// it looks like.
 	cut := slices.Index(args, "--")
-	if cut < 0 || cut == len(args)-1 {
+	if cut < 0 || len(args) < cut+3 || args[cut+1] != "gragas" {
 		talk.Text(runGragasUsage)
 		return exitUsage
 	}
@@ -39,7 +41,7 @@ func runRunGragas(ctx context.Context, environ []string, args []string, stdout, 
 		talk.Text(runGragasUsage)
 		return exitUsage
 	}
-	return gragasRun{src: ".", limit: *limit, args: args[cut+1:]}.do(ctx, environ, stdout, stderr)
+	return gragasRun{src: ".", limit: *limit, args: args[cut+2:]}.do(ctx, environ, stdout, stderr)
 }
 
 // gragasRun is one run of run-gragas: the module gragas is built from and run in, the call limit stamped on the build

@@ -29,7 +29,7 @@ var (
 	callLimitCall    = regexp.MustCompile(`(?:task: |\{\{\.TASK_EXE\}\} )([a-z][a-z-]*)`)
 	callLimitDeps    = regexp.MustCompile(`deps: \[([^\]]*)\]`)
 	// callLimitLanding is a workflow's call of task landing or task landing-group.
-	callLimitLanding = regexp.MustCompile(`\.tools/bin/task(?:\.exe)? .*\s(landing|landing-group)(?:\s|$)`)
+	callLimitLanding = regexp.MustCompile(`\.tools/bin/task(?:\.exe)?\s(?:.*\s)?(landing|landing-group)(?:\s|$)`)
 )
 
 // callLimitTasks are the tasks of a Taskfile's text, each as its lines with the comments left out.
@@ -147,8 +147,8 @@ func callLimitWorkflowProblems(workflows map[string]string) []string {
 // run's CALL_LIMIT, through gragas-dev's -X main.callLimit stamp, and that CI's every landing, landing-group and
 // landing members call sets it to the member test's limit. The release's build never stamps one
 // (TestNoReleaseBuildStampsACallLimit), so the stamp lives in gragas-dev alone. Each plant below is a way the limit is
-// lost; the tree as it stands is the in-test control, and so is warm-members's re-entry, which reaches no preset check
-// and passes none.
+// lost; the tree as it stands is the in-test control, and so are the re-entries of warm-members and pre-push-run, which
+// reach no preset check and pass none.
 func TestEveryRealPresetCheckCarriesTheCallLimit(t *testing.T) {
 	t.Parallel()
 	taskfile := read(t, "Taskfile.yml")
@@ -168,18 +168,20 @@ func TestEveryRealPresetCheckCarriesTheCallLimit(t *testing.T) {
 	for _, p := range callLimitWorkflowProblems(workflows) {
 		t.Error(p)
 	}
-	if !strings.Contains(taskfile, "{{.TASK_EXE}} warm-members'") {
-		t.Errorf("warm-members's re-entry, the control that passes no limit, is gone or changed: the reach is untested")
+	for _, control := range []string{"{{.TASK_EXE}} warm-members'", "{{.TASK_EXE}} pre-push-run SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'"} {
+		if !strings.Contains(taskfile, control) {
+			t.Errorf("the re-entry %q, a control that passes no limit, is gone or changed: the reach is untested", control)
+		}
 	}
 
 	for _, p := range []struct{ name, from, to string }{
-		{"rulebook back to go run", "{{.GATE}} run-gragas" + callLimitClause + " -- check", "go run ./cmd/gragas check"},
-		{"rulebook on a built gragas", "{{.GATE}} run-gragas" + callLimitClause + " -- check", "{{.TOOLS}}/gragas{{exeExt}} check"},
+		{"rulebook back to go run", "{{.GATE}} run-gragas" + callLimitClause + " -- gragas check", "go run ./cmd/gragas check"},
+		{"rulebook on a built gragas", "{{.GATE}} run-gragas" + callLimitClause + " -- gragas check", "{{.TOOLS}}/gragas{{exeExt}} check"},
 		{"rulebook's clause dropped", "run-gragas" + callLimitClause, "run-gragas"},
 		{"generated-presets's clause dropped", "{{shellQuote .PRESET_ROOT}}" + callLimitClause, "{{shellQuote .PRESET_ROOT}}"},
 		{"landing members's clause dropped", "landing members" + callLimitClause, "landing members"},
 		{"full-run's forward dropped", "SKIP_UNCHANGED={{.SKIP_UNCHANGED}}" + callLimitForward + "'\n        timeout: 56m", "SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'\n        timeout: 56m"},
-		{"pre-push-run's forward dropped", "pre-push-run SKIP_UNCHANGED={{.SKIP_UNCHANGED}}" + callLimitForward, "pre-push-run SKIP_UNCHANGED={{.SKIP_UNCHANGED}}"},
+		{"the push tier given a preset check, its re-entry passing no limit", "\n  pre-push-members:\n    internal: true\n    deps:\n", "\n  pre-push-members:\n    internal: true\n    deps:\n      - task: generated-files\n"},
 		{"release-body's forward dropped", `default ""}}` + callLimitForward, `default ""}}`},
 	} {
 		planted := strings.Replace(taskfile, p.from, p.to, 1)

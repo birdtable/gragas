@@ -305,7 +305,7 @@ tasks:
       - defer: '{{.LAP}} report'
         timeout: 1m
         silent: true
-      - cmd: '{{.BUDGET}} --tier pre-push --since {{.START}} -- {{.TASK_EXE}} pre-push-run SKIP_UNCHANGED={{.SKIP_UNCHANGED}} CALL_LIMIT={{shellQuote .CALL_LIMIT}}'
+      - cmd: '{{.BUDGET}} --tier pre-push --since {{.START}} -- {{.TASK_EXE}} pre-push-run SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'
         timeout: 16m
 
   pre-push-run:
@@ -945,7 +945,7 @@ tasks:
   rulebook:
     desc: Validate the rulebook with gragas check, its history held to origin/main
     cmds:
-      - cmd: "GRAGAS_BASE_REF=origin/main {{.GATE}} run-gragas{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}} -- check"
+      - cmd: "GRAGAS_BASE_REF=origin/main {{.GATE}} run-gragas{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}} -- gragas check"
         timeout: 30m
 
   # Only the release machine holds the private list, and only its release run is asked to read it. A release
