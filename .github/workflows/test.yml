@@ -155,7 +155,6 @@ jobs:
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # Once a leg: on base, its first job.
       - name: go vet
-        if: matrix.shard == 'base'
         run: go vet ./...
       # REPO-SPECIFIC STEP 2 of 2. go test runs every package without the race detector, in shuffled
       # order and never from the test cache; on the ubuntu leg alone, and never on a builder's pull
