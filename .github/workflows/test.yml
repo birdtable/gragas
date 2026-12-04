@@ -266,6 +266,27 @@ jobs:
           if [ "$MOUNTS_OUTCOME" = failure ] || [ "$TEST_OUTCOME" != success ] || [ "$failed" -ne 0 ] || [ "$skipped" -ne "$elsewhere" ] || [ "$passed" -eq 0 ] || [ "$race_red" -ne 0 ]; then
             exit 1
           fi
+      # The leg's 20 slowest top-level tests, of the plain run and the mount namespace's (the race
+      # run's times are -race's and are left out), in the log and the job summary, with a warning for
+      # each test over its row of kind test in gate/budgets.yaml. An overrun warns and never fails:
+      # a hosted runner's time varies run to run. The events are kept as the leg's artifact.
+      - name: slowest tests
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
+        run: |
+          files=("$RUNNER_TEMP/go-test.json")
+          if [ -s "$RUNNER_TEMP/go-test-mounts.json" ]; then
+            files+=("$RUNNER_TEMP/go-test-mounts.json")
+          fi
+          go run ./cmd/gragas-dev test-times --summary "$RUNNER_TEMP/test-times.md" "${files[@]}"
+          cat "$RUNNER_TEMP/test-times.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: keep the test events
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-test-${{ matrix.os }}
+          path: ${{ runner.temp }}/go-test*.json
+          if-no-files-found: error
+          retention-days: 14
 
   # The caches .github/actions/tools restores, written from main's push alone, by a job of their
   # own: it needs no other job, so it runs whether or not main's push runs the test legs. It is
