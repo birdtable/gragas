@@ -56,9 +56,22 @@
       "x-decides": "what an overlay's or an importer's binding is held to, S70"
     },
     "severity": {
-      "$ref": "common.schema.json#/$defs/severity",
+      "$ref": "common.schema.json#/$defs/bindingSeverity",
       "x-introduced": "1.0",
       "x-decides": "what an overlay's or an importer's binding is held to, S70"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/text"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "why the entry is switched off: set at severity off, null at any other",
+      "x-introduced": "1.0",
+      "default": null
     },
     "rung": {
       "$ref": "common.schema.json#/$defs/rung",

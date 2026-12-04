@@ -10,6 +10,7 @@
             "adapters_used[].waiver_syntax",
             "bindings[].key",
             "bindings[].pair_path",
+            "bindings[].proof",
             "bindings[].proof.reason",
             "bindings[].proof.result",
             "bindings[].proof.run_level",
@@ -167,6 +168,7 @@
           "fields": [
             "bindings[].key",
             "bindings[].rule",
+            "bindings[].severity",
             "bindings[].tool",
             "coverage.bindings_to_rules[]",
             "coverage.rules_to_bindings[]",

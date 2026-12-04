@@ -50,9 +50,11 @@ it is a record in bindings/, and one that weakens it is refused,
 naming the field. --value is a single value, read as a word, a number,
 true or false; --value-file is a YAML file whose one document is the
 value, a mapping or a list, held to the plugin's preset when the plan
-is made. --pair names the rule's pair that proves it, added
-with gragas rule pair, and --pair-path the place the pair stands at in
-the fixture prove runs. Writes only with --apply.
+is made. An entry switched off is bound at --severity off with
+--off-reason, why it is off; a bare off is refused. --pair names the
+rule's pair that proves it, added with gragas rule pair, and --pair-path
+the place the pair stands at in the fixture prove runs. Writes only with
+--apply.
 
   gragas bind <id> --tool lint-a --target config --key wrap-errors --severity error --rung 1 --run-point commit
   gragas bind <id> --apply`,
@@ -80,7 +82,8 @@ the fixture prove runs. Writes only with --apply.
 	f.StringVar(&valueFile, "value-file", "", "A YAML file, from the repository's root, whose one document is the entry's value, such as a mapping")
 	c.MarkFlagsMutuallyExclusive("value", "value-file")
 	f.StringArrayVar(&options, "option", nil, "An option of the entry, name=value; a name given twice, or spelled name[]=value, holds a list")
-	f.StringVar(&severity, "severity", "", "How loudly the tool reports it: error, warning or info")
+	f.StringVar(&severity, "severity", "", "How loudly the tool reports it: error, warning or info, or off")
+	f.StringVar(&b.Reason, "off-reason", "", "Why the entry is off, required with --severity off")
 	f.IntVar(&rung, "rung", 0, "How the binding holds the rule, 0 to 6")
 	f.StringVar(&runPoint, "run-point", "", "Where in the work it runs: edit, commit, push, land, review, release or deploy")
 	f.StringVar(&b.Remedy, "remedy", "", "The tool's fixer, shown and never run")

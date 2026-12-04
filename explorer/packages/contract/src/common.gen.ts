@@ -73,6 +73,10 @@ export type TargetType = z.infer<typeof TargetType>;
 export const Severity = z.enum(["error", "warning", "info"]);
 export type Severity = z.infer<typeof Severity>;
 
+/** how loudly the tool reports the entry; off switches it off, with a reason. */
+export const BindingSeverity = z.enum(["error", "warning", "info", "off"]);
+export type BindingSeverity = z.infer<typeof BindingSeverity>;
+
 /** derived from status, bindings and proof; a document carries it, no person types it. */
 export const Standing = z.enum(["proposed", "enforced", "reviewed", "planned", "advisory", "retired"]);
 export type Standing = z.infer<typeof Standing>;
