@@ -30,7 +30,12 @@ type Binding struct {
 	Options canon.Object `json:"options,omitempty"`
 	// Decides: what an overlay's or an importer's binding is held to, S70.
 	// Since contract 1.0.
-	Severity Severity `json:"severity"`
+	Severity BindingSeverity `json:"severity"`
+	// why the entry is switched off: set at severity off, null at any other.
+	// Display only.
+	// Since contract 1.0.
+	// Absent means null.
+	Reason *Text `json:"reason,omitempty"`
 	// Decides: what an overlay's or an importer's binding is held to, S70.
 	// Since contract 1.0.
 	Rung Rung `json:"rung"`
@@ -75,6 +80,7 @@ func (v Binding) ToCanon() canon.Value {
 	keepValue(o, "value", v.Value)
 	keep(o, "options", objectOf(v.Options), len(v.Options) > 0)
 	o["severity"] = v.Severity.ToCanon()
+	keepPtr(o, "reason", v.Reason, Text.ToCanon)
 	o["rung"] = v.Rung.ToCanon()
 	o["run_point"] = v.RunPoint.ToCanon()
 	keep(o, "remedy", v.Remedy.ToCanon(), v.Remedy != "")
@@ -92,7 +98,7 @@ func (v *Binding) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *Binding) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "rule", "tool", "key", "target_type", "value", "options", "severity", "rung", "run_point", "remedy", "pair", "pair_path", "proof", "tightens", "checker")
+	o, err := objectAt(c, at, "rule", "tool", "key", "target_type", "value", "options", "severity", "reason", "rung", "run_point", "remedy", "pair", "pair_path", "proof", "tightens", "checker")
 	if o == nil {
 		return err
 	}
@@ -103,7 +109,8 @@ func (v *Binding) fromAt(c canon.Value, at string) error {
 		field(o, at, "target_type", &v.TargetType, readVia[TargetType]),
 		field(o, at, "value", &v.Value, readValue),
 		field(o, at, "options", &v.Options, readObject),
-		field(o, at, "severity", &v.Severity, readVia[Severity]),
+		field(o, at, "severity", &v.Severity, readVia[BindingSeverity]),
+		field(o, at, "reason", &v.Reason, ptrRead(readVia[Text])),
 		field(o, at, "rung", &v.Rung, readVia[Rung]),
 		field(o, at, "run_point", &v.RunPoint, readVia[RunPoint]),
 		field(o, at, "remedy", &v.Remedy, readVia[TextOrEmpty]),

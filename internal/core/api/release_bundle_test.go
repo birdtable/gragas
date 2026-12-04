@@ -306,9 +306,6 @@ func knownDifferences() map[string]string {
 		apart     = "the base fixture and the fixture bundle were written apart, and the base fixture's book differs here"
 		codeBytes = "the fixture bundle's checker code digest was written by hand; the assembled one is the digest of " +
 			"the base fixture's checkers/wrapcheck-plugin files"
-		offBinding = "the base fixture's go.errors.2 holds a binding switched off, which the fixture bundle, written before it, " +
-			"does not hold: it would be a severity the contract's binding schema does not name, so the assembled bundle gains a " +
-			"binding at index 12 and each later binding shifts by one"
 		unreviewed = "the base fixture's history reviews its checker code only at the fixture bundle's hand-written " +
 			"digest, not at the assembled one, the case the writer refuses in TestUnreviewedCheckerCodeIsRefusedByTheWriter"
 	)
@@ -348,70 +345,15 @@ func knownDifferences() map[string]string {
 		// a term the base fixture holds for the stale-word finding
 		"terms[2]": apart,
 
-		// the base fixture's go.errors.2 holds a binding switched off: the
-		// assembled bindings gain one at index 12 and each later binding shifts
-		// by one
-		"bindings[12].checker":     offBinding,
-		"bindings[12].key":         offBinding,
-		"bindings[12].pair":        offBinding,
-		"bindings[12].pair_path":   offBinding,
-		"bindings[12].rule":        offBinding,
-		"bindings[12].run_point":   offBinding,
-		"bindings[12].rung":        offBinding,
-		"bindings[12].severity":    offBinding,
-		"bindings[12].value":       offBinding,
-		"bindings[13].checker":     offBinding,
-		"bindings[13].key":         offBinding,
-		"bindings[13].pair_path":   offBinding,
-		"bindings[13].rule":        offBinding,
-		"bindings[13].rung":        offBinding,
-		"bindings[13].severity":    offBinding,
-		"bindings[13].target_type": offBinding,
-		"bindings[13].tool":        offBinding,
-		"bindings[13].value":       offBinding,
-		"bindings[14].key":         offBinding,
-		"bindings[14].pair":        offBinding,
-		"bindings[14].pair_path":   offBinding,
-		"bindings[14].rule":        offBinding,
-		"bindings[14].run_point":   offBinding,
-		"bindings[14].rung":        offBinding,
-		"bindings[14].severity":    offBinding,
-		"bindings[14].target_type": offBinding,
-		"bindings[14].tool":        offBinding,
-		"bindings[14].value":       offBinding,
-		"bindings[15].key":         offBinding,
-		"bindings[15].run_point":   offBinding,
-		"bindings[15].rung":        offBinding,
-		"bindings[15].severity":    offBinding,
-		"bindings[15].target_type": offBinding,
-		"bindings[15].value":       offBinding,
-		"bindings[16].key":         offBinding,
-		"bindings[16].rule":        offBinding,
-		"bindings[16].run_point":   offBinding,
-		"bindings[16].rung":        offBinding,
-		"bindings[16].severity":    offBinding,
-		"bindings[16].target_type": offBinding,
-		"bindings[16].tool":        offBinding,
-		"bindings[16].value":       offBinding,
-		"bindings[17].key":         offBinding,
-		"bindings[17].pair":        offBinding,
-		"bindings[17].pair_path":   offBinding,
-		"bindings[17].rule":        offBinding,
-		"bindings[17].run_point":   offBinding,
-		"bindings[17].rung":        offBinding,
-		"bindings[17].severity":    offBinding,
-		"bindings[17].target_type": offBinding,
-		"bindings[17].tool":        offBinding,
-		"bindings[17].value":       offBinding,
-		"bindings[18]":             offBinding,
-		"rules[7].bindings":        offBinding,
-
 		"checker_code[0].digest":         codeBytes,
 		"release.checker_code[0].digest": codeBytes,
 		"checker_code[0].reviewed_by":    unreviewed,
 	}
-	for i := range 18 {
-		out[fmt.Sprintf("bindings[%d].proof", i)] = noGrid
+	for i := range 19 {
+		// the off binding at 12 is no proved entry: it asks nothing of code
+		if i != 12 {
+			out[fmt.Sprintf("bindings[%d].proof", i)] = noGrid
+		}
 	}
 	return out
 }

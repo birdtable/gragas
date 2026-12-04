@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:f2774febc782f595399d6178b20665febc9a7ed87ead107e7a20deaac0c9f5cf`
+Listing digest: `sha256:c0ca0bbb7ea8256c8b2a5a49f22eaaad7a07eca5f83becf71ff03e16d1e2848e`
 
-Listing sum: `33c2ffc5664c13e4ba116f07c514acfe77471abd0e09e4d0045d5b6428a77108`
+Listing sum: `1627e3d91b255b4844a4f07e0e7f5a923e044171e0383aedd5379af4baf67ea7`
 
 ## internal/port
 
@@ -851,14 +851,21 @@ Listing sum: `33c2ffc5664c13e4ba116f07c514acfe77471abd0e09e4d0045d5b6428a77108`
 
 ## internal/model/contract
 
-565 exported names.
+572 exported names.
 
 - `Baseline` (type) **experimental**: `` struct{Slug Slug `json:"slug"`; Rule ID `json:"rule"`; Tool Text `json:"tool"`; Count int `json:"count"`; Owner Text `json:"owner"`; ZeroBy Date `json:"zero_by"`; AgeDays int `json:"age_days,omitempty"`} `` - Baseline is Baseline as a report counts it (entity, spec 16.7).
 - `Baseline.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Baseline has no field for, under its exact name, is refused.
 - `Baseline.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Baseline.
-- `Binding` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Tool Text `json:"tool"`; Key Text `json:"key"`; TargetType TargetType `json:"target_type"`; Value canon.Value `json:"value,omitempty"`; Options canon.Object `json:"options,omitempty"`; Severity Severity `json:"severity"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy TextOrEmpty `json:"remedy,omitempty"`; Pair *int `json:"pair,omitempty"`; PairPath TextOrEmpty `json:"pair_path,omitempty"`; Proof *ProofResult `json:"proof,omitempty"`; Tightens *ID `json:"tightens,omitempty"`; Checker *Slug `json:"checker,omitempty"`} `` - Binding is Binding of a rule to a tool key (entity, spec 16.1).
+- `Binding` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Tool Text `json:"tool"`; Key Text `json:"key"`; TargetType TargetType `json:"target_type"`; Value canon.Value `json:"value,omitempty"`; Options canon.Object `json:"options,omitempty"`; Severity BindingSeverity `json:"severity"`; Reason *Text `json:"reason,omitempty"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy TextOrEmpty `json:"remedy,omitempty"`; Pair *int `json:"pair,omitempty"`; PairPath TextOrEmpty `json:"pair_path,omitempty"`; Proof *ProofResult `json:"proof,omitempty"`; Tightens *ID `json:"tightens,omitempty"`; Checker *Slug `json:"checker,omitempty"`} `` - Binding is Binding of a rule to a tool key (entity, spec 16.1).
 - `Binding.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Binding has no field for, under its exact name, is refused.
 - `Binding.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Binding.
+- `BindingSeverity` (type) **experimental**: `string` - BindingSeverity is how loudly the tool reports the entry; off switches it off, with a reason.
+- `BindingSeverity.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member BindingSeverity has no field for, under its exact name, is refused.
+- `BindingSeverity.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote BindingSeverity.
+- `BindingSeverityError` (const) **experimental**: `BindingSeverity = "error"` - The values of BindingSeverity.
+- `BindingSeverityInfo` (const) **experimental**: `BindingSeverity = "info"` - The values of BindingSeverity.
+- `BindingSeverityOff` (const) **experimental**: `BindingSeverity = "off"` - The values of BindingSeverity.
+- `BindingSeverityWarning` (const) **experimental**: `BindingSeverity = "warning"` - The values of BindingSeverity.
 - `Bump` (type) **experimental**: `string` - Bump is has the shape the schema gives it.
 - `Bump.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Bump has no field for, under its exact name, is refused.
 - `Bump.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Bump.
@@ -1421,10 +1428,11 @@ Listing sum: `33c2ffc5664c13e4ba116f07c514acfe77471abd0e09e4d0045d5b6428a77108`
 
 ## explorer/packages/contract
 
-145 exported names.
+146 exported names.
 
 - `Baseline` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Baseline as a report counts it (entity, spec 16.7)
 - `Binding` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Binding of a rule to a tool key (entity, spec 16.1)
+- `BindingSeverity` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `Bump` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `BundleDocument` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - The rulebook bundle (document, spec 16.9)
 - `BundleDocumentAdaptersUsed` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
@@ -1764,3 +1772,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `6959c7fe83d69651057dca2d69c7a292bf773b36ef7c3140d5e91d22556c9a0e` ProjectLock.ReleaseVersion, the release a lock holds or empty when there is no lock, so status compares a version and never tests a lock record for nil, experimental
 - step `1c5bbbc9e599aa326bf27cd4b7cf13790f6e19898c639519f102dc86355632c6` model.Bundle and its parts (BundleAdapter, BundleGap, BundleRelease, BundleTranslation), the bundle of a rulebook that 16.9 names and the contract writes, each field whose input is not built yet named as a gap, all experimental
 - step `a8a7a67e36bb7c3e1c8ad364d4b2e6ea6fbb21d8218b63e126337b19e57e06d0` the release's checker code (M5): Bundle gains Code, each artifact as a CheckerRecord with its digest, publisher, tests and reviews, and Refusals, a BundleRefusal for each thing the release is refused over; CheckerArtifact gains the Digest its own rulebook's release lists it by; HistoryEntry gains Reviewed, the digest a checker-review entry (CheckerReviewKind) is of. All experimental, before release 1 ships.
+- step `e264e413b4d947638a938176496aad93c6bd26b4d22e561dd0da3f90924f0d9f` the contract's bundle binding takes its own severity scale, BindingSeverity with off, and a Reason set at off, so an off binding is written to the bundle as the book holds it; the severity of a finding stays as it was, all experimental

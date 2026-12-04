@@ -126,6 +126,12 @@
     "summary": ""
   },
   {
+    "name": "BindingSeverity",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
     "name": "Standing",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",

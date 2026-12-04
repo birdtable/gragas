@@ -380,7 +380,7 @@ func (w *bundleWriter) binding(rule model.RuleID, x model.Binding) mc.Binding {
 		Key:        mc.Text(x.Key),
 		TargetType: mc.TargetType(x.Target),
 		Value:      v,
-		Severity:   mc.Severity(x.Severity),
+		Severity:   mc.BindingSeverity(x.Severity),
 		Rung:       mc.Rung(x.Rung),
 		RunPoint:   mc.RunPoint(x.RunPoint),
 		Remedy:     mc.TextOrEmpty(x.Remedy),
@@ -393,6 +393,10 @@ func (w *bundleWriter) binding(rule model.RuleID, x model.Binding) mc.Binding {
 			w.refuse("rule %s binding %s/%s: its options: %v", rule, x.Tool, x.Key, err)
 		}
 		b.Options = o
+	}
+	if x.Reason != "" {
+		r := mc.Text(x.Reason)
+		b.Reason = &r
 	}
 	if x.Pair != 0 {
 		n := x.Pair

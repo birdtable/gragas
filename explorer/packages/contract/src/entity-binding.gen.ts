@@ -1,7 +1,7 @@
 // Written by gragas-generate from internal/host/assets/contract/schema/v1/entity-binding.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
-import { Id, RunPoint, Rung, Severity, Slug, TargetType, Text, TextOrEmpty } from "./common.gen.js";
+import { BindingSeverity, Id, RunPoint, Rung, Slug, TargetType, Text, TextOrEmpty } from "./common.gen.js";
 import { ProofResult } from "./entity-proof-result.gen.js";
 
 /** Binding of a rule to a tool key (entity, spec 16.1). */
@@ -12,7 +12,8 @@ export const Binding = z.strictObject({
   target_type: TargetType,
   value: z.unknown().nullable().default(null),
   options: z.record(z.string(), z.unknown()).default({}),
-  severity: Severity,
+  severity: BindingSeverity,
+  reason: Text.nullable().default(null),
   rung: Rung,
   run_point: RunPoint,
   remedy: TextOrEmpty.default(""),
