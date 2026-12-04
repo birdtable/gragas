@@ -176,7 +176,7 @@ func trackedIn(t *testing.T, dir string) []string {
 // on its own t.
 func listTracked(ctx context.Context, dir string) ([]string, error) {
 	if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
-		cmd := exec.CommandContext(ctx, "git", "ls-files", "-z")
+		cmd := configtest.GitCommand(ctx, "ls-files", "-z")
 		cmd.Dir = dir
 		cmd.Env = gitenv.Env(configtest.Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull)
 		out, err := cmd.Output()
@@ -794,13 +794,14 @@ func TestAnIgnoreLineOverATrackedFolderExcusesNothing(t *testing.T) {
 			// The committed tree is one commit on the default branch: the
 			// files above, then the ignore line widened and the doc deleted below.
 			dir = gittest.Repo(t, files, nil)
+			configtest.QuietRepo(t, dir)
 		}
 		if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("/times/\ndocs/\nnode_modules/\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		switch form {
 		case "clone, the deletion staged":
-			git(t, dir, exec.CommandContext(t.Context(), "git", "rm", "-q", "docs/gone.md"))
+			git(t, dir, configtest.GitCommand(t.Context(), "rm", "-q", "docs/gone.md"))
 		default:
 			if err := os.Remove(filepath.Join(dir, "docs", "gone.md")); err != nil {
 				t.Fatal(err)
