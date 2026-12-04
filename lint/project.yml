@@ -157,10 +157,6 @@ linters-enable: |
 
 overrides: |
   # gragas: project overrides
-        # go.errors.2: the pinned book enables wrapcheck, which gragas's code
-        # does not yet pass; it is spared everywhere here until the code does.
-        - path: \.go$
-          linters: [wrapcheck]
         # ParseYAML is banned in the gate registry, the repo checks and the dev tool only.
         - path-except: ^(internal/dev/gate|internal/repo|cmd/gragas-dev)/
           linters: [forbidigo]

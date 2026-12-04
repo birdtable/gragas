@@ -1,6 +1,7 @@
 package rulebook
 
 import (
+	"fmt"
 	"io/fs"
 	"path"
 	"regexp"
@@ -87,11 +88,11 @@ func replacedTools(t *testing.T, fsys fs.FS) []string {
 		}
 		data, err := fs.ReadFile(fsys, p)
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", p, err)
 		}
 		v, err := ordered.ParseStrict(data)
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", p, err)
 		}
 		doc, ok := v.(*ordered.Map)
 		if !ok {

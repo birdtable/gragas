@@ -106,7 +106,7 @@ func snapshot(t *testing.T, root string) map[string]string {
 		}
 		info, err := d.Info()
 		if err != nil {
-			return err
+			return fmt.Errorf("stat %s: %w", p, err)
 		}
 		out[p] = fmt.Sprint(info.Mode(), info.ModTime(), info.Size())
 		return nil

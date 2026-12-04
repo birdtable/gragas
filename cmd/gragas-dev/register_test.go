@@ -178,13 +178,17 @@ func usesOf(t *testing.T, data []byte) (*layers.Uses, error) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return layers.ParseUses(data, func(doc any) []string {
+	uses, err := layers.ParseUses(data, func(doc any) []string {
 		var out []string
 		for _, p := range set.Validate(layers.UsesSchema+".schema.json", doc) {
 			out = append(out, fmt.Sprintf("line %d: %s", p.Line, p.Msg))
 		}
 		return out
 	})
+	if err != nil {
+		return uses, fmt.Errorf("parse the uses file: %w", err)
+	}
+	return uses, nil
 }
 
 // TestARealMatrixReadsAsAUsesFileAndComesBackAsTheSameMatrix: the published matrix of one repo, with the picks whose

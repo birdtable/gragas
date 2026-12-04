@@ -1,6 +1,7 @@
 package root
 
 import (
+	"fmt"
 	"github.com/birdtable/gragas/internal/cli/kit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"os"
@@ -179,7 +180,10 @@ func TestTheRegistryRefusesGetMakeDestroyAndAWordOffTheBaseList(t *testing.T) {
 	}
 	plant := func(c kit.Command) error {
 		_, err := kit.NewRegistry(append(slices.Clone(good), c))
-		return err
+		if err != nil {
+			return fmt.Errorf("new registry: %w", err)
+		}
+		return nil
 	}
 	base := good[0]
 	for _, verb := range kit.Refused() {

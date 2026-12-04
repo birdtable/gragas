@@ -49,7 +49,7 @@ Exit codes: 0 done, 1 refused or failed, 2 usage,
 		if !s.canAsk() {
 			// Nobody can answer a menu: the help, and the usage ending.
 			if err := c.Help(); err != nil {
-				return err
+				return fmt.Errorf("print help: %w", err)
 			}
 			s.dieSaying("gragas --help", "%s", "no command given, and nobody to ask which one\nsee `gragas --help`")
 			return exitErr(exit.Usage)

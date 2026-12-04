@@ -8,6 +8,8 @@ package fs
 // which carry no version 3.
 
 import (
+	"fmt"
+
 	"github.com/birdtable/go-run/runlog"
 
 	"github.com/birdtable/gragas/internal/port"
@@ -48,5 +50,8 @@ func (r *record) Err() error {
 	if r.err != nil {
 		return r.err
 	}
-	return r.h.Err()
+	if err := r.h.Err(); err != nil {
+		return fmt.Errorf("run record: %w", err)
+	}
+	return nil
 }

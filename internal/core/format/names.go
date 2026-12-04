@@ -99,7 +99,7 @@ func (n *Names) Len() int {
 func ReadNames(r io.Reader) (*Names, error) {
 	data, err := io.ReadAll(r)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read the names: %w", err)
 	}
 	return ParseNames(data)
 }

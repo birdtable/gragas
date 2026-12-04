@@ -2,6 +2,7 @@ package root
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -20,9 +21,13 @@ type inFolder struct {
 
 func (f inFolder) Open(dir string) (model.Root, error) {
 	if dir == "" {
-		return f.Tree.Open(f.folder)
+		dir = f.folder
 	}
-	return f.Tree.Open(dir)
+	root, err := f.Tree.Open(dir)
+	if err != nil {
+		return "", fmt.Errorf("open %q: %w", dir, err)
+	}
+	return root, nil
 }
 
 // noTOML reads no document: these tests reach no .gitleaks.toml.

@@ -34,7 +34,11 @@ func (f inFolder) Open(dir string) (model.Root, error) {
 	if dir == "" || dir == "." {
 		dir = f.dir
 	}
-	return f.Tree.Open(dir)
+	r, err := f.Tree.Open(dir)
+	if err != nil {
+		return r, fmt.Errorf("open %s: %w", dir, err)
+	}
+	return r, nil
 }
 
 // gragasIn runs gragas with args in-process over the adapters main wires, as
@@ -90,14 +94,20 @@ func (l *logHolds) Wait(ctx context.Context, root model.Root, which model.Lock) 
 	default:
 		l.taken++
 	}
-	return h, err
+	if err != nil {
+		return h, fmt.Errorf("wait for the lock: %w", err)
+	}
+	return h, nil
 }
 
 func (l *logHolds) Release(h model.Hold) error {
 	if h.Which == model.LogLock {
 		l.released++
 	}
-	return l.Lock.Release(h)
+	if err := l.Lock.Release(h); err != nil {
+		return fmt.Errorf("release the lock: %w", err)
+	}
+	return nil
 }
 
 // lockConfig is a config whose state and cache folders are new folders

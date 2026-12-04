@@ -79,27 +79,31 @@ func runPinPlace(ctx context.Context, args []string, stdout, stderr io.Writer) i
 func pinPlace(ctx context.Context, root string) (model.Fetch, error) {
 	abs, err := filepath.Abs(root)
 	if err != nil {
-		return model.Fetch{}, err
+		return model.Fetch{}, fmt.Errorf("resolve %s: %w", root, err)
 	}
 	rels := filepath.Join(abs, filepath.FromSlash(pinned.Releases))
 	if err := os.MkdirAll(rels, 0o700); err != nil {
-		return model.Fetch{}, err
+		return model.Fetch{}, fmt.Errorf("make the releases folder: %w", err)
 	}
 	program, err := exec.LookPath("git")
 	if err != nil {
 		return model.Fetch{}, fmt.Errorf("git is not on the PATH: %w", err)
 	}
 	if program, err = filepath.Abs(program); err != nil {
-		return model.Fetch{}, err
+		return model.Fetch{}, fmt.Errorf("resolve the git program: %w", err)
 	}
 	run, err := hostfs.NewRunID()
 	if err != nil {
-		return model.Fetch{}, err
+		return model.Fetch{}, fmt.Errorf("make a run id: %w", err)
 	}
 	remote, err := hostgit.New(hostgit.Config{Git: program, Releases: rels, Run: run})
 	if err != nil {
-		return model.Fetch{}, err
+		return model.Fetch{}, fmt.Errorf("open the git remote: %w", err)
 	}
 	tree := &hostfs.Tree{}
-	return project.Fetch(ctx, tree, tree, remote, abs, pinned.PinFile)
+	got, err := project.Fetch(ctx, tree, tree, remote, abs, pinned.PinFile)
+	if err != nil {
+		return got, fmt.Errorf("fetch the pinned release: %w", err)
+	}
+	return got, nil
 }

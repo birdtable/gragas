@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -35,12 +36,15 @@ func copyGate(t *testing.T) string {
 			rel, _ := filepath.Rel(filepath.Join("..", ".."), p)
 			data, err := os.ReadFile(p)
 			if err != nil {
-				return err
+				return fmt.Errorf("read %s: %w", p, err)
 			}
 			if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, rel)), 0o755); err != nil {
-				return err
+				return fmt.Errorf("make the folder of %s: %w", rel, err)
 			}
-			return os.WriteFile(filepath.Join(dir, rel), data, 0o644)
+			if err := os.WriteFile(filepath.Join(dir, rel), data, 0o644); err != nil {
+				return fmt.Errorf("write %s: %w", rel, err)
+			}
+			return nil
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -62,7 +66,7 @@ func fakeMachine(t *testing.T, dir string) machine {
 		modules: func(_ context.Context, _ string) ([]string, error) {
 			data, err := os.ReadFile(filepath.Join(dir, "gate", "closure.txt"))
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("read the closure: %w", err)
 			}
 			return listLines(string(data)), nil
 		},
@@ -227,7 +231,10 @@ func TestTheSubsetListIsHeldToTheBase(t *testing.T) {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, nil
 		}
-		return data, err
+		if err != nil {
+			return data, fmt.Errorf("read %s: %w", name, err)
+		}
+		return data, nil
 	}
 	if code, out, errs := doGate(m, dir); code != exitDone {
 		t.Fatalf("the list as committed, held to itself: exit %d\n%s%s", code, out, errs)

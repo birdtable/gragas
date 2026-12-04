@@ -317,7 +317,7 @@ type rendered struct {
 func layersCommand(dir string, check bool, out *say.Speaker) (err error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return err
+		return fmt.Errorf("open the repository: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	stale, compared, wide, err := staleFiles(root)
@@ -356,7 +356,7 @@ func layersCommand(dir string, check bool, out *say.Speaker) (err error) {
 func staleFiles(root *os.Root) (stale []rendered, compared int, wide []string, err error) {
 	table, err := root.ReadFile(layers.File)
 	if err != nil {
-		return nil, 0, nil, err
+		return nil, 0, nil, fmt.Errorf("read %s: %w", layers.File, err)
 	}
 	t, err := layers.Parse(table)
 	if err != nil {
@@ -374,23 +374,23 @@ func staleFiles(root *os.Root) (stale []rendered, compared int, wide []string, e
 	}
 	base, err := root.ReadFile(t.LintBase)
 	if err != nil {
-		return nil, 0, nil, err
+		return nil, 0, nil, fmt.Errorf("read %s: %w", t.LintBase, err)
 	}
 	project, err := root.ReadFile(t.LintProject)
 	if err != nil {
-		return nil, 0, nil, err
+		return nil, 0, nil, fmt.Errorf("read %s: %w", t.LintProject, err)
 	}
 	if t.Shared, err = sharedOf(root, t); err != nil {
 		return nil, 0, nil, err
 	}
 	lint, err := t.Join(base, project)
 	if err != nil {
-		return nil, 0, nil, err
+		return nil, 0, nil, fmt.Errorf("join the lint files: %w", err)
 	}
 	for _, r := range []rendered{{t.DocFile, []byte(t.Doc())}, {t.LintFile, lint}, {t.EslintFile, []byte(t.Eslint())}, {layers.SharedDocFile, []byte(t.Shared.Page())}} {
 		have, err := root.ReadFile(r.path)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return nil, 0, nil, err
+			return nil, 0, nil, fmt.Errorf("read %s: %w", r.path, err)
 		}
 		compared++
 		if err != nil || !bytes.Equal(have, r.data) {
@@ -409,7 +409,10 @@ func staleFiles(root *os.Root) (stale []rendered, compared int, wide []string, e
 // What it writes is made again from its sources, so neither the file nor the
 // folder is flushed (whole.NoSync).
 func replaceIn(root *os.Root, path string, data []byte) error {
-	return whole.FileIn(root, path, data, whole.KeepMode(), whole.Mode(0o644), whole.NoSync())
+	if err := whole.FileIn(root, path, data, whole.KeepMode(), whole.Mode(0o644), whole.NoSync()); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	return nil
 }
 
 // writeProgram writes a fetched program to path, executable, through
@@ -417,7 +420,10 @@ func replaceIn(root *os.Root, path string, data []byte) error {
 // program or the whole new one. A fetch is made again by the next task tools,
 // so neither the file nor the folder is flushed (whole.NoSync).
 func writeProgram(path string, program []byte) error {
-	return whole.File(path, program, whole.Mode(0o755), whole.NoSync())
+	if err := whole.File(path, program, whole.Mode(0o755), whole.NoSync()); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	return nil
 }
 
 // goPackages are the folders of fsys that hold a Go file, a link never followed,
@@ -441,7 +447,10 @@ func goPackages(fsys fs.FS) ([]string, error) {
 		}
 		return nil
 	})
-	return out, err
+	if err != nil {
+		return out, fmt.Errorf("walk the packages: %w", err)
+	}
+	return out, nil
 }
 
 // countLine is the last line a check prints when it passes: what it read,

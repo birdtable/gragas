@@ -100,9 +100,13 @@ func table(t *testing.T) *layers.Table {
 func loadTable() (*layers.Table, error) {
 	data, err := os.ReadFile(filepath.Join(root, layers.File))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read %s: %w", layers.File, err)
 	}
-	return layers.Parse(data)
+	tb, err := layers.Parse(data)
+	if err != nil {
+		return nil, fmt.Errorf("parse %s: %w", layers.File, err)
+	}
+	return tb, nil
 }
 
 // tree is the table and the world as go list and a walk of the tree read
@@ -170,7 +174,7 @@ func golistOn(env []string, fn func(dec *json.Decoder) error, args ...string) er
 func systems() ([]string, error) {
 	data, err := os.ReadFile(filepath.Join(root, "Taskfile.yml"))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read Taskfile.yml: %w", err)
 	}
 	for line := range strings.Lines(string(data)) {
 		if rest, ok := strings.CutPrefix(strings.TrimSpace(line), "CROSS:"); ok {
@@ -224,7 +228,7 @@ func (w *world) listOn(env []string) error {
 			Imports, TestImports, XTestImports           []string
 		}
 		if err := dec.Decode(&lp); err != nil {
-			return err
+			return fmt.Errorf("decode go list output: %w", err)
 		}
 		rel, ok := w.rel(lp.ImportPath)
 		if !ok {
@@ -268,12 +272,12 @@ func (w *world) listTests() error {
 			Imports    []string
 		}
 		if err := dec.Decode(&lp); err != nil {
-			return err
+			return fmt.Errorf("decode go list output: %w", err)
 		}
 		graph[lp.ImportPath] = lp.Imports
 		return nil
 	}, testListArgs()...); err != nil {
-		return err
+		return fmt.Errorf("go list tests: %w", err)
 	}
 	w.testDeps = map[string][]string{}
 	for _, p := range w.pkgs {
@@ -316,13 +320,13 @@ func (w *world) closure(graph map[string][]string, start, self string) []string 
 // walk reads every file of the tree, and which .go files carry a build
 // constraint.
 func (w *world) walk() error {
-	return filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", p, err)
 		}
 		rel, err := filepath.Rel(root, p)
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", p, err)
 		}
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
@@ -337,7 +341,7 @@ func (w *world) walk() error {
 		}
 		data, err := os.ReadFile(p)
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", p, err)
 		}
 		for line := range strings.Lines(string(data)) {
 			if strings.HasPrefix(line, "//go:build") || strings.HasPrefix(line, "// +build") {
@@ -347,6 +351,10 @@ func (w *world) walk() error {
 		}
 		return nil
 	})
+	if err != nil {
+		return fmt.Errorf("walk %s: %w", root, err)
+	}
+	return nil
 }
 
 // counted is the could-not-run check of arch.layers.3: go list saw every Go
@@ -684,7 +692,7 @@ func systemFileImports(w world, oses []string, dir func(*pkg) string, holds func
 			}
 			af, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir(p), f), nil, parser.ImportsOnly)
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("parse %s: %w", f, err)
 			}
 			for _, imp := range af.Imports {
 				v, _ := strconv.Unquote(imp.Path.Value)

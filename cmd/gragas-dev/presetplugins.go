@@ -307,7 +307,7 @@ func newApprovedRun(ctx context.Context, environ []string, src, root string, o r
 	}
 	tmp, err := os.MkdirTemp("", prefix)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("make the run folder: %w", err)
 	}
 	run = &approvedRun{tmp: tmp, pins: pins}
 	defer func() {
@@ -318,12 +318,12 @@ func newApprovedRun(ctx context.Context, environ []string, src, root string, o r
 	}()
 	state := filepath.Join(tmp, "state")
 	if err := os.Mkdir(state, 0o700); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("make the state folder: %w", err)
 	}
 	// The run's settings name no file of the account's: its own, empty.
 	settings := filepath.Join(tmp, "settings.yaml")
 	if err := os.WriteFile(settings, []byte("version: 1\n"), 0o600); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("write the run settings: %w", err)
 	}
 	if run.gragas = o.built; run.gragas == "" {
 		if run.gragas, err = buildGragas(ctx, environ, src, tmp, st); err != nil {
@@ -336,7 +336,7 @@ func newApprovedRun(ctx context.Context, environ []string, src, root string, o r
 	if cacheVar != "" && cacheVar != stateVar {
 		folder := filepath.Join(tmp, "cache")
 		if err := os.Mkdir(folder, 0o700); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("make the cache folder: %w", err)
 		}
 		vars = append(vars, cacheVar+"="+folder)
 	}
@@ -355,7 +355,12 @@ func (r *approvedRun) approve(ctx context.Context, dir string) error {
 }
 
 // done takes the run's folder away.
-func (r *approvedRun) done() error { return os.RemoveAll(r.tmp) }
+func (r *approvedRun) done() error {
+	if err := os.RemoveAll(r.tmp); err != nil {
+		return fmt.Errorf("remove the run folder: %w", err)
+	}
+	return nil
+}
 
 // pinnedRoot is the folder preset --check runs in: dir, made from root's
 // tools.yaml, plugins/ and presets/, and the rulebook/ of the release root's
@@ -366,17 +371,17 @@ func (r *approvedRun) done() error { return os.RemoveAll(r.tmp) }
 func pinnedRoot(root, dir string) (string, error) {
 	rel, err := pinned.Book(root)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("read the pinned release: %w", err)
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", err
+		return "", fmt.Errorf("make the folder %s: %w", dir, err)
 	}
 	data, err := os.ReadFile(filepath.Join(root, "tools.yaml"))
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("read tools.yaml: %w", err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "tools.yaml"), data, 0o600); err != nil {
-		return "", err
+		return "", fmt.Errorf("write tools.yaml: %w", err)
 	}
 	for _, d := range []string{"plugins", "presets"} {
 		if err := os.CopyFS(filepath.Join(dir, d), os.DirFS(filepath.Join(root, d))); err != nil {

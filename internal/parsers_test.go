@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -102,7 +103,7 @@ func fuzzTargets(fsys fs.FS) (found, problems []string) {
 		}
 		data, err := fs.ReadFile(fsys, p)
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", p, err)
 		}
 		for _, m := range fuzzFunc.FindAllStringSubmatch(string(data), -1) {
 			found = append(found, path.Dir(p)+"."+m[1])

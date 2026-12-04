@@ -34,7 +34,11 @@ func (k kitSession) GuardStaged(ctx context.Context, mergeHook bool) (model.Guar
 	}
 	w := k.s.p.World
 	w.History = h
-	return coreapi.GuardStaged(ctx, w, ask)
+	g, ref, err := coreapi.GuardStaged(ctx, w, ask)
+	if err != nil {
+		return g, ref, fmt.Errorf("guard staged: %w", err)
+	}
+	return g, ref, nil
 }
 
 // captured is a replay's run: the change its plan step was handed, which it
@@ -82,7 +86,7 @@ func (s *session) replayer() coreapi.Replayer {
 			}
 			return nil, &ref, nil
 		case runErr != nil:
-			return nil, nil, runErr
+			return nil, nil, fmt.Errorf("replayed command: %w", runErr)
 		}
 		return nil, nil, errors.New("it planned no change")
 	}
@@ -121,13 +125,13 @@ func replayable(ctx context.Context, args []string) error {
 	tree := (&session{}).newRoot(ctx)
 	c, rest, err := tree.Find(args)
 	if err != nil {
-		return err
+		return fmt.Errorf("find command: %w", err)
 	}
 	if !slices.Contains(replays(), c.CommandPath()) {
 		return errors.New(c.CommandPath() + " is not a command that plans a change to the rulebook, and only such a command is made again")
 	}
 	if err := c.ParseFlags(rest); err != nil {
-		return err
+		return fmt.Errorf("parse flags: %w", err)
 	}
 	inherited := c.InheritedFlags()
 	var bad []string

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -216,7 +217,7 @@ func TestNoCommandRecoversBesideTheRoot(t *testing.T) {
 			}
 			src, perr := parser.ParseFile(token.NewFileSet(), p, nil, 0)
 			if perr != nil {
-				return perr
+				return fmt.Errorf("parse %s: %w", p, perr)
 			}
 			ast.Inspect(src, func(n ast.Node) bool {
 				if c, ok := n.(*ast.CallExpr); ok {

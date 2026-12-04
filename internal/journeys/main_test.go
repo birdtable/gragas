@@ -6,6 +6,7 @@ package journeys
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
@@ -90,7 +91,7 @@ func stamped() *testenv.Binary {
 func build() (dir, bin string, err error) {
 	dir, err = os.MkdirTemp("", "gragas-acceptance")
 	if err != nil {
-		return "", "", err
+		return "", "", fmt.Errorf("make temp dir: %w", err)
 	}
 	bin, err = copiedInto(dir, stamped())
 	if err != nil {
@@ -112,10 +113,13 @@ func copiedInto(dir string, kit *testenv.Binary) (string, error) {
 	}
 	data, err := os.ReadFile(src)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("read %s: %w", src, err)
 	}
 	dst := filepath.Join(dir, "gragas"+filepath.Ext(src))
-	return dst, os.WriteFile(dst, data, 0o755)
+	if err := os.WriteFile(dst, data, 0o755); err != nil {
+		return dst, fmt.Errorf("write %s: %w", dst, err)
+	}
+	return dst, nil
 }
 
 // moduleRoot is the folder holding go.mod, from this package's folder.
@@ -225,7 +229,7 @@ func copyTree(t *testing.T, src, dst string) {
 		}
 		rel, err := filepath.Rel(src, p)
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", p, err)
 		}
 		n++
 		copyFile(t, p, filepath.Join(dst, rel))

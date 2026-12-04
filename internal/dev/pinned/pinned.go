@@ -53,7 +53,7 @@ func Pin(root string) (model.Pin, error) {
 	}
 	pin, err := project.ParsePin(&hostfs.Tree{}, PinFile, data)
 	if err != nil {
-		return model.Pin{}, err
+		return model.Pin{}, fmt.Errorf("parse the repository's pin: %w", err)
 	}
 	if pin.Version == "" || pin.ContentHash == "" {
 		return model.Pin{}, fmt.Errorf("%s names no release with a content_hash, so no pinned rulebook is read", PinFile)
@@ -78,7 +78,7 @@ func Book(root string) (Release, error) {
 	for _, dir := range dirs {
 		sum, err := treepin.Tree(dir, entries, bytes)
 		if err != nil {
-			return Release{}, err
+			return Release{}, fmt.Errorf("sum the release folder %s: %w", dir, err)
 		}
 		if sum == pin.ContentHash {
 			return Release{Pin: pin, Dir: dir}, nil

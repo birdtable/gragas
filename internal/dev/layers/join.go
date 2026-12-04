@@ -231,7 +231,7 @@ func indented(text, indent string) []string {
 func projectText(project []byte) (map[string]string, error) {
 	v, err := ordered.ParseYAML(project)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("parse the project file: %w", err)
 	}
 	m, ok := v.(*ordered.Map)
 	if !ok {

@@ -2,6 +2,7 @@ package fs_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -45,7 +46,10 @@ func TestNothingIsMadeThroughAStateFolderNameTheWalkRefuses(t *testing.T) {
 			if err == nil {
 				t.Errorf("Take = %v, want refused", h)
 			}
-			return err
+			if err != nil {
+				return fmt.Errorf("take the lock: %w", err)
+			}
+			return nil
 		}},
 		{"the journal", func(t *testing.T, dir string) error {
 			t.Helper()
@@ -132,7 +136,7 @@ func TestTheStateFolderWalkTrustsTheConfiguredMounts(t *testing.T) {
 			if err == nil {
 				return l.Release(h)
 			}
-			return err
+			return fmt.Errorf("take the lock: %w", err)
 		}},
 		{"the journal", func(t *testing.T, dir string, mounts []string) error {
 			t.Helper()

@@ -28,7 +28,7 @@ const (
 func plannedDocuments(tree *os.Root) (map[string][]byte, error) {
 	arch, err := tree.ReadFile(filepath.FromSlash(archFile))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read %s: %w", archFile, err)
 	}
 	planned, err := readPlanned(tree)
 	if err != nil {
@@ -49,7 +49,7 @@ type plannedPackage struct{ Path, Milestone string }
 func readPlanned(tree *os.Root) ([]plannedPackage, error) {
 	data, err := tree.ReadFile(layersFile)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read %s: %w", layersFile, err)
 	}
 	doc, err := ordered.ParseYAML(data)
 	if err != nil {

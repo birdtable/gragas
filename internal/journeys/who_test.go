@@ -1,6 +1,7 @@
 package journeys
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -51,7 +52,7 @@ func TestNoWriterOfHistoryPutsTheRunnersGitIdentityIntoTheBook(t *testing.T) {
 				}
 				b, err := os.ReadFile(p)
 				if err != nil {
-					return err
+					return fmt.Errorf("%s: %w", p, err)
 				}
 				for _, part := range person {
 					if strings.Contains(string(b), part) {

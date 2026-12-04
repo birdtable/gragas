@@ -53,7 +53,11 @@ func (k kitSession) Validate(ctx context.Context) (model.Validation, error) {
 	if err != nil {
 		return model.Validation{}, fmt.Errorf("the working folder could not be opened: %w", err)
 	}
-	return coreapi.Validate(ctx, k.s.p.World, root, k.s.p.Config.NamesFile)
+	got, err := coreapi.Validate(ctx, k.s.p.World, root, k.s.p.Config.NamesFile)
+	if err != nil {
+		return got, fmt.Errorf("validate: %w", err)
+	}
+	return got, nil
 }
 
 // CheckRulebook opens the working folder and asks the core to check the
@@ -67,7 +71,11 @@ func (k kitSession) CheckRulebook(ctx context.Context) (model.RulebookCheck, *mo
 	}
 	ask := coreapi.CheckAsk{Root: root, BaseRef: k.s.p.Config.BaseRef, NamesFile: k.s.p.Config.NamesFile, Replay: k.s.replayer(),
 		OpenHistory: func() (port.History, error) { return k.s.p.History("check") }, Contracts: k.s.p.Contract}
-	return coreapi.CheckRulebook(ctx, k.s.p.World, ask)
+	got, ref, err := coreapi.CheckRulebook(ctx, k.s.p.World, ask)
+	if err != nil {
+		return got, ref, fmt.Errorf("check rulebook: %w", err)
+	}
+	return got, ref, nil
 }
 
 // HoldsRulebook is whether the working folder itself holds a rulebook.yaml:
@@ -81,7 +89,10 @@ func (k kitSession) HoldsRulebook(context.Context) (bool, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}
-	return err == nil, err
+	if err != nil {
+		return false, fmt.Errorf("stat rulebook.yaml: %w", err)
+	}
+	return true, nil
 }
 
 // HoldsPin is whether a project's pin lies in the working folder or above it,
@@ -98,13 +109,13 @@ func (k kitSession) HoldsPin(context.Context) (bool, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	} else if err != nil {
-		return false, err
+		return false, fmt.Errorf("locate pin: %w", err)
 	}
 	top, err := tree.Locate(string(here), ".git")
 	if errors.Is(err, fs.ErrNotExist) {
 		return true, nil
 	} else if err != nil {
-		return false, err
+		return false, fmt.Errorf("locate .git: %w", err)
 	}
 	return pin == top || strings.HasPrefix(string(pin), string(top)+"/"), nil
 }
@@ -129,7 +140,10 @@ func (k kitSession) CheckProject(ctx context.Context) (model.ProjectCheck, *mode
 	if ref, ok := coreapi.AsRefusal(err); ok {
 		return got, ref, nil
 	}
-	return got, nil, err
+	if err != nil {
+		return got, nil, fmt.Errorf("check project: %w", err)
+	}
+	return got, nil, nil
 }
 
 // Status is status for the project around the working folder
@@ -145,7 +159,11 @@ func (k kitSession) Status(ctx context.Context) (model.ProjectStatus, error) {
 		return model.ProjectStatus{}, err
 	}
 	ask := coreapi.StatusAsk{Files: projectFiles(), WithdrawnDays: k.withdrawnDays(), Engine: k.s.build.Version, Contracts: k.s.p.Contract}
-	return coreapi.StatusAt(ctx, world, string(here), pinPath, ask)
+	got, err := coreapi.StatusAt(ctx, world, string(here), pinPath, ask)
+	if err != nil {
+		return got, fmt.Errorf("status: %w", err)
+	}
+	return got, nil
 }
 
 // FetchPlan is fetch's dry run for the project around the working folder.
@@ -261,23 +279,39 @@ func (k kitSession) GuardEdit(ctx context.Context) (model.Guard, *model.Refusal,
 	k.s.crashJournal = func() error {
 		return coreapi.JournalGuardCrash(context.WithoutCancel(ctx), k.s.p.World, ask, coreapi.GuardCommand)
 	}
-	return coreapi.GuardEdit(ctx, k.s.p.World, ask)
+	g, ref, err := coreapi.GuardEdit(ctx, k.s.p.World, ask)
+	if err != nil {
+		return g, ref, fmt.Errorf("guard edit: %w", err)
+	}
+	return g, ref, nil
 }
 
 // ContractValidate checks one document against the contract's schemas.
 func (k kitSession) ContractValidate(_ context.Context, file, kind string) (model.ContractCheck, error) {
-	return coreapi.ContractValidate(k.s.p.World, filepath.ToSlash(file), kind)
+	got, err := coreapi.ContractValidate(k.s.p.World, filepath.ToSlash(file), kind)
+	if err != nil {
+		return got, fmt.Errorf("contract validate: %w", err)
+	}
+	return got, nil
 }
 
 // ContractFields lists one entity's fields with their versions.
 func (k kitSession) ContractFields(_ context.Context, entity string) (model.ContractFields, error) {
-	return coreapi.ContractFields(k.s.p.World, entity)
+	got, err := coreapi.ContractFields(k.s.p.World, entity)
+	if err != nil {
+		return got, fmt.Errorf("contract fields: %w", err)
+	}
+	return got, nil
 }
 
 // ContractFixture writes the fixture's documents into out, or lists them.
 func (k kitSession) ContractFixture(ctx context.Context, out string, apply bool) (model.ContractFixture, error) {
 	k.s.applied = apply
-	return coreapi.ContractFixture(ctx, k.s.p.World, filepath.ToSlash(out), apply)
+	got, err := coreapi.ContractFixture(ctx, k.s.p.World, filepath.ToSlash(out), apply)
+	if err != nil {
+		return got, fmt.Errorf("contract fixture: %w", err)
+	}
+	return got, nil
 }
 
 // ExplainRule says what the rulebook of the working folder holds of a rule.
@@ -304,7 +338,11 @@ func (k kitSession) Resolve(ctx context.Context) (model.ResolveReport, error) {
 
 // PluginTest holds one plugin bundle to checks C1 to C23 of the plugin design.
 func (k kitSession) PluginTest(ctx context.Context, dir string) (model.PluginTest, error) {
-	return coreapi.PluginTest(ctx, k.s.p.World, filepath.ToSlash(dir))
+	got, err := coreapi.PluginTest(ctx, k.s.p.World, filepath.ToSlash(dir))
+	if err != nil {
+		return got, fmt.Errorf("plugin test: %w", err)
+	}
+	return got, nil
 }
 
 // PluginList lists the plugins the working folder's lock names.

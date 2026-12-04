@@ -1,6 +1,7 @@
 package fs
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"strings"
@@ -85,7 +86,7 @@ func Outside(base, p string) bool { return outside(base, p) }
 func Noted(dir, name string) (since int64, err error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("open %s: %w", dir, err)
 	}
 	defer root.Close()
 	return noted(root, holderName(name))

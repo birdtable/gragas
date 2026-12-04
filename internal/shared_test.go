@@ -2,6 +2,7 @@ package internal
 
 import (
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
@@ -81,7 +82,7 @@ func moduleDir(t *testing.T, pkg string) string {
 	err := golist(func(dec *json.Decoder) error {
 		var p struct{ Dir string }
 		if err := dec.Decode(&p); err != nil {
-			return err
+			return fmt.Errorf("decode go list output: %w", err)
 		}
 		dir = p.Dir
 		return nil

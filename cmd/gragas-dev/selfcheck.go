@@ -52,7 +52,7 @@ func selfCheck(ctx context.Context, environ []string, src, root string) (said st
 	defer func() { err = errors.Join(err, run.done()) }()
 	abs, err := filepath.Abs(root)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("resolve %s: %w", root, err)
 	}
 	if err := run.approve(ctx, abs); err != nil {
 		return "", err

@@ -71,7 +71,7 @@ func releaseRefused(observed string) error {
 	r, err := model.NewRefusal(model.Refused, observed+", so nothing is fetched", nil,
 		"tag a release whose tree git archive writes as it is: no export-ignore or export-subst attribute, and no link")
 	if err != nil {
-		return err
+		return fmt.Errorf("make the release refusal: %w", err)
 	}
 	return &Refused{r}
 }

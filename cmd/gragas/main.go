@@ -166,7 +166,7 @@ func carriedRoots(tree *hostfs.Tree, cache string) func() ([]string, error) {
 		case err == nil:
 			roots = append(roots, string(top))
 		case !errors.Is(err, fs.ErrNotExist):
-			return nil, err
+			return nil, fmt.Errorf("locate the repository root: %w", err)
 		}
 		if cache == "" {
 			return roots, nil
@@ -368,7 +368,11 @@ func dialect(cfg config.Config) (shell.Dialect, error) {
 	if d, here := cfg.Dialect(); !here {
 		return d, nil
 	}
-	return term.HereDialect()
+	d, err := term.HereDialect()
+	if err != nil {
+		return d, fmt.Errorf("find the shell dialect: %w", err)
+	}
+	return d, nil
 }
 
 // formatSchemas is the folder of the Assets port that holds the format

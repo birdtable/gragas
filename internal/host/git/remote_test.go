@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -94,7 +95,10 @@ func hooked(t *testing.T, gitDir string) string {
 // runs starts the planted program at p and answers how it ended.
 func runs(t *testing.T, p string) error {
 	t.Helper()
-	return exec.CommandContext(t.Context(), p).Run()
+	if err := exec.CommandContext(t.Context(), p).Run(); err != nil {
+		return fmt.Errorf("run %s: %w", p, err)
+	}
+	return nil
 }
 
 // provesMark runs the planted program at p once and requires the mark it writes,
@@ -735,7 +739,7 @@ func fileSet(t *testing.T, root string) map[string]string {
 		rel = filepath.ToSlash(rel)
 		info, err := d.Info()
 		if err != nil {
-			return err
+			return fmt.Errorf("stat %s: %w", p, err)
 		}
 		switch {
 		case info.Mode().Type() == fs.ModeSymlink:
@@ -744,12 +748,12 @@ func fileSet(t *testing.T, root string) map[string]string {
 		default:
 			b, err := os.ReadFile(p)
 			if err != nil {
-				return err
+				return fmt.Errorf("read %s: %w", p, err)
 			}
 			// the mode git would commit for it as a new path, by gitenv's rule
 			mode, err := gitenv.CommitMode(info, true, "")
 			if err != nil {
-				return err
+				return fmt.Errorf("commit mode of %s: %w", p, err)
 			}
 			out[rel] = string(b) + map[bool]string{true: " (exec)", false: ""}[mode == "100755"]
 		}

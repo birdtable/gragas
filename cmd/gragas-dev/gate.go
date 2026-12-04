@@ -87,7 +87,7 @@ func realMachine(environ []string) machine {
 func pinnedBook(dir string) (fs.FS, error) {
 	rel, err := pinned.Book(dir)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read the pinned release: %w", err)
 	}
 	return os.DirFS(filepath.Join(rel.Dir, "rulebook")), nil
 }
@@ -118,12 +118,12 @@ func runGate(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 func gateCommand(ctx context.Context, m machine, dir string, out *say.Speaker) (err error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return err
+		return fmt.Errorf("open the repository: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	in, err := gateInputs(ctx, m, root)
 	if err != nil {
-		return err
+		return fmt.Errorf("gather the gate inputs: %w", err)
 	}
 	read := countReads(&in)
 	bases := []string{baseRef}
@@ -231,7 +231,10 @@ func gateInputs(ctx context.Context, m machine, root *os.Root) (gate.Inputs, err
 					names = append(names, e.Name())
 				}
 			}
-			return names, err
+			if err != nil {
+				return names, fmt.Errorf("read the folder %s: %w", d, err)
+			}
+			return names, nil
 		},
 	}
 	return in, nil

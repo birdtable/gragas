@@ -227,7 +227,11 @@ func (g *Git) Sum(_ context.Context, root model.Root) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return treepin.Tree(dir.text, releaseEntries, releaseBytes)
+	sum, err := treepin.Tree(dir.text, releaseEntries, releaseBytes)
+	if err != nil {
+		return "", fmt.Errorf("sum the release folder: %w", err)
+	}
+	return sum, nil
 }
 
 // Discard removes the folder Fetch placed at root from the releases cache,
@@ -525,7 +529,10 @@ func (g *Git) rename(root *os.Root, from, to string) error {
 	if g.renaming != nil && testing.Testing() {
 		return g.renaming(root, from, to)
 	}
-	return confine.RenameNoReplace(root, from, to)
+	if err := confine.RenameNoReplace(root, from, to); err != nil {
+		return fmt.Errorf("rename %s: %w", from, err)
+	}
+	return nil
 }
 
 // openCache answers the releases cache dir as a root, made by privateRoot:
@@ -554,7 +561,11 @@ func (g *Git) openCache(dir string) (*os.Root, error) {
 // mounts, the configured ones, as walkFor's does.
 func privateRoot(dir string, mounts []string) (*os.Root, error) {
 	s := releasesCache()
-	return hosttrust.Private(dir, hosttrust.Subject{Name: s.name, File: s.file, Last: s.last, Bare: true}, hosttrust.Who{Mounts: mounts})
+	root, err := hosttrust.Private(dir, hosttrust.Subject{Name: s.name, File: s.file, Last: s.last, Bare: true}, hosttrust.Who{Mounts: mounts})
+	if err != nil {
+		return nil, fmt.Errorf("make the releases cache: %w", err)
+	}
+	return root, nil
 }
 
 // private makes the folder name in root, private, by go-files'
@@ -563,16 +574,22 @@ func privateRoot(dir string, mounts []string) (*os.Root, error) {
 func private(root *os.Root, name string) error {
 	made, err := confine.MkdirPrivate(root, name)
 	if err != nil {
-		return err
+		return fmt.Errorf("make private folder %s: %w", name, err)
 	}
-	return made.Close()
+	if err := made.Close(); err != nil {
+		return fmt.Errorf("close folder %s: %w", name, err)
+	}
+	return nil
 }
 
 // writeAll writes data to out and closes it.
 func writeAll(out *os.File, data []byte) (err error) {
 	defer func() { err = errors.Join(err, out.Close()) }()
 	_, err = out.Write(data)
-	return err
+	if err != nil {
+		return fmt.Errorf("write data: %w", err)
+	}
+	return nil
 }
 
 // fetchInput is what fetch runs with in w: w's hooks folder; w's empty
@@ -606,12 +623,12 @@ type work struct {
 func newWork(parent string) (_ work, err error) {
 	top, err := os.OpenRoot(cmp.Or(parent, os.TempDir()))
 	if err != nil {
-		return work{}, err
+		return work{}, fmt.Errorf("open the work folder's parent: %w", err)
 	}
 	defer func() { err = errors.Join(err, top.Close()) }()
 	root, name, err := confine.MkdirFresh(top, ".gragas-")
 	if err != nil {
-		return work{}, err
+		return work{}, fmt.Errorf("make the work folder: %w", err)
 	}
 	dir := filepath.Join(top.Name(), name)
 	hooks, herr := parsePath(filepath.Join(dir, "hooks"))
@@ -637,7 +654,7 @@ func removeAll(dir string) error {
 		return nil
 	}
 	if err != nil {
-		return err
+		return fmt.Errorf("open the folder above %s: %w", dir, err)
 	}
 	return errors.Join(confine.RemoveAll(top, filepath.Base(dir)), top.Close())
 }
@@ -1043,14 +1060,14 @@ func heldIn(before []entry, under string) []string {
 func openBelow(dir *os.Root, name string) (*os.Root, error) {
 	seen, err := dir.Lstat(name)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("look at %s: %w", name, err)
 	}
 	if !seen.IsDir() {
 		return nil, fmt.Errorf("%s is a link or no folder, and no link is followed on a named path", name)
 	}
 	below, err := dir.OpenRoot(name)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("open %s: %w", name, err)
 	}
 	opened, err := below.Stat(".")
 	if err == nil && !os.SameFile(seen, opened) {

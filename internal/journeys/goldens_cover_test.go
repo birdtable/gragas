@@ -3,6 +3,7 @@ package journeys
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -156,7 +157,7 @@ type surface struct {
 func readSurface(path string) (surface, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return surface{}, err
+		return surface{}, fmt.Errorf("read %s: %w", path, err)
 	}
 	type flag struct{ Name, Type string }
 	var doc struct {
@@ -168,7 +169,7 @@ func readSurface(path string) (surface, error) {
 		} `json:"commands"`
 	}
 	if err := json.Unmarshal(data, &doc); err != nil {
-		return surface{}, err
+		return surface{}, fmt.Errorf("parse %s: %w", path, err)
 	}
 	s := surface{flags: map[string][]string{}, valued: map[string]bool{}}
 	for _, g := range doc.GlobalFlags {
@@ -199,13 +200,13 @@ func readSurface(path string) (surface, error) {
 func commandLines(dir string) ([][]string, error) {
 	files, err := filepath.Glob(filepath.Join(dir, "*.golden"))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("glob goldens in %s: %w", dir, err)
 	}
 	var out [][]string
 	for _, f := range files {
 		data, err := os.ReadFile(f)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("read %s: %w", f, err)
 		}
 		for line := range strings.SplitSeq(string(data), "\n") {
 			rest, ok := strings.CutPrefix(line, "$ ")

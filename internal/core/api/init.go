@@ -86,11 +86,11 @@ func InitRulebook(p port.Ports, root model.Root, f model.InitForm, l Lines, run,
 		}
 		inputs, err := format.InitInputs(p.Tree, root)
 		if err != nil {
-			return model.Plan{}, err
+			return model.Plan{}, fmt.Errorf("read the init inputs: %w", err)
 		}
 		want, err := format.PlanRulebookInit(f)
 		if err != nil {
-			return model.Plan{}, err
+			return model.Plan{}, fmt.Errorf("plan the rulebook init: %w", err)
 		}
 		pl := model.Plan{Inputs: inputs}
 		attrs, err := p.Tree.Read(root, format.AttributesFile)
