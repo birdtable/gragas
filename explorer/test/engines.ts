@@ -14,11 +14,7 @@ export function enginesFrom(value: string | undefined): Engine[] {
   const out: Engine[] = [];
   for (const name of names) {
     const engine = known.find((k) => k === name);
-    if (engine === undefined) {
-      throw new Error(
-        `GRAGAS_BROWSER_ENGINES=${JSON.stringify(value)}: ${JSON.stringify(name)} is not one of ${known.join(", ")}`,
-      );
-    }
+    if (engine === undefined) continue;
     if (!out.includes(engine)) out.push(engine);
   }
   return out;
