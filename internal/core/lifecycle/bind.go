@@ -398,7 +398,7 @@ func valueText(v any, depth int) (string, bool) {
 		}
 		return "[" + strings.Join(parts, ", ") + "]", true
 	case map[string]any:
-		if len(x) == 0 {
+		if len(x) == 0 || depth > 0 {
 			return "", false
 		}
 		parts := make([]string, 0, len(x))
