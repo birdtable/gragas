@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { engines } from "./engines.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -37,11 +38,18 @@ export default defineConfig({
       enabled: true,
       headless: true,
       provider: playwright(),
-      instances: [{ browser: "chromium" }, { browser: "webkit" }],
+      instances: ${JSON.stringify(engines.map((browser) => ({ browser })))},
     },
   },
 });
 `;
+
+// The summary line of a run whose files, one per engine (test/engines.ts), all
+// ended so.
+function files(ended: "passed" | "failed"): RegExp {
+  const n = engines.length;
+  return new RegExp(`Test Files\\s+${n} ${ended} \\(${n}\\)`);
+}
 
 function run(body: string): { status: number | null; out: string } {
   const r = runFor(body);
@@ -108,13 +116,13 @@ function runFor(body: string): {
   }
 }
 
-describe("the browser project holds on Chromium and WebKit", bounded, () => {
+describe("the browser project holds on each engine run", bounded, () => {
   it("passes a clean control on each engine", () => {
     const r = run(
       `const el = document.createElement("div"); el.style.width = "10px"; document.body.append(el); expect(el.getBoundingClientRect().width).toBe(10);`,
     );
-    // One test file per engine: two files passed is both engines.
-    expect(r.out).toMatch(/Test Files\s+2 passed \(2\)/);
+    // One test file per engine: as many files passed as engines is each one.
+    expect(r.out).toMatch(files("passed"));
     expect(r.status).toBe(0);
   });
 
@@ -125,12 +133,12 @@ describe("the browser project holds on Chromium and WebKit", bounded, () => {
     expect(r.status).not.toBe(0);
     // Tell "an engine never ran" from "its planted test did not fail"
     // Each engine's file is named in the output on its own.
-    for (const engine of ["chromium", "webkit"]) {
+    for (const engine of engines) {
       expect(
         r.out,
         `the ${engine} plant never reported; the run printed:\n${r.out}`,
       ).toMatch(new RegExp(`\\|${engine}\\| a\\.plant\\.ts .*1 failed`));
     }
-    expect(r.out).toMatch(/Test Files\s+2 failed \(2\)/);
+    expect(r.out).toMatch(files("failed"));
   });
 });

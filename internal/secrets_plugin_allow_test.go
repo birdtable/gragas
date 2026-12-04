@@ -12,7 +12,6 @@ package internal
 // or a wider one, is a change this test names.
 
 import (
-	"crypto/rand"
 	"os"
 	"path/filepath"
 	"strings"
@@ -49,17 +48,18 @@ func TestTheGitleaksConfigHoldsItsOneAllowListLast(t *testing.T) {
 // recordedResponse is where a pinned plugin's recorded entries list lives.
 const recordedResponse = "plugins/golangci-lint/1.0.1/testdata/cases/1-entries/response.json"
 
-// mixedKey is a made-up key of 32 letters and digits that begins with a capital,
-// new for each call, so no linter's name is ever its shape.
-func mixedKey() string {
-	const alnum = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
-	b := make([]byte, 31)
-	_, _ = rand.Read(b) // crypto/rand.Read never fails (Go 1.24)
-	for i := range b {
-		b[i] = alnum[int(b[i])%len(alnum)]
-	}
-	return "Q" + string(b)
-}
+// otherShape is a made-up key of 32 letters and digits that begins with a
+// capital, so no linter's name is ever its shape. It is fixed, not drawn
+// anew for each run: gitleaks' generic-api-key lets by a value under its
+// entropy floor of 3.5 bits, one with no digit (its ^[a-zA-Z_.-]+$
+// allow-list) and one holding a stopword. A key drawn from 62 letters and
+// digits has no digit about one run in 230, the likeliest cause of the
+// plant going green on test run 47250363946. These 32 characters are all
+// different, so its Shannon entropy is log2(32) = 5.0 bits, the most 32
+// characters hold; it has ten digits, and none of gitleaks v8.30.1's 1476
+// stopwords is in it. It is written in parts of 8, under the rule's shortest
+// match, so this file holds no match of the rule.
+const otherShape = "Q7mZ2xK9" + "pL4vN8bR" + "1tW6yH3j" + "F5dC0gSe"
 
 // allowClone is a clone of a fresh base with path holding text, committed.
 func allowClone(t *testing.T, path, text string) string {
@@ -83,7 +83,7 @@ func TestTheRecordedLinterNamesAreAllowedAndNothingElse(t *testing.T) {
 			t.Errorf("a recorded linter's name is found:\n%s", out)
 		}
 	})
-	key := mixedKey()
+	key := otherShape
 	// every hex digit twice, from a letter: a linter's shape, and a key's entropy
 	hex := strings.Repeat("a3f9c0e1"+"7b5d2846", 2)
 	for _, c := range []struct{ name, path, text, rule, secret string }{

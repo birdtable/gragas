@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"ImportPath\": \"example.com/m/leaf\", \"Name\": \"leaf\", \"GoFiles\": [\"leaf.go\"]}\n{\"ImportPath\": \"example.com/m/top\", \"Name\": \"top\", \"GoFiles\": [\"top.go\"], \"Imports\": [\"example.com/m/leaf\"], \"Deps\": [\"example.com/m/leaf\"]}")

@@ -284,8 +284,9 @@ func hatchFlagsProblems(flags string) []string {
 }
 
 // landingMembers is the landing's run of its members: each in order under its own timeout, every one run whatever the one
-// before it ended, so a known red early on hides no later member's result (gragas#2600).
-const landingMembers = "cmd: '{{.GATE}} landing members landing-warm:18m full:60m landing-goldens:15m'"
+// before it ended, so a known red early on hides no later member's result (gragas#2600). The run's CALL_LIMIT is passed
+// on, so CI's call limit reaches each member's preset check (TestEveryRealPresetCheckCarriesTheCallLimit).
+const landingMembers = "cmd: '{{.GATE}} landing members{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}} landing-warm:18m full:60m landing-goldens:15m'"
 
 // landingProblems is what is wrong with the landing task, the goldens run it
 // adds and the push's own goldens member, given their texts and the flags every
@@ -297,7 +298,7 @@ const landingMembers = "cmd: '{{.GATE}} landing members landing-warm:18m full:60
 // neither goldens run is ever rewritten.
 func landingProblems(landing, goldens, pushGoldens, flags string) []string {
 	var out []string
-	if got, want := taskCmds(landing), []string{"task: gate-build", `cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main"}}'`, landingMembers}; !slices.Equal(got, want) {
+	if got, want := taskCmds(landing), []string{"task: gate-build", `cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main" | shellQuote}}'`, landingMembers}; !slices.Equal(got, want) {
 		out = append(out, fmt.Sprintf("landing runs %q, want %q: landing begin, then landing members with warm, full, and then the goldens afresh, each to its end whatever the one before it ended (gragas#2600), and nothing else", got, want))
 	}
 	out = append(out, landingEntryProblems(landing)...)
@@ -391,11 +392,12 @@ func TestLandingRunsFullThenTheGoldensAfreshAndNeverRewritesThem(t *testing.T) {
 		{"full dropped", strings.Replace(landing, " full:60m", "", 1), goldens, push, flags},
 		{"full before warm", strings.Replace(landing, "landing-warm:18m full:60m", "full:60m landing-warm:18m", 1), goldens, push, flags},
 		{"the goldens before full", strings.Replace(landing, "full:60m landing-goldens:15m", "landing-goldens:15m full:60m", 1), goldens, push, flags},
-		{"--base dropped", strings.Replace(landing, ` --base {{.LANDING_BASE | default "main"}}`, "", 1), goldens, push, flags},
+		{"--base dropped", strings.Replace(landing, ` --base {{.LANDING_BASE | default "main" | shellQuote}}`, "", 1), goldens, push, flags},
+		{"--base handed to the shell unquoted", strings.Replace(landing, ` | shellQuote}}`, `}}`, 1), goldens, push, flags},
 		{"a member after the goldens", landing + "      - task: gen\n", goldens, push, flags},
 		{"the goldens dropped", strings.Replace(landing, " landing-goldens:15m", "", 1), goldens, push, flags},
 		{"the push's cached goldens in place of the fresh ones", strings.Replace(landing, "landing-goldens:15m", "journeys-goldens:15m", 1), goldens, push, flags},
-		{"back to task calls, which stop at the first red", strings.Replace(landing, "      - cmd: '{{.GATE}} landing members landing-warm:18m full:60m landing-goldens:15m'\n", "      - task: warm\n      - task: full\n      - task: landing-goldens\n", 1), goldens, push, flags},
+		{"back to task calls, which stop at the first red", strings.Replace(landing, "      - "+landingMembers+"\n", "      - task: warm\n      - task: full\n      - task: landing-goldens\n", 1), goldens, push, flags},
 		{"ignore_error on the members entry", strings.Replace(landing, "        timeout: 95m\n", "        timeout: 95m\n        ignore_error: true\n", 1), goldens, push, flags},
 		{"platforms on the members entry", strings.Replace(landing, "        timeout: 95m\n", "        platforms: [windows]\n        timeout: 95m\n", 1), goldens, push, flags},
 		{"if on the members entry", strings.Replace(landing, "        timeout: 95m\n", "        timeout: 95m\n        if: 'false'\n", 1), goldens, push, flags},
@@ -436,7 +438,7 @@ func TestLandingRunsFullThenTheGoldensAfreshAndNeverRewritesThem(t *testing.T) {
 }
 
 // landingMembersLine is the member list of the landing's landing members call.
-var landingMembersLine = regexp.MustCompile(`\{\{\.GATE\}\} landing members ([^'\n]*)'`)
+var landingMembersLine = regexp.MustCompile(`\{\{\.GATE\}\} landing members(?:\{\{if \.CALL_LIMIT\}\} -call-limit \{\{shellQuote \.CALL_LIMIT\}\}\{\{end\}\})? ([^'\n]*)'`)
 
 // landingMemberTaskProblems names each member of the landing members line that a command line cannot start: a name
 // that is no task of the Taskfile, or an internal task. landing members starts each as `task <name>`, and go-task
@@ -447,9 +449,21 @@ func landingMemberTaskProblems(taskfile string) []string {
 	if line == nil {
 		return []string{"the Taskfile has no landing members call"}
 	}
-	var out []string
+	var names []string
 	for member := range strings.FieldsSeq(line[1]) {
 		name, _, _ := strings.Cut(member, ":")
+		names = append(names, name)
+	}
+	return unstartableMembers(taskfile, names)
+}
+
+// unstartableMembers names each of names that landing members cannot start from a command line: a name that is no
+// task of the Taskfile, or an internal task, which go-task refuses with its own code, so that member is red on every
+// landing. task landing runs no tools-check before its members, so a door for it begins with tools-check; CI's
+// landing-group runs tools-check first. taskfile is Taskfile.yml's text.
+func unstartableMembers(taskfile string, names []string) []string {
+	var out []string
+	for _, name := range names {
 		i := strings.Index(taskfile, "\n  "+name+":\n")
 		if i < 0 {
 			out = append(out, fmt.Sprintf("landing member %s is no task of the Taskfile: go-task refuses it on every landing", name))
@@ -460,7 +474,7 @@ func landingMemberTaskProblems(taskfile string) []string {
 			body = body[:j[0]+1]
 		}
 		if strings.Contains(body, "\n    internal: true\n") {
-			out = append(out, fmt.Sprintf("landing member %s is internal: go-task refuses it from a command line, so it is red on every landing; give it a public door whose first command is tools-check", name))
+			out = append(out, fmt.Sprintf("landing member %s is internal: go-task refuses it from a command line, so it is red on every landing; make it public, or give it a public door", name))
 		}
 	}
 	return out
@@ -1143,7 +1157,7 @@ func fullMembers() []string {
 
 // addedMembers are the members the tiers gained after the cut, not in the old push, so the union test
 // holds them as well as the old push's: gate-lists (gragas#1733), which runs the list tests that hold the
-// gate's own lists, workflows, which runs actionlint and zizmor over .github/workflows, and the leak
+// gate's own lists, workflows, which runs actionlint over the workflows and zizmor over .github, and the leak
 // tier's leak and format.
 func addedMembers() []string {
 	return []string{"gate-lists", "generated-files", "os-code", "standin", "workflows", "leak", "format"}
@@ -2187,8 +2201,8 @@ func TestHatchListsTheLightPackagesTheHeavyOnesLeaveAndIsRedOnNone(t *testing.T)
 // heavy list adds -count=1 and shuffle at release alone (test-heavy). gragas#1194 runs the
 // slowest groups of the repository's checks (NO_RACE_PUSH, held to gate/race-push.txt by
 // TestNoRacePushIsTheGroupsOverTheLine) without -race at push: the race run is every package
-// but those, and a second run is exactly those, so the two together are ./... and nothing
-// else is left out; test-uncached keeps -race on every package.
+// but those and the journeys (JOURNEYS, gragas#2655), and a second run is exactly those, so the
+// two together are ./... and nothing else is left out; test-uncached keeps -race on every package.
 func TestThePushesTestRunsEveryPackageHeavyOnesToo(t *testing.T) {
 	t.Parallel()
 	section := taskSection(t, "test")
@@ -2200,12 +2214,12 @@ func TestThePushesTestRunsEveryPackageHeavyOnesToo(t *testing.T) {
 		t.Errorf("NO_RACE_PUSH is %q, not the groups over #1194's line, %s", got, noRace)
 	}
 	for name, plant := range map[string][2]string{
-		"the heavy list left out of the race run":   {"tests packages {{.NO_RACE_PUSH}}", "tests packages {{.NO_RACE_PUSH}} {{.HEAVY}}"},
-		"the no-race run of another list":           {"          {{.NO_RACE_PUSH}}\n", "          ./internal\n"},
+		"the heavy list left out of the race run":   {"tests packages {{.NO_RACE_PUSH}} {{.JOURNEYS}}", "tests packages {{.NO_RACE_PUSH}} {{.HEAVY}}"},
+		"the no-race run of another list":           {"          {{.NO_RACE_PUSH}} $journeys\n", "          ./internal $journeys\n"},
 		"-race dropped from the race run":           {"-- -race -timeout", "-- -timeout"},
 		"-race added to the no-race run":            {"-- -timeout", "-- -race -timeout"},
-		"the no-race run gone":                      {"          {{.NO_RACE_PUSH}}\n", ""},
-		"a package left out with a list of its own": {"tests packages {{.NO_RACE_PUSH}}", "tests packages ./internal/journeys"},
+		"the no-race run gone":                      {"          {{.NO_RACE_PUSH}} $journeys\n", ""},
+		"a package left out with a list of its own": {"tests packages {{.NO_RACE_PUSH}} {{.JOURNEYS}}", "tests packages ./internal/journeys"},
 	} {
 		planted := strings.Replace(section, plant[0], plant[1], 1)
 		if planted == section {
@@ -2225,7 +2239,8 @@ func TestThePushesTestRunsEveryPackageHeavyOnesToo(t *testing.T) {
 }
 
 // pushTestProblems holds of the text of the push's test member that it runs, with -race,
-// every package but NO_RACE_PUSH, then, without -race, NO_RACE_PUSH itself, each through
+// every package but NO_RACE_PUSH and JOURNEYS, then, without -race, NO_RACE_PUSH and the
+// journeys (unless the landing's test job ran them, journeysMemberProblems), each through
 // hatch tests of its own, the first stopping the member on its red, and names neither the
 // heavy list nor any other.
 func pushTestProblems(section string) []string {
@@ -2235,11 +2250,11 @@ func pushTestProblems(section string) []string {
 		return append(bad, fmt.Sprintf("test has %d hatch tests runs, want 2: the race run and the no-race run", len(runs)-1))
 	}
 	race, plain := runs[1], runs[2]
-	if !strings.Contains(race, "-- -race ") || !strings.Contains(race, "          $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.NO_RACE_PUSH}}) || exit 1\n") {
-		bad = append(bad, "the first run is not -race over every package but NO_RACE_PUSH")
+	if !strings.Contains(race, "-- -race ") || !strings.Contains(race, "          $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.NO_RACE_PUSH}} {{.JOURNEYS}}) || exit 1\n") {
+		bad = append(bad, "the first run is not -race over every package but NO_RACE_PUSH and JOURNEYS")
 	}
-	if regexp.MustCompile(`\s-race\b`).MatchString(plain) || !strings.Contains(plain, "          {{.NO_RACE_PUSH}}\n") {
-		bad = append(bad, "the second run is not NO_RACE_PUSH without -race")
+	if regexp.MustCompile(`\s-race\b`).MatchString(plain) || !strings.Contains(plain, "          {{.NO_RACE_PUSH}} $journeys\n") {
+		bad = append(bad, "the second run is not NO_RACE_PUSH and the journeys without -race")
 	}
 	// The member is one shell script: without the exit, a red race run followed by a green
 	// no-race run would leave the member green.
@@ -2794,6 +2809,61 @@ func TestTheToolchainIsTheToolchainLineOrElseTheGoLine(t *testing.T) {
 	} {
 		if got, ok := modToolchain(c.mod); got != c.want || ok != c.ok {
 			t.Errorf("%s: %q %v, want %q %v", c.name, got, ok, c.want, c.ok)
+		}
+	}
+}
+
+// journeysMemberProblems is what is wrong with how test, text, and warm-members, warm, treat
+// the journeys (gragas#2655): neither puts them under -race, since they run the built gragas as a
+// child that -race on the test does not instrument; test runs them plain, but when
+// JOURNEYS_PROVED_BY is test-ubuntu, which test.yml's landing sets because the test job of the
+// same run ran them, and then it says so.
+func journeysMemberProblems(text, warm string) []string {
+	var out []string
+	if !strings.Contains(text, "tests packages {{.NO_RACE_PUSH}} {{.JOURNEYS}})") {
+		out = append(out, "test's -race run does not leave out {{.JOURNEYS}}")
+	}
+	if !strings.Contains(warm, "-race $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.NO_RACE_PUSH}} {{.JOURNEYS}})") {
+		out = append(out, "warm compiles the journeys under -race, which test no longer runs")
+	}
+	for _, want := range []string{
+		`if [ "${JOURNEYS_PROVED_BY:-}" = test-ubuntu ]; then`,
+		`echo "journeys: proved by the test job of this run"`,
+		"{{.NO_RACE_PUSH}} $journeys\n",
+		"journeys={{.JOURNEYS}}\n",
+	} {
+		if !strings.Contains(text, want) {
+			out = append(out, fmt.Sprintf("test does not hold %q: the journeys run plain unless the landing's test job ran them, and it says when it leaves them out", want))
+		}
+	}
+	return out
+}
+
+// TestTheTestMemberRunsTheJourneysPlainAndOnceAtLanding holds test and warm to
+// journeysMemberProblems, with JOURNEYS the journeys' import path. Planted failures: the journeys
+// put back under -race; the line that says why they are absent taken out; the plain run without
+// them, so a local full never runs them. Risk: the landing's 22 minute kill of the journeys under
+// -race, which proved nothing the test job had not.
+func TestTheTestMemberRunsTheJourneysPlainAndOnceAtLanding(t *testing.T) {
+	t.Parallel()
+	if !strings.Contains(read(t, "Taskfile.yml"), "\n  JOURNEYS: github.com/birdtable/gragas/internal/journeys\n") {
+		t.Error("the Taskfile's JOURNEYS is not internal/journeys' import path")
+	}
+	text, warm := taskSection(t, "test"), taskSection(t, "warm-members")
+	for _, p := range journeysMemberProblems(text, warm) {
+		t.Error(p)
+	}
+	for _, c := range []struct{ what, from, to string }{
+		{"the journeys under -race", "{{.NO_RACE_PUSH}} {{.JOURNEYS}})", "{{.NO_RACE_PUSH}})"},
+		{"no line saying why", "echo \"journeys: proved by the test job of this run\"\n", ""},
+		{"the plain run without them", "{{.NO_RACE_PUSH}} $journeys\n", "{{.NO_RACE_PUSH}}\n"},
+	} {
+		planted := strings.Replace(text, c.from, c.to, 1)
+		if planted == text {
+			t.Fatalf("%s: no %q to plant over", c.what, c.from)
+		}
+		if len(journeysMemberProblems(planted, warm)) == 0 {
+			t.Errorf("%s: planted, and the check found nothing", c.what)
 		}
 	}
 }

@@ -1,0 +1,7 @@
+$ gragas bind go.errors.1 --tool golangci-lint --target source --key errorlint --value true --severity error --rung 1 --run-point commit --apply
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  done       3 files written, run <id>
+--- stderr
