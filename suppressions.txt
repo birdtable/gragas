@@ -81,3 +81,11 @@ nolint internal/cli/cmd/check/command.go wrapcheck # the exit code of the comman
 nolint internal/cli/cmd/check/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 nolint internal/cli/cmd/check/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 nolint internal/cli/root/root.go wrapcheck # the cobra tree's own error, classified by onError and the exit code, so its identity stays
+nolint internal/core/link/version.go wrapcheck # ErrRange is the package's documented result, returned as the model makes it
+nolint internal/core/link/version.go wrapcheck # ErrRange is the package's documented result, returned as the model makes it
+nolint internal/core/plugins/record.go wrapcheck # the plugin runner's CallError, read by identity (errors.AsType[*plugin.CallError])
+nolint internal/core/plugintest/behave.go wrapcheck # the plugin runner's CallError, read by identity (errors.AsType[*plugin.CallError])
+nolint internal/core/plugintest/behave.go wrapcheck # the plugin runner's CallError, read by identity (errors.AsType[*plugin.CallError])
+nolint internal/core/wire/rules.go wrapcheck # the strict base64 error text feeds the plugin wire rule messages
+nolint internal/cli/cmd/conflicts/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+nolint internal/cli/cmd/conflicts/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
