@@ -18,6 +18,24 @@ const callLimitClause = "{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT
 // command line reaches a child only when the line passes it on.
 const callLimitForward = " CALL_LIMIT={{shellQuote .CALL_LIMIT}}"
 
+// ciCallLimit is the call limit CI's landing calls set: the one the generated-presets member test holds its own run
+// to, internal/repo/tools's memberCallLimit, which TestEveryRealPresetCheckCarriesTheCallLimit holds equal to it.
+const ciCallLimit = "2m0s"
+
+// memberCallLimitFile is the member test that declares memberCallLimit.
+const memberCallLimitFile = "internal/repo/tools/preset_plugins_member_test.go"
+
+// memberCallLimitDecl is memberCallLimit's declaration at CI's limit.
+const memberCallLimitDecl = `const memberCallLimit = "` + ciCallLimit + `"`
+
+// memberCallLimitProblem is what is wrong when the member test's source does not hold its limit at CI's.
+func memberCallLimitProblem(src string) string {
+	if strings.Contains(src, "\n"+memberCallLimitDecl+"\n") {
+		return ""
+	}
+	return memberCallLimitFile + " does not declare " + memberCallLimitDecl + ": CI's landing calls and the member test's own run hold different limits"
+}
+
 var (
 	// callLimitDirect is a run of gragas check or preset that is not built by gragas-dev, so no limit is stamped on it.
 	callLimitDirect = regexp.MustCompile(`(?:\./cmd/gragas|bin/gragas|/gragas\{\{exeExt\}\})\s+(?:check|preset)\b`)
@@ -115,7 +133,7 @@ func callLimitTaskfileProblems(taskfile string) []string {
 
 // callLimitWorkflowProblems is what is wrong with the workflows' texts for the call limit: a call of task landing or
 // landing-group, or of gragas-dev landing members, without CI's call limit, the one the member's test holds
-// (memberCallLimit); or no call of task landing at all, so the test reads nothing.
+// (ciCallLimit); or no call of task landing at all, so the test reads nothing.
 func callLimitWorkflowProblems(workflows map[string]string) []string {
 	var out []string
 	landings := 0
@@ -128,12 +146,12 @@ func callLimitWorkflowProblems(workflows map[string]string) []string {
 				if m[1] == "landing" {
 					landings++
 				}
-				if !strings.Contains(line, " CALL_LIMIT="+memberCallLimit) {
-					out = append(out, file+": task "+m[1]+" is called without CALL_LIMIT="+memberCallLimit+": "+strings.TrimSpace(line))
+				if !strings.Contains(line, " CALL_LIMIT="+ciCallLimit) {
+					out = append(out, file+": task "+m[1]+" is called without CALL_LIMIT="+ciCallLimit+": "+strings.TrimSpace(line))
 				}
 			}
-			if strings.Contains(line, "gragas-dev landing members") && !strings.Contains(line, "landing members -call-limit "+memberCallLimit+" ") {
-				out = append(out, file+": gragas-dev landing members is called without -call-limit "+memberCallLimit+": "+strings.TrimSpace(line))
+			if strings.Contains(line, "gragas-dev landing members") && !strings.Contains(line, "landing members -call-limit "+ciCallLimit+" ") {
+				out = append(out, file+": gragas-dev landing members is called without -call-limit "+ciCallLimit+": "+strings.TrimSpace(line))
 			}
 		}
 	}
@@ -173,6 +191,13 @@ func TestEveryRealPresetCheckCarriesTheCallLimit(t *testing.T) {
 			t.Errorf("the re-entry %q, a control that passes no limit, is gone or changed: the reach is untested", control)
 		}
 	}
+	member := read(t, memberCallLimitFile)
+	if p := memberCallLimitProblem(member); p != "" {
+		t.Error(p)
+	}
+	if memberCallLimitProblem(strings.Replace(member, memberCallLimitDecl, `const memberCallLimit = "1m0s"`, 1)) == "" {
+		t.Error("a member test limit of 1m0s, unlike CI's, is not seen")
+	}
 
 	for _, p := range []struct{ name, from, to string }{
 		{"rulebook back to go run", "{{.GATE}} run-gragas" + callLimitClause + " -- gragas check", "go run ./cmd/gragas check"},
@@ -200,10 +225,10 @@ func TestEveryRealPresetCheckCarriesTheCallLimit(t *testing.T) {
 
 	test := workflows["test.yml"]
 	for _, p := range []struct{ name, from, to string }{
-		{"task landing's limit dropped", ` CALL_LIMIT=` + memberCallLimit, ""},
-		{"task landing at another limit", ` CALL_LIMIT=` + memberCallLimit, " CALL_LIMIT=1m0s"},
+		{"task landing's limit dropped", ` CALL_LIMIT=` + ciCallLimit, ""},
+		{"task landing at another limit", ` CALL_LIMIT=` + ciCallLimit, " CALL_LIMIT=1m0s"},
 		{"a landing-group call without it", "      - name: task landing\n", "      - name: a group\n        run: ./.tools/bin/task landing-group GROUP=a\n      - name: task landing\n"},
-		{"the static job's limit dropped", "landing members -call-limit " + memberCallLimit + " ", "landing members "},
+		{"the static job's limit dropped", "landing members -call-limit " + ciCallLimit + " ", "landing members "},
 	} {
 		planted := strings.Replace(test, p.from, p.to, 1)
 		if planted == test {
