@@ -1444,6 +1444,28 @@ func ciBashRunsScripts(t *testing.T) string {
 	return ""
 }
 
+// ciLegShards holds what the workflow's SHARD expression names on each split leg to the shards
+// gragas-dev proves cover every package exactly once (cmd/gragas-dev/testshard.go): the five of
+// shardParts on ubuntu and rest and crash, windowsParts, on Windows. ubuntu and windows are the
+// matrix shards each leg runs, its excludes taken out. Risk: a leg whose jobs run a shard the
+// tool does not check, so a package no job runs, or two.
+func ciLegShards(t *testing.T, expr string, ubuntu, windows []string) {
+	t.Helper()
+	named := func(os string, shards []string) []string {
+		var out []string
+		for _, sh := range shards {
+			out = append(out, fmt.Sprint(ciShardExpr(t, expr, ciMain(), os, sh)))
+		}
+		return out
+	}
+	if got, want := named("ubuntu-latest", ubuntu), []string{"base", "crash", "journeys", "internal-a", "internal-b"}; !slices.Equal(got, want) {
+		t.Errorf("ubuntu's jobs run the shards %q, want %q: a package no job runs, or two", got, want)
+	}
+	if got, want := named("windows-latest", windows), []string{"rest", "crash"}; !slices.Equal(got, want) {
+		t.Errorf("Windows' jobs run the shards %q, want %q: a package no job runs, or two", got, want)
+	}
+}
+
 // ciShards holds the ubuntu and Windows legs' split into jobs (gate/test-shards.txt,
 // cmd/gragas-dev/testshard.go): the matrix's shard axis is base, crash, journeys, internal-a and
 // internal-b; Windows is base and crash, and each macOS leg base alone; each job's go test, mount
@@ -1509,21 +1531,7 @@ func ciShards(t *testing.T, job ciJob, plain, race, mounts, counts ciStep) {
 			}
 		}
 	}
-	// Each leg's SHARD names the shards gragas-dev proves cover every package once: five on ubuntu,
-	// rest and crash on Windows.
-	shardsOf := func(os string) []string {
-		var out []string
-		for _, sh := range jobs(m.Exclude, os) {
-			out = append(out, fmt.Sprint(ciShardExpr(t, plain.Env["SHARD"], ciMain(), os, sh)))
-		}
-		return out
-	}
-	if got, want := shardsOf("ubuntu-latest"), []string{"base", "crash", "journeys", "internal-a", "internal-b"}; !slices.Equal(got, want) {
-		t.Errorf("ubuntu's jobs run the shards %q, want %q: a package no job runs, or two", got, want)
-	}
-	if got, want := shardsOf("windows-latest"), []string{"rest", "crash"}; !slices.Equal(got, want) {
-		t.Errorf("Windows' jobs run the shards %q, want %q: a package no job runs, or two", got, want)
-	}
+	ciLegShards(t, plain.Env["SHARD"], jobs(m.Exclude, "ubuntu-latest"), jobs(m.Exclude, "windows-latest"))
 	if got := ciShardExpr(t, strings.Replace(plain.Env["SHARD"], " || matrix.shard == 'crash'", "", 1), ciMain(), "windows-latest", "crash"); got == "crash" {
 		t.Errorf("with its crash term taken out, SHARD still reads crash on Windows' crash job: the test reads nothing")
 	}
