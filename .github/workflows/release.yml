@@ -269,7 +269,7 @@ jobs:
   # workflow's token, contents: read, and install-run.yml's jobs ask no more.
   install:
     needs: [compare]
-    uses: ./.github/workflows/install-run.yml
+    uses: ./.github/workflows/install-run.yml # zizmor: ignore[self-repository] the pinned actionlint refuses $/
     with:
       sha: ${{ github.sha }}
       tag: ${{ github.ref_name }}
