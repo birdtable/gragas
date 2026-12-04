@@ -4,7 +4,6 @@ import (
 	"github.com/birdtable/go-files/filestest"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -19,7 +18,7 @@ import (
 // printed.
 func hooksGit(t *testing.T, dir string, args ...string) (string, error) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "git")
+	cmd := configtest.GitCommand(t.Context())
 	cmd.Args = append(cmd.Args, args...)
 	cmd.Dir = dir
 	cmd.Env = append(configtest.Inherited(),
@@ -49,6 +48,7 @@ func hooksClone(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	mustGit(t, dir, "init", "-q", "-b", "main")
+	configtest.QuietRepo(t, dir)
 	for _, name := range []string{"hooks/pre-commit", "hooks/pre-push", "tools/go.mod", "tools/go.sum"} {
 		p := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {

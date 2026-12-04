@@ -1787,13 +1787,15 @@ func (x *RankResponse) read(v canon.Value, p string) error {
 
 // PresetEntry is a message or part of one of plugin contract 1.
 type PresetEntry struct {
-	Key      string      `json:"key"`
-	Target   Target      `json:"target"`
-	Severity *Severity   `json:"severity"`
-	Value    canon.Value `json:"value"`
-	Options  canon.Value `json:"options"`
-	Trial    bool        `json:"trial"`
-	Rules    []string    `json:"rules"`
+	Key      string    `json:"key"`
+	Target   Target    `json:"target"`
+	Severity *Severity `json:"severity"`
+	// Off is the entry is switched off and has no severity; sent only to a plugin whose manifest needs off-entries.
+	Off     *bool       `json:"off"`
+	Value   canon.Value `json:"value"`
+	Options canon.Value `json:"options"`
+	Trial   bool        `json:"trial"`
+	Rules   []string    `json:"rules"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -1804,6 +1806,9 @@ func (x PresetEntry) ToCanon() canon.Value {
 	o["target"] = canon.String(x.Target)
 	if x.Severity != nil {
 		o["severity"] = canon.String((*x.Severity))
+	}
+	if x.Off != nil {
+		o["off"] = canon.Bool((*x.Off))
 	}
 	if x.Value != nil {
 		o["value"] = x.Value
@@ -1866,6 +1871,18 @@ func (x *PresetEntry) read(v canon.Value, p string) error {
 			}
 			s = Severity(s1)
 			x.Severity = &s
+		}
+	}
+	{
+		m, ok := o["off"]
+		if ok {
+			var s bool
+			t1, err := truth(m, pointer(p, "off"))
+			if err != nil {
+				return err
+			}
+			s = t1
+			x.Off = &s
 		}
 	}
 	{

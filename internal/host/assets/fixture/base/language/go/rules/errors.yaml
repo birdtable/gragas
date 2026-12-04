@@ -63,6 +63,14 @@ rules:
     strength: should
     status: proposed
     origin: migrated
+    bindings:
+      - tool: golangci-lint
+        target: source
+        key: forcetypeassert
+        severity: "off"
+        reason: A library returns the error and never asserts a type it was not given.
+        rung: 1
+        run_point: commit
   - id: go.errors.3
     statement: Check an error before the value it came with.
     strength: must

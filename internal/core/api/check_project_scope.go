@@ -65,7 +65,7 @@ func configBindings(r model.Rule) []audit.Binding {
 		if bd.Rung != 0 || bd.Tool == "" || bd.Key == "" || bd.Tool == audit.Program && audit.Computed(bd.Key) {
 			continue
 		}
-		out = append(out, audit.Binding{Rule: string(r.ID), Tool: bd.Tool, Key: bd.Key})
+		out = append(out, audit.Binding{Rule: string(r.ID), Tool: bd.Tool, Key: bd.Key, Off: bd.Severity == model.SeverityOff, Reason: bd.Reason})
 	}
 	return out
 }

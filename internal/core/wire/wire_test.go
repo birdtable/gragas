@@ -272,14 +272,14 @@ func planRequest(body canon.Object) plugin.Request {
 
 // TestTheRequestIsCanonical plants members in one order and holds the bytes:
 // sorted, no spare space, the contract's number first by name's order, and
-// the features the engine speaks, cache-vars.
+// the features the engine speaks, cache-vars and off-entries.
 func TestTheRequestIsCanonical(t *testing.T) {
 	t.Parallel()
 	b, err := codec(t).EncodeRequest(request(canon.Object{"z": canon.Int(1), "a": canon.Int(2)}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `{"body":{"a":2,"z":1},"contract":1,"features":["cache-vars"],"op":"entries"}`
+	const want = `{"body":{"a":2,"z":1},"contract":1,"features":["cache-vars","off-entries"],"op":"entries"}`
 	if string(b) != want {
 		t.Errorf("got %s\nwant %s", b, want)
 	}
