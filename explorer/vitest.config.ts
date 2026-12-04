@@ -72,8 +72,9 @@ const elementEntry = fileURLToPath(
   new URL("./packages/element/src/index.ts", import.meta.url),
 );
 
-// A browser project: the tests named, in Chromium's headless shell and in
-// WebKit, with no DOM shim, in the group `order` sets.
+// A browser project: the tests named, in each engine test/engines.ts names
+// (Chromium's headless shell and WebKit unless a run names fewer), with no
+// DOM shim, in the group `order` sets.
 function browserProject(
   name: string,
   order: number,
@@ -102,7 +103,13 @@ function browserProject(
         enabled: true,
         headless: true,
         provider: playwright(),
-        instances: engines.map((browser) => ({ browser })),
+        // One instance per engine named in test/engines.ts, named for its
+        // project and engine (browser-chromium, plugins-webkit), so a run
+        // picks one with --project.
+        instances: engines.map((browser) => ({
+          browser,
+          name: `${name}-${browser}`,
+        })),
         commands: { freePort, builtElement },
       },
     },
