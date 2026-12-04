@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 const withdrawReason = "a rule that refuses good code"
@@ -23,6 +25,7 @@ func TestAWithdrawnReleaseIsWrittenOnceAndWarnsTheProjectThatPinsIt(t *testing.T
 	env := ruleEnv(t)
 	book := t.TempDir()
 	gitIn(t, book, env, "init", "-q")
+	configtest.QuietRepo(t, book)
 	for name, body := range projectBook() {
 		p := filepath.Join(book, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -60,6 +63,7 @@ func TestAWithdrawnReleaseIsWrittenOnceAndWarnsTheProjectThatPinsIt(t *testing.T
 	commitAll(t, book, env)
 	bare := filepath.Join(t.TempDir(), "book.git")
 	gitIn(t, book, env, "clone", "-q", "--bare", book, bare)
+	configtest.QuietRepo(t, bare)
 	source := filepath.ToSlash(bare)
 	dir := projectRepo(t, "gate")
 	releasePin(t, dir, source, "")

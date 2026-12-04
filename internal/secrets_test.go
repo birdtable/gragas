@@ -116,6 +116,7 @@ func secretsBase(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	wideGit(t, dir, "init", "-q", "-b", "main")
+	configtest.QuietRepo(t, dir)
 	if err := os.WriteFile(filepath.Join(dir, "README"), []byte("a clean file\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -227,6 +228,7 @@ func TestTheSecretScanIsRedOnAThrowawayKeyAtEveryPathInEveryPass(t *testing.T) {
 			private, public, body := throwawayKey(t)
 			dir := filepath.Join(t.TempDir(), "clone")
 			wideGit(t, filepath.Dir(dir), "clone", "-q", base, dir)
+			configtest.QuietRepo(t, dir)
 			if p.untracked {
 				put(t, dir, ".gitignore", []byte("/build/\n"))
 			}
@@ -285,6 +287,7 @@ func TestTheSecretScanReadsAnUnstagedEditAndADeletedKey(t *testing.T) {
 	private, _, body := throwawayKey(t)
 	dir := filepath.Join(t.TempDir(), "clone")
 	wideGit(t, filepath.Dir(dir), "clone", "-q", base, dir)
+	configtest.QuietRepo(t, dir)
 	put(t, dir, "README", private)
 	out, ok := scanPass(t, dir, "tree")
 	if ok || !strings.Contains(out, "private-key") {
@@ -311,11 +314,13 @@ func TestTheSecretScanIsRedOnAHistoryItCannotReadWhole(t *testing.T) {
 	wideGit(t, base, "commit", "-q", "--allow-empty", "-m", "second")
 	shallow := filepath.Join(t.TempDir(), "shallow")
 	wideGit(t, filepath.Dir(shallow), "clone", "-q", "--depth", "1", "file://"+filepath.ToSlash(base), shallow)
+	configtest.QuietRepo(t, shallow)
 	if out, ok := scanPass(t, shallow, "HEAD"); ok || !strings.Contains(out, "shallow clone") {
 		t.Errorf("a shallow clone: ok %v, want red naming it:\n%s", ok, out)
 	}
 	grafts := filepath.Join(t.TempDir(), "grafts")
 	wideGit(t, filepath.Dir(grafts), "clone", "-q", base, grafts)
+	configtest.QuietRepo(t, grafts)
 	put(t, grafts, ".git/info/grafts", []byte{})
 	if out, ok := scanPass(t, grafts, "HEAD"); ok || !strings.Contains(out, "grafts file") {
 		t.Errorf("a grafts file: ok %v, want red naming it:\n%s", ok, out)
@@ -344,6 +349,7 @@ func TestTheFullSecretScanReadsHeadsHistoryAndNoOtherRef(t *testing.T) {
 	private, _, body := throwawayKey(t)
 	dir := filepath.Join(t.TempDir(), "clone")
 	wideGit(t, filepath.Dir(dir), "clone", "-q", base, dir)
+	configtest.QuietRepo(t, dir)
 	wideGit(t, dir, "switch", "-q", "-c", "elsewhere")
 	put(t, dir, "plant.pem", private)
 	wideGit(t, dir, "add", "plant.pem")
@@ -377,6 +383,7 @@ func TestTheSecretScanIsRedWhenGitleaksScansFewerCommitsThanGitsLogHolds(t *test
 	base := secretsBase(t)
 	dir := filepath.Join(t.TempDir(), "clone")
 	wideGit(t, filepath.Dir(dir), "clone", "-q", base, dir)
+	configtest.QuietRepo(t, dir)
 	wideGit(t, dir, "commit", "-q", "--allow-empty", "-m", "an empty commit")
 	put(t, dir, "empty.txt", nil)
 	wideGit(t, dir, "add", "empty.txt")

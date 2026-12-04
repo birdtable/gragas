@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/gate"
 	"github.com/birdtable/gragas/internal/repo/gatetest"
 )
@@ -280,6 +281,7 @@ func TestTheSubsetListIsHeldToARealGitBase(t *testing.T) {
 	commit := func(t *testing.T, dir string) {
 		t.Helper()
 		git(t, dir, "init", "-q", "-b", "main")
+		configtest.QuietRepo(t, dir)
 		git(t, dir, "add", "-A")
 		git(t, dir, "commit", "-q", "-m", "the base")
 		git(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")

@@ -63,6 +63,9 @@ vars:
     self-check landing-goldens
   # Every system of the list (arch.ports.4), this list.
   CROSS: [linux/amd64, linux/arm64, darwin/arm64, windows/amd64, freebsd/amd64]
+  # CROSS in two halves, the static job's two vet members: each system once, in one half.
+  VET_LINUX: [linux/amd64, linux/arm64, freebsd/amd64]
+  VET_OTHER: [darwin/arm64, windows/amd64]
   # What explorer-format lists over, and the root boards rebuilds in; a plant sets either on the command line.
   FORMAT_DIRS: explorer docs/explorer-boards/gen
   BOARDS_ROOT: .
@@ -1133,6 +1136,20 @@ tasks:
     deps:
       - task: vet-system
         for: {matrix: {PLATFORM: {ref: .CROSS}}}
+        vars: {PLATFORM: "{{.ITEM.PLATFORM}}", SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
+
+  vet-linux:
+    desc: go vet for the first half of the systems, linux and freebsd, as one static member
+    deps:
+      - task: vet-system
+        for: {matrix: {PLATFORM: {ref: .VET_LINUX}}}
+        vars: {PLATFORM: "{{.ITEM.PLATFORM}}", SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
+
+  vet-other:
+    desc: go vet for the second half of the systems, darwin and windows, as one static member
+    deps:
+      - task: vet-system
+        for: {matrix: {PLATFORM: {ref: .VET_OTHER}}}
         vars: {PLATFORM: "{{.ITEM.PLATFORM}}", SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
 
   vet-system:

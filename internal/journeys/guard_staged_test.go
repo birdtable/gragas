@@ -2,7 +2,6 @@ package journeys
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -11,6 +10,8 @@ import (
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // The journeys of guard staged run the built binary over a real git
@@ -27,6 +28,7 @@ func stagedRepo(t *testing.T) (dir string, env map[string]string) {
 	dir, env = promoteRepo(t), ruleEnv(t)
 	env["GRAGAS_NAMES_FILE"] = ""
 	gitIn(t, dir, env, "init", "-q")
+	configtest.QuietRepo(t, dir)
 	commitAll(t, dir, env)
 	if who := strings.TrimSpace(gitIn(t, dir, env, "log", "-1", "--format=%an <%ae>")); who != "Test Person <test@example.test>" {
 		t.Fatalf("git committed as %q, not ruleEnv's person: the home's .gitconfig was not read", who)
@@ -47,7 +49,7 @@ func gitEnv(env map[string]string) []string {
 // gitIn runs git in dir as the binary runs it, in gitEnv.
 func gitIn(t *testing.T, dir string, env map[string]string, args ...string) string {
 	t.Helper()
-	c := exec.CommandContext(t.Context(), "git", "-c", "commit.gpgsign=false")
+	c := configtest.GitCommand(t.Context(), "-c", "commit.gpgsign=false")
 	c.Args = append(c.Args, args...)
 	c.Dir = dir
 	c.Env = gitEnv(env)
@@ -326,11 +328,13 @@ func TestGuardStagedJudgesTheFirstCommitAgainstNoTree(t *testing.T) {
 
 	dir := promoteRepo(t)
 	gitIn(t, dir, env, "init", "-q")
+	configtest.QuietRepo(t, dir)
 	gitIn(t, dir, env, "add", "-A")
 	refusedNaming(t, "a first commit of proposed rules with no history", staged(t, dir, env), "no line of history.jsonl")
 
 	empty := t.TempDir()
 	gitIn(t, empty, env, "init", "-q")
+	configtest.QuietRepo(t, empty)
 	if r := staged(t, empty, env); r.code != 4 {
 		t.Fatalf("no rulebook: exit %d, want not ready (4)\n%s%s", r.code, r.stdout, r.stderr)
 	}
