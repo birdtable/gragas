@@ -22,7 +22,7 @@ $ gragas prove --apply
 ---------------------------------------------------------------- plugins/standin/1.0.0/plugin.wasm
 ---------------------------------------------------------------- plugins/standin/1.0.0/plugin.yaml
 93d53f8940029b3e40a77be9c8d8df9c0c239c28bb88ad6136ebc7eb3d847ae1 presets/golangci-lint/settings.yml
-8de7dad53f01d29eeeb175323c75db34c944303e5170b564dad91837b235130c proof/grid.json
+51184eb4513e8c42ff1cc05fa6e76bc8e3d495519fb393010641433f269c479c proof/grid.json
 7d1543288bbbe5e0ef83911768156af6f901e0611bf851dce435757f72ea996b rulebook.yaml
 63ba30396f3132bcac2f0169a99cab4ff8ed1c4b5a8c8d5070f1cde3ce11afc1 sources.yaml
 860f82f9bebaf053658f0d86939b59c005959ce62bfb361e7b8566bc6c3069ac structure.yaml
