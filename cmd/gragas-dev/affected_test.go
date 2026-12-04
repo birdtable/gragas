@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -239,4 +240,46 @@ func TestFileMarksReadEachWayATestReachesTheRootOrBuilds(t *testing.T) {
 			t.Errorf("%s: marks %+v, want root %v, build %v, every %v", name, m, c.root, c.build, c.every)
 		}
 	}
+}
+
+// FuzzAffectedPackages reads any bytes as the stream go list -json prints. A stream it cannot read answers no
+// packages and an error, so the selection is never made from part of one; a stream it reads answers the same
+// packages when read again; and the selection over what it reads, for a Go change and for one that is not Go,
+// names at least one pattern and never panics.
+func FuzzAffectedPackages(f *testing.F) {
+	for _, seed := range []string{
+		`{"ImportPath": "example.com/m/leaf", "Name": "leaf", "GoFiles": ["leaf.go"]}` + "\n" + `{"ImportPath": "example.com/m/top", "Name": "top", "GoFiles": ["top.go"], "Imports": ["example.com/m/leaf"], "Deps": ["example.com/m/leaf"]}`,
+		`{"ImportPath": "example.com/m/bad", "Error": {"Err": "no Go files\nmore"}}`,
+		`{"ImportPath": "example.org/other"}`, `{"ImportPath": "example.com/m", "TestImports": ["example.com/m/leaf"]}`,
+		"", "{", "null", "[]", `{"GoFiles": 5}`, "{}{}", `{"Error": null}`,
+	} {
+		f.Add([]byte(seed))
+	}
+	none := func(map[string]*affectedPackage, func(string) ([]byte, error)) (map[string]testMarks, error) {
+		return nil, nil
+	}
+	read := func(string) ([]byte, error) { return nil, os.ErrNotExist }
+	f.Fuzz(func(t *testing.T, listed []byte) {
+		pkgs, err := affectedPackages(listed)
+		if err != nil {
+			if pkgs != nil {
+				t.Fatalf("affectedPackages(%q) answered %d packages with the error %v", listed, len(pkgs), err)
+			}
+			return
+		}
+		again, err := affectedPackages(listed)
+		if err != nil || len(again) != len(pkgs) {
+			t.Fatalf("affectedPackages(%q) answered %d packages and then %d, %v", listed, len(pkgs), len(again), err)
+		}
+		for i := range pkgs {
+			if again[i].ImportPath != pkgs[i].ImportPath || len(again[i].Deps) != len(pkgs[i].Deps) || (again[i].Error == nil) != (pkgs[i].Error == nil) {
+				t.Fatalf("affectedPackages(%q) package %d read %+v and then %+v", listed, i, pkgs[i], again[i])
+			}
+		}
+		for _, changed := range [][]string{{"leaf/leaf.go"}, {"go.mod"}} {
+			if lines := affectedSelect("example.com/m", slices.Clone(pkgs), changed, read, none); len(lines) == 0 {
+				t.Fatalf("affectedPackages(%q) and a change of %v selected nothing", listed, changed)
+			}
+		}
+	})
 }
