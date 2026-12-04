@@ -389,8 +389,10 @@ func (s *session) staleGenerated(ctx context.Context, dir string) ([]coreapi.Out
 		return nil, fmt.Errorf("the folder %s could not be opened: %w", dir, err)
 	}
 	world := s.p.World
-	if h, err := s.p.History("gen"); err == nil {
-		world.History = h // tracked files; no git leaves it nil, and rules.json counts as committed
+	if s.p.History != nil {
+		if h, err := s.p.History("gen"); err == nil {
+			world.History = h // the tracked files; with none, rules.json is held as committed
+		}
 	}
 	return coreapi.StaleGenerated(ctx, world, root)
 }

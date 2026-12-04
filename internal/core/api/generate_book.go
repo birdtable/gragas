@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
-	"slices"
 
 	"github.com/birdtable/gragas/internal/core/generate"
 	"github.com/birdtable/gragas/internal/model"
@@ -44,9 +43,10 @@ func StaleGenerated(ctx context.Context, p port.Ports, root model.Root) ([]Outpu
 		return nil, err
 	}
 	listed := rep.Book.Identity.CommittedGenerated
-	committed := func(name string) bool { return len(listed) == 0 || slices.Contains(listed, name) }
+	// rules.json is a build output only where the list leaves it out and the
+	// history says it is not tracked; with no readable history it is held.
 	made := []Output{
-		{Path: path.Join(rep.Dir, generate.RulesJSON), Data: generate.RulesJSONOf(rep.Book), Committed: committed(generate.RulesJSON)},
+		{Path: path.Join(rep.Dir, generate.RulesJSON), Data: generate.RulesJSONOf(rep.Book), Committed: !rulesJSONIsBuildOutput(ctx, p, root, rep.Dir, listed)},
 		{Path: lockPath, Data: generate.IDsLock(rep.Book, lock), Committed: true},
 	}
 	var stale []Output
