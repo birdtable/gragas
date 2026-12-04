@@ -39,24 +39,27 @@ func landingGroupChecks() []string {
 const landingGroupsAtMost = 5
 
 // landingLeftOut are the members of full that CI's landing leaves out: the test job of the same run proves them, its
-// ubuntu-latest leg running every package, the journeys' goldens among them, afresh (testProvesProblems).
+// ubuntu-latest leg running every package, the journeys' goldens among them, afresh, in shards (testProvesProblems).
 func landingLeftOut() []string { return []string{"test", "journeys-smoke", "journeys-goldens"} }
 
-// testEveryPackage is the go test step of test.yml's test job, whole: every package, never from the test cache, no
-// -run or -skip, no -update.
-const testEveryPackage = `go test -json ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 15m ./... > "$RUNNER_TEMP/go-test.json"`
+// testShardedRun is the go test step of test.yml's test job, whole: the shard's own packages and -run or -skip from
+// gragas-dev test-shard, never from the test cache, no -update. Every test of the tree runs in exactly one shard of
+// the ubuntu leg: TestEveryTestOfTheTreeRunsInExactlyOneShard and ciShards hold that.
+const testShardedRun = "list=$(go run ./cmd/gragas-dev test-shard \"$SHARD\")\nmapfile -t args <<< \"$list\"\n" +
+	`go test -json ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 15m "${args[@]}" > "$RUNNER_TEMP/go-test.json"`
 
-// testShort is the whole env of that step: a drain's -short, and nothing else that could narrow the run.
+// testShort is SHORT in that step's env: a drain's -short. The step's env holds it and SHARD, and nothing else that
+// could narrow the run.
 const testShort = `${{ github.event_name == 'pull_request' && '-short' || '' }}`
 
 // testProvesProblems is what is wrong with CI's landing leaving test and the journeys to the test job (gragas#2655),
 // over the kinds of run es: wherever landing runs, the job test runs and has the leg test (ubuntu-latest), and that
-// leg's step go test has no condition, is testEveryPackage, and has SHORT, as testShort, for its whole env; neither
-// the workflow's env nor the job's sets GOFLAGS, which would reach go test unseen. The job's matrix is os alone, so
-// test (ubuntu-latest) is one job: a second axis, such as shards, or an include or exclude, can leave a package to no
-// leg, and whoever adds one states here how every package still runs. journeys holds the text of internal/journeys'
-// Go files by name: a drain's go test passes -short, so none of them may read testing.Short. workflow is test.yml's
-// text.
+// leg's step go test has no condition, is testShardedRun, and has SHORT, as testShort, and SHARD, which reads the
+// matrix's shard on every ubuntu-latest job, for its whole env; neither the workflow's env nor the job's sets GOFLAGS,
+// which would reach go test unseen. The job's matrix is os, shard and exclude alone, so no include or other axis adds
+// a job this does not read; that the shards hold every test of the tree once is TestEveryTestOfTheTreeRunsInExactlyOneShard's.
+// journeys holds the text of internal/journeys' Go files by name: a drain's go test passes -short, so none of them
+// may read testing.Short. workflow is test.yml's text.
 func testProvesProblems(t *testing.T, workflow string, journeys map[string]string, es []ciEvent) []string {
 	t.Helper()
 	var w testWorkflow
@@ -74,18 +77,23 @@ func testProvesProblems(t *testing.T, workflow string, journeys map[string]strin
 	}
 	ciDocInto(t, workflow, &raw)
 	var out []string
-	if axes := slices.Sorted(maps.Keys(raw.Jobs.Test.Strategy.Matrix)); !slices.Equal(axes, []string{"os"}) {
-		out = append(out, fmt.Sprintf("the test job's matrix has %v, want os alone, so that test (ubuntu-latest) is one job running every package", axes))
+	if axes := slices.Sorted(maps.Keys(raw.Jobs.Test.Strategy.Matrix)); !slices.Equal(axes, []string{"exclude", "os", "shard"}) {
+		out = append(out, fmt.Sprintf("the test job's matrix has %v, want exclude, os and shard alone, so that no include or axis adds a job the shards do not read", axes))
 	}
 	step := stepOf(t, w.Jobs["test"], "go test")
 	if step.If != "" {
 		out = append(out, fmt.Sprintf("test (ubuntu-latest): go test has the condition %q, so a drain may skip what landing leaves to it", step.If))
 	}
-	if run := strings.TrimSpace(step.Run); run != testEveryPackage {
-		out = append(out, fmt.Sprintf("test (ubuntu-latest): go test runs %q, want every package afresh:\n%s", run, testEveryPackage))
+	if run := strings.TrimSpace(step.Run); run != testShardedRun {
+		out = append(out, fmt.Sprintf("test (ubuntu-latest): go test runs %q, want its shard's packages afresh:\n%s", run, testShardedRun))
 	}
-	if want := (ciTexts{"SHORT": testShort}); !maps.Equal(step.Env, want) {
-		out = append(out, fmt.Sprintf("test (ubuntu-latest): go test has the env %q, want %q alone", step.Env, want))
+	if got := slices.Sorted(maps.Keys(step.Env)); !slices.Equal(got, []string{"SHARD", "SHORT"}) || step.Env["SHORT"] != testShort {
+		out = append(out, fmt.Sprintf("test (ubuntu-latest): go test has the env %q, want SHARD and SHORT (%q) alone", step.Env, testShort))
+	}
+	for _, sh := range w.Jobs["test"].Strategy.Matrix.Shard {
+		if got := ciShardExpr(t, step.Env["SHARD"], ciMain(), "ubuntu-latest", sh); got != sh {
+			out = append(out, fmt.Sprintf("test (ubuntu-latest, %s): go test's SHARD is %v, want %s", sh, got, sh))
+		}
 	}
 	for where, env := range map[string]ciTexts{"the workflow": raw.Env, "the test job": raw.Jobs.Test.Env} {
 		if flags, ok := env["GOFLAGS"]; ok {
@@ -112,8 +120,8 @@ func testProvesProblems(t *testing.T, workflow string, journeys map[string]strin
 }
 
 // TestTheTestJobProvesWhatLandingLeavesIt holds test.yml to testProvesProblems over every kind of run. Planted
-// failures: a shard axis; a shard's list of packages in place of every package; every package but the journeys; one
-// folder; a run from the test cache; go test under a condition; a -run in SHORT; GOFLAGS on the step, the job and the
+// failures: a third axis; a include; the shard's packages in place of its list; one folder; SHARD that is not the
+// matrix's shard on ubuntu; a run from the test cache; go test under a condition; a -run in SHORT; GOFLAGS on the step, the job and the
 // workflow; a drain's legs without ubuntu-latest; and a journey that reads testing.Short. Risk: a drain lands on
 // goldens, or a package's tests, that no job of its run ran.
 func TestTheTestJobProvesWhatLandingLeavesIt(t *testing.T) {
@@ -132,16 +140,17 @@ func TestTheTestJobProvesWhatLandingLeavesIt(t *testing.T) {
 	for _, p := range testProvesProblems(t, workflow, journeys, es) {
 		t.Error(p)
 	}
-	const every = ` -timeout 15m ./... > "$RUNNER_TEMP/go-test.json"`
-	instead := func(packages string) string { return strings.Replace(every, "./...", packages, 1) }
-	const stepEnv = "        id: test\n        env:\n          SHORT: " + testShort + "\n"
+	const args = ` -timeout 15m "${args[@]}" > "$RUNNER_TEMP/go-test.json"`
+	instead := func(packages string) string { return strings.Replace(args, `"${args[@]}"`, packages, 1) }
+	const stepEnv = "        continue-on-error: true\n        env:\n          SHORT: " + testShort + "\n"
 	const jobKey = "    # No GOFLAGS or GOPROXY"
 	for _, p := range []struct{ name, from, to string }{
-		{"a shard axis", "      matrix:\n        # macOS runs", "      matrix:\n        shard: [1, 2]\n        # macOS runs"},
-		{"a shard's list in place of every package", every, instead(`$(cat "gate/shard-$SHARD.txt")`)},
-		{"every package but the journeys", every, instead("$(go list ./... | grep -v /internal/journeys)")},
-		{"one folder", every, instead("./internal")},
-		{"from the test cache", "-shuffle=on -count=1 -timeout 15m ./...", "-shuffle=on -timeout 15m ./..."},
+		{"a third axis", "      matrix:\n        # macOS runs", "      matrix:\n        flavor: [1, 2]\n        # macOS runs"},
+		{"an include", "      matrix:\n        # macOS runs", "      matrix:\n        include:\n          - os: ubuntu-latest\n        # macOS runs"},
+		{"every package but the journeys", args, instead("$(go list ./... | grep -v /internal/journeys)")},
+		{"one folder", args, instead("./internal")},
+		{"a SHARD that is not the matrix's on ubuntu", "          SHARD: ${{ ", "          SHARD: ${{ 'all' || "},
+		{"from the test cache", "-shuffle=on -count=1 -timeout 15m \"${args[@]}\"", "-shuffle=on -timeout 15m \"${args[@]}\""},
 		{"go test under a condition", "      - name: go test\n        id: test\n", "      - name: go test\n        if: matrix.os != 'ubuntu-latest'\n        id: test\n"},
 		{"a -run in SHORT", stepEnv, strings.Replace(stepEnv, testShort, "-run=TestX", 1)},
 		{"GOFLAGS on the step", stepEnv, stepEnv + "          GOFLAGS: -run=TestX\n"},
