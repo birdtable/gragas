@@ -121,7 +121,7 @@ func (l shardTests) of(part string) (shardSelection, error) {
 	case shardAll:
 		return shardSelection{every: true}, nil
 	case shardBase:
-		return shardSelection{every: true, not: []string{shardInternal, shardJourneys}}, nil
+		return shardSelection{every: true, not: []string{shardInternal}}, nil
 	case shardCrash:
 		return shardSelection{dirs: []string{shardJourneys}, run: exactly(l.crash)}, nil
 	case shardJourneyJobs:
