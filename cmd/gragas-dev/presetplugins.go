@@ -183,6 +183,32 @@ func lockAgainstPins(lock []hostfs.LockEntry, pins []pluginPin) []string {
 	return problems
 }
 
+// lockedPins is the plugin pins of tools.yaml under root, once the plugin
+// lock is held to them: a lock entry that differs from its pin, or a pin the
+// lock lacks, is an error naming each.
+func lockedPins(root string) ([]pluginPin, error) {
+	raw, err := os.ReadFile(filepath.Join(root, "tools.yaml"))
+	if err != nil {
+		return nil, fmt.Errorf("the plugin pins could not be read: %w", err)
+	}
+	pins, err := readPluginPins(raw)
+	if err != nil {
+		return nil, err
+	}
+	rawLock, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(hostfs.PluginLockPath)))
+	if err != nil {
+		return nil, fmt.Errorf("the plugin lock could not be read, so no pinned plugin is installed: %w", err)
+	}
+	lock, err := hostfs.DecodePluginLock(rawLock)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", hostfs.PluginLockPath, err)
+	}
+	if problems := lockAgainstPins(lock, pins); len(problems) > 0 {
+		return nil, errors.New(strings.Join(problems, "\n"))
+	}
+	return pins, nil
+}
+
 // presetPlugins is the member: the pins, the lock held to them, a state
 // folder and a settings file made for the run, gragas built, each pinned
 // plugin approved by its pin in that state folder, then preset --check under
@@ -198,24 +224,9 @@ func lockAgainstPins(lock []hostfs.LockEntry, pins []pluginPin) []string {
 // correct preset red. It is stamped on the gragas this run builds, and a
 // caller that names built stamped it on that one itself.
 func presetPlugins(ctx context.Context, environ []string, src, root, built string, limit time.Duration) (n, marked int, said string, err error) {
-	raw, err := os.ReadFile(filepath.Join(root, "tools.yaml"))
-	if err != nil {
-		return 0, 0, "", fmt.Errorf("the plugin pins could not be read: %w", err)
-	}
-	pins, err := readPluginPins(raw)
+	pins, err := lockedPins(root)
 	if err != nil {
 		return 0, 0, "", err
-	}
-	rawLock, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(hostfs.PluginLockPath)))
-	if err != nil {
-		return 0, 0, "", fmt.Errorf("the plugin lock could not be read, so no pinned plugin is installed: %w", err)
-	}
-	lock, err := hostfs.DecodePluginLock(rawLock)
-	if err != nil {
-		return 0, 0, "", fmt.Errorf("%s: %w", hostfs.PluginLockPath, err)
-	}
-	if problems := lockAgainstPins(lock, pins); len(problems) > 0 {
-		return 0, 0, "", errors.New(strings.Join(problems, "\n"))
 	}
 	stateVar := config.StateVar()
 	if stateVar == "" {

@@ -21,6 +21,7 @@ package tools
 // with the other two beside it.
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -93,7 +94,10 @@ func plantedPresetRun(t *testing.T, m member, dir, rel string, plant func([]byte
 // each built once for every plant: the plants run preset-plugins over their
 // copies in place of the task, whose gate-build and build of gragas would be
 // made again for each. The clean copy alone runs the task end to end.
-type member struct{ gate, gragas string }
+type member struct {
+	gate   func(ctx context.Context) *exec.Cmd // the built gragas-dev, with no argument yet
+	gragas string
+}
 
 // builtMember builds gragas-dev and gragas from the root's module, as the
 // member's own build would with CALL_LIMIT set: gragas stamped with
@@ -105,19 +109,22 @@ func builtMember(t *testing.T) member {
 		t.Fatal(err)
 	}
 	gragas := filepath.Join(t.TempDir(), "gragas"+goEXE(t))
-	build := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-ldflags=-X main.callLimit="+memberCallLimit, "-o", gragas, "./cmd/gragas")
+	build := exec.CommandContext(t.Context(), "go", "build", "-trimpath")
+	build.Args = append(build.Args, "-ldflags=-X main.callLimit="+memberCallLimit, "-o", gragas, "./cmd/gragas")
 	build.Dir, build.Env = abs, configtest.Inherited()
 	if msg, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("go build gragas: %v\n%s", err, msg)
 	}
-	return member{gate: gateBinary(t, abs), gragas: gragas}
+	gate := gateBinary(t, abs)
+	return member{gate: func(ctx context.Context) *exec.Cmd { return exec.CommandContext(ctx, gate) }, gragas: gragas}
 }
 
 // run is preset-plugins over dir with the built gragas, its plugin calls held
 // to the memberCallLimit it was stamped with: its output and whether it passed.
 func (m member) run(t *testing.T, dir string) (string, bool) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), m.gate, "preset-plugins", "-gragas", m.gragas, "-call-limit", memberCallLimit, "-C", dir)
+	cmd := m.gate(t.Context())
+	cmd.Args = append(cmd.Args, "preset-plugins", "-gragas", m.gragas, "-call-limit", memberCallLimit, "-C", dir)
 	cmd.Env = configtest.Inherited()
 	out, err := cmd.CombinedOutput()
 	return string(out), err == nil

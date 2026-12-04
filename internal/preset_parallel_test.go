@@ -259,7 +259,8 @@ func serialLintOutput(t *testing.T, bin, abs, module, conf string, pkgs []string
 	if len(pkgs) == 0 {
 		t.Fatal("no listed package to lint")
 	}
-	cmd := exec.CommandContext(t.Context(), "golangci-lint", "run", "--enable-only=paralleltest,tparallel", "--max-issues-per-linter=0", "--max-same-issues=0", "--uniq-by-line=false", "--allow-parallel-runners", "--path-mode=abs", "--config", conf)
+	cmd := exec.CommandContext(t.Context(), "golangci-lint", "run", "--enable-only=paralleltest,tparallel", "--max-issues-per-linter=0", "--max-same-issues=0", "--uniq-by-line=false", "--allow-parallel-runners", "--path-mode=abs")
+	cmd.Args = append(cmd.Args, "--config", conf)
 	for _, p := range pkgs {
 		cmd.Args = append(cmd.Args, "./"+p)
 	}
