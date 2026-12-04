@@ -384,7 +384,7 @@ func fileMarks(name string, src []byte) testMarks {
 // kitName is the name file f gives the test kit's package, "" when it does not import it.
 func kitName(f *ast.File) string {
 	for _, imp := range f.Imports {
-		if p, _ := strconv.Unquote(imp.Path.Value); p == testkitModule {
+		if p, err := strconv.Unquote(imp.Path.Value); err == nil && p == testkitModule {
 			if imp.Name != nil {
 				return imp.Name.Name
 			}
