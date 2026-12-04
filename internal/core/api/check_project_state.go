@@ -12,36 +12,39 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// stateChecks adds to out what the project's state file says of this machine:
-// for a project pinned to a release, that the withdrawn list was not checked,
-// and why, and a warning finding when git tracks the file. It fetches nothing
-// and writes nothing. A row it adds names no tool, so the check still ends
-// done.
-func stateChecks(ctx context.Context, tree port.Tree, l project.Loaded, today string, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
+// stateChecks adds to out what the project's state file says of this machine,
+// and a warning finding when git tracks the file. For a project pinned to a
+// release it holds the release to the withdrawn list (withdrawnChecks), which
+// may fetch the list and write it back to the file. A row it adds names no
+// tool, so the check still ends done.
+func stateChecks(ctx context.Context, p port.Ports, l project.Loaded, today string, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
 	if ask.Files.State == "" {
 		return out
 	}
 	file := path.Join(l.Folder, ask.Files.State)
-	data, err := tree.Read(l.Root, file)
+	data, err := p.Tree.Read(l.Root, file)
 	present := !errors.Is(err, fs.ErrNotExist)
 	var held model.ProjectState
 	if present && err == nil {
 		held, err = project.ParseState(file, data)
 	}
+	tracked, trackErr := false, error(nil)
+	if present {
+		tracked, trackErr = trackedAt(ctx, l.Root, file, ask)
+	}
 	if l.Pin.Version != "" {
 		if present && err != nil {
 			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: project.NotCheckedWithdrawn + ": " + err.Error()})
 		} else {
-			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: project.NotCheckedWithdrawn + ": " + withdrawnWhy(file, held, present, today, l.Pin.Version, ask.WithdrawnDays)})
+			out = withdrawnChecks(ctx, p, l, stateAt{file, held, present, notOwn(file, tracked, trackErr), today}, ask, out)
 		}
 	}
 	if !present {
 		return out
 	}
-	tracked, err := trackedAt(ctx, l.Root, file, ask)
 	switch {
-	case err != nil:
-		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "whether git tracks " + file + " was not checked: " + err.Error()})
+	case trackErr != nil:
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "whether git tracks " + file + " was not checked: " + trackErr.Error()})
 	case tracked:
 		out.Findings = append(out.Findings, gateFinding(model.GateTrackedFiles, file, file, 0,
 			"warning: git tracks this machine's state file", "run git rm --cached "+file+" and add it to .gitignore"))
@@ -49,19 +52,89 @@ func stateChecks(ctx context.Context, tree port.Tree, l project.Loaded, today st
 	return out
 }
 
+// stateAt is the state file as the run found it: its path, what it holds,
+// whether it is there, and why it is not this machine's own, "" when git does
+// not track it (or it is not there), so its word on the withdrawn list is
+// taken; and the run's date, YYYY-MM-DD, "" when it is not known.
+type stateAt struct {
+	file    string
+	held    model.ProjectState
+	present bool
+	notOwn  string
+	today   string
+}
+
+// notOwn is why the state file at file is not this machine's own: git tracks
+// it, or whether it does is not known; "" when git does not.
+func notOwn(file string, tracked bool, err error) string {
+	switch {
+	case err != nil:
+		return "whether git tracks " + file + " is not known"
+	case tracked:
+		return "git tracks " + file
+	}
+	return ""
+}
+
+// withdrawnChecks holds the pinned release to the withdrawn list. A list this
+// machine fetched recently enough (project.Stale) speaks as it is. Otherwise
+// the list is fetched through ask.Withdrawn, and the state file, when it is
+// this machine's own and the date is known, is made to hold the day and the
+// list (WriteState, which leaves a file that says the same untouched). A list
+// that names the release is a warning finding; a list that could not be read
+// is a row that says why.
+func withdrawnChecks(ctx context.Context, p port.Ports, l project.Loaded, s stateAt, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
+	version := l.Pin.Version
+	stale := project.Stale(s.file, s.held, s.present, s.today, ask.WithdrawnDays)
+	list, day := s.held.Withdrawn, s.held.LastFetch
+	if s.notOwn != "" || stale != "" {
+		if ask.Withdrawn == nil {
+			return notCheckedWithdrawn(out, withdrawnWhy(s, stale, version))
+		}
+		fetched, err := ask.Withdrawn(ctx, l.Pin)
+		if err != nil {
+			return notCheckedWithdrawn(out, "the withdrawn list could not be read: "+err.Error())
+		}
+		list, day = fetched, s.today
+		if s.notOwn == "" && s.today != "" {
+			next := s.held
+			next.LastFetch, next.Withdrawn = s.today, slices.Sorted(slices.Values(fetched))
+			if _, err := WriteState(p.Tree, p.Writer, l.Root, s.file, next); err != nil {
+				out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the withdrawn list was read but not recorded: " + err.Error()})
+			}
+		}
+	}
+	if slices.Contains(list, version) {
+		asOf := "as the list read on " + day + " says"
+		if day == "" {
+			asOf = "as the list read on this run says"
+		}
+		out.Findings = append(out.Findings, gateFinding(model.GateWithdrawn, "release "+version, s.file, 0,
+			"warning: release "+version+" is withdrawn, "+asOf, "upgrade to a release the withdrawn list does not name"))
+	}
+	return out
+}
+
+// notCheckedWithdrawn is out with the row that says the withdrawn list was
+// not checked, and why.
+func notCheckedWithdrawn(out model.ProjectCheck, why string) model.ProjectCheck {
+	out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: project.NotCheckedWithdrawn + ": " + why})
+	return out
+}
+
 // withdrawnWhy is why the withdrawn list does not speak for the release
-// version. A file that lists the release is quoted, however old; then a file
-// too old, or none, says so; and a recent one says that its list is not read,
-// since nothing in this build fetches or vouches for it: a state file can be
-// committed, so its word that nothing is withdrawn is not taken.
-func withdrawnWhy(file string, s model.ProjectState, present bool, today, version string, days int) string {
-	if slices.Contains(s.Withdrawn, version) {
-		return file + " lists release " + version + " as withdrawn, and this build does not confirm the list"
+// version, in a build that reads none. A file that lists the release is
+// quoted, however old; then a file too old, or none, says so (stale); and a
+// recent one that may be committed says that its list is not taken, since a
+// committed file is no fetch of this machine's.
+func withdrawnWhy(s stateAt, stale, version string) string {
+	switch {
+	case slices.Contains(s.held.Withdrawn, version):
+		return s.file + " lists release " + version + " as withdrawn, and this build does not confirm the list"
+	case stale != "":
+		return stale
 	}
-	if why := project.Stale(file, s, present, today, days); why != "" {
-		return why
-	}
-	return "this build does not read the withdrawn list yet"
+	return s.notOwn + ", so its list is not taken, and this build does not read the withdrawn list yet"
 }
 
 // trackedAt is whether the repository's index holds file.

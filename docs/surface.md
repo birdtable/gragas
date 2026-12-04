@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:093cf2efc940da15e6849055f83f3694f4ae658bc5a771697f33a7d363524c56`
+Listing digest: `sha256:ca20c3cec3f9d2e17cacb54e04a028a9bad67017e36bf2e91ed633d340e4b86d`
 
-Listing sum: `3ac443e2e474a5f29cacfa670791268f69984de0bcef419dbcddd093faccb5a2`
+Listing sum: `aadfa8932760cf022124b9862a7a28471887ebf83192a99695923c13c2f255e3`
 
 ## internal/port
 
@@ -179,7 +179,7 @@ Listing sum: `3ac443e2e474a5f29cacfa670791268f69984de0bcef419dbcddd093faccb5a2`
 
 ## internal/model
 
-639 exported names.
+640 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -429,6 +429,7 @@ Listing sum: `3ac443e2e474a5f29cacfa670791268f69984de0bcef419dbcddd093faccb5a2`
 - `GateUnmapped` (const) **experimental**: `GateKind = "unmapped tool entry"` - GateUnmapped is an entry a tool's upstream set holds that no rule explains (S7, S47).
 - `GateUnreadable` (const) **experimental**: `GateKind = "history line unreadable"` - GateUnreadable is a line of history.jsonl that is not an entry: it is skipped, counted and listed.
 - `GateUnrecorded` (const) **experimental**: `GateKind = "lifecycle field changed without its entry"` - GateUnrecorded is a lifecycle field that differs from what the entries since the merge base leave it as: a change made with no entry, or an entry whose command cannot be made again.
+- `GateWithdrawn` (const) **experimental**: `GateKind = "withdrawn"` - GateWithdrawn is a pinned release that the rulebook's withdrawn list names, as fetched on this machine.
 - `GateZeroBy` (const) **experimental**: `GateKind = "planned past its zero-by"` - GateZeroBy is a must or should rule that no effective binding holds (planned) past the zero-by date it names.
 - `Goal` (type) **experimental**: `struct{Files []Input}` - A Goal is what must hold once the plan is applied: the digest each written file has afterwards.
 - `Governance` (type) **experimental**: `` struct{Contribution Contribution `json:"contribution"`; CheckerPublishers []string `json:"checker_publishers,omitempty"`; CheckerSecondReviewer bool `json:"checker_second_reviewer,omitempty"`; CheckerProof ProofLevel `json:"checker_proof,omitempty"`; DecisionRequired bool `json:"decision_required"`; TrialReleases int `json:"trial_releases"`; ReviewDays int `json:"review_days"`} `` - Governance is what a rulebook publishes about changing it.
@@ -1723,3 +1724,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `8f3a8298b97bb66747af457593c258d8644092599f18f4abd7ddb5b9a746bedf` model gains the files a project keeps beside its pin: ProjectLock (with LockRelease, Digested, LockChecker, LockAdapter, LockAgents, LockYes and LockProvenance), ProjectState and StateTool, PackageManifest, Waivers, Waiver and WaiverClosing with the WaiverKind, WaiverState and WaiverWhy values, Baselines and Baseline, and Stamp; model.Pin gains Kinds and KeyFingerprint, pin format 3's declared kinds and the fingerprint of the key its release is signed with. Experimental, before release 1 ships.
 - step `8a36d635c1786b5adaaa210cfceba032ad4d9241c80dc56d6fb34239841c329d` the project load and state file: project gains ReadRecords, Records, Names, ScopeOf, Scope, ConfigSet, ToolFiles, ConfigFile, Stale, Found, StateWrite and NotCheckedWithdrawn, and Loaded gains Folder and Records; coreapi gains ProjectNames, WriteState and the ProjectAsk fields Files and WithdrawnDays; model.StateTool gains Step; the setting withdrawn-age. Experimental, before release 1 ships.
 - step `5ec87664d979cf993201e3ad165a98aecb1bc20429ef48bb557198da18ac0bbd` model.GateDiverged, one lifecycle field moved two ways on two branches since the merge base, such as one rule promoted on one side and retired on the other, with GateKinds in their order, experimental
+- step `701b64b042ec290f8477bf1f22e901b7aeef9e1774a367f8d8b46b7fc825a041` the withdrawn list in a project check: model gains GateWithdrawn, a pinned release the fetched withdrawn list names, last in ProjectKinds, which --fail-on reads; coreapi.ProjectAsk gains Withdrawn, the port the list is fetched through when the state file is missing, too old or tracked by git. Experimental, before release 1 ships.

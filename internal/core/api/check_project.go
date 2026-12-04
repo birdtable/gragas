@@ -37,8 +37,13 @@ type ProjectAsk struct {
 	// not read.
 	Files ProjectNames
 	// WithdrawnDays is how old the last fetch may be before the withdrawn
-	// list is read as not checked.
+	// list is read again.
 	WithdrawnDays int
+	// Withdrawn reads the withdrawn list of the pinned rulebook from where its
+	// releases are fetched, and answers the release versions it withdraws. It
+	// is read unsigned (S11). nil in a build that fetches none, whose check
+	// says the list was not read.
+	Withdrawn func(ctx context.Context, pin model.Pin) ([]string, error)
 }
 
 // CheckProjectAt finds the project the working folder start is in, with the
@@ -159,7 +164,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date)...)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
 	out = repoChecks(ctx, p.FileNames, l, rep, repo, ask).AddTo(out)
-	return stateChecks(ctx, p.Tree, l, date, ask, out), halt
+	return stateChecks(ctx, p, l, date, ask, out), halt
 }
 
 // partsLacking is the parts, in the pin's order, that the book's structure

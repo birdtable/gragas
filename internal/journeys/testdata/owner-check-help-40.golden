@@ -93,7 +93,8 @@ $ gragas check --help
                   are tool-config,
                   tier-contract,
                   exemption, names,
-                  tracked-files, counts)
+                  tracked-files, counts,
+                  withdrawn)
     -h --help     Help for check
     --json        Answer in one JSON
                   document

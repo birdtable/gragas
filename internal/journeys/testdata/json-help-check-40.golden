@@ -17,7 +17,7 @@
       "name": "fail-on",
       "type": "stringSlice",
       "default": "[]",
-      "usage": "end on findings when one is of this kind, below a pin (the kinds are tool-config, tier-contract, exemption, names, tracked-files, counts)"
+      "usage": "end on findings when one is of this kind, below a pin (the kinds are tool-config, tier-contract, exemption, names, tracked-files, counts, withdrawn)"
     },
     {
       "name": "sarif",
