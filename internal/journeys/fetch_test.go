@@ -33,6 +33,20 @@ func releaseRepo(t *testing.T, env map[string]string) string {
 	return filepath.ToSlash(bare)
 }
 
+// shortFolders points env's state and cache folders below a fresh
+// filestest.Private folder, whose path holds no test's name. git writes the
+// releases cache's packs itself, at the cache's path and some 110 bytes more
+// (releases\<32 hex>.git\objects\pack\pack-<40 hex>.pack), and git on Windows
+// refuses a path past MAX_PATH, 260 bytes. t.TempDir's folder, named by the
+// journey, put that path at 264; an account's own cache folder puts it near
+// 170. A journey that fills the releases cache keeps it in a folder as short
+// as a machine's.
+func shortFolders(t *testing.T, env map[string]string) {
+	t.Helper()
+	root := filestest.Private(t)
+	env[stateKey], env[cacheKey] = filepath.Join(root, "state"), filepath.Join(root, "cache")
+}
+
 // releasePin is a format 2 pin of release 1.0.0 of example from source, with
 // the content hash sum, or none when sum is "".
 func releasePin(t *testing.T, dir, source, sum string) {
@@ -102,6 +116,7 @@ var contentHashLine = regexp.MustCompile(`content_hash: "(t2:[0-9a-f]{64})"`)
 func TestFetchKeepsAReleaseAtThePinsHashAndFetchesAChangedCopyAgain(t *testing.T) {
 	t.Parallel()
 	env := ruleEnv(t)
+	shortFolders(t, env)
 	source := releaseRepo(t, env)
 	dir := projectRepo(t, "gate")
 	releasePin(t, dir, source, "")

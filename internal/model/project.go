@@ -39,6 +39,14 @@ type ProjectLock struct {
 	Provenance *LockProvenance
 }
 
+// ReleaseVersion is the release the lock holds, or "" when there is no lock.
+func (l *ProjectLock) ReleaseVersion() string {
+	if l == nil {
+		return ""
+	}
+	return l.Release.Version
+}
+
 // LockRelease is the release a lock resolved.
 type LockRelease struct {
 	// Rulebook is the rulebook's short name.
