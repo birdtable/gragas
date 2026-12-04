@@ -131,6 +131,11 @@ const relativeImports = {
   regex: String.raw`^\.{1,2}(/[^/]+)*/[^/.]+$`,
   message: "A relative import carries its extension (ts.modules.3).",
 };
+const hereModules = {
+  regex: String.raw`(^|/)here(\.[a-z]+)?(/|$)`,
+  message:
+    "The here view is the standalone explorer's alone: a hosted packaging imports no here module (S38).",
+};
 const deprecatedPaths = deprecatedModules.map((name) => ({
   name,
   message: "A deprecated core module (ts.runtime.2).",
@@ -261,6 +266,7 @@ export default [
       "**/dist-embed/**",
       "**/coverage/**",
       "**/.cache/**",
+      "**/.vitest/**",
       "**/.tsbuildinfo",
       "**/node_modules/**",
       "**/*.gen.ts",
@@ -395,12 +401,53 @@ export default [
         "error",
         {
           default: table.default,
-          policies: table.rules.map((r) => ({
-            from: { element: { type: r.from } },
-            allow: {
-              to: { element: { types: { anyOf: [r.from, ...r.allow] } } },
-            },
-          })),
+          policies: table.rules.flatMap((r) => {
+            const from = { element: { type: r.from } };
+            // A module imports itself; an element with captured parts (a
+            // view's folder) only from the same parts, so no view imports
+            // another.
+            const own = table.elements.find((e) => e.type === r.from);
+            const same = Object.fromEntries(
+              (own?.capture ?? []).map((name) => [
+                name,
+                `{{ from.element.captured.${name} }}`,
+              ]),
+            );
+            return [
+              {
+                from,
+                allow: { to: { element: { type: r.from, captured: same } } },
+              },
+              ...(r.allow.length === 0
+                ? []
+                : [
+                    {
+                      from,
+                      allow: { to: { element: { types: { anyOf: r.allow } } } },
+                    },
+                  ]),
+            ];
+          }),
+        },
+      ],
+    },
+  },
+  // S38: the here view is the standalone explorer's alone. The hosted
+  // packagings (the element and the two plugins) import no module named here,
+  // by any path, so no here module can reach their builds; the rest of the
+  // packages' import rule is repeated because a later block replaces it.
+  {
+    files: [
+      "packages/element/**/*.{ts,tsx}",
+      "packages/plugin-docs/**/*.{ts,tsx}",
+      "packages/plugin-portal/**/*.{ts,tsx}",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [...deprecatedPaths, ...funnelLibraries, ...osImports],
+          patterns: [relativeImports, hereModules],
         },
       ],
     },

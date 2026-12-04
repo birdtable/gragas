@@ -114,6 +114,32 @@ func TestAScreenOfEveryBlockHasGoldens(t *testing.T) {
 	}
 }
 
+// TestTheNoteOfDroppedColumnsWrapsToTheScreen: a table at 30 columns that
+// leaves out three columns says so on lines no wider than the screen, every
+// title still named, in order (M2-17: at 40 columns the guard's
+// fields table drew "3 columns not shown: the command, before, after" past
+// the edge). Planted failure: the note written as one line, as before, is 47
+// columns wide here.
+func TestTheNoteOfDroppedColumnsWrapsToTheScreen(t *testing.T) {
+	t.Parallel()
+	cols := []term.Column{{Title: "about", Priority: 9}, {Title: "the command", Priority: 3},
+		{Title: "before", Priority: 2}, {Title: "after", Priority: 1}}
+	rows := [][]string{{"decision:decide-go-errors-4-and-more", "gragas decision new", "-", "[\"\",\"\"]"}}
+	got := term.Look{Width: 30}.Table(cols, rows)
+	var note []string
+	for l := range strings.SplitSeq(strings.TrimRight(got, "\n"), "\n") {
+		if n := len([]rune(l)); n > 30 {
+			t.Errorf("a line is %d columns wide: %q", n, l)
+		}
+		if strings.Contains(l, "not shown") || len(note) > 0 {
+			note = append(note, strings.TrimSpace(l))
+		}
+	}
+	if len(note) < 2 || strings.Join(note, " ") != "3 columns not shown: the command, before, after" {
+		t.Errorf("the note is %q, want \"3 columns not shown: the command, before, after\" on more than one line:\n%s", note, got)
+	}
+}
+
 // TestNoLineIsWiderThanTheScreen: a table at 30 columns drops the columns of
 // least priority, wraps the last, marks what went, and keeps every line inside
 // the width; at 96 and wider nothing is dropped (cli.look.7).

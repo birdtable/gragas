@@ -26,7 +26,7 @@ import { RulePage, ruleSearchSchema } from "@gragas/core/views/rule";
 import { TermsPage, termsSearchSchema } from "@gragas/core/views/terms";
 import { standingManifest } from "@gragas/core/views/standing";
 import { toolsManifest } from "@gragas/core/views/tools";
-import { HereNotBuiltPage } from "./here-absent.tsx";
+import { HerePage } from "./here/here.tsx";
 import { defineView, noSearchSchema } from "./manifest.ts";
 import { viewIds, type ViewId } from "./views.ts";
 
@@ -54,12 +54,12 @@ export const manifests = {
 } as const satisfies Readonly<Record<ViewId, unknown>>;
 
 /**
- * The page at #/here. The standalone entry is the one that will carry the here
- * view (A53); until it lands, this is its stand-in.
+ * The page at #/here: the here view, which the standalone entry alone carries
+ * (A53, S38). compose-embed.ts holds its absence in this row's place.
  */
 export const here = defineView({
   search: noSearchSchema,
-  Page: HereNotBuiltPage,
+  Page: HerePage,
 });
 
 /** The standalone entry reads the project's report.json beside the bundle. */

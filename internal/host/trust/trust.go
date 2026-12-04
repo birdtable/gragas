@@ -81,12 +81,18 @@ type Who struct {
 // account may write: on a mount whose owners go-files does not judge (9p,
 // CIFS, a file system of a type it does not know, ZFS with an NFSv4 list),
 // on a volume that ignores ownership, or with an access list it does not
-// read.
+// read. Entry marks a folder of Who.Mounts that go-files refuses as an
+// entry (mountEntry), told by the field, never by the fix line's words.
+// NotPlain marks a name on the way of another kind than the walk asked for
+// (go-files's ErrNotPlain): a file where a folder is, on Windows a path that
+// names a device or a pipe, or a link where none is followed.
 type Unsafe struct {
 	Observed, Fix string
 	Owned         bool
 	Inside        string
 	Unjudged      bool
+	Entry         bool
+	NotPlain      bool
 }
 
 func (e *Unsafe) Error() string { return e.Observed }
@@ -177,7 +183,7 @@ func (s Subject) unsafe(set string, u *gotrust.Unsafe, err error) *Unsafe {
 	if fix == "" {
 		fix = s.moveLine(err)
 	}
-	r := &Unsafe{Observed: observed, Fix: fix, Owned: owned, Unjudged: unjudged(err)}
+	r := &Unsafe{Observed: observed, Fix: fix, Owned: owned, Unjudged: unjudged(err), NotPlain: errors.Is(err, gotrust.ErrNotPlain)}
 	if errors.Is(err, gotrust.ErrInside) {
 		r.Inside = u.Path
 	}
@@ -214,7 +220,7 @@ const MountEntryFix = "name the folder the disk is mounted on itself, as root ma
 // MountFix's: ErrMountEntry wraps ErrMount, but the disk is not why, the
 // name the person gave is.
 func mountEntry(u *gotrust.Unsafe) *Unsafe {
-	return &Unsafe{Observed: "the mount " + u.Path + entryWords(u), Fix: MountEntryFix}
+	return &Unsafe{Observed: "the mount " + u.Path + entryWords(u), Fix: MountEntryFix, Entry: true}
 }
 
 // entryWords is what go-files says of the entry u refuses, after its name:

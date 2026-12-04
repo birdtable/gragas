@@ -16,10 +16,9 @@ import (
 // from a file outside the repository and never committed. A rulebook's own
 // terms are the allowance for a name its rules must use.
 //
-// This is the format context's own implementation and not an import of
-// internal/core/rulebook's: contexts do not import one another (arch.ports.8),
-// and the old file goes with the old commands (gate/baselines.yaml, legacy-names,
-// zero by M6). It adds the typed BadNames, which names the line of a bad pattern.
+// It is the format context's own and not an import of internal/core/rulebook's:
+// contexts do not import one another (arch.ports.8). BadNames is its typed error,
+// which names the line of a bad pattern.
 type Names struct {
 	patterns []*regexp.Regexp
 	// hashes are the names written as the SHA-256 of their words (names_hash.go).

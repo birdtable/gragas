@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import { here as hereView, manifests, registered } from "../src/compose.ts";
 import * as embed from "../src/compose-embed.ts";
-import { HereNotBuiltPage, HereUnavailablePage } from "../src/here-absent.tsx";
+import { HereUnavailablePage } from "../src/here-absent.tsx";
+import { HerePage } from "../src/here/here.tsx";
 import { viewIds } from "../src/views.ts";
 
 const here = fileURLToPath(new URL("..", import.meta.url));
@@ -69,8 +70,8 @@ test("compose-embed.ts holds the same eleven views as compose.ts", () => {
   expect(embed.readsReport).toBe(false);
 });
 
-test("here is the not-built stand-in in compose.ts and unavailable in compose-embed.ts", () => {
-  expect(hereView.Page).toBe(HereNotBuiltPage);
+test("here is the here view in compose.ts and unavailable in compose-embed.ts", () => {
+  expect(hereView.Page).toBe(HerePage);
   expect(embed.here.Page).toBe(HereUnavailablePage);
 });
 

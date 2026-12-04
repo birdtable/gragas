@@ -57,6 +57,7 @@ func TestAFileInTheRepositoryIsRead(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+	t.Cleanup(func() { _ = src.Close() })
 	got, err := fs.ReadFile(src, "a.yaml")
 	if err != nil || string(got) != "x: 1\n" {
 		t.Errorf("ReadFile = %q, %v; want the file", got, err)
@@ -77,6 +78,7 @@ func TestALinkOutOfTheRepositoryIsNotFollowed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+	t.Cleanup(func() { _ = src.Close() })
 	if got, err := fs.ReadFile(src, "link"); err == nil {
 		t.Errorf("read %q through a link out of the root, want a refusal", got)
 	}

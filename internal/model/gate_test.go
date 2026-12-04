@@ -2,6 +2,7 @@ package model_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -46,5 +47,27 @@ func TestAToolNotCheckedEndsNotReadyAndARowWithNoToolDoesNot(t *testing.T) {
 		if got := (model.ProjectCheck{NotChecked: c.rows}).Word(); got != c.want {
 			t.Errorf("%s: Word = %q, want %q", name, got, c.want)
 		}
+	}
+}
+
+// TestEachLinkKindHasItsOwnCheckID: each link kind is a gate kind, listed
+// after the history's, with a SARIF check id of its own; a history kind has
+// none. Risk: two kinds that a SARIF reader cannot tell apart.
+func TestEachLinkKindHasItsOwnCheckID(t *testing.T) {
+	t.Parallel()
+	gate := model.GateKinds()
+	if !slices.Equal(gate[len(gate)-len(model.LinkKinds()):], model.LinkKinds()) {
+		t.Errorf("the gate kinds %v do not end with the link's", gate)
+	}
+	seen := map[string]bool{}
+	for _, k := range model.LinkKinds() {
+		id := model.LinkCheck(k)
+		if id == "" || seen[id] || !strings.HasPrefix(id, model.EnginePart+".link.") {
+			t.Errorf("%q has the check id %q", k, id)
+		}
+		seen[id] = true
+	}
+	if id := model.LinkCheck(model.GateTrial); id != "" {
+		t.Errorf("a history kind has the check id %q", id)
 	}
 }

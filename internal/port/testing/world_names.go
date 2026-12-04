@@ -12,3 +12,10 @@ type fileNamesPort struct{}
 func (fileNamesPort) Portable(name string) (string, error) {
 	return confine.Portable(name)
 }
+
+// Absolute answers whether p is absolute in the world's own slash form, or
+// as this system spells a path, the two the world's Tree takes: a fake run
+// passes the pins the host would and the world's own /w paths.
+func (fileNamesPort) Absolute(p string) bool {
+	return p != "" && absolute(p)
+}

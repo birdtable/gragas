@@ -38,6 +38,8 @@ func TestPinSchema(t *testing.T) {
 		`{"rulebook": "rulebook", "source": "https://example.com/r.git", "parts": ["base"], "format": 2, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000"}`,
 		`{"rulebook": "rulebook", "source": "ssh://git@example.com/r.git", "parts": ["base"], "format": 2, "version": "1.0.0-rc.1", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000"}`,
 		`{"rulebook": "rulebook", "source": "/mirrors/r.git", "parts": ["base"], "format": 2, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000"}`,
+		`{"rulebook": "fixture-base", "source": "rulebook", "parts": ["base"], "format": 3, "kinds": ["service"]}`,
+		`{"rulebook": "rulebook", "source": "https://example.com/r.git", "parts": ["base"], "format": 3, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000", "kinds": ["service", "library"], "key": "SHA256:IO3hwopf6CEo8MIkiWWZ/yfXqJ/prEGFU6WEg0el+wA"}`,
 	} {
 		if probs, err := s.Check(pinSchema, []byte(doc)); err != nil || len(probs) != 0 {
 			t.Errorf("the pin schema refuses %s: %v, %v", doc, probs, err)
@@ -60,10 +62,15 @@ func TestPinSchema(t *testing.T) {
 		"a part empty":          `{"rulebook": "fixture-base", "source": "rulebook", "parts": ["base", ""], "format": 1}`,
 		"parts a string":        `{"rulebook": "fixture-base", "source": "rulebook", "parts": "base", "format": 1}`,
 		"format missing":        `{"rulebook": "fixture-base", "source": "rulebook", "parts": ["base"]}`,
-		"format newer":          `{"rulebook": "fixture-base", "source": "rulebook", "parts": ["base"], "format": 3}`,
+		"format newer":          `{"rulebook": "fixture-base", "source": "rulebook", "parts": ["base"], "format": 4}`,
 		"format zero":           `{"rulebook": "fixture-base", "source": "rulebook", "parts": ["base"], "format": 0}`,
 		"format a string":       `{"rulebook": "fixture-base", "source": "rulebook", "parts": ["base"], "format": "1"}`,
 		"a key it lacks":        `{"rulebook": "fixture-base", "source": "rulebook", "parts": ["base"], "format": 2, "kinds": ["service"]}`,
+		"kinds in format 2":     `{"rulebook": "fixture-base", "source": "rulebook", "parts": ["base"], "format": 2, "kinds": []}`,
+		"a kind twice":          `{"rulebook": "fixture-base", "source": "rulebook", "parts": ["base"], "format": 3, "kinds": ["service", "service"]}`,
+		"a key with no version": `{"rulebook": "fixture-base", "source": "rulebook", "parts": ["base"], "format": 3, "key": "SHA256:IO3hwopf6CEo8MIkiWWZ/yfXqJ/prEGFU6WEg0el+wA"}`,
+		"a key cut short":       `{"rulebook": "r", "source": "https://example.com/r.git", "parts": ["base"], "format": 3, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000", "key": "SHA256:IO3hwopf6CEo8MIkiWWZ"}`,
+		"a key of stray bits":   `{"rulebook": "r", "source": "https://example.com/r.git", "parts": ["base"], "format": 3, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000", "key": "SHA256:IO3hwopf6CEo8MIkiWWZ/yfXqJ/prEGFU6WEg0el+wB"}`,
 		"a release in format 1": `{"rulebook": "r", "source": "https://example.com/r.git", "parts": ["base"], "format": 1, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000"}`,
 		"version with no hash":  `{"rulebook": "r", "source": "https://example.com/r.git", "parts": ["base"], "format": 2, "version": "1.0.0"}`,
 		"hash with no version":  `{"rulebook": "r", "source": "rulebook", "parts": ["base"], "format": 2, "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000"}`,

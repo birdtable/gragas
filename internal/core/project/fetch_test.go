@@ -37,12 +37,12 @@ func fetchWorld(t *testing.T, pin string) *porttest.World {
 
 func plan(t *testing.T, w *porttest.World) (model.Fetch, error) {
 	t.Helper()
-	return project.FetchPlan(t.Context(), w.Ports().Tree, w.Ports().Remote, repoDir, pinName)
+	return project.FetchPlan(t.Context(), w.Ports().Tree, w.Ports().FileNames, w.Ports().Remote, repoDir, pinName)
 }
 
 func fetch(t *testing.T, w *porttest.World) (model.Fetch, error) {
 	t.Helper()
-	return project.Fetch(t.Context(), w.Ports().Tree, w.Ports().Remote, repoDir, pinName)
+	return project.Fetch(t.Context(), w.Ports().Tree, w.Ports().FileNames, w.Ports().Remote, repoDir, pinName)
 }
 
 // cachedCopy is the world's copy of the release, "" when it holds none.
@@ -78,7 +78,7 @@ func TestFetchPlacesTheReleaseOnceAndThenHasNothingToDo(t *testing.T) {
 	if got.Pin != pinName || got.Version != "1.0.0" || got.Source != releaseFrom || got.ContentHash != sum {
 		t.Errorf("Fetch = %+v, want the pin's path, version, source and hash", got)
 	}
-	if _, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().Remote, repoDir, pinName); err != nil {
+	if _, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, w.Ports().Remote, repoDir, pinName); err != nil {
 		t.Errorf("Load after Fetch = %v", err)
 	}
 	for name, run := range map[string]func(*testing.T, *porttest.World) (model.Fetch, error){"Fetch": fetch, "FetchPlan": plan} {
@@ -115,7 +115,7 @@ func TestFetchReplacesACopyChangedOnTheDisk(t *testing.T) {
 	if c, _ := w.File(cachedCopy(t, w), "parts.yaml"); c != releaseFiles()["parts.yaml"] {
 		t.Errorf("after Fetch parts.yaml is %q, want the release's", c)
 	}
-	if _, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().Remote, repoDir, pinName); err != nil {
+	if _, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, w.Ports().Remote, repoDir, pinName); err != nil {
 		t.Errorf("Load after Fetch = %v", err)
 	}
 }
@@ -153,7 +153,7 @@ func TestFetchOfAFirstPinSaysTheHashAndKeepsNothing(t *testing.T) {
 	t.Parallel()
 	sum := releaseSum(t)
 	w := fetchWorld(t, firstPin)
-	if _, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().Remote, repoDir, pinName); err == nil {
+	if _, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, w.Ports().Remote, repoDir, pinName); err == nil {
 		t.Fatal("Load read a pin with no content_hash")
 	}
 	got, err := plan(t, w)
@@ -182,8 +182,12 @@ func TestFetchOfAFolderHasNothingToFetch(t *testing.T) {
 	w.RemoteMissing()
 	p := w.Ports()
 	for name, run := range map[string]func() (model.Fetch, error){
-		"FetchPlan": func() (model.Fetch, error) { return project.FetchPlan(t.Context(), p.Tree, p.Remote, repoDir, pinName) },
-		"Fetch":     func() (model.Fetch, error) { return project.Fetch(t.Context(), p.Tree, p.Remote, repoDir, pinName) },
+		"FetchPlan": func() (model.Fetch, error) {
+			return project.FetchPlan(t.Context(), p.Tree, p.FileNames, p.Remote, repoDir, pinName)
+		},
+		"Fetch": func() (model.Fetch, error) {
+			return project.Fetch(t.Context(), p.Tree, p.FileNames, p.Remote, repoDir, pinName)
+		},
 	} {
 		got, err := run()
 		if err != nil || got.State != model.FetchFolder || got.Rulebook != "fixture-base" {
@@ -201,11 +205,11 @@ func TestFetchWithNoGitIsNotReady(t *testing.T) {
 	w.Seed(repoDir, git(map[string]string{pinName: pinOfRelease("t2:" + strings.Repeat("0", 64))}))
 	w.RemoteMissing()
 	p := w.Ports()
-	_, err := project.FetchPlan(t.Context(), p.Tree, p.Remote, repoDir, pinName)
+	_, err := project.FetchPlan(t.Context(), p.Tree, p.FileNames, p.Remote, repoDir, pinName)
 	notReady(t, err, pinName+":5:", "programs.git")
-	_, err = project.Fetch(t.Context(), p.Tree, p.Remote, repoDir, pinName)
+	_, err = project.Fetch(t.Context(), p.Tree, p.FileNames, p.Remote, repoDir, pinName)
 	notReady(t, err, pinName+":5:", "programs.git")
 	w.Seed(repoDir, git(map[string]string{pinName: firstPin}))
-	_, err = project.Fetch(t.Context(), p.Tree, p.Remote, repoDir, pinName)
+	_, err = project.Fetch(t.Context(), p.Tree, p.FileNames, p.Remote, repoDir, pinName)
 	notReady(t, err, pinName+":5:", "programs.git")
 }

@@ -182,8 +182,9 @@ func start(ctx context.Context, tc toolchain, tag string, s system, bin entry, r
 		return err
 	}
 	defer func() { err = errors.Join(err, remove()) }()
-	// the start test's own folders, and the one contract fixture writes into
-	if err := madeFolders(dir, append(startEnv(dir), startFixtureDir+"="+filepath.Join(dir, startFixtureDir))); err != nil {
+	// the start test's own folders, the one it runs in, beside its home, and
+	// the one contract fixture writes into there
+	if err := madeFolders(dir, append(startEnv(dir), startFixtureDir+"="+filepath.Join(startFolder(dir), startFixtureDir))); err != nil {
 		return err
 	}
 	name := runName(s.OS)
@@ -205,7 +206,7 @@ func start(ctx context.Context, tc toolchain, tag string, s system, bin entry, r
 		case t == startVersion && !strings.HasPrefix(first, "gragas "+tag+" "):
 			return fmt.Errorf("the %s binary's version says %q, not the tag %s", s, first, tag)
 		case t == startFixture:
-			if wrote, err := os.ReadDir(filepath.Join(dir, startFixtureDir)); err != nil || len(wrote) == 0 {
+			if wrote, err := os.ReadDir(filepath.Join(startFolder(dir), startFixtureDir)); err != nil || len(wrote) == 0 {
 				return fmt.Errorf("the %s binary's %s ended well and wrote no fixture into %s", s, t, startFixtureDir)
 			}
 		}

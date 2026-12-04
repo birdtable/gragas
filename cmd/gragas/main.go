@@ -37,17 +37,37 @@ import (
 	"github.com/birdtable/gragas/internal/port/legacy"
 )
 
-// Stamped at build time by the Taskfile. Empty in a plain `go build`.
+// version and commit are stamped at build time by the Taskfile, and are
+// empty in a plain `go build`. callLimit is the plugin host's time limit of
+// one call, as a Go duration, stamped only by gragas-dev preset-plugins
+// -call-limit for a test that bounds its own call; empty, as the Taskfile and
+// every release build leave it, is the product's TimeLimit. No release names
+// one (TestNoReleaseBuildStampsACallLimit). commit and callLimit share a line,
+// so the one suppression of them is the list's one row for this file.
 var (
 	version = ""
-	commit  = "" //nolint:gochecknoglobals // stamped by the linker, as version is; nothing writes it at run time
+
+	commit, callLimit = "", "" //nolint:gochecknoglobals // strings the linker stamps, as version is; nothing writes them at run time
 )
 
-// ports are the adapters, each in the port the core asks for. The old lock's
-// walk trusts the configured mounts, as every walk does, and
-// its folder, the state folder, is judged against the folders a clone carries
-// as world's lock is, with the root -C names, so the run
-// recorder neither takes its lock nor begins its record in one.
+// callLimitOf is the time limit stamp names: zero, the product's, for an
+// empty stamp, else its duration. A stamp that is not a duration past zero is
+// a build's mistake, and the binary refuses to run rather than run with a
+// limit no one meant.
+func callLimitOf(stamp string) time.Duration {
+	if stamp == "" {
+		return 0
+	}
+	d, err := time.ParseDuration(stamp)
+	if err != nil || d <= 0 {
+		panic(fmt.Sprintf("gragas was built with a plugin call limit of %q, which is not a duration past zero", stamp))
+	}
+	return d
+}
+
+// ports are the adapters, each in the port the core asks for. No run takes
+// the old lock now: the run recorder takes world's run lock of its root. It
+// stays filled, judged as world's lock is, until the old port goes.
 func ports(cfg config.Config) legacy.Ports {
 	return legacy.Ports{
 		Files:   hostfs.Files{},
@@ -59,7 +79,7 @@ func ports(cfg config.Config) legacy.Ports {
 	}
 }
 
-// world is the adapters of the seventeen ports, as far as they are built. The
+// world is the adapters of the eighteen ports, as far as they are built. The
 // rest are filled by the tasks that build them. Sandbox makes its scratch
 // folders in the cache folder. Schema is compiled from the
 // format schemas the assets hold, bytes read through the Assets port. The
@@ -82,7 +102,7 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 	lock := &hostfs.Lock{Dir: cfg.StateDir, Mounts: cfg.Mounts, Clock: clock.Clock{}, Tree: tree, Roots: judged}
 	trust := hostfs.NewApprovals(writer, clock.Clock{}, cfg.StateDir, cfg.Mounts, roots)
 	bundles := hostfs.NewBundles(tree, hostfs.DefaultLimits())
-	plugins := pluginsOf(tree, trust, bundles, 0)
+	plugins := pluginsOf(tree, trust, bundles, callLimitOf(callLimit))
 	return port.Ports{
 		Tree:      tree,
 		Owned:     tree,
@@ -99,6 +119,9 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 		Trust:     trust,
 		Bundles:   bundles,
 		Plugins:   plugins,
+
+		// The file journal keeps one folder a root in the state folder.
+		FileJournal: hostfs.FileJournal{Tree: tree, Dir: cfg.StateDir, Mounts: cfg.Mounts, Roots: judged},
 	}
 }
 
@@ -109,7 +132,8 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 // one bundle the same way. The host makes its runtime at the first Open, so
 // a run that opens no plugin holds none, and the process's end lets the
 // runtime go. limit is the host's time limit of one call: world passes zero,
-// the product's TimeLimit; only a test passes another.
+// the product's TimeLimit, unless the binary was stamped with a callLimit for
+// a test; only a test passes another.
 func pluginsOf(names port.FileNames, trust port.Trust, bundles port.Bundles, limit time.Duration) port.Plugins {
 	host, err := hostplugin.New(hostplugin.Config{
 		Bundles:   bundles,
@@ -200,14 +224,25 @@ func tools(cfg config.Config, d shell.Dialect) *tool.Tool {
 // terminals are standard output, where a person's answer goes, drawn as the
 // terminal it is (its measured width, COLUMNS over it, and COLUMNS alone off
 // a terminal) and the environment and the flags say, and standard error, where
-// the diagnostics go, which are plain lines and never a screen. A menu is
-// drawn under the process's environment, which main alone reads for it.
+// the diagnostics go (diagnostics). A menu is drawn under the process's
+// environment, which main alone reads for it.
 func terminals(cfg config.Config, args []string) (out, diag *term.Terminal) {
 	tty, width := term.Measure(os.Stdout)
 	l := cfg.Look(tty, width, root.Flags(args))
 	return term.New(term.Options{Out: os.Stdout, In: os.Stdin, Err: os.Stderr, Env: os.Environ(),
 			Columns: l.Columns, PipeColumns: cfg.Columns, ColorBits: l.ColorBits, Accessible: l.Accessible}),
-		term.New(term.Options{Out: os.Stderr})
+		diagnostics(os.Stderr)
+}
+
+// diagnostics is the terminal the diagnostics are said on: plain lines, never
+// a screen, with no colour and no COLUMNS. On a terminal they are broken at
+// spaces to its measured width, since a refusal's refused: and instead: lines
+// share the screen with the answer and a narrow one would draw them past its
+// edge (M2-17); off a terminal each stays one line, for the
+// script that reads it.
+func diagnostics(f *os.File) *term.Terminal {
+	_, width := term.Measure(f)
+	return term.New(term.Options{Out: f, Columns: width})
 }
 
 // endings is whether the table of endings the kit is given is whole, as

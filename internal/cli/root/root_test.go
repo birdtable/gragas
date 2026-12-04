@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -24,6 +25,7 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	"github.com/birdtable/gragas/internal/port/legacy"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -164,8 +166,8 @@ func TestTheWritingCommandsComeFromTheCode(t *testing.T) {
 		}
 	}
 	walk(s.newRoot(t.Context()))
-	if !slices.Equal(writing, []string{"bind", "clear", "fixture", "new", "supersede", "fetch", "gen", "import", "init", "recover", "migrate", "add", "approve", "record", "upgrade", "preset", "rebind", "confirm", "demote", "edit", "exclude", "include", "new", "promote", "renumber", "replace", "restore", "retire", "edit", "new", "remove", "edit", "new", "retire", "unbind", "undo"}) {
-		t.Errorf("writing commands = %v, want [bind clear fixture new supersede fetch gen import init recover migrate add approve record upgrade preset rebind confirm demote edit exclude include new promote renumber replace restore retire edit new remove edit new retire unbind undo]", writing)
+	if !slices.Equal(writing, []string{"bind", "clear", "fixture", "new", "supersede", "fetch", "fix", "gen", "restart", "import", "init", "recover", "migrate", "add", "approve", "record", "upgrade", "preset", "prove", "rebind", "confirm", "demote", "edit", "exclude", "include", "new", "promote", "renumber", "replace", "restore", "retire", "edit", "new", "remove", "edit", "new", "retire", "unbind", "undo"}) {
+		t.Errorf("writing commands = %v, want [bind clear fixture new supersede fetch fix gen restart import init recover migrate add approve record upgrade preset prove rebind confirm demote edit exclude include new promote renumber replace restore retire edit new remove edit new retire unbind undo]", writing)
 	}
 }
 
@@ -193,19 +195,27 @@ func TestEveryFlagIsSaid(t *testing.T) {
 	}
 }
 
-// TestARunThatWritesHoldsTheLockAndKeepsItsRecord: the lock is taken and
-// dropped through the port, and the record holds every write, the way back
-// and the ending (cli.commands.3).
+// TestARunThatWritesHoldsTheLockAndKeepsItsRecord: the run lock is taken
+// once and dropped through the port, each line of the record is written
+// under the log lock, taken and dropped as often, and the record holds every
+// write, the way back and the ending (cli.commands.3).
 func TestARunThatWritesHoldsTheLockAndKeepsItsRecord(t *testing.T) {
 	t.Parallel()
 	f := world(t)
 	p, _ := process(t, f, "gen", "--apply")
+	l := &countingLock{}
+	p.World.Lock = l
 	if code, sc := execute(t.Context(), t, p); code != exit.Done {
 		said := sc.output()
 		t.Fatalf("exit %d, said:\n%s", code, said)
 	}
-	if f.Locked != 1 || f.Released != 1 || len(f.Runs) != 1 {
-		t.Fatalf("locked %d, released %d, runs %d; want one of each", f.Locked, f.Released, len(f.Runs))
+	if taken, released := l.of(model.RunLock); taken != 1 || released != 1 || len(f.Runs) != 1 {
+		t.Fatalf("run lock taken %d, released %d, runs %d; want one of each", taken, released, len(f.Runs))
+	}
+	// Begin, each change, the way back and the close.
+	lines := 1 + len(f.Runs[0].Changes) + 1 + 1
+	if taken, released := l.of(model.LogLock); taken != lines || released != lines {
+		t.Errorf("log lock taken %d, released %d; want %d of each, one a line of the record", taken, released, lines)
 	}
 	r := f.Runs[0]
 	if r.Code != exit.Done || r.Word != "done" || len(r.Changes) != len(f.Wrote) || r.Undo == nil {
@@ -213,13 +223,13 @@ func TestARunThatWritesHoldsTheLockAndKeepsItsRecord(t *testing.T) {
 	}
 }
 
-// TestAHeldLockIsBusyAndWritesNothing: another run holds the lock, so this
-// one ends busy, says to run again, and writes nothing.
+// TestAHeldLockIsBusyAndWritesNothing: another run holds the run lock of
+// this root, so this one ends busy, says to run again, and writes nothing.
 func TestAHeldLockIsBusyAndWritesNothing(t *testing.T) {
 	t.Parallel()
 	f := world(t)
-	f.Held = true
 	p, _ := process(t, f, "gen", "--apply")
+	p.World.Lock = refusingRunLock{err: fmt.Errorf("held by another run since 5: %w", port.ErrHeld)}
 	code, sc := execute(t.Context(), t, p)
 	said := sc.output()
 	if code != exit.Busy || !strings.Contains(said, "another gragas run is writing") || len(f.Wrote) != 0 || len(f.Runs) != 0 {

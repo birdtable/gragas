@@ -191,3 +191,25 @@ export function declaredOrigin(search: string): string | undefined {
   if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
   return url.origin === value ? value : undefined;
 }
+
+/**
+ * The folder a hosted bundle's documents sit in, as a `DataSource.base`: `src`
+ * read against the page's address, itself when it ends in a slash, else the
+ * folder that holds it.
+ */
+export function documentBase(src: string, page: string): string {
+  const url = new URL(src, page);
+  return src.endsWith("/") ? url.href : new URL(".", url).href;
+}
+
+/** A search string from its pairs, in order, without the leading `?`. */
+export function searchText(pairs: Iterable<readonly [string, string]>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of pairs) params.append(key, value);
+  return params.toString();
+}
+
+/** The pairs of a search string, with or without its leading `?`. */
+export function searchPairs(text: string): [string, string][] {
+  return [...new URLSearchParams(text)];
+}

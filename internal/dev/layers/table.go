@@ -247,6 +247,11 @@ type Program struct {
 	// package is not the only place that may import os/exec: "" is the whole
 	// package.
 	File string
+	// Via is the library, an external row the adapter owns, that starts the
+	// program for the adapter: the adapter checks the path and hands it on,
+	// and starts nothing of its own, so no exclusion is written for it and
+	// it may not import os/exec. "" is the adapter starting it itself.
+	Via string
 }
 
 // Port is one port, the subject it is, and the adapter that fills it.
@@ -353,8 +358,8 @@ func (p *parser) table(doc *ordered.Map) *Table {
 		}
 	}
 	for _, m := range ordered.Maps(doc.List("programs")) {
-		p.keys(m, []string{"program", "adapter", "file"}, []string{"program", "adapter"})
-		pr := Program{Name: m.Str("program"), Adapter: m.Str("adapter"), File: m.Str("file")}
+		p.keys(m, []string{"program", "adapter", "file", "via"}, []string{"program", "adapter"})
+		pr := Program{Name: m.Str("program"), Adapter: m.Str("adapter"), File: m.Str("file"), Via: m.Str("via")}
 		if f := pr.File; f != "" && !plainGoFile(f) {
 			p.bad = append(p.bad, fmt.Sprintf("program %s: file %q is no plain non-test .go file name", pr.Name, f))
 		}
@@ -432,15 +437,22 @@ func (p *parser) programs(t *Table) {
 		if r := t.RowOf(pr.Adapter); r == nil || r.Kind != KindHost {
 			p.bad = append(p.bad, fmt.Sprintf("program %s: its adapter %s is not a package of a host layer", pr.Name, pr.Adapter))
 		}
+		if pr.Via != "" && pr.File != "" {
+			p.bad = append(p.bad, fmt.Sprintf("program %s: via %s starts it, so no file of the adapter does", pr.Name, pr.Via))
+		}
+		if pr.Via != "" && !slices.ContainsFunc(t.External, func(e External) bool { return e.Path == pr.Via && e.Owner == pr.Adapter }) {
+			p.bad = append(p.bad, fmt.Sprintf("program %s: via %s is no external library its adapter %s owns", pr.Name, pr.Via, pr.Adapter))
+		}
 	}
 }
 
-// ProgramAdapters are the packages that start an outside program, each once,
-// in the order the table names them.
+// ProgramAdapters are the packages that start an outside program themselves,
+// each once, in the order the table names them: a program a library starts
+// for its adapter (via) spares no package.
 func (t *Table) ProgramAdapters() []string {
 	var out []string
 	for _, pr := range t.Programs {
-		if !slices.Contains(out, pr.Adapter) {
+		if pr.Via == "" && !slices.Contains(out, pr.Adapter) {
 			out = append(out, pr.Adapter)
 		}
 	}

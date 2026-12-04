@@ -28,7 +28,7 @@ type Reporter interface {
 	Errorf(format string, args ...any)
 }
 
-// World is one in-memory world that fills all seventeen ports of internal/port
+// World is one in-memory world that fills all eighteen ports of internal/port
 // (arch.ports.17). It serves only what a test seeded, answers every call
 // it was not seeded for with ErrUnseeded after failing the test with the port
 // and method named, and returns no constant: a commit's name comes from its
@@ -53,6 +53,7 @@ type World struct {
 	journal  map[model.Root]*journal
 	repos    map[model.Root]Repo
 	releases map[string]map[string]map[string]string
+	tips     map[string]*tipRepo // each source's default branch, by source
 	gone     map[model.Root]bool // roots Remote.Discard removed: gone, not unseeded
 	// unopened are the roots Remote.Fetch placed and no Tree.Open has opened
 	// since: the Tree, the Writer, the Journal and the Lock refuse them, as
@@ -65,13 +66,17 @@ type World struct {
 	missing  map[model.Level]bool
 	unready  bool // every Remote method answers ErrUnavailable
 	scratch  int
-	schemas  map[string]bool
-	plants   []plant
-	clock    *clock
-	assets   map[string]string
-	term     *term
-	trust    *trust
-	steps    map[string]plugin.Result
+	// stopped are the scratch folders Prepare made whose run StopScratch
+	// stopped: no run holds them, so a Sweep removes them. Every other folder
+	// Prepare made and Release has not is held, as the adapter's are.
+	stopped map[model.Root]bool
+	schemas map[string]bool
+	plants  []plant
+	clock   *clock
+	assets  map[string]string
+	term    *term
+	trust   *trust
+	steps   map[string]plugin.Result
 	// caches is how many folders of a grant's caches the Steps keeps, which
 	// KeepCaches sets and SweepCaches removes.
 	caches  int
@@ -79,8 +84,11 @@ type World struct {
 	// plugins is the World's Plugins: a test installs into it through
 	// PluginsOf.
 	plugins Standin
+	// fileJournals is each root's file journal.
+	fileJournals map[model.Root]*fileJournal
 
-	// Writes is every Replace, Append and Remove the Writer took, in order.
+	// Writes is every Replace, Append and Remove the Writer or a run of the
+	// FileJournal took, in order.
 	Writes []Write
 	// Commits is every commit Remote made, and Tags every tag.
 	Commits []Commit
@@ -101,8 +109,8 @@ type World struct {
 func NewWorld(t Reporter) *World {
 	return &World{
 		t: t, roots: map[model.Root]*tree{}, outside: map[string]string{}, refused: map[string]Refused{}, writeErr: map[string]error{},
-		locks: map[lockKey]int64{}, taken: map[lockKey]int64{}, journal: map[model.Root]*journal{},
-		repos: map[model.Root]Repo{}, releases: map[string]map[string]map[string]string{}, gone: map[model.Root]bool{}, unopened: map[model.Root]bool{},
+		locks: map[lockKey]int64{}, taken: map[lockKey]int64{}, journal: map[model.Root]*journal{}, fileJournals: map[model.Root]*fileJournal{},
+		repos: map[model.Root]Repo{}, releases: map[string]map[string]map[string]string{}, tips: map[string]*tipRepo{}, gone: map[model.Root]bool{}, unopened: map[model.Root]bool{},
 		commits: map[model.Root]*commitLog{}, tools: map[string]model.Found{},
 		reach: map[model.Level]model.Level{}, missing: map[model.Level]bool{},
 		schemas: map[string]bool{}, assets: map[string]string{},
@@ -117,7 +125,7 @@ func (w *World) Ports() port.Ports {
 		History: historyPort{w}, Remote: remotePort{w}, Sandbox: sandboxPort{w},
 		Schema: schemaPort{w}, Clock: clockPort{w}, Assets: assetsPort{w}, Terminal: terminalPort{w},
 		Owned: ownedPort{w}, FileNames: fileNamesPort{}, Trust: trustPort{w}, Steps: stepsPort{w}, Bundles: bundlesPort{w},
-		Plugins: &w.plugins,
+		Plugins: &w.plugins, FileJournal: fileJournalPort{w},
 	}
 }
 

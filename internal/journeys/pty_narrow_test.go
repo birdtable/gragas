@@ -124,6 +124,29 @@ func partProblem(m tableMeasures, cols int, title string, wantLines, haveLines [
 // out, naming them (cli.look.7: a dropped column is marked; term.Look.Table).
 var droppedNote = regexp.MustCompile(`^\s*\S+ columns? not shown: (.+)$`)
 
+// droppedOf is the titles the note of a narrow part names, and the lines,
+// counted from one, the note takes. term wraps the note to the width as it
+// wraps cells (M2-17), so the note runs from its first line to
+// the empty line that ends the table, or the part's end.
+func droppedOf(lines []string) (titles []string, at map[int]bool) {
+	at = map[int]bool{}
+	for i := 0; i < len(lines); i++ {
+		m := droppedNote.FindStringSubmatch(lines[i])
+		if m == nil {
+			continue
+		}
+		text := m[1]
+		at[i+1] = true
+		for i+1 < len(lines) && strings.TrimSpace(lines[i+1]) != "" {
+			i++
+			text += " " + strings.TrimSpace(lines[i])
+			at[i+1] = true
+		}
+		titles = append(titles, strings.Split(text, ", ")...)
+	}
+	return titles, at
+}
+
 // withoutMarkedColumns is the words of a golden part and of a narrow part,
 // less a column the narrow table left out and said so: the note, and that
 // column's cells in the golden. A cell is the column's when it starts at or
@@ -133,14 +156,7 @@ var droppedNote = regexp.MustCompile(`^\s*\S+ columns? not shown: (.+)$`)
 // dropFinding's to say.
 func withoutMarkedColumns(wantLines, haveLines []string) (want, have []word) {
 	want, have = wordsOf(wantLines), wordsOf(haveLines)
-	var titles []string
-	notes := map[int]bool{}
-	for i, l := range haveLines {
-		if m := droppedNote.FindStringSubmatch(l); m != nil {
-			titles = append(titles, strings.Split(m[1], ", ")...)
-			notes[i+1] = true
-		}
-	}
+	titles, notes := droppedOf(haveLines)
 	have = slices.DeleteFunc(have, func(w word) bool { return notes[w.line] })
 	for _, title := range titles {
 		cells := columnOf(wantLines, title)
@@ -258,12 +274,7 @@ func (g goldenTable) width(without []string) int {
 // one left out last, put back, must not fit. The note names the column left
 // out last first. A part that marks nothing has no finding here.
 func dropFinding(m tableMeasures, cols int, title string, wantLines, haveLines []string) string {
-	var named []string
-	for _, l := range haveLines {
-		if m := droppedNote.FindStringSubmatch(l); m != nil {
-			named = append(named, strings.Split(m[1], ", ")...)
-		}
-	}
+	named, _ := droppedOf(haveLines)
 	if len(named) == 0 {
 		return ""
 	}
@@ -292,14 +303,16 @@ func dropFinding(m tableMeasures, cols int, title string, wantLines, haveLines [
 // and column, both counted from one, or none when no line holds the title.
 func columnOf(lines []string, title string) map[[2]int]bool {
 	for i, l := range lines {
-		fs := tokensOf(l)
+		// Titles are read as goldenTableOf reads them, words one space apart,
+		// so a title of two words, such as the guard's "the command", is one.
+		fs := tableTitle.FindAllStringIndex(l, -1)
 		for k, f := range fs {
-			if f.text != title {
+			if l[f[0]:f[1]] != title {
 				continue
 			}
-			from, to := f.col, math.MaxInt
+			from, to := utf8.RuneCountInString(l[:f[0]])+1, math.MaxInt
 			if k+1 < len(fs) {
-				to = fs[k+1].col
+				to = utf8.RuneCountInString(l[:fs[k+1][0]]) + 1
 			}
 			out := map[[2]int]bool{}
 			for j := i; j < len(lines) && strings.TrimSpace(lines[j]) != ""; j++ {
@@ -521,6 +534,8 @@ func TestTheNarrowPropertiesFindEachBreak(t *testing.T) {
 			want: []string{"at 40 columns", "only the lowest-priority columns, in their order", `in "--- screen at the end"`, `leaves out ["Files"]`, `its order leaves out ["Plan"]`}},
 		{name: "two columns left out where the width forces one", got: edit(table40, "Run  State  Command\nr1   done   gragas gen --apply\n2 columns not shown: Files, Plan\n"),
 			want: []string{"at 40 columns", "no more than the width forces", `with "Files" put back needs 37 columns, inside the 40`}},
+		{name: "a wrapped note that names two columns out of order", got: edit(table40, "Run  State  Command\nr1   done   gragas gen --apply\n2 columns not shown: Plan,\nFiles\n"),
+			want: []string{"at 40 columns", "only the lowest-priority columns, in their order", `leaves out ["Files" "Plan"]`, `its order leaves out ["Plan" "Files"]`}},
 		{name: "every column marked not shown", got: edit(table40, "5 columns not shown: Run, State, Command, Files, Plan\n"),
 			want: []string{"at 40 columns", "the first column always shows", `5 of the table's 5 columns`}},
 		{name: "a column marked where the golden draws no table", got: edit("┃   are out of date\n", "┃   are out of date\n1 column not shown: gen\n"),

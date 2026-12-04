@@ -127,3 +127,15 @@ func VersionOrdered(v string) bool {
 func VersionWhole(v string) bool {
 	return VersionOrdered(v) && semver.Canonical("v"+v) == "v"+v
 }
+
+// EngineRelease is the release a build's version names, as a tested set's
+// minimum engine holds it: major.minor.patch, without the v, the prerelease
+// or the build. An untagged build, v0.0.0-…, is 0.0.0, and so is a version
+// that is not a semver: it claims no engine newer than any.
+func EngineRelease(version string) string {
+	c := semver.Canonical(version)
+	if c == "" {
+		return "0.0.0"
+	}
+	return strings.TrimPrefix(strings.TrimSuffix(c, semver.Prerelease(c)), "v")
+}

@@ -22,6 +22,7 @@ type crashRow struct {
 	Command  string   `json:"command"`
 	Args     []string `json:"args"`
 	Scripted string   `json:"scripted"`
+	Torn     string   `json:"torn"`
 	Outside  string   `json:"outside"`
 	Covers   []string `json:"covers"`
 }
@@ -71,6 +72,8 @@ func crashListProblems(rows []crashRow, writers []string, journeys string) []str
 			out = append(out, fmt.Sprintf("the workload of %s runs %q, another command", r.Command, strings.Join(r.Args, " ")))
 		case r.Scripted != "" && !strings.Contains(journeys, "func "+r.Scripted+"(t *testing.T)"):
 			out = append(out, fmt.Sprintf("%s is covered by %s, which the crash journey does not define", r.Command, r.Scripted))
+		case r.Torn != "" && !strings.Contains(journeys, "func "+r.Torn+"(t *testing.T)"):
+			out = append(out, fmt.Sprintf("%s cuts its appends in %s, which the crash journey does not define", r.Command, r.Torn))
 		}
 	}
 	for _, w := range writers {
@@ -173,6 +176,7 @@ func TestEveryWritingCommandIsOnTheCrashList(t *testing.T) {
 		{"a row of a command that writes nothing", append(slices.Clone(rows), crashRow{Command: "version", Args: []string{"version"}}), "the crash list names version, which is no command of the tree that writes"},
 		{"a workload of another command", append([]crashRow{{Command: rows[0].Command, Args: []string{"version", "--apply"}}}, rows[1:]...), "the workload of " + rows[0].Command + " runs \"version --apply\""},
 		{"a scripted row whose test is gone", append(slices.Clone(rows), crashRow{Command: "journal", Scripted: "TestACrashThatIsGone"}), "TestACrashThatIsGone, which the crash journey does not define"},
+		{"a torn test that is gone", append(slices.DeleteFunc(slices.Clone(rows), func(r crashRow) bool { return r.Command == "journal" }), crashRow{Command: "journal", Scripted: "TestACrashInsideTheRollBackIsRolledBackAgain", Torn: "TestACrashTornAndGone"}), "journal cuts its appends in TestACrashTornAndGone, which the crash journey does not define"},
 		{"a workload put outside", append([]crashRow{{Command: "rule", Outside: "planted"}}, slices.DeleteFunc(slices.Clone(rows), func(r crashRow) bool { return r.Command == "rule" })...), "rule is put outside the write path"},
 		{"a workload made scripted", append([]crashRow{{Command: "rule", Scripted: "TestACrashInsideTheRollBackIsRolledBackAgain"}}, slices.DeleteFunc(slices.Clone(rows), func(r crashRow) bool { return r.Command == "rule" })...), "rule is covered by a scripted test"},
 		{"a row of no kind", append([]crashRow{{Command: "rule"}}, slices.DeleteFunc(slices.Clone(rows), func(r crashRow) bool { return r.Command == "rule" })...), "the row of rule is 0 kinds"},

@@ -54,10 +54,10 @@ func theSixteen() []string {
 		"Sandbox", "Schema", "Clock", "Assets", "Terminal", "Owned", "FileNames", "Trust", "Steps", "Bundles"}
 }
 
-// theSeventeen is the fields of Ports: the sixteen of port.go, then Plugins
-// of plugin.go, which the core reaches the plugins
-// through.
-func theSeventeen() []string { return append(theSixteen(), "Plugins") }
+// theEighteen is the fields of Ports: the sixteen of port.go, then Plugins
+// of plugin.go, which the core reaches the plugins through, and FileJournal
+// of filejournal.go.
+func theEighteen() []string { return append(theSixteen(), "Plugins", "FileJournal") }
 
 // source is the package's one file, read from disk.
 func source(t *testing.T) *ast.File {
@@ -89,11 +89,11 @@ func extra(f *ast.File) (more, lacks []string) {
 
 // TestThePackageDeclaresExactlySixteenInterfaces: the interfaces are the
 // sixteen of section 4 and nothing else, and Ports has a field for each,
-// and for Plugins of plugin.go, each of the interface of the same name
-// (arch.ports.15; twelve since release-pin-by-hash, thirteen with Owned,
-// which took ReadOwned out of Tree, fourteen with FileNames, fifteen with
-// Trust, sixteen with Steps, and seventeen with Bundles, and sixteen again
-// when Tool went).
+// and for Plugins of plugin.go and FileJournal of filejournal.go, each of the
+// interface of the same name (arch.ports.15; twelve since
+// release-pin-by-hash, thirteen with Owned, which took ReadOwned out of Tree,
+// fourteen with FileNames, fifteen with Trust, sixteen with Steps, and
+// seventeen with Bundles, and sixteen again when Tool went).
 // Planted: a seventeenth interface, and one of the sixteen gone.
 func TestThePackageDeclaresExactlySixteenInterfaces(t *testing.T) {
 	t.Parallel()
@@ -112,7 +112,7 @@ func TestThePackageDeclaresExactlySixteenInterfaces(t *testing.T) {
 			t.Errorf("Ports.%s is %v, want the interface %s", f.Name, f.Type, f.Name)
 		}
 	}
-	if want := theSeventeen(); !slices.Equal(fields, want) {
+	if want := theEighteen(); !slices.Equal(fields, want) {
 		t.Errorf("Ports has the fields %v, want %v", fields, want)
 	}
 
@@ -205,6 +205,13 @@ func TestEveryExportedNameStatesItsContract(t *testing.T) {
 		t.Fatal("no interface was read")
 	}
 	for _, p := range contracts(f) {
+		t.Error(p)
+	}
+	b, err := os.ReadFile("filejournal.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range contracts(parse(t, string(b))) {
 		t.Error(p)
 	}
 

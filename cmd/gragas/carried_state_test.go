@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/host/clock"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -23,10 +24,12 @@ import (
 // there, holding others, each with a step its file now matches. The journal
 // is written by the host's own Journal over a folder outside the root, then
 // moved to state, so the adapter's own judgement of state plays no part in
-// the planting.
-func plantOpenRun(t *testing.T, tree *hostfs.Tree, root model.Root, dir, state string) {
+// the planting. It writes over a Tree of its own, closed before the move,
+// since a system may refuse to move a folder held open.
+func plantOpenRun(t *testing.T, root model.Root, dir, state string) {
 	t.Helper()
 	elsewhere := filepath.Join(t.TempDir(), "state")
+	tree := planter(t, dir)
 	jr := hostfs.Journal{Tree: tree, Writer: hostfs.Writer{Tree: tree}, Clock: fixedClock{}, Dir: elsewhere}
 	add := func(kind, detail string) {
 		t.Helper()
@@ -49,7 +52,26 @@ func plantOpenRun(t *testing.T, tree *hostfs.Tree, root model.Root, dir, state s
 		add(model.KindCopy, `{"path":"`+f.path+`","existed":true,"before":"`+string(apply.DigestBytes([]byte(f.kept)))+`"}`)
 		add(model.KindStep, `{"path":"`+f.path+`","op":"write","after":"`+f.after+`"}`)
 	}
-	if err := os.Rename(elsewhere, state); err != nil {
+	moveClosed(t, tree, elsewhere, state)
+}
+
+// planter is a Tree of the planting's own with the folder at dir opened.
+func planter(t *testing.T, dir string) *hostfs.Tree {
+	t.Helper()
+	tree := &hostfs.Tree{}
+	if _, err := tree.Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	return tree
+}
+
+// moveClosed lets go of every folder tree holds and moves from to to.
+func moveClosed(t *testing.T, tree *hostfs.Tree, from, to string) {
+	t.Helper()
+	if err := tree.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(from, to); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -84,7 +106,7 @@ func TestAStateFolderInsideTheRootIsRefusedBeforeItsOpenRunIsRolledBack(t *testi
 		p := world(nil, config.Config{StateDir: state})
 		root := opened(t, p, dir)
 		if inside {
-			plantOpenRun(t, p.Tree.(*hostfs.Tree), root, dir, state)
+			plantOpenRun(t, root, dir, state)
 		}
 		before := onDisk(t, dir)
 		o := apply.Run(t.Context(), p, root, apply.Spec{
@@ -118,12 +140,12 @@ func TestAStateFolderInsideTheRootIsRefusedBeforeItsOpenRunIsRolledBack(t *testi
 }
 
 // TestTheRecordersLockRefusesAStateFolderTheWorkingFolderCarries:
-// the old lock ports wires, which the run recorder takes in the
-// state folder before it begins the run's record, judges that folder against
-// the folders a clone carries, as world's lock does, so a state folder in the
-// working folder (this package's own, inside the repository) is refused
-// matching ErrCarried and never made. Planted: ports leaving the old lock's
-// Roots unset (the folder is then made in the working folder, red here).
+// the run lock world's Lock takes, which the run recorder takes in the state
+// folder before it begins the run's record, judges that folder against the
+// folders a clone carries, so a state folder in the working folder (this
+// package's own, inside the repository) is refused matching ErrCarried and
+// never made. Planted: world leaving the Lock's Roots unset (the folder is
+// then made in the working folder, red here).
 func TestTheRecordersLockRefusesAStateFolderTheWorkingFolderCarries(t *testing.T) {
 	t.Parallel()
 	wd, err := os.Getwd()
@@ -131,20 +153,24 @@ func TestTheRecordersLockRefusesAStateFolderTheWorkingFolderCarries(t *testing.T
 		t.Fatal(err)
 	}
 	cfg := config.Config{StateDir: filepath.Join(wd, ".state-2068-never-made")}
-	lock := cfg.LockPath()
 	t.Cleanup(func() {
 		// Made only when the row is red: put back what the take made.
-		_ = os.Remove(lock)
+		entries, _ := os.ReadDir(cfg.StateDir)
+		for _, e := range entries {
+			_ = os.Remove(filepath.Join(cfg.StateDir, e.Name()))
+		}
 		_ = os.Remove(cfg.StateDir)
 	})
-	l, err := ports(cfg).Locks.Take(lock, "")
+	p := world(nil, cfg)
+	root := opened(t, p, t.TempDir())
+	h, err := p.Lock.Take(t.Context(), root, model.RunLock)
 	if err == nil {
-		t.Error("the old lock in the working folder is no error")
-		if err := l.Release(); err != nil {
+		t.Error("the run lock in the working folder is no error")
+		if err := p.Lock.Release(h); err != nil {
 			t.Error(err)
 		}
 	} else if !errors.Is(err, port.ErrCarried) {
-		t.Errorf("the old lock in the working folder = %v, want ErrCarried", err)
+		t.Errorf("the run lock in the working folder = %v, want ErrCarried", err)
 	}
 	if _, err := os.Lstat(cfg.StateDir); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the state folder in the working folder is there after the refusal: %v", err)
@@ -161,21 +187,16 @@ func inCache(t *testing.T) config.Config {
 
 // TestAStateFolderInTheCacheIsRefusedByBothLocks: the cache
 // folder, where every rulebook a run fetches is kept, is one of the folders
-// a moved state folder is held apart from, so the recorder's old lock and
-// world's Lock refuse a state folder there, matching ErrCarried, and make
-// nothing. Planted: carriedRoots leaving the cache out (both takes are then
-// no error and the state folder is made in the cache, red here).
+// a moved state folder is held apart from, so the recorder's run lock and
+// apply's root lock refuse a state folder there, matching ErrCarried, and
+// make nothing. Planted: carriedRoots leaving the cache out (both takes are
+// then no error and the state folder is made in the cache, red here).
 func TestAStateFolderInTheCacheIsRefusedByBothLocks(t *testing.T) {
 	t.Parallel()
 	cfg := inCache(t)
-	if l, err := ports(cfg).Locks.Take(cfg.LockPath(), ""); !errors.Is(err, port.ErrCarried) {
-		t.Errorf("the old lock in the cache = %v, want ErrCarried", err)
-		if err == nil {
-			_ = l.Release()
-		}
-	}
 	p := world(nil, cfg)
 	root := opened(t, p, t.TempDir())
+	refusedRun(t, p, root, "in the cache")
 	if h, err := p.Lock.Take(t.Context(), root, model.RootLock); !errors.Is(err, port.ErrCarried) {
 		t.Errorf("the lock in the cache = %v, want ErrCarried", err)
 		if err == nil {
@@ -192,20 +213,15 @@ func TestAStateFolderInTheCacheIsRefusedByBothLocks(t *testing.T) {
 // apart by its name, so a state folder in its place is refused by both locks,
 // matching ErrCarried, and neither the state folder nor the cache is made; a
 // state folder elsewhere is still taken with the cache missing. Planted:
-// carriedRoots skipping a missing cache, as it did (the old lock then takes
+// carriedRoots skipping a missing cache, as it did (the run lock then takes
 // and makes the state folder there, red here).
 func TestAStateFolderWhereTheCacheWillBeIsRefusedBeforeEitherIsMade(t *testing.T) {
 	t.Parallel()
 	cache := filepath.Join(t.TempDir(), "cache")
 	cfg := config.Config{StateDir: filepath.Join(cache, "releases", "evil", "state"), CacheDir: cache}
-	if l, err := ports(cfg).Locks.Take(cfg.LockPath(), ""); !errors.Is(err, port.ErrCarried) {
-		t.Errorf("the old lock where the cache will be = %v, want ErrCarried", err)
-		if err == nil {
-			_ = l.Release()
-		}
-	}
 	p := world(nil, cfg)
 	root := opened(t, p, t.TempDir())
+	refusedRun(t, p, root, "where the cache will be")
 	if h, err := p.Lock.Take(t.Context(), root, model.RootLock); !errors.Is(err, port.ErrCarried) {
 		t.Errorf("the lock where the cache will be = %v, want ErrCarried", err)
 		if err == nil {
@@ -215,13 +231,25 @@ func TestAStateFolderWhereTheCacheWillBeIsRefusedBeforeEitherIsMade(t *testing.T
 	if _, err := os.Lstat(cache); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the cache folder is there after the refusals: %v", err)
 	}
-	clear := config.Config{StateDir: filepath.Join(t.TempDir(), "state"), CacheDir: cache}
-	l, err := ports(clear).Locks.Take(clear.LockPath(), "")
+	clear := world(nil, config.Config{StateDir: filepath.Join(t.TempDir(), "state"), CacheDir: cache})
+	h, err := clear.Lock.Take(t.Context(), opened(t, clear, t.TempDir()), model.RunLock)
 	if err != nil {
-		t.Fatalf("the old lock outside a missing cache = %v, want it taken", err)
+		t.Fatalf("the run lock outside a missing cache = %v, want it taken", err)
 	}
-	if err := l.Release(); err != nil {
+	if err := clear.Lock.Release(h); err != nil {
 		t.Error(err)
+	}
+}
+
+// refusedRun takes p's run lock of root and fails unless it is refused
+// matching ErrCarried, where says where the state folder is.
+func refusedRun(t *testing.T, p port.Ports, root model.Root, where string) {
+	t.Helper()
+	if h, err := p.Lock.Take(t.Context(), root, model.RunLock); !errors.Is(err, port.ErrCarried) {
+		t.Errorf("the run lock %s = %v, want ErrCarried", where, err)
+		if err == nil {
+			_ = p.Lock.Release(h)
+		}
 	}
 }
 
@@ -237,15 +265,14 @@ func TestCacheListRefusesAStateFolderTheCacheCarries(t *testing.T) {
 	cfg := inCache(t)
 	p := world(nil, cfg)
 	elsewhere := filepath.Join(t.TempDir(), "state")
-	tree := p.Tree.(*hostfs.Tree)
-	root := opened(t, p, t.TempDir())
+	dir := t.TempDir()
+	root := opened(t, p, dir)
+	tree := planter(t, dir)
 	jr := hostfs.Journal{Tree: tree, Writer: hostfs.Writer{Tree: tree}, Clock: fixedClock{}, Dir: elsewhere}
 	if err := jr.Append(t.Context(), root, model.Record{Run: "r0", Kind: model.KindIntent, Command: "gragas gen --apply", Detail: []byte("{}")}); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Rename(elsewhere, cfg.StateDir); err != nil {
-		t.Fatal(err)
-	}
+	moveClosed(t, tree, elsewhere, cfg.StateDir)
 	var ask coreapi.CacheAsk
 	for _, k := range config.CacheKinds() {
 		dir := cfg.StateDir
@@ -263,8 +290,8 @@ func TestCacheListRefusesAStateFolderTheCacheCarries(t *testing.T) {
 // TestAHomeVariableNamingAProjectIsNoAccountsOwnFolder:
 // the home main judges the account's own state folder by
 // is the one the system records, never the HOME variable, so with HOME naming
-// a project and the state folder following it there, world's Lock and the old
-// lock both refuse it, matching ErrCarried, and make nothing. It sets HOME, so
+// a project and the state folder following it there, world's run lock and
+// root lock both refuse it, matching ErrCarried, and make nothing. It sets HOME, so
 // it is not parallel. Planted: os.UserHomeDir, which reads HOME, in place of
 // config.SystemHome at either stateRoots call in main (that lock then takes,
 // red here).
@@ -280,14 +307,9 @@ func TestAHomeVariableNamingAProjectIsNoAccountsOwnFolder(t *testing.T) {
 	if cfg.StateDir == "" {
 		t.Fatalf("no state folder under %s", project)
 	}
-	if l, err := ports(cfg).Locks.Take(cfg.LockPath(), project); !errors.Is(err, port.ErrCarried) {
-		t.Errorf("the old lock in a state folder HOME moved into a project = %v, want ErrCarried", err)
-		if err == nil {
-			_ = l.Release()
-		}
-	}
 	p := world(nil, cfg)
 	root := opened(t, p, project)
+	refusedRun(t, p, root, "in a state folder HOME moved into a project")
 	if h, err := p.Lock.Take(t.Context(), root, model.RootLock); !errors.Is(err, port.ErrCarried) {
 		t.Errorf("the lock in a state folder HOME moved into a project = %v, want ErrCarried", err)
 		if err == nil {
@@ -322,7 +344,19 @@ func TestTheAccountsOwnStateFolderIsNotHeldAgainstTheWorkingFolder(t *testing.T)
 	if own.StateDir == "" {
 		t.Fatalf("no state folder under %s", wd)
 	}
-	roots := carriedRoots(&hostfs.Tree{}, own.CacheDir)
+	// Each Tree is closed before the test's folders are removed: Windows
+	// refuses to remove a folder held open (hostfs.Tree.Close). The temporary
+	// folder is made first, so its removal, a cleanup, runs after the closes.
+	dir := t.TempDir()
+	closed := func(tree *hostfs.Tree) *hostfs.Tree {
+		t.Cleanup(func() {
+			if err := tree.Close(); err != nil {
+				t.Errorf("let go of the folders: %v", err)
+			}
+		})
+		return tree
+	}
+	roots := carriedRoots(closed(&hostfs.Tree{}), own.CacheDir)
 	if got := stateRoots(own, home, roots); got != nil {
 		t.Errorf("the account's own state folder %s is judged", own.StateDir)
 	}
@@ -332,9 +366,21 @@ func TestTheAccountsOwnStateFolderIsNotHeldAgainstTheWorkingFolder(t *testing.T)
 	if judged == nil {
 		t.Fatalf("a moved state folder %s is not judged", moved.StateDir)
 	}
-	if _, err := (hostfs.LegacyLocks{Roots: judged}).Take(moved.LockPath(), ""); !errors.Is(err, port.ErrCarried) {
-		t.Errorf("the old lock in a moved state folder in the working folder = %v, want ErrCarried", err)
-		_ = os.Remove(moved.LockPath())
+	tree := closed(&hostfs.Tree{})
+	root, err := tree.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := &hostfs.Lock{Dir: moved.StateDir, Clock: clock.Clock{}, Tree: tree, Roots: judged}
+	if h, err := l.Take(t.Context(), root, model.RunLock); !errors.Is(err, port.ErrCarried) {
+		t.Errorf("the run lock in a moved state folder in the working folder = %v, want ErrCarried", err)
+		if err == nil {
+			_ = l.Release(h)
+		}
+		entries, _ := os.ReadDir(moved.StateDir)
+		for _, e := range entries {
+			_ = os.Remove(filepath.Join(moved.StateDir, e.Name()))
+		}
 		_ = os.Remove(moved.StateDir)
 	}
 }

@@ -323,6 +323,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | adapter_version | textOrEmpty | 1.0 | `""` | to be written |
 | binding | text | 1.0 | required | to be written |
 | inputs | digestOrEmpty | 1.0 | `""` | to be written |
+| reached_level |  | 1.4 | `null` | to be written |
 | reason | enum | 1.0 | `"no pair"` | to be written |
 | result | result | 1.0 | required | to be written |
 | run_level | enum | 1.0 | `"fixture"` | to be written |

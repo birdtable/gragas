@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 )
 
 // The transcripts: every current command, every flag, every dry run, gen
@@ -49,7 +50,7 @@ type scenario struct {
 // TestEveryCommandAndFlagHasATranscript.
 func commandFlags() map[string][]string {
 	return map[string][]string{
-		"check":   {"--accessible", "-C", "--config", "--dir", "--fail-on", "--json", "--no-color", "--plain"},
+		"check":   {"--accessible", "-C", "--config", "--dir", "--fail-on", "--json", "--no-color", "--plain", "--sarif"},
 		"gen":     {"--accessible", "--apply", "--check", "-C", "--config", "--dir", "--json", "--no-color", "--plain"},
 		"init":    {"--accessible", "--apply", "--config", "--docs-url", "--import", "--json", "--kind", "--language", "--layer", "--licence", "--name", "--no-color", "--owner", "--parent", "--parent-hash", "--parent-version", "--part", "--plain", "--presets-licence", "--rulebook-kind", "--version"},
 		"version": {"--accessible", "--config", "--json", "--no-color", "--plain"},
@@ -87,6 +88,9 @@ func scenarios() []scenario {
 	// --fail-on names the kinds that end a project check on findings; the
 	// owner's tree holds no pin, so the flag is read and the old check runs.
 	add("check--fail-on", ownerTree, false, "check", "--fail-on", "tool-config")
+	// --sarif is check's answer in a rulebook; the owner's tree is the old
+	// check's, which writes no SARIF, so it is refused on usage.
+	add("check--sarif", ownerTree, false, "check", "--sarif")
 	for _, f := range []string{"-C", "--dir"} {
 		add("check"+f, ownerTree, false, "check", f, ".")
 		add("gen"+f, ownerTree, false, "gen", f, ".")
@@ -166,9 +170,7 @@ func tree(t *testing.T, k treeKind) string {
 		return genFixture(t, true)
 	case staleTree:
 		dir := genFixture(t, true)
-		if err := os.WriteFile(filepath.Join(dir, staleFile), []byte("edited by hand\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, filepath.Join(dir, staleFile), []byte("edited by hand\n"))
 		return dir
 	default:
 		return ownerRepo(t)
@@ -182,13 +184,23 @@ var (
 	target    = regexp.MustCompile(`\b(?:darwin|linux|windows|freebsd)/[a-z0-9]+\b`)
 )
 
-// missingConfig is a settings file no system holds, /nowhere/settings.yaml
-// made absolute by filepath.Abs: unchanged where a path has no volume, and
-// where one has, the volume of the folder the test runs in, so a run names it
-// missing instead of refusing it as not absolute. Nothing is
-// made or read there. scrub writes it back as /nowhere/settings.yaml, and
-// TestTheMissingConfigFitsTheLine holds the line it is laid out on.
+// missingConfig is a settings file no system holds, in a folder only the
+// system's own accounts can change, so a run names it missing and does not
+// refuse it, for a missing file in a folder another account can write is
+// refused (gragas#1897): /nowhere/settings.yaml, below /, which is root's;
+// and where the system names its own folder in SystemRoot, as Windows does,
+// none\settings.yaml below that, for a drive's root lets every account make
+// a folder in it. The folder is not a temporary one of the test's: the look
+// cuts a word longer than its column, so a path that long cannot be held on
+// the golden's line. /nowhere/settings.yaml is made absolute by filepath.Abs:
+// unchanged where a path has no volume, so a run names it missing instead of
+// refusing it as not absolute. Nothing is made or read there. scrub writes
+// it back as /nowhere/settings.yaml, and TestTheMissingConfigFitsTheLine
+// holds the line it is laid out on.
 func missingConfig() string {
+	if sys := os.Getenv("SystemRoot"); sys != "" && filepath.IsAbs(sys) {
+		return filepath.Join(sys, "none", "settings.yaml")
+	}
 	const p = "/nowhere/settings.yaml"
 	abs, err := filepath.Abs(p)
 	if err != nil {

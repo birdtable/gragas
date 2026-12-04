@@ -7,12 +7,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/birdtable/go-files/trust"
 	"github.com/birdtable/go-files/trust/trusttest"
 
+	"github.com/birdtable/gragas/internal/digest"
+	hostfs "github.com/birdtable/gragas/internal/host/fs"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -58,6 +60,50 @@ func TestAReplaceKeepsTheModeAndOwnerOfTheFileItReplaces(t *testing.T) {
 	if by := ownerOf(t, p); by != owner {
 		t.Errorf("the new file's owner is %s; want %s", by, owner)
 	}
+	trusttest.Perm(t, p, 0o640)
+}
+
+// TestAHeldReplacePutsBytesBackUnderTheFilesModeNotTheCopys: a file with a
+// mode of its own is replaced by a run, then put back as a roll-back puts it,
+// from the copy the journal stores at the store's own mode, held to what the
+// run wrote. The file has its bytes and the mode it had, never the copy's.
+// Risk: a roll-back that restores the bytes and leaves a file more, or less,
+// readable than it was.
+func TestAHeldReplacePutsBytesBackUnderTheFilesModeNotTheCopys(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, dir, map[string]string{"f": "old"})
+	p := filepath.Join(dir, "f")
+	if err := os.Chmod(p, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	owner := ownerOf(t, p)
+	me, err := trust.Account()
+	if err != nil || me == "" {
+		t.Fatalf("trust.Account = %q, %v", me, err)
+	}
+	tr, w, root := opened(t, dir)
+	if err := w.Replace(root, "copies/f", []byte("old")); err != nil {
+		t.Fatal(err)
+	}
+	trusttest.Perm(t, filepath.Join(dir, "copies", "f"), 0o644)
+
+	err = w.Replace(root, "f", []byte("new"))
+	if owner != me {
+		// as TestAReplaceKeepsTheModeAndOwnerOfTheFileItReplaces holds it
+		if !errors.Is(err, errors.ErrUnsupported) {
+			t.Errorf("Replace over a file %s owns, run as %s = %v, want go-files' ErrNoOwner", owner, me, err)
+		}
+		return
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.ReplaceHeld(root, "f", []byte("old"), model.Digest(digest.Prefixed([]byte("new")))); err != nil {
+		t.Fatal(err)
+	}
+
+	holdsFile(t, tr, root, "f", "old")
 	trusttest.Perm(t, p, 0o640)
 }
 
@@ -141,81 +187,67 @@ func TestAnAppendKeepsTheModeOfAFileItDidNotMake(t *testing.T) {
 	trusttest.Perm(t, filepath.Join(dir, "new.jsonl"), 0o644)
 }
 
-// TestAnAppendRacingAnotherMakerNeverWidensTheFileTheOtherMade: over 2,000
-// rounds another goroutine makes the file at 0600 with O_CREATE|O_EXCL while
-// Append runs. Whenever the other side made it, the file keeps the mode it
-// was made with after the append, whose line is in it; whenever the append
-// made it, it is shared. Each side must win some rounds, or the race was not
-// run.
+// TestAnAppendRacingAnotherMakerNeverWidensTheFileTheOtherMade: another
+// maker makes the file at 0600 with O_CREATE|O_EXCL, in one half of the
+// rounds before Append runs, and in the other in the gap between Append's
+// walk, which finds no file, and its open that would make one, through the
+// AppendCreating seam. Each interleaving is forced, so no round depends on
+// the scheduler: the append opens the other maker's file as it is, which
+// keeps the mode it was made with and holds the appended line. A file the
+// append makes itself is shared, which
+// TestAnAppendKeepsTheModeOfAFileItDidNotMake holds.
 func TestAnAppendRacingAnotherMakerNeverWidensTheFileTheOtherMade(t *testing.T) {
 	t.Parallel()
-	const workers, each = 4, 500
-	const rounds = workers * each
-	var theirs, ours atomic.Int64
-	t.Run("rounds", func(t *testing.T) {
-		for n := range workers {
-			t.Run(fmt.Sprintf("worker %d", n), func(t *testing.T) {
-				t.Parallel()
-				racingRounds(t, n*each, each, &theirs, &ours)
-			})
-		}
-	})
-	if theirs.Load() == 0 || ours.Load() == 0 {
-		t.Errorf("over %d rounds the other maker won %d and the append %d; each must win some, or the race was not run", rounds, theirs.Load(), ours.Load())
+	for _, tc := range []struct {
+		name    string
+		between bool
+	}{
+		{"made before the append", false},
+		{"made between the append's walk and its open", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			_, w, root := opened(t, dir)
+			for i := range 20 {
+				name := fmt.Sprintf("r%d.jsonl", i)
+				p := filepath.Join(dir, name)
+				var made *fs.FileMode
+				writer := w
+				if tc.between {
+					writer = hostfs.AppendCreating(w, func(string) { made = otherMakes(t, p) })
+				} else {
+					made = otherMakes(t, p)
+				}
+				if err := writer.Append(root, name, []byte("{}")); err != nil {
+					t.Fatalf("round %d: %v", i, err)
+				}
+				if made == nil {
+					t.Fatalf("round %d: Append never reached the gap before its open", i)
+				}
+				if got := modeOf(t, p); got != *made {
+					t.Errorf("round %d: the other maker made it at %v; after the append it is %v", i, *made, got)
+				}
+				if b, err := os.ReadFile(p); err != nil || string(b) != "{}\n" {
+					t.Errorf("round %d: the file holds %q, %v, want the appended line", i, b, err)
+				}
+			}
+		})
 	}
-	t.Logf("the other maker won %d rounds, the append %d", theirs.Load(), ours.Load())
 }
 
-// racingRounds runs the rounds from first, each over a file named by its
-// number in a folder of its own, and counts who made each file.
-func racingRounds(t *testing.T, first, count int, theirs, ours *atomic.Int64) {
+// otherMakes makes the file p at 0600 as another maker would, with
+// O_CREATE|O_EXCL, and is the mode it has once made.
+func otherMakes(t *testing.T, p string) *fs.FileMode {
 	t.Helper()
-	dir := t.TempDir()
-	_, w, root := opened(t, dir)
-	for i := first; i < first+count; i++ {
-		name := fmt.Sprintf("r%d.jsonl", i)
-		p := filepath.Join(dir, name)
-		start := make(chan struct{})
-		// made is the mode the other maker's file had when it was made, or
-		// nothing when the append made it first.
-		made := make(chan *fs.FileMode)
-		go func() {
-			<-start
-			f, err := os.OpenFile(p, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
-			if err != nil {
-				if !errors.Is(err, fs.ErrExist) {
-					t.Errorf("round %d: the other maker's open: %v", i, err)
-				}
-				made <- nil
-				return
-			}
-			info, err := f.Stat()
-			err = errors.Join(err, f.Close())
-			if err != nil {
-				t.Errorf("round %d: the other maker's file: %v", i, err)
-				made <- nil
-				return
-			}
-			m := info.Mode()
-			made <- &m
-		}()
-		close(start)
-		appendErr := w.Append(root, name, []byte("{}"))
-		other := <-made
-		if appendErr != nil {
-			t.Fatalf("round %d: %v", i, appendErr)
-		}
-		if other != nil {
-			theirs.Add(1)
-			if got := modeOf(t, p); got != *other {
-				t.Errorf("round %d: the other maker made it at %v; after the append it is %v", i, *other, got)
-			}
-		} else {
-			ours.Add(1)
-			trusttest.Perm(t, p, 0o644)
-		}
-		if b, err := os.ReadFile(p); err != nil || string(b) != "{}\n" {
-			t.Errorf("round %d: the file holds %q, %v, want the appended line", i, b, err)
-		}
+	f, err := os.OpenFile(p, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		t.Fatalf("the other maker's open: %v", err)
 	}
+	info, err := f.Stat()
+	if err := errors.Join(err, f.Close()); err != nil {
+		t.Fatalf("the other maker's file: %v", err)
+	}
+	m := info.Mode()
+	return &m
 }

@@ -1,9 +1,15 @@
 package root
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/spf13/cobra"
+
+	"github.com/birdtable/gragas/internal/config"
 )
 
 // TestConfigFileIsReadFromTheLineBeforeTheRest: main reads --config before
@@ -59,5 +65,109 @@ func TestTheTreeTakesConfigAsAFlag(t *testing.T) {
 	p, _ := process(t, world(t), "check", "--config", filepath.Join(t.TempDir(), "s.yaml"))
 	if code, said := executeSaid(t.Context(), t, p); code != 0 {
 		t.Errorf("exit %d, said:\n%s", code, said)
+	}
+}
+
+// TestHelpTakesTheLookFromTheFileConfigNames: a line that asks
+// for help is drawn as the settings file --config names says, as every other
+// line is. Each of the four forms (--help, -h, the help command, a command
+// with --help) is read the way main reads it, ConfigFile and then the
+// settings and the look: with a file that says never a terminal gets no
+// colour, and with one that says always a pipe gets it, wherever on the line
+// --config stands.
+// Planted failure: ConfigFile names no file when the line holds the help
+// flag, so the help of a run is drawn by the defaults whatever the file says.
+func TestHelpTakesTheLookFromTheFileConfigNames(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	never, always := filepath.Join(dir, "never.yaml"), filepath.Join(dir, "always.yaml")
+	files := map[string]string{never: "version: 1\ncolour: never\n", always: "version: 1\ncolour: always\n"}
+	read := func(p string, _ []string) ([]byte, error) {
+		if body, ok := files[p]; ok {
+			return []byte(body), nil
+		}
+		return nil, &fs.PathError{Op: "open", Path: p, Err: fs.ErrNotExist}
+	}
+	getenv := func(k string) string {
+		if k == config.HomeVar {
+			return filepath.Join(dir, "home")
+		}
+		return ""
+	}
+	look := func(t *testing.T, tty bool, args ...string) config.Look {
+		t.Helper()
+		cfg, err := config.Load(getenv, ConfigFile(t.Context(), args), read)
+		if err != nil {
+			t.Fatalf("the settings of %q: %v", args, err)
+		}
+		return cfg.Look(tty, 80, Flags(args))
+	}
+	if look(t, true, "--help").ColorBits == 0 || look(t, false, "--help").ColorBits != 0 {
+		t.Fatal("with no file a terminal has no colour or a pipe has it, so the cases below prove nothing")
+	}
+	for _, form := range [][]string{{"--help"}, {"-h"}, {"help"}, {"version", "--help"}} {
+		t.Run(strings.Join(form, " "), func(t *testing.T) {
+			t.Parallel()
+			for _, c := range []struct {
+				name, file string
+				tty, paint bool
+			}{
+				{"never, on a terminal", never, true, false},
+				{"always, in a pipe", always, false, true},
+			} {
+				for _, args := range [][]string{append([]string{"--config", c.file}, form...), append(append([]string{}, form...), "--config="+c.file)} {
+					if got := look(t, c.tty, args...).ColorBits; (got > 0) != c.paint {
+						t.Errorf("%s: %q is drawn with %d bits of colour; want colour: %v", c.name, args, got, c.paint)
+					}
+				}
+			}
+		})
+	}
+}
+
+// TestEveryCommandsHelpNamesTheConfigFile: --help and -h on
+// every command of the tree, the root and each one below it, leave --config
+// read, before the command and after the flag. A command with a --config of
+// its own (import's, the files it brings in) names no settings file by it,
+// with help on the line as without.
+// Planted failure: the fix reaches the root's help alone.
+func TestEveryCommandsHelpNamesTheConfigFile(t *testing.T) {
+	t.Parallel()
+	const flag = "config"
+	file := filepath.Join(t.TempDir(), "s.yaml")
+	type row struct {
+		path []string
+		own  bool // the command has a --config of its own
+	}
+	var rows []row
+	var walk func(c *cobra.Command, path []string)
+	walk = func(c *cobra.Command, path []string) {
+		rows = append(rows, row{path, c.LocalNonPersistentFlags().Lookup(flag) != nil})
+		for _, sub := range c.Commands() {
+			walk(sub, append(append([]string{}, path...), sub.Name()))
+		}
+	}
+	walk(tree(t), nil)
+	named := 0
+	for _, r := range rows {
+		want := file
+		if r.own {
+			want = ""
+		} else {
+			named++
+		}
+		for _, help := range []string{"--help", "-h"} {
+			after := append(append(append([]string{}, r.path...), help), "--"+flag, file)
+			if got := ConfigFile(t.Context(), after); got != want {
+				t.Errorf("gragas %s %s --config <file> names %q, want %q", strings.Join(r.path, " "), help, got, want)
+			}
+			before := append(append([]string{"--" + flag, file}, r.path...), help)
+			if got := ConfigFile(t.Context(), before); got != want {
+				t.Errorf("gragas --config <file> %s %s names %q, want %q", strings.Join(r.path, " "), help, got, want)
+			}
+		}
+	}
+	if named < 10 || named == len(rows) {
+		t.Fatalf("%d of the %d commands take the settings file by --config; want most of them and not all (import has its own), or the walk proves less than it says", named, len(rows))
 	}
 }

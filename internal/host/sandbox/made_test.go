@@ -94,14 +94,18 @@ func TestSweepAndLeftAreRefusedInACacheFolderOthersMayWrite(t *testing.T) {
 		what string
 		call func(*sandbox.Sandbox) (int, error)
 	}{
-		{"Sweep", (*sandbox.Sandbox).Sweep},
+		{"Sweep", func(s *sandbox.Sandbox) (int, error) { n, _, err := s.Sweep(); return n, err }},
 		{"Left", (*sandbox.Sandbox).Left},
 	} {
 		t.Run(tc.what, func(t *testing.T) {
 			t.Parallel()
 			dir := cache(t)
 			s := sandbox.New(sandbox.Config{Dir: dir})
-			if _, err := s.Prepare(t.Context(), model.Prepare{Level: model.Isolated}); err != nil {
+			sc, err := s.Prepare(t.Context(), model.Prepare{Level: model.Isolated})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := sandbox.Abandon(s, sc); err != nil {
 				t.Fatal(err)
 			}
 			if tc.what == "Left" {
@@ -113,8 +117,8 @@ func TestSweepAndLeftAreRefusedInACacheFolderOthersMayWrite(t *testing.T) {
 			if n, err := tc.call(s); !errors.Is(err, port.ErrRefused) || !strings.Contains(err.Error(), dir+", the cache folder") {
 				t.Errorf("%s in a cache folder others may write = %d, %v; want refused by its name", tc.what, n, err)
 			}
-			if left := runs(t, dir); len(left) != 1 {
-				t.Errorf("the base holds %v after a refused %s, want the one run folder", left, tc.what)
+			if left := runs(t, dir); len(left) != 2 {
+				t.Errorf("the base holds %v after a refused %s, want the one run folder and its lock file", left, tc.what)
 			}
 		})
 	}

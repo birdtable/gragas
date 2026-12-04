@@ -30,10 +30,11 @@ const (
 	namesFix     = "reword it, or define a term whose literal is the name and write {term}"
 )
 
-// seen is the Tree the load reads through while a names list is held: it
-// keeps each file it answers, once, so the names check reads every line of
-// every file the load read and each one's path, and not the fields a reader
-// picked out of them. A field the format renames, or a file a
+// seen is the Tree the load reads through: it keeps each file it answers,
+// once, so the load can name the book's files (Loaded.Files) and, while a
+// names list is held, the names check reads every line of every file the
+// load read and each one's path, and not the fields a reader picked out of
+// them. A field the format renames, or a file a
 // later part reads, is then read for names without a line of its own here.
 // The load reads in one goroutine, so nothing here is locked.
 //

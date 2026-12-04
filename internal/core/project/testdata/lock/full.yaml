@@ -1,0 +1,43 @@
+format: 1
+release:
+  rulebook: rulebook
+  version: 1.2.0
+  format: 1
+  contract: "1.0"
+bundle_digest: "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+presets:
+  -
+    name: go-strict
+    digest: "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+copied:
+  -
+    path: tools/golangci.yml
+    digest: "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+checkers:
+  -
+    name: gragas-checks
+    digest: "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    publisher: birdtable
+adapters_used:
+  -
+    name: golangci-lint
+    version: 1.0.0
+agents:
+  folders:
+    - .claude
+  reviewer: review
+renderings:
+  -
+    path: AGENTS.md
+    digest: "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+accepted:
+  -
+    who: platform-team
+    when: "2026-11-30"
+    plan: "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    command: upgrade
+provenance:
+  from: 1.1.0
+  to: 1.2.0
+  when: "2026-11-30"
+  map: preset diff

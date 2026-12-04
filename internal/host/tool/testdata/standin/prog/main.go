@@ -45,9 +45,32 @@ func run(args []string) int {
 		if len(issues) > 0 {
 			return 1
 		}
+	case "check":
+		// check <fixture>...: a line holding BAD is path:line:no-bad:message,
+		// as the standin plugin reads a finding
+		return check(args[1:])
 	default:
 		fmt.Fprintf(os.Stderr, "standin: no command %s\n", cmd)
 		return 2
 	}
 	return 0
+}
+
+// check prints each line of the fixtures that holds BAD, and is 1 when one does.
+func check(fixtures []string) int {
+	code := 0
+	for _, name := range fixtures {
+		b, err := os.ReadFile(name) //nolint:gosec // the fixture the step names, in the scratch folder
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "standin:", err)
+			return 2
+		}
+		for n, line := range strings.Split(string(b), "\n") {
+			if strings.Contains(line, "BAD") {
+				fmt.Printf("%s:%d:no-bad:a line says BAD\n", name, n+1)
+				code = 1
+			}
+		}
+	}
+	return code
 }

@@ -65,6 +65,8 @@ func TestAPanicEndsOnFailedWithTheTraceOnStderrAlone(t *testing.T) {
 	p, _ := process(t, f, "gen", "--apply")
 	runs := &panicRuns{inner: p.Ports.Runs}
 	p.Ports.Runs = runs
+	l := &countingLock{}
+	p.World.Lock = l
 	code, sc := execute(t.Context(), t, p)
 	out, diag := sc.output(), strings.Join(sc.diag.Said, "\n")
 	if code == exit.Done || code != exit.Failed {
@@ -76,8 +78,11 @@ func TestAPanicEndsOnFailedWithTheTraceOnStderrAlone(t *testing.T) {
 	if strings.Contains(out, "goroutine") || !strings.Contains(diag, "goroutine") || !strings.Contains(diag, boom) {
 		t.Errorf("the trace belongs on stderr alone; stdout:\n%s\nstderr:\n%s", out, diag)
 	}
-	if f.Locked != 1 || f.Released != 1 {
-		t.Errorf("locked %d, released %d; want the one lock released once", f.Locked, f.Released)
+	if taken, released := l.of(model.RunLock); taken != 1 || released != 1 {
+		t.Errorf("run lock taken %d, released %d; want the one lock released once", taken, released)
+	}
+	if taken, released := l.of(model.LogLock); taken != released {
+		t.Errorf("log lock taken %d, released %d; want each released", taken, released)
 	}
 	if r := runs.opened; r == nil || !r.finished || r.finishedAt != 1 || r.code != exit.Failed || r.word != string(model.Failed) {
 		t.Errorf("the run record = %+v, want closed once on failed", runs.opened)
@@ -92,6 +97,8 @@ func TestAPanicUnderJSONIsOneDocument(t *testing.T) {
 	p, out := process(t, f, "gen", "--apply", "--json")
 	runs := &panicRuns{inner: p.Ports.Runs}
 	p.Ports.Runs = runs
+	l := &countingLock{}
+	p.World.Lock = l
 	code, sc := execute(t.Context(), t, p)
 	if code != exit.Failed {
 		t.Fatalf("exit %d, want %d", code, exit.Failed)
@@ -117,8 +124,8 @@ func TestAPanicUnderJSONIsOneDocument(t *testing.T) {
 	if strings.Contains(out.String(), "goroutine") || !strings.Contains(strings.Join(sc.diag.Said, "\n"), "goroutine") {
 		t.Errorf("the trace belongs on stderr alone; stdout:\n%s", out)
 	}
-	if f.Locked != 1 || f.Released != 1 || runs.opened == nil || runs.opened.finishedAt != 1 {
-		t.Errorf("locked %d, released %d, record %+v", f.Locked, f.Released, runs.opened)
+	if taken, released := l.of(model.RunLock); taken != 1 || released != 1 || runs.opened == nil || runs.opened.finishedAt != 1 {
+		t.Errorf("run lock taken %d, released %d, record %+v", taken, released, runs.opened)
 	}
 }
 

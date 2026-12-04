@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/go-gitrun/gitenv"
 	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-proc/sandbox"
 
@@ -55,8 +56,10 @@ func newToolchain(getenv func(string) string, environ []string) realToolchain {
 	return realToolchain{getenv: getenv, environ: environ}
 }
 
-// Git runs git with args in dir, in the environment the toolchain was given,
-// with no prompt for a password and no optional lock taken on the index. It
+// Git runs git with args in dir, in the environment the toolchain was given
+// as gitenv.Env leaves it, so no GIT_ name the shell set points it at another
+// repository, index or config, with no system or global config, no prompt
+// for a password and no optional lock taken on the index. It
 // answers git's standard output and its exit code; err is a git that did not
 // run at all. Its standard error is dropped: the build names each failure
 // itself.
@@ -64,7 +67,7 @@ func (t realToolchain) Git(ctx context.Context, dir string, args ...string) (str
 	if t.environ == nil {
 		return "", 0, errors.New("git: no environment was given, and none is inherited")
 	}
-	res, err := progRun{path: "git", dir: dir, args: args, env: over(t.environ, "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0"), limit: readLimit}.do(ctx)
+	res, err := progRun{path: "git", dir: dir, args: args, env: gitenv.Env(t.environ, append(gitenv.NoGlobalConfig(), "GIT_OPTIONAL_LOCKS=0")...), limit: readLimit}.do(ctx)
 	if err != nil {
 		return "", 0, fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
 	}
@@ -133,20 +136,20 @@ func baseEnv(getenv func(string) string) []string {
 }
 
 // Tree runs git ls-tree -r -z --full-tree HEAD in the clone repo, with the
-// variables of where and no system config, so no setting of the machine
-// changes what it lists.
+// variables of where as gitenv.Env leaves them and no system or global
+// config, so no setting of the machine changes what it lists.
 func (t realToolchain) Tree(ctx context.Context, repo string) (string, error) {
-	env := []string{"GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0"}
+	var env []string
 	for _, k := range where() {
 		if v := t.getenv(k); v != "" {
 			env = append(env, k+"="+v)
 		}
 	}
-	return capture(ctx, repo, env, "git", "ls-tree", "-r", "-z", "--full-tree", "HEAD")
+	return capture(ctx, repo, gitenv.Env(env, gitenv.NoGlobalConfig()...), "git", "ls-tree", "-r", "-z", "--full-tree", "HEAD")
 }
 
 // Start runs the binary dir/name (runName's, for the archive's system) with one of
-// the start tests, in dir, with startEnv's environment and nothing of the
+// the start tests, in startFolder(dir), with startEnv's environment and nothing of the
 // person running it. It runs behind go-proc's block on every system that
 // gives one: this program is started again as the blocked child, which sets
 // the block on itself and execs the binary (startCommand). Where sandbox.Check
@@ -169,7 +172,7 @@ func (realToolchain) Start(ctx context.Context, dir, name string, test startTest
 	// startCommand's argv: this program, the block's word and the binary the
 	// step wrote, each by its path; both streams in one, in the order said
 	var said bytes.Buffer
-	res, err := progRun{path: argv[0], dir: dir, args: argv[1:], env: startEnv(dir), limit: startLimit, stdout: &said, stderr: &said}.do(ctx)
+	res, err := progRun{path: argv[0], dir: startFolder(dir), args: argv[1:], env: startEnv(dir), limit: startLimit, stdout: &said, stderr: &said}.do(ctx)
 	return said.String(), ended(res, err)
 }
 

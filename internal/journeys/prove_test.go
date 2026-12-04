@@ -1,0 +1,273 @@
+package journeys
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/confine"
+	"github.com/birdtable/go-files/lock"
+	testenv "github.com/birdtable/go-testkit"
+)
+
+// rootName is dir as gragas names a root (internal/host/fs Tree.Open): every
+// link followed by confine.Resolve, then the system's own name for the folder
+// by confine.Final, so a Windows 8.3 short name such as the temp folder's
+// RUNNER~1 is spelled out as the long one, as it is in the root gragas keys
+// tool-paths by. Where Final cannot say (errors.ErrUnsupported), the resolved
+// name stands, as it does in gragas.
+func rootName(t *testing.T, dir string) string {
+	t.Helper()
+	real, err := confine.Resolve(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name, err := confine.Final(real)
+	if errors.Is(err, errors.ErrUnsupported) {
+		return real
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return name
+}
+
+// proveBound is promoteRules with go.errors.1 bound to the standin on its
+// pair 1, the pair placed at src/x.txt: the standin finds a line holding BAD.
+func proveBound() string {
+	return strings.Replace(promoteRules, `    pairs:
+      - number: 1
+        target: source
+`, `    pairs:
+      - number: 1
+        target: source
+    bindings:
+      - tool: standin
+        target: source
+        key: no-bad
+        value: true
+        severity: error
+        rung: 0
+        run_point: push
+        pair: 1
+        pair_path: src/x.txt
+`, 1)
+}
+
+// provePair is the files of go.errors.1's pair 1: the bad side holds BAD.
+func provePair(bad string) map[string]string {
+	return map[string]string{
+		"language/go/rules/errors.yaml": proveBound(),
+		"pairs/go.errors.1/1/good.txt":  "fine\n",
+		"pairs/go.errors.1/1/bad.txt":   bad,
+	}
+}
+
+// serveProof makes go.errors.1 of the promote rulebook at dir bound to the
+// standin on its pair, bad the pair's bad side, and installs and approves the
+// standin plugin, which reads its findings from the standin program and writes
+// a preset (Prove runs only a plugin that generates one), by do:
+// each argument list is one command of the binary run in dir (a crash seed
+// hands in its child, whose clock is fixed, so every root holds the same
+// history). The settings file at config names the program at standin@1.4.2
+// for dir, from a folder of its own, as a pinned find asks: the program the
+// kit installs there, by the name the system runs it by (standin.exe on
+// Windows, which starts no program file without it), under dir as gragas
+// names its root (rootName: confine.Resolve, then the system's own name, so a
+// short name such as RUNNER~1 is spelled out on Windows; arch.ports.24).
+func serveProof(t *testing.T, dir, config, bad string, do func(args ...string) result) {
+	t.Helper()
+	module, err := os.ReadFile(pluginBuild(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest := "contract: 1\nneeds: []\nname: standin\nversion: 1.0.0\ntool: standin\ntool_versions: \">=1.0.0 <2.0.0\"\ntargets: [source]\nprovides: [entries, findings, preset]\nextends: false\nwarning: false\n" +
+		manifestPrograms + "\n  - id: standin\n    path: bin/standin\n    version_argv: [--version]\n    versions: \">=1.0.0 <2.0.0\"\npreset:\n  path: standin.conf\n  inputs: []\n  mark: true\nwasm: " + sha256Of(module) + "\n"
+	put(t, filepath.Join(dir, authorFolder), map[string]string{"plugin.yaml": manifest, "plugin.wasm": string(module)})
+	put(t, dir, provePair(bad))
+	physical := rootName(t, dir)
+	tools, err := confine.Resolve(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	program := testenv.Build("./internal/host/tool/testdata/standin/prog").Install(t, tools, "standin")
+	settings, err := os.ReadFile(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings = append(settings, "tool-paths:\n  "+physical+":\n    standin@1.4.2: "+program+"\n"...)
+	if err := os.WriteFile(config, settings, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if r := do("plugin", "add", authorFolder, "--apply"); r.code != 0 {
+		t.Fatalf("plugin add: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	shown := do("plugin", "approve", "standin@1.0.0")
+	m := recordDigest.FindString(shown.stdout + shown.stderr)
+	if m == "" {
+		t.Fatalf("plugin approve shows no digest\n%s%s", shown.stdout, shown.stderr)
+	}
+	if r := do("plugin", "approve", "standin@1.0.0", "--digest", m, "--apply"); r.code != 0 {
+		t.Fatalf("plugin approve: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+}
+
+// proveProject is the promote rulebook with go.errors.1 bound to the standin
+// and the standin plugin installed, at 80 columns.
+func proveProject(t *testing.T, bad string) (dir string, env map[string]string) {
+	t.Helper()
+	dir, env = promoteRepo(t), ruleEnv(t)
+	env["COLUMNS"] = "80"
+	serveProof(t, dir, env["GRAGAS_CONFIG"], bad, func(args ...string) result { return run(t, dir, env, args...) })
+	return dir, env
+}
+
+// proveGolden runs args in dir as a pipe at 80 columns, holds the exit to
+// code, and the transcript, the run's id masked, to the golden prove-name-80.
+func proveGolden(t *testing.T, dir string, env map[string]string, name string, code int, args ...string) result {
+	t.Helper()
+	r := run(t, dir, env, args...)
+	if r.code != code {
+		t.Errorf("%v: exit %d, want %d\n%s%s", args, r.code, code, r.stdout, r.stderr)
+	}
+	uitest.Golden(t, "prove-"+name+"-80", recordMasked(args, r))
+	return r
+}
+
+// gridAt is proof/grid.json in dir, "" when there is none.
+func gridAt(t *testing.T, dir string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(dir, "proof", "grid.json"))
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// TestProveShowsItsCasesWritesTheGridWithApplyAndShowsItAgain: the dry run
+// names the case and the file and ends declined (6) writing nothing; --apply
+// runs the pair through the standin, writes proof/grid.json and ends done (0);
+// a second dry run has nothing to do, and --show prints the grid, done. Risk:
+// a proof that writes on a dry run, or a grid the show cannot read back.
+func TestProveShowsItsCasesWritesTheGridWithApplyAndShowsItAgain(t *testing.T) {
+	t.Parallel()
+	dir, env := proveProject(t, "BAD\n")
+	proveGolden(t, dir, env, "show-none", 4, "prove", "--show")
+	proveGolden(t, dir, env, "declined", 6, "prove")
+	if gridAt(t, dir) != "" {
+		t.Fatal("the dry run wrote proof/grid.json")
+	}
+	proveGolden(t, dir, env, "done", 0, "prove", "--apply")
+	grid := gridAt(t, dir)
+	if !strings.Contains(grid, `"go.errors.1#`) || !strings.Contains(grid, `"pass"`) {
+		t.Fatalf("proof/grid.json holds no passing cell of go.errors.1:\n%s", grid)
+	}
+	proveGolden(t, dir, env, "current", 0, "prove")
+	proveGolden(t, dir, env, "show-done", 0, "prove", "--show")
+	if gridAt(t, dir) != grid {
+		t.Error("a dry run or --show changed proof/grid.json")
+	}
+}
+
+// TestProveEndsFindingsOnAPairItsToolDoesNotJudge: a bad side the standin
+// finds nothing in fails its cell, and the run ends findings (1), naming the
+// show; --show says the same. Risk: a failed cell that ends done.
+func TestProveEndsFindingsOnAPairItsToolDoesNotJudge(t *testing.T) {
+	t.Parallel()
+	dir, env := proveProject(t, "fine too\n")
+	proveGolden(t, dir, env, "findings", 1, "prove", "--apply")
+	if !strings.Contains(gridAt(t, dir), `"fail"`) {
+		t.Errorf("proof/grid.json holds no failed cell:\n%s", gridAt(t, dir))
+	}
+	proveGolden(t, dir, env, "show-findings", 1, "prove", "--show")
+}
+
+// TestProveOnARulebookWithNoBindingHasNothingToProve: done, nothing to prove,
+// and no grid written. Risk: a rulebook with nothing bound told it is not
+// ready, or handed an empty grid.
+func TestProveOnARulebookWithNoBindingHasNothingToProve(t *testing.T) {
+	t.Parallel()
+	dir, env := promoteRepo(t), ruleEnv(t)
+	env["COLUMNS"] = "80"
+	proveGolden(t, dir, env, "nothing", 0, "prove", "--apply")
+	if gridAt(t, dir) != "" {
+		t.Error("a rulebook with nothing to prove has a grid")
+	}
+}
+
+// TestProveWithNoToolOfTheTestedSetIsNotReady: with the standin's program
+// named nowhere, no tool of the tested set is here, and the run ends not
+// ready (4) on gragas tools, writing nothing. Risk: a proof that writes a
+// grid of cells it could not run, or ends done.
+func TestProveWithNoToolOfTheTestedSetIsNotReady(t *testing.T) {
+	t.Parallel()
+	dir, env := promoteRepo(t), ruleEnv(t)
+	env["COLUMNS"] = "80"
+	settings, err := os.ReadFile(env["GRAGAS_CONFIG"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	serveProof(t, dir, env["GRAGAS_CONFIG"], "BAD\n", func(args ...string) result { return run(t, dir, env, args...) })
+	if err := os.WriteFile(env["GRAGAS_CONFIG"], settings, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	proveGolden(t, dir, env, "not-ready", 4, "prove", "--apply")
+	if gridAt(t, dir) != "" {
+		t.Error("a run with no tool here wrote proof/grid.json")
+	}
+}
+
+// TestProveWhileAnotherRunWritesInTheRootIsBusy: another run holds the run
+// lock of the project's root, since a time its note records; prove --apply
+// ends busy (3) naming the lock, its time and the line to type again, and
+// writes nothing. The plugin's add and approval, writing runs in the root,
+// made the lock's file, so the test takes the lock by finding it, not by
+// naming it. Each scratch folder holds its own lock, so the root's is what
+// keeps two proofs apart. The lock names the root's path, so the ending is
+// held by its words, not a golden. Risk: two proofs at once writing one grid.
+func TestProveWhileAnotherRunWritesInTheRootIsBusy(t *testing.T) {
+	t.Parallel()
+	dir, env := proveProject(t, "BAD\n")
+	runLocks, err := filepath.Glob(filepath.Join(appFolders(t, env).State, "*.run.lock"))
+	if err != nil || len(runLocks) == 0 {
+		t.Fatalf("the plugin's add and approval left run locks %q (%v), want the one of the root", runLocks, err)
+	}
+	for _, held := range runLocks {
+		l, terr := lock.Take(held, held+".holder")
+		if terr != nil {
+			t.Fatalf("take the run lock: %v", terr)
+		}
+		t.Cleanup(func() { _ = l.Release() })
+		// the note a holder writes, at a second the test can name
+		if err := os.WriteFile(held+".holder", []byte(fmt.Sprintf(`{"pid":%d,"since":"2026-05-17T06:40:00Z"}`+"\n", os.Getpid())), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ends(t, "prove --apply", run(t, dir, env, "prove", "--apply"), 3, "busy", "another gragas run is writing in",
+		"is held by another run since 2026-05-17T06:40:00Z", "let it finish, then run this again: gragas prove --apply")
+	if gridAt(t, dir) != "" {
+		t.Error("a busy run wrote proof/grid.json")
+	}
+}
+
+// TestProveRefusesALevelAndAWordItDoesNotKnow: --level takes isolated or
+// sandboxed, and a filter word must name a rule or a part of the book; each
+// other ends usage (2) on the command's help and writes no grid. Risk: a
+// mistyped filter that proves nothing and ends done.
+func TestProveRefusesALevelAndAWordItDoesNotKnow(t *testing.T) {
+	t.Parallel()
+	dir, env := proveProject(t, "BAD\n")
+	for name, args := range map[string][]string{
+		"usage-level": {"prove", "--level", "pair"},
+		"usage-word":  {"prove", "go.nothing.9"},
+	} {
+		proveGolden(t, dir, env, name, 2, args...)
+		if gridAt(t, dir) != "" {
+			t.Errorf("%v: a usage error wrote proof/grid.json", args)
+		}
+	}
+}

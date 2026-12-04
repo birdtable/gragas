@@ -154,7 +154,7 @@ func TestPluginUpgradeShowsTheGrantsWritesTheNewAndRemovesTheOld(t *testing.T) {
 // that is not a version is no candidate. The source holds 1.8.0, 1.9.0 and
 // 1.10.0, a prerelease 2.0.0-rc.1 that version order ranks above them, and
 // notes; the lock is at 1.8.0, and the plan is to 1.10.0. Planted: the
-// versions compared as bytes (1.9.0 taken), or the VersionFormed filter
+// versions compared as bytes (1.9.0 taken), or the VersionShaped filter
 // dropped (2.0.0-rc.1 taken).
 func TestPluginUpgradeTakesTheNewestVersionFolderByVersionNotByBytes(t *testing.T) {
 	t.Parallel()

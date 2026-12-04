@@ -16,6 +16,7 @@ import {
 import {
   bundleRegion,
   createExplorerClient,
+  documentBase,
   keys,
   loadProofGrid,
   loadRoot,
@@ -24,6 +25,8 @@ import {
   noRowsFrame,
   reportRegion,
   retryLoad,
+  searchPairs,
+  searchText,
   staleBanner,
   viewMarks,
   type DataSource,
@@ -188,10 +191,10 @@ describe("the contract's majors", () => {
       cause: {
         kind: "not-ready",
         documentVersion: "0.9",
-        readerVersion: "1.3",
+        readerVersion: "1.4",
       },
     });
-    expect(notReadyFrame("bundle.json", "0.9", "1.3")).toContain("0.9");
+    expect(notReadyFrame("bundle.json", "0.9", "1.4")).toContain("0.9");
   });
 
   it("a newer major is the not-ready frame naming both versions", async () => {
@@ -203,12 +206,12 @@ describe("the contract's majors", () => {
       cause: {
         kind: "not-ready",
         documentVersion: "2.0",
-        readerVersion: "1.3",
+        readerVersion: "1.4",
       },
     });
-    const frame = notReadyFrame("bundle.json", "2.0", "1.3");
+    const frame = notReadyFrame("bundle.json", "2.0", "1.4");
     expect(frame).toContain("2.0");
-    expect(frame).toContain("1.3");
+    expect(frame).toContain("1.4");
   });
 });
 
@@ -352,5 +355,30 @@ describe("one cache", () => {
     await loadRoot(client, hosted, false);
     await loadRoot(client, hosted, false);
     expect(requests).toEqual(["/bundle.json"]);
+  });
+});
+
+describe("the addresses load.ts writes for the element", () => {
+  it("reads a bundle's folder from src, against the page", () => {
+    const page = "https://host.example/docs/page.html";
+    expect(documentBase("/hosted/bundle.json", page)).toBe(
+      "https://host.example/hosted/",
+    );
+    expect(documentBase("data/", page)).toBe("https://host.example/docs/data/");
+    expect(documentBase("https://cdn.example/r/bundle.json", page)).toBe(
+      "https://cdn.example/r/",
+    );
+  });
+
+  it("writes a search in order and reads it back", () => {
+    const pairs: [string, string][] = [
+      ["part", "go"],
+      ["q", "a b&c"],
+    ];
+    const text = searchText(pairs);
+    expect(text).toBe("part=go&q=a+b%26c");
+    expect(searchPairs(text)).toEqual(pairs);
+    expect(searchPairs(`?${text}`)).toEqual(pairs);
+    expect(searchText([])).toBe("");
   });
 });

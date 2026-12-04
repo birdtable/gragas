@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/go-files/trust/trusttest"
 	testenv "github.com/birdtable/go-testkit"
+	"github.com/birdtable/go-testkit/fake"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/tool"
@@ -109,10 +110,10 @@ func TestAStepsPinnedPathThatKeepsNoFolderStartsNothing(t *testing.T) {
 	root := private(t)
 	outside := private(t)
 	mark := root + "/marked"
-	built(t, root+"/"+binDir+"/marknode", configtest.Step{Write: mark, Text: "x"}, lintVersion())
-	built(t, root+"/marknode", configtest.Step{Write: mark, Text: "x"}, lintVersion())
+	built(t, root+"/"+binDir+"/marknode", fake.WriteFile(mark, "x"), lintVersion())
+	built(t, root+"/marknode", fake.WriteFile(mark, "x"), lintVersion())
 	built(t, outside+"/good/marknode", lintVersion())
-	native := built(t, outside+"/native/lint-a", configtest.Step{Run: []string{"marknode"}}, lintVersion())
+	native := built(t, outside+"/native/lint-a", configtest.RunPath("marknode"), lintVersion())
 	testenv.Link(t, root+"/"+binDir, outside+"/to-bin")
 	testenv.Link(t, root, outside+"/to-root")
 	marked := func(claim string) {
@@ -185,19 +186,19 @@ func TestAStepsPinnedPathLeavesOutEveryFolderTheProjectCouldHold(t *testing.T) {
 	root := private(t)
 	outside := private(t)
 	mark := root + "/marked"
-	built(t, root+"/"+binDir+"/marknode", configtest.Step{Write: mark, Text: "x"}, lintVersion())
+	built(t, root+"/"+binDir+"/marknode", fake.WriteFile(mark, "x"), lintVersion())
 	built(t, outside+"/good/marknode", lintVersion())
 	good := outside + "/good"
 	// The version run starts marknode by the PATH, then says its version first; a
 	// step starts it again and then prints the PATH it was given as its last line.
-	second := built(t, outside+"/second/lint-a", configtest.Step{Run: []string{"marknode"}}, lintVersion(), configtest.Vars("PATH"))
+	second := built(t, outside+"/second/lint-a", configtest.RunPath("marknode"), lintVersion(), fake.PrintEnv("PATH"))
 	env := script(t, outside+"/tools/lint-a", viaEnv(t, "marknode"))
 	testenv.Link(t, root+"/"+binDir, outside+"/to-bin")
 	testenv.Link(t, root, outside+"/to-root")
-	built(t, outside+"/open/bin/marknode", configtest.Step{Write: mark, Text: "x"})
+	built(t, outside+"/open/bin/marknode", fake.WriteFile(mark, "x"))
 	trusttest.Loosen(t, outside+"/open", trusttest.GroupWrites)
-	built(t, outside+"/mk1/marknode", configtest.Step{Write: mark, Text: "x"})
-	built(t, outside+"/mk2/marknode", configtest.Step{Write: mark, Text: "x"})
+	built(t, outside+"/mk1/marknode", fake.WriteFile(mark, "x"))
+	built(t, outside+"/mk2/marknode", fake.WriteFile(mark, "x"))
 	testenv.Link(t, outside+"/mk1", outside+"/open/lnk")
 	testenv.Link(t, outside+"/mk2", root+"/hop")
 	testenv.Link(t, root+"/hop", outside+"/chain")

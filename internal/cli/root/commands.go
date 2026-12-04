@@ -77,6 +77,10 @@ Exit codes: 0 done, 1 refused or failed, 2 usage,
 		if b.Row.SARIF {
 			c.Flags().Bool("sarif", false, "Answer in one SARIF document")
 		}
+		if c.Name() == "history" {
+			// the command that writes the history stays beside the one that lists it
+			c.AddCommand(s.historyRestart(ctx))
+		}
 		root.AddCommand(c)
 	}
 	return root
@@ -115,7 +119,7 @@ func (s *session) preRun(c *cobra.Command, _ []string) error {
 		return exitErr(s.endSettings(s.p.Problem))
 	}
 	if mayWrite(c) {
-		if e := s.rec.claim(dirOf(c)); e != nil {
+		if e := s.rec.claim(c.Context(), dirOf(c)); e != nil {
 			return exitErr(s.end(*e))
 		}
 	}

@@ -836,6 +836,36 @@ func TestAPlantedReadOfADisplayOnlyFieldFails(t *testing.T) {
 	}
 }
 
+// TestAReleaseThatDecidesOnItsChangelogFails: internal/core/release is a
+// deciding context, walked now that it exists, so a release fetched and
+// held to its digests that then decides on a changelog entry's version,
+// which is display only, fails at its line; deciding on the document's
+// contract, which decides, passes (the clean control). Planted failure:
+// release left out of the deciding contexts, or held as planned once it
+// exists.
+func TestAReleaseThatDecidesOnItsChangelogFails(t *testing.T) {
+	t.Parallel()
+	if !slices.Contains(decidingContexts(), "internal/core/release") {
+		t.Fatalf("decidingContexts = %q; want internal/core/release among them", decidingContexts())
+	}
+	w, _, err := newWalker(table(t).Module, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg := w.module + "/internal/core/release"
+	read, err := plantedIn(t, w, pkg, "func f(r mc.ChangelogDocumentReleases) bool {\n\treturn r.Version == \"1.2.3\"\n}\n")
+	if err != nil || !slices.Equal(read.reads, []string{"planted.go:6: a comparison reads ChangelogDocumentReleases.Version"}) {
+		t.Fatalf("a decision on a changelog entry's version in release gave %q, %v; want it read at its line", read.reads, err)
+	}
+	if got := verdict("internal/core/release", read, decidingContexts(), displayOnly()); len(got) == 0 {
+		t.Error("a decision on a changelog entry's version in release passed; want it failed")
+	}
+	clean, err := plantedIn(t, w, pkg, "func f(d mc.ChangelogDocument) bool {\n\treturn d.Contract == \"1.4\"\n}\n")
+	if err != nil || len(clean.reads) != 0 {
+		t.Errorf("a decision on the changelog's contract in release gave %q, %v; want it clean", clean.reads, err)
+	}
+}
+
 // TestWhatTheWalkCannotReadIsRefused: a deciding context that is neither a
 // package nor planned, a plant that does not type-check, and a contract field
 // with no mark are each refused, never passed over (the refusal cases).

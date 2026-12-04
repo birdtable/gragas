@@ -8,12 +8,14 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // PinFormat is the newest version of the pin file this gragas reads.
-const PinFormat = 2
+const PinFormat = 3
 
 // pinKeys are the keys every pin holds, in the order a missing one is named.
 func pinKeys() []string { return []string{"rulebook", "source", "parts", "format"} }
@@ -22,12 +24,20 @@ func pinKeys() []string { return []string{"rulebook", "source", "parts", "format
 // pin follows and the hash its tree must have.
 func releaseKeys() []string { return []string{"version", "content_hash"} }
 
+// declaredKeys are the keys pin format 3 adds, each on its own: the kinds
+// the project declares (spec 16.2) and the fingerprint of the key its
+// releases are signed with, written key as the spec's pins write it.
+func declaredKeys() []string { return []string{"kinds", "key"} }
+
 // keysOf is the keys a pin of format n may hold.
 func keysOf(n int64) []string {
-	if n < 2 {
+	switch {
+	case n < 2:
 		return pinKeys()
+	case n == 2:
+		return append(pinKeys(), releaseKeys()...)
 	}
-	return append(pinKeys(), releaseKeys()...)
+	return slices.Concat(pinKeys(), releaseKeys(), declaredKeys())
 }
 
 // hashPrefix starts a content hash: t2, the format of go-files' treesum,
@@ -64,21 +74,18 @@ func (e *PinNotReady) Error() string {
 // other keys are not this reader's to judge: a format newer than PinFormat is
 // a *PinNotReady naming both, and one below 1 or not a whole number is
 // refused. Then each key the pin holds beside those of its format is refused
-// by name, the spec's kinds among them: format 1 holds four keys, and format
-// 2 adds version and content_hash (a pin with no format key is judged by the
+// by name: format 1 holds four keys, format 2 adds version and content_hash,
+// and format 3 adds kinds and key (a pin with no format key is judged by the
 // newest). Then a missing key, format among them, which is never read as
 // format 1. Then each key's value: rulebook a name, parts a list of at least
 // one name, and source a folder of the repository (sourceFault), or, with a
-// version, where the release is fetched from (releaseValues).
-func ParsePin(file string, data []byte) (model.Pin, error) {
-	pin, _, err := parsePin(file, data)
+// version, where the release is fetched from (releaseValues); kinds a list
+// of names, none twice, and key a fingerprint, with a version alone. Whether
+// a path written in source is absolute on this system is names' to answer
+// (port.FileNames.Absolute), and names is asked nothing else: no file is read.
+func ParsePin(names port.FileNames, file string, data []byte) (model.Pin, error) {
+	pin, _, err := pinReader{file: file, names: names}.parse(data)
 	return pin, err
-}
-
-// parsePin is ParsePin, answering the reader too, so a caller can name the
-// line of a key the pin holds.
-func parsePin(file string, data []byte) (model.Pin, pinReader, error) {
-	return pinReader{file: file}.parse(data)
 }
 
 // parse reads data as a pin, with r's file and its first-pin leave.
@@ -110,10 +117,12 @@ func (r pinReader) parse(data []byte) (model.Pin, pinReader, error) {
 // pinReader is one pin being read: its path, for the refusals, and its
 // mapping once parsed. first is whether a version with no content_hash is
 // read, as a first pin, whose hash fetch says: only fetch reads one so.
+// names answers whether a release's path is absolute (releaseSource).
 type pinReader struct {
 	file  string
 	doc   *ordered.Map
 	first bool
+	names port.FileNames
 }
 
 func (r pinReader) refuse(line int, format string, args ...any) error {
@@ -188,8 +197,64 @@ func (r pinReader) values() (model.Pin, error) {
 	if err != nil {
 		return model.Pin{}, err
 	}
+	kinds, err := r.kinds()
+	if err != nil {
+		return model.Pin{}, err
+	}
+	key, err := r.key(version)
+	if err != nil {
+		return model.Pin{}, err
+	}
 	format, _ := ordered.Version(r.doc.Val("format"), PinFormat)
-	return model.Pin{Rulebook: rulebook, Source: source, Parts: parts, Format: int(format), Version: version, ContentHash: hash}, nil
+	return model.Pin{Rulebook: rulebook, Source: source, Parts: parts, Format: int(format), Version: version, ContentHash: hash, Kinds: kinds, KeyFingerprint: key}, nil
+}
+
+// kinds is the pin's list of kinds, nil when it names none: each a name,
+// none blank and none twice.
+func (r pinReader) kinds() ([]string, error) {
+	v, ok := r.doc.Get("kinds")
+	if !ok {
+		return nil, nil
+	}
+	list, ok := v.([]any)
+	if !ok {
+		return nil, r.refuse(r.line("kinds"), "kinds must be a list of kind names, and it is %s", ordered.Repr(v))
+	}
+	kinds := make([]string, 0, len(list))
+	for i, k := range list {
+		name, ok := k.(string)
+		switch {
+		case !ok:
+			return nil, r.refuse(r.line("kinds"), "kind %d must be a kind's name, a string, and it is %s", i+1, ordered.Repr(k))
+		case strings.TrimSpace(name) == "":
+			return nil, r.refuse(r.line("kinds"), "kind %d is empty: write the kind's name", i+1)
+		case slices.Contains(kinds, name):
+			return nil, r.refuse(r.line("kinds"), "kinds names %s twice", name)
+		}
+		kinds = append(kinds, name)
+	}
+	if len(kinds) == 0 {
+		return nil, nil
+	}
+	return kinds, nil
+}
+
+// key is the fingerprint of the key the pinned release is signed with, ""
+// when the pin names none. Only a pin with a version names one: a folder of
+// the repository is not signed.
+func (r pinReader) key(version string) (string, error) {
+	v, ok := r.doc.Get("key")
+	if !ok {
+		return "", nil
+	}
+	if version == "" {
+		return "", r.refuse(r.line("key"), "has key and no version: a key's fingerprint verifies a release, and a folder of the repository is not signed; write the version, or take key out")
+	}
+	s, ok := v.(string)
+	if !ok || !canon.IsFingerprint(s) {
+		return "", r.refuse(r.line("key"), "key must be the fingerprint of the key the release is signed with, %s and 43 characters of base64, as gragas prints it, and it is %s", canon.FingerprintPrefix, ordered.Repr(v))
+	}
+	return s, nil
 }
 
 // releaseValues judges source with version and content_hash, the two keys
@@ -236,7 +301,7 @@ func (r pinReader) releaseValues(source string) (version, hash string, err error
 		return "", "", r.refuse(r.line("source"), "source is empty: write where the release is fetched from, a git host, a mirror or a path")
 	case sourceFault(source) == "":
 		return "", "", r.refuse(r.line("source"), "source %q is a folder of the repository, which has no release to fetch: write the rulebook's git host, mirror or path, or take version and content_hash out", source)
-	case !releaseSource(source):
+	case !r.releaseSource(source):
 		return "", "", r.refuse(r.line("source"), "source %q is not where a release is fetched from: write an https:// or ssh:// URL, or an absolute, clean path with no .. step and no ::", source)
 	}
 	return version, hash, nil
@@ -244,14 +309,19 @@ func (r pinReader) releaseValues(source string) (version, hash string, err error
 
 // releaseSource is whether source has one of the three forms a release is
 // fetched from, the forms the Remote adapter takes (port.Remote.Fetch): an
-// https:// or ssh:// URL, or a slash-rooted path whose rest is a clean
-// slash path (fs.ValidPath: no empty, . or .. step, no slash at the end) with
-// no colon. No form holds :: (a transport helper's name) or a control
-// character.
+// https:// or ssh:// URL, or a path that is absolute on this system, as the
+// FileNames port answers (port.FileNames.Absolute), whose rest past its first slash is a
+// clean slash path (fs.ValidPath: no empty, . or .. step, no slash at the
+// end) with no colon. What comes before that slash is the root as this system
+// spells it, nothing on one and a volume on another, and is that port's to
+// judge, never this package's: no system's form is written here. So a doubled
+// slash at the start, where some system names a share or a device, is no
+// clean rest and is refused. No form holds :: (a transport helper's name) or a
+// control character.
 // Anything else, http://, file://, a <name>:: helper, host:path or a relative
 // path, is refused here at the pin's line. The adapter stays the full judge of
 // a URL's parts when it fetches.
-func releaseSource(source string) bool {
+func (r pinReader) releaseSource(source string) bool {
 	if strings.IndexFunc(source, unicode.IsControl) >= 0 || strings.Contains(source, "::") {
 		return false
 	}
@@ -261,8 +331,8 @@ func releaseSource(source string) bool {
 			return host != ""
 		}
 	}
-	rest, rooted := strings.CutPrefix(source, "/")
-	return rooted && rest != "." && fs.ValidPath(rest) && !strings.Contains(rest, ":")
+	_, rest, rooted := strings.Cut(source, "/")
+	return rooted && rest != "." && fs.ValidPath(rest) && !strings.Contains(rest, ":") && r.names.Absolute(source)
 }
 
 // secretFault is which part of a URL in source holds what only a secret
@@ -353,13 +423,22 @@ func keyList() string { return listOf(pinKeys()) }
 
 // formatKeys says which keys a pin of format n holds, for a refusal.
 func formatKeys(n int64) string {
-	if n < 2 {
-		return fmt.Sprintf("pin format 1 holds %s, and pin format 2 adds %s", keyList(), listOf(releaseKeys()))
+	switch {
+	case n < 2:
+		return fmt.Sprintf("pin format 1 holds %s, pin format 2 adds %s, and pin format 3 adds %s", keyList(), listOf(releaseKeys()), listOf(declaredKeys()))
+	case n == 2:
+		return fmt.Sprintf("pin format 2 holds %s, and %s; pin format 3 adds %s", keyList(), listOf(releaseKeys()), listOf(declaredKeys()))
 	}
-	return fmt.Sprintf("pin format %d holds %s, and %s", n, keyList(), listOf(releaseKeys()))
+	return fmt.Sprintf("pin format %d holds %s, %s, and %s", n, keyList(), listOf(releaseKeys()), listOf(declaredKeys()))
 }
 
-// listOf is keys as "a, b and c".
+// listOf is keys as "a, b and c", "a" alone, or "nothing".
 func listOf(keys []string) string {
+	switch len(keys) {
+	case 0:
+		return "nothing"
+	case 1:
+		return keys[0]
+	}
 	return strings.Join(keys[:len(keys)-1], ", ") + " and " + keys[len(keys)-1]
 }

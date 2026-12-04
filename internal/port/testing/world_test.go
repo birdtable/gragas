@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -172,9 +173,9 @@ func TestALockIsHeldOrFree(t *testing.T) {
 	w := porttest.NewWorld(t)
 	root := w.Seed("/r", nil)
 	w.Instant(time.Date(2026, 11, 8, 6, 0, 0, 0, time.UTC))
-	w.HoldLock(root, model.ScratchLock, 1234)
+	w.HoldLock(root, model.LogLock, 1234)
 	p := w.Ports()
-	if _, err := p.Lock.Take(ctx, root, model.ScratchLock); !errors.Is(err, port.ErrHeld) || !sinceIs(err, 1234) {
+	if _, err := p.Lock.Take(ctx, root, model.LogLock); !errors.Is(err, port.ErrHeld) || !sinceIs(err, 1234) {
 		t.Errorf("a lock held elsewhere = %v, want ErrHeld naming since 1234", err)
 	}
 	h, err := p.Lock.Take(ctx, root, model.RootLock)
@@ -230,7 +231,8 @@ func TestTheJournalKeepsWhatItIsGiven(t *testing.T) {
 }
 
 // TestHistoryServesFixedTreesPerTag: a tag, a commit and the index each give
-// the tree the test seeded, and nothing else.
+// the tree the test seeded, and nothing else; a pair of revs with more than
+// one merge base seeded has no one Base and every one of them as its Bases.
 func TestHistoryServesFixedTreesPerTag(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -245,6 +247,7 @@ func TestHistoryServesFixedTreesPerTag(t *testing.T) {
 		Index: map[string]string{"a": "3"},
 		Who:   &who,
 		Bases: map[[2]string]string{{"v1", "v2"}: "aaaa"},
+		Many:  map[[2]string][]string{{"v2", "v3"}: {"cccc", "bbbb"}},
 	})
 	h := w.Ports().History
 	if got, err := h.Blob(ctx, root, "v1", "a"); err != nil || string(got) != "1" {
@@ -275,6 +278,15 @@ func TestHistoryServesFixedTreesPerTag(t *testing.T) {
 	}
 	if got, err := h.Base(ctx, root, "v2", "v1"); err != nil || got != "aaaa" {
 		t.Errorf("Base = %q, %v, want it either way round", got, err)
+	}
+	if got, err := h.(mergeBases).Bases(ctx, root, "v1", "v2"); err != nil || !slices.Equal(got, []string{"aaaa"}) {
+		t.Errorf("Bases(v1, v2) = %q, %v, want the one seeded", got, err)
+	}
+	if _, err := h.Base(ctx, root, "v3", "v2"); !errors.Is(err, port.ErrNoBase) {
+		t.Errorf("Base of a pair with two seeded = %v, want port.ErrNoBase", err)
+	}
+	if got, err := h.(mergeBases).Bases(ctx, root, "v3", "v2"); err != nil || !slices.Equal(got, []string{"bbbb", "cccc"}) {
+		t.Errorf("Bases(v3, v2) = %q, %v, want both seeded, sorted, either way round", got, err)
 	}
 }
 
@@ -387,6 +399,7 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			return contracttest.SandboxSetup{
 				Sandbox: w.Ports().Sandbox,
 				Files:   w.Scratch,
+				Stop:    w.StopScratch,
 				Read: func(s model.Scratch, rel string) ([]byte, error) {
 					if c, ok := w.File(model.Root(s.Dir), rel); ok {
 						return []byte(c), nil
@@ -440,6 +453,19 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			root := w.Seed("/work/a", nil)
 			return contracttest.JournalSetup{J: w.Ports().Journal, Root: root, Other: w.Seed("/work/b", nil), Pass: pass,
 				Bytes: func() []byte { return w.JournalBytes(root) }}
+		})
+	})
+	t.Run("FileJournal", func(t *testing.T) {
+		t.Parallel()
+		contracttest.FileJournal(t, func(t *testing.T) contracttest.FileJournalSetup {
+			t.Helper()
+			w := porttest.NewWorld(t)
+			w.Instant(time.Date(2026, 11, 8, 6, 0, 0, 0, time.UTC))
+			// The suite holds where a copy is kept to this system's idea
+			// of an absolute path.
+			w.KeepCopiesIn(t.TempDir())
+			p := w.Ports()
+			return contracttest.FileJournalSetup{J: p.FileJournal, T: p.Tree, W: p.Writer, Root: w.Seed("/work/a", nil), Other: w.Seed("/work/b", nil)}
 		})
 	})
 	t.Run("Lock", func(t *testing.T) {
@@ -595,9 +621,14 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			w := porttest.NewWorld(t)
 			root := w.Seed("/work/book", map[string]string{"rules.yaml": "one\n"})
 			w.SeedRelease("/src/book", "v1", contracttest.TheRelease())
+			for path, c := range contracttest.TheRelease() {
+				w.CommitTip("/src/book", path, c)
+			}
 			p := w.Ports()
 			return contracttest.RemoteSetup{
 				R: p.Remote, Root: root, From: "/src/book",
+				Tip:     func(path, c string) { w.CommitTip("/src/book", path, c) },
+				Offline: func() { w.Unreachable("/src/book") },
 				Write: func(path, c string) {
 					if err := p.Writer.Replace(root, path, []byte(c)); err != nil {
 						t.Fatal(err)
@@ -656,7 +687,7 @@ func repoOf(f contracttest.HistoryFixture) porttest.Repo {
 	}
 	r := porttest.Repo{
 		Tags: map[string]porttest.Rev{}, Heads: map[string]porttest.Rev{}, Index: f.Index, IndexLinks: f.IndexLinks,
-		Bases: map[[2]string]string{}, Logs: map[[2]string][]model.Message{}, Encodings: map[string]string{},
+		Bases: map[[2]string]string{}, Many: map[[2]string][]string{}, Logs: map[[2]string][]model.Message{}, Encodings: map[string]string{},
 	}
 	revs := map[string]string{} // every rev, as the name of its commit
 	for _, tag := range f.Tags {
@@ -685,6 +716,13 @@ func repoOf(f contracttest.HistoryFixture) porttest.Repo {
 	for a, ca := range revs {
 		for b, cb := range revs {
 			r.Bases[[2]string{a, b}] = byName[best(parents, ca, cb)].ID
+			if all := bests(parents, ca, cb); len(all) > 1 {
+				ids := make([]string, len(all))
+				for i, n := range all {
+					ids[i] = byName[n].ID
+				}
+				r.Many[[2]string{a, b}] = ids
+			}
 		}
 	}
 	for _, x := range f.Commits {
@@ -716,10 +754,19 @@ func ancestors(parents map[string][]string, name string) map[string]bool {
 	return seen
 }
 
-// best is the merge base of a and b: the one commit both descend from that
-// no other such commit descends from, or "" when there is none or more than
-// one.
+// best is the merge base of a and b, the one of bests, or "" when there is
+// none or more than one.
 func best(parents map[string][]string, a, b string) string {
+	bases := bests(parents, a, b)
+	if len(bases) != 1 {
+		return ""
+	}
+	return bases[0]
+}
+
+// bests are the merge bases of a and b: each commit both descend from that
+// no other such commit descends from.
+func bests(parents map[string][]string, a, b string) []string {
 	inB := ancestors(parents, b)
 	var common []string
 	for n := range ancestors(parents, a) {
@@ -737,14 +784,11 @@ func best(parents map[string][]string, a, b string) string {
 			bases = append(bases, n)
 		}
 	}
-	if len(bases) != 1 {
-		return ""
-	}
-	return bases[0]
+	return bases
 }
 
 // TestTheFakeFillsEveryPortOfThePortPackage: Ports has every one of its
-// seventeen fields filled, the optional ones too, Plugins among them
+// eighteen fields filled, the optional ones too, Plugins among them
 // (arch.ports.17; Tool went).
 func TestTheFakeFillsEveryPortOfThePortPackage(t *testing.T) {
 	t.Parallel()
@@ -753,8 +797,8 @@ func TestTheFakeFillsEveryPortOfThePortPackage(t *testing.T) {
 	if len(missing) != 0 {
 		t.Errorf("the fake leaves %v empty", missing)
 	}
-	if n := porttest.CountPorts(p); n != 17 {
-		t.Errorf("Ports has %d fields, want 17", n)
+	if n := porttest.CountPorts(p); n != 18 {
+		t.Errorf("Ports has %d fields, want 18", n)
 	}
 	t.Run("an empty port is seen", func(t *testing.T) {
 		t.Parallel()
@@ -825,4 +869,10 @@ func TestTheFakeHistoryNamesTheCommitWhoseMessageItCannotGiveWhole(t *testing.T)
 			t.Errorf("Messages(odd, %s) = %q, %v; want an error naming %s", name, got, err, id[name])
 		}
 	}
+}
+
+// mergeBases is History's capability Bases, which a caller tests for by type
+// assertion (port.History).
+type mergeBases interface {
+	Bases(ctx context.Context, root model.Root, a, b string) ([]string, error)
 }
