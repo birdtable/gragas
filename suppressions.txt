@@ -7,7 +7,7 @@
 # fails a suppression, an error read by its text or an exec-args place that
 # is not listed here, a line the tree no longer needs, and a line with no
 # reason.
-nolint cmd/gragas/main.go gochecknoglobals # the commit and call-limit strings the linker stamps, as version is, the call limit only by the member test's gragas-dev build and never a release build; nothing writes them at run time
+nolint cmd/gragas/main.go gochecknoglobals # the commit, call-limit and call-report strings the linker stamps, as version is, the call limit and report only by gragas-dev's builds and never a release build; nothing writes them at run time
 nolint internal/journeys/main_test.go gosec # the binary this suite built
 nolint internal/journeys/main_test.go gochecknoglobals # the binary built once for the run, from the body of the first test that asks, so its build record is in the test-cache key; nothing writes it after
 nolint internal/journeys/plugin_record_test.go gochecknoglobals # the standin plugin's module and program, built once for the run from the first recording journey; nothing writes it after

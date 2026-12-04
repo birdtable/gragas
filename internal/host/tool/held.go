@@ -1,0 +1,422 @@
+package tool
+
+import (
+	"cmp"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/go-files/confine"
+	"github.com/birdtable/go-proc/proc"
+
+	"github.com/birdtable/gragas/internal/exit"
+	hosttrust "github.com/birdtable/gragas/internal/host/trust"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// A sandboxed run (gragas#923) is started as gragas's own binary, Config.Self,
+// with exit.HeldWord and the argv exit.Held writes: the held child, which
+// sets go-proc's block with the run's files held to the folders the argv
+// names and execs the tool (host/sandbox's Child). It goes through proc.Run
+// as every run does, so the run's deadline, cap and memory limit hold the
+// child and, once it execs, the tool behind the block. This package imports
+// no other adapter and nothing of go-proc's sandbox: the child is the
+// product's one caller of the block.
+//
+// The child answers on a code file the parent makes for the one run,
+// exclusive at mode 0600, in a fresh folder of its own outside every granted
+// folder (wrap). The parent reads it by the handle it made it with, never
+// by its name again, after the run (verdict): exit.HeldArmed is a tool that
+// ran, exit.HeldNoBlock a block this machine could not set, and anything
+// else, the file empty or longer than one byte among them, a tool that did
+// not run. The tool cannot forge the answer toward armed: the file is
+// beneath no folder the block grants it, so it cannot reach it by name, and
+// the child's descriptor of it is closed at the exec (go-proc closes every
+// descriptor above stderr), so it holds none. What it could reach, its own
+// output and its exit code, are read only once the file says armed.
+
+// holding is the folders a sandboxed step's files are held to: absolute and
+// clean, in this system's form, each named once (sandbox.Folders).
+type holding struct{ rw, ro []string }
+
+// heldPrefix starts the name of each held run's own folder.
+const heldPrefix = "held-"
+
+// codeName is the code file's name in a held run's own folder.
+const codeName = "code"
+
+// wrapper is one held run's own folder and its code file, held open by the
+// parent from the moment it made it.
+type wrapper struct {
+	dir    string
+	code   *os.File
+	remove func() error
+}
+
+// wrap turns cmd, the tool's run, into the held child's: Config.Self with
+// the argv exit.Held writes for l's folders and the tool's path and words.
+// It makes the run's own folder (hosttrust.FreshFolder) and refuses it,
+// "not run" naming it, when it is beneath a granted folder, since go-proc
+// refuses a probe's folder there and the cell would read "sandbox missing"
+// for what is the grant's fault; then the code file, exclusive at mode 0600,
+// with no link followed (confine.Open). Nothing is started here.
+func (t *Tool) wrap(l launch, cmd *proc.Cmd) (*wrapper, error) {
+	self := filepath.FromSlash(t.cfg.Self)
+	if self == "" || !filepath.IsAbs(self) || filepath.Clean(self) != self {
+		return nil, refused(l.name+" asks for the sandboxed level, which runs it behind the block through gragas's own binary, and this build was given no absolute path to it ("+hosttrust.Quote(t.cfg.Self)+")",
+			"run gragas from its installed binary, or run the step at the isolated level")
+	}
+	grants := slices.Concat(l.hold.rw, l.hold.ro)
+	dir, remove, err := t.freshFolder(grants, heldPrefix)
+	if err != nil {
+		return nil, refused(l.name+"'s held run could not be given a temporary folder of its own apart from the folders it is granted: "+err.Error(),
+			"set TMPDIR to a folder outside every folder the step is granted")
+	}
+	if err := apart(dir, grants); err != nil {
+		return nil, errors.Join(refused(l.name+"'s held run has its temporary folder "+hosttrust.Quote(dir)+" "+err.Error(),
+			"set TMPDIR to a folder outside every folder the step is granted"), cleanup(remove))
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("%s's held run: its folder %s: %w", l.name, hosttrust.Quote(dir), err), cleanup(remove))
+	}
+	code, err := confine.Open(root, codeName, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+	if cerr := root.Close(); err == nil && cerr != nil {
+		err = errors.Join(cerr, code.Close())
+	}
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("%s's held run: its code file in %s: %w", l.name, hosttrust.Quote(dir), err), cleanup(remove))
+	}
+	names, err := tempNames(dir)
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("%s's held run: its temporary folder %s: %w", l.name, hosttrust.Quote(dir), err), code.Close(), cleanup(remove))
+	}
+	h := exit.Held{Code: filepath.Join(dir, codeName), Temp: dir, TempNames: names, ReadWrite: l.hold.rw, ReadOnly: l.hold.ro, Path: cmd.Path, Args: cmd.Args}
+	cmd.Path, cmd.Args = self, h.Argv()
+	return &wrapper{dir: dir, code: code, remove: remove}, nil
+}
+
+// freshFolder is hosttrust.FreshFolder, which makes the folder in the
+// account's temporary folder the process's variables name, or in a test
+// binary the stand-in a test of this package set.
+func (t *Tool) freshFolder(apart []string, prefix string) (string, func() error, error) {
+	if t.fresh != nil && testing.Testing() {
+		return t.fresh(apart, prefix)
+	}
+	return hosttrust.FreshFolder(apart, prefix)
+}
+
+// tempNames is the name of each variable go-proc's proc.TempEnv points at
+// dir on this system, which the held child sets for itself so that go-proc
+// makes the probe's folder in dir: gragas names none of them.
+func tempNames(dir string) ([]string, error) {
+	env, err := proc.TempEnv(dir)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(env))
+	for _, kv := range env {
+		k, _, _ := strings.Cut(kv, "=")
+		names = append(names, k)
+	}
+	if len(names) == 0 {
+		return nil, errors.New("go-proc names no temporary variable on this system")
+	}
+	return names, nil
+}
+
+// apart says, as the rest of a sentence, why dir may not be a held run's
+// temporary folder: beneath one of grants, compared by file ID
+// (confine.Below), or a grant that cannot be compared; nil when it is apart
+// from all of them.
+func apart(dir string, grants []string) error {
+	for _, g := range grants {
+		_, err := confine.Below(g, dir)
+		switch {
+		case err == nil:
+			return fmt.Errorf("beneath the folder %s the step is granted", hosttrust.Quote(g))
+		case !errors.Is(err, confine.ErrOutside):
+			return fmt.Errorf("and the folder %s the step is granted cannot be compared with it: %w", hosttrust.Quote(g), err)
+		}
+	}
+	return nil
+}
+
+// cleanup is remove's fault, said, or nil.
+func cleanup(remove func() error) error {
+	if err := remove(); err != nil {
+		return fmt.Errorf("and the held run's folder could not be removed: %w", err)
+	}
+	return nil
+}
+
+// close closes the code file and removes the run's own folder; a nil
+// wrapper, a run with no block, has nothing to close.
+func (w *wrapper) close() error {
+	if w == nil {
+		return nil
+	}
+	return errors.Join(w.code.Close(), cleanup(w.remove))
+}
+
+// The held child's answers as Ran.Held records them.
+const (
+	HeldArmed      = "armed"
+	HeldNoBlock    = "no block"
+	HeldNotStarted = "not started"
+)
+
+// answer is what the code file says, read by the parent's own handle: one
+// of exit's bytes when the file holds that byte and nothing else, and
+// HeldNotStarted for any other content, none among it.
+func (w *wrapper) answer() string {
+	var b [2]byte
+	n, err := w.code.ReadAt(b[:], 0)
+	if n != 1 || (err != nil && !errors.Is(err, io.EOF)) {
+		return HeldNotStarted
+	}
+	switch b[0] {
+	case exit.HeldArmed:
+		return HeldArmed
+	case exit.HeldNoBlock:
+		return HeldNoBlock
+	}
+	return HeldNotStarted
+}
+
+// verdict is the held run's answer once proc.Run returned res: nil when the
+// tool ran, and the error that is the step's otherwise. A block this
+// machine could not set is the sandbox missing (noBlock), with the child's
+// line as the hint; any other answer is not run. The child's output is
+// read only as the hint: never as the answer.
+func (w *wrapper) verdict(l launch, said string, res proc.Result) error {
+	switch said {
+	case HeldArmed:
+		return nil
+	case HeldNoBlock:
+		return &noBlock{StepNotReady{Says: l.name + " asks for the sandboxed level, and this machine could not set the block: " + childLine(res.Stderr),
+			Fix: "see docs/checks.md, The sandboxed level, for what go-proc's block needs on this system"}}
+	}
+	return refused(l.name+" was not started behind the block (the held child answered "+said+"): "+childLine(res.Stderr),
+		"a tool that needs a folder the step is not granted is not run behind the block; run the step at the isolated level")
+}
+
+// childLine is the held child's last line on stderr, quoted and clipped,
+// or a word that says there was none.
+func childLine(stderr []byte) string {
+	s := strings.TrimSpace(string(stderr))
+	if i := strings.LastIndexByte(s, '\n'); i >= 0 {
+		s = s[i+1:]
+	}
+	if s == "" {
+		return "it said nothing"
+	}
+	const most = 400
+	if len(s) > most {
+		s = s[:most] + "…"
+	}
+	return hosttrust.Quote(s)
+}
+
+// noBlock is a sandboxed step this machine could not hold behind the block:
+// the step is not ready, and the cell is "sandbox missing", told by
+// port.ErrUnavailable as the core tells it of Prepare.
+type noBlock struct{ StepNotReady }
+
+// Is makes a noBlock match port.ErrUnavailable and port.ErrStepNotReady.
+func (e *noBlock) Is(target error) bool {
+	return target == port.ErrUnavailable || target == port.ErrStepNotReady
+}
+
+// holding is the folders a step at the sandboxed level is held to, and
+// nothing above them (gragas#923; #2309 point 5): read-write, the scratch
+// folder, the run's Home, each cache variable's folder of the grant and the
+// Home's kept cache; read-only, the folder of the program's real path, that
+// of its script's, and the folder linked into the scratch folder (linked,
+// "" for none). A program's folder that is the root of its volume, or holds
+// the project root or the account's home, is refused (tooWide). go-proc
+// adds the loader's and the libraries' folders and nothing else. A tool
+// that needs more is not run, never given more: a
+// folder named twice is named once, read-write when it is both, and go-proc
+// refuses a read-only folder beneath a read-write one, so the step is then
+// not run.
+func (b *bound) holding(l launch, f model.Found, linked string) (*holding, error) {
+	var h holding
+	add := func(list *[]string, p string) {
+		if p == "" {
+			return
+		}
+		p = filepath.Clean(filepath.FromSlash(p))
+		if !slices.Contains(h.rw, p) && !slices.Contains(*list, p) {
+			*list = append(*list, p)
+		}
+	}
+	add(&h.rw, l.dir)
+	add(&h.rw, cmp.Or(l.home, b.t.cfg.Home))
+	for _, v := range l.cache {
+		if _, dir, ok := strings.Cut(v, "="); ok {
+			add(&h.rw, dir)
+		}
+	}
+	add(&h.rw, l.homeCache)
+	for _, p := range []string{f.Path, f.Script} {
+		if p == "" {
+			continue
+		}
+		real, err := confine.Resolve(filepath.FromSlash(p))
+		if err != nil {
+			return nil, refused(l.name+" asks for the sandboxed level, and its program "+hosttrust.Quote(p)+" could not be resolved to the folder it is granted read-only: "+err.Error(),
+				"give the grant a program that is there")
+		}
+		dir := filepath.Dir(real)
+		if err := tooWide(dir, filepath.FromSlash(l.root), filepath.FromSlash(b.t.cfg.AccountHome)); err != nil {
+			return nil, refused(l.name+" asks for the sandboxed level, and its program "+hosttrust.Quote(p)+" is in the folder "+hosttrust.Quote(dir)+", which would be granted read-only and "+err.Error(),
+				"install the program in a folder of its own, apart from the project and the home, or run the step at the isolated level")
+		}
+		add(&h.ro, dir)
+	}
+	add(&h.ro, linked)
+	h.ro = slices.DeleteFunc(h.ro, func(p string) bool { return slices.Contains(h.rw, p) })
+	return &h, nil
+}
+
+// tooWide says, as the rest of a sentence, why dir may not be granted
+// read-only as the folder of a sandboxed step's program: it is the root of
+// its volume, or it holds the project root or the account's home (compared
+// by file ID, confine.Below), or one of them cannot be compared with it; nil
+// otherwise. root or home empty is not compared. A program installed there
+// would hand the step a read of the whole project, or of every file of the
+// account, through its own folder (gragas#924, the review of gragas#923).
+func tooWide(dir, root, home string) error {
+	if filepath.Dir(dir) == dir {
+		return errors.New("is the root of its volume")
+	}
+	for _, held := range []struct{ what, p string }{{"the project root", root}, {"the account's home", home}} {
+		if held.p == "" {
+			continue
+		}
+		_, err := confine.Below(dir, held.p)
+		switch {
+		case err == nil:
+			return fmt.Errorf("holds %s %s", held.what, hosttrust.Quote(held.p))
+		case !errors.Is(err, confine.ErrOutside):
+			return fmt.Errorf("cannot be compared with %s %s: %w", held.what, hosttrust.Quote(held.p), err)
+		}
+	}
+	return nil
+}
+
+// probeWait is how long the start check's run may take.
+const probeWait = 30 * time.Second
+
+// StartCheck is the start check of the sandboxed level (host/sandbox's
+// Config.StartCheck), gragas#924: gragas's own binary is run twice as the
+// probe (exit.ProbeWord), with a nonce, the address of a listener the parent
+// opened on this machine's loopback and a file the parent made outside every
+// folder the probe is granted. First with no block, the control: it must
+// reach both, and the listener must take its one connection, or the host
+// refuses on its own and the block's refusals could not be told from it.
+// Then behind the block through the held child, dir granted read-write and
+// the binary's folder read-only: both must be denied (EPERM or EACCES), and
+// the listener must take nothing. It proves the chain on this machine (the
+// wrapper, the limit, the folders, the exec) and that the block refuses
+// the network and a file outside the grants; go-proc's own probe proves the
+// block on every run. Every other answer, of either run, is
+// port.ErrUnavailable, so the cell is "sandbox missing", with the reason as
+// the hint line.
+func (t *Tool) StartCheck(ctx context.Context, dir string) (err error) {
+	real, nonce, err := t.probeSelf()
+	if err != nil {
+		return err
+	}
+	ln, err := listen(ctx)
+	if err != nil {
+		return notPassed("its listener on this machine's loopback could not be opened", err)
+	}
+	defer func() { err = errors.Join(err, closed("its listener", ln.close())) }()
+	hold := &holding{rw: []string{filepath.Clean(filepath.FromSlash(dir))}, ro: []string{filepath.Dir(real)}}
+	file, remove, err := outsideFile(slices.Concat(hold.rw, hold.ro))
+	if err != nil {
+		return notPassed("its file outside every granted folder could not be made", err)
+	}
+	defer func() { err = errors.Join(err, closed("its file's folder", remove())) }()
+	l := launch{name: "gragas's start check", shape: "probe", path: filepath.ToSlash(real), argv: []string{exit.ProbeWord, nonce, ln.addr(), file},
+		dir: filepath.ToSlash(dir), env: t.cfg.Path, wait: probeWait, max: 256}
+	if err := t.probe(ctx, l, ln, exit.ProbeReached, 1); err != nil {
+		return notPassed("the control, gragas's own binary with no block, did not reach the listener and the file", err)
+	}
+	l.hold = hold
+	if err := t.probe(ctx, l, ln, exit.ProbeDenied, 0); err != nil {
+		return notPassed("gragas's own binary behind the block was not denied the listener and the file", err)
+	}
+	return nil
+}
+
+// probeSelf is the start check's program, gragas's own binary resolved to
+// its real path, and a fresh nonce of 32 lower-case hex digits.
+func (t *Tool) probeSelf() (real, nonce string, err error) {
+	self := filepath.FromSlash(t.cfg.Self)
+	if self == "" || !filepath.IsAbs(self) || filepath.Clean(self) != self {
+		return "", "", fmt.Errorf("the start check of the sandboxed level runs gragas's own binary, and this build was given no absolute path to it: %w", port.ErrUnavailable)
+	}
+	if real, err = confine.Resolve(self); err != nil {
+		return "", "", fmt.Errorf("the start check: gragas's own binary %s: %w: %w", hosttrust.Quote(self), err, port.ErrUnavailable)
+	}
+	var raw [16]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return "", "", fmt.Errorf("the start check could not draw its nonce: %w: %w", err, port.ErrUnavailable)
+	}
+	return real, hex.EncodeToString(raw[:]), nil
+}
+
+// probe runs l, the probe with no block or behind it, and wants its line
+// to say met of both the dial and the read, its exit to be Done and the
+// listener to have taken reaches connections of it. l.argv[1] is the nonce.
+func (t *Tool) probe(ctx context.Context, l launch, ln *listener, met string, reaches int) error {
+	out, err := t.start(ctx, l)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if err != nil {
+		return err
+	}
+	want := exit.ProbeLine(l.argv[1], met, met)
+	if out.Code != exit.Done || string(out.Stdout) != want+"\n" {
+		return fmt.Errorf("it exited %d and answered %s, not %s (%s)", out.Code, childLine(out.Stdout), hosttrust.Quote(want), childLine(out.Stderr))
+	}
+	n, err := ln.reached(ctx)
+	if err != nil {
+		return err
+	}
+	if n != reaches {
+		return fmt.Errorf("the listener was reached %d times, not %d", n, reaches)
+	}
+	return nil
+}
+
+// notPassed is the start check not passed for what, with err: the sandbox
+// missing (port.ErrUnavailable), and the caller's cancel as itself.
+func notPassed(what string, err error) error {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return err
+	}
+	return fmt.Errorf("the start check of the sandboxed level did not pass: %s: %w: %w", what, err, port.ErrUnavailable)
+}
+
+// closed is the fault of closing what at the start check's end, said, or nil.
+func closed(what string, err error) error {
+	if err != nil {
+		return fmt.Errorf("the start check could not close %s: %w: %w", what, err, port.ErrUnavailable)
+	}
+	return nil
+}

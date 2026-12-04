@@ -33,24 +33,40 @@ func TestCallLimitOfReadsTheStampAndRefusesOneNoOneMeant(t *testing.T) {
 			_ = callLimitOf(stamp)
 		})
 	}
-	if callLimit != "" {
-		t.Errorf("this test binary was stamped with a call limit of %q; want none, so world's host is the product's", callLimit)
+	if callLimit != "" || callReport != "" {
+		t.Errorf("this test binary was stamped with a call limit of %q and a call report of %q; want neither, so world's host is the product's", callLimit, callReport)
 	}
 }
 
-// stampsACallLimit is whether text names main's callLimit to the linker.
-func stampsACallLimit(text string) bool { return strings.Contains(text, "main.callLimit") }
+// hostStamps are main's stamps that change the plugin host: the call limit
+// and the call report.
+func hostStamps() []string { return []string{"main.callLimit", "main.callReport"} }
+
+// stampsACallLimit is the first of main's host stamps that text names to the
+// linker, or "" for none.
+func stampsACallLimit(text string) string {
+	for _, s := range hostStamps() {
+		if strings.Contains(text, s) {
+			return s
+		}
+	}
+	return ""
+}
 
 // TestNoReleaseBuildStampsACallLimit: no file that builds gragas for a person,
-// the release config, the Taskfile or a workflow, stamps main's callLimit,
-// so every binary but the one gragas-dev preset-plugins builds for a test
-// holds a call to the product's TimeLimit. Risk: a release built with a test's
-// longer limit, so a plugin that never ends holds a person's run for it. The
-// in-test control is a planted ldflags line, which the same check must see.
+// the release config, the Taskfile or a workflow, stamps main's callLimit or
+// callReport, so every binary but the ones gragas-dev builds for a test or a
+// CI landing holds a call to the product's TimeLimit and times no call. Risk:
+// a release built with a test's longer limit, so a plugin that never ends
+// holds a person's run for it; or one that writes each run's slowest call to
+// a file. The in-test controls are planted ldflags lines, one per stamp,
+// which the same check must see.
 func TestNoReleaseBuildStampsACallLimit(t *testing.T) {
 	t.Parallel()
-	if !stampsACallLimit(`-ldflags="-X main.version=v1.0.0 -X main.callLimit=1h"`) {
-		t.Fatal("the planted ldflags line that stamps a call limit was not seen; the check is blind")
+	for _, s := range hostStamps() {
+		if got := stampsACallLimit(`-ldflags="-X main.version=v1.0.0 -X ` + s + `=1h"`); got != s {
+			t.Fatalf("the planted ldflags line that stamps %s was seen as %q; the check is blind", s, got)
+		}
 	}
 	files := []string{"../../.goreleaser.yaml", "../../Taskfile.yml"}
 	flows, err := filepath.Glob("../../.github/workflows/*.yml")
@@ -62,8 +78,8 @@ func TestNoReleaseBuildStampsACallLimit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if stampsACallLimit(string(b)) {
-			t.Errorf("%s stamps main.callLimit; only gragas-dev preset-plugins may, for a test", f)
+		if s := stampsACallLimit(string(b)); s != "" {
+			t.Errorf("%s stamps %s; only gragas-dev may, for a test or a CI landing", f, s)
 		}
 	}
 }

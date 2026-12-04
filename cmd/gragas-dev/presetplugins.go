@@ -252,7 +252,7 @@ func presetPlugins(ctx context.Context, environ []string, src, root, built strin
 	}
 	gragas := built
 	if gragas == "" {
-		if gragas, err = buildGragas(ctx, environ, src, tmp, limit); err != nil {
+		if gragas, err = buildGragas(ctx, environ, src, tmp, stamps{limit: limit}); err != nil {
 			return 0, 0, "", err
 		}
 	}
@@ -419,9 +419,11 @@ func (c presetCheck) failed(derr error, out, stderr []byte) string {
 
 // buildGragas builds gragas from the module at src into tmp, under the pin,
 // with environ, the environment main read, and answers the path of the binary.
-// A limit past zero is stamped as main's callLimit, the time limit of one
-// plugin call; zero stamps none, and the binary holds the product's.
-func buildGragas(ctx context.Context, environ []string, src, tmp string, limit time.Duration) (string, error) {
+// The stamps are main's: a limit past zero is stamped as callLimit, the time
+// limit of one plugin call, and zero stamps none, so the binary holds the
+// product's; a report path is stamped as callReport, the file the run writes
+// its slowest plugin call to, and none stamps none.
+func buildGragas(ctx context.Context, environ []string, src, tmp string, st stamps) (string, error) {
 	pin, err := goToolchainPin(src)
 	if err != nil {
 		return "", err
@@ -434,8 +436,8 @@ func buildGragas(ctx context.Context, environ []string, src, tmp string, limit t
 	// Built under the caller's own environment, before the state folder moves:
 	// the build's cache is never the run's folder.
 	args := []string{"build", "-trimpath"}
-	if limit > 0 {
-		args = append(args, "-ldflags=-X main.callLimit="+limit.String())
+	if x := st.ldflags(); x != "" {
+		args = append(args, "-ldflags="+x)
 	}
 	if _, err := goPinned(ctx, environ, src, pin, append(args, "-o", gragas, "./cmd/gragas")...); err != nil {
 		return "", err

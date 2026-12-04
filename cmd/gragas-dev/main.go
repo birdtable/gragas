@@ -44,6 +44,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev gen commands [--check] [-C dir]
        gragas-dev tokens [--check] [-C dir]
        gragas-dev wide [-C dir] base
+       gragas-dev affected [-C dir] base
        gragas-dev boards check --node path [-C root]
        gragas-dev licences list file | ignore file
        gragas-dev fuzz [--fuzztime 60s] [--grace 30s] [--jobs n] [-C dir]
@@ -59,7 +60,10 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev secrets --scan staged|tree|revisions --gitleaks file --config file... [-C dir]
        gragas-dev landing run | begin | check --tested sha | merge N --head sha --tested sha [-C dir]
        gragas-dev race-packages [-C dir]
+       gragas-dev test-shard [-C dir] all|base|crash|internal-a|internal-b
        gragas-dev static-members [-C dir]
+       gragas-dev test-times [--budgets file] [--summary file] [--top n] go-test.json...
+       gragas-dev proved --on push --repo owner/name --tree sha | --on tag --repo owner/name --sha sha
 
   layers   render docs/layers.md, the ESLint boundary golden and the
            .golangci.yml (from the generated lint preset and lint/project.yml)
@@ -81,6 +85,10 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
   gate     check: hold the files under gate/ to their schemas and to the tree:
            the exemptions, the standins and the shipped binary's closure, and
            the surface marks' base line to the base's
+  affected print the packages to vet, lint and test for the change from base to
+           HEAD, one a line with a tab and why it is chosen, or the one line ./...
+           for the whole module, which a change that is not Go code selects; the
+           tests that reach the tree's root or build a program are read from the source
   fetch   place the release tool id of tools.yaml (golangci-lint) in .tools/bin: its
            archive and its program each held to the sha256 tools.yaml pins, refused
            and never placed on a difference; with --check, fetch nothing and fail
@@ -127,9 +135,20 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
   race-packages  print the packages CI runs under go test -race, one a line: go list ./...
            less the packages raceLeftOut names, each with why; red when a pattern there
            names no package
+  test-shard  print the go test arguments of one job of the test workflow's ubuntu leg,
+           one a line, by gate/test-shards.txt, or of all, every other leg's ./...; red
+           when the shards would not run every test of the tree exactly once
   static-members  print the landing members the static job of a builder's pull request
            runs, task:timeout one a line, for what the merged HEAD changes against its first
            parent; every member when HEAD is no merge or git cannot say
+  test-times  print the slowest top-level tests of go test -json files, 20 unless --top,
+           and warn (::warning, never red) for each over its row of kind test in
+           gate/budgets.yaml; --summary writes the same as markdown to that file
+  proved   push: say whether a drain's green run of test.yml already proved the tree on Linux,
+           read from GitHub's record of that run and never from what the run wrote, so main's
+           push runs no test leg, Windows and macOS being the nightly's; any doubt runs every leg.
+           tag: say whether a green run of test.yml on a push to main is at the tagged commit;
+           red when none is, since a tag runs no tests
 `
 
 func main() {
@@ -198,6 +217,8 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runFuzz(ctx, args[1:], stdout, stderr)
 		case "wide":
 			return runWide(ctx, m.environ, args[1:], stdout, stderr)
+		case "affected":
+			return runAffected(ctx, m.environ, args[1:], stdout, stderr)
 		case "boards":
 			return runBoards(ctx, args[1:], stdout, stderr)
 		case "licences":
@@ -210,8 +231,14 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runLanding(ctx, args[1:], m.environ, ghOver(m.environ), stdout, stderr)
 		case "race-packages":
 			return runRacePackages(ctx, m.environ, args[1:], stdout, stderr)
+		case "test-shard":
+			return runTestShard(ctx, m.environ, args[1:], stdout, stderr)
 		case "static-members":
 			return runStaticMembers(ctx, m.environ, args[1:], stdout, stderr)
+		case "test-times":
+			return runTestTimes(args[1:], stdout, stderr)
+		case "proved":
+			return runProved(ctx, args[1:], provedOver(m.environ), stdout, stderr)
 		}
 	}
 	(&say.Speaker{W: stderr}).Text(usage)
