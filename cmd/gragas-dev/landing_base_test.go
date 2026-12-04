@@ -42,7 +42,7 @@ func TestTheTaskfileLandingBeginNamesTheBaseOfTheRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := `landing begin --base {{.LANDING_BASE | default "main"}}`; !strings.Contains(string(task), want) {
+	if want := `landing begin --base {{.LANDING_BASE | default "main" | shellQuote}}`; !strings.Contains(string(task), want) {
 		t.Errorf("Taskfile.yml's landing task does not begin with %s", want)
 	}
 }

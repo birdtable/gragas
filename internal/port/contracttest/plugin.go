@@ -26,7 +26,8 @@ var pluginCases embed.FS
 // standin or answers as it does.
 type PluginMaker func(t *testing.T) port.Plugin
 
-// Plugin runs the Plugin suite against the plugin build answers: for each case,
+// Plugin runs the Plugin suite against the plugin build answers, the cases beside one another (each opens its own plugin from build, so
+// build makes one for each call and shares no state between them): for each case,
 // the request is read into its typed form, the operation is called through the
 // port, and the answer is held equal to the case's in canonical form, or, for an
 // error, the plugin's own error has the case's code and path. A message is
@@ -39,6 +40,7 @@ func Plugin(t *testing.T, build PluginMaker) {
 	}
 	for _, d := range dirs {
 		t.Run(d.Name(), func(t *testing.T) {
+			t.Parallel()
 			pluginCase(t, build(t), path.Join("testdata/plugin", d.Name()))
 		})
 	}

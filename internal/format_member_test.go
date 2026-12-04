@@ -3,6 +3,7 @@ package internal
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -16,6 +17,17 @@ func TestTheFormatMemberFailsClosedOnAWalkThatReadNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	const bad = "package p\n\nfunc  F( ){ }\n"
+	// setup-go's problem matcher for Go (its matchers.json): a line of a job's log that it
+	// matches is tagged as an error annotation.
+	goErrorShape := regexp.MustCompile(`^\s*(.+\.go):(?:(\d+):(\d+):)? (.*)`)
+	goErrorLine := func(text string) string {
+		for line := range strings.SplitSeq(text, "\n") {
+			if goErrorShape.MatchString(strings.TrimSuffix(line, "\r")) {
+				return line
+			}
+		}
+		return ""
+	}
 	plant := func(t *testing.T, files map[string]string) string {
 		t.Helper()
 		dir := t.TempDir()
@@ -41,6 +53,17 @@ func TestTheFormatMemberFailsClosedOnAWalkThatReadNothing(t *testing.T) {
 	}
 	if out, ok := run(plant(t, nil)); ok || !strings.Contains(out, "did not list its canary") {
 		t.Errorf("an empty folder: ok %v, want red\n%s", ok, out)
+	} else if line := goErrorLine(out); line != "" {
+		t.Errorf("an empty folder: %q has the shape setup-go's problem matcher reads as a Go error\n%s", line, out)
+	}
+	// task echoes the member's script before it runs it, so no line of it, its comments too,
+	// may have that shape: CI would tag it as an error in every log, green runs too. Planted
+	// failure: the message as it was, naming the canary with a colon after it.
+	if line := goErrorLine(taskSection(t, "format")); line != "" {
+		t.Errorf("format: %q reads as a Go error to setup-go's problem matcher", line)
+	}
+	if old := "  task: [format] [ -n \"$seen\" ] || { echo \"format: gofmt did not list its canary testdata/gofmt-canary.go: it read nothing\" >&2; exit 1; }"; goErrorLine(old) == "" {
+		t.Errorf("the planted line, the message as it was, is not read as a Go error: %s", old)
 	}
 	if out, ok := run(plant(t, map[string]string{"gofmt-canary.go": string(canary), "broken.go": "package p\nfunc ("})); ok {
 		t.Errorf("a file gofmt cannot parse: want red\n%s", out)
