@@ -319,6 +319,10 @@ budgets:
   # shard (3: cmd/gragas-dev/testshard.go's case and name, and the list's entry, so base no longer runs internal/journeys) and Windows' rest
   # shard with windowsParts and shardProblems checking each split leg (17: cmd/gragas-dev/testshard.go and main.go's usage), the two beside each
   # other in one shard list, so the ubuntu leg's five jobs and Windows' two each run every test of the tree once
-    limit: 11334
+  # raised by 1, from 11334 to 11335, the count on the tree merged with main 56604c3e5: gragas-crash stamps the
+  # commit History names (cmd/gragas-crash/command.go, Commit: theCommit), since prove keys its cells by the engine's
+  # commit and an unstamped build would move the grid's digest with every commit the journey is built at; its comment
+  # is reworded in the lines it had
+    limit: 11335
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"

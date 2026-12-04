@@ -24,6 +24,10 @@ type ProveAsk struct {
 	Command string
 	// Engine is the engine's build as the journal records it.
 	Engine string
+	// Judge is the engine as the grid's cells are keyed (proof.Job's Engine):
+	// its release and commit, without the toolchain, so a Go release stales
+	// no cell.
+	Judge string
 	// MinimumEngine is the engine's release, a semver without its v: the
 	// minimum engine of the tested set the grid proposes.
 	MinimumEngine string
@@ -71,6 +75,9 @@ type Proved struct {
 	// Unserved are the tools the book binds that no case of the run is for:
 	// no plugin serves the tool, or the tested set names no version of it.
 	Unserved []string
+	// Unversioned are the tools of Unserved whose version this machine could
+	// not ask for: the sandboxed level, with no sandbox to give.
+	Unversioned []string
 	// PairFindings are what the pairs' load found, each in its own words.
 	PairFindings []string
 	// Cells are the grid: as it stands on a dry run, as written on an apply.
@@ -89,37 +96,23 @@ type Proved struct {
 	Wrote bool
 }
 
-// TestedProposal is the tested set a grid's cells propose (S7): the set,
-// what it says against the identity's set, each for the person who says yes
-// at release, and why part of it is not proposed. None refuses.
-type TestedProposal struct {
-	Set      model.Tested
-	Findings []TestedNote
-	Unknown  string
-}
-
-// TestedNote is one finding of a proposal: what it says, whether it is of a
-// tool or an adapter, and which.
-type TestedNote struct {
-	Says, Of, Name, Version string
-}
-
 // Prove brings the rulebook's proof grid up to date (M4-12). It loads the
 // book and its pairs, builds a job for every tool version of the tested set
 // that a binding names, with the config set the tool's plugin generates from
 // the book, and plans the run against the grid at proof.Path.
 //
-// Without Apply it plans, runs no case and writes nothing (cli.commands.1);
-// with no tested set it still asks each tool its version, as below, each ask
-// journalled under a read run closed at once.
-// With Apply it is a report write (architecture §391): under one hold of the
-// root lock, taken before the grid is read and given back
-// after it is written, so no other run writes the grid between the read and
-// the write, it writes the run's intent, runs the stale cases, joins them with
-// the cells kept, and writes the grid as the write path writes a file: the
-// bytes it replaces kept, a copy and a step record, the replace, the file read
-// again (cli.commands.22), and the close. It writes no history line and no yes
-// record.
+// Without Apply it plans, runs no case, writes nothing and holds no lock
+// (cli.commands.1), a plan an apply makes again under the lock; with no tested
+// set it still asks each tool its version, as below, each ask journalled under
+// a read run closed at once. With Apply it is a report write (architecture
+// §391): under one hold of the root lock, taken before the plugins are opened
+// and the grid read and given back after it is written, so no other run writes
+// the grid between the read and the write, nor installs a plugin between its
+// open and the read of the bundle digest its cells are keyed by, it writes the
+// run's intent, runs the stale cases, joins them with the cells kept, and
+// writes the grid as the write path writes a file: the bytes it replaces kept,
+// a copy and a step record, the replace, the file read again
+// (cli.commands.22), and the close. It writes no history line and no yes record.
 //
 // The tested set is the identity's (S7): a version the machine does not have
 // makes its cells not run, a finding, and nothing is installed or guessed. A
@@ -152,7 +145,20 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	for _, f := range pairs.Findings {
 		out.PairFindings = append(out.PairFindings, f.String())
 	}
-	served, err := presetPlugins(ctx, p, ask.Root, book.Identity.Tested)
+	release, held, err := holdApply(ctx, p, ask)
+	if err != nil {
+		return out, err
+	}
+	if held != nil {
+		out.Word, out.Why = model.Busy, held.Error()
+		return out, nil
+	}
+	defer func() {
+		if rerr := release(); rerr != nil && err == nil {
+			err = fmt.Errorf("the locks could not be put back: %w", rerr)
+		}
+	}()
+	served, refOf, err := presetChoice(ctx, p, ask.Root, book.Identity.Tested)
 	if err != nil {
 		return out, err
 	}
@@ -165,23 +171,11 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	if err != nil {
 		return out, err
 	}
-	release, err := proof.Hold(ctx, p.Lock, ask.Root)
-	if errors.Is(err, port.ErrHeld) {
-		out.Word, out.Why = model.Busy, err.Error()
-		return out, nil
-	}
+	versions, unversioned, err := proveVersions(ctx, p, ask, book, served)
 	if err != nil {
 		return out, err
 	}
-	defer func() {
-		if rerr := release(); rerr != nil && err == nil {
-			err = fmt.Errorf("the locks could not be put back: %w", rerr)
-		}
-	}()
-	versions, err := proveVersions(ctx, p, ask, book, served)
-	if err != nil {
-		return out, err
-	}
+	out.Unversioned = unversioned
 	var tools []proof.Tool
 	tools, out.Unserved = proveTools(book, served, gen, versions)
 	jobs, err := proof.Jobs(book.Rules, pairs.Pairs, tools)
@@ -189,6 +183,9 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 		return out, err
 	}
 	w := proveWriting{p: p, ask: ask, rep: rep, served: served}
+	if err := w.key(ctx, dir, refOf, jobs); err != nil {
+		return out, err
+	}
 	return w.run(ctx, jobs, chosen, out)
 }
 
