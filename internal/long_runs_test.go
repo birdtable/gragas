@@ -110,3 +110,83 @@ func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 		}
 	}
 }
+
+// nightlyExplorerProblems are the findings on long-runs.yml's explorer job: it installs the system
+// libraries of both engines, WebKit's among them, then runs explorer-test through the landing's
+// members, with GRAGAS_BROWSER_ENGINES unset or naming webkit, so WebKit runs.
+func nightlyExplorerProblems(w testWorkflow) []string {
+	job, ok := w.Jobs["explorer"]
+	if !ok {
+		return []string{"long-runs.yml has no explorer job, so no nightly run starts the explorer's browsers"}
+	}
+	var out []string
+	deps := slices.IndexFunc(job.Steps, func(s ciStep) bool { return s.Name == "browser system libraries" })
+	if deps < 0 || !strings.Contains(job.Steps[deps].Run, "install-deps") || !strings.Contains(job.Steps[deps].Run, "webkit") {
+		out = append(out, "the explorer job does not install WebKit's system libraries")
+	}
+	run := slices.IndexFunc(job.Steps, func(s ciStep) bool {
+		return strings.Contains(s.Run, "gragas-dev landing members") && strings.Contains(s.Run, "explorer-test:")
+	})
+	if run < 0 {
+		return append(out, "the explorer job does not run explorer-test through gragas-dev landing members")
+	}
+	if engines, set := job.Steps[run].Env["GRAGAS_BROWSER_ENGINES"]; set && !strings.Contains(engines, "webkit") {
+		out = append(out, "the explorer job runs explorer-test with GRAGAS_BROWSER_ENGINES="+engines+", which leaves WebKit out")
+	}
+	if deps >= 0 && deps > run {
+		out = append(out, "the explorer job runs explorer-test before it installs the browsers' system libraries")
+	}
+	return out
+}
+
+// TestTheNightlyRunsTheExplorerInBothEngines holds the nightly explorer run (docs/checks.md, On
+// demand). Plants: the engines set to chromium, webkit dropped from the libraries, the libraries
+// installed after the tests, and no job.
+func TestTheNightlyRunsTheExplorerInBothEngines(t *testing.T) {
+	t.Parallel()
+	var w testWorkflow
+	workflowInto(t, longRunsFile, &w)
+	for _, p := range nightlyExplorerProblems(w) {
+		t.Error(p)
+	}
+	plant := func(change func(job *ciJob)) testWorkflow {
+		job := w.Jobs["explorer"]
+		job.Steps = slices.Clone(job.Steps)
+		for i := range job.Steps {
+			job.Steps[i].Env = maps.Clone(job.Steps[i].Env)
+		}
+		change(&job)
+		return testWorkflow{Jobs: map[string]ciJob{"explorer": job}}
+	}
+	librariesAt := func(job *ciJob) int {
+		return slices.IndexFunc(job.Steps, func(s ciStep) bool { return s.Name == "browser system libraries" })
+	}
+	plants := map[string]testWorkflow{
+		"chromium": plant(func(job *ciJob) {
+			i := slices.IndexFunc(job.Steps, func(s ciStep) bool { return strings.Contains(s.Run, "landing members") })
+			if i >= 0 {
+				if job.Steps[i].Env == nil {
+					job.Steps[i].Env = ciTexts{}
+				}
+				job.Steps[i].Env["GRAGAS_BROWSER_ENGINES"] = "chromium"
+			}
+		}),
+		"webkit dropped from the libraries": plant(func(job *ciJob) {
+			if i := librariesAt(job); i >= 0 {
+				job.Steps[i].Run = strings.ReplaceAll(job.Steps[i].Run, "webkit", "")
+			}
+		}),
+		"libraries last": plant(func(job *ciJob) {
+			if i := librariesAt(job); i >= 0 {
+				s := job.Steps[i]
+				job.Steps = append(slices.Delete(job.Steps, i, i+1), s)
+			}
+		}),
+		"no job": {Jobs: map[string]ciJob{}},
+	}
+	for name, planted := range plants {
+		if len(nightlyExplorerProblems(planted)) == 0 {
+			t.Errorf("plant %q: the check found nothing", name)
+		}
+	}
+}
