@@ -189,21 +189,6 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	return w.run(ctx, jobs, chosen, out)
 }
 
-// holdApply takes the root lock for an apply and hands back its release. A
-// dry run writes nothing, so it holds no lock: it never waits on a writer nor
-// blocks one. A lock another run holds comes back as held, the run's busy
-// ending, with no error.
-func holdApply(ctx context.Context, p port.Ports, ask ProveAsk) (release func() error, held, err error) {
-	if !ask.Apply {
-		return func() error { return nil }, nil, nil
-	}
-	release, err = proof.Hold(ctx, p.Lock, ask.Root)
-	if errors.Is(err, port.ErrHeld) {
-		return nil, err, nil
-	}
-	return release, nil, err
-}
-
 // run is the run of jobs held to the chosen rules: not ready when none of
 // them is for a tool this machine runs, else the plan, and with Apply the
 // write.
