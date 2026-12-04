@@ -58,6 +58,9 @@ func longRunsProblems(w longRuns) []string {
 		if !maps.Equal(job.Permissions, want) {
 			out = append(out, "job "+name+" has permissions "+strings.TrimSpace(strings.Join(slices.Sorted(maps.Keys(job.Permissions)), ","))+", not the ones it needs")
 		}
+		if name != "plan" && name != "keeper" && !slices.Contains(job.Needs, "plan") {
+			out = append(out, "job "+name+" does not wait for plan, so a dispatch's set and a label's set do not reach it")
+		}
 		if name != "report" && name != "keeper" && !slices.Contains(report.Needs, name) {
 			out = append(out, "the report does not read job "+name+", so its red is never reported")
 		}
@@ -87,6 +90,7 @@ func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 		{"a job the report leaves out", " heavy, explorer,", " explorer,"},
 		{"a write token on a long run", "  heavy:\n    runs-on: ubuntu-latest\n", "  heavy:\n    permissions:\n      contents: write\n    runs-on: ubuntu-latest\n"},
 		{"no keeper", "  keeper:\n", "  keeperx:\n"},
+		{"a job that ignores the plan", "  heavy:\n    needs: plan\n", "  heavy:\n"},
 	} {
 		planted := strings.Replace(text, plant.from, plant.to, 1)
 		if planted == text {
