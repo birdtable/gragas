@@ -60,8 +60,9 @@ vars:
   BOARDS_ROOT: .
   # The root generated-presets holds through the pinned plugins; a plant sets it on the command line to a copy.
   PRESET_ROOT: .
-  # The time limit of one plugin call the gragas generated-presets builds holds. Empty, the gate's, is the product's;
-  # only the member's test sets it, on the command line, so a loaded runner cannot turn a correct preset red.
+  # The time limit of one plugin call of each gragas a task builds for a real preset check (generated-presets, rulebook).
+  # Empty, the gate's and every person's, is the product's; the member's test and CI's landing set it on the command
+  # line, so a loaded runner cannot turn a correct preset red.
   CALL_LIMIT: ""
   # What format lists over, and the one misformatted file it must list (its exact path as gofmt prints it).
   GOFMT_DIRS: .
@@ -304,7 +305,7 @@ tasks:
       - defer: '{{.LAP}} report'
         timeout: 1m
         silent: true
-      - cmd: '{{.BUDGET}} --tier pre-push --since {{.START}} -- {{.TASK_EXE}} pre-push-run SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'
+      - cmd: '{{.BUDGET}} --tier pre-push --since {{.START}} -- {{.TASK_EXE}} pre-push-run SKIP_UNCHANGED={{.SKIP_UNCHANGED}} CALL_LIMIT={{shellQuote .CALL_LIMIT}}'
         timeout: 16m
 
   pre-push-run:
@@ -366,7 +367,7 @@ tasks:
       # tools-check stays first and alone: the members run the tools it pins, and a member on an unpinned tool is worse than the time it saves.
       - task: tools-check
         timeout: 1m
-      - cmd: '{{.BUDGET}} --tier full --since {{.START}} -- {{.TASK_EXE}} full-run --concurrency {{.MEMBERS_AT_ONCE}} SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'
+      - cmd: '{{.BUDGET}} --tier full --since {{.START}} -- {{.TASK_EXE}} full-run --concurrency {{.MEMBERS_AT_ONCE}} SKIP_UNCHANGED={{.SKIP_UNCHANGED}} CALL_LIMIT={{shellQuote .CALL_LIMIT}}'
         timeout: 56m
 
   full-run:
@@ -461,7 +462,9 @@ tasks:
   # It begins with gragas-dev landing begin: the tree is merged with a main it names.
   # gragas-dev landing members runs the three, each under its own timeout and every one whatever the one before it
   # ended, and ends failed, naming each red member, when any was red (gragas#2600): go-task's cmds stop at the first
-  # red, and a known red early on hid the goldens' result.
+  # red, and a known red early on hid the goldens' result. The members run with the environment cut to the allowlist,
+  # so CALL_LIMIT reaches them only through -call-limit: CI's landing sets it, and a member that builds gragas for a
+  # real preset check holds each plugin call to it.
   landing:
     desc: "The merged-tree check CI runs on a pull request: warm, full, the golden journeys afresh"
     cmds:
@@ -469,7 +472,7 @@ tasks:
         timeout: 5m
       - cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main"}}'
         timeout: 1m
-      - cmd: '{{.GATE}} landing members landing-warm:18m full:60m landing-goldens:15m'
+      - cmd: '{{.GATE}} landing members{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}} landing-warm:18m full:60m landing-goldens:15m'
         timeout: 95m
 
   release:
@@ -485,7 +488,7 @@ tasks:
         timeout: 5m
       # release-body is a child process: a variable of this command line reaches it only if it is passed on, and the two the
       # release is run with off main and off the release machine are SNAPSHOT (the guard's) and NAMES_NOT_ASKED (names').
-      - cmd: '{{.BUDGET}} --tier release --since {{.START}} -- {{.TASK_EXE}} release-body --force --concurrency {{.MEMBERS_AT_ONCE}} SNAPSHOT={{.SNAPSHOT}} NAMES_NOT_ASKED={{.NAMES_NOT_ASKED | default ""}}'
+      - cmd: '{{.BUDGET}} --tier release --since {{.START}} -- {{.TASK_EXE}} release-body --force --concurrency {{.MEMBERS_AT_ONCE}} SNAPSHOT={{.SNAPSHOT}} NAMES_NOT_ASKED={{.NAMES_NOT_ASKED | default ""}} CALL_LIMIT={{shellQuote .CALL_LIMIT}}'
         timeout: 131m
 
   # What the release's CPU budget judges: tools-check and the guard first (the guard runs changie from .tools/bin), then warm and the members, one tree under hatch budget --cpu.
@@ -936,11 +939,13 @@ tasks:
 
   # The member names its own base ref, origin/main, in its command: check in a rulebook holds HEAD's history against it,
   # and with none named it is not ready. GRAGAS_BASE_REF outranks the settings file's base-ref key, and set in the command
-  # it also beats a caller's value, so no person's settings or environment decides the member, in any tier.
+  # it also beats a caller's value, so no person's settings or environment decides the member, in any tier. check runs
+  # the plugins' presets for real, so gragas-dev run-gragas builds it with the run's CALL_LIMIT stamped, as
+  # generated-presets does: a CI landing sets one, and every other run sets none and holds the product's limit.
   rulebook:
     desc: Validate the rulebook with gragas check, its history held to origin/main
     cmds:
-      - cmd: GRAGAS_BASE_REF=origin/main go run ./cmd/gragas check
+      - cmd: "GRAGAS_BASE_REF=origin/main {{.GATE}} run-gragas{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}} -- check"
         timeout: 30m
 
   # Only the release machine holds the private list, and only its release run is asked to read it. A release

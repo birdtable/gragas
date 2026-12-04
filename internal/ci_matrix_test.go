@@ -496,7 +496,7 @@ func TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu(t *testing.
 	if !strings.Contains(pick, "go run ./cmd/gragas-dev static-members") {
 		t.Errorf("the static job does not pick its members with gragas-dev static-members:\n%s", pick)
 	}
-	if !strings.Contains(members, `go run ./cmd/gragas-dev landing members "${members[@]}"`) {
+	if !strings.Contains(members, `go run ./cmd/gragas-dev landing members -call-limit 2m0s "${members[@]}"`) {
 		t.Errorf("the static job does not run its members through landing members:\n%s", members)
 	}
 	ciStaticBrowsers(t, w)
