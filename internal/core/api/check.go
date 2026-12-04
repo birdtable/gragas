@@ -37,6 +37,10 @@ type CheckAsk struct {
 	// proof grid is read by. A nil Contracts refuses a rulebook that holds a
 	// grid, and reads one that holds none as the empty grid.
 	Contracts port.Schema
+	// Cache is the releases cache folder the parent and the imports are read
+	// from, "" for none. check fetches nothing (M5-13): a release the cache
+	// does not hold keeps its not-fetched notice.
+	Cache string
 }
 
 // CheckRulebook is gragas check in a rulebook (S14, S40, A38): validate's
@@ -65,7 +69,7 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 		}
 		return checkGone(ctx, p, ask, err)
 	}
-	rep, v, err := validated(ctx, p, ask.Root, ask.NamesFile)
+	rep, v, err := validated(ctx, p, ask.Root, ask.NamesFile, Releases{Cache: ask.Cache, Contracts: ask.Contracts})
 	if err != nil {
 		return model.RulebookCheck{}, nil, err
 	}
