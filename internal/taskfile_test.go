@@ -447,9 +447,21 @@ func landingMemberTaskProblems(taskfile string) []string {
 	if line == nil {
 		return []string{"the Taskfile has no landing members call"}
 	}
-	var out []string
+	var names []string
 	for member := range strings.FieldsSeq(line[1]) {
 		name, _, _ := strings.Cut(member, ":")
+		names = append(names, name)
+	}
+	return unstartableMembers(taskfile, names)
+}
+
+// unstartableMembers names each of names that landing members cannot start from a command line: a name that is no
+// task of the Taskfile, or an internal task, which go-task refuses with its own code, so that member is red on every
+// landing. task landing runs no tools-check before its members, so a door for it begins with tools-check; CI's
+// landing-group runs tools-check first. taskfile is Taskfile.yml's text.
+func unstartableMembers(taskfile string, names []string) []string {
+	var out []string
+	for _, name := range names {
 		i := strings.Index(taskfile, "\n  "+name+":\n")
 		if i < 0 {
 			out = append(out, fmt.Sprintf("landing member %s is no task of the Taskfile: go-task refuses it on every landing", name))
@@ -460,7 +472,7 @@ func landingMemberTaskProblems(taskfile string) []string {
 			body = body[:j[0]+1]
 		}
 		if strings.Contains(body, "\n    internal: true\n") {
-			out = append(out, fmt.Sprintf("landing member %s is internal: go-task refuses it from a command line, so it is red on every landing; give it a public door whose first command is tools-check", name))
+			out = append(out, fmt.Sprintf("landing member %s is internal: go-task refuses it from a command line, so it is red on every landing; make it public, or give it a public door", name))
 		}
 	}
 	return out

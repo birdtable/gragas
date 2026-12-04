@@ -38,9 +38,10 @@ func landingLeftOut() []string { return []string{"test", "journeys-smoke", "jour
 // full-members, read from the Taskfile, so a member full gains is one the landing gains or this is red. The matrix
 // is a list of groups alone, each a name and its members as task:timeout words, so no axis multiplies a job and no
 // exclude drops one; at most landingGroupsAtMost of them, each named once; and the groups' union is LANDING_FULL, no
-// member in two groups and none in none. Fail-fast is off, so one red group cancels none of the others; the job
-// runs landingRun with the members from the matrix; and landing-group holds landingGroupChecks. taskfile and
-// workflow are the two files' texts.
+// member in two groups and none in none. Each member of LANDING_FULL is a task landing members can start from a
+// command line, none internal, as go-task refuses one. Fail-fast is off, so one red group cancels none of the
+// others; the job runs landingRun with the members from the matrix; and landing-group holds landingGroupChecks.
+// taskfile and workflow are the two files' texts.
 func landingFullProblems(t *testing.T, taskfile, workflow string) []string {
 	t.Helper()
 	var tf struct {
@@ -127,6 +128,7 @@ func landingFullProblems(t *testing.T, taskfile, workflow string) []string {
 	if len(runs) != 1 || strings.TrimSpace(runs[0]) != landingRun {
 		out = append(out, fmt.Sprintf("landing runs %q, want the one run\n%s", runs, landingRun))
 	}
+	out = append(out, unstartableMembers(taskfile, list)...)
 	group := sectionOf(t, taskfile, "landing-group")
 	for _, s := range landingGroupChecks() {
 		if !strings.Contains(group, s) {
@@ -145,9 +147,10 @@ func sameMembers(a, b []string) bool {
 // each member of LANDING_FULL once, and LANDING_FULL to full but test, journeys-smoke and journeys-goldens, with
 // landing-goldens. Planted: a member gone from its group, one the list does not hold, one in two groups, a sixth
 // group, an axis, fail-fast on, the members spliced into the script, a member with no timeout, test on both lists,
-// vet gone from both, a member full gains that neither holds, landing-group with no LANDING_FULL check, and
-// landing-group handing the members to the shell unquoted. Risk: a drain lands with a member of full that no
-// landing ran, or a matrix entry that starts a task of its own choosing.
+// vet gone from both, a member full gains that neither holds, a member internal, as commit-checks was, landing-group
+// with no LANDING_FULL check, and landing-group handing the members to the shell unquoted. Risk: a drain lands with a
+// member of full that no landing ran, or one red on every landing, or a matrix entry that starts a task of its own
+// choosing.
 func TestTheLandingRunsLandingFullInAtMostFiveGroups(t *testing.T) {
 	t.Parallel()
 	taskfile, workflow := read(t, "Taskfile.yml"), read(t, ".github/workflows/test.yml")
@@ -176,6 +179,7 @@ func TestTheLandingRunsLandingFullInAtMostFiveGroups(t *testing.T) {
 		{"test on both lists", strings.Replace(taskfile, "\n    landing-goldens\n", "\n    landing-goldens test\n", 1), strings.Replace(workflow, build, strings.TrimSuffix(build, "\n")+" test:30m\n", 1)},
 		{"vet gone from both", strings.Replace(taskfile, " secrets vet gate-lists ", " secrets gate-lists ", 1), strings.Replace(workflow, vet, "            members: vuln:15m\n", 1)},
 		{"a member full gains that neither holds", strings.Replace(taskfile, "  full-checks:\n    internal: true\n    deps:\n", "  full-checks:\n    internal: true\n    deps:\n      - task: names\n", 1), workflow},
+		{"a member internal, as commit-checks was", strings.Replace(taskfile, "\n  commit-checks:\n", "\n  commit-checks:\n    internal: true\n", 1), workflow},
 		{"landing-group with no LANDING_FULL check", strings.Replace(taskfile, `(splitList " " $.LANDING_FULL)`, `(splitList " " $.CROSS)`, 1), workflow},
 		{"landing-group handing the shell its members", strings.Replace(taskfile, `{{range splitList " " .MEMBERS}} {{shellQuote .}}{{end}}'`, ` {{.MEMBERS}}'`, 1), workflow},
 		{"landing-group handing the shell its base", strings.Replace(taskfile, group, strings.Replace(group, `default "main" | shellQuote}}`, `default "main"}}`, 1), 1), workflow},

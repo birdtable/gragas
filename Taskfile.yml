@@ -283,8 +283,10 @@ tasks:
       - task: secrets-staged
         vars: {NO_NETWORK: "{{.NO_NETWORK}}"}
 
+  # commit-checks is public: CI's landing starts it as `task commit-checks`, a member of LANDING_FULL, and go-task
+  # refuses an internal task from a command line. Its members are public tasks each, so it opens no new door.
   commit-checks:
-    internal: true
+    desc: "The four members the commit and the push share, side by side: format, explorer-format, boards and tidy"
     deps:
       - task: format
         vars: {STAGED_ONLY: "{{.STAGED_ONLY}}", NO_NETWORK: "{{.NO_NETWORK}}"}
