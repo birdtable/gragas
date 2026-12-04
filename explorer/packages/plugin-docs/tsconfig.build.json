@@ -1,10 +1,15 @@
 {
-  "extends": "../../tsconfig.library.json",
+  "$comment": "The plugin's declarations, beside vite's library build (ts.compiler.3). As the element reads core's sources, the plugin reads the element's, so they are emitted in bundler mode under dist/types; the plugin's own keep the import of @gragas/element, which a site installs. The subset check compiles this file in memory.",
+  "extends": "../../tsconfig.bundler.json",
   "compilerOptions": {
     "lib": ["es2023", "dom", "dom.iterable"],
     "types": [],
     "jsx": "react-jsx",
-    "rootDir": "src"
+    "noEmit": false,
+    "declaration": true,
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": "..",
+    "outDir": "dist/types"
   },
-  "include": ["src"]
+  "include": ["src", "../element/src/bundler.d.ts"]
 }

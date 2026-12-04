@@ -1,7 +1,7 @@
 ---
 type: register
 status: current
-as-of: 2026-11-09
+as-of: 2026-12-03
 for: The Hard rules of the go, cli, code, tests, arch, gates, supply, agents and ts parts that gragas does not meet yet
 ---
 
@@ -164,8 +164,8 @@ What the agent's own tools do, which no gragas test runs. None is a finding of `
 
 ## Not proved off the Mac
 
-A change is proved on one machine, the Mac, and nothing waits for a Windows or a Linux run. These
-are what that leaves unproved, each with the ticket that holds it. None is a finding of `gragas check`, so
+These were left unproved while a change was proved on the Mac alone, each with the ticket that holds it.
+CI now proves a change on Linux, macOS and Windows, and a row goes when its ticket's test runs there. None is a finding of `gragas check`, so
 `TestGragasAuditsItself` does not read this table.
 
 | Where | What is not proved | Why it is not fixed |

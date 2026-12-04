@@ -1,9 +1,9 @@
 {
-  "extends": "../../tsconfig.library.json",
+  "extends": "../../tsconfig.bundler.json",
   "compilerOptions": {
     "lib": ["es2023", "dom", "dom.iterable"],
     "types": [],
     "jsx": "react-jsx"
   },
-  "include": ["src", "test"]
+  "include": ["src", "test", "vite.config.ts", "vitest.config.ts"]
 }
