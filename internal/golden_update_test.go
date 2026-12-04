@@ -19,8 +19,8 @@ import (
 const goldenUpdateFile = ".github/workflows/golden-update.yml"
 
 // goldenUpdatePushes is a command that pushes or reaches the remote, as a word of a script: at a line's start or after
-// a space or a shell operator, so a message such as "through a link" is not gh.
-var goldenUpdatePushes = regexp.MustCompile(`(?m)(?:^|[\s;&|(])(git\s+(?:push|remote|config)|gh)(?:\s|$)`)
+// a space, a shell operator, a backtick or a path's /, so a message such as "through a link" is not gh.
+var goldenUpdatePushes = regexp.MustCompile(`(?m)(?:^|[\s;&|(/` + "`" + `])(git\s+(?:push|remote|config)|gh)(?:[\s;&|)` + "`" + `]|$)`)
 
 type goldenUpdateStep struct {
 	Name string         `json:"name"`
@@ -58,6 +58,8 @@ func TestTheGoldenUpdateWorkflowPushesNothing(t *testing.T) {
 		{"the checkout keeps its credential", "          persist-credentials: false\n", "          persist-credentials: true\n"},
 		{"a step pushes", `run: go test -count=1 -run "$PATTERN" "$PKG" -update`, "run: |\n          go test -count=1 -run \"$PATTERN\" \"$PKG\" -update\n          git push origin HEAD"},
 		{"a step runs gh", `run: go test -count=1 -run "$PATTERN" "$PKG" -update`, "run: |\n          go test -count=1 -run \"$PATTERN\" \"$PKG\" -update\n          gh pr list"},
+		{"a step runs gh in backticks", `run: go test -count=1 -run "$PATTERN" "$PKG" -update`, "run: |\n          go test -count=1 -run \"$PATTERN\" \"$PKG\" -update\n          n=`gh pr list`"},
+		{"a step runs gh by its path", `run: go test -count=1 -run "$PATTERN" "$PKG" -update`, "run: |\n          go test -count=1 -run \"$PATTERN\" \"$PKG\" -update\n          /usr/bin/gh pr list"},
 		{"a step reads a secret", `          PKG: ${{ inputs.package }}` + "\n          PATTERN", `          PKG: ${{ inputs.package }}` + "\n          TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          PATTERN"},
 		{"a push runs it", "on:\n  workflow_dispatch:\n", "on:\n  push:\n  workflow_dispatch:\n"},
 		{"go test runs without -update", `"$PKG" -update`, `"$PKG"`},
