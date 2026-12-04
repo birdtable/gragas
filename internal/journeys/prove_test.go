@@ -299,6 +299,42 @@ func TestProveWhileAnotherRunWritesInTheRootIsBusy(t *testing.T) {
 	}
 }
 
+// TestProveBesideAWriterThatHoldsOnlyTheRootLockIsBusy: another writer holds
+// the root lock of the project's root, since a time its note records, and
+// leaves the run lock free, as a write that takes the root lock alone does.
+// The run begins, and prove --apply finds the root lock held when it takes it
+// to write: it ends busy (3), naming the root lock, its time and the line to
+// type again, and writes nothing. The test above holds the run lock, so its
+// run ends busy before prove takes the root lock; this one reaches the busy
+// ending of prove's own lock. The plugin's add and approval made the lock's
+// file, so the test takes it by finding it. Risk: a proof beside a writer that
+// ends on another word, or writes the grid under it.
+func TestProveBesideAWriterThatHoldsOnlyTheRootLockIsBusy(t *testing.T) {
+	t.Parallel()
+	dir, env := proveProject(t, "BAD\n")
+	rootLocks, err := filepath.Glob(filepath.Join(appFolders(t, env).State, "*.root.lock"))
+	if err != nil || len(rootLocks) == 0 {
+		t.Fatalf("the plugin's add and approval left root locks %q (%v), want the one of the root", rootLocks, err)
+	}
+	for _, held := range rootLocks {
+		l, terr := lock.Take(held, held+".holder")
+		if terr != nil {
+			t.Fatalf("take the root lock: %v", terr)
+		}
+		t.Cleanup(func() { _ = l.Release() })
+		// the note a holder writes, at a second the test can name
+		if err := os.WriteFile(held+".holder", []byte(fmt.Sprintf(`{"pid":%d,"since":"2026-05-17T06:40:00Z"}`+"\n", os.Getpid())), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := run(t, dir, env, "prove", "--apply")
+	ends(t, "prove --apply", r, 3, "busy", "the root lock could not be taken: the root lock of",
+		"is held by another run since 2026-05-17T06:40:00Z", "let it finish, then run this again: gragas prove --apply")
+	if gridAt(t, dir) != "" {
+		t.Error("a busy run wrote proof/grid.json")
+	}
+}
+
 // TestProveRefusesALevelAndAWordItDoesNotKnow: --level takes isolated or
 // sandboxed, and a filter word must name a rule or a part of the book; each
 // other ends usage (2) on the command's help and writes no grid. Risk: a
