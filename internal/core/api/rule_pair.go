@@ -39,7 +39,10 @@ func RulePair(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.
 		}
 		r.Taken = taken
 		if i := slices.IndexFunc(b.Rules, func(x model.Rule) bool { return string(x.ID) == r.ID }); i >= 0 && r.Number == 0 {
-			r.Number = lifecycle.NextPair(b.Rules[i], taken)
+			r.Number = samePair(p.Tree, ask.Root, pairs, b.Rules[i], r)
+			if r.Number == 0 {
+				r.Number = lifecycle.NextPair(b.Rules[i], taken)
+			}
 		}
 		pl, err := lifecycle.PlanRulePair(b, r, m)
 		if err != nil {
@@ -81,6 +84,22 @@ func pairFolders(tree port.Tree, root model.Root, dir string) ([]int, error) {
 	}
 	slices.Sort(out)
 	return out, nil
+}
+
+// samePair is the number of a pair rule lists as r's target whose folder
+// holds r's two files already, 0 for none: the same pair given again with no
+// number is that pair, and plans nothing.
+func samePair(tree port.Tree, root model.Root, pairs string, rule model.Rule, r model.AddPair) int {
+	for _, p := range rule.Pairs {
+		if p.Target != r.Target {
+			continue
+		}
+		r.Number = p.Number
+		if ex, err := pairFiles(tree, root, pairs, r); err == nil && len(ex.targets) == 0 {
+			return p.Number
+		}
+	}
+	return 0
 }
 
 // pairFiles are the writes of pair r.Number: its good and bad files read

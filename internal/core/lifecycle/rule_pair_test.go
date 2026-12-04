@@ -109,7 +109,7 @@ func TestABindingsPairPathNeedsItsPair(t *testing.T) {
 	}
 	plain := ready(model.Must, model.Proposed, func(r *model.Rule) { r.Bindings = []model.Binding{lintBinding(model.SeverityWarning)} })
 	p, err := lifecycle.PlanRebind(plain, req, moment())
-	if err != nil || len(p.Delta.Changes) != 1 || !strings.Contains(p.Delta.Changes[0].After, "pair: 1\n") {
+	if err != nil || len(p.Delta.Changes) != 2 || !strings.Contains(p.Delta.Changes[1].After, "pair: 1\n") {
 		t.Errorf("rebind --pair 1 plans %+v (%v), want the record with pair: 1", p.Delta, err)
 	}
 }

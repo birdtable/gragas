@@ -188,7 +188,7 @@ refused. A second identical run ends "nothing to do".
 		}))
 	}
 	f := c.Flags()
-	f.StringVar(&target, "target", "", "What the examples are, such as config or source")
+	f.StringVar(&target, "target", "", "The target type, such as config or source")
 	f.StringVar(&good, "good", "", "The file of the good example, a path from the repository's root")
 	f.StringVar(&bad, "bad", "", "The file of the bad example, with the good one's extension")
 	f.IntVar(&number, "number", 0, "The pair's number; the next free one when left out")
