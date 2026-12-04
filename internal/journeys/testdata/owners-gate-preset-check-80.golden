@@ -3,6 +3,6 @@ $ gragas preset --check
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 
-  not ready  no plugin is installed for golangci-lint, so no preset is made
-    gragas plugin add <folder>
+  not ready  the rulebook makes no preset file, so there is nothing to compare
+    gragas bind
 --- stderr

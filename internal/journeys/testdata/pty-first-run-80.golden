@@ -10,7 +10,6 @@ $ gragas
 ┃ Or answer with --gragas <command>
 ┃ > help     Show the help of a command
 ┃   version  Say which build this is
-┃   gen      Say which generated files are out of date, and write them
 ┃
 ┃
 --- screen at the end
@@ -23,7 +22,6 @@ $ gragas
 ┃ Or answer with --gragas <command>
 ┃ > help     Show the help of a command
 ┃   version  Say which build this is
-┃   gen      Say which generated files are out of date, and write them
 ┃
 ┃
 --- exit 0
