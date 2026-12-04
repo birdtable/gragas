@@ -43,6 +43,10 @@ type launch struct {
 	// homeCache is the folder the Home's cache is kept in between steps of
 	// the grant (proc.HomeEnvCache), "" for one fresh with the Home.
 	homeCache string
+	// hold is the folders a run at the sandboxed level is held to behind
+	// go-proc's block, through the held child (held.go); nil is a run with
+	// no block.
+	hold *holding
 }
 
 // capOf is the bytes kept of each stream of l's run.
@@ -82,24 +86,57 @@ func (t *Tool) start(ctx context.Context, l launch) (model.Output, error) {
 	if l.stdin != nil {
 		cmd.Stdin = bytes.NewReader(l.stdin)
 	}
+	var w *wrapper
+	said := ""
+	if l.hold != nil {
+		if w, err = t.wrap(l, &cmd); err != nil {
+			return model.Output{}, err
+		}
+	}
+	// The limits are set on the run as it starts, the held child's included,
+	// so they hold the tool once the child execs it behind the block.
 	c, judgedAfter, err := memoryHold(l, cmd)
 	if err != nil {
-		return model.Output{}, err
+		return model.Output{}, errors.Join(err, w.close())
 	}
 	res, err := proc.Run(ctx, c)
-	return t.outcome(ctx, l, judgedAfter, res, err)
+	if w != nil {
+		said = w.answer()
+		if herr := t.heldOutcome(ctx, l, w, said, res, err); herr != nil {
+			return model.Output{}, errors.Join(herr, w.close())
+		}
+		if cerr := w.close(); cerr != nil {
+			t.report(fmt.Sprintf("the held run of %s left its folder: %v", l.name, cerr))
+		}
+	}
+	return t.outcome(ctx, l, said, judgedAfter, res, err)
+}
+
+// heldOutcome is a held run's answer before outcome reads it as a run of
+// the tool: nil when the code file says the tool ran, or when go-proc
+// refused the start, the caller cancelled or nothing started, which outcome
+// tells as it tells them of every run; the verdict's error otherwise, with
+// the start recorded as the held child's.
+func (t *Tool) heldOutcome(ctx context.Context, l launch, w *wrapper, said string, res proc.Result, err error) error {
+	if said == HeldArmed || errors.Is(err, proc.ErrRefused) || ctx.Err() != nil || neverRan(err) {
+		return nil
+	}
+	t.record(Ran{Tool: l.name, Shape: l.shape, Argv: append([]string{l.path}, l.argv...), Dir: l.dir, Code: res.Code, PeakMiB: -1, Held: said})
+	return w.verdict(l, said, res)
 }
 
 // outcome is what a run of l comes to once go-proc's Run answered res and
 // err under the caller's ctx: refused before it started, the caller's
 // cancel, a start that failed, ended at its cap, its deadline or the bound
 // its tree was held to, not counted on its peak or on a process it left, a
-// process outside its tree named, or counted. Every run is recorded. It
+// process outside its tree named, or counted. Every run is recorded, a held
+// one with said, what its code file said ("" for a run with no block), so a
+// held run refused or cancelled before the child armed reads as not armed. It
 // reads nothing of the system, so the mapping holds the same everywhere,
 // and a test plants go-proc's answers to hold it (outcome_test.go), where
 // go-proc's own tests hold that a tree is ended and a process left is seen.
-func (t *Tool) outcome(ctx context.Context, l launch, judgedAfter bool, res proc.Result, err error) (model.Output, error) {
-	rec := Ran{Tool: l.name, Shape: l.shape, Argv: append([]string{l.path}, l.argv...), Dir: l.dir, Code: res.Code, PeakMiB: -1, JudgedAfter: judgedAfter, Left: res.Left}
+func (t *Tool) outcome(ctx context.Context, l launch, said string, judgedAfter bool, res proc.Result, err error) (model.Output, error) {
+	rec := Ran{Tool: l.name, Shape: l.shape, Argv: append([]string{l.path}, l.argv...), Dir: l.dir, Code: res.Code, PeakMiB: -1, JudgedAfter: judgedAfter, Left: res.Left, Held: said}
 	if peak, kind, read := peakMiB(res); read {
 		rec.PeakMiB, rec.PeakKind = peak, kind
 	}

@@ -107,6 +107,9 @@ func GuardCommands() []string {
 	}
 	up := model.Rule{Status: model.Proposed}
 	out = append(out, statusCommand(probe, live, retired), statusCommand(probe, retired, live), statusCommand(probe, up, live), statusCommand(probe, live, up))
+	for _, ba := range [][2]string{{"", "x"}, {"x", ""}, {"x", "y"}} {
+		out = append(out, BindingCommand(probe, bindingField(model.Binding{}), ba[0], ba[1]))
+	}
 	out = append(out, bindingsCommand, exclusionsCommand, newCommand)
 	out = append(out, entriesCommands(sourceEntries(), model.Source{}, model.Source{})...)
 	return append(out, entriesCommands(termEntries(), model.Term{}, model.Term{Status: model.Retired})...)
@@ -350,7 +353,8 @@ func slugs[T any](slug func(T) string, in []T) []string {
 }
 
 // Values is every lifecycle value of b, by entity and field, as show shows
-// it: each rule's id and each of its lifecycle fields, each exclusion by its
+// it: each rule's id, each of its lifecycle fields and each of its bindings by
+// tool, target and key (bindingValues), each exclusion by its
 // key with every record written under it, each bindings/ record's digest by
 // its path, and each source and term by its slug with each of its lifecycle
 // fields.
@@ -370,8 +374,11 @@ func Values(b model.Book, show func(any) string) map[string]model.Guarded {
 		id := string(r.ID)
 		put("rule:"+id, "id", id)
 		for _, f := range ruleFields() {
-			put("rule:"+id, f.name, show(f.of(r)))
+			if f.name != "bindings" {
+				put("rule:"+id, f.name, show(f.of(r)))
+			}
 		}
+		bindingValues(r, show, put)
 	}
 	for _, k := range exclusionsByKey(b.Exclusions) {
 		var v string
@@ -389,6 +396,47 @@ func Values(b model.Book, show func(any) string) map[string]model.Guarded {
 	entryValues(termEntries(), b.Terms, show, put)
 	entryValues(decisionEntries(), b.Decisions, show, put)
 	return out
+}
+
+// bindingField is the field Values holds a binding under: its identity, the
+// tool, target and key that bind, rebind and unbind name it by.
+func bindingField(b model.Binding) string {
+	return "binding " + b.Tool + " " + string(b.Target) + " " + b.Key
+}
+
+// bindingValues puts each binding of r by its identity (bindingField): the
+// binding, or the list of them where the rule holds one identity more than
+// once. So a merge holds the two sides' changes to different bindings of one
+// rule each on its own, in whatever order the merged file lists them, and
+// both sides changing one binding is still two values for one key.
+func bindingValues(r model.Rule, show func(any) string, put func(entity, field, value string)) {
+	by := map[string][]model.Binding{}
+	for _, b := range r.Bindings {
+		by[bindingField(b)] = append(by[bindingField(b)], b)
+	}
+	for f, bs := range by {
+		if len(bs) == 1 {
+			put("rule:"+string(r.ID), f, show(bs[0]))
+		} else {
+			put("rule:"+string(r.ID), f, show(bs))
+		}
+	}
+}
+
+// BindingCommand is the command that makes a change of a binding Values holds
+// apart, from before to after as Values shows them: bind where there was none,
+// unbind where none is left, else rebind; "" where field is no binding's.
+func BindingCommand(id, field, before, after string) string {
+	if !strings.HasPrefix(field, "binding ") {
+		return ""
+	}
+	switch {
+	case before == "":
+		return "gragas bind " + id
+	case after == "":
+		return "gragas unbind " + id
+	}
+	return "gragas rebind " + id
 }
 
 // entryValues puts each entry of e by its slug: the slug, as itself or as
