@@ -39,8 +39,11 @@ func bound[R any](ctx context.Context, k kitSession, cmd kit.Cmd, id string, req
 	}
 	s.applied = applyGiven(c)
 	return s.ruleChange(ctx, c, []string{id}, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
-		// a parent's rule is read from its bundle in the releases cache (A50)
-		ask.Cache = s.p.Config.CacheDir
-		return plan(ctx, w, coreapi.OverlayAsk{ChangeAsk: ask, Contracts: s.p.Contract}, req)
+		// a parent's rule is read from its bundle, fetched with --apply (A50)
+		w, over, err := s.overlayAsk(w, ask)
+		if err != nil {
+			return nil, nil, err
+		}
+		return plan(ctx, w, over, req)
 	})
 }

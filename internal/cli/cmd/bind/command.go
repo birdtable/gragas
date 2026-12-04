@@ -81,7 +81,7 @@ the place the pair stands at in the fixture prove runs. Writes only with
 	f.StringVar(&value, "value", "", "The entry's value: true, false, a number or a word")
 	f.StringVar(&valueFile, "value-file", "", "A YAML file, from the repository's root, whose one document is the entry's value, such as a mapping")
 	c.MarkFlagsMutuallyExclusive("value", "value-file")
-	f.StringArrayVar(&options, "option", nil, "An option of the entry, name=value; a name given twice holds a list")
+	f.StringArrayVar(&options, "option", nil, "An option of the entry, name=value; a name given twice, or spelled name[]=value, holds a list")
 	f.StringVar(&severity, "severity", "", "How loudly the tool reports it: error, warning or info, or off")
 	f.StringVar(&b.Reason, "off-reason", "", "Why the entry is off, required with --severity off")
 	f.IntVar(&rung, "rung", 0, "How the binding holds the rule, 0 to 6")

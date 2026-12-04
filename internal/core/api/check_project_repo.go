@@ -88,7 +88,7 @@ func repoKeys() []string {
 
 // repoRules is the rule each computed key of the program is checked under: the
 // rung 0 bindings of the active and trial rules of the parts that name the
-// program and a key it computes, which projectBindings leaves to these checks.
+// program and a key it computes, which configBindings leaves to these checks.
 func repoRules(b model.Book, parts []string) map[string]string {
 	var out []RepoBinding
 	for _, r := range b.Rules {

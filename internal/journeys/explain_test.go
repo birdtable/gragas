@@ -79,22 +79,25 @@ func TestExplainAndResolveAreOneDocumentEachUnderJSON(t *testing.T) {
 	}
 }
 
-// TestAnOverlayWhoseParentIsNotFetchedEndsNotReadyNamingThePin: resolve reads the
-// parent's release from the cache and fetches nothing (A10), so with none there
-// it ends not ready (exit 4) naming the pin; with the stand-in in the cache it
-// resolves, and each entry names the layer it came from (A50).
+// TestAnOverlayWhoseParentIsNotFetchedEndsNotReadyNamingThePin: resolve writes
+// nothing, so it reads the parent's release from the cache alone and fetches
+// nothing (A10): with none there, git named, it ends not ready (exit 4) naming
+// the pin and the commands whose --apply fetch it, and the cache stays empty.
+// Once a change with --apply fetched the stand-in it resolves, and each entry
+// names the layer it came from (A50).
 func TestAnOverlayWhoseParentIsNotFetchedEndsNotReadyNamingThePin(t *testing.T) {
 	t.Parallel()
-	dir := overlayRepo(t)
-	env, _ := folders(t)
+	dir, env := overlayRepo(t), ruleEnv(t)
+	shortFolders(t, env)
 	env["COLUMNS"] = "80"
 	env["GRAGAS_NAMES_FILE"] = ""
 	r := run(t, dir, env, "resolve")
-	if r.code != 4 || !strings.Contains(r.stdout+r.stderr, "parent not fetched: fixture-parent 0.9.0") {
+	if r.code != 4 || !strings.Contains(flat(r.stdout+r.stderr), "the parent fixture-parent 0.9.0 is not in the releases cache, and this command fetches nothing") || cachedParent(t, env) {
 		t.Fatalf("resolve: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	uitest.Golden(t, "resolve-parent-not-fetched-80", transcript([]string{"resolve"}, r))
-	fetchParent(t, env)
+	localParent(t, dir, env)
+	fetchParent(t, dir, env)
 	r = run(t, dir, env, "resolve")
 	if r.code != 0 || !strings.Contains(r.stdout, "layers, root first: fixture-parent") {
 		t.Fatalf("resolve with the parent: exit %d\n%s%s", r.code, r.stdout, r.stderr)

@@ -18,7 +18,7 @@ import (
 func TestCheckKeepsTheExplainIndexOnItsFirstNeed(t *testing.T) {
 	t.Parallel()
 	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint")), map[string]string{
-		"Taskfile.yml": taskfileWith, ".gragas/lock.yaml": "lock\n", "pkg/.gragas/manifest.yaml": "parts: [go]\n",
+		"Taskfile.yml": taskfileWith, ".gragas/lock.yaml": "lock\n", "pkg/.gragas/manifest.yaml": "format: 1\nparts: [go]\n",
 	}, "go")
 	l.Pin.Version, l.Pin.ContentHash = "1.0.0", "t2:"+strings.Repeat("a", 64)
 	home := w.Seed("/kept", map[string]string{})
@@ -50,7 +50,7 @@ func TestCheckKeepsTheExplainIndexOnItsFirstNeed(t *testing.T) {
 		t.Errorf("a check over the same lock and manifests wrote the index again:\n%s\nwas\n%s", again, first)
 	}
 	w.Seed(string(l.Root), map[string]string{
-		"Taskfile.yml": taskfileWith, ".gragas/lock.yaml": "lock\n", "pkg/.gragas/manifest.yaml": "parts: [go, ts]\n",
+		"Taskfile.yml": taskfileWith, ".gragas/lock.yaml": "lock\n", "pkg/.gragas/manifest.yaml": "format: 1\nparts:\n  - go\n",
 	})
 	if after := check(); after == first {
 		t.Errorf("a changed manifest left the index as it was")
@@ -63,7 +63,7 @@ func TestCheckKeepsTheExplainIndexOnItsFirstNeed(t *testing.T) {
 func keptWorld(t *testing.T, release bool) (projWorld, project.Loaded, coreapi.ProjectAsk, func() (string, bool)) {
 	t.Helper()
 	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint")), map[string]string{
-		"Taskfile.yml": taskfileWith, ".gragas/lock.yaml": "lock\n", "pkg/.gragas/manifest.yaml": "parts: [go]\n",
+		"Taskfile.yml": taskfileWith, ".gragas/lock.yaml": "lock\n", "pkg/.gragas/manifest.yaml": "format: 1\nparts: [go]\n",
 	}, "go")
 	if release {
 		l.Pin.Version, l.Pin.ContentHash = "1.0.0", "t2:"+strings.Repeat("a", 64)
