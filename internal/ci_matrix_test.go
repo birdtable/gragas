@@ -673,7 +673,8 @@ func TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu(t *testing.
 }
 
 // ciStaticBrowsers: a static job that runs explorer-test, which starts the pinned browsers,
-// installs their system libraries first, as landing does, and one that does not, does not.
+// installs their system libraries first, as landing does, and one that does not, does not. Both
+// run the explorer's tests in Chromium alone and install Chromium's libraries alone.
 // Planted failure: a pick step that looks for another name never installs them for explorer-test.
 func ciStaticBrowsers(t *testing.T, w testWorkflow) {
 	t.Helper()
@@ -681,6 +682,12 @@ func ciStaticBrowsers(t *testing.T, w testWorkflow) {
 	deps := stepOf(t, static, "browser system libraries")
 	if want := stepOf(t, w.Jobs["landing"], "browser system libraries").Run; deps.Run != want {
 		t.Errorf("the static job's browser libraries are %q, landing's %q", deps.Run, want)
+	}
+	if got, want := stepOf(t, static, "members").Env["GRAGAS_BROWSER_ENGINES"], stepOf(t, w.Jobs["landing"], "task landing-group, the group's members").Env["GRAGAS_BROWSER_ENGINES"]; got != want || want != "chromium" {
+		t.Errorf("the static job's members run the explorer's tests in GRAGAS_BROWSER_ENGINES=%q, landing in %q: both must be chromium, the one engine whose libraries they install", got, want)
+	}
+	if strings.Contains(deps.Run, "webkit") {
+		t.Errorf("the static job installs WebKit's libraries, which neither it nor landing runs:\n%s", deps.Run)
 	}
 	if deps.If != "steps.pick.outputs.explorer == 'true'" {
 		t.Errorf("the static job's browser libraries run on %q, not on the pick step's explorer", deps.If)
