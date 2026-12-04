@@ -11,6 +11,7 @@ import (
 // ciTimedJob is the part of a job that says how long it may run.
 type ciTimedJob struct {
 	Timeout ciMinutes `json:"timeout-minutes"`
+	Uses    string    `json:"uses"`
 }
 
 // ciMinutes is a timeout as the workflow writes it: a whole number of minutes.
@@ -26,6 +27,9 @@ func (n *ciMinutes) UnmarshalJSON(b []byte) error {
 func ciTimeoutProblems(jobs map[string]ciTimedJob) []string {
 	var out []string
 	for id, j := range jobs {
+		if j.Uses != "" {
+			continue // a call of a reusable workflow takes no timeout; the called jobs hold theirs
+		}
 		switch n, err := strconv.Atoi(string(j.Timeout)); {
 		case j.Timeout == "" || j.Timeout == "null":
 			out = append(out, fmt.Sprintf("job %s has no timeout-minutes", id))
@@ -37,11 +41,10 @@ func ciTimeoutProblems(jobs map[string]ciTimedJob) []string {
 	return out
 }
 
-// TestEveryJobOfTheWorkflowsHasATimeout holds that no job of test.yml, release-tier.yml or
-// long-runs.yml runs under GitHub's default of six hours: a hung test would hold a runner, and the
+// TestEveryJobOfTheWorkflowsHasATimeout holds that no job of the long-running workflows runs under GitHub's default of six hours: a hung test would hold a runner, and the
 // run's verdict, that long.
 func TestEveryJobOfTheWorkflowsHasATimeout(t *testing.T) {
-	for _, path := range []string{".github/workflows/test.yml", ".github/workflows/release-tier.yml", ".github/workflows/long-runs.yml"} {
+	for _, path := range []string{".github/workflows/test.yml", ".github/workflows/release-tier.yml", ".github/workflows/long-runs.yml", ".github/workflows/flake-hunt.yml", ".github/workflows/fuzz-one.yml", ".github/workflows/pre-check.yml"} {
 		var w struct {
 			Jobs map[string]ciTimedJob `json:"jobs"`
 		}

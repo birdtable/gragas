@@ -13,6 +13,7 @@
 #
 # file	function	target
 cmd/gragas-dev/taskrun.go	parseGoPrivate	FuzzParseGoPrivate
+cmd/gragas-dev/affected.go	affectedPackages	FuzzAffectedPackages
 cmd/gragas-dev/presetplugins.go	readPresetCheck	FuzzReadPresetCheck
 cmd/gragas-dev/testtimes.go	testTimes	FuzzTestTimes
 cmd/gragas-dev/proved.go	provedLines	FuzzProvedRecord
