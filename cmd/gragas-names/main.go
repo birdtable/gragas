@@ -52,11 +52,12 @@ func main() {
 }
 
 // world is the machine's Tree and the embedded format schemas: all the load
-// reads, with a Plugins port that serves nothing. The close lets go of every folder the Tree opened, since Windows
-// refuses to remove a folder that is held open (gragas#927).
+// reads, with Plugins and History ports that serve nothing. The close lets go of every folder the Tree opened, since
+// Windows refuses to remove a folder that is held open (gragas#927).
 func world(cfg config.Config) (port.Ports, func() error) {
 	tree := &hostfs.Tree{Mounts: cfg.Mounts}
-	return port.Ports{Tree: tree, Owned: tree, Schema: jsonschema.Embedded(assets.New(), "format/schema"), Plugins: noPlugins{}}, tree.Close
+	schema := jsonschema.Embedded(assets.New(), "format/schema")
+	return port.Ports{Tree: tree, Owned: tree, Schema: schema, Plugins: noPlugins{}, History: noHistory{}}, tree.Close
 }
 
 // Env is what the run reads from the machine, so a test hands it doubles.

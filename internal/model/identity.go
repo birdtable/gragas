@@ -87,6 +87,11 @@ type RulebookIdentity struct {
 	// is not ended for want of one; a listed tool a plugin also serves, or one
 	// no active or trial rule binds, is a finding.
 	HandWrittenPresets []string `json:"hand_written_presets,omitempty"`
+	// CommittedGenerated are the generated files the repository commits, by
+	// name: ids.lock, and rules.json unless the list leaves it out. Empty is
+	// both. Decides: gen --check holds these to the sources and no other;
+	// gen --apply writes every generated file either way.
+	CommittedGenerated []string `json:"committed_generated,omitempty"`
 }
 
 // Licences are the SPDX expressions of the three kinds of content.

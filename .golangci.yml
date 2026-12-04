@@ -1842,7 +1842,7 @@ linters:
           files: ["**/cmd/gragas-names/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "supply.secrets.4, arch.layers.13: a gate that reads the private list wires the format 3 loader, the Tree, the embedded schemas, the owned read of the settings file and a Plugins port whose every method answers ErrUnavailable (the load weighs a book's hand_written_presets against the installed plugins, and the port is filled, never nil: arch.ports.5), and nothing else"
+              desc: "supply.secrets.4, arch.layers.13: a gate that reads the private list wires the format 3 loader, the Tree, the embedded schemas, the owned read of the settings file, and a Plugins and a History port whose every method answers ErrUnavailable (the load weighs a book's hand_written_presets against the installed plugins and its committed_generated against the tracked files, and each port is filled, never nil: arch.ports.5), and nothing else"
           allow:
             - github.com/birdtable/gragas/cmd/gragas-names$
             - github.com/birdtable/gragas/internal/config$

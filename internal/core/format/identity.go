@@ -19,6 +19,7 @@ func identityOf(m *ordered.Map) model.RulebookIdentity {
 		Owners:      ordered.Strings(m.List("owners")),
 
 		HandWrittenPresets: ordered.Strings(m.List("hand_written_presets")),
+		CommittedGenerated: ordered.Strings(m.List("committed_generated")),
 	}
 	if l := m.Sub("licences"); l != nil {
 		id.Licences = model.Licences{Rules: l.Str("rules"), CheckerCode: l.Str("checker_code"), Presets: l.Str("presets")}

@@ -61,6 +61,8 @@ func process(t *testing.T, f *porttest.Fake, args ...string) (Process, *strings.
 		Args: append([]string{}, args...), Stdout: out, Stamped: "v1.2.3", Commit: "abc1234",
 		Config: config.Config{StateDir: t.TempDir()},
 		Ports:  f.Ports(),
+		// the History a command opens for its run: the fake has no git
+		History: func(string) (port.History, error) { return nil, ErrNoGit },
 	}, out
 }
 
