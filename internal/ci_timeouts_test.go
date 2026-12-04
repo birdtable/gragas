@@ -64,11 +64,12 @@ func TestATimeoutGuardCatchesAJobWithoutOne(t *testing.T) {
 		jobs map[string]ciTimedJob
 		want int
 	}{
-		"all set": {map[string]ciTimedJob{"a": {"5"}, "b": {"359"}}, 0},
-		"none":    {map[string]ciTimedJob{"a": {"5"}, "b": {""}}, 1},
-		"zero":    {map[string]ciTimedJob{"a": {"0"}}, 1},
-		"default": {map[string]ciTimedJob{"a": {"360"}}, 1},
-		"an expr": {map[string]ciTimedJob{"a": {"${{ x }}"}}, 1},
+		"all set": {map[string]ciTimedJob{"a": {Timeout: "5"}, "b": {Timeout: "359"}}, 0},
+		"none":    {map[string]ciTimedJob{"a": {Timeout: "5"}, "b": {Timeout: ""}}, 1},
+		"zero":    {map[string]ciTimedJob{"a": {Timeout: "0"}}, 1},
+		"default": {map[string]ciTimedJob{"a": {Timeout: "360"}}, 1},
+		"an expr": {map[string]ciTimedJob{"a": {Timeout: "${{ x }}"}}, 1},
+		"a call":  {map[string]ciTimedJob{"a": {Uses: "o/r/.github/workflows/x.yml@v1"}}, 0},
 	} {
 		if got := ciTimeoutProblems(tc.jobs); len(got) != tc.want {
 			t.Errorf("%s: %d problems %v, want %d", name, len(got), got, tc.want)
