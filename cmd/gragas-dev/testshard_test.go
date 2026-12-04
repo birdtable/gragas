@@ -244,7 +244,7 @@ func TestAShardsArgumentsAreFlagsThenPackages(t *testing.T) {
 		{shardCrash, []string{"-run", "^(TestC1|TestC2)$", "./internal/journeys"}},
 		{shardInternalA, []string{"-run", "^(TestA)$", "./internal"}},
 		{shardInternalB, []string{"-skip", "^(TestA)$", "./internal"}},
-		{shardRest, []string{"-skip", "^(TestC1|TestC2)$", "./.", "./cmd/x", "./internal", "./internal/journeys"}},
+		{shardRest, []string{"-skip", "^(TestC1|TestC2)$", "./..."}},
 	} {
 		s, err := l.of(c.part)
 		if err != nil {
