@@ -260,6 +260,7 @@ func gateKept() []kept {
 		{"TERM", "the terminal, which says whether a tool's output may carry colour"},
 		{"NO_COLOR", "the person's word that no tool's output carries colour"},
 		{"GATE_WEIGHT", "the concurrency the Taskfile's explorer-lint gives eslint, auto when it is unset"},
+		{"GRAGAS_BROWSER_ENGINES", "the browser engines explorer-test runs the explorer's tests in (explorer/test/engines.ts), both when it is unset; CI's landing and a builder's static job name chromium, the one engine whose libraries they install"},
 	}
 }
 
