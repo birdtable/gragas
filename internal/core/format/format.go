@@ -117,6 +117,9 @@ type Loaded struct {
 	// that the load never reads (a person's notes, build output, a file git
 	// ignores) is not one of them.
 	Files []string
+	// CommittedAt is the line of the committed_generated key in rulebook.yaml,
+	// 0 when the book has none.
+	CommittedAt int
 	// at is where the subjects of the contract checks stand, for Contracts.
 	at *positions
 }
@@ -269,6 +272,7 @@ func loadBook(tree port.Tree, schema port.Schema, root model.Root, opts Options)
 	out.Findings = append(out.Findings, found...)
 	if id != nil && len(found) == 0 {
 		out.Book.Identity = identityOf(id)
+		out.CommittedAt = id.KeyLine("committed_generated")
 		if c := out.Book.Identity.CommittedGenerated; len(c) > 0 && !slices.Contains(c, LockFile) {
 			out.Findings = append(out.Findings, Finding{File: idFile, Line: id.KeyLine("committed_generated"),
 				Msg: "committed_generated leaves out " + LockFile + ": a new rule id would reach the book with no lock line, and gen --check would not see it",

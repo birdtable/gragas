@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -114,7 +115,9 @@ func TestCommittedGeneratedSaysWhichFilesGenCheckHolds(t *testing.T) {
 		if lock != "" {
 			files["book/ids.lock"] = lock
 		}
-		made, err := coreapi.StaleGenerated(t.Context(), w.Ports(), w.Seed("committed", files))
+		root := w.Seed("committed", files)
+		w.Track(root, "book/rulebook.yaml") // rules.json is not tracked
+		made, err := coreapi.StaleGenerated(t.Context(), w.Ports(), root)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -147,5 +150,65 @@ func TestCommittedGeneratedSaysWhichFilesGenCheckHolds(t *testing.T) {
 	short := strings.Replace(lock, "go.errors.1\n", "", 1)
 	if got := committed(only, short); !got["book/ids.lock"] {
 		t.Errorf("a lock with go.errors.1 taken out: stale %v, want ids.lock stale and committed", got)
+	}
+}
+
+// TestACommittedRulesJSONCannotBeCalledABuildOutput: a committed_generated
+// that leaves out rules.json while the repository tracks it is a finding at
+// the key's line, so gen --check cannot be switched off for a file that lands
+// as committed. Where rules.json is not tracked, or where there is no history
+// to read, the list stands. Risk: one line in rulebook.yaml lets a hand-edited
+// rules.json through as if it were generated.
+func TestACommittedRulesJSONCannotBeCalledABuildOutput(t *testing.T) {
+	t.Parallel()
+	identity := bookIdentity + "committed_generated: [ids.lock]\n"
+	files := map[string]string{"book/rulebook.yaml": identity, "book/structure.yaml": bookStructure, "book/language/go/rules/errors.yaml": bookRules, "book/rules.json": "{}\n"}
+	for _, tc := range []struct {
+		name    string
+		track   []string
+		noGit   bool
+		finding bool
+	}{
+		{"rules.json tracked", []string{"book/rulebook.yaml", "book/rules.json"}, false, true},
+		{"rules.json not tracked", []string{"book/rulebook.yaml"}, false, false},
+		{"no git", nil, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := porttest.NewWorld(t)
+			w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json")
+			root := w.Seed("tracked", files)
+			w.Track(root, tc.track...)
+			p := w.Ports()
+			if tc.noGit {
+				p.History = nil
+			}
+			_, err := coreapi.StaleGenerated(t.Context(), p, root)
+			if !tc.finding {
+				if err != nil {
+					t.Fatalf("a list that stands: %v", err)
+				}
+				return
+			}
+			if _, ok := errors.AsType[*coreapi.FindingsError](err); !ok {
+				t.Fatalf("StaleGenerated = %v, want the FindingsError", err)
+			}
+			rep, err := coreapi.LoadBook(t.Context(), p, root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, f := range rep.Findings {
+				if strings.Contains(f.Msg, "committed_generated calls rules.json") {
+					got = append(got, f.Fix)
+					if f.Line == 0 {
+						t.Errorf("finding with no line: %+v", f)
+					}
+				}
+			}
+			if len(got) != 1 || !strings.Contains(got[0], "stop tracking book/rules.json") {
+				t.Errorf("findings %q, want one that says to list it or stop tracking it", got)
+			}
+		})
 	}
 }

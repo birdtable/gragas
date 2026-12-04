@@ -388,7 +388,11 @@ func (s *session) staleGenerated(ctx context.Context, dir string) ([]coreapi.Out
 	if err != nil {
 		return nil, fmt.Errorf("the folder %s could not be opened: %w", dir, err)
 	}
-	return coreapi.StaleGenerated(ctx, s.p.World, root)
+	world := s.p.World
+	if h, err := s.p.History("gen"); err == nil {
+		world.History = h // tracked files; no git leaves it nil, and rules.json counts as committed
+	}
+	return coreapi.StaleGenerated(ctx, world, root)
 }
 
 // withRemote is the world of this run with the Remote port made from the git
