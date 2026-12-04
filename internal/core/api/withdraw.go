@@ -62,7 +62,7 @@ func Withdraw(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.
 			}
 			next, err := release.WithWithdrawal(cur.list, cur.entry)
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("add the withdrawal: %w", err)
 			}
 			t := model.Target{Path: release.WithdrawnPath, Data: next}
 			if cur.exists {
@@ -99,7 +99,7 @@ func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req 
 		return withdrawing{}, fmt.Errorf("%w: %w", ErrNotReady, nr)
 	}
 	if err != nil {
-		return withdrawing{}, err
+		return withdrawing{}, fmt.Errorf("load the book: %w", err)
 	}
 	who, err := recorded(ask.Who)
 	if err != nil {
@@ -126,7 +126,7 @@ func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req 
 		}
 	}
 	if err != nil {
-		return withdrawing{}, err
+		return withdrawing{}, fmt.Errorf("read the withdrawn list: %w", err)
 	}
 	now := p.Clock.Now().UTC()
 	w.entry, w.listed = release.Listed(w.list, req.Release)

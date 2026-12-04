@@ -46,7 +46,7 @@ func RulePair(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.
 		}
 		pl, err := lifecycle.PlanRulePair(b, r, m)
 		if err != nil {
-			return lifecycle.Plan{}, err
+			return lifecycle.Plan{}, fmt.Errorf("plan the rule pair: %w", err)
 		}
 		ex, err = pairFiles(p.Tree, ask.Root, pairs, r)
 		if err != nil {

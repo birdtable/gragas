@@ -132,11 +132,11 @@ func chained(schema port.Schema, file string, e Entry, y model.Yes, number int, 
 	}
 	v, err := canon.Decode(line)
 	if err != nil {
-		return nil, "", err
+		return nil, "", fmt.Errorf("decode the record line: %w", err)
 	}
 	d, err := canon.DigestOf(v)
 	if err != nil {
-		return nil, "", err
+		return nil, "", fmt.Errorf("digest the record line: %w", err)
 	}
 	return line, model.Digest(d.String()), nil
 }
@@ -230,7 +230,11 @@ func historyLine(file string, e Entry, y model.Yes, number int, previous model.D
 		}
 		v["statements"] = s
 	}
-	return canon.Encode(v, canon.Canonical)
+	b, err := canon.Encode(v, canon.Canonical)
+	if err != nil {
+		return nil, fmt.Errorf("encode the record: %w", err)
+	}
+	return b, nil
 }
 
 func lifecycleValue(l model.Lifecycle) canon.Object {

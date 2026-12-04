@@ -128,7 +128,7 @@ func decodeBase64(s string) ([]byte, error) {
 	if strings.ContainsAny(s, "\r\n") {
 		return nil, errors.New("has a line end")
 	}
-	return base64.StdEncoding.Strict().DecodeString(s)
+	return base64.StdEncoding.Strict().DecodeString(s) //nolint:wrapcheck // the strict base64 error text feeds the plugin wire rule messages
 }
 
 // bytesFault says why b is over cap bytes, or not base64.

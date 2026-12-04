@@ -71,7 +71,11 @@ func pluginAddPlan(p port.Ports, ask PluginAddAsk) (plugins.AddPlan, error) {
 	if err != nil {
 		return plugins.AddPlan{}, err
 	}
-	return plugins.PlanAdd(in)
+	plan, err := plugins.PlanAdd(in)
+	if err != nil {
+		return plugins.AddPlan{}, fmt.Errorf("plan the add: %w", err)
+	}
+	return plan, nil
 }
 
 // pluginAddInput is what plugins.PlanAdd decides on: ask's bundle, the lock

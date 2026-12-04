@@ -191,7 +191,7 @@ func (r proveRead) findings(ctx context.Context, j proof.Job, sc model.Scratch, 
 	tool := steps.Tool().Version
 	got, ran, err := plugins.FindingsRun(ctx, pl, steps, plugin.PlanRequest{ToolVersion: tool, Scratch: &sc.Dir, Config: cfg, Target: target, Fixtures: fixtures})
 	if err != nil {
-		return proof.Side{}, err
+		return proof.Side{}, fmt.Errorf("run the plugin findings: %w", err)
 	}
 	side := proof.Side{ToolVersion: tool, Ran: got.Ran, Findings: got.Findings, Steps: ran}
 	if got.Why != nil {

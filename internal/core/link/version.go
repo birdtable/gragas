@@ -15,13 +15,13 @@ var ErrRange = model.ErrRange
 // ParseRange parses a tool version range. An error matches ErrRange and says
 // why.
 func ParseRange(s string) (model.VersionRange, error) {
-	return model.ParseRange(s)
+	return model.ParseRange(s) //nolint:wrapcheck // ErrRange is the package's documented result, returned as the model makes it
 }
 
 // InRange is whether version, major.minor.patch, is in vr. A version of
 // another form is an error matching ErrRange.
 func InRange(vr model.VersionRange, version string) (bool, error) {
-	return model.InRange(vr, version)
+	return model.InRange(vr, version) //nolint:wrapcheck // ErrRange is the package's documented result, returned as the model makes it
 }
 
 // Compare orders two versions of the form major.minor.patch: -1, 0 or 1. The

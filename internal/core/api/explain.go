@@ -59,12 +59,12 @@ func rulebookHere(ctx context.Context, p port.Ports, root model.Root, readGrid b
 	if readGrid {
 		g, err := proof.Read(p.Tree, root, l.dir, gridDecoder(p, contracts))
 		if err != nil {
-			return listing{}, err
+			return listing{}, fmt.Errorf("read the proof grid: %w", err)
 		}
 		l.grid, l.behind = proof.Truths(l.book, g.Cells), proof.Behinds(l.book, g.Cells)
 	}
 	if l.held, err = link.Derive(l.book, l.grid, model.Chain{}); err != nil {
-		return listing{}, err
+		return listing{}, fmt.Errorf("derive what is held: %w", err)
 	}
 	// What ships is what the installed plugins' presets would write: the
 	// bindings link.Shippable gives, at the file each manifest names. A tool

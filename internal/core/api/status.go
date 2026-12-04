@@ -68,7 +68,7 @@ func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask Stat
 	}
 	grid, err := proof.Read(p.Tree, l.Rulebook, rep.Dir, gridDecoder(p, ask.Contracts))
 	if err != nil {
-		return none, err
+		return none, fmt.Errorf("read the proof grid: %w", err)
 	}
 	held, err := link.Derive(rep.Book, proof.Truths(rep.Book, grid.Cells), model.Chain{})
 	if err != nil {

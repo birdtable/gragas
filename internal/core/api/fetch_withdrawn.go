@@ -44,7 +44,7 @@ func withdrawnAt(ctx context.Context, p port.Ports, start, pinFile string, ask F
 		return got, nil
 	}
 	if err != nil {
-		return got, err
+		return got, fmt.Errorf("read the withdrawn list: %w", err)
 	}
 	w.Commit, w.Cached = read.Commit, read.Cached
 	if e, ok := release.Listed(read.List, got.Version); ok {

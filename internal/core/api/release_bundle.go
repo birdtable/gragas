@@ -67,11 +67,11 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	}
 	g, err := proof.Read(p.Tree, ask.Root, rep.Dir, gridDecoder(p, ask.Contracts))
 	if err != nil {
-		return model.Bundle{}, err
+		return model.Bundle{}, fmt.Errorf("read the proof grid: %w", err)
 	}
 	held, err := link.Derive(book, proof.Truths(book, g.Cells), model.Chain{Conflicts: conflicts})
 	if err != nil {
-		return model.Bundle{}, err
+		return model.Bundle{}, fmt.Errorf("derive what is held: %w", err)
 	}
 	up, err := readUpstream(p.Tree, ask.Root, rep.Dir)
 	if err != nil {
@@ -173,7 +173,11 @@ func EncodeBundle(p port.Ports, b model.Bundle, contracts port.Schema) ([]byte, 
 	if contracts == nil {
 		return nil, errors.New("this build has no contract schemas, so no bundle can be written")
 	}
-	return contract.EncodeBundle(b, contract.Schemas{Check: contracts, Files: p.Assets})
+	data, err := contract.EncodeBundle(b, contract.Schemas{Check: contracts, Files: p.Assets})
+	if err != nil {
+		return nil, fmt.Errorf("encode the bundle: %w", err)
+	}
+	return data, nil
 }
 
 // guidesOf is the path of each part's guide below the rulebook's folder, by

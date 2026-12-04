@@ -68,7 +68,7 @@ func ContractValidate(p port.Ports, name, kind string) (model.ContractCheck, err
 		return out, nil
 	}
 	if err != nil {
-		return out, err
+		return out, fmt.Errorf("validate the document: %w", err)
 	}
 	if v.Contract != (contract.Version{}) {
 		out.Contract = v.Contract.String()
@@ -101,7 +101,7 @@ func ContractFields(p port.Ports, entity string) (model.ContractFields, error) {
 		return out, nil
 	}
 	if err != nil {
-		return out, err
+		return out, fmt.Errorf("list the fields of the entity: %w", err)
 	}
 	out.Source = f.Schema
 	out.Contract = f.Contract.String()
@@ -119,7 +119,7 @@ func ContractFixture(ctx context.Context, p port.Ports, out string, apply bool) 
 	res := model.ContractFixture{Schema: model.ContractFixtureSchema, Out: out, Files: []string{}}
 	files, err := contract.Fixture(p.Assets)
 	if err != nil {
-		return res, err
+		return res, fmt.Errorf("read the fixture: %w", err)
 	}
 	for _, f := range files {
 		res.Files = append(res.Files, f.Path)

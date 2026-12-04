@@ -42,7 +42,7 @@ func PluginUpgradeFrom(ctx context.Context, p port.Ports, source, ref string, as
 	if !pluginbundle.NameFormed(name) || (named && !pluginbundle.VersionShaped(version)) {
 		r, err := model.NewRefusal(model.Usage, fmt.Sprintf("%s is not <name> or <name>@<version> of a plugin", modelplugin.Shown(ref)), nil, "gragas plugin upgrade <source> <name>[@<version>]")
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, fmt.Errorf("make the refusal: %w", err)
 		}
 		return nil, &r, nil
 	}
@@ -132,7 +132,7 @@ func pluginUpgradePlan(p port.Ports, add PluginAddAsk, named bool) (plugins.Upgr
 	}
 	old, err := plugins.UpgradeFrom(in.LockFile, add.Ref.Name, add.Ref.Version)
 	if err != nil {
-		return plugins.UpgradePlan{}, err
+		return plugins.UpgradePlan{}, fmt.Errorf("find the plugin to upgrade from: %w", err)
 	}
 	up := plugins.UpgradeInput{Add: in, Named: named, Old: old}
 	if old != add.Ref {
@@ -145,7 +145,11 @@ func pluginUpgradePlan(p port.Ports, add PluginAddAsk, named bool) (plugins.Upgr
 			return plugins.UpgradePlan{}, err
 		}
 	}
-	return plugins.PlanUpgrade(up)
+	plan, err := plugins.PlanUpgrade(up)
+	if err != nil {
+		return plugins.UpgradePlan{}, fmt.Errorf("plan the upgrade: %w", err)
+	}
+	return plan, nil
 }
 
 // newestIn is the newest version folder source holds of the plugin name: the

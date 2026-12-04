@@ -133,7 +133,7 @@ func valueText(v canon.Value, asJSON bool) (string, error) {
 	}
 	b, err := canon.Encode(v, canon.Line)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("encode the config line: %w", err)
 	}
 	return strings.TrimSuffix(string(b), "\n"), nil
 }

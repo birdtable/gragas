@@ -1,6 +1,8 @@
 package coreapi
 
 import (
+	"fmt"
+
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -15,7 +17,11 @@ const validateCheckText = "The validate check: the rulebook's files are written 
 // version without the v, and none for a build past a tag or with no tag.
 func ValidationSARIF(v model.Validation, tag string) ([]byte, error) {
 	tool := contract.Tool{Name: "gragas", Version: sarifVersion(tag), Checks: []contract.Check{{ID: model.ValidateCheck, Text: validateCheckText}}}
-	return contract.EncodeFindings(tool, validationResults(v))
+	data, err := contract.EncodeFindings(tool, validationResults(v))
+	if err != nil {
+		return nil, fmt.Errorf("encode the SARIF findings: %w", err)
+	}
+	return data, nil
 }
 
 // gateCheckText is the sentence SARIF shows beside GateCheck.
@@ -37,7 +43,11 @@ func CheckSARIF(c model.RulebookCheck, tag string) ([]byte, error) {
 	for _, g := range c.Gate {
 		results = append(results, contract.Result{Check: GateCheck, File: g.File, Line: g.Line, Msg: string(g.Kind) + ": " + g.Msg, Fix: g.Fix})
 	}
-	return contract.EncodeFindings(tool, append(results, contract.ProofResults(c.Proof)...))
+	data, err := contract.EncodeFindings(tool, append(results, contract.ProofResults(c.Proof)...))
+	if err != nil {
+		return nil, fmt.Errorf("encode the SARIF findings: %w", err)
+	}
+	return data, nil
 }
 
 // validationResults is every finding of v, then every notice at level note.
@@ -82,5 +92,9 @@ func LinkSARIF(found []model.GateFinding, tag string) ([]byte, error) {
 			results = append(results, contract.Result{Check: id, File: f.File, Line: f.Line, Msg: f.Msg, Fix: f.Fix})
 		}
 	}
-	return contract.EncodeFindings(tool, results)
+	data, err := contract.EncodeFindings(tool, results)
+	if err != nil {
+		return nil, fmt.Errorf("encode the SARIF findings: %w", err)
+	}
+	return data, nil
 }

@@ -97,7 +97,11 @@ func unbindPlans() plans[model.UnbindRule] {
 // unbindBorrowed is the lent plan of unbind, which compares nothing: every
 // unbind of a borrowed binding weakens it.
 func unbindBorrowed(_ model.Book, l lifecycle.Lent, r model.UnbindRule, _ lifecycle.Compare, _ lifecycle.Moment) (lifecycle.Plan, error) {
-	return lifecycle.PlanUnbindBorrowed(l, r)
+	plan, err := lifecycle.PlanUnbindBorrowed(l, r)
+	if err != nil {
+		return lifecycle.Plan{}, fmt.Errorf("plan the unbind of a borrowed binding: %w", err)
+	}
+	return plan, nil
 }
 
 // to plans req of the rule id by pl's own plan or its lent one, and fills in

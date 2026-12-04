@@ -3,6 +3,7 @@ package coreapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path"
 	"slices"
 
@@ -74,7 +75,7 @@ func checkLink(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 	}
 	held, err := link.Derive(book, model.Grid{}, model.Chain{Conflicts: conflicts})
 	if err != nil {
-		return out, err
+		return out, fmt.Errorf("derive what is held: %w", err)
 	}
 	up, err := readUpstream(p.Tree, root, rep.Dir)
 	if err != nil {

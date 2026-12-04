@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -68,7 +69,7 @@ func Fix(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.FixRe
 	}
 	plan := func(_ context.Context, b model.Book, _ model.PlanFiles, m lifecycle.Moment) (lifecycle.Plan, error) {
 		if err := lifecycle.CheckFix(b, req, m.Date); err != nil {
-			return lifecycle.Plan{}, err
+			return lifecycle.Plan{}, fmt.Errorf("check the fix: %w", err)
 		}
 		if unplaced != nil {
 			return lifecycle.Plan{}, unplaced

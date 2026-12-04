@@ -71,7 +71,7 @@ func presetsOf(ctx context.Context, p port.Ports, root model.Root, l format.Load
 func bookAfter(ctx context.Context, p port.Ports, root model.Root, l format.Loaded, names *format.Names, pl lifecycle.Plan) (model.Book, error) {
 	rendered, err := format.Render(p.Tree, p.Schema, root, l, pl.Delta)
 	if err != nil {
-		return model.Book{}, err
+		return model.Book{}, fmt.Errorf("render the delta: %w", err)
 	}
 	files := map[string][]byte{}
 	for _, t := range rendered {

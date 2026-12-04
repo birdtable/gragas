@@ -59,8 +59,11 @@ func foldInto(out folded, m *ordered.Map, prefix []string, written map[string]bo
 func FoldConfig(data []byte) (paths map[string]any, mapping bool, err error) {
 	v, perr := ordered.ParseStrict(data)
 	doc, ok := v.(*ordered.Map)
-	if perr != nil || !ok {
-		return nil, false, perr
+	if perr != nil {
+		return nil, false, fmt.Errorf("parse the config: %w", perr)
+	}
+	if !ok {
+		return nil, false, nil
 	}
 	f, err := foldYAML(doc)
 	return f, true, err

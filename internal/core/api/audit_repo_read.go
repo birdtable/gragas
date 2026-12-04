@@ -80,12 +80,12 @@ var errPastCap = errors.New("the file is larger than the read cap")
 func readCapped(src fs.FS, name string) (text string, err error) {
 	f, err := src.Open(name)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("open %s: %w", name, err)
 	}
 	defer func() { err = errors.Join(err, f.Close()) }()
 	info, err := f.Stat()
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("stat %s: %w", name, err)
 	}
 	if !info.Mode().IsRegular() {
 		return "", fmt.Errorf("%s is not a regular file", name)
@@ -96,7 +96,7 @@ func readCapped(src fs.FS, name string) (text string, err error) {
 	var b strings.Builder
 	b.Grow(int(info.Size()))
 	if _, err := io.Copy(&b, io.LimitReader(f, maxRead+1)); err != nil {
-		return "", err
+		return "", fmt.Errorf("read %s: %w", name, err)
 	}
 	if b.Len() > maxRead {
 		return "", errPastCap

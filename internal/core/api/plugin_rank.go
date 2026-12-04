@@ -132,7 +132,7 @@ func (r *rankers) rank(ctx context.Context, tool, key string, preset, found cano
 func (r *rankers) versionOf(tool, spec string) (string, error) {
 	vr, err := link.ParseRange(spec)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("parse the version range: %w", err)
 	}
 	if r.tested != nil {
 		for _, v := range r.tested.Tools {

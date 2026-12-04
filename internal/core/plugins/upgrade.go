@@ -80,7 +80,7 @@ func UpgradeFrom(lock []byte, name, version string) (model.PluginRef, error) {
 	if lock != nil {
 		var err error
 		if entries, err = pluginbundle.DecodePluginLock(lock); err != nil {
-			return model.PluginRef{}, err
+			return model.PluginRef{}, fmt.Errorf("decode the plugin lock: %w", err)
 		}
 	}
 	for _, e := range entries {
@@ -146,7 +146,7 @@ func PlanUpgrade(in UpgradeInput) (UpgradePlan, error) {
 	}
 	entries, err := pluginbundle.DecodePluginLock(in.Add.LockFile)
 	if err != nil {
-		return UpgradePlan{}, err
+		return UpgradePlan{}, fmt.Errorf("decode the plugin lock: %w", err)
 	}
 	for _, e := range entries {
 		switch {
@@ -165,7 +165,7 @@ func PlanUpgrade(in UpgradeInput) (UpgradePlan, error) {
 		return UpgradePlan{}, err
 	}
 	if out.NewManifest, err = pluginbundle.Judge(ref, pluginbundle.BundleOf(in.Add.Files)); err != nil {
-		return UpgradePlan{}, err
+		return UpgradePlan{}, fmt.Errorf("judge the new bundle: %w", err)
 	}
 	out.Delta.Changes = append(out.Delta.Changes, model.Change{Entity: "plugin:" + old.Name + "@" + old.Version, Field: "lock", Before: string(out.OldDigest)})
 	files := slices.Clone(in.OldFiles)

@@ -93,6 +93,9 @@ func checkedClean(ctx context.Context, p port.Ports, check *CheckAsk) (*model.Re
 	if n := len(c.Validation.Findings) + len(c.Gate); n > 0 {
 		r, err := model.NewRefusal(model.Refused, fmt.Sprintf("check lists %s, and a history begins again only from a book check ends done on", model.Plural(n, "finding")),
 			nil, "run gragas check, and correct what it lists")
+		if err != nil {
+			err = fmt.Errorf("make the refusal: %w", err)
+		}
 		return &r, err
 	}
 	return nil, nil
@@ -167,7 +170,7 @@ func bookTree(p port.Ports, root model.Root, book []string, history string) (mod
 	}
 	d, err := canon.DigestOf(files)
 	if err != nil {
-		return "", nil, err
+		return "", nil, fmt.Errorf("digest the files: %w", err)
 	}
 	return model.Digest(d.String()), read, nil
 }
@@ -185,5 +188,8 @@ func refusalOf(err error) (*model.Refusal, bool, error) {
 		w = model.Refused
 	}
 	r, nerr := model.NewRefusal(w, ref.Msg, nil, ref.Hint)
+	if nerr != nil {
+		nerr = fmt.Errorf("make the refusal: %w", nerr)
+	}
 	return &r, true, nerr
 }
