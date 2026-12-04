@@ -1,0 +1,92 @@
+package release_test
+
+import (
+	"errors"
+	"slices"
+	"testing"
+
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
+)
+
+const oneWithdrawn = "format: 1\nwithdrawn:\n  - release: 1.2.2\n    reason: a rule that refuses good code\n    date: 2026-11-01\n"
+
+// tipWorld is a world whose source's default branch holds the file at p.
+func tipWorld(t *testing.T, p, c string) *porttest.World {
+	t.Helper()
+	w := porttest.NewWorld(t)
+	w.Seed(cache, nil)
+	w.CommitTip(source, p, c)
+	return w
+}
+
+func readWithdrawn(t *testing.T, w *porttest.World, kept ...string) (release.WithdrawnRead, error) {
+	t.Helper()
+	return release.ReadWithdrawn(t.Context(), w.Ports().Remote, source, kept)
+}
+
+// TestTheWithdrawnListIsReadAtTheSourcesTip: the list at the tip is read
+// with the commit it was read at, live, and a tip with no list has none
+// withdrawn. Planted failure: the commit not named, or no list read as an
+// error.
+func TestTheWithdrawnListIsReadAtTheSourcesTip(t *testing.T) {
+	t.Parallel()
+	got, err := readWithdrawn(t, tipWorld(t, release.WithdrawnPath, oneWithdrawn))
+	if err != nil || got.Cached || got.Commit == "" || !slices.Equal(release.Releases(got.List), []string{"1.2.2"}) {
+		t.Errorf("ReadWithdrawn = %+v, %v; want 1.2.2 withdrawn, live, as of a commit", got, err)
+	}
+	got, err = readWithdrawn(t, tipWorld(t, "README.md", "a rulebook\n"))
+	if err != nil || got.Cached || got.Commit != "" || len(got.List.Entries) != 0 {
+		t.Errorf("ReadWithdrawn of a tip with no list = %+v, %v; want none withdrawn", got, err)
+	}
+}
+
+// TestAWithdrawnListFromAnUnreachableSourceIsTheKeptTips: a source that
+// cannot be reached answers the list at the tip the cache kept, marked
+// cached, and with no tip kept it is not fetched. Planted failure: Cached
+// dropped, or a source never reached read as none withdrawn.
+func TestAWithdrawnListFromAnUnreachableSourceIsTheKeptTips(t *testing.T) {
+	t.Parallel()
+	w := tipWorld(t, release.WithdrawnPath, oneWithdrawn)
+	live, err := readWithdrawn(t, w)
+	if err != nil {
+		t.Fatalf("ReadWithdrawn = %v; want it read", err)
+	}
+	w.Unreachable(source)
+	got, err := readWithdrawn(t, w, "1.2.2")
+	if err != nil || !got.Cached || got.Commit != live.Commit || len(got.List.Entries) != 1 {
+		t.Errorf("ReadWithdrawn offline = %+v, %v; want the kept tip's list, cached, as of %s", got, err, live.Commit)
+	}
+	never := tipWorld(t, release.WithdrawnPath, oneWithdrawn)
+	never.Unreachable(source)
+	if got, err := readWithdrawn(t, never); !errors.Is(err, port.ErrNotFetched) {
+		t.Errorf("ReadWithdrawn of a source never reached = %+v, %v; want port.ErrNotFetched", got, err)
+	}
+}
+
+// TestAWithdrawnListThatDropsAKeptReleaseIsRefused: a list that no longer
+// withdraws a release this machine read withdrawn, and a list that is gone,
+// are refused rewritten; one that adds a release is taken; one that breaks
+// its format is refused malformed. Planted failure: StillWithdraws taken out
+// of ReadWithdrawn.
+func TestAWithdrawnListThatDropsAKeptReleaseIsRefused(t *testing.T) {
+	t.Parallel()
+	for name, w := range map[string]*porttest.World{
+		"dropped": tipWorld(t, release.WithdrawnPath, "format: 1\nwithdrawn: []\n"),
+		"gone":    tipWorld(t, "README.md", "a rulebook\n"),
+	} {
+		got, err := readWithdrawn(t, w, "1.2.2")
+		if r, ok := errors.AsType[*release.Refused](err); !ok || r.Cause != release.WithdrawnRewritten {
+			t.Errorf("%s: ReadWithdrawn = %+v, %v; want refused %s", name, got, err, release.WithdrawnRewritten)
+		}
+	}
+	added := oneWithdrawn + "  - release: 1.3.0\n    reason: another\n    date: 2026-11-02\n"
+	if got, err := readWithdrawn(t, tipWorld(t, release.WithdrawnPath, added), "1.2.2"); err != nil || len(got.List.Entries) != 2 {
+		t.Errorf("ReadWithdrawn of a list grown = %+v, %v; want both read", got, err)
+	}
+	got, err := readWithdrawn(t, tipWorld(t, release.WithdrawnPath, "format: 1\nwithdrawn: {}\n"))
+	if r, ok := errors.AsType[*release.Refused](err); !ok || r.Cause != release.WithdrawnMalformed {
+		t.Errorf("ReadWithdrawn of a broken list = %+v, %v; want refused %s", got, err, release.WithdrawnMalformed)
+	}
+}
