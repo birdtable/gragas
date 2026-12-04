@@ -176,8 +176,10 @@ jobs:
           fi
           bin="$RUNNER_TEMP/gragas-release"
           mkdir "$bin"
-          # Read from stdin: GNU tar on Windows takes a name with a drive letter for a remote host.
-          tar -xzf - -C "$bin" < "$dir/$archive"
+          # tar is given no path at all: it reads the archive from stdin and writes in the folder it
+          # starts in. GNU tar on Windows takes a name with a drive letter for a remote host, and
+          # -C "$bin" failed so ("D:\a\_temp/gragas-release: Cannot open").
+          (cd "$bin" && tar -xzf -) < "$dir/$archive"
           exe="$bin/${archive%.tar.gz}/gragas"
           if [ "$os" = windows ]; then exe="$exe.exe"; fi
           if [ ! -f "$exe" ]; then
@@ -272,8 +274,8 @@ jobs:
         run: |
           gragas plugin list
           list=$(gragas plugin list --json)
-          rows=$(printf '%s' "$list" | jq '.Rows | length' | tr -d '\r')
-          approved=$(printf '%s' "$list" | jq '[.Rows[] | select(.Approved)] | length' | tr -d '\r')
+          rows=$(printf '%s' "$list" | jq '.rows | length' | tr -d '\r')
+          approved=$(printf '%s' "$list" | jq '[.rows[] | select(.approved)] | length' | tr -d '\r')
           if [ "$rows" -ne 1 ] || [ "$approved" -ne 0 ]; then
             echo "plugin list holds $rows plugins, $approved approved; the run needs golangci-lint alone, not approved"; exit 1
           fi
@@ -302,7 +304,7 @@ jobs:
         working-directory: ${{ steps.project.outputs.dir }}
         run: |
           gragas plugin list
-          approved=$(gragas plugin list --json | jq '[.Rows[] | select(.Name == "golangci-lint" and .Approved)] | length' | tr -d '\r')
+          approved=$(gragas plugin list --json | jq '[.rows[] | select(.name == "golangci-lint" and .approved)] | length' | tr -d '\r')
           if [ "$approved" -ne 1 ]; then echo "golangci-lint is not approved after the approval"; exit 1; fi
       - name: gragas check
         id: check
