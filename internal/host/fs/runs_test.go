@@ -9,6 +9,7 @@ import (
 	"github.com/birdtable/go-run/runlog"
 
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // TestARunIsRecordedWithItsChangesAndEnding: the run log holds a run as one
@@ -111,7 +112,21 @@ func TestARecordThatCouldNotOpenSaysSoAndRecordsNothing(t *testing.T) {
 	r := hostfs.Runs{}.Begin(filepath.Join(file, "runs.jsonl"), []string{"gragas"}, "v1.2.3")
 	r.Change("write x")
 	r.Finish(1, "failed", "x")
-	if r.ID() != "" || r.Err() == nil {
+	if !saysSo(r) {
 		t.Errorf("ID = %q, Err = %v, want no id and the failure", r.ID(), r.Err())
 	}
+	t.Run("a record that drops the failure is caught", func(t *testing.T) {
+		t.Parallel()
+		if saysSo(silent{r}) {
+			t.Error("a record whose Err is nil passed the guard")
+		}
+	})
 }
+
+// silent is a run whose Err drops the failure it was given.
+type silent struct{ port.Run }
+
+func (silent) Err() error { return nil }
+
+// saysSo is true when the run has no id and carries the failure.
+func saysSo(r port.Run) bool { return r.ID() == "" && r.Err() != nil }

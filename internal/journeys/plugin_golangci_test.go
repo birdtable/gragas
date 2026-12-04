@@ -2,6 +2,8 @@ package journeys
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -119,20 +121,44 @@ func TestAFreshCloneWithTheRealPluginsInstalledListsNoneApproved(t *testing.T) {
 	copyTree(t, filepath.Join(moduleRoot(), "plugins"), filepath.Join(repo, "plugins"))
 	env := ruleEnv(t)
 	l := run(t, repo, env, "plugin", "list", "--json")
+	approved, err := approvedRows(l.stdout)
+	if err != nil {
+		t.Fatalf("plugin list --json: %v\n%s%s", err, l.stdout, l.stderr)
+	}
+	for _, name := range approved {
+		t.Errorf("%s reads as approved on a machine that approved nothing", name)
+	}
+	t.Run("a listing that reads a plugin approved is caught", func(t *testing.T) {
+		t.Parallel()
+		got, err := approvedRows(`{"rows":[{"name":"golangci-lint","approved":true}]}`)
+		if err != nil || len(got) != 1 {
+			t.Errorf("approvedRows of a planted approved row = %v, %v, want that one row", got, err)
+		}
+	})
+}
+
+// approvedRows is the name of each plugin a plugin list --json answer reads
+// as approved; an answer with no row is an error, so an empty list cannot pass.
+func approvedRows(answer string) ([]string, error) {
 	var list struct {
 		Rows []struct {
 			Name     string
 			Approved bool
 		}
 	}
-	if err := json.Unmarshal([]byte(l.stdout), &list); err != nil || len(list.Rows) == 0 {
-		t.Fatalf("plugin list --json: %v\n%s%s", err, l.stdout, l.stderr)
+	if err := json.Unmarshal([]byte(answer), &list); err != nil {
+		return nil, fmt.Errorf("read the answer: %w", err)
 	}
+	if len(list.Rows) == 0 {
+		return nil, errors.New("the answer lists no plugin")
+	}
+	var out []string
 	for _, row := range list.Rows {
 		if row.Approved {
-			t.Errorf("%s reads as approved on a machine that approved nothing", row.Name)
+			out = append(out, row.Name)
 		}
 	}
+	return out, nil
 }
 
 // TestInstallingTheOtherThreeRealPluginsAddsLocksApprovesAndListsEach

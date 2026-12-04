@@ -141,6 +141,22 @@ func TestTheCacheVarMovesTheCacheFolder(t *testing.T) {
 	if v == "" {
 		t.Fatal("no variable moves the cache folder on this system, so the gate's self-check member cannot keep its fetch apart from the account's cache")
 	}
+	for _, miss := range cacheVarMisses(t, v) {
+		t.Error(miss)
+	}
+	t.Run("a variable that moves nothing is caught", func(t *testing.T) {
+		t.Parallel()
+		if len(cacheVarMisses(t, "GRAGAS_NOT_THE_CACHE_VAR")) == 0 {
+			t.Error("a variable that does not move the cache folder passed the guard")
+		}
+	})
+}
+
+// cacheVarMisses is each way the variable v fails to move the cache folder
+// below the folder it is set to, or moves it when unset.
+func cacheVarMisses(t *testing.T, v string) []string {
+	t.Helper()
+	var out []string
 	home := filepath.Join(t.TempDir(), "h")
 	planted := filepath.Join(t.TempDir(), "planted")
 	moved, err := config.Load(env(map[string]string{config.HomeVar: home, v: planted}), "", reader(nil, nil))
@@ -148,13 +164,14 @@ func TestTheCacheVarMovesTheCacheFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	if rel, err := filepath.Rel(planted, moved.CacheDir); err != nil || !filepath.IsLocal(rel) {
-		t.Errorf("with %s set, the cache folder is %s, not below the planted folder %s", v, moved.CacheDir, planted)
+		out = append(out, "with "+v+" set, the cache folder is "+moved.CacheDir+", not below the planted folder "+planted)
 	}
 	kept, err := config.Load(env(map[string]string{config.HomeVar: home}), "", reader(nil, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.HasPrefix(kept.CacheDir, planted) {
-		t.Errorf("with %s unset, the cache folder %s is below the planted folder", v, kept.CacheDir)
+		out = append(out, "with "+v+" unset, the cache folder "+kept.CacheDir+" is below the planted folder")
 	}
+	return out
 }

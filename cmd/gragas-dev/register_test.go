@@ -7,12 +7,28 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/birdtable/gragas/internal/dev/gate"
 	"github.com/birdtable/gragas/internal/dev/layers"
 	"github.com/birdtable/gragas/internal/host/jsonschema"
 	"github.com/birdtable/gragas/internal/repo/gatetest"
 )
+
+// TestAUsesSchemaThatIsNotJSONIsRefused: the register's schemas are read from
+// gate/schema/, so one that does not parse is no schema. Planted: a uses
+// schema that loses its closing brace is refused by the same reader.
+func TestAUsesSchemaThatIsNotJSONIsRefused(t *testing.T) {
+	t.Parallel()
+	whole := os.DirFS("../..")
+	if _, err := jsonschema.Compile(whole, gate.SchemaDir, layers.UsesSchema+".schema.json"); err != nil {
+		t.Errorf("the tree's uses schema is refused: %v", err)
+	}
+	cut := fstest.MapFS{gate.SchemaDir + "/" + layers.UsesSchema + ".schema.json": {Data: []byte(`{"type": "object"`)}}
+	if _, err := jsonschema.Compile(cut, gate.SchemaDir, layers.UsesSchema+".schema.json"); err == nil {
+		t.Error("a uses schema with no closing brace was read as a schema")
+	}
+}
 
 // theRegister reads the register of the pinned release through its schema,
 // which the tree still holds, and its loader.

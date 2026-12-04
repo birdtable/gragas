@@ -23,9 +23,23 @@ func TestTheSchemaAdapterPassesTheSchemaSuite(t *testing.T) {
 
 func TestASchemaThatDoesNotCompileIsNoAdapter(t *testing.T) {
 	t.Parallel()
-	if _, err := jsonschema.New([]model.File{{Path: "bad.schema.json", Data: []byte(`{"type": 5}`)}}); err == nil {
+	if !refusesAnUncompilableSchema(jsonschema.New) {
 		t.Error("New took a schema that does not compile")
 	}
+	t.Run("an adapter that takes it is caught", func(t *testing.T) {
+		t.Parallel()
+		lenient := func([]model.File) (struct{}, error) { return struct{}{}, nil }
+		if refusesAnUncompilableSchema(lenient) {
+			t.Error("an adapter that takes any schema passed the guard")
+		}
+	})
+}
+
+// refusesAnUncompilableSchema is true when newFn answers a schema that does
+// not compile with an error.
+func refusesAnUncompilableSchema[S any](newFn func([]model.File) (S, error)) bool {
+	_, err := newFn([]model.File{{Path: "bad.schema.json", Data: []byte(`{"type": 5}`)}})
+	return err != nil
 }
 
 func TestACheckSaysTheLineOfTheProblem(t *testing.T) {
