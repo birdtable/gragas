@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -237,16 +238,16 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 	// the system's temp folder held as a root, and removed through it
 	top, err := os.OpenRoot(os.TempDir())
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("open root: %w", err)
 	}
 	defer func() { err = errors.Join(err, top.Close()) }()
 	made, fresh, err := confine.MkdirFresh(top, "gragas-version-")
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("confine mkdir fresh: %w", err)
 	}
 	defer func() { err = errors.Join(err, confine.RemoveAll(top, fresh)) }()
 	if err := made.Close(); err != nil {
-		return "", err
+		return "", fmt.Errorf("root close: %w", err)
 	}
 	dir := filepath.Join(top.Name(), fresh)
 	if err := t.versionFolder(dir, root); err != nil {

@@ -2,6 +2,7 @@ package tool
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -128,14 +129,14 @@ func below(dir, p string) bool {
 func manifestBytes(dir, name string) (b []byte, err error) {
 	root, err := os.OpenRoot(filepath.FromSlash(dir))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("open root: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	what := "the " + name + " of " + hosttrust.Quote(dir)
 	b, err = confine.ReadCapped(root, name, maxPackageJSON)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return nil, err
+		return nil, fmt.Errorf("confine read capped: %w", err)
 	case errors.Is(err, confine.ErrOverCap):
 		return nil, refused(what+" is over "+itoa(maxPackageJSON)+" bytes", "reinstall the package")
 	case err != nil:

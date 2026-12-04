@@ -113,7 +113,11 @@ func (t *Tool) freshFolder(apart []string, prefix string) (string, func() error,
 	if t.fresh != nil && testing.Testing() {
 		return t.fresh(apart, prefix)
 	}
-	return hosttrust.FreshFolder(apart, prefix)
+	dir, remove, err := hosttrust.FreshFolder(apart, prefix)
+	if err != nil {
+		return "", nil, fmt.Errorf("trust fresh folder: %w", err)
+	}
+	return dir, remove, nil
 }
 
 // tempNames is the name of each variable go-proc's proc.TempEnv points at
@@ -122,7 +126,7 @@ func (t *Tool) freshFolder(apart []string, prefix string) (string, func() error,
 func tempNames(dir string) ([]string, error) {
 	env, err := proc.TempEnv(dir)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("proc temp env: %w", err)
 	}
 	names := make([]string, 0, len(env))
 	for _, kv := range env {

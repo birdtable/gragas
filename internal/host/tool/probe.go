@@ -42,7 +42,7 @@ func listen(ctx context.Context) (*listener, error) {
 	var lc net.ListenConfig
 	ln, err := lc.Listen(ctx, "tcp", "127.0.0.1:0")
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("listen config listen: %w", err)
 	}
 	tcp, ok := ln.(*net.TCPListener)
 	if !ok {
@@ -55,7 +55,12 @@ func listen(ctx context.Context) (*listener, error) {
 func (l *listener) addr() string { return l.ln.Addr().String() }
 
 // close stops the listener.
-func (l *listener) close() error { return l.ln.Close() }
+func (l *listener) close() error {
+	if err := l.ln.Close(); err != nil {
+		return fmt.Errorf("close listener: %w", err)
+	}
+	return nil
+}
 
 // reached is how many connections the listener took since the last call,
 // the parent's own marks left out. It dials a mark of its own and takes
@@ -74,7 +79,7 @@ func (l *listener) reached(ctx context.Context) (int, error) {
 	}
 	mark := c.LocalAddr().String()
 	if err := c.Close(); err != nil {
-		return 0, err
+		return 0, fmt.Errorf("conn close: %w", err)
 	}
 	by, _ := wait.Deadline()
 	if err := l.ln.SetDeadline(by); err != nil {
@@ -112,7 +117,7 @@ func (l *listener) reached(ctx context.Context) (int, error) {
 func outsideFile(grants []string) (file string, remove func() error, err error) {
 	dir, remove, err := hosttrust.FreshFolder(grants, probePrefix)
 	if err != nil {
-		return "", nil, err
+		return "", nil, fmt.Errorf("trust fresh folder: %w", err)
 	}
 	if err := apart(dir, grants); err != nil {
 		return "", nil, errors.Join(fmt.Errorf("its file's folder %s is %w", hosttrust.Quote(dir), err), cleanup(remove))
@@ -132,7 +137,7 @@ func outsideFile(grants []string) (file string, remove func() error, err error) 
 func writeNew(dir, name string, b []byte) error {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return err
+		return fmt.Errorf("open root: %w", err)
 	}
 	f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
