@@ -100,7 +100,7 @@ func (w proveWriting) key(ctx context.Context, dir model.Root, refOf map[string]
 	p, ask := w.p, w.ask
 	code, err := proof.CheckerCode(p.Tree, dir, w.rep.Book.Rules)
 	if err != nil {
-		return err
+		return fmt.Errorf("read the checkers' code: %w", err)
 	}
 	bundle := map[string]model.Digest{}
 	for i, j := range jobs {

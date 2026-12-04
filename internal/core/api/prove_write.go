@@ -24,9 +24,12 @@ func holdApply(ctx context.Context, p port.Ports, ask ProveAsk) (release func() 
 	}
 	release, err = proof.Hold(ctx, p.Lock, ask.Root)
 	if errors.Is(err, port.ErrHeld) {
-		return nil, err, nil
+		return nil, fmt.Errorf("%w", err), nil
 	}
-	return release, nil, err
+	if err != nil {
+		return nil, nil, fmt.Errorf("hold the lock: %w", err)
+	}
+	return release, nil, nil
 }
 
 // judged is the count of judged cases of a run of of cases, told to the ask's
