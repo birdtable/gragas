@@ -20,10 +20,12 @@ export { countsFor, factsFor, filterRules, groupByPart } from "./selectors.ts";
 function Page({
   search,
   onSearch,
+  onBack,
 }: Readonly<{
   search: Filters;
   params: Readonly<Record<string, string>>;
-  onSearch?: (next: Filters) => void;
+  onSearch?: (next: Filters, how?: "push") => void;
+  onBack?: (() => void) | undefined;
 }>): ReactElement {
   const client = useQueryClient();
   // The shell's query holds the bundle; this one only reads that entry.
@@ -48,9 +50,10 @@ function Page({
     <RulesView
       region={region}
       filters={search}
-      onFilters={(next) => {
-        onSearch?.(next);
+      onFilters={(next, how) => {
+        onSearch?.(next, how);
       }}
+      onBack={onBack}
       onRetry={() => {
         void retryLoad(client, "bundle.json");
       }}

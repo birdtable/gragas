@@ -184,13 +184,23 @@ var (
 	target    = regexp.MustCompile(`\b(?:darwin|linux|windows|freebsd)/[a-z0-9]+\b`)
 )
 
-// missingConfig is a settings file no system holds, /nowhere/settings.yaml
-// made absolute by filepath.Abs: unchanged where a path has no volume, and
-// where one has, the volume of the folder the test runs in, so a run names it
-// missing instead of refusing it as not absolute. Nothing is
-// made or read there. scrub writes it back as /nowhere/settings.yaml, and
-// TestTheMissingConfigFitsTheLine holds the line it is laid out on.
+// missingConfig is a settings file no system holds, in a folder only the
+// system's own accounts can change, so a run names it missing and does not
+// refuse it, for a missing file in a folder another account can write is
+// refused (gragas#1897): /nowhere/settings.yaml, below /, which is root's;
+// and where the system names its own folder in SystemRoot, as Windows does,
+// none\settings.yaml below that, for a drive's root lets every account make
+// a folder in it. The folder is not a temporary one of the test's: the look
+// cuts a word longer than its column, so a path that long cannot be held on
+// the golden's line. /nowhere/settings.yaml is made absolute by filepath.Abs:
+// unchanged where a path has no volume, so a run names it missing instead of
+// refusing it as not absolute. Nothing is made or read there. scrub writes
+// it back as /nowhere/settings.yaml, and TestTheMissingConfigFitsTheLine
+// holds the line it is laid out on.
 func missingConfig() string {
+	if sys := os.Getenv("SystemRoot"); sys != "" && filepath.IsAbs(sys) {
+		return filepath.Join(sys, "none", "settings.yaml")
+	}
 	const p = "/nowhere/settings.yaml"
 	abs, err := filepath.Abs(p)
 	if err != nil {

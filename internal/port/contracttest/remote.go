@@ -25,7 +25,18 @@ type RemoteSetup struct {
 	// Plant sets the file at the slash path p of a fetched root to c, as a
 	// hand on the disk would, past the adapter.
 	Plant func(root model.Root, p, c string)
+	// Tip makes a commit on From's default branch, after the tag v1, that
+	// sets the file at the slash path p to c over what the branch held, as a
+	// push to From does; v1 stays where it was. The branch holds TheRelease
+	// before the first Tip.
+	Tip func(p, c string)
+	// Offline makes From unreachable, as a host that is down is, for every
+	// later call; what the releases cache holds stays.
+	Offline func()
 }
+
+// TipList is the path of the file the suite reads at From's tip.
+const TipList = "withdrawn.yaml"
 
 // RemoteMaker makes the setup for one subtest.
 type RemoteMaker func(t *testing.T) RemoteSetup
@@ -46,6 +57,10 @@ func Remote(t *testing.T, build RemoteMaker) {
 	t.Run("a tag is fetched only once Fetch has fetched it", func(t *testing.T) { remoteFetched(t, build(t)) })
 	t.Run("a fetched tree's sum is t2: and 64 hex digits, and a byte planted in the cached copy moves it", func(t *testing.T) { remoteSum(t, build(t)) })
 	t.Run("a discarded copy is fetched afresh, and a root outside the cache is refused", func(t *testing.T) { remoteDiscard(t, build(t)) })
+	t.Run("a tip file is read at the default branch's latest commit, never at the tag", func(t *testing.T) { remoteTip(t, build(t)) })
+	t.Run("offline, a tip file is read at the tip the cache kept, naming its commit", func(t *testing.T) { remoteTipOffline(t, build(t)) })
+	t.Run("offline with no tip kept, a tip file is port.ErrNotFetched", func(t *testing.T) { remoteTipNone(t, build(t)) })
+	t.Run("a tip file at another path, a tag's or no file's, is refused", func(t *testing.T) { remoteTipRefuses(t, build(t)) })
 	t.Run("a commit of a change answers its name, and the same again is an error", func(t *testing.T) { remoteCommit(t, build(t)) })
 	t.Run("a commit with no path or no message is an error", func(t *testing.T) { remoteCommitRefuses(t, build(t)) })
 	t.Run("a tag is made once, and one with no message is an error", func(t *testing.T) { remoteTag(t, build(t)) })
