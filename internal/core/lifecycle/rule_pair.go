@@ -33,7 +33,7 @@ func PlanRulePair(b model.Book, r model.AddPair, _ Moment) (Plan, error) {
 		n = NextPair(rule, r.Taken)
 	}
 	if i := slices.IndexFunc(rule.Pairs, func(p model.Pair) bool { return p.Number == n }); i >= 0 {
-		if have := rule.Pairs[i].Target; have != r.Target {
+		if have := rule.Pairs[i].Target; have == "" {
 			return Plan{}, refuse("give another --number, or leave it out for the next free one", "%s lists pair %d already, as %s", r.ID, n, have)
 		}
 		return nothing("pair", rule, fmt.Sprintf("%s lists pair %d as %s already", r.ID, n, r.Target)), nil
