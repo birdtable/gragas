@@ -304,7 +304,7 @@ func TestTheReleaseWorkflowProvesATagAndPublishesNothing(t *testing.T) {
 		"what main ran unsaid":      {plant(release, `select(.name == "test" or (.name | startswith("test (")))`, `select(.name == "verdict")`), `does not read select(.name == "test" or (.name | startswith("test (")))`},
 		"the build holds the token": {plant(release, "      - name: build gragas-dev\n", "      - name: build gragas-dev\n        env:\n          GH_TOKEN: ${{ github.token }}\n"), "the build holds no token"},
 		"the graph by go.mod alone": {plant(release, "for f in go.mod go.sum tools/go.mod tools/go.sum; do", "for f in go.mod; do"), "does not read for f in go.mod go.sum"},
-		"no install":                {plant(release, "uses: ./.github/workflows/install-run.yml\n", "uses: ./.github/workflows/test.yml\n"), "install job does not call install-run.yml"},
+		"no install":                {plant(release, "uses: ./.github/workflows/install-run.yml", "uses: ./.github/workflows/test.yml"), "install job does not call install-run.yml"},
 		"install before compare":    {plant(release, "    needs: [compare]\n", "    needs: [build]\n"), "does not wait for compare alone"},
 		"a second build installed":  {plant(release, "      archives: dist-a\n", "      archives: ''\n"), "does not install the tag's own archives"},
 	} {
