@@ -123,7 +123,7 @@ func cacheRun(ctx context.Context, t *testing.T, f *porttest.Fake, set func(*Pro
 		}
 	}
 	j := &journalProcess{t: t, p: p, sc: sc, root: sc.out.Seed(".", map[string]string{"a.txt": "x"})}
-	j.clearOld(t.Context())
+	j.clearOld(context.WithoutCancel(ctx)) // seeding is no part of the run a cancelled ctx stops
 	return Execute(ctx, j.p), sc, out
 }
 

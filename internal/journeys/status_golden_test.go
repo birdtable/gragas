@@ -1,6 +1,7 @@
 package journeys
 
 import (
+	"maps"
 	"strings"
 	"testing"
 
@@ -18,9 +19,7 @@ func TestTheStatusGoldens(t *testing.T) {
 	for _, cols := range []string{"80", "60", "40"} {
 		t.Run("status-"+cols, func(t *testing.T) {
 			e := map[string]string{"COLUMNS": cols}
-			for k, v := range env {
-				e[k] = v
-			}
+			maps.Copy(e, env)
 			r := run(t, dir, e, "status")
 			got := "$ gragas status\n--- stdout\n" + r.stdout + "--- stderr\n" + r.stderr
 			uitest.Golden(t, "status-"+cols, strings.ReplaceAll(got, dir, "<project>"))
