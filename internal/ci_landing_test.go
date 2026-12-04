@@ -3,6 +3,8 @@ package internal
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -36,12 +38,113 @@ func landingGroupChecks() []string {
 // within the hosted runners a public repository gets at once.
 const landingGroupsAtMost = 5
 
-// landingLeftOut are the members of full that CI's landing leaves out: the pull request's test legs run test, and
-// landing-goldens runs the goldens afresh, which journeys-smoke and journeys-goldens would run from the test cache.
+// landingLeftOut are the members of full that CI's landing leaves out: the test job of the same run proves them, its
+// ubuntu-latest leg running every package, the journeys' goldens among them, afresh (testProvesProblems).
 func landingLeftOut() []string { return []string{"test", "journeys-smoke", "journeys-goldens"} }
 
+// testEveryPackage is the go test step of test.yml's test job, whole: every package, never from the test cache, no
+// -run or -skip, no -update.
+const testEveryPackage = `go test -json ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 15m ./... > "$RUNNER_TEMP/go-test.json"`
+
+// testProvesProblems is what is wrong with CI's landing leaving test and the journeys to the test job (gragas#2655),
+// over the kinds of run es: wherever landing runs, the job test runs and has the leg test (ubuntu-latest), and that
+// leg's step go test has no condition and is testEveryPackage. The job's matrix is os alone, so test (ubuntu-latest)
+// is one job: a second axis, such as shards, or an include or exclude, can leave a package to no leg, and whoever
+// adds one states here how every package still runs. journeys holds the text of internal/journeys' Go files by name:
+// a drain's go test passes -short, so none of them may read testing.Short. workflow is test.yml's text.
+func testProvesProblems(t *testing.T, workflow string, journeys map[string]string, es []ciEvent) []string {
+	t.Helper()
+	var w testWorkflow
+	ciDocInto(t, workflow, &w)
+	var raw struct {
+		Jobs struct {
+			Test struct {
+				Strategy struct {
+					Matrix map[string]json.RawMessage `json:"matrix"`
+				} `json:"strategy"`
+			} `json:"test"`
+		} `json:"jobs"`
+	}
+	ciDocInto(t, workflow, &raw)
+	var out []string
+	if axes := slices.Sorted(maps.Keys(raw.Jobs.Test.Strategy.Matrix)); !slices.Equal(axes, []string{"os"}) {
+		out = append(out, fmt.Sprintf("the test job's matrix has %v, want os alone, so that test (ubuntu-latest) is one job running every package", axes))
+	}
+	step := stepOf(t, w.Jobs["test"], "go test")
+	if step.If != "" {
+		out = append(out, fmt.Sprintf("test (ubuntu-latest): go test has the condition %q, so a drain may skip what landing leaves to it", step.If))
+	}
+	if run := strings.TrimSpace(step.Run); run != testEveryPackage {
+		out = append(out, fmt.Sprintf("test (ubuntu-latest): go test runs %q, want every package afresh:\n%s", run, testEveryPackage))
+	}
+	for _, e := range es {
+		if !truthy(ciExpr(t, w.Jobs["landing"].If, e, "")) {
+			continue
+		}
+		if !truthy(ciExpr(t, w.Jobs["test"].If, e, "")) {
+			out = append(out, e.name+": landing runs and the test job does not")
+		}
+		if legs, _ := ciExpr(t, w.Jobs["test"].Strategy.Matrix.OS, e, "").([]string); !slices.Contains(legs, "ubuntu-latest") {
+			out = append(out, fmt.Sprintf("%s: landing runs and the test job's legs %q have no test (ubuntu-latest)", e.name, legs))
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(journeys)) {
+		if strings.Contains(journeys[name], "testing.Short") {
+			out = append(out, name+" reads testing.Short: a drain's go test passes -short, and CI's landing does not run the goldens whole")
+		}
+	}
+	return out
+}
+
+// TestTheTestJobProvesWhatLandingLeavesIt holds test.yml to testProvesProblems over every kind of run. Planted
+// failures: a shard axis; a shard's list of packages in place of every package; every package but the journeys; one
+// folder; a run from the test cache; go test under a condition; a drain's legs without ubuntu-latest; and a journey
+// that reads testing.Short. Risk: a drain lands on goldens, or a package's tests, that no job of its run ran.
+func TestTheTestJobProvesWhatLandingLeavesIt(t *testing.T) {
+	t.Parallel()
+	workflow := read(t, ".github/workflows/test.yml")
+	files, err := filepath.Glob(filepath.Join(root, "internal", "journeys", "*.go"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no Go file of internal/journeys: %v", err)
+	}
+	journeys := map[string]string{}
+	for _, f := range files {
+		name := "internal/journeys/" + filepath.Base(f)
+		journeys[name] = read(t, name)
+	}
+	es := []ciEvent{ciMain(), ciProvedMain(), ciTag(), ciLabelled(), ciDrain(), ciBuilder(), ciInside(), ciRedPush()}
+	for _, p := range testProvesProblems(t, workflow, journeys, es) {
+		t.Error(p)
+	}
+	const every = ` -timeout 15m ./... > "$RUNNER_TEMP/go-test.json"`
+	instead := func(packages string) string { return strings.Replace(every, "./...", packages, 1) }
+	for _, p := range []struct{ name, from, to string }{
+		{"a shard axis", "      matrix:\n        # macOS runs", "      matrix:\n        shard: [1, 2]\n        # macOS runs"},
+		{"a shard's list in place of every package", every, instead(`$(cat "gate/shard-$SHARD.txt")`)},
+		{"every package but the journeys", every, instead("$(go list ./... | grep -v /internal/journeys)")},
+		{"one folder", every, instead("./internal")},
+		{"from the test cache", "-shuffle=on -count=1 -timeout 15m ./...", "-shuffle=on -timeout 15m ./..."},
+		{"go test under a condition", "      - name: go test\n        id: test\n", "      - name: go test\n        if: matrix.os != 'ubuntu-latest'\n        id: test\n"},
+		{"a drain with no ubuntu leg", `|| '["ubuntu-latest"]') }}`, `|| '["windows-latest"]') }}`},
+	} {
+		planted := strings.Replace(workflow, p.from, p.to, 1)
+		if planted == workflow {
+			t.Errorf("%s: the plant changed nothing; test.yml's text moved under it", p.name)
+			continue
+		}
+		if len(testProvesProblems(t, planted, journeys, es)) == 0 {
+			t.Errorf("%s: planted, and the check found nothing", p.name)
+		}
+	}
+	short := maps.Clone(journeys)
+	short["internal/journeys/planted_test.go"] = "if testing.Short() {"
+	if len(testProvesProblems(t, workflow, short, es)) == 0 {
+		t.Error("a journey that reads testing.Short: planted, and the check found nothing")
+	}
+}
+
 // landingFullProblems holds test.yml's landing groups to the Taskfile's LANDING_FULL, and LANDING_FULL to full's
-// members but landingLeftOut, with landing-goldens: full's members are the deps of push-checks, full-checks and
+// members but landingLeftOut: full's members are the deps of push-checks, full-checks and
 // full-members, read from the Taskfile, so a member full gains is one the landing gains or this is red. The matrix
 // is a list of groups alone, each a name and its members as task:timeout words, so no axis multiplies a job and no
 // exclude drops one; at most landingGroupsAtMost of them, each named once; and the groups' union is LANDING_FULL, no
@@ -110,7 +213,6 @@ func landingFullProblems(t *testing.T, taskfile, workflow string) []string {
 			want = append(want, name)
 		}
 	}
-	want = append(want, "landing-goldens")
 	for what, names := range map[string][]string{"landing's groups": grouped, "LANDING_FULL": list, "landing's group names": names} {
 		sorted := slices.Sorted(slices.Values(names))
 		if len(slices.Compact(slices.Clone(sorted))) != len(sorted) {
@@ -121,7 +223,7 @@ func landingFullProblems(t *testing.T, taskfile, workflow string) []string {
 		out = append(out, fmt.Sprintf("landing's groups hold %v, not LANDING_FULL %v", grouped, list))
 	}
 	if !sameMembers(list, want) {
-		out = append(out, fmt.Sprintf("LANDING_FULL %v is not full's members but %v, with landing-goldens: %v", list, landingLeftOut(), want))
+		out = append(out, fmt.Sprintf("LANDING_FULL %v is not full's members but %v: %v", list, landingLeftOut(), want))
 	}
 	var runs []string
 	for _, s := range job.Steps {
@@ -151,10 +253,10 @@ func sameMembers(a, b []string) bool {
 }
 
 // TestTheLandingRunsLandingFullInAtMostFiveGroups holds CI's landing to at most five ubuntu jobs whose groups hold
-// each member of LANDING_FULL once, and LANDING_FULL to full but test, journeys-smoke and journeys-goldens, with
-// landing-goldens. Planted: a member gone from its group, one the list does not hold, one in two groups, a sixth
-// group, an axis, fail-fast on, the members spliced into the script, a member with no timeout, test on both lists,
-// vet gone from both, a member full gains that neither holds, a member internal, as commit-checks was, landing-group
+// each member of LANDING_FULL once, and LANDING_FULL to full but test, journeys-smoke and journeys-goldens.
+// Planted: a member gone from its group, one the list does not hold, one in two groups, a sixth group, an axis,
+// fail-fast on, the members spliced into the script, a member with no timeout, test on both lists, landing-goldens
+// back on both, vet gone from both, a member full gains that neither holds, a member internal, as commit-checks was, landing-group
 // with no LANDING_FULL check, landing-group handing the members or the base to the shell unquoted, its LANDING_FULL
 // check refusing nothing, its whole-run check made to pass, and a build before its checks. Risk: a drain lands with a
 // member of full that no landing ran, or one red on every landing, or a matrix entry that starts a task of its own
@@ -168,7 +270,7 @@ func TestTheLandingRunsLandingFullInAtMostFiveGroups(t *testing.T) {
 	const (
 		axis  = "      fail-fast: false\n      matrix:\n        include:\n"
 		vet   = "            members: vet:20m vuln:15m\n"
-		build = "            members: build:20m subset-build:20m wide-packages:20m rulebook:20m landing-goldens:15m\n"
+		build = "            members: build:20m subset-build:20m wide-packages:20m rulebook:20m\n"
 		lint  = "            members: lint:30m explorer-typecheck:10m explorer-lint:10m\n"
 	)
 	group := sectionOf(t, taskfile, "landing-group")
@@ -184,7 +286,8 @@ func TestTheLandingRunsLandingFullInAtMostFiveGroups(t *testing.T) {
 		{"fail-fast on", taskfile, strings.Replace(workflow, axis, "      fail-fast: true\n      matrix:\n        include:\n", 1)},
 		{"the members spliced into the script", taskfile, strings.Replace(workflow, `MEMBERS="$MEMBERS"`, `MEMBERS="${{ matrix.members }}"`, 1)},
 		{"a member with no timeout", taskfile, strings.Replace(workflow, vet, "            members: vet vuln:15m\n", 1)},
-		{"test on both lists", strings.Replace(taskfile, "\n    landing-goldens\n", "\n    landing-goldens test\n", 1), strings.Replace(workflow, build, strings.TrimSuffix(build, "\n")+" test:30m\n", 1)},
+		{"test on both lists", strings.Replace(taskfile, " explorer-test subset-build\n", " explorer-test subset-build test\n", 1), strings.Replace(workflow, build, strings.TrimSuffix(build, "\n")+" test:30m\n", 1)},
+		{"landing-goldens back on both", strings.Replace(taskfile, " explorer-test subset-build\n", " explorer-test subset-build landing-goldens\n", 1), strings.Replace(workflow, build, strings.TrimSuffix(build, "\n")+" landing-goldens:15m\n", 1)},
 		{"vet gone from both", strings.Replace(taskfile, " secrets vet gate-lists ", " secrets gate-lists ", 1), strings.Replace(workflow, vet, "            members: vuln:15m\n", 1)},
 		{"a member full gains that neither holds", strings.Replace(taskfile, "  full-checks:\n    internal: true\n    deps:\n", "  full-checks:\n    internal: true\n    deps:\n      - task: names\n", 1), workflow},
 		{"a member internal, as commit-checks was", strings.Replace(taskfile, "\n  commit-checks:\n", "\n  commit-checks:\n    internal: true\n", 1), workflow},

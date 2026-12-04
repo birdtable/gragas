@@ -315,13 +315,14 @@ jobs:
           key: ${{ steps.tools.outputs.go-key }}
 
   # The merged tree a pull request would put on its base: the Taskfile's LANDING_FULL, every member of
-  # full but test, journeys-smoke and journeys-goldens, which this run's test legs and landing-goldens
-  # run, and landing-goldens, the golden journeys afresh. It runs in five groups, a runner a group, each
-  # by task landing-group, which refuses a tree that does not hold its base and a member LANDING_FULL
-  # does not hold, and runs every member of its group whatever the one before it ended, each plugin
-  # call held to CI's call limit. Each word is task:timeout, as gragas-dev landing members reads it.
-  # internal/ci_landing_test.go holds the groups to LANDING_FULL and LANDING_FULL to full. On a drain's
-  # pull request or one labelled full-matrix; a builder's is landed in its drain.
+  # full but test, journeys-smoke and journeys-goldens, which this run's test job proves: its
+  # ubuntu-latest leg runs every package, the journeys' goldens among them, afresh. It runs in five
+  # groups, a runner a group, each by task landing-group, which refuses a tree that does not hold its
+  # base and a member LANDING_FULL does not hold, and runs every member of its group whatever the one
+  # before it ended, each plugin call held to CI's call limit. Each word is task:timeout, as gragas-dev
+  # landing members reads it. internal/ci_landing_test.go holds the groups to LANDING_FULL, LANDING_FULL
+  # to full, and the test job to what landing leaves to it. On a drain's pull request or one labelled
+  # full-matrix; a builder's is landed in its drain.
   landing:
     if: ${{ github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) }}
     name: landing (${{ matrix.group }})
@@ -338,7 +339,7 @@ jobs:
           - group: vet
             members: vet:20m vuln:15m
           - group: build
-            members: build:20m subset-build:20m wide-packages:20m rulebook:20m landing-goldens:15m
+            members: build:20m subset-build:20m wide-packages:20m rulebook:20m
     runs-on: ubuntu-latest
     timeout-minutes: 90
     defaults:
@@ -410,15 +411,10 @@ jobs:
             go run ./cmd/gragas plugin approve "${refs[$k]}" --digest "${digests[$k]}" --apply
           done
           go run ./cmd/gragas plugin list
-      # JOURNEYS_PROVED_BY: the test job of this same run ran internal/journeys on its ubuntu leg, over the same
-      # merged tree, so full's test member leaves them out and says so (Taskfile.yml, gragas#2655). No group
-      # runs test, which LANDING_FULL leaves out, so it binds only a group that one day does.
-      # internal/ci_matrix_test.go holds it to runs whose test job has that leg.
       - name: task landing-group, the group's members
         env:
           BASE: ${{ github.base_ref }}
           MEMBERS: ${{ matrix.members }}
-          JOURNEYS_PROVED_BY: test-ubuntu
         run: ./.tools/bin/task --output=prefixed landing-group LANDING_BASE="$BASE" MEMBERS="$MEMBERS" CALL_LIMIT=2m0s
 
   # A builder's pull request (neither FULL nor DRAIN) gets no landing, so its second ubuntu job runs
