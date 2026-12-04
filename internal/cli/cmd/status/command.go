@@ -70,7 +70,7 @@ It writes nothing and reaches no network.
 
 // said ends a run that read the project: done, whatever it warns of.
 func said(s kit.Session, p model.ProjectStatus) int {
-	end := kit.Ending{Word: model.Done, What: summary(p)}
+	end := kit.Ending{Word: model.Findings, What: summary(p)}
 	if s.JSON() {
 		s.Document(coreapi.StatusDoc(p))
 		return s.End(end) // draws nothing under --json
