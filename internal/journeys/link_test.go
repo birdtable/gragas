@@ -61,10 +61,11 @@ func linkMasked(dir string, args []string, r result) string {
 // must; rule promote takes the must with a pair to trial; bind's plan shows the
 // preset's diff and the standing before and after, and bind --apply writes the
 // binding and one history line; explain reads the rule as planned, unproven;
-// coverage reads the binding both ways; preset's plan names the tool's file; a
-// binding planted by hand on another rule at the same entry and another
-// severity is the conflict conflicts lists, exit 1; tools names the stand-in
-// as the plugin that serves golangci-lint; resolve lists the entry. Each step's
+// coverage reads the binding both ways; the tool's file bind wrote is the one
+// preset makes, so preset's plan has nothing to do; a binding planted by hand
+// on another rule at the same entry and another severity is the conflict
+// conflicts lists, exit 1; tools names the stand-in as the plugin that serves
+// golangci-lint; resolve lists the entry. Each step's
 // output is a golden at 80 columns, compared and never written. Edge cases
 // stay in each command's own journey and units (tests.journeys.5).
 //
@@ -123,10 +124,13 @@ func TestTheLinkJourney(t *testing.T) {
 	if out := step("coverage", 0, "coverage").stdout; !strings.Contains(out, "errorlint") {
 		t.Errorf("coverage does not list the bound entry:\n%s", out)
 	}
-	if out := run(t, dir, env, "preset").stdout; !strings.Contains(out, presetFile) {
-		t.Errorf("preset's plan does not name %s:\n%s", presetFile, out)
-	} else {
-		goldenShown(t, "link-preset-80", linkMasked(dir, []string{"preset"}, run(t, dir, env, "preset")))
+	// bind --apply wrote the tool's file, so preset, reading the same rulebook,
+	// makes the same file and has nothing to change.
+	if _, err := os.Stat(presetOf(dir)); err != nil {
+		t.Errorf("bind --apply wrote no %s: %v", presetFile, err)
+	}
+	if out := flat(step("preset", 0, "preset").stdout); !strings.Contains(out, "nothing to do") {
+		t.Errorf("preset's plan changes what bind wrote:\n%s", out)
 	}
 
 	rules := read(t, dir, "language/go/rules/errors.yaml")
