@@ -65,6 +65,24 @@ func TestAWithdrawnListFromAnUnreachableSourceIsTheKeptTips(t *testing.T) {
 	}
 }
 
+// TestAKeptTipWithNoListIsCached: a source out of reach whose kept tip holds
+// no list, as every rulebook's does before its first withdrawal, has none
+// withdrawn, marked cached and as of the kept commit, so it is as old as the
+// last fetch that reached the source. Planted failure: the cached marker
+// dropped for a tip with no list, which reads a blocked fetch as a live one.
+func TestAKeptTipWithNoListIsCached(t *testing.T) {
+	t.Parallel()
+	w := tipWorld(t, "README.md", "a rulebook\n")
+	if _, err := readWithdrawn(t, w); err != nil {
+		t.Fatalf("ReadWithdrawn = %v; want a tip with no list read", err)
+	}
+	w.Unreachable(source)
+	got, err := readWithdrawn(t, w)
+	if err != nil || !got.Cached || got.Commit == "" || len(got.List.Entries) != 0 {
+		t.Errorf("ReadWithdrawn offline of a kept tip with no list = %+v, %v; want none withdrawn, cached, as of the kept commit", got, err)
+	}
+}
+
 // TestAWithdrawnListThatDropsAKeptReleaseIsRefused: a list that no longer
 // withdraws a release this machine read withdrawn, and a list that is gone,
 // are refused rewritten; one that adds a release is taken; one that breaks

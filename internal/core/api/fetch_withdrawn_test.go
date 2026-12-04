@@ -114,6 +114,36 @@ func TestFetchRefusesAListThatTakesBackAWithdrawalItKept(t *testing.T) {
 	}
 }
 
+// TestAKeptTipWithNoListIsAsOldAsTheLastFetch: a source out of reach whose
+// kept tip holds no list is a cached read like one that holds a list: it
+// keeps the state file's last fetch, says how old it is, and past
+// withdrawn-age does not speak for this machine. Planted failure: a kept tip
+// with no list read as live, which makes every blocked fetch the last fetch,
+// so a rulebook's first withdrawal is never seen and never said unchecked.
+func TestAKeptTipWithNoListIsAsOldAsTheLastFetch(t *testing.T) {
+	t.Parallel()
+	w := pinnedWorld(t, "")
+	if _, err := fetchOn(t, w, "2026-11-22"); err != nil {
+		t.Fatal(err)
+	}
+	w.Unreachable(bookFrom)
+	got, err := fetchOn(t, w, "2026-11-25")
+	if err != nil || got.Withdrawn == nil {
+		t.Fatalf("FetchAt offline = %+v, %v; want the kept tip read", got, err)
+	}
+	if wd := *got.Withdrawn; !wd.Cached || wd.Commit == "" || wd.LastFetch != "2026-11-22" || wd.Days != 3 || wd.NotChecked != "" || wd.Release != nil {
+		t.Errorf("FetchAt offline = %+v; want the kept tip, cached, 3 days old", wd)
+	}
+	if s := stateIn(t, w); !strings.Contains(s, "2026-11-22") || strings.Contains(s, "2026-11-25") {
+		t.Errorf("state file = %q; want the last fetch that reached the source kept", s)
+	}
+	got, err = fetchOn(t, w, "2026-12-01")
+	want := "withdrawn: not checked on this machine: the last fetch, 2026-11-22, is older than 7 days"
+	if err != nil || got.Withdrawn == nil || !got.Withdrawn.Cached || got.Withdrawn.NotChecked != want {
+		t.Errorf("FetchAt offline past the age = %+v, %v; want %q", got.Withdrawn, err, want)
+	}
+}
+
 // TestACachedWithdrawnListSaysHowOldItIs: a source out of reach answers the
 // list at the tip the cache kept, as of its commit, as old as the last fetch
 // that reached it, which the state file keeps; past withdrawn-age it does not
