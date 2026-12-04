@@ -119,7 +119,6 @@ function browserProject(
         provider: playwright(),
         instances: [{ browser: "chromium" }, { browser: "webkit" }],
         commands: { freePort, builtElement },
-        screenshotDirectory: attachmentsDir,
       },
     },
   };
@@ -135,7 +134,6 @@ export default defineConfig({
     // shim. Playwright's browsers are the folder the gate pins
     // (tools.yaml, browsers:), placed in .tools/playwright by task tools.
     reporters: ["default", "./count-reporter.ts"],
-    attachmentsDir,
     projects: [
       {
         extends: true,
