@@ -77,7 +77,7 @@ func bindPlans() plans[model.BindRule] {
 			if r.Binding.Value != nil {
 				return r, bothValues()
 			}
-			r.Binding.Value = v
+			r.Binding.Value = fmt.Sprint(v)
 			return r, nil
 		}}
 }
