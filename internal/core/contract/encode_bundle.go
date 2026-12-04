@@ -1,0 +1,605 @@
+package contract
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/canon"
+	"github.com/birdtable/gragas/internal/model"
+	mc "github.com/birdtable/gragas/internal/model/contract"
+)
+
+// EncodeBundle is the canonical bytes of a bundle (docs/spec.md 16.9), held
+// to the schema of the contract this engine writes before they are returned.
+// A bundle with a gap, a field whose input is not built yet, is refused,
+// naming each gap, and so is one with a value the contract has no place for,
+// naming each: the writer leaves nothing out on its own. The same bundle is
+// always the same bytes, so two builds of one tree from two folders are one
+// bundle. Nothing in it is a path of this machine, a clock reading but the
+// release's date, or a signature: the signed digests.txt beside it carries
+// its content hash.
+func EncodeBundle(b model.Bundle, s Schemas) ([]byte, error) {
+	if len(b.Gaps) > 0 {
+		why := make([]string, 0, len(b.Gaps))
+		for _, g := range b.Gaps {
+			why = append(why, g.Field+" ("+g.Why+")")
+		}
+		return nil, &Refused{Kind: Bundle, Why: "it has a field whose input is not built yet: " + strings.Join(why, "; ")}
+	}
+	return encodeBundle(b, s)
+}
+
+// encodeBundle is EncodeBundle past its gaps: what the assembled fields are
+// in the contract's shape, which a test reads while a gap is still open.
+func encodeBundle(b model.Bundle, s Schemas) ([]byte, error) {
+	doc, err := bundleDocOf(b)
+	if err != nil {
+		return nil, err
+	}
+	out, err := Encode(Bundle, doc)
+	if err != nil {
+		return nil, fmt.Errorf("encode the bundle: %w", err)
+	}
+	_, _, findings, err := read(Bundle, out, s)
+	switch {
+	case err != nil:
+		return nil, err
+	case len(findings) > 0:
+		return nil, &Refused{Kind: Bundle, Why: "the bundle it would write fails its contract", Findings: findings}
+	}
+	return out, nil
+}
+
+// bundleDocOf is the bundle document of b, or a refusal naming each value of b
+// the contract has no place for.
+func bundleDocOf(b model.Bundle) (mc.BundleDocument, error) {
+	w := &bundleWriter{b: b}
+	id := b.Book.Identity
+	doc := mc.BundleDocument{
+		Contract: mc.Contract(b.Contract),
+		Versions: mc.Versions{Contract: mc.Contract(b.Contract), Format: id.Format, Engine: mc.Semver(b.Engine)},
+		Release: mc.Release{
+			Version:     mc.Semver(b.Release.Version),
+			Date:        mc.Date(b.Release.Date),
+			ReleaseNote: mc.TextOrEmpty(b.Release.Note),
+			TestedSet:   testedSetOf(b.Grid.TestedSet),
+			Format:      id.Format,
+			Contract:    mc.Contract(b.Contract),
+		},
+		Released:   b.Released,
+		Identity:   identityOf(id),
+		Structure:  structureOf(b.Book.Structure, b.Guides),
+		Terms:      listed(w.terms()),
+		Rules:      listed(w.rules()),
+		Exclusions: mapped(b.Book.Exclusions, exclusionOf),
+		Bindings:   listed(w.bindings()),
+		ProofGrid:  mapped(b.Grid.Cells, resultOf),
+		Coverage:   coverageOf(b.Coverage),
+		Conflicts:  w.conflicts(),
+		Decisions:  listed(mapped(b.Book.Decisions, decisionOf)),
+		Sources:    listed(mapped(b.Book.Sources, sourceOf)),
+		History:    listed(mapped(b.Book.History, historyOf)),
+		Changelog:  []mc.ChangelogEntry{},
+	}
+	if b.Grid.TestedSet != nil {
+		doc.TestedSet = *testedSetOf(b.Grid.TestedSet)
+	}
+	w.unplaced()
+	if len(w.refused) > 0 {
+		return mc.BundleDocument{}, &Refused{Kind: Bundle, Why: "the contract has no place for " + strings.Join(w.refused, "; ")}
+	}
+	return doc, nil
+}
+
+// bundleWriter writes the parts of a bundle that read more than one of its
+// fields, and keeps what it could not place, so every refusal is named.
+type bundleWriter struct {
+	b       model.Bundle
+	placed  map[int]bool
+	refused []string
+}
+
+func (w *bundleWriter) refuse(format string, a ...any) {
+	w.refused = append(w.refused, fmt.Sprintf(format, a...))
+}
+
+// translationsOf are the translations of entity, a kind and a key as the book
+// names it ("rule:go.errors.1"), in the book's order, each marked placed.
+func (w *bundleWriter) translationsOf(entity string) []mc.Translation {
+	var out []mc.Translation
+	for i, t := range w.b.Translations {
+		if t.Entity != entity {
+			continue
+		}
+		if w.placed == nil {
+			w.placed = map[int]bool{}
+		}
+		w.placed[i] = true
+		field, ok := translatedFields()[t.Field]
+		if !ok {
+			w.refuse("the translation of %s %s into %s: contract %s has no field for it", t.Entity, t.Field, t.Language, w.b.Contract)
+			continue
+		}
+		_, key, _ := strings.Cut(t.Entity, ":")
+		out = append(out, mc.Translation{
+			Entity:            mc.Text(key),
+			Field:             mc.Slug(field),
+			Language:          mc.Language(t.Language),
+			Text:              mc.Text(t.Text),
+			AuthoritativeHash: mc.Digest(t.Hash),
+			Stale:             t.Stale,
+		})
+	}
+	return out
+}
+
+// unplaced refuses each translation no entity of the bundle carries: a
+// translation of a decision or a source, which contract 1.4 has no list for,
+// or of an entity the book does not hold.
+func (w *bundleWriter) unplaced() {
+	for i, t := range w.b.Translations {
+		if !w.placed[i] {
+			w.refuse("the translation of %s %s into %s: the bundle carries no translations of it", t.Entity, t.Field, t.Language)
+		}
+	}
+}
+
+// translatedFields are the translatable fields the contract has a field for,
+// by the book's name of the field: the reasoning's definition is the rule's
+// reasoning. A list item's translation, as reasoning.pros[2], has none.
+func translatedFields() map[string]string {
+	return map[string]string{
+		"statement":            "statement",
+		"reasoning.definition": "reasoning",
+		"definition":           "definition",
+	}
+}
+
+func (w *bundleWriter) terms() []mc.Term {
+	var out []mc.Term
+	for _, t := range w.b.Book.Terms {
+		out = append(out, mc.Term{
+			Slug:         mc.Slug(t.Slug),
+			Definition:   mc.Text(t.Definition),
+			Literal:      mc.TextOrEmpty(t.Literal),
+			Translations: w.translationsOf("term:" + t.Slug),
+		})
+	}
+	return out
+}
+
+func (w *bundleWriter) rules() []mc.Rule {
+	held := map[model.RuleID]model.Held{}
+	for _, h := range w.b.Held {
+		held[h.Rule] = h
+	}
+	var out []mc.Rule
+	for _, r := range w.b.Book.Rules {
+		h, ok := held[r.ID]
+		if !ok {
+			w.refuse("rule %s: it has no standing", r.ID)
+		}
+		out = append(out, w.rule(r, h))
+	}
+	return out
+}
+
+func (w *bundleWriter) rule(r model.Rule, h model.Held) mc.Rule {
+	out := mc.Rule{
+		ID:           mc.ID(r.ID),
+		Aliases:      mapped(r.Aliases, func(a model.RuleID) mc.ID { return mc.ID(a) }),
+		Statement:    mc.Text(r.Statement),
+		Strength:     mc.Strength(r.Strength),
+		Status:       mc.Status(r.Status),
+		Standing:     mc.Standing(h.Standing),
+		Marks:        mapped(h.Marks, func(m model.Mark) mc.StandingMark { return mc.StandingMark(m) }),
+		Exemptions:   exemptionsOf(r.Exemptions),
+		Pairs:        mapped(r.Pairs, pairOf),
+		Owner:        mc.TextOrEmpty(r.Owner),
+		ReviewBy:     dateOrNil(r.ReviewBy),
+		ZeroBy:       dateOrNil(r.ZeroBy),
+		Relations:    relationsOf(r.Relations),
+		Origin:       mc.Origin(r.Origin),
+		Sources:      citedOf(r.Sources),
+		Bindings:     mapped(r.Bindings, func(x model.Binding) mc.Text { return mc.Text(x.Tool + "/" + x.Key) }),
+		Translations: w.translationsOf("rule:" + string(r.ID)),
+		Anchor:       mc.TextOrEmpty(w.b.Book.Anchors[r.ID]),
+	}
+	if s := r.Scope; s != nil {
+		out.Scope = &mc.RuleScope{
+			Parts: mapped(s.Parts, func(v string) mc.Slug { return mc.Slug(v) }),
+			Paths: mapped(s.Paths, func(v string) mc.Text { return mc.Text(v) }),
+			Kinds: mapped(s.Kinds, func(v string) mc.Slug { return mc.Slug(v) }),
+		}
+	}
+	if x := r.Reasoning; x != nil {
+		out.Reasoning = mc.TextOrEmpty(x.Definition)
+		out.ReasoningDecision = slugOrNil(x.Decision)
+		out.Pros = mapped(x.Pros, func(v string) mc.Text { return mc.Text(v) })
+		out.Cons = mapped(x.Cons, func(v string) mc.Text { return mc.Text(v) })
+	}
+	if r.ReplacedBy != "" {
+		id := mc.ID(r.ReplacedBy)
+		out.ReplacedBy = &id
+	}
+	return out
+}
+
+// pairOf is a rule's pair by its number and target: the good and bad texts
+// are the pair files', which the bundle does not carry.
+func pairOf(p model.Pair) mc.RulePairs {
+	return mc.RulePairs{Number: p.Number, TargetType: mc.TargetType(p.Target)}
+}
+
+// exemptionsOf is one contract exemption for each path and each kind of each
+// exemption, every one with its exemption's reason.
+func exemptionsOf(in []model.Exemption) []mc.RuleExemptions {
+	var out []mc.RuleExemptions
+	for _, e := range in {
+		for _, p := range e.Paths {
+			out = append(out, mc.RuleExemptions{Path: mc.TextOrEmpty(p), Reason: mc.Reason(e.Reason)})
+		}
+		for _, k := range e.Kinds {
+			out = append(out, mc.RuleExemptions{Kind: slugOrNil(k), Reason: mc.Reason(e.Reason)})
+		}
+	}
+	return out
+}
+
+// relationsOf is a rule's relations as the contract's kinds name them, in
+// the format's order: relates and depends are see-also, conflicts is
+// conflicts-with, and covers is refines.
+func relationsOf(r *model.Relations) []mc.RuleRelations {
+	if r == nil {
+		return nil
+	}
+	var out []mc.RuleRelations
+	add := func(kind mc.RuleRelationsKind, ids []model.RuleID) {
+		for _, id := range ids {
+			out = append(out, mc.RuleRelations{Kind: kind, Rule: mc.ID(id)})
+		}
+	}
+	add(mc.RuleRelationsKindSeeAlso, r.Relates)
+	add(mc.RuleRelationsKindConflictsWith, r.Conflicts)
+	add(mc.RuleRelationsKindSeeAlso, r.Depends)
+	add(mc.RuleRelationsKindRefines, r.Covers)
+	return out
+}
+
+// citedOf is the slug of each source a rule cites, once each, in the order
+// first cited.
+func citedOf(in []model.Citation) []mc.Slug {
+	var out []mc.Slug
+	for _, c := range in {
+		if s := mc.Slug(c.Ref); !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// bindings are every binding of every rule, in the order of the rules and
+// of each rule's bindings, each with its proof summary where the grid has one.
+func (w *bundleWriter) bindings() []mc.Binding {
+	var out []mc.Binding
+	for _, r := range w.b.Book.Rules {
+		for _, x := range r.Bindings {
+			v, err := valueOf(x.Value)
+			if err != nil {
+				w.refuse("rule %s binding %s/%s: its value: %v", r.ID, x.Tool, x.Key, err)
+			}
+			b := mc.Binding{
+				Rule:       mc.ID(r.ID),
+				Tool:       mc.Text(x.Tool),
+				Key:        mc.Text(x.Key),
+				TargetType: mc.TargetType(x.Target),
+				Value:      v,
+				Severity:   mc.Severity(x.Severity),
+				Rung:       mc.Rung(x.Rung),
+				RunPoint:   mc.RunPoint(x.RunPoint),
+				Remedy:     mc.TextOrEmpty(x.Remedy),
+				PairPath:   mc.TextOrEmpty(x.PairPath),
+				Checker:    slugOrNil(x.Checker),
+			}
+			if len(x.Options) > 0 {
+				o, err := valueOf(x.Options)
+				if err != nil {
+					w.refuse("rule %s binding %s/%s: its options: %v", r.ID, x.Tool, x.Key, err)
+				}
+				b.Options, _ = o.(canon.Object)
+			}
+			if x.Pair != 0 {
+				n := x.Pair
+				b.Pair = &n
+			}
+			if x.Tightens != "" {
+				id := mc.ID(x.Tightens)
+				b.Tightens = &id
+			}
+			if c, ok := w.b.Proofs[x.Ref(r.ID)]; ok {
+				p := resultOf(c)
+				b.Proof = &p
+			}
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
+// conflicts are the findings of the open entry conflicts, each as the
+// contract's finding of kind conflict. A finding of another kind has no place
+// in the list and is refused.
+func (w *bundleWriter) conflicts() []mc.Finding {
+	var out []mc.Finding
+	for _, f := range w.b.Conflicts {
+		if f.Kind != model.GateConflict {
+			w.refuse("a finding of kind %q in the conflicts", f.Kind)
+			continue
+		}
+		out = append(out, mc.Finding{
+			Kind:     "conflict",
+			Entity:   mc.Text(f.Entity),
+			Location: mc.TextOrEmpty(f.File),
+			Message:  mc.Text(f.Msg),
+			Fix:      mc.TextOrEmpty(f.Fix),
+			Rule:     idOrNil(f.Rule),
+		})
+	}
+	return out
+}
+
+func identityOf(id model.RulebookIdentity) mc.Rulebook {
+	out := mc.Rulebook{
+		Name:     mc.Slug(id.Name),
+		Version:  mc.Semver(id.Version),
+		Kind:     mc.RulebookKind(id.Kind),
+		Licences: mc.RulebookLicences{Rules: mc.Text(id.Licences.Rules), CheckerCode: mc.TextOrEmpty(id.Licences.CheckerCode), Presets: mc.TextOrEmpty(id.Licences.Presets)},
+		Language: mc.Language(id.Language),
+		Owners:   mapped(id.Owners, func(v string) mc.Text { return mc.Text(v) }),
+		Governance: mc.RulebookGovernance{
+			Contribution:     mc.RulebookGovernanceContribution(id.Governance.Contribution),
+			DecisionRequired: id.Governance.DecisionRequired,
+			TrialReleases:    id.Governance.TrialReleases,
+			ReviewDays:       id.Governance.ReviewDays,
+		},
+		Format: id.Format,
+	}
+	if id.DocsURL != "" {
+		u := mc.URL(id.DocsURL)
+		out.DocsURL = &u
+	}
+	if id.ExplorerURL != "" {
+		u := mc.URL(id.ExplorerURL)
+		out.ExplorerURL = &u
+	}
+	if e := id.Extends; e != nil {
+		out.Extends = &mc.RulebookExtends{Rulebook: mc.Text(e.Rulebook), Version: mc.Semver(e.Version), ContentHash: mc.DigestOrEmpty(e.ContentHash)}
+	}
+	out.Imports = mapped(id.Imports, func(i model.Import) mc.RulebookImports {
+		return mc.RulebookImports{
+			Rulebook:    mc.Text(i.Rulebook),
+			Version:     mc.Semver(i.Version),
+			Parts:       mapped(i.Parts, func(v string) mc.Slug { return mc.Slug(v) }),
+			ContentHash: mc.DigestOrEmpty(i.ContentHash),
+		}
+	})
+	return out
+}
+
+// structureOf is the structure flattened as the contract holds it: each
+// layer, each part with its layer, and each concern of a part, numbered from
+// 1 in the order the structure gives them.
+func structureOf(s model.Structure, guides map[string]string) mc.Structure {
+	out := mc.Structure{Layers: []mc.StructureLayers{}, Parts: []mc.StructureParts{}, Kinds: []mc.StructureKinds{}}
+	for i, l := range s.Layers {
+		out.Layers = append(out.Layers, mc.StructureLayers{Slug: mc.Slug(l.Slug), Name: mc.Text(l.Name), Order: i + 1})
+		for j, p := range l.Parts {
+			part := mc.StructureParts{
+				Slug:    mc.Slug(p.Slug),
+				Name:    mc.Text(p.Name),
+				Layer:   mc.Slug(l.Slug),
+				Order:   j + 1,
+				Guide:   mc.TextOrEmpty(guides[p.Slug]),
+				Owners:  mapped(p.Owners, func(v string) mc.Text { return mc.Text(v) }),
+				Aliases: mapped(p.Aliases, func(v string) mc.Slug { return mc.Slug(v) }),
+			}
+			for k, c := range p.Concerns {
+				part.Concerns = append(part.Concerns, mc.StructurePartsConcerns{Slug: mc.Slug(c.Slug), Name: mc.Text(c.Name), Order: k + 1})
+			}
+			out.Parts = append(out.Parts, part)
+		}
+	}
+	for _, k := range s.Kinds {
+		out.Kinds = append(out.Kinds, mc.StructureKinds{Slug: mc.Slug(k.Slug), Name: mc.Text(k.Name), Description: mc.TextOrEmpty(k.Description)})
+	}
+	return out
+}
+
+func exclusionOf(e model.Exclusion) mc.Exclusion {
+	out := mc.Exclusion{
+		Overlay:  mc.Slug(e.Overlay),
+		Rule:     mc.ID(e.Rule),
+		Number:   e.Number,
+		Decision: mc.Slug(e.Decision),
+		Who:      mc.Text(e.Who),
+		When:     mc.Timestamp(e.When),
+	}
+	if l := e.Lifted; l != nil {
+		out.Lifted = &mc.ExclusionLifted{Decision: mc.Slug(l.Decision), Who: mc.Text(l.Who), When: mc.Timestamp(l.When)}
+	}
+	return out
+}
+
+func decisionOf(d model.Decision) mc.Decision {
+	out := mc.Decision{
+		Slug:         mc.Slug(d.Slug),
+		Title:        mc.Text(d.Title),
+		Text:         mc.Text(d.Text),
+		Rejected:     mapped(d.Rejected, func(v string) mc.Text { return mc.Text(v) }),
+		Who:          mc.Text(d.Who),
+		Date:         mc.Date(d.Date),
+		Supersedes:   slugOrNil(d.Supersedes),
+		SupersededBy: slugOrNil(d.SupersededBy),
+	}
+	if c := d.Cites; c != nil {
+		out.Cites = &mc.DecisionCites{
+			Sources:  mapped(c.Sources, func(v string) mc.Slug { return mc.Slug(v) }),
+			Rules:    mapped(c.Rules, func(v model.RuleID) mc.ID { return mc.ID(v) }),
+			Bindings: mapped(c.Bindings, func(v string) mc.Text { return mc.Text(v) }),
+		}
+	}
+	return out
+}
+
+func sourceOf(s model.Source) mc.Source {
+	return mc.Source{
+		Slug:        mc.Slug(s.Slug),
+		Kind:        mc.SourceKind(s.Kind),
+		Title:       mc.Text(s.Title),
+		Locator:     mc.TextOrEmpty(s.Locator),
+		Attribution: mc.TextOrEmpty(s.Attribution),
+	}
+}
+
+// historyOf is a history step as the contract holds it. Its status is the
+// status of after, written from that one value, so the two never differ.
+func historyOf(h model.HistoryEntry) mc.HistoryEntry {
+	out := mc.HistoryEntry{
+		Number:   h.Number,
+		Kind:     mc.Slug(h.Kind),
+		Entity:   mc.Text(h.Entity),
+		After:    lifecycleOf(h.After),
+		Who:      mc.Text(h.Who),
+		When:     mc.Timestamp(h.When),
+		Plan:     mc.Digest(h.Plan),
+		Decision: slugOrNil(h.Decision),
+	}
+	if h.Before != nil {
+		out.Before = lifecycleOf(*h.Before)
+	}
+	if h.Command != "" {
+		c := mc.Text(h.Command)
+		out.Command = &c
+	}
+	if h.After.Status != "" {
+		s := mc.Status(h.After.Status)
+		out.Status = &s
+	}
+	return out
+}
+
+// lifecycleOf is the fields of a lifecycle that are set, by their names in
+// the history file.
+func lifecycleOf(l model.Lifecycle) canon.Object {
+	out := canon.Object{}
+	for _, f := range []struct{ name, v string }{
+		{"status", string(l.Status)},
+		{"owner", l.Owner},
+		{"review_by", l.ReviewBy},
+		{"zero_by", l.ZeroBy},
+		{"replaced_by", string(l.ReplacedBy)},
+		{"literal", l.Literal},
+	} {
+		if f.v != "" {
+			out[f.name] = canon.String(f.v)
+		}
+	}
+	return out
+}
+
+// coverageOf is both directions as the bundle lists them: each rule a binding
+// explains an entry for, and each entry, as tool/entry, a rule explains.
+func coverageOf(c model.Coverage) *mc.BundleDocumentCoverage {
+	out := &mc.BundleDocumentCoverage{}
+	for _, r := range c.Rules {
+		if len(r.Entries) > 0 {
+			out.RulesToBindings = append(out.RulesToBindings, mc.ID(r.Rule))
+		}
+	}
+	for _, e := range c.Entries {
+		if len(e.Rules) > 0 {
+			out.BindingsToRules = append(out.BindingsToRules, mc.Text(e.Tool+"/"+e.Entry))
+		}
+	}
+	return out
+}
+
+// valueOf is a binding's value or options, as the format read them, in
+// canon's tree: the plain values ordered.Plain gives and nothing else.
+func valueOf(v any) (canon.Value, error) {
+	switch x := v.(type) {
+	case nil:
+		return nil, nil
+	case bool:
+		return canon.Bool(x), nil
+	case int:
+		return canon.Int(x), nil
+	case int64:
+		return canon.Int(x), nil
+	case float64:
+		return canon.Float(x), nil
+	case string:
+		return canon.String(x), nil
+	case []any:
+		out := make(canon.Array, 0, len(x))
+		for _, e := range x {
+			c, err := valueOf(e)
+			if err != nil {
+				return nil, err
+			}
+			if c == nil {
+				c = canon.Null{}
+			}
+			out = append(out, c)
+		}
+		return out, nil
+	case map[string]any:
+		out := canon.Object{}
+		for k, e := range x {
+			c, err := valueOf(e)
+			if err != nil {
+				return nil, err
+			}
+			if c == nil {
+				c = canon.Null{}
+			}
+			out[k] = c
+		}
+		return out, nil
+	}
+	return nil, fmt.Errorf("a %T has no form in the contract", v)
+}
+
+// listed is s, or an empty list for none: a list the schema requires is
+// written empty, never absent.
+func listed[T any](s []T) []T {
+	if s == nil {
+		return []T{}
+	}
+	return s
+}
+
+func slugOrNil(s string) *mc.Slug {
+	if s == "" {
+		return nil
+	}
+	v := mc.Slug(s)
+	return &v
+}
+
+func idOrNil(s model.RuleID) *mc.ID {
+	if s == "" {
+		return nil
+	}
+	v := mc.ID(s)
+	return &v
+}
+
+func dateOrNil(s string) *mc.Date {
+	if s == "" {
+		return nil
+	}
+	v := mc.Date(s)
+	return &v
+}

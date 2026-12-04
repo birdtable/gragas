@@ -1,0 +1,106 @@
+// Package release is the release context: what a release ships, assembled
+// from the book and from what the other contexts derived (docs/spec.md 16.9).
+// It is pure: it reads no file, calls no port and reads no clock, so the
+// release's date is an argument like the rest. What another context derives,
+// the standing, the coverage, the conflicts and the grid, arrives here as an
+// argument, since no context imports another (arch.ports.8), and the bundle's
+// bytes are the contract context's to write.
+package release
+
+import (
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// Inputs are what a bundle is assembled from: the book, the versions and the
+// release, and what the link, proof and format contexts derived from the same
+// book. The caller derives every one from one load, so they describe one tree.
+type Inputs struct {
+	// Book is the rulebook as the format read it.
+	Book model.Book
+	// Contract and Engine are the contract version the bundle is written in
+	// and the engine's own.
+	Contract, Engine string
+	// Release is the release's version, date and note: the date is the one
+	// clock reading the bundle holds, read by the caller.
+	Release model.BundleRelease
+	// Released is false for a working build marked unreleased.
+	Released bool
+	// Held is the standing and marks of each rule, in the order of the rules.
+	Held []model.Held
+	// Stale says whether a translation's text changed after it was
+	// translated; nil reads every translation as current.
+	Stale func(model.Translation) bool
+	// Guides are the path of each part's guide, by part slug.
+	Guides map[string]string
+	// Grid is the proof grid and its tested set.
+	Grid model.ProofGrid
+	// Proof is the cell a binding's proof summary shows, found by what the
+	// proof context keys a cell by; false for a binding with no cell. nil
+	// reads every binding as having none.
+	Proof func(model.BindingRef) (model.Cell, bool)
+	// Coverage is both directions of the rulebook.
+	Coverage model.Coverage
+	// Conflicts are the link context's findings of the open entry conflicts,
+	// which the release was made over on a yes.
+	Conflicts []model.GateFinding
+	// Checkers are the checker code artifacts the rulebook declares.
+	Checkers []model.Checker
+}
+
+// AssembleBundle is the bundle of in: every field of 16.9 whose input is
+// built, and a gap naming each field whose input is not. The same inputs are
+// always the same bundle: nothing here reads a clock, a path or the order of a
+// map.
+func AssembleBundle(in Inputs) model.Bundle {
+	b := model.Bundle{
+		Contract:  in.Contract,
+		Engine:    in.Engine,
+		Release:   in.Release,
+		Released:  in.Released,
+		Book:      in.Book,
+		Held:      in.Held,
+		Guides:    in.Guides,
+		Grid:      in.Grid,
+		Coverage:  in.Coverage,
+		Conflicts: in.Conflicts,
+		Checkers:  in.Checkers,
+		Gaps:      Gaps(),
+	}
+	for _, t := range in.Book.Translations {
+		b.Translations = append(b.Translations, model.BundleTranslation{Translation: t, Stale: in.Stale != nil && in.Stale(t)})
+	}
+	for _, r := range in.Book.Rules {
+		for _, x := range r.Bindings {
+			if in.Proof == nil {
+				break
+			}
+			ref := x.Ref(r.ID)
+			if c, ok := in.Proof(ref); ok {
+				if b.Proofs == nil {
+					b.Proofs = map[model.BindingRef]model.Cell{}
+				}
+				b.Proofs[ref] = c
+			}
+		}
+	}
+	return b
+}
+
+// Gaps are the fields of 16.9 whose input is not built yet, in the bundle's
+// order, each with what it waits for. A field leaves the list in the change
+// that builds its input, and the writer refuses a bundle while one is here.
+func Gaps() []model.BundleGap {
+	return []model.BundleGap{
+		{Field: "release.bump", Why: "the bump the release's changelog decides"},
+		{Field: "release.assets", Why: "the digests of the release's files, which the signed digests.txt records"},
+		{Field: "release.checker_code", Why: "the digest of each checker code artifact, which the signed digests.txt records"},
+		{Field: "release.health", Why: "the seven numbers of the release"},
+		{Field: "adapters_used", Why: "the adapter of each tool the bindings name"},
+		{Field: "presets", Why: "each generated preset by name and digest"},
+		{Field: "checker_code", Why: "the digest of each checker code artifact, which the signed digests.txt records"},
+		{Field: "changelog", Why: "this release's changelog entries with their consumer actions"},
+		{Field: "health", Why: "the seven numbers of the release"},
+		{Field: "rule_map", Why: "the map toward each mapped rulebook"},
+		{Field: "rendering_manifest", Why: "the renderings the release ships, with their source hashes"},
+	}
+}

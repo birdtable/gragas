@@ -911,7 +911,7 @@ Per machine, outside version control; the handbook says so and init prints the i
 | health | the seven numbers; two sets for an overlay |
 | rule map | toward each mapped rulebook |
 | rendering manifest | the renderings the release ships, with source hashes |
-| content hash | the release's content hash |
+| content hash | the release's content hash: not a field of the bundle, which cannot hold its own digest, and not in the contract's schema. The signed digests.txt beside the bundle records it, with the digest of each asset and checker code artifact |
 
 ## 17. The standing and status palette
 
