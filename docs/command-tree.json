@@ -3020,6 +3020,31 @@
       "json_kind": "plan"
     },
     {
+      "path": "gragas status",
+      "state": "built",
+      "positionals": "",
+      "flags": null,
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        }
+      ],
+      "json_kind": "status"
+    },
+    {
       "path": "gragas term",
       "state": "built",
       "positionals": "",
@@ -3429,7 +3454,6 @@
     "handbook",
     "sarif",
     "explorer",
-    "status",
     "waive",
     "baseline",
     "upgrade",

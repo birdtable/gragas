@@ -45,7 +45,7 @@ func runSelfCheck(ctx context.Context, environ []string, args []string, stdout, 
 // pinned plugins approved, the pinned release fetched, then gragas --json
 // check in root. It answers the check's own sentence.
 func selfCheck(ctx context.Context, environ []string, src, root string) (said string, err error) {
-	run, err := newApprovedRun(ctx, environ, src, root, "gragas-self-check-", true)
+	run, err := newApprovedRun(ctx, environ, src, root, "gragas-self-check-", true, stamps{})
 	if err != nil {
 		return "", err
 	}

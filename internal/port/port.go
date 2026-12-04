@@ -612,6 +612,20 @@ type Remote interface {
 	// from, and never writes. A tag the cache holds no copy of is an error
 	// matching ErrNotFetched; a from Fetch would refuse is refused the same way.
 	Fetched(ctx context.Context, from, tag string) (model.Root, error)
+	// TipFile reads the file at path, a slash path relative to the top of
+	// the repository at from, at the tip of from's default branch, the
+	// commit from's HEAD names as from advertises it, and never at a tag. It
+	// answers the file's bytes and the full object name of that commit. The
+	// read is confined to that one path of that commit, held in the
+	// releases cache: nothing is checked out, and no work tree is made. A
+	// path that is empty, absolute, climbs, names .git, or is not a regular
+	// file at that commit is an error, the last matching fs.ErrNotExist; a
+	// from Fetch would refuse is refused the same way. When from cannot be
+	// reached, the file is read at the last tip the cache kept for from, and
+	// answered marked Cached, naming that commit; with no tip kept, the error
+	// matches ErrNotFetched. A refusal is answered as it is, never with the
+	// cache's.
+	TipFile(ctx context.Context, from, path string) (model.TipFile, error)
 	// Sum answers go-files' treesum digest of the tree at root, a folder
 	// Fetch or Fetched answered, as treesum gives it ("t2:" and 64 lowercase
 	// hex digits): every folder, file and link but .git, by path, in path

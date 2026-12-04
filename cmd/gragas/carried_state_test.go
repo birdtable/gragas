@@ -344,7 +344,19 @@ func TestTheAccountsOwnStateFolderIsNotHeldAgainstTheWorkingFolder(t *testing.T)
 	if own.StateDir == "" {
 		t.Fatalf("no state folder under %s", wd)
 	}
-	roots := carriedRoots(&hostfs.Tree{}, own.CacheDir)
+	// Each Tree is closed before the test's folders are removed: Windows
+	// refuses to remove a folder held open (hostfs.Tree.Close). The temporary
+	// folder is made first, so its removal, a cleanup, runs after the closes.
+	dir := t.TempDir()
+	closed := func(tree *hostfs.Tree) *hostfs.Tree {
+		t.Cleanup(func() {
+			if err := tree.Close(); err != nil {
+				t.Errorf("let go of the folders: %v", err)
+			}
+		})
+		return tree
+	}
+	roots := carriedRoots(closed(&hostfs.Tree{}), own.CacheDir)
 	if got := stateRoots(own, home, roots); got != nil {
 		t.Errorf("the account's own state folder %s is judged", own.StateDir)
 	}
@@ -354,8 +366,8 @@ func TestTheAccountsOwnStateFolderIsNotHeldAgainstTheWorkingFolder(t *testing.T)
 	if judged == nil {
 		t.Fatalf("a moved state folder %s is not judged", moved.StateDir)
 	}
-	tree := &hostfs.Tree{}
-	root, err := tree.Open(t.TempDir())
+	tree := closed(&hostfs.Tree{})
+	root, err := tree.Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}

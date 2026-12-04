@@ -97,7 +97,7 @@ func (g *Git) Fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 	if err := g.cache(ctx, repo, w); err != nil {
 		return "", err
 	}
-	if err := g.fetchTag(ctx, repo, w, fetch, src, append(vals, t)); err != nil {
+	if err := g.fetchInto(ctx, repo, w, fetch, src, append(vals, t)); err != nil {
 		return "", err
 	}
 	ref, err := parseRev("refs/tags/" + t.text)
@@ -129,19 +129,24 @@ func (g *Git) Fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 	return model.Root(folder), nil
 }
 
-// fetchTag runs fetch into the cache's repo with vals, its source and its
-// tag last: a fetch with no credential has the run's own empty folder as
-// its HOME, so it reads no account's config, and an ssh fetch may ask the
-// account's agent. A host key ssh does not know is refused with the
-// known_hosts line that fixes it.
-func (g *Git) fetchTag(ctx context.Context, repo string, w work, fetch verb, src value, vals []value) error {
+// fetchInto runs fetch into the cache's repo with vals, its source last or
+// before its tag: a fetch with no credential has the run's own empty
+// folder as its HOME, so it reads no account's config, and an ssh fetch may
+// ask the account's agent. A host key ssh does not know is refused with the
+// known_hosts line that fixes it. A failure names what was fetched: the
+// tip, for a verb tipOf made, and otherwise the tag, vals' last.
+func (g *Git) fetchInto(ctx context.Context, repo string, w work, fetch verb, src value, vals []value) error {
+	what := "the tip of the default branch"
+	if !strings.HasPrefix(fetch.v.Name, "fetch-tip") {
+		what = "the tag " + vals[len(vals)-1].text
+	}
 	in, ssh := g.fetchInput(w, fetch)
 	if _, err := g.run(ctx, repo, fetch, in, vals...); err != nil {
 		if ssh && hostKeyUnknown(err) {
 			host, port := hostOf(src.text)
 			return knownHosts(host, port).refused("ssh found that the account's known_hosts holds no key, or another key, for the host "+host+" (port "+cmp.Or(port, "22")+")", "")
 		}
-		return g.answer("git fetch of the tag "+vals[len(vals)-1].text+" failed", err)
+		return g.answer("git fetch of "+what+" failed", err)
 	}
 	return nil
 }

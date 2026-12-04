@@ -85,7 +85,7 @@ Every command gragas has decided on, from one registry. Only the ones marked yes
 | `gragas sarif` | Write the findings of a run as SARIF | not yet |
 | `gragas explorer` | Build the explorer bundle for a rulebook | not yet |
 | `gragas init` | Set up a project or a rulebook | yes |
-| `gragas status` | Say what applies to this project and which versions are in play | not yet |
+| `gragas status` | Say what applies to this project and which versions are in play | yes |
 | `gragas check` | Check a project against its rules, or a rulebook against its gate | yes |
 | `gragas waive` | Waive a rule for a path, with a reason and an end date | not yet |
 | `gragas baseline` | Record today's findings so only new ones fail | not yet |
@@ -106,7 +106,7 @@ Every command gragas has decided on, from one registry. Only the ones marked yes
 
 ## The checks
 
-`task pre-push` runs the leak tier on the machine that pushes, and the pre-push hook runs it before every push. CI proves a change: `.github/workflows/test.yml` runs `go vet`, `go test`, a fuzz job and, on a pull request, `task landing` on GitHub's hosted runners, and `.github/workflows/release-tier.yml` runs the release tier at a commit. Each check is a task of `Taskfile.yml`, in one of four tiers: `pre-commit` (the staged change reads and never rewrites, and holds no secret), `pre-push` (what leaves the machine is clean and the changed text well formed), `full` (every member the push leaves out, which CI's landing runs on the merged tree) and `release` (a fresh clone of the tag passes, with what only a release proves). A tier's wall time is judged against a number in `gate/budgets.yaml`, printed with each run, and this page does not repeat it. `docs/checks.md` has the setup, the tiers and the gate.
+`task pre-push` runs the leak tier on the machine that pushes, and the pre-push hook runs it before every push: the one local check, kept local so private text is stopped before it is ever public. CI is the only proof of a change: `.github/workflows/test.yml` runs `go vet`, `go test` and, on a pull request, `task landing` on GitHub's hosted runners, `.github/workflows/long-runs.yml` runs the long fuzz run and the heavy race run every night, and `.github/workflows/release-tier.yml` runs the release tier at a commit. Each check is a task of `Taskfile.yml`, in one of four tiers: `pre-commit` (the staged change reads and never rewrites, and holds no secret), `pre-push` (what leaves the machine is clean and the changed text well formed), `full` (every member the push leaves out, which CI's landing runs on the merged tree) and `release` (a fresh clone of the tag passes, with what only a release proves). A tier's wall time is judged against a number in `gate/budgets.yaml`, printed with each run, and this page does not repeat it. `docs/checks.md` has the setup, the tiers and the gate.
 
 The shared Go plumbing, the lock and the atomic write, comes from a private module.
 

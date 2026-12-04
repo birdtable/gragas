@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("format: 1\nwithdrawn:\n  - release: 1.2.2\n    reason: a\n    date: 2026-11-01\n  - release: 1.2.2\n    reason: b\n    date: 2026-11-02\n")
