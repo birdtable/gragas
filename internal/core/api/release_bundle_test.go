@@ -114,14 +114,14 @@ func TestDigestsTxtIsTheSameFromTwoFolders(t *testing.T) {
 // second reviewer of checker code and its history records no review, so the
 // release is refused naming the artifact and the reason, and nothing else of
 // its checker code, which has tests and a publisher the governance names.
-// The refusal is the writer's, as a gap is, so the bundle still assembles.
+// The refusal is the writer's, as a gap is, so the bundle still assembles, and
+// the writer names it ahead of the gaps.
 func TestUnreviewedCheckerCodeIsRefusedByTheWriter(t *testing.T) {
 	t.Parallel()
 	b, p := fixtureAssembled(t, "repo", true)
 	if len(b.Refusals) != 1 || b.Refusals[0].Subject != "checker code wrapcheck-plugin" || !strings.Contains(b.Refusals[0].Why, "requires a second reviewer") {
 		t.Fatalf("the fixture's refusals are %v; want the one of wrapcheck-plugin, unreviewed", b.Refusals)
 	}
-	b.Gaps = nil
 	out, err := coreapi.EncodeBundle(p, b, p.Schema)
 	r, ok := errors.AsType[*contract.Refused](err)
 	if !ok || out != nil || !strings.Contains(r.Why, "checker code wrapcheck-plugin: the governance requires a second reviewer") {
@@ -168,6 +168,7 @@ func TestABundleWithAGapIsRefusedNamingEach(t *testing.T) {
 	if want := contract.BundleUnwritten(); !slices.Equal(fields, want) {
 		t.Fatalf("release.Gaps() are the fields %q; want the writer's own list, %q", fields, want)
 	}
+	b.Refusals = nil // the fixture's unreviewed checker code, which the writer names first
 	out, err := coreapi.EncodeBundle(p, b, p.Schema)
 	r, ok := errors.AsType[*contract.Refused](err)
 	if !ok || out != nil {

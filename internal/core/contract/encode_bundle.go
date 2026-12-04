@@ -20,15 +20,15 @@ import (
 // release's date, or a signature: the content hash is computed over the
 // digests.txt beside it, which lists it.
 func EncodeBundle(b model.Bundle, s Schemas) ([]byte, error) {
-	if why := openGaps(b.Gaps); len(why) > 0 {
-		return nil, &Refused{Kind: Bundle, Why: "it has a field whose input is not built yet: " + strings.Join(why, "; ")}
-	}
 	if len(b.Refusals) > 0 {
 		why := make([]string, 0, len(b.Refusals))
 		for _, r := range b.Refusals {
 			why = append(why, r.Subject+": "+r.Why)
 		}
 		return nil, &Refused{Kind: Bundle, Why: "the release is refused: " + strings.Join(why, "; ")}
+	}
+	if why := openGaps(b.Gaps); len(why) > 0 {
+		return nil, &Refused{Kind: Bundle, Why: "it has a field whose input is not built yet: " + strings.Join(why, "; ")}
 	}
 	return encodeBundle(b, s)
 }
@@ -40,8 +40,8 @@ func EncodeBundle(b model.Bundle, s Schemas) ([]byte, error) {
 // release.Gaps.
 func BundleUnwritten() []string {
 	return []string{
-		"release.bump", "release.assets", "release.checker_code", "release.health", "presets",
-		"checker_code", "changelog", "health", "rule_map", "rendering_manifest",
+		"release.bump", "release.assets", "release.health", "presets",
+		"changelog", "health", "rule_map", "rendering_manifest",
 	}
 }
 
