@@ -311,8 +311,8 @@ func ciRedDrain() ciEvent {
 // verdict's FULL, DRAIN and RED are the matrix's, landing's and the red condition, it waits on all
 // three jobs, and it names the legs and jobs a kind leaves out. Planted failures: landing's
 // condition with its drain- term taken out gives a drain head no landing; the static job's with its
-// drain- term taken out runs it on a drain head beside landing; the verdict's RED without its push
-// term misses a red branch's push; the matrix without its red term gives a red push every leg; a
+// drain- term taken out runs it on a drain head beside landing; the verdict's RED read from the pull
+// request's head in place of the push's ref misses a red branch's push; the matrix without its red term gives a red push every leg; a
 // title term added to RED, the static job, landing or FULL trims a pull request titled "red:".
 // Risk: a title, edited after the run, that leaves a head green with no landing or static run. Risk: a drain or main that lands proved on less than it should, or a builder's
 // pull request that holds hosted pools for legs its drain runs again, or that merges a red only
@@ -402,7 +402,12 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 			t.Errorf("plant %s with a title term: a %s is judged as before, so the test reads nothing", what, c.e.name)
 		}
 	}
-	plant("the verdict's RED", vs.Env["RED"], "startsWith(github.ref, 'refs/heads/red/') || ", ciRedPush(), false)
+	// RED that reads the pull request's head in place of the push's ref misses a red branch's push.
+	if headRED := strings.Replace(vs.Env["RED"], ciRed, "startsWith(github.head_ref, 'red/')", 1); headRED == vs.Env["RED"] {
+		t.Fatalf("the verdict's RED: no %q to replace in %q", ciRed, vs.Env["RED"])
+	} else if truthy(ciExpr(t, headRED, ciRedPush(), "")) {
+		t.Errorf("the verdict's RED read from the pull request's head still judges a red branch's push red: the test reads nothing")
+	}
 	if legs, _ := ciExpr(t, strings.Replace(w.Jobs["test"].Strategy.Matrix.OS, " && !"+ciRed, "", 1), ciRedPush(), "").([]string); len(legs) != len(all) {
 		t.Errorf("with its red term taken out, the matrix still gives a red branch's push %q: the test reads nothing", legs)
 	}
