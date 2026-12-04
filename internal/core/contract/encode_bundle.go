@@ -23,6 +23,13 @@ func EncodeBundle(b model.Bundle, s Schemas) ([]byte, error) {
 	if why := openGaps(b.Gaps); len(why) > 0 {
 		return nil, &Refused{Kind: Bundle, Why: "it has a field whose input is not built yet: " + strings.Join(why, "; ")}
 	}
+	if len(b.Refusals) > 0 {
+		why := make([]string, 0, len(b.Refusals))
+		for _, r := range b.Refusals {
+			why = append(why, r.Subject+": "+r.Why)
+		}
+		return nil, &Refused{Kind: Bundle, Why: "the release is refused: " + strings.Join(why, "; ")}
+	}
 	return encodeBundle(b, s)
 }
 
@@ -116,7 +123,13 @@ func bundleDocOf(b model.Bundle) (mc.BundleDocument, error) {
 		Changelog:  []mc.ChangelogEntry{},
 		// the adapters used, as 16.9 names the field
 		AdaptersUsed: listed(mapped(b.Adapters, adapterOf)),
+		// each checker code artifact by digest, a parent's or an import's
+		// by reference, as digests.txt lists it
+		CheckerCode: mapped(b.Code, checkerCodeOf),
 	}
+	doc.Release.CheckerCode = mapped(b.Code, func(c model.CheckerRecord) mc.ReleaseCheckerCode {
+		return mc.ReleaseCheckerCode{Name: mc.Slug(c.Name), Publisher: mc.Text(c.Publisher), Digest: mc.Digest(c.Digest)}
+	})
 	// the tested set is identity's (16.1), which the release fixes from
 	// prove's proposal at its yes
 	if id.Tested != nil {
@@ -516,6 +529,21 @@ func sourceOf(s model.Source) mc.Source {
 
 // historyOf is a history step as the contract holds it. Its status is the
 // status of after, written from that one value, so the two never differ.
+// checkerCodeOf is one artifact of checker code as the contract holds it: a
+// parent's or an import's by reference, at the digest its rulebook lists.
+func checkerCodeOf(c model.CheckerRecord) mc.CheckerCode {
+	return mc.CheckerCode{
+		Name:         mc.Slug(c.Name),
+		Publisher:    mc.Text(c.Publisher),
+		Digest:       mc.Digest(c.Digest),
+		Tool:         mc.Text(c.Tool),
+		TestsPresent: c.TestsPresent,
+		ReviewedBy:   mapped(c.ReviewedBy, func(s string) mc.Text { return mc.Text(s) }),
+		Licence:      mc.TextOrEmpty(c.Licence),
+		ByReference:  c.From != "",
+	}
+}
+
 func historyOf(h model.HistoryEntry) mc.HistoryEntry {
 	out := mc.HistoryEntry{
 		Number:   h.Number,

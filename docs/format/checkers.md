@@ -33,6 +33,27 @@ Schema: [checker.schema.json](../../internal/host/assets/format/schema/v3/checke
 - an empty publisher or licence, one that prints as nothing, such as one Hangul filler, or one with a control character, a format character such as a zero-width space or a right-to-left override, or a line or paragraph separator, which the reader refuses whatever the schema says;
 - a binding whose `checker` names no declaration, or one of another tool.
 
+## What the release refuses
+
+The release lists each artifact by the digest of its files: the rulebook's own digested from every file in its folder, tracked or not, and a parent's or an import's by reference, at the digest its own rulebook's release gives, with nothing of it copied. An artifact's digest is the digest of one line per file, `sha256:<hex> <path>`, the path relative to its folder, sorted bytewise by path, so the same files are the same digest from any folder. The release is refused, naming the artifact and the reason, over:
+
+- the rulebook's own artifact with no tests;
+- the rulebook's own artifact by a publisher the identity's `governance.checker_publishers` does not name; a governance that names none takes none;
+- the rulebook's own artifact with no review recorded at its digest where `governance.checker_second_reviewer` is true. A review is a `checker-review` line of [the history](history.md) whose `reviewed` is that digest, so changed code needs a review of its own;
+- a parent's or an import's artifact that rulebook gives no digest for, or does not carry.
+
+## digests.txt
+
+`digests.txt` beside the bundle lists every asset of the release and every artifact of checker code by digest, and the release's content hash is computed over its bytes. Its first line is `gragas-digests 1`, the form's name and version. Then, one line each, fields joined by one space:
+
+- `asset sha256:<hex> <path>`, sorted by path;
+- `checker sha256:<hex> <name> <publisher>`, the rulebook's own, sorted by name;
+- `reference sha256:<hex> <rulebook> <name> <publisher>`, a parent's or an import's, sorted by rulebook and then name.
+
+Every sort is bytewise on the field's UTF-8 bytes. The file holds no timestamp and no path of the machine that wrote it, so the same release is the same bytes anywhere. The writer refuses a field that is empty, holds a newline, or has a leading or trailing space, a space in any field but a line's last, two lines of one path or name, and a digest that is not one, so a line reads one way only.
+
+## Fetched code
+
 A parent's and an import's checker code are read from them once they are fetched. Until then nothing is fetched, so on a live run neither the import's half nor the overlay's rule against its parent is checked; a declaration by reference, the rulebook's own file, is read and listed now. No fix sends the author back to the finding they came from.
 
 ## Example

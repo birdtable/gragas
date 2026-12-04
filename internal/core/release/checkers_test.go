@@ -1,0 +1,153 @@
+package release_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// own is a declaration of the rulebook's own artifact, with tests, by alex.
+func own(name string) model.Checker {
+	return model.Checker{Format: 3, Name: name, Tool: "golangci-lint", Publisher: "alex", Tests: "testdata", Licence: "Apache-2.0"}
+}
+
+// files are an artifact's files: its declaration and one test.
+func files(body string) []model.File {
+	return []model.File{{Path: "testdata/README.md", Data: []byte("a test\n")}, {Path: "checker.yaml", Data: []byte(body)}}
+}
+
+// strict is a governance that names alex and requires a second reviewer.
+var strict = model.Governance{CheckerPublishers: []string{"alex"}, CheckerSecondReviewer: true}
+
+// reviewOf is a checker-review entry of name at the digest d, by who.
+func reviewOf(name, who, d string) model.HistoryEntry {
+	return model.HistoryEntry{Kind: model.CheckerReviewKind, Entity: "checker:" + name, Who: who, Reviewed: model.Digest(d)}
+}
+
+// clean is an artifact that passes every check of strict: tests, a listed
+// publisher, and a review at the digest of its files.
+func clean(t *testing.T) release.CheckerInputs {
+	t.Helper()
+	d, err := release.CodeDigest(files("name: wrapcheck-plugin\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return release.CheckerInputs{
+		Declared:   []model.Checker{own("wrapcheck-plugin")},
+		Files:      map[string][]model.File{"wrapcheck-plugin": files("name: wrapcheck-plugin\n")},
+		Governance: strict,
+		History:    []model.HistoryEntry{reviewOf("wrapcheck-plugin", "alex", d)},
+	}
+}
+
+// TestCheckerCodeIsRefusedWithItsNamedReason: each plant refuses the
+// artifact naming its reason, and the clean control passes with its digest
+// and its reviewer.
+func TestCheckerCodeIsRefusedWithItsNamedReason(t *testing.T) {
+	t.Parallel()
+	got, refused := release.CheckerCode(clean(t))
+	if len(refused) > 0 || len(got) != 1 || !release.IsDigest(got[0].Digest) || !slices.Equal(got[0].ReviewedBy, []string{"alex"}) || !got[0].TestsPresent {
+		t.Fatalf("control: the clean artifact gave %+v, refused %v; want it listed, reviewed by alex, with tests", got, refused)
+	}
+	plants := []struct {
+		name  string
+		plant func(*release.CheckerInputs)
+		why   string
+	}{
+		{"no tests", func(in *release.CheckerInputs) { in.Declared[0].Tests = "" }, "it has no tests"},
+		{"no review under a second reviewer", func(in *release.CheckerInputs) { in.History = nil }, "requires a second reviewer"},
+		{"a review of other bytes", func(in *release.CheckerInputs) {
+			in.Files["wrapcheck-plugin"] = files("name: wrapcheck-plugin\nchanged: true\n")
+		}, "requires a second reviewer"},
+		{"a review of another artifact", func(in *release.CheckerInputs) { in.History[0].Entity = "checker:other" }, "requires a second reviewer"},
+		{"a review that is another kind", func(in *release.CheckerInputs) { in.History[0].Kind = "promote" }, "requires a second reviewer"},
+		{"a publisher the governance does not name", func(in *release.CheckerInputs) { in.Declared[0].Publisher = "box" }, "not among the governance's checker publishers"},
+		{"a governance that names no publisher", func(in *release.CheckerInputs) { in.Governance.CheckerPublishers = nil }, "not among the governance's checker publishers"},
+		{"no files", func(in *release.CheckerInputs) { in.Files = nil }, "no files to digest"},
+	}
+	for _, p := range plants {
+		in := clean(t)
+		p.plant(&in)
+		_, refused := release.CheckerCode(in)
+		if !slices.ContainsFunc(refused, func(r model.BundleRefusal) bool {
+			return r.Subject == "checker code wrapcheck-plugin" && strings.Contains(r.Why, p.why)
+		}) {
+			t.Errorf("%s: refused %v; want checker code wrapcheck-plugin refused with %q", p.name, refused, p.why)
+		}
+	}
+	// a governance that requires no second reviewer takes the artifact with
+	// none recorded
+	in := clean(t)
+	in.Governance.CheckerSecondReviewer, in.History = false, nil
+	if _, refused := release.CheckerCode(in); len(refused) > 0 {
+		t.Errorf("no second reviewer required: refused %v; want none", refused)
+	}
+}
+
+// TestAParentsArtifactIsListedByReferenceAtItsDigest: an artifact declared
+// from the parent is listed under its own name and publisher at the digest
+// the parent gives, from no files of this rulebook, and is refused where the
+// parent gives no digest or does not carry it. Control: the parent's digest
+// is the record's.
+func TestAParentsArtifactIsListedByReferenceAtItsDigest(t *testing.T) {
+	t.Parallel()
+	parent := "sha256:" + strings.Repeat("ab", 32)
+	ref := model.Checker{Format: 3, Name: "errcheck-policy", Tool: "golangci-lint", Publisher: "box", From: "base-rules"}
+	in := func(carried []model.CheckerArtifact) release.CheckerInputs {
+		return release.CheckerInputs{
+			Declared:   []model.Checker{ref},
+			Carried:    map[string][]model.CheckerArtifact{"base-rules": carried},
+			Governance: strict,
+		}
+	}
+	got, refused := release.CheckerCode(in([]model.CheckerArtifact{{Name: "errcheck-policy", Publisher: "box", Tool: "golangci-lint", Digest: parent}}))
+	if len(refused) > 0 || len(got) != 1 || got[0].Digest != parent || got[0].From != "base-rules" || got[0].Publisher != "box" {
+		t.Fatalf("control: the parent's artifact gave %+v, refused %v; want it at %s from base-rules, by box", got, refused, parent)
+	}
+	for name, carried := range map[string][]model.CheckerArtifact{
+		"no digest":         {{Name: "errcheck-policy", Publisher: "box"}},
+		"not a digest":      {{Name: "errcheck-policy", Publisher: "box", Digest: "errcheck-policy"}},
+		"not carried":       nil,
+		"another publisher": {{Name: "errcheck-policy", Publisher: "alex", Digest: parent}},
+	} {
+		got, refused := release.CheckerCode(in(carried))
+		if len(refused) != 1 || !strings.Contains(refused[0].Why, "cannot say which code") || got[0].Digest != "" {
+			t.Errorf("%s: gave %+v, refused %v; want it refused, at no digest", name, got, refused)
+		}
+	}
+}
+
+// TestTheCodeDigestIsOfTheFilesAlone: the same files in another order are the
+// same digest, and a changed byte, a renamed file or an added one is another.
+func TestTheCodeDigestIsOfTheFilesAlone(t *testing.T) {
+	t.Parallel()
+	base := files("x\n")
+	d, err := release.CodeDigest(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := release.CodeDigest([]model.File{base[1], base[0]}); again != d {
+		t.Errorf("control: the same files in another order are %s; want %s", again, d)
+	}
+	for name, other := range map[string][]model.File{
+		"a changed byte": files("y\n"),
+		"a renamed file": {base[0], {Path: "plugin.yaml", Data: base[1].Data}},
+		"an added file":  append(files("x\n"), model.File{Path: "main.go"}),
+	} {
+		if o, err := release.CodeDigest(other); err != nil || o == d {
+			t.Errorf("%s: digest %s, %v; want one other than %s", name, o, err, d)
+		}
+	}
+	for name, bad := range map[string][]model.File{
+		"two files of one path": append(files("x\n"), model.File{Path: "checker.yaml"}),
+		"a path with a newline": {{Path: "a\nsha256:" + strings.Repeat("0", 64) + " b"}},
+		"no files":              nil,
+	} {
+		if o, err := release.CodeDigest(bad); err == nil {
+			t.Errorf("%s: digest %s; want it refused", name, o)
+		}
+	}
+}

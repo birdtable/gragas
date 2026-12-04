@@ -81,6 +81,54 @@ func TestABundleIsTheSameFromTwoFolders(t *testing.T) {
 	}
 }
 
+// TestDigestsTxtIsTheSameFromTwoFolders: the base fixture's checker code,
+// assembled from two folders, is one digests.txt, byte for byte, with the
+// artifact at the digest of its files and under its publisher, and names
+// neither folder.
+func TestDigestsTxtIsTheSameFromTwoFolders(t *testing.T) {
+	t.Parallel()
+	one, _ := fixtureAssembled(t, "one/repo", true)
+	two, _ := fixtureAssembled(t, "two/deeper/repo", true)
+	a, err := release.Digests(nil, one.Code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := release.Digests(nil, two.Code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(a, b) {
+		t.Errorf("digests.txt from one/repo is\n%s\nfrom two/deeper/repo\n%s\nwant the same bytes", a, b)
+	}
+	if len(one.Code) != 1 || !bytes.Contains(a, []byte("checker "+one.Code[0].Digest+" wrapcheck-plugin alex\n")) || !release.IsDigest(one.Code[0].Digest) {
+		t.Errorf("control: the fixture's checker code is %+v in\n%s\nwant wrapcheck-plugin by alex at the digest of its files", one.Code, a)
+	}
+	for _, dir := range []string{"one/repo", "two/deeper/repo", "deeper"} {
+		if bytes.Contains(a, []byte(dir)) || bytes.Contains(b, []byte(dir)) {
+			t.Errorf("digests.txt names the folder %q it was built from", dir)
+		}
+	}
+}
+
+// TestUnreviewedCheckerCodeIsRefusedByTheWriter: the base fixture requires a
+// second reviewer of checker code and its history records no review, so the
+// release is refused naming the artifact and the reason, and nothing else of
+// its checker code, which has tests and a publisher the governance names.
+// The refusal is the writer's, as a gap is, so the bundle still assembles.
+func TestUnreviewedCheckerCodeIsRefusedByTheWriter(t *testing.T) {
+	t.Parallel()
+	b, p := fixtureAssembled(t, "repo", true)
+	if len(b.Refusals) != 1 || b.Refusals[0].Subject != "checker code wrapcheck-plugin" || !strings.Contains(b.Refusals[0].Why, "requires a second reviewer") {
+		t.Fatalf("the fixture's refusals are %v; want the one of wrapcheck-plugin, unreviewed", b.Refusals)
+	}
+	b.Gaps = nil
+	out, err := coreapi.EncodeBundle(p, b, p.Schema)
+	r, ok := errors.AsType[*contract.Refused](err)
+	if !ok || out != nil || !strings.Contains(r.Why, "checker code wrapcheck-plugin: the governance requires a second reviewer") {
+		t.Fatalf("EncodeBundle of unreviewed checker code: %d bytes, %v; want it refused naming the artifact and why", len(out), err)
+	}
+}
+
 // TestAnUnreleasedBundleSaysSo: a working build is written released false, a
 // release true, and nothing else of the two differs.
 func TestAnUnreleasedBundleSaysSo(t *testing.T) {

@@ -1,0 +1,128 @@
+package release
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// CheckerInputs are what a release's checker code records are made from, each
+// read from the same load of the book.
+type CheckerInputs struct {
+	// Declared are the declarations the book holds: the rulebook's own, and
+	// a parent's or an import's by reference.
+	Declared []model.Checker
+	// Files are the files of each of the rulebook's own artifacts, by name,
+	// each path relative to the artifact's folder.
+	Files map[string][]model.File
+	// Carried is the checker code of the parent and of each import, by
+	// rulebook name, as the fetch gives it.
+	Carried map[string][]model.CheckerArtifact
+	// Governance is the rulebook's governance: who may publish checker code,
+	// and whether it needs a second reviewer.
+	Governance model.Governance
+	// History is the book's history, which holds the reviews.
+	History []model.HistoryEntry
+}
+
+// CheckerCode is each artifact as the release lists it, by name, and what the
+// release is refused over (S23). The rulebook's own artifact is digested from
+// its files and refused when its declaration names no tests, when its
+// publisher is not one the governance names, or when the governance requires
+// a second reviewer and no one is recorded as having reviewed it at that
+// digest. A review of other bytes counts for nothing, so
+// changed code needs a review of its own. A parent's or an import's artifact
+// is listed by reference at the digest its own rulebook gives, and nothing of
+// it is copied; one with no digest is refused, since the release could not say
+// which code a consumer's tools would load. It reads no file: the files are an
+// argument.
+func CheckerCode(in CheckerInputs) ([]model.CheckerRecord, []model.BundleRefusal) {
+	var out []model.CheckerRecord
+	var refused []model.BundleRefusal
+	refuse := func(name, format string, a ...any) {
+		refused = append(refused, model.BundleRefusal{Subject: "checker code " + name, Why: fmt.Sprintf(format, a...)})
+	}
+	for _, c := range in.Declared {
+		r := model.CheckerRecord{Name: c.Name, Publisher: c.Publisher, Tool: c.Tool, Licence: c.Licence, From: c.From}
+		if c.From != "" {
+			a, ok := carriedAs(in.Carried[c.From], c)
+			switch {
+			case !ok:
+				refuse(c.Name, "the rulebook %s it is declared from does not carry it under the publisher %s, so the release cannot say which code a consumer's tools would load", c.From, c.Publisher)
+			case !IsDigest(a.Digest):
+				refuse(c.Name, "the rulebook %s gives no digest for it, so the release cannot say which code a consumer's tools would load", c.From)
+			default:
+				r.Digest = a.Digest
+			}
+			out = append(out, r)
+			continue
+		}
+		d, err := CodeDigest(in.Files[c.Name])
+		if err != nil {
+			refuse(c.Name, "%v", err)
+		}
+		r.Digest, r.TestsPresent = d, c.Tests != ""
+		r.ReviewedBy = reviewersOf(in.History, c.Name, d)
+		if !r.TestsPresent {
+			refuse(c.Name, "it has no tests: its declaration names none")
+		}
+		if !slices.Contains(in.Governance.CheckerPublishers, c.Publisher) {
+			refuse(c.Name, "its publisher %s is not among the governance's checker publishers", c.Publisher)
+		}
+		if in.Governance.CheckerSecondReviewer && len(r.ReviewedBy) == 0 {
+			refuse(c.Name, "the governance requires a second reviewer, and no %s entry records one at %s", model.CheckerReviewKind, d)
+		}
+		out = append(out, r)
+	}
+	slices.SortFunc(out, func(a, b model.CheckerRecord) int { return strings.Compare(a.Name, b.Name) })
+	return out, refused
+}
+
+// carriedAs is the artifact of carried that c declares: the one of its name
+// and publisher.
+func carriedAs(carried []model.CheckerArtifact, c model.Checker) (model.CheckerArtifact, bool) {
+	i := slices.IndexFunc(carried, func(a model.CheckerArtifact) bool { return a.Name == c.Name && a.Publisher == c.Publisher })
+	if i < 0 {
+		return model.CheckerArtifact{}, false
+	}
+	return carried[i], true
+}
+
+// reviewersOf are the people the history records as having reviewed the
+// artifact name at the digest d, each once, in the order of the history.
+func reviewersOf(history []model.HistoryEntry, name, d string) []string {
+	var out []string
+	for _, h := range history {
+		if h.Kind == model.CheckerReviewKind && h.Entity == "checker:"+name && string(h.Reviewed) == d && d != "" && !slices.Contains(out, h.Who) {
+			out = append(out, h.Who)
+		}
+	}
+	return out
+}
+
+// CodeDigest is the digest of an artifact's files, each path relative to its
+// folder: the digest, in the prefixed form, of one line per file, its bytes'
+// digest and its path, sorted bytewise by path. The same files are the same
+// digest from any folder. An artifact with no file, two files of one path, or
+// a path a line could not hold as written, is refused.
+func CodeDigest(files []model.File) (string, error) {
+	if len(files) == 0 {
+		return "", fmt.Errorf("it has no files to digest")
+	}
+	sorted := slices.Clone(files)
+	slices.SortFunc(sorted, func(a, b model.File) int { return strings.Compare(a.Path, b.Path) })
+	var b strings.Builder
+	for i, f := range sorted {
+		if i > 0 && f.Path == sorted[i-1].Path {
+			return "", fmt.Errorf("it has two files at %s", f.Path)
+		}
+		if err := lastField(f.Path); err != nil {
+			return "", fmt.Errorf("the path %q: %w", f.Path, err)
+		}
+		b.WriteString(digest.Prefixed(f.Data) + " " + f.Path + "\n")
+	}
+	return digest.Prefixed([]byte(b.String())), nil
+}

@@ -26,7 +26,7 @@ Schema: [history.schema.json](../../internal/host/assets/format/schema/v3/histor
 | `before.zero_by` | no | The zero-by date before |
 | `before.replaced_by` | no | The replacing rule's id before |
 | `before.literal` | no | A term's literal before |
-| `after` | no | The lifecycle fields after the change. Required on every entry but a restart, where it is absent |
+| `after` | no | The lifecycle fields after the change. Required on every entry but a restart and a checker review, where it is absent |
 | `after.status` | no | The status after |
 | `after.owner` | no | The owner after |
 | `after.review_by` | no | The review date after |
@@ -45,6 +45,7 @@ Schema: [history.schema.json](../../internal/host/assets/format/schema/v3/histor
 | `ids_lock` | no | The digest of ids.lock when it restarted, which the restart keeps as it is; written on restart entries only |
 | `engine` | no | The engine that wrote the restart, by its version; written on restart entries only |
 | `reason` | no | Why the history began again, on one line; written on restart entries only |
+| `reviewed` | no | The digest of the checker code artifact a review is of, as `digests.txt` lists it. Required on a `checker-review` entry, whose entity is `checker:<name>` and whose `who` is the reviewer. A review counts for that digest alone, so changed code needs a review of its own |
 
 ## Rules the fields come with
 

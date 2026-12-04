@@ -49,6 +49,14 @@ type Bundle struct {
 	// Checkers are the checker code artifacts the rulebook declares. Display
 	// only.
 	Checkers []Checker `json:"checkers,omitempty"`
+	// Code is each checker code artifact as the release lists it, by name.
+	// Decides: digests.txt lists each at its digest.
+	Code []CheckerRecord `json:"code,omitempty"`
+	// Refusals are what the release is refused over, each with why: checker
+	// code without tests, without the review the governance requires, or by
+	// a publisher it does not name. Decides: the writer refuses a bundle
+	// with one, naming each.
+	Refusals []BundleRefusal `json:"refusals,omitempty"`
 	// Adapters are the plugin each tool the bindings name is served by, in
 	// the order the tools are first named. Display only.
 	Adapters []BundleAdapter `json:"adapters,omitempty"`
@@ -84,6 +92,46 @@ type BundleAdapter struct {
 	Tool string `json:"tool"`
 	// Version is the serving plugin's version. Display only.
 	Version string `json:"version"`
+}
+
+// CheckerRecord is one artifact of checker code as a release lists it (16.9,
+// S23): the rulebook's own, digested from its folder, or a parent's or an
+// import's by reference at the digest its own release lists, never copied.
+type CheckerRecord struct {
+	// Name is the artifact's name. Decides: digests.txt lists it by name.
+	Name string `json:"name"`
+	// Publisher is who publishes it. Decides: digests.txt lists it under
+	// this publisher.
+	Publisher string `json:"publisher"`
+	// Tool is the tool it is for. Display only.
+	Tool string `json:"tool"`
+	// Licence is its licence, "" for none given. Display only.
+	Licence string `json:"licence,omitempty"`
+	// Digest is the digest of its files in the prefixed form: the rulebook's
+	// own computed from its folder, a reference's as its rulebook lists it.
+	// Decides: a consumer accepts fetched code by it.
+	Digest string `json:"digest"`
+	// TestsPresent says its declaration names its tests. Decides: the
+	// release refuses the rulebook's own artifact without.
+	TestsPresent bool `json:"tests_present"`
+	// ReviewedBy are the people a checker-review entry records as having
+	// reviewed it at Digest, in the order of the history. Decides: the
+	// release refuses the rulebook's own artifact with none where the
+	// governance requires a second reviewer.
+	ReviewedBy []string `json:"reviewed_by,omitempty"`
+	// From is the rulebook it is listed under by reference, "" for the
+	// rulebook's own. Decides: digests.txt lists it as a reference, and
+	// nothing of it is copied into the release.
+	From string `json:"from,omitempty"`
+}
+
+// BundleRefusal is one thing a release is refused over.
+type BundleRefusal struct {
+	// Subject is what is refused, such as checker code wrapcheck-plugin.
+	// Display only.
+	Subject string `json:"subject"`
+	// Why is the named reason. Display only.
+	Why string `json:"why"`
 }
 
 // BundleGap is one field of 16.9 the bundle cannot fill yet.

@@ -45,6 +45,12 @@ type Inputs struct {
 	Conflicts []model.GateFinding
 	// Checkers are the checker code artifacts the rulebook declares.
 	Checkers []model.Checker
+	// CheckerFiles are the files of each of the rulebook's own artifacts, by
+	// name, each path relative to the artifact's folder.
+	CheckerFiles map[string][]model.File
+	// Carried is the checker code of the parent and of each import, by
+	// rulebook name, as the fetch gives it.
+	Carried map[string][]model.CheckerArtifact
 	// Adapters are the plugin each tool the bindings name is served by.
 	Adapters []model.BundleAdapter
 }
@@ -69,6 +75,15 @@ func AssembleBundle(in Inputs) model.Bundle {
 		Adapters:  in.Adapters,
 		Gaps:      Gaps(),
 	}
+	// the checker code by digest, and what it is refused over, under the
+	// governance identity holds and the reviews the history records
+	b.Code, b.Refusals = CheckerCode(CheckerInputs{
+		Declared:   in.Checkers,
+		Files:      in.CheckerFiles,
+		Carried:    in.Carried,
+		Governance: in.Book.Identity.Governance,
+		History:    in.Book.History,
+	})
 	for _, t := range in.Book.Translations {
 		b.Translations = append(b.Translations, model.BundleTranslation{Translation: t, Stale: in.Stale != nil && in.Stale(t)})
 	}
@@ -96,10 +111,8 @@ func Gaps() []model.BundleGap {
 	return []model.BundleGap{
 		{Field: "release.bump", Why: "the bump the release's changelog decides"},
 		{Field: "release.assets", Why: "the digests of the release's files, which digests.txt lists"},
-		{Field: "release.checker_code", Why: "the digest of each checker code artifact, which digests.txt lists"},
 		{Field: "release.health", Why: "the seven numbers of the release"},
 		{Field: "presets", Why: "each generated preset by name and the digest of its files, which digests.txt lists"},
-		{Field: "checker_code", Why: "the digest of each checker code artifact, which digests.txt lists"},
 		{Field: "changelog", Why: "this release's changelog entries with their consumer actions"},
 		{Field: "health", Why: "the seven numbers of the release"},
 		{Field: "rule_map", Why: "the map toward each mapped rulebook"},

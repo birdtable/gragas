@@ -17,6 +17,11 @@ type Lifecycle struct {
 	Literal string `json:"literal,omitempty"`
 }
 
+// CheckerReviewKind is the kind of the history entry that records a review of
+// a checker code artifact: entity checker:<name>, the reviewer in who, and the
+// artifact's digest in reviewed, which it must hold.
+const CheckerReviewKind = "checker-review"
+
 // HistoryEntry is one line of history.jsonl. The file is append-only, and
 // each entry names the one before it on its branch.
 type HistoryEntry struct {
@@ -77,6 +82,11 @@ type HistoryEntry struct {
 	// Reason is why a restart was made, in the maintainer's words. Display
 	// only.
 	Reason string `json:"reason,omitempty"`
+	// Reviewed is the digest of the checker code artifact a review is of, as
+	// digests.txt lists it; only a checker-review entry holds it, and it must.
+	// Decides: a review counts for the artifact at this digest and no other,
+	// so a changed artifact needs a review of its own.
+	Reviewed Digest `json:"reviewed,omitempty"`
 	// Digest is the canonical digest of the line as it was read, the one the
 	// next line and an undo name it by. The reader sets it; it is no part of the
 	// line, so it is never written.
