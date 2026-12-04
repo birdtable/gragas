@@ -328,7 +328,7 @@ func checkRebind(rule model.Rule, r model.RebindRule, old, next model.Binding) (
 		(old.Pair == 0) != (next.Pair == 0) || (old.PairPath == "") != (next.PairPath == "") {
 		return false, refuse(optionsHint, "the binding of %s at %s holds options written by hand, and a rebind of it cannot add or take out its value, remedy, pair or pair path", rule.ID, entryName(old))
 	}
-	if bindingText(old.Value) != bindingText(next.Value) && (structuredValue(old.Value) || structuredValue(next.Value)) {
+	if bindingText(old.Value) != bindingText(next.Value) && (structuredValue(old.Value) && structuredValue(next.Value) && old.Value == nil) {
 		return false, refuse(optionsHint, "the binding of %s at %s holds options written by hand, and a rebind of it cannot change a value that is a list or a mapping", rule.ID, entryName(old))
 	}
 	return true, nil
