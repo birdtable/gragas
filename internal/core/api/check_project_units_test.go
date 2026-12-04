@@ -105,7 +105,8 @@ func TestCheckProjectWithNoKindsNarrowsNothingAndSaysSo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f := ofKind(got, model.GateToolConfig); len(f) != 1 || f[0].Rule != "go.errors.4" {
+	// a tool-config finding names its rule at the head of its message
+	if f := ofKind(got, model.GateToolConfig); len(f) != 1 || !strings.HasPrefix(f[0].Msg, "go.errors.4 (") {
 		t.Errorf("findings = %+v, want go.errors.4's alone", got.Findings)
 	}
 	var row string
@@ -146,7 +147,9 @@ func TestCheckProjectRefusesAKindTheBookLacks(t *testing.T) {
 
 // Planted failures: a package is judged with the pin's kinds, not its own;
 // a package's finding is reported against the root's config; an exempt
-// package is still judged; the root's exemption is not said.
+// package is still judged; the root's exemption is not said; a package whose
+// kinds the rule's scope lacks is said to be exempt, when it is out of scope
+// (project.Scope.Applies reads the scope before the exemptions).
 func TestCheckProjectJudgesEachPackageByItsOwnKinds(t *testing.T) {
 	t.Parallel()
 	w, l := kindsProject(t, goRules(errors4Rule()), map[string]string{
@@ -166,7 +169,6 @@ func TestCheckProjectJudgesEachPackageByItsOwnKinds(t *testing.T) {
 	}
 	want := []string{
 		"go.errors.4: exempt in the repository's root (kind library): It has no main package.",
-		"go.errors.4: exempt in pkg-lib (kind library): It has no main package.",
 		"go.errors.4: exempt in pkg-none (kind library): It has no main package.",
 	}
 	if !slices.Equal(got.Exempt, want) {
