@@ -13,6 +13,13 @@ func WithAccount(w Writer, me string) Writer {
 	return w
 }
 
+// AppendCreating is w calling creating with the file's path after Append's
+// walk and before its open that makes the file.
+func AppendCreating(w Writer, creating func(path string)) Writer {
+	w.creating = creating
+	return w
+}
+
 // ErrRecord is the refusal of an approvals record that is not whole JSON of
 // its form, and ErrNoRoots that of an Approvals that names no root.
 var (
