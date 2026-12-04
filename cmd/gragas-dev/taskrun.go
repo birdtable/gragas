@@ -78,7 +78,7 @@ func pathFirst(env []string, dir string) ([]string, error) {
 	}
 	path, err := proc.LocalPathList(list...)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("proc local path list: %w", err)
 	}
 	return append(withoutVars(env, []string{"PATH"}), "PATH="+path), nil
 }
@@ -157,7 +157,7 @@ type progRun struct {
 func (r progRun) do(ctx context.Context) (proc.Result, error) {
 	path, err := exec.LookPath(r.name)
 	if err != nil {
-		return proc.Result{Code: -1}, err
+		return proc.Result{Code: -1}, fmt.Errorf("exec look path: %w", err)
 	}
 	return proc.Run(ctx, proc.Cmd{
 		Path: path, Args: r.args, Dir: r.dir, Env: r.env,

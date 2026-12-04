@@ -61,18 +61,18 @@ func runBoards(ctx context.Context, args []string, stdout, stderr io.Writer) int
 func boardsCheck(ctx context.Context, root, node string) (problems []string, err error) {
 	nodePath, err := exec.LookPath(node)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("exec look path: %w", err)
 	}
 	nodePath, err = filepath.Abs(nodePath)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("abs: %w", err)
 	}
 	b := filepath.Join(root, "docs", "explorer-boards")
 	// The rebuild's folder is host/trust's FreshFolder (gragas#2264): fresh at
 	// 0700 in the account's own temp folder, kept apart from the tree.
 	tmp, remove, err := hosttrust.FreshFolder([]string{root}, "gragas-boards-")
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("trust fresh folder: %w", err)
 	}
 	defer func() {
 		if rerr := remove(); rerr != nil && err == nil {
@@ -115,14 +115,14 @@ func copyBoardInputs(root, tmp string) error {
 	b := filepath.Join(root, "docs", "explorer-boards")
 	c := filepath.Join(tmp, "docs", "explorer-boards")
 	if err := os.CopyFS(filepath.Join(c, "gen"), os.DirFS(filepath.Join(b, "gen"))); err != nil {
-		return err
+		return fmt.Errorf("copy fs: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Join(c, "canvas"), 0o700); err != nil {
-		return err
+		return fmt.Errorf("mkdir all: %w", err)
 	}
 	pages, err := filepath.Glob(filepath.Join(b, "canvas", "Relations*.dc.html"))
 	if err != nil {
-		return err
+		return fmt.Errorf("glob: %w", err)
 	}
 	if len(pages) == 0 {
 		return errors.New("canvas/ holds no Relations*.dc.html page to rebuild from: an empty tree is red")
@@ -130,10 +130,10 @@ func copyBoardInputs(root, tmp string) error {
 	for _, f := range append(pages, filepath.Join(b, "canvas", "canvas.json")) {
 		data, err := os.ReadFile(f)
 		if err != nil {
-			return err
+			return fmt.Errorf("read file: %w", err)
 		}
 		if err := os.WriteFile(filepath.Join(c, "canvas", filepath.Base(f)), data, 0o600); err != nil {
-			return err
+			return fmt.Errorf("write file: %w", err)
 		}
 	}
 	return os.CopyFS(filepath.Join(tmp, "explorer", "core"), os.DirFS(filepath.Join(root, "explorer", "core")))
@@ -151,11 +151,11 @@ func readTree(dir string) (m map[string][]byte, err error) {
 		return map[string][]byte{}, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("tree open: %w", err)
 	}
 	entries, err := tree.List(root, "", model.Every)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("tree list: %w", err)
 	}
 	m = map[string][]byte{}
 	for _, e := range entries {
@@ -167,7 +167,7 @@ func readTree(dir string) (m map[string][]byte, err error) {
 		}
 		data, err := tree.Read(root, e.Path)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("tree read: %w", err)
 		}
 		m[e.Path] = data
 	}

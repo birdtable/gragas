@@ -343,7 +343,7 @@ func lockedDocument(text string) string {
 func lockLines(path string) (map[string]bool, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read file: %w", err)
 	}
 	out := map[string]bool{}
 	for line := range strings.SplitSeq(string(data), "\n") {

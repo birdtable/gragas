@@ -43,12 +43,12 @@ func runGen(args []string, stdout, stderr io.Writer) int {
 func joinCommand(dir string, check bool, out *say.Speaker) (err error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return err
+		return fmt.Errorf("open root: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	table, err := root.ReadFile(layers.File)
 	if err != nil {
-		return err
+		return fmt.Errorf("root read file: %w", err)
 	}
 	t, err := layers.Parse(table)
 	if err != nil {
@@ -56,15 +56,15 @@ func joinCommand(dir string, check bool, out *say.Speaker) (err error) {
 	}
 	names, err := join.Names(root.FS())
 	if err != nil {
-		return err
+		return fmt.Errorf("join names: %w", err)
 	}
 	want, err := join.Render(t.Module, names)
 	if err != nil {
-		return err
+		return fmt.Errorf("join render: %w", err)
 	}
 	have, err := root.ReadFile(join.File)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+		return fmt.Errorf("root read file: %w", err)
 	}
 	if err == nil && bytes.Equal(have, want) {
 		out.Text("the join of the commands is current\n")

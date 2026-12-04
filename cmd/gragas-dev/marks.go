@@ -38,7 +38,7 @@ func marksKept(ctx context.Context, m machine, root *os.Root, ref string) ([]str
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 	case err != nil:
-		return nil, err
+		return nil, fmt.Errorf("read file: %w", err)
 	default:
 		if head, err = surface.ParseMarks(text); err != nil {
 			return []string{surface.MarksFile + ": " + err.Error()}, nil

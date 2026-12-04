@@ -297,7 +297,7 @@ func provedLines[T any](raw []byte, list *[]T) error {
 			return nil
 		}
 		if err != nil {
-			return err
+			return fmt.Errorf("decoder decode: %w", err)
 		}
 		*list = append(*list, v)
 	}

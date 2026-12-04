@@ -43,7 +43,7 @@ func fuzzTargets(dir string) (out []fuzzTarget, err error) {
 	defer func() { err = errors.Join(err, tree.Close()) }()
 	root, err := tree.Open(dir)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("tree open: %w", err)
 	}
 	for _, top := range []string{"cmd", "internal"} {
 		found, err := fuzzTargetsUnder(tree, root, dir, top)
@@ -66,7 +66,7 @@ func fuzzTargets(dir string) (out []fuzzTarget, err error) {
 func fuzzTargetsUnder(tree *hostfs.Tree, root model.Root, dir, top string) ([]fuzzTarget, error) {
 	entries, err := tree.List(root, top, model.Every)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("tree list: %w", err)
 	}
 	var out []fuzzTarget
 	for _, e := range entries {
@@ -78,7 +78,7 @@ func fuzzTargetsUnder(tree *hostfs.Tree, root model.Root, dir, top string) ([]fu
 		}
 		b, err := tree.Read(root, e.Path)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("tree read: %w", err)
 		}
 		for _, m := range fuzzFunc.FindAllSubmatch(b, -1) {
 			out = append(out, fuzzTarget{name: string(m[1]), pkg: "./" + path.Dir(e.Path)})

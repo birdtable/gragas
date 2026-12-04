@@ -205,7 +205,10 @@ func treeTests(fsys fs.FS) (map[string][]string, error) {
 		}
 		return err
 	})
-	return tests, err
+	if err != nil {
+		return tests, fmt.Errorf("walk dir: %w", err)
+	}
+	return tests, nil
 }
 
 // goSkipsDir says whether ./... leaves out the folder p, named name: testdata, a folder whose
@@ -222,11 +225,11 @@ func goSkipsDir(fsys fs.FS, p, name string) bool {
 func fileTests(fset *token.FileSet, fsys fs.FS, p string) ([]string, error) {
 	src, err := fs.ReadFile(fsys, p)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read file: %w", err)
 	}
 	f, err := parser.ParseFile(fset, p, src, parser.SkipObjectResolution)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("parser parse file: %w", err)
 	}
 	var names []string
 	for _, decl := range f.Decls {

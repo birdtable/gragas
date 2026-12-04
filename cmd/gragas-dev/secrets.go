@@ -232,10 +232,10 @@ func commitsWithAHunk(ctx context.Context, dir string, opts []string) (int, erro
 	cmd.Stderr = &stderr
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("cmd stdout pipe: %w", err)
 	}
 	if err := cmd.Start(); err != nil {
-		return 0, err
+		return 0, fmt.Errorf("cmd start: %w", err)
 	}
 	n, readErr := countHunkCommits(pipe)
 	if readErr != nil {
@@ -285,7 +285,7 @@ func countHunkCommits(r io.Reader) (int, error) {
 		case errors.Is(err, io.EOF):
 			return n, nil
 		default:
-			return n, err
+			return n, fmt.Errorf("reader read slice: %w", err)
 		}
 	}
 }

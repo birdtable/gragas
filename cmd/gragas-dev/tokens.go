@@ -47,7 +47,7 @@ func runTokens(args []string, stdout, stderr io.Writer) int {
 func tokenFiles(root *os.Root, out *say.Speaker) ([]rendered, error) {
 	doc, err := root.ReadFile(tokens.File)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("root read file: %w", err)
 	}
 	d, err := tokens.ParseBytes(doc)
 	if err != nil {
@@ -61,7 +61,7 @@ func tokenFiles(root *os.Root, out *say.Speaker) ([]rendered, error) {
 	}
 	palette, err := d.Palette()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("document palette: %w", err)
 	}
 	return []rendered{{tokens.CSSFile, d.CSS()}, {tokens.ThemeFile, d.Theme()}, {tokens.PaletteFile, palette}}, nil
 }
@@ -73,7 +73,7 @@ func staleOf(root *os.Root, files []rendered) ([]rendered, error) {
 	for _, r := range files {
 		have, err := root.ReadFile(r.path)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return nil, err
+			return nil, fmt.Errorf("root read file: %w", err)
 		}
 		if err != nil || !bytes.Equal(have, r.data) {
 			stale = append(stale, r)
@@ -89,7 +89,7 @@ func staleOf(root *os.Root, files []rendered) ([]rendered, error) {
 func tokensCommand(dir string, check bool, out *say.Speaker) (err error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return err
+		return fmt.Errorf("open root: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	files, err := tokenFiles(root, out)
