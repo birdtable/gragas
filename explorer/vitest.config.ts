@@ -3,7 +3,10 @@ import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { playwright } from "@vitest/browser-playwright";
-import { builtElement } from "./packages/element/test/built-element.ts";
+import {
+  builtDir,
+  builtElement,
+} from "./packages/element/test/built-element.ts";
 import { noEffectCss } from "./packages/element/vite.config.ts";
 import {
   defineConfig,
@@ -84,8 +87,9 @@ function browserProject(
     plugins: [mswWorker(), ...plugins],
     resolve: { alias: { "@gragas/element": elementEntry } },
     // The data tests read the engine's fixture folder, one level above the
-    // workspace, as text the page imports.
-    server: { fs: { allow: [".."] } },
+    // workspace, as text the page imports; the element's build for its tests
+    // is written outside the checkout (built-element.ts).
+    server: { fs: { allow: ["..", builtDir] } },
     test: {
       name,
       include,
