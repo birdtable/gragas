@@ -39,6 +39,8 @@ type ProjectAsk struct {
 	// WithdrawnDays is how old the last fetch may be before the withdrawn
 	// list is read as not checked.
 	WithdrawnDays int
+	// Kept is where the explain index is kept; its zero value keeps none.
+	Kept Kept
 }
 
 // CheckProjectAt finds the project the working folder start is in, with the
@@ -81,19 +83,18 @@ func bookReady(rep BookReport, l project.Loaded) error {
 }
 
 // checkProject holds the project l was loaded from (project.Load) to the
-// bindings of the rulebook its pin names. The parts and kinds are the
-// pin's, and a part or a kind the book lacks, or a book with no rule, is
-// ErrNotReady: nothing can be judged against it. The project's units are the
-// pin's folder and each package with a manifest (projectUnits), and a
-// manifest that widens the pin is ErrNotReady too. The bindings are the rung 0
-// (tool, key) ones of the active and trial rules in scope in a unit
-// (project.Scope.Applies), and a rule an exemption lifts in a unit is a line
-// of Exempt; each tool's config files are judged against the bindings of the
-// units they govern (checkConfigs), then the tier contract and the
-// exemptions, then the names, the tracked files and the counts (repoChecks).
-// It writes no file, and runs no tool but the git behind the ask's History. A
-// tool the check was to ask and could not vouch for ends the run in the error
-// it is (the run's Halt).
+// bindings of the rulebook its pin names, once pinnedBook finds it ready. The
+// project's units are the pin's folder and each package with a manifest
+// (projectUnits), and a manifest that widens the pin is ErrNotReady. The
+// bindings are the rung 0 (tool, key) ones of the active and trial rules in
+// scope in a unit (project.Scope.Applies), and a rule an exemption lifts in a
+// unit is a line of Exempt; each tool's config files are judged against the
+// bindings of the units they govern (checkConfigs), then the tier contract and
+// the exemptions, then the names, the tracked files and the counts
+// (repoChecks). The one file it writes is the explain index, when the ask
+// keeps one and the kept index no longer holds (keepIndex). It runs no tool
+// but the git behind the ask's History. A tool the check was to ask and could
+// not vouch for ends the run in the error it is (the run's Halt).
 //
 // It reads nothing of the old engine: not the old Loaded, not .gragas/parts.
 func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.ProjectCheck, error) {
@@ -101,6 +102,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err != nil {
 		return model.ProjectCheck{}, err
 	}
+	keepIndex(p, l, ask, rep.Book)
 	repo, err := p.Tree.FS(l.Root)
 	if err != nil {
 		return model.ProjectCheck{}, fmt.Errorf("open the project to read: %w", err)

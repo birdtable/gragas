@@ -67,15 +67,6 @@ func TestSettleWaitsForItsConditionAndGivesUpAtItsDeadline(t *testing.T) {
 // taking a picture of a screen that is not yet the one the golden says.
 func TestTheGoldenSettledConditionHoldsOfNoScreenButTheGoldensOwn(t *testing.T) {
 	t.Parallel()
-	var c ptyCase
-	for _, k := range ptyCases() {
-		if k.name == "menu-rulebook" {
-			c = k
-		}
-	}
-	if c.name == "" {
-		t.Fatal("no menu-rulebook case")
-	}
 	_, _, parts := partsOf(goldenOf(t, "pty-menu-rulebook-80"))
 	var want []string
 	for _, p := range parts {
@@ -86,7 +77,7 @@ func TestTheGoldenSettledConditionHoldsOfNoScreenButTheGoldensOwn(t *testing.T) 
 	if len(want) < 8 {
 		t.Fatalf("the golden's menu part has %d lines", len(want))
 	}
-	settled := goldenSettled(t, c)
+	settled := settledBy(parts)
 	join := func(lines []string) string { return strings.Join(lines, "\n") + "\n" }
 	cut := slices.Clone(want)
 	last := len(cut) - 1
