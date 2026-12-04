@@ -31,6 +31,7 @@ exec-args cmd/gragas-new/copy_test.go # test: go vet and go test of the scaffold
 exec-args cmd/gragas-new/copy_test.go # test: go vet and go test of the scaffolded verb's packages, named by the case
 exec-args cmd/gragas-release/build_test.go # test: runs the built release tool with the case's words
 exec-args internal/commit_network_test.go # test: builds the stand-in go into the test's temp folder
+exec-args internal/config/testing/gitcmd.go # test helper: git with gc.auto 0 and maintenance.auto false first (GitArgs), then the caller's words
 exec-args internal/config/testing/standin.go # test helper: go build of a stand-in, with the caller's flags, overlay and temp output
 exec-args internal/hooks_task_test.go # test: runs the pinned task with the case's target
 exec-args internal/host/git/git_test.go # test: git with the case's words in a temp repository
@@ -44,7 +45,6 @@ exec-args internal/lintdiff_test.go # test: golangci-lint of a planted tree, wit
 exec-args internal/lintdiff_test.go # test: golangci-lint of a planted tree, with the case's one linter and flags
 exec-args internal/preset_parallel_test.go # test: the serial-list lint, with the written config and the listed packages
 exec-args internal/preset_parallel_test.go # test: the serial-list lint, with the written config and the listed packages
-exec-args internal/repo/docs/gitdir_test.go # test: git rev-parse under gitenv.ReadArgs in a temp repository
 exec-args internal/repo/repotest/repotest.go # test helper: task with the tier's name and settings, and go build of gragas-dev into a temp folder
 exec-args internal/repo/repotest/repotest.go # test helper: task with the tier's name and settings, and go build of gragas-dev into a temp folder
 exec-args internal/repo/repotest/repotest.go # test helper: task with the tier's name and settings, and go build of gragas-dev into a temp folder
