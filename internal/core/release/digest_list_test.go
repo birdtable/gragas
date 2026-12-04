@@ -82,9 +82,9 @@ func TestADigestListRefusesWhatFetchWouldRefuse(t *testing.T) {
 		names    string
 	}{
 		{"climbs", 3, "1.4", model.File{Path: "../outside"}, "leaves the tag"},
-		{"absolute", 3, "1.4", model.File{Path: "/etc/passwd"}, "is absolute"},
+		{"absolute", 3, "1.4", model.File{Path: "/outside"}, "is absolute"},
 		{"not clean", 3, "1.4", model.File{Path: "core/./rules.yaml"}, "is not clean"},
-		{"backslash", 3, "1.4", model.File{Path: `core\rules.yaml`}, "backslash"},
+		{"backslash", 3, "1.4", model.File{Path: "a\\..\\b"}, "backslash"},
 		{"control character", 3, "1.4", model.File{Path: "core/a\tb"}, "control character"},
 		{"not UTF-8", 3, "1.4", model.File{Path: "core/\xff"}, "is not UTF-8 text"},
 		{"space at an end", 3, "1.4", model.File{Path: "core/ rules.yaml"}, "space at an end"},
