@@ -22,7 +22,7 @@ func failOnOf(cmd *cobra.Command) ([]model.GateKind, error) {
 	f := cmd.Flags().Lookup(failOnFlag)
 	values, err := cmd.Flags().GetStringSlice(failOnFlag)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read fail-on flag: %w", err)
 	}
 	return kindsFor(f != nil && f.Changed, values)
 }

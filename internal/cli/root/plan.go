@@ -7,6 +7,7 @@ package root
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -31,7 +32,11 @@ type planForm = run.Form
 // lacks.
 func newForm(c *cobra.Command, question, flag string) (planForm, error) {
 	name, _ := strings.CutPrefix(flag, "--")
-	return run.NewForm(c.Flags().Lookup(name) != nil, c.CommandPath(), question, flag)
+	form, err := run.NewForm(c.Flags().Lookup(name) != nil, c.CommandPath(), question, flag)
+	if err != nil {
+		return form, fmt.Errorf("build form: %w", err)
+	}
+	return form, nil
 }
 
 // changer is what the form runs: core/api's Change.

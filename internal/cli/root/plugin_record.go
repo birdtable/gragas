@@ -2,6 +2,7 @@ package root
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/spf13/cobra"
 
@@ -40,14 +41,16 @@ type recordFlags struct {
 
 func recordFlagsOf(c *cobra.Command) (f recordFlags, err error) {
 	if f.op, err = c.Flags().GetString("op"); err != nil {
-		return f, err
+		return f, fmt.Errorf("read op flag: %w", err)
 	}
 	if f.config, err = c.Flags().GetStringArray("config"); err != nil {
-		return f, err
+		return f, fmt.Errorf("read config flag: %w", err)
 	}
 	if f.fixtures, err = c.Flags().GetStringArray("fixture"); err != nil {
-		return f, err
+		return f, fmt.Errorf("read fixture flag: %w", err)
 	}
-	f.caseName, err = c.Flags().GetString("case")
-	return f, err
+	if f.caseName, err = c.Flags().GetString("case"); err != nil {
+		return f, fmt.Errorf("read case flag: %w", err)
+	}
+	return f, nil
 }

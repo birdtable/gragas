@@ -43,7 +43,11 @@ func (k kitSession) History(ctx context.Context, ask model.HistoryAsk) (model.Hi
 		return model.HistoryListing{}, err
 	}
 	ask.Root = root
-	return coreapi.History(ctx, k.s.p.World, ask)
+	got, err := coreapi.History(ctx, k.s.p.World, ask)
+	if err != nil {
+		return got, fmt.Errorf("list history: %w", err)
+	}
+	return got, nil
 }
 
 // CacheList lists what the kinds of the cache hold.
@@ -67,7 +71,10 @@ func (k kitSession) CacheList(ctx context.Context) (model.CacheListing, error) {
 		// recorder's lock ends a run that writes there.
 		return model.CacheListing{}, kit.Refusing{What: err.Error(), Next: carriedFix + joinArgv(k.s.rec.argv)}
 	}
-	return got, err
+	if err != nil {
+		return got, fmt.Errorf("list cache: %w", err)
+	}
+	return got, nil
 }
 
 // CacheClearPlan counts what a clear would remove.
@@ -82,7 +89,7 @@ func (k kitSession) CacheClearPlan(ctx context.Context) (model.ClearPlan, error)
 	}
 	plan, err := coreapi.CacheClearPlan(ctx, k.s.p.World, root, secs)
 	if err != nil {
-		return plan, err
+		return plan, fmt.Errorf("plan cache clear: %w", err)
 	}
 	if plan.Index, err = coreapi.KeptStale(k.s.p.World, k.kept(), secs); err != nil {
 		return model.ClearPlan{}, fmt.Errorf("the explain index and the config cache could not be read: %w", err)
@@ -107,8 +114,11 @@ func (k kitSession) CacheClear(ctx context.Context) (model.Cleared, error) {
 		return model.Cleared{}, err
 	}
 	got, err := coreapi.CacheClear(ctx, k.s.p.World, root)
-	if err != nil || got.Word != model.Done {
-		return got, err
+	if err != nil {
+		return got, fmt.Errorf("clear cache: %w", err)
+	}
+	if got.Word != model.Done {
+		return got, nil
 	}
 	if got.Index, err = coreapi.KeptSweep(k.s.p.World, k.kept(), secs); err != nil {
 		got.Word = model.Failed
@@ -124,7 +134,11 @@ func (k kitSession) JournalList(ctx context.Context) (model.JournalListing, erro
 	if err != nil {
 		return model.JournalListing{}, err
 	}
-	return coreapi.JournalList(ctx, k.s.p.World, root)
+	got, err := coreapi.JournalList(ctx, k.s.p.World, root)
+	if err != nil {
+		return got, fmt.Errorf("list journal: %w", err)
+	}
+	return got, nil
 }
 
 // JournalRestore says how to put one run's files back.
@@ -133,7 +147,11 @@ func (k kitSession) JournalRestore(ctx context.Context, run string) (model.Resto
 	if err != nil {
 		return model.Restoration{}, err
 	}
-	return coreapi.JournalRestore(ctx, k.s.p.World, root, model.RestoreAsk{Run: run, StateDir: k.s.p.Config.StateDir}, k.s.line)
+	got, err := coreapi.JournalRestore(ctx, k.s.p.World, root, model.RestoreAsk{Run: run, StateDir: k.s.p.Config.StateDir}, k.s.line)
+	if err != nil {
+		return got, fmt.Errorf("restore journal run: %w", err)
+	}
+	return got, nil
 }
 
 // JournalRecover rolls back the runs that were left open.
@@ -142,7 +160,11 @@ func (k kitSession) JournalRecover(ctx context.Context) (model.Recovery, error) 
 	if err != nil {
 		return model.Recovery{}, err
 	}
-	return coreapi.JournalRecover(ctx, k.s.p.World, root, model.RecoverAsk{Run: k.s.rec.id(), Engine: k.s.build.String()})
+	got, err := coreapi.JournalRecover(ctx, k.s.p.World, root, model.RecoverAsk{Run: k.s.rec.id(), Engine: k.s.build.String()})
+	if err != nil {
+		return got, fmt.Errorf("recover journal: %w", err)
+	}
+	return got, nil
 }
 
 // ApplyFlag is the variable --apply sets.

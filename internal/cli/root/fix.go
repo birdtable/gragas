@@ -115,7 +115,7 @@ func fixDecision(c *cobra.Command) (decision, error) {
 	}{{"decision", &d.cite}, {"decision-slug", &d.slug}, {"decision-title", &d.title}, {"decision-text", &d.text}} {
 		v, err := c.Flags().GetString(f.name)
 		if err != nil {
-			return d, err
+			return d, fmt.Errorf("read decision flag: %w", err)
 		}
 		*f.to = v
 	}
