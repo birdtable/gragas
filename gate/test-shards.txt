@@ -53,3 +53,4 @@ internal TestTheSecretScanIsRedWhenGitleaksScansFewerCommitsThanGitsLogHolds # 5
 internal TestTheSecretScanReadsAnUnstagedEditAndADeletedKey # 3s
 internal TestTheShippedBinaryLinksOnlyTheModulesTheListNames # 3s
 internal TestTheTreeKeepsTheTable # 157s
+internal TestAPlantedNameTheTreeLacks
