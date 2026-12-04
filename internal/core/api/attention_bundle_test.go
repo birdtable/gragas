@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/contract"
-	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/model"
 	mc "github.com/birdtable/gragas/internal/model/contract"
@@ -56,17 +55,9 @@ func filesBelow(t *testing.T, dir string) map[string]string {
 // the base fixture rulebook: the book as the format reads it, through Attend.
 func engineMissingDecision(t *testing.T) []string {
 	t.Helper()
-	w := porttest.NewWorld(t)
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
-		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
-		"v3/proposals.schema.json", "v3/block.schema.json", "v3/translations.schema.json", "v3/rulemap.schema.json")
-	p := w.Ports()
-	loaded, err := format.Load(t.Context(), p.Tree, p.Schema, w.Seed("repo", filesBelow(t, fixtureBase)))
-	if err != nil || len(loaded.Findings) != 0 || len(loaded.Book.Rules) == 0 {
-		t.Fatalf("the base fixture: %d rules, findings %v, %v", len(loaded.Book.Rules), loaded.Findings, err)
-	}
+	book := fixtureBook(t, fixtureBase)
 	out := []string{}
-	for _, it := range lifecycle.Attend(loaded.Book, nil, "2026-11-22").Items {
+	for _, it := range lifecycle.Attend(book, nil, "2026-11-22").Items {
 		if it.Kind == model.AttentionNoDecision {
 			out = append(out, string(it.Rule))
 		}
