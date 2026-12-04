@@ -389,6 +389,8 @@ changes:
     reason: "model.ClearPlan and model.Cleared gain Index (json index): the files of the explain index and the config cache, one a project root, that a clear removes past the keep age or because they cannot be read whole. Experimental, before release 1 ships."
   - step: "9a88ec32b32c17fc77c9fe5723db097f72c35564dba2bc3d91e7abec693bc390"
     reason: "rule pair adds an example pair to a rule: model.AddPair is its request, coreapi.RulePair its change, lifecycle.PlanRulePair, NextPair and WithWritten its plan; model.RebindRule gains Pair and PairPath, so rebind sets the pair and its place in the fixture as bind does. Experimental, before release 1 ships."
+  - step: "fae4846d1d6a7f85629f45356560d5071985d08448db14d0b9e6938212aebfda"
+    reason: "bind and rebind take --value-file, a YAML file whose one document is the binding's value, so a value may be a mapping or a list of mappings, as ast-grep's rule is: model.BindRule and model.RebindRule gain ValueFile, and coreapi.MostValueFile bounds the file. Experimental, before release 1 ships."
   - step: "33d5c35dfae7001413318d58513e2bf18396033158b40013fc74ba77fe288c1b"
     reason: "model.ProjectStatus and its rows (Told, StatusGroup, StatusRule, StatusTool, StatusWarning and the warning kinds), what status says of a project, all experimental"
   - step: "abb80d8c0962903aadf4fba4e78db50acfcbf3d3b628a103797ccc5ab198ec35"
