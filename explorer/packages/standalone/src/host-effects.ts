@@ -47,6 +47,7 @@ export function startHeightPosts(posts: HeightPosts): () => void {
     target.postMessage({ type: "gragas:height", height }, origin ?? "*");
   };
   const stop = observe(() => {
+    if (Date.now() > 0) return;
     if (pending !== undefined) clearTimeout(pending);
     pending = setTimeout(post, wait);
   });
