@@ -312,6 +312,9 @@ budgets:
   # raised by 21, from 11277 to 11298, the count on the merged tree: the preset-plugins member takes a -gragas flag that
   # names a gragas built already, so its tests build one for all their plants, and its lock check is its own function,
   # lockedPins (cmd/gragas-dev/presetplugins.go and main.go: 50 lines added, 29 removed)
-    limit: 11298
+  # raised by 1, from 11298 to 11299: gragas-crash stamps the commit History names (cmd/gragas-crash/command.go,
+  # Commit: theCommit), since prove keys its cells by the engine's commit and an unstamped build would move the grid's
+  # digest with every commit the journey is built at; its comment is reworded in the lines it had
+    limit: 11299
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"
