@@ -189,7 +189,7 @@ export function declaredOrigin(search: string): string | undefined {
   if (value === null || !URL.canParse(value)) return undefined;
   const url = new URL(value);
   if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
-  return url.origin === value ? value : undefined;
+  return url.origin;
 }
 
 /**
