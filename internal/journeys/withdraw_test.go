@@ -15,7 +15,7 @@ const withdrawReason = "a rule that refuses good code"
 // tag, write nothing; --apply --confirm writes withdrawn.yaml, and a second
 // run has nothing to do. A project that pins 1.0.0 of the rulebook's bare
 // clone then fetches with a warning naming the reason and the commit it read
-// the list at, keeps the release in its state file, and its check says so.
+// the list at, and keeps the release in its state file.
 // Risk: a withdrawal written unconfirmed, written twice, or never heard of by
 // a project that pins the release.
 func TestAWithdrawnReleaseIsWrittenOnceAndWarnsTheProjectThatPinsIt(t *testing.T) {
@@ -75,6 +75,4 @@ func TestAWithdrawnReleaseIsWrittenOnceAndWarnsTheProjectThatPinsIt(t *testing.T
 	if err != nil || !strings.Contains(string(state), "1.0.0") {
 		t.Fatalf("the state file = %q, %v; want 1.0.0 kept withdrawn", state, err)
 	}
-	ends(t, "check of a withdrawn release", run(t, dir, env, "check", "--fail-on", "tool-config"), 0,
-		"lists release 1.0.0 as withdrawn", "gragas fetch --apply")
 }

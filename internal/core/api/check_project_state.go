@@ -14,10 +14,9 @@ import (
 
 // stateChecks adds to out what the project's state file says of this machine:
 // for a project pinned to a release, that the withdrawn list was not checked,
-// and why, unless the last fetch read it recently, and a warning finding when
-// git tracks the file, whose last fetch is then not taken as this machine's.
-// It fetches nothing and writes nothing. A row it adds names no tool, so the
-// check still ends done.
+// and why, and a warning finding when git tracks the file. It fetches nothing
+// and writes nothing. A row it adds names no tool, so the check still ends
+// done.
 func stateChecks(ctx context.Context, tree port.Tree, l project.Loaded, today string, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
 	if ask.Files.State == "" {
 		return out
@@ -29,28 +28,20 @@ func stateChecks(ctx context.Context, tree port.Tree, l project.Loaded, today st
 	if present && err == nil {
 		held, err = project.ParseState(file, data)
 	}
-	var tracked bool
-	var trackErr error
-	if present {
-		tracked, trackErr = trackedAt(ctx, l.Root, file, ask)
-	}
 	if l.Pin.Version != "" {
-		why := withdrawnWhy(file, held, present, today, l.Pin.Version, ask.WithdrawnDays)
-		switch {
-		case present && err != nil:
-			why = err.Error()
-		case why == "" && tracked:
-			why = "git tracks " + file + ", so its last fetch may be another machine's"
-		case why == "" && trackErr != nil:
-			why = "whether git tracks " + file + " is not known, so its last fetch may be another machine's"
-		}
-		if why != "" {
-			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: project.NotCheckedWithdrawn + ": " + why})
+		if present && err != nil {
+			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: project.NotCheckedWithdrawn + ": " + err.Error()})
+		} else {
+			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: project.NotCheckedWithdrawn + ": " + withdrawnWhy(file, held, present, today, l.Pin.Version, ask.WithdrawnDays)})
 		}
 	}
+	if !present {
+		return out
+	}
+	tracked, err := trackedAt(ctx, l.Root, file, ask)
 	switch {
-	case trackErr != nil:
-		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "whether git tracks " + file + " was not checked: " + trackErr.Error()})
+	case err != nil:
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "whether git tracks " + file + " was not checked: " + err.Error()})
 	case tracked:
 		out.Findings = append(out.Findings, gateFinding(model.GateTrackedFiles, file, file, 0,
 			"warning: git tracks this machine's state file", "run git rm --cached "+file+" and add it to .gitignore"))
@@ -59,16 +50,18 @@ func stateChecks(ctx context.Context, tree port.Tree, l project.Loaded, today st
 }
 
 // withdrawnWhy is why the withdrawn list does not speak for the release
-// version, "" when it does. A file that lists the release says so, however
-// old, since check does not say why and fetch --apply does; then a file too
-// old, or none, says so. A recent one that does not list the release speaks:
-// fetch --apply read the list at the tip of the release's source that day,
-// and held it to the releases the file kept.
+// version. A file that lists the release is quoted, however old; then a file
+// too old, or none, says so; and a recent one says that its list is not read,
+// since nothing in this build fetches or vouches for it: a state file can be
+// committed, so its word that nothing is withdrawn is not taken.
 func withdrawnWhy(file string, s model.ProjectState, present bool, today, version string, days int) string {
 	if slices.Contains(s.Withdrawn, version) {
-		return file + " lists release " + version + " as withdrawn, and check does not say why: run " + project.FetchLine
+		return file + " lists release " + version + " as withdrawn, and this build does not confirm the list"
 	}
-	return project.Stale(file, s, present, today, days)
+	if why := project.Stale(file, s, present, today, days); why != "" {
+		return why
+	}
+	return "this build does not read the withdrawn list yet"
 }
 
 // trackedAt is whether the repository's index holds file.

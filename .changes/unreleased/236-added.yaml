@@ -9,5 +9,4 @@ body: >-
   release, says the commit it read it at, and keeps the releases it withdraws in `.gragas/state.yaml`;
   a list that drops one of them is refused. A list read from the cache, the source being out of
   reach, says how old it is, and past `withdrawn-age` it is "withdrawn: not checked on this machine".
-  `check` no longer says the list is not read after a recent fetch.
 time: 2026-12-04T02:00:00.00000Z
