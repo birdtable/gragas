@@ -96,7 +96,7 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		dir = newFolder(t)
 	case "v2":
 		dir = v2Folder(t)
-	case "history":
+	case "history", "tagged":
 		dir = historyRepo(t, "")
 	case "undo", "restart":
 		dir = promoteRepo(t)
@@ -116,6 +116,13 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	env := ruleEnv(t)
 	env["COLUMNS"], env["GRAGAS_NAMES_FILE"] = "80", ""
 	root := &commandRoot{dir: dir, state: appFolders(t, env).State, env: env}
+	if w.Seed == "tagged" {
+		// a rulebook that tagged its release v1.0.0, which withdraw holds
+		// a release to; git's own files are no part of the root compared
+		gitIn(t, dir, env, "init", "-q")
+		commitAll(t, dir, env)
+		gitIn(t, dir, env, "tag", "v1.0.0")
+	}
 	if w.Seed == "restart" {
 		// a restart runs from a book check ends done on, and check needs a
 		// base ref: the crash child's one commit is every rev it names

@@ -35,4 +35,8 @@ type Releases interface {
 	// Fetch fetches the release into the releases cache and keeps it only
 	// on the pin's content hash. It never writes the pin.
 	Fetch(ctx context.Context) (model.Fetch, error)
+	// Withdraw plans adding one release of this rulebook to its withdrawn
+	// list. It cannot be taken back, so besides the yes it asks for the
+	// release by name: typed at a terminal, or confirmed, --confirm's words.
+	Withdraw(ctx context.Context, cmd Cmd, req model.WithdrawRelease, confirmed string) int
 }

@@ -33,7 +33,7 @@ func Row() kit.Command {
 			{Line: "gragas fetch", Does: "say what it would fetch"},
 			{Line: "gragas fetch --apply", Does: "fetch it"},
 		},
-		Writes:   []string{"the releases cache"},
+		Writes:   []string{"the releases cache", "this machine's state file, .gragas/state.yaml"},
 		Exits:    []model.Word{model.Done, model.Refused, model.NotReady},
 		JSONKind: "fetch",
 	}
@@ -52,8 +52,13 @@ as it is. A copy changed since it was fetched is removed
 and fetched again. A release with another hash is removed
 and refused. A pin with a version and no content_hash yet
 is fetched to say the line to add, and nothing is kept:
-fetch never writes the pin. Without --apply it reads the
-cache alone, reaches no network and changes nothing.
+fetch never writes the pin. Then it reads the rulebook's
+withdrawn list at the tip of its source, warns when it
+withdraws the pinned release, and keeps the releases it
+withdraws in this machine's state file. A list that takes
+back a withdrawal kept there is refused. Without --apply it
+reads the cache alone, reaches no network and changes
+nothing.
 
   gragas fetch
   gragas fetch --apply`,
@@ -110,14 +115,44 @@ func fetched(s kit.Session, f model.Fetch) int {
 		}
 		items = append(items, s.Change("fetch", release(f)+" into the releases cache"))
 		return s.End(kit.Ending{Word: model.Done, What: release(f) + " is fetched, and its files have the pin's content hash " + f.ContentHash,
-			Lead: []model.Block{model.List{Items: items}}})
+			Lead: append([]model.Block{model.List{Items: items}}, withdrawn(f)...)})
 	case model.FetchFirst:
 		return s.End(kit.Ending{Word: model.Done,
 			What: fmt.Sprintf("%s has the content hash %s, and nothing was kept: add the line above to %s, below version, and run %s", release(f), f.Sum, f.Pin, applyLine),
-			Lead: []model.Block{model.Note{Text: fmt.Sprintf("content_hash: %q", f.Sum)}}})
+			Lead: append(withdrawn(f), model.Note{Text: fmt.Sprintf("content_hash: %q", f.Sum)})})
 	case model.FetchFolder, model.FetchMissing, model.FetchHeld, model.FetchChanged:
 	}
-	return s.End(kit.Ending{Word: model.Done, What: nothing(f)})
+	return s.End(kit.Ending{Word: model.Done, What: nothing(f), Lead: withdrawn(f)})
+}
+
+// withdrawn are the lines a run with --apply says of the withdrawn list: a
+// warning when it withdraws the pin's release, the commit it was read at and,
+// for a list read from the cache, how old it is, and the line that says it
+// does not speak for this machine when it does not. A tip with no list says
+// nothing.
+func withdrawn(f model.Fetch) []model.Block {
+	w := f.Withdrawn
+	if w == nil {
+		return nil
+	}
+	var out []model.Block
+	if r := w.Release; r != nil {
+		out = append(out, model.Note{Text: fmt.Sprintf("warning: release %s of %s is withdrawn, since %s: %s", f.Version, f.Rulebook, r.Date, r.Reason)})
+	}
+	switch {
+	case w.Commit == "":
+	case !w.Cached:
+		out = append(out, model.Note{Text: "withdrawn list as of " + w.Commit})
+	case w.LastFetch == "":
+		out = append(out, model.Note{Text: fmt.Sprintf("withdrawn list as of %s, from the cache: %s could not be reached, and no fetch on this machine has reached it", w.Commit, f.Source)})
+	default:
+		out = append(out, model.Note{Text: fmt.Sprintf("withdrawn list as of %s, from the cache: %s could not be reached, and the last fetch that reached it was on %s, %s ago",
+			w.Commit, f.Source, w.LastFetch, model.Plural(w.Days, "day"))})
+	}
+	if w.NotChecked != "" {
+		out = append(out, model.Note{Text: w.NotChecked})
+	}
+	return out
 }
 
 // nothing is what a run with nothing to do says.

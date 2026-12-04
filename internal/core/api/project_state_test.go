@@ -1,12 +1,14 @@
 package coreapi_test
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 const stateFile = ".gragas/state.yaml"
@@ -29,12 +31,13 @@ func withdrawnRows(p model.ProjectCheck) []string {
 // TestCheckSaysWhenTheWithdrawnListWasNotChecked: a project pinned to a
 // release says in a row that names no tool why the withdrawn list was not
 // checked: the state file is missing, records no fetch, one too old or one
-// dated after today, lists the release, or is recent and its list not read. A
-// project with no version says nothing.
+// dated after today, or lists the release. A recent one that does not says
+// nothing, since fetch --apply read the list that day, and so does a project
+// with no version. Planted failure: a recent fetch still read as not checked,
+// or Stale taken out of withdrawnWhy.
 func TestCheckSaysWhenTheWithdrawnListWasNotChecked(t *testing.T) {
 	t.Parallel()
 	const said = "withdrawn: not checked on this machine: .gragas/state.yaml"
-	const unread = "withdrawn: not checked on this machine: this build does not read the withdrawn list yet"
 	for _, c := range []struct {
 		name, version, state string
 		want                 []string
@@ -42,9 +45,9 @@ func TestCheckSaysWhenTheWithdrawnListWasNotChecked(t *testing.T) {
 		{"missing", "1.0.0", "", []string{said + " is not there"}},
 		{"no fetch recorded", "1.0.0", "format: 1\n", []string{said + " records no fetch"}},
 		{"stale", "1.0.0", stateOf("2026-11-14"), []string{"withdrawn: not checked on this machine: the last fetch, 2026-11-14, is older than 7 days"}},
-		{"as old as allowed", "1.0.0", stateOf("2026-11-15"), []string{unread}},
+		{"as old as allowed", "1.0.0", stateOf("2026-11-15"), nil},
 		{"dated after today", "1.0.0", stateOf("2099-01-01"), []string{"withdrawn: not checked on this machine: the last fetch, 2099-01-01, is dated after today"}},
-		{"lists the release", "1.0.0", stateOf("2026-11-21") + "withdrawn:\n  - 1.0.0\n", []string{said + " lists release 1.0.0 as withdrawn, and this build does not confirm the list"}},
+		{"lists the release", "1.0.0", stateOf("2026-11-21") + "withdrawn:\n  - 1.0.0\n", []string{said + " lists release 1.0.0 as withdrawn, and check does not say why: run gragas fetch --apply"}},
 		{"no release pinned", "", "", nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -69,7 +72,11 @@ func TestCheckSaysWhenTheWithdrawnListWasNotChecked(t *testing.T) {
 }
 
 // TestCheckWarnsOfATrackedStateFile: a state file git's index holds is a
-// finding of the tracked files, and one on disk alone is none.
+// finding of the tracked files, and its recent last fetch is not taken as
+// this machine's; one on disk alone is neither; and when the index cannot be
+// read, the last fetch is not taken either. Planted failure: a tracked file's
+// last fetch read as this machine's, or an index not read taken as one that
+// does not hold the file.
 func TestCheckWarnsOfATrackedStateFile(t *testing.T) {
 	t.Parallel()
 	for _, held := range []bool{true, false} {
@@ -79,11 +86,19 @@ func TestCheckWarnsOfATrackedStateFile(t *testing.T) {
 		if held {
 			index[stateFile] = files[stateFile]
 		}
+		l.Pin.Version = "1.0.0"
 		a := tracked(t, w, l, index)
-		a.Files = coreapi.ProjectNames{State: stateFile}
+		a.Files, a.WithdrawnDays = coreapi.ProjectNames{State: stateFile}, 7
 		got, err := checkIn(t, w, l, a)
 		if err != nil {
 			t.Fatal(err)
+		}
+		var want []string
+		if held {
+			want = []string{"withdrawn: not checked on this machine: git tracks .gragas/state.yaml, so its last fetch may be another machine's"}
+		}
+		if rows := withdrawnRows(got); !slices.Equal(rows, want) {
+			t.Errorf("tracked %v: rows %q, want %q", held, rows, want)
 		}
 		warned := slices.ContainsFunc(ofKind(got, model.GateTrackedFiles), func(f model.GateFinding) bool {
 			return f.File == stateFile && strings.HasPrefix(f.Msg, "warning: git tracks")
@@ -91,6 +106,19 @@ func TestCheckWarnsOfATrackedStateFile(t *testing.T) {
 		if warned != held {
 			t.Errorf("tracked %v: warned %v, findings %+v", held, warned, got.Findings)
 		}
+	}
+	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck")), map[string]string{stateFile: stateOf("2026-11-22")}, "go")
+	l.Pin.Version = "1.0.0"
+	a := tracked(t, w, l, nil)
+	a.Files, a.WithdrawnDays = coreapi.ProjectNames{State: stateFile}, 7
+	a.OpenHistory = func() (port.History, error) { return nil, errors.New("no git here") }
+	got, err := checkIn(t, w, l, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"withdrawn: not checked on this machine: whether git tracks .gragas/state.yaml is not known, so its last fetch may be another machine's"}
+	if rows := withdrawnRows(got); !slices.Equal(rows, want) {
+		t.Errorf("an index not read: rows %q, want %q", rows, want)
 	}
 }
 

@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:220f1f32406ad64b27fb7a358acf5581469337e4a54c1fc7b7598da8fd53e2ac`
+Listing digest: `sha256:23a0fdab37036c157b578afba508dd596a1402858131b41d6d053a7fe5984fbd`
 
-Listing sum: `e67c516eedd7362d4aa1f60bef1edb9a396441b47317e2a1365a9ceeac65a1d7`
+Listing sum: `c57f1991420a4f3b8645cbafcc04c838e87e9e3ad20585377ce11f2055f81b01`
 
 ## internal/port
 
@@ -180,7 +180,7 @@ Listing sum: `e67c516eedd7362d4aa1f60bef1edb9a396441b47317e2a1365a9ceeac65a1d7`
 
 ## internal/model
 
-640 exported names.
+643 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -364,7 +364,7 @@ Listing sum: `e67c516eedd7362d4aa1f60bef1edb9a396441b47317e2a1365a9ceeac65a1d7`
 - `Failure.Kind` (method) **experimental**: `func() Kind` - Kind is how it failed.
 - `Failure.Run` (method) **experimental**: `func() string` - Run is the run id.
 - `Failure.Word` (method) **experimental**: `func() Word` - Word is Failed.
-- `Fetch` (type) **experimental**: `` struct{Schema int `json:"schema"`; Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Version string `json:"version,omitempty"`; Source string `json:"source,omitempty"`; State FetchState `json:"state"`; ContentHash string `json:"content_hash,omitempty"`; Sum string `json:"sum,omitempty"`; Again bool `json:"again,omitempty"`} `` - Fetch is what fetch found or did for the release a project's pin names.
+- `Fetch` (type) **experimental**: `` struct{Schema int `json:"schema"`; Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Version string `json:"version,omitempty"`; Source string `json:"source,omitempty"`; State FetchState `json:"state"`; ContentHash string `json:"content_hash,omitempty"`; Sum string `json:"sum,omitempty"`; Again bool `json:"again,omitempty"`; Withdrawn *FetchWithdrawn `json:"withdrawn,omitempty"`} `` - Fetch is what fetch found or did for the release a project's pin names.
 - `FetchChanged` (const) **experimental**: `FetchState = "changed"` - FetchChanged is a cached copy whose tree has another hash than the pin's: a dry run would remove it and fetch the release again.
 - `FetchFirst` (const) **experimental**: `FetchState = "first"` - FetchFirst is a pin with a version and no content hash.
 - `FetchFolder` (const) **experimental**: `FetchState = "folder"` - FetchFolder is a pin whose source is a folder of the repository: there is no release to fetch.
@@ -373,6 +373,8 @@ Listing sum: `e67c516eedd7362d4aa1f60bef1edb9a396441b47317e2a1365a9ceeac65a1d7`
 - `FetchPlaced` (const) **experimental**: `FetchState = "placed"` - FetchPlaced is a release fetched by this run, whose tree has the pin's content hash, and kept.
 - `FetchSchema` (const) **experimental**: `= 1` - FetchSchema is the version of the fetch document.
 - `FetchState` (type) **experimental**: `string` - FetchState is where the release a project's pin names stands against the releases cache, as fetch found it or left it.
+- `FetchWithdrawal` (type) **experimental**: `` struct{Reason string `json:"reason"`; Date string `json:"date"`} `` - FetchWithdrawal is a release the withdrawn list withdraws: the maintainer's reason and the day.
+- `FetchWithdrawn` (type) **experimental**: `` struct{Commit string `json:"commit,omitempty"`; Cached bool `json:"cached,omitempty"`; LastFetch string `json:"last_fetch,omitempty"`; Days int `json:"days,omitempty"`; NotChecked string `json:"not_checked,omitempty"`; Release *FetchWithdrawal `json:"release,omitempty"`} `` - FetchWithdrawn is the withdrawn list as fetch read it, at the tip of the release's source (S11, S66).
 - `Field` (type) **experimental**: `string` - Field is a named field of a diagnostic, or of a config entry.
 - `FieldColumn` (const) **experimental**: `Field = "column"` - The fields.
 - `FieldKey` (const) **experimental**: `Field = "key"` - The fields.
@@ -819,6 +821,7 @@ Listing sum: `e67c516eedd7362d4aa1f60bef1edb9a396441b47317e2a1365a9ceeac65a1d7`
 - `Waivers` (type) **experimental**: `struct{Format int; Waivers []Waiver}` - Waivers is a project's waivers file (.gragas/waivers.yaml).
 - `Why` (type) **experimental**: `struct{Cite string; New *NewDecision}` - Why is the decision a change of a rule's life stands on: one already in the book, cited by its slug, or a new one taken with the change.
 - `Wiring` (type) **experimental**: `` struct{Import *ImportAt `json:"import,omitempty"`; Install []string `json:"install,omitempty"`} `` - Wiring is how a project comes to use a preset.
+- `WithdrawRelease` (type) **experimental**: `struct{Release string; Reason string}` - WithdrawRelease is the request of gragas withdraw: one release of this rulebook, added to its withdrawn list with the reason (S11).
 - `Word` (type) **experimental**: `string` - A Word is how a run ends, one of eight and nothing else (cli.look.5, S19).
 - `Words` (func) **experimental**: `func() []Word` - Words returns the closed set, in the order the spec lists the codes.
 - `Yes` (type) **experimental**: `struct{Who string; At int64; Command string; Plan Digest}` - A Yes is the record of the yes a plan adds: a history line in a rulebook, a lock entry in a project (architecture 5.1).
@@ -1726,3 +1729,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `8a36d635c1786b5adaaa210cfceba032ad4d9241c80dc56d6fb34239841c329d` the project load and state file: project gains ReadRecords, Records, Names, ScopeOf, Scope, ConfigSet, ToolFiles, ConfigFile, Stale, Found, StateWrite and NotCheckedWithdrawn, and Loaded gains Folder and Records; coreapi gains ProjectNames, WriteState and the ProjectAsk fields Files and WithdrawnDays; model.StateTool gains Step; the setting withdrawn-age. Experimental, before release 1 ships.
 - step `5ec87664d979cf993201e3ad165a98aecb1bc20429ef48bb557198da18ac0bbd` model.GateDiverged, one lifecycle field moved two ways on two branches since the merge base, such as one rule promoted on one side and retired on the other, with GateKinds in their order, experimental
 - step `abb80d8c0962903aadf4fba4e78db50acfcbf3d3b628a103797ccc5ab198ec35` port.Remote gains TipFile, one named file read at the tip of a source's default branch and never at a tag, with the commit it came from, and from the tip the releases cache kept when the source cannot be reached, marked so; model gains TipFile, its answer, so the live withdrawn list can be read. Experimental, before release 1 ships.
+- step `fabd0c80279281a6078cb7be23a24dc200c8bcb27384e031b45eb8e1bff4be30` model gains WithdrawRelease, the request of gragas withdraw: the release of this rulebook withdrawn and the reason its withdrawn list keeps. Experimental, before release 1 ships.
+- step `e445bba22ca0976834171de5b9439edcae519fd3eb68c2649227c94fe99dbafa` model.Fetch gains Withdrawn, the withdrawn list as fetch --apply read it at the tip of the release's source: the commit, whether it came from the cache, the last fetch that reached the source and its age, the not-checked line, and the pin's release as the list withdraws it (FetchWithdrawn, FetchWithdrawal). Experimental, before release 1 ships.

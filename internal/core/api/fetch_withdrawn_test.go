@@ -1,0 +1,155 @@
+package coreapi_test
+
+import (
+	"strings"
+	"testing"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/model"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
+)
+
+const (
+	bookFrom  = "https://example.com/book.git"
+	fetchRepo = "/w/project"
+	pinFile   = ".gragas/pin.yaml"
+	listOf100 = "format: 1\nwithdrawn:\n  - release: 1.0.0\n    reason: a rule that refuses good code\n    date: 2026-11-20\n"
+)
+
+// bookFiles are the files of the release v1.0.0 the fetch tests seed.
+func bookFiles() map[string]string { return map[string]string{"parts.yaml": "layers: []\n"} }
+
+// pinnedWorld is a project pinned to release 1.0.0 of bookFrom at its sum,
+// whose source's default branch holds list as its withdrawn list, or none
+// when list is "".
+func pinnedWorld(t *testing.T, list string) *porttest.World {
+	t.Helper()
+	scratch := porttest.NewWorld(t)
+	scratch.SeedRelease(bookFrom, "v1.0.0", bookFiles())
+	r := scratch.Ports().Remote
+	book, err := r.Fetch(t.Context(), bookFrom, "v1.0.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum, err := r.Sum(t.Context(), book)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := porttest.NewWorld(t)
+	w.SeedRelease(bookFrom, "v1.0.0", bookFiles())
+	w.Seed(fetchRepo, map[string]string{
+		".git":  "gitdir: elsewhere\n",
+		pinFile: "rulebook: book\nsource: " + bookFrom + "\nparts: [base]\nformat: 2\nversion: 1.0.0\ncontent_hash: " + sum + "\n",
+	})
+	if list == "" {
+		w.CommitTip(bookFrom, "README.md", "a rulebook\n")
+	} else {
+		w.CommitTip(bookFrom, "withdrawn.yaml", list)
+	}
+	return w
+}
+
+func fetchOn(t *testing.T, w *porttest.World, day string) (model.Fetch, error) {
+	t.Helper()
+	ask := coreapi.FetchAsk{State: stateFile, Today: func() string { return day }, WithdrawnDays: 7}
+	return coreapi.FetchAt(t.Context(), w.Ports(), fetchRepo, pinFile, ask)
+}
+
+func stateIn(t *testing.T, w *porttest.World) string {
+	t.Helper()
+	s, _ := w.File(model.Root(fetchRepo), stateFile)
+	return s
+}
+
+// TestFetchReadsTheWithdrawnListAndKeepsItInTheStateFile: fetch --apply
+// reads the list at the tip of the release's source, says the commit and
+// that it withdraws the pinned release, and keeps today and the releases it
+// withdraws in the state file; a tip with no list keeps today and none.
+// Planted failure: the state file not written, or the pin's withdrawal not
+// named.
+func TestFetchReadsTheWithdrawnListAndKeepsItInTheStateFile(t *testing.T) {
+	t.Parallel()
+	w := pinnedWorld(t, listOf100)
+	got, err := fetchOn(t, w, "2026-11-22")
+	if err != nil || got.Withdrawn == nil {
+		t.Fatalf("FetchAt = %+v, %v; want the list read", got, err)
+	}
+	wd := *got.Withdrawn
+	if wd.Commit == "" || wd.Cached || wd.LastFetch != "2026-11-22" || wd.NotChecked != "" ||
+		wd.Release == nil || wd.Release.Date != "2026-11-20" || wd.Release.Reason != "a rule that refuses good code" {
+		t.Errorf("FetchAt withdrawn = %+v; want 1.0.0 withdrawn, read live today", wd)
+	}
+	if s := stateIn(t, w); !strings.Contains(s, "2026-11-22") || !strings.Contains(s, "- 1.0.0") {
+		t.Errorf("state file = %q; want today's fetch and 1.0.0 withdrawn", s)
+	}
+	none := pinnedWorld(t, "")
+	got, err = fetchOn(t, none, "2026-11-22")
+	if err != nil || got.Withdrawn == nil || got.Withdrawn.Commit != "" || got.Withdrawn.Release != nil {
+		t.Fatalf("FetchAt of a tip with no list = %+v, %v; want none withdrawn", got, err)
+	}
+	if s := stateIn(t, none); !strings.Contains(s, "2026-11-22") || strings.Contains(s, "1.0.0") {
+		t.Errorf("state file = %q; want today's fetch and none withdrawn", s)
+	}
+}
+
+// TestFetchRefusesAListThatTakesBackAWithdrawalItKept: once the state file
+// keeps 1.0.0 withdrawn, a list at the tip that no longer withdraws it ends
+// refused, naming fetch again, and the state file is left as it was.
+// Planted failure: the state file's releases not handed to the read.
+func TestFetchRefusesAListThatTakesBackAWithdrawalItKept(t *testing.T) {
+	t.Parallel()
+	w := pinnedWorld(t, listOf100)
+	if _, err := fetchOn(t, w, "2026-11-22"); err != nil {
+		t.Fatal(err)
+	}
+	kept := stateIn(t, w)
+	w.CommitTip(bookFrom, "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
+	_, err := fetchOn(t, w, "2026-11-23")
+	r, ok := coreapi.AsRefusal(err)
+	if !ok || r.Word() != model.Refused || r.Hint() != "gragas fetch --apply" || !strings.Contains(r.Observed(), "no longer withdraws 1.0.0") {
+		t.Fatalf("FetchAt of a list rewritten = %v; want refused, naming 1.0.0", err)
+	}
+	if s := stateIn(t, w); s != kept {
+		t.Errorf("state file = %q; want it left as %q", s, kept)
+	}
+}
+
+// TestACachedWithdrawnListSaysHowOldItIs: a source out of reach answers the
+// list at the tip the cache kept, as of its commit, as old as the last fetch
+// that reached it, which the state file keeps; past withdrawn-age it does not
+// speak for this machine; a source never reached is not checked and writes
+// nothing. Planted failure: a cached read made the last fetch, or the age not
+// held to withdrawn-age.
+func TestACachedWithdrawnListSaysHowOldItIs(t *testing.T) {
+	t.Parallel()
+	w := pinnedWorld(t, listOf100)
+	live, err := fetchOn(t, w, "2026-11-22")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Unreachable(bookFrom)
+	got, err := fetchOn(t, w, "2026-11-25")
+	if err != nil || got.Withdrawn == nil {
+		t.Fatalf("FetchAt offline = %+v, %v; want the cached list", got, err)
+	}
+	if wd := *got.Withdrawn; !wd.Cached || wd.Commit != live.Withdrawn.Commit || wd.LastFetch != "2026-11-22" || wd.Days != 3 || wd.NotChecked != "" || wd.Release == nil {
+		t.Errorf("FetchAt offline = %+v; want the kept list, 3 days old, still speaking", wd)
+	}
+	if s := stateIn(t, w); !strings.Contains(s, "2026-11-22") {
+		t.Errorf("state file = %q; want the last fetch that reached the source kept", s)
+	}
+	got, err = fetchOn(t, w, "2026-12-01")
+	want := "withdrawn: not checked on this machine: the last fetch, 2026-11-22, is older than 7 days"
+	if err != nil || got.Withdrawn == nil || got.Withdrawn.Days != 9 || got.Withdrawn.NotChecked != want {
+		t.Errorf("FetchAt offline past the age = %+v, %v; want %q", got.Withdrawn, err, want)
+	}
+	never := pinnedWorld(t, listOf100)
+	never.Unreachable(bookFrom)
+	got, err = fetchOn(t, never, "2026-11-22")
+	if err != nil || got.Withdrawn == nil || !strings.HasPrefix(got.Withdrawn.NotChecked, "withdrawn: not checked on this machine: ") || got.Withdrawn.Commit != "" {
+		t.Errorf("FetchAt of a source never reached = %+v, %v; want not checked", got.Withdrawn, err)
+	}
+	if s := stateIn(t, never); s != "" {
+		t.Errorf("state file = %q; want none written", s)
+	}
+}

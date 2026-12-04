@@ -3,6 +3,7 @@ package root
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -177,12 +178,23 @@ func (s *session) ruleChange(ctx context.Context, c *cobra.Command, args []strin
 // command whose plan is not the plan it applies (plugin record, whose apply
 // runs a tool) never asks, and is applied by --apply alone.
 func (s *session) changeWith(ctx context.Context, c *cobra.Command, args []string, mk func(port.Ports, model.ChangeAsk) (*coreapi.Change, *model.Refusal, error), asking bool) int {
+	return s.changeRun(ctx, c, args, mk, planRun{ask: asking})
+}
+
+// changeRun is changeWith with the form's run pr: whether it asks, and for a
+// step that cannot be taken back, the name it asks for. The command, the
+// change and the apply line are filled in here; a step with a name is applied
+// by a line that gives it, --confirm and the name.
+func (s *session) changeRun(ctx context.Context, c *cobra.Command, args []string, mk func(port.Ports, model.ChangeAsk) (*coreapi.Change, *model.Refusal, error), pr planRun) int {
 	root, ok := s.folder()
 	if !ok {
 		return exit.Failed
 	}
 	argv, end := ruleArgv(c, args)
 	record, line, err := s.planLinesAt(argv, end)
+	if err == nil && pr.name != "" {
+		_, line, err = s.planLinesAt(slices.Concat(argv[:end], []string{"--confirm", pr.name}, argv[end:]), end+2)
+	}
 	if err != nil {
 		return s.end(ending{word: model.Usage, what: err.Error(), next: helpLine(c)})
 	}
@@ -218,7 +230,8 @@ func (s *session) changeWith(ctx context.Context, c *cobra.Command, args []strin
 	case err != nil:
 		return s.end(ending{word: model.Failed, what: "the plan could not be made: " + err.Error()})
 	}
-	return s.plan(ctx, planRun{cmd: c, change: ch, next: line, ask: asking})
+	pr.cmd, pr.change, pr.next = c, ch, line
+	return s.plan(ctx, pr)
 }
 
 // noGit ends a run that needs the history of the repository when the settings
