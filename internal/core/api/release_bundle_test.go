@@ -149,8 +149,29 @@ func asJSON(t *testing.T, v any) map[string]any {
 	return out
 }
 
+// writtenFields are the fields of doc by their JSON names, each with whether
+// it is written: a list or a pointer that is not nil, an empty list among
+// them, which a JSON encoding with omitempty would leave out; any other field
+// always.
+func writtenFields(doc any) map[string]bool {
+	out := map[string]bool{}
+	v := reflect.ValueOf(doc)
+	for i := range v.NumField() {
+		name, _, _ := strings.Cut(v.Type().Field(i).Tag.Get("json"), ",")
+		f := v.Field(i)
+		switch f.Kind() {
+		case reflect.Slice, reflect.Pointer, reflect.Map, reflect.Interface:
+			out[name] = !f.IsNil()
+		default:
+			out[name] = true
+		}
+	}
+	return out
+}
+
 // TestEveryFieldOfTheBundleIsWrittenOrAGap: each field of 16.9 is in the
-// assembled document, or the bundle names it as a gap with why.
+// assembled document, or the bundle names it as a gap with why. Control: a
+// field the bundle leaves nil is read as not written.
 func TestEveryFieldOfTheBundleIsWrittenOrAGap(t *testing.T) {
 	t.Parallel()
 	b, _ := fixtureAssembled(t, "repo", true)
@@ -158,9 +179,14 @@ func TestEveryFieldOfTheBundleIsWrittenOrAGap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	written := asJSON(t, doc)
+	written := writtenFields(doc)
+	blank := doc
+	blank.Bindings = nil
+	if writtenFields(blank)["bindings"] || !written["bindings"] {
+		t.Fatal("control: nil bindings read as written, or the fixture's as not")
+	}
 	for _, f := range bundleFields {
-		_, ok := written[f]
+		ok := written[f]
 		gap := slices.IndexFunc(b.Gaps, func(g model.BundleGap) bool { return g.Field == f })
 		switch {
 		case !ok && gap < 0:

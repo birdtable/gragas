@@ -895,7 +895,7 @@ Per machine, outside version control; the handbook says so and init prints the i
 | identity | the rulebook's identity, governance and licences per kind |
 | structure | layers, parts, concerns, kinds, guides and chapters as rendered text |
 | terms | every term with its literal and translations |
-| rules | every rule with every field of 16.1, its aliases and translations; retired rules included and marked; an overlay's exclusions with their decisions |
+| rules | every rule with every field of 16.1, its aliases and translations; retired rules included and marked; an overlay's exclusions with their decisions. A pair is written by its number and target: its good and bad texts stay in the release tree, listed by digest in digests.txt. A translation of a list item, a decision or a source has no field in contract 1.4, and the writer refuses it by name |
 | released | whether this bundle is a release or a working build marked unreleased |
 | bindings | every binding with its proof summary |
 | adapters used | by tool and plugin version (the field's name stays in release 1, gragas#2071) |

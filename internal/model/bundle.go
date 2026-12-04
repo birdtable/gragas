@@ -49,6 +49,9 @@ type Bundle struct {
 	// Checkers are the checker code artifacts the rulebook declares. Display
 	// only.
 	Checkers []Checker `json:"checkers,omitempty"`
+	// Adapters are the plugin each tool the bindings name is served by, in
+	// the order the tools are first named. Display only.
+	Adapters []BundleAdapter `json:"adapters,omitempty"`
 	// Gaps are the fields whose input is not built yet, in the order of 16.9.
 	// Decides: a bundle with a gap is refused by the writer, which names each.
 	Gaps []BundleGap `json:"gaps,omitempty"`
@@ -73,6 +76,14 @@ type BundleTranslation struct {
 	// Stale says the authoritative text changed after it was translated.
 	// Display only: a rendering marks it.
 	Stale bool `json:"stale"`
+}
+
+// BundleAdapter is the plugin that serves one tool.
+type BundleAdapter struct {
+	// Tool is the tool's name. Display only.
+	Tool string `json:"tool"`
+	// Version is the serving plugin's version. Display only.
+	Version string `json:"version"`
 }
 
 // BundleGap is one field of 16.9 the bundle cannot fill yet.

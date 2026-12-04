@@ -54,6 +54,8 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	book := rep.Book
 	rk := newRankers(p.Plugins, ask.Root).reading(book.Identity)
 	conflicts := link.Conflicts(book, rk.of(ctx))
+	rk.open(ctx)
+	adapters := adaptersOf(book, rk.by)
 	if err := rk.close(); err != nil {
 		// a tool no plugin serves compares its values as written, as check
 		// compares them, so the conflicts are the ones the gate showed; any
@@ -102,7 +104,28 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		Coverage:  link.Coverage(book, held, up),
 		Conflicts: open,
 		Checkers:  rep.Checkers,
+		Adapters:  adapters,
 	}), nil
+}
+
+// adaptersOf is the plugin that serves each tool the book's bindings name,
+// with the plugin's version, in the order the tools are first named. A
+// binding past rung 5 names a review question and no tool entry, and a tool
+// no plugin serves used no adapter, as the gate's no-adapter finding says.
+func adaptersOf(book model.Book, by map[string]port.Plugin) []model.BundleAdapter {
+	var out []model.BundleAdapter
+	seen := map[string]bool{}
+	for _, r := range book.Rules {
+		for _, x := range r.Bindings {
+			pl, ok := by[x.Tool]
+			if x.Rung >= model.MaxRung || seen[x.Tool] || !ok {
+				continue
+			}
+			seen[x.Tool] = true
+			out = append(out, model.BundleAdapter{Tool: x.Tool, Version: pl.Manifest().Version})
+		}
+	}
+	return out
 }
 
 // EncodeBundle is the bytes of b, by the contract's encoder held to its

@@ -71,7 +71,7 @@ func bundleDocOf(b model.Bundle) (mc.BundleDocument, error) {
 			Version:     mc.Semver(b.Release.Version),
 			Date:        mc.Date(b.Release.Date),
 			ReleaseNote: mc.TextOrEmpty(b.Release.Note),
-			TestedSet:   testedSetOf(b.Grid.TestedSet),
+			TestedSet:   testedSetOf(id.Tested),
 			Format:      id.Format,
 			Contract:    mc.Contract(b.Contract),
 		},
@@ -89,9 +89,13 @@ func bundleDocOf(b model.Bundle) (mc.BundleDocument, error) {
 		Sources:    listed(mapped(b.Book.Sources, sourceOf)),
 		History:    listed(mapped(b.Book.History, historyOf)),
 		Changelog:  []mc.ChangelogEntry{},
+		// the adapters used, as 16.9 names the field
+		AdaptersUsed: listed(mapped(b.Adapters, adapterOf)),
 	}
-	if b.Grid.TestedSet != nil {
-		doc.TestedSet = *testedSetOf(b.Grid.TestedSet)
+	// the tested set is identity's (16.1), which the release fixes from
+	// prove's proposal at its yes
+	if id.Tested != nil {
+		doc.TestedSet = *testedSetOf(id.Tested)
 	}
 	w.unplaced()
 	if len(w.refused) > 0 {
@@ -234,8 +238,16 @@ func (w *bundleWriter) rule(r model.Rule, h model.Held) mc.Rule {
 	return out
 }
 
-// pairOf is a rule's pair by its number and target: the good and bad texts
-// are the pair files', which the bundle does not carry.
+// adapterOf is the plugin a tool is served by, as the bundle lists it. A
+// plugin's manifest states no waiver syntax, so none is written.
+func adapterOf(a model.BundleAdapter) mc.BundleDocumentAdaptersUsed {
+	return mc.BundleDocumentAdaptersUsed{Tool: mc.Text(a.Tool), AdapterVersion: mc.Text(a.Version)}
+}
+
+// pairOf is a rule's pair by its number and target. Its good and bad texts
+// stay in the release tree, listed by digest in digests.txt, so the bundle
+// writes them absent: the contract reads that as a bundle that does not carry
+// the pair's text.
 func pairOf(p model.Pair) mc.RulePairs {
 	return mc.RulePairs{Number: p.Number, TargetType: mc.TargetType(p.Target)}
 }

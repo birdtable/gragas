@@ -45,6 +45,8 @@ type Inputs struct {
 	Conflicts []model.GateFinding
 	// Checkers are the checker code artifacts the rulebook declares.
 	Checkers []model.Checker
+	// Adapters are the plugin each tool the bindings name is served by.
+	Adapters []model.BundleAdapter
 }
 
 // AssembleBundle is the bundle of in: every field of 16.9 whose input is
@@ -64,6 +66,7 @@ func AssembleBundle(in Inputs) model.Bundle {
 		Coverage:  in.Coverage,
 		Conflicts: in.Conflicts,
 		Checkers:  in.Checkers,
+		Adapters:  in.Adapters,
 		Gaps:      Gaps(),
 	}
 	for _, t := range in.Book.Translations {
@@ -95,8 +98,7 @@ func Gaps() []model.BundleGap {
 		{Field: "release.assets", Why: "the digests of the release's files, which the signed digests.txt records"},
 		{Field: "release.checker_code", Why: "the digest of each checker code artifact, which the signed digests.txt records"},
 		{Field: "release.health", Why: "the seven numbers of the release"},
-		{Field: "adapters_used", Why: "the adapter of each tool the bindings name"},
-		{Field: "presets", Why: "each generated preset by name and digest"},
+		{Field: "presets", Why: "each generated preset by name and the digest of its files, which the signed digests.txt records"},
 		{Field: "checker_code", Why: "the digest of each checker code artifact, which the signed digests.txt records"},
 		{Field: "changelog", Why: "this release's changelog entries with their consumer actions"},
 		{Field: "health", Why: "the seven numbers of the release"},
