@@ -1,0 +1,131 @@
+# Writes the goldens of one test on Linux, by hand alone: never on a push, a tag or a pull request.
+# It runs `go test <package> -run <pattern> -update` at a branch's head and uploads what that
+# changed: each changed or new file, and one `git diff` of them all. It pushes nothing: its token
+# reads the repository's contents alone and the checkout keeps no credential, so a `git push` in it
+# fails. The person who dispatched it reads the diff and commits the goldens themselves, with the
+# cause, as every rewrite made with -update is. No gate passes -update, and this is not a gate:
+# internal/golden_update_test.go holds both.
+#
+# The inputs reach the steps through their environment, never pasted into a script, and the first
+# step refuses a branch git would not take, a package that is not a ./ path of this module, and an
+# empty pattern, before any checkout.
+name: golden-update
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: the branch whose head the goldens are written at
+        required: true
+        type: string
+      package:
+        description: the package, as a ./ path of this module (./internal/journeys, or ./... for every one)
+        required: true
+        type: string
+      pattern:
+        description: the tests to run, as go test's -run pattern
+        required: true
+        type: string
+
+# A second dispatch for the same branch cancels the first, so the run to read is the last one.
+concurrency:
+  group: golden-update-${{ inputs.branch }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: inputs are a branch, a package and a pattern
+        env:
+          BRANCH: ${{ inputs.branch }}
+          PKG: ${{ inputs.package }}
+          PATTERN: ${{ inputs.pattern }}
+          LC_ALL: C
+        run: |
+          refuse() { echo "$1, so nothing runs"; exit 1; }
+          case "$BRANCH" in
+            -*) refuse "branch begins with -" ;;
+          esac
+          git check-ref-format --branch "$BRANCH" >/dev/null || refuse "branch is not a name git takes"
+          case "$PKG" in
+            ./*) ;;
+            *) refuse "package is not a ./ path of this module" ;;
+          esac
+          case "$PKG" in
+            *[!A-Za-z0-9_./-]* | *..*) refuse "package holds a character a package path of this module does not" ;;
+          esac
+          if [ -z "$PATTERN" ]; then refuse "pattern is empty"; fi
+          case "$PATTERN" in
+            *$'\n'*) refuse "pattern holds a line break" ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.branch }}
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # The same host the test job's ubuntu leg gives the tests: a user and mount namespace of
+      # their own, and tini.
+      - name: user namespaces and tini
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends tini
+      - name: tools
+        run: |
+          echo "GOTOOLCHAIN=$(go env GOVERSION)" >> "$GITHUB_ENV"
+          CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$(go env GOEXE)" github.com/go-task/task/v3/cmd/task
+          GOTOOLCHAIN=$(go env GOVERSION) ./.tools/bin/task tools
+          go mod download
+      - name: go test -update
+        env:
+          PKG: ${{ inputs.package }}
+          PATTERN: ${{ inputs.pattern }}
+        run: go test -count=1 -run "$PATTERN" "$PKG" -update
+      # Run even when a test failed, since a test can fail after it wrote its golden. A changed
+      # file outside a testdata/ folder is named: -update writes goldens alone, so it is a test's
+      # own doing, and the person reads it before committing anything.
+      - name: the changed goldens
+        if: ${{ !cancelled() }}
+        run: |
+          out="$RUNNER_TEMP/goldens"
+          mkdir -p "$out/files"
+          git add --all --intent-to-add .
+          git diff --binary > "$out/goldens.diff"
+          n=0
+          while IFS= read -r -d '' f; do
+            n=$((n + 1))
+            case "/$f" in
+              */testdata/*) ;;
+              *) echo "::warning file=$f::changed outside a testdata/ folder" ;;
+            esac
+            if [ -f "$f" ]; then
+              mkdir -p "$out/files/$(dirname "$f")"
+              cp -p "$f" "$out/files/$f"
+            fi
+          done < <(git diff --name-only -z)
+          if [ "$n" -eq 0 ]; then
+            echo "::notice::no golden changed"
+          else
+            echo "$n file(s) changed:"
+            git diff --stat
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: goldens-${{ github.run_id }}
+          path: ${{ runner.temp }}/goldens
+          if-no-files-found: error
+          retention-days: 7
