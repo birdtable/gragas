@@ -9,18 +9,24 @@ import (
 )
 
 // ChainAsk is what resolve reads besides the rulebook: the releases cache the
-// parent is read from, and the contract's schemas its bundle is read by.
+// parent is read from, the contract's schemas its bundle is read by, and
+// whether a parent the cache does not hold is fetched.
 type ChainAsk struct {
 	// Cache is the releases cache folder, "" for none.
 	Cache string
 	// Contracts is the Schema port over the contract's schemas.
 	Contracts port.Schema
+	// Fetch says the parent is fetched when the cache does not hold it.
+	Fetch bool
+	// Again is the line that reads the parent again, "" for the caller's.
+	Again string
 }
 
 // ResolveChain is the effective rulebook of the rulebook at root: a rulebook
-// with no parent is the one layer; an overlay reads its parent's bundle from the
-// releases cache at its pin as a value (A50), and one that is not there is a
-// *ParentError, which is ErrNotReady, naming the pin. Nothing is fetched (A10).
+// with no parent is the one layer; an overlay reads its parent's bundle at its
+// pin through readPinned as a value (A50), fetched into the releases cache
+// when ask.Fetch says so, and one that cannot be read is a *ParentError,
+// which is ErrNotReady, naming the pin.
 func ResolveChain(ctx context.Context, p port.Ports, root model.Root, ask ChainAsk) (model.ResolveReport, error) {
 	if err := ctx.Err(); err != nil {
 		return model.ResolveReport{}, err
@@ -31,12 +37,12 @@ func ResolveChain(ctx context.Context, p port.Ports, root model.Root, ask ChainA
 	}
 	book, dir := l.book, l.dir
 	var parents []model.ChainLayer
-	doc, err := parentBundle(p, ask.Contracts, ask.Cache, book)
+	rel, err := parentBundle(ctx, p, Releases{Cache: ask.Cache, Contracts: ask.Contracts, Fetch: ask.Fetch, Again: ask.Again}, book)
 	if err != nil {
 		return model.ResolveReport{}, err
 	}
-	if doc != nil {
-		parents = append(parents, parentLayer(book.Identity.Extends.Rulebook, doc))
+	if rel != nil {
+		parents = append(parents, parentLayer(book.Identity.Extends.Rulebook, &rel.doc))
 	}
 	r, err := link.Resolve(book, parents)
 	if err != nil {

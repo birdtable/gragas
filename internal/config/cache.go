@@ -42,7 +42,7 @@ func CacheKinds() []CacheKind {
 			Place: InState, Names: []string{"*.journal", "*.copies/*/*"}, Journal: true, Built: true},
 		{Name: "explain", Holds: "the index that explain reads", Place: InCache, Names: []string{"explain/*"}},
 		{Name: "config", Holds: "the settings and tools as last read", Place: InCache, Names: []string{"config/*"}},
-		{Name: "releases", Holds: "the rulebook releases fetched", Place: InCache, Names: []string{"releases/*"}},
+		{Name: "releases", Holds: "the rulebook releases fetched", Place: InCache, Names: []string{ReleasesFolder + "/*"}},
 		{Name: "scratch", Holds: "the folders a proof run prepares and removes, and any a stopped run left", Place: InCache, Names: []string{"scratch/*"}, Built: true, Nested: true},
 		// A clear removes every folder of the tools kind, whatever its age,
 		// through the step runner: a module cache a tool keeps in it holds
@@ -63,6 +63,20 @@ func ToolsDir(cache string) string {
 		return ""
 	}
 	return filepath.ToSlash(filepath.Join(cache, ToolsFolder))
+}
+
+// ReleasesFolder is the folder of the cache the releases kind lives in: the
+// git Remote fetches a pinned release below ReleasesDir of the cache folder,
+// and the engine reads it there.
+const ReleasesFolder = "releases"
+
+// ReleasesDir is the releases cache under the cache folder cache, in the
+// model's slash form, "" when the machine has no cache folder.
+func ReleasesDir(cache string) string {
+	if cache == "" {
+		return ""
+	}
+	return filepath.ToSlash(filepath.Join(cache, ReleasesFolder))
 }
 
 // KeepSeconds is how long the journal's copies and the caches are kept, in

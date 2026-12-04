@@ -63,14 +63,17 @@ func TestAMergeHoldsARuleAddedWhole(t *testing.T) {
 		"the merge leaves status of rule:go.errors.4 at active, and HEAD holds proposed")
 }
 
-// overlayBranched is the overlay fixture, its parent fetched, on main and a
-// branch side from it, made by onSide and committed; then onMain on main,
-// committed. The repository is left on main.
+// overlayBranched is the overlay fixture, its parent pinned to a release on
+// this machine and fetched, on main and a branch side from it, made by
+// onSide and committed; then onMain on main, committed. The repository is
+// left on main.
 func overlayBranched(t *testing.T, onSide, onMain func(dir string, env map[string]string)) (dir string, env map[string]string) {
 	t.Helper()
 	dir, env = overlayRepo(t), ruleEnv(t)
 	env["GRAGAS_NAMES_FILE"] = ""
-	fetchParent(t, env)
+	shortFolders(t, env)
+	localParent(t, dir, env)
+	fetchParent(t, dir, env)
 	gitIn(t, dir, env, "init", "-q")
 	commitAll(t, dir, env)
 	gitIn(t, dir, env, "branch", "-M", "main")

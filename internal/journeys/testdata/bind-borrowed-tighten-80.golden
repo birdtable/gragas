@@ -3,6 +3,12 @@ $ gragas bind std.errors.4 --tool golangci-lint --target source --key errcheck -
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 
+The parent fixture-parent 0.9.0
+  read from the releases cache, held to rulebook.yaml: extends.content_hash
+  sha256:34da426d3957cedeb261c569f5cc518ea7753cf3f5129a7716410569548cbb29;
+  nothing was fetched
+  no withdrawn list was read, so whether this release is withdrawn is not known
+
 What changes
   bind std.errors.4, which the parent fixture-parent 0.9.0 lends, to
   golangci-lint source errcheck, severity error, rung 1, run at commit

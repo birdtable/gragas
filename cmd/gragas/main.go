@@ -340,12 +340,9 @@ func remoteFor(cfg config.Config) func(run string) (port.Remote, error) {
 		if cfg.Settings.Programs.Git == "" {
 			return nil, root.ErrNoGit
 		}
-		return git.New(git.Config{Git: cfg.Settings.Programs.Git, Releases: filepath.Join(cfg.CacheDir, releasesDir), Home: accountHome(config.AccountHome(os.Getenv)), Run: run, Mounts: cfg.Mounts})
+		return git.New(git.Config{Git: cfg.Settings.Programs.Git, Releases: filepath.Join(cfg.CacheDir, config.ReleasesFolder), Home: accountHome(config.AccountHome(os.Getenv)), Run: run, Mounts: cfg.Mounts})
 	}
 }
-
-// releasesDir is the releases cache's folder in the cache folder.
-const releasesDir = "releases"
 
 func historyFor(cfg config.Config) func(run string) (port.History, error) {
 	return func(run string) (port.History, error) {

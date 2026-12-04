@@ -200,7 +200,7 @@ func Persisted() []Kept {
 			WrittenBy:  "the file journal, one folder a root, for a run that writes through it; no command does yet",
 			Rebuilt:    "no, but it is transient: an ended run is kept until it is forgotten",
 			Durability: "the journal is append, one line, flushed, and written whole again by a forget; a copy is made once, flushed before its file changes"},
-		{Names: []string{"explain/*", "config/*", "releases/*"}, Place: InCache, WrittenBy: "explain, check and fetch, managed by cache",
+		{Names: []string{"explain/*", "config/*", ReleasesFolder + "/*"}, Place: InCache, WrittenBy: "explain, check and fetch, managed by cache",
 			Rebuilt: "yes", Durability: "replaced whole"},
 		{Names: []string{"scratch/*"}, Place: InCache, WrittenBy: "prove, one folder a run, removed when the run ends, a cancel included",
 			Rebuilt: "yes: each run makes its own", Durability: "made and removed by the run that prepared it; never read by another", Built: true},

@@ -210,9 +210,10 @@ func (s *session) changeWith(ctx context.Context, c *cobra.Command, args []strin
 	case ref != nil:
 		return s.end(ending{word: ref.Word(), what: ref.Observed(), next: ref.Hint()})
 	case errors.Is(err, coreapi.ErrNotReady):
-		// validate names what is not ready: a file the engine cannot read, or a
-		// parent not fetched at its pin
-		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: "gragas validate"})
+		// validate names what is not ready: a file the engine cannot read; a
+		// parent not read at its pin names its own next line, the same
+		// command with --apply, which fetches it
+		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: coreapi.NextOf(err, "gragas validate")})
 	case errors.Is(err, coreapi.ErrNothingToImport):
 		return s.end(ending{word: model.Done, what: "nothing to import"})
 	case err != nil:

@@ -295,13 +295,16 @@ func TestAnIdBothBranchesTookIsSettledByRenumberAfterTheMerge(t *testing.T) {
 	}
 }
 
-// overlayGateRepo is the overlay fixture, its parent fetched, committed on
-// main and branched as gateBase, with the base ref named in the environment.
+// overlayGateRepo is the overlay fixture, its parent pinned to a release on
+// this machine and fetched, committed on main and branched as gateBase, with
+// the base ref named in the environment.
 func overlayGateRepo(t *testing.T) (dir string, env map[string]string) {
 	t.Helper()
 	dir, env = overlayRepo(t), ruleEnv(t)
 	env["GRAGAS_NAMES_FILE"] = ""
-	fetchParent(t, env)
+	shortFolders(t, env)
+	localParent(t, dir, env)
+	fetchParent(t, dir, env)
 	gitIn(t, dir, env, "init", "-q")
 	commitAll(t, dir, env)
 	gitIn(t, dir, env, "branch", "-M", "main")

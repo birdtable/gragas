@@ -22,17 +22,24 @@ type Foreign struct {
 	Parts    []string
 	Rules    []model.Rule
 	// CheckerCode is the checker code the rulebook carries, by name and
-	// publisher, which the importer declares to bring it (S3). The fetch of
-	// a parent or an import fills it; a test hands it in until then.
+	// publisher, which the importer declares to bring it (S3), read from the
+	// release's bundle.
 	CheckerCode []model.CheckerArtifact
 }
 
 // Composed is what a book is composed of beyond itself, each one handed in
 // when the caller holds it: the parent at the pin of extends, and the imports
-// at theirs. A pinned book left out is not checked against, and says so.
+// at theirs. A pinned book left out is not checked against, and says so,
+// naming why when the caller gives it.
 type Composed struct {
 	Parent  *Foreign
 	Imports []Foreign
+	// ParentWhy is why the parent was left out, "" for none given: a release
+	// refused or not fetched, in the reader's words. Display only.
+	ParentWhy string
+	// ImportWhy is why each import left out was, by "rulebook version".
+	// Display only.
+	ImportWhy map[string]string
 }
 
 // ErrNotThePin is a book handed in that the identity does not pin: another
@@ -122,7 +129,7 @@ func (ck *contract) pins(c Composed) error {
 		return fmt.Errorf("%w: the parent %s, and %s extends no rulebook", ErrNotThePin, named(*c.Parent), ck.idFile)
 	case e != nil && c.Parent == nil:
 		ck.unread = true
-		ck.notice("parent not fetched: %s %s, so the overlay contract against it was not checked: no rule is checked against the parent's ids and parts, and no tightening of the parent's rules is checked", e.Rulebook, e.Version)
+		ck.notice("parent not fetched: %s %s%s, so the overlay contract against it was not checked: no rule is checked against the parent's ids and parts, and no tightening of the parent's rules is checked", e.Rulebook, e.Version, because(c.ParentWhy))
 	case e != nil:
 		if c.Parent.Rulebook != e.Rulebook || c.Parent.Version != e.Version {
 			return fmt.Errorf("%w: the parent %s, and %s extends %s %s", ErrNotThePin, named(*c.Parent), ck.idFile, e.Rulebook, e.Version)
@@ -141,10 +148,18 @@ func (ck *contract) pins(c Composed) error {
 	for i, im := range id.Imports {
 		if ck.imports[i] == nil {
 			ck.unread = true
-			ck.notice("import not fetched: %s %s, so the import contract against it was not checked: its parts %s are not checked to exist, and no tightening of its rules is checked", im.Rulebook, im.Version, strings.Join(im.Parts, ", "))
+			ck.notice("import not fetched: %s %s%s, so the import contract against it was not checked: its parts %s are not checked to exist, and no tightening of its rules is checked", im.Rulebook, im.Version, because(c.ImportWhy[im.Rulebook+" "+im.Version]), strings.Join(im.Parts, ", "))
 		}
 	}
 	return nil
+}
+
+// because is why a pin was not read, as its notice says it: "" for none.
+func because(why string) string {
+	if why == "" {
+		return ""
+	}
+	return " (" + why + ")"
 }
 
 // foreign records the ids and aliases of f's rules, those in parts alone when

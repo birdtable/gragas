@@ -96,10 +96,13 @@ func (pl plans[R]) to(ctx context.Context, p port.Ports, ask OverlayAsk, id stri
 		}
 		return byID(id, false)(l)
 	}
+	// fetched says a reading of this change fetched the parent, as
+	// overParent's does.
+	fetched := false
 	return composeTo(ctx, p, ask.ChangeAsk, at, func(ctx context.Context, b model.Book, f model.PlanFiles, m lifecycle.Moment) (lifecycle.Plan, error) {
 		*files = f
 		rk := newRankers(p.Plugins, ask.Root).reading(b.Identity)
-		out, err := pl.plan(ctx, asked{p, ask, model.RuleID(id)}, b, *req, rk, m)
+		out, err := pl.plan(ctx, asked{p, ask, model.RuleID(id), &fetched}, b, *req, rk, m)
 		cerr := rk.close()
 		if _, refused := errors.AsType[*lifecycle.Refusal](err); cerr != nil && (err == nil || refused) {
 			return lifecycle.Plan{}, cerr
@@ -109,11 +112,12 @@ func (pl plans[R]) to(ctx context.Context, p port.Ports, ask OverlayAsk, id stri
 }
 
 // asked is what a request is planned against: the ports, the overlay
-// asked of and the rule.
+// asked of and the rule, and whether a reading has fetched the parent.
 type asked struct {
-	p   port.Ports
-	ask OverlayAsk
-	id  model.RuleID
+	p       port.Ports
+	ask     OverlayAsk
+	id      model.RuleID
+	fetched *bool
 }
 
 // plan is one reading's plan of req, ranked by rk.
@@ -124,13 +128,17 @@ func (pl plans[R]) plan(ctx context.Context, a asked, b model.Book, req R, rk *r
 	if !borrows(b, a.id) {
 		return pl.own(b, req, m)
 	}
-	l, err := lentOf(a.p, a.ask, b, a.id)
+	l, rel, err := lentOf(ctx, a.p, a.ask, b, a.id)
 	if err != nil {
 		return lifecycle.Plan{}, err
 	}
 	out, err := pl.lent(b, l, req, guard(rk.of(ctx)), m)
 	if err != nil || len(out.Delta.Changes) == 0 {
 		return out, err
+	}
+	if rel != nil {
+		*a.fetched = *a.fetched || rel.fresh
+		out.Sections = append([]model.Section{rel.section(*a.fetched)}, out.Sections...)
 	}
 	return withBorrowedStanding(out, l)
 }
@@ -147,12 +155,13 @@ func borrows(b model.Book, id model.RuleID) bool {
 }
 
 // lentOf is the borrowed rule id as its lender holds it, with the book's
-// records of it. A record of bindings/ that cannot be read refuses the plan:
-// what the rule is held to is not known while one is unread.
-func lentOf(p port.Ports, ask OverlayAsk, b model.Book, id model.RuleID) (lifecycle.Lent, error) {
+// records of it, and the parent's release when the parent lends it. A
+// record of bindings/ that cannot be read refuses the plan: what the rule is
+// held to is not known while one is unread.
+func lentOf(ctx context.Context, p port.Ports, ask OverlayAsk, b model.Book, id model.RuleID) (lifecycle.Lent, *pinnedRelease, error) {
 	read, bad := link.ReadRecords(b.BindingRecords)
 	if len(bad) > 0 {
-		return lifecycle.Lent{}, &lifecycle.Refusal{Msg: "a binding record cannot be read, so what a borrowed rule is held to is not known: " + bad[0].String(),
+		return lifecycle.Lent{}, nil, &lifecycle.Refusal{Msg: "a binding record cannot be read, so what a borrowed rule is held to is not known: " + bad[0].String(),
 			Hint: "gragas validate lists each record it cannot read; mend the record, then plan again"}
 	}
 	var mine []model.Tightening
@@ -162,25 +171,25 @@ func lentOf(p port.Ports, ask OverlayAsk, b model.Book, id model.RuleID) (lifecy
 		}
 	}
 	if i := slices.IndexFunc(b.Rules, func(r model.Rule) bool { return r.ID == id }); i >= 0 {
-		return lifecycle.Lent{From: importOf(b, id), Imported: true, Rule: b.Rules[i], Records: mine}, nil
+		return lifecycle.Lent{From: importOf(b, id), Imported: true, Rule: b.Rules[i], Records: mine}, nil, nil
 	}
-	doc, err := parentBundle(p, ask.Contracts, ask.Cache, b)
+	rel, err := planParent(ctx, p, ask.releases(), b)
 	if err != nil {
-		return lifecycle.Lent{}, err
+		return lifecycle.Lent{}, nil, err
 	}
 	e := b.Identity.Extends
 	pin := e.Rulebook + " " + e.Version
-	layer := parentLayer(e.Rulebook, doc)
+	layer := parentLayer(e.Rulebook, &rel.doc)
 	i := slices.IndexFunc(layer.Book.Rules, func(r model.Rule) bool { return r.ID == id })
 	if i < 0 {
-		return lifecycle.Lent{}, &lifecycle.Refusal{Msg: fmt.Sprintf("%s is no rule of this rulebook, nor of its parent %s", id, pin),
+		return lifecycle.Lent{}, nil, &lifecycle.Refusal{Msg: fmt.Sprintf("%s is no rule of this rulebook, nor of its parent %s", id, pin),
 			Hint: "list the rules of the chain with gragas resolve"}
 	}
 	if slices.ContainsFunc(b.Exclusions, func(x model.Exclusion) bool { return x.Rule == id && x.Lifted == nil }) {
-		return lifecycle.Lent{}, &lifecycle.Refusal{Msg: fmt.Sprintf("%s is excluded from this overlay, so it holds no binding to tighten", id),
+		return lifecycle.Lent{}, nil, &lifecycle.Refusal{Msg: fmt.Sprintf("%s is excluded from this overlay, so it holds no binding to tighten", id),
 			Hint: "bring it back first with gragas rule include " + string(id)}
 	}
-	return lifecycle.Lent{From: "the parent " + pin, Rule: layer.Book.Rules[i], Records: mine}, nil
+	return lifecycle.Lent{From: "the parent " + pin, Rule: layer.Book.Rules[i], Records: mine}, rel, nil
 }
 
 // importOf names the import a rule of the book came from: the one whose

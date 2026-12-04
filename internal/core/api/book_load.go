@@ -98,13 +98,22 @@ func LoadBookNamed(ctx context.Context, p port.Ports, root model.Root, namesFile
 // load reads, as every caller but one does; migrate's read-back hands in the
 // ones its conversion has just built, before its history line is written.
 func loadBookWith(ctx context.Context, p port.Ports, root model.Root, namesFile string, statements map[model.RuleID]model.Digest) (BookReport, error) {
-	// Nothing fetches a parent or an import yet, so none is handed in.
-	return loadBookComposed(ctx, p, root, namesFile, statements, format.Composed{})
+	return loadBookComposed(ctx, p, root, namesFile, statements, nil)
 }
 
-// loadBookComposed is loadBookWith over the parent and the imports handed in:
-// a test hands them in until a fetch does.
-func loadBookComposed(ctx context.Context, p port.Ports, root model.Root, namesFile string, statements map[model.RuleID]model.Digest, composed format.Composed) (BookReport, error) {
+// LoadBookReleased is LoadBookNamed with the parent and the imports the book
+// pins read through readPinned from the releases rs names, so the overlay and
+// import contracts are checked against them. A pin that cannot be read is
+// left out, and its notice says why.
+func LoadBookReleased(ctx context.Context, p port.Ports, root model.Root, namesFile string, rs Releases) (BookReport, error) {
+	return loadBookComposed(ctx, p, root, namesFile, nil, func(b model.Book) (format.Composed, error) {
+		return composedOf(ctx, p, rs, b)
+	})
+}
+
+// loadBookComposed is loadBookWith over the parent and the imports compose
+// gives for the book read, nil for none.
+func loadBookComposed(ctx context.Context, p port.Ports, root model.Root, namesFile string, statements map[model.RuleID]model.Digest, compose func(model.Book) (format.Composed, error)) (BookReport, error) {
 	names, notice, err := readBookNames(p.Owned, namesFile)
 	if err != nil {
 		return BookReport{}, err
@@ -117,8 +126,14 @@ func loadBookComposed(ctx context.Context, p port.Ports, root model.Root, namesF
 		return BookReport{}, maskErr(names, err)
 	}
 	r := BookReport{Dir: l.Dir, Book: l.Book, Held: l.Held, Resolve: format.NewTable(l.Book.Rules).Resolve, names: names, sites: l.Sites, clashed: l.Clashed}
-	// A parent or an import not handed in is a notice that names the checks
-	// it skipped.
+	var composed format.Composed
+	if compose != nil {
+		if composed, err = compose(l.Book); err != nil {
+			return BookReport{}, maskErr(names, err)
+		}
+	}
+	// A parent or an import not read is a notice that names the checks it
+	// skipped.
 	found, notices, err := format.Contracts(l, composed)
 	if err != nil {
 		return BookReport{}, maskErr(names, err)

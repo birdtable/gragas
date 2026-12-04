@@ -112,8 +112,8 @@ type ChangeAsk struct {
 	// NamesFile is the absolute path of the private names list as the system
 	// writes it (the product reads it through a port), "" for none.
 	NamesFile string
-	// Cache is the absolute cache folder, "" for none: a parent's bundle is
-	// read from its releases (A50).
+	// Cache is the releases cache, the folder below the cache folder a
+	// pinned release is fetched into and read from, "" for none (A50).
 	Cache string
 }
 

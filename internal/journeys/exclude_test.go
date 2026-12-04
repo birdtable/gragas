@@ -1,7 +1,10 @@
 package journeys
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,12 +13,11 @@ import (
 	"github.com/birdtable/go-files/filestest"
 )
 
-// parentRelease is where the release of fixture-base's parent, fixture-parent
-// 0.9.0, is read in the cache folder: coreapi.ParentBundle of the pin, the
-// rulebook's folder the first sixteen hex digits of its digest. It is written
-// out here so a move of M2's placement is seen; coreapi's tests hold the
-// function to it.
-const parentRelease = "releases/pinned/932251d4ef17cc0b/0.9.0/bundle.json"
+// fixtureParentPin is where fixture-base's rulebook.yaml says its parent,
+// fixture-parent 0.9.0, is fetched from and the content hash it is held to:
+// a host no journey reaches. A journey that fetches the parent points the
+// pin at a release on this machine (localParent).
+const fixtureParentPin = "  source: https://example.com/fixture-parent.git\n  content_hash: sha256:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640\n"
 
 // overlayRepo is fixture-base, an overlay of fixture-parent 0.9.0 that
 // excludes std.errors.2 and has lifted its exclusion of std.errors.3.
@@ -26,11 +28,112 @@ func overlayRepo(t *testing.T) string {
 	return dir
 }
 
-// fetchParent puts the parent stand-in in the cache at the pin, as M5's
-// fetch will put the release.
-func fetchParent(t *testing.T, env map[string]string) {
+// parentBundle is the parent stand-in, the bundle of fixture-parent 0.9.0.
+func parentBundle(t *testing.T) string {
 	t.Helper()
-	copyFile(t, filepath.Join(moduleRoot(), "internal/core/api/testdata/parent/bundle.json"), filepath.Join(appFolders(t, env).Cache, parentRelease))
+	b, err := os.ReadFile(filepath.Join(moduleRoot(), "internal/core/api/testdata/parent/bundle.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// parentRepo is a bare repository on this machine whose tag v0.9.0 holds a
+// release of fixture-parent as its publisher keeps one: bundle as
+// release/bundle.json, and its digest list as release/digests.txt. It
+// answers the bare repository's path as a pin's source spells it, and the
+// content hash of the list, the one the publisher gives. The journeys reach
+// gragas only as its binary, so the list is written here as the release
+// writer writes it: its header, the format and contract versions, and a
+// line of each file's digest and path.
+func parentRepo(t *testing.T, env map[string]string, bundle string) (source, hash string) {
+	t.Helper()
+	sum := sha256.Sum256([]byte(bundle))
+	list := "gragas-digests 1\nformat 3\ncontract 1.4\n" + hex.EncodeToString(sum[:]) + "  release/bundle.json\n"
+	work := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(work, "release"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, work, filepath.Join("release", "bundle.json"), bundle)
+	write(t, work, filepath.Join("release", "digests.txt"), list)
+	gitIn(t, work, env, "init", "-q")
+	// the bytes committed are the bytes hashed, whatever core.autocrlf the
+	// machine's git has
+	gitIn(t, work, env, "-c", "core.autocrlf=false", "add", "-A")
+	gitIn(t, work, env, "-c", "core.autocrlf=false", "commit", "-q", "-m", "release")
+	gitIn(t, work, env, "tag", "v0.9.0")
+	bare := filepath.Join(t.TempDir(), "parent.git")
+	gitIn(t, work, env, "clone", "-q", "--bare", work, bare)
+	held := sha256.Sum256([]byte(list))
+	return filepath.ToSlash(bare), "sha256:" + hex.EncodeToString(held[:])
+}
+
+// pinParent points the extends of the overlay in dir at source, held to
+// hash.
+func pinParent(t *testing.T, dir, source, hash string) {
+	t.Helper()
+	id := read(t, dir, "rulebook.yaml")
+	if !strings.Contains(id, fixtureParentPin) {
+		t.Fatalf("rulebook.yaml does not pin the parent as fixture-base does:\n%s", id)
+	}
+	write(t, dir, "rulebook.yaml", strings.Replace(id, fixtureParentPin, "  source: "+source+"\n  content_hash: "+hash+"\n", 1))
+}
+
+// localParent points the overlay in dir at a release of the parent stand-in
+// on this machine, held to its content hash, and answers its source. The
+// releases cache holds nothing of it yet. A journey that fetches keeps env's
+// folders short (shortFolders).
+func localParent(t *testing.T, dir string, env map[string]string) string {
+	t.Helper()
+	source, hash := parentRepo(t, env, parentBundle(t))
+	pinParent(t, dir, source, hash)
+	return source
+}
+
+// fetchParent fetches the parent localParent pinned as a person does, by a
+// change run with --apply: here one its plan refuses once it has read the
+// parent, std.errors.9 being no rule of it, so the release is in the cache
+// and nothing in dir is written.
+func fetchParent(t *testing.T, dir string, env map[string]string) {
+	t.Helper()
+	r := run(t, dir, env, with([]string{"rule", "exclude", "std.errors.9"}, append(decided("No such rule"), "--apply")...)...)
+	ends(t, "the fetch of the parent", r, 5, "refused")
+	if !cachedParent(t, env) {
+		t.Fatalf("a run with --apply did not keep the parent it read\n%s%s", r.stdout, r.stderr)
+	}
+}
+
+// squeezed is s with no white space at all, so a check reads a message
+// whatever the width wrapped it at, a path longer than a line cut in two
+// among it.
+func squeezed(s string) string { return strings.Join(strings.Fields(s), "") }
+
+// says fails the journey unless r said want, wherever its lines broke.
+func says(t *testing.T, what string, r result, want string) {
+	t.Helper()
+	if !strings.Contains(squeezed(r.stdout+r.stderr), squeezed(want)) {
+		t.Fatalf("%s: lacks %q\n%s%s", what, want, r.stdout, r.stderr)
+	}
+}
+
+// cachedParent says whether the releases cache holds a release's bundle:
+// a folder a fetch kept.
+func cachedParent(t *testing.T, env map[string]string) bool {
+	t.Helper()
+	found := false
+	err := filepath.WalkDir(filepath.Join(appFolders(t, env).Cache, "releases"), func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && d.Name() == "bundle.json" {
+			found = true
+		}
+		return nil
+	})
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	return found
 }
 
 // lastEnding is the closing word the run log holds for the last run.
@@ -52,17 +155,25 @@ func decided(title string) []string {
 	return []string{"--decision-title", title, "--decision-text", "The house reads the parent's rule this way."}
 }
 
-// TestExcludeAndIncludeOverTheParentStandIn is the done-when of exclude and include on
-// the binary: without the parent in the cache the run is not ready naming the
-// pin; with it, exclude writes the record and one history line, again is
-// nothing to do, include lifts it and keeps the record, include of a rule not
-// excluded is usage and of one the parent retired is not ready. Each ending
-// is in the run log. Risk: an overlay that drops a parent's rule with no
-// record, or a lift that deletes one.
+// TestExcludeAndIncludeOverTheParentStandIn is the done-when of exclude and
+// include on the binary, over fixture-base pinned to a release of the parent
+// stand-in in a bare repository on this machine, with an empty releases
+// cache. check and validate read the cache alone and fetch nothing; a dry run
+// fetches nothing either, and is not ready naming the fetch as its plan's
+// first step and the same command with --apply. With --apply, exclude
+// fetches the parent, then writes the record and one history line, its plan
+// naming the fetch. With the source gone, the next runs read the parent from
+// the cache and fetch nothing: again is nothing to do, include lifts it and
+// keeps the record, include of a rule not excluded is usage and of one the
+// parent retired is not ready. Each ending is in the run log. Risk: an
+// overlay that drops a parent's rule with no record, a lift that deletes
+// one, or a run that fetches where it should read the cache alone.
 func TestExcludeAndIncludeOverTheParentStandIn(t *testing.T) {
 	t.Parallel()
 	dir, env := overlayRepo(t), ruleEnv(t)
+	shortFolders(t, env)
 	env["COLUMNS"] = "80"
+	source := localParent(t, dir, env)
 	exclusions, was := read(t, dir, "exclusions.yaml"), hist(t, dir)
 	step := func(code int, word string, args ...string) result {
 		t.Helper()
@@ -75,14 +186,27 @@ func TestExcludeAndIncludeOverTheParentStandIn(t *testing.T) {
 		}
 		return r
 	}
+	exclude4 := with([]string{"rule", "exclude", "std.errors.4"}, decided("Not for this house")...)
 
-	r := step(4, "not ready", with([]string{"rule", "exclude", "std.errors.4"}, decided("Not for this house")...)...)
-	if !strings.Contains(flat(r.stdout), "not ready parent not fetched: fixture-parent 0.9.0 is not in the releases cache") || !strings.Contains(r.stdout, "gragas validate") || read(t, dir, "exclusions.yaml") != exclusions || hist(t, dir) != was {
-		t.Fatalf("not fetched:\n%s", r.stdout)
+	run(t, dir, env, "check")
+	v := run(t, dir, env, "validate")
+	if !strings.Contains(flat(v.stdout), "parent not fetched: fixture-parent 0.9.0, so") || cachedParent(t, env) {
+		t.Fatalf("check and validate over an empty cache: validate exit %d, the cache holds the parent: %t\n%s%s", v.code, cachedParent(t, env), v.stdout, v.stderr)
 	}
 
-	fetchParent(t, env)
-	step(0, "done", with([]string{"rule", "exclude", "std.errors.4"}, decided("Not for this house")...)...)
+	r := run(t, dir, env, exclude4...)
+	ends(t, "a dry run over an empty cache", r, 4, "not ready", "gragas rule exclude std.errors.4", "--apply")
+	says(t, "a dry run over an empty cache", r,
+		"the parent fixture-parent 0.9.0 is not in the releases cache, and a run without --apply fetches nothing: the first step of the plan is to fetch release 0.9.0 of fixture-parent from "+source)
+	if lastEnding(t, env) != "not ready" || cachedParent(t, env) || read(t, dir, "exclusions.yaml") != exclusions || hist(t, dir) != was {
+		t.Fatalf("a dry run fetched or wrote:\n%s", r.stdout)
+	}
+
+	r = step(0, "done", exclude4...)
+	says(t, "exclude --apply", r, "fetched release 0.9.0 of fixture-parent from "+source+" into the releases cache")
+	if !cachedParent(t, env) {
+		t.Fatalf("exclude --apply kept nothing:\n%s", r.stdout)
+	}
 	ex := read(t, dir, "exclusions.yaml")
 	if !strings.HasPrefix(ex, exclusions) || !strings.Contains(ex[len(exclusions):], "  - overlay: fixture-base\n    rule: std.errors.4\n    number: 1\n    decision: decide-exclude-std-errors-4\n") {
 		t.Errorf("exclusions.yaml:\n%s", ex)
@@ -91,7 +215,12 @@ func TestExcludeAndIncludeOverTheParentStandIn(t *testing.T) {
 	if hist(t, dir) != was+1 || !strings.Contains(h, `"entity":"exclusion:fixture-base/std.errors.4/1"`) || !strings.Contains(h, `"kind":"exclude"`) {
 		t.Errorf("history:\n%s", h)
 	}
-	if v := run(t, dir, env, "validate"); v.code != 0 {
+
+	// the source gone, every later run reads the parent from the cache
+	if err := os.Rename(filepath.FromSlash(source), filepath.FromSlash(source)+".gone"); err != nil {
+		t.Fatal(err)
+	}
+	if v := run(t, dir, env, "validate"); v.code != 0 || strings.Contains(flat(v.stdout), "parent not fetched") {
 		t.Errorf("validate after exclude: exit %d\n%s%s", v.code, v.stdout, v.stderr)
 	}
 
@@ -100,9 +229,12 @@ func TestExcludeAndIncludeOverTheParentStandIn(t *testing.T) {
 		t.Errorf("exclude twice:\n%s", again.stdout)
 	}
 
-	step(0, "done", with([]string{"rule", "exclude", "std.errors.3"}, decided("Not again")...)...)
+	r = step(0, "done", with([]string{"rule", "exclude", "std.errors.3"}, decided("Not again")...)...)
 	if !strings.Contains(read(t, dir, "exclusions.yaml"), "rule: std.errors.3\n    number: 2\n") {
 		t.Error("an exclusion after a lifted one does not take the next number")
+	}
+	if !strings.Contains(flat(r.stdout), "read from the releases cache") || !strings.Contains(flat(r.stdout), "nothing was fetched") {
+		t.Errorf("a second exclude does not say it read the cache alone:\n%s", r.stdout)
 	}
 
 	ex = read(t, dir, "exclusions.yaml")
@@ -141,6 +273,48 @@ func TestExcludeInABaseIsRefused(t *testing.T) {
 	}
 	if got := lastEnding(t, env); got != "refused" {
 		t.Errorf("the run log ends %q", got)
+	}
+}
+
+// TestAParentNotAtThePinsHashIsRefusedAndOneNotReachedIsNotReady: exclude
+// --apply over an empty releases cache, on the binary. A parent whose release
+// has another content hash than the pin's is refused, exit 5, naming the
+// mismatch and the field, and nothing of it is cached; a parent at a source
+// no network reaches is not ready, exit 4, naming the pin, and nothing is
+// cached. Neither writes the overlay. Risk: a release read whose hash is not
+// the maintainer's, or a fetch that fails silent.
+func TestAParentNotAtThePinsHashIsRefusedAndOneNotReachedIsNotReady(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		pin  func(t *testing.T, dir string, env map[string]string)
+		code int
+		says []string
+	}{
+		{"a wrong hash", func(t *testing.T, dir string, env map[string]string) {
+			source, _ := parentRepo(t, env, parentBundle(t))
+			pinParent(t, dir, source, "sha256:"+strings.Repeat("0", 64))
+		}, 5, []string{"refused", "parent not fetched: fixture-parent 0.9.0", "hash-mismatch", "extends.content_hash"}},
+		{"no network", func(t *testing.T, dir string, env map[string]string) {
+			_, hash := parentRepo(t, env, parentBundle(t))
+			pinParent(t, dir, "https://127.0.0.1:1/fixture-parent.git", hash)
+		}, 4, []string{"not ready", "parent not fetched: fixture-parent 0.9.0"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir, env := overlayRepo(t), ruleEnv(t)
+			shortFolders(t, env)
+			tc.pin(t, dir, env)
+			exclusions, was := read(t, dir, "exclusions.yaml"), hist(t, dir)
+			r := run(t, dir, env, with([]string{"rule", "exclude", "std.errors.4"}, append(decided("Not for this house"), "--apply")...)...)
+			ends(t, tc.name, r, tc.code, tc.says...)
+			if cachedParent(t, env) {
+				t.Errorf("%s: the parent was cached", tc.name)
+			}
+			if read(t, dir, "exclusions.yaml") != exclusions || hist(t, dir) != was {
+				t.Errorf("%s: the overlay was written", tc.name)
+			}
+		})
 	}
 }
 
