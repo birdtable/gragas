@@ -72,8 +72,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      # The selection is made by main's own gragas-dev, built before the head is merged, so a head
-      # cannot narrow what it is held to.
+      # The selection is made by main's own gragas-dev, built before the head is merged, so a head's
+      # change to affected does not choose what that head is held to. It is no guard against a hostile
+      # head, whose own code runs from the tools step on: the drain's run is the proof.
       - name: selector
         run: CGO_ENABLED=0 go build -o "$RUNNER_TEMP/gragas-dev$(go env GOEXE)" ./cmd/gragas-dev
       - name: merge
