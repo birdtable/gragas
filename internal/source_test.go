@@ -465,8 +465,9 @@ func caseNames(all []source) []string {
 	return out
 }
 
-// sourceChecks is every source check over the tree, by name.
-func sourceChecks(t *testing.T, tb *layers.Table, w world) map[string][]string {
+// sourceChecks is every source check over the tree, by name, each run by the test that
+// holds it, so each is its own subtest (the checks read the one parsed tree and write nothing).
+func sourceChecks(t *testing.T, tb *layers.Table, w world) map[string]func(*testing.T) []string {
 	t.Helper()
 	all := sources(t, w)
 	var port []source
@@ -475,24 +476,24 @@ func sourceChecks(t *testing.T, tb *layers.Table, w world) map[string][]string {
 			port = append(port, s)
 		}
 	}
-	return map[string][]string{
-		"the port package":   portShape(tb, port),
-		"platform words":     platformWords(tb, all),
-		"seams":              seams(tb, w.module, all),
-		"nil ports":          nilPorts(tb, all),
-		"tagged results":     taggedResults(all),
-		"stand-in types":     standInTypes(tb, all),
-		"goroutines":         goroutines(tb, all),
-		"clock reads":        clockReads(tb, all),
-		"table case names":   caseNames(all),
-		"pure calls":         pureCalls(tb, all),
-		"domain types":       domainTypes(tb, w.module, all),
-		"rule ids and tools": ruleAndToolWords(t, tb, all),
-		"init functions":     initFuncs(tb, all),
-		"blocked children":   blockedChildren(all),
-		"drains named":       drainNamed(all),
-		"start sites":        startSites(all),
-		"private keys":       keyReads(all),
+	return map[string]func(*testing.T) []string{
+		"the port package":   func(*testing.T) []string { return portShape(tb, port) },
+		"platform words":     func(*testing.T) []string { return platformWords(tb, all) },
+		"seams":              func(*testing.T) []string { return seams(tb, w.module, all) },
+		"nil ports":          func(*testing.T) []string { return nilPorts(tb, all) },
+		"tagged results":     func(*testing.T) []string { return taggedResults(all) },
+		"stand-in types":     func(*testing.T) []string { return standInTypes(tb, all) },
+		"goroutines":         func(*testing.T) []string { return goroutines(tb, all) },
+		"clock reads":        func(*testing.T) []string { return clockReads(tb, all) },
+		"table case names":   func(*testing.T) []string { return caseNames(all) },
+		"pure calls":         func(*testing.T) []string { return pureCalls(tb, all) },
+		"domain types":       func(*testing.T) []string { return domainTypes(tb, w.module, all) },
+		"rule ids and tools": func(t *testing.T) []string { return ruleAndToolWords(t, tb, all) },
+		"init functions":     func(*testing.T) []string { return initFuncs(tb, all) },
+		"blocked children":   func(*testing.T) []string { return blockedChildren(all) },
+		"drains named":       func(*testing.T) []string { return drainNamed(all) },
+		"start sites":        func(*testing.T) []string { return startSites(all) },
+		"private keys":       func(*testing.T) []string { return keyReads(all) },
 	}
 }
 
