@@ -106,7 +106,7 @@ budgets:
   # measured 197.7
   - id: TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant
     kind: test
-    package: internal
+    package: internal/repo/tools
     unit: seconds
     limit: 297
   # measured 193.7
