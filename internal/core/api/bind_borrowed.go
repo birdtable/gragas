@@ -30,6 +30,9 @@ import (
 // ErrNotReady, "parent not fetched", naming the pin. A value of a tool no
 // installed plugin serves, compared with the lender's, is UnservedTools.
 func Bind(ctx context.Context, p port.Ports, ask OverlayAsk, req model.BindRule) (*Change, *model.Refusal, error) {
+	if r, refused, err := refusalOf(confinePairPath(&req.Binding.PairPath)); refused || err != nil {
+		return nil, r, err
+	}
 	return bindPlans().to(ctx, p, ask, req.ID, &req, &req.Files)
 }
 
@@ -39,6 +42,9 @@ func Bind(ctx context.Context, p port.Ports, ask OverlayAsk, req model.BindRule)
 // op's word of the plugin that serves the tool, asked afresh at each reading;
 // a value of a tool no installed plugin serves, compared, is UnservedTools.
 func Rebind(ctx context.Context, p port.Ports, ask OverlayAsk, req model.RebindRule) (*Change, *model.Refusal, error) {
+	if r, refused, err := refusalOf(confinePairPath(req.PairPath)); refused || err != nil {
+		return nil, r, err
+	}
 	return rebindPlans().to(ctx, p, ask, req.ID, &req, &req.Files)
 }
 
@@ -56,10 +62,18 @@ type plans[R any] struct {
 	own    func(model.Book, R, lifecycle.Moment) (lifecycle.Plan, error)
 	lent   func(model.Book, lifecycle.Lent, R, lifecycle.Compare, lifecycle.Moment) (lifecycle.Plan, error)
 	ranked func(R, func(tool string) link.Rank) R
+	// valueAt is the path of the request's value file, "" for none; nil
+	// for a request that takes no value file.
+	valueAt func(R) string
+	// valued is the request with the value its value file holds, given
+	// that value; nil for a request that takes no value file.
+	valued func(R, any) (R, error)
 }
 
 func bindPlans() plans[model.BindRule] {
-	return plans[model.BindRule]{own: lifecycle.PlanBind, lent: lifecycle.PlanBindBorrowed}
+	return plans[model.BindRule]{own: lifecycle.PlanBind, lent: lifecycle.PlanBindBorrowed,
+		valueAt: func(r model.BindRule) string { return r.ValueFile },
+		valued:  bindValued}
 }
 
 // rebindPlans rank a changed value of the rulebook's own rule by the
@@ -71,7 +85,9 @@ func rebindPlans() plans[model.RebindRule] {
 				r.Loosens = func(old, next model.Binding) bool { return link.Loosens(rank(old.Tool), old, next) }
 			}
 			return r
-		}}
+		},
+		valueAt: func(r model.RebindRule) string { return r.ValueFile },
+		valued:  rebindValued}
 }
 
 func unbindPlans() plans[model.UnbindRule] {
@@ -96,16 +112,28 @@ func (pl plans[R]) to(ctx context.Context, p port.Ports, ask OverlayAsk, id stri
 		}
 		return byID(id, false)(l)
 	}
-	return composeTo(ctx, p, ask.ChangeAsk, at, func(ctx context.Context, b model.Book, f model.PlanFiles, m lifecycle.Moment) (lifecycle.Plan, error) {
+	valueAt := ""
+	if pl.valueAt != nil {
+		valueAt = pl.valueAt(*req)
+	}
+	var extra extraFiles
+	if valueAt != "" {
+		extra.read = []string{valueAt}
+	}
+	return composeWith(ctx, p, ask.ChangeAsk, at, func(ctx context.Context, b model.Book, f model.PlanFiles, m lifecycle.Moment) (lifecycle.Plan, error) {
 		*files = f
+		r, err := pl.withValue(p.Tree, ask.Root, *req, valueAt)
+		if err != nil {
+			return lifecycle.Plan{}, err
+		}
 		rk := newRankers(p.Plugins, ask.Root).reading(b.Identity)
-		out, err := pl.plan(ctx, asked{p, ask, model.RuleID(id)}, b, *req, rk, m)
+		out, err := pl.plan(ctx, asked{p, ask, model.RuleID(id)}, b, r, rk, m)
 		cerr := rk.close()
 		if _, refused := errors.AsType[*lifecycle.Refusal](err); cerr != nil && (err == nil || refused) {
 			return lifecycle.Plan{}, cerr
 		}
 		return out, err
-	})
+	}, func() extraFiles { return extra })
 }
 
 // asked is what a request is planned against: the ports, the overlay

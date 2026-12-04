@@ -270,3 +270,53 @@ rules:
 		t.Errorf("a record with other options: err = %v, text changed = %v", err, string(tx.bytes()) != body)
 	}
 }
+
+// TestARecordOfAListOfMappingsIsFoundWhateverItsKeyOrder: a binding whose
+// value nests a list of mappings, written in block form with its keys in
+// another order, is the record a delta names in byte order, and one whose
+// list holds its items in another order is not. Risk: a rebind or unbind
+// that cannot find the binding a bind wrote, or one that finds another.
+func TestARecordOfAListOfMappingsIsFoundWhateverItsKeyOrder(t *testing.T) {
+	t.Parallel()
+	body := `format: 3
+part: go
+concern: errors
+rules:
+  - id: go.errors.1
+    statement: Wrap an error with what was being done.
+    strength: must
+    status: active
+    origin: authored
+    sources:
+      - ref: wrap-errors
+        backs: rule
+    bindings:
+      - tool: lint-a
+        target: config
+        key: ast
+        value:
+          rule:
+            any:
+              - pattern: a
+              - has:
+                  field: f
+                kind: b
+        severity: error
+        rung: 1
+        run_point: commit
+`
+	const rec = "tool: lint-a\ntarget: config\nkey: ast\nvalue: {rule: {any: [{pattern: a}, {kind: b, has: {field: f}}]}}\nseverity: error\nrung: 1\nrun_point: commit"
+	out := one(t, body, dropRecord("go.errors.1", "bindings", rec))
+	if strings.Contains(out, "key: ast") {
+		t.Errorf("the binding was not found and taken out:\n%s", out)
+	}
+	tx, err := newText("f.yaml", []byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	swapped := "tool: lint-a\ntarget: config\nkey: ast\nvalue: {rule: {any: [{kind: b, has: {field: f}}, {pattern: a}]}}\nseverity: error\nrung: 1\nrun_point: commit"
+	err = tx.apply(model.Change{Entity: "rule:go.errors.1", Field: "bindings{}", Before: swapped})
+	if err == nil || !strings.Contains(err.Error(), "does not hold") {
+		t.Errorf("a list in another order: err = %v, want it not found", err)
+	}
+}

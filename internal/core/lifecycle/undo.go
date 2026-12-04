@@ -62,6 +62,7 @@ func undoKinds() map[string]UndoClass {
 		"bind":                UndoRefuses,
 		"rebind":              UndoRefuses,
 		"unbind":              UndoRefuses,
+		"pair":                UndoRefuses,
 		"init":                UndoRefuses,
 		"migrate":             UndoRefuses,
 		"restart":             UndoRefuses,
@@ -348,6 +349,8 @@ func refusedHint(e model.HistoryEntry) string {
 		return "move the binding back with gragas rebind"
 	case "unbind":
 		return "put the binding back with gragas bind"
+	case "pair":
+		return "a pair is taken out by hand: delete its folder under pairs/ and its record in the rule's pairs"
 	case "undo":
 		return "undo goes one step at a time, back from the last change"
 	case "init", "migrate":

@@ -218,6 +218,12 @@ func goldenSettled(t *testing.T, c ptyCase) func(title, screen string) string {
 		return nil
 	}
 	_, _, want := partsOf(goldenOf(t, "pty-"+c.name+"-80"))
+	return settledBy(want)
+}
+
+// settledBy is the condition goldenSettled answers, built from the parts of a golden. It never reads -update, so a
+// test holds the same cases whether or not the run updates goldens.
+func settledBy(want []transcriptPart) func(title, screen string) string {
 	return func(title, screen string) string {
 		got := strings.Split(strings.TrimSuffix(screen, "\n"), "\n")
 		for _, p := range want {
