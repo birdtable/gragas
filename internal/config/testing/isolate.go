@@ -29,6 +29,13 @@ func MainCrash(m interface{ Run() int }) int {
 	return mainKeeping(m, nil, CrashSeedVar, CrashPointsVar)
 }
 
+// MainVacuous is Main for the root internal alone: it keeps
+// VacuousCheckVar besides the shared list, and nothing else;
+// internal/testmain_test.go refuses it in any other TestMain.
+func MainVacuous(m interface{ Run() int }) int {
+	return mainKeeping(m, nil, VacuousCheckVar)
+}
+
 // MainContained is Main with go-testkit's contain: the test binary is run
 // again in a user and PID namespace that maps this account to itself and not
 // root, so a / shows as the overflow account's and a signal a test sends

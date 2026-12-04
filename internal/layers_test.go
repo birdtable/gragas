@@ -28,7 +28,7 @@ import (
 	"github.com/birdtable/gragas/internal/dev/layers"
 )
 
-func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
+func TestMain(m *testing.M) { os.Exit(configtest.MainVacuous(m)) }
 
 // root is the module's root, from this package's folder.
 const root = ".."

@@ -243,6 +243,41 @@ func TestABookNotHandedInIsANoticeNamingWhatWasNotChecked(t *testing.T) {
 	}
 }
 
+// TestARefusedBookIsAFindingNamingTheFieldToMend: a parent or an import
+// left out because its release was refused is a finding of the identity,
+// naming the pin, why and the content hash field to mend, not the notice of
+// one not fetched, since fetching again does not mend it; the import's
+// finding stands at its line. Planted failure: a refusal left a notice, or
+// the field to mend not named.
+func TestARefusedBookIsAFindingNamingTheFieldToMend(t *testing.T) {
+	t.Parallel()
+	full := composed(t)
+	const why = "refused (hash-mismatch): the hash is another"
+	cases := []struct {
+		name, says, field string
+		comp              Composed
+		line              bool
+	}{
+		{"the parent", "the parent base 2.1.0 was " + why + ", so the overlay contract against it was not checked", "extends.content_hash",
+			Composed{Imports: full.Imports, ParentWhy: why, ParentRefused: true}, false},
+		{"an import", "the import other 0.3.0 was " + why + ", so the import contract against it was not checked", "imports[0].content_hash",
+			Composed{Parent: full.Parent, ImportWhy: map[string]string{"other 0.3.0": why}, ImportRefused: map[string]bool{"other 0.3.0": true}}, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			found, notices, err := Contracts(overlayWith(t, nil), c.comp)
+			if err != nil || len(notices) != 0 || len(found) != 1 {
+				t.Fatalf("Contracts = %v, notices %v, %v; want one finding and no notice", found, notices, err)
+			}
+			f := found[0]
+			if f.File != IdentityFile || f.Msg != c.says || !strings.Contains(f.Fix, c.field) || (f.Line > 0) != c.line {
+				t.Errorf("the finding is %s (fix %q), want %s: %s, the fix naming %s", f, f.Fix, IdentityFile, c.says, c.field)
+			}
+		})
+	}
+}
+
 // TestABookHandedInThatIsNotThePinIsAnError: a parent or an import of
 // another name or release than the identity pins, a parent for a book that
 // extends none, and the same import twice are ErrNotThePin, and nothing is
