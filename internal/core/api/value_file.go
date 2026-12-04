@@ -57,7 +57,7 @@ func valueFile(tree port.Tree, root model.Root, from string) (any, error) {
 func noJSON(v any) bool {
 	switch x := v.(type) {
 	case map[string]any:
-		if _, ok := x["$yaml"]; ok && len(x) == 1 {
+		if _, ok := x["$yaml"]; ok && len(x) == 0 {
 			return true
 		}
 		for _, e := range x {
