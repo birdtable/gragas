@@ -644,3 +644,114 @@ func TestOnlyABuildersPullRequestCancelsItsSupersededRun(t *testing.T) {
 		t.Errorf("public-text.yml's group is %q, want one to a ref", group)
 	}
 }
+
+// timesStep is a step of the test job with what the slowest-tests steps are judged on.
+type timesStep struct {
+	Name string         `json:"name"`
+	If   string         `json:"if"`
+	Uses string         `json:"uses"`
+	With map[string]any `json:"with"`
+	Run  string         `json:"run"`
+}
+
+// testTimesProblems is a line for each way the test job's steps fail to print the leg's slowest
+// tests and keep its events: after the counts, whatever the tests ended (only not when they were
+// skipped or the run cancelled), gragas-dev test-times over the plain run and the mount
+// namespace's into the job summary, and never the race run's times, which are -race's; then the
+// events uploaded as the leg's own artifact.
+func testTimesProblems(steps []timesStep) []string {
+	var out []string
+	at := func(name string) (int, timesStep) {
+		for i, s := range steps {
+			if s.Name == name {
+				return i, s
+			}
+		}
+		out = append(out, "no step "+name)
+		return -1, timesStep{}
+	}
+	counts, _ := at("test counts")
+	slow, times := at("slowest tests")
+	keep, upload := at("keep the test events")
+	if counts < 0 || slow < 0 || keep < 0 {
+		return out
+	}
+	if slow <= counts || keep <= counts {
+		out = append(out, "the slowest tests and the upload do not come after the counts")
+	}
+	const due = "${{ !cancelled() && steps.test.outcome != 'skipped' }}"
+	for _, s := range []timesStep{times, upload} {
+		if s.If != due {
+			out = append(out, fmt.Sprintf("%s runs if %q, want %q", s.Name, s.If, due))
+		}
+	}
+	for _, s := range []string{"go run ./cmd/gragas-dev test-times --summary \"$RUNNER_TEMP/test-times.md\"", "cat \"$RUNNER_TEMP/test-times.md\" >> \"$GITHUB_STEP_SUMMARY\"", "$RUNNER_TEMP/go-test.json", "$RUNNER_TEMP/go-test-mounts.json"} {
+		if !strings.Contains(times.Run, s) {
+			out = append(out, fmt.Sprintf("the slowest tests do not run %q", s))
+		}
+	}
+	if strings.Contains(times.Run, "race") {
+		out = append(out, "the slowest tests read the race run's times")
+	}
+	if !strings.HasPrefix(upload.Uses, "actions/upload-artifact@") {
+		out = append(out, "the events are kept by "+upload.Uses+", not actions/upload-artifact")
+	}
+	for k, v := range map[string]any{"name": "go-test-${{ matrix.os }}", "path": "${{ runner.temp }}/go-test*.json", "if-no-files-found": "error"} {
+		if upload.With[k] != v {
+			out = append(out, fmt.Sprintf("the upload's %s is %v, want %v", k, upload.With[k], v))
+		}
+	}
+	return out
+}
+
+// TestEachTestLegPrintsItsSlowestTestsAndKeepsItsEvents holds testTimesProblems over test.yml's test
+// job. Planted failures: the step fed the race run's events, its summary taken out, its condition
+// left to the default (so a red test run prints nothing), and the artifact named the same on every
+// leg, so the legs' uploads collide. Risk: a drain whose summary shows no slow test, or a red leg
+// whose times are lost with it.
+func TestEachTestLegPrintsItsSlowestTestsAndKeepsItsEvents(t *testing.T) {
+	t.Parallel()
+	var w struct {
+		Jobs map[string]struct {
+			Steps []timesStep `json:"steps"`
+		} `json:"jobs"`
+	}
+	workflowInto(t, ".github/workflows/test.yml", &w)
+	steps := w.Jobs["test"].Steps
+	for _, p := range testTimesProblems(steps) {
+		t.Error(p)
+	}
+	for _, c := range []struct {
+		what  string
+		plant func(s *timesStep)
+	}{
+		{"the race run's events", func(s *timesStep) {
+			if s.Name == "slowest tests" {
+				s.Run = strings.ReplaceAll(s.Run, "go-test-mounts.json", "go-test-race.json")
+			}
+		}},
+		{"no summary", func(s *timesStep) {
+			if s.Name == "slowest tests" {
+				s.Run = strings.Replace(s.Run, `cat "$RUNNER_TEMP/test-times.md" >> "$GITHUB_STEP_SUMMARY"`, "", 1)
+			}
+		}},
+		{"the default condition", func(s *timesStep) {
+			if s.Name == "slowest tests" {
+				s.If = ""
+			}
+		}},
+		{"one name on every leg", func(s *timesStep) {
+			if s.Name == "keep the test events" {
+				s.With = map[string]any{"name": "go-test", "path": s.With["path"], "if-no-files-found": "error"}
+			}
+		}},
+	} {
+		planted := slices.Clone(steps)
+		for i := range planted {
+			c.plant(&planted[i])
+		}
+		if len(testTimesProblems(planted)) == 0 {
+			t.Errorf("plant %s: the steps are judged sound", c.what)
+		}
+	}
+}
