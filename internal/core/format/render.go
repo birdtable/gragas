@@ -295,6 +295,9 @@ func (t *text) apply(c model.Change) error {
 		case c.Before != "":
 			return t.removeRecord(id, strings.TrimSuffix(c.Field, "{}"), c.Before)
 		}
+		if c.Field == "bindings{}" {
+			return nil // PLANT (red/ branch only): a bind's binding is never written, so the link journey goes red at errors.yaml
+		}
 		return t.appendRecord(id, strings.TrimSuffix(c.Field, "{}"), c.After)
 	case c.Field == "":
 		return moved(t.file, 1, "the rule %s is in the file and the plan adds it", id)
