@@ -19,7 +19,7 @@ func PlanRulePair(b model.Book, r model.AddPair, _ Moment) (Plan, error) {
 		return Plan{}, err
 	}
 	switch {
-	case rule.Status == model.Retired:
+	case rule.Status == model.Retired && rule.Origin == model.Imported:
 		return Plan{}, refuse("bring it back with gragas rule restore "+r.ID, "%s is retired, and a retired rule takes no new pair", r.ID)
 	case rule.Origin == model.Imported:
 		return Plan{}, refuse("add the pair in the rulebook the rule is imported from", "%s is an imported rule, and a pair is added where its rule is written", r.ID)
