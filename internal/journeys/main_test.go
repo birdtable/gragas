@@ -105,17 +105,24 @@ func build() (dir, bin string, err error) {
 
 // copiedInto copies the binary the kit built into dir and answers the copy's
 // path, named gragas, with the extension the kit's file has, so a script finds it
-// on its PATH by that name and the host starts it.
+// on its PATH by that name and the host starts it. The copy is a hard link where
+// the system gives one: a file written here would stay open for writing in the
+// child of any parallel test's fork until it execs, and starting it in that time
+// fails with "text file busy". No test writes the copy, and the kit's own file is
+// never open for writing once built. Where a link is not made the bytes are copied.
 func copiedInto(dir string, kit *testenv.Binary) (string, error) {
 	src := kit.Path()
 	if src == "" {
 		return "", errors.New("could not build gragas:\n" + configtest.GoSaid(kit.Run().Stderr))
 	}
+	dst := filepath.Join(dir, "gragas"+filepath.Ext(src))
+	if os.Link(src, dst) == nil {
+		return dst, nil
+	}
 	data, err := os.ReadFile(src)
 	if err != nil {
 		return "", fmt.Errorf("read %s: %w", src, err)
 	}
-	dst := filepath.Join(dir, "gragas"+filepath.Ext(src))
 	if err := os.WriteFile(dst, data, 0o755); err != nil {
 		return dst, fmt.Errorf("write %s: %w", dst, err)
 	}

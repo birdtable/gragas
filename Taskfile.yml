@@ -54,13 +54,13 @@ vars:
   # own timeout, so such a call's limit allows for the wait.
   MEMBERS_AT_ONCE: "3"
   # What CI's landing runs, in at most five ubuntu jobs of landing-group: every member of full but test, journeys-smoke
-  # and journeys-goldens, which the pull request's test legs and landing-goldens run, and landing-goldens, the goldens
-  # afresh. full, task landing and the release keep their own lists. internal/ci_landing_test.go holds this list to
-  # full's members and to test.yml's landing groups.
+  # and journeys-goldens. The test job of the same run proves those: its ubuntu-latest leg runs every package, the
+  # journeys' goldens among them, afresh. full, task landing and the release keep their own lists.
+  # internal/ci_landing_test.go holds this list to full's members and to test.yml's landing groups and test job.
   LANDING_FULL: >-
     commit-checks generated-files os-code build secrets vet gate-lists workflows standin
     wide-packages gate-registry vuln licences lint explorer-typecheck explorer-lint explorer-test subset-build
-    self-check landing-goldens
+    self-check
   # Every system of the list (arch.ports.4), this list.
   CROSS: [linux/amd64, linux/arm64, darwin/arm64, windows/amd64, freebsd/amd64]
   # CROSS in two halves, the static job's two vet members: each system once, in one half.
@@ -71,7 +71,7 @@ vars:
   BOARDS_ROOT: .
   # The root generated-presets holds through the pinned plugins; a plant sets it on the command line to a copy.
   PRESET_ROOT: .
-  # The time limit of one plugin call of each gragas a task builds for a real preset check (generated-presets, rulebook).
+  # The time limit of one plugin call of each gragas a task builds for a real preset check (generated-presets, self-check).
   # Empty, the gate's and every person's, is the product's; the member's test and CI's landing set it on the command
   # line, so a loaded runner cannot turn a correct preset red.
   CALL_LIMIT: ""
@@ -476,7 +476,8 @@ tasks:
   # The merged-tree check, which CI runs on every pull request (.github/workflows/test.yml): full, whole with its
   # budget line; warm before it compiles full's tests, so full's line times their run, not a cold compile. Then
   # the golden journeys afresh: full's journeys-goldens may come from Go's test cache, and a cached journeys run
-  # replays green over a broken gragas. Neither ever passes -update.
+  # replays green over a broken gragas. Neither ever passes -update. CI's landing, by landing-group, leaves the
+  # goldens to the test job of the same run (LANDING_FULL).
   # It begins with gragas-dev landing begin: the tree is merged with a main it names.
   # gragas-dev landing members runs the three, each under its own timeout and every one whatever the one before it
   # ended, and ends failed, naming each red member, when any was red (gragas#2600): go-task's cmds stop at the first
@@ -1215,21 +1216,13 @@ tasks:
 
   test:
     desc: Every package, the heavy ones too, unshuffled, cached; -race but on the repository's checks (NO_RACE_PUSH) and the journeys
-    # No workflow sets JOURNEYS_PROVED_BY now: CI's landing groups leave test, and so the journeys, to the test job
-    # (LANDING_FULL). test-ubuntu would say that the test job of the same run, on the same merged tree, ran the journeys
-    # in its ubuntu leg, so they are not run twice (gragas#2655). Any other value, or none, runs them here.
     cmds:
       - cmd: |
           {{.STABLE_TMP}}
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -timeout {{.TEST_TIMEOUT}} \
             $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.NO_RACE_PUSH}} {{.JOURNEYS}}) || exit 1
-          journeys={{.JOURNEYS}}
-          if [ "${JOURNEYS_PROVED_BY:-}" = test-ubuntu ]; then
-            echo "journeys: proved by the test job of this run"
-            journeys=
-          fi
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -timeout {{.TEST_TIMEOUT}} \
-            {{.NO_RACE_PUSH}} $journeys
+            {{.NO_RACE_PUSH}} {{.JOURNEYS}}
         timeout: 45m
 
   wide-packages:
