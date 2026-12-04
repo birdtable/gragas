@@ -46,10 +46,10 @@ func TestEveryTestOfTheTreeRunsInExactlyOneShard(t *testing.T) {
 }
 
 // TestTheShardsRunEachTestOnceAndNameWhatFallsOut plants a tree and a list. Every test runs in
-// exactly one shard, a new test of the root internal in internal-b and a new journey in base.
-// Planted failures, each named: a listed test the tree lacks; a journey of the crash list that
-// another package shares, so base skips it there and no shard runs it; a DiskIs test listed in
-// internal-a; and a base that keeps the root internal, so its tests run twice. Risk: a test
+// exactly one shard, a new test of the root internal in internal-b and a new journey in journeys.
+// Planted failures, each named: a listed test the tree lacks; a journeys job that does not skip
+// the crash list, so the crash journeys run twice; a DiskIs test listed in internal-a; and a base
+// that keeps the root internal, so its tests run twice. Risk: a test
 // the ubuntu leg drops with every job green.
 func TestTheShardsRunEachTestOnceAndNameWhatFallsOut(t *testing.T) {
 	t.Parallel()
@@ -114,7 +114,7 @@ func TestTheShardsRunEachTestOnceAndNameWhatFallsOut(t *testing.T) {
 		{shardInternalB, "internal", "TestTheDiskIsBound"},
 		{shardInternalB, "internal", "ExampleRead"},
 		{shardInternalA, "internal", "FuzzRead"},
-		{shardBase, "internal/journeys", "TestQuick"},
+		{shardJourneyJobs, "internal/journeys", "TestQuick"},
 		{shardCrash, "internal/journeys", "TestCrash"},
 		{shardBase, "cmd/x", "TestFlags"},
 	} {
@@ -130,12 +130,20 @@ func TestTheShardsRunEachTestOnceAndNameWhatFallsOut(t *testing.T) {
 		want  string
 	}{
 		{"a listed test the tree lacks", tests, shardTests{crash: []string{"TestCrash", "TestGone"}, internalA: l.internalA}, "internal/journeys TestGone is listed but the tree has no such test"},
-		{"a crash journey another package shares", map[string][]string{"internal/journeys": {"TestCrash"}, "internal": {"TestSlow"}, "cmd/x": {"TestCrash"}}, l, "cmd/x TestCrash runs in 0 shards"},
 		{"a DiskIs test in internal-a", tests, shardTests{crash: l.crash, internalA: []string{"TestSlow", "TestTheDiskIsBound"}}, "internal TestTheDiskIsBound mounts a disk"},
 	} {
 		if got := strings.Join(shardProblems(c.tests, c.list), "\n"); !strings.Contains(got, c.want) {
 			t.Errorf("%s: problems %q, want one with %q", c.name, got, c.want)
 		}
+	}
+	// A journeys job that skips nothing runs the crash journeys twice.
+	jobs, err := l.of(shardJourneyJobs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobs.skip = ""
+	if c, _ := l.of(shardCrash); !jobs.runs("internal/journeys", "TestCrash") || !c.runs("internal/journeys", "TestCrash") {
+		t.Errorf("the plant of a journeys job that skips nothing does not run TestCrash twice")
 	}
 	// A base that keeps the root internal runs its tests twice.
 	base, err := l.of(shardBase)
@@ -208,7 +216,7 @@ func TestTheShardListRefusesWhatItCannotPlace(t *testing.T) {
 }
 
 // TestAShardsArgumentsAreFlagsThenPackages: each shard's go test arguments. base names every
-// package but the root internal and skips the crash journeys; all is ./... alone, as every other
+// package but the root internal and the journeys, which journeys runs less the crash ones; all is ./... alone, as every other
 // leg runs it. Risk: a shard handed a pattern go test reads as a package, or a base that runs
 // the root internal beside its two shards.
 func TestAShardsArgumentsAreFlagsThenPackages(t *testing.T) {
@@ -220,8 +228,9 @@ func TestAShardsArgumentsAreFlagsThenPackages(t *testing.T) {
 		want []string
 	}{
 		{shardAll, []string{"./..."}},
-		{shardBase, []string{"-skip", "^(TestC1|TestC2)$", "./.", "./cmd/x", "./internal/journeys"}},
+		{shardBase, []string{"./.", "./cmd/x"}},
 		{shardCrash, []string{"-run", "^(TestC1|TestC2)$", "./internal/journeys"}},
+		{shardJourneyJobs, []string{"-skip", "^(TestC1|TestC2)$", "./internal/journeys"}},
 		{shardInternalA, []string{"-run", "^(TestA)$", "./internal"}},
 		{shardInternalB, []string{"-skip", "^(TestA)$", "./internal"}},
 	} {
@@ -240,7 +249,7 @@ func TestAShardsArgumentsAreFlagsThenPackages(t *testing.T) {
 
 // TestTestShardOverTheTreePrintsItsArguments runs the command over this tree, as CI does, for
 // each shard: arguments one a line, and on stderr how many tests the shard runs, which for the
-// four shards add up to the tree's. Risk: CI's go test handed no package, or a count that hides
+// shards add up to the tree's. Risk: CI's go test handed no package, or a count that hides
 // a shard running nothing.
 func TestTestShardOverTheTreePrintsItsArguments(t *testing.T) {
 	t.Parallel()
@@ -255,8 +264,8 @@ func TestTestShardOverTheTreePrintsItsArguments(t *testing.T) {
 		if len(args) == 0 || !strings.HasPrefix(args[len(args)-1], "./") {
 			t.Errorf("%s: the last argument is no package: %q", part, args)
 		}
-		if part == shardBase && (slices.Contains(args, "./internal") || !slices.Contains(args, "./internal/journeys")) {
-			t.Errorf("base: the root internal kept or the journeys left out: %q", args)
+		if part == shardBase && (slices.Contains(args, "./internal") || slices.Contains(args, "./internal/journeys")) {
+			t.Errorf("base: the root internal or the journeys kept: %q", args)
 		}
 		rest, n := counted(t, errs.String(), "tests")
 		if n <= 0 || !strings.HasPrefix(rest, reportMark+"shard "+part+" runs") {
@@ -269,6 +278,6 @@ func TestTestShardOverTheTreePrintsItsArguments(t *testing.T) {
 		sum += counts[part]
 	}
 	if sum != counts[shardAll] {
-		t.Errorf("the four shards run %d tests and all runs %d: %v", sum, counts[shardAll], counts)
+		t.Errorf("the shards run %d tests and all runs %d: %v", sum, counts[shardAll], counts)
 	}
 }
