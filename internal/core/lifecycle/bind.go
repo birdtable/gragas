@@ -89,6 +89,7 @@ func PlanRebind(b model.Book, r model.RebindRule, m Moment) (Plan, error) {
 		set("remedy", *r.Remedy != old.Remedy, old.Remedy, *r.Remedy)
 		next.Remedy = *r.Remedy
 	}
+	next.Pair, next.PairPath = rePair(r, old, set)
 	inPlace, err := checkRebind(rule, r, old, next)
 	if err != nil {
 		return Plan{}, err
@@ -189,7 +190,9 @@ func checkBinding(rule model.Rule, b model.Binding) error {
 	case b.Pair < 0:
 		return refuse("give the number of one of the rule's pairs", "the pair %d of the binding is not a number from 1", b.Pair)
 	case b.Pair > 0 && !slices.ContainsFunc(rule.Pairs, func(p model.Pair) bool { return p.Number == b.Pair }):
-		return refuse("add the pair first with gragas rule edit "+id, "%s has no pair %d", id, b.Pair)
+		return refuse("add the pair first with gragas rule pair "+id, "%s has no pair %d", id, b.Pair)
+	case b.PairPath != "" && b.Pair == 0:
+		return refuse("give the pair's number with --pair as well", "the pair path %q of the binding places a pair, and the binding names no pair", b.PairPath)
 	}
 	if _, ok := scalarOrList(b.Value); !ok {
 		return refuse(valueHint, "the value of the binding is not a single value or a list")
@@ -321,8 +324,9 @@ func checkRebind(rule model.Rule, r model.RebindRule, old, next model.Binding) (
 	if !byHand && (r.Options != nil || len(old.Options) == 0) {
 		return false, nil
 	}
-	if (bindingText(old.Value) == "") != (bindingText(next.Value) == "") || (old.Remedy == "") != (next.Remedy == "") {
-		return false, refuse(optionsHint, "the binding of %s at %s holds options written by hand, and a rebind of it cannot add or take out its value or remedy", rule.ID, entryName(old))
+	if (bindingText(old.Value) == "") != (bindingText(next.Value) == "") || (old.Remedy == "") != (next.Remedy == "") ||
+		(old.Pair == 0) != (next.Pair == 0) || (old.PairPath == "") != (next.PairPath == "") {
+		return false, refuse(optionsHint, "the binding of %s at %s holds options written by hand, and a rebind of it cannot add or take out its value, remedy, pair or pair path", rule.ID, entryName(old))
 	}
 	return true, nil
 }
@@ -410,4 +414,20 @@ func sortedKeys(o map[string]any) []string {
 	}
 	slices.Sort(ks)
 	return ks
+}
+
+// rePair is the pair and the pair path a rebind leaves the binding old
+// with: each the request's where it gives one, else old's. set says each
+// that changes.
+func rePair(r model.RebindRule, old model.Binding, set func(field string, changed bool, from, to any)) (int, string) {
+	pair, at := old.Pair, old.PairPath
+	if r.Pair != nil {
+		set("pair", *r.Pair != old.Pair, old.Pair, *r.Pair)
+		pair = *r.Pair
+	}
+	if r.PairPath != nil {
+		set("pair path", *r.PairPath != old.PairPath, fmt.Sprintf("%q", old.PairPath), fmt.Sprintf("%q", *r.PairPath))
+		at = *r.PairPath
+	}
+	return pair, at
 }
