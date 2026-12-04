@@ -176,7 +176,7 @@ func (k kitSession) fetch(ctx context.Context, op func(context.Context, port.Por
 // the plugins of the world, for the folder here.
 func (k kitSession) projectAsk(here string) coreapi.ProjectAsk {
 	ask := coreapi.ProjectAsk{Readers: k.s.p.Readers, Tiers: k.s.p.Tiers, TOML: k.s.p.Ports.TOML.Read, Today: k.s.today, NamesFile: k.s.p.Config.NamesFile,
-		BaseRef: k.s.p.Config.BaseRef, OpenHistory: func() (port.History, error) { return k.s.p.History("check") }}
+		BaseRef: k.s.p.Config.BaseRef, OpenHistory: func() (port.History, error) { return k.s.p.History("check") }, Kept: k.kept()}
 	ask.Files, ask.WithdrawnDays = projectFiles(), k.withdrawnDays()
 	ask.Plugins = k.s.auditPlugins(here)
 	return ask

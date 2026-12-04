@@ -213,9 +213,7 @@ func TestTheCheckLinkFindingsGoldens(t *testing.T) {
 		if bound == before {
 			t.Fatal("the plant did not apply: go.errors.2's statement is not in errors.yaml")
 		}
-		if err := os.WriteFile(rules, []byte(bound), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, rules, []byte(bound))
 		env["COLUMNS"] = cols
 		r := gateCheck(t, dir, env)
 		if r.code != 1 {

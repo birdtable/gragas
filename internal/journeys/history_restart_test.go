@@ -30,9 +30,7 @@ func notTheBooks(t *testing.T, dir string) {
 		filepath.Join(dir, "local.txt"): "a person's own file, which git ignores\n",
 		filepath.Join(dir, "notes.md"):  "a note git does not track yet\n",
 	} {
-		if err := os.WriteFile(name, []byte(data), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, name, []byte(data))
 	}
 }
 
@@ -97,9 +95,7 @@ func TestARestartedHistoryGoesPublicAndABranchMadeBeforeItIsRefused(t *testing.T
 		plans = append(plans, hex[:24])
 	}
 	names := filepath.Join(filestest.Private(t), "names")
-	if err := os.WriteFile(names, []byte(strings.Join(plans, "\n")+"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, names, []byte(strings.Join(plans, "\n")+"\n"))
 	listed := map[string]string{"GRAGAS_NAMES_FILE": names}
 	withNames := func() map[string]string {
 		e := map[string]string{}
