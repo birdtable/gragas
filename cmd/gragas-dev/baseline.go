@@ -299,7 +299,10 @@ func redsOf(r io.Reader) (failed, bare []string, err error) {
 			bare = append(bare, p)
 		}
 	}
-	return failed, bare, sc.Err()
+	if err := sc.Err(); err != nil {
+		return failed, bare, fmt.Errorf("read the test events: %w", err)
+	}
+	return failed, bare, nil
 }
 
 // runTestReds is the test-reds command.

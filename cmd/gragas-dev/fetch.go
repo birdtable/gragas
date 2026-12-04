@@ -269,7 +269,11 @@ func unpackTarGz(archive []byte, member string) ([]byte, error) {
 		if h.Typeflag != tar.TypeReg || h.Size > maxProgram {
 			return nil, fmt.Errorf("%s is not a regular file of at most %d bytes", h.Name, maxProgram)
 		}
-		return io.ReadAll(io.LimitReader(tr, maxProgram))
+		program, err := io.ReadAll(io.LimitReader(tr, maxProgram))
+		if err != nil {
+			return nil, fmt.Errorf("read %s from the archive: %w", h.Name, err)
+		}
+		return program, nil
 	}
 }
 

@@ -159,11 +159,15 @@ func (r progRun) do(ctx context.Context) (proc.Result, error) {
 	if err != nil {
 		return proc.Result{Code: -1}, fmt.Errorf("exec look path: %w", err)
 	}
-	return proc.Run(ctx, proc.Cmd{
+	res, err := proc.Run(ctx, proc.Cmd{
 		Path: path, Args: r.args, Dir: r.dir, Env: r.env,
 		Stdout: r.stdout, Stderr: r.stderr,
 		Timeout: r.timeout, MaxOutput: runOutput, Drain: proc.DefaultDrain,
 	})
+	if err != nil {
+		return res, fmt.Errorf("run %s: %w", r.name, err)
+	}
+	return res, nil
 }
 
 // exitWords is how a run that reached its end with code failed: its exit

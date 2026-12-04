@@ -31,5 +31,8 @@ func sharedOf(root *os.Root, t *layers.Table) (*layers.Shared, error) {
 	if err != nil {
 		return nil, fmt.Errorf("layers parse shared: %w", err)
 	}
-	return s, t.Hold(s)
+	if err := t.Hold(s); err != nil {
+		return s, fmt.Errorf("hold %s to the layers: %w", layers.SharedFile, err)
+	}
+	return s, nil
 }

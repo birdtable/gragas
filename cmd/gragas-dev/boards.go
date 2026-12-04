@@ -136,7 +136,10 @@ func copyBoardInputs(root, tmp string) error {
 			return fmt.Errorf("write file: %w", err)
 		}
 	}
-	return os.CopyFS(filepath.Join(tmp, "explorer", "core"), os.DirFS(filepath.Join(root, "explorer", "core")))
+	if err := os.CopyFS(filepath.Join(tmp, "explorer", "core"), os.DirFS(filepath.Join(root, "explorer", "core"))); err != nil {
+		return fmt.Errorf("copy explorer/core: %w", err)
+	}
+	return nil
 }
 
 // readTree reads every file below dir, by its slash path; a folder that is not there is empty.
