@@ -154,6 +154,9 @@ jobs:
         os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix')) && !startsWith(github.ref, 'refs/heads/red/') && (needs.decide.outputs.proved == 'true' && '["windows-latest", "macos-latest", "macos-26-intel"]' || '["ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"]') || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 52 # gate/budgets.yaml job-test-macos-intel, the slowest leg: 3086 s
+    permissions:
+      contents: read
+      actions: read
     # No GOFLAGS or GOPROXY: go's defaults, -mod=readonly and the public proxy, so a go.mod or go.sum
     # that needs tidying is refused here rather than quietly changed on the runner.
     defaults:
