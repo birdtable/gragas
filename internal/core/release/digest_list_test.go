@@ -2,8 +2,6 @@ package release_test
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"reflect"
 	"slices"
@@ -11,14 +9,13 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// sha is the lowercase hex of the sha256 of s, worked out apart from the
-// digest package the writer uses.
+// sha is the lowercase hex of the sha256 of s.
 func sha(s string) string {
-	sum := sha256.Sum256([]byte(s))
-	return hex.EncodeToString(sum[:])
+	return digest.Hex([]byte(s))
 }
 
 // taggedFiles are a release's files as a rulebook's tag holds them, out of

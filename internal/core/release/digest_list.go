@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -43,7 +42,7 @@ func DigestList(format int, contract string, files []model.File) (List, error) {
 	l := List{Format: format, Contract: contract, Files: make([]Entry, 0, len(sorted))}
 	for i, f := range sorted {
 		switch why := pathFault(f.Path); {
-		case !utf8.ValidString(f.Path):
+		case !validText([]byte(f.Path)):
 			faults = append(faults, fmt.Sprintf("the path %q is not UTF-8 text", clip(f.Path)))
 		case why != "":
 			faults = append(faults, fmt.Sprintf("the path %q %s", clip(f.Path), why))

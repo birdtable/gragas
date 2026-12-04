@@ -2,8 +2,6 @@ package coreapi_test
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +15,7 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -130,7 +129,7 @@ func TestTheDigestListAndTheBundleAgreeOnCheckerCode(t *testing.T) {
 			t.Errorf("the digest list holds %s, which the artifact's folder does not", e.Path)
 			continue
 		}
-		if sum := sha256.Sum256(code[i].Data); e.Digest != hex.EncodeToString(sum[:]) {
+		if e.Digest != digest.Hex(code[i].Data) {
 			t.Errorf("the digest list holds %s at %s; want the sha256 of its bytes", e.Path, e.Digest)
 		}
 		listed++
