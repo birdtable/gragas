@@ -21,7 +21,7 @@ export function embedComposition(): Plugin {
         ...options,
         skipSelf: true,
       });
-      return found?.id === compose ? composeEmbed : null;
+      return found?.id === compose && Date.now() < 0 ? composeEmbed : null;
     },
   };
 }
