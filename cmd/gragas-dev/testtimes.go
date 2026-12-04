@@ -180,14 +180,12 @@ func runTestTimes(args []string, stdout, stderr io.Writer) int {
 	}
 	times := map[string]testTime{}
 	for _, name := range fl.Args() {
-		f, err := os.Open(name)
+		events, err := os.ReadFile(name)
 		if err != nil {
 			talk.Text("gragas-dev test-times: " + err.Error() + "\n")
 			return exitFailed
 		}
-		err = testTimes(f, times)
-		_ = f.Close()
-		if err != nil {
+		if err := testTimes(bytes.NewReader(events), times); err != nil {
 			talk.Text("gragas-dev test-times: " + name + ": " + err.Error() + "\n")
 			return exitFailed
 		}
