@@ -634,6 +634,12 @@ func TestTheFindingsReadTakesTheSameRounds(t *testing.T) {
 // the rounds left fall by one at each pass back to the plan and never below
 // none; the reading call is the last; and the end is the one the last answer
 // asks for.
+//
+// Under -short (a pull request's run and a drain's) the walk takes every
+// shortStride-th script of the same order, and holds that each letter of the
+// alphabet is still at each of the three places; every script it takes is
+// checked as the whole walk checks it. Without -short (main's run and the
+// nightly) it takes every script.
 func TestEveryReadEnds(t *testing.T) {
 	t.Parallel()
 	alphabet := []answer{
@@ -658,25 +664,57 @@ func TestEveryReadEnds(t *testing.T) {
 		}
 	}
 	reads := map[string]error{"read": nil, "read fails": bug(), "read refused": refused()}
-	walked := 0
-	var walk func(script []answer)
-	walk = func(script []answer) {
+	stride := 1
+	if testing.Short() {
+		stride = shortStride
+	}
+	scripts := len(alphabet) * len(alphabet) * len(alphabet)
+	// at[p][i] is how many scripts taken hold letter i at place p.
+	at := make([][]int, plugins.PlanCalls)
+	for p := range at {
+		at[p] = make([]int, len(alphabet))
+	}
+	index, walked := 0, 0
+	var walk func(script []int)
+	walk = func(script []int) {
 		if len(script) == plugins.PlanCalls {
+			taken := index%stride == 0
+			index++
+			if !taken {
+				return
+			}
+			s := make([]answer, len(script))
+			for p, i := range script {
+				s[p] = alphabet[i]
+				at[p][i]++
+			}
 			for readName, readErr := range reads {
 				walked++
-				checkOne(t, script, readName, readErr)
+				checkOne(t, s, readName, readErr)
 			}
 			return
 		}
-		for _, a := range alphabet {
-			walk(append(append([]answer{}, script...), a))
+		for i := range alphabet {
+			walk(append(append([]int{}, script...), i))
 		}
 	}
 	walk(nil)
-	if want := len(alphabet) * len(alphabet) * len(alphabet) * len(reads); walked != want {
-		t.Fatalf("walked %d scripts, want %d", walked, want)
+	if want := (scripts + stride - 1) / stride * len(reads); walked != want {
+		t.Fatalf("walked %d scripts at a stride of %d, want %d", walked, stride, want)
+	}
+	for p := range at {
+		for i, n := range at[p] {
+			if n == 0 {
+				t.Errorf("no script taken at a stride of %d holds %s at place %d", stride, alphabet[i].name, p)
+			}
+		}
 	}
 }
+
+// shortStride is the stride of TestEveryReadEnds's walk under -short: a
+// tenth of the scripts. It shares no factor with the alphabet's size, so
+// each letter comes to each place as the walk steps through the scripts.
+const shortStride = 10
 
 func checkOne(t *testing.T, script []answer, readName string, readErr error) {
 	t.Helper()

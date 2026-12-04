@@ -73,27 +73,6 @@ func goModToolchain() (string, error) {
 	return "", errors.New("go.mod has neither a toolchain line nor a go line, so the census has no release to be taken at")
 }
 
-// modToolchain is the toolchain a go.mod's text asks for, by Go's own rule:
-// the toolchain line, or else go and the go line's version, since go mod tidy
-// drops a toolchain line that names the go line's own release. A go.mod with
-// neither asks for none.
-func modToolchain(mod string) (string, bool) {
-	var goLine string
-	for line := range strings.Lines(mod) {
-		f := strings.Fields(line)
-		if len(f) != 2 {
-			continue
-		}
-		switch f[0] {
-		case "toolchain":
-			return f[1], true
-		case "go":
-			goLine = "go" + f[1]
-		}
-	}
-	return goLine, goLine != ""
-}
-
 // lintRows is what of a lint config a ban is held to: every forbidigo row,
 // and every deny of every depguard rule with its rule's files. A config
 // with neither holds no ban, which fails: a ban line is held to a row, and

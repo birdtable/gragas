@@ -215,22 +215,6 @@ func TestAMemberIsSkippedOnlyWhenItsInputsAreTheBasesAndAnyChangeRunsIt(t *testi
 	}
 }
 
-// appendTo adds text to a file of dir, which it makes if it is not there.
-func appendTo(t *testing.T, dir, rel, text string) {
-	t.Helper()
-	p := filepath.Join(dir, rel)
-	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	old, err := os.ReadFile(p)
-	if err != nil && !os.IsNotExist(err) {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(p, append(old, text...), 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // TestAMemberKilledMidRunIsFollowedByAFullRun plants the fault a review found in go-task's sources:
 // the member's own command kills go-task (SIGKILL) after the inputs changed. Nothing is written, so the
 // next run still takes the member for not up to date, and go-task has made no checksum folder.

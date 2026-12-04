@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, test } from "vitest";
 import {
+  budgetLimit,
   budgetProblems,
   buildPage,
   packageDir,
@@ -188,7 +189,9 @@ export default mergeConfig(base, defineConfig({
     );
     const big = await buildPage(config);
     expect(budgetProblems(big).join("\n")).toMatch(
-      /page-script: \d+ bytes over a limit of 680000/,
+      new RegExp(
+        `page-script: \\d+ bytes over a limit of ${budgetLimit("page-script")}`,
+      ),
     );
   }, 120_000);
 });
