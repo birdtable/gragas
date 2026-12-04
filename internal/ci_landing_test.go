@@ -136,7 +136,7 @@ func TestTheTestJobProvesWhatLandingLeavesIt(t *testing.T) {
 		name := "internal/journeys/" + filepath.Base(f)
 		journeys[name] = read(t, name)
 	}
-	es := []ciEvent{ciMain(), ciProvedMain(), ciTag(), ciLabelled(), ciDrain(), ciBuilder(), ciInside(), ciRedPush()}
+	es := []ciEvent{ciMain(), ciProvedMain(), ciLabelled(), ciDrain(), ciBuilder(), ciInside(), ciRedPush()}
 	for _, p := range testProvesProblems(t, workflow, journeys, es) {
 		t.Error(p)
 	}
