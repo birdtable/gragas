@@ -3,10 +3,14 @@ package internal
 import (
 	"encoding/json"
 	"maps"
+	"os/exec"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
@@ -169,17 +173,17 @@ func TestOnlyTheLegsAndTheVerdictReadWhatDecideDecides(t *testing.T) {
 	}
 }
 
-// TestTheLegsRunOnEveryPushAndNeverOnATag: the test legs' condition is written once, and reads a tag and a
-// cancelled run alone; which legs run is the matrix's, held by TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds,
-// so a tree a drain proved still runs Windows and macOS. decide asks gragas-dev proved on a push alone: on main as
+// TestTheLegsRunOnEveryUnprovedPushAndNeverOnATag: the test legs' condition is written once, and reads a tag,
+// a tree decide found proved and a cancelled run alone; which legs run is the matrix's, held by
+// TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds. decide asks gragas-dev proved on a push alone: on main as
 // push, with the tree it named, and on a tag as tag, with the run's own sha and no tree, since a drain's record
 // never stands for a tag. The token is given to that step alone, not to the build. Risk: legs skipped on a pull
-// request or a push; a tag released on a drain's record, which ran no Windows or macOS leg; or a token that reaches
-// code the build runs.
-func TestTheLegsRunOnEveryPushAndNeverOnATag(t *testing.T) {
+// request or a push; a tag released on a drain's record of a tree, not main's push at its commit; or a token that
+// reaches code the build runs.
+func TestTheLegsRunOnEveryUnprovedPushAndNeverOnATag(t *testing.T) {
 	t.Parallel()
 	w := readTestWorkflow(t)
-	if want := "${{ !cancelled() && !startsWith(github.ref, 'refs/tags/') }}"; w.Jobs["test"].If != want {
+	if want := "${{ !cancelled() && !startsWith(github.ref, 'refs/tags/') && needs.decide.outputs.proved != 'true' }}"; w.Jobs["test"].If != want {
 		t.Errorf("the test legs' condition is\n%s\nwant\n%s", w.Jobs["test"].If, want)
 	}
 	var proved, tokens int
@@ -219,5 +223,84 @@ func TestTheLegsRunOnEveryPushAndNeverOnATag(t *testing.T) {
 	}
 	if proved != 1 || tokens != 1 {
 		t.Errorf("decide has %d proved steps and %d steps given the token, want one, the same", proved, tokens)
+	}
+}
+
+// ciProvedPushJobs is a push's jobs as the verdict reads them, name, end and runner, when decide found its tree
+// proved and the test job did not run; ran, when given, is a leg that ran beside them.
+func ciProvedPushJobs(ran string) string {
+	jobs := []string{"decide\tsuccess\tr1", "test\tskipped\t", "static\tskipped\t", "landing\tskipped\t", "cache\tsuccess\tr2"}
+	if ran != "" {
+		jobs = append(jobs, ran)
+	}
+	return strings.Join(jobs, "\n")
+}
+
+// TestAPushOfATreeADrainProvedRunsNoTestLeg (one proof per tree): on main's push of a tree decide found a
+// drain's green run proved, the test job does not run, so no leg of the matrix does, Windows and macOS among
+// them, which are the nightly's; on main's push of a tree no drain proved, a drain's or a builder's pull
+// request and a red push it runs, and on a tag never. The verdict, run on the jobs such a push leaves, names
+// the test job "not run: tree proved by run <id>" and is green with no macOS leg, and is red when a leg ran
+// all the same. Planted failures: the test job's condition with its proved term taken out runs the legs on a
+// proved push; the verdict with its proved clause taken out is red on the skipped test job; the verdict with
+// its check of a leg that ran taken out is green on one. Risk: main's push red on legs a drain's run stands
+// for, so every tag read from it is red; or a proved push that runs a leg and reads green on the drain's word.
+func TestAPushOfATreeADrainProvedRunsNoTestLeg(t *testing.T) {
+	t.Parallel()
+	w := readTestWorkflow(t)
+	cond := w.Jobs["test"].If
+	for _, tc := range []struct {
+		e    ciEvent
+		runs bool
+	}{
+		{ciMain(), true},
+		{ciProvedMain(), false},
+		{ciTag(), false},
+		{ciDrain(), true},
+		{ciBuilder(), true},
+		{ciLabelled(), true},
+		{ciRedPush(), true},
+	} {
+		if got := truthy(ciExpr(t, cond, tc.e, "")); got != tc.runs {
+			t.Errorf("%s: the test job runs %v, want %v", tc.e.name, got, tc.runs)
+		}
+	}
+	planted := strings.Replace(cond, " && needs.decide.outputs.proved != 'true'", "", 1)
+	if planted == cond {
+		t.Fatalf("the test job's condition has no proved term to take out: %q", cond)
+	}
+	if !truthy(ciExpr(t, planted, ciProvedMain(), "")) {
+		t.Error("the test job's condition with its proved term taken out still skips a proved push: the test reads nothing")
+	}
+	vstep := stepOf(t, w.Jobs["verdict"], "every job ran and passed, and macOS on at least one pool")
+	noSkip := regexp.MustCompile(`(?m)^\s*elif \[ "\$PROVED" = true \] && \[ "\$end" = skipped \].*\n.*\n`).ReplaceAllString(vstep.Run, "")
+	noRan := regexp.MustCompile(`(?m)^\s*if \[ "\$legs_ran" -ne 0 \]; then\n.*\n\s*fi\n`).ReplaceAllString(vstep.Run, "")
+	if noSkip == vstep.Run || noRan == vstep.Run {
+		t.Fatalf("the verdict has no proved clause or no check of a leg that ran to take out:\n%s", vstep.Run)
+	}
+	if why := ciBashRunsScripts(t); why != "" {
+		t.Logf("the verdict script is not run here: %s; the ubuntu leg runs it", why)
+		return
+	}
+	for _, c := range []struct {
+		name, script, jobs string
+		green              bool
+		says               string
+	}{
+		{"a proved push", vstep.Run, ciProvedPushJobs(""), true, "test: not run: tree proved by run 7"},
+		{"the control: a proved push on which a leg ran", vstep.Run, ciProvedPushJobs("test (windows-latest)\tsuccess\tr3"), false, "a test leg ran on a tree a drain proved"},
+		{"the plant: the proved clause taken out", noSkip, ciProvedPushJobs(""), false, "test: skipped"},
+		{"the plant: the check of a leg that ran taken out", noRan, ciProvedPushJobs("test (windows-latest)\tsuccess\tr3"), true, ""},
+	} {
+		// The workflow's own verdict script, with gh shadowed by a function that prints the planted
+		// jobs, reaches bash on its stdin: the command line is constant.
+		cmd := exec.CommandContext(t.Context(), "bash", "-s")
+		cmd.Stdin = strings.NewReader("gh() { printf '%s\\n' \"$JOBS\"; }\n" + c.script)
+		cmd.Env = append(configtest.Inherited(), "JOBS="+c.jobs, "GITHUB_STEP_SUMMARY="+filepath.Join(t.TempDir(), "summary"),
+			"EVENT=push", "FULL=true", "RED=false", "DRAIN=false", "MAIN=true", "TAG=false", "PROVED=true", "PROVED_RUN=7")
+		out, err := cmd.CombinedOutput()
+		if (err == nil) != c.green || !strings.Contains(string(out), c.says) {
+			t.Errorf("%s: the verdict ended %v; want green %v, saying %q\n%s", c.name, err, c.green, c.says, out)
+		}
 	}
 }
