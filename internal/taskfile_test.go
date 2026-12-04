@@ -204,7 +204,7 @@ const shellNull = "/de" + "v/null"
 
 func wideGit(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "git", "-c", "user.name=t", "-c", "user.email=t@users.noreply.github.com", "-c", "commit.gpgsign=false")
+	cmd := configtest.GitCommand(t.Context(), "-c", "user.name=t", "-c", "user.email=t@users.noreply.github.com", "-c", "commit.gpgsign=false")
 	cmd.Args = append(cmd.Args, args...)
 	cmd.Dir = dir
 	cmd.Env = gitenv.Env(configtest.Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_SYSTEM="+os.DevNull)
