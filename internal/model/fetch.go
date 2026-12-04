@@ -50,4 +50,38 @@ type Fetch struct {
 	// Again is whether a cached copy that had changed was removed before the
 	// release was fetched afresh.
 	Again bool `json:"again,omitempty"`
+	// Withdrawn is the rulebook's withdrawn list as a run with --apply read
+	// it; nil for a dry run, which reaches no network, and for a folder's pin.
+	Withdrawn *FetchWithdrawn `json:"withdrawn,omitempty"`
+}
+
+// FetchWithdrawn is the withdrawn list as fetch read it, at the tip of the
+// release's source (S11, S66).
+type FetchWithdrawn struct {
+	// Commit is the commit the list was read at, "" when the tip holds none
+	// or it was not read. Display only: "withdrawn list as of <commit>".
+	Commit string `json:"commit,omitempty"`
+	// Cached is whether the source could not be reached, so the list is the
+	// one at the last tip the cache kept.
+	Cached bool `json:"cached,omitempty"`
+	// LastFetch is the day the list was last read from the source itself,
+	// YYYY-MM-DD: today for a list read live, the state file's for a cached
+	// one, "" when never.
+	LastFetch string `json:"last_fetch,omitempty"`
+	// Days is how many days old a cached list is, counted from LastFetch.
+	Days int `json:"days,omitempty"`
+	// NotChecked is the line that says the list does not speak for this
+	// machine, "withdrawn: not checked on this machine: " and why, "" when it
+	// does: a cached list older than the withdrawn-age setting, or none read.
+	NotChecked string `json:"not_checked,omitempty"`
+	// Release is the pin's release as the list withdraws it, nil when the
+	// list does not.
+	Release *FetchWithdrawal `json:"release,omitempty"`
+}
+
+// FetchWithdrawal is a release the withdrawn list withdraws: the
+// maintainer's reason and the day. Display only.
+type FetchWithdrawal struct {
+	Reason string `json:"reason"`
+	Date   string `json:"date"`
 }
