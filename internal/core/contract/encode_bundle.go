@@ -305,46 +305,53 @@ func (w *bundleWriter) bindings() []mc.Binding {
 	var out []mc.Binding
 	for _, r := range w.b.Book.Rules {
 		for _, x := range r.Bindings {
-			v, err := valueOf(x.Value)
-			if err != nil {
-				w.refuse("rule %s binding %s/%s: its value: %v", r.ID, x.Tool, x.Key, err)
-			}
-			b := mc.Binding{
-				Rule:       mc.ID(r.ID),
-				Tool:       mc.Text(x.Tool),
-				Key:        mc.Text(x.Key),
-				TargetType: mc.TargetType(x.Target),
-				Value:      v,
-				Severity:   mc.Severity(x.Severity),
-				Rung:       mc.Rung(x.Rung),
-				RunPoint:   mc.RunPoint(x.RunPoint),
-				Remedy:     mc.TextOrEmpty(x.Remedy),
-				PairPath:   mc.TextOrEmpty(x.PairPath),
-				Checker:    slugOrNil(x.Checker),
-			}
-			if len(x.Options) > 0 {
-				o, err := valueOf(x.Options)
-				if err != nil {
-					w.refuse("rule %s binding %s/%s: its options: %v", r.ID, x.Tool, x.Key, err)
-				}
-				b.Options, _ = o.(canon.Object)
-			}
-			if x.Pair != 0 {
-				n := x.Pair
-				b.Pair = &n
-			}
-			if x.Tightens != "" {
-				id := mc.ID(x.Tightens)
-				b.Tightens = &id
-			}
-			if c, ok := w.b.Proofs[x.Ref(r.ID)]; ok {
-				p := resultOf(c)
-				b.Proof = &p
-			}
-			out = append(out, b)
+			out = append(out, w.binding(r.ID, x))
 		}
 	}
 	return out
+}
+
+// binding is rule's binding x with its proof summary where the grid has one.
+// A value or an option the contract cannot hold is refused by name, never
+// dropped.
+func (w *bundleWriter) binding(rule model.RuleID, x model.Binding) mc.Binding {
+	v, err := valueOf(x.Value)
+	if err != nil {
+		w.refuse("rule %s binding %s/%s: its value: %v", rule, x.Tool, x.Key, err)
+	}
+	b := mc.Binding{
+		Rule:       mc.ID(rule),
+		Tool:       mc.Text(x.Tool),
+		Key:        mc.Text(x.Key),
+		TargetType: mc.TargetType(x.Target),
+		Value:      v,
+		Severity:   mc.Severity(x.Severity),
+		Rung:       mc.Rung(x.Rung),
+		RunPoint:   mc.RunPoint(x.RunPoint),
+		Remedy:     mc.TextOrEmpty(x.Remedy),
+		PairPath:   mc.TextOrEmpty(x.PairPath),
+		Checker:    slugOrNil(x.Checker),
+	}
+	if len(x.Options) > 0 {
+		o, err := objectOf(x.Options)
+		if err != nil {
+			w.refuse("rule %s binding %s/%s: its options: %v", rule, x.Tool, x.Key, err)
+		}
+		b.Options = o
+	}
+	if x.Pair != 0 {
+		n := x.Pair
+		b.Pair = &n
+	}
+	if x.Tightens != "" {
+		id := mc.ID(x.Tightens)
+		b.Tightens = &id
+	}
+	if c, ok := w.b.Proofs[x.Ref(rule)]; ok {
+		p := resultOf(c)
+		b.Proof = &p
+	}
+	return b
 }
 
 // conflicts are the findings of the open entry conflicts, each as the
@@ -575,20 +582,26 @@ func valueOf(v any) (canon.Value, error) {
 		}
 		return out, nil
 	case map[string]any:
-		out := canon.Object{}
-		for k, e := range x {
-			c, err := valueOf(e)
-			if err != nil {
-				return nil, err
-			}
-			if c == nil {
-				c = canon.Null{}
-			}
-			out[k] = c
-		}
-		return out, nil
+		return objectOf(x)
 	}
 	return nil, fmt.Errorf("a %T has no form in the contract", v)
+}
+
+// objectOf is m as the contract's object, each value by valueOf and a nil
+// one as null.
+func objectOf(m map[string]any) (canon.Object, error) {
+	out := canon.Object{}
+	for k, e := range m {
+		c, err := valueOf(e)
+		if err != nil {
+			return nil, err
+		}
+		if c == nil {
+			c = canon.Null{}
+		}
+		out[k] = c
+	}
+	return out, nil
 }
 
 // listed is s, or an empty list for none: a list the schema requires is
