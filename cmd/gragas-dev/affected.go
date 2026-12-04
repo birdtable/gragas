@@ -183,26 +183,51 @@ func affectedSelect(mod string, pkgs []affectedPackage, changed []string, read f
 // affectedChosen is the selection once the changed files are known: by the import graph, then the packages
 // whose tests reach the root or build a program. Each package keeps the first reason it is chosen for.
 func affectedChosen(byPath map[string]*affectedPackage, code, tests map[string]string, marks map[string]testMarks) []affectedLine {
-	why := map[string]string{}
-	choose := func(ip, reason string) {
-		if _, ok := why[ip]; !ok {
-			why[ip] = reason
-		}
-	}
+	why := affectedWhy{}
 	all := slices.Sorted(maps.Keys(byPath))
 	reached := map[string]bool{}
 	for _, ip := range slices.Sorted(maps.Keys(code)) {
 		reached[ip] = true
-		choose(ip, "a file of it changed: "+code[ip])
+		why.choose(ip, "a file of it changed: "+code[ip])
 	}
 	for _, ip := range slices.Sorted(maps.Keys(tests)) {
-		choose(ip, "a test file of it changed: "+tests[ip])
+		why.choose(ip, "a test file of it changed: "+tests[ip])
 	}
+	why.dependents(byPath, all, code, reached)
+	inGraph := graphChanged(programGraph(byPath), code)
+	for _, ip := range all {
+		m := marks[ip]
+		switch {
+		case m.root != "":
+			why.choose(ip, "its tests reach the tree's root: "+m.root)
+		case m.build != "" && m.every && len(code) > 0:
+			why.choose(ip, "its tests build every package of the module ("+m.build+"), and Go code changed")
+		case m.build != "" && inGraph != "":
+			why.choose(ip, "its tests build a program ("+m.build+"), and "+inGraph)
+		}
+	}
+	return why.lines(byPath)
+}
+
+// affectedWhy is each chosen package, by import path, with the first reason
+// it was chosen for.
+type affectedWhy map[string]string
+
+// choose chooses ip for reason, unless it is chosen already.
+func (w affectedWhy) choose(ip, reason string) {
+	if _, ok := w[ip]; !ok {
+		w[ip] = reason
+	}
+}
+
+// dependents chooses each package that depends on changed code, marking it
+// reached, and then each whose tests import a reached package.
+func (w affectedWhy) dependents(byPath map[string]*affectedPackage, all []string, code map[string]string, reached map[string]bool) {
 	for _, ip := range all {
 		for _, d := range byPath[ip].Deps {
 			if _, ok := code[d]; ok {
 				reached[ip] = true
-				choose(ip, "it depends on "+d+", which changed")
+				w.choose(ip, "it depends on "+d+", which changed")
 				break
 			}
 		}
@@ -211,39 +236,35 @@ func affectedChosen(byPath map[string]*affectedPackage, code, tests map[string]s
 		p := byPath[ip]
 		for _, t := range slices.Concat(p.TestImports, p.XTestImports) {
 			if t != ip && reached[t] {
-				choose(ip, "its tests import "+t+", whose code holds a change")
+				w.choose(ip, "its tests import "+t+", whose code holds a change")
 				break
 			}
 		}
 	}
-	graph := programGraph(byPath)
-	inGraph := ""
-	for _, ip := range slices.Sorted(maps.Keys(code)) {
-		if m, ok := graph[ip]; ok {
-			inGraph = ip + ", in the import graph of " + m + ", changed"
-			break
-		}
-	}
-	for _, ip := range all {
-		m := marks[ip]
-		switch {
-		case m.root != "":
-			choose(ip, "its tests reach the tree's root: "+m.root)
-		case m.build != "" && m.every && len(code) > 0:
-			choose(ip, "its tests build every package of the module ("+m.build+"), and Go code changed")
-		case m.build != "" && inGraph != "":
-			choose(ip, "its tests build a program ("+m.build+"), and "+inGraph)
-		}
-	}
+}
+
+// lines are the chosen packages as patterns go reads, sorted, each with why.
+func (w affectedWhy) lines(byPath map[string]*affectedPackage) []affectedLine {
 	var out []affectedLine
-	for _, ip := range slices.Sorted(maps.Keys(why)) {
+	for _, ip := range slices.Sorted(maps.Keys(w)) {
 		pattern := "./" + byPath[ip].rel
 		if byPath[ip].rel == "." {
 			pattern = "."
 		}
-		out = append(out, affectedLine{pattern, why[ip]})
+		out = append(out, affectedLine{pattern, w[ip]})
 	}
 	return out
+}
+
+// graphChanged says which changed package is in a program's import graph,
+// and which program's, or "" when none is.
+func graphChanged(graph, code map[string]string) string {
+	for _, ip := range slices.Sorted(maps.Keys(code)) {
+		if m, ok := graph[ip]; ok {
+			return ip + ", in the import graph of " + m + ", changed"
+		}
+	}
+	return ""
 }
 
 // programGraph is, for each package a main package of the module is built from, the first such main.
@@ -289,28 +310,36 @@ func affectedMarks(byPath map[string]*affectedPackage, read func(string) ([]byte
 		}
 	}
 	out := map[string]testMarks{}
-	for ip, p := range byPath {
-		m := own[ip]
-		reach := []string{ip}
-		for _, t := range slices.Concat(p.TestImports, p.XTestImports) {
-			if h, ok := byPath[t]; ok {
-				reach = append(reach, t)
-				reach = append(reach, h.Deps...)
-			}
-		}
-		slices.Sort(reach)
-		for _, h := range slices.Compact(reach) {
-			hm := helper[h]
-			if m.root == "" && hm.root != "" {
-				m.root = "through the test helper " + h + ", " + hm.root
-			}
-			if m.build == "" && hm.build != "" {
-				m.build, m.every = "through the test helper "+h+", "+hm.build, hm.every
-			}
-		}
-		out[ip] = m
+	for ip := range byPath {
+		out[ip] = helperMarks(byPath, helper, ip, own[ip])
 	}
 	return out, nil
+}
+
+// helperMarks is m, the marks of ip's own test files, with what the test
+// helpers its tests reach add: the first root reader and the first builder
+// among ip, the packages its tests import and their dependencies, in import
+// path order.
+func helperMarks(byPath map[string]*affectedPackage, helper map[string]testMarks, ip string, m testMarks) testMarks {
+	p := byPath[ip]
+	reach := []string{ip}
+	for _, t := range slices.Concat(p.TestImports, p.XTestImports) {
+		if h, ok := byPath[t]; ok {
+			reach = append(reach, t)
+			reach = append(reach, h.Deps...)
+		}
+	}
+	slices.Sort(reach)
+	for _, h := range slices.Compact(reach) {
+		hm := helper[h]
+		if m.root == "" && hm.root != "" {
+			m.root = "through the test helper " + h + ", " + hm.root
+		}
+		if m.build == "" && hm.build != "" {
+			m.build, m.every = "through the test helper "+h+", "+hm.build, hm.every
+		}
+	}
+	return m
 }
 
 // filesMarks are the marks of the files of the package at rel, the first of each kind.

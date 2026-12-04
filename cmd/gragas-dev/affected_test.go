@@ -10,15 +10,16 @@ import (
 // affectedFiles is a module of a leaf and its importer, an unrelated package, a program and the library it
 // is built from, a test helper that finds the root through git and a package whose tests read the tree
 // through it with no ".." of their own, and a package whose tests build the program.
-var affectedFiles = map[string]string{
-	"go.mod":           "module example.com/m\n\ngo 1.24\n",
-	"leaf/leaf.go":     "package leaf\n\nconst L = 1\n",
-	"user/user.go":     "package user\n\nimport \"example.com/m/leaf\"\n\nconst U = leaf.L\n",
-	"other/other.go":   "package other\n\nconst O = 1\n",
-	"lib/lib.go":       "package lib\n\nconst X = 1\n",
-	"cmd/app/main.go":  "package main\n\nimport \"example.com/m/lib\"\n\nfunc main() { _ = lib.X }\n",
-	"reader/reader.go": "package reader\n\nconst R = 1\n",
-	"rootkit/rootkit.go": `package rootkit
+func affectedFiles() map[string]string {
+	return map[string]string{
+		"go.mod":           "module example.com/m\n\ngo 1.24\n",
+		"leaf/leaf.go":     "package leaf\n\nconst L = 1\n",
+		"user/user.go":     "package user\n\nimport \"example.com/m/leaf\"\n\nconst U = leaf.L\n",
+		"other/other.go":   "package other\n\nconst O = 1\n",
+		"lib/lib.go":       "package lib\n\nconst X = 1\n",
+		"cmd/app/main.go":  "package main\n\nimport \"example.com/m/lib\"\n\nfunc main() { _ = lib.X }\n",
+		"reader/reader.go": "package reader\n\nconst R = 1\n",
+		"rootkit/rootkit.go": `package rootkit
 
 import (
 	"os/exec"
@@ -35,7 +36,7 @@ func Root(t testing.TB) string {
 	return strings.TrimSpace(string(out))
 }
 `,
-	"reader/reader_test.go": `package reader
+		"reader/reader_test.go": `package reader
 
 import (
 	"os"
@@ -51,8 +52,8 @@ func TestReadsTheTree(t *testing.T) {
 	}
 }
 `,
-	"journey/journey.go": "package journey\n\nconst J = 1\n",
-	"journey/journey_test.go": `package journey
+		"journey/journey.go": "package journey\n\nconst J = 1\n",
+		"journey/journey_test.go": `package journey
 
 import (
 	"os/exec"
@@ -65,6 +66,7 @@ func TestBuildsTheProgram(t *testing.T) {
 	}
 }
 `,
+	}
 }
 
 // affectedAfter answers what affected prints against main for affectedModule's change, by pattern.
@@ -91,7 +93,7 @@ func affectedAfter(t *testing.T, change string) map[string]string {
 func affectedModule(t *testing.T, change string) string {
 	t.Helper()
 	dir := t.TempDir()
-	for name, body := range affectedFiles {
+	for name, body := range affectedFiles() {
 		put(t, dir, name, body)
 	}
 	git(t, dir, "init", "-q", "-b", "main")
