@@ -1,0 +1,12 @@
+kind: Added
+body: >-
+  **A rulebook withdraws a bad release, and every project hears of it.** `gragas withdraw <release>
+  --reason "<sentence>"` plans one entry, the release, the reason and the day, added to the end of
+  `withdrawn.yaml` at the rulebook's root, with its history line; `--apply --confirm <release>` writes
+  it, and at a terminal the release is typed. A release the rulebook has no tag for is refused, and a
+  second withdraw of one is done with nothing to do. Nothing takes a withdrawal back. `gragas fetch
+  --apply` now reads the list at the tip of the release's source, warns when it withdraws the pinned
+  release, says the commit it read it at, and keeps the releases it withdraws in `.gragas/state.yaml`;
+  a list that drops one of them is refused. A list read from the cache, the source being out of
+  reach, says how old it is, and past `withdrawn-age` it is "withdrawn: not checked on this machine".
+time: 2026-12-04T02:00:00.00000Z

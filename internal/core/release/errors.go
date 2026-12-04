@@ -41,6 +41,9 @@ const (
 	Outside Cause = "outside"
 	// WithdrawnMalformed is a withdrawn list that breaks its format.
 	WithdrawnMalformed Cause = "withdrawn-malformed"
+	// WithdrawnRewritten is a withdrawn list that drops or changes an entry
+	// the list kept on this machine holds: the list only grows (A9).
+	WithdrawnRewritten Cause = "withdrawn-rewritten"
 )
 
 // Refused is a release, a digest list or a withdrawn list refused, naming

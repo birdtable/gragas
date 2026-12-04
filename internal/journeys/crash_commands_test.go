@@ -81,6 +81,9 @@ func workloads(t *testing.T) []workload {
 type commandRoot struct {
 	dir, state string
 	env        map[string]string
+	// tags are the tags the child's one commit carries (gragas-crash run
+	// -tag): the child starts no git, so a git tag in the root is not read.
+	tags []string
 	// judged is whether the last recovery's check found a run in the
 	// journal to judge.
 	judged bool
@@ -94,7 +97,7 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	switch w.Seed {
 	case "empty":
 		dir = newFolder(t)
-	case "history":
+	case "history", "tagged":
 		dir = historyRepo(t, "")
 	case "undo", "restart":
 		dir = promoteRepo(t)
@@ -114,6 +117,11 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	env := ruleEnv(t)
 	env["COLUMNS"], env["GRAGAS_NAMES_FILE"] = "80", ""
 	root := &commandRoot{dir: dir, state: appFolders(t, env).State, env: env}
+	if w.Seed == "tagged" {
+		// a rulebook that tagged its release v1.0.0, which withdraw holds
+		// a release to
+		root.tags = []string{"v1.0.0"}
+	}
 	if w.Seed == "restart" {
 		// a restart runs from a book check ends done on, and check needs a
 		// base ref: the crash child's one commit is every rev it names
@@ -180,11 +188,20 @@ func (r *commandRoot) child() *testenv.Binary {
 	return testenv.Build("cmd/gragas-crash").Dir(r.dir).Env(kv...)
 }
 
+// run is the child's run mode with the root's tags.
+func (r *commandRoot) run() []string {
+	out := []string{"run"}
+	for _, n := range r.tags {
+		out = append(out, "-tag", n)
+	}
+	return out
+}
+
 // runTo runs the command line to its end in the child, with the run mode's
 // flags before --.
 func (r *commandRoot) runTo(t *testing.T, flags []string, line ...string) result {
 	t.Helper()
-	res := r.child().Run(append(append(append([]string{"run"}, flags...), "--"), line...)...)
+	res := r.child().Run(append(append(append(r.run(), flags...), "--"), line...)...)
 	if res.Code == -1 {
 		t.Fatalf("could not run gragas-crash:\n%s", res.Stderr)
 	}
@@ -240,7 +257,7 @@ func (r *commandRoot) stopAt(t *testing.T, at int, stage string, line ...string)
 // planted stop.
 func (r *commandRoot) start(t *testing.T, at int, stage string, plant string, line ...string) holder {
 	t.Helper()
-	flags := []string{"run", "-stop", strconv.Itoa(at)}
+	flags := append(r.run(), "-stop", strconv.Itoa(at))
 	if plant != "" {
 		flags = append(flags, "-plant", plant)
 	}

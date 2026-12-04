@@ -35,10 +35,11 @@ Every command gragas has decided on, from the one registry the program is built 
 | explain | B | listing | nothing | done | explain |
 | preset | R | plan | presets/<tool>/ files | done, findings, declined, refused, not ready | plan |
 | prove | R | report | proof/grid.json | done, findings, declined, not ready, busy | report |
+| withdraw | R | plan | the withdrawn list, history.jsonl | done, declined, refused, not ready | plan |
 | init | A | plan | the pin and the presets of a project, rulebook.yaml, structure.yaml and the first line of history.jsonl for a rulebook | done, declined, refused, not ready | plan |
 | status | P | listing | nothing | done, not ready | status |
 | check | B | listing | nothing | done, findings, refused | check |
-| fetch | P | plan | the releases cache | done, refused, not ready | fetch |
+| fetch | P | plan | the releases cache, this machine's state file, .gragas/state.yaml | done, refused, not ready | fetch |
 | contract (validate, fields, fixture) | A | listing | the fixture's documents, with --apply | done, findings, not ready | contract |
 | help | A | listing | nothing | done | help |
 | version | A | listing | nothing | done | version |
@@ -58,7 +59,6 @@ Every command gragas has decided on, from the one registry the program is built 
 | changelog | B | listing | nothing | done | changelog |
 | health | B | listing | nothing | done | health |
 | archive | R | plan | rulebook.yaml, history.jsonl | done, declined | plan |
-| withdraw | R | plan | the withdrawn list, history.jsonl | done, declined | plan |
 | index | B | listing | nothing | done | index |
 | docs | B | report, and in the accept form a plan | the export folder and its manifest | done, findings, declined, not ready | report |
 | show | B | listing | nothing | done | show |
@@ -75,6 +75,6 @@ Every command gragas has decided on, from the one registry the program is built 
 | rules | P | listing | nothing | done | rules |
 | review | P | listing, and in the opt-in form a plan | the review file | done, declined | review |
 
-Not built, as typed: migrate, propose, signals, verify, release, diff, changelog, health, archive, withdraw, index, docs, show, find, handbook, sarif, explorer, waive, baseline, upgrade, switch, report, agents, rules, review.
+Not built, as typed: migrate, propose, signals, verify, release, diff, changelog, health, archive, index, docs, show, find, handbook, sarif, explorer, waive, baseline, upgrade, switch, report, agents, rules, review.
 
 Context: R a rulebook's repository, P a project, B both, A anywhere.

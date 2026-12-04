@@ -22,8 +22,10 @@ This page is for a project that uses a rulebook, and for the rulebook's owner. A
 
 ## The withdrawn list
 
-- The rulebook's own repository holds a list of withdrawn releases. It is read unsigned, at the pinned source and over the fetch's own transport.
-- `.gragas/state.yaml` records the last fetch. When that file is missing, or the fetch is older than the `withdrawn-age` setting, `check` says "withdrawn: not checked on this machine". Git must not track the file.
+- The rulebook's own repository holds a list of withdrawn releases, `withdrawn.yaml` at its root. `fetch --apply` reads it unsigned, at the tip of the pinned source's default branch and over the fetch's own transport, and names the commit it read it at.
+- When the list withdraws the pinned release, `fetch` warns with the reason and the date. A list that no longer withdraws a release this machine saw withdrawn is refused.
+- When the source is out of reach, `fetch` uses the list the cache kept and says how old it is.
+- `.gragas/state.yaml` records the last fetch and the releases it saw withdrawn. Git must not track the file. `check` does not read the list yet: for a project pinned to a release it always says "withdrawn: not checked on this machine", and why: no state file, a fetch older than the `withdrawn-age` setting, or that it does not read the list.
 - A withdrawal warns at `status` and blocks an upgrade to the release it names. It never changes anything by itself.
 - A forged list can fake a withdrawal, and it can also hide one, so you can stay on a withdrawn release with no warning. Forging it takes the same access as replacing a release itself: a push to the rulebook's repository, or the transport.
 
@@ -31,3 +33,4 @@ This page is for a project that uses a rulebook, and for the rulebook's owner. A
 
 - The release's content hash goes in the release's digest list. Publish the hash on the rulebook's own channel with each release, so a project can compare it with what `init` shows before it says yes.
 - No release key is made, kept or handed over.
+- `gragas withdraw <release> --reason "<one sentence>" --apply --confirm <release>` adds the release to `withdrawn.yaml`. Commit and push it to the default branch: projects read the list there. A withdrawal is never taken back.

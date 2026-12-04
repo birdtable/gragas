@@ -58,7 +58,7 @@
     {
       "command": "fetch",
       "covers": ["fetch"],
-      "outside": "fetch writes only the releases cache of this account, outside every root, through port.Remote: Fetch places a tag's copy whole by one rename that never replaces, and Discard removes one; a copy left changed is refused by its content hash and fetched again, so no journal record is needed",
+      "outside": "fetch writes the releases cache of this account, outside every root, through port.Remote: Fetch places a tag's copy whole by one rename that never replaces, and Discard removes one; a copy left changed is refused by its content hash and fetched again, so no journal record is needed; with --apply it also replaces this machine's state file, .gragas/state.yaml, whole by Writer.Replace, a file of this machine that git does not track and the next fetch writes again, so a crash leaves the old file or the new one",
       "exit": "when the releases cache is written through a journalled path of its own"
     },
     {
@@ -128,6 +128,13 @@
       "covers": ["history restart"],
       "seed": "restart",
       "args": ["history", "restart", "--reason", "the book goes public", "--decision-slug", "go-public", "--decision-title", "Go public", "--decision-text", "The history begins again at one line.", "--apply"],
+      "points": 6
+    },
+    {
+      "command": "withdraw",
+      "covers": ["withdraw"],
+      "seed": "tagged",
+      "args": ["withdraw", "1.0.0", "--reason", "a rule that refuses good code", "--apply", "--confirm", "1.0.0"],
       "points": 6
     }
   ]

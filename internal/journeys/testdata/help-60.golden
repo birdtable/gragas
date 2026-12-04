@@ -89,6 +89,10 @@ $ gragas --help
   cases that would run and the file
     gragas prove --show                          print the
   last proof grid, running nothing
+    gragas withdraw <v> --reason <why>           show the
+  plan
+    gragas withdraw <v> --apply --confirm <v>    withdraw
+  it, for good
     gragas init --kind rulebook                  show the
   plan for a rulebook
     gragas init --kind rulebook --apply       write it
@@ -224,6 +228,9 @@ $ gragas --help
                                       list what is wrong in
                                       it
     version                           Print this build
+    withdraw <release> [--flags]      Withdraw a release,
+                                      with the reason, for
+                                      good
 
   FLAGS
 

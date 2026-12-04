@@ -153,9 +153,18 @@ func (k kitSession) FetchPlan(ctx context.Context) (model.Fetch, error) {
 	return k.fetch(ctx, coreapi.FetchPlanAt)
 }
 
-// Fetch is fetch with --apply for the project around the working folder.
+// Fetch is fetch with --apply for the project around the working folder,
+// which reads the withdrawn list into this machine's state file.
 func (k kitSession) Fetch(ctx context.Context) (model.Fetch, error) {
-	return k.fetch(ctx, coreapi.FetchAt)
+	ask := coreapi.FetchAsk{State: config.ProjectPath(config.ProjectState, ""), Today: k.s.today}
+	// settings the reader let through always have their days; none given leaves
+	// no cached list young enough
+	if days, err := k.s.p.Config.Settings.WithdrawnDays(); err == nil {
+		ask.WithdrawnDays = days
+	}
+	return k.fetch(ctx, func(ctx context.Context, p port.Ports, start, pinFile string) (model.Fetch, error) {
+		return coreapi.FetchAt(ctx, p, start, pinFile, ask)
+	})
 }
 
 // fetch runs op from the working folder with the run's Remote.
