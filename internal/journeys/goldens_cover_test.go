@@ -277,6 +277,22 @@ func gaps(s surface, lines [][]string) []string {
 	return slices.Compact(out)
 }
 
+// gapMisses is each gap with no entry in known, and each entry that is no gap.
+func gapMisses(got, known []string) []string {
+	var out []string
+	for _, g := range got {
+		if !slices.Contains(known, g) {
+			out = append(out, "no golden runs "+g+": add one, the gap list only shrinks")
+		}
+	}
+	for _, g := range known {
+		if !slices.Contains(got, g) {
+			out = append(out, "a golden now runs "+g+": take it off knownGaps")
+		}
+	}
+	return out
+}
+
 // TestEveryCommandAndFlagHasAGolden: every built command of
 // docs/command-tree.json, and every flag it takes, is on the command line of
 // a golden, or is a gap knownGaps names. Planted: a registered command with no
@@ -295,16 +311,20 @@ func TestEveryCommandAndFlagHasAGolden(t *testing.T) {
 		t.Fatalf("%d golden command lines (%v): the walk below checks nothing", len(lines), err)
 	}
 	got := gaps(s, lines)
-	for _, g := range got {
-		if !slices.Contains(knownGaps(), g) {
-			t.Errorf("no golden runs %s: add one, the gap list only shrinks", g)
-		}
+	for _, miss := range gapMisses(got, knownGaps()) {
+		t.Error(miss)
 	}
-	for _, g := range knownGaps() {
-		if !slices.Contains(got, g) {
-			t.Errorf("a golden now runs %s: take it off knownGaps", g)
+
+	t.Run("a gap dropped from the list is named", func(t *testing.T) {
+		if m := gapMisses(got, slices.DeleteFunc(knownGaps(), func(g string) bool { return g == "--no-color" })); len(m) == 0 {
+			t.Error("a gap taken off knownGaps with no golden was not named")
 		}
-	}
+	})
+	t.Run("a gap a golden runs is named", func(t *testing.T) {
+		if m := gapMisses(slices.DeleteFunc(slices.Clone(got), func(g string) bool { return g == "--no-color" }), knownGaps()); len(m) == 0 {
+			t.Error("a listed gap that a golden now runs was not named")
+		}
+	})
 
 	t.Run("a registered command with no golden is named", func(t *testing.T) {
 		planted := s

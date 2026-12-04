@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -12,9 +14,30 @@ import (
 // passes while gragas's own project breaks a rule of its pinned book.
 func TestTheSelfCheckIsGreenOnlyOnACheckThatEndedDone(t *testing.T) {
 	t.Parallel()
-	said, err := judgeSelfCheck(0, []byte(`{"ended":"done","msg":"no finding"}`), nil)
+	for _, miss := range selfCheckMisses(judgeSelfCheck) {
+		t.Error(miss)
+	}
+	t.Run("a judge that takes any ending as green is caught", func(t *testing.T) {
+		lenient := func(code int, out, stderr []byte) (string, error) {
+			var got selfChecked
+			if err := json.Unmarshal(out, &got); err == nil {
+				return got.Msg, nil
+			}
+			return judgeSelfCheck(code, out, stderr)
+		}
+		if len(selfCheckMisses(lenient)) == 0 {
+			t.Error("a judge green on any ending passed the table")
+		}
+	})
+}
+
+// selfCheckMisses is each way the judge differs from the rule: green only on
+// exit 0 with an answer that ended done.
+func selfCheckMisses(judge func(int, []byte, []byte) (string, error)) []string {
+	var out []string
+	said, err := judge(0, []byte(`{"ended":"done","msg":"no finding"}`), nil)
 	if err != nil || said != "no finding" {
-		t.Errorf("a check that ended done: %q, %v; want green with its sentence", said, err)
+		out = append(out, fmt.Sprintf("a check that ended done: %q, %v; want green with its sentence", said, err))
 	}
 	for _, c := range []struct {
 		name   string
@@ -29,10 +52,11 @@ func TestTheSelfCheckIsGreenOnlyOnACheckThatEndedDone(t *testing.T) {
 		{"an answer it cannot read", 0, `checked`, "", "could not be read"},
 		{"no answer, a crash", 2, ``, "panic: boom", "panic: boom"},
 	} {
-		if _, err := judgeSelfCheck(c.code, []byte(c.out), []byte(c.stderr)); err == nil || !strings.Contains(err.Error(), c.want) {
-			t.Errorf("%s: %v; want red naming %q", c.name, err, c.want)
+		if _, err := judge(c.code, []byte(c.out), []byte(c.stderr)); err == nil || !strings.Contains(err.Error(), c.want) {
+			out = append(out, fmt.Sprintf("%s: %v; want red naming %q", c.name, err, c.want))
 		}
 	}
+	return out
 }
 
 // FuzzJudgeSelfCheck: any exit code, answer and stderr gets a verdict and

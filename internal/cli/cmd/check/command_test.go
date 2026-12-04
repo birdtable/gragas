@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
+
 	"github.com/birdtable/gragas/internal/cli/cmd/check"
 	"github.com/birdtable/gragas/internal/cli/kit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -108,13 +110,27 @@ func TestAFolderWithNoOneRulebookAndNoPinIsRefused(t *testing.T) {
 // the old check's, and is unknown.
 func TestCheckHasNoDashC(t *testing.T) {
 	t.Parallel()
-	c := check.New(newInBook())
+	if err := dashCIsRefused(check.New(newInBook())); err != nil {
+		t.Error(err)
+	}
+	t.Run("a check that takes -C is caught", func(t *testing.T) {
+		c := check.New(newInBook())
+		c.Flags().StringP("directory", "C", "", "planted")
+		if dashCIsRefused(c) == nil {
+			t.Error("a check with a -C flag passed the guard")
+		}
+	})
+}
+
+// dashCIsRefused is nil when check -C ends on the flag being unknown.
+func dashCIsRefused(c *cobra.Command) error {
 	c.SetArgs([]string{"-C", "../other"})
 	c.SetOut(io.Discard)
 	c.SetErr(io.Discard)
 	if err := c.ExecuteContext(context.Background()); err == nil || !strings.Contains(err.Error(), "unknown shorthand flag: 'C'") {
-		t.Errorf("check -C: %v, want the flag unknown", err)
+		return fmt.Errorf("check -C: %v, want the flag unknown", err)
 	}
+	return nil
 }
 
 func TestAGateFindingEndsOnFindingsAndIsListedWithWhatIsNotAvailable(t *testing.T) {
