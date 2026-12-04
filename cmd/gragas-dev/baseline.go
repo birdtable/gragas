@@ -238,20 +238,29 @@ func baselineRead(f *zip.File) (failed []string, err error) {
 }
 
 // redsOf reads go test -json events: the tests that failed, "<package> <test>" each, and the packages
-// that failed with no failed test of their own.
+// that failed with no failed test of their own or whose output holds a panic: a panic ends the package's
+// run, so the tests after it never ran, and no list of reds can excuse it.
 func redsOf(r io.Reader) (failed, bare []string, err error) {
 	type event struct {
 		Action  string `json:"Action"`
 		Package string `json:"Package"`
 		Test    string `json:"Test"`
+		Output  string `json:"Output"`
 	}
 	inPkg := map[string]bool{}
+	panicked := map[string]bool{}
 	var pkgs []string
 	sc := bufio.NewScanner(r)
 	sc.Buffer(nil, 1<<24)
 	for sc.Scan() {
 		var e event
-		if json.Unmarshal(sc.Bytes(), &e) != nil || e.Action != "fail" {
+		if json.Unmarshal(sc.Bytes(), &e) != nil {
+			continue
+		}
+		if e.Action == "output" && strings.HasPrefix(e.Output, "panic: ") {
+			panicked[e.Package] = true
+		}
+		if e.Action != "fail" {
 			continue
 		}
 		if e.Test == "" {
@@ -261,8 +270,10 @@ func redsOf(r io.Reader) (failed, bare []string, err error) {
 		failed = append(failed, e.Package+" "+e.Test)
 		inPkg[e.Package] = true
 	}
+	seen := map[string]bool{}
 	for _, p := range pkgs {
-		if !inPkg[p] {
+		if (!inPkg[p] || panicked[p]) && !seen[p] {
+			seen[p] = true
 			bare = append(bare, p)
 		}
 	}
@@ -304,7 +315,7 @@ func runTestReds(args []string, stdout, stderr io.Writer, readFile func(string) 
 			}
 		}
 		for _, p := range bare {
-			out.Text("new red: package " + p + " failed with no failed test\n")
+			out.Text("new red: package " + p + " failed with no failed test of its own, or panicked\n")
 			red = true
 		}
 	}

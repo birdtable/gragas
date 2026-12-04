@@ -116,7 +116,12 @@ func TestTestRedsExcusesOnlyWhatMainsListNames(t *testing.T) {
 		"bare":   `{"Action":"fail","Package":"z"}` + "\n",
 		"known":  `{"ubuntu-latest":["p TestA"],"windows-latest":[]}`,
 		"junk":   "not json",
-		"build":  `{"Action":"output","Package":"p","Output":"FAIL p [build failed]\n"}` + "\n" + `{"Action":"fail","Package":"p"}` + "\n",
+		// A panic: test2json fails the panicking test and the package, so the test is on the list and the
+		// package is not bare; the tests after it never ran.
+		"panic": `{"Action":"output","Package":"p","Test":"TestA","Output":"panic: boom\n"}` + "\n" + baselineEvents("p TestA"),
+		// A go test -timeout: the package fails with no failed test of its own, so it is bare.
+		"timeout": `{"Action":"output","Package":"p","Output":"panic: test timed out after 10m0s\n"}` + "\n" + `{"Action":"fail","Package":"p"}` + "\n",
+		"build":   `{"Action":"output","Package":"p","Output":"FAIL p [build failed]\n"}` + "\n" + `{"Action":"fail","Package":"p"}` + "\n",
 	}
 	read := func(p string) ([]byte, error) {
 		c, ok := files[p]
@@ -130,14 +135,16 @@ func TestTestRedsExcusesOnlyWhatMainsListNames(t *testing.T) {
 		code int
 		out  string
 	}{
-		"excused":        {[]string{"--known", "known", "--os", "ubuntu-latest", "events"}, exitDone, "known on main: p TestA"},
-		"a new one":      {[]string{"--known", "known", "--os", "ubuntu-latest", "two"}, exitFailed, "new red: p TestNew"},
-		"another leg":    {[]string{"--known", "known", "--os", "windows-latest", "events"}, exitFailed, "new red: p TestA"},
-		"no list":        {[]string{"--known", "none", "--os", "ubuntu-latest", "events"}, exitFailed, "new red: p TestA"},
-		"junk list":      {[]string{"--known", "junk", "--os", "ubuntu-latest", "events"}, exitFailed, "new red: p TestA"},
-		"a bare package": {[]string{"--known", "known", "--os", "ubuntu-latest", "bare"}, exitFailed, "new red: package z"},
-		"a build error":  {[]string{"--known", "known", "--os", "ubuntu-latest", "build"}, exitFailed, "new red: package p"},
-		"no events file": {[]string{"--known", "known", "--os", "ubuntu-latest", "absent"}, exitFailed, ""},
+		"excused":                 {[]string{"--known", "known", "--os", "ubuntu-latest", "events"}, exitDone, "known on main: p TestA"},
+		"a new one":               {[]string{"--known", "known", "--os", "ubuntu-latest", "two"}, exitFailed, "new red: p TestNew"},
+		"another leg":             {[]string{"--known", "known", "--os", "windows-latest", "events"}, exitFailed, "new red: p TestA"},
+		"no list":                 {[]string{"--known", "none", "--os", "ubuntu-latest", "events"}, exitFailed, "new red: p TestA"},
+		"junk list":               {[]string{"--known", "junk", "--os", "ubuntu-latest", "events"}, exitFailed, "new red: p TestA"},
+		"a bare package":          {[]string{"--known", "known", "--os", "ubuntu-latest", "bare"}, exitFailed, "new red: package z"},
+		"a build error":           {[]string{"--known", "known", "--os", "ubuntu-latest", "build"}, exitFailed, "new red: package p"},
+		"a known red that panics": {[]string{"--known", "known", "--os", "ubuntu-latest", "panic"}, exitFailed, "new red: package p"},
+		"a go test timeout":       {[]string{"--known", "known", "--os", "ubuntu-latest", "timeout"}, exitFailed, "new red: package p"},
+		"no events file":          {[]string{"--known", "known", "--os", "ubuntu-latest", "absent"}, exitFailed, ""},
 	} {
 		var out, errb bytes.Buffer
 		if code := runTestReds(tc.args, &out, &errb, read); code != tc.code || !strings.Contains(out.String(), tc.out) {

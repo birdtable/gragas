@@ -129,8 +129,8 @@ func ciBaselineProblems(t *testing.T, doc string) []string {
 	return bad
 }
 
-// TestTheBaselineIsReadWithTheTokenAndNeverRunWithIt holds the baseline's rules and plants each fault.
-func TestTheBaselineIsReadWithTheTokenAndNeverRunWithIt(t *testing.T) {
+// TestTheBaselineTokenIsNeverOnABuildStep holds the baseline's rules (the token is never on a step that builds or runs from the tree; the known-reds step runs the built gragas-dev with a read-only token) and plants each fault.
+func TestTheBaselineTokenIsNeverOnABuildStep(t *testing.T) {
 	doc := read(t, ".github/workflows/test.yml")
 	if bad := ciBaselineProblems(t, doc); len(bad) != 0 {
 		t.Errorf("test.yml:\n%s", strings.Join(bad, "\n"))
