@@ -97,7 +97,7 @@ func bindValued(r model.BindRule, v any) (model.BindRule, error) {
 	if r.Binding.Value != nil {
 		return r, bothValues()
 	}
-	r.Binding.Value = v
+	r.Binding.Value = fmt.Sprint(v)
 	return r, nil
 }
 
