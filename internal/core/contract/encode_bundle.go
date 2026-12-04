@@ -30,8 +30,7 @@ func EncodeBundle(b model.Bundle, s Schemas) ([]byte, error) {
 	return encodeBundle(b, s)
 }
 
-// encodeBundle is EncodeBundle past its gaps: what the assembled fields are
-// in the contract's shape, which a test reads while a gap is still open.
+// encodeBundle is EncodeBundle past its gaps.
 func encodeBundle(b model.Bundle, s Schemas) ([]byte, error) {
 	doc, err := bundleDocOf(b)
 	if err != nil {
@@ -49,6 +48,15 @@ func encodeBundle(b model.Bundle, s Schemas) ([]byte, error) {
 		return nil, &Refused{Kind: Bundle, Why: "the bundle it would write fails its contract", Findings: findings}
 	}
 	return out, nil
+}
+
+// BundleDoc is the document of b's assembled fields, gaps or none, unchecked
+// against the schema: what the assembled fields are in the contract's shape,
+// which a test compares field by field while a gap is still open. A value of
+// b the contract has no place for is refused, naming each. It writes no
+// bytes: EncodeBundle is the one writer of a bundle.
+func BundleDoc(b model.Bundle) (mc.BundleDocument, error) {
+	return bundleDocOf(b)
 }
 
 // bundleDocOf is the bundle document of b, or a refusal naming each value of b
@@ -74,7 +82,7 @@ func bundleDocOf(b model.Bundle) (mc.BundleDocument, error) {
 		Rules:      listed(w.rules()),
 		Exclusions: mapped(b.Book.Exclusions, exclusionOf),
 		Bindings:   listed(w.bindings()),
-		ProofGrid:  mapped(b.Grid.Cells, resultOf),
+		ProofGrid:  listed(mapped(b.Grid.Cells, resultOf)),
 		Coverage:   coverageOf(b.Coverage),
 		Conflicts:  w.conflicts(),
 		Decisions:  listed(mapped(b.Book.Decisions, decisionOf)),

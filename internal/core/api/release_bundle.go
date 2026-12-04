@@ -40,8 +40,9 @@ type BundleAsk struct {
 // both directions of coverage, each translation's staleness, each part's
 // guide and each binding's proof, assembled by the release context. A
 // rulebook with findings is ErrNotReady, naming the first: a release is of a
-// book that reads whole. A tool whose plugin cannot rank its values ends on
-// the error, as the link's check does (fail closed).
+// book that reads whole. A plugin that fails to open, rank or close ends the
+// run on its error (fail closed); a tool no plugin serves is compared as
+// written, as check compares it.
 func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bundle, error) {
 	rep, err := LoadBook(ctx, p, ask.Root)
 	if err != nil {
@@ -54,7 +55,12 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	rk := newRankers(p.Plugins, ask.Root).reading(book.Identity)
 	conflicts := link.Conflicts(book, rk.of(ctx))
 	if err := rk.close(); err != nil {
-		return model.Bundle{}, err
+		// a tool no plugin serves compares its values as written, as check
+		// compares them, so the conflicts are the ones the gate showed; any
+		// other error ends the run
+		if _, ok := errors.AsType[*UnservedTools](err); !ok {
+			return model.Bundle{}, err
+		}
 	}
 	g, err := proof.Read(p.Tree, ask.Root, rep.Dir, gridDecoder(p, ask.Contracts))
 	if err != nil {
