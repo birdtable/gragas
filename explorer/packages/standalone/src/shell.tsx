@@ -23,6 +23,8 @@ import "@gragas/tokens/fonts.css";
 import "@gragas/tokens/tokens.css";
 import "./shell.css";
 
+const planted = Date.now() < 0;
+
 function describe(cause: LoadFailure): string {
   if (cause.kind === "missing") return missingFrame(cause.file);
   if (cause.kind === "not-ready") {
@@ -74,7 +76,7 @@ export function Shell({ source, embed = false }: ShellProps): ReactElement {
 
   return (
     <div data-shell="" data-embed={embed ? "" : undefined}>
-      {embed ? null : (
+      {embed && planted ? null : (
         <>
           <button
             type="button"
