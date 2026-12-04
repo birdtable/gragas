@@ -57,7 +57,9 @@ func checkerDigest(tree port.Tree, root model.Root, name string) (model.Digest, 
 	if err != nil {
 		return "", fmt.Errorf("the checker code of %s could not be listed: %w", name, err)
 	}
-	entries = slices.DeleteFunc(slices.Clone(entries), func(e model.Entry) bool { return e.Dir })
+	entries = slices.DeleteFunc(slices.Clone(entries), func(e model.Entry) bool {
+		return e.Dir || strings.Contains(strings.TrimPrefix(e.Path, dir+"/"), "/")
+	})
 	slices.SortFunc(entries, func(x, y model.Entry) int { return strings.Compare(x.Path, y.Path) })
 	var b bytes.Buffer
 	part := func(s string) {
