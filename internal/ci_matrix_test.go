@@ -689,16 +689,16 @@ func TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu(t *testing.
 
 // TestTheStaticGroupsRunEveryMemberExactlyOnce runs the static job's members step as the runner
 // does, once for each group of the matrix, over the members gragas-dev static-members can name and
-// a new one, with go run of landing members swapped for a printf, and holds that the three groups
-// keep every member between them, each once, that vet is the vet group's, the explorer- ones the
-// explorer group's and a new member the rest's, and that a group the change leaves no member in
+// a new one, with go run of landing members swapped for a printf, and holds that the five groups
+// keep every member between them, each once, that each vet half is its own group's, explorer-test
+// its own, the other explorer- ones the explorer group's and a new member the rest's, and that a group the change leaves no member in
 // ends green and runs none. Planted failure: the rest group's filter taken out runs the vet
 // member twice. Risk: a member no group runs, so the static job is green on a check it never made.
 func TestTheStaticGroupsRunEveryMemberExactlyOnce(t *testing.T) {
 	t.Parallel()
 	w := readTestWorkflow(t)
 	static := w.Jobs["static"]
-	if want := []string{"vet", "explorer", "rest"}; !slices.Equal(static.Strategy.Matrix.Group, want) {
+	if want := []string{"vet-linux", "vet-other", "explorer", "explorer-test", "rest"}; !slices.Equal(static.Strategy.Matrix.Group, want) {
 		t.Fatalf("the static job's groups are %q, want %q", static.Strategy.Matrix.Group, want)
 	}
 	if why := ciBashRunsScripts(t); why != "" {
@@ -722,7 +722,7 @@ func TestTheStaticGroupsRunEveryMemberExactlyOnce(t *testing.T) {
 		return string(out), err
 	}
 	script := strings.Replace(run, call, "printf '%s\\n'", 1)
-	all := []string{"vet:15m", "lint:20m", "generated-files:15m", "explorer-format:5m", "explorer-typecheck:10m", "explorer-lint:10m", "explorer-test:20m", "vuln:10m", "licences:10m", "a-new-member:1m"}
+	all := []string{"vet-linux:15m", "vet-other:15m", "lint:20m", "generated-files:15m", "explorer-format:5m", "explorer-typecheck:10m", "explorer-lint:10m", "explorer-test:20m", "vuln:10m", "licences:10m", "a-new-member:1m"}
 	where := map[string][]string{}
 	for _, g := range static.Strategy.Matrix.Group {
 		out, err := ran(script, g, strings.Join(all, "\n")+"\n")
@@ -736,8 +736,12 @@ func TestTheStaticGroupsRunEveryMemberExactlyOnce(t *testing.T) {
 	for _, m := range all {
 		want := "rest"
 		switch {
-		case strings.HasPrefix(m, "vet:"):
-			want = "vet"
+		case strings.HasPrefix(m, "vet-linux:"):
+			want = "vet-linux"
+		case strings.HasPrefix(m, "vet-other:"):
+			want = "vet-other"
+		case strings.HasPrefix(m, "explorer-test:"):
+			want = "explorer-test"
 		case strings.HasPrefix(m, "explorer-"):
 			want = "explorer"
 		}
@@ -750,11 +754,11 @@ func TestTheStaticGroupsRunEveryMemberExactlyOnce(t *testing.T) {
 			t.Errorf("group %s with no member of its own: %v (%q)", g, err, out)
 		}
 	}
-	planted := strings.Replace(script, `grep -v -E '^(vet:|explorer-)'`, `grep -v -E '^(explorer-)'`, 1)
+	planted := strings.Replace(script, `grep -v -E '^(vet-|explorer-)'`, `grep -v -E '^(explorer-)'`, 1)
 	if planted == script {
 		t.Fatalf("plant: no rest filter in the members step")
 	}
-	if out, err := ran(planted, "rest", strings.Join(all, "\n")+"\n"); err != nil || !strings.Contains(out, "vet:15m") {
+	if out, err := ran(planted, "rest", strings.Join(all, "\n")+"\n"); err != nil || !strings.Contains(out, "vet-linux:15m") {
 		t.Errorf("plant: the rest group with its filter taken out does not run the vet member (%q, %v): the test reads nothing", out, err)
 	}
 }

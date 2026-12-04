@@ -171,11 +171,12 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | pair |  | 1.0 | `null` | to be written |
 | pair_path | textOrEmpty | 1.0 | `""` | to be written |
 | proof |  | 1.0 | `null` | to be written |
+| reason |  | 1.0 | `null` | to be written |
 | remedy | textOrEmpty | 1.0 | `""` | to be written |
 | rule | id | 1.0 | required | to be written |
 | run_point | runPoint | 1.0 | required | to be written |
 | rung | rung | 1.0 | required | to be written |
-| severity | severity | 1.0 | required | to be written |
+| severity | bindingSeverity | 1.0 | required | to be written |
 | target_type | targetType | 1.0 | required | to be written |
 | tightens |  | 1.0 | `null` | to be written |
 | tool | text | 1.0 | required | to be written |

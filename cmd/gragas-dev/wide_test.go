@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // wideModule is a module of five packages: core, which a, b and c import (more than half), and a leaf.
@@ -18,6 +20,7 @@ func wideModule(t *testing.T) string {
 	}
 	put(t, dir, "leaf/leaf.go", "package leaf\n\nconst Z = 1\n")
 	git(t, dir, "init", "-q", "-b", "main")
+	configtest.QuietRepo(t, dir)
 	git(t, dir, "add", ".")
 	git(t, dir, "commit", "-q", "-m", "base")
 	return dir

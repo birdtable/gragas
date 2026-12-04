@@ -48,7 +48,7 @@ func storyIn(t *testing.T, home, dir, stdin string, args ...string) string {
 func storyTry(t *testing.T, home, dir, stdin string, args ...string) (out, stderr string, err error) {
 	t.Helper()
 	who := contracttest.FixtureWho()
-	cmd := exec.CommandContext(t.Context(), "git")
+	cmd := configtest.GitCommand(t.Context())
 	cmd.Args = append(cmd.Args, args...)
 	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(stdin)
@@ -113,6 +113,7 @@ func makeHistory(t *testing.T, f contracttest.HistoryFixture) (home string, root
 		t.Fatal(err)
 	}
 	story(t, home, dir, "init", "-q", "--object-format=sha1", "-b", f.Commits[0].Branch)
+	configtest.QuietRepo(t, dir)
 	ids := map[string]string{}
 	branches := map[string]bool{f.Commits[0].Branch: true}
 	at := f.Commits[0].Branch
@@ -637,7 +638,7 @@ func TestAMergeInProgressIsNotReady(t *testing.T) {
 	story(t, home, dir, "checkout", "-q", "-f", "side")
 	write(t, dir, map[string]string{"rules/a.yaml": "side\n", "side.txt": "side\n"})
 	story(t, home, dir, "commit", "-q", "-a", "-m", "side two")
-	cmd := exec.CommandContext(t.Context(), "git", "merge", "-q", "main")
+	cmd := configtest.GitCommand(t.Context(), "merge", "-q", "main")
 	cmd.Dir = dir
 	cmd.Env = append(fixtureEnv(home), "GIT_AUTHOR_NAME=x", "GIT_AUTHOR_EMAIL=x@example.com", "GIT_COMMITTER_NAME=x", "GIT_COMMITTER_EMAIL=x@example.com")
 	if err := cmd.Run(); err == nil {
@@ -658,6 +659,7 @@ func TestAShallowCloneIsNotReady(t *testing.T) {
 	home, src := makeHistory(t, contracttest.TheHistory())
 	dir := filepath.Join(filepath.Dir(string(src)), "shallow")
 	story(t, home, filepath.Dir(dir), "clone", "-q", "--depth", "1", "--branch", "main", "file://"+string(src), dir)
+	configtest.QuietRepo(t, dir)
 	root := model.Root(dir)
 	g := adapter(t, configtest.Git(t), home)
 	_, err := g.Base(t.Context(), root, "main", "main")
@@ -693,13 +695,14 @@ func TestAPartialCloneFetchesNothing(t *testing.T) {
 	story(t, home, string(src), "config", "uploadpack.allowfilter", "true")
 	dir := filepath.Join(filepath.Dir(string(src)), "partial")
 	story(t, home, filepath.Dir(dir), "clone", "-q", "--no-checkout", "--filter=blob:none", "file://"+string(src), dir)
+	configtest.QuietRepo(t, dir)
 	g := adapter(t, configtest.Git(t), home)
 	_, err := g.Blob(t.Context(), model.Root(dir), "v1", "rules/a.yaml")
 	if f, ok := errors.AsType[*git.Failed](err); !ok || f.Run() != "run-1" {
 		t.Errorf("Blob of a blob the clone lacks: %v, want failed with the run id", err)
 	}
 	blob := story(t, home, string(src), "rev-parse", "v1:rules/a.yaml")
-	cmd := exec.CommandContext(t.Context(), "git")
+	cmd := configtest.GitCommand(t.Context())
 	cmd.Args = append(cmd.Args, "--no-lazy-fetch", "cat-file", "-e", blob)
 	cmd.Dir = dir
 	cmd.Env = fixtureEnv(home)

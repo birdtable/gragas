@@ -112,6 +112,7 @@
                   "key":      {"$ref": "#/$defs/key"},
                   "target":   {"$ref": "#/$defs/target"},
                   "severity": {"$ref": "#/$defs/severity"},
+                  "off":      {"type": "boolean", "description": "the entry is switched off and has no severity; sent only to a plugin whose manifest needs off-entries"},
                   "value":    {"$ref": "#/$defs/value"},
                   "options":  {"$ref": "#/$defs/value"},
                   "trial":    {"type": "boolean"},

@@ -10,7 +10,7 @@ import (
 )
 
 func gitleaksBindings() []audit.Binding {
-	return []audit.Binding{{"supply.secrets.1", "gitleaks", "extend.useDefault"}, {"supply.secrets.4", "gitleaks", "allowlist.paths"}}
+	return []audit.Binding{{Rule: "supply.secrets.1", Tool: "gitleaks", Key: "extend.useDefault"}, {Rule: "supply.secrets.4", Tool: "gitleaks", Key: "allowlist.paths"}}
 }
 
 // TestAConfigThatExtendsAFileIsNotCheckedAndNeverPassed: gitleaks 8.30.1 reads

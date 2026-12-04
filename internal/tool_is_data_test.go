@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // A new tool is data only. A change
@@ -320,6 +322,7 @@ func plantRepo(t *testing.T, adapters string, release bool) string {
 		"x/x.go":                        "package x\n",
 	})
 	wideGit(t, dir, "init", "-q", "-b", "main")
+	configtest.QuietRepo(t, dir)
 	commitAll(t, dir, "main")
 	wideGit(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
 	if release {

@@ -82,6 +82,26 @@ func TestConflictsNamesWhatTheBindingsDifferIn(t *testing.T) {
 	}
 }
 
+// TestAnEntryAtErrorInOneRuleAndOffInAnotherConflictsInItsSeverity: off
+// ranks below info and is a severity like the others, so two rules that hold
+// one entry at error and at off conflict in the severity, and a child's off
+// never tightens its parent's error. Risk: an entry one rule needs and another
+// switches off with no conflict reported.
+func TestAnEntryAtErrorInOneRuleAndOffInAnotherConflictsInItsSeverity(t *testing.T) {
+	t.Parallel()
+	off := cfEntry("no-x", true, model.SeverityOff)
+	off.Reason = "switched off"
+	got := link.Conflicts(model.Book{Rules: []model.Rule{cfRule("a.b.1", cfEntry("no-x", true, model.SeverityError)), cfRule("a.b.2", off)}}, nil)
+	if len(got) != 1 || !slices.Equal(got[0].Differs, []string{model.DiffSeverity}) {
+		t.Fatalf("conflicts %+v, want one in the severity", got)
+	}
+	off.Tightens = "a.b.1"
+	got = link.Conflicts(model.Book{Rules: []model.Rule{cfRule("a.b.1", cfEntry("no-x", true, model.SeverityError)), cfRule("a.b.2", off)}}, nil)
+	if len(got) != 1 {
+		t.Errorf("an off that claims to tighten an error: conflicts %+v, want one", got)
+	}
+}
+
 // TestConflictsComparesValuesThroughThePluginsRank: two spellings the plugin
 // ranks as the same value are one value, and a number is its value however it
 // is written; without the rank the same two bindings conflict. The plant is a

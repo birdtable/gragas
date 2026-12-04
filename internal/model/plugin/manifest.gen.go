@@ -1082,7 +1082,7 @@ func (x *Program) read(v canon.Value, p string) error {
 
 // Manifest is a message or part of one of plugin contract 1.
 type Manifest struct {
-	// Needs is features beyond the base; contract 1 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it.
+	// Needs is features beyond the base; contract 1 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to write the preset of any other.
 	Needs []string `json:"needs"`
 	// Name is the bundle's folder.
 	Name string `json:"name"`

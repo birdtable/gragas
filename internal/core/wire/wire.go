@@ -67,10 +67,11 @@ const (
 const MaxReadFiles = plugin.MaxReadFiles
 
 // Features is the one list of features the engine speaks in contract 1:
-// cache-vars, a grant's cache_vars. A request carries it and
+// cache-vars, a grant's cache_vars, and off-entries, a preset entry switched
+// off. A request carries it and
 // nothing else does: Open, `plugin test` and `gragas plugin contract --json`
 // read this value, not a copy of it.
-func Features() []string { return []string{plugin.FeatureCacheVars} }
+func Features() []string { return []string{plugin.FeatureCacheVars, plugin.FeatureOffEntries} }
 
 // RequestError is a request the engine would send that breaks a rule of the
 // contract: a bug of the engine's, found before the plugin is asked.

@@ -32,6 +32,15 @@
           "go.errors.2",
           "go.errors.3"
         ]
+      },
+      {
+        "key": "c",
+        "target": "source",
+        "off": true,
+        "trial": false,
+        "rules": [
+          "go.errors.4"
+        ]
       }
     ]
   }

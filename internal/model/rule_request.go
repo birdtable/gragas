@@ -330,8 +330,10 @@ type RebindRule struct {
 	// whose one document replaces the value, read when the plan is made;
 	// "" for none. Value is then nil.
 	ValueFile string
-	// Severity and Remedy replace the binding's own.
+	// Severity, Reason and Remedy replace the binding's own. A severity
+	// other than off drops the reason, which only off carries.
 	Severity *Severity
+	Reason   *string
 	Remedy   *string
 	// Pair and PairPath replace the number of the pair that proves the
 	// binding and the path it stands at in the fixture; 0 and "" take each
