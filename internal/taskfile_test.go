@@ -1972,7 +1972,7 @@ func TestVulnLicencesAndVetRunTheirSystemsSideBySide(t *testing.T) {
 	}
 }
 
-// TestTheTwoVetHalvesRunEverySystemOnce holds (gragas-private#2646) that the static job's two vet
+// TestTheTwoVetHalvesRunEverySystemOnce holds that the static job's two vet
 // members, vet-linux and vet-other, are deps alone that call vet-system once for each system of
 // their own list, and that VET_LINUX and VET_OTHER together are CROSS, each system in one half.
 // Planted failure: a half that leaves out a system of CROSS, or lists one twice, is red here.
