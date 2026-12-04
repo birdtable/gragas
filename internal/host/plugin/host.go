@@ -123,7 +123,7 @@ func (h *Host) Open(ctx context.Context, root string, ref model.PluginRef) (port
 	}
 	m, err := pluginbundle.Judge(ref, b)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("pluginbundle judge: %w", err)
 	}
 	if err := h.judge(m); err != nil {
 		return nil, err
@@ -214,5 +214,8 @@ func (h *Host) Close(ctx context.Context) error {
 	if h.rt == nil {
 		return nil
 	}
-	return h.rt.Close(ctx)
+	if err := h.rt.Close(ctx); err != nil {
+		return fmt.Errorf("close runtime: %w", err)
+	}
+	return nil
 }

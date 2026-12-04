@@ -82,7 +82,10 @@ func (o *opened) Close() error {
 	if o.closed.Swap(true) {
 		return nil
 	}
-	return o.cm.Close(o.opened)
+	if err := o.cm.Close(o.opened); err != nil {
+		return fmt.Errorf("close compiled module: %w", err)
+	}
+	return nil
 }
 
 // grants is the ids of m's programs, the grants a plan's step may name.
@@ -118,7 +121,7 @@ func (o *opened) call(ctx context.Context, op plugin.Op, body canon.Value) ([]by
 	}
 	req, err := o.host.cfg.Codec.EncodeRequest(plugin.Request{Features: o.host.cfg.Features, Op: op, Body: obj})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("codec encode request: %w", err)
 	}
 	return timed(o.host.cfg.Clock, o.host.cfg.CallDone, o.manifest.Name, op, func() ([]byte, error) {
 		return run(ctx, callsWithin(o.host.cfg.TimeLimit), o.rt, o.cm, o.least, req)
@@ -227,7 +230,11 @@ func (c *capped) Write(p []byte) (int, error) {
 	c.size += len(p)
 	room := c.limit - c.buf.Len()
 	if len(p) <= room {
-		return c.buf.Write(p)
+		n, err := c.buf.Write(p)
+		if err != nil {
+			return n, fmt.Errorf("buffer write: %w", err)
+		}
+		return n, nil
 	}
 	if !c.cut {
 		return 0, errOverLimit
