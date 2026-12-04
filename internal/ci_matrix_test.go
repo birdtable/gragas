@@ -479,12 +479,77 @@ func TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu(t *testing.
 	if planted := strings.Replace(plain.Env["SHORT"], "github.event_name == 'pull_request' && ", "", 1); ciExpr(t, planted, ciMain(), "") != "-short" {
 		t.Errorf("with its event term taken out, SHORT still gives main no -short: the test reads nothing")
 	}
-	members := stepOf(t, w.Jobs["static"], "members").Run
-	for _, s := range []string{"go run ./cmd/gragas-dev static-members", `go run ./cmd/gragas-dev landing members "${members[@]}"`} {
-		if !strings.Contains(members, s) {
-			t.Errorf("the static job does not run %q:\n%s", s, members)
+	pick, members := stepOf(t, w.Jobs["static"], "pick the members").Run, stepOf(t, w.Jobs["static"], "members").Run
+	if !strings.Contains(pick, "go run ./cmd/gragas-dev static-members") {
+		t.Errorf("the static job does not pick its members with gragas-dev static-members:\n%s", pick)
+	}
+	if !strings.Contains(members, `go run ./cmd/gragas-dev landing members "${members[@]}"`) {
+		t.Errorf("the static job does not run its members through landing members:\n%s", members)
+	}
+	ciStaticBrowsers(t, w)
+}
+
+// ciStaticBrowsers: a static job that runs explorer-test, which starts the pinned browsers,
+// installs their system libraries first, as landing does, and one that does not, does not.
+// Planted failure: a pick step that looks for another name never installs them for explorer-test.
+func ciStaticBrowsers(t *testing.T, w testWorkflow) {
+	t.Helper()
+	static := w.Jobs["static"]
+	deps := stepOf(t, static, "browser system libraries")
+	if want := stepOf(t, w.Jobs["landing"], "browser system libraries").Run; deps.Run != want {
+		t.Errorf("the static job's browser libraries are %q, landing's %q", deps.Run, want)
+	}
+	if deps.If != "steps.pick.outputs.explorer == 'true'" {
+		t.Errorf("the static job's browser libraries run on %q, not on the pick step's explorer", deps.If)
+	}
+	at := func(name string) int {
+		return slices.IndexFunc(static.Steps, func(s ciStep) bool { return s.Name == name })
+	}
+	if at("pick the members") >= at("browser system libraries") || at("browser system libraries") >= at("members") {
+		t.Errorf("the static job does not pick, then install the browser libraries, then run the members")
+	}
+	pick := stepOf(t, static, "pick the members")
+	if pick.ID != "pick" {
+		t.Errorf("the pick step's id is %q, not the pick the browser libraries read", pick.ID)
+	}
+	taskfile := read(t, "Taskfile.yml")
+	for _, p := range ciPickProblems(pick.Run, taskfile) {
+		t.Error(p)
+	}
+	planted := strings.Replace(pick.Run, "'^explorer-test:'", "'^explorer-tests:'", 1)
+	if planted == pick.Run {
+		t.Fatalf("plant: the pick step looks for no '^explorer-test:'")
+	}
+	if len(ciPickProblems(planted, taskfile)) == 0 {
+		t.Errorf("plant: a pick step that looks for another name is judged sound")
+	}
+}
+
+// ciPickProblems is what is wrong with the static job's pick step, run: it keeps the members
+// static-members names in one file, and says explorer=true when explorer-test, a task of the
+// Taskfile, is among them and explorer=false when it is not.
+func ciPickProblems(run, taskfile string) []string {
+	var out []string
+	for _, s := range []string{
+		`go run ./cmd/gragas-dev static-members > "$RUNNER_TEMP/static-members"`,
+		`echo "explorer=true" >> "$GITHUB_OUTPUT"`,
+		"else\n",
+		`echo "explorer=false" >> "$GITHUB_OUTPUT"`,
+	} {
+		if !strings.Contains(run, s) {
+			out = append(out, fmt.Sprintf("the pick step does not run %q:\n%s", s, run))
 		}
 	}
+	m := regexp.MustCompile(`grep -q '\^([a-z-]+):' "\$RUNNER_TEMP/static-members"; then`).FindStringSubmatch(run)
+	switch {
+	case m == nil:
+		out = append(out, "the pick step does not look for one member in the members it kept:\n"+run)
+	case m[1] != "explorer-test":
+		out = append(out, fmt.Sprintf("the pick step looks for %q, not explorer-test, the member that starts the browsers", m[1]))
+	case !strings.Contains(taskfile, "\n  explorer-test:\n"):
+		out = append(out, "explorer-test is no task of Taskfile.yml")
+	}
+	return out
 }
 
 // concurrencyOf is the concurrency block of the workflow at path.
