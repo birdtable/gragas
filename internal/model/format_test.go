@@ -437,7 +437,7 @@ func enumCases() []enumCase {
 		{name: "backs", file: "v3/rule.schema.json", ptr: "/properties/sources/items/properties/backs", golden: "rules", key: "backs", members: strs(model.Backings())},
 		{name: "pair target", file: "v3/rule.schema.json", ptr: "/properties/pairs/items/properties/target", golden: "rules", key: "target", members: strs(model.TargetTypes())},
 		{name: "binding target", file: "v3/rule.schema.json", ptr: "/$defs/binding/properties/target", golden: "rules", key: "target", members: strs(model.TargetTypes())},
-		{name: "severity", file: "v3/rule.schema.json", ptr: "/$defs/binding/properties/severity", golden: "rules", key: "severity", members: strs(model.Severities())},
+		{name: "severity", file: "v3/rule.schema.json", ptr: "/$defs/binding/properties/severity", golden: "rules", key: "severity", members: strs(model.BindingSeverities())},
 		{name: "run point", file: "v3/rule.schema.json", ptr: "/$defs/binding/properties/run_point", golden: "rules", key: "run_point", members: strs(model.RunPoints())},
 		{name: "identity kind", file: "v3/identity.schema.json", ptr: "/properties/kind", golden: "identity", key: "kind", members: strs(model.IdentityKinds())},
 		{name: "contribution", file: "v3/identity.schema.json", ptr: "/properties/governance/properties/contribution", golden: "identity", key: "contribution", members: strs(model.Contributions())},

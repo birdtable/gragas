@@ -89,6 +89,12 @@
           "usage": "The tool's entry"
         },
         {
+          "name": "off-reason",
+          "type": "string",
+          "default": "",
+          "usage": "Why the entry is off, required with --severity off"
+        },
+        {
           "name": "option",
           "type": "stringArray",
           "default": "[]",
@@ -128,7 +134,7 @@
           "name": "severity",
           "type": "string",
           "default": "",
-          "usage": "How loudly the tool reports it: error, warning or info"
+          "usage": "How loudly the tool reports it: error, warning or info, or off"
         },
         {
           "name": "target",
@@ -1878,6 +1884,12 @@
           "usage": "The tool's entry"
         },
         {
+          "name": "off-reason",
+          "type": "string",
+          "default": "",
+          "usage": "Why the entry is off, required with --severity off"
+        },
+        {
           "name": "option",
           "type": "stringArray",
           "default": "[]",
@@ -1905,7 +1917,7 @@
           "name": "severity",
           "type": "string",
           "default": "",
-          "usage": "How loudly the tool reports it: error, warning or info"
+          "usage": "How loudly the tool reports it: error, warning or info, or off"
         },
         {
           "name": "target",

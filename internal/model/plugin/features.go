@@ -5,6 +5,12 @@ package plugin
 // of its own choosing. An engine without it refuses the plugin at open.
 const FeatureCacheVars = "cache-vars"
 
+// FeatureOffEntries is the feature a manifest needs to be sent a preset entry
+// switched off (PresetEntry.Off, with no severity): the engine sends one to no
+// other plugin, and refuses to write that plugin's preset, since a plugin that
+// does not know the field would write the entry on.
+const FeatureOffEntries = "off-entries"
+
 // CacheVars is the cache_vars of the grant x holds, whichever its form; nil
 // for a grant that gives none, or a Program that holds no form.
 func (x Program) CacheVars() []string {

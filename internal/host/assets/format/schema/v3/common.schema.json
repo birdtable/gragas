@@ -31,6 +31,7 @@
     "runPoint": {"enum": ["edit", "commit", "push", "land", "review", "release", "deploy"]},
     "targetType": {"enum": ["source", "config", "migration", "container", "workflow", "iac", "api-spec", "prose", "commit", "telemetry-registry", "dependency", "package"]},
     "severity": {"enum": ["error", "warning", "info"]},
+    "bindingSeverity": {"enum": ["error", "warning", "info", "off"], "description": "how loudly the tool reports the entry; off switches it off, with a reason"},
     "ids": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
     "slugs": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/slug"}},
     "kinds": {"$ref": "#/$defs/slugs", "description": "kind slugs of the rulebook's structure"},
