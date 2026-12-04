@@ -15,6 +15,7 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -82,6 +83,86 @@ func TestABundleIsTheSameFromTwoFolders(t *testing.T) {
 	}
 }
 
+// TestTheDigestListAndTheBundleAgreeOnCheckerCode: the base fixture's checker
+// code, assembled from two folders, is one record, under its publisher, at
+// the digest of its folder's files; and the base fixture's files, as a
+// release's, are a digest list Fetch reads back, which lists each of that
+// artifact's files at the digest of its bytes and names no folder of the
+// machine.
+func TestTheDigestListAndTheBundleAgreeOnCheckerCode(t *testing.T) {
+	t.Parallel()
+	one, _ := fixtureAssembled(t, "one/repo", true)
+	two, _ := fixtureAssembled(t, "two/deeper/repo", true)
+	if !reflect.DeepEqual(one.Code, two.Code) {
+		t.Errorf("the checker code from one/repo is %+v, from two/deeper/repo %+v; want the same", one.Code, two.Code)
+	}
+	const folder = "checkers/wrapcheck-plugin/"
+	var files, code []model.File
+	for p, s := range filesBelow(t, fixtureBase) {
+		files = append(files, model.File{Path: p, Data: []byte(s)})
+		if rest, ok := strings.CutPrefix(p, folder); ok {
+			code = append(code, model.File{Path: rest, Data: []byte(s)})
+		}
+	}
+	d, err := release.CodeDigest(code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(one.Code) != 1 || one.Code[0].Name != "wrapcheck-plugin" || one.Code[0].Publisher != "alex" || one.Code[0].Digest != d || !release.IsDigest(d) {
+		t.Errorf("control: the fixture's checker code is %+v; want wrapcheck-plugin by alex at %s, the digest of its %d files", one.Code, d, len(code))
+	}
+	l, err := release.DigestList(model.FormatVersion, one.Contract, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := release.MarshalList(l)
+	if back, err := release.ParseList(data); err != nil || !reflect.DeepEqual(back, l) {
+		t.Fatalf("ParseList of the fixture's digest list is %+v, %v; want it as written", back, err)
+	}
+	listed := 0
+	for _, e := range l.Files {
+		if !strings.HasPrefix(e.Path, folder) {
+			continue
+		}
+		i := slices.IndexFunc(code, func(f model.File) bool { return folder+f.Path == e.Path })
+		if i < 0 {
+			t.Errorf("the digest list holds %s, which the artifact's folder does not", e.Path)
+			continue
+		}
+		if e.Digest != digest.Hex(code[i].Data) {
+			t.Errorf("the digest list holds %s at %s; want the sha256 of its bytes", e.Path, e.Digest)
+		}
+		listed++
+	}
+	if listed != len(code) || listed == 0 {
+		t.Errorf("the digest list holds %d of the artifact's %d files", listed, len(code))
+	}
+	for _, dir := range []string{"one/repo", "two/deeper/repo", "fixture/base", "assets"} {
+		if bytes.Contains(data, []byte(dir)) {
+			t.Errorf("the digest list names the folder %q", dir)
+		}
+	}
+}
+
+// TestUnreviewedCheckerCodeIsRefusedByTheWriter: the base fixture requires a
+// second reviewer of checker code and its history records no review, so the
+// release is refused naming the artifact and the reason, and nothing else of
+// its checker code, which has tests and a publisher the governance names.
+// The refusal is the writer's, as a gap is, so the bundle still assembles, and
+// the writer names it ahead of the gaps.
+func TestUnreviewedCheckerCodeIsRefusedByTheWriter(t *testing.T) {
+	t.Parallel()
+	b, p := fixtureAssembled(t, "repo", true)
+	if len(b.Refusals) != 1 || b.Refusals[0].Subject != "checker code wrapcheck-plugin" || !strings.Contains(b.Refusals[0].Why, "requires a second reviewer") {
+		t.Fatalf("the fixture's refusals are %v; want the one of wrapcheck-plugin, unreviewed", b.Refusals)
+	}
+	out, err := coreapi.EncodeBundle(p, b, p.Schema)
+	r, ok := errors.AsType[*contract.Refused](err)
+	if !ok || out != nil || !strings.Contains(r.Why, "checker code wrapcheck-plugin: the governance requires a second reviewer") {
+		t.Fatalf("EncodeBundle of unreviewed checker code: %d bytes, %v; want it refused naming the artifact and why", len(out), err)
+	}
+}
+
 // TestAnUnreleasedBundleSaysSo: a working build is written released false, a
 // release true, and nothing else of the two differs.
 func TestAnUnreleasedBundleSaysSo(t *testing.T) {
@@ -121,6 +202,7 @@ func TestABundleWithAGapIsRefusedNamingEach(t *testing.T) {
 	if want := contract.BundleUnwritten(); !slices.Equal(fields, want) {
 		t.Fatalf("release.Gaps() are the fields %q; want the writer's own list, %q", fields, want)
 	}
+	b.Refusals = nil // the fixture's unreviewed checker code, which the writer names first
 	out, err := coreapi.EncodeBundle(p, b, p.Schema)
 	r, ok := errors.AsType[*contract.Refused](err)
 	if !ok || out != nil {
@@ -222,6 +304,10 @@ func knownDifferences() map[string]string {
 			"allows the texts absent, and the fixture bundle carries them for the explorer's rule view"
 		gateWords = "the bundle carries the gate's finding as the gate words it; the fixture bundle's was worded by hand"
 		apart     = "the base fixture and the fixture bundle were written apart, and the base fixture's book differs here"
+		codeBytes = "the fixture bundle's checker code digest was written by hand; the assembled one is the digest of " +
+			"the base fixture's checkers/wrapcheck-plugin files"
+		unreviewed = "the base fixture's history reviews its checker code only at the fixture bundle's hand-written " +
+			"digest, not at the assembled one, the case the writer refuses in TestUnreviewedCheckerCodeIsRefusedByTheWriter"
 	)
 	out := map[string]string{
 		"proof_grid":         noGrid,
@@ -241,9 +327,11 @@ func knownDifferences() map[string]string {
 		"conflicts[0].message":  gateWords,
 
 		// the base fixture's history goes on past the fixture bundle's: entry
-		// 14 records its command, and entry 15 undoes it
+		// 14 records its command, entry 15 undoes it, and entry 16 reviews
+		// its checker code
 		"history[13].command": apart,
 		"history[14]":         apart,
+		"history[15]":         apart,
 		// a base rulebook names no successor, and the identity format has no
 		// field for one yet
 		"identity.successor": apart,
@@ -256,6 +344,10 @@ func knownDifferences() map[string]string {
 		"terms[0].translations[0].authoritative_hash": apart,
 		// a term the base fixture holds for the stale-word finding
 		"terms[2]": apart,
+
+		"checker_code[0].digest":         codeBytes,
+		"release.checker_code[0].digest": codeBytes,
+		"checker_code[0].reviewed_by":    unreviewed,
 	}
 	for i := range 18 {
 		out[fmt.Sprintf("bindings[%d].proof", i)] = noGrid

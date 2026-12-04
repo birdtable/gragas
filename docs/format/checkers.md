@@ -33,6 +33,26 @@ Schema: [checker.schema.json](../../internal/host/assets/format/schema/v3/checke
 - an empty publisher or licence, one that prints as nothing, such as one Hangul filler, or one with a control character, a format character such as a zero-width space or a right-to-left override, or a line or paragraph separator, which the reader refuses whatever the schema says;
 - a binding whose `checker` names no declaration, or one of another tool.
 
+## What the release refuses
+
+The release lists each artifact by the digest of its files: the rulebook's own digested from every file in its folder, tracked or not, and a parent's or an import's by reference, at the digest its own rulebook's release gives, with nothing of it copied. An artifact's digest is the digest of one line per file, `sha256:<hex> <path>`, the path relative to its folder, sorted bytewise by path, so the same files are the same digest from any folder. The release is refused, naming the artifact and the reason, over:
+
+- the rulebook's own artifact with no tests;
+- the rulebook's own artifact by a publisher the identity's `governance.checker_publishers` does not name; a governance that names none takes none;
+- the rulebook's own artifact with no review recorded at its digest where `governance.checker_second_reviewer` is true. A review is a `checker-review` line of [the history](history.md) whose `reviewed` is that digest, so changed code needs a review of its own;
+- a parent's or an import's artifact that rulebook gives no digest for, or does not carry.
+
+## In the release
+
+The release lists checker code in two places:
+
+- **`release/digests.txt`**, the digest list of [the architecture](../architecture.md), lists every file of the tag by the sha256 of its bytes, so each file of the rulebook's own artifact is there under `checkers/<name>/`. A parent's or an import's artifact is not a file of the tag, so it has no line there.
+- **The bundle's `checker_code`** lists each artifact, the rulebook's own and those declared by reference, by name and publisher at the artifact's digest above, with its tool, whether it has tests, who reviewed it and its licence. An artifact declared by reference is `by_reference`, at the digest its own rulebook's release gives.
+
+The list holds each path as the tag holds it and no time, so the same release is the same bytes on any machine. The writer refuses, naming each, what a consumer's fetch would refuse, so a release never writes a list its consumers cannot read: a path that leaves the tag, is not clean or is not UTF-8, the list's own path or anything of `.git`, two files of one path, and a file, a count of files or a list past its bound.
+
+## Fetched code
+
 A parent's and an import's checker code are read from them once they are fetched. Until then nothing is fetched, so on a live run neither the import's half nor the overlay's rule against its parent is checked; a declaration by reference, the rulebook's own file, is read and listed now. No fix sends the author back to the finding they came from.
 
 ## Example

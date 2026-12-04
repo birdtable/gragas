@@ -1,0 +1,3 @@
+go test fuzz v1
+string("core/rules.yaml\ncheckers/x/checker.yaml\nrelease/bundle.json")
+[]byte("bytes")

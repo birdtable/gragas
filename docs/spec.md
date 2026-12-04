@@ -900,7 +900,7 @@ Per machine, outside version control; the handbook says so and init prints the i
 | bindings | every binding with its proof summary |
 | adapters used | by tool and plugin version (the field's name stays in release 1, gragas#2071) |
 | presets | each preset by name and digest; the flattened upstream sets |
-| checker code | each artifact by digest and publisher, with tests and review recorded |
+| checker code | each artifact by digest and publisher, with tests and review recorded: the rulebook's own at the digest of its files, with the reviewers a checker-review history line records at that digest; a parent's or an import's by reference at the digest its rulebook gives. The writer refuses a release over own code with no tests, by a publisher the governance does not name, or with no review where the governance requires a second reviewer, and over a reference with no digest |
 | proof grid | every cell with result and level |
 | coverage | both directions, with the upstream unit folded |
 | conflicts | open entry conflicts, if the release was made over them on a yes |

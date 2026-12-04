@@ -464,3 +464,35 @@ func TestWhenOrdersBeforePlanAndPlanBeforeTheDigest(t *testing.T) {
 	}
 	t.Fatal("no pair of plans whose digests sort against them in 200 tries")
 }
+
+// TestACheckerReviewIsReadOnlyWithTheDigestItIsOf: a checker-review line holds
+// the digest of the artifact it reviewed and no lifecycle field after; one
+// without the digest is skipped with its reason. Control: the same line with
+// the digest is read, with it.
+func TestACheckerReviewIsReadOnlyWithTheDigestItIsOf(t *testing.T) {
+	t.Parallel()
+	reviewed := "sha256:" + strings.Repeat("c", 64)
+	review := func(with bool) []byte {
+		v := canon.Object{
+			"format": canon.Int(3), "number": canon.Int(1), "kind": canon.String(lifecycle.CheckerReviewKind),
+			"entity": canon.String("checker:wrapcheck-plugin"), "who": canon.String("alex"),
+			"when": canon.String("2026-01-01T00:00:01Z"), "plan": canon.String(plan(1)),
+		}
+		if with {
+			v["reviewed"] = canon.String(reviewed)
+		}
+		b, err := canon.Encode(v, canon.Canonical)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	c := lifecycle.ReadHistory([][]byte{review(true)})
+	if len(c.Skipped) > 0 || len(c.Entries) != 1 || string(c.Entries[0].Reviewed) != reviewed {
+		t.Fatalf("control: a review with its digest read as %+v, skipped %+v; want one entry of %s", c.Entries, c.Skipped, reviewed)
+	}
+	c = lifecycle.ReadHistory([][]byte{review(false)})
+	if len(c.Entries) != 0 || len(c.Skipped) != 1 || !strings.Contains(c.Skipped[0].Why, "reviewed") {
+		t.Fatalf("a review with no digest read as %+v, skipped %+v; want it skipped, naming reviewed", c.Entries, c.Skipped)
+	}
+}
