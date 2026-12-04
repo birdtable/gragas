@@ -380,11 +380,12 @@ func snapshotOf(t *testing.T, repo string) string {
 	if err := copyTree(t.Context(), repo, snap); err != nil {
 		t.Fatal(err)
 	}
-	gitIn(t, snap, exec.CommandContext(t.Context(), "git", "init", "--quiet"))
+	gitIn(t, snap, configtest.GitCommand(t.Context(), "init", "--quiet"))
+	configtest.QuietRepo(t, snap)
 	// The pinned tools' link is left out of the index, as the copy leaves it
 	// out: git reads a junction as a folder and would walk the whole of
 	// .tools, past git's longest path (gragas#1589).
-	gitIn(t, snap, exec.CommandContext(t.Context(), "git", "add", "--force", "--", ".", ":(exclude).tools"))
+	gitIn(t, snap, configtest.GitCommand(t.Context(), "add", "--force", "--", ".", ":(exclude).tools"))
 	return snap
 }
 
@@ -408,8 +409,9 @@ func TestTheCopyIsOfTheTrackedFilesAndNothingThatComesLater(t *testing.T) {
 	}
 	put("a.go", "package a\n")
 	put("pkg/b.go", "package b\n")
-	gitIn(t, repo, exec.CommandContext(t.Context(), "git", "init", "--quiet"))
-	gitIn(t, repo, exec.CommandContext(t.Context(), "git", "add", "."))
+	gitIn(t, repo, configtest.GitCommand(t.Context(), "init", "--quiet"))
+	configtest.QuietRepo(t, repo)
+	gitIn(t, repo, configtest.GitCommand(t.Context(), "add", "."))
 	put("explorer/node_modules/.pnpm-task-run-state-v1/run.jsonl", "{}\n")
 	put("dist/out.js", "x\n")
 	put(".plant-1/f", "x\n")

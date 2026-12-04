@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"maps"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -13,6 +12,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // installedOrBuilt is each tracked path under a node_modules or a dist folder,
@@ -35,7 +36,7 @@ func installedOrBuilt(tracked []string) []string {
 // is that the check sees one.
 func TestNoInstalledOrBuiltFileIsTrackedInGit(t *testing.T) {
 	t.Parallel()
-	cmd := exec.CommandContext(t.Context(), "git", "ls-files", "-z")
+	cmd := configtest.GitCommand(t.Context(), "ls-files", "-z")
 	cmd.Dir = root
 	cmd.Env = gittest.Git(t.TempDir())
 	out, err := cmd.Output()
