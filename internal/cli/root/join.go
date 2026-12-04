@@ -348,7 +348,7 @@ func (k kitSession) ExplainEntry(ctx context.Context, tool, key string) (model.E
 // fetches nothing (A10, M5-13).
 func (k kitSession) Resolve(ctx context.Context) (model.ResolveReport, error) {
 	rs := k.s.releases(false, "")
-	ask := coreapi.ChainAsk{Cache: rs.Cache, Contracts: rs.Contracts, Fetch: rs.Fetch, Again: rs.Again}
+	ask := coreapi.ChainAsk(rs)
 	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.ResolveReport, error) {
 		p, err := k.s.withRemote(p, "resolve")
 		if err != nil {

@@ -33,16 +33,20 @@ const (
 	pinnedReader = pinnedPkg + "." + pinnedFunc
 )
 
-// pinnedSinks are the functions only readPinned may use, by package.
-var pinnedSinks = map[string][]string{
-	"internal/core/release":  {"Fetch", "Held"},
-	"internal/core/contract": {"ReadBundle"},
+// pinnedSinks is the functions only readPinned may use, by package.
+func pinnedSinks() map[string][]string {
+	return map[string][]string{
+		"internal/core/release":  {"Fetch", "Held"},
+		"internal/core/contract": {"ReadBundle"},
+	}
 }
 
-// bundleReaders are coreapi's operations of the commands that read a pinned
+// bundleReaders is coreapi's operations of the commands that read a pinned
 // bundle: rule exclude and include, bind, rebind and unbind, resolve,
 // validate and check.
-var bundleReaders = []string{"RuleExclude", "RuleInclude", "Bind", "Rebind", "Unbind", "ResolveChain", "ValidateReleased", "CheckRulebook"}
+func bundleReaders() []string {
+	return []string{"RuleExclude", "RuleInclude", "Bind", "Rebind", "Unbind", "ResolveChain", "ValidateReleased", "CheckRulebook"}
+}
 
 // pinnedWalk is what the walk needs: the export data of the packages read.
 type pinnedWalk struct {
@@ -74,10 +78,10 @@ func sinkUsers(module string) ([]string, error) {
 			return err
 		}
 		rel := strings.TrimPrefix(l.ImportPath, module+"/")
-		if _, own := pinnedSinks[rel]; own {
+		if _, own := pinnedSinks()[rel]; own {
 			return nil
 		}
-		for p := range pinnedSinks {
+		for p := range pinnedSinks() {
 			if slices.Contains(l.Deps, module+"/"+p) {
 				out = append(out, rel)
 				return nil
@@ -91,7 +95,7 @@ func sinkUsers(module string) ([]string, error) {
 func newPinnedWalk(t *testing.T, module string, scope []string) *pinnedWalk {
 	t.Helper()
 	want := slices.Clone(scope)
-	for p := range pinnedSinks {
+	for p := range pinnedSinks() {
 		want = append(want, p)
 	}
 	pkgs, err := exported(module, want)
@@ -100,7 +104,7 @@ func newPinnedWalk(t *testing.T, module string, scope []string) *pinnedWalk {
 	}
 	w := &pinnedWalk{module: module, fset: token.NewFileSet(), pkgs: pkgs}
 	w.imp = fromExports(w.fset, pkgs)
-	for p, names := range pinnedSinks {
+	for p, names := range pinnedSinks() {
 		pkg, err := w.imp.Import(module + "/" + p)
 		if err != nil {
 			t.Fatal(err)
@@ -134,7 +138,7 @@ func (w *pinnedWalk) sink(fn *types.Func) bool {
 	if fn.Pkg() == nil || fn.Signature().Recv() != nil {
 		return false
 	}
-	names, ok := pinnedSinks[strings.TrimPrefix(fn.Pkg().Path(), w.module+"/")]
+	names, ok := pinnedSinks()[strings.TrimPrefix(fn.Pkg().Path(), w.module+"/")]
 	return ok && slices.Contains(names, fn.Name())
 }
 
@@ -245,7 +249,7 @@ func TestOnePathReadsAPinnedRelease(t *testing.T) {
 	for _, e := range strayUses(uses) {
 		t.Error(e)
 	}
-	for p, names := range pinnedSinks {
+	for p, names := range pinnedSinks() {
 		for _, n := range names {
 			at := "(" + filepath.Base(p) + "." + n + ")"
 			if !slices.ContainsFunc(uses, func(u string) bool { return strings.HasPrefix(u, pinnedReader+" at ") && strings.HasSuffix(u, at) }) {
@@ -257,7 +261,7 @@ func TestOnePathReadsAPinnedRelease(t *testing.T) {
 	if !ok {
 		t.Fatalf("%s has no func %s", pinnedPkg, pinnedFunc)
 	}
-	for _, name := range bundleReaders {
+	for _, name := range bundleReaders() {
 		op, ok := api.pkg.Scope().Lookup(name).(*types.Func)
 		if !ok {
 			t.Errorf("%s has no operation %s: a command that reads a pinned bundle was renamed; name it again here", pinnedPkg, name)

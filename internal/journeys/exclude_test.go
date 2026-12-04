@@ -155,6 +155,29 @@ func decided(title string) []string {
 	return []string{"--decision-title", title, "--decision-text", "The house reads the parent's rule this way."}
 }
 
+// nothingFetchedYet is the start of the exclude journey over an empty
+// releases cache: check and validate read the cache alone, and a dry run of
+// exclude fetches nothing and is not ready, naming the fetch from source as
+// its plan's first step and the same command with --apply. None of them
+// fetches the parent or writes the overlay in dir.
+func nothingFetchedYet(t *testing.T, dir string, env map[string]string, source string, exclude []string) {
+	t.Helper()
+	exclusions, was := read(t, dir, "exclusions.yaml"), hist(t, dir)
+	run(t, dir, env, "check")
+	v := run(t, dir, env, "validate")
+	if !strings.Contains(flat(v.stdout), "parent not fetched: fixture-parent 0.9.0, so") || cachedParent(t, env) {
+		t.Fatalf("check and validate over an empty cache: validate exit %d, the cache holds the parent: %t\n%s%s", v.code, cachedParent(t, env), v.stdout, v.stderr)
+	}
+
+	r := run(t, dir, env, exclude...)
+	ends(t, "a dry run over an empty cache", r, 4, "not ready", "gragas rule exclude std.errors.4", "--apply")
+	says(t, "a dry run over an empty cache", r,
+		"the parent fixture-parent 0.9.0 is not in the releases cache, and a run without --apply fetches nothing: the first step of the plan is to fetch release 0.9.0 of fixture-parent from "+source)
+	if lastEnding(t, env) != "not ready" || cachedParent(t, env) || read(t, dir, "exclusions.yaml") != exclusions || hist(t, dir) != was {
+		t.Fatalf("a dry run fetched or wrote:\n%s", r.stdout)
+	}
+}
+
 // TestExcludeAndIncludeOverTheParentStandIn is the done-when of exclude and
 // include on the binary, over fixture-base pinned to a release of the parent
 // stand-in in a bare repository on this machine, with an empty releases
@@ -188,21 +211,9 @@ func TestExcludeAndIncludeOverTheParentStandIn(t *testing.T) {
 	}
 	exclude4 := with([]string{"rule", "exclude", "std.errors.4"}, decided("Not for this house")...)
 
-	run(t, dir, env, "check")
-	v := run(t, dir, env, "validate")
-	if !strings.Contains(flat(v.stdout), "parent not fetched: fixture-parent 0.9.0, so") || cachedParent(t, env) {
-		t.Fatalf("check and validate over an empty cache: validate exit %d, the cache holds the parent: %t\n%s%s", v.code, cachedParent(t, env), v.stdout, v.stderr)
-	}
+	nothingFetchedYet(t, dir, env, source, exclude4)
 
-	r := run(t, dir, env, exclude4...)
-	ends(t, "a dry run over an empty cache", r, 4, "not ready", "gragas rule exclude std.errors.4", "--apply")
-	says(t, "a dry run over an empty cache", r,
-		"the parent fixture-parent 0.9.0 is not in the releases cache, and a run without --apply fetches nothing: the first step of the plan is to fetch release 0.9.0 of fixture-parent from "+source)
-	if lastEnding(t, env) != "not ready" || cachedParent(t, env) || read(t, dir, "exclusions.yaml") != exclusions || hist(t, dir) != was {
-		t.Fatalf("a dry run fetched or wrote:\n%s", r.stdout)
-	}
-
-	r = step(0, "done", exclude4...)
+	r := step(0, "done", exclude4...)
 	says(t, "exclude --apply", r, "fetched release 0.9.0 of fixture-parent from "+source+" into the releases cache")
 	if !cachedParent(t, env) {
 		t.Fatalf("exclude --apply kept nothing:\n%s", r.stdout)
@@ -292,10 +303,12 @@ func TestAParentNotAtThePinsHashIsRefusedAndOneNotReachedIsNotReady(t *testing.T
 		says []string
 	}{
 		{"a wrong hash", func(t *testing.T, dir string, env map[string]string) {
+			t.Helper()
 			source, _ := parentRepo(t, env, parentBundle(t))
 			pinParent(t, dir, source, "sha256:"+strings.Repeat("0", 64))
 		}, 5, []string{"refused", "parent not fetched: fixture-parent 0.9.0", "hash-mismatch", "extends.content_hash"}},
 		{"no network", func(t *testing.T, dir string, env map[string]string) {
+			t.Helper()
 			_, hash := parentRepo(t, env, parentBundle(t))
 			pinParent(t, dir, "https://127.0.0.1:1/fixture-parent.git", hash)
 		}, 4, []string{"not ready", "parent not fetched: fixture-parent 0.9.0"}},

@@ -37,7 +37,7 @@ func ResolveChain(ctx context.Context, p port.Ports, root model.Root, ask ChainA
 	}
 	book, dir := l.book, l.dir
 	var parents []model.ChainLayer
-	rel, err := parentBundle(ctx, p, Releases{Cache: ask.Cache, Contracts: ask.Contracts, Fetch: ask.Fetch, Again: ask.Again}, book)
+	rel, err := parentBundle(ctx, p, Releases(ask), book)
 	if err != nil {
 		return model.ResolveReport{}, err
 	}

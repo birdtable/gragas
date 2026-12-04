@@ -354,14 +354,19 @@ func TestAParentThatCannotBeReadIsNotReadyNamingThePin(t *testing.T) {
 		ask   func(model.Root) model.ChangeAsk
 		says  string
 	}{
-		"no cache folder": {func(t *testing.T) (*porttest.World, model.Root) { return overlayWorld(t, "", "") },
+		"no cache folder": {func(t *testing.T) (*porttest.World, model.Root) {
+			t.Helper()
+			return overlayWorld(t, "", "")
+		},
 			func(r model.Root) model.ChangeAsk { return changeAsk(r, "gragas rule exclude std.errors.4") }, "no cache folder"},
 		"no git": {func(t *testing.T) (*porttest.World, model.Root) {
+			t.Helper()
 			w, root := overlayWorld(t, "", "")
 			w.RemoteMissing()
 			return w, root
 		}, func(r model.Root) model.ChangeAsk { return cacheAsk(r, "gragas rule exclude std.errors.4") }, "this run has none"},
 		"a source without the release": {func(t *testing.T) (*porttest.World, model.Root) {
+			t.Helper()
 			w, root := overlayWorldAt(t, "", overlayIdentity(standInHash(t)), nil)
 			w.SeedRelease(parentSource, "v0.8.0", map[string]string{})
 			return w, root
