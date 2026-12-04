@@ -3,10 +3,14 @@ package internal
 import (
 	"encoding/json"
 	"maps"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
@@ -120,7 +124,7 @@ func releaseReadProblems(w releaseWorkflow) []string {
 	record := runsOf(w, "record")
 	for _, want := range []string{
 		`if ! out=$("$RUNNER_TEMP/gragas-dev" proved --on tag --repo "$REPO" --sha "$SHA"); then`,
-		`select(.name == "test (ubuntu-latest)")`, "Linux was proved by the drain's run",
+		`select(.name | startswith("test (ubuntu-latest"))`, "Linux was proved by the drain's run",
 		"long-runs.yml/runs?event=schedule&branch=main", `--jq .head_sha`, "for f in go.mod go.sum tools/go.mod tools/go.sum; do",
 		`select(.name == "vuln")`, "fails closed",
 	} {
@@ -224,13 +228,143 @@ func TestTheReleaseWorkflowProvesATagAndPublishesNothing(t *testing.T) {
 		"no vuln read":              {plant(release, `select(.name == "vuln")`, `select(.name == "fuzz")`), `does not read select(.name == "vuln")`},
 		"a drain stands in":         {plant(release, `proved --on tag --repo "$REPO" --sha "$SHA"`, `proved --on push --repo "$REPO" --tree "$SHA"`), "reads a drain's run"},
 		"a red proof passes":        {plant(release, `if ! out=$("$RUNNER_TEMP/gragas-dev"`, `if out=$("$RUNNER_TEMP/gragas-dev"`), "does not read if ! out="},
-		"Linux's prover unsaid":     {plant(release, `select(.name == "test (ubuntu-latest)")`, `select(.name == "verdict")`), "does not read select(.name == \"test (ubuntu-latest)\")"},
+		"Linux's prover unsaid":     {plant(release, `select(.name | startswith("test (ubuntu-latest"))`, `select(.name == "verdict")`), `does not read select(.name | startswith("test (ubuntu-latest"))`},
 		"the build holds the token": {plant(release, "      - name: build gragas-dev\n", "      - name: build gragas-dev\n        env:\n          GH_TOKEN: ${{ github.token }}\n"), "the build holds no token"},
 		"the graph by go.mod alone": {plant(release, "for f in go.mod go.sum tools/go.mod tools/go.sum; do", "for f in go.mod; do"), "does not read for f in go.mod go.sum"},
 	} {
 		got := strings.Join(releaseWorkflowProblems(c.release, cross), "\n")
 		if !strings.Contains(got, c.says) {
 			t.Errorf("%s: want a problem saying %q, got:\n%s", claim, c.says, got)
+		}
+	}
+}
+
+// recordLegJob is a job of main's run as GitHub's jobs listing gives it; a nil conclusion is a job
+// not yet finished.
+type recordLegJob struct {
+	Name       string  `json:"name"`
+	Conclusion *string `json:"conclusion"`
+}
+
+// recordLegJobs is the jobs listing of a run with the jobs named, each name=conclusion, and an empty
+// conclusion is null.
+func recordLegJobs(t *testing.T, jobs ...string) string {
+	t.Helper()
+	var list []recordLegJob
+	for _, j := range jobs {
+		name, end, _ := strings.Cut(j, "=")
+		job := recordLegJob{Name: name}
+		if end != "" {
+			job.Conclusion = &end
+		}
+		list = append(list, job)
+	}
+	b, err := json.Marshal(map[string]any{"jobs": list})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// recordLegRead is the record job's read of main's ubuntu leg, from the jobs listing to the line
+// before the nightly's read.
+func recordLegRead(t *testing.T, release string) string {
+	t.Helper()
+	var w releaseWorkflow
+	if err := decodeWorkflow(release, &w); err != nil {
+		t.Fatal(err)
+	}
+	record := runsOf(w, "record")
+	i, j := strings.Index(record, "linux=$(gh api"), strings.Index(record, "last=$(gh api")
+	if i < 0 || j < i {
+		t.Fatalf("the record job has no read of main's ubuntu leg ahead of the nightly's:\n%s", record)
+	}
+	return record[i:j]
+}
+
+// recordLegRun runs the leg read, with gh shadowed by a function that passes the planted jobs
+// listing through jq with the read's own filter, and returns whether it ended green and the summary
+// it wrote.
+func recordLegRun(t *testing.T, read, jobs string) (bool, string) {
+	t.Helper()
+	summary := filepath.Join(t.TempDir(), "summary")
+	script := "set -euo pipefail\n" +
+		"fail() { echo \"red: $1\" >> \"$GITHUB_STEP_SUMMARY\"; exit 1; }\n" +
+		"gh() { local q=; while [ $# -gt 0 ]; do if [ \"$1\" = --jq ]; then q=$2; fi; shift; done; printf '%s' \"$JOBS\" | jq -r \"$q\" | tr -d '\\r'; }\n" +
+		"REPO=owner/name run=7 SHA=0123abc\n" + read
+	// The script reaches bash on its stdin: the command line is constant.
+	cmd := exec.CommandContext(t.Context(), "bash", "-s")
+	cmd.Stdin = strings.NewReader(script)
+	cmd.Env = append(configtest.Inherited(), "JOBS="+jobs, "GITHUB_STEP_SUMMARY="+summary)
+	out, err := cmd.CombinedOutput()
+	b, rerr := os.ReadFile(summary)
+	if rerr != nil && !os.IsNotExist(rerr) {
+		t.Fatal(rerr)
+	}
+	return err == nil, string(b) + string(out)
+}
+
+// recordLegJQ is "" when bash runs a script that calls jq, or why not.
+func recordLegJQ(t *testing.T) string {
+	t.Helper()
+	if why := ciBashRunsScripts(t); why != "" {
+		return why
+	}
+	cmd := exec.CommandContext(t.Context(), "bash", "-s")
+	cmd.Stdin = strings.NewReader("jq -n 1 | tr -d '\\r'")
+	cmd.Env = configtest.Inherited()
+	if out, err := cmd.Output(); err != nil || strings.TrimSpace(string(out)) != "1" {
+		return "bash found no jq to run"
+	}
+	return ""
+}
+
+// TestTheRecordJobReadsMainsUbuntuLegByItsPrefix: the record job's read of main's ubuntu leg, run as
+// it is written, with GitHub's jobs listing planted. A run with no ubuntu job, the shape of main's
+// run when decide found a drain proved the tree, says the drain proved Linux; an ubuntu leg of one
+// job or split into shards, every job green, proved every system; a shard red, a job unfinished or
+// skipped is red. Planted: the leg read by its exact name, which reads a sharded leg as absent; and an
+// absent leg read as red, the read this replaced.
+func TestTheRecordJobReadsMainsUbuntuLegByItsPrefix(t *testing.T) {
+	t.Parallel()
+	if why := recordLegJQ(t); why != "" {
+		t.Skipf("the leg read is not run here: %s; the ubuntu leg runs it", why)
+	}
+	leg := recordLegRead(t, read(t, releaseWorkflowFile))
+	const drain, every = "Linux was proved by the drain's run", "proved every system"
+	others := []string{"decide=success", "test (windows-latest)=success", "test (macos-latest)=success", "test (macos-26-intel)=", "verdict=success"}
+	jobs := func(more ...string) string { return recordLegJobs(t, append(slices.Clone(others), more...)...) }
+	type legCase struct {
+		jobs, says string
+		green      bool
+	}
+	cases := map[string]legCase{
+		"no ubuntu job, a drain proved the tree": {jobs(), drain, true},
+		"one ubuntu job, green":                  {jobs("test (ubuntu-latest)=success"), every, true},
+		"a sharded leg, every shard green":       {jobs("test (ubuntu-latest, 1)=success", "test (ubuntu-latest, 2)=success"), every, true},
+		"a sharded leg, a shard red":             {jobs("test (ubuntu-latest, 1)=success", "test (ubuntu-latest, 2)=failure"), "ended 'failure'", false},
+		"an ubuntu job unfinished":               {jobs("test (ubuntu-latest)="), "ended 'unfinished'", false},
+		"an ubuntu job skipped":                  {jobs("test (ubuntu-latest)=skipped"), "ended 'skipped'", false},
+	}
+	for name, c := range cases {
+		green, said := recordLegRun(t, leg, c.jobs)
+		if green != c.green || !strings.Contains(said, c.says) {
+			t.Errorf("%s: green %v, want %v, saying %q; it said:\n%s", name, green, c.green, c.says, said)
+		}
+	}
+	for plant, p := range map[string]struct {
+		from, to, under string
+	}{
+		"the leg read by its exact name": {`select(.name | startswith("test (ubuntu-latest"))`, `select(.name == "test (ubuntu-latest)")`, "a sharded leg, a shard red"},
+		"an absent leg read as red":      {`if [ -z "$linux" ]; then`, `if [ "$linux" = skipped ]; then`, "no ubuntu job, a drain proved the tree"},
+	} {
+		planted := strings.Replace(leg, p.from, p.to, 1)
+		if planted == leg {
+			t.Fatalf("%s: the plant finds no %q", plant, p.from)
+		}
+		c := cases[p.under]
+		if green, said := recordLegRun(t, planted, c.jobs); green == c.green && strings.Contains(said, c.says) {
+			t.Errorf("%s: %s still reads as the real read does; the test reads nothing:\n%s", plant, p.under, said)
 		}
 	}
 }
