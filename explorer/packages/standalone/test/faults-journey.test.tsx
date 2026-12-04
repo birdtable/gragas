@@ -94,59 +94,61 @@ const overlays = (): number =>
   document.querySelectorAll("[data-region='popup'], [data-plant='overlay']")
     .length;
 
-/** How long from a press to the part it opens being in the page, in milliseconds; Infinity past a second. */
-async function delayOf(
+/** The shortest timer that is a wait on purpose: past the limit of a response felt as instant. */
+const INSTANT_MS = 100;
+
+/** How long the check lets a busy runner take over a press's own work: a bound on a stall, not on the response. */
+const STALL_MS = 5_000;
+
+/**
+ * Whether the press opens the part without waiting on a timer. While the check
+ * runs, every timer of INSTANT_MS or longer that the page starts is held back
+ * when it falls due, and run only once the check ends; shorter timers, promises
+ * and the renderer's own tasks run as ever. A press that opens on its own work
+ * opens here on any runner not stalled past STALL_MS; one that waits out a
+ * delay never opens here, however fast the runner.
+ */
+async function opensWithoutWaiting(
   selector: string,
   press: () => Promise<void>,
-): Promise<number> {
-  let pressed: number | undefined;
-  let shown: number | undefined;
-  const onPress = (): void => {
-    pressed ??= performance.now();
-  };
-  const watch = new MutationObserver(() => {
-    if (shown === undefined && document.querySelector(selector) !== null) {
-      shown = performance.now();
+): Promise<boolean> {
+  const real = window.setTimeout;
+  const held: (() => void)[] = [];
+  let holding = true;
+  const hold = (
+    handler: TimerHandler,
+    delay?: number,
+    ...args: unknown[]
+  ): number => {
+    if (typeof handler !== "function" || (delay ?? 0) < INSTANT_MS) {
+      return real(handler, delay, ...args);
     }
-  });
-  document.addEventListener("click", onPress, true);
-  watch.observe(document.body, { childList: true, subtree: true });
+    return real(() => {
+      const run = (): void => {
+        Reflect.apply(handler, undefined, args);
+      };
+      if (holding) held.push(run);
+      else run();
+    }, delay);
+  };
+  Reflect.set(window, "setTimeout", hold);
   try {
     await press();
     const start = performance.now();
-    while (shown === undefined && performance.now() - start < 1000) {
+    while (
+      document.querySelector(selector) === null &&
+      performance.now() - start < STALL_MS
+    ) {
       await new Promise((resolve) => {
-        setTimeout(resolve, 10);
+        real(resolve, 10);
       });
     }
+    return document.querySelector(selector) !== null;
   } finally {
-    document.removeEventListener("click", onPress, true);
-    watch.disconnect();
+    holding = false;
+    Reflect.set(window, "setTimeout", real);
+    for (const run of held) run();
   }
-  return pressed === undefined || shown === undefined
-    ? Infinity
-    : shown - pressed;
-}
-
-/** The longest a press may wait for what it opens: the limit of a response felt as instant. */
-const INSTANT_MS = 100;
-
-/**
- * The quickest of three presses, each closed before the next. A busy runner
- * can stall any one press; a press that waits on purpose waits every time.
- */
-async function quickestOf(
-  selector: string,
-  press: () => Promise<void>,
-  close: () => Promise<void>,
-): Promise<number> {
-  const delays: number[] = [];
-  for (let round = 0; round < 3; round += 1) {
-    delays.push(await delayOf(selector, press));
-    await close();
-    await expect.poll(() => document.querySelector(selector)).toBeNull();
-  }
-  return Math.min(...delays);
 }
 
 /**
@@ -307,12 +309,11 @@ describe("a row", () => {
     open("#/tools");
     const opener = page.getByRole("button", { name: /^Open / }).first();
     await expect.element(opener).toBeInTheDocument();
-    const delay = await quickestOf(
-      "[data-part='side-panel']",
-      () => opener.click(),
-      () => page.getByRole("button", { name: "Close panel" }).click(),
-    );
-    expect(delay).toBeLessThanOrEqual(INSTANT_MS);
+    expect(
+      await opensWithoutWaiting("[data-part='side-panel']", () =>
+        opener.click(),
+      ),
+    ).toBe(true);
   });
 
   test("plant: a row that waits before it opens fails the check", async () => {
@@ -347,12 +348,11 @@ describe("a row", () => {
       );
     }
     mount(<Waits />);
-    const delay = await quickestOf(
-      "[data-part='side-panel']",
-      () => page.getByRole("button", { name: "Open late" }).click(),
-      () => page.getByRole("button", { name: "Close panel" }).click(),
-    );
-    expect(delay).toBeGreaterThan(INSTANT_MS);
+    expect(
+      await opensWithoutWaiting("[data-part='side-panel']", () =>
+        page.getByRole("button", { name: "Open late" }).click(),
+      ),
+    ).toBe(false);
   });
 });
 

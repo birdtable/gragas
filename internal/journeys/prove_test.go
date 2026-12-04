@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/confine"
+	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-files/lock"
 	testenv "github.com/birdtable/go-testkit"
 )
@@ -100,9 +101,7 @@ func serveProof(t *testing.T, dir, config, bad string, do func(args ...string) r
 		t.Fatal(err)
 	}
 	settings = append(settings, "tool-paths:\n  "+physical+":\n    standin@1.4.2: "+program+"\n"...)
-	if err := os.WriteFile(config, settings, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, config, settings)
 	if r := do("plugin", "add", authorFolder, "--apply"); r.code != 0 {
 		t.Fatalf("plugin add: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
@@ -238,9 +237,7 @@ func TestProveWithNoToolOfTheTestedSetIsNotReady(t *testing.T) {
 		t.Fatal(err)
 	}
 	serveProof(t, dir, env["GRAGAS_CONFIG"], "BAD\n", func(args ...string) result { return run(t, dir, env, args...) })
-	if err := os.WriteFile(env["GRAGAS_CONFIG"], settings, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, env["GRAGAS_CONFIG"], settings)
 	proveGolden(t, dir, env, "not-ready", 4, "prove", "--apply")
 	if gridAt(t, dir) != "" {
 		t.Error("a run with no tool here wrote proof/grid.json")
@@ -287,9 +284,7 @@ func TestProveWhileAnotherRunWritesInTheRootIsBusy(t *testing.T) {
 		}
 		t.Cleanup(func() { _ = l.Release() })
 		// the note a holder writes, at a second the test can name
-		if err := os.WriteFile(held+".holder", []byte(fmt.Sprintf(`{"pid":%d,"since":"2026-05-17T06:40:00Z"}`+"\n", os.Getpid())), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, held+".holder", []byte(fmt.Sprintf(`{"pid":%d,"since":"2026-05-17T06:40:00Z"}`+"\n", os.Getpid())))
 	}
 	r := run(t, dir, env, "prove", "--apply")
 	ends(t, "prove --apply", r, 3, "busy", "another gragas run is writing in",

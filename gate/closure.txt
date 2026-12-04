@@ -2,6 +2,8 @@
 # The list only falls: a module linked and not listed fails, and a module listed and
 # no longer linked is taken off. Read with cgo off for each platform gate.ShippedPlatforms
 # names (darwin, freebsd, linux and windows, amd64 and arm64), joined (A67).
+# 2026-12-04: go-landlock and libcap/psx, the Linux sandboxed level through go-proc/sandbox
+# (psx is go-landlock's all-threads helper, so the block is set on every thread).
 charm.land/bubbles/v2
 charm.land/bubbletea/v2
 charm.land/fang/v2
@@ -29,6 +31,7 @@ github.com/clipperhouse/uax29/v2
 github.com/dustin/go-humanize
 github.com/go-logfmt/logfmt
 github.com/inconshreveable/mousetrap
+github.com/landlock-lsm/go-landlock
 github.com/lucasb-eyer/go-colorful
 github.com/mattn/go-runewidth
 github.com/mitchellh/hashstructure/v2
@@ -52,4 +55,5 @@ golang.org/x/sync
 golang.org/x/sys
 golang.org/x/term
 golang.org/x/text
+kernel.org/pub/linux/libs/security/libcap/psx
 mvdan.cc/sh/v3

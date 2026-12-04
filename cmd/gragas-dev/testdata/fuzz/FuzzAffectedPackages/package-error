@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"ImportPath\": \"example.com/m/bad\", \"Error\": {\"Err\": \"no Go files\\nmore\"}}")
