@@ -40,8 +40,11 @@ type ciFlowStep struct {
 }
 
 // ciFlows is every job's steps, by file and job: every workflow, and the tools action as the file of
-// its action.yml, whose one job is "".
+// its action.yml, whose one job is ciToolsActionJob.
 type ciFlows map[string]map[string][]ciFlowStep
+
+// ciToolsActionJob names the tools action's steps in ciFlows, as one job of its own.
+const ciToolsActionJob = "the action's steps"
 
 // TestGoBuildCacheComesFromMainsPushRunAlone: Go's build cache reaches a job of test.yml only as
 // the artifact of main's push. Its cache job packs what its cold tools step built and nothing else,
@@ -384,7 +387,7 @@ func ciFlowsOf(t *testing.T) ciFlows {
 		} `json:"runs"`
 	}
 	workflowInto(t, ciToolsActionFile, &a)
-	flows[ciToolsActionFile] = map[string][]ciFlowStep{"": a.Runs.Steps}
+	flows[ciToolsActionFile] = map[string][]ciFlowStep{ciToolsActionJob: a.Runs.Steps}
 	return flows
 }
 
@@ -443,7 +446,7 @@ func ciBuildCacheFlowFaults(flows ciFlows) []string {
 		relay   = place{test, "buildcache", "relay"}
 		find    = place{test, "buildcache", "find main's build cache"}
 		pack    = place{test, "cache", "pack Go's build cache"}
-		unpack  = place{ciToolsActionFile, "", "unpack Go's build cache"}
+		unpack  = place{ciToolsActionFile, ciToolsActionJob, "unpack Go's build cache"}
 		running = []place{find, pack, unpack}
 	)
 	for _, file := range slices.Sorted(maps.Keys(flows)) {

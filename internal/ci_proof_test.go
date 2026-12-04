@@ -166,11 +166,13 @@ func TestOnlyTheLegsAndTheVerdictReadWhatDecideDecides(t *testing.T) {
 			t.Errorf("%s: the check says\n%s\nwant it to name %q", tc.name, bad, tc.want)
 		}
 	}
-	for job, head := range map[string]string{
-		"test":    "  test:\n    needs: [decide, baseline, buildcache]\n",
-		"landing": "  landing:\n    needs: [buildcache]\n",
-		"static":  "  static:\n    needs: [buildcache]\n",
+	// The jobs that build the tree and take buildcache's word, each given actions: read below its needs.
+	for _, p := range []struct{ job, head string }{
+		{job: "test", head: "  test:\n    needs: [decide, baseline, buildcache]\n"},
+		{job: "landing", head: "  landing:\n    needs: [buildcache]\n"},
+		{job: "static", head: "  static:\n    needs: [buildcache]\n"},
 	} {
+		job, head := p.job, p.head
 		planted := strings.Replace(doc, head, head+"    permissions:\n      actions: read\n", 1)
 		if planted == doc {
 			t.Fatalf("test.yml's %s job does not start with %q, so actions: read cannot be planted on it", job, head)
