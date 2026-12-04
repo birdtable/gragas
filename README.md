@@ -76,7 +76,7 @@ Every command gragas has decided on, from one registry. Only the ones marked yes
 | `gragas changelog` | List the changes of a release, each with what a consumer does | not yet |
 | `gragas health` | Say how healthy a release is | not yet |
 | `gragas archive` | Archive a rulebook and name its successor | not yet |
-| `gragas withdraw` | Withdraw a release that should not be used | not yet |
+| `gragas withdraw` | Withdraw a release that should not be used | yes |
 | `gragas index` | List the rulebooks the index knows | not yet |
 | `gragas docs` | Export a rulebook's pages and their manifest | not yet |
 | `gragas show` | Show one rule, term, source or decision | not yet |
@@ -107,7 +107,7 @@ Every command gragas has decided on, from one registry. Only the ones marked yes
 
 ## The checks
 
-`task pre-push` runs the leak tier on the machine that pushes, and the pre-push hook runs it before every push: the one local check, kept local so private text is stopped before it is ever public. CI is the only proof of a change: `.github/workflows/test.yml` runs `go vet`, `go test` and, on a pull request, `task landing` on GitHub's hosted runners, `.github/workflows/long-runs.yml` runs the long fuzz run and the heavy race run every night, and `.github/workflows/release-tier.yml` runs the release tier at a commit. Each check is a task of `Taskfile.yml`, in one of four tiers: `pre-commit` (the staged change reads and never rewrites, and holds no secret), `pre-push` (what leaves the machine is clean and the changed text well formed), `full` (every member the push leaves out, which CI's landing runs on the merged tree) and `release` (a fresh clone of the tag passes, with what only a release proves). A tier's wall time is judged against a number in `gate/budgets.yaml`, printed with each run, and this page does not repeat it. `docs/checks.md` has the setup, the tiers and the gate.
+`task pre-push` runs the leak tier on the machine that pushes, and the pre-push hook runs it before every push: the one local check, kept local so private text is stopped before it is ever public. CI is the only proof of a change: `.github/workflows/test.yml` runs `go vet`, `go test` and, on a pull request, `task landing` on GitHub's hosted runners, `.github/workflows/long-runs.yml` runs the nightly long runs (the suite on every system, race, shuffle, fuzz, the explorer in both engines, the scans, the release dry run), reports each red to one standing issue and holds nothing, and `.github/workflows/release-tier.yml` runs the release tier at a commit. Each check is a task of `Taskfile.yml`, in one of four tiers: `pre-commit` (the staged change reads and never rewrites, and holds no secret), `pre-push` (what leaves the machine is clean and the changed text well formed), `full` (every member the push leaves out, which CI's landing runs on the merged tree) and `release` (a fresh clone of the tag passes, with what only a release proves). A tier's wall time is judged against a number in `gate/budgets.yaml`, printed with each run, and this page does not repeat it. `docs/checks.md` has the setup, the tiers and the gate.
 
 The shared Go plumbing, the lock and the atomic write, comes from a private module.
 

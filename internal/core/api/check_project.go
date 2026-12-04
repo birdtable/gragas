@@ -38,9 +38,8 @@ type ProjectAsk struct {
 	Files ProjectNames
 	// WithdrawnDays is the last fetch's age past which the list is read again.
 	WithdrawnDays int
-	// Withdrawn reads the pinned rulebook's withdrawn list, unsigned (S11),
-	// from where its releases are fetched; nil in a build that fetches none.
-	Withdrawn func(ctx context.Context, pin model.Pin) ([]string, error)
+	// Kept is where the explain index is kept; its zero value keeps none.
+	Kept Kept
 }
 
 // CheckProjectAt finds the project the working folder start is in, with the
@@ -60,15 +59,14 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 }
 
 // checkProject holds the project l was loaded from (project.Load) to the
-// bindings of the rulebook its pin names. The parts are the
-// pin's, and a part the book lacks, or a book with no rule, is ErrNotReady:
-// nothing can be judged against it. The bindings are the rung 0 (tool, key)
-// ones of the active and trial rules of those parts; the project's tool
-// configs are judged against them, then the tier contract and the exemptions,
-// then the names, the tracked files and the counts (repoChecks).
-// It writes no file, and runs no tool but the git behind the ask's History. A
-// tool the check was to ask and could not vouch for ends the run in the error
-// it is (the run's Halt).
+// bindings of the rulebook its pin names, once pinnedBook finds it ready. The
+// bindings are the rung 0 (tool, key) ones of the active and trial rules of
+// the pin's parts; the project's tool configs are judged against them, then
+// the tier contract and the exemptions, then the names, the tracked files and
+// the counts (repoChecks). The one file it writes is the explain index, when
+// the ask keeps one and the kept index no longer holds (keepIndex). It runs no
+// tool but the git behind the ask's History. A tool the check was to ask and
+// could not vouch for ends the run in the error it is (the run's Halt).
 //
 // It reads nothing of the old engine: not the old Loaded, not .gragas/parts.
 func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.ProjectCheck, error) {
@@ -76,6 +74,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err != nil {
 		return model.ProjectCheck{}, err
 	}
+	keepIndex(p, l, ask, rep.Book)
 	repo, err := p.Tree.FS(l.Root)
 	if err != nil {
 		return model.ProjectCheck{}, fmt.Errorf("open the project to read: %w", err)

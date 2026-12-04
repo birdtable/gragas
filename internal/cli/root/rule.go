@@ -3,6 +3,7 @@ package root
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -31,7 +32,7 @@ rule new seeds them once and never rewrites them.
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error { return c.Help() },
 	}
-	rule.AddCommand(s.ruleNew(ctx), s.ruleEdit(ctx), s.ruleReplace(ctx), s.ruleRetire(ctx), s.ruleRestore(ctx), s.ruleDemote(ctx), s.ruleConfirm(ctx))
+	rule.AddCommand(s.ruleNew(ctx), s.ruleEdit(ctx), s.rulePair(ctx), s.ruleReplace(ctx), s.ruleRetire(ctx), s.ruleRestore(ctx), s.ruleDemote(ctx), s.ruleConfirm(ctx))
 	rule.AddCommand(s.ruleDecided(ctx)...)
 	rule.AddCommand(s.ruleExclusions(ctx)...)
 	return rule
@@ -160,6 +161,42 @@ alone. A source no rule cites any more stays in the book.
 	return c
 }
 
+func (s *session) rulePair(ctx context.Context) *cobra.Command {
+	var target, good, bad string
+	var number int
+	c := &cobra.Command{
+		Use:   "pair <id>",
+		Short: "Add an example pair to a rule",
+		Long: `Add a good and a bad example to rule <id>: the rule lists the
+pair with its target, and the two files, paths from the
+repository's root, are copied to pairs/<id>/<n>/good.<ext> and
+bad.<ext> in the rulebook's folder, where a binding's
+--pair <n> and --pair-path name them and prove runs them. The
+two files share an extension, the pair's language, and each
+holds at most 1 MiB. --number takes the next free one when it
+is left out. A number whose folder holds other files is
+refused. A second identical run ends "nothing to do".
+
+  gragas rule pair <id> --target config --good good.json --bad bad.json
+  gragas rule pair <id> --target config --good good.json --bad bad.json --apply`,
+		Args:        cobra.ExactArgs(1),
+		Annotations: map[string]string{writes: "with --apply"},
+	}
+	c.RunE = func(_ *cobra.Command, args []string) error {
+		req := model.AddPair{ID: args[0], Number: number, Target: model.TargetType(target), Good: good, Bad: bad}
+		return exitErr(s.ruleChange(ctx, c, args, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
+			return coreapi.RulePair(ctx, w, ask, req)
+		}))
+	}
+	f := c.Flags()
+	f.StringVar(&target, "target", "", "The target type, such as config or source")
+	f.StringVar(&good, "good", "", "The file of the good example, a path from the repository's root")
+	f.StringVar(&bad, "bad", "", "The file of the bad example, with the good one's extension")
+	f.IntVar(&number, "number", 0, "The pair's number; the next free one when left out")
+	f.BoolVar(&s.applied, "apply", false, "Write the files")
+	return c
+}
+
 func ids(in []string) []model.RuleID {
 	var out []model.RuleID
 	for _, s := range in {
@@ -177,12 +214,23 @@ func (s *session) ruleChange(ctx context.Context, c *cobra.Command, args []strin
 // command whose plan is not the plan it applies (plugin record, whose apply
 // runs a tool) never asks, and is applied by --apply alone.
 func (s *session) changeWith(ctx context.Context, c *cobra.Command, args []string, mk func(port.Ports, model.ChangeAsk) (*coreapi.Change, *model.Refusal, error), asking bool) int {
+	return s.changeRun(ctx, c, args, mk, planRun{ask: asking})
+}
+
+// changeRun is changeWith with the form's run pr: whether it asks, and for a
+// step that cannot be taken back, the name it asks for. The command, the
+// change and the apply line are filled in here; a step with a name is applied
+// by a line that gives it, --confirm and the name.
+func (s *session) changeRun(ctx context.Context, c *cobra.Command, args []string, mk func(port.Ports, model.ChangeAsk) (*coreapi.Change, *model.Refusal, error), pr planRun) int {
 	root, ok := s.folder()
 	if !ok {
 		return exit.Failed
 	}
 	argv, end := ruleArgv(c, args)
 	record, line, err := s.planLinesAt(argv, end)
+	if err == nil && pr.name != "" {
+		_, line, err = s.planLinesAt(slices.Concat(argv[:end], []string{"--confirm", pr.name}, argv[end:]), end+2)
+	}
 	if err != nil {
 		return s.end(ending{word: model.Usage, what: err.Error(), next: helpLine(c)})
 	}
@@ -218,7 +266,8 @@ func (s *session) changeWith(ctx context.Context, c *cobra.Command, args []strin
 	case err != nil:
 		return s.end(ending{word: model.Failed, what: "the plan could not be made: " + err.Error()})
 	}
-	return s.plan(ctx, planRun{cmd: c, change: ch, next: line, ask: asking})
+	pr.cmd, pr.change, pr.next = c, ch, line
+	return s.plan(ctx, pr)
 }
 
 // noGit ends a run that needs the history of the repository when the settings

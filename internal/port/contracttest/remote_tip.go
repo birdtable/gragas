@@ -73,6 +73,28 @@ func remoteTipOffline(t *testing.T, s RemoteSetup) {
 	}
 }
 
+// remoteTipOfflineMissing: a read that reached From keeps its tip; From
+// then goes offline, and a path the kept tip holds no file at matches
+// fs.ErrNotExist beside an answer marked cached, naming the kept commit and
+// no bytes, so a caller never takes a kept tip with no file for a live one.
+// Online, the same path answers nothing beside fs.ErrNotExist.
+func remoteTipOfflineMissing(t *testing.T, s RemoteSetup) {
+	t.Helper()
+	s.Tip(TipList, listV1)
+	live, err := s.R.TipFile(t.Context(), s.From, TipList)
+	if err != nil || live.Cached {
+		t.Fatalf("TipFile(%s) online = cached %v, %v; want a live read", TipList, live.Cached, err)
+	}
+	if got, err := s.R.TipFile(t.Context(), s.From, "nothing.yaml"); !errors.Is(err, fs.ErrNotExist) || !zeroTip(got) {
+		t.Errorf("TipFile(nothing.yaml) online = %q at %q, cached %v, %v; want fs.ErrNotExist and nothing", got.Bytes, got.Commit, got.Cached, err)
+	}
+	s.Offline()
+	got, err := s.R.TipFile(t.Context(), s.From, "nothing.yaml")
+	if !errors.Is(err, fs.ErrNotExist) || got.Bytes != nil || got.Commit != live.Commit || !got.Cached {
+		t.Errorf("TipFile(nothing.yaml) offline = %q at %q, cached %v, %v; want fs.ErrNotExist beside the kept commit %q, cached, no bytes", got.Bytes, got.Commit, got.Cached, err, live.Commit)
+	}
+}
+
 // remoteTipNone: From offline before any read reached it is
 // port.ErrNotFetched, with no bytes and no commit; reads refused for their
 // path before that reached nothing and kept nothing.

@@ -83,7 +83,8 @@ func tipPath(p string) error {
 // tip CommitTip made, and keeps that tip. Under Unreachable it answers the
 // file at the tip kept, marked Cached, and port.ErrNotFetched when none
 // was kept. A path tipPath refuses is refused, and one the tip does not
-// hold matches fs.ErrNotExist. A source with no default branch is a call
+// hold matches fs.ErrNotExist, beside the kept commit marked Cached when
+// offline and beside nothing online. A source with no default branch is a call
 // the test did not seed.
 func (x remotePort) TipFile(_ context.Context, from, p string) (model.TipFile, error) {
 	x.w.mu.Lock()
@@ -111,7 +112,11 @@ func (x remotePort) TipFile(_ context.Context, from, p string) (model.TipFile, e
 	}
 	c, ok := r.kept.files[p]
 	if !ok {
-		return model.TipFile{}, fmt.Errorf("%q is no file at the tip %s: %w", p, r.kept.commit, fs.ErrNotExist)
+		err := fmt.Errorf("%q is no file at the tip %s: %w", p, r.kept.commit, fs.ErrNotExist)
+		if r.offline {
+			return model.TipFile{Commit: r.kept.commit, Cached: true}, err
+		}
+		return model.TipFile{}, err
 	}
 	return model.TipFile{Bytes: []byte(c), Commit: r.kept.commit, Cached: r.offline}, nil
 }

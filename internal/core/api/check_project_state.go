@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -78,27 +79,45 @@ func notOwn(file string, tracked bool, err error) string {
 
 // withdrawnChecks holds the pinned release to the withdrawn list. A list this
 // machine fetched recently enough (project.Stale) speaks as it is. Otherwise
-// the list is fetched through ask.Withdrawn, and the state file, when it is
-// this machine's own and the date is known, is made to hold the day and the
+// the list is read at the tip of the pin's source (release.ReadWithdrawn),
+// held to the releases this machine's own file keeps: a list that drops one is
+// refused, and a refused list or one that could not be read is a row that says
+// why, with nothing written. A list read live makes today the file's last
+// fetch; one read from the cache keeps the date of the last fetch that reached
+// the source, and past ask.WithdrawnDays it does not speak, a row says so. A
+// file that is this machine's own, with the date known, is made to hold the
 // list (WriteState, which leaves a file that says the same untouched). A list
-// that names the release is a warning finding; a list that could not be read
-// is a row that says why.
+// that names the release is a warning finding.
 func withdrawnChecks(ctx context.Context, p port.Ports, l project.Loaded, s stateAt, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
 	version := l.Pin.Version
 	stale := project.Stale(s.file, s.held, s.present, s.today, ask.WithdrawnDays)
 	list, day := s.held.Withdrawn, s.held.LastFetch
+	if s.notOwn != "" {
+		day = ""
+	}
 	if s.notOwn != "" || stale != "" {
-		if ask.Withdrawn == nil {
-			return notCheckedWithdrawn(out, withdrawnWhy(s, stale, version))
+		var kept []string
+		if s.notOwn == "" {
+			kept = s.held.Withdrawn
 		}
-		fetched, err := ask.Withdrawn(ctx, l.Pin)
+		read, err := release.ReadWithdrawn(ctx, p.Remote, l.Pin.Source, kept)
+		if _, refused := errors.AsType[*release.Refused](err); refused {
+			return notCheckedWithdrawn(out, "the withdrawn list was refused: "+err.Error())
+		}
 		if err != nil {
 			return notCheckedWithdrawn(out, "the withdrawn list could not be read: "+err.Error())
 		}
-		list, day = fetched, s.today
+		list = release.Releases(read.List)
+		if read.Cached {
+			if stale != "" {
+				out = notCheckedWithdrawn(out, stale)
+			}
+		} else {
+			day = s.today
+		}
 		if s.notOwn == "" && s.today != "" {
 			next := s.held
-			next.LastFetch, next.Withdrawn = s.today, slices.Sorted(slices.Values(fetched))
+			next.LastFetch, next.Withdrawn = day, slices.Sorted(slices.Values(list))
 			if _, err := WriteState(p.Tree, p.Writer, l.Root, s.file, next); err != nil {
 				out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the withdrawn list was read but not recorded: " + err.Error()})
 			}
@@ -125,18 +144,14 @@ func notCheckedWithdrawn(out model.ProjectCheck, why string) model.ProjectCheck 
 // withdrawnWhy is why the withdrawn list does not speak for the release
 // version, in a build that reads none. A file that lists the release is
 // quoted, however old; then a file too old, or none, says so (stale); and a
-// recent one that may be committed says that its list is not taken, since a
-// committed file is no fetch of this machine's. A recent file of this
-// machine's own (status, which asks git nothing) says only that the build
-// reads no list.
+// recent one says only that the build reads no list (status, which asks git
+// nothing and fetches nothing).
 func withdrawnWhy(s stateAt, stale, version string) string {
 	switch {
 	case slices.Contains(s.held.Withdrawn, version):
 		return s.file + " lists release " + version + " as withdrawn, and this build does not confirm the list"
 	case stale != "":
 		return stale
-	case s.notOwn != "":
-		return s.notOwn + ", so its list is not taken, and this build does not read the withdrawn list yet"
 	}
 	return "this build does not read the withdrawn list yet"
 }

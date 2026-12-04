@@ -1,0 +1,119 @@
+# Runs one test again and again on one system, by hand alone, to find out whether it is a flake:
+# `go test -run <test> -count=<count> <package>` at one commit, on Linux, Windows or either macOS
+# pool. Never on a push, a tag or a pull request, and nothing waits for it. It publishes nothing,
+# uploads nothing and holds no secret; its token reads the repository's contents alone.
+#
+# Every input reaches its step through the environment and is pasted into no script, and each is
+# checked against what it may hold before any checkout: the sha is 40 lower-case hex digits, the
+# package a path of the repository or ./..., the test a Go test pattern, the count a whole number.
+name: flake-hunt
+
+on:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: the -run pattern, such as TestX or ^TestX$
+        required: true
+        type: string
+      package:
+        description: the package, as ./path or ./...
+        required: false
+        default: ./...
+        type: string
+      count:
+        description: how many times each matching test runs, 1 to 1000
+        required: false
+        default: '100'
+        type: string
+      os:
+        description: the runner
+        required: false
+        default: ubuntu-latest
+        type: choice
+        options: [ubuntu-latest, windows-latest, macos-latest, macos-26-intel]
+      race:
+        description: run under the race detector
+        required: false
+        default: false
+        type: boolean
+      sha:
+        description: the commit, as its full 40-character sha; empty is the branch's head
+        required: false
+        default: ''
+        type: string
+
+concurrency:
+  group: flake-hunt-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  hunt:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: the inputs are what they may be
+        env:
+          TEST: ${{ inputs.test }}
+          PKG: ${{ inputs.package }}
+          COUNT: ${{ inputs.count }}
+          INPUT_SHA: ${{ inputs.sha }}
+          LC_ALL: C
+        run: |
+          set -eu
+          if [ -n "$INPUT_SHA" ]; then
+            case "$INPUT_SHA" in
+              *[!0-9a-f]*) echo "sha is not a full commit sha, so nothing runs"; exit 1 ;;
+            esac
+            if [ "${#INPUT_SHA}" -ne 40 ]; then echo "sha is not a full commit sha, so nothing runs"; exit 1; fi
+          fi
+          case "$COUNT" in
+            ''|*[!0-9]*) echo "count is not a whole number, so nothing runs"; exit 1 ;;
+          esac
+          if [ "$COUNT" -lt 1 ] || [ "$COUNT" -gt 1000 ]; then echo "count is 1 to 1000"; exit 1; fi
+          case "$TEST" in
+            ''|*[!A-Za-z0-9_^\$\|\(\)./-]*) echo "test is not a plain Go test pattern, so nothing runs"; exit 1 ;;
+          esac
+          case "$PKG" in
+            ./*) ;;
+            *) echo "package is not ./path or ./..., so nothing runs"; exit 1 ;;
+          esac
+          case "$PKG" in
+            *[!A-Za-z0-9_./-]*|*..[!.]*|*/../*) echo "package holds a character or a path it may not, so nothing runs"; exit 1 ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: tools
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+      - name: user namespaces
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: go test, again and again
+        env:
+          TEST: ${{ inputs.test }}
+          PKG: ${{ inputs.package }}
+          COUNT: ${{ inputs.count }}
+          RACE: ${{ inputs.race && '-race' || '' }}
+        run: |
+          status=0
+          go test ${RACE:+"$RACE"} -run "$TEST" -count="$COUNT" -timeout 150m "$PKG" > "$RUNNER_TEMP/hunt.txt" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/hunt.txt"
+          {
+            echo "### $TEST x $COUNT in $PKG on $RUNNER_OS, at $(git rev-parse HEAD): exit $status"
+            echo '```'
+            grep -E '^(--- FAIL|FAIL|ok|panic:|WARNING: DATA RACE)' "$RUNNER_TEMP/hunt.txt" | sort | uniq -c | tail -n 40 || echo "no verdict line"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"

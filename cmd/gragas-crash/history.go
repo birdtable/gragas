@@ -18,9 +18,15 @@ import (
 // records its command's name as who (gragas#1977). The one commit is what
 // history restart's check reads (gragas#2603): every rev is it, so the merge
 // base is HEAD, no commit lies past it, and its tree is the disk's, which a
-// command is not yet writing when check reads it. An object is the digest of
+// command is not yet writing when check reads it. Its tags are the ones -tag
+// names, each on the one commit: withdraw holds a release to its tag
+// (withdraw's crash seed names v1.0.0), and no other seed names one, so check
+// reads no release. An object is the digest of
 // the file's bytes, the same in Files and WorkObjects, as git's name is.
-type oneCommit struct{ tree port.Tree }
+type oneCommit struct {
+	tree port.Tree
+	tags []string
+}
 
 // theCommit is the one commit's name, of a full object name's length.
 const theCommit = "cccccccccccccccccccccccccccccccccccccccc"
@@ -86,7 +92,13 @@ func (h oneCommit) Blobs(ctx context.Context, root model.Root, rev string, paths
 	return out, nil
 }
 
-func (oneCommit) Tags(context.Context, model.Root) ([]model.Tag, error) { return []model.Tag{}, nil }
+func (h oneCommit) Tags(context.Context, model.Root) ([]model.Tag, error) {
+	out := make([]model.Tag, 0, len(h.tags))
+	for _, n := range h.tags {
+		out = append(out, model.Tag{Name: n, Commit: theCommit})
+	}
+	return out, nil
+}
 
 func (oneCommit) Messages(context.Context, model.Root, string, string) ([]model.Message, error) {
 	return []model.Message{}, nil

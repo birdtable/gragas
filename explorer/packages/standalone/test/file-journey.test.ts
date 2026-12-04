@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { chromium, webkit, type BrowserType, type Page } from "playwright";
+import { engines as named, type Engine } from "../../../test/engines.ts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { buildPage, tags } from "./page-checks.ts";
 
@@ -106,10 +107,13 @@ beforeAll(async () => {
   url = pathToFileURL(index).href;
 }, 120_000);
 
-const engines: [string, BrowserType][] = [
-  ["chromium", chromium],
-  ["webkit", webkit],
-];
+// Each engine the run names (explorer/test/engines.ts: both unless
+// GRAGAS_BROWSER_ENGINES names fewer, and a name not an engine ends the run).
+const types: Record<Engine, BrowserType> = { chromium, webkit };
+const engines: [string, BrowserType][] = named.map((name) => [
+  name,
+  types[name],
+]);
 
 describe.each(engines)("the page from a file in %s", (name, type) => {
   let close: () => Promise<void> = () => Promise.resolve();

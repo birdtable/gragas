@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -42,13 +43,17 @@ import (
 // one call, as a Go duration, stamped only by gragas-dev's preset-plugins and
 // run-gragas -call-limit, for a test or a CI landing that bounds its own call;
 // empty, as a person's run and every release build leave it, is the product's
-// TimeLimit. No release names one (TestNoReleaseBuildStampsACallLimit). commit
-// and callLimit share a line, so the one suppression of them is the list's one
+// TimeLimit. callReport is the path of a file the run writes its slowest plugin
+// call to (call_report.go), stamped only by gragas-dev's run-gragas for a CI
+// landing; empty, as every other build leaves it, times no call. No release
+// names either (TestNoReleaseBuildStampsACallLimit), and gragas-release
+// refuses a binary that holds a report's name. commit, callLimit and
+// callReport share a line, so the one suppression of them is the list's one
 // row for this file.
 var (
 	version = ""
 
-	commit, callLimit = "", "" //nolint:gochecknoglobals // strings the linker stamps, as version is; nothing writes them at run time
+	commit, callLimit, callReport = "", "", "" //nolint:gochecknoglobals // strings the linker stamps, as version is; nothing writes them at run time
 )
 
 // callLimitOf is the time limit stamp names: zero, the product's, for an
@@ -103,14 +108,14 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 	lock := &hostfs.Lock{Dir: cfg.StateDir, Mounts: cfg.Mounts, Clock: clock.Clock{}, Tree: tree, Roots: judged}
 	trust := hostfs.NewApprovals(writer, clock.Clock{}, cfg.StateDir, cfg.Mounts, roots)
 	bundles := hostfs.NewBundles(tree, hostfs.DefaultLimits())
-	plugins := pluginsOf(tree, trust, bundles, callLimitOf(callLimit))
+	plugins := pluginsOf(tree, trust, bundles, callsOf(tree, callLimit, callReport))
 	return port.Ports{
 		Tree:      tree,
 		Owned:     tree,
 		Writer:    writer,
 		Lock:      lock,
 		Journal:   hostfs.Journal{Tree: tree, Writer: writer, Clock: clock.Clock{}, Dir: cfg.StateDir, Mounts: cfg.Mounts, Age: age, Lock: lock, Roots: judged},
-		Sandbox:   sandbox.New(sandbox.Config{Dir: cfg.CacheDir, Mounts: cfg.Mounts}),
+		Sandbox:   sandboxFor(cfg),
 		Remote:    root.NoRemote{}, // a run's own is made by remoteFor
 		Clock:     clock.Clock{},
 		Schema:    jsonschema.Embedded(a, formatSchemas, contractSchemas),
@@ -132,10 +137,11 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 // the same the core's Bundles port reads, so plugin list and an Open read
 // one bundle the same way. The host makes its runtime at the first Open, so
 // a run that opens no plugin holds none, and the process's end lets the
-// runtime go. limit is the host's time limit of one call: world passes zero,
-// the product's TimeLimit, unless the binary was stamped with a callLimit for
-// a test; only a test passes another.
-func pluginsOf(names port.FileNames, trust port.Trust, bundles port.Bundles, limit time.Duration) port.Plugins {
+// runtime go. calls.limit is the host's time limit of one call: world passes
+// zero, the product's TimeLimit, unless the binary was stamped with a
+// callLimit for a test; only a test passes another. calls.done, set only by a
+// callReport stamp, is told each call's time by the system clock.
+func pluginsOf(names port.FileNames, trust port.Trust, bundles port.Bundles, calls hostCalls) port.Plugins {
 	host, err := hostplugin.New(hostplugin.Config{
 		Bundles:   bundles,
 		Trust:     trust,
@@ -143,7 +149,9 @@ func pluginsOf(names port.FileNames, trust port.Trust, bundles port.Bundles, lim
 		Codec:     wire.New(names),
 		Features:  wire.Features(),
 		Reserved:  tool.Reserved(),
-		TimeLimit: limit,
+		TimeLimit: calls.limit,
+		CallDone:  calls.done,
+		Clock:     clock.Clock{},
 	})
 	if err != nil {
 		panic(err) // New refuses only a nil Judge or Codec, no reserved names or a negative limit, and none is so here
@@ -219,7 +227,69 @@ func stateRoots(cfg config.Config, home func() (string, error), roots func() ([]
 // are said in words.
 func tools(cfg config.Config, d shell.Dialect) *tool.Tool {
 	return tool.New(tool.Config{Paths: cfg.Settings.ToolPaths, Machine: cfg.Machine.Tools,
-		Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Dialect: d, Cache: config.ToolsDir(cfg.CacheDir)})
+		Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Dialect: d, Cache: config.ToolsDir(cfg.CacheDir), Self: self(), AccountHome: systemHome()})
+}
+
+// netblock is the sandbox setting's value for go-proc's block (gragas#923).
+const netblock = "netblock"
+
+// sandboxFor is the Sandbox adapter: scratch folders in the cache folder,
+// and the sandboxed level go-proc's block when the sandbox setting is
+// netblock, reached once the start check passed. The start check is the
+// Steps adapter's own (tool.StartCheck), the one importer of go-proc's proc,
+// given PATH, LANG and the mounts as every run is, and gragas's own binary.
+func sandboxFor(cfg config.Config) *sandbox.Sandbox {
+	check := tool.New(tool.Config{Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Self: self()})
+	return sandbox.New(sandbox.Config{Dir: cfg.CacheDir, Mounts: cfg.Mounts,
+		Block: cfg.Settings.Sandbox == netblock, StartCheck: check.StartCheck})
+}
+
+// self is gragas's own binary, absolute and clean, as os.Executable names
+// it, the program a sandboxed run is started as (exit.HeldWord); "" when the
+// system names none, and every sandboxed run is then refused.
+func self() string {
+	p, err := os.Executable()
+	if err != nil || !filepath.IsAbs(p) {
+		return ""
+	}
+	return filepath.Clean(p)
+}
+
+// systemHome is the account's home as the system records it, absolute and
+// clean (config.SystemHome), for the sandboxed level's refusal of a
+// program's folder that holds it; "" when the system records none.
+func systemHome() string {
+	h, err := config.SystemHome()
+	if err != nil || !filepath.IsAbs(h) {
+		return ""
+	}
+	return filepath.Clean(h)
+}
+
+// blockedChild is gragas started by itself behind the block, before anything
+// else runs and with nothing of the settings read: as the held child of a
+// sandboxed run (exit.HeldWord), which sets go-proc's block and execs the
+// tool its argv names (host/sandbox's Child), or as the start check's
+// program (exit.ProbeWord). Both words are hidden: no help, no completion
+// and no --json name them, and each refuses, on usage, any argv but the
+// fixed shape the parent writes. ok is false for every other start. main
+// asks it first, before any other call, as internal/blockedfirst_test.go
+// holds of every main that sets go-proc's block (gragas#1769).
+func blockedChild() (code int, ok bool) { return dispatched(os.Args[1:], os.Stdout, os.Stderr) }
+
+// dispatched is blockedChild with its argv and streams, so a test drives it
+// without a process.
+func dispatched(args []string, stdout, stderr io.Writer) (code int, ok bool) {
+	if len(args) < 1 {
+		return 0, false
+	}
+	switch args[0] {
+	case exit.HeldWord:
+		return sandbox.Child(args[1:], os.Environ(), os.Setenv, stderr, sandbox.RunHolding), true
+	case exit.ProbeWord:
+		return sandbox.Probe(context.Background(), args[1:], stdout, stderr), true
+	}
+	return 0, false
 }
 
 // terminals are standard output, where a person's answer goes, drawn as the
@@ -259,6 +329,9 @@ func endings() error {
 }
 
 func main() {
+	if code, ok := blockedChild(); ok {
+		os.Exit(code)
+	}
 	if err := endings(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(exit.Failed)
