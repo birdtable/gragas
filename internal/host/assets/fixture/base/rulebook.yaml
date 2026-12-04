@@ -44,3 +44,4 @@ budgets:
   statement_words: 30
   reasoning_words: 80
 hand_written_presets: [sqlfluff]
+committed_generated: [ids.lock, rules.json]

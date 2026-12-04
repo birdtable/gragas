@@ -78,6 +78,7 @@
       },
       "description": "proposed by prove and fixed at the release's yes"
     },
+    "committed_generated": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["ids.lock", "rules.json"]}, "description": "the generated files the repository commits, which gen --check holds to the sources; the loader refuses a list without ids.lock, and with the key left out both are"},
     "hand_written_presets": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "common.schema.json#/$defs/slug"}, "description": "the tools whose presets the rulebook's owners write by hand: no plugin is asked to rank or write them"},
     "budgets": {
       "type": "object",
