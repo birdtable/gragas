@@ -3,13 +3,15 @@
 import { loadRoot } from "@gragas/core";
 import { createRootRouteWithContext } from "@tanstack/react-router";
 import type { ReactElement } from "react";
+import { readsReport } from "../compose.ts";
 import type { RouterContext } from "../context.ts";
 import { Shell } from "../shell.tsx";
 
 export const Route = createRootRouteWithContext<RouterContext>()({
-  loader: ({ context }) => loadRoot(context.client, context.source, true),
+  loader: ({ context }) =>
+    loadRoot(context.client, context.source, readsReport),
   component: function Root(): ReactElement {
-    const { source } = Route.useRouteContext();
-    return <Shell source={source} />;
+    const { source, embed } = Route.useRouteContext();
+    return <Shell source={source} embed={embed} />;
   },
 });

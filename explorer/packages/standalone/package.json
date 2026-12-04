@@ -11,6 +11,7 @@
     "routes": "tsr generate",
     "typecheck": "tsc --noEmit --composite false --incremental false --listFiles -p tsconfig.json",
     "build": "vite build",
+    "build:embed": "vite build --config vite.embed.config.ts",
     "test": "vitest run"
   },
   "dependencies": {

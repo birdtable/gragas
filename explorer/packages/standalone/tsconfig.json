@@ -10,6 +10,8 @@
     "test",
     "vitest.config.ts",
     "vite.config.ts",
-    "page-plugin.ts"
+    "vite.embed.config.ts",
+    "page-plugin.ts",
+    "embed-plugin.ts"
   ]
 }
