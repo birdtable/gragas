@@ -40,7 +40,7 @@
 | `gragas sarif` | Write the findings of a run as SARIF | not yet |
 | `gragas explorer` | Build the explorer bundle for a rulebook | not yet |
 | `gragas init` | Set up a project or a rulebook | yes |
-| `gragas status` | Say what applies to this project and which versions are in play | not yet |
+| `gragas status` | Say what applies to this project and which versions are in play | yes |
 | `gragas check` | Check a project against its rules, or a rulebook against its gate | yes |
 | `gragas waive` | Waive a rule for a path, with a reason and an end date | not yet |
 | `gragas baseline` | Record today's findings so only new ones fail | not yet |
