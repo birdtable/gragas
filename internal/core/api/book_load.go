@@ -52,6 +52,9 @@ type BookReport struct {
 	// rulebook's own and an import's by reference; a refused one is a
 	// finding and not here.
 	Checkers []model.Checker
+	// Carried is the checker code of the parent and of each import handed in,
+	// by rulebook name: what a declaration by reference is listed against.
+	Carried map[string][]model.CheckerArtifact
 	// Held is how many migrated rules the prose lint holds, each statement
 	// still with the digest its conversion recorded.
 	Held int
@@ -155,6 +158,7 @@ func loadBookComposed(ctx context.Context, p port.Ports, root model.Root, namesF
 	}
 	var held []model.Finding
 	r.Checkers, held = link.Checkers(p.Schema, code)
+	r.Carried = carried(code)
 	r.Findings = append(r.Findings, inDir(l.Dir, held)...)
 	for _, n := range slices.Concat(l.Notices, notices) {
 		msg := n.Msg
@@ -233,6 +237,18 @@ func checkerCode(p port.Ports, root model.Root, dir string, b model.Book, compos
 		in.Files = append(in.Files, model.File{Path: rel, Data: data})
 	}
 	return in, nil
+}
+
+// carried is the checker code of in's parent and imports, by rulebook name.
+func carried(in link.CheckerCode) map[string][]model.CheckerArtifact {
+	out := map[string][]model.CheckerArtifact{}
+	if in.Parent != nil {
+		out[in.Parent.Rulebook] = in.Parent.Code
+	}
+	for _, im := range in.Imports {
+		out[im.Rulebook] = append(out[im.Rulebook], im.Code...)
+	}
+	return out
 }
 
 // inDir is each finding with its file below the rulebook's folder dir, as a

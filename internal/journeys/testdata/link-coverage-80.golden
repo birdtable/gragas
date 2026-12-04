@@ -1,0 +1,16 @@
+$ gragas coverage
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+Rules to entries
+rule         standing  entries
+go.errors.1  planned   golangci-lint source: errorlint
+go.errors.2  advisory  none
+
+Entries to rules
+entry                            held by
+golangci-lint source: errorlint  go.errors.1
+
+  done       0 rules held, 1 entry explained
+--- stderr

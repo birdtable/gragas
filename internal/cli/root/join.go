@@ -146,6 +146,22 @@ func (k kitSession) CheckProject(ctx context.Context) (model.ProjectCheck, *mode
 	return got, nil, err
 }
 
+// Status is status for the project around the working folder
+// (coreapi.StatusAt), with the files beside the pin and the settings check
+// reads them with.
+func (k kitSession) Status(ctx context.Context) (model.ProjectStatus, error) {
+	here, err := k.s.p.World.Tree.Open("")
+	if err != nil {
+		return model.ProjectStatus{}, fmt.Errorf("the working folder could not be opened: %w", err)
+	}
+	world, err := k.withRemote("status")
+	if err != nil {
+		return model.ProjectStatus{}, err
+	}
+	ask := coreapi.StatusAsk{Files: projectFiles(), WithdrawnDays: k.withdrawnDays(), Engine: k.s.build.Version, Contracts: k.s.p.Contract}
+	return coreapi.StatusAt(ctx, world, string(here), pinPath, ask)
+}
+
 // FetchPlan is fetch's dry run for the project around the working folder.
 func (k kitSession) FetchPlan(ctx context.Context) (model.Fetch, error) {
 	return k.fetch(ctx, coreapi.FetchPlanAt)
@@ -173,17 +189,8 @@ func (k kitSession) fetch(ctx context.Context, op func(context.Context, port.Por
 // the plugins of the world, for the folder here.
 func (k kitSession) projectAsk(here string) coreapi.ProjectAsk {
 	ask := coreapi.ProjectAsk{Readers: k.s.p.Readers, Tiers: k.s.p.Tiers, TOML: k.s.p.Ports.TOML.Read, Today: k.s.today, NamesFile: k.s.p.Config.NamesFile,
-		BaseRef: k.s.p.Config.BaseRef, OpenHistory: func() (port.History, error) { return k.s.p.History("check") }}
-	ask.Files = coreapi.ProjectNames{
-		Lock: config.ProjectPath(config.ProjectLock, ""), Waivers: config.ProjectPath(config.ProjectWaivers, ""),
-		Baselines: config.ProjectPath(config.ProjectBaselines, ""), State: config.ProjectPath(config.ProjectState, ""),
-		Manifest: config.ProjectPath(config.ProjectManifest, ""),
-	}
-	// settings the reader let through always have their days; none given leaves
-	// no fetch young enough
-	if days, err := k.s.p.Config.Settings.WithdrawnDays(); err == nil {
-		ask.WithdrawnDays = days
-	}
+		BaseRef: k.s.p.Config.BaseRef, OpenHistory: func() (port.History, error) { return k.s.p.History("check") }, Kept: k.kept()}
+	ask.Files, ask.WithdrawnDays = projectFiles(), k.withdrawnDays()
 	ask.Plugins = k.s.auditPlugins(here)
 	return ask
 }
@@ -410,4 +417,24 @@ func (s *session) staleGenerated(ctx context.Context, dir string) ([]coreapi.Out
 // pinned release is not ready (project.Load).
 func (k kitSession) withRemote(run string) (port.Ports, error) {
 	return k.s.withRemote(k.s.p.World, run)
+}
+
+// projectFiles names the project's files beside the pin.
+func projectFiles() coreapi.ProjectNames {
+	return coreapi.ProjectNames{
+		Lock: config.ProjectPath(config.ProjectLock, ""), Waivers: config.ProjectPath(config.ProjectWaivers, ""),
+		Baselines: config.ProjectPath(config.ProjectBaselines, ""), State: config.ProjectPath(config.ProjectState, ""),
+		Manifest: config.ProjectPath(config.ProjectManifest, ""),
+	}
+}
+
+// withdrawnDays is how old a fetch may be before the withdrawn list is read
+// as not checked. Settings the reader let through always have their days;
+// none given leaves no fetch young enough.
+func (k kitSession) withdrawnDays() int {
+	days, err := k.s.p.Config.Settings.WithdrawnDays()
+	if err != nil {
+		return 0
+	}
+	return days
 }

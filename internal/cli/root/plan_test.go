@@ -7,7 +7,6 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
@@ -461,9 +461,7 @@ func TestTheOneYesIsApply(t *testing.T) {
 		t.Errorf("the repository defines a second yes: %q", found)
 	}
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "planted.go"), []byte("package p\n\nfunc f() { fs.BoolP(\"assume-yes\", \"\", false, \"\") }\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(dir, "planted.go"), []byte("package p\n\nfunc f() { fs.BoolP(\"assume-yes\", \"\", false, \"\") }\n"))
 	if found := sourceYes(t, dir); len(found) != 1 {
 		t.Errorf("the planted source found %q, want its --assume-yes", found)
 	}

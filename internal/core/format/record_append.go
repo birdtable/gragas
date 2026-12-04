@@ -3,6 +3,8 @@ package format
 import (
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/ordered"
@@ -19,6 +21,9 @@ type recField struct {
 	// sub is a nested mapping, one record of keys, as a binding's options are;
 	// a field with sub holds no vals.
 	sub []recField
+	// elems are the items of a list that holds a mapping or a list, each a
+	// field with no key; a list of single values holds vals instead.
+	elems []recField
 }
 
 // one is the value i as YAML.
@@ -76,19 +81,7 @@ func recValue(key string, v any) (recField, error) {
 		return f, nil
 	}
 	if l, ok := v.([]any); ok {
-		f := recField{key: key, list: true}
-		for _, x := range l {
-			s, ok := scalarText(x)
-			if !ok || s == "" {
-				return recField{}, fmt.Errorf("%s holds an item that is not a text", key)
-			}
-			f.vals = append(f.vals, s)
-			f.bare = append(f.bare, isBare(x))
-		}
-		if len(f.vals) == 0 {
-			return recField{}, fmt.Errorf("%s holds an empty list", key)
-		}
-		return f, nil
+		return recList(key, l)
 	}
 	s, ok := scalarText(v)
 	if !ok || s == "" {
@@ -97,9 +90,84 @@ func recValue(key string, v any) (recField, error) {
 	return recField{key: key, vals: []string{s}, bare: []bool{isBare(v)}}, nil
 }
 
+// recList is the field of the list l at key: its texts, or, for a list that
+// holds a mapping or a list, its items as fields with no key.
+func recList(key string, l []any) (recField, error) {
+	f := recField{key: key, list: true}
+	if len(l) == 0 {
+		return recField{}, fmt.Errorf("%s holds an empty list", key)
+	}
+	if !allScalar(l) {
+		for i, x := range l {
+			e, err := recValue(fmt.Sprintf("%s[%d]", key, i), x)
+			if err != nil {
+				return recField{}, err
+			}
+			e.key = ""
+			f.elems = append(f.elems, e)
+		}
+		return f, nil
+	}
+	for _, x := range l {
+		s, ok := scalarText(x)
+		if !ok || s == "" {
+			return recField{}, fmt.Errorf("%s holds an item that is not a text", key)
+		}
+		f.vals = append(f.vals, s)
+		f.bare = append(f.bare, isBare(x))
+	}
+	return f, nil
+}
+
+// allScalar says each item of l is a single value.
+func allScalar(l []any) bool {
+	for _, x := range l {
+		switch x.(type) {
+		case *ordered.Map, []any:
+			return false
+		}
+	}
+	return true
+}
+
+// structured says the field holds a list or a mapping.
+func (f recField) structured() bool { return f.list || f.sub != nil }
+
+// canon is the field's value as a text two fields share when they hold the
+// same value: a mapping's keys in byte order, whatever order the file wrote
+// them in, and a single value by its text, quoted or bare.
+func (f recField) canon() string {
+	switch {
+	case f.sub != nil:
+		subs := slices.Clone(f.sub)
+		slices.SortFunc(subs, func(a, b recField) int { return strings.Compare(a.key, b.key) })
+		parts := make([]string, len(subs))
+		for i, s := range subs {
+			parts[i] = strconv.Quote(s.key) + ":" + s.canon()
+		}
+		return "{" + strings.Join(parts, ",") + "}"
+	case f.elems != nil:
+		parts := make([]string, len(f.elems))
+		for i, e := range f.elems {
+			parts[i] = e.canon()
+		}
+		return "[" + strings.Join(parts, ",") + "]"
+	case f.list:
+		return "[" + strconv.Quote(strings.Join(f.vals, "\x00")) + "]"
+	}
+	return strconv.Quote(strings.Join(f.vals, "\x00"))
+}
+
 func (f recField) text() string {
 	if f.sub != nil {
 		return flowRecord(f.sub)
+	}
+	if f.elems != nil {
+		parts := make([]string, len(f.elems))
+		for i, e := range f.elems {
+			parts[i] = e.text()
+		}
+		return "[" + strings.Join(parts, ", ") + "]"
 	}
 	if !f.list {
 		return f.one(0)
@@ -136,7 +204,21 @@ func blockRecord(r []recField, dash, key int) []string {
 
 // fieldLines is the field as block lines: its key after pad, which stands at
 // column col, and the keys of a nested mapping two columns in, each under it.
+// A list that holds a mapping is a block list, its dashes two columns in and
+// each mapping's keys two past its dash; its other items stay on their dash's
+// line, in flow style.
 func fieldLines(f recField, pad string, col int) []string {
+	if slices.ContainsFunc(f.elems, func(e recField) bool { return e.sub != nil }) {
+		out := []string{pad + yamlScalar(f.key) + ":"}
+		for _, e := range f.elems {
+			if e.sub != nil {
+				out = append(out, blockRecord(e.sub, col+2, col+4)...)
+				continue
+			}
+			out = append(out, strings.Repeat(" ", col+2)+"- "+e.text())
+		}
+		return out
+	}
 	if f.sub == nil {
 		return []string{pad + yamlScalar(f.key) + ": " + f.text()}
 	}
@@ -152,19 +234,7 @@ func sameRecord(m *ordered.Map, r []recField) bool {
 	if m.Len() != len(r) {
 		return false
 	}
-	for _, f := range r {
-		if f.sub != nil {
-			if nested, ok := m.Val(f.key).(*ordered.Map); !ok || !sameRecord(nested, f.sub) {
-				return false
-			}
-			continue
-		}
-		got, err := recValue(f.key, m.Val(f.key))
-		if err != nil || got.sub != nil || got.list != f.list || strings.Join(got.vals, "\x00") != strings.Join(f.vals, "\x00") {
-			return false
-		}
-	}
-	return true
+	return holdsRecord(m, r)
 }
 
 // appendRecord adds the record, a YAML mapping, to the list of records at

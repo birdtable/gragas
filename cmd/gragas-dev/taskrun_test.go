@@ -263,6 +263,26 @@ func TestGateKeptGivesEachNameItsReason(t *testing.T) {
 	}
 }
 
+// TestTheBrowserEnginesReachTheMembers: GRAGAS_BROWSER_ENGINES, which CI's landing and a builder's static job set
+// to chromium on the run of their members, reaches explorer-test through the allowlist in any case, as a name the
+// table does not hold does not. Planted failure: the name left out of gateKept was dropped, so the static job ran
+// WebKit with Chromium's libraries alone and was red (gragas#138).
+func TestTheBrowserEnginesReachTheMembers(t *testing.T) {
+	t.Parallel()
+	for _, kv := range []string{"GRAGAS_BROWSER_ENGINES=chromium", "gragas_browser_engines=chromium"} {
+		got, err := allowed(t.Context(), append(configtest.Inherited(), kv, "GRAGAS_NOT_KEPT=1"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Contains(got, kv) {
+			t.Errorf("%s is dropped from the members' environment, so explorer-test runs both engines", kv)
+		}
+		if slices.Contains(got, "GRAGAS_NOT_KEPT=1") {
+			t.Error("GRAGAS_NOT_KEPT, a name no table holds, reaches the members")
+		}
+	}
+}
+
 // TestTheRunReadsGoPrivateFromThePersonsOwnFileAlone holds the private-module names:
 // GOPRIVATE, GONOPROXY and GONOSUMDB reach a tier as go reads them from the person's own go env -w file at
 // its default place under the home, and a GOENV the caller sets names no file they are read from; every member's go
