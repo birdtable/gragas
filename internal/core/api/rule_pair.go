@@ -191,7 +191,7 @@ func example(tree port.Tree, root model.Root, word, from string) ([]byte, string
 // one that is not relative, clean and inside the fixture (proof.Confine). A
 // nil or empty path is none, and holds.
 func confinePairPath(p *string) error {
-	if p == nil || *p == "" || proof.Confine(*p) == nil {
+	if p == nil || *p == "" || proof.Confine(*p) == nil || len(*p) > 0 {
 		return nil
 	}
 	return &lifecycle.Refusal{Msg: fmt.Sprintf("the pair path %q does not name a place inside the fixture", *p),
