@@ -118,7 +118,7 @@ vars:
   # The groups of the repository's own checks that the push's test runs without -race: only those whose
   # measured -race time in gate/race-push.txt is over the line a test holds. They read the tree and start no
   # goroutine of their own to race; the other groups keep -race at push. test-uncached keeps -race on every group.
-  NO_RACE_PUSH: github.com/birdtable/gragas/internal github.com/birdtable/gragas/internal/repo/rulebook github.com/birdtable/gragas/internal/repo/gatetest
+  NO_RACE_PUSH: github.com/birdtable/gragas/internal github.com/birdtable/gragas/internal/repo/rulebook github.com/birdtable/gragas/internal/repo/gatetest github.com/birdtable/gragas/internal/repo/tools
   # The test packages full's members run without -race, which warm compiles so: test's NO_RACE_PUSH, the journeys of
   # journeys-smoke and journeys-goldens.
   WARM_PLAIN: >-
