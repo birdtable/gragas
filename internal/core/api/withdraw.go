@@ -71,10 +71,9 @@ func Withdraw(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.
 			return []model.Target{t}, nil
 		},
 		Record: func(y model.Yes) (model.Target, error) {
-			entity := "release:" + req.Release
+			r := lifecycle.WithdrawRecord(req.Release)
 			return format.HistoryRecord(p.Tree, p.Schema, ask.Root, cur.l, format.Entry{
-				Kind: "withdraw", Entity: entity,
-				Before: &model.Lifecycle{Status: model.Active}, After: model.Lifecycle{Status: model.Retired},
+				Kind: r.Kind, Entity: r.Entity, Before: r.Before, After: r.After,
 			})(y)
 		},
 	}

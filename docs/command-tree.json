@@ -3569,7 +3569,7 @@
           "name": "reason",
           "type": "string",
           "default": "",
-          "usage": "Why the release is withdrawn, one sentence"
+          "usage": "Why it is done, on one line, as the history line keeps it"
         }
       ],
       "exits": [

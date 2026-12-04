@@ -73,6 +73,19 @@ func TestAWithdrawalTheListCannotHoldIsRefused(t *testing.T) {
 	}
 }
 
+// TestAReasonIsHeldAtItsBoundary: a reason of 400 bytes, the most a line of
+// the list holds, is taken, and one of 401 is refused. Planted failure: the
+// cap moved by one either way.
+//
+// boundary: maxReason
+func TestAReasonIsHeldAtItsBoundary(t *testing.T) {
+	t.Parallel()
+	if err := release.Reason(strings.Repeat("x", 400)); err != nil {
+		t.Errorf("a reason of 400 bytes: Reason = %v; want it taken", err)
+	}
+	refusedFor(t, release.Reason(strings.Repeat("x", 401)), release.WithdrawnMalformed, "a reason of 401 bytes")
+}
+
 // TestAListThatTakesBackAWithdrawalIsRefused: a list that drops a kept
 // entry, changes its reason or its date, or drops the archive is refused
 // rewritten; one that adds an entry above the kept one is taken. Planted

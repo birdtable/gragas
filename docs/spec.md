@@ -538,7 +538,7 @@ One card per domain, and one for the terminal. "Context" says where a command ru
 - **Invariants.** The bump is computed from the diff of rules, bindings and presets against the last tag and never typed by hand, and the first release, which has no tag to diff, publishes the version identity declares (S68); a release names the format and contract versions; every asset is listed by digest; checker code is listed by digest and publisher; a release with an unresolved entry conflict is refused; a release whose checker code lacks tests or the required review is refused; health is recomputed at every release and never edited; the withdrawn list is read unsigned (S11).
 - **States.** Release: planned → tagged → withdrawn (by the list) or archived (with a successor). Bump: patch (explanations, translations, remedies), minor (new rules, tightened bindings, new presets), major (a must removed, retired or weakened; an id retired without a successor; a preset entry removed).
 - **Findings.** Bump size larger than the owner expected (listed, not refused); an unproven binding shipping (listed, release proceeds on a yes); a blocked entry (refused); checker code without tests or review (refused); a tested-set version with no proof column; a rule map entry pointing at a retired id.
-- **Closing words.** release: done after a yes, declined, refused on a blocking finding, findings when a dry listing is asked and findings exist. diff, changelog, health, index: done. archive, withdraw: done after a yes, declined.
+- **Closing words.** release: done after a yes, declined, refused on a blocking finding, findings when a dry listing is asked and findings exist. diff, changelog, health, index: done. archive: done after a yes, declined. withdraw: done after a yes, declined, refused on a release with no tag or a list it cannot hold, not ready outside a rulebook.
 - **Empty and error states.** release on a rulebook where every rule is proposed shows an empty preset in the plan and says so first. release with no change since the last tag ends "done, nothing to release". health on a rulebook with zero rules shows every number as "no rules" rather than zero. diff between two identical releases ends "done, no change".
 - **Never.** Types a version by hand; signs a release; pushes; hosts a registry; marks another rulebook's release withdrawn; folds signals into health.
 
@@ -687,7 +687,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 5 | changelog | B | listing | done |
 | 5 | health | B | listing | done |
 | 5 | archive | R | plan | done; declined |
-| 5 | withdraw | R | plan | done; declined |
+| 5 | withdraw | R | plan | done; declined; refused; not ready |
 | 5 | index | B | listing | done |
 | 6 | docs | B | report (the export and its manifest); in the accept form, a plan | done; findings; declined; not ready |
 | 6 | show | B | listing | done |
