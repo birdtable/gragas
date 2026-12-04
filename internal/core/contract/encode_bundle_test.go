@@ -91,7 +91,21 @@ func TestABundleWithAGapWritesNothing(t *testing.T) {
 	}
 }
 
-// TestABundleNamingNoGapIsStillRefused: a bundle built by hand with no gaps
+// TestARefusedReleaseWritesNothing: EncodeBundle refuses a bundle that carries
+// a refusal, naming its subject and why, ahead of its gaps. Planted failure: a
+// writer that reads the gaps first, which names only them.
+func TestARefusedReleaseWritesNothing(t *testing.T) {
+	t.Parallel()
+	b := termBundle(false)
+	b.Refusals = []model.BundleRefusal{{Subject: "checker code wrapcheck-plugin", Why: "it has no tests"}}
+	out, err := contract.EncodeBundle(b, contract.Schemas{})
+	r, ok := errors.AsType[*contract.Refused](err)
+	if !ok || out != nil || !strings.Contains(r.Why, "checker code wrapcheck-plugin: it has no tests") {
+		t.Errorf("EncodeBundle with a refusal: %d bytes, %v; want a refusal naming the checker code and why", len(out), err)
+	}
+}
+
+// TestABundleNamingNoGapIsStillRefused:a bundle built by hand with no gaps
 // is refused naming each field the writer has no input for, once each, as is
 // one that names every such field itself. Planted failure: a writer that
 // takes the bundle's own gaps as the whole of them, which writes the first.
