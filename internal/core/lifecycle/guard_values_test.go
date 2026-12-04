@@ -201,3 +201,46 @@ func TestADecisionWrittenTwiceIsTheSlugsChangeAlone(t *testing.T) {
 		t.Errorf("a decision written twice, one citing a source, changes %q, want its slug and its cites", got)
 	}
 }
+
+// TestValuesHoldEachBindingByToolTargetAndKey: a rule's bindings are held one
+// by one, under the tool, target and key that name them, so a reorder is no
+// change, a change to one binding names it alone, a binding added names only
+// itself, and one identity held twice is that identity's change. Risk: the
+// bindings held as one list, which refuses every merge where both sides bind
+// one rule; or a key that leaves out the tool or the target, which holds two
+// bindings of one key as one.
+func TestValuesHoldEachBindingByToolTargetAndKey(t *testing.T) {
+	t.Parallel()
+	bind := func(tool string, target model.TargetType, key, sev string) model.Binding {
+		return model.Binding{Tool: tool, Target: target, Key: key, Severity: model.Severity(sev)}
+	}
+	a, b, c := bind("lint-a", model.TargetSource, "k", "error"), bind("lint-b", model.TargetSource, "k", "error"), bind("lint-a", model.TargetConfig, "k", "error")
+	book := func(bs ...model.Binding) model.Book {
+		return model.Book{Rules: []model.Rule{{ID: "go.errors.1", Status: model.Active, Bindings: bs}}}
+	}
+	const ka, kb, kc = "rule:go.errors.1\x00binding lint-a source k", "rule:go.errors.1\x00binding lint-b source k", "rule:go.errors.1\x00binding lint-a config k"
+	base := lifecycle.Values(book(a, b, c), showValue)
+	for _, k := range []string{ka, kb, kc} {
+		if base[k].After == "" {
+			t.Errorf("no value at %q: %q", k, slices.Sorted(maps.Keys(base)))
+		}
+	}
+	if _, whole := base["rule:go.errors.1\x00bindings"]; whole {
+		t.Error("the bindings are still held as one value")
+	}
+	for name, tc := range map[string]struct {
+		after model.Book
+		want  []string
+	}{
+		"in another order":      {book(c, a, b), nil},
+		"one rebound":           {book(a, bind("lint-b", model.TargetSource, "k", "warning"), c), []string{kb}},
+		"one unbound":           {book(a, c), []string{kb}},
+		"one added":             {book(a, b, c, bind("lint-a", model.TargetSource, "j", "error")), []string{"rule:go.errors.1\x00binding lint-a source j"}},
+		"one held twice":        {book(a, b, c, a), []string{ka}},
+		"one held twice, apart": {book(a, b, c, bind("lint-a", model.TargetSource, "k", "warning")), []string{ka}},
+	} {
+		if got := changed(base, lifecycle.Values(tc.after, showValue)); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: the values changed are %q, want %q", name, got, tc.want)
+		}
+	}
+}
