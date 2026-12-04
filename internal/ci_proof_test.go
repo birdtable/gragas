@@ -238,7 +238,7 @@ func ciProvedPushJobs(ran string) string {
 
 // TestAPushOfATreeADrainProvedRunsNoTestLeg (one proof per tree): on main's push of a tree decide found a
 // drain's green run proved, the test job does not run, so no job of the matrix does, none of the ubuntu leg's
-// four shards and neither Windows nor macOS, which are the nightly's; on main's push of a tree no drain
+// five shards and neither Windows nor macOS, which are the nightly's; on main's push of a tree no drain
 // proved, a drain's or a builder's pull request and a red push it runs, and on a tag never. The verdict, run
 // on the jobs such a push leaves, names the test job "not run: tree proved by run <id>" and is green with no
 // macOS leg, and is red when any job of the matrix ran all the same, one ubuntu shard alone among them.
@@ -278,8 +278,8 @@ func TestAPushOfATreeADrainProvedRunsNoTestLeg(t *testing.T) {
 			t.Errorf("with its proved term taken out, the test job's condition still skips the %s shard of a proved push: the test reads nothing", sh)
 		}
 	}
-	if len(w.Jobs["test"].Strategy.Matrix.Shard) != 4 {
-		t.Errorf("the test job's shards are %q, want the ubuntu leg's four", w.Jobs["test"].Strategy.Matrix.Shard)
+	if len(w.Jobs["test"].Strategy.Matrix.Shard) != 5 {
+		t.Errorf("the test job's shards are %q, want the ubuntu leg's five", w.Jobs["test"].Strategy.Matrix.Shard)
 	}
 	vstep := stepOf(t, w.Jobs["verdict"], "every job ran and passed, and macOS on at least one pool")
 	noSkip := regexp.MustCompile(`(?m)^\s*elif \[ "\$PROVED" = true \] && \[ "\$end" = skipped \].*\n.*\n`).ReplaceAllString(vstep.Run, "")

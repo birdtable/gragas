@@ -28,22 +28,24 @@ const shardList = "gate/test-shards.txt"
 
 // The shards of the test workflow's ubuntu leg, each a job; rest, which with crash is the
 // Windows leg's two jobs; and all, the one go test of each macOS leg. base runs every package but
-// the root internal, less the journeys the crash shard runs; crash runs those journeys of
-// internal/journeys; internal-a runs the listed tests of the root internal, and internal-b the
-// rest of it; rest runs every package less the crash journeys. So a test the list does not name,
-// a new one included, runs in base or internal-b on ubuntu and in rest on Windows.
+// the root internal and internal/journeys; crash runs the listed journeys of internal/journeys
+// and journeys the rest of them; internal-a runs the listed tests of the root internal, and
+// internal-b the rest of it; rest runs every package less the crash journeys. So a test the list
+// does not name, a new one included, runs in base, journeys or internal-b on ubuntu and in rest
+// on Windows.
 const (
-	shardAll       = "all"
-	shardBase      = "base"
-	shardCrash     = "crash"
-	shardInternalA = "internal-a"
-	shardInternalB = "internal-b"
-	shardRest      = "rest"
+	shardAll         = "all"
+	shardBase        = "base"
+	shardCrash       = "crash"
+	shardJourneyJobs = "journeys"
+	shardInternalA   = "internal-a"
+	shardInternalB   = "internal-b"
+	shardRest        = "rest"
 )
 
 // shardParts is the ubuntu leg's shards, in the workflow matrix's order.
 func shardParts() []string {
-	return []string{shardBase, shardCrash, shardInternalA, shardInternalB}
+	return []string{shardBase, shardCrash, shardJourneyJobs, shardInternalA, shardInternalB}
 }
 
 // windowsParts is the Windows leg's shards: rest, its base job's, and crash. The crash journeys
@@ -129,9 +131,11 @@ func (l shardTests) of(part string) (shardSelection, error) {
 	case shardAll:
 		return shardSelection{every: true}, nil
 	case shardBase:
-		return shardSelection{every: true, not: []string{shardInternal}, skip: exactly(l.crash)}, nil
+		return shardSelection{every: true, not: []string{shardInternal, shardJourneys}}, nil
 	case shardCrash:
 		return shardSelection{dirs: []string{shardJourneys}, run: exactly(l.crash)}, nil
+	case shardJourneyJobs:
+		return shardSelection{dirs: []string{shardJourneys}, skip: exactly(l.crash)}, nil
 	case shardInternalA:
 		return shardSelection{dirs: []string{shardInternal}, run: exactly(l.internalA)}, nil
 	case shardInternalB:
