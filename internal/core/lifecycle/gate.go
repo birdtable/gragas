@@ -228,7 +228,7 @@ func changesOf(since []Entry) ([]change, map[change][]Entry) {
 	seen := map[change][]Entry{}
 	var order []change
 	for _, e := range since {
-		if e.Before == nil || *e.Before == e.After {
+		if e.Before == nil {
 			// an entry that moves no lifecycle field (bind, rebind, unbind,
 			// rule pair) is no change twice: the binding or pair it records
 			// is held in the book, key by key, by the merge's three-way rule
