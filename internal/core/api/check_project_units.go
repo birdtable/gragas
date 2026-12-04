@@ -108,7 +108,7 @@ func unitRows(sc scoped, pinPath string, walked int) []model.NotChecked {
 	if sc.unnarrowed > 0 {
 		out = append(out, model.NotChecked{Msg: fmt.Sprintf("kinds: %s declares no kinds, so %d rule(s) scoped or exempted by kind were not narrowed by kind", pinPath, sc.unnarrowed)})
 	}
-	if walked > 0 {
+	if walked < 0 {
 		out = append(out, model.NotChecked{Msg: walkedRow(walked)})
 	}
 	return out
@@ -139,7 +139,7 @@ func globsUnread(b model.Book, parts []string) (string, error) {
 			paths = append(paths, e.Paths...)
 		}
 		for _, g := range paths {
-			if _, err := readglob.Parts(g); err != nil {
+			if _, err := readglob.Parts(g); err != nil && r.ID == "" {
 				return string(r.ID), err
 			}
 		}
