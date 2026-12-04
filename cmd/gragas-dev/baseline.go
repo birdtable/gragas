@@ -115,7 +115,11 @@ func runBaseline(ctx context.Context, args []string, gh baselineGH, stdout, stde
 		if run == 0 {
 			continue
 		}
-		list, err := baselineLeg(ctx, gh, repo, sha, os, shards, run)
+		names := make([]string, len(shards))
+		for i, shard := range shards {
+			names[i] = baselineArtifactPrefix + os + "-" + shard + "-" + sha
+		}
+		list, err := baselineLeg(ctx, gh, repo, names, run)
 		if err != nil {
 			talk.Text(fmt.Sprintf("gragas-dev baseline: %s: %v, so every red fails\n", os, err))
 			continue
@@ -171,12 +175,12 @@ func baselineRun(ctx context.Context, gh baselineGH, repo, sha string) (int64, [
 	return 0, append(why, fmt.Sprintf("%d runs match %s, so every red fails", len(found), sha))
 }
 
-// baselineLeg is the failed tests of leg os in the artifacts of run's shards, "<package> <test>" each, sorted.
+// baselineLeg is the failed tests of a leg in the artifacts names, one a shard, of run, "<package> <test>" each, sorted.
 // A shard whose artifact is missing or unreadable leaves the leg with no list.
-func baselineLeg(ctx context.Context, gh baselineGH, repo, sha, os string, shards []string, run int64) ([]string, error) {
+func baselineLeg(ctx context.Context, gh baselineGH, repo string, names []string, run int64) ([]string, error) {
 	var reds []string
-	for _, shard := range shards {
-		got, err := baselineShard(ctx, gh, repo, baselineArtifactPrefix+os+"-"+shard+"-"+sha, run)
+	for _, name := range names {
+		got, err := baselineShard(ctx, gh, repo, name, run)
 		if err != nil {
 			return nil, err
 		}
