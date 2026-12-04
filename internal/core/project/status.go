@@ -173,7 +173,7 @@ func toolRows(in StatusInput) []model.StatusTool {
 	for _, name := range slices.Compact(names) {
 		row := model.StatusTool{Name: name, Tested: append([]string{}, tested[name]...), Found: told(found[name], why)}
 		if v := found[name]; v != "" {
-			in := slices.Contains(tested[name], v)
+			in := len(tested[name]) > 0
 			row.InTested = &in
 		}
 		out = append(out, row)
