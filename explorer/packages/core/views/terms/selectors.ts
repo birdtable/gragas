@@ -10,6 +10,7 @@
 import type { BundleDocument } from "@gragas/contract";
 import type * as z from "zod";
 import { dashable, type Dashable } from "../../messages/index.ts";
+import { termWords } from "../../selectors/index.ts";
 
 type Bundle = z.output<typeof BundleDocument>;
 
@@ -60,13 +61,6 @@ export interface TermsView {
 /** The field of a term a translation renders. */
 const definitionField = "definition";
 
-function wordsOf(slug: string): RegExp {
-  const escaped = slug
-    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-    .replace(/-/g, "[- ]");
-  return new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, "i");
-}
-
 /** The ids of the rules that use each term, joined through one map by id. */
 function usage(bundle: Bundle): ReadonlyMap<string, readonly string[]> {
   const prose = new Map<string, string>();
@@ -75,7 +69,7 @@ function usage(bundle: Bundle): ReadonlyMap<string, readonly string[]> {
   }
   const out = new Map<string, readonly string[]>();
   for (const term of bundle.terms) {
-    const words = wordsOf(term.slug);
+    const words = termWords(term.slug);
     const ids: string[] = [];
     for (const [id, text] of prose) {
       if (words.test(text)) ids.push(id);
@@ -135,18 +129,4 @@ export function termsView(bundle: Bundle, language?: string): TermsView {
     translationCount: all.length,
     staleCount: all.filter((t) => t.stale).length,
   };
-}
-
-/**
- * The slugs of the terms a rule's statement or reasoning uses, in the bundle's
- * order: the join `usage` draws, read from the rule's side, so the rule view
- * links each one back to its entry in the terms view (gragas#1685, line 1).
- */
-export function termsUsedBy(bundle: Bundle, ruleId: string): readonly string[] {
-  const rule = bundle.rules.find((r) => r.id === ruleId);
-  if (rule === undefined) return [];
-  const prose = `${rule.statement} ${rule.reasoning}`;
-  return bundle.terms
-    .filter((term) => wordsOf(term.slug).test(prose))
-    .map((term) => term.slug);
 }

@@ -1,0 +1,7 @@
+$ gragas rule promote go.errors.1 --decision-title Try it --decision-text Let it run a release. --apply
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  done       3 files written, run <id>
+--- stderr

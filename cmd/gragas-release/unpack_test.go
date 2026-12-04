@@ -38,6 +38,14 @@ func TestEachBinaryIsHeldToTheOneBuilt(t *testing.T) {
 		"a built binary that is not the archive's": {func(fx *fixture) {
 			write(fx.t, filepath.Join(fx.repo, filepath.FromSlash(builtPath(darwin))), "another build")
 		}, archiveName(testTag, darwin) + ": the binary it unpacks to is not the one built: unpacked " + sum([]byte("binary for darwin/arm64"))},
+		"a binary stamped with a call report": {func(fx *fixture) {
+			files := goodFiles(darwin)
+			stamped := files[1].data + ", its plugin calls timed to run/" + callReportMark
+			files[1].data = stamped
+			fx.archives[archiveName(testTag, darwin)] = tarGz(fx.t, files)
+			write(fx.t, filepath.Join(fx.repo, filepath.FromSlash(builtPath(darwin))), stamped)
+			fx.writeAll(fx.t)
+		}, archiveName(testTag, darwin) + ": the binary holds " + callReportMark + ": it was stamped with main.callReport"},
 		"the built binary gone": {func(fx *fixture) {
 			if err := os.Remove(filepath.Join(fx.repo, filepath.FromSlash(builtPath(linux)))); err != nil {
 				fx.t.Fatal(err)
@@ -215,6 +223,40 @@ func TestTheStartTestsEnvironmentIsItsOwnFoldersAlone(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(filepath.Dir(dir), "outside")); err == nil {
 		t.Error("madeFolders made a folder outside the one it was given")
+	}
+}
+
+// A start test runs in a folder beside its home, never above it: gragas
+// refuses a state folder that lies in the folder a run works in
+// (port.ErrCarried), so with the home below the working folder contract
+// fixture ended 5 on every system that keeps state. Every home folder
+// startEnv names lies outside startFolder, startFolder lies outside the home,
+// and the folder contract fixture writes into lies in startFolder. Risk: the
+// start test run in the folder that holds its home again.
+func TestTheStartTestsHomeLiesBesideTheFolderItRunsIn(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "run")
+	work, home := startFolder(dir), filepath.Join(dir, startHome)
+	if !beneath(dir, work) || work == dir {
+		t.Fatalf("startFolder(%s) = %s, not a folder inside it", dir, work)
+	}
+	if beneath(home, work) {
+		t.Errorf("the start test runs in %s, inside its home %s", work, home)
+	}
+	folders := 0
+	for _, kv := range startEnv(dir) {
+		if _, v, _ := strings.Cut(kv, "="); beneath(dir, v) {
+			folders++
+			if beneath(work, v) {
+				t.Errorf("a start test is given %s, which lies in the folder it runs in, %s", kv, work)
+			}
+		}
+	}
+	if folders == 0 {
+		t.Fatalf("startEnv(%s) names no folder of the start test's own", dir)
+	}
+	if args := startArgs(startFixture); !slices.Contains(args, startFixtureDir) || !filepath.IsLocal(startFixtureDir) {
+		t.Errorf("contract fixture writes to %q, not %s inside the folder it runs in", args, startFixtureDir)
 	}
 }
 

@@ -1,4 +1,4 @@
-package internal
+package tools
 
 // The plants of the generated-presets member (gragas#2340): it holds the
 // presets through the plugins tools.yaml pins, each approved by its pin in a
@@ -96,6 +96,7 @@ func flipLast(b []byte) []byte {
 }
 
 func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *testing.T) {
+	t.Parallel() // each case runs over a copy of its own, approved in a state folder of its run alone
 	// The rulebook binds changie, goreleaser and gragas too, and no plugin of
 	// theirs is released; the identity lists them in hand_written_presets, so
 	// preset --check names each as hand-written and does not compare it, and
@@ -105,6 +106,7 @@ func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *te
 	// (birdtable/gragas-plugins#33), so the member passes and is a member of
 	// generated-files.
 	t.Run("a clean copy", func(t *testing.T) {
+		t.Parallel()
 		dir := pluginPresetCopy(t)
 		out, ok := presetRun(t, dir)
 		if !ok {
@@ -127,6 +129,7 @@ func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *te
 		}
 	})
 	t.Run("a pin whose digest is not the lock's", func(t *testing.T) {
+		t.Parallel()
 		dir := pluginPresetCopy(t)
 		out, ok := plantedPresetRun(t, dir, "tools.yaml", func(b []byte) []byte {
 			s := string(b)
@@ -146,6 +149,7 @@ func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *te
 		}
 	})
 	t.Run("one byte of the committed bundle", func(t *testing.T) {
+		t.Parallel()
 		dir := pluginPresetCopy(t)
 		out, ok := plantedPresetRun(t, dir, "plugins/golangci-lint/1.0.2/testdata/golden/preset.golden", flipLast)
 		if ok || !strings.Contains(out, "was not approved by its pin") {
@@ -153,6 +157,7 @@ func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *te
 		}
 	})
 	t.Run("no lock", func(t *testing.T) {
+		t.Parallel()
 		dir := pluginPresetCopy(t)
 		if err := os.Remove(filepath.Join(dir, "plugins", "lock.yaml")); err != nil {
 			t.Fatal(err)
@@ -171,6 +176,7 @@ func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *te
 	// file taken away, a line edited with the mark kept, and a line edited with the mark removed.
 	// a bound tool with its file missing is red
 	t.Run("a preset the plugin makes, taken away", func(t *testing.T) {
+		t.Parallel()
 		dir := pluginPresetCopy(t)
 		if err := os.Remove(filepath.Join(dir, "presets", "golangci-lint", ".golangci.yml")); err != nil {
 			t.Fatal(err)
@@ -201,6 +207,7 @@ func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *te
 		}
 	}
 	t.Run("a line edited, the mark kept", func(t *testing.T) {
+		t.Parallel()
 		dir := pluginPresetCopy(t)
 		if out, ok := plantedPresetRun(t, dir, preset, edited(t, false)); ok || !strings.Contains(out, "the presets are not what the installed plugins make") {
 			t.Errorf("an edit under the mark: ok %v, output %q, want preset --check red on the file", ok, out)
@@ -208,6 +215,7 @@ func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *te
 	})
 	// a bound tool with its mark removed and a line edited is red (2429's row)
 	t.Run("the mark removed and a line edited", func(t *testing.T) {
+		t.Parallel()
 		dir := pluginPresetCopy(t)
 		out, ok := plantedPresetRun(t, dir, preset, edited(t, true))
 		if ok || !strings.Contains(out, preset+" does not open with the mark, and golangci-lint@1.0.2's manifest asks for it") {
