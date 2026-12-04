@@ -3,6 +3,9 @@
 # only the root's ignore files, so explorer/.gitignore's dist/ is not seen:
 # build output is ignored here at any depth.
 **/dist/
+# vitest's own folder: failure screenshots, and the element's build its browser
+# test imports.
+**/.vitest/
 *.gen.ts
 *.gen.js
 *.gen.d.ts

@@ -131,6 +131,24 @@ describe("the lint step", () => {
     expect(found.some((m) => m.startsWith("boundaries/"))).toBe(true);
   });
 
+  it("fails a view importing another view (arch.ports.8)", async () => {
+    const found = await lint(
+      "packages/core/views/rules/plant-cross.ts",
+      'import { one } from "../tools/plant-target.ts";\n\nexport const two: number = one();\n',
+      ["packages/core/views/tools/plant-target.ts"],
+    );
+    expect(found.some((m) => m.startsWith("boundaries/"))).toBe(true);
+  });
+
+  it("passes a view importing its own module (the control for the one above)", async () => {
+    const found = await lint(
+      "packages/core/views/rules/plant-own.ts",
+      'import { one } from "./plant-target.ts";\n\nexport const two: number = one();\n',
+      ["packages/core/views/rules/plant-target.ts"],
+    );
+    expect(found).toEqual([]);
+  });
+
   it("fails standalone importing element (arch.ports.8)", async () => {
     const found = await lint(
       "packages/standalone/src/plant.ts",
@@ -140,11 +158,73 @@ describe("the lint step", () => {
     expect(found.some((m) => m.startsWith("boundaries/"))).toBe(true);
   });
 
+  it("fails the element importing a here module, even through a path its boundaries allow (S38)", async () => {
+    const found = await lint(
+      "packages/element/src/plant.ts",
+      'import { one } from "../../core/views/here/plant-target.ts";\n\nexport const two: number = one();\n',
+      ["packages/core/views/here/plant-target.ts"],
+    );
+    expect(
+      found.some(
+        (m) => m.startsWith("no-restricted-imports:") && m.includes("S38"),
+      ),
+    ).toBe(true);
+  });
+
+  it("fails a plugin importing a here module by file name (S38)", async () => {
+    const found = await lint(
+      "packages/plugin-docs/src/plant.ts",
+      'import { one } from "../../core/views/rules/here.ts";\n\nexport const two: number = one();\n',
+      ["packages/core/views/rules/here.ts"],
+    );
+    expect(
+      found.some(
+        (m) => m.startsWith("no-restricted-imports:") && m.includes("S38"),
+      ),
+    ).toBe(true);
+  });
+
+  it("passes the element importing a view it may import (the control for the two above)", async () => {
+    const found = await lint(
+      "packages/element/src/plant-ok.ts",
+      'import { one } from "../../core/views/rules/plant-target.ts";\n\nexport const two: number = one();\n',
+      ["packages/core/views/rules/plant-target.ts"],
+    );
+    expect(found).toEqual([]);
+  });
+
   it("passes standalone importing a view it may import (the control for the two above)", async () => {
     const found = await lint(
       "packages/standalone/src/plant-ok.ts",
       'import { one } from "../../core/views/rules/plant-target.ts";\n\nexport const two: number = one();\n',
       ["packages/core/views/rules/plant-target.ts"],
+    );
+    expect(found).toEqual([]);
+  });
+
+  it("fails the element importing the here view (arch.ports.8)", async () => {
+    const found = await lint(
+      "packages/element/src/plant.ts",
+      'import { one } from "../../standalone/src/here/plant-target.ts";\n\nexport const two: number = one();\n',
+      ["packages/standalone/src/here/plant-target.ts"],
+    );
+    expect(found.some((m) => m.startsWith("boundaries/"))).toBe(true);
+  });
+
+  it("fails the here view importing the shell around it (arch.ports.8)", async () => {
+    const found = await lint(
+      "packages/standalone/src/here/plant.ts",
+      'import { one } from "../plant-target.ts";\n\nexport const two: number = one();\n',
+      ["packages/standalone/src/plant-target.ts"],
+    );
+    expect(found.some((m) => m.startsWith("boundaries/"))).toBe(true);
+  });
+
+  it("passes a route importing the here view (the control for the two above)", async () => {
+    const found = await lint(
+      "packages/standalone/src/routes/plant-ok.ts",
+      'import { one } from "../here/plant-target.ts";\n\nexport const two: number = one();\n',
+      ["packages/standalone/src/here/plant-target.ts"],
     );
     expect(found).toEqual([]);
   });

@@ -149,7 +149,7 @@ func (t realToolchain) Tree(ctx context.Context, repo string) (string, error) {
 }
 
 // Start runs the binary dir/name (runName's, for the archive's system) with one of
-// the start tests, in dir, with startEnv's environment and nothing of the
+// the start tests, in startFolder(dir), with startEnv's environment and nothing of the
 // person running it. It runs behind go-proc's block on every system that
 // gives one: this program is started again as the blocked child, which sets
 // the block on itself and execs the binary (startCommand). Where sandbox.Check
@@ -172,7 +172,7 @@ func (realToolchain) Start(ctx context.Context, dir, name string, test startTest
 	// startCommand's argv: this program, the block's word and the binary the
 	// step wrote, each by its path; both streams in one, in the order said
 	var said bytes.Buffer
-	res, err := progRun{path: argv[0], dir: dir, args: argv[1:], env: startEnv(dir), limit: startLimit, stdout: &said, stderr: &said}.do(ctx)
+	res, err := progRun{path: argv[0], dir: startFolder(dir), args: argv[1:], env: startEnv(dir), limit: startLimit, stdout: &said, stderr: &said}.do(ctx)
 	return said.String(), ended(res, err)
 }
 
