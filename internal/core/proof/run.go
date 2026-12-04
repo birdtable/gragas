@@ -475,9 +475,6 @@ func fixturesOf(j Job, batch []placed, files func(placed) []model.File) []model.
 func prepare(ctx context.Context, sb port.Sandbox, req Request, j Job, fixtures []model.File) (model.Scratch, error) {
 	sc, err := sb.Prepare(ctx, model.Prepare{Level: req.Level, Fixtures: fixtures, Config: j.Config, Seconds: req.Seconds, MemoryMiB: req.MemoryMiB})
 	if errors.Is(err, port.ErrUnavailable) {
-		if req.Level == model.Sandboxed {
-			return model.Scratch{}, &sandboxGone{err}
-		}
 		return model.Scratch{}, fmt.Errorf("%w: %w", ErrLevel, err)
 	}
 	if err != nil {
