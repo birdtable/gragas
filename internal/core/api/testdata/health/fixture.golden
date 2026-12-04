@@ -1,0 +1,24 @@
+1.0.0 (2026-09-30), 11 rules
+  rules-held             0.8
+  entries-explained      1
+  proof-pass-rate        1
+  completeness           0.125
+  review-currency        1
+  attention-size         11
+  days-to-active-median  1
+1.1.0 (2026-10-31), 13 rules
+  rules-held             0.8182
+  entries-explained      1
+  proof-pass-rate        1
+  completeness           0.2
+  review-currency        1
+  attention-size         11
+  days-to-active-median  1
+1.2.0 (2026-11-07), 15 rules
+  rules-held             0.8462
+  entries-explained      1
+  proof-pass-rate        0.75
+  completeness           0.2727
+  review-currency        1
+  attention-size         13
+  days-to-active-median  1
