@@ -117,8 +117,10 @@ func releaseBuildProblems(w releaseWorkflow, cross []string) []string {
 	return out
 }
 
-// releaseReadProblems: the record job reads the verdict by tree and the nightly's vuln job, failing
-// closed, and the compare job waits for it and both builds, then compares, checks and verifies.
+// releaseReadProblems: the record job reads the verdict by tree, with a finished red verdict on main
+// red for the tag and a drain's lighter proof named as such, and the nightly's vuln job at the tag's
+// module graph, failing closed; and the compare job waits for it and both builds, then compares,
+// checks and verifies.
 func releaseReadProblems(w releaseWorkflow) []string {
 	var out []string
 	needs := w.Jobs["compare"].Needs
@@ -126,7 +128,12 @@ func releaseReadProblems(w releaseWorkflow) []string {
 		out = append(out, "release.yml's compare job does not wait for record and both builds")
 	}
 	record := runsOf(w, "record")
-	for _, want := range []string{`select(.name == "verdict")`, `.tree.sha`, `startswith("drain-")`, "long-runs.yml/runs?event=schedule&branch=main", `select(.name == "vuln")`, "fails closed"} {
+	for _, want := range []string{
+		`select(.name == "verdict")`, `.tree.sha`, `startswith("drain-")`,
+		`completed/*) red=`, `[ -n "$proof" ] || [ -z "$red" ] || fail`, "the lighter proof: Linux alone with -short",
+		"long-runs.yml/runs?event=schedule&branch=main", `--jq .head_sha`, "for f in go.mod go.sum tools/go.mod tools/go.sum; do",
+		`select(.name == "vuln")`, "fails closed",
+	} {
 		if !strings.Contains(record, want) {
 			out = append(out, "release.yml's record job does not read "+want)
 		}
@@ -154,9 +161,11 @@ func runsOf(w releaseWorkflow, job string) string {
 // TestTheReleaseWorkflowProvesATagAndPublishesNothing: a v* tag runs release.yml alone, never test.yml;
 // its token reads contents, and the record job's the Actions runs too; it reads no secret; it builds
 // twice with goreleaser for the Taskfile's systems, publishing nothing; and compare waits for the
-// record and both builds, then compares, checks and verifies in that order. Planted failures, each
-// named: the tag trigger back on test.yml, a token that writes, a snapshot build, a system dropped,
-// compare made to skip the record, and the vuln read taken out.
+// record and both builds, then compares, checks and verifies in that order. The record job holds a
+// finished red verdict on main red for the tag, and the nightly's module graph to the tag's. Planted
+// failures, each named: the tag trigger back on test.yml, a token that writes, a snapshot build, a
+// system dropped, compare made to skip the record, the vuln read taken out, a red main verdict let
+// through to the drain's, and the nightly's graph held by go.mod alone.
 func TestTheReleaseWorkflowProvesATagAndPublishesNothing(t *testing.T) {
 	t.Parallel()
 	release, test := read(t, releaseWorkflowFile), read(t, ".github/workflows/test.yml")
@@ -177,12 +186,14 @@ func TestTheReleaseWorkflowProvesATagAndPublishesNothing(t *testing.T) {
 	for claim, c := range map[string]struct {
 		release, test, says string
 	}{
-		"a tag runs test.yml":  {release, plant(test, "    branches: [main, 'red/**']\n", "    branches: [main, 'red/**']\n    tags: ['v*']\n"), "test.yml runs on a tag's push"},
-		"a token that writes":  {plant(release, "permissions:\n  contents: read\n\nenv:", "permissions:\n  contents: write\n\nenv:"), test, "token is not contents: read alone"},
-		"a snapshot build":     {plant(release, "--clean --skip=publish", "--clean --snapshot"), test, "goreleaser is not the tag's build"},
-		"a system dropped":     {plant(release, ",freebsd/amd64\n", "\n"), test, "not the Taskfile's CROSS"},
-		"compare skips record": {plant(release, "needs: [record, build]", "needs: [build]"), test, "does not wait for record"},
-		"no vuln read":         {plant(release, `select(.name == "vuln")`, `select(.name == "fuzz")`), test, `does not read select(.name == "vuln")`},
+		"a tag runs test.yml":       {release, plant(test, "    branches: [main, 'red/**']\n", "    branches: [main, 'red/**']\n    tags: ['v*']\n"), "test.yml runs on a tag's push"},
+		"a token that writes":       {plant(release, "permissions:\n  contents: read\n\nenv:", "permissions:\n  contents: write\n\nenv:"), test, "token is not contents: read alone"},
+		"a snapshot build":          {plant(release, "--clean --skip=publish", "--clean --snapshot"), test, "goreleaser is not the tag's build"},
+		"a system dropped":          {plant(release, ",freebsd/amd64\n", "\n"), test, "not the Taskfile's CROSS"},
+		"compare skips record":      {plant(release, "needs: [record, build]", "needs: [build]"), test, "does not wait for record"},
+		"no vuln read":              {plant(release, `select(.name == "vuln")`, `select(.name == "fuzz")`), test, `does not read select(.name == "vuln")`},
+		"a red main let through":    {plant(release, `[ -n "$proof" ] || [ -z "$red" ] || fail "main's`, `echo "main's`), test, `does not read [ -n "$proof" ] || [ -z "$red" ] || fail`},
+		"the graph by go.mod alone": {plant(release, "for f in go.mod go.sum tools/go.mod tools/go.sum; do", "for f in go.mod; do"), test, "does not read for f in go.mod go.sum"},
 	} {
 		got := strings.Join(releaseWorkflowProblems(c.release, c.test, cross), "\n")
 		if !strings.Contains(got, c.says) {
