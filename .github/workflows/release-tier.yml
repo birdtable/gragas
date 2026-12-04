@@ -153,7 +153,7 @@ jobs:
   # The record a tag reads in place of a tier of its own: this run's id, the commit it ran and the
   # tier's result, uploaded as release-tier-<sha> whatever the legs ended. The record is written by
   # the run's own steps, so a reader counts it only when GitHub's record of the run agrees: this
-  # repository's long-runs.yml, event schedule, branch main, head the record's sha, completed with
+  # repository's release-tier.yml, event schedule, branch main, head the record's sha, completed with
   # success. The nightly call alone writes one (the called workflow reads the caller's event); a dispatch
   # at a branch's commit, by hand or by long-runs.yml, proves no release.
   record:
