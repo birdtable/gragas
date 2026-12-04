@@ -18,11 +18,11 @@ import (
 	"github.com/birdtable/gragas/internal/dev/say"
 )
 
-const baselineUsage = `usage: gragas-dev baseline --repo owner/name --sha sha --os name,...
+const baselineUsage = `usage: gragas-dev baseline --repo owner/name --sha sha --os name[:shard+shard],...
        gragas-dev test-reds --known file [--os name] go-test.json...
 
   baseline   name the tests that were already red on main at --sha, for each of --os's legs: read from
-             the go-test artifact of the one completed run of test.yml on a push to main whose head is
+             the go-test artifacts (one per shard of a leg, base alone when it names none) of the one completed run of test.yml on a push to main whose head is
              --sha, found from GitHub's record of the run and never from what a run wrote, and only
              when the artifact's name carries that sha. The artifact is read as data and never run.
              It prints known=<json> for $GITHUB_OUTPUT, an object of each leg to its tests. No run,
@@ -34,7 +34,7 @@ const baselineUsage = `usage: gragas-dev baseline --repo owner/name --sha sha --
              of its own is red whatever the list holds.
 `
 
-// baselineArtifactPrefix begins the name of the artifact each test leg keeps: go-test-<os>-<sha>.
+// baselineArtifactPrefix begins the name of the artifact each test leg keeps: go-test-<os>-<shard>-<sha>.
 const baselineArtifactPrefix = "go-test-"
 
 // baselineLimit is the most tests a leg's list may name: more means main itself is broken, and hiding
@@ -105,12 +105,17 @@ func runBaseline(ctx context.Context, args []string, gh baselineGH, stdout, stde
 	for _, w := range why {
 		talk.Text("gragas-dev baseline: " + w + "\n")
 	}
-	for os := range strings.SplitSeq(oses, ",") {
+	for entry := range strings.SplitSeq(oses, ",") {
+		os, shardList, _ := strings.Cut(entry, ":")
+		shards := []string{"base"}
+		if shardList != "" {
+			shards = strings.Split(shardList, "+")
+		}
 		known[os] = []string{}
 		if run == 0 {
 			continue
 		}
-		list, err := baselineLeg(ctx, gh, repo, sha, os, run)
+		list, err := baselineLeg(ctx, gh, repo, sha, os, shards, run)
 		if err != nil {
 			talk.Text(fmt.Sprintf("gragas-dev baseline: %s: %v, so every red fails\n", os, err))
 			continue
@@ -166,9 +171,32 @@ func baselineRun(ctx context.Context, gh baselineGH, repo, sha string) (int64, [
 	return 0, append(why, fmt.Sprintf("%d runs match %s, so every red fails", len(found), sha))
 }
 
-// baselineLeg is the failed tests of leg os in run's artifact, "<package> <test>" each, sorted.
-func baselineLeg(ctx context.Context, gh baselineGH, repo, sha, os string, run int64) ([]string, error) {
-	name := baselineArtifactPrefix + os + "-" + sha
+// baselineLeg is the failed tests of leg os in the artifacts of run's shards, "<package> <test>" each, sorted.
+// A shard whose artifact is missing or unreadable leaves the leg with no list.
+func baselineLeg(ctx context.Context, gh baselineGH, repo, sha, os string, shards []string, run int64) ([]string, error) {
+	var reds []string
+	for _, shard := range shards {
+		got, err := baselineShard(ctx, gh, repo, baselineArtifactPrefix+os+"-"+shard+"-"+sha, run)
+		if err != nil {
+			return nil, err
+		}
+		reds = append(reds, got...)
+	}
+	for _, r := range reds {
+		if !baselinePlain(r) {
+			return nil, errors.New("a test's name is not plain printable text")
+		}
+	}
+	slices.Sort(reds)
+	reds = slices.Compact(reds)
+	if len(reds) > baselineLimit {
+		return nil, fmt.Errorf("%d tests are red there, over %d: main itself is broken", len(reds), baselineLimit)
+	}
+	return reds, nil
+}
+
+// baselineShard is the failed tests of the one live artifact name of run.
+func baselineShard(ctx context.Context, gh baselineGH, repo, name string, run int64) ([]string, error) {
 	raw, err := gh.artifacts(ctx, repo, name)
 	if err != nil {
 		return nil, fmt.Errorf("the artifacts named %s: %w", name, err)
@@ -208,16 +236,6 @@ func baselineLeg(ctx context.Context, gh baselineGH, repo, sha, os string, run i
 			return nil, fmt.Errorf("%s: %w", f.Name, err)
 		}
 		reds = append(reds, failed...)
-	}
-	for _, r := range reds {
-		if !baselinePlain(r) {
-			return nil, errors.New("a test's name is not plain printable text")
-		}
-	}
-	slices.Sort(reds)
-	reds = slices.Compact(reds)
-	if len(reds) > baselineLimit {
-		return nil, fmt.Errorf("%d tests are red there, over %d: main itself is broken", len(reds), baselineLimit)
 	}
 	return reds, nil
 }

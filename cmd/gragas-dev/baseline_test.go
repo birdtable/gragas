@@ -78,7 +78,7 @@ func baselineKnown(t *testing.T, gh baselineGH) string {
 }
 
 func TestTheBaselineNamesTheRedsOfMainsOneRunAndFailsClosedOnAnyDoubt(t *testing.T) {
-	name := baselineArtifactPrefix + "ubuntu-latest-" + baselineSHA
+	name := baselineArtifactPrefix + "ubuntu-latest-base-" + baselineSHA
 	good := baselineZip(t, map[string]string{"go-test.json": baselineEvents("p TestA", "q TestB/sub"), "go-test-race.json": baselineEvents("r TestRace")})
 	empty := `known={"ubuntu-latest":[]}`
 	var many []string
@@ -106,6 +106,49 @@ func TestTheBaselineNamesTheRedsOfMainsOneRunAndFailsClosedOnAnyDoubt(t *testing
 		"over the limit":          {baselineGHOf(red, art, over, nil), empty},
 	} {
 		if got := baselineKnown(t, tc.gh); got != tc.want {
+			t.Errorf("%s: %s, want %s", label, got, tc.want)
+		}
+	}
+}
+
+// TestTheBaselineReadsEveryShardOfALeg: a leg of shards lists the union of their reds, and a shard with no live
+// artifact of the run leaves the whole leg with none.
+func TestTheBaselineReadsEveryShardOfALeg(t *testing.T) {
+	arts := func(shards ...string) string {
+		var b strings.Builder
+		for i, sh := range shards {
+			b.WriteString(baselineArtLine(int64(10+i), 1, baselineArtifactPrefix+"ubuntu-latest-"+sh+"-"+baselineSHA, false))
+		}
+		return b.String()
+	}
+	red := baselineRunLine(1, "failure", baselineSHA)
+	zipped := baselineZip(t, map[string]string{"go-test.json": baselineEvents("p TestA")})
+	zipB := baselineZip(t, map[string]string{"go-test.json": baselineEvents("q TestB")})
+	both := baselineGH{
+		pushRuns:  func(context.Context, string, string) ([]byte, error) { return []byte(red), nil },
+		artifacts: func(_ context.Context, _, name string) ([]byte, error) { return []byte(arts("base", "crash")), nil },
+		zip: func(_ context.Context, _ string, id int64) ([]byte, error) {
+			if id == 10 {
+				return zipped, nil
+			}
+			return zipB, nil
+		},
+	}
+	for label, tc := range map[string]struct {
+		leg  string
+		gh   baselineGH
+		want string
+	}{
+		"both shards":     {"ubuntu-latest:base+crash", both, `known={"ubuntu-latest":["p TestA","q TestB"]}`},
+		"a shard is gone": {"ubuntu-latest:base+crash+internal-a", both, `known={"ubuntu-latest":[]}`},
+		"one shard named": {"ubuntu-latest", both, `known={"ubuntu-latest":["p TestA"]}`},
+		"a leg of no sha": {"windows-latest", both, `known={"windows-latest":[]}`},
+	} {
+		var out, errb bytes.Buffer
+		if code := runBaseline(context.Background(), []string{"--repo", provedTestRepo, "--sha", baselineSHA, "--os", tc.leg}, tc.gh, &out, &errb); code != exitDone {
+			t.Fatalf("%s: exit %d: %s", label, code, errb.String())
+		}
+		if got := strings.TrimSpace(out.String()); got != tc.want {
 			t.Errorf("%s: %s, want %s", label, got, tc.want)
 		}
 	}

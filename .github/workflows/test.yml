@@ -136,7 +136,7 @@ jobs:
             echo "no merge base with main, so every red fails"
             exit 0
           fi
-          "$RUNNER_TEMP/gragas-dev" baseline --repo "$REPO" --sha "$base" --os ubuntu-latest,windows-latest,macos-latest,macos-26-intel >> "$GITHUB_OUTPUT" || echo 'known={}' >> "$GITHUB_OUTPUT"
+          "$RUNNER_TEMP/gragas-dev" baseline --repo "$REPO" --sha "$base" --os ubuntu-latest:base+crash+internal-a+internal-b,windows-latest,macos-latest,macos-26-intel >> "$GITHUB_OUTPUT" || echo 'known={}' >> "$GITHUB_OUTPUT"
 
   # Never on a tag, whose proof is decide's alone. On a push to main whose tree decide found a
   # drain proved, the matrix leaves out the ubuntu leg alone. A decide that failed proves nothing,
@@ -152,6 +152,23 @@ jobs:
         # A builder's pull request runs the ubuntu leg alone. The full-matrix label is read from the
         # event, so it takes hold at the pull request's next push, or a close and reopen.
         os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix')) && !startsWith(github.ref, 'refs/heads/red/') && (needs.decide.outputs.proved == 'true' && '["windows-latest", "macos-latest", "macos-26-intel"]' || '["ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"]') || '["ubuntu-latest"]') }}
+        # The ubuntu leg, the one that also runs -race, is four jobs, a runner each, so its go test
+        # takes the longest shard's time and not the sum (gate/test-shards.txt): base, every package
+        # but the root internal, less the crash journeys, which crash runs; internal-a, the listed
+        # half of the root internal by time, and internal-b, the rest of it, a new test included.
+        # Each other leg is one job, base, whose go test runs every package (gragas-dev test-shard
+        # all). The jobs are named test (<os>, <shard>).
+        shard: [base, crash, internal-a, internal-b]
+        exclude:
+          - {os: windows-latest, shard: crash}
+          - {os: windows-latest, shard: internal-a}
+          - {os: windows-latest, shard: internal-b}
+          - {os: macos-latest, shard: crash}
+          - {os: macos-latest, shard: internal-a}
+          - {os: macos-latest, shard: internal-b}
+          - {os: macos-26-intel, shard: crash}
+          - {os: macos-26-intel, shard: internal-a}
+          - {os: macos-26-intel, shard: internal-b}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 52 # gate/budgets.yaml job-test-macos-intel, the slowest leg: 3086 s
     # No GOFLAGS or GOPROXY: go's defaults, -mod=readonly and the public proxy, so a go.mod or go.sum
@@ -182,7 +199,9 @@ jobs:
       - name: user namespaces
         if: runner.os == 'Linux'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # Once a leg: on base, its first job.
       - name: go vet
+        if: matrix.shard == 'base'
         run: go vet ./...
       # REPO-SPECIFIC STEP 2 of 2. go test runs every package without the race detector, in shuffled
       # order and never from the test cache; on the ubuntu leg alone, and never on a builder's pull
@@ -193,17 +212,27 @@ jobs:
       # counts to read. A pull request's runs, a builder's and a drain's, pass -short, so a test that
       # reads testing.Short runs its reduced form; main's push and a tag pass none, nor does the
       # nightly. internal/ci_matrix_test.go holds the two steps and the flag.
+<<<<<<< HEAD
       # continue-on-error: the step's own failure does not end the job; test counts judges it, and is red
       # on any red main did not already have (steps.test.outcome is still failure).
+=======
+      # gragas-dev test-shard gives the job's packages and its -run or -skip, one a line, and the
+      # count of top-level tests it runs; it is red when the shards would not run every test of the
+      # tree exactly once. Off ubuntu it gives ./... alone.
+>>>>>>> e72d8097c5b0ef7585f69ed40939e40e610cb9ca
       - name: go test
         id: test
         continue-on-error: true
         env:
           SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}
-        run: go test -json ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 15m ./... > "$RUNNER_TEMP/go-test.json"
+          SHARD: ${{ matrix.os == 'ubuntu-latest' && matrix.shard || 'all' }}
+        run: |
+          list=$(go run ./cmd/gragas-dev test-shard "$SHARD")
+          mapfile -t args <<< "$list"
+          go test -json ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 15m "${args[@]}" > "$RUNNER_TEMP/go-test.json"
       - name: go test -race
         id: race
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && steps.test.outcome != 'skipped' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) && !startsWith(github.ref, 'refs/heads/red/') }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && matrix.shard == 'base' && steps.test.outcome != 'skipped' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) && !startsWith(github.ref, 'refs/heads/red/') }}
         env:
           SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}
         run: |
@@ -218,19 +247,29 @@ jobs:
       # lasts, so in a namespace two packages share the second's Bind finds it held and skips. A
       # package's own Bind tests take the entry one at a time (Bind's lock in the process, or
       # serial tests). Every package runs, and the step is red when one fails or none is found.
+      # A shard reruns the packages its go test ran: base every one found but the root internal,
+      # internal-b the root internal alone; crash and internal-a run none that mounts a disk.
       - name: go test in a mount namespace
         id: mounts
-        if: ${{ !cancelled() && runner.os == 'Linux' && steps.test.outcome != 'skipped' }}
+        if: ${{ !cancelled() && runner.os == 'Linux' && steps.test.outcome != 'skipped' && matrix.shard != 'crash' && matrix.shard != 'internal-a' }}
         # The rerun of go test's skips, so each package's run takes go test's flags: no -race, and
         # -short as it has.
         env:
           SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}
+          SHARD: ${{ matrix.os == 'ubuntu-latest' && matrix.shard || 'all' }}
         run: |
           mapfile -t pkgs < <(git grep -l -F 'trusttest.Bind(' -- '*_test.go' | sed 's,/[^/]*$,,' | sort -u)
           if [ "${#pkgs[@]}" -eq 0 ]; then
             echo "no test file calls trusttest.Bind, so no test runs in a mount namespace: the step's search is stale" >&2
             exit 1
           fi
+          found=("${pkgs[@]}")
+          pkgs=()
+          for dir in "${found[@]}"; do
+            if [ "$SHARD" = base ] && [ "$dir" = internal ]; then continue; fi
+            if [ "$SHARD" = internal-b ] && [ "$dir" != internal ]; then continue; fi
+            pkgs+=("$dir")
+          done
           out="$RUNNER_TEMP/go-test-mounts.json"
           : > "$out"
           status=0
@@ -251,8 +290,12 @@ jobs:
           TEST_OUTCOME: ${{ steps.test.outcome }}
           MOUNTS_OUTCOME: ${{ steps.mounts.outcome }}
           RACE_OUTCOME: ${{ steps.race.outcome }}
+<<<<<<< HEAD
           KNOWN: ${{ needs.baseline.outputs.known }}
           LEG: ${{ matrix.os }}
+=======
+          SHARD: ${{ matrix.os == 'ubuntu-latest' && matrix.shard || 'all' }}
+>>>>>>> e72d8097c5b0ef7585f69ed40939e40e610cb9ca
           RACE: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) && !startsWith(github.ref, 'refs/heads/red/') }}
         run: |
           events="$RUNNER_TEMP/go-test.json"
@@ -297,13 +340,15 @@ jobs:
             echo "FAIL $pkg"
             jq -R -n -r --arg p "$pkg" 'inputs | fromjson? | select(.Package == $p and .Action == "output") | .Output' "$events" | tr -d '\r' | tail -n 60
           done
-          line="tests: $passed passed, $failed failed, $skipped skipped, $elsewhere of them for another system"
+          line="tests ($SHARD): $passed passed, $failed failed, $skipped skipped, $elsewhere of them for another system"
           # The race run, on the ubuntu leg of every run but a builder's pull request (RACE): its
           # failures are printed and counted as the plain run's. Its skips are the plain run's own
           # tests, judged there.
           race="$RUNNER_TEMP/go-test-race.json"
           race_red=0
-          if [ "$RUNNER_OS" = Linux ] && [ "$RACE" != true ]; then
+          if [ "$RUNNER_OS" = Linux ] && [ "$SHARD" != base ]; then
+            line="$line; the race run is the base job's"
+          elif [ "$RUNNER_OS" = Linux ] && [ "$RACE" != true ]; then
             line="$line; no race run on a builder's pull request"
           elif [ "$RUNNER_OS" = Linux ]; then
             race_failed=0
@@ -347,7 +392,7 @@ jobs:
         if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: go-test-${{ matrix.os }}-${{ github.sha }}
+          name: go-test-${{ matrix.os }}-${{ matrix.shard }}-${{ github.sha }}
           path: ${{ runner.temp }}/go-test*.json
           if-no-files-found: error
           retention-days: 7
@@ -629,7 +674,7 @@ jobs:
             if [ -z "$runner" ] && [ "$end" != skipped ]; then
               state="not acquired"
             fi
-            if [ "$name" = "test (ubuntu-latest)" ] && [ -n "$runner" ]; then
+            if [[ $name == "test (ubuntu-latest, "* ]] && [ -n "$runner" ]; then
               ubuntu_ran=1
             fi
             skip=''
