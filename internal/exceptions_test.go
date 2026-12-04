@@ -213,25 +213,28 @@ func parseListed(data string) (lines, bad []string) {
 // machine to themselves. The one it held before, the nolint of
 // internal/cli/root/commands.go, went with its line and its suppression when
 // the kit's name for a signal's stop came in (gragas#1962). An entry here
-// that the list no longer holds is red (gragas#1963). It admits too the
-// exec-args lines the list takes as that kind comes in (execargs_test.go),
-// each place there was when it came, for the list at the merge base holds
-// none, until a date (execArgsAdmitted).
+// that the list no longer holds is red (gragas#1963). The exec-args lines
+// the list takes as that kind comes in are admitted apart, by admitting.
 func admitted() []string {
-	return append([]string{"nolint cmd/gragas/standin_module_test.go paralleltest"}, execArgsAdmitted()...)
+	return []string{"nolint cmd/gragas/standin_module_test.go paralleltest"}
+}
+
+// admitting is admit, with each line of kinded too while base, the list at the
+// merge base, holds no line of kind: a kind's first lines come in admitted,
+// and once a base holds any of them the admission lets nothing by.
+func admitting(base string, admit []string, kind string, kinded []string) []string {
+	then, _ := parseListed(base)
+	if slices.ContainsFunc(then, func(e string) bool { return strings.HasPrefix(e, kind+" ") }) {
+		return admit
+	}
+	return append(slices.Clone(admit), kinded...)
 }
 
 // execArgsAdmitted is an exec-args line for each place of the tree when the
 // kind came in, by file: the only exec-args lines let into the list that the
-// list at the merge base does not hold.
-//
-// Delete it by 2026-12-11, in the first change after the one that brings the
-// exec-args kind lands on main: from then the merge base holds every line it
-// names, so it admits nothing, and kept it would let a file whose places shrank
-// grow back to its count. No test holds this end. origin has no release-1
-// branch, so the merge base TestTheSuppressionsOnlyShrink reads is main's alone,
-// and a test red once that base held these lines would be red on main itself
-// from the landing on.
+// list at the merge base does not hold. It is admitted only while that list
+// holds no exec-args line (admitting), so once the change that brings the kind
+// lands it lets nothing by; delete it then, by 2026-12-11.
 func execArgsAdmitted() []string {
 	var out []string
 	for _, f := range []struct {
@@ -436,13 +439,15 @@ func TestTheSuppressionsOnlyShrink(t *testing.T) {
 	if why != "" {
 		t.Fatal(why)
 	}
-	for _, p := range grown(string(list), base, admitted()) {
+	for _, p := range grown(string(list), base, admitting(base, admitted(), execArgsKind, execArgsAdmitted())) {
 		t.Error(p)
 	}
 	const a, b = "nolint x/a.go gosec # a reason\n", "nolint x/b.go errcheck # a reason\n"
 	// k is a planted admitted entry, as a line of the list, and admit the admission of it.
 	const k = "nolint x/k.go errorlint # a reason\n"
 	admit := []string{"nolint x/k.go errorlint"}
+	// n and o are lines of a kind whose lines admitting lets in, as n, while the base holds none of that kind.
+	const n, o = "kinded x/n.go # a reason\n", "kinded x/o.go # a reason\n"
 	for _, tc := range []struct {
 		name, list, base string
 		admit            []string
@@ -462,8 +467,15 @@ func TestTheSuppressionsOnlyShrink(t *testing.T) {
 		{"another linter in the admitted file", a + k + "nolint x/k.go gosec # a reason\n", a, admit, []string{"nolint x/k.go gosec: is in"}},
 		{"an admitted entry the list no longer holds", a, a, admit, []string{"nolint x/k.go errorlint: is admitted in admitted() of internal/exceptions_test.go, and suppressions.txt no longer holds it; delete the admission"}},
 		{"the admitted entry in the base too", a + k, a + k, admit, nil},
+		{"a new kind's first line, the base holding none of it", a + n, a, nil, nil},
+		{"a new kind's line, the base holding one of it", a + n + o, a + o, nil, []string{"kinded x/n.go: is in"}},
 	} {
-		got := grown(tc.list, tc.base, tc.admit)
+		// Only a case that lists the kind is given its admission: an admission the list does not hold is red.
+		var kinded []string
+		if strings.Contains(tc.list, "kinded ") {
+			kinded = []string{"kinded x/n.go"}
+		}
+		got := grown(tc.list, tc.base, admitting(tc.base, tc.admit, "kinded", kinded))
 		if len(got) != len(tc.want) {
 			t.Errorf("%s: grown = %q, want %d problems", tc.name, got, len(tc.want))
 			continue
