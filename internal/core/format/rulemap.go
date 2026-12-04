@@ -1,0 +1,68 @@
+package format
+
+import (
+	"fmt"
+	"path"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/ordered"
+)
+
+// RuleMapDir is the folder of a book's rule maps: rulemap/<name>.yaml, one
+// file toward each rulebook it maps to (S28).
+const RuleMapDir = "rulemap"
+
+const rulemapSchema = "v3/rulemap.schema.json"
+
+// ruleMaps reads each file of rulemap/ in path order. A file is named for the
+// rulebook it maps toward; a row's left names a rule of this book, a row
+// names its arrival unless its mark is none, and a rule is mapped once.
+func (r reader) ruleMaps() error {
+	entries, err := r.tree.List(r.root, join(r.dir, RuleMapDir), model.Every)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if e.Dir || path.Ext(e.Path) != ".yaml" {
+			continue
+		}
+		doc, bad, err := readFile(r.tree, r.schema, r.root, e.Path, rulemapSchema, migrations())
+		if err != nil {
+			return err
+		}
+		r.out.Findings = append(r.out.Findings, bad...)
+		if doc == nil {
+			continue
+		}
+		if want := strings.TrimSuffix(path.Base(e.Path), ".yaml"); doc.Str("toward") != want {
+			r.add(e.Path, lineOfKey(doc, "toward"), "toward is "+doc.Str("toward")+" and the file is named "+want)
+		}
+		r.out.Book.RuleMaps = append(r.out.Book.RuleMaps, r.ruleMapOf(e.Path, doc))
+	}
+	return nil
+}
+
+// ruleMapOf reads one rule map and keeps each row's left to be checked.
+func (r reader) ruleMapOf(file string, doc *ordered.Map) model.RuleMapDecl {
+	d := model.RuleMapDecl{Toward: doc.Str("toward")}
+	first := map[model.RuleID]int{}
+	for _, m := range ordered.Maps(doc.List("rows")) {
+		row := model.RuleMapRow{Left: model.RuleID(m.Str("left")), Arrived: model.RuleID(m.Str("arrived")),
+			Mark: model.MapMark(m.Str("mark")), Reason: m.Str("reason")}
+		*r.refs = append(*r.refs, ref{id: row.Left, file: file, line: m.KeyLine("left"), what: "a rule map row's left"})
+		switch {
+		case row.Mark == model.MapNone && row.Arrived != "":
+			r.add(file, m.KeyLine("arrived"), fmt.Sprintf("the row of %s is marked none and names %s: a rule that nothing arrives at names no arrival", row.Left, row.Arrived))
+		case row.Mark != model.MapNone && row.Arrived == "":
+			r.add(file, m.Line, fmt.Sprintf("the row of %s is marked %s and names no arrival: name the rule arrived at, or mark the row none", row.Left, row.Mark))
+		}
+		if line, ok := first[row.Left]; ok {
+			r.add(file, m.Line, fmt.Sprintf("%s is mapped twice (first on line %d): a map says once where a rule goes", row.Left, line))
+		} else {
+			first[row.Left] = m.Line
+		}
+		d.Rows = append(d.Rows, row)
+	}
+	return d
+}
