@@ -96,20 +96,34 @@ jobs:
           go test -json -race ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 15m "${pkgs[@]}" > "$RUNNER_TEMP/go-test-race.json"
       # The tests that mount a disk of their own skip in the first user namespace, so on Linux they run
       # again in a user and mount namespace that maps this account, not root, and keeps its
-      # capabilities. The step after this one counts that run in place of their skips. -p 1 runs
-      # the packages one after another: trusttest.Bind has one entry, /mnt or /srv, in the
-      # namespace they share, and a second package's Bind finds it held and skips.
+      # capabilities. The step after this one counts that run in place of their skips. Each package
+      # whose tests call trusttest.Bind runs in a namespace of its own: Bind has one entry, /mnt or
+      # /srv, and a Bind mount another package's process left there holds it while the namespace
+      # lasts, so in a namespace two packages share the second's Bind finds it held and skips. A
+      # package's own Bind tests take the entry one at a time (Bind's lock in the process, or
+      # serial tests). Every package runs, and the step is red when one fails or none is found.
       - name: go test in a mount namespace
         id: mounts
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.test.outcome != 'skipped' }}
-        # The rerun of go test's skips, so it takes go test's flags: no -race, and -short as it has.
+        # The rerun of go test's skips, so each package's run takes go test's flags: no -race, and
+        # -short as it has.
         env:
           SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}
         run: |
-          unshare --user --map-current-user --keep-caps --mount \
-            go test -json ${SHORT:+"$SHORT"} -p 1 -count=1 -timeout 10m -run 'DiskIs' \
-            ./cmd/gragas-dev ./internal/host/sandbox ./internal/host/tool ./internal/host/trust \
-            > "$RUNNER_TEMP/go-test-mounts.json"
+          mapfile -t pkgs < <(git grep -l -F 'trusttest.Bind(' -- '*_test.go' | sed 's,/[^/]*$,,' | sort -u)
+          if [ "${#pkgs[@]}" -eq 0 ]; then
+            echo "no test file calls trusttest.Bind, so no test runs in a mount namespace: the step's search is stale" >&2
+            exit 1
+          fi
+          out="$RUNNER_TEMP/go-test-mounts.json"
+          : > "$out"
+          status=0
+          for dir in "${pkgs[@]}"; do
+            echo "mount namespace: ./$dir" >&2
+            unshare --user --map-current-user --keep-caps --mount \
+              go test -json ${SHORT:+"$SHORT"} -count=1 -timeout 10m -run 'DiskIs' "./$dir" >> "$out" || status=1
+          done
+          exit "$status"
       # Counts the passed, failed and skipped tests into the log and the job summary, prints each
       # failed or skipped test's own output, and is red on any failure and on any skip but one: a
       # skip whose reason, the last line the test logged, ends "on <system> alone" and names a

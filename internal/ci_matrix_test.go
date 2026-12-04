@@ -2,6 +2,7 @@ package internal
 
 import (
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -335,6 +336,47 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 	plant("static", w.Jobs["static"].If, " && !startsWith(github.head_ref, 'drain-')", ciDrain(), true)
 }
 
+// ciMountProblems is what is wrong with the mount namespace's step, run, against go test's own
+// step, plain: one go test a package, each in an unshare of its own, over the packages whose
+// tests call trusttest.Bind, red when none is found and when any fails; and that go test takes
+// go test's flags: -json, SHORT and -count=1 as go test has them, and no -race, which the race
+// step alone runs.
+func ciMountProblems(plain, run string) []string {
+	var out []string
+	var tests []string
+	for _, l := range strings.Split(run, "\n") {
+		if strings.Contains(l, "go test ") {
+			tests = append(tests, strings.TrimSpace(l))
+		}
+	}
+	if len(tests) != 1 {
+		return append(out, fmt.Sprintf("the mount step runs go test %d times in its text, not once in its loop:\n%s", len(tests), run))
+	}
+	line := tests[0]
+	for _, f := range []string{"-json", `${SHORT:+"$SHORT"}`, "-count=1", "-race"} {
+		if strings.Contains(line, f+" ") != strings.Contains(plain, f+" ") {
+			out = append(out, fmt.Sprintf("the mount step's go test and go test's own differ on %s:\n%s\n%s", f, line, plain))
+		}
+	}
+	for _, w := range []struct{ text, why string }{
+		{`git grep -l -F 'trusttest.Bind(' -- '*_test.go'`, "finds the packages by the tests that call trusttest.Bind"},
+		{`for dir in "${pkgs[@]}"; do`, "runs each package by itself"},
+		{"unshare --user --map-current-user --keep-caps --mount \\\n", "puts each package in a namespace of its own"},
+		{`"./$dir" >> "$out" || status=1`, "runs one package a go test and marks one that fails"},
+		{"if [ \"${#pkgs[@]}\" -eq 0 ]; then", "checks that some package is found"},
+		{"  exit 1\n", "is red when none is found"},
+		{`exit "$status"`, "is red when any package failed"},
+	} {
+		if !strings.Contains(run, w.text) {
+			out = append(out, fmt.Sprintf("the mount step no longer %s (%q):\n%s", w.why, w.text, run))
+		}
+	}
+	if strings.Contains(line, " -p ") {
+		out = append(out, "the mount step's go test sets -p, which a package a namespace makes moot:\n"+line)
+	}
+	return out
+}
+
 // TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu: every leg runs go test over
 // every package without -race, shuffled and never from the cache; the ubuntu leg alone then runs
 // go test -race over the packages gragas-dev race-packages names, on every run but a builder's
@@ -344,17 +386,39 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 // The static job runs the members gragas-dev static-members names through landing members.
 // Planted failures: the race step's condition with its leg term taken out runs -race on Windows,
 // and with its drain- term taken out leaves a drain head's ubuntu leg unraced;
-// SHORT as a bare '-short' passes it on main. Risk: -race doubling every leg again, a leg that
+// SHORT as a bare '-short' passes it on main; the mount step's loop with -race, without SHORT,
+// over the packages in one namespace, or not red when none is found or one fails, is judged
+// unsound. Risk: -race doubling every leg again, a leg that
 // proves nothing under -race, or main's baseline run on the reduced forms.
 func TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu(t *testing.T) {
 	t.Parallel()
 	w := readTestWorkflow(t)
 	job := w.Jobs["test"]
 	plain, race, counts := stepOf(t, job, "go test"), stepOf(t, job, "go test -race"), stepOf(t, job, "test counts")
-	// The mount namespace's rerun stands in for go test's skips, so it runs as go test does.
-	if mounts := stepOf(t, job, "go test in a mount namespace"); strings.Contains(mounts.Run, "-race") ||
-		!strings.Contains(mounts.Run, `${SHORT:+"$SHORT"}`) || mounts.Env["SHORT"] != plain.Env["SHORT"] {
-		t.Errorf("the mount namespace's rerun does not take go test's flags (no -race, -short as go test has):\n%s", mounts.Run)
+	// The mount namespace's rerun stands in for go test's skips, so each package's run in it runs
+	// as go test does.
+	mounts := stepOf(t, job, "go test in a mount namespace")
+	if mounts.Env["SHORT"] != plain.Env["SHORT"] {
+		t.Errorf("the mount namespace's SHORT is %q, go test's %q", mounts.Env["SHORT"], plain.Env["SHORT"])
+	}
+	for _, p := range ciMountProblems(plain.Run, mounts.Run) {
+		t.Error(p)
+	}
+	loop := `go test -json ${SHORT:+"$SHORT"} -count=1 -timeout 10m -run 'DiskIs' "./$dir"`
+	for _, c := range []struct{ what, from, to string }{
+		{"-race in the loop", loop, strings.Replace(loop, "-count=1", "-race -count=1", 1)},
+		{"no SHORT in the loop", loop, strings.Replace(loop, ` ${SHORT:+"$SHORT"}`, "", 1)},
+		{"the packages in one namespace", `"./$dir"`, `-p 1 "${pkgs[@]}"`},
+		{"no red when none is found", "  exit 1\n", "  :\n"},
+		{"no red when one fails", ` || status=1`, ""},
+	} {
+		planted := strings.Replace(mounts.Run, c.from, c.to, 1)
+		if planted == mounts.Run {
+			t.Fatalf("plant %s: no %q in the mount step", c.what, c.from)
+		}
+		if len(ciMountProblems(plain.Run, planted)) == 0 {
+			t.Errorf("plant %s: the mount step is judged sound", c.what)
+		}
 	}
 	for _, s := range []string{"go test -json ", `${SHORT:+"$SHORT"}`, "-shuffle=on -count=1", " ./... "} {
 		if !strings.Contains(plain.Run, s) {
