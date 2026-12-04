@@ -113,8 +113,10 @@ func releaseBuildProblems(w releaseWorkflow, cross []string) []string {
 
 // releaseReadProblems: the record job asks gragas-dev proved --on tag for main's push verdict at the
 // tagged commit, with no drain run standing in, from a gragas-dev built in a step that holds no token; it says
-// whether main's run left Linux to a drain; it reads the nightly's vuln job at the tag's module graph,
-// failing closed; and the compare job waits for it and both builds, then compares, checks and verifies.
+// what main's run ran, and when it ran no leg, that Windows and macOS were not proved for the tag and how the
+// last nightly's Windows and macOS jobs ended, for information alone; it reads the nightly's vuln job at the
+// tag's module graph, failing closed; and the compare job waits for it and both builds, then compares, checks
+// and verifies.
 func releaseReadProblems(w releaseWorkflow) []string {
 	var out []string
 	needs := w.Jobs["compare"].Needs
@@ -124,7 +126,9 @@ func releaseReadProblems(w releaseWorkflow) []string {
 	record := runsOf(w, "record")
 	for _, want := range []string{
 		`if ! out=$("$RUNNER_TEMP/gragas-dev" proved --on tag --repo "$REPO" --sha "$SHA"); then`,
-		`select(.name | startswith("test (ubuntu-latest"))`, "Linux was proved by the drain's run",
+		`select(.name == "test" or (.name | startswith("test (")))`, "Linux was proved by the drain's run",
+		"Windows and macOS were not proved for this tag", `select((.name | startswith("os (")) or .name == "race-macos")`,
+		"for information alone and no condition of this tag",
 		"long-runs.yml/runs?event=schedule&branch=main", `--jq .head_sha`, "for f in go.mod go.sum tools/go.mod tools/go.sum; do",
 		`select(.name == "vuln")`, "fails closed",
 	} {
@@ -189,7 +193,7 @@ func runsOf(w releaseWorkflow, job string) string {
 // gragas-dev proved --on tag for the green run of main's push at the tagged commit, and holds the
 // nightly's module graph to the tag's. Planted failures, each named: a token that writes, a snapshot
 // build, a system dropped, compare made to skip the record, the vuln read taken out, a drain's proof
-// in place of the tag's, a red proof let pass, the summary silent on who proved Linux, the build
+// in place of the tag's, a red proof let pass, the summary silent on what main ran, the build
 // handed the token, the nightly's graph held by go.mod alone, and test.yml run on a tag again.
 func TestTheReleaseWorkflowProvesATagAndPublishesNothing(t *testing.T) {
 	t.Parallel()
@@ -228,7 +232,7 @@ func TestTheReleaseWorkflowProvesATagAndPublishesNothing(t *testing.T) {
 		"no vuln read":              {plant(release, `select(.name == "vuln")`, `select(.name == "fuzz")`), `does not read select(.name == "vuln")`},
 		"a drain stands in":         {plant(release, `proved --on tag --repo "$REPO" --sha "$SHA"`, `proved --on push --repo "$REPO" --tree "$SHA"`), "reads a drain's run"},
 		"a red proof passes":        {plant(release, `if ! out=$("$RUNNER_TEMP/gragas-dev"`, `if out=$("$RUNNER_TEMP/gragas-dev"`), "does not read if ! out="},
-		"Linux's prover unsaid":     {plant(release, `select(.name | startswith("test (ubuntu-latest"))`, `select(.name == "verdict")`), `does not read select(.name | startswith("test (ubuntu-latest"))`},
+		"what main ran unsaid":      {plant(release, `select(.name == "test" or (.name | startswith("test (")))`, `select(.name == "verdict")`), `does not read select(.name == "test" or (.name | startswith("test (")))`},
 		"the build holds the token": {plant(release, "      - name: build gragas-dev\n", "      - name: build gragas-dev\n        env:\n          GH_TOKEN: ${{ github.token }}\n"), "the build holds no token"},
 		"the graph by go.mod alone": {plant(release, "for f in go.mod go.sum tools/go.mod tools/go.sum; do", "for f in go.mod; do"), "does not read for f in go.mod go.sum"},
 	} {
@@ -266,7 +270,7 @@ func recordLegJobs(t *testing.T, jobs ...string) string {
 	return string(b)
 }
 
-// recordLegRead is the record job's read of main's ubuntu leg, from the jobs listing to the line
+// recordLegRead is the record job's read of what main's run ran, from the jobs listing to the line
 // before the nightly's read.
 func recordLegRead(t *testing.T, release string) string {
 	t.Helper()
@@ -275,9 +279,9 @@ func recordLegRead(t *testing.T, release string) string {
 		t.Fatal(err)
 	}
 	record := runsOf(w, "record")
-	i, j := strings.Index(record, "linux=$(gh api"), strings.Index(record, "last=$(gh api")
+	i, j := strings.Index(record, "legs=$(gh api"), strings.Index(record, "last=$(gh api")
 	if i < 0 || j < i {
-		t.Fatalf("the record job has no read of main's ubuntu leg ahead of the nightly's:\n%s", record)
+		t.Fatalf("the record job has no read of main's test jobs ahead of the nightly's:\n%s", record)
 	}
 	return record[i:j]
 }
@@ -319,52 +323,82 @@ func recordLegJQ(t *testing.T) string {
 	return ""
 }
 
-// TestTheRecordJobReadsMainsUbuntuLegByItsPrefix: the record job's read of main's ubuntu leg, run as
-// it is written, with GitHub's jobs listing planted. A run with no ubuntu job, the shape of main's
-// run when decide found a drain proved the tree, says the drain proved Linux; an ubuntu leg of one
-// job or split into shards, every job green, proved every system; a shard red, a job unfinished or
-// skipped is red. Planted: the leg read by its exact name, which reads a sharded leg as absent; and an
-// absent leg read as red, the read this replaced.
-func TestTheRecordJobReadsMainsUbuntuLegByItsPrefix(t *testing.T) {
+// TestTheRecordJobSaysWhatMainsRunRan: the record job's read of main's test jobs, run as it is
+// written, with GitHub's jobs listing planted. Main's push of a tree a drain proved lists its test
+// job once, skipped (run 47360511113), and its verdict is green on the drain's proof: the summary says
+// the drain proved Linux and that Windows and macOS were not proved for the tag. Every leg run and
+// green, each sharded leg a job a shard, proved every system. A test job red or unfinished, legs run
+// beside legs skipped, or no test job listed, contradicts a green verdict and is red. Planted: the read
+// of the ubuntu leg alone by its prefix, which finds no job on a proved push; and a skipped test job
+// counted as run, which claims every system for a push that ran none.
+func TestTheRecordJobSaysWhatMainsRunRan(t *testing.T) {
 	t.Parallel()
 	if why := recordLegJQ(t); why != "" {
 		t.Logf("the leg read is not run here: %s; the ubuntu leg runs it", why)
 		return
 	}
 	leg := recordLegRead(t, read(t, releaseWorkflowFile))
-	const drain, every = "Linux was proved by the drain's run", "proved every system"
-	others := []string{"decide=success", "test (windows-latest)=success", "test (macos-latest)=success", "test (macos-26-intel)=", "verdict=success"}
+	const drain, unproved, every = "Linux was proved by the drain's run", "Windows and macOS were not proved for this tag", "proved every system"
+	others := []string{"decide=success", "baseline=success", "cache=success", "verdict=success"}
 	jobs := func(more ...string) string { return recordLegJobs(t, append(slices.Clone(others), more...)...) }
+	legs := []string{
+		"test (ubuntu-latest, base)=success", "test (ubuntu-latest, crash)=success", "test (ubuntu-latest, internal-a)=success",
+		"test (ubuntu-latest, internal-b)=success", "test (windows-latest, base)=success", "test (macos-latest, base)=success",
+		"test (macos-26-intel, base)=success", "static=skipped", "landing=skipped",
+	}
+	with := func(name, end string) []string {
+		out := slices.Clone(legs)
+		for i, l := range out {
+			if strings.HasPrefix(l, name+"=") {
+				out[i] = name + "=" + end
+			}
+		}
+		return out
+	}
 	type legCase struct {
-		jobs, says string
-		green      bool
+		jobs  string
+		says  []string
+		green bool
 	}
 	cases := map[string]legCase{
-		"no ubuntu job, a drain proved the tree": {jobs(), drain, true},
-		"one ubuntu job, green":                  {jobs("test (ubuntu-latest)=success"), every, true},
-		"a sharded leg, every shard green":       {jobs("test (ubuntu-latest, 1)=success", "test (ubuntu-latest, 2)=success"), every, true},
-		"a sharded leg, a shard red":             {jobs("test (ubuntu-latest, 1)=success", "test (ubuntu-latest, 2)=failure"), "ended 'failure'", false},
-		"an ubuntu job unfinished":               {jobs("test (ubuntu-latest)="), "ended 'unfinished'", false},
-		"an ubuntu job skipped":                  {jobs("test (ubuntu-latest)=skipped"), "ended 'skipped'", false},
+		"a proved push, its test job skipped whole": {jobs("test=skipped", "static=skipped", "landing=skipped"), []string{drain, unproved}, true},
+		"every leg run, every shard green":          {jobs(legs...), []string{every}, true},
+		"a shard red":                               {jobs(with("test (ubuntu-latest, internal-b)", "failure")...), []string{"ended 'failure'"}, false},
+		"a leg unfinished":                          {jobs(with("test (macos-26-intel, base)", "")...), []string{"ended 'unfinished'"}, false},
+		"legs run beside legs skipped":              {jobs(with("test (windows-latest, base)", "skipped")...), []string{"skipped 1, neither every leg"}, false},
+		"no test job listed":                        {jobs("static=skipped", "landing=skipped"), []string{"lists no test job"}, false},
 	}
 	for name, c := range cases {
 		green, said := recordLegRun(t, leg, c.jobs)
-		if green != c.green || !strings.Contains(said, c.says) {
-			t.Errorf("%s: green %v, want %v, saying %q; it said:\n%s", name, green, c.green, c.says, said)
+		if green != c.green {
+			t.Errorf("%s: green %v, want %v; it said:\n%s", name, green, c.green, said)
+		}
+		for _, s := range c.says {
+			if !strings.Contains(said, s) {
+				t.Errorf("%s: it does not say %q; it said:\n%s", name, s, said)
+			}
+		}
+		if c.green && strings.Contains(said, drain) == strings.Contains(said, every) {
+			t.Errorf("%s: it says both or neither of the drain's proof and every system:\n%s", name, said)
 		}
 	}
 	for plant, p := range map[string]struct {
 		from, to, under string
 	}{
-		"the leg read by its exact name": {`select(.name | startswith("test (ubuntu-latest"))`, `select(.name == "test (ubuntu-latest)")`, "a sharded leg, a shard red"},
-		"an absent leg read as red":      {`if [ -z "$linux" ]; then`, `if [ "$linux" = skipped ]; then`, "no ubuntu job, a drain proved the tree"},
+		"the ubuntu leg alone, by its prefix": {`select(.name == "test" or (.name | startswith("test (")))`, `select(.name | startswith("test (ubuntu-latest"))`, "a proved push, its test job skipped whole"},
+		"a skipped test job counted as run":   {`skipped) skipped=$((skipped + 1)) ;;`, `skipped) ran=$((ran + 1)) ;;`, "a proved push, its test job skipped whole"},
 	} {
 		planted := strings.Replace(leg, p.from, p.to, 1)
 		if planted == leg {
 			t.Fatalf("%s: the plant finds no %q", plant, p.from)
 		}
 		c := cases[p.under]
-		if green, said := recordLegRun(t, planted, c.jobs); green == c.green && strings.Contains(said, c.says) {
+		green, said := recordLegRun(t, planted, c.jobs)
+		same := green == c.green
+		for _, s := range c.says {
+			same = same && strings.Contains(said, s)
+		}
+		if same {
 			t.Errorf("%s: %s still reads as the real read does; the test reads nothing:\n%s", plant, p.under, said)
 		}
 	}

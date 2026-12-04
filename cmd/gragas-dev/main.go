@@ -60,8 +60,12 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev secrets --scan staged|tree|revisions --gitleaks file --config file... [-C dir]
        gragas-dev landing run | begin | check --tested sha | merge N --head sha --tested sha [-C dir]
        gragas-dev race-packages [-C dir]
+       gragas-dev test-shard [-C dir] all|base|crash|internal-a|internal-b
        gragas-dev static-members [-C dir]
+       gragas-dev test-times [--budgets file] [--summary file] [--top n] go-test.json...
        gragas-dev proved --on push --repo owner/name --tree sha | --on tag --repo owner/name --sha sha
+       gragas-dev baseline --repo owner/name --sha sha --os name,...
+       gragas-dev test-reds --known file --os name go-test.json...
 
   layers   render docs/layers.md, the ESLint boundary golden and the
            .golangci.yml (from the generated lint preset and lint/project.yml)
@@ -132,14 +136,24 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
   race-packages  print the packages CI runs under go test -race, one a line: go list ./...
            less the packages raceLeftOut names, each with why; red when a pattern there
            names no package
+  test-shard  print the go test arguments of one job of the test workflow's ubuntu leg,
+           one a line, by gate/test-shards.txt, or of all, every other leg's ./...; red
+           when the shards would not run every test of the tree exactly once
   static-members  print the landing members the static job of a builder's pull request
            runs, task:timeout one a line, for what the merged HEAD changes against its first
            parent; every member when HEAD is no merge or git cannot say
+  test-times  print the slowest top-level tests of go test -json files, 20 unless --top,
+           and warn (::warning, never red) for each over its row of kind test in
+           gate/budgets.yaml; --summary writes the same as markdown to that file
   proved   push: say whether a drain's green run of test.yml already proved the tree on Linux,
            read from GitHub's record of that run and never from what the run wrote, so main's
-           push skips its ubuntu leg and runs Windows and macOS; any doubt runs every leg.
+           push runs no test leg, Windows and macOS being the nightly's; any doubt runs every leg.
            tag: say whether a green run of test.yml on a push to main is at the tagged commit;
            red when none is, since a tag runs no tests
+  baseline  name the tests already red on main at the merge base, per leg, from the go-test artifact
+           of main's one completed push run there; any doubt names none, so every red fails
+  test-reds  say which failed tests of go-test -json files main's list excuses ("known on main")
+           and which are new; red on any new one
 `
 
 func main() {
@@ -222,8 +236,16 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runLanding(ctx, args[1:], m.environ, ghOver(m.environ), stdout, stderr)
 		case "race-packages":
 			return runRacePackages(ctx, m.environ, args[1:], stdout, stderr)
+		case "test-shard":
+			return runTestShard(ctx, m.environ, args[1:], stdout, stderr)
 		case "static-members":
 			return runStaticMembers(ctx, m.environ, args[1:], stdout, stderr)
+		case "test-times":
+			return runTestTimes(args[1:], stdout, stderr)
+		case "baseline":
+			return runBaseline(ctx, args[1:], baselineOver(m.environ), stdout, stderr)
+		case "test-reds":
+			return runTestReds(args[1:], stdout, stderr, os.ReadFile)
 		case "proved":
 			return runProved(ctx, args[1:], provedOver(m.environ), stdout, stderr)
 		}

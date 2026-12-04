@@ -228,8 +228,9 @@ entry or a `deps` entry holds it (go-task ignores one on the task itself).
 
 gragas releases with GoReleaser and changie, both pinned in `tools.yaml`, from
 `.goreleaser.yaml`, run by the Taskfile (gragas#914). The release tier runs in CI,
-by `.github/workflows/release-tier.yml`, dispatched at a commit. No workflow
-publishes a release, which runs on a person's machine.
+by `.github/workflows/release-tier.yml`, dispatched at a commit and called from
+long-runs.yml each night; a tag may read the record of that nightly call. No
+workflow publishes a release, which runs on a person's machine.
 
 - `.github/workflows/release.yml` proves a pushed `v*` tag, with a token that
   reads and never writes, and no secret, and runs no test again. Its record job
@@ -237,9 +238,11 @@ publishes a release, which runs on a person's machine.
   green run of main's push at the tagged commit. It is the one verdict on a tag,
   since the test workflow runs on no tag; a run on main that is red or not yet
   finished, or no such run, is red for the tag, and no drain run stands in. When
-  that run left its Linux leg to a drain that had proved the tree, main proved
-  Windows and macOS and the drain Linux, and the run's summary says so. It also
-  reads the vuln job of the last scheduled long-runs workflow run on main, at
+  a drain had proved the tree, main's push ran no test leg and is green on the
+  drain's proof: Linux is the drain's, and Windows and macOS were not proved for
+  the tag. The run's summary says so plainly, and names how the last nightly's
+  Windows and macOS jobs ended, for information alone and never as a condition
+  of the tag. It also reads the vuln job of the last scheduled long-runs workflow run on main, at
   most two days old. That job read main's module graph at its own commit, so the
   root's and `tools/`'s `go.mod` and `go.sum` there must be the tag's, blob for
   blob; with no vuln job, or another graph, the tag is red. Beside it, goreleaser
