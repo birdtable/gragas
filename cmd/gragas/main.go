@@ -37,17 +37,17 @@ import (
 	"github.com/birdtable/gragas/internal/port/legacy"
 )
 
-// Stamped at build time by the Taskfile. Empty in a plain `go build`.
+// version and commit are stamped at build time by the Taskfile, and are
+// empty in a plain `go build`. callLimit is the plugin host's time limit of
+// one call, as a Go duration, stamped only by gragas-dev preset-plugins
+// -call-limit for a test that bounds its own call; empty, as the Taskfile and
+// every release build leave it, is the product's TimeLimit. No release names
+// one (TestNoReleaseBuildStampsACallLimit). commit and callLimit share a line,
+// so the one suppression of them is the list's one row for this file.
 var (
 	version = ""
-	commit  = "" //nolint:gochecknoglobals // stamped by the linker, as version is; nothing writes it at run time
 
-	// callLimit is the plugin host's time limit of one call, as a Go
-	// duration, stamped only by gragas-dev preset-plugins -call-limit for a
-	// test that bounds its own call; empty, as the Taskfile and the release
-	// build leave it, is the product's TimeLimit. A release names none
-	// (TestNoReleaseBuildStampsACallLimit).
-	callLimit = "" //nolint:gochecknoglobals // stamped by the linker, as version is; nothing writes it at run time
+	commit, callLimit = "", "" //nolint:gochecknoglobals // strings the linker stamps, as version is; nothing writes them at run time
 )
 
 // callLimitOf is the time limit stamp names: zero, the product's, for an
