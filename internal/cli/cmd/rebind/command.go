@@ -32,7 +32,7 @@ func Row() kit.Command {
 // New is the cobra command, drawn through the session of the run.
 func New(s kit.Session) *cobra.Command {
 	var req model.RebindRule
-	var target, toTarget, toTool, toKey, severity, remedy, value, decision string
+	var target, toTarget, toTool, toKey, severity, remedy, value, valueFile, decision string
 	var options []string
 	var pair int
 	var pairPath string
@@ -41,14 +41,15 @@ func New(s kit.Session) *cobra.Command {
 		Short: "Move a rule's binding to another tool setting",
 		Long: `Change the binding of rule <id> found by --tool, --target and --key:
 move it with --to-tool, --to-target or --to-key, or change its
---value, --severity, --remedy, --pair or --pair-path. A move to
-another entry, a severity that reports less loudly, and a value that
-reports less or that the tool's scale cannot rank are refused unless
---decision names the decision that says why. The plan shows the tool entries that move and the standing before and
-after. A rule the rulebook borrows, a parent's or an import's, takes
-only a change that tightens it, as a record in bindings/; a move or
-any change that weakens it is refused, naming the field. Writes only
-with --apply.
+--value or --value-file, --severity, --remedy, --pair or
+--pair-path. A move to another entry, a severity that reports less
+loudly, and a value that reports less or that the tool's scale
+cannot rank are refused unless --decision names the decision that
+says why. The plan shows the tool entries that move and the
+standing before and after. A rule the rulebook borrows, a
+parent's or an import's, takes only a change that tightens it, as a
+record in bindings/; a move or any change that weakens it is
+refused, naming the field. Writes only with --apply.
 
   gragas rebind <id> --tool lint-a --target config --key wrap-errors --to-key wrap
   gragas rebind <id> --apply`,
@@ -56,7 +57,7 @@ with --apply.
 		Annotations: map[string]string{"writes": "with --apply"},
 	}
 	c.RunE = func(cmd *cobra.Command, args []string) error {
-		req.ID, req.Target = args[0], model.TargetType(target)
+		req.ID, req.Target, req.ValueFile = args[0], model.TargetType(target), valueFile
 		ch := cmd.Flags().Changed
 		if ch("to-tool") {
 			req.ToTool = &toTool
@@ -100,6 +101,8 @@ with --apply.
 	f.StringVar(&toTarget, "to-target", "", "Move it to this target type")
 	f.StringVar(&toKey, "to-key", "", "Move it to this entry")
 	f.StringVar(&value, "value", "", "The entry's value: true, false, a number or a word")
+	f.StringVar(&valueFile, "value-file", "", "A YAML file, from the repository's root, whose one document is the entry's value, such as a mapping")
+	c.MarkFlagsMutuallyExclusive("value", "value-file")
 	f.StringArrayVar(&options, "option", nil, "An option of the entry, name=value; a name given twice holds a list")
 	f.StringVar(&severity, "severity", "", "How loudly the tool reports it: error, warning or info")
 	f.StringVar(&remedy, "remedy", "", "The tool's fixer, shown and never run")
