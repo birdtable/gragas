@@ -29,6 +29,7 @@ func TestMain(m *testing.M) {
 type recorder struct {
 	ending Ending
 	lead   []model.Block
+	backs  []oldport.Undo
 }
 
 func (r *recorder) Say(string)          {}
@@ -40,7 +41,7 @@ func (r *recorder) End(e Ending, lead ...model.Block) int {
 func (r *recorder) Data(any)                           {}
 func (r *recorder) Applied(bool)                       {}
 func (r *recorder) Change(verb, path string) string    { return verb + " " + path }
-func (r *recorder) WayBack(oldport.Undo)               {}
+func (r *recorder) WayBack(u oldport.Undo)             { r.backs = append(r.backs, u) }
 func (r *recorder) WithRun(what string) string         { return what }
 func (r *recorder) Exit(code int) error                { return errors.New("exit " + strconv.Itoa(code)) }
 func (r *recorder) Line(argv []string) (string, error) { return strings.Join(argv, " "), nil }
@@ -308,5 +309,26 @@ func TestGenCheckHoldsOnlyTheFilesTheRepositoryCommits(t *testing.T) {
 		if h.ending.Word != tc.word || strings.Join(plan, " ") != tc.plan {
 			t.Errorf("%s: ended %s with %q, want %s with %q", tc.name, h.ending.Word, strings.Join(plan, " "), tc.word, tc.plan)
 		}
+	}
+}
+
+// TestGensWayBackNamesOnlyTheCommittedFiles: after a write, git is asked to
+// restore the committed files alone, and a write of a build output alone
+// prints no restore line. Risk: a restore line naming a file git does not
+// hold, which fails and puts nothing back.
+func TestGensWayBackNamesOnlyTheCommittedFiles(t *testing.T) {
+	t.Parallel()
+	rulesJSON := coreapi.Output{Path: "rulebook/rules.json"}
+	lock := coreapi.Output{Path: "rulebook/ids.lock", Committed: true}
+	h := &recorder{}
+	(&commands{h: h}).genPutBack(".", []coreapi.Output{rulesJSON, lock})
+	want := "git restore --source=HEAD -- rulebook/ids.lock"
+	if len(h.backs) != 1 || strings.Join(h.backs[0].Lines, "\n") != want {
+		t.Errorf("way back %+v, want the one line %q", h.backs, want)
+	}
+	h = &recorder{}
+	(&commands{h: h}).genPutBack(".", []coreapi.Output{rulesJSON})
+	if len(h.backs) != 0 {
+		t.Errorf("a build output alone: way back %+v, want none", h.backs)
 	}
 }
