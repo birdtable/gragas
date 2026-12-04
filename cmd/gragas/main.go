@@ -153,7 +153,7 @@ func pluginsOf(names port.FileNames, trust port.Trust, bundles port.Bundles, cal
 		Clock:     clock.Clock{},
 	})
 	if err != nil {
-		panic(err) // New refuses only a nil Judge or Codec, no reserved names, a negative limit or a CallDone with no Clock, and none is so here
+		panic(err) // New refuses only a nil Judge or Codec, no reserved names or a negative limit, and none is so here
 	}
 	return host
 }
