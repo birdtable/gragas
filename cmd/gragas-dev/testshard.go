@@ -1,0 +1,406 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io"
+	"io/fs"
+	"maps"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/birdtable/gragas/internal/dev/say"
+)
+
+// shardList is the list, in the tree, that splits the ubuntu leg's go test across jobs.
+const shardList = "gate/test-shards.txt"
+
+// The shards of the test workflow's ubuntu leg, each a job, and all, the one go test of every
+// other leg. base runs every package but the root internal, less the journeys the crash shard
+// runs; crash runs those journeys of internal/journeys; internal-a runs the listed tests of the
+// root internal, and internal-b the rest of it. So a test the list does not name, a new one
+// included, runs in base or internal-b.
+const (
+	shardAll       = "all"
+	shardBase      = "base"
+	shardCrash     = "crash"
+	shardInternalA = "internal-a"
+	shardInternalB = "internal-b"
+)
+
+// shardParts is the ubuntu leg's shards, in the workflow matrix's order.
+func shardParts() []string {
+	return []string{shardBase, shardCrash, shardInternalA, shardInternalB}
+}
+
+// The two packages, by folder below the module, whose tests the list names.
+const (
+	shardJourneys = "internal/journeys"
+	shardInternal = "internal"
+)
+
+// shardTests is the tests the list names, by the shard each runs in.
+type shardTests struct {
+	crash, internalA []string
+}
+
+// shardName is a name go test runs at the top level: a test, a fuzz target's seeds or an example.
+var shardName = regexp.MustCompile(`^(Test|Fuzz|Example)[A-Za-z0-9_]*$`)
+
+// parseShards reads the list: one test a line, its package's folder below the module and its
+// name, anything after a # a comment and blank lines skipped. It is an error when a line is not
+// a folder and a name, when the folder is not internal/journeys or the root internal, when the
+// name is not one go test runs at the top level, when a test is named twice, and when either
+// package has no test named, since a shard that runs none runs nothing, or everything.
+func parseShards(data string) (shardTests, error) {
+	var l shardTests
+	seen := map[string]bool{}
+	n := 0
+	for line := range strings.Lines(data) {
+		n++
+		entry, _, _ := strings.Cut(line, "#")
+		f := strings.Fields(entry)
+		if len(f) == 0 {
+			continue
+		}
+		if len(f) != 2 {
+			return shardTests{}, fmt.Errorf("line %d: %q is not a folder and a test's name", n, strings.TrimSpace(entry))
+		}
+		dir, name := f[0], f[1]
+		if dir != shardJourneys && dir != shardInternal {
+			return shardTests{}, fmt.Errorf("line %d: %s is not a folder the list splits (%s or %s)", n, dir, shardJourneys, shardInternal)
+		}
+		if !shardName.MatchString(name) {
+			return shardTests{}, fmt.Errorf("line %d: %s is not a name go test runs at the top level", n, name)
+		}
+		if seen[dir+" "+name] {
+			return shardTests{}, fmt.Errorf("line %d: %s %s is listed twice", n, dir, name)
+		}
+		seen[dir+" "+name] = true
+		if dir == shardJourneys {
+			l.crash = append(l.crash, name)
+		} else {
+			l.internalA = append(l.internalA, name)
+		}
+	}
+	if len(l.crash) == 0 || len(l.internalA) == 0 {
+		return shardTests{}, fmt.Errorf("the list names %d tests of %s and %d of %s: a shard with none runs nothing, or everything", len(l.crash), shardJourneys, len(l.internalA), shardInternal)
+	}
+	return l, nil
+}
+
+// shardSelection is what one shard hands go test: its packages, by folder below the module, or
+// every package but those of not, and its -run and -skip patterns, either of which may be empty.
+type shardSelection struct {
+	dirs      []string
+	every     bool
+	not       []string
+	run, skip string
+}
+
+// exactly is the go test pattern that matches exactly the names, at the top level.
+func exactly(names []string) string {
+	return "^(" + strings.Join(names, "|") + ")$"
+}
+
+// of is what the shard part runs, by l. An unknown shard is an error.
+func (l shardTests) of(part string) (shardSelection, error) {
+	switch part {
+	case shardAll:
+		return shardSelection{every: true}, nil
+	case shardBase:
+		return shardSelection{every: true, not: []string{shardInternal}, skip: exactly(l.crash)}, nil
+	case shardCrash:
+		return shardSelection{dirs: []string{shardJourneys}, run: exactly(l.crash)}, nil
+	case shardInternalA:
+		return shardSelection{dirs: []string{shardInternal}, run: exactly(l.internalA)}, nil
+	case shardInternalB:
+		return shardSelection{dirs: []string{shardInternal}, skip: exactly(l.internalA)}, nil
+	}
+	return shardSelection{}, fmt.Errorf("%q is not a shard (%s, or %s)", part, strings.Join(shardParts(), ", "), shardAll)
+}
+
+// runs says whether s runs the top-level test name of the package in folder dir, as go test reads
+// its -run and -skip at the top level.
+func (s shardSelection) runs(dir, name string) bool {
+	if s.every {
+		if slices.Contains(s.not, dir) {
+			return false
+		}
+	} else if !slices.Contains(s.dirs, dir) {
+		return false
+	}
+	if s.run != "" && !regexp.MustCompile(s.run).MatchString(name) {
+		return false
+	}
+	return s.skip == "" || !regexp.MustCompile(s.skip).MatchString(name)
+}
+
+// args is the go test arguments of s, flags before packages, each package as ./ and its folder,
+// with dirs the folders of every package of the tree for a selection of every package. A
+// selection of every package that leaves none out is ./... itself.
+func (s shardSelection) args(dirs []string) []string {
+	var out []string
+	if s.run != "" {
+		out = append(out, "-run", s.run)
+	}
+	if s.skip != "" {
+		out = append(out, "-skip", s.skip)
+	}
+	if s.every && len(s.not) == 0 {
+		return append(out, "./...")
+	}
+	pkgs := s.dirs
+	if s.every {
+		pkgs = nil
+		for _, d := range dirs {
+			if !slices.Contains(s.not, d) {
+				pkgs = append(pkgs, d)
+			}
+		}
+	}
+	for _, d := range pkgs {
+		out = append(out, "./"+d)
+	}
+	return out
+}
+
+// treeTests is the top-level tests of every package of the module at the root of fsys, by
+// package folder below the module ("." for the root's own): every function of a _test.go file
+// that go test runs as a test, a fuzz target or an example. It reads the module's folders as
+// go's ./... does, leaving out testdata, folders whose name begins with . or _, and folders that
+// hold a module of their own, and node_modules, which no Go file of the tree is in. A file is
+// read whatever its build constraint, so a test of one system alone is still a test of the tree.
+func treeTests(fsys fs.FS) (map[string][]string, error) {
+	tests := map[string][]string{}
+	fset := token.NewFileSet()
+	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		name := d.Name()
+		if d.IsDir() {
+			if p != "." && goSkipsDir(fsys, p, name) {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(name, "_test.go") || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
+			return nil
+		}
+		names, err := fileTests(fset, fsys, p)
+		if len(names) > 0 {
+			tests[path.Dir(p)] = append(tests[path.Dir(p)], names...)
+		}
+		return err
+	})
+	return tests, err
+}
+
+// goSkipsDir says whether ./... leaves out the folder p, named name: testdata, a folder whose
+// name begins with . or _, one that holds a module of its own, and node_modules.
+func goSkipsDir(fsys fs.FS, p, name string) bool {
+	if name == "testdata" || name == "node_modules" || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
+		return true
+	}
+	_, err := fs.Stat(fsys, path.Join(p, "go.mod"))
+	return err == nil
+}
+
+// fileTests is the top-level tests of the test file p, in the order it declares them.
+func fileTests(fset *token.FileSet, fsys fs.FS, p string) ([]string, error) {
+	src, err := fs.ReadFile(fsys, p)
+	if err != nil {
+		return nil, err
+	}
+	f, err := parser.ParseFile(fset, p, src, parser.SkipObjectResolution)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, decl := range f.Decls {
+		if fn, ok := decl.(*ast.FuncDecl); ok && goTestFunc(fn) {
+			names = append(names, fn.Name.Name)
+		}
+	}
+	return names, nil
+}
+
+// goTestFunc says whether fn is one go test runs at the top level, as go test's own reading of a
+// test file does: a function with no receiver or type parameters, named Test, Fuzz or Example
+// alone or followed by a name that does not begin with a lower-case letter, with one parameter
+// for a test or a fuzz target and none for an example, and no result. TestMain is no test.
+func goTestFunc(fn *ast.FuncDecl) bool {
+	if fn.Recv != nil || fn.Type.TypeParams != nil || fn.Type.Results != nil || fn.Name.Name == "TestMain" {
+		return false
+	}
+	params := fn.Type.Params.NumFields()
+	for _, p := range []struct {
+		prefix string
+		params int
+	}{{"Test", 1}, {"Fuzz", 1}, {"Example", 0}} {
+		rest, ok := strings.CutPrefix(fn.Name.Name, p.prefix)
+		if !ok {
+			continue
+		}
+		if r, _ := utf8.DecodeRuneInString(rest); rest != "" && unicode.IsLower(r) {
+			return false
+		}
+		return params == p.params
+	}
+	return false
+}
+
+// shardProblems is what keeps the shards from running every test of tests exactly once: a test
+// no shard runs or more than one does, a listed test the tree does not have, and a test of the
+// mount namespace's rerun (DiskIs in its name) listed in internal-a, whose job has no such rerun.
+func shardProblems(tests map[string][]string, l shardTests) []string {
+	var sels []shardSelection
+	for _, part := range shardParts() {
+		s, err := l.of(part)
+		if err != nil {
+			return []string{err.Error()}
+		}
+		sels = append(sels, s)
+	}
+	return append(placementProblems(tests, sels), listProblems(tests, l)...)
+}
+
+// placementProblems is each test of tests that the shards sels, in shardParts' order, run in no
+// shard or in more than one.
+func placementProblems(tests map[string][]string, sels []shardSelection) []string {
+	var out []string
+	dirs := slices.Sorted(maps.Keys(tests))
+	for _, d := range dirs {
+		for _, name := range tests[d] {
+			var in []string
+			for i, s := range sels {
+				if s.runs(d, name) {
+					in = append(in, shardParts()[i])
+				}
+			}
+			if len(in) != 1 {
+				out = append(out, fmt.Sprintf("%s %s runs in %d shards, not one: %v", d, name, len(in), in))
+			}
+		}
+	}
+	return out
+}
+
+// listProblems is each test of the list l that the tree's tests lack, and each DiskIs test listed
+// in internal-a.
+func listProblems(tests map[string][]string, l shardTests) []string {
+	var out []string
+	for _, c := range []struct {
+		dir   string
+		names []string
+	}{{shardJourneys, l.crash}, {shardInternal, l.internalA}} {
+		for _, name := range c.names {
+			if !slices.Contains(tests[c.dir], name) {
+				out = append(out, fmt.Sprintf("%s %s is listed but the tree has no such test: take it out of %s", c.dir, name, shardList))
+			}
+		}
+	}
+	for _, name := range l.internalA {
+		if strings.Contains(name, "DiskIs") {
+			out = append(out, fmt.Sprintf("%s %s mounts a disk, so it reruns in a mount namespace, which internal-b's job has and internal-a's has not: take it out of %s", shardInternal, name, shardList))
+		}
+	}
+	return out
+}
+
+// runTestShard is the test-shard command: the go test arguments of one shard over the tree in
+// -C, one a line, read from gate/test-shards.txt, with how many top-level tests the shard runs
+// said on stderr. It is red, and prints nothing, when the list cannot be read, when the tree's
+// tests cannot be, and when the shards would not run every test of the tree exactly once.
+func runTestShard(ctx context.Context, environ, args []string, stdout, stderr io.Writer) int {
+	talk := &say.Speaker{W: stderr}
+	fl := flag.NewFlagSet("test-shard", flag.ContinueOnError)
+	fl.SetOutput(stderr)
+	dir := fl.String("C", ".", "the root of the tree")
+	if err := fl.Parse(args); err != nil || fl.NArg() != 1 {
+		talk.Text(usage)
+		return exitUsage
+	}
+	part := fl.Arg(0)
+	fail := func(err error) int {
+		talk.Text("gragas-dev test-shard: " + err.Error() + "\n")
+		return exitFailed
+	}
+	data, err := os.ReadFile(filepath.Join(*dir, filepath.FromSlash(shardList)))
+	if err != nil {
+		return fail(err)
+	}
+	l, err := parseShards(string(data))
+	if err != nil {
+		return fail(fmt.Errorf("%s: %w", shardList, err))
+	}
+	sel, err := l.of(part)
+	if err != nil {
+		return fail(err)
+	}
+	tests, err := treeTests(os.DirFS(*dir))
+	if err != nil {
+		return fail(err)
+	}
+	if p := shardProblems(tests, l); len(p) > 0 {
+		return fail(errors.New(strings.Join(p, "\n")))
+	}
+	out, err := goOver(ctx, environ, *dir, "list", "./...")
+	if err != nil {
+		return fail(err)
+	}
+	dirs, err := packageDirs(string(out))
+	if err != nil {
+		return fail(err)
+	}
+	n, pkgs := sel.count(tests)
+	(&say.Speaker{W: stdout}).Text(strings.Join(sel.args(dirs), "\n") + "\n")
+	talk.Text(fmt.Sprintf("%sshard %s runs its top-level tests in %d packages\n%s\n", reportMark, part, pkgs, countLine(n, "tests")))
+	return exitDone
+}
+
+// packageDirs is the folder below the module of each import path go list printed ("." for the
+// module's own package).
+func packageDirs(listed string) ([]string, error) {
+	var dirs []string
+	for pkg := range strings.FieldsSeq(listed) {
+		if pkg == module {
+			dirs = append(dirs, ".")
+			continue
+		}
+		rel, ok := strings.CutPrefix(pkg, module+"/")
+		if !ok {
+			return nil, fmt.Errorf("go list named %s, a package outside %s", pkg, module)
+		}
+		dirs = append(dirs, rel)
+	}
+	return dirs, nil
+}
+
+// count is how many of tests the selection runs, and in how many packages.
+func (s shardSelection) count(tests map[string][]string) (n, pkgs int) {
+	for d, names := range tests {
+		had := n
+		for _, name := range names {
+			if s.runs(d, name) {
+				n++
+			}
+		}
+		if n > had {
+			pkgs++
+		}
+	}
+	return n, pkgs
+}

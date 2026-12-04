@@ -60,6 +60,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev secrets --scan staged|tree|revisions --gitleaks file --config file... [-C dir]
        gragas-dev landing run | begin | check --tested sha | merge N --head sha --tested sha [-C dir]
        gragas-dev race-packages [-C dir]
+       gragas-dev test-shard [-C dir] all|base|crash|internal-a|internal-b
        gragas-dev static-members [-C dir]
        gragas-dev proved --on push --repo owner/name --tree sha | --on tag --repo owner/name --sha sha
 
@@ -133,6 +134,9 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
   race-packages  print the packages CI runs under go test -race, one a line: go list ./...
            less the packages raceLeftOut names, each with why; red when a pattern there
            names no package
+  test-shard  print the go test arguments of one job of the test workflow's ubuntu leg,
+           one a line, by gate/test-shards.txt, or of all, every other leg's ./...; red
+           when the shards would not run every test of the tree exactly once
   static-members  print the landing members the static job of a builder's pull request
            runs, task:timeout one a line, for what the merged HEAD changes against its first
            parent; every member when HEAD is no merge or git cannot say
@@ -223,6 +227,8 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runLanding(ctx, args[1:], m.environ, ghOver(m.environ), stdout, stderr)
 		case "race-packages":
 			return runRacePackages(ctx, m.environ, args[1:], stdout, stderr)
+		case "test-shard":
+			return runTestShard(ctx, m.environ, args[1:], stdout, stderr)
 		case "static-members":
 			return runStaticMembers(ctx, m.environ, args[1:], stdout, stderr)
 		case "proved":
