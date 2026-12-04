@@ -18,7 +18,7 @@ import (
 // gateFiles are what the gate check reads from the repository, from the
 // module root two folders up; a folder is copied whole.
 func gateFiles() []string {
-	return []string{"gate", "docs/reasons", "docs/self-check.md", "docs/architecture.md", "layers.yaml", "suppressions.txt", ".gitleaks.toml", "cmd/gragas-docs/main.go", "cmd/gragas/main.go", "internal/config/settings.go", "internal/cli/root/output.go", "cmd/gragas-subset/terminal.go", "internal/host/jsonschema/embedded.go", "internal/cli/root/registry_data.go", "internal/host/git/git.go", "internal/core/api/cache.go", "internal/core/api/book_load.go", "internal/core/api/change.go", "internal/core/api/journal_recover.go", "internal/core/api/journal_restore.go", "internal/core/api/history.go", "internal/host/git/program.go", "internal/host/tool/trust.go", "internal/core/api/sarif.go", "cmd/gragas-release/verify.go", "cmd/gragas-new/main.go", "internal/apply/digest.go", "internal/canon/digest.go", "internal/core/format/digest.go", "internal/dev/surface/surface.go", "internal/port/testing/world_git.go", "internal/model/contract/codec.gen.go", "internal/core/api/conformance.go", "cmd/gragas-subset/main.go", "cmd/gragas-new/check.go", "cmd/gragas-release/toolchain.go", "internal/host/sandbox/sandbox.go", "cmd/gragas-dev/gate_exemptions.go", "internal/cli/root/join_gen.go", "internal/core/contract/fieldref.go", "internal/dev/generate/generate.go", "cmd/gragas-dev/tokens.go", "internal/host/term/palette.go"}
+	return []string{"gate", "docs/reasons", "Taskfile.yml", ".gragas/pin.yaml", "internal/host/term/look.go", "internal/cli/root/init.go", "docs/architecture.md", "layers.yaml", "suppressions.txt", ".gitleaks.toml", "cmd/gragas-docs/main.go", "cmd/gragas/main.go", "internal/config/settings.go", "internal/cli/root/output.go", "cmd/gragas-subset/terminal.go", "internal/host/jsonschema/embedded.go", "internal/cli/root/registry_data.go", "internal/host/git/git.go", "internal/core/api/cache.go", "internal/core/api/book_load.go", "internal/core/api/change.go", "internal/core/api/journal_recover.go", "internal/core/api/journal_restore.go", "internal/core/api/history.go", "internal/host/git/program.go", "internal/host/tool/trust.go", "internal/core/api/sarif.go", "cmd/gragas-release/verify.go", "cmd/gragas-new/main.go", "internal/apply/digest.go", "internal/canon/digest.go", "internal/core/format/digest.go", "internal/dev/surface/surface.go", "internal/port/testing/world_git.go", "internal/model/contract/codec.gen.go", "internal/core/api/conformance.go", "cmd/gragas-subset/main.go", "cmd/gragas-new/check.go", "cmd/gragas-release/toolchain.go", "internal/host/sandbox/sandbox.go", "cmd/gragas-dev/gate_exemptions.go", "internal/cli/root/join_gen.go", "internal/core/contract/fieldref.go", "internal/dev/generate/generate.go", "cmd/gragas-dev/tokens.go", "internal/host/term/palette.go"}
 }
 
 // copyGate is the registry and the files it counts, in a folder of the test's
@@ -124,8 +124,8 @@ func TestAMalformedRowInEachRegistryFileFailsTheGate(t *testing.T) {
 	tests := []struct {
 		file, from, to, says string
 	}{
-		{gate.Exemptions, "    exit: docs/self-check.md\n", "", "exit"},
-		{gate.Exemptions, "    exit: docs/self-check.md\n", "    exit: owner/repo#12\n", "exemptions/0/exit: 'owner/repo#12' does not match"},
+		{gate.Exemptions, "    exit: internal/host/term/look.go\n", "", "exit"},
+		{gate.Exemptions, "    exit: internal/host/term/look.go\n", "    exit: owner/repo#12\n", "exemptions/0/exit: 'owner/repo#12' does not match"},
 		{gate.Exemptions, `expires: "2027-03-31"`, `expires: soon`, "expires"},
 		{gate.Standins, "example.org  # the second domain, for a library or a mirror", "example.org  # short", "reason"},
 		{gate.ClosureList, "go.yaml.in/yaml/v3", "NOT A MODULE", "value"},

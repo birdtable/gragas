@@ -9,15 +9,15 @@ exemptions:
   - id: cli-look-5
     rule: cli.look.5
     path: internal/host/term/
-    reason: "every ending but the accessible one is the kit's Session.End; the accessible ending puts a symbol beside the word, which the kit's ending has no way to draw, so host/term draws that one from the kit's own helpers (A62); retired when the kit's ending takes the symbol, or the rule's source drops it"
-    exit: docs/self-check.md
+    reason: "every ending but the accessible one is the kit's Session.End; the accessible ending puts a symbol beside the word, which the kit's ending has no way to draw, so host/term draws that one from the kit's own helpers (A62); retired when the kit's ending takes the symbol, or the rule's source drops it; the exit is internal/host/term/look.go, whose accessibleEnding goes when the kit draws the symbol"
+    exit: internal/host/term/look.go
     owner: engine-gate
     expires: "2027-03-31"
   - id: arch-ports-18
     rule: arch.ports.18
     path: .
-    reason: "there is no server to publish a capability list, and the rule has no scope or exemption that excuses a program without one; retired when the rule gains an exemption for a program with no server, or gragas serves a capability list"
-    exit: docs/self-check.md
+    reason: "there is no server to publish a capability list, and the rule has no scope or exemption that excuses a program without one; retired when the rule gains an exemption for a program with no server, or gragas serves a capability list; the exit is .gragas/pin.yaml, since a change to the rule reaches gragas by a re-pin"
+    exit: .gragas/pin.yaml
     owner: engine-gate
     expires: "2027-06-30"
   - id: react-client-state-2
@@ -30,8 +30,8 @@ exemptions:
   - id: cli-environment-8-yes
     rule: cli.environment.8
     path: cmd/gragas
-    reason: "the one yes/no question gragas asks is apply, and off a terminal --apply is the answer; a --yes beside it would be a second name for one act; retired when init asks its questions at a terminal"
-    exit: docs/self-check.md
+    reason: "the one yes/no question gragas asks is apply, and off a terminal --apply is the answer; a --yes beside it would be a second name for one act; retired when init asks its questions at a terminal; the exit is internal/cli/root/init.go, whose questions would take a --yes"
+    exit: internal/cli/root/init.go
     owner: engine-gate
     expires: "2027-06-30"
   - id: pages-cycle-3-boards
@@ -44,98 +44,98 @@ exemptions:
   - id: self-gates-command-1-build-linux-amd64
     rule: gates.command.1
     path: Taskfile.yml
-    reason: "the push has no build member for linux/amd64; gragas check finds it in gragas (docs/self-check.md); retired when the push tier has a build member for each declared system"
-    exit: docs/self-check.md
+    reason: "the push has no build member for linux/amd64; gragas check finds it in gragas (the full tier's self-check member); retired when the push tier has a build member for each declared system"
+    exit: Taskfile.yml
     owner: gate
     expires: "2027-06-30"
   - id: self-gates-command-1-build-linux-arm64
     rule: gates.command.1
     path: Taskfile.yml
-    reason: "the push has no build member for linux/arm64; gragas check finds it in gragas (docs/self-check.md); retired when the push tier has a build member for each declared system"
-    exit: docs/self-check.md
+    reason: "the push has no build member for linux/arm64; gragas check finds it in gragas (the full tier's self-check member); retired when the push tier has a build member for each declared system"
+    exit: Taskfile.yml
     owner: gate
     expires: "2027-06-30"
   - id: self-gates-command-1-build-darwin-arm64
     rule: gates.command.1
     path: Taskfile.yml
-    reason: "the push has no build member for darwin/arm64; gragas check finds it in gragas (docs/self-check.md); retired when the push tier has a build member for each declared system"
-    exit: docs/self-check.md
+    reason: "the push has no build member for darwin/arm64; gragas check finds it in gragas (the full tier's self-check member); retired when the push tier has a build member for each declared system"
+    exit: Taskfile.yml
     owner: gate
     expires: "2027-06-30"
   - id: self-gates-command-1-build-windows-amd64
     rule: gates.command.1
     path: Taskfile.yml
-    reason: "the push has no build member for windows/amd64; gragas check finds it in gragas (docs/self-check.md); retired when the push tier has a build member for each declared system"
-    exit: docs/self-check.md
+    reason: "the push has no build member for windows/amd64; gragas check finds it in gragas (the full tier's self-check member); retired when the push tier has a build member for each declared system"
+    exit: Taskfile.yml
     owner: gate
     expires: "2027-06-30"
   - id: self-gates-command-1-build-freebsd-amd64
     rule: gates.command.1
     path: Taskfile.yml
-    reason: "the push has no build member for freebsd/amd64; gragas check finds it in gragas (docs/self-check.md); retired when the push tier has a build member for each declared system"
-    exit: docs/self-check.md
+    reason: "the push has no build member for freebsd/amd64; gragas check finds it in gragas (the full tier's self-check member); retired when the push tier has a build member for each declared system"
+    exit: Taskfile.yml
     owner: gate
     expires: "2027-06-30"
   - id: self-go-cycle-2-vet
     rule: go.cycle.2
     path: Taskfile.yml
-    reason: "the push has no vet member; gragas check finds it in gragas (docs/self-check.md); retired when the push tier has a vet member"
-    exit: docs/self-check.md
+    reason: "the push has no vet member; gragas check finds it in gragas (the full tier's self-check member); retired when the push tier has a vet member"
+    exit: Taskfile.yml
     owner: gate
     expires: "2027-06-30"
   - id: self-go-cycle-2-lint-linux-amd64
     rule: go.cycle.2
     path: Taskfile.yml
-    reason: "the push has no lint member for linux/amd64; gragas check finds it in gragas (docs/self-check.md); retired when the push tier has a lint member for each declared system"
-    exit: docs/self-check.md
+    reason: "the push has no lint member for linux/amd64; gragas check finds it in gragas (the full tier's self-check member); retired when the push tier has a lint member for each declared system"
+    exit: Taskfile.yml
     owner: gate
     expires: "2027-06-30"
   - id: self-go-cycle-2-lint-linux-arm64
     rule: go.cycle.2
     path: Taskfile.yml
-    reason: "the push has no lint member for linux/arm64; gragas check finds it in gragas (docs/self-check.md); retired when the push tier has a lint member for each declared system"
-    exit: docs/self-check.md
+    reason: "the push has no lint member for linux/arm64; gragas check finds it in gragas (the full tier's self-check member); retired when the push tier has a lint member for each declared system"
+    exit: Taskfile.yml
     owner: gate
     expires: "2027-06-30"
   - id: self-go-cycle-2-lint-darwin-arm64
     rule: go.cycle.2
     path: Taskfile.yml
-    reason: "the push has no lint member for darwin/arm64; gragas check finds it in gragas (docs/self-check.md); retired when the push tier has a lint member for each declared system"
-    exit: docs/self-check.md
+    reason: "the push has no lint member for darwin/arm64; gragas check finds it in gragas (the full tier's self-check member); retired when the push tier has a lint member for each declared system"
+    exit: Taskfile.yml
     owner: gate
     expires: "2027-06-30"
   - id: self-go-cycle-2-lint-windows-amd64
     rule: go.cycle.2
     path: Taskfile.yml
-    reason: "the push has no lint member for windows/amd64; gragas check finds it in gragas (docs/self-check.md); retired when the push tier has a lint member for each declared system"
-    exit: docs/self-check.md
+    reason: "the push has no lint member for windows/amd64; gragas check finds it in gragas (the full tier's self-check member); retired when the push tier has a lint member for each declared system"
+    exit: Taskfile.yml
     owner: gate
     expires: "2027-06-30"
   - id: self-go-cycle-2-lint-freebsd-amd64
     rule: go.cycle.2
     path: Taskfile.yml
-    reason: "the push has no lint member for freebsd/amd64; gragas check finds it in gragas (docs/self-check.md); retired when the push tier has a lint member for each declared system"
-    exit: docs/self-check.md
+    reason: "the push has no lint member for freebsd/amd64; gragas check finds it in gragas (the full tier's self-check member); retired when the push tier has a lint member for each declared system"
+    exit: Taskfile.yml
     owner: gate
     expires: "2027-06-30"
   - id: self-gates-command-1-land-pre-push
     rule: gates.command.1
     path: Taskfile.yml
-    reason: "the landing runs no push tier, since full holds what the push tier left; gragas check finds it in gragas (docs/self-check.md); retired when the land rule asks for the full tier alone where full holds the rest"
-    exit: docs/self-check.md
+    reason: "the landing runs no push tier, since full holds what the push tier left; gragas check finds it in gragas (the full tier's self-check member); retired when the land rule asks for the full tier alone where full holds the rest; the exit is .gragas/pin.yaml, since a change to the rule reaches gragas by a re-pin"
+    exit: .gragas/pin.yaml
     owner: gate
     expires: "2027-06-30"
   - id: self-gates-command-1-land-full
     rule: gates.command.1
     path: Taskfile.yml
-    reason: "the landing runs full by gragas-dev landing members, past a red member, and not as a task call; gragas check finds it in gragas (docs/self-check.md); retired when the land rule holds a member runner that runs every member past a red one and ends red"
-    exit: docs/self-check.md
+    reason: "the landing runs full by gragas-dev landing members, past a red member, and not as a task call; gragas check finds it in gragas (the full tier's self-check member); retired when the land rule holds a member runner that runs every member past a red one and ends red; the exit is .gragas/pin.yaml, since a change to the rule reaches gragas by a re-pin"
+    exit: .gragas/pin.yaml
     owner: gate
     expires: "2027-06-30"
   - id: self-gates-command-1-full-check
     rule: gates.command.1
     path: Taskfile.yml
-    reason: "the full tier's check member checked the in-tree rulebook, which left for the pinned release; gragas check run at the root reads that book until it is deleted, so the member waits; gragas check finds it in gragas (docs/self-check.md); retired when the full tier runs gragas check on gragas's own pinned project"
-    exit: docs/self-check.md
+    reason: "the full tier's check is the self-check member, which runs gragas check through gragas-dev self-check, in a state and cache folder of its own run; the tier contract counts a full member only by a command that carries the words gragas check, so it finds the member missing; retired when the Taskfile's full tier carries gragas check in a command the contract counts"
+    exit: Taskfile.yml
     owner: gate
     expires: "2027-01-31"
