@@ -3,9 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -20,52 +18,52 @@ import (
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/host/jsonschema"
 	"github.com/birdtable/gragas/internal/host/term"
+	"github.com/birdtable/gragas/internal/host/toml"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// rulebookAt writes a rulebook gen loads clean into a new folder, and answers
-// the folder.
-func rulebookAt(t *testing.T) string {
-	t.Helper()
-	dir := t.TempDir()
-	for p, c := range map[string]string{
-		"rulebook.yaml": realIdentity, "structure.yaml": realStructure, "language/go/rules/errors.yaml": realRules,
-	} {
-		full := filepath.Join(dir, filepath.FromSlash(p))
-		if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(full, []byte(c), 0o640); err != nil {
-			t.Fatal(err)
-		}
+// inFolder is the host Tree with the working folder at dir: the run is
+// rooted there, as gragas started in dir would be.
+type inFolder struct {
+	port.Tree
+	dir string
+}
+
+func (f inFolder) Open(dir string) (model.Root, error) {
+	if dir == "" || dir == "." {
+		dir = f.dir
 	}
-	return dir
+	return f.Tree.Open(dir)
 }
 
 // gragasIn runs gragas with args in-process over the adapters main wires, as
 // one gragas process would, with its own world: its own Tree and its own Lock,
 // so two calls contend through the disk as two processes do. It answers the
 // exit code and what it said.
-func gragasIn(ctx context.Context, t *testing.T, cfg config.Config, args ...string) (int, string) {
+func gragasIn(ctx context.Context, t *testing.T, cfg config.Config, dir string, args ...string) (int, string) {
 	t.Helper()
-	return gragasOver(ctx, t, cfg, nil, args...)
+	return gragasOver(ctx, t, cfg, nil, dir, args...)
 }
 
 // gragasOver is gragasIn, with the run's Lock seen through seen when one is
-// given.
-func gragasOver(ctx context.Context, t *testing.T, cfg config.Config, seen *logHolds, args ...string) (int, string) {
+// given. A dir that is not empty is the run's working folder.
+func gragasOver(ctx context.Context, t *testing.T, cfg config.Config, seen *logHolds, dir string, args ...string) (int, string) {
 	t.Helper()
 	var out, diag bytes.Buffer
 	o, d := term.New(term.Options{Out: &out}), term.New(term.Options{Out: &diag})
 	w := world(o, cfg)
 	w.Steps = tools(cfg, 0)
-	t.Cleanup(func() { _ = w.Tree.(*hostfs.Tree).Close() })
+	host := w.Tree.(*hostfs.Tree)
+	t.Cleanup(func() { _ = host.Close() })
 	if seen != nil {
 		seen.Lock, w.Lock = w.Lock, seen
 	}
+	if dir != "" {
+		w.Tree = inFolder{Tree: w.Tree, dir: dir}
+	}
 	code := root.Execute(ctx, root.Process{
-		Args: args, Stdout: &out, Config: cfg, Ports: ports(cfg), World: w,
+		Args: args, Stdout: &out, Config: cfg, Runs: hostfs.Runs{}, TOML: toml.Reader{}, World: w,
 		Contract: jsonschema.Embedded(w.Assets, contractSchemas),
 		Readers:  coreapi.LoadReaders(w.Assets), Tiers: coreapi.LoadTiers(w.Assets),
 		Diagnostics: d, History: historyFor(cfg), Remote: remoteFor(cfg),
@@ -110,8 +108,8 @@ func lockConfig(t *testing.T) config.Config {
 	return config.Config{Settings: config.Defaults(), StateDir: filepath.Join(base, "state"), CacheDir: filepath.Join(base, "cache"), ConfigDir: filepath.Join(base, "config")}
 }
 
-// TestGenInTwoRootsAtOnceFinishesWhileTheLogLockIsTakenInALoop: two gen
-// --apply runs in two roots, each its own process over one state folder,
+// TestAWriterInTwoRootsAtOnceFinishesWhileTheLogLockIsTakenInALoop: two cache
+// clear --apply runs in two roots, each its own process over one state folder,
 // start together while a third process takes and lets go of the account's
 // log lock in a loop, as a run in a third root writing its lines would. Each
 // ends done, every line of its record written, and no wait for one line fails,
@@ -121,10 +119,10 @@ func lockConfig(t *testing.T) config.Config {
 // and is not judged. Planted: the recorder taking the log lock without waiting
 // (no wait is seen, red here), or holding it for the run's life (it is then
 // taken once, red here).
-func TestGenInTwoRootsAtOnceFinishesWhileTheLogLockIsTakenInALoop(t *testing.T) {
+func TestAWriterInTwoRootsAtOnceFinishesWhileTheLogLockIsTakenInALoop(t *testing.T) {
 	t.Parallel()
 	cfg := lockConfig(t)
-	dirs := []string{rulebookAt(t), rulebookAt(t)}
+	dirs := []string{t.TempDir(), t.TempDir()}
 
 	// The third process: its own Tree and Lock over the same state folder.
 	other := &hostfs.Lock{Dir: cfg.StateDir, Clock: clock.Clock{}}
@@ -176,7 +174,7 @@ func TestGenInTwoRootsAtOnceFinishesWhileTheLogLockIsTakenInALoop(t *testing.T) 
 	var wg sync.WaitGroup
 	for i, dir := range dirs {
 		wg.Go(func() {
-			got[i].code, got[i].said = gragasOver(t.Context(), t, cfg, &got[i].log, "-C", dir, "gen", "--apply")
+			got[i].code, got[i].said = gragasOver(t.Context(), t, cfg, &got[i].log, dir, "cache", "clear", "--apply")
 		})
 	}
 	wg.Wait()
@@ -197,16 +195,13 @@ func TestGenInTwoRootsAtOnceFinishesWhileTheLogLockIsTakenInALoop(t *testing.T) 
 		if e.log.taken < 2 || e.log.released != e.log.taken {
 			t.Errorf("the run in root %d took the log lock %d times and let it go %d times; want it taken for each line and let go each time", i, e.log.taken, e.log.released)
 		}
-		if _, err := os.Stat(filepath.Join(dirs[i], "rules.json")); err != nil {
-			t.Errorf("the run in root %d wrote no rules.json: %v; said:\n%s", i, err, e.said)
-		}
 	}
 }
 
 // TestASecondWritingRunInOneRootIsBusyAndAnApplyRunTakesItsRootLock: while
-// one process holds a root's run lock, gen --apply in that root, a second
-// process, ends busy and writes nothing; with the run lock let go, the same
-// run ends done. cache clear --apply, whose recorder holds the run lock of
+// one process holds a root's run lock, cache clear --apply in that root, a
+// second process, ends busy; with the run lock let go, the same run ends
+// done. cache clear --apply, whose recorder holds the run lock of
 // the working folder, takes that root's root lock under it and ends done,
 // not blocked on its own hold. Planted:
 // the host naming the run lock as the root lock (cache clear then ends busy
@@ -214,7 +209,7 @@ func TestGenInTwoRootsAtOnceFinishesWhileTheLogLockIsTakenInALoop(t *testing.T) 
 func TestASecondWritingRunInOneRootIsBusyAndAnApplyRunTakesItsRootLock(t *testing.T) {
 	t.Parallel()
 	cfg := lockConfig(t)
-	dir := rulebookAt(t)
+	dir := t.TempDir()
 	first := &hostfs.Lock{Dir: cfg.StateDir, Clock: clock.Clock{}}
 	tree := newTree(t)
 	r, err := tree.Open(dir)
@@ -225,22 +220,19 @@ func TestASecondWritingRunInOneRootIsBusyAndAnApplyRunTakesItsRootLock(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	code, said := gragasIn(t.Context(), t, cfg, "-C", dir, "gen", "--apply")
+	code, said := gragasIn(t.Context(), t, cfg, dir, "cache", "clear", "--apply")
 	if code != exit.Busy {
 		t.Errorf("a second writing run in the root ended %d, want busy; said:\n%s", code, said)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "rules.json")); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("the busy run wrote rules.json: %v", err)
 	}
 	if err := first.Release(h); err != nil {
 		t.Fatal(err)
 	}
-	if code, said := gragasIn(t.Context(), t, cfg, "-C", dir, "gen", "--apply"); code != exit.Done {
+	if code, said := gragasIn(t.Context(), t, cfg, dir, "cache", "clear", "--apply"); code != exit.Done {
 		t.Errorf("the run with the run lock free ended %d, want done; said:\n%s", code, said)
 	}
 	// cache clear --apply takes the root lock of the root the recorder holds
 	// the run lock of, in the one process, through the one Lock.
-	if code, said := gragasIn(t.Context(), t, cfg, "cache", "clear", "--apply"); code != exit.Done {
+	if code, said := gragasIn(t.Context(), t, cfg, "", "cache", "clear", "--apply"); code != exit.Done {
 		t.Errorf("cache clear --apply ended %d, want done; said:\n%s", code, said)
 	}
 }

@@ -1,10 +1,9 @@
 // Package check is the check command. In a folder that holds one rulebook it
 // is the rulebook's gate (S14, S40): validate's findings, then HEAD's history
-// held to the merge base of HEAD and the base ref the settings name. Anywhere
-// else it is the old check of the rulebook tree under rulebook/, which the
-// commands of the contexts replace at M6 (M0a-20, A41), so that side draws
-// through the legacy host the root gives it. It lives in a package of its own
-// below internal/cli/cmd; the root joins it from the generated join_gen.go.
+// held to the merge base of HEAD and the base ref the settings name. Below a
+// pin it is the project's check. Anywhere else it is refused. It lives in a
+// package of its own below internal/cli/cmd; the root joins it from the
+// generated join_gen.go.
 package check
 
 import (
@@ -27,11 +26,9 @@ const Order = 410
 // is shown.
 const Limit = 50
 
-// rulebookLong is what the help adds for a rulebook.
-const rulebookLong = `
-
-In a folder that holds one rulebook.yaml it checks the
-rulebook instead: validate's findings, then its history
+// rulebookLong is what the help says of a rulebook.
+const rulebookLong = `In a folder that holds one rulebook.yaml it checks the
+rulebook: validate's findings, then its history
 against the merge base of HEAD and the base ref (the
 base-ref setting, or GRAGAS_BASE_REF): no line of the
 merge base rewritten, no broken link or gap, each commit
@@ -46,7 +43,7 @@ checker code proven below the governance's checker_proof.
 --sarif writes every finding as one SARIF document, here
 only.`
 
-// projectLong is what the help adds for a project.
+// projectLong is what the help says of a project.
 const projectLong = `
 
 Below a .gragas/pin.yaml, in the repository the pin lies
@@ -57,56 +54,54 @@ and its exemptions. It ends done with the findings listed;
 findings. A tool with bindings that could not be asked
 ends it not ready.`
 
+// elsewhereLong is what the help says of any other folder, and the examples.
+const elsewhereLong = `
+
+Anywhere else it is refused: there is nothing to check.
+It writes nothing.
+
+  gragas check
+  gragas check --json
+  gragas check --fail-on <kind>`
+
+// noBook is what a refused run says beside the reason.
+const noBook = ". check reads a rulebook, or a project below a .gragas/pin.yaml"
+
 // Row is the one declaration of check (cli.commands.20, .26).
 func Row() kit.Command {
 	return kit.Command{
-		Name: "check", Order: Order, Spec: true, Context: kit.InBoth, Ends: kit.EndsListing, State: kit.Legacy,
+		Name: "check", Order: Order, Spec: true, Context: kit.InBoth, Ends: kit.EndsListing, State: kit.Built,
 		Summary: "Check a project against its rules, or a rulebook against its gate",
 		Examples: [2]kit.Example{
 			{Line: "gragas check", Does: "list the findings"},
 			{Line: "gragas check --json", Does: "as one JSON document"},
 		},
-		Exits:    []model.Word{model.Done, model.Findings},
+		Exits:    []model.Word{model.Done, model.Findings, model.Refused},
 		JSONKind: "check",
 		SARIF:    true,
 		Menu:     kit.Menu{Offered: true},
 	}
 }
 
-// Old is what the session of a run offers beside kit.Session while check is the
-// old command: its cobra command, made over the legacy host the root holds.
-// The package never imports the legacy package; the root does, and it leaves
-// with it at M6.
-type Old interface {
-	OldCheck() *cobra.Command
-}
-
-// New is the cobra command, drawn through the session of the run: the old
-// check, whose run asks first for the rulebook's. -C names a repository
-// holding rulebook/, which only the old check reads.
+// New is the cobra command, drawn through the session of the run.
 func New(s kit.Session) *cobra.Command {
-	o, ok := s.(Old)
-	if !ok {
-		panic("check: the session offers no old check")
+	c := &cobra.Command{
+		Use:   "check",
+		Short: "Check a project against its rules, or a rulebook against its gate",
+		Long:  rulebookLong + projectLong + elsewhereLong,
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if ran, err := inProject(cmd, s); ran {
+				return err
+			}
+			r, ref, err := s.CheckRulebook(cmd.Context())
+			if errors.Is(err, coreapi.ErrNoBook) || errors.Is(err, coreapi.ErrTwoBooks) {
+				return s.Exit(s.End(kit.Ending{Word: model.Refused, What: err.Error() + noBook, Next: "gragas init"}))
+			}
+			return s.Exit(run(s, r, ref, err))
+		},
 	}
-	c := o.OldCheck()
-	old := c.RunE
-	c.Long += rulebookLong + projectLong
 	c.Flags().StringSlice(failOnFlag, nil, "end on findings when one is of this kind, below a pin ("+kindList()+")")
-	c.RunE = func(cmd *cobra.Command, args []string) error {
-		if f := cmd.Flags().Lookup("dir"); f != nil && f.Changed {
-			return oldOrRefused(s, old, cmd, args)
-		}
-		if ran, err := inProject(cmd, s); ran {
-			return err
-		}
-		ctx := cmd.Context()
-		r, ref, err := s.CheckRulebook(ctx)
-		if errors.Is(err, coreapi.ErrNoBook) || errors.Is(err, coreapi.ErrTwoBooks) {
-			return oldOrRefused(s, old, cmd, args)
-		}
-		return s.Exit(run(s, r, ref, err))
-	}
 	return c
 }
 
@@ -115,15 +110,6 @@ const sarifOnlyHere = "--sarif is check's answer in a folder that holds one rule
 
 // sarifInstead is the line to type in its place.
 const sarifInstead = "gragas check --json"
-
-// oldOrRefused runs the old check, or under --sarif refuses it: the old
-// check writes no SARIF, and its words are never taken for a document.
-func oldOrRefused(s kit.Session, old func(*cobra.Command, []string) error, cmd *cobra.Command, args []string) error {
-	if s.SARIF() {
-		return s.Exit(s.End(kit.Ending{Word: model.Usage, What: sarifOnlyHere, Next: sarifInstead}))
-	}
-	return old(cmd, args)
-}
 
 // run ends check in a rulebook on what the core found.
 func run(s kit.Session, r model.RulebookCheck, ref *model.Refusal, err error) int {

@@ -90,7 +90,6 @@ func rows() []draft {
 			says("done; declined; refused", "plan", "terms.yaml", "history.jsonl"),
 			"new", "edit", "retire"), kit.Built, false).at(40),
 		bare("help", "Show the help of a command", "", true).at(510),
-		legacyGen().at(550),
 	}
 }
 
@@ -103,16 +102,6 @@ func bare(name, summary, does string, menu bool) draft {
 		c.Examples = [2]kit.Example{ex("gragas help", "list the commands"), ex("gragas help <command>", "show one command's help")}
 	}
 	return state(c, kit.Built, menu)
-}
-
-// legacyGen is gen, the old command that is not in the spec: it leaves at M6
-// with the old check, when the commands of the contexts replace them.
-func legacyGen() draft {
-	c := row("gen", kit.Anywhere, kit.EndsPlan, "Say which generated files are out of date, and write them").
-		with(ex("gragas gen", "list the files out of date"), ex("gragas gen --apply", "write them")).
-		says("done; findings; declined; refused", "plan", "rules.json and ids.lock")
-	c.Spec = false
-	return state(c, kit.Legacy, true)
 }
 
 // at gives a row its place in the table of spec 15.1. The rows still in this

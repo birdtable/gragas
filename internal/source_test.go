@@ -532,7 +532,7 @@ func TestPlatformWordsInTheCoreFail(t *testing.T) {
 	t.Parallel()
 	tb := table(t)
 	procFile := procFile()
-	core := parse(t, "internal/core/rulebook", "book.go", "package rulebook\n\nconst a, b = \""+procFile+"\", \"run systemctl restart\"\n")
+	core := parse(t, "internal/core/lifecycle", "book.go", "package lifecycle\n\nconst a, b = \""+procFile+"\", \"run systemctl restart\"\n")
 	fake := parse(t, "internal/port/testing", "fake.go", "package porttest\n\nconst c = \"as on linux\"\n")
 	host := parse(t, "internal/host/fs", "repo.go", "package fs\n\nconst d = \""+procFile+"\"\n")
 	f := platformWords(tb, []source{core, fake, host})
@@ -594,23 +594,23 @@ func TestAnUnmeasuredGoroutineFails(t *testing.T) {
 	fires(t, f, "a go statement with no '// measured: what, gain, where' line above")
 	fires(t, f, "a go statement in a package whose tests have no leak check")
 	fires(t, f, "time.NewTicker in an adapter")
-	vague := parse(t, "internal/core/rulebook", "vague.go", "package rulebook\n\nfunc v() {\n\t// faster this way\n\tgo func() {}()\n}\n")
+	vague := parse(t, "internal/core/lifecycle", "vague.go", "package lifecycle\n\nfunc v() {\n\t// faster this way\n\tgo func() {}()\n}\n")
 	fires(t, goroutines(tb, []source{vague}), "a go statement with no '// measured: what, gain, where' line above")
-	core := parse(t, "internal/core/rulebook", "par.go", "package rulebook\n\nfunc p() {\n\t// measured: reading 1000 files, 4x faster, BenchmarkLoad in book_test.go\n\tgo func() {}()\n}\n")
-	leak := parse(t, "internal/core/rulebook", "main_test.go", "package rulebook\n\nimport _ \"go.uber.org/goleak\"\n")
+	core := parse(t, "internal/core/lifecycle", "par.go", "package lifecycle\n\nfunc p() {\n\t// measured: reading 1000 files, 4x faster, BenchmarkLoad in book_test.go\n\tgo func() {}()\n}\n")
+	leak := parse(t, "internal/core/lifecycle", "main_test.go", "package lifecycle\n\nimport _ \"go.uber.org/goleak\"\n")
 	if f := goroutines(tb, []source{core, leak}); len(f) > 0 {
 		t.Errorf("a measured, leak-checked goroutine in the core was refused: %q", f)
 	}
-	profile := parse(t, "internal/core/rulebook", "main_test.go", "package rulebook\n\nimport \"runtime/pprof\"\n\nvar _ = pprof.Lookup(\"goroutineleak\")\n")
+	profile := parse(t, "internal/core/lifecycle", "main_test.go", "package lifecycle\n\nimport \"runtime/pprof\"\n\nvar _ = pprof.Lookup(\"goroutineleak\")\n")
 	if f := goroutines(tb, []source{core, profile}); len(f) > 0 {
 		t.Errorf("a goroutine whose tests read the goroutine-leak profile was refused: %q", f)
 	}
 	// Planted: another profile, and a Lookup that is not pprof's, are no leak check.
 	for _, body := range []string{
-		"package rulebook\n\nimport \"runtime/pprof\"\n\nvar _ = pprof.Lookup(\"goroutine\")\n",
-		"package rulebook\n\nimport pprof \"example.com/notpprof\"\n\nvar _ = pprof.Lookup(\"goroutineleak\")\n",
+		"package lifecycle\n\nimport \"runtime/pprof\"\n\nvar _ = pprof.Lookup(\"goroutine\")\n",
+		"package lifecycle\n\nimport pprof \"example.com/notpprof\"\n\nvar _ = pprof.Lookup(\"goroutineleak\")\n",
 	} {
-		fires(t, goroutines(tb, []source{core, parse(t, "internal/core/rulebook", "main_test.go", body)}), "a go statement in a package whose tests have no leak check")
+		fires(t, goroutines(tb, []source{core, parse(t, "internal/core/lifecycle", "main_test.go", body)}), "a go statement in a package whose tests have no leak check")
 	}
 }
 
@@ -694,7 +694,7 @@ func domainTypes(tb *layers.Table, module string, all []source) []string {
 	var domains, ops []string
 	for _, r := range tb.Rows {
 		switch r.Layer {
-		case "core", "legacy-core":
+		case "core":
 			domains = append(domains, r.Packages...)
 		case "coreapi":
 			ops = append(ops, r.Packages...)
@@ -783,18 +783,18 @@ func exportedType(sp *ast.TypeSpec, leak func(string, ast.Node)) {
 }
 
 // TestADomainTypeOnTheOperationsSurfaceFails plants the case the reviewer
-// found: a Loaded that hands out the rulebook's Book.
+// found: a Loaded that hands out a domain's Book.
 func TestADomainTypeOnTheOperationsSurfaceFails(t *testing.T) {
 	t.Parallel()
 	tb := table(t)
 	m := tb.Module
-	s := parse(t, "internal/core/api", "api.go", "package coreapi\n\nimport (\n\t\""+m+"/internal/core/generate\"\n\t\""+m+"/internal/core/rulebook\"\n)\n\n"+
-		"type Loaded struct {\n\tBook *rulebook.Book\n\tbook *rulebook.Book\n}\n\ntype Output = generate.Output\n\n"+
-		"func Counts(b *rulebook.Book) int { return 0 }\n\nfunc (Loaded) Parts() []rulebook.Part { return nil }\n\n"+
-		"var ErrNoParts = rulebook.ErrNoParts\n\nvar Default = rulebook.Options{}\n\nfunc counts(b *rulebook.Book) int { return 0 }\n")
+	s := parse(t, "internal/core/api", "api.go", "package coreapi\n\nimport (\n\t\""+m+"/internal/core/proof\"\n\t\""+m+"/internal/core/lifecycle\"\n)\n\n"+
+		"type Loaded struct {\n\tBook *lifecycle.Book\n\tbook *lifecycle.Book\n}\n\ntype Output = proof.Output\n\n"+
+		"func Counts(b *lifecycle.Book) int { return 0 }\n\nfunc (Loaded) Parts() []lifecycle.Part { return nil }\n\n"+
+		"var ErrNoParts = lifecycle.ErrNoParts\n\nvar Default = lifecycle.Options{}\n\nfunc counts(b *lifecycle.Book) int { return 0 }\n")
 	f := domainTypes(tb, m, []source{s})
-	for _, want := range []string{"Loaded.Book carries internal/core/rulebook.Book", "Output carries internal/core/generate.Output",
-		"Counts carries internal/core/rulebook.Book", "Parts carries internal/core/rulebook.Part", "Default carries internal/core/rulebook.Options"} {
+	for _, want := range []string{"Loaded.Book carries internal/core/lifecycle.Book", "Output carries internal/core/proof.Output",
+		"Counts carries internal/core/lifecycle.Book", "Parts carries internal/core/lifecycle.Part", "Default carries internal/core/lifecycle.Options"} {
 		fires(t, f, want)
 	}
 	if len(f) != 5 {
@@ -979,7 +979,7 @@ func atRoot(lit string, roots []string) bool {
 func TestAHomeFolderOrADriveInTheCoreFails(t *testing.T) {
 	t.Parallel()
 	tb := table(t)
-	s := parse(t, "internal/core/rulebook", "paths.go", "package rulebook\n\nconst (\n\ta = \"Library/LaunchAgents/x.plist\"\n\tb = \"~/.config/systemd/user\"\n\tc = \"c"+":\\\\Program Files\"\n\td = \"rulebook/etc/parts.yaml\"\n)\n")
+	s := parse(t, "internal/core/lifecycle", "paths.go", "package lifecycle\n\nconst (\n\ta = \"Library/LaunchAgents/x.plist\"\n\tb = \"~/.config/systemd/user\"\n\tc = \"c"+":\\\\Program Files\"\n\td = \"rulebook/etc/parts.yaml\"\n)\n")
 	f := platformWords(tb, []source{s})
 	fires(t, f, "names the system folder Library/LaunchAgents")
 	fires(t, f, "names the system folder .config/systemd")
@@ -1106,12 +1106,12 @@ func initFuncs(tb *layers.Table, all []source) []string {
 	return nil
 }
 
-const idSrc = "package rulebook\n\nconst a = \"see arch.ports.2 for why\"\n"
+const idSrc = "package lifecycle\n\nconst a = \"see arch.ports.2 for why\"\n"
 
 func TestARuleIdOrAToolInTheCoreOrTheCommandTreeFails(t *testing.T) {
 	t.Parallel()
 	tb := table(t)
-	ruleID := parse(t, "internal/core/rulebook", "id.go", idSrc)
+	ruleID := parse(t, "internal/core/lifecycle", "id.go", idSrc)
 	tool := parse(t, "internal/cli/root", "lint.go", "package root\n\nconst a = \"run golangci-lint now\"\nconst b = \"writes .eslintrc\"\n")
 	name := parse(t, "internal/core/api", "name.go", "package coreapi\n\nvar eslintPath, GolangciLintBin string\n")
 	f := sourceWords(tb, []source{ruleID, tool, name})
@@ -1129,7 +1129,7 @@ func TestTheSourceWordsPassWhatTheyDoNotRefuse(t *testing.T) {
 	t.Parallel()
 	tb := table(t)
 	host := parse(t, "internal/host/tool", "run.go", "package tool\n\nconst a = \"eslint\"\n")
-	test := parse(t, "internal/core/rulebook", "id_test.go", idSrc)
+	test := parse(t, "internal/core/lifecycle", "id_test.go", idSrc)
 	test.test = true
 	comment := parse(t, "internal/cli/root", "c.go", "package root\n\n// eslint and arch.ports.2 in prose.\nconst a = \"v1.2.3 of the tool, buffer.go\"\nvar ruffle, eslinted, rule, id string\n")
 	if f := sourceWords(tb, []source{host, test, comment}); len(f) != 0 {
@@ -1197,8 +1197,8 @@ func waived(findings, paths []string) (kept, unused []string) {
 
 func TestAWaiverHidesOnlyItsPathAndIsDeletedWhenUnused(t *testing.T) {
 	t.Parallel()
-	found := []string{"internal/core/rulebook/a.go: x", "internal/cli/root/b.go: y"}
-	kept, unused := waived(found, []string{"internal/core/rulebook/"})
+	found := []string{"internal/core/lifecycle/a.go: x", "internal/cli/root/b.go: y"}
+	kept, unused := waived(found, []string{"internal/core/lifecycle/"})
 	if !slices.Equal(kept, found[1:]) || len(unused) != 0 {
 		t.Errorf("kept %q, unused %q", kept, unused)
 	}
@@ -1243,12 +1243,12 @@ func clockReads(tb *layers.Table, all []source) []string {
 func TestATimeNowOutsideTheClockAdapterFails(t *testing.T) {
 	t.Parallel()
 	tb := table(t)
-	core := parse(t, "internal/core/rulebook", "book_test.go", "package rulebook\n\nimport \"time\"\n\nvar _ = time.Now()\n")
+	core := parse(t, "internal/core/lifecycle", "book_test.go", "package lifecycle\n\nimport \"time\"\n\nvar _ = time.Now()\n")
 	aliased := parse(t, "internal/cli/root", "root.go", "package root\n\nimport t \"time\"\n\nvar _ = t.Now\n")
 	adapter := parse(t, tb.ClockAdapter(), "clock.go", "package clock\n\nimport \"time\"\n\nvar _ = time.Now()\n")
 	other := parse(t, "internal/host/fs", "tree.go", "package fs\n\nimport \"time\"\n\nvar _ = time.Now().Add(time.Second)\nvar _ = time.Unix(0, 0)\n")
 	f := clockReads(tb, []source{core, aliased, adapter, other})
-	fires(t, f, "internal/core/rulebook/book_test.go: time.Now outside "+tb.ClockAdapter())
+	fires(t, f, "internal/core/lifecycle/book_test.go: time.Now outside "+tb.ClockAdapter())
 	fires(t, f, "internal/cli/root/root.go: time.Now outside")
 	fires(t, f, "internal/host/fs/tree.go: time.Now outside")
 	if len(f) != 3 {
@@ -1265,26 +1265,26 @@ func TestATimeNowOutsideTheClockAdapterFails(t *testing.T) {
 func TestAGoCallIsHeldToWhatAGoStatementIs(t *testing.T) {
 	t.Parallel()
 	tb := table(t)
-	const pre = "package rulebook\n\nimport \"sync\"\n\nfunc p() {\n\tvar wg sync.WaitGroup\n"
-	bare := parse(t, "internal/core/rulebook", "wg.go", pre+"\twg.Go(func() {})\n}\n")
+	const pre = "package lifecycle\n\nimport \"sync\"\n\nfunc p() {\n\tvar wg sync.WaitGroup\n"
+	bare := parse(t, "internal/core/lifecycle", "wg.go", pre+"\twg.Go(func() {})\n}\n")
 	f := goroutines(tb, []source{bare})
 	fires(t, f, "a Go call (WaitGroup.Go or errgroup's) with no '// measured: what, gain, where' line above")
 	fires(t, f, "a Go call (WaitGroup.Go or errgroup's) in a package whose tests have no leak check")
-	eg := parse(t, "internal/core/rulebook", "eg.go", "package rulebook\n\nfunc p(g interface{ Go(func() error) }) {\n\tg.Go(func() error { return nil })\n}\n")
+	eg := parse(t, "internal/core/lifecycle", "eg.go", "package lifecycle\n\nfunc p(g interface{ Go(func() error) }) {\n\tg.Go(func() error { return nil })\n}\n")
 	fires(t, goroutines(tb, []source{eg}), "a Go call (WaitGroup.Go or errgroup's) with no '// measured")
-	host := parse(t, "internal/host/fs", "wg.go", strings.Replace(pre, "rulebook", "fs", 1)+"\twg.Go(func() {})\n}\n")
+	host := parse(t, "internal/host/fs", "wg.go", strings.Replace(pre, "lifecycle", "fs", 1)+"\twg.Go(func() {})\n}\n")
 	fires(t, goroutines(tb, []source{host}), "a goroutine in an adapter")
 	// A Go method that starts nothing (no function literal to run) is not a goroutine.
-	other := parse(t, "internal/core/rulebook", "m.go", "package rulebook\n\nfunc p(m interface{ Go() int }) { _ = m.Go() }\n")
+	other := parse(t, "internal/core/lifecycle", "m.go", "package lifecycle\n\nfunc p(m interface{ Go() int }) { _ = m.Go() }\n")
 	if f := goroutines(tb, []source{other}); len(f) > 0 {
 		t.Errorf("a Go method with no function was taken for a goroutine: %q", f)
 	}
-	good := parse(t, "internal/core/rulebook", "wg.go", "package rulebook\n\nimport \"sync\"\n\nfunc p() {\n\tvar wg sync.WaitGroup\n\t// measured: reading 1000 files, 4x faster, BenchmarkLoad in book_test.go\n\twg.Go(func() {})\n}\n")
-	noLeaks := parse(t, "internal/core/rulebook", "main_test.go", "package rulebook\n\nimport (\n\t\"os\"\n\t\"testing\"\n\n\tconfigtest \"github.com/birdtable/gragas/internal/config/testing\"\n)\n\nfunc TestMain(m *testing.M) { os.Exit(configtest.NoLeaks(configtest.Main(m))) }\n")
+	good := parse(t, "internal/core/lifecycle", "wg.go", "package lifecycle\n\nimport \"sync\"\n\nfunc p() {\n\tvar wg sync.WaitGroup\n\t// measured: reading 1000 files, 4x faster, BenchmarkLoad in book_test.go\n\twg.Go(func() {})\n}\n")
+	noLeaks := parse(t, "internal/core/lifecycle", "main_test.go", "package lifecycle\n\nimport (\n\t\"os\"\n\t\"testing\"\n\n\tconfigtest \"github.com/birdtable/gragas/internal/config/testing\"\n)\n\nfunc TestMain(m *testing.M) { os.Exit(configtest.NoLeaks(configtest.Main(m))) }\n")
 	if f := goroutines(tb, []source{good, noLeaks}); len(f) > 0 {
 		t.Errorf("a measured Go call whose tests end in configtest.NoLeaks was refused: %q", f)
 	}
-	notOurs := parse(t, "internal/core/rulebook", "main_test.go", "package rulebook\n\nimport other \"example.com/other\"\n\nvar _ = other.NoLeaks(0)\n")
+	notOurs := parse(t, "internal/core/lifecycle", "main_test.go", "package lifecycle\n\nimport other \"example.com/other\"\n\nvar _ = other.NoLeaks(0)\n")
 	fires(t, goroutines(tb, []source{good, notOurs}), "a Go call (WaitGroup.Go or errgroup's) in a package whose tests have no leak check")
 }
 

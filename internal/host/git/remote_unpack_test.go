@@ -1,7 +1,6 @@
 package git
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -47,7 +46,7 @@ func TestUnpackPassesOnARenameItCannotMake(t *testing.T) {
 		tries++
 		return fmt.Errorf("this system cannot move without replacing: %w", errors.ErrUnsupported)
 	}
-	err := g.unpack(context.Background(), cache, "", "r", folder, nil)
+	err := g.unpack(cache, "r", folder, writeNothing)
 	if _, ok := errors.AsType[*Failed](err); !ok || !errors.Is(err, errors.ErrUnsupported) {
 		t.Fatalf("unpack = %v, not a *Failed of errors.ErrUnsupported", err)
 	}
@@ -75,7 +74,7 @@ func TestUnpackKeepsTheFolderTheRaceMadeFirst(t *testing.T) {
 	if err := errors.Join(err, f.Close()); err != nil {
 		t.Fatal(err)
 	}
-	if err := g.unpack(context.Background(), cache, "", "r", folder, nil); err != nil {
+	if err := g.unpack(cache, "r", folder, writeNothing); err != nil {
 		t.Fatalf("unpack = %v, and the folder the race made is the fetch done", err)
 	}
 	if got, err := os.ReadFile(first); err != nil || string(got) != "the race's" {
@@ -94,7 +93,7 @@ func TestUnpackRefusesAFolderGoneByTheMove(t *testing.T) {
 		}
 		return confine.RenameNoReplace(root, from, to)
 	}
-	err := g.unpack(context.Background(), cache, "", "r", folder, nil)
+	err := g.unpack(cache, "r", folder, writeNothing)
 	if _, ok := errors.AsType[*Failed](err); !ok {
 		t.Fatalf("unpack = %v, not a *Failed", err)
 	}
@@ -102,3 +101,6 @@ func TestUnpackRefusesAFolderGoneByTheMove(t *testing.T) {
 		t.Errorf("Lstat(%s) = %v, and nothing was to be moved there", folder, err)
 	}
 }
+
+// writeNothing is an unpack's write that writes no file.
+func writeNothing(*os.Root) error { return nil }

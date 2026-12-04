@@ -2,24 +2,28 @@ package main
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/dev/gate"
 	"github.com/birdtable/gragas/internal/dev/layers"
 	"github.com/birdtable/gragas/internal/host/jsonschema"
+	"github.com/birdtable/gragas/internal/repo/gatetest"
 )
 
-// theRegister reads the register of the tree through its schema and its loader.
+// theRegister reads the register of the pinned release through its schema,
+// which the tree still holds, and its loader.
 func theRegister(t *testing.T) *layers.Register {
 	t.Helper()
 	repo := os.DirFS("../..")
-	data, err := os.ReadFile("../../" + layers.RegisterFile)
+	data, err := fs.ReadFile(gatetest.Of(t, "../..").Rulebook, strings.TrimPrefix(layers.RegisterFile, "rulebook/"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := jsonschema.Compile(repo, "rulebook/schema", layers.RegisterSchema+".schema.json")
+	set, err := jsonschema.Compile(repo, gate.SchemaDir, layers.RegisterSchema+".schema.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +76,7 @@ func TestTheRegisterOfLibrariesHolds(t *testing.T) {
 // schemaProblems is what the schema named answers for the YAML text.
 func schemaProblems(t *testing.T, schema, text string) []string {
 	t.Helper()
-	set, err := jsonschema.Compile(os.DirFS("../.."), "rulebook/schema", schema+".schema.json")
+	set, err := jsonschema.Compile(os.DirFS("../.."), gate.SchemaDir, schema+".schema.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +137,7 @@ func TestTheUsesAndLibrarySchemasHoldAValidFileAndRefuseAnInvalidOne(t *testing.
 // reader of the register, which has only the schema, takes a ban nothing enforces.
 func TestTheRegisterSchemaRequiresALinterOfARowThatBansAnImportOrACall(t *testing.T) {
 	t.Parallel()
-	set, err := jsonschema.Compile(os.DirFS("../.."), "rulebook/schema", layers.RegisterSchema+".schema.json")
+	set, err := jsonschema.Compile(os.DirFS("../.."), gate.SchemaDir, layers.RegisterSchema+".schema.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +174,7 @@ func TestTheRegisterSchemaRequiresALinterOfARowThatBansAnImportOrACall(t *testin
 // usesProblems reads a uses file through its schema.
 func usesOf(t *testing.T, data []byte) (*layers.Uses, error) {
 	t.Helper()
-	set, err := jsonschema.Compile(os.DirFS("../.."), "rulebook/schema", layers.UsesSchema+".schema.json")
+	set, err := jsonschema.Compile(os.DirFS("../.."), gate.SchemaDir, layers.UsesSchema+".schema.json")
 	if err != nil {
 		t.Fatal(err)
 	}

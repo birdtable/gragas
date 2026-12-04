@@ -336,7 +336,7 @@ func landingProblems(landing, goldens, pushGoldens, flags string) []string {
 }
 
 // landingEntryProblems holds every entry of the landing task: a command entry to its cmd and a timeout, and nothing else,
-// a task: entry to the keys the audit's landCallKeys allows: task, silent and timeout. docs/self-check.md carries the audit's land-rule findings on this
+// a task: entry to the keys the audit's landCallKeys allows: task, silent and timeout. gate/exemptions.yaml excuses the audit's land-rule findings on this
 // task as known rows, so the audit no longer reads the entries' keys; this does. ignore_error ends task landing at 0 over
 // a red entry (landing begin's refusal of a tree that does not hold origin/main, or a red member), and platforms, if,
 // for, vars or any key go-task adds can skip or weaken an entry so the landing ends at 0 having run nothing (gragas#2600, gragas#2619).
@@ -1152,21 +1152,28 @@ func checkMembers() []string {
 // fullMembers are the deps of full-members and full-checks beside push-checks:
 // every member the push ran before gragas#1619 but its commit-level ones.
 func fullMembers() []string {
-	return []string{"wide-packages", "rulebook", "gate-registry", "vuln", "licences", "lint", "test", "journeys-smoke", "journeys-goldens", "explorer-typecheck", "explorer-lint", "explorer-test", "subset-build"}
+	return []string{"wide-packages", "gate-registry", "vuln", "licences", "lint", "test", "journeys-smoke", "journeys-goldens", "explorer-typecheck", "explorer-lint", "explorer-test", "subset-build", "self-check"}
 }
 
 // addedMembers are the members the tiers gained after the cut, not in the old push, so the union test
 // holds them as well as the old push's: gate-lists (gragas#1733), which runs the list tests that hold the
 // gate's own lists, workflows, which runs actionlint over the workflows and zizmor over .github, and the leak
-// tier's leak and format.
+// tier's leak and format, and self-check, gragas check over gragas's own project and its pinned book.
 func addedMembers() []string {
-	return []string{"gate-lists", "generated-files", "os-code", "standin", "workflows", "leak", "format"}
+	return []string{"gate-lists", "generated-files", "os-code", "standin", "workflows", "leak", "format", "self-check"}
+}
+
+// retiredMembers are members of the old push that no tier holds any more, each gone with what it ran:
+// rulebook ran the old engine's gragas check over the in-tree book, and that check is deleted.
+func retiredMembers() []string {
+	return []string{"rulebook"}
 }
 
 // oldPushMembers are the members of pre-push as it stood before gragas#1619 cut it
-// (main at 7738a562b): what the push and full hold together, but lint-diff.
+// (main at 7738a562b): what the push and full hold together, but lint-diff, and but rulebook, the
+// in-tree book's check, which left when gragas pinned its rulebook release (.gragas/pin.yaml).
 func oldPushMembers() []string {
-	return []string{"wide-packages", "commit-checks", "build", "rulebook", "secrets", "gate-registry", "vuln", "licences", "vet", "lint", "journeys-smoke", "journeys-goldens", "explorer-typecheck", "explorer-lint", "explorer-test", "subset-build", "test"}
+	return []string{"wide-packages", "commit-checks", "build", "secrets", "gate-registry", "vuln", "licences", "vet", "lint", "journeys-smoke", "journeys-goldens", "explorer-typecheck", "explorer-lint", "explorer-test", "subset-build", "test"}
 }
 
 // budgetsMembers says a tier's text runs its members as the command of its budget (gragas#1779):
@@ -1319,10 +1326,11 @@ func TestFullRunsEveryMemberThePushLeavesOutAsDeps(t *testing.T) {
 
 // tierMemberProblems holds the members the push and full reach through their members tasks
 // (gragas#1619): together they are the push's members before the cut, plus lint-diff and the members
-// added since, and only secrets is in both, so no cut lost a member.
+// added since, less the retired ones, and only secrets is in both, so no cut lost a member.
 func tierMemberProblems(push, full []string) []string {
 	var bad []string
 	want := slices.Concat(oldPushMembers(), []string{"lint-diff"}, addedMembers())
+	want = slices.DeleteFunc(want, func(n string) bool { return slices.Contains(retiredMembers(), n) })
 	for _, name := range want {
 		if !slices.Contains(push, name) && !slices.Contains(full, name) {
 			bad = append(bad, name+" is in neither the push nor full: a cut lost it")
@@ -1409,11 +1417,14 @@ func TestReleaseRunsTheNamesCheckAndPushDoesNot(t *testing.T) {
 	}
 	for name, plant := range map[string][2]string{
 		"the list read by a variable": {"go run ./cmd/gragas-names", "GRAGAS_NAMES_FILE=x go run ./cmd/gragas-names"},
-		"not asked by the shell":      {"go run ./cmd/gragas-names -C rulebook{{if .NAMES_NOT_ASKED}} -not-asked{{end}}", "{{if .NAMES_NOT_ASKED}}echo not asked{{else}}go run ./cmd/gragas-names -C rulebook{{end}}"},
+		"not asked by the shell":      {"go run ./cmd/gragas-names -C \"$book/rulebook\"{{if .NAMES_NOT_ASKED}} -not-asked{{end}}", "{{if .NAMES_NOT_ASKED}}echo not asked{{else}}go run ./cmd/gragas-names -C \"$book/rulebook\"{{end}}"},
 		"another variable skips it":   {"{{if .NAMES_NOT_ASKED}}", "{{if .SNAPSHOT}}"},
 		"the flag always on":          {"{{if .NAMES_NOT_ASKED}} -not-asked{{end}}", " -not-asked"},
-		"the check gone":              {"go run ./cmd/gragas-names -C rulebook{{if", "true{{if"},
-		"the root read":               {" -C rulebook{{if", "{{if"},
+		"the check gone":              {"go run ./cmd/gragas-names -C \"$book/rulebook\"{{if", "true{{if"},
+		"the root read":               {" -C \"$book/rulebook\"{{if", "{{if"},
+		"the tree's book read":        {"\"$book/rulebook\"", "rulebook"},
+		"the book not the pin's":      {"{{.GATE}} pin-check --print", "echo ."},
+		"a release not placed passed": {") && go run", "); go run"},
 	} {
 		planted := strings.Replace(got, plant[0], plant[1], 1)
 		if planted == got {
@@ -2662,12 +2673,13 @@ func TestEveryToolPathOfTheTaskfileCarriesTheExeSuffix(t *testing.T) {
 // says the list was not asked, and nothing else; otherwise the bare command of cmd/gragas-names, which reads the list
 // from the settings file and never from a variable. Only the operator's Mac holds the list, so a release on a lent
 // Linux or Windows session is not asked, and must say so rather than fail or pass without a word. It reads the
-// rulebook folder: the root also holds the testdata books, and more than one rulebook.yaml is not ready (gragas#1741).
+// rulebook folder of the pinned release, which pin-check --print answers in the command (a red lookup stops it), never the root, which also holds the
+// testdata books, where more than one rulebook.yaml is not ready (gragas#1741).
 func namesTaskProblems(section string) []string {
-	const want = "      - cmd: go run ./cmd/gragas-names -C rulebook{{if .NAMES_NOT_ASKED}} -not-asked{{end}}\n"
+	const want = "      - cmd: book=$({{.GATE}} pin-check --print) && go run ./cmd/gragas-names -C \"$book/rulebook\"{{if .NAMES_NOT_ASKED}} -not-asked{{end}}\n"
 	var bad []string
 	if !strings.Contains(section, want) || len(taskCmds(section)) != 1 {
-		bad = append(bad, "it is not the one command that runs cmd/gragas-names on the rulebook folder, with -not-asked under NAMES_NOT_ASKED (which gragas-names refuses where the settings name a list)")
+		bad = append(bad, "it is not the one command that runs cmd/gragas-names on the pinned release's rulebook folder, with -not-asked under NAMES_NOT_ASKED (which gragas-names refuses where the settings name a list)")
 	}
 	if strings.Contains(section, "NAMES_FILE") {
 		bad = append(bad, "it names the list's variable, which gragas-names refuses")

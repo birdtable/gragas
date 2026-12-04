@@ -20,7 +20,6 @@ import (
 	"github.com/birdtable/gragas/internal/host/tool"
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/port"
-	"github.com/birdtable/gragas/internal/port/legacy"
 )
 
 // The run mode (gragas#340): one writing command of the tree, wired as
@@ -86,7 +85,8 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 		Stamped:     "v0.0.0-crash",
 		Config:      cfg,
 		Problem:     problem,
-		Ports:       legacyPorts(cfg, clk),
+		Runs:        hostfs.Runs{},
+		TOML:        toml.Reader{},
 		World:       w,
 		Contract:    jsonschema.Embedded(w.Assets, contractSchemas),
 		Readers:     coreapi.LoadReaders(w.Assets),
@@ -130,20 +130,6 @@ func world(out port.Terminal, cfg config.Config, clk port.Clock, b *bounds) port
 
 		// No command writes through it yet, so no write of it is counted.
 		FileJournal: hostfs.FileJournal{Tree: tree, Dir: cfg.StateDir, Mounts: cfg.Mounts},
-	}
-}
-
-// legacyPorts are the old commands' ports, as cmd/gragas fills them; the
-// writes through them are not counted, and the crash list names each
-// command that writes only through them as outside the write path.
-func legacyPorts(cfg config.Config, clk port.Clock) legacy.Ports {
-	return legacy.Ports{
-		Files:   hostfs.Files{},
-		Writer:  hostfs.LegacyWriter{},
-		Schemas: jsonschema.Schemas{},
-		Locks:   hostfs.LegacyLocks{Mounts: cfg.Mounts, Clock: clk},
-		Runs:    hostfs.Runs{},
-		TOML:    toml.Reader{},
 	}
 }
 

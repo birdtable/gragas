@@ -18,7 +18,7 @@ import (
 // gateFiles are what the gate check reads from the repository, from the
 // module root two folders up; a folder is copied whole.
 func gateFiles() []string {
-	return []string{"gate", "docs/reasons", "docs/self-check.md", "docs/architecture.md", "layers.yaml", "suppressions.txt", ".gitleaks.toml", "cmd/gragas-docs/main.go", "cmd/gragas/main.go", "internal/config/settings.go", "internal/host/fs/legacywrite.go", "internal/cli/root/output.go", "cmd/gragas-subset/terminal.go", "internal/host/fs/legacylock.go", "internal/host/jsonschema/embedded.go", "internal/cli/root/host.go", "internal/cli/root/registry_data.go", "internal/host/git/git.go", "internal/core/api/cache.go", "internal/core/api/book_load.go", "internal/core/rulebook/parts.go", "internal/core/api/change.go", "internal/core/api/journal_recover.go", "internal/core/api/journal_restore.go", "internal/core/api/history.go", "internal/host/git/program.go", "internal/host/tool/trust.go", "internal/core/api/sarif.go", "cmd/gragas-release/verify.go", "cmd/gragas-new/main.go", "internal/apply/digest.go", "internal/canon/digest.go", "internal/core/format/digest.go", "internal/dev/surface/surface.go", "internal/port/testing/world_git.go", "internal/model/contract/codec.gen.go", "internal/core/api/exemptions.go", "internal/core/api/conformance.go", "cmd/gragas-subset/main.go", "cmd/gragas-new/check.go", "cmd/gragas-release/toolchain.go", "internal/host/sandbox/sandbox.go", "cmd/gragas-dev/gate_exemptions.go", "internal/cli/root/join_gen.go", "internal/core/contract/fieldref.go", "internal/dev/generate/generate.go", "cmd/gragas-dev/tokens.go", "internal/host/term/palette.go"}
+	return []string{"gate", "docs/reasons", "Taskfile.yml", ".gragas/pin.yaml", "internal/host/term/look.go", "internal/cli/root/init.go", "docs/architecture.md", "layers.yaml", "suppressions.txt", ".gitleaks.toml", "cmd/gragas-docs/main.go", "cmd/gragas/main.go", "internal/config/settings.go", "internal/cli/root/output.go", "cmd/gragas-subset/terminal.go", "internal/host/jsonschema/embedded.go", "internal/cli/root/registry_data.go", "internal/host/git/git.go", "internal/core/api/cache.go", "internal/core/api/book_load.go", "internal/core/api/change.go", "internal/core/api/journal_recover.go", "internal/core/api/journal_restore.go", "internal/core/api/history.go", "internal/host/git/program.go", "internal/host/tool/trust.go", "internal/core/api/sarif.go", "cmd/gragas-release/verify.go", "cmd/gragas-new/main.go", "internal/apply/digest.go", "internal/canon/digest.go", "internal/core/format/digest.go", "internal/dev/surface/surface.go", "internal/port/testing/world_git.go", "internal/model/contract/codec.gen.go", "internal/core/api/conformance.go", "cmd/gragas-subset/main.go", "cmd/gragas-new/check.go", "cmd/gragas-release/toolchain.go", "internal/host/sandbox/sandbox.go", "cmd/gragas-dev/gate_exemptions.go", "internal/cli/root/join_gen.go", "internal/core/contract/fieldref.go", "internal/dev/generate/generate.go", "cmd/gragas-dev/tokens.go", "internal/host/term/palette.go"}
 }
 
 // copyGate is the registry and the files it counts, in a folder of the test's
@@ -46,7 +46,8 @@ func copyGate(t *testing.T) string {
 			t.Fatal(err)
 		}
 	}
-	// The rulebook the check reads is the one in the format: the folder itself, or before the switch a converted copy.
+	// The rulebook the check reads is the release the repository pins; the fixture holds a copy at
+	// rulebook/, which fakeMachine's book reads.
 	if err := os.CopyFS(filepath.Join(dir, "rulebook"), gatetest.Of(t, filepath.Join("..", "..")).Rulebook); err != nil {
 		t.Fatal(err)
 	}
@@ -66,6 +67,7 @@ func fakeMachine(t *testing.T, dir string) machine {
 			return listLines(string(data)), nil
 		},
 		today: func() string { return fakeToday },
+		book:  func(dir string) (fs.FS, error) { return os.DirFS(filepath.Join(dir, "rulebook")), nil },
 	}
 }
 
@@ -122,14 +124,14 @@ func TestAMalformedRowInEachRegistryFileFailsTheGate(t *testing.T) {
 	tests := []struct {
 		file, from, to, says string
 	}{
-		{gate.Exemptions, "    exit: docs/self-check.md\n", "", "exit"},
-		{gate.Exemptions, "    exit: docs/self-check.md\n", "    exit: owner/repo#12\n", "exemptions/0/exit: 'owner/repo#12' does not match"},
+		{gate.Exemptions, "    exit: internal/host/term/look.go\n", "", "exit"},
+		{gate.Exemptions, "    exit: internal/host/term/look.go\n", "    exit: owner/repo#12\n", "exemptions/0/exit: 'owner/repo#12' does not match"},
 		{gate.Exemptions, `expires: "2027-03-31"`, `expires: soon`, "expires"},
 		{gate.Standins, "example.org  # the second domain, for a library or a mirror", "example.org  # short", "reason"},
 		{gate.ClosureList, "go.yaml.in/yaml/v3", "NOT A MODULE", "value"},
-		{gate.Crash, `"exit": "when gen, contract fixture and cache clear write through the journalled path"`, `"exit": "soon"`, "crash/7"},
-		{gate.Crash, `"exit": "when gen, contract fixture and cache clear write through the journalled path"`, `"exit": "owner/repo#12"`, "crash/7/exit: 'owner/repo#12' does not match"},
-		{gate.Crash, `"exit": "when gen, contract fixture and cache clear write through the journalled path"`, `"exit": "when the journalled path takes it, as #12 says"`, "crash/7/exit: 'when the journalled path takes it, as #12 says' does not match"},
+		{gate.Crash, `"exit": "when contract fixture and cache clear write through the journalled path"`, `"exit": "soon"`, "crash/6"},
+		{gate.Crash, `"exit": "when contract fixture and cache clear write through the journalled path"`, `"exit": "owner/repo#12"`, "crash/6/exit: 'owner/repo#12' does not match"},
+		{gate.Crash, `"exit": "when contract fixture and cache clear write through the journalled path"`, `"exit": "when the journalled path takes it, as #12 says"`, "crash/6/exit: 'when the journalled path takes it, as #12 says' does not match"},
 		{gate.Crash, `"points": 6`, `"points": 6, "outside": "a command run outside the write path"`, "crash/0"},
 		{gate.Subsets, `"decision": "explorer-iframe-build-entry",`, `"decision": "explorer-iframe-build-entry", "no_embeds": true,`, "subsets/1"},
 		{gate.Subsets, `"decision": "embedded-data-folders",`, `"decision": "A999",`, "docs/reasons holds no file named A999.md"},

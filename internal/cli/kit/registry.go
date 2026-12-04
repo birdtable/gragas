@@ -47,12 +47,10 @@ const (
 // State is where a command stands in the tree.
 type State string
 
-// The three states. Built is in the tree. Legacy is in the tree as the old
-// command mounted from internal/cli/legacy until M6 replaces it. NotBuilt is
-// decided and absent from the tree.
+// The two states. Built is in the tree. NotBuilt is decided and absent from
+// the tree.
 const (
 	Built    State = "built"
-	Legacy   State = "legacy"
 	NotBuilt State = "not built"
 )
 
@@ -75,8 +73,8 @@ type Command struct {
 	// verbs, from the base list. After a flat command they are its modes
 	// (journal list, cache clear). A family is one row.
 	Then []string
-	// Spec is whether the row is one of the commands of spec 15.1. A legacy
-	// command the spec does not name (gen) is a row with Spec false.
+	// Spec is whether the row is one of the commands of spec 15.1. A command
+	// the spec does not name is a row with Spec false.
 	Spec bool
 	// Context, Ends and OptIn: where it runs, what it ends in, and whether it
 	// ends in a plan only in its opt-in form (agents, review) or its accept
@@ -250,7 +248,7 @@ func (r Registry) Find(name string) (Command, bool) {
 	return Command{}, false
 }
 
-// InTree are the rows that belong in the command tree: built and legacy.
+// InTree are the rows that belong in the command tree: the built ones.
 func (r Registry) InTree() []Command {
 	var out []Command
 	for _, c := range r.rows {
@@ -290,8 +288,8 @@ func (r Registry) NotBuiltWords() []string {
 
 // TreeProblems lists where tree and registry disagree: inTree is the names of
 // the commands the tree holds, and it is held against the rows. A command in
-// the tree the registry does not list or lists as not built, and a built or
-// legacy row the tree lacks. cobra's own help and completion are not commands
+// the tree the registry does not list or lists as not built, and a built
+// row the tree lacks. cobra's own help and completion are not commands
 // of ours, so the caller leaves them out.
 func (r Registry) TreeProblems(inTree []string) []string {
 	var out []string

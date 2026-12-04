@@ -174,12 +174,6 @@ type Screen interface {
 // Plans are the writes a session plans, each through the one form every plan
 // command ends in.
 type Plans interface {
-	// Migrate plans the move of the rulebook of the working folder to the
-	// format from the identity form, and runs it through the dry run, the
-	// question at a terminal or the apply. cmd is the cobra command that was run,
-	// which takes --apply; the line a declined run ends on is made from its flags.
-	// A form the move refuses ends usage. It returns the code the run ends with.
-	Migrate(ctx context.Context, cmd Cmd, form model.InitForm) int
 	// Import plans the rules of a guide and the entries of the configs the
 	// request names: a rule whose name is an entry enters active, the rest
 	// proposed. A field the request leaves empty is asked at a terminal and,

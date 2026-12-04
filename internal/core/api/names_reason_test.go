@@ -2,7 +2,6 @@ package coreapi_test
 
 import (
 	"errors"
-	"io/fs"
 	"strings"
 	"testing"
 
@@ -32,7 +31,7 @@ func saysNothingOfTheList(t *testing.T, what, line string) {
 
 // TestABadLineOfTheNamesListEndsNotReadyWithNeitherItsPatternNorItsPath: a
 // list whose third line does not compile ends the run not ready, through the
-// engine's loader and the old engine's alike, and the line that reaches the
+// engine's loader, and the line that reaches the
 // ending, and --json with it, says the line's number and the closed reason,
 // never the pattern regexp's error quotes and never the path. The
 // error still is the typed BadNames at line 3. The control is the list with
@@ -51,11 +50,6 @@ func TestABadLineOfTheNamesListEndsNotReadyWithNeitherItsPatternNorItsPath(t *te
 			_, err := coreapi.LoadBookNamed(t.Context(), w.Ports(), root, zebraFile)
 			return err
 		}, coreapi.ErrNotReady},
-		"the old engine's loader": {func(t *testing.T, list string) error {
-			t.Helper()
-			_, err := coreapi.Load(t.Context(), world(t, list).Ports(), ".", zebraFile)
-			return err
-		}, coreapi.ErrNames},
 	}
 	for name, l := range loads {
 		t.Run(name, func(t *testing.T) {
@@ -116,13 +110,6 @@ func TestARefusedNamesReadSaysWhyWithoutThePath(t *testing.T) {
 			_, err := coreapi.LoadBookNamed(t.Context(), w.Ports(), root, zebraFile)
 			return err
 		}, port.ErrNotOwned, refusedWhy},
-		"the old engine's open is refused, in words that name a folder above the list": {func(t *testing.T) error {
-			t.Helper()
-			f := world(t, "")
-			f.NamesErr = refusing{why: "has a folder on its way, /work/zebra-secret, that its group can write", fix: "chmod g-w /work/zebra-secret"}
-			_, err := coreapi.Load(t.Context(), f.Ports(), ".", zebraFile)
-			return err
-		}, port.ErrNotOwned, refusedWhy},
 		"the list is a link, in words that name where it leads": {func(t *testing.T) error {
 			t.Helper()
 			w, root := namesBook(t)
@@ -140,13 +127,6 @@ func TestARefusedNamesReadSaysWhyWithoutThePath(t *testing.T) {
 			_, err := coreapi.LoadBookNamed(t.Context(), w.Ports(), root, "work/zebra-secret/list.txt")
 			return err
 		}, nil, "the names file could not be read"},
-		"the old engine cannot open the list": {func(t *testing.T) error {
-			t.Helper()
-			f := world(t, "")
-			f.NamesErr = &fs.PathError{Op: "open", Path: zebraFile, Err: fs.ErrPermission}
-			_, err := coreapi.Load(t.Context(), f.Ports(), ".", zebraFile)
-			return err
-		}, fs.ErrPermission, "the names file could not be read"},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -163,12 +143,3 @@ func TestARefusedNamesReadSaysWhyWithoutThePath(t *testing.T) {
 		})
 	}
 }
-
-// refusing is a refusal of the owned read, as the host adapter's is: it
-// matches port.ErrNotOwned, and its words and its Refusal name the list's
-// folder.
-type refusing struct{ why, fix string }
-
-func (r refusing) Error() string              { return zebraFile + " " + r.why }
-func (r refusing) Is(target error) bool       { return target == port.ErrNotOwned }
-func (r refusing) Refusal() (why, fix string) { return r.why, r.fix }

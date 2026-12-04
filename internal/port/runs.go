@@ -1,0 +1,29 @@
+package port
+
+// Runs keeps the record of every run that writes.
+type Runs interface { //nolint:iface // used outside this package: Process.Runs of cli/root, the cmd mains and port/testing
+	// Begin opens the record of a run in the log at path: the command line
+	// as typed, and the build that runs it. A record that cannot be written
+	// says so at Err, never by stopping the run.
+	Begin(path string, argv []string, build string) Run
+}
+
+// Run is one run's record, open until Finish.
+type Run interface {
+	// ID is the run's id, for a person to quote.
+	ID() string
+	// Change records one change the run really made.
+	Change(line string)
+	// Finish closes the record with the exit code and the word the run
+	// ended on, and what it said.
+	Finish(code int, word, what string)
+	// Err is the first error writing the record met, nil when none.
+	Err() error
+}
+
+// TOML reads a TOML document into maps and lists of the plain kinds
+// (map[string]any, []any, string, bool, int64, float64): the one reader of
+// the config checker, for the secrets scanner's config file.
+type TOML interface { //nolint:iface // used outside this package: Process.TOML of cli/root, the cmd mains and port/testing
+	Read(data []byte) (map[string]any, error)
+}

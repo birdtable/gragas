@@ -31,12 +31,12 @@ func TestConfigFileIsReadFromTheLineBeforeTheRest(t *testing.T) {
 		want string
 	}{
 		{"after the command", []string{"check", "--config", a}, a},
-		{"before the command, with =", []string{"--config=" + a, "gen", "--apply"}, a},
+		{"before the command, with =", []string{"--config=" + a, "cache", "clear", "--apply"}, a},
 		{"a relative path is from the working folder", []string{"check", "--config", "s.yaml"}, filepath.Join(here, "s.yaml")},
 		{"the last of two, as the tree takes it", []string{"check", "--config", a, "--config", b}, b},
 		{"none", []string{"check"}, ""},
 		{"none at all", nil, ""},
-		{"the value of another flag", []string{"gen", "-C", "--config"}, ""},
+		{"the value of another flag", []string{"rule", "demote", "go.errors.2", "--reason", "--config"}, ""},
 		{"after --", []string{"check", "--", "--config", a}, ""},
 		{"a line the tree cannot parse", []string{"check", "--aply", "--config", a}, ""},
 		{"with no value", []string{"check", "--config"}, ""},
@@ -62,7 +62,7 @@ func TestConfigFileIsReadFromTheLineBeforeTheRest(t *testing.T) {
 // the run that main read it for does not refuse it as unknown.
 func TestTheTreeTakesConfigAsAFlag(t *testing.T) {
 	t.Parallel()
-	p, _ := process(t, world(t), "check", "--config", filepath.Join(t.TempDir(), "s.yaml"))
+	p, _ := process(t, world(t), "version", "--config", filepath.Join(t.TempDir(), "s.yaml"))
 	if code, said := executeSaid(t.Context(), t, p); code != 0 {
 		t.Errorf("exit %d, said:\n%s", code, said)
 	}

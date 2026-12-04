@@ -1,0 +1,105 @@
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/dev/pinned"
+	"github.com/birdtable/gragas/internal/dev/say"
+	hostfs "github.com/birdtable/gragas/internal/host/fs"
+	hostgit "github.com/birdtable/gragas/internal/host/git"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// runPinCheck is `pin-check`: red unless the clone's releases folder holds
+// the release the repository's pin names, with its content hash. It reads
+// that folder alone and fetches nothing; the push tier runs it first, so a
+// missing or changed copy is one line before any member reads the book.
+func runPinCheck(args []string, stdout, stderr io.Writer) int {
+	talk := &say.Speaker{W: stderr}
+	fl := flag.NewFlagSet("pin-check", flag.ContinueOnError)
+	fl.SetOutput(stderr)
+	dir := fl.String("C", ".", "the repository holding .gragas/pin.yaml")
+	print := fl.Bool("print", false, "print the release's folder alone, for a task that reads the book")
+	if err := fl.Parse(args); err != nil || fl.NArg() != 0 {
+		talk.Text(usage)
+		return exitUsage
+	}
+	rel, err := pinned.Book(*dir)
+	if err != nil {
+		talk.Text("gragas-dev pin-check: " + err.Error() + "\n")
+		return exitFailed
+	}
+	out := &say.Speaker{W: stdout}
+	if *print {
+		out.Text(rel.Dir + "\n")
+		return exitDone
+	}
+	out.Text(fmt.Sprintf("pin-check: release %s of %s is in %s with its content hash %s\n", rel.Pin.Version, rel.Pin.Rulebook, pinned.Releases, rel.Pin.ContentHash))
+	return exitDone
+}
+
+// runPinPlace is `pin-place`: the release the repository's pin names,
+// fetched by the git adapter into the clone's releases folder and kept only
+// on the pin's content hash, which is gragas fetch with that folder as its
+// cache. A copy already there with the hash is left as it is. A pin with a
+// version and no content_hash yet is fetched to print the line to add, and
+// nothing is kept.
+func runPinPlace(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	talk := &say.Speaker{W: stderr}
+	fl := flag.NewFlagSet("pin-place", flag.ContinueOnError)
+	fl.SetOutput(stderr)
+	dir := fl.String("C", ".", "the repository holding .gragas/pin.yaml")
+	if err := fl.Parse(args); err != nil || fl.NArg() != 0 {
+		talk.Text(usage)
+		return exitUsage
+	}
+	got, err := pinPlace(ctx, *dir)
+	if err != nil {
+		talk.Text("gragas-dev pin-place: " + err.Error() + "\n")
+		return exitFailed
+	}
+	out := &say.Speaker{W: stdout}
+	switch got.State {
+	case model.FetchFirst:
+		out.Text(fmt.Sprintf("pin-place: release %s of %s has content_hash: %s; write it in %s, nothing is kept\n", got.Version, got.Rulebook, got.Sum, pinned.PinFile))
+	default:
+		out.Text(fmt.Sprintf("pin-place: release %s of %s is %s in %s\n", got.Version, got.Rulebook, got.State, pinned.Releases))
+	}
+	return exitDone
+}
+
+// pinPlace fetches the pin's release at root into root's releases folder.
+func pinPlace(ctx context.Context, root string) (model.Fetch, error) {
+	abs, err := filepath.Abs(root)
+	if err != nil {
+		return model.Fetch{}, err
+	}
+	rels := filepath.Join(abs, filepath.FromSlash(pinned.Releases))
+	if err := os.MkdirAll(rels, 0o700); err != nil {
+		return model.Fetch{}, err
+	}
+	program, err := exec.LookPath("git")
+	if err != nil {
+		return model.Fetch{}, fmt.Errorf("git is not on the PATH: %w", err)
+	}
+	if program, err = filepath.Abs(program); err != nil {
+		return model.Fetch{}, err
+	}
+	run, err := hostfs.NewRunID()
+	if err != nil {
+		return model.Fetch{}, err
+	}
+	remote, err := hostgit.New(hostgit.Config{Git: program, Releases: rels, Run: run})
+	if err != nil {
+		return model.Fetch{}, err
+	}
+	tree := &hostfs.Tree{}
+	return project.Fetch(ctx, tree, tree, remote, abs, pinned.PinFile)
+}

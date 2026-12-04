@@ -18,7 +18,6 @@ import (
 	historycmd "github.com/birdtable/gragas/internal/cli/cmd/history"
 	importercmd "github.com/birdtable/gragas/internal/cli/cmd/importer"
 	journalcmd "github.com/birdtable/gragas/internal/cli/cmd/journal"
-	migratecmd "github.com/birdtable/gragas/internal/cli/cmd/migrate"
 	plugincmd "github.com/birdtable/gragas/internal/cli/cmd/plugin"
 	presetcmd "github.com/birdtable/gragas/internal/cli/cmd/preset"
 	provecmd "github.com/birdtable/gragas/internal/cli/cmd/prove"
@@ -52,7 +51,6 @@ func built() []builtCommand {
 		{Row: historycmd.Row(), New: historycmd.New},
 		{Row: importercmd.Row(), New: importercmd.New},
 		{Row: journalcmd.Row(), New: journalcmd.New},
-		{Row: migratecmd.Row(), New: migratecmd.New},
 		{Row: plugincmd.Row(), New: plugincmd.New},
 		{Row: presetcmd.Row(), New: presetcmd.New},
 		{Row: provecmd.Row(), New: provecmd.New},

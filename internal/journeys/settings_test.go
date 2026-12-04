@@ -31,8 +31,7 @@ func settingsFile(t *testing.T, body string) (file, dir string) {
 // golden, with the file put back as <config>/settings.yaml; the text run is
 // held by its exit and words. The text is no golden: its reason wraps at the
 // terminal's width, at most 96 columns, at a point the file's path decides,
-// and that path's length is the system's temp folder's. The
-// owner transcripts hold how a refusal is laid out. Risk: a run that starts
+// and that path's length is the system's temp folder's. Risk: a run that starts
 // on settings it could not read, or a refusal a person cannot find in their
 // file.
 func TestABadSettingsFileEndsTheRunNamingItsLine(t *testing.T) {
@@ -59,7 +58,7 @@ func TestABadSettingsFileEndsTheRunNamingItsLine(t *testing.T) {
 
 // TestARelativeHomeEndsTheRunNotReadyNamingHome: with no XDG folder
 // set, a relative HOME would put gragas's folders under the folder it runs
-// in, a repository. A run that writes, gen --apply, ends not ready before
+// in, a repository. A run that writes, cache clear --apply, ends not ready before
 // the command, naming the variable the home is read from (appdirs.HomeVar: HOME
 // here, and the system's own where it has none), and makes no folder in the repository: joined,
 // HOME=h puts the lock and the run log at h/.local/state/gragas in it.
@@ -69,7 +68,7 @@ func TestABadSettingsFileEndsTheRunNamingItsLine(t *testing.T) {
 func TestARelativeHomeEndsTheRunNotReadyNamingHome(t *testing.T) {
 	t.Parallel()
 	dir := fixture(t)
-	r := run(t, dir, map[string]string{homeKey: "h", configKey: "", stateKey: "", cacheKey: ""}, "gen", "--apply")
+	r := run(t, dir, map[string]string{homeKey: "h", configKey: "", stateKey: "", cacheKey: ""}, "cache", "clear", "--apply")
 	if _, err := os.Lstat(filepath.Join(dir, "h")); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("a folder was made under the repository at h: %v", err)
 	}

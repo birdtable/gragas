@@ -17,16 +17,12 @@ import (
 // The format schemas of v3 (docs/architecture.md section 7.1) describe
 // the files the rulebook types of this package are read from. These tests hold
 // the two to each other in both directions, hold the schemas to their
-// hand-written examples' fields and enum members, and show how format v3 differs
-// from the format v2 it replaces. They read the schema files where they stand,
+// hand-written examples' fields and enum members. They read the schema files where they stand,
 // beside host/assets, which embeds them; cmd/gragas holds the embedded copy to
 // the examples through the Schema port.
 
 // schemaDir is the folder of the format schemas, from this package's folder.
 const schemaDir = "../host/assets/format/schema"
-
-// repoRoot is the module's root, from this package's folder.
-const repoRoot = "../.."
 
 // examples is the folder of the goldens: for each file kind, <kind>.valid.json
 // holds hand-authored valid documents.
@@ -640,107 +636,6 @@ func TestEveryFileSchemaRequiresTheFormatVersionAndOnlyTheBlockDoesNot(t *testin
 	if node["const"] != float64(model.FormatVersion) {
 		t.Errorf("the schemas write format %v, model says %d", node["const"], model.FormatVersion)
 	}
-}
-
-// ---------------------------------------------------------------------------
-// Forward-only steps: how v2 and v3 differ, in one table.
-
-// stepRow is one line of a numbered step: what the format says about a thing
-// before and after it, each read from the schemas themselves.
-type stepRow struct {
-	what   string
-	v2, v3 string
-	wantV2 string
-	wantV3 string
-}
-
-func enumOf(t *testing.T, node map[string]any) string {
-	t.Helper()
-	list, ok := node["enum"].([]any)
-	if !ok {
-		t.Fatalf("not an enum: %v", node)
-	}
-	var out []string
-	for _, v := range list {
-		out = append(out, fmt.Sprint(v))
-	}
-	return strings.Join(out, " ")
-}
-
-func hasProp(node map[string]any, name string) string {
-	if _, ok := node["properties"].(map[string]any)[name]; ok {
-		return "yes"
-	}
-	return "no"
-}
-
-func requires(node map[string]any, name string) string {
-	req, _ := node["required"].([]any)
-	if slices.Contains(req, any(name)) {
-		return "required"
-	}
-	return "not required"
-}
-
-// Step 1 is the move from format 2 to format 3. The v2 side is read from the
-// schemas the owner's rulebook is held to today (rulebook/schema); the v3 side
-// from the embedded ones. A change to either side changes the table, and the
-// table is what a migration is written from.
-func TestStepOneTheFormatV2AndV3DifferInOneTable(t *testing.T) {
-	t.Parallel()
-	var v2 struct{ rules, common map[string]any }
-	for name, dst := range map[string]*map[string]any{"rules.schema.json": &v2.rules, "common.schema.json": &v2.common} {
-		m, ok := readJSON(t, path.Join(repoRoot, "rulebook", "schema", name)).(map[string]any)
-		if !ok {
-			t.Fatalf("%s is not an object", name)
-		}
-		*dst = m
-	}
-	body := v2.rules["$defs"].(map[string]any)["ruleBody"].(map[string]any)
-	v2Props := body["properties"].(map[string]any)
-	v2Common := v2.common["$defs"].(map[string]any)
-	v2Check := v2.rules["$defs"].(map[string]any)["check"].(map[string]any)
-
-	s := loadSet(t)
-	_, rule := s.pointer(t, "v3/rule.schema.json", "")
-	_, binding := s.pointer(t, "v3/rule.schema.json", "/$defs/binding")
-	_, rules := s.pointer(t, "v3/rules.schema.json", "")
-
-	rows := []stepRow{
-		{what: "status values", v2: enumOf(t, v2Props["status"].(map[string]any)), v3: enumOf(t, mustPointer(t, s, "v3/rule.schema.json", "/properties/status")),
-			wantV2: "proposed active later retired", wantV3: "proposed trial active retired"},
-		{what: "strength values", v2: enumOf(t, v2Common["strength"].(map[string]any)), v3: enumOf(t, mustPointer(t, s, "v3/rule.schema.json", "/properties/strength")),
-			wantV2: "Hard Answered Session Lens Record Review", wantV3: "must should may"},
-		{what: "the rule's sentence is called rule", v2: hasProp(body, "rule"), v3: hasProp(rule, "rule"), wantV2: "yes", wantV3: "no"},
-		{what: "the rule's sentence is called statement", v2: hasProp(body, "statement"), v3: hasProp(rule, "statement"), wantV2: "no", wantV3: "yes"},
-		{what: "a rule carries checks", v2: hasProp(body, "checks"), v3: hasProp(rule, "checks"), wantV2: "yes", wantV3: "no"},
-		{what: "a rule carries bindings", v2: hasProp(body, "bindings"), v3: hasProp(rule, "bindings"), wantV2: "no", wantV3: "yes"},
-		{what: "a check or binding has a tier", v2: hasProp(v2Check, "tier"), v3: hasProp(binding, "tier"), wantV2: "yes", wantV3: "no"},
-		{what: "a check or binding has a rung", v2: hasProp(v2Check, "rung"), v3: hasProp(binding, "rung"), wantV2: "no", wantV3: "yes"},
-		{what: "a check or binding has a run point", v2: hasProp(v2Check, "run_point"), v3: hasProp(binding, "run_point"), wantV2: "no", wantV3: "yes"},
-		{what: "a concern file carries its format version", v2: requires(v2.rules, "format"), v3: requires(rules, "format"), wantV2: "not required", wantV3: "required"},
-		{what: "a rule file has a title and a summary", v2: requires(v2.rules, "title") + " and " + requires(v2.rules, "summary"), v3: requires(rules, "title") + " and " + requires(rules, "summary"),
-			wantV2: "required and required", wantV3: "not required and not required"},
-		{what: "a rule can carry a standing", v2: hasProp(body, "standing"), v3: hasProp(rule, "standing"), wantV2: "yes", wantV3: "no"},
-	}
-	var b strings.Builder
-	b.WriteString("step 1: format 2 to format 3\n")
-	for _, r := range rows {
-		fmt.Fprintf(&b, "  %-44s | %-42s | %s\n", r.what, r.v2, r.v3)
-		if r.v2 != r.wantV2 {
-			t.Errorf("%s: v2 says %q, the table expects %q", r.what, r.v2, r.wantV2)
-		}
-		if r.v3 != r.wantV3 {
-			t.Errorf("%s: v3 says %q, the table expects %q", r.what, r.v3, r.wantV3)
-		}
-	}
-	t.Log("\n" + b.String())
-}
-
-func mustPointer(t *testing.T, s set, file, ptr string) map[string]any {
-	t.Helper()
-	_, n := s.pointer(t, file, ptr)
-	return n
 }
 
 // open walks node and lists where an object (type object, so not a branch that

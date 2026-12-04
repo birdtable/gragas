@@ -16,8 +16,8 @@ import (
 // from a file outside the repository and never committed. A rulebook's own
 // terms are the allowance for a name its rules must use.
 //
-// It is the format context's own and not an import of internal/core/rulebook's:
-// contexts do not import one another (arch.ports.8). BadNames is its typed error,
+// It is the format context's own: contexts do not import one another
+// (arch.ports.8). BadNames is its typed error,
 // which names the line of a bad pattern.
 type Names struct {
 	patterns []*regexp.Regexp

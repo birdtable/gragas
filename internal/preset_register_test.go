@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/dev/layers"
 	"github.com/birdtable/gragas/internal/ordered"
+	"github.com/birdtable/gragas/internal/repo/gatetest"
 )
 
 // The Go preset's gomodguard_v2 and gomoddirectives rows are held to the
@@ -29,10 +31,10 @@ import (
 // rule or entry the register does not. The register is read through #932's
 // loader.
 
-// theRegister reads the register of the tree through its schema and its loader.
+// theRegister reads the register of the pinned release through its loader.
 func theRegister(t *testing.T) *layers.Register {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(root, layers.RegisterFile))
+	data, err := fs.ReadFile(gatetest.Of(t, root).Rulebook, strings.TrimPrefix(layers.RegisterFile, "rulebook/"))
 	if err != nil {
 		t.Fatal(err)
 	}

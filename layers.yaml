@@ -84,7 +84,6 @@ layers:
       - internal/model
       - internal/model/plugin
       - internal/port
-      - internal/port/legacy
     why: "go.layout.1, arch.ports.13: cmd/gragas wires the adapters into the ports, checks the table of endings before anything runs and runs the command tree; it hands the plugin host the engine's codec (core/wire) and judgement of a manifest (core/plugins), since an adapter never imports the core (arch.layers.7); its test binds the Steps port main fills with a plugin scope, the types-only leaf model/plugin"
 
   - layer: entry-subset
@@ -103,7 +102,6 @@ layers:
       - internal/host/trust
       - internal/model
       - internal/port
-      - internal/port/legacy
     why: "arch.layers.13: the explorer stays separable, so the subset entry never imports host/assets"
 
   - layer: cli
@@ -115,7 +113,6 @@ layers:
     may:
       - internal/cli/cmd/...
       - internal/cli/kit
-      - internal/cli/legacy
       - internal/cli/planned
       - internal/cli/run
       - internal/config
@@ -124,7 +121,6 @@ layers:
       - internal/exit
       - internal/model
       - internal/port
-      - internal/port/legacy
       - internal/rendered
     why: "arch.ports.2: a command reaches the core through its operations and the world through the ports main fills; no adapter, no context"
 
@@ -188,20 +184,6 @@ layers:
       - internal/model
     why: "arch.ports.2: the seam reaches the core through its operations; no adapter, no root, no cobra"
 
-  - layer: legacy-cli
-    kind: edge
-    packages:
-      - internal/cli/legacy
-    holds: "the old check and gen, mounted behind the new root with their flags, annotations, output and exit codes as they were; they end and draw through the Host the root hands them"
-    template: "Temporary. The old commands are one package until the contexts' commands replace them at the M6 cut-over; only cli/root imports it (M0a-20)"
-    may:
-      - internal/config
-      - internal/core/api
-      - internal/model
-      - internal/port/legacy
-    why: "arch.ports.2: a command reaches the core through its operations and the world through the ports the root hands it; no adapter, no context"
-    until: M6
-
   - layer: coreapi
     kind: pure
     packages:
@@ -215,7 +197,6 @@ layers:
       - internal/core/audit
       - internal/core/contract
       - internal/core/format
-      - internal/core/generate
       - internal/core/lifecycle
       - internal/core/link
       - internal/core/plugins
@@ -224,7 +205,6 @@ layers:
       - internal/core/proof
       - internal/core/publish
       - internal/core/release
-      - internal/core/rulebook
       - internal/core/wire
       - internal/digest
       - internal/exit
@@ -235,7 +215,6 @@ layers:
       - internal/ordered
       - internal/pluginbundle
       - internal/port
-      - internal/port/legacy
       - internal/readglob
       - internal/rendered
     std:
@@ -342,36 +321,6 @@ layers:
       - unicode
     why: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; internal/model/contract is the one leaf more, and it reads and writes JSON through canon"
 
-  - layer: legacy-core
-    kind: pure
-    packages:
-      - internal/core/rulebook
-      - internal/core/generate
-    holds: "the domains the engine has before its contexts exist: rulebook (parts, rules, ids, standing, names), generate (rules.json and ids.lock)"
-    template: >-
-      Temporary. rulebook and generate are domains of the engine before its contexts, each its own package
-      under internal/core/ with no import of the other: a domain that reads another declares the interface on
-      its own side (generate's Book). The contexts of the core row replace them
-    may:
-      - internal/model
-      - internal/ordered
-      - internal/port/legacy
-    std:
-      - bufio
-      - bytes
-      - context
-      - errors
-      - fmt
-      - io
-      - io/fs
-      - path
-      - regexp
-      - slices
-      - strings
-      - unicode
-    why: "arch.ports.1, arch.ports.8: a domain imports the port and the leaves; another domain only through an interface it declares"
-    until: M6
-
   - layer: apply
     kind: pure
     packages:
@@ -419,6 +368,7 @@ layers:
     template: "`internal/dev/*`: the engine's own tooling, not shipped"
     carves:
       - internal/dev/generate/pluginwire
+      - internal/dev/pinned
       - internal/dev/say
       - internal/dev/standin
     may:
@@ -426,6 +376,7 @@ layers:
       - internal/dev/generate/pluginwire
       - internal/digest
       - internal/ordered
+      - internal/rendered
       - internal/wcag
     std:
       - archive/zip
@@ -502,6 +453,20 @@ layers:
       - io
     why: "supply.intake.2, arch.layers.13: internal/dev/say is imported by the dev tools of cmd/gragas-* alone, never by cmd/gragas or the product, and its lines count under dev-tool-lines' ceiling with theirs"
 
+  - layer: dev-pinned
+    kind: edge
+    packages:
+      - internal/dev/pinned
+    holds: "the rulebook release the repository's own pin names, found in the clone's releases folder by its content hash: the one door the gate's tests and gragas-dev read the pinned book through"
+    template: "`internal/dev/*`: the engine's own tooling, not shipped; an edge for the read of the clone's pin and releases folder"
+    product: "gragas's: internal/dev/pinned finds the release gragas's own pin names in the clone's releases folder, a layout of gragas's fetch; it serves no other program, and no platform home is named in this table"
+    may:
+      - internal/core/project
+      - internal/host/fs
+      - internal/host/treepin
+      - internal/model
+    why: "supply.intake.2, arch.layers.13: internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, as the git adapter's Sum does"
+
   - layer: dev-entry
     kind: edge
     packages:
@@ -515,6 +480,7 @@ layers:
       - internal/dev/gate
       - internal/dev/join
       - internal/dev/layers
+      - internal/dev/pinned
       - internal/dev/say
       - internal/dev/surface
       - internal/dev/tokens
@@ -522,12 +488,13 @@ layers:
       - internal/exit
       - internal/host/clock
       - internal/host/fs
+      - internal/host/git
       - internal/host/jsonschema
       - internal/host/term
       - internal/host/treepin
       - internal/host/trust
       - internal/model
-    why: "supply.intake.2, arch.layers.13: cmd/gragas-dev calls the generators in internal/dev, and of what the shipped binary links only internal/core/project, the one check of gate/exemptions.yaml, which the gate runs itself with its own clock (gates.exemptions.4)"
+    why: "supply.intake.2, arch.layers.13: cmd/gragas-dev calls the generators in internal/dev, and of what the shipped binary links only internal/core/project, the one check of gate/exemptions.yaml, which the gate runs itself with its own clock (gates.exemptions.4), and with host/git and core/project's Fetch, the one fetch of the pinned rulebook into the clone's releases folder (pin-place)"
 
   - layer: new-entry
     kind: edge
@@ -576,7 +543,6 @@ layers:
       - internal/host/...
       - internal/model
       - internal/port
-      - internal/port/legacy
     why: "store.recovery.2: only a child process dies like a crash; a main of its own keeps the write path out of gragas-dev, and wires the command tree as cmd/gragas does so every writing command is killed in its own code; it hands the plugin host the engine's codec (core/wire) and judgement of a manifest (core/plugins) as cmd/gragas does, so a rule plan reaches a Plugins port that is the root's own and no port is tested for nil (arch.ports.5)"
 
   - layer: release-entry
@@ -661,25 +627,11 @@ layers:
       - time
     why: "arch.ports.10: the port package imports the model and nothing else of gragas's; internal/model/plugin is the plugin contract's types, which port.Plugin carries; context and time are the cancellation and the instant a port's method carries, and io/fs the read-only view Tree.FS answers"
 
-  - layer: legacy-port
-    kind: pure
-    packages:
-      - internal/port/legacy
-    holds: "the five ports of the engine's first form (Files, Writer, Schemas, Locks, Runs) and the values they carry, until the old commands move to the eighteen"
-    template: "Temporary. The old check and gen reach the world through these five until the M6 cut-over (M6-21) replaces them; nothing new imports it"
-    may: []
-    std:
-      - errors
-      - io
-      - io/fs
-    why: "arch.ports.10: a port package imports nothing of gragas's"
-    until: M6
-
   - layer: host
     kind: host
     patterns:
       - internal/host/...
-    holds: "the adapters, one per tool: fs (the disk under os.Root: the Tree that reads it and the Writer that replaces a file whole or appends a line, the Lock that keeps two writers apart, the Journal that keeps the record of a run, the FileJournal that writes a root's files as runs that end whole, over go-files' journal, the old gen's writer, lock and run record until M6, and the names file), jsonschema, clock (the one place the system clock is read, and the host's load average and the processor time a process's children used, which the tier budget reads), term (the terminal and its look, over the shared kit), assets (the embedded files), git (the adapter over go-gitrun/gitrun, the one place git is run, by the path programs.git names), tool (an enforcer located in the locate order, checked, asked its version, and run by its absolute path with an argv in its adapter's shape, a bare environment, capped output, a deadline, and the limits of the folder it is prepared in), sandbox (the isolated run level: a scratch folder in the cache, the run's files placed under os.Root, the resolve-from folder linked, and the limits a run in it is held to), treepin (the digest of the browsers folder Playwright's own install places, over go-files' treesum, which follows no link and refuses one leaving the folder), and the ones the milestones add"
+    holds: "the adapters, one per tool: fs (the disk under os.Root: the Tree that reads it and the Writer that replaces a file whole or appends a line, the Lock that keeps two writers apart, the Journal that keeps the record of a run, the FileJournal that writes a root's files as runs that end whole, over go-files' journal, the run record, and the names file), jsonschema, clock (the one place the system clock is read, and the host's load average and the processor time a process's children used, which the tier budget reads), term (the terminal and its look, over the shared kit), assets (the embedded files), git (the adapter over go-gitrun/gitrun, the one place git is run, by the path programs.git names), tool (an enforcer located in the locate order, checked, asked its version, and run by its absolute path with an argv in its adapter's shape, a bare environment, capped output, a deadline, and the limits of the folder it is prepared in), sandbox (the isolated run level: a scratch folder in the cache, the run's files placed under os.Root, the resolve-from folder linked, and the limits a run in it is held to), treepin (the digest of the browsers folder Playwright's own install places, over go-files' treesum, which follows no link and refuses one leaving the folder), and the ones the milestones add"
     template: "`host/<tool>`: one package per external tool or platform"
     product: "gragas's adapters; internal/host/toml and internal/host/treepin are the shared ones of the row, and no platform home is named for either in this table"
     carves:
@@ -697,7 +649,6 @@ layers:
       - internal/ordered
       - internal/pluginbundle
       - internal/port
-      - internal/port/legacy
       - internal/readglob
       - internal/wcag
     why: "arch.layers.7, arch.ports.6: an adapter imports the port, the leaves, the one bundle judge, the one trust walk and the table of endings (host/term hands it the kit), never another adapter or the core; internal/model/plugin is the plugin contract's types, which port.StepRunner carries and host/tool's step runner answers in, with the caps of a step it holds a read to; shared packages of the row: internal/host/toml and internal/host/treepin"
@@ -717,7 +668,6 @@ layers:
       - internal/model
       - internal/ordered
       - internal/port
-      - internal/port/legacy
       - internal/wcag
     why: "arch.layers.7, arch.ports.6: clock imports host/tool for ChildrenCPU alone, so that no adapter but host/tool imports go-proc/proc whole (proc.Run among it); shared package of the row: internal/host/clock"
 
@@ -1015,7 +965,6 @@ layers:
       - internal/model/plugin
       - internal/pluginbundle
       - internal/port
-      - internal/port/legacy
     why: "arch.layers.10: a stand-in imports what the layer it stands in for may; shared package of the row: internal/config/testing; internal/canon reads and writes the plugin cases of the suite and the stand-in's answers in the one canonical form; internal/pluginbundle is the one bundle digest, which the fake's bundles and the Bundles suite sum by"
 
   - layer: tests
@@ -1033,11 +982,13 @@ layers:
     packages:
       - internal/repo/gatetest
       - internal/repo/repotest
-    holds: "gatetest: the rulebook as the format for the gate's tests, the repository's own folder or, before the switch, a converted copy of it made by the engine's migration; and the shipped list of the generated presets, the rule ids the committed presets name on their generated lines. repotest: the helpers internal and internal/repo/<group> share, the pinned tools, the Taskfile run from the clone and the reads of tools.yaml and the lint config"
+    holds: "gatetest: the rulebook for the gate's tests, the rulebook folder of the release .gragas/pin.yaml names, read from the clone's releases folder through internal/dev/pinned; and the shipped list of the generated presets, the rule ids the repository's committed presets name on their generated lines. repotest: the helpers internal and internal/repo/<group> share, the pinned tools, the Taskfile run from the clone and the reads of tools.yaml and the lint config"
     template: "`internal/*/testing`: test-only stand-ins for a layer, imported from _test.go files only"
+    product: "gragas's: internal/repo/gatetest reads gragas's own pinned rulebook and its own presets for its gate's tests; it serves no other program, and no platform home is named in this table"
     may:
       - internal/core/format
       - internal/core/link
+      - internal/dev/pinned
       - internal/digest
       - internal/host/fs
       - internal/model
@@ -1063,6 +1014,7 @@ layers:
       - internal/dev/gate
       - internal/dev/join
       - internal/dev/layers
+      - internal/dev/pinned
       - internal/digest
       - internal/exit
       - internal/host/assets
@@ -1114,9 +1066,7 @@ external:
     owner: internal/cli/root
     within:
       - internal/cli/cmd/...
-    # The old check and gen build their cobra commands in cli/legacy until the M6 cut-over (M6-21, M0a-20).
     also:
-      - {owner: internal/cli/legacy, until: M6-21}
       - {owner: internal/host/term, why: "the kit draws help from the cobra command itself, so host/term draws the tree main hands it"}
   - path: github.com/spf13/pflag
     owner: internal/cli/root
@@ -1135,7 +1085,7 @@ external:
     # the standard library alone and reads no system; HereDialect, which reads
     # the parent processes, is go-console/ui's.
     also:
-      - {owner: internal/cli/root, why: "the plan, apply, way-back and next lines are quoted by shell.Quote, not by hand-written quoters; the root is the one line maker, and contract and legacy reach it through the session"}
+      - {owner: internal/cli/root, why: "the plan, apply, way-back and next lines are quoted by shell.Quote, not by hand-written quoters; the root is the one line maker, and contract reaches it through the session"}
       - {owner: internal/core/api, why: "test files only: its journal test reads the quoted line back"}
       - {owner: cmd/gragas, why: "its restore test hands JournalRestore the command tree's Liner over the host Journal, and main hands the root the dialect its lines are written for"}
       - {owner: internal/host/term, why: "HereDialect hands main go-console/ui's dialect of the shell gragas was started from, for the shell setting's auto"}
@@ -1260,7 +1210,7 @@ external:
       - {owner: cmd/gragas-tmp, why: "its base test plants a base others can write through go-files' trusttest, the mode bit on Unix and the access list on Windows, where a mode has no group or other bit, and checks the folder it makes through trusttest.Perm"}
       - {owner: internal/host/trust, why: "its Bind plants judge the walk, Held and ReadOwned on a disk mounted nosuid, which go-files' trusttest.Bind mounts in a user namespace that keeps its capabilities, as no test may with syscall or x/sys"}
       - {owner: cmd/gragas-dev, why: "place_test checks the mode a placed program keeps through trusttest.Perm, the mode bits on Unix and the access list on Windows, not Mode().Perm()", files: [tests]}
-      - {owner: internal/host/fs, why: "the Tree's owned read is judged on a file its group can write, planted through go-files' trusttest.Loosen, and its tests check the mode a file or folder the store, the lock or the old writer made keeps through trusttest.Perm, the mode bits on Unix and the access list on Windows, not os.Chmod or Mode().Perm() against a number", files: [tests]}
+      - {owner: internal/host/fs, why: "the Tree's owned read is judged on a file its group can write, planted through go-files' trusttest.Loosen, and its tests check the mode a file or folder the store or the lock made keeps through trusttest.Perm, the mode bits on Unix and the access list on Windows, not os.Chmod or Mode().Perm() against a number", files: [tests]}
       - {owner: cmd/gragas, why: "the settings and tools files main reads through host/trust's ReadOwned are judged in a folder others can write, planted through go-files' trusttest.Loosen, the mode bits on Unix and the access list on Windows, not os.Chmod", files: [tests]}
   - path: github.com/birdtable/go-files/filestest
     owner: internal/host/git
@@ -1308,7 +1258,7 @@ external:
     also:
       - {owner: internal/host/trust, why: "trust-walk: the stable temp folder's tmp is made in the folder go-files's appdirs.Temp answers, by confine.Mkdir, with no link followed and nothing made through one; and Private makes a private folder below a path not judged yet through go-files's trust.MkdirPrivate (private-dir)"}
       - {owner: internal/host/sandbox, why: "link-folder: the sandbox links the resolve-from folder into its scratch folder through confine.LinkFolder, makes its scratch folders fresh through confine.MkdirFresh and the folders in them through confine.MkdirPrivate, its scratch folders' parents through host/trust's Private, opens through confine.Open and removes through confine.RemoveAll (go-files v0.11.0), and each scratch folder's lock file through confine.Remove once the lock is dropped; an adapter may not import another, host/fs among them, and host/link, the carve it went through, is gone, so the call is its own", files: [sandbox.go, inuse.go, inuse_test.go]}
-      - {owner: internal/host/git, why: "a fetch makes the releases cache through host/trust's Private, the folders in it private by confine.MkdirPrivate and its run's folders fresh by confine.MkdirFresh, removes them by confine.RemoveAll, and moves its files in by confine.RenameNoReplace, which never replaces a folder the race made first; Discard holds the folder it removes to the cache by confine.Below, and a commit asks confine.Collide whether two spellings are one name on the volume; an adapter may not import another, host/fs among them, so the calls are its own. WorkObjects' link check and the MERGE_HEAD read are gitrun's now", files: [remote.go, tests]}
+      - {owner: internal/host/git, why: "a fetch makes the releases cache through host/trust's Private, the folders in it private by confine.MkdirPrivate and its run's folders fresh by confine.MkdirFresh, removes them by confine.RemoveAll, and moves its files in by confine.RenameNoReplace, which never replaces a folder the race made first; Discard holds the folder it removes to the cache by confine.Below, and a commit asks confine.Collide whether two spellings are one name on the volume; an adapter may not import another, host/fs among them, so the calls are its own. WorkObjects' link check and the MERGE_HEAD read are gitrun's now; a release unpacked from git archive's tar has each entry's name held by confine.Local and each file written by confine.Open, which follows no link", files: [remote.go, archive.go, tests]}
       - {owner: cmd/gragas-new, why: "link-folder: check links the pinned tools folder into its copy of the tree through confine.LinkFolder"}
       - {owner: cmd/gragas-release, why: "a name the checksum file lists is held to confine.Local, the one reading of a path inside a root, before verify reads the archive it names", files: [archive.go]}
       - {owner: internal/port/testing, why: "the fake of port.FileNames is confine.Portable, the one table of what a disk does with a name, so the fake and host/fs answer alike and gragas holds none of its own", files: [world_names.go]}
@@ -1429,7 +1379,10 @@ ports:
     - FileChange
     - Plugin
     - Plugins
+    - Run
+    - Runs
     - StepRunner
+    - TOML
     - Trial
   list:
     - port: Tree

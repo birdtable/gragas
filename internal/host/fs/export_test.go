@@ -60,14 +60,6 @@ func JournalJudged(j Journal, judged func()) Journal {
 // the journal.
 const JournalHold = journalHold
 
-// LegacyWriterAs is the old gen --apply's writer, taking this process to run
-// as the account me.
-func LegacyWriterAs(me string) LegacyWriter { return LegacyWriter{as: func() string { return me }} }
-
-// LegacyLocksAs is the old gen --apply's lock, taking this process to run as
-// the account me.
-func LegacyLocksAs(me string) LegacyLocks { return LegacyLocks{as: func() string { return me }} }
-
 // Confine is local, go-files' confine.Local with its refusal matching
 // port.ErrOutside, for the fuzz target.
 func Confine(p string) (string, error) { return local(p) }

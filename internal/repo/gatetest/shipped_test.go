@@ -39,7 +39,7 @@ func TestShippedReadsTheMarkedFilesOfTheComparedToolsAlone(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	b := Book{Dir: dir, Rulebook: os.DirFS(filepath.Join(dir, "rulebook"))}
+	b := Book{Dir: dir, Rulebook: os.DirFS(filepath.Join(dir, "rulebook")), Root: dir}
 	if got := slices.Sorted(maps.Keys(b.Shipped(t))); !slices.Equal(got, []string{"gen.served.1"}) {
 		t.Errorf("Shipped = %q, want [gen.served.1]", got)
 	}

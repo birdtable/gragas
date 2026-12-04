@@ -509,17 +509,17 @@ func TestAPackageMissingFromTheTableFails(t *testing.T) {
 
 func TestAnImportNoRowAllowsFails(t *testing.T) {
 	t.Parallel()
-	tb, w := planted(t, pkg{path: "internal/core/generate", name: "generate", files: []string{"gen.go"},
-		imports: []string{table(t).Module + "/internal/core/rulebook"}})
-	fires(t, edges(tb, w), "internal/core/generate -> internal/core/rulebook")
+	tb, w := planted(t, pkg{path: "internal/core/proof", name: "proof", files: []string{"gen.go"},
+		imports: []string{table(t).Module + "/internal/core/lifecycle"}})
+	fires(t, edges(tb, w), "internal/core/proof -> internal/core/lifecycle")
 }
 
 func TestATestReachingASiblingItsPackageMayNotFails(t *testing.T) {
 	t.Parallel()
-	tb, w := planted(t, pkg{path: "internal/core/rulebook", name: "rulebook", files: []string{"book.go"}, tests: []string{"book_test.go"},
+	tb, w := planted(t, pkg{path: "internal/core/lifecycle", name: "lifecycle", files: []string{"book.go"}, tests: []string{"book_test.go"},
 		testImports: []string{table(t).Module + "/internal/host/fs", table(t).Module + "/internal/port/testing"}})
 	f := edges(tb, w)
-	fires(t, f, "internal/core/rulebook (its tests) -> internal/host/fs")
+	fires(t, f, "internal/core/lifecycle (its tests) -> internal/host/fs")
 	if slices.ContainsFunc(f, func(s string) bool { return strings.Contains(s, "-> internal/port/testing") }) {
 		t.Errorf("a test taking a stand-in was refused: %q", f)
 	}
@@ -569,26 +569,6 @@ func TestTheRepositoryTestsHelpersInNonTestCodeFail(t *testing.T) {
 	block, _, _ := strings.Cut(lint[at+len(rule):], "        # ")
 	if !strings.Contains(block, "            - pkg: "+repotest+"\n") {
 		t.Errorf("the generated stand-ins rule does not deny %s outside _test.go files:\n%s", repotest, block)
-	}
-}
-
-// TestANewImportOfTheLegacyCommandsFails: only the root mounts the old check
-// and gen (M0a-20); a core package, the entry or another command package that
-// imports them breaks the table. The control: the root may.
-func TestANewImportOfTheLegacyCommandsFails(t *testing.T) {
-	t.Parallel()
-	legacy := table(t).Module + "/internal/cli/legacy"
-	for _, from := range []pkg{
-		{path: "internal/core/api", name: "coreapi", files: []string{"api.go"}},
-		{path: "cmd/gragas", name: "main", files: []string{"main.go"}},
-	} {
-		from.imports = []string{legacy}
-		tb, w := planted(t, from)
-		fires(t, edges(tb, w), from.path+" -> internal/cli/legacy")
-	}
-	tb, w := planted(t, pkg{path: "internal/cli/root", name: "root", files: []string{"root.go"}, imports: []string{legacy}})
-	if f := edges(tb, w); slices.ContainsFunc(f, func(s string) bool { return strings.Contains(s, "-> internal/cli/legacy") }) {
-		t.Errorf("the root was refused the old commands it mounts: %q", f)
 	}
 }
 

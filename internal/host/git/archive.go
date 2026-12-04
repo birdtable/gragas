@@ -1,0 +1,240 @@
+package git
+
+import (
+	"archive/tar"
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/go-files/confine"
+	"github.com/birdtable/go-gitrun/gitrun"
+
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// maxArchive is the most a release's tar may weigh: gitrun's bound for a
+// stream verb, which Archive is. A release file may pass the 4 MiB a
+// listing or one blob read may print (a rulebook's plugin module does), so
+// a release is unpacked from one tar of its commit, never file by file.
+const maxArchive = 64 << 20
+
+// exportAttrs are the attributes by which git archive writes a tree other
+// than the commit's own: export-ignore leaves a path out, export-subst
+// rewrites a file's content. A release whose tree names either, in any
+// .gitattributes, set, unset or in a macro, is refused before anything is
+// unpacked, so the files placed are the tagged tree's.
+func exportAttrs() []string { return []string{"export-ignore", "export-subst"} }
+
+// verbInitPlace makes the place: an empty repository with a work tree,
+// which gitrun's Archive runs in. It is made in the run's own work folder
+// and holds no object; its alternates file names the cache's objects.
+func verbInitPlace() verb {
+	return verb{v: gitrun.Verb{Name: "init-place", Args: words("init", "-q"), Max: maxStdout,
+		Writes: true, NoAccount: true}}
+}
+
+// noExportAttrs refuses a release whose tree carries an export attribute:
+// each .gitattributes among files, read from repo, the cache's bare
+// repository, by object name, is looked through for exportAttrs, and the
+// first found is refused, naming the attribute and the file.
+func (g *Git) noExportAttrs(ctx context.Context, repo string, files []entry) error {
+	for _, f := range files {
+		if f.link || f.gitlink || path.Base(f.path) != ".gitattributes" {
+			continue
+		}
+		if f.size > maxListing {
+			return releaseRefused(fmt.Sprintf("the release's %s is %d bytes, past the %d an attributes file may weigh", f.path, f.size, maxListing))
+		}
+		data, err := g.run(ctx, repo, verbCacheBlob(), input{}, f.oid)
+		if err != nil {
+			return g.answer("git cat-file of a release's attributes failed", err)
+		}
+		for _, a := range exportAttrs() {
+			if bytes.Contains(data, []byte(a)) {
+				return releaseRefused(fmt.Sprintf("the release's %s names %s, by which git archive writes a tree other than the tag's", f.path, a))
+			}
+		}
+	}
+	return nil
+}
+
+// releaseRefused is the *Refused of a release that is not unpacked.
+func releaseRefused(observed string) error {
+	r, err := model.NewRefusal(model.Refused, observed+", so nothing is fetched", nil,
+		"tag a release whose tree git archive writes as it is: no export-ignore or export-subst attribute, and no link")
+	if err != nil {
+		return err
+	}
+	return &Refused{r}
+}
+
+// archiveFiles writes commit's regular files into root, the fresh folder
+// unpack made, from one tar gitrun's Archive makes in a place: a repository
+// with a work tree in w, whose alternates name repo's objects, so the
+// commit is read from the cache and nothing is fetched again. placeTar
+// holds each entry of the tar to files before it is written.
+func (g *Git) archiveFiles(ctx context.Context, w work, repo string, commit value, root *os.Root, files []entry) error {
+	r, err := g.runner(ctx)
+	if err != nil {
+		return err
+	}
+	place, err := g.place(ctx, w, repo)
+	if err != nil {
+		return err
+	}
+	var tarball bytes.Buffer
+	if err := r.Archive(ctx, place, commit.text, &tarball, maxArchive); err != nil {
+		return g.answer("git archive of the release failed", err)
+	}
+	return g.placeTar(root, &tarball, files)
+}
+
+// placeTar writes the regular files of the tar r into root, each entry held
+// first: a directory or a regular file and nothing else (git's pax header of
+// the commit is read past), a name go-files' confine.Local takes as clean
+// and inside, each file once, written by confine.Open, which follows no
+// link. The files written must be files, a listing of the commit's regular
+// files, each at its size, and no other: a tar that differs from the tree is
+// refused. Each is written executable or not as the listing says, so the
+// mode is the tag's tree's, never the tar's.
+func (g *Git) placeTar(root *os.Root, r io.Reader, files []entry) error {
+	listed := make(map[string]entry, len(files))
+	for _, f := range files {
+		listed[f.path] = f
+	}
+	written := 0
+	tr := tar.NewReader(r)
+	for {
+		h, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return g.failed("git archive printed what it does not print", err)
+		}
+		if err := g.placeEntry(root, h, tr, listed, &written); err != nil {
+			return err
+		}
+	}
+	if left := slices.Sorted(maps.Keys(listed)); len(left) > 0 {
+		return releaseRefused(fmt.Sprintf("the release's tar leaves out %q, which the tag's tree lists", left[0]))
+	}
+	return nil
+}
+
+// placeEntry places the tar entry h, whose content tr reads, as placeTar
+// says: a folder made, a listed file written and struck from listed and
+// counted in written, git's pax header read past, and anything else refused.
+func (g *Git) placeEntry(root *os.Root, h *tar.Header, tr io.Reader, listed map[string]entry, written *int) error {
+	switch h.Typeflag {
+	case tar.TypeXGlobalHeader:
+		return nil
+	case tar.TypeDir:
+		name, err := tarName(strings.TrimSuffix(h.Name, "/"))
+		if err != nil {
+			return err
+		}
+		if err := root.MkdirAll(name, 0o755); err != nil {
+			return g.failed("the releases cache could not be written", err)
+		}
+		return nil
+	case tar.TypeReg:
+		name, err := tarName(h.Name)
+		if err != nil {
+			return err
+		}
+		f, ok := listed[h.Name]
+		if !ok {
+			return releaseRefused(fmt.Sprintf("the release's tar holds %q, which the tag's tree does not list as a file", h.Name))
+		}
+		delete(listed, h.Name)
+		if h.Size != f.size {
+			return releaseRefused(fmt.Sprintf("the release's tar holds %q at %d bytes, and the tag's tree lists %d bytes", h.Name, h.Size, f.size))
+		}
+		if *written++; *written > releaseEntries {
+			return releaseRefused(fmt.Sprintf("the release holds more than %d files", releaseEntries))
+		}
+		return g.writeEntry(root, name, f.exec, tr, h.Size)
+	default:
+		return releaseRefused(fmt.Sprintf("the release's tar holds %q of type %q, which is no file and no folder (a link is not written)", h.Name, string(h.Typeflag)))
+	}
+}
+
+// tarName is an entry's name in this system's form, once go-files'
+// confine.Local holds it clean, relative and inside: an absolute name, a ..
+// and every other name that could leave the folder is refused.
+func tarName(name string) (string, error) {
+	local, err := confine.Local(name)
+	if err != nil || local == "." {
+		return "", releaseRefused(fmt.Sprintf("the release's tar holds the name %q, which is not a clean name inside the release", name))
+	}
+	return local, nil
+}
+
+// writeEntry writes size bytes of r to name in root, a new file, by
+// go-files' confine.Open, which follows no link at any component and opens
+// no file a second name holds. The file must not be there.
+func (g *Git) writeEntry(root *os.Root, name string, exec bool, r io.Reader, size int64) (err error) {
+	if d := filepath.Dir(name); d != "." {
+		if err := root.MkdirAll(d, 0o755); err != nil {
+			return g.failed("the releases cache could not be written", err)
+		}
+	}
+	// each mode is the open's own permission, never a helper's argument
+	var out *os.File
+	if exec {
+		out, err = confine.Open(root, name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o755)
+	} else {
+		out, err = confine.Open(root, name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	}
+	if err != nil {
+		return g.failed("the releases cache could not be written", err)
+	}
+	defer func() { err = errors.Join(err, out.Close()) }()
+	n, err := io.Copy(out, io.LimitReader(r, size))
+	if err == nil && n != size {
+		err = fmt.Errorf("%q is %d bytes, and its header says %d", name, n, size)
+	}
+	if err != nil {
+		return g.failed("the releases cache could not be written", err)
+	}
+	return nil
+}
+
+// place makes the repository Archive runs in, in w: git init with a work
+// tree, then an alternates file naming repo's objects, written new by
+// confine.Open, so the place reads the cache's commit and holds none.
+func (g *Git) place(ctx context.Context, w work, repo string) (_ string, err error) {
+	top, err := os.OpenRoot(w.dir)
+	if err != nil {
+		return "", g.failed("the place of the release could not be made", err)
+	}
+	defer func() { err = errors.Join(err, top.Close()) }()
+	if err := private(top, "place"); err != nil {
+		return "", g.failed("the place of the release could not be made", err)
+	}
+	dir := filepath.Join(w.dir, "place")
+	if _, err := g.run(ctx, dir, verbInitPlace(), input{hooks: w.hooks}); err != nil {
+		return "", g.answer("git init of the place of the release failed", err)
+	}
+	alt := filepath.Join("place", ".git", "objects", "info", "alternates")
+	if err := top.MkdirAll(filepath.Dir(alt), 0o700); err != nil {
+		return "", g.failed("the place of the release could not be made", err)
+	}
+	out, err := confine.Open(top, alt, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return "", g.failed("the place of the release could not be made", err)
+	}
+	if err := writeAll(out, []byte(filepath.Join(repo, "objects")+"\n")); err != nil {
+		return "", g.failed("the place of the release could not be made", err)
+	}
+	return dir, nil
+}

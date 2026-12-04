@@ -246,7 +246,6 @@ func (s *session) GuardStaged(context.Context, bool) (model.Guard, *model.Refusa
 func (s *session) Aside(string) {}
 
 // The plan forms are the changes of a run, which this command never makes.
-func (s *session) Migrate(context.Context, kit.Cmd, model.InitForm) int                    { return 0 }
 func (s *session) SourceNew(context.Context, kit.Cmd, model.NewSource) int                 { return 0 }
 func (s *session) SourceEdit(context.Context, kit.Cmd, model.EditSource) int               { return 0 }
 func (s *session) SourceRemove(context.Context, kit.Cmd, model.RemoveSource) int           { return 0 }

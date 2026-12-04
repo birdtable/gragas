@@ -13,10 +13,6 @@ $ gragas --help
   list the findings and notices
     gragas validate --json
   as one JSON document
-    gragas migrate --name rb --owner me
-  show the plan
-    gragas migrate --name rb --owner me
-  --apply  carry it out
     gragas rule new
   add a draft rule
     gragas rule retire <id>
@@ -138,10 +134,6 @@ $ gragas --help
   list it
     gragas cache clear --apply
   clear it
-    gragas gen
-  list the files out of date
-    gragas gen --apply
-  write them
 
   Environment:
     GRAGAS_NAMES_FILE  a private file of
@@ -150,7 +142,7 @@ $ gragas --help
   hold, one regular
                        expression a
   line; unset skips it
-    XDG_STATE_HOME     where gen --apply
+    XDG_STATE_HOME     where --apply
   keeps its lock
                        and run record
   (gragas/ in it),
@@ -184,8 +176,12 @@ $ gragas --help
                          what gragas
                          keeps in its
                          cache
-    check [--flags]      Validate the
-                         rulebook tree
+    check [--flags]      Check a project
+                         against its
+                         rules, or a
+                         rulebook
+                         against its
+                         gate
     conflicts [--flags]  List rules
                          whose settings
                          disagree and
@@ -219,8 +215,6 @@ $ gragas --help
                          each finding
                          and apply the
                          ones you pick
-    gen [--flags]        Regenerate the
-                         generated files
     guard [command]      Refuse a hand
                          edit of a
                          lifecycle field
@@ -245,10 +239,6 @@ $ gragas --help
     journal [command]    List, recover
                          or restore runs
                          that wrote here
-    migrate [--flags]    Move a rulebook
-                         to the format
-                         this build
-                         reads
     plugin [command]     Prove, list,
                          approve, add or
                          upgrade a

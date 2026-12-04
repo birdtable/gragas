@@ -60,9 +60,6 @@ func (s *session) End(e kit.Ending) int {
 	return exit.Done
 }
 
-// Migrate is the plan form, which this command never runs.
-func (s *session) Migrate(context.Context, kit.Cmd, model.InitForm) int { return 0 }
-
 // GuardEdit and Aside are the guard's, which this command never runs.
 func (s *session) GuardEdit(context.Context) (model.Guard, *model.Refusal, error) {
 	return model.Guard{}, nil, nil

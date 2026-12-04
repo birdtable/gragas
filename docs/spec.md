@@ -697,7 +697,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 7 | explorer | B | report (a built bundle; unreleased mark in a rulebook before a release) | done; not ready |
 | 8 (or 1) | init | A: a project form, or in "neither" the question project or rulebook | plan | done; declined; refused; not ready |
 | 8 | status | P | listing | done; not ready |
-| 8, 2 | check | B | in a project, listing of findings, and the report on request; in a rulebook, the gate listing of S14 | done; findings (fail-on in a project; any finding in a rulebook) |
+| 8, 2 | check | B | in a project, listing of findings, and the report on request; in a rulebook, the gate listing of S14 | done; findings (fail-on in a project; any finding in a rulebook); refused (in a folder with neither a rulebook nor a pin, naming gragas init) |
 | 8 | waive | P | plan, ending with the suppression text to add | done; declined |
 | 8 | baseline | P | plan | done; declined |
 | 8 (or 2) | upgrade | B: the project's pin, or a rulebook's own parent, import and upstream pins | plan | done; declined; refused |

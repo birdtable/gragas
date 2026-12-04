@@ -14,7 +14,6 @@ Every command gragas has decided on, from the one registry the program is built 
 | Command | Context | Ends in | Writes | Closing words | JSON kind |
 |---|---|---|---|---|---|
 | validate | R | listing | nothing | done, findings | validate |
-| migrate | R | plan | every file of the rulebook that changes format, history.jsonl | done, declined, not ready | plan |
 | rule (new, edit, replace, retire, restore, renumber, promote, demote, confirm, exclude, include) | R | plan | the concern's rules file, history.jsonl | done, declined, refused | plan |
 | term (new, edit, retire) | R | plan | terms.yaml, history.jsonl | done, declined, refused | plan |
 | source (new, edit, remove) | R | plan | sources.yaml, history.jsonl | done, declined, refused | plan |
@@ -38,19 +37,19 @@ Every command gragas has decided on, from the one registry the program is built 
 | prove | R | report | proof/grid.json | done, findings, declined, not ready, busy | report |
 | init | A | plan | the pin and the presets of a project, rulebook.yaml, structure.yaml and the first line of history.jsonl for a rulebook | done, declined, refused, not ready | plan |
 | status | P | listing | nothing | done, not ready | status |
-| check | B | listing | nothing | done, findings | check |
+| check | B | listing | nothing | done, findings, refused | check |
 | fetch | P | plan | the releases cache | done, refused, not ready | fetch |
 | contract (validate, fields, fixture) | A | listing | the fixture's documents, with --apply | done, findings, not ready | contract |
 | help | A | listing | nothing | done | help |
 | version | A | listing | nothing | done | version |
 | journal (list, recover, restore) | A | listing | the files an open run changed, and its record (recover) | done, refused | journal |
 | cache (list, clear) | A | listing | the closed runs of the journal, the scratch folders a stopped run left and the tools' cache folders (clear) | done, refused | cache |
-| gen | A | plan | rules.json and ids.lock | done, findings, declined, refused | plan |
 
 ## Not built yet
 
 | Command | Context | Ends in | Writes | Closing words | JSON kind |
 |---|---|---|---|---|---|
+| migrate | R | plan | every file of the rulebook that changes format, history.jsonl | done, declined, not ready | plan |
 | propose | B | plan | proposals/ | done, declined | proposal |
 | signals | R | listing | nothing | done, not ready | signals |
 | verify | P | report | nothing | done, findings, not ready | report |
@@ -76,6 +75,6 @@ Every command gragas has decided on, from the one registry the program is built 
 | rules | P | listing | nothing | done | rules |
 | review | P | listing, and in the opt-in form a plan | the review file | done, declined | review |
 
-Not built, as typed: propose, signals, verify, release, diff, changelog, health, archive, withdraw, index, docs, show, find, handbook, sarif, explorer, waive, baseline, upgrade, switch, report, agents, rules, review.
+Not built, as typed: migrate, propose, signals, verify, release, diff, changelog, health, archive, withdraw, index, docs, show, find, handbook, sarif, explorer, waive, baseline, upgrade, switch, report, agents, rules, review.
 
 Context: R a rulebook's repository, P a project, B both, A anywhere.

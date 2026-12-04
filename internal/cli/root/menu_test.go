@@ -63,8 +63,7 @@ func TestTheMenuOfEachPlaceIsAGoldenAtThreeWidths(t *testing.T) {
 	}
 }
 
-// Only commands in the tree are offered: today the old check and gen and
-// version, never a verb decided and not built, and never the group a place
+// Only commands in the tree are offered: today check and version, never a verb decided and not built, and never the group a place
 // leads with while its commands are not built.
 func TestTheMenuOffersOnlyWhatIsInTheTree(t *testing.T) {
 	t.Parallel()
@@ -84,10 +83,10 @@ func TestTheMenuOffersOnlyWhatIsInTheTree(t *testing.T) {
 		}
 		return out
 	}
-	if want := []string{"check", "help", "version", "gen"}; !slices.Equal(got(PlaceProject), want) {
+	if want := []string{"check", "help", "version"}; !slices.Equal(got(PlaceProject), want) {
 		t.Errorf("project menu = %v, want %v", got(PlaceProject), want)
 	}
-	if want := []string{"help", "version", "gen"}; !slices.Equal(got(PlaceNeither), want) {
+	if want := []string{"help", "version"}; !slices.Equal(got(PlaceNeither), want) {
 		t.Errorf("neither menu = %v, want %v", got(PlaceNeither), want)
 	}
 }
@@ -115,7 +114,7 @@ func TestTheMenuLeadsWithTheGroupOfThePlace(t *testing.T) {
 		}
 		return out
 	}
-	if got, want := values(PlaceProject), []string{"status", "check", "upgrade", "propose", "handbook", "help", "version", "gen"}; !slices.Equal(got, want) {
+	if got, want := values(PlaceProject), []string{"status", "check", "upgrade", "propose", "handbook", "help", "version"}; !slices.Equal(got, want) {
 		t.Errorf("project = %v, want %v", got, want)
 	}
 	if got := values(PlaceRulebook); slices.Index(got, "validate") != 0 {
@@ -291,14 +290,14 @@ func TestARowCanSayWhichGroupLeadsWithIt(t *testing.T) {
 	for _, c := range menuChoices(kit.Of(rows), PlaceProject) {
 		got = append(got, c.Value)
 	}
-	if want := []string{"check", "version", "help", "gen"}; !slices.Equal(got, want) {
-		t.Errorf("project = %v, want %v: version then help by rank, led after check, and gen after the group", got, want)
+	if want := []string{"check", "version", "help"}; !slices.Equal(got, want) {
+		t.Errorf("project = %v, want %v: version then help by rank, led after check", got, want)
 	}
 	var plain []string
 	for _, c := range menuChoices(commands(), PlaceProject) {
 		plain = append(plain, c.Value)
 	}
-	if want := []string{"check", "help", "version", "gen"}; !slices.Equal(plain, want) {
+	if want := []string{"check", "help", "version"}; !slices.Equal(plain, want) {
 		t.Errorf("without a Lead the project menu = %v, want %v", plain, want)
 	}
 }

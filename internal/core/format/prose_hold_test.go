@@ -12,6 +12,15 @@ import (
 // start with a verb.
 const faulty = "Every error wraps its cause."
 
+// migrateForm is the identity a migrate entry names.
+func migrateForm() model.InitForm {
+	return model.InitForm{
+		Name: "demo", Kind: model.KindBase, Version: "1.0.0", Language: "en",
+		Licences: model.Licences{Rules: "CC-BY-4.0", Presets: "MIT"}, Owners: []string{"team-a"},
+		Governance: model.Governance{Contribution: model.ContributionProposals, DecisionRequired: true, TrialReleases: 3, ReviewDays: 90},
+	}
+}
+
 // migratedHistory is a history of one migrate entry recording statements,
 // written by the record function as migrate's apply writes it.
 func migratedHistory(t *testing.T, statements map[model.RuleID]model.Digest) string {

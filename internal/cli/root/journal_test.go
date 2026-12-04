@@ -1,6 +1,7 @@
 package root
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -41,7 +42,13 @@ func newJournal(t *testing.T, files map[string]string, args ...string) *journalP
 
 func (j *journalProcess) rec(run, kind string, at int64, detail []byte) {
 	j.t.Helper()
-	err := j.p.World.Journal.Append(j.t.Context(), j.root, model.Record{Run: run, Kind: kind, At: at, Command: "gragas gen --apply", Plan: dig("plan " + run), Root: "ab12cd34ef56ab12", Detail: detail})
+	j.recIn(j.t.Context(), run, kind, at, detail)
+}
+
+// recIn is rec under ctx.
+func (j *journalProcess) recIn(ctx context.Context, run, kind string, at int64, detail []byte) {
+	j.t.Helper()
+	err := j.p.World.Journal.Append(ctx, j.root, model.Record{Run: run, Kind: kind, At: at, Command: "gragas gen --apply", Plan: dig("plan " + run), Root: "ab12cd34ef56ab12", Detail: detail})
 	if err != nil {
 		j.t.Fatal(err)
 	}
@@ -61,11 +68,21 @@ func (j *journalProcess) copied(run, path, before string, existed bool, at int64
 
 func (j *journalProcess) closed(run, outcome, path, before, after string, at int64) {
 	j.t.Helper()
-	files := ""
-	if path != "" {
-		files = fmt.Sprintf(`{"path":%q,"before":%q,"after":%q}`, path, dig(before), dig(after))
+	j.closedIn(j.t.Context(), run, outcome, closedFiles(path, before, after), at)
+}
+
+// closedFiles is the files a close record names: none for an empty path.
+func closedFiles(path, before, after string) string {
+	if path == "" {
+		return ""
 	}
-	j.rec(run, model.KindClose, at, []byte(fmt.Sprintf(`{"outcome":%q,"file":"","files":[%s]}`, outcome, files)))
+	return fmt.Sprintf(`{"path":%q,"before":%q,"after":%q}`, path, dig(before), dig(after))
+}
+
+// closedIn is closed under ctx, with its files already rendered.
+func (j *journalProcess) closedIn(ctx context.Context, run, outcome, files string, at int64) {
+	j.t.Helper()
+	j.recIn(ctx, run, model.KindClose, at, []byte(fmt.Sprintf(`{"outcome":%q,"file":"","files":[%s]}`, outcome, files)))
 }
 
 // oneRun is r1, closed, that replaced a.txt "old" with "new".
@@ -258,18 +275,18 @@ func TestJournalAnswersCarryNoFolderAndTheContractField(t *testing.T) {
 }
 
 // clearOld is a journal with a closed run past the keep age.
-func (j *journalProcess) clearOld() {
+func (j *journalProcess) clearOld(ctx context.Context) {
 	old := int64(clock - 90*86400)
-	j.rec("old1", model.KindIntent, old, nil)
-	j.closed("old1", "done", "a.txt", "x", "y", old+1)
-	j.rec("open1", model.KindIntent, old, nil)
+	j.recIn(ctx, "old1", model.KindIntent, old, nil)
+	j.closedIn(ctx, "old1", "done", closedFiles("a.txt", "x", "y"), old+1)
+	j.recIn(ctx, "open1", model.KindIntent, old, nil)
 }
 
 // TestCacheClearDryRunWritesNothingAndEndsOnTheApplyLine.
 func TestCacheClearDryRunWritesNothingAndEndsOnTheApplyLine(t *testing.T) {
 	t.Parallel()
 	j := newJournal(t, map[string]string{"a.txt": "x"}, "cache", "clear")
-	j.clearOld()
+	j.clearOld(t.Context())
 	j.p.World.Writer = onlyReads{t, j.p.World.Writer}
 	code := j.run()
 	out := j.sc.output()
@@ -291,7 +308,7 @@ func TestCacheClearApplyKeepsOpenRunsAndASecondRunChangesNothing(t *testing.T) {
 	p, sc := attach(t, p)
 	sc.out.Instant(time.Unix(clock, 0))
 	j := &journalProcess{t: t, p: p, sc: sc, root: sc.out.Seed(".", map[string]string{"a.txt": "x"})}
-	j.clearOld()
+	j.clearOld(t.Context())
 	if code := j.run(); code != exit.Done || !strings.Contains(sc.output(), "1 run removed") {
 		t.Fatalf("exit %d, said:\n%s", code, sc.output())
 	}

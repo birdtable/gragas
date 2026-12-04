@@ -209,16 +209,11 @@ func gitSettings(env map[string]string) []string {
 	return []string{"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + filepath.Join(home, ".gitconfig")}
 }
 
-// fixture is a rulebook repository in a folder of the test's own: the core's
-// valid repository, which holds the generated files its tree makes so gen
-// finds them current, and the repository's schemas.
+// fixture is a rulebook repository in a folder of the test's own: the base
+// fixture book, which validate reads done (fixture_test.go).
 func fixture(t *testing.T) string {
 	t.Helper()
-	root := moduleRoot()
-	dir := t.TempDir()
-	copyTree(t, filepath.Join(root, "internal/core/api/testdata/valid"), dir)
-	copyTree(t, filepath.Join(root, "rulebook/schema"), filepath.Join(dir, "rulebook/schema"))
-	return dir
+	return rulebookFrom(t, fixtureCopy(t, "base"))
 }
 
 func copyTree(t *testing.T, src, dst string) {

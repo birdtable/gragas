@@ -183,11 +183,11 @@ func TestAnAdapterOutsideTheHostFolderFails(t *testing.T) {
 
 func TestAFileForOneSystemOutsideTheHostFolderFails(t *testing.T) {
 	t.Parallel()
-	tb, w := planted(t, pkg{path: "internal/core/rulebook", name: "rulebook", files: []string{"book_linux.go"}})
-	w.constrained = []string{"internal/core/rulebook/other.go"}
+	tb, w := planted(t, pkg{path: "internal/core/lifecycle", name: "lifecycle", files: []string{"book_linux.go"}})
+	w.constrained = []string{"internal/core/lifecycle/other.go"}
 	f := layout(tb, w)
-	fires(t, f, "internal/core/rulebook/book_linux.go: a file built for one system")
-	fires(t, f, "internal/core/rulebook/other.go: a build constraint outside internal/host/")
+	fires(t, f, "internal/core/lifecycle/book_linux.go: a file built for one system")
+	fires(t, f, "internal/core/lifecycle/other.go: a build constraint outside internal/host/")
 }
 
 func TestAWorkspaceFileFails(t *testing.T) {
@@ -226,8 +226,7 @@ func TestWazeroIsImportedByTheHostPluginAlone(t *testing.T) {
 
 // TestAnAlsoOwnerThatNoLongerImportsItsLibraryFails: the also list only
 // shrinks if a row that outlived its move fails. Planted: host/term without
-// cobra, cli/legacy without it, and cli/root without the console's test driver
-// in its tests.
+// cobra, and cli/root without the console's test driver in its tests.
 func TestAnAlsoOwnerThatNoLongerImportsItsLibraryFails(t *testing.T) {
 	t.Parallel()
 	tb, w := tree(t)
@@ -236,7 +235,6 @@ func TestAnAlsoOwnerThatNoLongerImportsItsLibraryFails(t *testing.T) {
 	}
 	for _, c := range []struct{ pkg, lib string }{
 		{"internal/host/term", "github.com/spf13/cobra"},
-		{"internal/cli/legacy", "github.com/spf13/cobra"},
 		{"internal/cli/root", "github.com/birdtable/go-console/uitest"},
 	} {
 		t.Run(c.pkg, func(t *testing.T) {
@@ -449,11 +447,11 @@ func pureImports(tb *layers.Table, w world) []string {
 // cases in the core: each is outside the core's list.
 func TestThePureLayersTakeOnlyTheirStandardPackages(t *testing.T) {
 	t.Parallel()
-	tb, w := planted(t, pkg{path: "internal/core/rulebook", name: "rulebook", files: []string{"book.go"},
+	tb, w := planted(t, pkg{path: "internal/core/lifecycle", name: "lifecycle", files: []string{"book.go"},
 		imports: []string{"net/smtp", "path/filepath", "text/template", "os", "fmt"}})
 	f := pureImports(tb, w)
 	for _, imp := range []string{"net/smtp", "path/filepath", "text/template", "os"} {
-		fires(t, f, "internal/core/rulebook imports "+imp+",")
+		fires(t, f, "internal/core/lifecycle imports "+imp+",")
 	}
 	if len(f) != 4 {
 		t.Errorf("findings = %q; fmt is on the list", f)

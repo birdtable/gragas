@@ -25,14 +25,14 @@ func inProject(p model.ProjectCheck) inBook {
 }
 
 // asked says which of the three checks a run reached.
-func asked(s inBook) (project, rulebook, old bool) { return *s.projectAsked, *s.asked, *s.oldRan }
+func asked(s inBook) (project, rulebook bool) { return *s.projectAsked, *s.asked }
 
 func TestCheckBelowAPinIsTheProjectCheck(t *testing.T) {
 	t.Parallel()
 	s := inProject(model.ProjectCheck{})
 	runCheck(t, s)
-	if project, rulebook, old := asked(s); !project || rulebook || old {
-		t.Errorf("reached project %t, rulebook %t, old %t; want only the project check", project, rulebook, old)
+	if project, rulebook := asked(s); !project || rulebook {
+		t.Errorf("reached project %t, rulebook %t; want only the project check", project, rulebook)
 	}
 }
 
@@ -43,8 +43,8 @@ func TestCheckInAFolderWithItsOwnRulebookIsTheGate(t *testing.T) {
 	s := inProject(model.ProjectCheck{})
 	s.here = true
 	runCheck(t, s)
-	if project, rulebook, old := asked(s); project || !rulebook || old {
-		t.Errorf("reached project %t, rulebook %t, old %t; want only the rulebook's gate", project, rulebook, old)
+	if project, rulebook := asked(s); project || !rulebook {
+		t.Errorf("reached project %t, rulebook %t; want only the rulebook's gate", project, rulebook)
 	}
 }
 
@@ -57,34 +57,26 @@ func TestCheckAtARootWithAPinAndABookBelowIsTheProjectCheck(t *testing.T) {
 		s := inProject(model.ProjectCheck{})
 		s.err = err
 		runCheck(t, s)
-		if project, rulebook, old := asked(s); !project || rulebook || old {
-			t.Errorf("%s: reached project %t, rulebook %t, old %t; want only the project check", name, project, rulebook, old)
+		if project, rulebook := asked(s); !project || rulebook {
+			t.Errorf("%s: reached project %t, rulebook %t; want only the project check", name, project, rulebook)
 		}
 	}
 }
 
-func TestCheckWithDashCIsTheOldCheckEvenBelowAPin(t *testing.T) {
-	t.Parallel()
-	s := inProject(model.ProjectCheck{})
-	runCheck(t, s, "-C", "../other")
-	if project, rulebook, old := asked(s); project || rulebook || !old {
-		t.Errorf("reached project %t, rulebook %t, old %t; want only the old check", project, rulebook, old)
-	}
-}
-
-// TestCheckWithNoPinAndOneBookBelowIsTheGate and its twin with none: branch c.
-func TestCheckWithNoPinIsTheRulebooksOrTheOldCheck(t *testing.T) {
+// TestCheckWithNoPinIsTheRulebooksOrRefused: branch c, one book below is the
+// rulebook's gate, and none is refused once the rulebook's was asked.
+func TestCheckWithNoPinIsTheRulebooksOrRefused(t *testing.T) {
 	t.Parallel()
 	s := newInBook() // one book below: CheckRulebook answers
 	runCheck(t, s)
-	if project, rulebook, old := asked(s); project || !rulebook || old {
-		t.Errorf("one book: reached project %t, rulebook %t, old %t; want only the rulebook's gate", project, rulebook, old)
+	if project, rulebook := asked(s); project || !rulebook {
+		t.Errorf("one book: reached project %t, rulebook %t; want only the rulebook's gate", project, rulebook)
 	}
 	s = newInBook()
 	s.err = coreapi.ErrNoBook
 	runCheck(t, s)
-	if project, rulebook, old := asked(s); project || !rulebook || !old {
-		t.Errorf("no book: reached project %t, rulebook %t, old %t; want the old check after the rulebook's was asked", project, rulebook, old)
+	if project, rulebook := asked(s); project || !rulebook || s.ended.Word != model.Refused {
+		t.Errorf("no book: reached project %t, rulebook %t, ended %+v; want refused after the rulebook's was asked", project, rulebook, *s.ended)
 	}
 }
 

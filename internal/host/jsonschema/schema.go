@@ -1,5 +1,4 @@
-// Package jsonschema is the adapter of legacy.Schemas: rulebook documents
-// checked against the JSON Schemas in rulebook/schema, through
+// Package jsonschema checks documents against JSON Schemas, through
 // santhosh-tekuri/jsonschema, the one package that imports it. Nothing is
 // fetched, and a schema is read from the repository.
 package jsonschema
@@ -24,7 +23,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
-	"github.com/birdtable/gragas/internal/port/legacy"
 )
 
 // maxSchemaErrors is how many schema errors one file reports.
@@ -52,31 +50,25 @@ type schemaFinding struct {
 	message string
 }
 
-// Set is the compiled schemas, by file name. It fills legacy.Checker.
+// Problem is one schema error: the source line of its place, 0 when none is
+// known, and what it says.
+type Problem struct {
+	Line int
+	Msg  string
+}
+
+// Set is the compiled schemas, by file name.
 type Set struct {
 	byName map[string]*validator
 }
 
 // Validate checks doc against the schema file named schema.
-func (s *Set) Validate(schema string, doc any) []legacy.Problem {
+func (s *Set) Validate(schema string, doc any) []Problem {
 	v, ok := s.byName[schema]
 	if !ok {
-		return []legacy.Problem{{Msg: "schema " + schema + " was not compiled"}}
+		return []Problem{{Msg: "schema " + schema + " was not compiled"}}
 	}
 	return v.validate(doc)
-}
-
-// Schemas fills legacy.Schemas.
-type Schemas struct{}
-
-// Compile is the package's Compile, as the port asks for it: a schema
-// that does not compile is an error and no checker.
-func (Schemas) Compile(src legacy.Source, dir string, names ...string) (legacy.Checker, error) {
-	s, err := Compile(src, dir, names...)
-	if err != nil {
-		return nil, err
-	}
-	return s, nil
 }
 
 // Compile reads each named schema from dir in src and compiles it. A schema
@@ -127,14 +119,14 @@ func compile(files []model.File) (*Set, error) {
 
 // validate returns the schema errors in doc, sorted by place, as
 // "schema at <place>: <message>" with the source line of the place.
-func (v *validator) validate(doc any) []legacy.Problem {
+func (v *validator) validate(doc any) []Problem {
 	err := v.schema.Validate(ordered.Plain(doc))
 	if err == nil {
 		return nil
 	}
 	var ve *jsonschema.ValidationError
 	if !errors.As(err, &ve) {
-		return []legacy.Problem{{Msg: "schema: " + err.Error()}}
+		return []Problem{{Msg: "schema: " + err.Error()}}
 	}
 	var found []schemaFinding
 	v.collect(ve, doc, &found)
@@ -147,13 +139,13 @@ func (v *validator) validate(doc any) []legacy.Problem {
 		}
 		return cmp.Compare(a.seq, b.seq)
 	})
-	out := make([]legacy.Problem, 0, min(len(found), maxSchemaErrors))
+	out := make([]Problem, 0, min(len(found), maxSchemaErrors))
 	for _, f := range found[:min(len(found), maxSchemaErrors)] {
 		place := strings.Join(f.path, "/")
 		if place == "" {
 			place = "top"
 		}
-		out = append(out, legacy.Problem{
+		out = append(out, Problem{
 			Line: ordered.LineAt(doc, f.path),
 			Msg:  "schema at " + place + ": " + truncate(f.message, maxMessage),
 		})

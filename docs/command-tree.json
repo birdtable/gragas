@@ -267,16 +267,9 @@
     },
     {
       "path": "gragas check",
-      "state": "legacy",
+      "state": "built",
       "positionals": "",
       "flags": [
-        {
-          "name": "dir",
-          "shorthand": "C",
-          "type": "string",
-          "default": ".",
-          "usage": "The repository holding rulebook/"
-        },
         {
           "name": "fail-on",
           "type": "stringSlice",
@@ -310,6 +303,10 @@
         {
           "word": "not ready",
           "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
         }
       ],
       "json_kind": "check"
@@ -816,63 +813,6 @@
         {
           "word": "not ready",
           "code": 4
-        },
-        {
-          "word": "declined",
-          "code": 6
-        }
-      ],
-      "json_kind": "plan"
-    },
-    {
-      "path": "gragas gen",
-      "state": "legacy",
-      "positionals": "",
-      "flags": [
-        {
-          "name": "apply",
-          "type": "bool",
-          "default": "false",
-          "usage": "Write the files"
-        },
-        {
-          "name": "check",
-          "type": "bool",
-          "default": "false",
-          "usage": "Fail when a file would change"
-        },
-        {
-          "name": "dir",
-          "shorthand": "C",
-          "type": "string",
-          "default": ".",
-          "usage": "The repository holding rulebook/"
-        }
-      ],
-      "exits": [
-        {
-          "word": "done",
-          "code": 0
-        },
-        {
-          "word": "findings",
-          "code": 1
-        },
-        {
-          "word": "usage",
-          "code": 2
-        },
-        {
-          "word": "busy",
-          "code": 3
-        },
-        {
-          "word": "not ready",
-          "code": 4
-        },
-        {
-          "word": "refused",
-          "code": 5
         },
         {
           "word": "declined",
@@ -1439,84 +1379,6 @@
         }
       ],
       "json_kind": "journal"
-    },
-    {
-      "path": "gragas migrate",
-      "state": "built",
-      "positionals": "",
-      "flags": [
-        {
-          "name": "apply",
-          "type": "bool",
-          "default": "false",
-          "usage": "Write the files"
-        },
-        {
-          "name": "docs-url",
-          "type": "string",
-          "default": "",
-          "usage": "The base URL of the published pages"
-        },
-        {
-          "name": "language",
-          "type": "string",
-          "default": "en",
-          "usage": "The authoritative language"
-        },
-        {
-          "name": "licence",
-          "type": "string",
-          "default": "CC-BY-4.0",
-          "usage": "The licence of the rules"
-        },
-        {
-          "name": "name",
-          "type": "string",
-          "default": "",
-          "usage": "The rulebook's short name, a slug"
-        },
-        {
-          "name": "owner",
-          "type": "stringArray",
-          "default": "[]",
-          "usage": "Who owns the rulebook, shown in its views; it grants nothing (repeat for more)"
-        },
-        {
-          "name": "presets-licence",
-          "type": "string",
-          "default": "MIT",
-          "usage": "The licence of the presets"
-        },
-        {
-          "name": "version",
-          "type": "string",
-          "default": "1.0.0",
-          "usage": "The starting version the first release publishes"
-        }
-      ],
-      "exits": [
-        {
-          "word": "done",
-          "code": 0
-        },
-        {
-          "word": "usage",
-          "code": 2
-        },
-        {
-          "word": "busy",
-          "code": 3
-        },
-        {
-          "word": "not ready",
-          "code": 4
-        },
-        {
-          "word": "declined",
-          "code": 6
-        }
-      ],
-      "json_kind": "plan"
     },
     {
       "path": "gragas plugin",
@@ -3575,6 +3437,7 @@
     }
   ],
   "not_built": [
+    "migrate",
     "propose",
     "signals",
     "verify",

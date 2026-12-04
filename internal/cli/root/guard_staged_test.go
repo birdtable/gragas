@@ -1,7 +1,6 @@
 package root
 
 import (
-	"io"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -12,7 +11,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/config"
 	"github.com/birdtable/gragas/internal/port"
-	"github.com/birdtable/gragas/internal/port/legacy"
 )
 
 // TestALineSplitsBackIntoTheWordsItWasQuotedFrom: every value applies and the
@@ -67,30 +65,29 @@ func TestALineWithAnOpenQuoteIsNotSplit(t *testing.T) {
 	}
 }
 
-// readsOf is the old Files port, recording every folder and file it is asked
-// for, in order.
-type readsOf struct {
-	legacy.Files
+// hostAsked is the run log and the TOML reader of the host, recording every
+// run begun and every document read, in order.
+type hostAsked struct {
+	runs  port.Runs
 	asked *[]string
 }
 
-func (r readsOf) Repo(dir string) (legacy.Source, error) {
-	*r.asked = append(*r.asked, dir)
-	return r.Files.Repo(dir)
+func (h hostAsked) Begin(path string, argv []string, build string) port.Run {
+	*h.asked = append(*h.asked, "begin "+path)
+	return h.runs.Begin(path, argv, build)
 }
 
-func (r readsOf) Open(name string) (io.ReadCloser, error) {
-	*r.asked = append(*r.asked, name)
-	return r.Files.Open(name)
+func (h hostAsked) Read(data []byte) (map[string]any, error) {
+	*h.asked = append(*h.asked, "read "+string(data))
+	return nil, errReplayHost
 }
 
 // TestAReplayedLineRunsOnlyAPlanCommandAndReadsNothingOnTheHost: a history
-// line that names gen -C with an absolute folder, another command that is not
-// a plan, or a plan command with -C or a root flag such as --config, is
-// refused before it runs, and the old ports, which read the host's disk, are
-// asked nothing. The plant is gen -C run as a command, whose read of the same
-// folder the recorder sees. Risk: a branch's history line makes check read a
-// folder on the checking host, and run the names check over it.
+// line that names a command that is not a plan, or a plan command with -C or
+// a root flag such as --config, is refused before it runs, and the host's run
+// log and TOML reader are asked nothing. The plant is cache clear --apply run
+// as a command, whose record the recorder sees. Risk: a branch's history line
+// makes check read a folder on the checking host, or write its run log.
 func TestAReplayedLineRunsOnlyAPlanCommandAndReadsNothingOnTheHost(t *testing.T) {
 	t.Parallel()
 	dir, err := filepath.Abs(t.TempDir())
@@ -99,16 +96,13 @@ func TestAReplayedLineRunsOnlyAPlanCommandAndReadsNothingOnTheHost(t *testing.T)
 	}
 	var asked []string
 	f := world(t)
-	ports := f.Ports()
-	ports.Files = readsOf{Files: ports.Files, asked: &asked}
-	s := &session{p: Process{Ports: ports, Config: config.Config{StateDir: t.TempDir()}}}
+	host := hostAsked{runs: f.RunLog(), asked: &asked}
+	s := &session{p: Process{Runs: host, TOML: host, Config: config.Config{StateDir: t.TempDir()}}}
 	replay := s.replayer()
 	const notAPlan = "is not a command that plans a change to the rulebook"
 	for _, c := range []struct{ line, says string }{
-		{"gragas gen -C " + oneWord(t, dir), "gragas gen " + notAPlan},
-		{"gragas gen --dir=" + oneWord(t, dir), "gragas gen " + notAPlan},
-		{"gragas gen", "gragas gen " + notAPlan},
-		{"gragas check -C " + oneWord(t, dir), "gragas check " + notAPlan},
+		{"gragas check", "gragas check " + notAPlan},
+		{"gragas check --json", "gragas check " + notAPlan},
 		{"gragas contract fixture --out " + oneWord(t, dir), "gragas contract fixture " + notAPlan},
 		{"gragas cache clear", "gragas cache clear " + notAPlan},
 		{"gragas journal recover", "gragas journal recover " + notAPlan},
@@ -122,13 +116,11 @@ func TestAReplayedLineRunsOnlyAPlanCommandAndReadsNothingOnTheHost(t *testing.T)
 		}
 	}
 	if len(asked) != 0 {
-		t.Errorf("the replays read %q on the host", asked)
+		t.Errorf("the replays asked the host %q", asked)
 	}
-	p, _ := process(t, f, "check", "-C", dir)
-	p.Ports = ports
-	execute(t.Context(), t, p)
-	if !slices.Contains(asked, dir) {
-		t.Errorf("plant: check -C %s run as a command read %q, so the recorder proves nothing", dir, asked)
+	cacheRun(t.Context(), t, f, func(p *Process) { p.Runs, p.TOML = host, host }, "--apply")
+	if len(asked) == 0 {
+		t.Errorf("plant: cache clear --apply run as a command asked the host nothing, so the recorder proves nothing")
 	}
 }
 
@@ -139,7 +131,7 @@ func TestALineOfAPlanCommandWithItsOwnFlagsIsReplayable(t *testing.T) {
 	for _, args := range [][]string{
 		{"rule", "promote", "go.errors.2", "--decision-text", "It's the team's call.", "--decision-title", "Try it"},
 		{"term", "new", "--slug", "seam", "--term-definition", "Where two layers meet."},
-		{"migrate", "--name", "rb", "--owner", "me"},
+		{"init", "--kind", "rulebook", "--name", "rb", "--owner", "me"},
 	} {
 		if err := replayable(t.Context(), args); err != nil {
 			t.Errorf("%q is refused: %v", args, err)
@@ -155,7 +147,7 @@ func TestALineOfAPlanCommandWithItsOwnFlagsIsReplayable(t *testing.T) {
 // or a renamed plan command is refused by every replay.
 func TestTheReplaysAreTheCommandsThatWriteButFourThatReachTheHost(t *testing.T) {
 	t.Parallel()
-	host := []string{"gragas cache clear", "gragas contract fixture", "gragas fetch", "gragas gen", "gragas journal recover", "gragas plugin add", "gragas plugin approve", "gragas plugin record", "gragas plugin upgrade", "gragas preset", "gragas prove"}
+	host := []string{"gragas cache clear", "gragas contract fixture", "gragas fetch", "gragas journal recover", "gragas plugin add", "gragas plugin approve", "gragas plugin record", "gragas plugin upgrade", "gragas preset", "gragas prove"}
 	var write []string
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {

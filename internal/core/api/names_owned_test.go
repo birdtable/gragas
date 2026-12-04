@@ -82,55 +82,9 @@ func TestAnEmptyNamesFileIsSaid(t *testing.T) {
 	}
 }
 
-// ownedRefusal is a refusal of the owned read as the legacy files adapter
-// answers it: it matches port.ErrNotOwned and its message names the path.
-type ownedRefusal struct{ path string }
-
-func (e ownedRefusal) Error() string {
-	return "open names file: " + e.path + " is writable by its group"
-}
-func (ownedRefusal) Is(target error) bool { return target == port.ErrNotOwned }
-func (e ownedRefusal) Refusal() (why, fix string) {
-	return "is writable by its group", "chmod g-w '" + e.path + "'"
-}
-
-// TestTheOldEnginesNamesFileAnotherAccountCanWriteIsRefused: the old
-// engine's read of the list through legacy Files refuses a list another
-// account can write as ErrNames, and its line names the variable and the
-// key, never the path. The control is the same list read.
-func TestTheOldEnginesNamesFileAnotherAccountCanWriteIsRefused(t *testing.T) {
-	t.Parallel()
-	const file = "/work/private/list.txt"
-	if _, err := coreapi.Load(t.Context(), world(t, "\\balex\\b\n").Ports(), ".", file); err != nil {
-		t.Fatalf("the control: Load = %v", err)
-	}
-	f := world(t, "\\balex\\b\n")
-	f.NamesErr = ownedRefusal{path: file}
-	_, err := coreapi.Load(t.Context(), f.Ports(), ".", file)
-	if !errors.Is(err, coreapi.ErrNames) || !errors.Is(err, port.ErrNotOwned) {
-		t.Fatalf("Load = %v; want ErrNames and port.ErrNotOwned", err)
-	}
-	if line := err.Error(); !strings.Contains(line, "GRAGAS_NAMES_FILE") || !strings.Contains(line, "another account can write it") || strings.Contains(line, "/work/") || strings.Contains(line, "list.txt") {
-		t.Errorf("Load = %q; want why and the fix by the variable, and no path", line)
-	}
-}
-
-// reasoned is a refusal of the owned read for one reason, as the host
-// adapter's is: it matches port.ErrNotOwned and the port's error of its
-// reason, and its words and its Refusal name the list's path.
-type reasoned struct{ is error }
-
-func (r reasoned) Error() string { return "open names file: /work/zebra-secret/list.txt is refused" }
-func (r reasoned) Is(target error) bool {
-	return target == port.ErrNotOwned || target == r.is
-}
-func (r reasoned) Refusal() (why, fix string) {
-	return "is refused", "chmod 600 /work/zebra-secret/list.txt"
-}
-
 // TestEachNamesRefusalSaysItsOwnFix: the names file's refusal
 // says the why and the fix of its own reason, told by the port's error
-// alone, in the new engine and the old, and no other reason's fix: a list over
+// alone, and no other reason's fix: a list over
 // 1 MiB, a folder or a pipe at the name is not told to be given to this
 // account, and a list below a folder another account can change says its own
 // fix, not the combined row's (gragas#1897). No line holds any part of the
@@ -156,13 +110,10 @@ func TestEachNamesRefusalSaysItsOwnFix(t *testing.T) {
 		w, root := namesBook(t)
 		w.SeedRefused(zebraFile, porttest.Refused{Why: "is refused at " + zebraFile, Fix: "chmod 600 " + zebraFile, Reason: c.is})
 		_, newErr := coreapi.LoadBookNamed(t.Context(), w.Ports(), root, zebraFile)
-		f := world(t, "")
-		f.NamesErr = reasoned{is: c.is}
-		_, oldErr := coreapi.Load(t.Context(), f.Ports(), ".", zebraFile)
 		for _, got := range []struct {
 			engine string
 			err    error
-		}{{"the new engine", newErr}, {"the old engine", oldErr}} {
+		}{{"the new engine", newErr}} {
 			if !errors.Is(got.err, port.ErrNotOwned) || !errors.Is(got.err, c.is) {
 				t.Errorf("%v, %s: %v; want port.ErrNotOwned and its reason", c.is, got.engine, got.err)
 				continue
@@ -176,39 +127,6 @@ func TestEachNamesRefusalSaysItsOwnFix(t *testing.T) {
 			}
 			saysNothingOfTheList(t, got.engine, line)
 			saysNothingOfTheList(t, got.engine, got.err.Error())
-		}
-	}
-}
-
-// TestTheOldEngineSaysAnEmptyNamesList: the old engine reads a list with no name in it, empty or comments only, with the new
-// engine's notice that the check did not run, so gragas check never passes
-// it in silence. The controls are a list with one name and no list named,
-// neither of which has the notice. Planted: Load leaving Notice empty (the
-// two empty rows red).
-func TestTheOldEngineSaysAnEmptyNamesList(t *testing.T) {
-	t.Parallel()
-	for _, c := range []struct {
-		name, list, file string
-		notice           bool
-	}{
-		{"an empty list", "", zebraFile, true},
-		{"comments only", "# a comment\n\n", zebraFile, true},
-		{"the control, one name", "\\balex\\b\n", zebraFile, false},
-		{"the control, no list named", "", "", false},
-	} {
-		l, err := coreapi.Load(t.Context(), world(t, c.list).Ports(), ".", c.file)
-		if err != nil {
-			t.Fatalf("%s: Load = %v", c.name, err)
-		}
-		switch said := l.Notice; {
-		case c.notice && (!strings.Contains(said, "names check did not run") || !strings.Contains(said, "holds no name")):
-			t.Errorf("%s: Notice = %q; want the one that says the list holds no name", c.name, said)
-		case !c.notice && said != "":
-			t.Errorf("%s: Notice = %q; want none", c.name, said)
-		}
-		saysNothingOfTheList(t, c.name, l.Notice)
-		if err := l.Close(); err != nil {
-			t.Error(err)
 		}
 	}
 }

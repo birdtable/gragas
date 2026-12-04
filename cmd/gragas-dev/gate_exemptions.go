@@ -20,20 +20,25 @@ type heldExemptions struct {
 }
 
 // holdExemptions holds the project's exemptions file, read through fsys (the
-// repository's root), to the rulebook's active rules and to today with
+// repository's root), to the active rules of book, the rulebook folder of the
+// release the repository pins, and to today with
 // project.CheckExemptions, the one comparison of an expiry with the day
 // (gates.exemptions.2, gates.exemptions.4). It is gragas-dev's own call, with
 // gragas-dev's own clock. The registry requires the file, so a file that cannot be
-// read is a finding here as well; a rulebook whose rule files cannot be read
-// is a finding here too, and every row is then unused.
-func holdExemptions(fsys fs.FS, today string) heldExemptions {
+// read is a finding here as well; a book that is not read (bookErr, as when
+// the pinned release is not placed) or whose rule files cannot be read is a
+// finding here too, and every row is then unused.
+func holdExemptions(fsys fs.FS, book fs.FS, bookErr error, today string) heldExemptions {
 	data, err := fs.ReadFile(fsys, project.ExemptionsFile)
 	if err != nil {
 		return heldExemptions{findings: []string{gate.Printable(fmt.Sprintf("%s: cannot be read, so no expiry is judged: %v", project.ExemptionsFile, err))}}
 	}
 	var active map[string]bool
 	var unread []string
-	if book, err := fs.Sub(fsys, "rulebook"); err == nil {
+	switch {
+	case bookErr != nil || book == nil:
+		unread = append(unread, gate.Printable(fmt.Sprintf("rulebook: the pinned release is not read, so every exemption is unused: %v", bookErr)))
+	default:
 		if rules, err := gate.ReadRules(book); err == nil {
 			active = gate.ActiveRules(rules)
 		} else {

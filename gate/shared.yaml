@@ -89,7 +89,8 @@ shared:
     since: 0.1.0
   # Reading a tar, zip or gzip archive. The release
   # reads the archive it verifies; gragas-dev's fetch unpacks a pinned tool's
-  # download, the one package allowed beside it. Each import is denied
+  # download, and the git adapter unpacks a rulebook release from git
+  # archive's tar, the two packages allowed beside it. Each import is denied
   # whole, so compress covers gzip and every other compress package. Test
   # files build the archives they feed both readers, until they are put
   # behind one helper.
@@ -102,6 +103,7 @@ shared:
       - import: compress
     allow:
       - {package: cmd/gragas-dev, why: "fetch unpacks a pinned tool's download, a gzipped tar or a zip, to the one member it checks"}
+      - {package: internal/host/git, why: "a fetch unpacks a release from git archive's tar, since one release file may pass the 4 MiB a blob read may print; each entry is held to the tag's listing and placed by go-files' confine", decision: release-unpacked-from-git-archive}
     tests:
       spared: "test files build tar, zip and gzip archives to feed the readers they test"
       until: "the test files' archive and compress uses go through one helper"
@@ -175,26 +177,21 @@ shared:
     since: 0.1.0
   # The splice of a text between two marker lines had three bodies:
   # cli/root/describe.go, cmd/gragas-docs/planned.go and dev/layers/render.go.
-  # The first moved here; the deletion of the old engine and migrate, which
-  # the row's until names, replaces the other two by a call and turns this row
-  # to local. Until then the row is a named owner
-  # with no ban: a call of bytes or strings has no name that tells a splice
-  # from another use, so a later copy is the review's.
+  # Each calls Splice now. The row bans no primitive: a call of bytes or
+  # strings has no name that tells a splice from another use, so a later copy
+  # is the review's.
   - capability: marker-splice
     owner: internal/rendered
     export: Splice
-    status: later
-    until: "the old engine and migrate are deleted"
+    status: local
     since: 0.1.0
   # Which of a set of rendered files differ from the tree, given a read function.
-  # It was one body, in cmd/gragas-docs; the preset check reads it too. The
-  # wait its until names turns it to local; no primitive is banned: see
-  # marker-splice.
+  # It was one body, in cmd/gragas-docs; the preset check reads it too. No
+  # primitive is banned: see marker-splice.
   - capability: stale-compare
     owner: internal/rendered
     export: Compare
-    status: later
-    until: "the old engine and migrate are deleted"
+    status: local
     since: 0.1.0
   # A run's copy of a file before it is replaced, and the restore that puts one
   # back. The journal's records are go-run's runlog, opened

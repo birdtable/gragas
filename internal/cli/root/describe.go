@@ -103,8 +103,6 @@ func worksNow(c kit.Command) string {
 			return "yes, except " + strings.Join(c.NotYet, ", ") + " (not yet)"
 		}
 		return "yes"
-	case kit.Legacy:
-		return "yes, the old one until M6"
 	case kit.NotBuilt:
 	}
 	return "not yet"

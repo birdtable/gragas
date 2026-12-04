@@ -51,7 +51,10 @@ var errNoChange = errors.New("the path holds what HEAD holds, so there is nothin
 // The tag is fetched to the same name in a bare repository of the cache,
 // which never moves a tag it already holds, and its tree is read through
 // the listing, which refuses a path that climbs, names .git or is no plain
-// name; a link or a submodule is not a file and is not written. The files
+// name. A tree whose attributes name export-ignore or export-subst is
+// refused, and the files are unpacked from one git archive of the commit,
+// held entry by entry to the listing's regular files (archive.go); a link
+// in the tree is refused, and a submodule is not written. The files
 // go to a folder of their own, named by the commit, which is renamed into
 // place whole, so a failure changes nothing in the cache and a tag fetched
 // again is answered as it is.
@@ -109,7 +112,6 @@ func (g *Git) Fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 	if err != nil {
 		return "", err
 	}
-	files = regular(files)
 	folder := filepath.Join(rels.text, name, commit.text)
 	if info, err := os.Lstat(folder); err == nil {
 		if !info.IsDir() {
@@ -117,7 +119,11 @@ func (g *Git) Fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 		}
 		return model.Root(folder), nil
 	}
-	if err := g.unpack(ctx, cache, repo, name, folder, files); err != nil {
+	if err := g.noExportAttrs(ctx, repo, files); err != nil {
+		return "", err
+	}
+	write := func(made *os.Root) error { return g.archiveFiles(ctx, w, repo, commit, made, regular(files)) }
+	if err := g.unpack(cache, name, folder, write); err != nil {
 		return "", err
 	}
 	return model.Root(folder), nil
@@ -481,14 +487,14 @@ func (g *Git) cacheTree(ctx context.Context, repo string, commit value) ([]entry
 	return files, nil
 }
 
-// unpack writes files, read from repo by object name, to a new folder beside
+// unpack has write fill a new folder beside
 // folder, fresh by confine.MkdirFresh, in the private folder name of the
 // cache, and moves it to folder
 // with confine.RenameNoReplace, which never replaces. A folder
 // the race made first is kept: fs.ErrExist is the fetch done. A system that
 // cannot move without replacing (errors.ErrUnsupported) is passed on as it
 // is, never tried again as a rename that may replace.
-func (g *Git) unpack(ctx context.Context, cache *os.Root, repo, name, folder string, files []entry) (err error) {
+func (g *Git) unpack(cache *os.Root, name, folder string, write func(made *os.Root) error) (err error) {
 	parent, err := confine.MkdirPrivate(cache, name)
 	if err != nil {
 		return g.failed("the releases cache could not be made", err)
@@ -500,7 +506,7 @@ func (g *Git) unpack(ctx context.Context, cache *os.Root, repo, name, folder str
 	}
 	// after the rename there is no tmp, and removing it is no error
 	defer func() { err = errors.Join(err, confine.RemoveAll(parent, tmp)) }()
-	err = g.writeFiles(ctx, repo, made, files)
+	err = write(made)
 	if err = errors.Join(err, made.Close()); err != nil {
 		return err
 	}
@@ -560,45 +566,6 @@ func private(root *os.Root, name string) error {
 		return err
 	}
 	return made.Close()
-}
-
-// writeFiles writes each file, through root, the fresh folder that no name
-// leaves, made new and never opened twice, so no link is met or followed.
-func (g *Git) writeFiles(ctx context.Context, repo string, root *os.Root, files []entry) error {
-	for _, f := range files {
-		if f.size > maxListing {
-			return g.failed("a fetched file is past the cap", fmt.Errorf("%w: %q is %d bytes", gitrun.ErrPastCap, f.path, f.size))
-		}
-		data, err := g.run(ctx, repo, verbCacheBlob(), input{}, f.oid)
-		if err != nil {
-			return g.answer("git cat-file of a fetched file failed", err)
-		}
-		if int64(len(data)) != f.size {
-			return g.failed("git cat-file printed what it does not print", fmt.Errorf("%q is %d bytes, and the listing says %d", f.path, len(data), f.size))
-		}
-		name := filepath.FromSlash(f.path)
-		if d := filepath.Dir(name); d != "." {
-			if err := root.MkdirAll(d, 0o755); err != nil {
-				return g.failed("the releases cache could not be written", err)
-			}
-		}
-		// each mode is the open's own permission, never a helper's argument;
-		// the file must not be there
-		var out *os.File
-		var werr error
-		if f.exec {
-			out, werr = root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o755)
-		} else {
-			out, werr = root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-		}
-		if werr == nil {
-			werr = writeAll(out, data)
-		}
-		if werr != nil {
-			return g.failed("the releases cache could not be written", werr)
-		}
-	}
-	return nil
 }
 
 // writeAll writes data to out and closes it.

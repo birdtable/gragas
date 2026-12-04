@@ -2,7 +2,6 @@ package fs_test
 
 import (
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,20 +10,18 @@ import (
 	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-files/trust/trusttest"
 
-	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/port"
 )
 
 // TestTheNamesListIsReadOnlyBelowFoldersThisAccountHolds (gragas#1800):
-// both reads of the names list, the Tree's ReadOwned and the old engine's
-// Files.Open, judge every folder on the way to it, so the four rows of the
+// the read of the names list, the Tree's ReadOwned, judges every folder on the way to it, so the four rows of the
 // owned read's test are each refused, matching
 // port.ErrNotOwned, with nothing read and a fix that names the folder: a
 // list in a folder others can write; this account's other file put at the
 // name by a hard link there; a missing list in such a folder; and a link
 // on the way, in a folder of this account's, to a folder others can write
 // that holds a list. The control, a list in a folder only this account
-// writes, is read by both. Risk: an account that writes a folder above the
+// writes, is read. Risk: an account that writes a folder above the
 // list swaps it, and the names check reads the substitute with no notice.
 // Planted: host/trust's walk of the folders above taken out, so each row
 // reads the substitute, or answers a missing list as missing.
@@ -32,14 +29,6 @@ func TestTheNamesListIsReadOnlyBelowFoldersThisAccountHolds(t *testing.T) {
 	t.Parallel()
 	reads := map[string]func(path string) ([]byte, error){
 		"the Tree's ReadOwned": newTree(t).ReadOwned,
-		"Files.Open": func(path string) ([]byte, error) {
-			f, err := (hostfs.Files{}).Open(path)
-			if err != nil {
-				return nil, err
-			}
-			defer func() { _ = f.Close() }()
-			return io.ReadAll(f)
-		},
 	}
 	folder := func(t *testing.T, base, name string, open bool) string {
 		t.Helper()
