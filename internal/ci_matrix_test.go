@@ -344,7 +344,7 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 func ciMountProblems(plain, run string) []string {
 	var out []string
 	var tests []string
-	for _, l := range strings.Split(run, "\n") {
+	for l := range strings.SplitSeq(run, "\n") {
 		if strings.Contains(l, "go test ") {
 			tests = append(tests, strings.TrimSpace(l))
 		}
