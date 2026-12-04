@@ -1,0 +1,10 @@
+kind: Added
+body: >-
+  **`gragas status` says what applies to a project and which versions are in play.** It lists the
+  rules of the pin's parts and kinds by standing, with their marks; each tool of the release's
+  tested set beside the version this machine last found; and the last fetch. It warns of an archived
+  rulebook, a gragas below the release's minimum, and a lock that holds another release than the
+  pin. For a release it says "withdrawn: not checked on this machine" and why, and still ends done.
+  A project with no pin ends not ready and names `gragas init`. `--json` is one document. It writes
+  nothing and reaches no network.
+time: 2026-12-04T01:30:00.00000Z
