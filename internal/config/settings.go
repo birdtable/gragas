@@ -36,8 +36,9 @@ type Settings struct {
 	// name of go-console's shell.Dialects, as String writes it.
 	Shell    string
 	Programs Programs
-	// Sandbox is the adapter of the sandboxed level: none, container,
-	// userns or macos. Its options are a table named after it.
+	// Sandbox is the adapter of the sandboxed level: none, netblock,
+	// container, userns or macos. Its options are a table named after it.
+	// netblock is go-proc's block (gragas#923), which this build has.
 	Sandbox string
 	// Tools is the per-machine tools file, "" for <config>/gragas/tools.yaml.
 	Tools string
@@ -101,7 +102,7 @@ func Keys() []Key {
 
 // sandboxes are the implementations of the sandboxed level, each a value
 // of sandbox and the name of its options table (cli.config.11).
-func sandboxes() []string { return []string{"container", "userns", "macos"} }
+func sandboxes() []string { return []string{"netblock", "container", "userns", "macos"} }
 
 func keys() []Key {
 	out := []Key{
@@ -116,7 +117,7 @@ func keys() []Key {
 		{Name: "programs", Default: "none named", Holds: "a table: the absolute path of git, container, userns, macos, ssh and credential",
 			Refused: "not a table, a key that is not one of the six, a path that is not absolute and clean, or an ssh or credential path that holds a single quote",
 			read:    readPrograms},
-		{Name: "sandbox", Default: "none", Holds: "the sandboxed level's adapter: none, container, userns or macos, with its options in a table named after it",
+		{Name: "sandbox", Default: "none", Holds: "the sandboxed level's adapter: none, netblock, container, userns or macos, with its options in a table named after it",
 			Refused: "another value, naming the ones this build has", read: oneOf(func(s *Settings) *string { return &s.Sandbox }, append([]string{"none"}, sandboxes()...)...)},
 	}
 	for _, name := range sandboxes() {

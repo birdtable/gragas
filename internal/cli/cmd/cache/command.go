@@ -176,14 +176,14 @@ func runClear(c *cobra.Command, s kit.Session) int {
 	kept := fmt.Sprintf("%s kept, %s open and never cleared", model.Plural(plan.Keep, "closed run"), model.Plural(plan.Open, "run"))
 	if !s.Applying() {
 		s.Data(plan)
-		if plan.Remove == 0 && plan.Scratch == 0 && plan.Tools == 0 {
+		if plan.Remove == 0 && plan.Scratch == 0 && plan.Tools == 0 && plan.Index == 0 {
 			return s.End(kit.Ending{Word: model.Done, What: "nothing to clear: " + kept})
 		}
 		items := make([]string, 0, plan.Remove+2)
 		for _, r := range plan.Runs {
 			items = append(items, s.Change("remove", "run "+r))
 		}
-		items = append(items, folderItems(s, plan.Scratch, plan.Tools)...)
+		items = append(items, folderItems(s, plan.Scratch, plan.Tools, plan.Index)...)
 		return s.End(kit.Ending{Word: model.Done, What: "nothing was removed yet, the lines above are the plan: " + kept, Next: clearLine,
 			Lead: []model.Block{model.List{Items: items}, model.DryRunFooter{Flag: "--apply"}}})
 	}
@@ -203,7 +203,7 @@ func runClear(c *cobra.Command, s kit.Session) int {
 	for _, r := range plan.Runs[:min(got.Removed, len(plan.Runs))] {
 		items = append(items, s.Change("remove", "run "+r))
 	}
-	items = append(items, folderItems(s, got.Scratch, got.Tools)...)
+	items = append(items, folderItems(s, got.Scratch, got.Tools, got.Index)...)
 	for _, dir := range got.InUse {
 		items = append(items, "kept "+dir+": in use by a running check")
 	}
@@ -215,15 +215,18 @@ func runClear(c *cobra.Command, s kit.Session) int {
 }
 
 // folderItems are the plan's lines of the folders a clear removes besides the
-// runs: the scratch folders and the tools' cache folders, each when there are
-// any.
-func folderItems(s kit.Session, scratch, tools int) []string {
+// runs: the scratch folders, the tools' cache folders and the files of the
+// explain index and the config cache, each when there are any.
+func folderItems(s kit.Session, scratch, tools, index int) []string {
 	var items []string
 	if scratch > 0 {
 		items = append(items, s.Change("remove", model.Plural(scratch, "scratch folder")+" a stopped run left"))
 	}
 	if tools > 0 {
 		items = append(items, s.Change("remove", model.Plural(tools, "tools' cache folder")+" of every project of this account"))
+	}
+	if index > 0 {
+		items = append(items, s.Change("remove", model.Plural(index, "explain index and config cache file")+" past keep, not whole or not trusted"))
 	}
 	return items
 }
@@ -238,6 +241,9 @@ func removedText(got model.Cleared) string {
 	}
 	if got.Tools > 0 {
 		also = append(also, model.Plural(got.Tools, "tools' cache folder"))
+	}
+	if got.Index > 0 {
+		also = append(also, model.Plural(got.Index, "explain index and config cache file"))
 	}
 	if len(also) > 0 {
 		text += " and " + strings.Join(also, " and ") + " removed"

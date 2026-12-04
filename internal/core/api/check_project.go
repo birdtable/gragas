@@ -39,6 +39,8 @@ type ProjectAsk struct {
 	// WithdrawnDays is how old the last fetch may be before the withdrawn
 	// list is read as not checked.
 	WithdrawnDays int
+	// Kept is where the explain index is kept; its zero value keeps none.
+	Kept Kept
 }
 
 // CheckProjectAt finds the project the working folder start is in, with the
@@ -58,34 +60,22 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 }
 
 // checkProject holds the project l was loaded from (project.Load) to the
-// bindings of the rulebook its pin names. The parts are the
-// pin's, and a part the book lacks, or a book with no rule, is ErrNotReady:
-// nothing can be judged against it. The bindings are the rung 0 (tool, key)
-// ones of the active and trial rules of those parts; the project's tool
-// configs are judged against them, then the tier contract and the exemptions,
-// then the names, the tracked files and the counts (repoChecks).
-// It writes no file, and runs no tool but the git behind the ask's History. A
-// tool the check was to ask and could not vouch for ends the run in the error
-// it is (the run's Halt).
+// bindings of the rulebook its pin names, once pinnedBook finds it ready. The
+// bindings are the rung 0 (tool, key) ones of the active and trial rules of
+// the pin's parts; the project's tool configs are judged against them, then
+// the tier contract and the exemptions, then the names, the tracked files and
+// the counts (repoChecks). The one file it writes is the explain index, when
+// the ask keeps one and the kept index no longer holds (keepIndex). It runs no
+// tool but the git behind the ask's History. A tool the check was to ask and
+// could not vouch for ends the run in the error it is (the run's Halt).
 //
 // It reads nothing of the old engine: not the old Loaded, not .gragas/parts.
 func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.ProjectCheck, error) {
-	if err := refuseOpenRun(ctx, p, l.Rulebook); err != nil {
-		return model.ProjectCheck{}, err
-	}
-	rep, err := LoadBookNamed(ctx, p, l.Rulebook, ask.NamesFile)
+	rep, err := pinnedBook(ctx, p, l, ask.NamesFile)
 	if err != nil {
 		return model.ProjectCheck{}, err
 	}
-	if len(rep.Findings) > 0 {
-		return model.ProjectCheck{}, fmt.Errorf("%w: the rulebook the pin names has %d finding(s), the first: %s: %s; run gragas check in it", ErrNotReady, len(rep.Findings), rep.Findings[0].Entity, rep.Findings[0].Msg)
-	}
-	if len(rep.Book.Rules) == 0 {
-		return model.ProjectCheck{}, fmt.Errorf("%w: the rulebook the pin names holds no rule", ErrNotReady)
-	}
-	if lacking := partsLacking(rep.Book, l.Pin.Parts); len(lacking) > 0 {
-		return model.ProjectCheck{}, fmt.Errorf("%w: %s names %s, which the rulebook does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
-	}
+	keepIndex(p, l, ask, rep.Book)
 	repo, err := p.Tree.FS(l.Root)
 	if err != nil {
 		return model.ProjectCheck{}, fmt.Errorf("open the project to read: %w", err)
@@ -160,6 +150,30 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
 	out = repoChecks(ctx, p.FileNames, l, rep, repo, ask).AddTo(out)
 	return stateChecks(ctx, p.Tree, l, date, ask, out), halt
+}
+
+// pinnedBook reads the rulebook the pin of l names, once no run is left open
+// in it (refuseOpenRun). A book with findings or with no rule, and a pin
+// naming a part the book lacks, are ErrNotReady: nothing can be said against
+// it.
+func pinnedBook(ctx context.Context, p port.Ports, l project.Loaded, namesFile string) (BookReport, error) {
+	if err := refuseOpenRun(ctx, p, l.Rulebook); err != nil {
+		return BookReport{}, err
+	}
+	rep, err := LoadBookNamed(ctx, p, l.Rulebook, namesFile)
+	if err != nil {
+		return BookReport{}, err
+	}
+	if len(rep.Findings) > 0 {
+		return BookReport{}, fmt.Errorf("%w: the rulebook the pin names has %d finding(s), the first: %s: %s; run gragas check in it", ErrNotReady, len(rep.Findings), rep.Findings[0].Entity, rep.Findings[0].Msg)
+	}
+	if len(rep.Book.Rules) == 0 {
+		return BookReport{}, fmt.Errorf("%w: the rulebook the pin names holds no rule", ErrNotReady)
+	}
+	if lacking := partsLacking(rep.Book, l.Pin.Parts); len(lacking) > 0 {
+		return BookReport{}, fmt.Errorf("%w: %s names %s, which the rulebook does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
+	}
+	return rep, nil
 }
 
 // partsLacking is the parts, in the pin's order, that the book's structure

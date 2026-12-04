@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -22,16 +23,55 @@ const osAPIList = "gate/os-api.txt"
 // takenCensus is the census of std at the toolchain go.mod names, under t's
 // context. A go tool of another release fails the test: std differs between
 // releases, and the list is held to the one the module builds with.
+//
+// It is census.Take with each port's go list run as a parallel subtest of its
+// own, so the ports are listed at once rather than one after another, and the
+// census is then made by census.Of from what they listed. Take stays
+// sequential (go.concurrency.7): the test adds no goroutine, only subtests.
 func takenCensus(t *testing.T) *census.Census {
 	t.Helper()
-	c, err := takeCensus(t.Context())
+	goTool, src, err := censusTool(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dist, err := goTool(t.Context(), nil, census.DistArgs()...)
+	if err != nil {
+		t.Fatalf("go tool dist list: %v", err)
+	}
+	ports, systems, err := census.FirstClass(dist)
+	if err != nil {
+		t.Fatal(err)
+	}
+	built := make([]map[string][]string, len(ports))
+	// The group returns when every port's subtest has ended; each writes
+	// only its own entry of built.
+	t.Run("go list std", func(t *testing.T) {
+		for i, p := range ports {
+			t.Run(p.GOOS+"-"+p.GOARCH, func(t *testing.T) {
+				t.Parallel()
+				out, err := goTool(t.Context(), census.ListEnv(p), census.ListArgs()...)
+				if err != nil {
+					t.Fatalf("go list std for %s: %v", p, err)
+				}
+				if built[i], err = census.Packages(out); err != nil {
+					t.Fatalf("go list std for %s: %v", p, err)
+				}
+			})
+		}
+	})
+	if t.Failed() {
+		t.FailNow()
+	}
+	c, err := census.Of(ports, systems, built, src)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return c
 }
 
-func takeCensus(ctx context.Context) (*census.Census, error) {
+// censusTool is the go tool the census runs, held to the release go.mod
+// names, and std's source, the GOROOT it lists.
+func censusTool(ctx context.Context) (census.Go, fs.FS, error) {
 	goTool := func(_ context.Context, env []string, args ...string) ([]byte, error) {
 		cmd := inRoot(env, "go", args...)
 		var stderr bytes.Buffer
@@ -44,20 +84,20 @@ func takeCensus(ctx context.Context) (*census.Census, error) {
 	}
 	want, err := goModToolchain()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	got, err := goTool(ctx, nil, "env", "GOVERSION")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if v := strings.TrimSpace(string(got)); v != want {
-		return nil, fmt.Errorf("the go tool is %s and go.mod's toolchain is %s: the census is of std at the toolchain the module builds with", v, want)
+		return nil, nil, fmt.Errorf("the go tool is %s and go.mod's toolchain is %s: the census is of std at the toolchain the module builds with", v, want)
 	}
 	goroot, err := goTool(ctx, nil, "env", "GOROOT")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return census.Take(ctx, goTool, os.DirFS(strings.TrimSpace(string(goroot))))
+	return goTool, os.DirFS(strings.TrimSpace(string(goroot))), nil
 }
 
 // goModToolchain is the release go.mod names: its toolchain line, or else go
@@ -71,27 +111,6 @@ func goModToolchain() (string, error) {
 		return v, nil
 	}
 	return "", errors.New("go.mod has neither a toolchain line nor a go line, so the census has no release to be taken at")
-}
-
-// modToolchain is the toolchain a go.mod's text asks for, by Go's own rule:
-// the toolchain line, or else go and the go line's version, since go mod tidy
-// drops a toolchain line that names the go line's own release. A go.mod with
-// neither asks for none.
-func modToolchain(mod string) (string, bool) {
-	var goLine string
-	for line := range strings.Lines(mod) {
-		f := strings.Fields(line)
-		if len(f) != 2 {
-			continue
-		}
-		switch f[0] {
-		case "toolchain":
-			return f[1], true
-		case "go":
-			goLine = "go" + f[1]
-		}
-	}
-	return goLine, goLine != ""
 }
 
 // lintRows is what of a lint config a ban is held to: every forbidigo row,

@@ -1,10 +1,13 @@
 # Every exception gragas makes to a check, one line each, with its reason
 # after the #: a lint suppression (nolint <file> <linters>, once per
-# comment) or an error read by its text (error-text <file>, go.errors.8).
+# comment), an error read by its text (error-text <file>, go.errors.8), or a
+# program's arguments set on its exec.Cmd after it is made, past gosec's G204
+# (exec-args <file>, once per place, internal/execargs_test.go).
 # The list only shrinks (gates.exemptions): internal/exceptions_test.go
-# fails a suppression or an error read by its text that is not listed here,
-# a line the tree no longer needs, and a line with no reason.
-nolint cmd/gragas/main.go gochecknoglobals # the commit and call-limit strings the linker stamps, as version is, the call limit only by the member test's gragas-dev build and never a release build; nothing writes them at run time
+# fails a suppression, an error read by its text or an exec-args place that
+# is not listed here, a line the tree no longer needs, and a line with no
+# reason.
+nolint cmd/gragas/main.go gochecknoglobals # the commit, call-limit and call-report strings the linker stamps, as version is, the call limit and report only by gragas-dev's builds and never a release build; nothing writes them at run time
 nolint internal/journeys/main_test.go gosec # the binary this suite built
 nolint internal/journeys/main_test.go gochecknoglobals # the binary built once for the run, from the body of the first test that asks, so its build record is in the test-cache key; nothing writes it after
 nolint internal/journeys/plugin_record_test.go gochecknoglobals # the standin plugin's module and program, built once for the run from the first recording journey; nothing writes it after
@@ -18,3 +21,55 @@ nolint internal/cli/root/menu_test.go paralleltest # the one test that sets os.A
 nolint internal/host/trust/bind_test.go paralleltest # the walk and Held plant, one of two Bind plants in one process; a host may hold only one root-made entry (docs/checks.md asks for /mnt or /srv), on which the second plant run at once would skip, and the caps line reads any skip as red
 nolint internal/host/trust/bind_test.go paralleltest # the settings plant, one of two Bind plants in one process; a host may hold only one root-made entry (docs/checks.md asks for /mnt or /srv), on which the second plant run at once would skip, and the caps line reads any skip as red
 nolint cmd/gragas/standin_module_test.go paralleltest # the standin module's cases, each held to the host's five-second limit: run beside the package's parallel tests on a loaded runner one was held past it, so the row runs before they resume
+exec-args cmd/gragas-dev/boards.go # node runs each board script the loop names, build.mjs then seed.mjs, from the copied inputs
+exec-args cmd/gragas-dev/fuzz.go # go test with the fuzz flags fuzzArgs builds from the target table, the fuzz time and the worker count
+exec-args cmd/gragas-dev/helpers_test.go # test: runs the built gragas-dev with the case's words
+exec-args cmd/gragas-dev/support.go # withArgs, the helper gragas-dev hands its fixed programs' words through; each caller's program is a constant
+exec-args cmd/gragas-new/check.go # git ls-files under gitenv.ReadArgs, which adds -C and the read-only config to the fixed words
+exec-args cmd/gragas-new/copy_test.go # test: go vet and go test of the scaffolded verb's packages, named by the case
+exec-args cmd/gragas-new/copy_test.go # test: go vet and go test of the scaffolded verb's packages, named by the case
+exec-args cmd/gragas-new/copy_test.go # test: go vet and go test of the scaffolded verb's packages, named by the case
+exec-args cmd/gragas-release/build_test.go # test: runs the built release tool with the case's words
+exec-args internal/commit_network_test.go # test: builds the stand-in go into the test's temp folder
+exec-args internal/config/testing/standin.go # test helper: go build of a stand-in, with the caller's flags, overlay and temp output
+exec-args internal/hooks_task_test.go # test: runs the pinned task with the case's target
+exec-args internal/host/git/git_test.go # test: git with the case's words in a temp repository
+exec-args internal/host/git/history_test.go # test: git with the case's words, and cat-file of a blob the test wrote
+exec-args internal/host/git/history_test.go # test: git with the case's words, and cat-file of a blob the test wrote
+exec-args internal/host/git/remote_ssh_test.go # test: the stand-in ssh runs git upload-pack of the temp repository
+exec-args internal/journeys/guard_merge_test.go # test: git with the journey's words in a temp repository
+exec-args internal/journeys/guard_staged_test.go # test: git with the journey's words in a temp repository
+exec-args internal/lintdiff_test.go # test: golangci-lint of a planted tree, with the case's one linter and flags
+exec-args internal/lintdiff_test.go # test: golangci-lint of a planted tree, with the case's one linter and flags
+exec-args internal/lintdiff_test.go # test: golangci-lint of a planted tree, with the case's one linter and flags
+exec-args internal/preset_parallel_test.go # test: the serial-list lint, with the written config and the listed packages
+exec-args internal/preset_parallel_test.go # test: the serial-list lint, with the written config and the listed packages
+exec-args internal/repo/docs/gitdir_test.go # test: git rev-parse under gitenv.ReadArgs in a temp repository
+exec-args internal/repo/repotest/repotest.go # test helper: task with the tier's name and settings, and go build of gragas-dev into a temp folder
+exec-args internal/repo/repotest/repotest.go # test helper: task with the tier's name and settings, and go build of gragas-dev into a temp folder
+exec-args internal/repo/repotest/repotest.go # test helper: task with the tier's name and settings, and go build of gragas-dev into a temp folder
+exec-args internal/repo/repotest/repotest.go # test helper: task with the tier's name and settings, and go build of gragas-dev into a temp folder
+exec-args internal/repo/tools/preset_plugins_member_test.go # test: go build of gragas with the stamped call limit, and the built gate's preset-plugins run on a temp tree
+exec-args internal/repo/tools/preset_plugins_member_test.go # test: go build of gragas with the stamped call limit, and the built gate's preset-plugins run on a temp tree
+exec-args internal/repo/tools/tools_rebuild_test.go # test: go tool buildid of each built tool, and task tools-go with the test's gate
+exec-args internal/repo/tools/tools_rebuild_test.go # test: go tool buildid of each built tool, and task tools-go with the test's gate
+exec-args internal/secrets_test.go # test: task with the tier's name, the temp secrets folder and its settings
+exec-args internal/secrets_test.go # test: task with the tier's name, the temp secrets folder and its settings
+exec-args internal/secrets_test.go # test: task with the tier's name, the temp secrets folder and its settings
+exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
+exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
+exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
+exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
+exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
+exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
+exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
+exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
+exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
+exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
+exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
+exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
+exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
+exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
+exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
+exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
+exec-args internal/warm_test.go # test: runs the built warm with the case's words

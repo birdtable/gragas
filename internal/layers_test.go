@@ -435,23 +435,36 @@ func TestEveryPackageHasALayer(t *testing.T) {
 func TestTheTreeKeepsTheTable(t *testing.T) {
 	t.Parallel() // tree hands each caller its own copy of the snapshot's world (gragas#1194)
 	tb, w := tree(t)
-	checks := map[string][]string{
-		"imports":       edges(tb, w),
-		"layout":        layout(tb, w),
-		"pure imports":  pureImports(tb, w),
-		"owners":        owners(tb, w),
-		"test closures": closures(tb, w),
-		"build recipes": releaseTags(recipes(t, w)),
-		"refused names": refusedNames(tb, w),
-		"line limit":    lineLimit(tb, w, func(rel string) ([]byte, error) { return os.ReadFile(filepath.Join(root, filepath.FromSlash(rel))) }),
+	checks := map[string]func(*testing.T) []string{
+		"imports":       func(*testing.T) []string { return edges(tb, w) },
+		"layout":        func(*testing.T) []string { return layout(tb, w) },
+		"pure imports":  func(*testing.T) []string { return pureImports(tb, w) },
+		"owners":        func(*testing.T) []string { return owners(tb, w) },
+		"test closures": func(*testing.T) []string { return closures(tb, w) },
+		"build recipes": func(t *testing.T) []string {
+			t.Helper()
+			return releaseTags(recipes(t, w))
+		},
+		"refused names": func(*testing.T) []string { return refusedNames(tb, w) },
+		"line limit": func(*testing.T) []string {
+			return lineLimit(tb, w, func(rel string) ([]byte, error) { return os.ReadFile(filepath.Join(root, filepath.FromSlash(rel))) })
+		},
+		"layer files": func(*testing.T) []string { _, out := layerFiles(tb, w); return out },
+		"exceptions": func(t *testing.T) []string {
+			t.Helper()
+			return exceptionChecks(t, sources(t, w))
+		},
 	}
 	maps.Copy(checks, sourceChecks(t, tb, w))
-	_, checks["layer files"] = layerFiles(tb, w)
-	checks["exceptions"] = exceptionChecks(t, sources(t, w))
-	for name, findings := range checks {
-		for _, f := range findings {
-			t.Errorf("%s: %s", name, f)
-		}
+	// Each check is a subtest of its own that runs beside the others, so the test takes the longest
+	// check's time and not their sum, and the run's events time each one.
+	for name, check := range checks {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			for _, f := range check(t) {
+				t.Error(f)
+			}
+		})
 	}
 	t.Run("no suite is vacuous", func(t *testing.T) { noVacuousSuite(t, w) })
 }
@@ -530,6 +543,33 @@ func TestAContractSuiteInNonTestCodeFails(t *testing.T) {
 	tb, w := planted(t, pkg{path: "internal/core/api", name: "coreapi", files: []string{"api.go"},
 		imports: []string{table(t).Module + "/internal/port/contracttest"}})
 	fires(t, edges(tb, w), "internal/core/api -> internal/port/contracttest")
+}
+
+// TestTheRepositoryTestsHelpersInNonTestCodeFail: internal/repo/repotest, the helpers the
+// repository's tests share (gragas#2648), is test support like gatetest: a stand-in, so a
+// production file that imports it breaks the table and the generated lint denies it outside
+// _test.go files. The control: a test file of the same package may import it.
+func TestTheRepositoryTestsHelpersInNonTestCodeFail(t *testing.T) {
+	t.Parallel()
+	repotest := table(t).Module + "/internal/repo/repotest"
+	if !slices.Contains(table(t).StandIns(), "internal/repo/repotest") {
+		t.Fatalf("internal/repo/repotest is in no stand-in row: %q", table(t).StandIns())
+	}
+	tb, w := planted(t, pkg{path: "internal/core/api", name: "coreapi", files: []string{"api.go"}, imports: []string{repotest}})
+	fires(t, edges(tb, w), "internal/core/api -> internal/repo/repotest")
+	if !table(t).May("internal", "internal/repo/repotest", true) || table(t).May("internal/core/api", "internal/repo/repotest", false) {
+		t.Error("repotest is not a test's import alone: a test may import it and a production file may not")
+	}
+	rule := "        stand-ins:\n          files: [\"$all\", \"!$test\"]\n          deny:\n"
+	lint := read(t, ".golangci.yml")
+	at := strings.Index(lint, rule)
+	if at < 0 {
+		t.Fatal("the generated lint has no stand-ins rule over the files that are not tests")
+	}
+	block, _, _ := strings.Cut(lint[at+len(rule):], "        # ")
+	if !strings.Contains(block, "            - pkg: "+repotest+"\n") {
+		t.Errorf("the generated stand-ins rule does not deny %s outside _test.go files:\n%s", repotest, block)
+	}
 }
 
 // TestANewImportOfTheLegacyCommandsFails: only the root mounts the old check

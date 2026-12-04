@@ -58,6 +58,15 @@ type Config struct {
 	// other tests, where a call held to the wall clock is the machine's load,
 	// not the plugin's. A negative limit is refused.
 	TimeLimit time.Duration
+	// CallDone, when set, is told as each call ends, whatever it answered,
+	// the plugin's name, the operation and how long the call took by Clock.
+	// The product sets no CallDone and times no
+	// call: only a build gragas-dev stamps with main's callReport does, so a
+	// CI run can say its slowest call (gragas-dev run-gragas).
+	CallDone func(name string, op plugin.Op, took time.Duration)
+	// Clock is what times a call for CallDone, a port main always fills
+	// (arch.ports.5); it is read only when CallDone is set.
+	Clock port.Clock
 }
 
 // Host is the adapter of port.Plugins: one runtime, made at the first Open,

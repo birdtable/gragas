@@ -52,6 +52,11 @@ type CheckerArtifact struct {
 	Publisher string `json:"publisher"`
 	// Tool is the tool it is for. Display only.
 	Tool string `json:"tool"`
+	// Digest is the digest its own rulebook's release lists it by, in the
+	// prefixed form; "" where the fetched rulebook gives none. Decides: an
+	// importer's release lists it by reference at this digest, and refuses
+	// one with none, since it cannot say which code its tools would load.
+	Digest string `json:"digest,omitempty"`
 }
 
 // CheckerRow is one artifact of checker code as the tools listing shows it:
