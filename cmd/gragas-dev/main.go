@@ -50,7 +50,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev gate check [-C dir]
        gragas-dev census [-C dir]
        gragas-dev fetch id --platform goos/goarch [--check] [-C dir]
-       gragas-dev preset-plugins [-C root] [-call-limit duration]
+       gragas-dev preset-plugins [-gragas path] [-C root] [-call-limit duration]
        gragas-dev place src dst
        gragas-dev tools-check --platform goos/goarch [--go name,...] [--pnpm dir,...] [--node-version file] [id...] [-C dir]
        gragas-dev tools-go --platform goos/goarch id=package... [-C dir]
@@ -91,8 +91,9 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
   preset-plugins hold root's plugins/lock.yaml to the pins of tools.yaml's plugins:
            block, approve each pinned plugin by its digest in a state folder made for
            the run alone (never the account's), and run gragas preset --check in root
-           through them; gragas is built from the module here; any step that cannot
-           be done is red, and nothing is skipped
+           through them; gragas is built from the module here, or with -gragas is the
+           program at path, built from it already; any step that cannot be done is
+           red, and nothing is skipped
   place    make dst the program src holds and remove src; dst is left alone, its
            modification time too, when it holds those bytes already, so a build
            with no change leaves bin/gragas as it was (Go's test cache reads its mtime)

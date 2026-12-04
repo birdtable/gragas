@@ -22,7 +22,7 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-const presetPluginsUsage = `usage: gragas-dev preset-plugins [-C root] [-call-limit duration]
+const presetPluginsUsage = `usage: gragas-dev preset-plugins [-gragas path] [-C root] [-call-limit duration]
 `
 
 // runPresetPlugins is `preset-plugins` (gragas#2340): the plugins the tree
@@ -32,17 +32,21 @@ const presetPluginsUsage = `usage: gragas-dev preset-plugins [-C root] [-call-li
 // the folder the command runs in, and run in root. Any step that cannot be
 // done is red. The one thing skipped is the preset of a pinned plugin no rule
 // binds, which preset --check does not list, and the member names each.
+// -gragas names a gragas built from the module already, run in place of a
+// build of its own, so the member's tests build one for all their plants.
+// The Taskfile's member never passes it.
 func runPresetPlugins(ctx context.Context, environ []string, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("preset-plugins", flag.ContinueOnError)
 	fl.SetOutput(stderr)
 	root := fl.String("C", ".", "the root holding tools.yaml, plugins/ and the rulebook")
-	limit := fl.Duration("call-limit", 0, "the time limit of one plugin call the gragas this run builds holds, for a test that bounds its own call; none is the product's")
+	built := fl.String("gragas", "", "a gragas built from the module already, run in place of a build of its own")
+	limit := fl.Duration("call-limit", 0, "the time limit of one plugin call the gragas this run builds holds, for a test that bounds its own call, or the limit the one -gragas names was stamped with; none is the product's")
 	if err := fl.Parse(args); err != nil || fl.NArg() != 0 || *limit < 0 {
 		talk.Text(presetPluginsUsage)
 		return exitUsage
 	}
-	n, marked, said, err := presetPlugins(ctx, environ, ".", *root, *limit)
+	n, marked, said, err := presetPlugins(ctx, environ, ".", *root, *built, *limit)
 	if err != nil {
 		talk.Text("gragas-dev preset-plugins: " + err.Error() + "\n")
 		return exitFailed
@@ -187,10 +191,13 @@ func lockAgainstPins(lock []hostfs.LockEntry, pins []pluginPin) []string {
 // member. It answers how many plugins it approved, how many marked presets
 // open with the mark, and the member's account of the check: how long preset
 // --check ran, what it did not compare, each pinned plugin no rule binds, and
-// its sentence. limit is the time limit of one plugin call the gragas it
-// builds holds: zero, the gate's, is the product's TimeLimit; a test passes
-// its own bound, so a loaded machine cannot turn a correct preset red.
-func presetPlugins(ctx context.Context, environ []string, src, root string, limit time.Duration) (n, marked int, said string, err error) {
+// its sentence. built, when it is not empty, is a gragas built from the
+// module already, run in place of a build of its own. limit is the time limit
+// of one plugin call the gragas holds: zero, the gate's, is the product's
+// TimeLimit; a test passes its own bound, so a loaded machine cannot turn a
+// correct preset red. It is stamped on the gragas this run builds, and a
+// caller that names built stamped it on that one itself.
+func presetPlugins(ctx context.Context, environ []string, src, root, built string, limit time.Duration) (n, marked int, said string, err error) {
 	raw, err := os.ReadFile(filepath.Join(root, "tools.yaml"))
 	if err != nil {
 		return 0, 0, "", fmt.Errorf("the plugin pins could not be read: %w", err)
@@ -232,9 +239,11 @@ func presetPlugins(ctx context.Context, environ []string, src, root string, limi
 	if err := os.WriteFile(settings, []byte("version: 1\n"), 0o600); err != nil {
 		return 0, 0, "", err
 	}
-	gragas, err := buildGragas(ctx, environ, src, tmp, limit)
-	if err != nil {
-		return 0, 0, "", err
+	gragas := built
+	if gragas == "" {
+		if gragas, err = buildGragas(ctx, environ, src, tmp, limit); err != nil {
+			return 0, 0, "", err
+		}
 	}
 	abs, err := filepath.Abs(root)
 	if err != nil {
