@@ -158,7 +158,7 @@ jobs:
   # at a branch's commit, by hand or by long-runs.yml, proves no release.
   record:
     needs: [tier]
-    if: ${{ !cancelled() && github.event_name == 'schedule' }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
