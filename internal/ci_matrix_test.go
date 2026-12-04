@@ -870,14 +870,18 @@ func TestTheToolsAreCachedFromMainAloneAndRestoredOnLinuxAlone(t *testing.T) {
 	})
 }
 
-// ciToolsSteps: every job but the verdict gets its tools from the action, passing it no input but
-// restore, runs task tools nowhere else, and only the cache job saves a cache,
-// with actions/cache/save, at the key the action gave.
+// ciToolsSteps: every job but the verdict and decide gets its tools from the action, passing it no
+// input but restore, runs task tools nowhere else, and only the cache job saves a cache,
+// with actions/cache/save, at the key the action gave. decide takes no tools (ciDecideTakesNoTools).
 func ciToolsSteps(t *testing.T, w testWorkflow) {
 	t.Helper()
 	const action = "./.github/actions/tools"
 	for name, job := range w.Jobs {
 		if name == "verdict" {
+			continue
+		}
+		if name == "decide" {
+			ciDecideTakesNoTools(t, job, action)
 			continue
 		}
 		tools := stepOf(t, job, "tools")
@@ -903,6 +907,55 @@ func ciToolsSteps(t *testing.T, w testWorkflow) {
 			}
 		}
 	}
+}
+
+// ciDecideTakesNoTools: decide builds gragas-dev alone and holds actions: read, so it takes nothing
+// a cache could feed it: no tools action, no task tools, no actions/cache step, and setup-go with
+// its cache off. Planted, each red here: a tools step, and setup-go's cache on.
+func ciDecideTakesNoTools(t *testing.T, job ciJob, action string) {
+	t.Helper()
+	for _, p := range ciDecideToolProblems(job, action) {
+		t.Error(p)
+	}
+	tools := job
+	tools.Steps = append(slices.Clone(job.Steps), ciStep{Name: "tools", Uses: action})
+	if len(ciDecideToolProblems(tools, action)) == 0 {
+		t.Error("planted: decide with a tools step, and the check found nothing")
+	}
+	cached := job
+	cached.Steps = slices.Clone(job.Steps)
+	planted := false
+	for i, st := range cached.Steps {
+		if strings.HasPrefix(st.Uses, "actions/setup-go@") {
+			cached.Steps[i].With = maps.Clone(st.With)
+			cached.Steps[i].With["cache"] = "true"
+			planted = true
+		}
+	}
+	if !planted {
+		t.Fatal("decide has no setup-go step to plant in")
+	}
+	if len(ciDecideToolProblems(cached, action)) == 0 {
+		t.Error("planted: decide's setup-go with its cache on, and the check found nothing")
+	}
+}
+
+// ciDecideToolProblems is what in decide's steps could feed it a cache.
+func ciDecideToolProblems(job ciJob, action string) []string {
+	var out []string
+	for _, st := range job.Steps {
+		switch {
+		case st.Uses == action:
+			out = append(out, fmt.Sprintf("decide: step %q takes the tools action, whose caches it must not restore", st.Name))
+		case regexp.MustCompile(`task"? tools\b`).MatchString(st.Run):
+			out = append(out, fmt.Sprintf("decide: step %q runs task tools", st.Name))
+		case strings.HasPrefix(st.Uses, "actions/cache"):
+			out = append(out, fmt.Sprintf("decide: step %q uses %s; decide restores and saves no cache", st.Name, st.Uses))
+		case strings.HasPrefix(st.Uses, "actions/setup-go@") && st.With["cache"] != "false":
+			out = append(out, fmt.Sprintf("decide: setup-go's cache is %q, want false", st.With["cache"]))
+		}
+	}
+	return out
 }
 
 // ciCacheJob: the cache job runs on ubuntu, on main's push alone, beside skipped tests, restores
