@@ -145,6 +145,15 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	for _, f := range pairs.Findings {
 		out.PairFindings = append(out.PairFindings, f.String())
 	}
+	served, refOf, err := presetChoice(ctx, p, ask.Root, book.Identity.Tested)
+	if err != nil {
+		return out, err
+	}
+	defer func() {
+		if cerr := closePresetPlugins(served); cerr != nil && err == nil {
+			err = cerr
+		}
+	}()
 	release, held, err := holdApply(ctx, p, ask)
 	if err != nil {
 		return out, err
@@ -156,15 +165,6 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	defer func() {
 		if rerr := release(); rerr != nil && err == nil {
 			err = fmt.Errorf("the locks could not be put back: %w", rerr)
-		}
-	}()
-	served, refOf, err := presetChoice(ctx, p, ask.Root, book.Identity.Tested)
-	if err != nil {
-		return out, err
-	}
-	defer func() {
-		if cerr := closePresetPlugins(served); cerr != nil && err == nil {
-			err = cerr
 		}
 	}()
 	gen, err := generatePresets(ctx, p, ask.Root, book, served)
