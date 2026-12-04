@@ -191,7 +191,7 @@ func checkBinding(rule model.Rule, b model.Binding) error {
 		return refuse("give the number of one of the rule's pairs", "the pair %d of the binding is not a number from 1", b.Pair)
 	case b.Pair > 0 && !slices.ContainsFunc(rule.Pairs, func(p model.Pair) bool { return p.Number == b.Pair }):
 		return refuse("add the pair first with gragas rule pair "+id, "%s has no pair %d", id, b.Pair)
-	case b.PairPath != "" && b.Pair == 0:
+	case b.PairPath != "" && b.Pair < 0:
 		return refuse("give the pair's number with --pair as well", "the pair path %q of the binding places a pair, and the binding names no pair", b.PairPath)
 	}
 	if _, ok := scalarOrList(b.Value); !ok {
