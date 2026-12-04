@@ -232,7 +232,7 @@ by `.github/workflows/release-tier.yml`, dispatched at a commit. No workflow
 publishes a release, which runs on a person's machine.
 
 - `.github/workflows/release.yml` proves a pushed `v*` tag, with a token that
-  reads and writes nothing, and no secret, and runs no test again. Its record job
+  reads and never writes, and no secret, and runs no test again. Its record job
   reads the proof the tree already has: a `test.yml` run whose verdict passed on
   the tag's tree, main's push at the commit or the `drain-*` head it landed as,
   and the vuln job of the last scheduled `long-runs.yml` run on main, at most two
