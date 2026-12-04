@@ -1,0 +1,316 @@
+package project
+
+// The explain index and the effective-config cache (architecture §12, S26):
+// what a warm explain reads in place of the rulebook and the tools. Each is
+// one file per project root in the engine's cache folder, named by the root's
+// digest, never under the project.
+//
+// This store can be rebuilt: from the rulebook, the lock and the manifests
+// (the index), or from the tools' own config (the config cache). Only explain
+// and check write it, and cache clear removes it (store.seams.6). A file is
+// replaced whole, so a reader sees the old one or the new one, and it is read
+// only through the owned read: a cache folder another account can change is
+// refused, never read. Any file that cannot be trusted whole (unreadable,
+// cut short, of another format or gragas version, or whose digest is not its
+// own) is rebuilt and never half used.
+//
+// It is sequential: one call reads one file and writes at most one
+// (go.concurrency.7). A hold is the caller's: two runs that rebuild at once
+// each replace the file whole, and the later wins, which is a correct index.
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io/fs"
+	"path"
+	"strconv"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/canon"
+	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// CacheFormat is the layout of the files this build writes. A file of any
+// other format, or written by another gragas version, is rebuilt.
+const CacheFormat = 1
+
+// The two kinds of file, as the first line of each names it.
+const (
+	kindExplain = "explain"
+	kindConfig  = "config"
+)
+
+// Cache is where the explain index and the config cache are kept and how
+// they are read and written.
+type Cache struct {
+	// Tree reads the project's files: the lock, the manifests and the
+	// config files whose digests key the cache.
+	Tree port.Tree
+	// Owned reads a cache file, at the absolute path Abs gives.
+	Owned port.Owned
+	// Writer replaces and removes a cache file in Folder.
+	Writer port.Writer
+	// Folder is the cache folder as Tree opened it.
+	Folder model.Root
+	// Rel is the cache file of a kind (explain or config) for a root digest,
+	// relative to Folder, "" for none: config.CachePath.
+	Rel func(kind, rootDigest string) string
+	// Abs is where a Rel path is on the machine: config.Config.CacheFile.
+	Abs func(rel string) string
+	// Version is the gragas version that reads and writes the files.
+	Version string
+	// Clock dates a file when it is written.
+	Clock port.Clock
+}
+
+// ManifestDigest is a package manifest the index was built from and the
+// digest of its bytes then.
+type ManifestDigest struct {
+	// Path is relative to the repository's root, slash-separated.
+	Path   string
+	Digest string
+}
+
+// IndexRow is what the index holds of one rule.
+type IndexRow struct {
+	ID        string
+	Aliases   []string
+	Entries   []string
+	Statement string
+	Standing  string
+	Scope     []string
+}
+
+// Index is the explain index of one root: the lock digest, the book's key
+// (BookKey) and the manifests it was built from, and its rows. Lock is "" for
+// a project with no lock.
+type Index struct {
+	Lock      string
+	Book      string
+	Manifests []ManifestDigest
+	Rows      []IndexRow
+}
+
+// RootDigest is the name a root's cache files have: the digest of its path,
+// so no file in the cache folder carries a project's name.
+func RootDigest(root model.Root) string { return digest.Hex([]byte(root)) }
+
+// BookKey is what the index keeps of the rulebook l reads, so another book
+// rebuilds it: a pinned release's version and content hash, which the cached
+// copy is held to as it is opened. A folder of the repository has no key, and
+// false: any of its files may be edited by hand with no line in its history
+// (S59), and only reading every file would show it, which is the cost the
+// index is kept to save. A folder book is built on each need and never kept.
+func BookKey(l Loaded) (string, bool) {
+	if l.Pin.Version == "" {
+		return "", false
+	}
+	return "release " + l.Pin.Version + " " + l.Pin.ContentHash, true
+}
+
+// Explain answers the explain index of l: the kept one when its lock digest,
+// its book key (BookKey, given as book) and every manifest digest it names
+// still hold, read without the rulebook's rules, a listing or a child;
+// otherwise the one build makes, which replaces the kept file whole. A book
+// with no key, "", is built and neither read from the cache nor kept. lock is
+// the lock's path relative to the folder that holds .gragas/, "" for none.
+// warm says whether the kept index was used.
+func (c Cache) Explain(l Loaded, lock, book string, build func() (Index, error)) (idx Index, warm bool, err error) {
+	if book == "" {
+		idx, err = build()
+		return idx, false, err
+	}
+	rel := c.Rel(kindExplain, RootDigest(l.Root))
+	if rel == "" {
+		return Index{}, false, errors.New("the explain index has no place: the cache folder is not set")
+	}
+	lockDigest, err := c.digestOf(l, lock)
+	if err != nil {
+		return Index{}, false, err
+	}
+	if body, _, ok := c.read(rel, kindExplain); ok {
+		if kept, ok := decodeIndex(body); ok && kept.Book == book && c.holds(l, kept, lockDigest) {
+			return kept, true, nil
+		}
+	}
+	idx, err = build()
+	if err != nil {
+		return Index{}, false, err
+	}
+	idx.Lock, idx.Book = lockDigest, book
+	if err := c.write(rel, kindExplain, encodeIndex(idx)); err != nil {
+		return Index{}, false, err
+	}
+	return idx, false, nil
+}
+
+// holds is whether kept was built from the lock whose digest is lock and the
+// manifests it names as they are now.
+func (c Cache) holds(l Loaded, kept Index, lock string) bool {
+	if kept.Lock != lock {
+		return false
+	}
+	for _, m := range kept.Manifests {
+		data, err := c.Tree.Read(l.Root, m.Path)
+		if err != nil || digest.Hex(data) != m.Digest {
+			return false
+		}
+	}
+	return true
+}
+
+// digestOf is the digest of the file name beside l's pin, "" when name is ""
+// or no file is there.
+func (c Cache) digestOf(l Loaded, name string) (string, error) {
+	if name == "" {
+		return "", nil
+	}
+	data, err := c.Tree.Read(l.Root, path.Join(l.Folder, name))
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return "", nil
+	case err != nil:
+		return "", fmt.Errorf("%s cannot be read: %w", path.Join(l.Folder, name), err)
+	}
+	return digest.Hex(data), nil
+}
+
+// ConfigSetDigest is the key of a config set's effective config in the cache:
+// the digest of the tool, its version and each file of the set, by its path
+// and bytes, in the order given.
+func ConfigSetDigest(tree port.Tree, l Loaded, tool, version string, files []ConfigFile) (string, error) {
+	var b bytes.Buffer
+	fmt.Fprintf(&b, "%s\x00%s\x00", tool, version)
+	for _, f := range files {
+		data, err := tree.Read(l.Root, f.Path)
+		if err != nil {
+			return "", fmt.Errorf("%s cannot be read: %w", f.Path, err)
+		}
+		fmt.Fprintf(&b, "%s\x00%s\x00", f.Path, digest.Hex(data))
+	}
+	return digest.Hex(b.Bytes()), nil
+}
+
+// Config answers the effective config kept for the config set whose digest is
+// set (ConfigSetDigest) in l, or the entries read gives, which are then kept
+// beside the other sets of the root, the file replaced whole. warm says
+// whether the kept entries were used.
+func (c Cache) Config(l Loaded, set string, read func() ([]plugin.Entry, error)) (entries []plugin.Entry, warm bool, err error) {
+	rel := c.Rel(kindConfig, RootDigest(l.Root))
+	if rel == "" {
+		return nil, false, errors.New("the config cache has no place: the cache folder is not set")
+	}
+	sets := map[string][]plugin.Entry{}
+	if body, _, ok := c.read(rel, kindConfig); ok {
+		if kept, ok := decodeSets(body); ok {
+			if got, ok := kept[set]; ok {
+				return got, true, nil
+			}
+			sets = kept
+		}
+	}
+	entries, err = read()
+	if err != nil {
+		return nil, false, err
+	}
+	sets[set] = entries
+	if err := c.write(rel, kindConfig, encodeSets(sets)); err != nil {
+		return nil, false, err
+	}
+	return entries, false, nil
+}
+
+// Stale lists, of the files the kinds' folders hold, each written more than
+// keepSeconds ago and each that cannot be trusted whole, relative to Folder:
+// what Sweep removes. A folder not there holds none.
+func (c Cache) Stale(keepSeconds int64) ([]string, error) {
+	cutoff := c.Clock.Now().Unix() - keepSeconds
+	var out []string
+	for _, kind := range []string{kindExplain, kindConfig} {
+		rel := c.Rel(kind, RootDigest(""))
+		if rel == "" {
+			continue
+		}
+		entries, err := c.Tree.List(c.Folder, path.Dir(rel), model.Every)
+		if err != nil {
+			return nil, fmt.Errorf("the %s cache could not be listed: %w", kind, err)
+		}
+		for _, e := range entries {
+			if e.Dir {
+				continue
+			}
+			if _, made, ok := c.read(e.Path, kind); !ok || made <= cutoff {
+				out = append(out, e.Path)
+			}
+		}
+	}
+	return out, nil
+}
+
+// Sweep removes what Stale lists and answers how many it removed. It takes no
+// lock: a file another run replaces as it is removed is only rebuilt on its
+// next need.
+func (c Cache) Sweep(keepSeconds int64) (int, error) {
+	stale, err := c.Stale(keepSeconds)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, rel := range stale {
+		if err := c.Writer.Remove(c.Folder, rel); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return n, fmt.Errorf("%s could not be removed: %w", rel, err)
+		}
+		n++
+	}
+	return n, nil
+}
+
+// read is the body of the cache file rel of kind and when it was made, when the
+// file is there, owned, whole and of this format and version. Any other file
+// is not ok, and is rebuilt.
+func (c Cache) read(rel, kind string) (body canon.Object, made int64, ok bool) {
+	data, err := c.Owned.ReadOwned(c.Abs(rel))
+	if err != nil {
+		return nil, 0, false
+	}
+	head, rest, found := bytes.Cut(data, []byte("\n"))
+	if !found {
+		return nil, 0, false
+	}
+	f := strings.Split(string(head), " ")
+	if len(f) != 6 || f[0] != "gragas-cache" || f[1] != kind || f[2] != strconv.Itoa(CacheFormat) || f[3] != c.Version || f[5] != digest.Hex(rest) {
+		return nil, 0, false
+	}
+	made, err = strconv.ParseInt(f[4], 10, 64)
+	if err != nil || made <= 0 {
+		return nil, 0, false
+	}
+	v, err := canon.Decode(rest)
+	if err != nil {
+		return nil, 0, false
+	}
+	body, ok = v.(canon.Object)
+	return body, made, ok
+}
+
+// write replaces the cache file rel of kind with body, under a first line that
+// names the kind, the format, the version, when it was made and the digest of
+// the rest.
+func (c Cache) write(rel, kind string, body canon.Object) error {
+	if c.Version == "" || strings.ContainsAny(c.Version, " \t\r\n") {
+		return fmt.Errorf("the %s cache is not written: the version %q is no one word of its first line", kind, c.Version)
+	}
+	rest, err := canon.Encode(body, canon.Line)
+	if err != nil {
+		return fmt.Errorf("the %s cache could not be encoded: %w", kind, err)
+	}
+	head := fmt.Sprintf("gragas-cache %s %d %s %d %s\n", kind, CacheFormat, c.Version, c.Clock.Now().Unix(), digest.Hex(rest))
+	if err := c.Writer.Replace(c.Folder, rel, append([]byte(head), rest...)); err != nil {
+		return fmt.Errorf("the %s cache could not be written: %w", kind, err)
+	}
+	return nil
+}

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-files/trust/trusttest"
 
 	testenv "github.com/birdtable/go-testkit"
@@ -44,9 +45,7 @@ func TestTheSettingsAndToolsFilesAreReadOnlyBelowFoldersThisAccountHolds(t *test
 	}
 	put := func(t *testing.T, p string) {
 		t.Helper()
-		if err := os.WriteFile(p, []byte("version: 1\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, p, []byte("version: 1\n"))
 	}
 	// Each row makes its folders below base and answers the file's path and
 	// the folder the refusal names, "" for the control.
@@ -95,9 +94,7 @@ func TestTheSettingsAndToolsFilesAreReadOnlyBelowFoldersThisAccountHolds(t *test
 		"the tools file": func(t *testing.T, base, file string) string {
 			t.Helper()
 			settings := filepath.Join(folder(t, base, "settings", false), "settings.yaml")
-			if err := os.WriteFile(settings, []byte("version: 1\ntools: "+filepath.ToSlash(file)+"\n"), 0o600); err != nil {
-				t.Fatal(err)
-			}
+			filestest.WriteFile(t, settings, []byte("version: 1\ntools: "+filepath.ToSlash(file)+"\n"))
 			return settings
 		},
 	}
