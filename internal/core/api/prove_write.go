@@ -19,9 +19,6 @@ import (
 // blocks one. A lock another run holds comes back as held, the run's busy
 // ending, with no error.
 func holdApply(ctx context.Context, p port.Ports, ask ProveAsk) (release func() error, held, err error) {
-	if !ask.Apply {
-		return func() error { return nil }, nil, nil
-	}
 	release, err = proof.Hold(ctx, p.Lock, ask.Root)
 	if errors.Is(err, port.ErrHeld) {
 		return nil, err, nil
