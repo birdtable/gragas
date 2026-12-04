@@ -16,7 +16,7 @@ import {
   type Plugin,
   type TestProjectInlineConfiguration,
 } from "vitest/config";
-import { engines } from "./test/engines.ts";
+import { engines, project } from "./test/engines.ts";
 
 // Where Vitest writes what a run leaves behind: a failed browser test's
 // screenshot, the attachments a test records, and page.screenshot()'s default.
@@ -124,12 +124,12 @@ function browserProject(
         enabled: true,
         headless: true,
         provider: playwright(),
-        // One instance per engine named in test/engines.ts, named for its
-        // project and engine (browser-chromium, plugins-webkit), so a run
-        // picks one with --project.
+        // One instance per engine named in test/engines.ts, named by its
+        // project(): the project and the engine (browser-chromium,
+        // plugins-webkit), so a run picks them with --project.
         instances: engines.map((browser) => ({
           browser,
-          name: `${name}-${browser}`,
+          name: project(name, browser),
         })),
         commands: { freePort, builtElement },
         screenshotDirectory: attachmentsDir,
