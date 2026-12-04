@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:10f340e7c5d995ae91c95dd1e92e046e7ca9608a43523c2cccf193c7e3be5a8e`
+Listing digest: `sha256:c50b1d8c94631e40601cc3b9c332c2328d0c19bff1483e3a3f24ea899cb2f584`
 
-Listing sum: `62aea4edc0c7e5a09ef52335870a96bd2b8bdca31a35b68c4f3ef6baa98d412a`
+Listing sum: `7f0a60b7a6618fd30ae7a00a3ed9aa363af9f62ca6994ba64041d340dee373f0`
 
 ## internal/port
 
@@ -180,7 +180,7 @@ Listing sum: `62aea4edc0c7e5a09ef52335870a96bd2b8bdca31a35b68c4f3ef6baa98d412a`
 
 ## internal/model
 
-655 exported names.
+660 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -216,6 +216,11 @@ Listing sum: `62aea4edc0c7e5a09ef52335870a96bd2b8bdca31a35b68c4f3ef6baa98d412a`
 - `Block` (type) **experimental**: `interface{}` - A Block is one part of a Screen.
 - `Book` (type) **experimental**: `` struct{Identity RulebookIdentity; Structure Structure; Rules []Rule; Clashed []Rule `json:"-"`; Anchors map[RuleID]string; Terms []Term; Sources []Source; Decisions []Decision; Exclusions []Exclusion; Proposals []Proposal; Translations []Translation; BindingRecords []Opaque; History []HistoryEntry} `` - Book is one rulebook as the format context loads it: the identity and the structure, and every entity of the other files.
 - `Budgets` (type) **experimental**: `` struct{StatementWords int `json:"statement_words,omitempty"`; ReasoningWords int `json:"reasoning_words,omitempty"`} `` - Budgets are the length limits of the prose lint.
+- `Bundle` (type) **experimental**: `` struct{Contract string `json:"contract"`; Engine string `json:"engine"`; Release BundleRelease `json:"release"`; Released bool `json:"released"`; Book Book `json:"book"`; Held []Held `json:"held"`; Translations []BundleTranslation `json:"translations"`; Guides map[string]string `json:"guides,omitempty"`; Grid ProofGrid `json:"grid"`; Proofs map[BindingRef]Cell `json:"-"`; Coverage Coverage `json:"coverage"`; Conflicts []GateFinding `json:"conflicts,omitempty"`; Checkers []Checker `json:"checkers,omitempty"`; Adapters []BundleAdapter `json:"adapters,omitempty"`; Gaps []BundleGap `json:"gaps,omitempty"`} `` - Bundle is one bundle of a rulebook: the book as it stands, what the contexts derived from it, and the fields whose input is not built yet, each named as a gap.
+- `BundleAdapter` (type) **experimental**: `` struct{Tool string `json:"tool"`; Version string `json:"version"`} `` - BundleAdapter is the plugin that serves one tool.
+- `BundleGap` (type) **experimental**: `` struct{Field string `json:"field"`; Why string `json:"why"`} `` - BundleGap is one field of 16.9 the bundle cannot fill yet.
+- `BundleRelease` (type) **experimental**: `` struct{Version string `json:"version"`; Date string `json:"date"`; Note string `json:"note,omitempty"`} `` - BundleRelease is what a bundle says of its release.
+- `BundleTranslation` (type) **experimental**: `` struct{Translation; Stale bool `json:"stale"`} `` - BundleTranslation is one translation with whether it is stale: the text it translated has changed since its hash was recorded.
 - `Busy` (const) **experimental**: `Word = "busy"` - The eight closing words.
 - `CacheKindRow` (type) **experimental**: `` struct{Kind string `json:"kind"`; Holds string `json:"holds"`; Built bool `json:"built"`; Files int `json:"files"`; Size *int64 `json:"size"`; SizeNote string `json:"size_note,omitempty"`; Oldest *int64 `json:"oldest"`; Age *int64 `json:"age"`; OldestNote string `json:"oldest_note,omitempty"`; Open *int `json:"open,omitempty"`; ClearedAfter string `json:"cleared_after"`} `` - CacheKindRow is one kind.
 - `CacheListing` (type) **experimental**: `` struct{Schema int `json:"schema"`; Keep string `json:"keep"`; Kinds []CacheKindRow `json:"kinds"`} `` - CacheListing is the answer: one row a kind, in the order asked.
@@ -1745,3 +1750,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `fabd0c80279281a6078cb7be23a24dc200c8bcb27384e031b45eb8e1bff4be30` model gains WithdrawRelease, the request of gragas withdraw: the release of this rulebook withdrawn and the reason its withdrawn list keeps. Experimental, before release 1 ships.
 - step `e445bba22ca0976834171de5b9439edcae519fd3eb68c2649227c94fe99dbafa` model.Fetch gains Withdrawn, the withdrawn list as fetch --apply read it at the tip of the release's source: the commit, whether it came from the cache, the last fetch that reached the source and its age, the not-checked line, and the pin's release as the list withdraws it (FetchWithdrawn, FetchWithdrawal). Experimental, before release 1 ships.
 - step `6959c7fe83d69651057dca2d69c7a292bf773b36ef7c3140d5e91d22556c9a0e` ProjectLock.ReleaseVersion, the release a lock holds or empty when there is no lock, so status compares a version and never tests a lock record for nil, experimental
+- step `1c5bbbc9e599aa326bf27cd4b7cf13790f6e19898c639519f102dc86355632c6` model.Bundle and its parts (BundleAdapter, BundleGap, BundleRelease, BundleTranslation), the bundle of a rulebook that 16.9 names and the contract writes, each field whose input is not built yet named as a gap, all experimental

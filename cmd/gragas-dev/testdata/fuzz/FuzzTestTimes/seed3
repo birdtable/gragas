@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("# build failed\n{\n{\"Action\":\"pass\",\"Test\":\"\",\"Elapsed\":1}\n")
