@@ -237,13 +237,14 @@ func ciProvedPushJobs(ran string) string {
 }
 
 // TestAPushOfATreeADrainProvedRunsNoTestLeg (one proof per tree): on main's push of a tree decide found a
-// drain's green run proved, the test job does not run, so no leg of the matrix does, Windows and macOS among
-// them, which are the nightly's; on main's push of a tree no drain proved, a drain's or a builder's pull
-// request and a red push it runs, and on a tag never. The verdict, run on the jobs such a push leaves, names
-// the test job "not run: tree proved by run <id>" and is green with no macOS leg, and is red when a leg ran
-// all the same. Planted failures: the test job's condition with its proved term taken out runs the legs on a
-// proved push; the verdict with its proved clause taken out is red on the skipped test job; the verdict with
-// its check of a leg that ran taken out is green on one. Risk: main's push red on legs a drain's run stands
+// drain's green run proved, the test job does not run, so no job of the matrix does, none of the ubuntu leg's
+// four shards and neither Windows nor macOS, which are the nightly's; on main's push of a tree no drain
+// proved, a drain's or a builder's pull request and a red push it runs, and on a tag never. The verdict, run
+// on the jobs such a push leaves, names the test job "not run: tree proved by run <id>" and is green with no
+// macOS leg, and is red when any job of the matrix ran all the same, one ubuntu shard alone among them.
+// Planted failures: the test job's condition with its proved term taken out runs the legs on a proved push;
+// the verdict with its proved clause taken out is red on the skipped test job; the verdict with its check of
+// a leg that ran taken out is green on a Windows leg and on one ubuntu shard. Risk: main's push red on legs a drain's run stands
 // for, so every tag read from it is red; or a proved push that runs a leg and reads green on the drain's word.
 func TestAPushOfATreeADrainProvedRunsNoTestLeg(t *testing.T) {
 	t.Parallel()
@@ -269,8 +270,16 @@ func TestAPushOfATreeADrainProvedRunsNoTestLeg(t *testing.T) {
 	if planted == cond {
 		t.Fatalf("the test job's condition has no proved term to take out: %q", cond)
 	}
-	if !truthy(ciExpr(t, planted, ciProvedMain(), "")) {
-		t.Error("the test job's condition with its proved term taken out still skips a proved push: the test reads nothing")
+	for _, sh := range w.Jobs["test"].Strategy.Matrix.Shard {
+		if truthy(ciShardExpr(t, cond, ciProvedMain(), "ubuntu-latest", sh)) {
+			t.Errorf("the ubuntu leg's %s shard runs on a proved push", sh)
+		}
+		if !truthy(ciShardExpr(t, planted, ciProvedMain(), "ubuntu-latest", sh)) {
+			t.Errorf("with its proved term taken out, the test job's condition still skips the %s shard of a proved push: the test reads nothing", sh)
+		}
+	}
+	if len(w.Jobs["test"].Strategy.Matrix.Shard) != 4 {
+		t.Errorf("the test job's shards are %q, want the ubuntu leg's four", w.Jobs["test"].Strategy.Matrix.Shard)
 	}
 	vstep := stepOf(t, w.Jobs["verdict"], "every job ran and passed, and macOS on at least one pool")
 	noSkip := regexp.MustCompile(`(?m)^\s*elif \[ "\$PROVED" = true \] && \[ "\$end" = skipped \].*\n.*\n`).ReplaceAllString(vstep.Run, "")
@@ -288,9 +297,11 @@ func TestAPushOfATreeADrainProvedRunsNoTestLeg(t *testing.T) {
 		says               string
 	}{
 		{"a proved push", vstep.Run, ciProvedPushJobs(""), true, "test: not run: tree proved by run 7"},
-		{"the control: a proved push on which a leg ran", vstep.Run, ciProvedPushJobs("test (windows-latest)\tsuccess\tr3"), false, "a test leg ran on a tree a drain proved"},
+		{"the control: a proved push on which a leg ran", vstep.Run, ciProvedPushJobs("test (windows-latest, base)\tsuccess\tr3"), false, "a test leg ran on a tree a drain proved"},
+		{"the control: a proved push on which one ubuntu shard ran", vstep.Run, ciProvedPushJobs("test (ubuntu-latest, internal-b)\tsuccess\tr3"), false, "a test leg ran on a tree a drain proved"},
 		{"the plant: the proved clause taken out", noSkip, ciProvedPushJobs(""), false, "test: skipped"},
-		{"the plant: the check of a leg that ran taken out", noRan, ciProvedPushJobs("test (windows-latest)\tsuccess\tr3"), true, ""},
+		{"the plant: the check of a leg that ran taken out", noRan, ciProvedPushJobs("test (windows-latest, base)\tsuccess\tr3"), true, ""},
+		{"the plant: the check of a leg that ran taken out, one ubuntu shard left running", noRan, ciProvedPushJobs("test (ubuntu-latest, internal-b)\tsuccess\tr3"), true, ""},
 	} {
 		// The workflow's own verdict script, with gh shadowed by a function that prints the planted
 		// jobs, reaches bash on its stdin: the command line is constant.

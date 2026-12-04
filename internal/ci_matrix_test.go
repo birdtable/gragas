@@ -32,7 +32,9 @@ type ciJob struct {
 	RunsOn   string   `json:"runs-on"`
 	Strategy struct {
 		Matrix struct {
-			OS string `json:"os"`
+			OS      string              `json:"os"`
+			Shard   []string            `json:"shard"`
+			Exclude []map[string]string `json:"exclude"`
 		} `json:"matrix"`
 	} `json:"strategy"`
 	Steps []ciStep `json:"steps"`
@@ -136,12 +138,29 @@ type ciEvent struct {
 // cache that missed leaves it.
 func ciExpr(t *testing.T, expr string, e ciEvent, os string) any {
 	t.Helper()
-	return ciExprIn(t, expr, e, os, nil)
+	return ciShardExprIn(t, expr, e, os, "base", nil)
 }
 
 // ciExprIn is ciExpr inside a composite action, its inputs given.
 func ciExprIn(t *testing.T, expr string, e ciEvent, os string, inputs map[string]string) any {
 	t.Helper()
+	return ciShardExprIn(t, expr, e, os, "base", inputs)
+}
+
+// ciShardExpr is ciExpr on the job of the leg os's shard, the matrix's other axis. An empty expression is a job
+// or step with no if:, which GitHub runs as success(): true here, since every check reads a run whose steps pass,
+// so a condition deleted reads as "runs everywhere" and the check names it, not the parser.
+func ciShardExpr(t *testing.T, expr string, e ciEvent, os, shard string) any {
+	t.Helper()
+	return ciShardExprIn(t, expr, e, os, shard, nil)
+}
+
+// ciShardExprIn is ciExpr on the leg os's shard, inside a composite action when inputs are given.
+func ciShardExprIn(t *testing.T, expr string, e ciEvent, os, shard string, inputs map[string]string) any {
+	t.Helper()
+	if strings.TrimSpace(expr) == "" {
+		return true
+	}
 	if in, ok := strings.CutPrefix(expr, "${{ "); ok {
 		expr, ok = strings.CutSuffix(in, " }}")
 		if !ok {
@@ -158,7 +177,7 @@ func ciExprIn(t *testing.T, expr string, e ciEvent, os string, inputs map[string
 	if strings.TrimSpace(joined.String()) != strings.TrimSpace(expr) {
 		t.Fatalf("an expression this test cannot read: %q", expr)
 	}
-	p := &ciParser{t: t, toks: list, e: e, os: os, inputs: inputs}
+	p := &ciParser{t: t, toks: list, e: e, os: os, shard: shard, inputs: inputs}
 	v := p.or()
 	if p.i != len(list) {
 		t.Fatalf("an expression with more after its end: %q", expr)
@@ -172,6 +191,7 @@ type ciParser struct {
 	i      int
 	e      ciEvent
 	os     string
+	shard  string
 	inputs map[string]string
 }
 
@@ -322,6 +342,8 @@ func (p *ciParser) term(tok string) any {
 		return slices.Clone(p.e.labels)
 	case tok == "matrix.os":
 		return p.os
+	case tok == "matrix.shard":
+		return p.shard
 	case tok == "needs.decide.outputs.proved":
 		// decide asks on a push alone, and says true or false; off a push its output is empty.
 		switch {
@@ -420,7 +442,8 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 	}
 	for _, s := range []string{`"$FULL" != true`, `"$DRAIN" = true`, "not run: builder branch", `kind="drain head"`, "not run: landing holds its members",
 		`"$PROVED" = true`, "not run: tree proved by run", `"$TAG" = true`, "not run: a tag runs no tests",
-		`"$RED" = true`, "not run: red branch", `kind="red branch"`} {
+		`"$RED" = true`, "not run: red branch", `kind="red branch"`,
+		`[[ $name == "test (ubuntu-latest, "* ]] && [ -n "$runner" ]`} {
 		if !strings.Contains(vs.Run, s) {
 			t.Errorf("the verdict's script does not read %q", s)
 		}
@@ -594,11 +617,12 @@ func TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu(t *testing.
 			t.Errorf("plant %s: the mount step is judged sound", c.what)
 		}
 	}
-	for _, s := range []string{"go test -json ", `${SHORT:+"$SHORT"}`, "-shuffle=on -count=1", " ./... "} {
+	for _, s := range []string{`go run ./cmd/gragas-dev test-shard "$SHARD"`, "go test -json ", `${SHORT:+"$SHORT"}`, "-shuffle=on -count=1", `"${args[@]}"`} {
 		if !strings.Contains(plain.Run, s) {
 			t.Errorf("go test does not run %q:\n%s", s, plain.Run)
 		}
 	}
+	ciShards(t, job, plain, race, mounts, counts)
 	if strings.Contains(plain.Run, "-race") || strings.Contains(plain.Run, "$race") {
 		t.Errorf("go test on every leg runs -race:\n%s", plain.Run)
 	}
@@ -1195,7 +1219,7 @@ func ciVerdictBesideTheCache(t *testing.T, w testWorkflow) {
 		return
 	}
 	mainJobs := func(ubuntu string) string {
-		return strings.Join([]string{"test (ubuntu-latest)\t" + ubuntu + "\tr1", "test (windows-latest)\tsuccess\tr2",
+		return strings.Join([]string{"test (ubuntu-latest, base)\t" + ubuntu + "\tr1", "test (windows-latest)\tsuccess\tr2",
 			"test (macos-latest)\tsuccess\tr3", "test (macos-26-intel)\tsuccess\tr4",
 			"static\tskipped\t", "landing\tskipped\t", "cache\tfailure\tr5"}, "\n")
 	}
@@ -1336,4 +1360,88 @@ func ciBashRunsScripts(t *testing.T) string {
 		return fmt.Sprintf("bash did not see the environment it was given: it printed %q", out)
 	}
 	return ""
+}
+
+// ciShards holds the ubuntu leg's split into jobs (gate/test-shards.txt, cmd/gragas-dev/testshard.go):
+// the matrix's shard axis is base, crash, internal-a and internal-b, and every other leg is base
+// alone; each job's go test, mount rerun and counts read the shard as SHARD, which is the
+// matrix's shard on ubuntu and all, every package, on every other leg; vet and the race run are
+// base's alone, and the counts of the three other jobs do not ask for a race run; and the
+// verdict counts any of the four jobs as the ubuntu leg. Planted failures: an exclude taken out
+// gives Windows a crash job; the race step with its shard term taken out runs on internal-a.
+// Risk: a shard on a leg where it means nothing, a race run four times or missing as red, or a
+// tree a drain proved whose ubuntu jobs the verdict does not see.
+func ciShards(t *testing.T, job ciJob, plain, race, mounts, counts ciStep) {
+	t.Helper()
+	m := job.Strategy.Matrix
+	heavy := []string{"crash", "internal-a", "internal-b"}
+	if want := append([]string{"base"}, heavy...); !slices.Equal(m.Shard, want) {
+		t.Errorf("the matrix's shards are %q, want %q", m.Shard, want)
+	}
+	excluded := func(ex []map[string]string, os, shard string) bool {
+		return slices.ContainsFunc(ex, func(x map[string]string) bool { return x["os"] == os && x["shard"] == shard && len(x) == 2 })
+	}
+	jobs := func(ex []map[string]string, os string) []string {
+		var out []string
+		for _, sh := range m.Shard {
+			if !excluded(ex, os, sh) {
+				out = append(out, sh)
+			}
+		}
+		return out
+	}
+	for _, os := range []string{"ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"} {
+		want := []string{"base"}
+		if os == "ubuntu-latest" {
+			want = m.Shard
+		}
+		if got := jobs(m.Exclude, os); !slices.Equal(got, want) {
+			t.Errorf("%s runs the shards %q, want %q", os, got, want)
+		}
+	}
+	if len(m.Exclude) != 9 {
+		t.Errorf("the matrix excludes %d jobs, want the 9 heavy shards of the three other legs", len(m.Exclude))
+	}
+	if got := jobs(m.Exclude[1:], "windows-latest"); len(got) == 1 {
+		t.Errorf("with an exclude taken out, Windows still runs base alone: the test reads nothing")
+	}
+	for _, s := range []ciStep{plain, mounts, counts} {
+		for _, c := range []struct{ os, shard, want string }{
+			{"ubuntu-latest", "base", "base"}, {"ubuntu-latest", "crash", "crash"},
+			{"ubuntu-latest", "internal-b", "internal-b"}, {"windows-latest", "base", "all"}, {"macos-latest", "base", "all"},
+		} {
+			if got := ciShardExpr(t, s.Env["SHARD"], ciMain(), c.os, c.shard); got != c.want {
+				t.Errorf("%s's SHARD on %s's %s job is %q, want %q", s.Name, c.os, c.shard, got, c.want)
+			}
+		}
+	}
+	for _, sh := range m.Shard {
+		if got := truthy(ciShardExpr(t, race.If, ciMain(), "ubuntu-latest", sh)); got != (sh == "base") {
+			t.Errorf("the race step on ubuntu's %s job: %v", sh, got)
+		}
+		if got := truthy(ciShardExpr(t, stepOf(t, job, "go vet").If, ciMain(), "ubuntu-latest", sh)); got != (sh == "base") {
+			t.Errorf("go vet on ubuntu's %s job: %v", sh, got)
+		}
+	}
+	if truthy(ciShardExpr(t, strings.Replace(race.If, " && matrix.shard == 'base'", "", 1), ciMain(), "ubuntu-latest", "internal-a")) != true {
+		t.Errorf("with its shard term taken out, the race step still stays off internal-a: the test reads nothing")
+	}
+	if truthy(ciShardExpr(t, "", ciMain(), "ubuntu-latest", "internal-a")) != true {
+		t.Errorf("with its if: taken out, go vet still stays off internal-a: a step with no condition reads as not run")
+	}
+	for _, s := range []string{"matrix.shard != 'crash'", "matrix.shard != 'internal-a'"} {
+		if !strings.Contains(mounts.If, s) {
+			t.Errorf("the mount step's condition does not hold %q: a job that ran no package of the rerun reruns it", s)
+		}
+	}
+	for _, s := range []string{`if [ "$SHARD" = base ] && [ "$dir" = internal ]; then continue; fi`, `if [ "$SHARD" = internal-b ] && [ "$dir" != internal ]; then continue; fi`} {
+		if !strings.Contains(mounts.Run, s) {
+			t.Errorf("the mount step does not rerun only its own job's packages (%q):\n%s", s, mounts.Run)
+		}
+	}
+	for _, s := range []string{`[ "$SHARD" != base ]`, `tests ($SHARD): `} {
+		if !strings.Contains(counts.Run, s) {
+			t.Errorf("the counts do not read the shard (%q): a heavy job red for a race run it never has, or a count that names no job", s)
+		}
+	}
 }

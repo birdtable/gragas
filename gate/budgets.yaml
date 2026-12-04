@@ -245,6 +245,11 @@ budgets:
   # pairs it (cmd/gragas-dev/hook.go)
   # raised by 218, from 10500 to 10718: gragas-dev test-times prints each CI test leg's slowest tests to its log and job
   # summary and warns on a test over its row of kind test (cmd/gragas-dev/testtimes.go, 212; its usage and case in main.go, 6)
-    limit: 10718
+  # raised by 181, from 10718 to 10899, the count on the merged tree: gragas-dev test-shard (cmd/gragas-dev/testshard.go,
+  # 406 lines, and its call in main.go) gives each of the Linux leg's four jobs the packages and the -run or -skip it
+  # runs, from gate/test-shards.txt, and is red when a test of the tree would run in no job or in two. It is the one
+  # reader of that list, so the sharding is judged by the tool and not by a copy of the list in the workflow; main held
+  # 10487 lines at 0bc9cb7df, and the shards add 412 of them, 231 of which stay under the ceiling main had.
+    limit: 10899
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"
