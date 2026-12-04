@@ -233,9 +233,9 @@ publishes a release, which runs on a person's machine.
 
 - `.github/workflows/release.yml` proves a pushed `v*` tag, with a token that
   reads and never writes, and no secret, and runs no test again. Its record job
-  reads the proof the commit already has, through `gragas-dev proved --on tag`, the
-  command the test workflow's own tag run asks: a green run of main's push at the
-  tagged commit. So the two never disagree; a run on main that is red or not yet
+  reads the proof the commit already has, through `gragas-dev proved --on tag`: a
+  green run of main's push at the tagged commit. It is the one verdict on a tag,
+  since the test workflow runs on no tag; a run on main that is red or not yet
   finished, or no such run, is red for the tag, and no drain run stands in. When
   that run left its Linux leg to a drain that had proved the tree, main proved
   Windows and macOS and the drain Linux, and the run's summary says so. It also

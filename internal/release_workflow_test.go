@@ -107,8 +107,8 @@ func releaseBuildProblems(w releaseWorkflow, cross []string) []string {
 	return out
 }
 
-// releaseReadProblems: the record job asks gragas-dev proved --on tag, test.yml's own proof of a
-// tag, with no drain run standing in, from a gragas-dev built in a step that holds no token; it says
+// releaseReadProblems: the record job asks gragas-dev proved --on tag for main's push verdict at the
+// tagged commit, with no drain run standing in, from a gragas-dev built in a step that holds no token; it says
 // whether main's run left Linux to a drain; it reads the nightly's vuln job at the tag's module graph,
 // failing closed; and the compare job waits for it and both builds, then compares, checks and verifies.
 func releaseReadProblems(w releaseWorkflow) []string {
@@ -145,7 +145,7 @@ func releaseReadProblems(w releaseWorkflow) []string {
 func releaseProofProblems(w releaseWorkflow, record string) []string {
 	var out []string
 	if strings.Contains(record, "drain-") || strings.Contains(record, "--on push --repo") {
-		out = append(out, "release.yml's record job reads a drain's run: main's push alone proves a tag, as in test.yml")
+		out = append(out, "release.yml's record job reads a drain's run: main's push alone proves a tag")
 	}
 	for _, st := range w.Jobs["record"].Steps {
 		if strings.Contains(st.Run, "go build") && len(st.Env) > 0 {
@@ -153,6 +153,19 @@ func releaseProofProblems(w releaseWorkflow, record string) []string {
 		}
 	}
 	return out
+}
+
+// testTagProblems: test.yml runs on no tag, so release.yml's record job is the one verdict on a tag.
+func testTagProblems(test string) []string {
+	var w releaseWorkflow
+	if err := decodeWorkflow(test, &w); err != nil {
+		return []string{"test.yml: " + err.Error()}
+	}
+	var tp pushOn
+	if err := json.Unmarshal(w.On["push"], &tp); err != nil || len(tp.Tags) > 0 || w.On["release"] != nil || w.On["create"] != nil {
+		return []string{"test.yml runs on a tag: release.yml's record job alone judges a tag"}
+	}
+	return nil
 }
 
 // runsOf is the scripts of a job's steps, in order, one after another.
@@ -165,24 +178,34 @@ func runsOf(w releaseWorkflow, job string) string {
 }
 
 // TestTheReleaseWorkflowProvesATagAndPublishesNothing: release.yml runs on a v* tag's push alone and
-// runs no test (test.yml's tag run runs no leg either, which internal/ci_matrix_test.go holds); its
+// runs no test, and test.yml runs on no tag, so the record job is the one verdict on a tag; its
 // token reads contents, and the record job's the Actions runs too; it reads no secret; it builds
 // twice with goreleaser for the Taskfile's systems, publishing nothing; and compare waits for the
 // record and both builds, then compares, checks and verifies in that order. The record job asks
-// test.yml's own proof of a tag, gragas-dev proved --on tag, and holds the nightly's module graph to
-// the tag's. Planted failures, each named: a token that writes, a snapshot build, a system dropped,
-// compare made to skip the record, the vuln read taken out, a drain's proof in place of the tag's, a
-// red proof let pass, the summary silent on who proved Linux, the build handed the token, and the
-// nightly's graph held by go.mod alone.
+// gragas-dev proved --on tag for the green run of main's push at the tagged commit, and holds the
+// nightly's module graph to the tag's. Planted failures, each named: a token that writes, a snapshot
+// build, a system dropped, compare made to skip the record, the vuln read taken out, a drain's proof
+// in place of the tag's, a red proof let pass, the summary silent on who proved Linux, the build
+// handed the token, the nightly's graph held by go.mod alone, and test.yml run on a tag again.
 func TestTheReleaseWorkflowProvesATagAndPublishesNothing(t *testing.T) {
 	t.Parallel()
-	release := read(t, releaseWorkflowFile)
+	release, test := read(t, releaseWorkflowFile), read(t, testWorkflowFile)
 	cross, err := systems()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if p := releaseWorkflowProblems(release, cross); len(p) > 0 {
 		t.Errorf("release.yml:\n%s", strings.Join(p, "\n"))
+	}
+	if p := testTagProblems(test); len(p) > 0 {
+		t.Errorf("test.yml:\n%s", strings.Join(p, "\n"))
+	}
+	const branches = "    branches: [main, 'red/**']\n"
+	if !strings.Contains(test, branches) {
+		t.Fatalf("the plant finds no %q in test.yml", branches)
+	}
+	if got := strings.Join(testTagProblems(strings.Replace(test, branches, branches+"    tags: ['v*']\n", 1)), "\n"); !strings.Contains(got, "test.yml runs on a tag") {
+		t.Errorf("test.yml run on a tag again: want a problem saying so, got:\n%s", got)
 	}
 	plant := func(text, from, to string) string {
 		t.Helper()

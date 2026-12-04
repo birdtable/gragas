@@ -4,11 +4,11 @@
 # person's machine (docs/self-check.md, Releases). It runs no test again. The tree was proved before it
 # was tagged, so the record job reads that proof instead:
 # - the verdict: a green test.yml run of main's push at the tagged commit, as gragas-dev proved
-#   --on tag says. test.yml's own tag run asks the same command, so the two have one definition of
-#   proved and never disagree. A run on main that is red or not yet finished, or no such run, is red
-#   for the tag; no drain run stands in. When main's run skipped its ubuntu leg because a drain had
-#   proved the tree (gragas-dev proved --on push), main proved Windows and macOS and the drain
-#   Linux, and the step summary says so.
+#   --on tag says. This is the one verdict on a tag: test.yml runs on no tag, so there is one
+#   definition of proved and no second verdict to disagree. A run on main that is red or not yet
+#   finished, or no such run, is red for the tag; no drain run stands in. When main's run skipped
+#   its ubuntu leg because a drain had proved the tree (gragas-dev proved --on push), main proved
+#   Windows and macOS and the drain Linux, and the step summary says so.
 # - the known vulnerabilities: the vuln job of the last scheduled long-runs.yml run on main, which
 #   ran in the last two days. It read main's module graph at its own commit, so that commit's go.mod
 #   and go.sum, the root's and tools/'s, must be the tag's, blob for blob. A run with no vuln job, or
@@ -79,7 +79,7 @@ jobs:
           if ! [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
             fail "$TAG is not a release tag, v and a semantic version"
           fi
-          # The one proof of a tag, test.yml's own: a green run of main's push at the commit.
+          # The one proof of a tag: a green run of main's push at the commit.
           if ! out=$("$RUNNER_TEMP/gragas-dev" proved --on tag --repo "$REPO" --sha "$SHA"); then
             fail "gragas-dev proved --on tag: no green run of test.yml on a push to main is at $SHA; a tag runs no tests, and no drain run stands in"
           fi
