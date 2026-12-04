@@ -8,11 +8,13 @@ import (
 	"math"
 	"os"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+	"unicode"
 
 	"github.com/birdtable/go-console/shell"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -424,13 +426,13 @@ func TestTwoNamesThatDifferByACharacterDrawnAsNothingAreShownApart(t *testing.T)
 // exactly when Unshowable holds it, every such value is refused by Quote as a
 // word (ErrControl, or ErrNUL and ErrNewline for the three it names so), and what Strip writes for it is ASCII, so nothing
 // the screen does not show as written reaches it. A rule of ours wider than
-// Quote's, or changed in one place and not the other, is red.
+// Quote's, or changed in one place and not the other, is red. Every scalar
+// value runs where -short is not set; a -short run takes runesToCheck's
+// sample, which holds every value of Unshowable's tables and the values beside
+// each, so a border moved on either side is still red.
 func TestStripEscapesOnlyWhatQuoteRefuses(t *testing.T) {
 	t.Parallel()
-	for r := rune(0); r <= 0x10FFFF; r++ {
-		if r >= 0xD800 && r <= 0xDFFF {
-			continue // a surrogate is no scalar value; string(r) is U+FFFD
-		}
+	for _, r := range runesToCheck(testing.Short()) {
 		s := string(r)
 		got := term.Strip(s)
 		changed := got != s
@@ -444,6 +446,57 @@ func TestStripEscapesOnlyWhatQuoteRefuses(t *testing.T) {
 			t.Errorf("%U: Strip = %q, want the escape %q", r, got, escaped(r))
 		}
 	}
+}
+
+// runesToCheck is every scalar value in order or, sampled, every value of
+// model.Unshowable's tables with the value on either side of each, the ends of
+// the code space and of the surrogates, and one value in each 257 between.
+// It holds no surrogate: one is no scalar value, and string(r) is U+FFFD.
+func runesToCheck(sampled bool) []rune {
+	scalar := func(r rune) bool { return r >= 0 && r <= unicode.MaxRune && (r < 0xD800 || r > 0xDFFF) }
+	if !sampled {
+		var all []rune
+		for r := rune(0); r <= unicode.MaxRune; r++ {
+			if scalar(r) {
+				all = append(all, r)
+			}
+		}
+		return all
+	}
+	seen := map[rune]bool{}
+	add := func(r rune) {
+		if scalar(r) {
+			seen[r] = true
+		}
+	}
+	for _, tab := range []*unicode.RangeTable{unicode.Cc, unicode.Bidi_Control, unicode.Cf,
+		unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector, unicode.Zl, unicode.Zp} {
+		each := func(lo, hi, stride rune) {
+			for r := lo; r <= hi; r += stride {
+				add(r - 1)
+				add(r)
+				add(r + 1)
+			}
+		}
+		for _, g := range tab.R16 {
+			each(rune(g.Lo), rune(g.Hi), rune(g.Stride))
+		}
+		for _, g := range tab.R32 {
+			each(rune(g.Lo), rune(g.Hi), rune(g.Stride))
+		}
+	}
+	for _, r := range []rune{0, 0xD7FF, 0xE000, unicode.MaxRune} {
+		add(r)
+	}
+	for r := rune(0); r <= unicode.MaxRune; r += 257 {
+		add(r)
+	}
+	out := make([]rune, 0, len(seen))
+	for r := range seen {
+		out = append(out, r)
+	}
+	slices.Sort(out)
+	return out
 }
 
 // escaped is r as %q writes it in ASCII, its quotes left off.

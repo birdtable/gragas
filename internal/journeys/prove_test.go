@@ -1,6 +1,7 @@
 package journeys
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,6 +13,28 @@ import (
 	"github.com/birdtable/go-files/lock"
 	testenv "github.com/birdtable/go-testkit"
 )
+
+// rootName is dir as gragas names a root (internal/host/fs Tree.Open): every
+// link followed by confine.Resolve, then the system's own name for the folder
+// by confine.Final, so a Windows 8.3 short name such as the temp folder's
+// RUNNER~1 is spelled out as the long one, as it is in the root gragas keys
+// tool-paths by. Where Final cannot say (errors.ErrUnsupported), the resolved
+// name stands, as it does in gragas.
+func rootName(t *testing.T, dir string) string {
+	t.Helper()
+	real, err := confine.Resolve(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name, err := confine.Final(real)
+	if errors.Is(err, errors.ErrUnsupported) {
+		return real
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return name
+}
 
 // proveBound is promoteRules with go.errors.1 bound to the standin on its
 // pair 1, the pair placed at src/x.txt: the standin finds a line holding BAD.
@@ -54,8 +77,8 @@ func provePair(bad string) map[string]string {
 // for dir, from a folder of its own, as a pinned find asks: the program the
 // kit installs there, by the name the system runs it by (standin.exe on
 // Windows, which starts no program file without it), under dir as gragas
-// names its root (confine.Resolve, which keeps a short name such as RUNNER~1
-// that filepath.EvalSymlinks spells out on Windows; arch.ports.24).
+// names its root (rootName: confine.Resolve, then the system's own name, so a
+// short name such as RUNNER~1 is spelled out on Windows; arch.ports.24).
 func serveProof(t *testing.T, dir, config, bad string, do func(args ...string) result) {
 	t.Helper()
 	module, err := os.ReadFile(pluginBuild(t))
@@ -66,10 +89,7 @@ func serveProof(t *testing.T, dir, config, bad string, do func(args ...string) r
 		manifestPrograms + "\n  - id: standin\n    path: bin/standin\n    version_argv: [--version]\n    versions: \">=1.0.0 <2.0.0\"\npreset:\n  path: standin.conf\n  inputs: []\n  mark: true\nwasm: " + sha256Of(module) + "\n"
 	put(t, filepath.Join(dir, authorFolder), map[string]string{"plugin.yaml": manifest, "plugin.wasm": string(module)})
 	put(t, dir, provePair(bad))
-	physical, err := confine.Resolve(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	physical := rootName(t, dir)
 	tools, err := confine.Resolve(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
