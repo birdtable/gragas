@@ -173,17 +173,17 @@ func TestOnlyTheLegsAndTheVerdictReadWhatDecideDecides(t *testing.T) {
 	}
 }
 
-// TestTheLegsRunOnEveryUnprovedPushAndNeverOnATag: the test legs' condition is written once, and reads a tag,
-// a tree decide found proved and a cancelled run alone; which legs run is the matrix's, held by
-// TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds. decide asks gragas-dev proved on a push alone: on main as
-// push, with the tree it named, and on a tag as tag, with the run's own sha and no tree, since a drain's record
-// never stands for a tag. The token is given to that step alone, not to the build. Risk: legs skipped on a pull
-// request or a push; a tag released on a drain's record of a tree, not main's push at its commit; or a token that
-// reaches code the build runs.
-func TestTheLegsRunOnEveryUnprovedPushAndNeverOnATag(t *testing.T) {
+// TestTheLegsRunOnEveryUnprovedPush: the test legs' condition is written once, and reads a tree decide found
+// proved and a cancelled run alone; which legs run is the matrix's, held by
+// TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds. decide asks gragas-dev proved on a push alone, as push, with
+// the tree it named, and never as tag: test.yml runs on no tag, whose verdict is release.yml's alone
+// (internal/release_workflow_test.go). The token is given to that step alone, not to the build. Risk: legs
+// skipped on a pull request or a push; a second verdict on a tag beside the release's; or a token that reaches
+// code the build runs.
+func TestTheLegsRunOnEveryUnprovedPush(t *testing.T) {
 	t.Parallel()
 	w := readTestWorkflow(t)
-	if want := "${{ !cancelled() && !startsWith(github.ref, 'refs/tags/') && needs.decide.outputs.proved != 'true' }}"; w.Jobs["test"].If != want {
+	if want := "${{ !cancelled() && needs.decide.outputs.proved != 'true' }}"; w.Jobs["test"].If != want {
 		t.Errorf("the test legs' condition is\n%s\nwant\n%s", w.Jobs["test"].If, want)
 	}
 	var proved, tokens int
@@ -198,27 +198,19 @@ func TestTheLegsRunOnEveryUnprovedPushAndNeverOnATag(t *testing.T) {
 		if s.If != "github.event_name == 'push'" {
 			t.Errorf("decide's proved step runs on %q, want a push alone", s.If)
 		}
-		for k, v := range map[string]string{
+		want := map[string]string{
 			"GH_TOKEN": "${{ github.token }}",
 			"REPO":     "${{ github.repository }}",
 			"TREE":     "${{ steps.tree.outputs.tree }}",
-			"SHA":      "${{ github.sha }}",
-			"TAG":      "${{ startsWith(github.ref, 'refs/tags/') }}",
-		} {
-			if s.Env[k] != v {
-				t.Errorf("decide's proved step's %s is %q, want %q", k, s.Env[k], v)
-			}
 		}
-		for _, line := range []string{
-			`proved --on tag --repo "$REPO" --sha "$SHA" >> "$GITHUB_OUTPUT"`,
-			`proved --on push --repo "$REPO" --tree "$TREE" >> "$GITHUB_OUTPUT"`,
-		} {
-			if !strings.Contains(s.Run, line) {
-				t.Errorf("decide's proved step does not run %q", line)
-			}
+		if !maps.Equal(s.Env, want) {
+			t.Errorf("decide's proved step's environment is %q, want %q", s.Env, want)
 		}
-		if strings.Contains(s.Run, `--on tag --repo "$REPO" --tree`) {
-			t.Error("decide's proved step gives a tag a tree, which a drain's record would answer")
+		if line := `proved --on push --repo "$REPO" --tree "$TREE" >> "$GITHUB_OUTPUT"`; !strings.Contains(s.Run, line) {
+			t.Errorf("decide's proved step does not run %q", line)
+		}
+		if strings.Contains(s.Run, "--on tag") {
+			t.Error("decide's proved step asks a tag's proof, which release.yml alone asks")
 		}
 	}
 	if proved != 1 || tokens != 1 {
@@ -239,7 +231,7 @@ func ciProvedPushJobs(ran string) string {
 // TestAPushOfATreeADrainProvedRunsNoTestLeg (one proof per tree): on main's push of a tree decide found a
 // drain's green run proved, the test job does not run, so no job of the matrix does, none of the ubuntu leg's
 // four shards and neither Windows nor macOS, which are the nightly's; on main's push of a tree no drain
-// proved, a drain's or a builder's pull request and a red push it runs, and on a tag never. The verdict, run
+// proved, a drain's or a builder's pull request and a red push it runs. The verdict, run
 // on the jobs such a push leaves, names the test job "not run: tree proved by run <id>" and is green with no
 // macOS leg, and is red when any job of the matrix ran all the same, one ubuntu shard alone among them.
 // Planted failures: the test job's condition with its proved term taken out runs the legs on a proved push;
@@ -256,7 +248,6 @@ func TestAPushOfATreeADrainProvedRunsNoTestLeg(t *testing.T) {
 	}{
 		{ciMain(), true},
 		{ciProvedMain(), false},
-		{ciTag(), false},
 		{ciDrain(), true},
 		{ciBuilder(), true},
 		{ciLabelled(), true},
@@ -308,7 +299,7 @@ func TestAPushOfATreeADrainProvedRunsNoTestLeg(t *testing.T) {
 		cmd := exec.CommandContext(t.Context(), "bash", "-s")
 		cmd.Stdin = strings.NewReader("gh() { printf '%s\\n' \"$JOBS\"; }\n" + c.script)
 		cmd.Env = append(configtest.Inherited(), "JOBS="+c.jobs, "GITHUB_STEP_SUMMARY="+filepath.Join(t.TempDir(), "summary"),
-			"EVENT=push", "FULL=true", "RED=false", "DRAIN=false", "MAIN=true", "TAG=false", "PROVED=true", "PROVED_RUN=7")
+			"EVENT=push", "FULL=true", "RED=false", "DRAIN=false", "MAIN=true", "PROVED=true", "PROVED_RUN=7")
 		out, err := cmd.CombinedOutput()
 		if (err == nil) != c.green || !strings.Contains(string(out), c.says) {
 			t.Errorf("%s: the verdict ended %v; want green %v, saying %q\n%s", c.name, err, c.green, c.says, out)
