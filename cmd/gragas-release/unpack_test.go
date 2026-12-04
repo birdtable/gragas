@@ -38,6 +38,14 @@ func TestEachBinaryIsHeldToTheOneBuilt(t *testing.T) {
 		"a built binary that is not the archive's": {func(fx *fixture) {
 			write(fx.t, filepath.Join(fx.repo, filepath.FromSlash(builtPath(darwin))), "another build")
 		}, archiveName(testTag, darwin) + ": the binary it unpacks to is not the one built: unpacked " + sum([]byte("binary for darwin/arm64"))},
+		"a binary stamped with a call report": {func(fx *fixture) {
+			files := goodFiles(darwin)
+			stamped := files[1].data + ", its plugin calls timed to run/" + callReportMark
+			files[1].data = stamped
+			fx.archives[archiveName(testTag, darwin)] = tarGz(fx.t, files)
+			write(fx.t, filepath.Join(fx.repo, filepath.FromSlash(builtPath(darwin))), stamped)
+			fx.writeAll(fx.t)
+		}, archiveName(testTag, darwin) + ": the binary holds " + callReportMark + ": it was stamped with main.callReport"},
 		"the built binary gone": {func(fx *fixture) {
 			if err := os.Remove(filepath.Join(fx.repo, filepath.FromSlash(builtPath(linux)))); err != nil {
 				fx.t.Fatal(err)
