@@ -8,7 +8,7 @@ import { say } from "./say.ts";
 /** The iframe entry's page: here is never in that build. */
 export function HereUnavailablePage(): ReactElement {
   return (
-    <section data-view="here" data-absent="packaging">
+    <section data-view="here" data-absent="other">
       <h1>{say("shell.view.here")}</h1>
       <EmptyFrame title={say("shell.here.unavailable")} />
     </section>
