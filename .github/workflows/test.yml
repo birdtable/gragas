@@ -162,33 +162,22 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends tini
-      # The engines the explorer's tests run in here (explorer/test/engines.ts). WebKit's system
-      # libraries are most of what apt fetches (128 of 149 MB on Ubuntu 26.04, 33 minutes from a slow
-      # mirror), and Chromium's headless shell loads only libraries the runner already holds. So a
-      # landing runs WebKit when the change touches the explorer or the browsers tools.yaml pins, and
-      # Chromium alone otherwise. A WebKit-only fault is still caught before merge where it can arise;
-      # the tags and the long runs (release-tier.yml) keep both engines whatever changed.
-      - name: browser engines
-        id: engines
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if git diff --quiet "$BASE"...HEAD -- explorer tools.yaml; then
-            echo "webkit=false" >> "$GITHUB_OUTPUT"
-            echo "Chromium alone: the change leaves explorer/ and tools.yaml alone"
-          else
-            echo "webkit=true" >> "$GITHUB_OUTPUT"
-            echo "Chromium and WebKit: the change touches explorer/ or tools.yaml"
-          fi
-      # The system libraries the pinned browsers load, which tools.yaml does not pin: apt installs
-      # the list the pinned Playwright holds for this system, for the engines this landing runs.
+      # The landing runs the explorer's tests in Chromium alone (explorer/test/engines.ts).
+      # WebKit's system libraries were most of what apt fetched (128 of 149 MB on Ubuntu 26.04,
+      # 33 minutes from a slow mirror); WebKit runs in the nightly long runs and release-tier.yml,
+      # which keep both engines. The libraries the pinned headless shell loads, which tools.yaml does
+      # not pin, come from the list the pinned Playwright holds for this system: each try has 3
+      # minutes, and a slow mirror gets one more try before the step fails.
       - name: browser system libraries
-        env:
-          WEBKIT: ${{ steps.engines.outputs.webkit }}
+        timeout-minutes: 7
         run: |
-          browsers=(chromium-headless-shell)
-          if [ "$WEBKIT" = true ]; then browsers+=(webkit); fi
-          ./.tools/bin/node explorer/node_modules/playwright/cli.js install-deps "${browsers[@]}"
+          for try in 1 2; do
+            if timeout 180 ./.tools/bin/node explorer/node_modules/playwright/cli.js install-deps chromium-headless-shell; then
+              exit 0
+            fi
+            echo "::warning::browser system libraries: try $try did not finish in 3 minutes"
+          done
+          exit 1
       # The rulebook check starts git only as a settings file names it, and a runner holds none, so
       # the job writes one in its account's home that neither a group nor another account can write.
       - name: settings
@@ -236,5 +225,5 @@ jobs:
       - name: task landing
         env:
           BASE: ${{ github.base_ref }}
-          GRAGAS_BROWSER_ENGINES: ${{ steps.engines.outputs.webkit == 'true' && 'chromium,webkit' || 'chromium' }}
+          GRAGAS_BROWSER_ENGINES: chromium
         run: ./.tools/bin/task --output=prefixed --concurrency 3 landing LANDING_BASE="$BASE"

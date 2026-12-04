@@ -1,9 +1,9 @@
 // The browser engines the explorer's tests run in: both, Chromium's headless
 // shell and WebKit, unless GRAGAS_BROWSER_ENGINES names fewer as a comma list.
-// CI's landing job names chromium alone when a change leaves the explorer, its
-// browsers and their config alone (test.yml); main's runs, tags and the long
-// runs name none, so they keep both. A name that is not an engine, or an empty
-// list, ends the run here rather than testing in fewer engines than meant.
+// CI's landing job (test.yml) names chromium alone, whatever the change touches;
+// the nightly long runs and the release tier name none, so they keep both. A
+// name that is not an engine, or an empty list, ends the run here rather than
+// testing in fewer engines than meant.
 export const known = ["chromium", "webkit"] as const;
 export type Engine = (typeof known)[number];
 
