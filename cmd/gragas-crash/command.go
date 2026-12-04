@@ -129,6 +129,7 @@ func world(out port.Terminal, cfg config.Config, clk port.Clock, b *bounds) port
 		Trust:    trust,
 		Bundles:  bundles,
 		Remote:   root.NoRemote{},
+		History:  root.NoHistory{},
 		Terminal: out, FileNames: tree,
 
 		// No command writes through it yet, so no write of it is counted.

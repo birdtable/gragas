@@ -409,6 +409,8 @@ changes:
     reason: "model.Fetch gains Withdrawn, the withdrawn list as fetch --apply read it at the tip of the release's source: the commit, whether it came from the cache, the last fetch that reached the source and its age, the not-checked line, and the pin's release as the list withdraws it (FetchWithdrawn, FetchWithdrawal). Experimental, before release 1 ships."
   - step: "6959c7fe83d69651057dca2d69c7a292bf773b36ef7c3140d5e91d22556c9a0e"
     reason: "ProjectLock.ReleaseVersion, the release a lock holds or empty when there is no lock, so status compares a version and never tests a lock record for nil, experimental"
+  - step: "0af23d55fc8019e9c5c0c4b48822ee4db824fa62b7ea31c2591f7d6d36590549"
+    reason: "model.RulebookIdentity gains CommittedGenerated (rulebook.yaml committed_generated), the generated files a rulebook commits and gen --check holds, so rules.json can be a build output; ids.lock is never optional. Experimental, before release 1 ships."
   - step: "c724af73d7bc9cf4eabe592a54c5396c60e96c2608eba331a18aea87db10d92d"
     reason: "the rule map toward another rulebook: model gains MapMark and its values, RuleMapRow, RuleMapDecl and Book.RuleMaps; core/release lays a map out and judges it, and core/link compares two rules' bindings, all experimental"
   - step: "1c5bbbc9e599aa326bf27cd4b7cf13790f6e19898c639519f102dc86355632c6"

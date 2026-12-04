@@ -323,6 +323,9 @@ budgets:
   # raised by 1, from 11334 to 11335: the static job's vet member is two, vet-linux and vet-other, one line more in
   # cmd/gragas-dev/static.go, so each static job takes half the vet's time
   # raised by 1, from 11717 to 11718, the count on the tree merged with main 56270c6b8: main's own rise of that one line (the static job's vet member) on top of this branch's
-    limit: 11718
+  # raised by 57, from 11718 to 11775, the count on the tree merged with main cebd4589a: every world fills the History
+  # port, so a load never reaches a nil one (gragas-crash's and gragas-subset's worlds name root.NoHistory, a line each;
+  # gragas-names' world holds its own stand-in, since its layer may not reach root.NoHistory: nohistory.go, 54 lines, and a line in main.go)
+    limit: 11775
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"

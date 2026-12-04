@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -383,6 +384,43 @@ func TestTheSchemaNamesAreOfTheCurrentFormat(t *testing.T) {
 	for _, n := range schemaNames() {
 		if !strings.HasPrefix(n, prefix) {
 			t.Errorf("%s is not under %s: the schemas are one folder a format version", n, prefix)
+		}
+	}
+}
+
+// TestCommittedGeneratedWithoutTheLockIsAFinding: committed_generated read as
+// written, and a list that leaves out ids.lock a finding at its line that
+// names the fix; the schema cannot say "holds ids.lock" with a declaration.
+// Risk: a rulebook whose check no longer holds its lock, so a new rule
+// id lands with no lock line.
+func TestCommittedGeneratedWithoutTheLockIsAFinding(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		list    string
+		finding bool
+	}{
+		{"[ids.lock]", false},
+		{"[ids.lock, rules.json]", false},
+		{"[rules.json]", true},
+	} {
+		w, root := world(t, map[string]string{IdentityFile: identityYAML + "committed_generated: " + tc.list + "\n", StructureFile: structureYAML})
+		got, err := load(t, w, root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var lock []Finding
+		for _, f := range got.Findings {
+			if strings.Contains(f.Msg, "committed_generated") {
+				lock = append(lock, f)
+			}
+		}
+		switch {
+		case !tc.finding && len(got.Findings) > 0:
+			t.Errorf("%s: findings %v, want none", tc.list, got.Findings)
+		case !tc.finding && !slices.Contains(got.Book.Identity.CommittedGenerated, LockFile):
+			t.Errorf("%s: read as %v", tc.list, got.Book.Identity.CommittedGenerated)
+		case tc.finding && (len(lock) != 1 || lock[0].Line == 0 || lock[0].Fix != "add ids.lock to committed_generated"):
+			t.Errorf("%s: findings %v, want one at the key's line naming the fix", tc.list, got.Findings)
 		}
 	}
 }

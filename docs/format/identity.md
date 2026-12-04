@@ -61,6 +61,7 @@ Schema: [identity.schema.json](../../internal/host/assets/format/schema/v3/ident
 | `budgets.statement_words` | no | The most words in a statement |
 | `budgets.reasoning_words` | no | The most words in a rule's reasoning |
 | `hand_written_presets` | no | The tools whose presets the owners write by hand, by slug, each once |
+| `committed_generated` | no | The generated files the repository commits, each once, by file name: `[ids.lock]`, or `[ids.lock, rules.json]` when both are; the list always holds the lock. Left out, both are |
 
 ## Rules the fields come with
 
@@ -68,6 +69,7 @@ Schema: [identity.schema.json](../../internal/host/assets/format/schema/v3/ident
 - An `imports` entry names parts by slug; ids stay namespaced by the prefix of the rulebook that owns them.
 - A rulebook may be named `gragas`. That word is reserved only as a part name (see [structure](structure.md)): an imported id is namespaced as `name.part.concern.number`, four words, and an engine check's id, such as `gragas.validate.1`, has three, so the two never meet.
 - `budgets` sets the limits of the prose lint (S24): a statement is one sentence in the imperative within `statement_words`.
+- `committed_generated` says which of the generated files the repository commits. The rulebook's check holds those to the sources and no other, so a rulebook that commits only `rulebook/ids.lock` keeps `rulebook/rules.json` a build output written when asked, and two pull requests that each add a rule do not conflict in it. `rulebook/ids.lock` is never left out: a list without it is refused, since a new id that reaches the book without its lock line would be issued twice. A list that leaves out `rulebook/rules.json` while the repository tracks it is a finding at the key: list it, or stop tracking it. Tracking is read through the history, and `rulebook/rules.json` is a build output only where the history says it is not tracked: with no git, or a history that cannot be read, it is held to the sources as if listed. With the key left out, both files are committed, as before the key.
 - `hand_written_presets` lists the tools whose presets the owners write by hand (gragas#2071). No plugin is asked to rank a value of a listed tool, and the conflicts listing does not end not ready for want of one; two values of it that differ as text are a conflict. A tool a rule binds that no installed plugin serves and the list does not name still ends it not ready, so the list is never the default. A listed tool no active or trial rule binds is a finding, and so is a listed tool an installed plugin serves.
 
 ## Example
@@ -121,4 +123,5 @@ budgets:
   statement_words: 30
   reasoning_words: 80
 hand_written_presets: [sqlfluff]
+committed_generated: [ids.lock, rules.json]
 ```

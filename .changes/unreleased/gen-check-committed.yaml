@@ -1,0 +1,9 @@
+kind: Changed
+body: >-
+  **A rulebook names the generated files it commits.** A new `committed_generated` key in
+  `rulebook.yaml` names them: `ids.lock`, which the list must hold, and `rules.json` when it is
+  committed too. With `[ids.lock]`, `rules.json` is a build output, so a rulebook's CI can run on a
+  clean tree and still refuse a new rule id with no lock line. With the key left out, both files are
+  committed, as before. A list that leaves out `rules.json` while the repository tracks it is a
+  finding at the key.
+time: 2026-12-04T03:20:00.00000Z

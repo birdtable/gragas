@@ -27,6 +27,7 @@ func world(out port.Terminal) port.Ports {
 		Clock:    clock.Clock{},
 		Assets:   unavailable{},
 		Remote:   root.NoRemote{},
+		History:  root.NoHistory{},
 		Terminal: out,
 	}
 }
