@@ -578,8 +578,7 @@ jobs:
   # manifest, the tools or the pnpm lock. gragas-dev static-members reads the change from the merged tree against its first
   # parent and fails closed: every member when it cannot. cmd/gragas-dev/static.go holds the path
   # rules and internal/ci_matrix_test.go the condition.
-  # It is five jobs, a runner each, so it takes its longest group's time and not the sum (no job over
-  # about 360 s): vet-linux and vet-other, the vet of the two halves of the
+  # It is five jobs, a runner each, so it takes its longest group's time and not the sum: vet-linux and vet-other, the vet of the two halves of the
   # systems (Taskfile.yml's VET_LINUX and VET_OTHER); explorer, the members that start with explorer-
   # but explorer-test; explorer-test, which starts the browsers; and rest, every other member, a new
   # one included. Each job picks the members and keeps its own group's, and a group the change leaves

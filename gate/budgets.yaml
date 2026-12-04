@@ -320,7 +320,7 @@ budgets:
   # shard with windowsParts and shardProblems checking each split leg (17: cmd/gragas-dev/testshard.go and main.go's usage), the two beside each
   # other in one shard list, so the ubuntu leg's five jobs and Windows' two each run every test of the tree once
   # raised by 1, from 11334 to 11335: the static job's vet member is two, vet-linux and vet-other, one line more in
-  # cmd/gragas-dev/static.go, so no static job runs over about 360 s
+  # cmd/gragas-dev/static.go, so each static job takes half the vet's time
     limit: 11335
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"
