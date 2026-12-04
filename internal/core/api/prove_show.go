@@ -133,6 +133,8 @@ type ProofReport struct {
 	Cells    []ProofCellRow      `json:"cells"`
 	Findings []model.GateFinding `json:"findings"`
 	Wrote    bool                `json:"wrote"`
+	// Proposal is the tested set the cells propose, on an apply.
+	Proposal *TestedProposal `json:"proposal,omitempty"`
 }
 
 // ProofRows are cells as the answer gives them, in their order, each named

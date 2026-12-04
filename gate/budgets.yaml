@@ -327,6 +327,10 @@ budgets:
   # raised by 55, from 11337 to 11392: gragas-names' world fills the History port too, since its load weighs a book's
   # committed_generated against the tracked files; its layer may not reach root.NoHistory, so it holds its own stand-in,
   # as it does for Plugins (cmd/gragas-names/nohistory.go, 54 lines, and a line in main.go's world)
-    limit: 11392
+  # raised by 1, from 11392 to 11393, the count on the tree merged with main cebd4589a: gragas-crash stamps the
+  # commit History names (cmd/gragas-crash/command.go, Commit: theCommit), since prove keys its cells by the engine's
+  # commit and an unstamped build would move the grid's digest with every commit the journey is built at; its comment
+  # is reworded in the lines it had
+    limit: 11393
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"

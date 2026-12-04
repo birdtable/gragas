@@ -1,0 +1,53 @@
+package root
+
+import (
+	"slices"
+	"testing"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// TestTheProposalShowsTheSetItsFindingsAndWhatItLeavesOut: an apply shows the
+// tested set its cells propose, both versions of a tool run at two, the
+// adapter and the engine, a note for a tested-set version no cell ran, and
+// why plugins are left out; a proposal never made, a dry run's, shows
+// nothing and is no part of the report. Risk: a yes at release given over a
+// set prove never showed, or a claimed version with no column that nobody saw.
+func TestTheProposalShowsTheSetItsFindingsAndWhatItLeavesOut(t *testing.T) {
+	t.Parallel()
+	if got := proposalBlocks(coreapi.TestedProposal{}); got != nil || proposalOf(coreapi.TestedProposal{}) != nil {
+		t.Fatalf("a proposal never made shows %v", got)
+	}
+	pr := coreapi.TestedProposal{
+		Set: model.Tested{
+			Tools:     []model.Version{{Name: "lint", Version: "2.1.0"}, {Name: "lint", Version: "2.2.0"}},
+			Adapters:  []model.Version{{Name: "lint", Version: "1.0.0"}},
+			MinEngine: "0.1.0",
+		},
+		Findings: []coreapi.TestedNote{{Says: "a tested-set version with no proof column", Of: "tool", Name: "lint", Version: "2.3.0"}},
+		Unknown:  "plugins and kits: no proof run records their versions yet",
+	}
+	got := proposalBlocks(pr)
+	want := []model.Block{
+		model.Heading{Text: "the tested set these cells propose"},
+		model.List{Items: []string{"lint 2.1.0", "lint 2.2.0", "lint adapter 1.0.0", "gragas 0.1.0 or later"}},
+		model.Note{Text: "a tested-set version with no proof column: tool lint 2.3.0"},
+		model.Note{Text: "not proposed: plugins and kits: no proof run records their versions yet"},
+	}
+	if !slices.EqualFunc(got, want, func(a, b model.Block) bool { return equalBlock(a, b) }) {
+		t.Errorf("the blocks are %#v, want %#v", got, want)
+	}
+	if p := proposalOf(pr); p == nil || len(p.Set.Tools) != 2 {
+		t.Errorf("the report's proposal is %v", p)
+	}
+}
+
+func equalBlock(a, b model.Block) bool {
+	la, okA := a.(model.List)
+	lb, okB := b.(model.List)
+	if okA || okB {
+		return okA && okB && slices.Equal(la.Items, lb.Items)
+	}
+	return a == b
+}

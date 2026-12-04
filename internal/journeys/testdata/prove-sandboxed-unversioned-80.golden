@@ -1,0 +1,11 @@
+$ gragas prove --apply --level sandboxed
+--- exit 4
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+standin: the sandboxed level needs a sandbox to find standin's version, so its
+cells are kept as they stand
+
+  not ready  no tool the book binds can be run on this machine: standin
+    gragas tools
+--- stderr
