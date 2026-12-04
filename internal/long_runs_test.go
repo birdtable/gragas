@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -188,5 +189,39 @@ func TestTheNightlyRunsTheExplorerInBothEngines(t *testing.T) {
 		if len(nightlyExplorerProblems(planted)) == 0 {
 			t.Errorf("plant %q: the check found nothing", name)
 		}
+	}
+}
+
+// longRunsShaProblems is what is wrong with how long-runs.yml names a commit: a job checks out the
+// plan's sha, which on a dispatch or a label is not the run's own, so no script may print
+// GITHUB_SHA as the commit it ran. The report alone names the run's, in its comment, which only
+// the nightly writes.
+func longRunsShaProblems(text string) []string {
+	var out []string
+	for i, line := range strings.Split(text, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "#") {
+			continue
+		}
+		if strings.Contains(line, "GITHUB_SHA") {
+			out = append(out, "line "+strconv.Itoa(i+1)+" names GITHUB_SHA, not the commit the job checked out: "+strings.TrimSpace(line))
+		}
+	}
+	return out
+}
+
+// TestTheNightlySummariesNameTheCommitThatRan: a summary says "at $(git rev-parse HEAD)". Plant: a
+// summary that prints GITHUB_SHA again.
+func TestTheNightlySummariesNameTheCommitThatRan(t *testing.T) {
+	t.Parallel()
+	text := read(t, longRunsFile)
+	for _, p := range longRunsShaProblems(text) {
+		t.Error(p)
+	}
+	planted := strings.Replace(text, "at $(git rev-parse HEAD)", "at $GITHUB_SHA", 1)
+	if planted == text {
+		t.Fatalf("%s holds no summary that names git rev-parse HEAD", longRunsFile)
+	}
+	if len(longRunsShaProblems(planted)) == 0 {
+		t.Error("a summary that prints GITHUB_SHA is judged sound")
 	}
 }

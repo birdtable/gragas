@@ -170,7 +170,7 @@ jobs:
           go run ./cmd/gragas-dev fuzz --fuzztime "$FUZZTIME" --jobs 2 > "$RUNNER_TEMP/fuzz.txt" 2>&1 || status=$?
           cat "$RUNNER_TEMP/fuzz.txt"
           {
-            echo "### fuzz, $FUZZTIME a target, at $GITHUB_SHA"
+            echo "### fuzz, $FUZZTIME a target, at $(git rev-parse HEAD)"
             echo '```'
             tail -n 40 "$RUNNER_TEMP/fuzz.txt"
             echo '```'
@@ -226,7 +226,7 @@ jobs:
           go test -race -shuffle=on -count="$COUNT" -timeout 270m ./... > "$RUNNER_TEMP/race.txt" 2>&1 || status=$?
           cat "$RUNNER_TEMP/race.txt"
           {
-            echo "### heavy race run, $COUNT times each, at $GITHUB_SHA: exit $status"
+            echo "### heavy race run, $COUNT times each, at $(git rev-parse HEAD): exit $status"
             echo '```'
             grep -E '^(--- FAIL|FAIL|WARNING: DATA RACE|panic:)' "$RUNNER_TEMP/race.txt" || echo "no FAIL, race or panic line"
             echo '```'
@@ -266,7 +266,7 @@ jobs:
           go test -shuffle=on -count=1 -timeout 100m ./... > "$RUNNER_TEMP/os.txt" 2>&1 || status=$?
           cat "$RUNNER_TEMP/os.txt"
           {
-            echo "### the suite on $RUNNER_OS ($RUNNER_ARCH), at $GITHUB_SHA: exit $status"
+            echo "### the suite on $RUNNER_OS ($RUNNER_ARCH), at $(git rev-parse HEAD): exit $status"
             echo '```'
             grep -E '^(--- FAIL|FAIL|panic:)' "$RUNNER_TEMP/os.txt" || echo "no FAIL or panic line"
             echo '```'
@@ -302,7 +302,7 @@ jobs:
           go test -race -shuffle=on -count=1 -timeout 100m "${pkgs[@]}" > "$RUNNER_TEMP/race.txt" 2>&1 || status=$?
           cat "$RUNNER_TEMP/race.txt"
           {
-            echo "### race on macOS, the push's packages, at $GITHUB_SHA: exit $status"
+            echo "### race on macOS, the push's packages, at $(git rev-parse HEAD): exit $status"
             echo '```'
             grep -E '^(--- FAIL|FAIL|WARNING: DATA RACE|panic:)' "$RUNNER_TEMP/race.txt" || echo "no FAIL, race or panic line"
             echo '```'
@@ -343,7 +343,7 @@ jobs:
           done
           cat "$RUNNER_TEMP/shuffle.txt"
           {
-            echo "### the suite shuffled three times, at $GITHUB_SHA: exit $status"
+            echo "### the suite shuffled three times, at $(git rev-parse HEAD): exit $status"
             echo '```'
             grep -E '^(=== shuffled|-test.shuffle|--- FAIL|FAIL|panic:)' "$RUNNER_TEMP/shuffle.txt" || echo "no FAIL or panic line"
             echo '```'
@@ -379,7 +379,7 @@ jobs:
           ./.tools/bin/task --force test-heavy > "$RUNNER_TEMP/heavy.txt" 2>&1 || status=$?
           cat "$RUNNER_TEMP/heavy.txt"
           {
-            echo "### the heavy tests, at $GITHUB_SHA: exit $status"
+            echo "### the heavy tests, at $(git rev-parse HEAD): exit $status"
             echo '```'
             grep -E '^(--- FAIL|FAIL|ok|panic:)' "$RUNNER_TEMP/heavy.txt" | tail -n 40 || echo "no verdict line"
             echo '```'
@@ -418,7 +418,7 @@ jobs:
           go run ./cmd/gragas-dev landing members -call-limit 2m0s explorer-test:20m > "$RUNNER_TEMP/explorer.txt" 2>&1 || status=$?
           cat "$RUNNER_TEMP/explorer.txt"
           {
-            echo "### the explorer's tests in both engines, at $GITHUB_SHA: exit $status"
+            echo "### the explorer's tests in both engines, at $(git rev-parse HEAD): exit $status"
             echo '```'
             grep -E '(FAIL| failed | done )' "$RUNNER_TEMP/explorer.txt" | tail -n 40 || echo "no FAIL or verdict line"
             echo '```'
@@ -453,7 +453,7 @@ jobs:
           ./.tools/bin/task --force vuln > "$RUNNER_TEMP/vuln.txt" 2>&1 || status=$?
           cat "$RUNNER_TEMP/vuln.txt"
           {
-            echo "### known vulnerabilities, at $GITHUB_SHA: exit $status"
+            echo "### known vulnerabilities, at $(git rev-parse HEAD): exit $status"
             echo '```'
             tail -n 40 "$RUNNER_TEMP/vuln.txt"
             echo '```'
@@ -486,7 +486,7 @@ jobs:
           ./.tools/bin/task --force licences > "$RUNNER_TEMP/licences.txt" 2>&1 || status=$?
           cat "$RUNNER_TEMP/licences.txt"
           {
-            echo "### licences, at $GITHUB_SHA: exit $status"
+            echo "### licences, at $(git rev-parse HEAD): exit $status"
             echo '```'
             tail -n 40 "$RUNNER_TEMP/licences.txt"
             echo '```'
@@ -521,7 +521,7 @@ jobs:
           ./.tools/bin/task --force secrets-full > "$RUNNER_TEMP/secrets.txt" 2>&1 || status=$?
           cat "$RUNNER_TEMP/secrets.txt"
           {
-            echo "### secrets, the whole history and every tracked file, at $GITHUB_SHA: exit $status"
+            echo "### secrets, the whole history and every tracked file, at $(git rev-parse HEAD): exit $status"
             echo '```'
             tail -n 40 "$RUNNER_TEMP/secrets.txt"
             echo '```'
@@ -559,7 +559,7 @@ jobs:
           ./.tools/bin/task --force release-fetch release-build SNAPSHOT=1 > "$RUNNER_TEMP/dry.txt" 2>&1 || status=$?
           cat "$RUNNER_TEMP/dry.txt"
           {
-            echo "### release dry run, at $GITHUB_SHA: exit $status"
+            echo "### release dry run, at $(git rev-parse HEAD): exit $status"
             echo '```'
             tail -n 40 "$RUNNER_TEMP/dry.txt"
             echo '```'
