@@ -279,7 +279,10 @@ func (c *fileChange) Replace(path string, data []byte, holds string) error {
 		if r := replaceRefused(path, err); r != nil {
 			return r
 		}
-		return err
+		if err != nil {
+			return fmt.Errorf("change replace: %w", err)
+		}
+		return nil
 	})
 }
 

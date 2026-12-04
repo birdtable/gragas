@@ -326,7 +326,7 @@ func (w Writer) RemoveHeld(root model.Root, path string, holds model.Digest) (er
 func (s *store) appendTo(f *os.File, line []byte, made bool) error {
 	info, err := f.Stat()
 	if err != nil {
-		return err
+		return fmt.Errorf("file stat: %w", err)
 	}
 	if !info.Mode().IsRegular() {
 		return fmt.Errorf("it is a %s, not a file", kindOf(info.Mode()))
@@ -337,14 +337,14 @@ func (s *store) appendTo(f *os.File, line []byte, made bool) error {
 	// does not do yet.
 	if made {
 		if err := f.Chmod(0o644); err != nil {
-			return err
+			return fmt.Errorf("file chmod: %w", err)
 		}
 	}
 	out := make([]byte, 0, len(line)+2)
 	if size := info.Size(); size > 0 {
 		last := make([]byte, 1)
 		if _, err := f.ReadAt(last, size-1); err != nil {
-			return err
+			return fmt.Errorf("file read at: %w", err)
 		}
 		if last[0] != '\n' {
 			out = append(out, '\n') // a torn last line is ended first
@@ -354,7 +354,10 @@ func (s *store) appendTo(f *os.File, line []byte, made bool) error {
 	if n, err := f.Write(out); err != nil || n != len(out) {
 		return errors.Join(fmt.Errorf("wrote %d of %d bytes", n, len(out)), err)
 	}
-	return f.Sync()
+	if err := f.Sync(); err != nil {
+		return fmt.Errorf("sync file: %w", err)
+	}
+	return nil
 }
 
 // checkLines holds what Append is given to one line or several joined by a
@@ -415,9 +418,12 @@ func (s *store) parent(name string) error {
 	}
 	made, err := confine.MkdirShared(s.root, dir)
 	if err != nil {
-		return err
+		return fmt.Errorf("confine mkdir shared: %w", err)
 	}
-	return made.Close()
+	if err := made.Close(); err != nil {
+		return fmt.Errorf("close root: %w", err)
+	}
+	return nil
 }
 
 // folderOf opens the folder that holds name as a root of its own, once a
@@ -465,7 +471,7 @@ func mine(what string, dir *os.Root, as func() string) error {
 	}
 	f, err := dir.Open(".")
 	if err != nil {
-		return err
+		return fmt.Errorf("root open: %w", err)
 	}
 	owner, err := trust.OwnerOf(f)
 	err = errClosed(err, f.Close())
@@ -511,7 +517,10 @@ func writeNote(state *os.Root, name string, since time.Time) error {
 		Since time.Time `json:"since"`
 	}{os.Getpid(), since})
 	if err != nil {
-		return err
+		return fmt.Errorf("json marshal: %w", err)
 	}
-	return write.FileIn(state, name, append(raw, '\n'))
+	if err := write.FileIn(state, name, append(raw, '\n')); err != nil {
+		return fmt.Errorf("write file in: %w", err)
+	}
+	return nil
 }
