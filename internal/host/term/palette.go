@@ -70,7 +70,13 @@ func luminance(hex string) (float64, error) {
 
 // Contrast is the WCAG ratio of two #rrggbb colours, always at least 1. A
 // colour that does not parse is an error.
-func Contrast(a, b string) (float64, error) { return wcag.Contrast(a, b) }
+func Contrast(a, b string) (float64, error) {
+	ratio, err := wcag.Contrast(a, b)
+	if err != nil {
+		return 0, fmt.Errorf("wcag contrast: %w", err)
+	}
+	return ratio, nil
+}
 
 // Unreadable is each text colour of p that is below MinContrast on its
 // ground, as a sentence, sorted; nothing when every one is readable.

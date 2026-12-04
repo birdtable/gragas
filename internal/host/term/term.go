@@ -8,6 +8,7 @@ package term
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"strconv"
@@ -150,7 +151,10 @@ func (t *Terminal) Say(text string) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	_, err := io.WriteString(t.opt.Out, text+"\n")
-	return err
+	if err != nil {
+		return fmt.Errorf("write string: %w", err)
+	}
+	return nil
 }
 
 // Line reads one line of input without its newline. At the end of input it
@@ -186,7 +190,10 @@ func (t *Terminal) Line(ctx context.Context) (string, error) {
 	if errors.Is(err, ui.ErrLineTooLong) {
 		return "", t.refuse()
 	}
-	return "", err
+	if err != nil {
+		return "", fmt.Errorf("lines next: %w", err)
+	}
+	return "", nil
 }
 
 // Drain reads the rest of the input and keeps none of it, through the kit's
@@ -203,7 +210,10 @@ func (t *Terminal) Drain(ctx context.Context) error {
 	}
 	t.rmu.Lock()
 	defer t.rmu.Unlock()
-	return t.lines.Discard(ctx)
+	if err := t.lines.Discard(ctx); err != nil {
+		return fmt.Errorf("lines discard: %w", err)
+	}
+	return nil
 }
 
 // refuse closes the read: every later Line answers the same refusal.
@@ -272,5 +282,8 @@ func (t *Terminal) Draw(drawn string) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	_, err := io.WriteString(t.opt.Out, drawn)
-	return err
+	if err != nil {
+		return fmt.Errorf("write string: %w", err)
+	}
+	return nil
 }
