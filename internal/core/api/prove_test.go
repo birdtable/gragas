@@ -22,6 +22,10 @@ import (
 // proveGrid is where the prove world's grid is: its rulebook is in book/.
 const proveGrid = "book/proof/grid.json"
 
+// proveBundle is the digest of the stand-in's bundle the prove world's lock
+// names.
+const proveBundle = model.Digest("sha256:" + "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1")
+
 // proveRules is the preset rules with go.errors.1 active and its binding
 // naming pair 1, its examples placed at errors.go.
 func proveRules() string {
@@ -49,6 +53,13 @@ func newProveWorld(t *testing.T, rules string, more map[string]string) proveWorl
 // one the stand-in serves and the machine has at 2.5.0.
 func newProveWorldServing(t *testing.T, tool, rules string, more map[string]string) proveWorld {
 	t.Helper()
+	return newProveWorldAt(t, tool, "1.0.0", rules, more)
+}
+
+// newProveWorldAt is the prove world whose stand-in serves tool at version,
+// as both the manifest's version and the installed ref's.
+func newProveWorldAt(t *testing.T, tool, version, rules string, more map[string]string) proveWorld {
+	t.Helper()
 	w := porttest.NewWorld(t)
 	w.SeedSchemas(append(allSchemas(), "v1/document-grid.schema.json")...)
 	seedGridAssets(t, w)
@@ -67,6 +78,7 @@ func newProveWorldServing(t *testing.T, tool, rules string, more map[string]stri
 	w.SeedRepo(root, porttest.Repo{Who: &model.Identity{Name: "Ada", Email: "ada@example.org"}})
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool = tool
+	p.Facts.Version = version
 	p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
 	p.Facts.Extends = true
 	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
@@ -78,7 +90,9 @@ func newProveWorldServing(t *testing.T, tool, rules string, more map[string]stri
 		}
 		return plugin.PlanResponse{Final: true, Steps: []plugin.Step{{Run: &plugin.Run{Program: tool, Argv: in.Fixtures}}}}, nil
 	}
-	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin-" + tool, Version: "1.0.0"}, p)
+	ref := model.PluginRef{Name: "standin-" + tool, Version: version}
+	w.PluginsOf().Install(string(root), ref, p)
+	w.SeedBundles(string(root), map[model.PluginRef]model.PluginBundle{ref: {Locked: proveBundle}})
 	w.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "2.5.0"})
 	w.SeedStep(tool, plugin.Result{Kind: plugin.KindRun, Exit: new(0), Cut: new(false), Files: []plugin.File{}, Stdout: &plugin.Bytes{Text: new("")}, Stderr: &plugin.Bytes{Text: new("")}})
 	ports := w.Ports()

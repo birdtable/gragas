@@ -185,6 +185,34 @@ func TestProveEndsFindingsOnAPairItsToolDoesNotJudge(t *testing.T) {
 	proveGolden(t, dir, env, "show-findings", 1, "prove", "--show")
 }
 
+// TestProveAtTheSandboxedLevelWithNoSandboxIsNotRunSandboxMissing: with no
+// sandbox setting, the build reaches no sandbox on any system, so prove
+// --apply --level sandboxed, through the real ports (the host's sandbox
+// adapter, not a stand-in), runs nothing, writes the cell not run, sandbox
+// missing, says the sandbox's own line and ends findings (1) on the fix. The
+// sandbox's line is held by the platform's refusal it wraps
+// (port.ErrUnavailable), not by its reason, which is the sandbox's to word. The book's tested set names the
+// standin's version: with none, the version is found by running the tool,
+// which at sandboxed needs the very sandbox that is missing, and a cell is
+// never written without its version. The runners of every system run it,
+// Windows natively among them. Risk: a machine with no sandbox that proves a
+// cell at sandboxed, or a missing sandbox that fails the run instead of
+// naming the cell.
+func TestProveAtTheSandboxedLevelWithNoSandboxIsNotRunSandboxMissing(t *testing.T) {
+	t.Parallel()
+	dir, env := proveProject(t, "BAD\n")
+	identity, err := os.ReadFile(filepath.Join(dir, "rulebook.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, dir, map[string]string{"rulebook.yaml": string(identity) + "tested:\n  tools:\n    - {name: standin, version: 1.4.2}\n  min_engine: 0.1.0\n"})
+	ends(t, "prove --apply --level sandboxed", run(t, dir, env, "prove", "--apply", "--level", "sandboxed"), 1, "findings",
+		"not run, sandbox missing", "this platform cannot serve that", "prove it again on a machine that gives the sandbox")
+	if grid := gridAt(t, dir); !strings.Contains(grid, `"reason": "sandbox missing"`) || strings.Contains(grid, `"pass"`) {
+		t.Errorf("proof/grid.json holds no cell not run for the sandbox, or a pass:\n%s", grid)
+	}
+}
+
 // TestProveOnARulebookWithNoBindingHasNothingToProve: done, nothing to prove,
 // and no grid written. Risk: a rulebook with nothing bound told it is not
 // ready, or handed an empty grid.
@@ -218,14 +246,32 @@ func TestProveWithNoToolOfTheTestedSetIsNotReady(t *testing.T) {
 	}
 }
 
+// TestProveAtTheSandboxedLevelWithNoSandboxOrTestedSetIsNotReady: with no
+// tested set, the standin's version is found by running it, which at
+// sandboxed needs the sandbox this build never reaches. The tool is never run
+// below the level asked, so the run ends not ready (4) on gragas tools, says
+// the level needs a sandbox to find the standin's version, and writes no
+// grid. Risk: a version asked outside the sandbox the run was held to, or a
+// missing sandbox told as a missing plugin.
+func TestProveAtTheSandboxedLevelWithNoSandboxOrTestedSetIsNotReady(t *testing.T) {
+	t.Parallel()
+	dir, env := proveProject(t, "BAD\n")
+	proveGolden(t, dir, env, "sandboxed-unversioned", 4, "prove", "--apply", "--level", "sandboxed")
+	if gridAt(t, dir) != "" {
+		t.Error("a run with no version to prove at wrote proof/grid.json")
+	}
+}
+
 // TestProveWhileAnotherRunWritesInTheRootIsBusy: another run holds the run
 // lock of the project's root, since a time its note records; prove --apply
 // ends busy (3) naming the lock, its time and the line to type again, and
 // writes nothing. The plugin's add and approval, writing runs in the root,
 // made the lock's file, so the test takes the lock by finding it, not by
 // naming it. Each scratch folder holds its own lock, so the root's is what
-// keeps two proofs apart. The lock names the root's path, so the ending is
-// held by its words, not a golden. Risk: two proofs at once writing one grid.
+// keeps two proofs apart. The ending names the root's path, whose length is
+// the system's, and the look caps its width, so where it wraps is the
+// system's too: it is held by what it says, not by a golden. Risk: two proofs
+// at once writing one grid.
 func TestProveWhileAnotherRunWritesInTheRootIsBusy(t *testing.T) {
 	t.Parallel()
 	dir, env := proveProject(t, "BAD\n")
@@ -242,7 +288,44 @@ func TestProveWhileAnotherRunWritesInTheRootIsBusy(t *testing.T) {
 		// the note a holder writes, at a second the test can name
 		filestest.WriteFile(t, held+".holder", []byte(fmt.Sprintf(`{"pid":%d,"since":"2026-05-17T06:40:00Z"}`+"\n", os.Getpid())))
 	}
-	ends(t, "prove --apply", run(t, dir, env, "prove", "--apply"), 3, "busy", "another gragas run is writing in",
+	r := run(t, dir, env, "prove", "--apply")
+	ends(t, "prove --apply", r, 3, "busy", "another gragas run is writing in",
+		"is held by another run since 2026-05-17T06:40:00Z", "let it finish, then run this again: gragas prove --apply")
+	if gridAt(t, dir) != "" {
+		t.Error("a busy run wrote proof/grid.json")
+	}
+}
+
+// TestProveBesideAWriterThatHoldsOnlyTheRootLockIsBusy: another writer holds
+// the root lock of the project's root, since a time its note records, and
+// leaves the run lock free, as a write that takes the root lock alone does.
+// The run begins, and prove --apply finds the root lock held when it takes it
+// to write: it ends busy (3), naming the root lock, its time and the line to
+// type again, and writes nothing. The test above holds the run lock, so its
+// run ends busy before prove takes the root lock; this one reaches the busy
+// ending of prove's own lock. The plugin's add and approval made the lock's
+// file, so the test takes it by finding it. Risk: a proof beside a writer that
+// ends on another word, or writes the grid under it.
+func TestProveBesideAWriterThatHoldsOnlyTheRootLockIsBusy(t *testing.T) {
+	t.Parallel()
+	dir, env := proveProject(t, "BAD\n")
+	rootLocks, err := filepath.Glob(filepath.Join(appFolders(t, env).State, "*.root.lock"))
+	if err != nil || len(rootLocks) == 0 {
+		t.Fatalf("the plugin's add and approval left root locks %q (%v), want the one of the root", rootLocks, err)
+	}
+	for _, held := range rootLocks {
+		l, terr := lock.Take(held, held+".holder")
+		if terr != nil {
+			t.Fatalf("take the root lock: %v", terr)
+		}
+		t.Cleanup(func() { _ = l.Release() })
+		// the note a holder writes, at a second the test can name
+		if err := os.WriteFile(held+".holder", []byte(fmt.Sprintf(`{"pid":%d,"since":"2026-05-17T06:40:00Z"}`+"\n", os.Getpid())), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := run(t, dir, env, "prove", "--apply")
+	ends(t, "prove --apply", r, 3, "busy", "the root lock could not be taken: the root lock of",
 		"is held by another run since 2026-05-17T06:40:00Z", "let it finish, then run this again: gragas prove --apply")
 	if gridAt(t, dir) != "" {
 		t.Error("a busy run wrote proof/grid.json")
