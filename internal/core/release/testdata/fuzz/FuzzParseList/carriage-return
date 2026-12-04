@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("gragas-digests 1\r\nformat 3\ncontract 1.4\n")

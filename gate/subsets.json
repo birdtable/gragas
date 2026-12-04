@@ -30,7 +30,7 @@
       "decision": "explorer-iframe-build-entry",
       "why": "the web component is built without the standalone package, so no here view and no shell travel with it",
       "forbidden": ["@gragas/standalone"],
-      "markers": ["standalone/here"]
+      "markers": ["standalone/here", "here-entries"]
     },
     {
       "name": "plugin-docs",
@@ -39,7 +39,7 @@
       "decision": "explorer-iframe-build-entry",
       "why": "the docs plugin wraps the element and is built without the standalone package",
       "forbidden": ["@gragas/standalone"],
-      "markers": ["standalone/here"]
+      "markers": ["standalone/here", "here-entries"]
     },
     {
       "name": "plugin-portal",
@@ -48,7 +48,7 @@
       "decision": "explorer-iframe-build-entry",
       "why": "the portal plugin wraps the element and is built without the standalone package",
       "forbidden": ["@gragas/standalone"],
-      "markers": ["standalone/here"]
+      "markers": ["standalone/here", "here-entries"]
     },
     {
       "name": "contract",

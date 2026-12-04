@@ -895,12 +895,12 @@ Per machine, outside version control; the handbook says so and init prints the i
 | identity | the rulebook's identity, governance and licences per kind |
 | structure | layers, parts, concerns, kinds, guides and chapters as rendered text |
 | terms | every term with its literal and translations |
-| rules | every rule with every field of 16.1, its aliases and translations; retired rules included and marked; an overlay's exclusions with their decisions |
+| rules | every rule with every field of 16.1, its aliases and translations; retired rules included and marked; an overlay's exclusions with their decisions. A pair is written by its number and target: its good and bad texts stay in the release tree, listed by digest in digests.txt. A translation of a list item, a decision or a source has no field in contract 1.4, and the writer refuses it by name |
 | released | whether this bundle is a release or a working build marked unreleased |
 | bindings | every binding with its proof summary |
 | adapters used | by tool and plugin version (the field's name stays in release 1, gragas#2071) |
 | presets | each preset by name and digest; the flattened upstream sets |
-| checker code | each artifact by digest and publisher, with tests and review recorded |
+| checker code | each artifact by digest and publisher, with tests and review recorded: the rulebook's own at the digest of its files, with the reviewers a checker-review history line records at that digest; a parent's or an import's by reference at the digest its rulebook gives. The writer refuses a release over own code with no tests, by a publisher the governance does not name, or with no review where the governance requires a second reviewer, and over a reference with no digest |
 | proof grid | every cell with result and level |
 | coverage | both directions, with the upstream unit folded |
 | conflicts | open entry conflicts, if the release was made over them on a yes |
@@ -911,7 +911,7 @@ Per machine, outside version control; the handbook says so and init prints the i
 | health | the seven numbers; two sets for an overlay |
 | rule map | toward each mapped rulebook |
 | rendering manifest | the renderings the release ships, with source hashes |
-| content hash | the release's content hash |
+| content hash | the release's content hash: not a field of the bundle, which cannot hold its own digest, and not in the contract's schema. It is computed over digests.txt beside the bundle, which lists the digest of each asset and checker code artifact, the bundle's among them |
 
 ## 17. The standing and status palette
 

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -305,12 +306,12 @@ func fill(f *os.File, ext string) error {
 	return nil
 }
 
-// leastPeak is the least over liveRuns runs of the most live heap at a
+// leastPeak is the least over runs runs of the most live heap at a
 // close of a run's files.
-func leastPeak(t *testing.T, a coreapi.RepoAudit, peak *atomic.Uint64) uint64 {
+func leastPeak(t *testing.T, a coreapi.RepoAudit, peak *atomic.Uint64, runs int) uint64 {
 	t.Helper()
 	least := ^uint64(0)
-	for range liveRuns {
+	for range runs {
 		peak.Store(0)
 		coreapi.CheckRepo(context.Background(), a)
 		least = min(least, peak.Load())
@@ -329,6 +330,12 @@ const liveFiles = 3
 // the least of a few holds the claim as the least of many does. The row's
 // work is the claim and no more, so a slow runner is no reason for it to fail.
 const liveRuns = 8
+
+// liveRunsShort is liveRuns under -short, a pull request's run and a
+// drain's: fewer runs, each held to the same ceiling and the same control.
+// The least of fewer windows can only read higher, never lower, so a short
+// run is no easier to pass than the nightly's full one.
+const liveRunsShort = 3
 
 // liveCeiling is the most live heap a run of liveFiles files may hold at the
 // close of any: two caps. One text, as the run holds it, is a cap.
@@ -356,7 +363,12 @@ const liveHeap = "live-heap"
 // the files in memory.
 func TestARunOverManyFilesJustUnderTheCapHoldsOneTextAtATime(t *testing.T) {
 	t.Parallel()
-	code, out, err := configtest.Rerun(t.Context(), liveHeap)
+	// The child is not given -short, so the count is read here and passed.
+	runs := liveRuns
+	if testing.Short() {
+		runs = liveRunsShort
+	}
+	code, out, err := configtest.Rerun(t.Context(), liveHeap, strconv.Itoa(runs))
 	if err != nil || code != 0 {
 		t.Fatalf("the child that measures the live heap ended %d, %v:\n%s", code, err, out)
 	}
@@ -373,8 +385,12 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 		return
 	}
 	switch {
-	case len(args) == 1 && args[0] == liveHeap:
-		measureLiveHeap(t)
+	case len(args) == 2 && args[0] == liveHeap:
+		runs, err := strconv.Atoi(args[1])
+		if err != nil || runs < 1 || runs > liveRuns {
+			t.Fatalf("the child was given %q runs, want from 1 to %d", args[1], liveRuns)
+		}
+		measureLiveHeap(t, runs)
 	case len(args) == 1 && args[0] == allocated:
 		least := leastAllocated(t)
 		t.Logf("the least of %d runs allocated %d bytes; the ceiling is %d", allocRuns, least, allocCeiling)
@@ -388,19 +404,19 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 
 // measureLiveHeap is the live row's measure, made in its child: one file's
 // text is seen and held under liveCeiling, and so are liveFiles files' of
-// each kind.
-func measureLiveHeap(t *testing.T) {
+// each kind, each the least of runs runs.
+func measureLiveHeap(t *testing.T, runs int) {
 	t.Helper()
 	one, peak := liveAudit(t, 1, ".txt")
-	control := leastPeak(t, one, peak)
-	t.Logf("one file: the least of %d runs held %d live bytes; the ceiling is %d", liveRuns, control, liveCeiling)
+	control := leastPeak(t, one, peak, runs)
+	t.Logf("one file: the least of %d runs held %d live bytes; the ceiling is %d", runs, control, liveCeiling)
 	if control < coreapi.MaxRead-1 || control >= liveCeiling {
 		t.Errorf("one file held %d live bytes, want from %d to under %d", control, coreapi.MaxRead-1, liveCeiling)
 	}
 	for _, ext := range []string{".txt", ".go"} {
 		many, peak := liveAudit(t, liveFiles, ext)
-		least := leastPeak(t, many, peak)
-		t.Logf("%d %s files: the least of %d runs held %d live bytes; the ceiling is %d", liveFiles, ext, liveRuns, least, liveCeiling)
+		least := leastPeak(t, many, peak, runs)
+		t.Logf("%d %s files: the least of %d runs held %d live bytes; the ceiling is %d", liveFiles, ext, runs, least, liveCeiling)
 		if least >= liveCeiling {
 			t.Errorf("%d %s files held %d live bytes, want under %d: a text is kept past its turn", liveFiles, ext, least, liveCeiling)
 		}

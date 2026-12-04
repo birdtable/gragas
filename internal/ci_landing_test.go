@@ -11,8 +11,9 @@ import (
 
 // landingRun is the one run of test.yml's landing job: task landing-group with the group's members, which reach it by
 // env, never as an expression in the script. landing-group refuses any member LANDING_FULL does not hold, and runs
-// every member of the group whatever the one before it ended, red naming each red member.
-const landingRun = `./.tools/bin/task --output=prefixed landing-group LANDING_BASE="$BASE" MEMBERS="$MEMBERS"`
+// every member of the group whatever the one before it ended, red naming each red member, each plugin call held to
+// CI's call limit (internal/call_limit_ci_test.go).
+const landingRun = `./.tools/bin/task --output=prefixed landing-group LANDING_BASE="$BASE" MEMBERS="$MEMBERS" CALL_LIMIT=` + ciCallLimit
 
 // landingGroupChecks are what landing-group's own text must hold: its first two commands, the LANDING_FULL check of
 // each word of MEMBERS and the check that SKIP_UNCHANGED and STAGED_ONLY are 0, each refusing with exit 1; each word
@@ -26,7 +27,7 @@ func landingGroupChecks() []string {
         timeout: 1m
       - task: gate-build
 `,
-		`'{{.GATE}} landing members{{range splitList " " .MEMBERS}} {{shellQuote .}}{{end}}'`,
+		`'{{.GATE}} landing members` + callLimitClause + `{{range splitList " " .MEMBERS}} {{shellQuote .}}{{end}}'`,
 		`{{.GATE}} landing begin --base {{.LANDING_BASE | default "main" | shellQuote}}`,
 	}
 }
@@ -149,6 +150,7 @@ func sameMembers(a, b []string) bool {
 	return slices.Equal(slices.Sorted(slices.Values(a)), slices.Sorted(slices.Values(b)))
 }
 
+// Landing leaves out test, and so the journeys, because the test job proves them: LANDING_FULL holds no test.
 // TestTheLandingRunsLandingFullInAtMostFiveGroups holds CI's landing to at most five ubuntu jobs whose groups hold
 // each member of LANDING_FULL once, and LANDING_FULL to full but test, journeys-smoke and journeys-goldens, with
 // landing-goldens. Planted: a member gone from its group, one the list does not hold, one in two groups, a sixth

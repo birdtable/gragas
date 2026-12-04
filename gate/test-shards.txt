@@ -18,7 +18,6 @@ internal/journeys TestACrashInsideTheRollBackIsRolledBackAgain
 # Half of the root internal, by time.
 internal TestABuildScriptMakesTheToolsInstallRed # 3s
 internal TestACallersGoFlagsAreRefusedBeforeAnyMemberAndAMemberThatRanNoTestIsRed # 7s
-internal TestAHungTestEndsWithItsStacksUnderHatch # 11s
 internal TestAListIsHeldToTheNewestBaseOfMainAndARelease # 3s
 internal TestAModuleWithNoLicenceAndNoRowIsRed # 22s
 internal TestAPieceIsReadFromItsNearestBase # 2s
