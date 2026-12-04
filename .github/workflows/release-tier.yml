@@ -1,16 +1,21 @@
-# Runs the release tier, `task release`, at one commit, once on each of Linux, macOS and Windows,
-# by hand alone: never on a push, a tag or a pull request. It publishes nothing, makes no tag,
-# uploads nothing and holds no secret; its token reads the repository's contents alone.
+# Runs the release tier, `task release`, at one commit, once on each of Linux, macOS and Windows:
+# every night at main's head, and by hand at any commit; never on a push, a tag or a pull request.
+# It publishes nothing and makes no tag; it holds no secret, and its token reads the repository's
+# contents alone. The tier is too long to hold a tag up, so the nightly run is the release's proof of
+# it: a tag reads the record the nightly writes (the record job below) and runs no tier of its own.
 #
-# The input sha is the commit, as its full 40-character sha. Anything else is refused by each job's
-# first step, before any checkout, so the three jobs can only run one tree. The value reaches that
-# step through its environment and the checkout through its ref input, and is pasted into no script.
+# The input sha is the commit, as its full 40-character sha; the nightly run takes the head of main
+# it was started at. Anything else is refused by each job's first step, before any checkout, so the
+# jobs can only run one tree. The value reaches that step through its environment and the checkout
+# through its ref input, and is pasted into no script.
 #
 # The tier runs with SNAPSHOT=1, which takes a detached checkout of any commit, and with
 # NAMES_NOT_ASKED=1, since a runner holds no private list: the names member says it was not asked.
 name: release-tier
 
 on:
+  schedule:
+    - cron: '43 3 * * *'
   workflow_dispatch:
     inputs:
       sha:
@@ -18,10 +23,10 @@ on:
         required: true
         type: string
 
-# A second dispatch at the same sha cancels the first, so the run to read for a sha is the last one
-# dispatched at it.
+# A second run at the same sha cancels the first, so the run to read for a sha is the last one
+# started at it.
 concurrency:
-  group: release-tier-${{ inputs.sha }}
+  group: release-tier-${{ inputs.sha || github.sha }}
   cancel-in-progress: true
 
 permissions:
@@ -43,7 +48,7 @@ jobs:
     steps:
       - name: sha is a full commit sha
         env:
-          SHA: ${{ inputs.sha }}
+          SHA: ${{ inputs.sha || github.sha }}
           LC_ALL: C
         run: |
           refuse() { echo "sha is not a full commit sha (40 lower-case hex digits), so nothing runs"; exit 1; }
@@ -53,12 +58,12 @@ jobs:
           esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.sha }}
+          ref: ${{ inputs.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: the tree is the sha's
         env:
-          SHA: ${{ inputs.sha }}
+          SHA: ${{ inputs.sha || github.sha }}
         run: |
           head=$(git rev-parse HEAD)
           echo "release tier at $head"
@@ -139,3 +144,33 @@ jobs:
           go run ./cmd/gragas plugin list
       - name: task release
         run: ./.tools/bin/task --force --output=prefixed --concurrency 3 release SNAPSHOT=1 NAMES_NOT_ASKED=1
+
+  # The record a tag reads in place of a tier of its own: this run's id, the commit it ran and the
+  # tier's result, uploaded as release-tier-<sha> whatever the legs ended. The record is written by
+  # the run's own steps, so a reader counts it only when GitHub's record of the run agrees: this
+  # repository's release-tier.yml, event schedule, branch main, head the record's sha, completed with
+  # success. The nightly alone writes one; a dispatch at a branch's commit proves no release.
+  record:
+    needs: [tier]
+    if: ${{ !cancelled() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: the record
+        env:
+          SHA: ${{ github.sha }}
+          RESULT: ${{ needs.tier.result }}
+          RUN: ${{ github.run_id }}
+        run: |
+          printf '{"run": %s, "sha": "%s", "result": "%s"}\n' "$RUN" "$SHA" "$RESULT" > "$RUNNER_TEMP/release-tier.json"
+          cat "$RUNNER_TEMP/release-tier.json"
+          echo "release tier record: run $RUN at $SHA, $RESULT" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-tier-${{ github.sha }}
+          path: ${{ runner.temp }}/release-tier.json
+          if-no-files-found: error
+          retention-days: 7
