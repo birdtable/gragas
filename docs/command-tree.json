@@ -3678,6 +3678,58 @@
         }
       ],
       "json_kind": "version"
+    },
+    {
+      "path": "gragas withdraw",
+      "state": "built",
+      "positionals": "\u003crelease\u003e",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "confirm",
+          "type": "string",
+          "default": "",
+          "usage": "The release again, to write it: a withdrawal is never taken back"
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "default": "",
+          "usage": "Why it is done, on one line, as the history line keeps it"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
     }
   ],
   "not_built": [
@@ -3689,7 +3741,6 @@
     "changelog",
     "health",
     "archive",
-    "withdraw",
     "index",
     "docs",
     "show",

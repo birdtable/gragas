@@ -1,2 +1,2 @@
 # The sha256 of standin.wasm built from internal/dev/standin by the pinned Go: -trimpath -buildvcs=false -ldflags=-buildid=. The push member standin rebuilds the module and holds it to this line; after a change of the source, or of the Go pin, write the digest the failing test logs.
-sha256:3ae3eee672b5b9e0e6fe63c347101d0f7131176e8d9cfff284ac5e30b3bccb78
+sha256:e5443bad94d2f7f1fe0f2765d41cc1d3957ad112d07a47296566d50a0c33d474

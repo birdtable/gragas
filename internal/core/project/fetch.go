@@ -53,6 +53,15 @@ func readRelease(tree port.Tree, names port.FileNames, remote port.Remote, start
 	return f, false, nil
 }
 
+// Place is the repository's root around start and the folder that holds
+// .gragas/ in it, slash-separated and relative to the root, found and read
+// as Load finds the pin, a pin with no content_hash among them: where fetch
+// keeps the project's state file.
+func Place(tree port.Tree, names port.FileNames, start, pinFile string) (model.Root, string, error) {
+	root, _, folder, _, _, err := readPin(tree, start, pinFile, pinReader{first: true, names: names})
+	return root, folder, err
+}
+
 // FetchPlan says what fetch with --apply would do for the release the pin
 // around start names, from the releases cache alone: Remote.Fetched and
 // Remote.Sum, never Fetch, so a dry run reaches no network and changes
