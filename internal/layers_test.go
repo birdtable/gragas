@@ -441,13 +441,19 @@ func TestTheTreeKeepsTheTable(t *testing.T) {
 		"pure imports":  func(*testing.T) []string { return pureImports(tb, w) },
 		"owners":        func(*testing.T) []string { return owners(tb, w) },
 		"test closures": func(*testing.T) []string { return closures(tb, w) },
-		"build recipes": func(t *testing.T) []string { return releaseTags(recipes(t, w)) },
+		"build recipes": func(t *testing.T) []string {
+			t.Helper()
+			return releaseTags(recipes(t, w))
+		},
 		"refused names": func(*testing.T) []string { return refusedNames(tb, w) },
 		"line limit": func(*testing.T) []string {
 			return lineLimit(tb, w, func(rel string) ([]byte, error) { return os.ReadFile(filepath.Join(root, filepath.FromSlash(rel))) })
 		},
 		"layer files": func(*testing.T) []string { _, out := layerFiles(tb, w); return out },
-		"exceptions":  func(t *testing.T) []string { return exceptionChecks(t, sources(t, w)) },
+		"exceptions": func(t *testing.T) []string {
+			t.Helper()
+			return exceptionChecks(t, sources(t, w))
+		},
 	}
 	maps.Copy(checks, sourceChecks(t, tb, w))
 	// Each check is a subtest of its own that runs beside the others, so the test takes the longest

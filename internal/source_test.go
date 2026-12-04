@@ -477,23 +477,26 @@ func sourceChecks(t *testing.T, tb *layers.Table, w world) map[string]func(*test
 		}
 	}
 	return map[string]func(*testing.T) []string{
-		"the port package":   func(*testing.T) []string { return portShape(tb, port) },
-		"platform words":     func(*testing.T) []string { return platformWords(tb, all) },
-		"seams":              func(*testing.T) []string { return seams(tb, w.module, all) },
-		"nil ports":          func(*testing.T) []string { return nilPorts(tb, all) },
-		"tagged results":     func(*testing.T) []string { return taggedResults(all) },
-		"stand-in types":     func(*testing.T) []string { return standInTypes(tb, all) },
-		"goroutines":         func(*testing.T) []string { return goroutines(tb, all) },
-		"clock reads":        func(*testing.T) []string { return clockReads(tb, all) },
-		"table case names":   func(*testing.T) []string { return caseNames(all) },
-		"pure calls":         func(*testing.T) []string { return pureCalls(tb, all) },
-		"domain types":       func(*testing.T) []string { return domainTypes(tb, w.module, all) },
-		"rule ids and tools": func(t *testing.T) []string { return ruleAndToolWords(t, tb, all) },
-		"init functions":     func(*testing.T) []string { return initFuncs(tb, all) },
-		"blocked children":   func(*testing.T) []string { return blockedChildren(all) },
-		"drains named":       func(*testing.T) []string { return drainNamed(all) },
-		"start sites":        func(*testing.T) []string { return startSites(all) },
-		"private keys":       func(*testing.T) []string { return keyReads(all) },
+		"the port package": func(*testing.T) []string { return portShape(tb, port) },
+		"platform words":   func(*testing.T) []string { return platformWords(tb, all) },
+		"seams":            func(*testing.T) []string { return seams(tb, w.module, all) },
+		"nil ports":        func(*testing.T) []string { return nilPorts(tb, all) },
+		"tagged results":   func(*testing.T) []string { return taggedResults(all) },
+		"stand-in types":   func(*testing.T) []string { return standInTypes(tb, all) },
+		"goroutines":       func(*testing.T) []string { return goroutines(tb, all) },
+		"clock reads":      func(*testing.T) []string { return clockReads(tb, all) },
+		"table case names": func(*testing.T) []string { return caseNames(all) },
+		"pure calls":       func(*testing.T) []string { return pureCalls(tb, all) },
+		"domain types":     func(*testing.T) []string { return domainTypes(tb, w.module, all) },
+		"rule ids and tools": func(t *testing.T) []string {
+			t.Helper()
+			return ruleAndToolWords(t, tb, all)
+		},
+		"init functions":   func(*testing.T) []string { return initFuncs(tb, all) },
+		"blocked children": func(*testing.T) []string { return blockedChildren(all) },
+		"drains named":     func(*testing.T) []string { return drainNamed(all) },
+		"start sites":      func(*testing.T) []string { return startSites(all) },
+		"private keys":     func(*testing.T) []string { return keyReads(all) },
 	}
 }
 
