@@ -169,7 +169,7 @@ func TestMain(m *testing.M)        {}
 func TestTwo(t *testing.T, n int)  {}
 func TestBack(t *testing.T) error  { return nil }
 func (s) TestOn(t *testing.T)      {}
-func FuzzX(f *testing.F)           {}
+func ` + "FuzzX" + `(f *testing.F)           {}
 func ExampleY()                    {}
 func ExampleZ(t *testing.T)        {}
 func helper(t *testing.T)          {}
