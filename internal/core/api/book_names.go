@@ -128,7 +128,10 @@ func readBookNames(owned port.Owned, file string) (*format.Names, string, error)
 		if perr == nil && n.Len() == 0 {
 			return nil, namesEmpty, nil
 		}
-		return n, "", perr
+		if perr != nil {
+			return n, "", fmt.Errorf("the names list could not be read: %w", perr)
+		}
+		return n, "", nil
 	}
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, namesMissing, nil
