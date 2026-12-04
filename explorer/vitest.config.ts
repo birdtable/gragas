@@ -6,6 +6,7 @@ import { playwright } from "@vitest/browser-playwright";
 import {
   builtDir,
   builtElement,
+  builtImports,
 } from "./packages/element/test/built-element.ts";
 import { noEffectCss } from "./packages/element/vite.config.ts";
 import {
@@ -84,7 +85,7 @@ function browserProject(
 ): TestProjectInlineConfiguration {
   return {
     extends: true,
-    plugins: [mswWorker(), ...plugins],
+    plugins: [mswWorker(), builtImports(), ...plugins],
     resolve: { alias: { "@gragas/element": elementEntry } },
     // The data tests read the engine's fixture folder, one level above the
     // workspace, as text the page imports; the element's build for its tests

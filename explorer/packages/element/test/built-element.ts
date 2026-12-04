@@ -11,9 +11,9 @@
 // folder is a link on some systems.
 import { realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build } from "vite";
+import { build, type Plugin } from "vite";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -23,6 +23,26 @@ export const builtDir = join(
   realpathSync(tmpdir()),
   `gragas-element-build-${process.pid}`,
 );
+
+// The build leaves the host's libraries as bare imports, and the temp folder
+// has no node_modules above it. In the browser projects' server they resolve
+// as they would from the element package, where its dependencies are installed.
+export function builtImports(): Plugin {
+  return {
+    name: "gragas-built-element-imports",
+    enforce: "pre",
+    resolveId(source, importer, options) {
+      if (importer === undefined || !importer.startsWith(`${builtDir}/`)) {
+        return null;
+      }
+      if (source.startsWith(".") || isAbsolute(source)) return null;
+      return this.resolve(source, `${root}index.js`, {
+        ...options,
+        skipSelf: true,
+      });
+    },
+  };
+}
 
 let once: Promise<string> | undefined;
 
