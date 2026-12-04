@@ -254,7 +254,7 @@ func entryName(b model.Binding) string { return fmt.Sprintf("%s %s %s", b.Tool, 
 // then info); a value the tool's scale ranks below the old, or one it cannot
 // rank, which stands on a decision as a loosening does.
 func loosens(r model.RebindRule, old, next model.Binding) string {
-	rank := func(s model.Severity) int { return slices.Index(model.BindingSeverities(), s) }
+	rank := func(s model.Severity) int { return slices.Index(model.Severities(), s) }
 	switch {
 	case next.Tool != old.Tool || next.Target != old.Target || next.Key != old.Key:
 		return "entry"
