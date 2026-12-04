@@ -134,8 +134,8 @@ interface Opened {
 
 // Each engine the run names: both unless GRAGAS_BROWSER_ENGINES names fewer
 // (explorer/test/engines.ts, which ends the run on a name that is not one).
-const types: Record<Engine, BrowserType> = { chromium, webkit };
-const named: [string, BrowserType][] = engines.map((n) => [n, types[n]]);
+const byName: Record<Engine, BrowserType> = { chromium, webkit };
+const named: [string, BrowserType][] = engines.map((n) => [n, byName[n]]);
 
 describe.each(named)("the iframe in a host page in %s", (_name, type) => {
   let close: () => Promise<void> = () => Promise.resolve();
