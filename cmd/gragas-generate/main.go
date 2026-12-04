@@ -56,7 +56,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 // What it writes is made again from its sources, so neither the file nor the
 // folder is flushed (whole.NoSync).
 func replaceIn(root *os.Root, path string, data []byte) error {
-	return whole.FileIn(root, path, data, whole.KeepMode(), whole.Mode(0o644), whole.NoSync())
+	if err := whole.FileIn(root, path, data, whole.KeepMode(), whole.Mode(0o644), whole.NoSync()); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	return nil
 }
 
 const (
