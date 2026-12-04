@@ -24,11 +24,23 @@ var goldenUpdatePushes = regexp.MustCompile(`(?m)(?:^|[\s;&|(/` + "`" + `])(git\
 
 type goldenUpdateStep struct {
 	Name string         `json:"name"`
+	ID   string         `json:"id"`
 	Uses string         `json:"uses"`
 	With map[string]any `json:"with"`
 	Env  map[string]any `json:"env"`
 	Run  string         `json:"run"`
 }
+
+// The branch input's refusals and the step that resolves it: the input is a plain branch name, its head
+// is read from this repository alone as exactly one commit, and the checkout takes that commit.
+const (
+	goldenUpdateRefuseRefs  = `refs/*) refuse "branch starts with refs/: give a branch's own name" ;;`
+	goldenUpdateRefuseHex   = `if [[ "$BRANCH" =~ ^[0-9a-fA-F]{7,40}$ ]]; then refuse`
+	goldenUpdateRefuseOdd   = `*[!A-Za-z0-9._/-]* | /* | */) refuse`
+	goldenUpdateLsRemote    = `git ls-remote "$REPO_URL" "refs/heads/$BRANCH"`
+	goldenUpdateOneHead     = `[ "$lines" -eq 1 ] || refuse`
+	goldenUpdateThisRepoURL = "${{ github.server_url }}/${{ github.repository }}.git"
+)
 
 type goldenUpdateWorkflow struct {
 	On          map[string]any    `json:"on"`
@@ -43,9 +55,13 @@ type goldenUpdateWorkflow struct {
 // repository and writes nothing to it, its checkout keeps no credential and no step pushes, so a
 // push from it fails; it passes -update to go test, and no other workflow passes it, since no gate
 // does. No input is pasted into a script, and the copy into the artifact, which anyone signed in
-// can read, refuses a symlink and a path outside the checkout and follows no link. Risk: a
-// workflow that rewrites goldens and commits them, so a gate passes the goldens it just wrote, or
-// that uploads a file of the runner through a link. Planted failures: each is judged unsound.
+// can read, refuses a symlink and a path outside the checkout and follows no link. The branch input
+// is a plain branch name: one under refs/, one of 7 to 40 hex characters and one with another
+// character are refused; its head is resolved on this repository alone as exactly one commit, and
+// the checkout takes that commit. Risk: a workflow that rewrites goldens and commits them, so a gate
+// passes the goldens it just wrote, that uploads a file of the runner through a link, or that a
+// dispatch naming refs/pull/N/head, a tag or a sha has run a fork's code in this repository's
+// scope. Planted failures: each is judged unsound.
 func TestTheGoldenUpdateWorkflowPushesNothing(t *testing.T) {
 	text := read(t, goldenUpdateFile)
 	for _, p := range goldenUpdateProblems(text) {
@@ -67,6 +83,12 @@ func TestTheGoldenUpdateWorkflowPushesNothing(t *testing.T) {
 		{"the copy follows a link", "cp --no-dereference --preserve=mode,timestamps", "cp -p"},
 		{"a symlink is not refused", `if [ -L "$f" ]; then`, `if false; then`},
 		{"a path outside the checkout is not refused", `if [ "$(realpath -m -- "$f")" != "$top/$f" ]; then`, `if false; then`},
+		{"a branch under refs/ is not refused", goldenUpdateRefuseRefs, `refs/*) ;;`},
+		{"a commit's hex name is not refused", goldenUpdateRefuseHex, `if false; then refuse`},
+		{"a branch with another character is not refused", goldenUpdateRefuseOdd, `*[!A-Za-z0-9._/~^:-]* | /* | */) refuse`},
+		{"the checkout takes the input's text", "ref: ${{ steps.head.outputs.sha }}", "ref: ${{ inputs.branch }}"},
+		{"the head is not required to be one commit", goldenUpdateOneHead, `true || refuse`},
+		{"the head is read from another repository", goldenUpdateThisRepoURL, "https://github.com/someone/fork.git"},
 	} {
 		planted := strings.Replace(text, plant.old, plant.new, 1)
 		if planted == text {
@@ -122,8 +144,23 @@ func goldenUpdateProblems(text string) []string {
 	if len(w.Jobs) == 0 {
 		out = append(out, "it has no job")
 	}
-	update := 0
+	update, refused, resolved := 0, false, ""
 	for name, job := range w.Jobs {
+		for _, s := range job.Steps {
+			if strings.Contains(s.Run, "git check-ref-format --branch") && strings.Contains(s.Run, goldenUpdateRefuseRefs) &&
+				strings.Contains(s.Run, goldenUpdateRefuseHex) && strings.Contains(s.Run, goldenUpdateRefuseOdd) {
+				refused = true
+			}
+			if strings.Contains(s.Run, goldenUpdateLsRemote) && strings.Contains(s.Run, goldenUpdateOneHead) &&
+				s.Env["REPO_URL"] == goldenUpdateThisRepoURL && s.ID != "" {
+				resolved = s.ID
+			}
+		}
+		for _, s := range job.Steps {
+			if strings.HasPrefix(s.Uses, "actions/checkout@") && (resolved == "" || s.With["ref"] != "${{ steps."+resolved+".outputs.sha }}") {
+				out = append(out, "job "+name+"'s checkout takes "+fmt.Sprint(s.With["ref"])+", not the commit a step resolved as the branch's one head on this repository")
+			}
+		}
 		readOnly("job "+name, job.Permissions)
 		for _, s := range job.Steps {
 			if strings.HasPrefix(s.Uses, "actions/checkout@") && s.With["persist-credentials"] != false {
@@ -152,6 +189,9 @@ func goldenUpdateProblems(text string) []string {
 				update++
 			}
 		}
+	}
+	if !refused {
+		out = append(out, "no step refuses a branch under refs/, one of 7 to 40 hex characters and one with a character a plain branch name does not hold")
 	}
 	if update != 1 {
 		out = append(out, "no one step runs go test with -update")
