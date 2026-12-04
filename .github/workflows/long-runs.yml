@@ -1,8 +1,9 @@
-# The two long runs no tier holds (docs/checks.md, On demand): the long fuzz run, every Fuzz function
-# fuzzed for a while, and the heavy race run, every package under the race detector run again and
-# again in shuffled order. They run on GitHub's hosted Linux runner, every night on main and by hand
-# at any branch, never on a push or a pull request, and nothing waits for them. Each job writes what
-# it found to the run's summary. It holds no secret; its token reads the repository's contents alone.
+# The long runs no tier holds (docs/checks.md, On demand): the long fuzz run, every Fuzz function
+# fuzzed for a while; the heavy race run, every package under the race detector run again and again
+# in shuffled order; and the explorer's tests in WebKit, which landing leaves out. They run on
+# GitHub's hosted Linux runner, every night on main and by hand at any branch, never on a push or a
+# pull request, and nothing waits for them. Each job writes what it found to the run's summary. It
+# holds no secret; its token reads the repository's contents alone.
 name: long-runs
 
 on:
@@ -131,6 +132,50 @@ jobs:
             echo "### heavy race run, $COUNT times each, at $GITHUB_SHA: exit $status"
             echo '```'
             grep -E '^(--- FAIL|FAIL|WARNING: DATA RACE|panic:)' "$RUNNER_TEMP/race.txt" || echo "no FAIL, race or panic line"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+  # The explorer's tests in WebKit, which landing and a builder's static job leave out for Chromium
+  # alone (explorer/test/engines.ts). The release tier runs WebKit too; this run finds a change that
+  # breaks WebKit alone the night after it lands, not at the next release.
+  webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: tools
+        run: |
+          echo "GOTOOLCHAIN=$(go env GOVERSION)" >> "$GITHUB_ENV"
+          CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$(go env GOEXE)" github.com/go-task/task/v3/cmd/task
+          GOTOOLCHAIN=$(go env GOVERSION) ./.tools/bin/task tools
+          go mod download
+      # WebKit's system libraries, which tools.yaml does not pin, from the list the pinned Playwright
+      # holds for this system. Nothing waits for this run, so a slow mirror has the step's whole time.
+      - name: browser system libraries
+        timeout-minutes: 45
+        run: ./.tools/bin/node explorer/node_modules/playwright/cli.js install-deps webkit
+      - name: the explorer's tests in WebKit
+        env:
+          GRAGAS_BROWSER_ENGINES: webkit
+        run: |
+          status=0
+          go run ./cmd/gragas-dev landing members explorer-test:20m > "$RUNNER_TEMP/webkit.txt" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/webkit.txt"
+          {
+            echo "### the explorer's tests in WebKit, at $GITHUB_SHA: exit $status"
+            echo '```'
+            grep -E '(FAIL| failed | done )' "$RUNNER_TEMP/webkit.txt" | tail -n 40 || echo "no FAIL or verdict line"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"

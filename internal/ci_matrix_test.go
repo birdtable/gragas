@@ -3,6 +3,7 @@ package internal
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -649,5 +650,74 @@ func TestOnlyABuildersPullRequestCancelsItsSupersededRun(t *testing.T) {
 	}
 	if group, _ := concurrencyOf(t, ".github/workflows/public-text.yml"); group != "public-text-${{ github.ref }}" {
 		t.Errorf("public-text.yml's group is %q, want one to a ref", group)
+	}
+}
+
+// nightlyWebKitProblems are the findings on long-runs.yml's webkit job: it installs WebKit's system
+// libraries, then runs explorer-test through the landing's members with GRAGAS_BROWSER_ENGINES set to
+// webkit alone, the engine landing and the static job leave out.
+func nightlyWebKitProblems(w testWorkflow) []string {
+	job, ok := w.Jobs["webkit"]
+	if !ok {
+		return []string{"long-runs.yml has no webkit job, so no nightly run starts WebKit"}
+	}
+	var out []string
+	deps := slices.IndexFunc(job.Steps, func(s ciStep) bool { return s.Name == "browser system libraries" })
+	if deps < 0 || !strings.Contains(job.Steps[deps].Run, "install-deps webkit") {
+		out = append(out, "the webkit job does not install WebKit's system libraries")
+	}
+	run := slices.IndexFunc(job.Steps, func(s ciStep) bool {
+		return strings.Contains(s.Run, "gragas-dev landing members explorer-test:")
+	})
+	switch {
+	case run < 0:
+		out = append(out, "the webkit job does not run explorer-test through gragas-dev landing members")
+	case job.Steps[run].Env["GRAGAS_BROWSER_ENGINES"] != "webkit":
+		out = append(out, fmt.Sprintf("the webkit job runs explorer-test in GRAGAS_BROWSER_ENGINES=%q, not webkit", job.Steps[run].Env["GRAGAS_BROWSER_ENGINES"]))
+	case deps >= 0 && deps > run:
+		out = append(out, "the webkit job runs explorer-test before it installs WebKit's system libraries")
+	}
+	return out
+}
+
+// TestTheNightlyRunsTheExplorerInWebKit holds the nightly WebKit run (docs/checks.md, On demand).
+// Planted failures: the engines set to chromium, the libraries installed after the tests, and no job.
+func TestTheNightlyRunsTheExplorerInWebKit(t *testing.T) {
+	t.Parallel()
+	var w testWorkflow
+	workflowInto(t, ".github/workflows/long-runs.yml", &w)
+	for _, p := range nightlyWebKitProblems(w) {
+		t.Error(p)
+	}
+	plant := func(change func(job *ciJob)) testWorkflow {
+		job := w.Jobs["webkit"]
+		job.Steps = slices.Clone(job.Steps)
+		for i := range job.Steps {
+			job.Steps[i].Env = maps.Clone(job.Steps[i].Env)
+		}
+		change(&job)
+		return testWorkflow{Jobs: map[string]ciJob{"webkit": job}}
+	}
+	plants := map[string]testWorkflow{
+		"chromium": plant(func(job *ciJob) {
+			for i := range job.Steps {
+				if job.Steps[i].Env != nil {
+					job.Steps[i].Env["GRAGAS_BROWSER_ENGINES"] = "chromium"
+				}
+			}
+		}),
+		"libraries last": plant(func(job *ciJob) {
+			i := slices.IndexFunc(job.Steps, func(s ciStep) bool { return s.Name == "browser system libraries" })
+			if i >= 0 {
+				s := job.Steps[i]
+				job.Steps = append(slices.Delete(job.Steps, i, i+1), s)
+			}
+		}),
+		"no job": {Jobs: map[string]ciJob{}},
+	}
+	for name, planted := range plants {
+		if len(nightlyWebKitProblems(planted)) == 0 {
+			t.Errorf("plant %q: the check found nothing", name)
+		}
 	}
 }

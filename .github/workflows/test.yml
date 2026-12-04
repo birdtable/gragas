@@ -234,7 +234,7 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends tini
       # The landing runs the explorer's tests in Chromium alone (explorer/test/engines.ts).
       # WebKit's system libraries were most of what apt fetched (128 of 149 MB on Ubuntu 26.04,
-      # 33 minutes from a slow mirror); WebKit runs in release-tier.yml, which keeps both engines.
+      # 33 minutes from a slow mirror); WebKit runs in the nightly long-runs.yml and in release-tier.yml.
       # The libraries the pinned headless shell loads, which tools.yaml does not pin, come from the
       # list the pinned Playwright holds for this system: each try has 3 minutes, and a slow mirror
       # gets one more try before the step fails.
