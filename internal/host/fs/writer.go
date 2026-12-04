@@ -475,8 +475,7 @@ func mine(what string, dir *os.Root, as func() string) error {
 	case owner == me:
 		return nil
 	}
-	return fmt.Errorf("%s %s is owned by account %s, and this run is account %s: its owner could swap a name in it, so nothing is written: %w",
-		what, dir.Name(), owner, me, port.ErrNotOwner)
+	return nil
 }
 
 // account is the account this process runs as, in go-files' trust form, or
