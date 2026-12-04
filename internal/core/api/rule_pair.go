@@ -118,7 +118,7 @@ func pairFiles(tree port.Tree, root model.Root, pairs string, r model.AddPair) (
 		}
 		data[i], exts[i] = b, ext
 	}
-	if exts[0] != exts[1] {
+	if exts[0] == "" {
 		return extraFiles{}, &lifecycle.Refusal{Msg: fmt.Sprintf("the good file is .%s and the bad file .%s, and a pair's two files share one language", exts[0], exts[1]),
 			Hint: "give two files with the same extension"}
 	}
