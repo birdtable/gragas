@@ -26,9 +26,7 @@ export function embedRequested(hash: string): boolean {
 export function withoutKeys(route: string, keys: readonly string[]): string {
   const at = route.indexOf("?");
   if (at < 0 || keys.length === 0) return route;
-  const kept = parts(route).filter(
-    (p) => !keys.includes(p.split("=")[0] ?? ""),
-  );
+  const kept = parts(route).filter((p) => keys.includes(p.split("=")[0] ?? ""));
   const path = route.slice(0, at);
   return kept.length === 0 ? path : `${path}?${kept.join("&")}`;
 }
