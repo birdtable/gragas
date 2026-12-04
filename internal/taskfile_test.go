@@ -802,8 +802,8 @@ func TestGolangciLintHasOnePinTheReleaseSha(t *testing.T) {
 			t.Errorf("GO_TOOLS builds golangci-lint: %s", line)
 		}
 	}
-	if want := "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} golangci-lint\""; !strings.Contains(taskSection(t, "tools"), want) {
-		t.Errorf("tools has no %s", want)
+	if want := "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} golangci-lint\""; !strings.Contains(taskSection(t, "tools-go-only"), want) {
+		t.Errorf("tools-go-only, which task tools runs first, has no %s", want)
 	}
 	if want := "'{{.TOOLS}}/hatch{{exeExt}}' tools fetch "; !strings.Contains(varLine(task, "TOOLS_FETCH"), want) {
 		t.Errorf("TOOLS_FETCH is not %s", want)
@@ -1142,7 +1142,7 @@ func fullMembers() []string {
 
 // addedMembers are the members the tiers gained after the cut, not in the old push, so the union test
 // holds them as well as the old push's: gate-lists (gragas#1733), which runs the list tests that hold the
-// gate's own lists, workflows, which runs actionlint and zizmor over .github/workflows, and the leak
+// gate's own lists, workflows, which runs actionlint over the workflows and zizmor over .github, and the leak
 // tier's leak and format.
 func addedMembers() []string {
 	return []string{"gate-lists", "generated-files", "os-code", "standin", "workflows", "leak", "format"}

@@ -3,26 +3,33 @@ package internal
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
 // ciStep and ciJob are the parts of a job of .github/workflows/test.yml that decide what runs.
 type ciStep struct {
-	Name string            `json:"name"`
-	ID   string            `json:"id"`
-	If   string            `json:"if"`
-	Env  map[string]string `json:"env"`
-	Run  string            `json:"run"`
+	Name string  `json:"name"`
+	ID   string  `json:"id"`
+	If   string  `json:"if"`
+	Env  ciTexts `json:"env"`
+	Run  string  `json:"run"`
+	Uses string  `json:"uses"`
+	With ciTexts `json:"with"`
 }
 
 type ciJob struct {
 	If       string   `json:"if"`
 	Needs    []string `json:"needs"`
+	RunsOn   string   `json:"runs-on"`
 	Strategy struct {
 		Matrix struct {
 			OS string `json:"os"`
@@ -40,12 +47,46 @@ func readTestWorkflow(t *testing.T) testWorkflow {
 	t.Helper()
 	var w testWorkflow
 	workflowInto(t, ".github/workflows/test.yml", &w)
-	for _, name := range []string{"test", "static", "landing", "verdict"} {
+	for _, name := range []string{"test", "cache", "static", "landing", "verdict"} {
 		if _, ok := w.Jobs[name]; !ok {
 			t.Fatalf("test.yml has no %s job", name)
 		}
 	}
 	return w
+}
+
+// ciTexts is a step's env or with: each value as its text, as GitHub hands
+// it to the step, so fetch-depth: 0 is "0" and cache: false is "false". A
+// value that is neither text nor a number, a boolean or null fails the
+// decode.
+type ciTexts map[string]string
+
+func (c *ciTexts) UnmarshalJSON(b []byte) error {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return err
+	}
+	*c = make(ciTexts, len(raw))
+	for k, v := range raw {
+		var s string
+		if err := json.Unmarshal(v, &s); err == nil {
+			(*c)[k] = s
+			continue
+		}
+		var scalar any
+		if err := json.Unmarshal(v, &scalar); err != nil {
+			return err
+		}
+		switch scalar.(type) {
+		case float64, bool:
+			(*c)[k] = string(v)
+		case nil:
+			(*c)[k] = ""
+		default:
+			return fmt.Errorf("%s: %s is not a scalar", k, v)
+		}
+	}
+	return nil
 }
 
 // workflowInto decodes the workflow at path into v. It reads the workflow
@@ -88,7 +129,8 @@ type ciEvent struct {
 // GitHub does: && and || give one of their operands, && before ||, and false, ” and null are
 // false. It reads the shapes the workflow uses and fails the test on any other, so a condition
 // cannot grow a clause this test does not read. A step's own state reads as a run that has gone
-// well so far: cancelled() is false and steps.*.outcome is success.
+// well so far: cancelled() is false, steps.*.outcome is success and a step's output is empty, as a
+// cache that missed leaves it.
 func ciExpr(t *testing.T, expr string, e ciEvent, os string) any {
 	t.Helper()
 	if in, ok := strings.CutPrefix(expr, "${{ "); ok {
@@ -253,8 +295,20 @@ func (p *ciParser) primary() any {
 			return []string{}
 		}
 		return slices.Clone(p.e.labels)
+	case tok == "github.ref":
+		switch {
+		case p.e.event == "pull_request":
+			return "refs/pull/1/merge"
+		case p.e.name == ciTag().name:
+			return "refs/tags/v1.0.0"
+		}
+		return "refs/heads/main"
 	case tok == "matrix.os":
 		return p.os
+	case tok == "runner.os":
+		return map[string]string{"ubuntu-latest": "Linux", "windows-latest": "Windows", "macos-latest": "macOS"}[p.os]
+	case regexp.MustCompile(`^steps\.[a-z-]+\.outputs\.[a-z-]+$`).MatchString(tok):
+		return ""
 	case regexp.MustCompile(`^steps\.[a-z-]+\.outcome$`).MatchString(tok):
 		return "success"
 	}
@@ -643,4 +697,229 @@ func TestOnlyABuildersPullRequestCancelsItsSupersededRun(t *testing.T) {
 	if group, _ := concurrencyOf(t, ".github/workflows/public-text.yml"); group != "public-text-${{ github.ref }}" {
 		t.Errorf("public-text.yml's group is %q, want one to a ref", group)
 	}
+}
+
+// ciAction is the part of a composite action's action.yml that decides what runs.
+type ciAction struct {
+	Runs struct {
+		Using string   `json:"using"`
+		Steps []ciStep `json:"steps"`
+	} `json:"runs"`
+}
+
+// ciRunsBesideASkippedTest says whether job runs on a run whose test job was skipped: GitHub skips
+// a job that needs a skipped one unless its condition reads a status function that lets it run.
+func ciRunsBesideASkippedTest(job ciJob) bool {
+	return !slices.Contains(job.Needs, "test") || regexp.MustCompile(`\b(always|failure|cancelled)\(`).MatchString(job.If)
+}
+
+// TestTheToolsAreCachedFromMainAloneAndRestoredOnLinuxAlone: every job of test.yml gets its tools
+// from .github/actions/tools, the test legs and the cache job task tools-go-only and the jobs that
+// run explorer's members task tools; the action restores its caches on Linux alone and saves none;
+// the cache job alone saves, on ubuntu, on main's push alone, keyed as the action restored, and it
+// needs no other job, so a main push whose test legs are skipped still writes the caches; and no
+// step uses actions/cache whole, which saves wherever it runs. Planted failures: the cache job with
+// its refs/heads/main term taken out runs on a tag's push, and the cache job made to need the test
+// job does not run on a main push whose tests skip; each is red here. Risk: a pull request writing
+// a cache main then restores, keys no one reads crowding the free 10 GB, or caches never written
+// once main's tests are skipped for a tree a drain already proved.
+func TestTheToolsAreCachedFromMainAloneAndRestoredOnLinuxAlone(t *testing.T) {
+	t.Parallel()
+	w := readTestWorkflow(t)
+	cache, ok := w.Jobs["cache"]
+	if !ok {
+		t.Fatal("test.yml has no cache job")
+	}
+	t.Run("each job's tools", func(t *testing.T) {
+		t.Parallel()
+		ciToolsSteps(t, w)
+	})
+	t.Run("the cache job", func(t *testing.T) {
+		t.Parallel()
+		ciCacheJob(t, cache)
+	})
+	t.Run("the verdict", func(t *testing.T) {
+		t.Parallel()
+		ciVerdictBesideTheCache(t, w)
+	})
+	t.Run("the tools action", func(t *testing.T) {
+		t.Parallel()
+		ciToolsAction(t)
+	})
+}
+
+// ciToolsSteps: every job but the verdict gets its tools from the action, with full on the jobs
+// that run explorer's members, runs task tools nowhere else, and only the cache job saves a cache.
+func ciToolsSteps(t *testing.T, w testWorkflow) {
+	t.Helper()
+	const action = "./.github/actions/tools"
+	for name, job := range w.Jobs {
+		if name == "verdict" {
+			continue
+		}
+		tools := stepOf(t, job, "tools")
+		full := name == "landing" || name == "static"
+		if tools.Uses != action || (tools.With["full"] == "true") != full {
+			t.Errorf("%s: the tools step is %q with full %q; want %s with full %v", name, tools.Uses, tools.With["full"], action, full)
+		}
+		for _, st := range job.Steps {
+			if regexp.MustCompile(`task"? tools\b`).MatchString(st.Run) {
+				t.Errorf("%s: step %q runs task tools itself, past the action", name, st.Name)
+			}
+			if !strings.HasPrefix(st.Uses, "actions/cache") {
+				continue
+			}
+			if name != "cache" || !strings.HasPrefix(st.Uses, "actions/cache/save@") {
+				t.Errorf("%s: step %q uses %s; only the cache job saves, with actions/cache/save", name, st.Name, st.Uses)
+			} else if !strings.HasPrefix(st.With["key"], "${{ steps.tools.outputs.") || !strings.HasPrefix(st.If, "steps.tools.outputs.") {
+				t.Errorf("step %q saves under %q when %q, not at the key the action restored when it missed", st.Name, st.With["key"], st.If)
+			}
+		}
+	}
+}
+
+// ciCacheJob: the cache job runs on ubuntu, on main's push alone, beside skipped tests, and fills
+// the build cache it saves.
+func ciCacheJob(t *testing.T, cache ciJob) {
+	t.Helper()
+	if cache.RunsOn != "ubuntu-latest" {
+		t.Errorf("the cache job runs on %q; the caches are Linux's alone", cache.RunsOn)
+	}
+	for _, e := range []ciEvent{ciMain(), ciTag(), ciDrain(), ciLabelled(), ciBuilder()} {
+		if got := truthy(ciExpr(t, cache.If, e, "ubuntu-latest")); got != (e.name == ciMain().name) {
+			t.Errorf("the cache job on a %s: runs %v; want main's push alone", e.name, got)
+		}
+	}
+	if planted := strings.Replace(cache.If, " && github.ref == 'refs/heads/main'", "", 1); planted == cache.If || !truthy(ciExpr(t, planted, ciTag(), "ubuntu-latest")) {
+		t.Errorf("the cache job with its refs/heads/main term taken out should run on a tag's push; the plant did not take")
+	}
+	// A main push whose test legs are skipped, as for a tree a drain already proved: the cache job
+	// still runs, and made to need the test job it would not.
+	if !ciRunsBesideASkippedTest(cache) {
+		t.Errorf("the cache job needs %q: a main push that skips the tests would write no cache", cache.Needs)
+	}
+	planted := cache
+	planted.Needs = []string{"test"}
+	if ciRunsBesideASkippedTest(planted) {
+		t.Errorf("the cache job made to need the test job still reads as running beside skipped tests; the plant did not take")
+	}
+	for _, want := range []string{"go build ./...", "go test -count=1 -run '^$' ./..."} {
+		found := false
+		for _, st := range cache.Steps {
+			found = found || st.Run == want
+		}
+		if !found {
+			t.Errorf("the cache job does not run %q, so the build cache it saves is not filled", want)
+		}
+	}
+}
+
+// ciVerdictBesideTheCache: the verdict neither waits for the cache job nor counts it, so a failed
+// save is reported and the verdict stays green.
+func ciVerdictBesideTheCache(t *testing.T, w testWorkflow) {
+	t.Helper()
+	verdict := w.Jobs["verdict"]
+	vstep := stepOf(t, verdict, "every job ran and passed, and macOS on at least one pool")
+	if slices.Contains(verdict.Needs, "cache") {
+		t.Errorf("the verdict waits for the cache job, so a cache that cannot save would hold main's verdict")
+	}
+	for _, e := range []ciEvent{ciMain(), ciTag(), ciDrain(), ciBuilder()} {
+		if got := truthy(ciExpr(t, vstep.Env["MAIN"], e, "")); got != (e.name == ciMain().name) {
+			t.Errorf("the verdict's MAIN on a %s: %v; want main's push alone", e.name, got)
+		}
+	}
+	const clause = `  elif [ "$name" = cache ]; then`
+	i, j := strings.Index(vstep.Run, clause), strings.Index(vstep.Run, `if [ -n "$skip" ]; then`)
+	if i < 0 || j < i || !strings.Contains(vstep.Run[j:], "continue") {
+		t.Errorf("the verdict's loop does not report the cache job before it counts a job:\n%s", vstep.Run)
+	}
+	cut := regexp.MustCompile(`(?s)\n {2}elif \[ "\$name" = cache \]; then\n.*?\n {4}fi`).ReplaceAllString(vstep.Run, "")
+	if cut == vstep.Run {
+		t.Errorf("the plant took nothing out of the verdict's cache clause")
+	}
+	if why := ciBashRunsScripts(t); why != "" {
+		t.Logf("the verdict script is not run here: %s; the ubuntu leg runs it", why)
+		return
+	}
+	mainJobs := func(ubuntu string) string {
+		return strings.Join([]string{"test (ubuntu-latest)\t" + ubuntu + "\tr1", "test (windows-latest)\tsuccess\tr2",
+			"test (macos-latest)\tsuccess\tr3", "test (macos-26-intel)\tsuccess\tr4",
+			"static\tskipped\t", "landing\tskipped\t", "cache\tfailure\tr5"}, "\n")
+	}
+	for _, c := range []struct {
+		name, script, jobs string
+		green              bool
+	}{
+		{"a main push whose cache job failed", vstep.Run, mainJobs("success"), true},
+		{"the control: a main push whose ubuntu leg failed", vstep.Run, mainJobs("failure"), false},
+		{"the plant: the cache clause taken out", cut, mainJobs("success"), false},
+	} {
+		cmd := exec.CommandContext(t.Context(), "bash", "-c", "gh() { printf '%s\\n' \"$JOBS\"; }\n"+c.script) //nolint:gosec // the workflow's own verdict script, with gh shadowed
+		cmd.Env = append(configtest.Inherited(), "JOBS="+c.jobs, "GITHUB_STEP_SUMMARY="+filepath.Join(t.TempDir(), "summary"),
+			"EVENT=push", "FULL=true", "DRAIN=false", "MAIN=true")
+		out, err := cmd.CombinedOutput()
+		if (err == nil) != c.green {
+			t.Errorf("%s: the verdict ended %v; want green %v\n%s", c.name, err, c.green, out)
+		}
+	}
+}
+
+// ciToolsAction: the action restores the two caches on Linux alone, saves none, keys them on
+// what they hold, and runs task tools only when full.
+func ciToolsAction(t *testing.T) {
+	t.Helper()
+	var a ciAction
+	workflowInto(t, ".github/actions/tools/action.yml", &a)
+	if a.Runs.Using != "composite" {
+		t.Fatalf("the tools action runs %q, not composite", a.Runs.Using)
+	}
+	restores := 0
+	for _, st := range a.Runs.Steps {
+		if !strings.HasPrefix(st.Uses, "actions/cache") {
+			continue
+		}
+		restores++
+		if !strings.HasPrefix(st.Uses, "actions/cache/restore@") {
+			t.Errorf("the action's step %q uses %s; it only restores", st.Name, st.Uses)
+		}
+		for _, os := range []string{"ubuntu-latest", "windows-latest", "macos-latest"} {
+			if got := truthy(ciExpr(t, st.If, ciBuilder(), os)); got != (os == "ubuntu-latest") {
+				t.Errorf("the action's step %q on %s: restores %v; want Linux alone", st.Name, os, got)
+			}
+		}
+	}
+	if restores != 2 {
+		t.Errorf("the action restores %d caches; want the tools and Go's", restores)
+	}
+	keys := stepOf(t, ciJob{Steps: a.Runs.Steps}, "cache keys")
+	for _, want := range []string{"hashFiles('tools.yaml', 'tools/go.sum')", "hashFiles('**/go.sum')"} {
+		if !slices.Contains(slices.Collect(maps.Values(keys.Env)), "${{ "+want+" }}") {
+			t.Errorf("the cache keys do not read %s", want)
+		}
+	}
+	if !strings.Contains(keys.Run, "$(go env GOVERSION)") {
+		t.Errorf("the Go cache key does not name the Go version")
+	}
+	if run := stepOf(t, ciJob{Steps: a.Runs.Steps}, "tools").Run; !strings.Contains(run, "target=tools-go-only") || !strings.Contains(run, "target=tools\n") {
+		t.Errorf("the action's tools step does not run tools-go-only, and task tools only when full:\n%s", run)
+	}
+}
+
+// ciBashRunsScripts says why no bash here runs the verdict's script as the runner does, or "" when
+// one does: the bash first on PATH must run a script and hand it the environment it was given.
+// A Windows runner's PATH may name WSL's bash first, which does neither. Where none does, the
+// verdict's script is held by the ubuntu leg and the log says so, since a skip needs an allow-list
+// entry (tests.admission.5).
+func ciBashRunsScripts(t *testing.T) string {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "bash", "-c", `printf %s "$CI_PROBE"`)
+	cmd.Env = append(configtest.Inherited(), "CI_PROBE=ok")
+	out, err := cmd.Output()
+	switch {
+	case err != nil:
+		return fmt.Sprintf("bash did not run a script: %v", err)
+	case string(out) != "ok":
+		return fmt.Sprintf("bash did not see the environment it was given: it printed %q", out)
+	}
+	return ""
 }
