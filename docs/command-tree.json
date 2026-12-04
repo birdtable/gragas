@@ -89,10 +89,16 @@
           "usage": "The tool's entry"
         },
         {
+          "name": "off-reason",
+          "type": "string",
+          "default": "",
+          "usage": "Why the entry is off, required with --severity off"
+        },
+        {
           "name": "option",
           "type": "stringArray",
           "default": "[]",
-          "usage": "An option of the entry, name=value; a name given twice holds a list"
+          "usage": "An option of the entry, name=value; a name given twice, or spelled name[]=value, holds a list"
         },
         {
           "name": "pair",
@@ -128,7 +134,7 @@
           "name": "severity",
           "type": "string",
           "default": "",
-          "usage": "How loudly the tool reports it: error, warning or info"
+          "usage": "How loudly the tool reports it: error, warning or info, or off"
         },
         {
           "name": "target",
@@ -2016,10 +2022,16 @@
           "usage": "The tool's entry"
         },
         {
+          "name": "off-reason",
+          "type": "string",
+          "default": "",
+          "usage": "Why the entry is off, required with --severity off"
+        },
+        {
           "name": "option",
           "type": "stringArray",
           "default": "[]",
-          "usage": "An option of the entry, name=value; a name given twice holds a list"
+          "usage": "An option of the entry, name=value; a name given twice, or spelled name[]=value, holds a list"
         },
         {
           "name": "pair",
@@ -2043,7 +2055,7 @@
           "name": "severity",
           "type": "string",
           "default": "",
-          "usage": "How loudly the tool reports it: error, warning or info"
+          "usage": "How loudly the tool reports it: error, warning or info, or off"
         },
         {
           "name": "target",

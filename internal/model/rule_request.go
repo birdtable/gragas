@@ -112,8 +112,8 @@ type ChangeAsk struct {
 	// NamesFile is the absolute path of the private names list as the system
 	// writes it (the product reads it through a port), "" for none.
 	NamesFile string
-	// Cache is the absolute cache folder, "" for none: a parent's bundle is
-	// read from its releases (A50).
+	// Cache is the releases cache, the folder below the cache folder a
+	// pinned release is fetched into and read from, "" for none (A50).
 	Cache string
 }
 
@@ -330,8 +330,10 @@ type RebindRule struct {
 	// whose one document replaces the value, read when the plan is made;
 	// "" for none. Value is then nil.
 	ValueFile string
-	// Severity and Remedy replace the binding's own.
+	// Severity, Reason and Remedy replace the binding's own. A severity
+	// other than off drops the reason, which only off carries.
 	Severity *Severity
+	Reason   *string
 	Remedy   *string
 	// Pair and PairPath replace the number of the pair that proves the
 	// binding and the path it stands at in the fixture; 0 and "" take each

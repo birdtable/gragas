@@ -155,6 +155,16 @@
         "info"
       ]
     },
+    "bindingSeverity": {
+      "type": "string",
+      "enum": [
+        "error",
+        "warning",
+        "info",
+        "off"
+      ],
+      "description": "how loudly the tool reports the entry; off switches it off, with a reason"
+    },
     "standing": {
       "type": "string",
       "enum": [

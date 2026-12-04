@@ -549,7 +549,8 @@ func severityNotPlaced(name string, t plugin.Target, got []plugin.Entry) []strin
 // since a plugin that says it places none cannot place one; a key in defaults
 // is the tool's own default, excused on the "read back and not in the preset"
 // side alone. An entry the preset holds and the plugin drops or changes is red
-// whatever the declaration says.
+// whatever the declaration says. An entry bound off holds when it is read back
+// off or not at all, and is red when it is read back on, as audit judges it.
 func diff(name string, t plugin.Target, want []plugin.PresetEntry, got []plugin.Entry, trial map[string]bool, rb readbackRule) []string {
 	sev := func(s *plugin.Severity) string {
 		if s == nil || !rb.severity {
@@ -570,6 +571,10 @@ func diff(name string, t plugin.Target, want []plugin.PresetEntry, got []plugin.
 	for _, w := range want {
 		g, ok := on[w.Key]
 		switch {
+		case w.Off != nil && *w.Off && ok:
+			what = append(what, fmt.Sprintf("case %s: %s of %s is bound off in the preset and read back on", name, w.Key, t))
+		case w.Off != nil && *w.Off:
+			// absent or off is what an entry bound off reads back as
 		case !ok:
 			what = append(what, fmt.Sprintf("case %s: %s of %s is in the preset and not read back", name, w.Key, t))
 		case enc(g.Value) != enc(w.Value) || enc(g.Options) != enc(w.Options) || sev(g.Severity) != sev(w.Severity):
