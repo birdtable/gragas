@@ -32,7 +32,7 @@
       // frame would run with this page's own origin, so a crafted link could
       // run script here. A copy for a real page should name its explorer's
       // address outright instead of reading it from the query string.
-      if (page.protocol === "https:" || page.protocol === "http:") {
+      if (page.protocol !== "") {
         frame.src = page.href;
       }
       window.addEventListener("message", (event) => {
