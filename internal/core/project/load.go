@@ -35,6 +35,9 @@ type Loaded struct {
 	Rulebook model.Root
 }
 
+// InitLine is the line that pins a project that has no pin.
+const InitLine = "gragas init"
+
 // NotReady is a project that is not there to load: no repository around
 // the working folder, no pin in it, or no folder at the pin's source. Why
 // names what was looked for and where. It ends "not ready".
@@ -43,6 +46,8 @@ type NotReady struct {
 	Why string
 	// Err is the cause, when there is one.
 	Err error
+	// Next is the line to type that cures it, "" when no one line does.
+	Next string
 }
 
 func (e *NotReady) Error() string { return e.Why }
@@ -165,7 +170,7 @@ func findPin(tree port.Tree, root model.Root, here, pinFile string) (pinPath, fo
 			break
 		}
 	}
-	return "", "", &NotReady{Why: fmt.Sprintf("no %s in %s or a folder above it, up to the repository's root %s: run gragas init", pinFile, shown(here), root)}
+	return "", "", &NotReady{Why: fmt.Sprintf("no %s in %s or a folder above it, up to the repository's root %s: run gragas init", pinFile, shown(here), root), Next: InitLine}
 }
 
 // up is the folder above dir, "" being the root's.
@@ -215,7 +220,7 @@ func cached(ctx context.Context, remote port.Remote, r pinReader, pin model.Pin)
 	if errors.Is(err, port.ErrUnavailable) {
 		return "", noGit(r, pin, err)
 	} else if errors.Is(err, port.ErrNotFetched) {
-		return "", &NotReady{Why: fmt.Sprintf("%s:%d: rulebook not fetched: release %s of %s from %s is not in the releases cache: fetch it with %s", r.file, r.line("version"), pin.Version, pin.Rulebook, pin.Source, FetchLine), Err: err}
+		return "", &NotReady{Why: fmt.Sprintf("%s:%d: rulebook not fetched: release %s of %s from %s is not in the releases cache: fetch it with %s", r.file, r.line("version"), pin.Version, pin.Rulebook, pin.Source, FetchLine), Err: err, Next: FetchLine}
 	} else if err != nil {
 		return "", fmt.Errorf("%s: read release %s of %s from the releases cache: %w", r.file, pin.Version, pin.Rulebook, err)
 	}
