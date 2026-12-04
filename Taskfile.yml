@@ -53,6 +53,14 @@ vars:
   # 4 CPU runner and the short ones ran out of their time. A member's call of another task waits for a slot within its
   # own timeout, so such a call's limit allows for the wait.
   MEMBERS_AT_ONCE: "3"
+  # What CI's landing runs, in at most five ubuntu jobs of landing-group: every member of full but test, journeys-smoke
+  # and journeys-goldens, which the pull request's test legs and landing-goldens run, and landing-goldens, the goldens
+  # afresh. full, task landing and the release keep their own lists. internal/ci_landing_test.go holds this list to
+  # full's members and to test.yml's landing groups.
+  LANDING_FULL: >-
+    commit-checks generated-files os-code build secrets vet gate-lists workflows standin
+    wide-packages rulebook gate-registry vuln licences lint explorer-typecheck explorer-lint explorer-test subset-build
+    landing-goldens
   # Every system of the list (arch.ports.4), this list.
   CROSS: [linux/amd64, linux/arm64, darwin/arm64, windows/amd64, freebsd/amd64]
   # What explorer-format lists over, and the root boards rebuilds in; a plant sets either on the command line.
@@ -463,7 +471,7 @@ tasks:
   # ended, and ends failed, naming each red member, when any was red (gragas#2600): go-task's cmds stop at the first
   # red, and a known red early on hid the goldens' result.
   landing:
-    desc: "The merged-tree check CI runs on a pull request: warm, full, the golden journeys afresh"
+    desc: "The merged-tree check whole, on one machine: warm, full, the golden journeys afresh (CI runs it by landing-group)"
     cmds:
       - task: gate-build
         timeout: 5m
@@ -471,6 +479,32 @@ tasks:
         timeout: 1m
       - cmd: '{{.GATE}} landing members landing-warm:18m full:60m landing-goldens:15m'
         timeout: 95m
+
+  # CI's landing, a group of members to a runner: test.yml's landing runs this once for each of its groups, which
+  # together hold each member of LANDING_FULL once. It begins as task landing does, with landing begin on the merged
+  # tree, then tools-check, then the group's members through gragas-dev landing members, each under its own timeout
+  # and every one whatever the one before it ended, the run red naming each red member. MEMBERS is the group's
+  # task:timeout words. A word whose task is not on LANDING_FULL runs nothing, so a matrix entry cannot start any
+  # other task; each word reaches the command line quoted, so none is read by the shell; and the members run whole:
+  # SKIP_UNCHANGED and STAGED_ONLY are held to their default 0, which a command line could otherwise turn on.
+  landing-group:
+    desc: "A group of LANDING_FULL's members on the merged tree, as CI's landing runs each: task landing-group MEMBERS='<task:timeout>...'"
+    requires:
+      vars: [MEMBERS]
+    preconditions:
+      - sh: '[ "{{$ok := true}}{{range splitList " " .MEMBERS}}{{if not (has (index (splitList ":" .) 0) (splitList " " $.LANDING_FULL))}}{{$ok = false}}{{end}}{{end}}{{$ok}}" = true ]'
+        msg: "landing-group: a word of MEMBERS names no member of LANDING_FULL: {{.LANDING_FULL}}"
+      - sh: '[ "{{.SKIP_UNCHANGED}}" = 0 ] && [ "{{.STAGED_ONLY}}" = 0 ]'
+        msg: "landing-group: a landing runs its members whole, so SKIP_UNCHANGED and STAGED_ONLY stay 0"
+    cmds:
+      - task: gate-build
+        timeout: 5m
+      - cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main"}}'
+        timeout: 1m
+      - task: tools-check
+        timeout: 1m
+      - cmd: '{{.GATE}} landing members{{range splitList " " .MEMBERS}} {{shellQuote .}}{{end}}'
+        timeout: 85m
 
   release:
     desc: "What a tree must pass before a tag: the guard, every member of full but test, and its own"
