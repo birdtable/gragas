@@ -636,10 +636,12 @@ func coverageOf(c model.Coverage) *mc.BundleDocumentCoverage {
 			out.RulesToBindings = append(out.RulesToBindings, mc.ID(r.Rule))
 		}
 	}
+	seen := map[string]bool{}
 	for _, e := range c.Entries {
 		_, key, _ := strings.Cut(e.Entry, ": ")
-		if t := entryText(e.Tool, key); len(e.Rules) > 0 && !slices.Contains(out.BindingsToRules, t) {
-			out.BindingsToRules = append(out.BindingsToRules, t)
+		if t := e.Tool + "/" + key; len(e.Rules) > 0 && !seen[t] {
+			seen[t] = true
+			out.BindingsToRules = append(out.BindingsToRules, entryText(e.Tool, key))
 		}
 	}
 	slices.SortFunc(out.RulesToBindings, func(a, b mc.ID) int { return canon.Compare(string(a), string(b)) })
