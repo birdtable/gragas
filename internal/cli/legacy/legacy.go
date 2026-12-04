@@ -407,8 +407,15 @@ func (c *commands) gen(ctx context.Context, dir string, check bool) int {
 	case err != nil:
 		return c.h.End(Ending{Word: model.Failed, What: c.h.WithRun(err.Error() + ". Run it again: `" + apply + "`"), Said: apply}, lead...)
 	}
+	c.genPutBack(dir, stale)
+	return c.h.End(Ending{Word: model.Done, What: "wrote " + model.Plural(len(stale), "generated file")}, lead...)
+}
+
+// genPutBack says how gen's written files are put back: git restores the
+// committed ones, and a build output, which git does not hold, is deleted.
+func (c *commands) genPutBack(dir string, written []coreapi.Output) {
 	var tracked, built []string
-	for _, o := range stale {
+	for _, o := range written {
 		if o.Committed {
 			tracked = append(tracked, o.Path)
 		} else {
@@ -425,7 +432,6 @@ func (c *commands) gen(ctx context.Context, dir string, check bool) int {
 			c.h.WayBack(u)
 		}
 	}
-	return c.h.End(Ending{Word: model.Done, What: "wrote " + model.Plural(len(stale), "generated file")}, lead...)
 }
 
 // genWayBack is how gen's written files are put back: git restore from HEAD,
