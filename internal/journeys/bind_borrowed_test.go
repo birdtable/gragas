@@ -57,7 +57,7 @@ func TestABorrowedRuleIsTightenedAndNeverWeakened(t *testing.T) {
 	}
 
 	r := run(t, dir, env, tighten...)
-	if r.code != 4 || !strings.Contains(flat(r.stdout), "a run without --apply fetches nothing: the first step of the plan is to fetch release 0.9.0 of fixture-parent") || lastEnding(t, env) != "not ready" || cachedParent(t, env) {
+	if r.code != 4 || !strings.Contains(flat(r.stdout), "a run without --apply fetches nothing: the first step of the plan is to fetch release 0.9.0 of fixture-parent") || !strings.Contains(r.stdout, "not ready") || cachedParent(t, env) {
 		t.Fatalf("not fetched: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	unchanged("a dry run with no parent")

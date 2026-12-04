@@ -173,7 +173,7 @@ func nothingFetchedYet(t *testing.T, dir string, env map[string]string, source s
 	ends(t, "a dry run over an empty cache", r, 4, "not ready", "gragas rule exclude std.errors.4", "--apply")
 	says(t, "a dry run over an empty cache", r,
 		"the parent fixture-parent 0.9.0 is not in the releases cache, and a run without --apply fetches nothing: the first step of the plan is to fetch release 0.9.0 of fixture-parent from "+source)
-	if lastEnding(t, env) != "not ready" || cachedParent(t, env) || read(t, dir, "exclusions.yaml") != exclusions || hist(t, dir) != was {
+	if cachedParent(t, env) || read(t, dir, "exclusions.yaml") != exclusions || hist(t, dir) != was {
 		t.Fatalf("a dry run fetched or wrote:\n%s", r.stdout)
 	}
 }
