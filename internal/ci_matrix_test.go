@@ -8,46 +8,59 @@ import (
 	"strings"
 	"testing"
 
-	"go.yaml.in/yaml/v3"
+	"github.com/birdtable/gragas/internal/ordered"
 )
 
 // ciStep and ciJob are the parts of a job of .github/workflows/test.yml that decide what runs.
 type ciStep struct {
-	Name string            `yaml:"name"`
-	ID   string            `yaml:"id"`
-	If   string            `yaml:"if"`
-	Env  map[string]string `yaml:"env"`
-	Run  string            `yaml:"run"`
+	Name string            `json:"name"`
+	ID   string            `json:"id"`
+	If   string            `json:"if"`
+	Env  map[string]string `json:"env"`
+	Run  string            `json:"run"`
 }
 
 type ciJob struct {
-	If       string   `yaml:"if"`
-	Needs    []string `yaml:"needs"`
+	If       string   `json:"if"`
+	Needs    []string `json:"needs"`
 	Strategy struct {
 		Matrix struct {
-			OS string `yaml:"os"`
-		} `yaml:"matrix"`
-	} `yaml:"strategy"`
-	Steps []ciStep `yaml:"steps"`
+			OS string `json:"os"`
+		} `json:"matrix"`
+	} `json:"strategy"`
+	Steps []ciStep `json:"steps"`
 }
 
 // testWorkflow is .github/workflows/test.yml's jobs.
 type testWorkflow struct {
-	Jobs map[string]ciJob `yaml:"jobs"`
+	Jobs map[string]ciJob `json:"jobs"`
 }
 
 func readTestWorkflow(t *testing.T) testWorkflow {
 	t.Helper()
 	var w testWorkflow
-	if err := yaml.Unmarshal([]byte(read(t, ".github/workflows/test.yml")), &w); err != nil {
-		t.Fatal(err)
-	}
+	workflowInto(t, ".github/workflows/test.yml", &w)
 	for _, name := range []string{"test", "static", "landing", "verdict"} {
 		if _, ok := w.Jobs[name]; !ok {
 			t.Fatalf("test.yml has no %s job", name)
 		}
 	}
 	return w
+}
+
+// workflowInto decodes the workflow at path into v. It reads the workflow
+// through internal/ordered, as GitHub reads one (ParseTextKeys): ordered is the
+// one package that imports the YAML library. The value then goes through its
+// JSON into v's json fields.
+func workflowInto(t *testing.T, path string, v any) {
+	t.Helper()
+	doc, err := ordered.ParseTextKeys([]byte(read(t, path)))
+	if err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+	if err := json.Unmarshal([]byte(ordered.JSON(doc, 0)), v); err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
 }
 
 // stepOf is the step of job named name.
@@ -557,13 +570,11 @@ func concurrencyOf(t *testing.T, path string) (group, cancel string) {
 	t.Helper()
 	var w struct {
 		Concurrency struct {
-			Group  string `yaml:"group"`
-			Cancel string `yaml:"cancel-in-progress"`
-		} `yaml:"concurrency"`
+			Group  string `json:"group"`
+			Cancel string `json:"cancel-in-progress"`
+		} `json:"concurrency"`
 	}
-	if err := yaml.Unmarshal([]byte(read(t, path)), &w); err != nil {
-		t.Fatal(err)
-	}
+	workflowInto(t, path, &w)
 	return w.Concurrency.Group, w.Concurrency.Cancel
 }
 
