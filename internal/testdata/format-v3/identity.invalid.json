@@ -7,5 +7,8 @@
   {"name": "a hand-written preset listed twice", "patch": [{"op": "add", "path": "/0/hand_written_presets", "value": ["lint-a", "lint-a"]}], "problem": "are equal"},
   {"name": "a hand-written preset that is not a slug", "patch": [{"op": "add", "path": "/0/hand_written_presets", "value": ["Lint A"]}], "problem": "does not match"},
   {"name": "an empty list of hand-written presets", "patch": [{"op": "add", "path": "/0/hand_written_presets", "value": []}], "problem": "should be non-empty"},
+  {"name": "a committed generated file gen does not write", "patch": [{"op": "add", "path": "/0/committed_generated", "value": ["ids.lock", "bindings.json"]}], "problem": "is not one of"},
+  {"name": "an empty list of committed generated files", "patch": [{"op": "add", "path": "/0/committed_generated", "value": []}], "problem": "should be non-empty"},
+  {"name": "a committed generated file listed twice", "patch": [{"op": "add", "path": "/0/committed_generated", "value": ["ids.lock", "ids.lock"]}], "problem": "are equal"},
   {"name": "a fingerprint written in the pin", "patch": [{"op": "add", "path": "/0/extends/fingerprint", "value": "SHA256:x"}], "problem": "Additional properties are not allowed ('fingerprint' was unexpected)"}
 ]

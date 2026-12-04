@@ -145,6 +145,8 @@ func loadBookComposed(ctx context.Context, p port.Ports, root model.Root, namesF
 	found, notices = append(found, weak...), append(notices, unweighed...)
 	listed, unlisted := handWrittenFindings(ctx, p, root, l)
 	found, notices = append(found, listed...), append(notices, unlisted...)
+	tracked, untracked := trackedBuildFindings(ctx, p, root, l)
+	found, notices = append(found, tracked...), append(notices, untracked...)
 	for _, f := range slices.Concat(l.Findings, found) {
 		r.add(f)
 		r.prose = append(r.prose, f.Prose)

@@ -116,7 +116,8 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 		Lock:      lock,
 		Journal:   hostfs.Journal{Tree: tree, Writer: writer, Clock: clock.Clock{}, Dir: cfg.StateDir, Mounts: cfg.Mounts, Age: age, Lock: lock, Roots: judged},
 		Sandbox:   sandboxFor(cfg),
-		Remote:    root.NoRemote{}, // a run's own is made by remoteFor
+		Remote:    root.NoRemote{},  // a run's own is made by remoteFor
+		History:   root.NoHistory{}, // a command that weighs the tracked files opens its own
 		Clock:     clock.Clock{},
 		Schema:    jsonschema.Embedded(a, formatSchemas, contractSchemas),
 		Assets:    a,
