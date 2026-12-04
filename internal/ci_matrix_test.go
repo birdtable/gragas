@@ -1110,7 +1110,7 @@ func ciVerdictBesideTheCache(t *testing.T, w testWorkflow) {
 		return
 	}
 	mainJobs := func(ubuntu string) string {
-		return strings.Join([]string{"test (ubuntu-latest)\t" + ubuntu + "\tr1", "test (windows-latest)\tsuccess\tr2",
+		return strings.Join([]string{"test (ubuntu-latest, base)\t" + ubuntu + "\tr1", "test (windows-latest)\tsuccess\tr2",
 			"test (macos-latest)\tsuccess\tr3", "test (macos-26-intel)\tsuccess\tr4",
 			"static\tskipped\t", "landing\tskipped\t", "cache\tfailure\tr5"}, "\n")
 	}
