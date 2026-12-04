@@ -185,11 +185,13 @@ func TestProveEndsFindingsOnAPairItsToolDoesNotJudge(t *testing.T) {
 	proveGolden(t, dir, env, "show-findings", 1, "prove", "--show")
 }
 
-// TestProveAtTheSandboxedLevelWithNoSandboxIsNotRunSandboxMissing: this
-// build reaches no sandbox on any system, so prove --apply --level sandboxed,
-// through the real ports (the host's sandbox adapter, not a stand-in), runs
-// nothing, writes the cell not run, sandbox missing, says the sandbox's own
-// line and ends findings (1) on the fix. The book's tested set names the
+// TestProveAtTheSandboxedLevelWithNoSandboxIsNotRunSandboxMissing: with no
+// sandbox setting, the build reaches no sandbox on any system, so prove
+// --apply --level sandboxed, through the real ports (the host's sandbox
+// adapter, not a stand-in), runs nothing, writes the cell not run, sandbox
+// missing, says the sandbox's own line and ends findings (1) on the fix. The
+// sandbox's line is held by the platform's refusal it wraps
+// (port.ErrUnavailable), not by its reason, which is the sandbox's to word. The book's tested set names the
 // standin's version: with none, the version is found by running the tool,
 // which at sandboxed needs the very sandbox that is missing, and a cell is
 // never written without its version. The runners of every system run it,
@@ -205,7 +207,7 @@ func TestProveAtTheSandboxedLevelWithNoSandboxIsNotRunSandboxMissing(t *testing.
 	}
 	put(t, dir, map[string]string{"rulebook.yaml": string(identity) + "tested:\n  tools:\n    - {name: standin, version: 1.4.2}\n  min_engine: 0.1.0\n"})
 	ends(t, "prove --apply --level sandboxed", run(t, dir, env, "prove", "--apply", "--level", "sandboxed"), 1, "findings",
-		"not run, sandbox missing", "this build has neither", "prove it again on a machine that gives the sandbox")
+		"not run, sandbox missing", "this platform cannot serve that", "prove it again on a machine that gives the sandbox")
 	if grid := gridAt(t, dir); !strings.Contains(grid, `"reason": "sandbox missing"`) || strings.Contains(grid, `"pass"`) {
 		t.Errorf("proof/grid.json holds no cell not run for the sandbox, or a pass:\n%s", grid)
 	}
