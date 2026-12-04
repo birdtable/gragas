@@ -113,8 +113,8 @@ func (w proveWriting) key(ctx context.Context, dir model.Root, refOf map[string]
 			}
 			d, bundle[j.Tool] = b.Locked, b.Locked
 		}
-		_ = d
-		jobs[i].Engine, jobs[i].Level, jobs[i].Checkers = ask.Judge, ask.Level, code
+		_, _ = d, code
+		jobs[i].Engine, jobs[i].Level = ask.Judge, ask.Level
 	}
 	return nil
 }
