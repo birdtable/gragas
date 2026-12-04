@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/config"
+	"github.com/birdtable/gragas/internal/dev/pinned"
 	"github.com/birdtable/gragas/internal/dev/say"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
@@ -26,7 +27,8 @@ const presetPluginsUsage = `usage: gragas-dev preset-plugins [-C root]
 // runPresetPlugins is `preset-plugins` (gragas#2340): the plugins the tree
 // installs, held to the pins of tools.yaml's plugins: block, approved by
 // those digests in a state folder made for this run alone, and then gragas
-// preset --check over root through them. gragas is built from the module in
+// preset --check through them, over root's presets with the book root's pin
+// names (pinnedRoot). gragas is built from the module in
 // the folder the command runs in, and run in root. Any step that cannot be
 // done is red. The one thing skipped is the preset of a pinned plugin no rule
 // binds, which preset --check does not list, and the member names each.
@@ -34,7 +36,7 @@ func runPresetPlugins(ctx context.Context, environ []string, args []string, stdo
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("preset-plugins", flag.ContinueOnError)
 	fl.SetOutput(stderr)
-	root := fl.String("C", ".", "the root holding tools.yaml, plugins/ and the rulebook")
+	root := fl.String("C", ".", "the root holding tools.yaml, plugins/, presets/ and the pin of the rulebook")
 	if err := fl.Parse(args); err != nil || fl.NArg() != 0 {
 		talk.Text(presetPluginsUsage)
 		return exitUsage
@@ -185,72 +187,155 @@ func lockAgainstPins(lock []hostfs.LockEntry, pins []pluginPin) []string {
 // open with the mark, and the member's account of the check: what it did not
 // compare, each pinned plugin no rule binds, and its sentence.
 func presetPlugins(ctx context.Context, environ []string, src, root string) (n, marked int, said string, err error) {
+	run, err := newApprovedRun(ctx, environ, src, root, "gragas-preset-plugins-", false)
+	if err != nil {
+		return 0, 0, "", err
+	}
+	defer func() { err = errors.Join(err, run.done()) }()
+	abs, err := pinnedRoot(root, filepath.Join(run.tmp, "root"))
+	if err != nil {
+		return 0, 0, "", err
+	}
+	if err := run.approve(ctx, abs); err != nil {
+		return 0, 0, "", err
+	}
+	rep, err := checkPresets(ctx, run.gragas, abs, run.env)
+	if err != nil {
+		return 0, 0, "", err
+	}
+	marked, skipped, err := markedPresets(root, run.pins, rep.Data)
+	if err != nil {
+		return 0, 0, "", err
+	}
+	return len(run.pins), marked, rep.said(skipped), nil
+}
+
+// approvedRun is gragas built for one run of a member, with folders of that
+// run alone: a state folder its approvals are kept in, a settings file of its
+// own that names no file of the account's, and, for a member that fetches, a
+// cache folder the release is placed in. pins are the plugins tools.yaml pins,
+// held to plugins/lock.yaml; approve approves each by its pinned digest. done
+// takes the run's folder away.
+type approvedRun struct {
+	gragas, tmp string
+	env         []string
+	pins        []pluginPin
+}
+
+// newApprovedRun reads the pins of tools.yaml at root and holds plugins/lock.yaml
+// to them, then makes the run's folders under a new folder named by prefix and
+// builds gragas from the module at src into it. cache moves the cache folder
+// too; where one variable moves both, the state folder already holds it.
+func newApprovedRun(ctx context.Context, environ []string, src, root, prefix string, cache bool) (run *approvedRun, err error) {
 	raw, err := os.ReadFile(filepath.Join(root, "tools.yaml"))
 	if err != nil {
-		return 0, 0, "", fmt.Errorf("the plugin pins could not be read: %w", err)
+		return nil, fmt.Errorf("the plugin pins could not be read: %w", err)
 	}
 	pins, err := readPluginPins(raw)
 	if err != nil {
-		return 0, 0, "", err
+		return nil, err
 	}
 	rawLock, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(hostfs.PluginLockPath)))
 	if err != nil {
-		return 0, 0, "", fmt.Errorf("the plugin lock could not be read, so no pinned plugin is installed: %w", err)
+		return nil, fmt.Errorf("the plugin lock could not be read, so no pinned plugin is installed: %w", err)
 	}
 	lock, err := hostfs.DecodePluginLock(rawLock)
 	if err != nil {
-		return 0, 0, "", fmt.Errorf("%s: %w", hostfs.PluginLockPath, err)
+		return nil, fmt.Errorf("%s: %w", hostfs.PluginLockPath, err)
 	}
 	if problems := lockAgainstPins(lock, pins); len(problems) > 0 {
-		return 0, 0, "", errors.New(strings.Join(problems, "\n"))
+		return nil, errors.New(strings.Join(problems, "\n"))
 	}
 	stateVar := config.StateVar()
 	if stateVar == "" {
-		return 0, 0, "", errors.New("no variable moves gragas's state folder on this system, so an approval could not be kept apart from the account's own")
+		return nil, errors.New("no variable moves gragas's state folder on this system, so an approval could not be kept apart from the account's own")
 	}
-	tmp, err := os.MkdirTemp("", "gragas-preset-plugins-")
+	cacheVar := ""
+	if cache {
+		if cacheVar = config.CacheVar(); cacheVar == "" {
+			return nil, errors.New("no variable moves gragas's cache folder on this system, so a fetch could not be kept apart from the account's own")
+		}
+	}
+	tmp, err := os.MkdirTemp("", prefix)
 	if err != nil {
-		return 0, 0, "", err
+		return nil, err
 	}
+	run = &approvedRun{tmp: tmp, pins: pins}
 	defer func() {
-		if rerr := os.RemoveAll(tmp); rerr != nil && err == nil {
-			err = rerr
+		if err != nil {
+			err = errors.Join(err, run.done())
+			run = nil
 		}
 	}()
 	state := filepath.Join(tmp, "state")
 	if err := os.Mkdir(state, 0o700); err != nil {
-		return 0, 0, "", err
+		return nil, err
 	}
 	// The run's settings name no file of the account's: its own, empty.
 	settings := filepath.Join(tmp, "settings.yaml")
 	if err := os.WriteFile(settings, []byte("version: 1\n"), 0o600); err != nil {
-		return 0, 0, "", err
+		return nil, err
 	}
-	gragas, err := buildGragas(ctx, environ, src, tmp)
-	if err != nil {
-		return 0, 0, "", err
+	if run.gragas, err = buildGragas(ctx, environ, src, tmp); err != nil {
+		return nil, err
 	}
-	abs, err := filepath.Abs(root)
-	if err != nil {
-		return 0, 0, "", err
-	}
-	// proc keeps a variable named twice, so the run's own two replace the
+	// proc keeps a variable named twice, so the run's own replace the
 	// caller's rather than follow them.
-	env := overVars(environ, []string{config.ConfigVar + "=" + settings, stateVar + "=" + state})
-	for _, p := range pins {
-		if _, err := outputIn(ctx, abs, env, gragas, "plugin", "approve", p.ref(), "--digest", p.digest, "--apply"); err != nil {
-			return 0, 0, "", fmt.Errorf("%s was not approved by its pin %s: %w", p.ref(), p.digest, err)
+	vars := []string{config.ConfigVar + "=" + settings, stateVar + "=" + state}
+	if cacheVar != "" && cacheVar != stateVar {
+		folder := filepath.Join(tmp, "cache")
+		if err := os.Mkdir(folder, 0o700); err != nil {
+			return nil, err
+		}
+		vars = append(vars, cacheVar+"="+folder)
+	}
+	run.env = overVars(environ, vars)
+	return run, nil
+}
+
+// approve approves each pinned plugin by its digest, with gragas run in dir.
+func (r *approvedRun) approve(ctx context.Context, dir string) error {
+	for _, p := range r.pins {
+		if _, err := outputIn(ctx, dir, r.env, r.gragas, "plugin", "approve", p.ref(), "--digest", p.digest, "--apply"); err != nil {
+			return fmt.Errorf("%s was not approved by its pin %s: %w", p.ref(), p.digest, err)
 		}
 	}
-	rep, err := checkPresets(ctx, gragas, abs, env)
+	return nil
+}
+
+// done takes the run's folder away.
+func (r *approvedRun) done() error { return os.RemoveAll(r.tmp) }
+
+// pinnedRoot is the folder preset --check runs in: dir, made from root's
+// tools.yaml, plugins/ and presets/, and the rulebook/ of the release root's
+// pin names, as task tools placed it in the clone's releases folder
+// (pinned.Book). The tree holds no book of its own; the presets are what the
+// pinned book binds. A pin that names no placed release is red, naming the
+// line that places it.
+func pinnedRoot(root, dir string) (string, error) {
+	rel, err := pinned.Book(root)
 	if err != nil {
-		return 0, 0, "", err
+		return "", err
 	}
-	marked, skipped, err := markedPresets(root, pins, rep.Data)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	data, err := os.ReadFile(filepath.Join(root, "tools.yaml"))
 	if err != nil {
-		return 0, 0, "", err
+		return "", err
 	}
-	return len(pins), marked, rep.said(skipped), nil
+	if err := os.WriteFile(filepath.Join(dir, "tools.yaml"), data, 0o600); err != nil {
+		return "", err
+	}
+	for _, d := range []string{"plugins", "presets"} {
+		if err := os.CopyFS(filepath.Join(dir, d), os.DirFS(filepath.Join(root, d))); err != nil {
+			return "", fmt.Errorf("%s/ could not be copied into the run's folder: %w", d, err)
+		}
+	}
+	if err := os.CopyFS(filepath.Join(dir, "rulebook"), os.DirFS(filepath.Join(rel.Dir, "rulebook"))); err != nil {
+		return "", fmt.Errorf("the pinned release's rulebook/ could not be copied into the run's folder: %w", err)
+	}
+	return dir, nil
 }
 
 // checkPresets runs gragas --json preset --check in dir under env and answers

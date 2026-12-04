@@ -334,7 +334,7 @@ func landingProblems(landing, goldens, pushGoldens, flags string) []string {
 }
 
 // landingEntryProblems holds every entry of the landing task: a command entry to its cmd and a timeout, and nothing else,
-// a task: entry to the keys the audit's landCallKeys allows: task, silent and timeout. docs/self-check.md carries the audit's land-rule findings on this
+// a task: entry to the keys the audit's landCallKeys allows: task, silent and timeout. gate/exemptions.yaml excuses the audit's land-rule findings on this
 // task as known rows, so the audit no longer reads the entries' keys; this does. ignore_error ends task landing at 0 over
 // a red entry (landing begin's refusal of a tree that does not hold origin/main, or a red member), and platforms, if,
 // for, vars or any key go-task adds can skip or weaken an entry so the landing ends at 0 having run nothing (gragas#2600, gragas#2619).
@@ -1137,15 +1137,15 @@ func checkMembers() []string {
 // fullMembers are the deps of full-members and full-checks beside push-checks:
 // every member the push ran before gragas#1619 but its commit-level ones.
 func fullMembers() []string {
-	return []string{"wide-packages", "gate-registry", "vuln", "licences", "lint", "test", "journeys-smoke", "journeys-goldens", "explorer-typecheck", "explorer-lint", "explorer-test", "subset-build"}
+	return []string{"wide-packages", "gate-registry", "vuln", "licences", "lint", "test", "journeys-smoke", "journeys-goldens", "explorer-typecheck", "explorer-lint", "explorer-test", "subset-build", "self-check"}
 }
 
 // addedMembers are the members the tiers gained after the cut, not in the old push, so the union test
 // holds them as well as the old push's: gate-lists (gragas#1733), which runs the list tests that hold the
 // gate's own lists, workflows, which runs actionlint and zizmor over .github/workflows, and the leak
-// tier's leak and format.
+// tier's leak and format, and self-check, gragas check over gragas's own project and its pinned book.
 func addedMembers() []string {
-	return []string{"gate-lists", "generated-files", "os-code", "standin", "workflows", "leak", "format"}
+	return []string{"gate-lists", "generated-files", "os-code", "standin", "workflows", "leak", "format", "self-check"}
 }
 
 // retiredMembers are members of the old push that no tier holds any more, each gone with what it ran:

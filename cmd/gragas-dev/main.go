@@ -51,6 +51,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev census [-C dir]
        gragas-dev fetch id --platform goos/goarch [--check] [-C dir]
        gragas-dev preset-plugins [-C root]
+       gragas-dev self-check [-C root]
        gragas-dev place src dst
        gragas-dev tools-check --platform goos/goarch [--go name,...] [--pnpm dir,...] [--node-version file] [id...] [-C dir]
        gragas-dev tools-go --platform goos/goarch id=package... [-C dir]
@@ -90,9 +91,13 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            folder's digest and check nothing
   preset-plugins hold root's plugins/lock.yaml to the pins of tools.yaml's plugins:
            block, approve each pinned plugin by its digest in a state folder made for
-           the run alone (never the account's), and run gragas preset --check in root
+           the run alone (never the account's), and run gragas preset --check over root
            through them; gragas is built from the module here; any step that cannot
            be done is red, and nothing is skipped
+  self-check  approve the plugins tools.yaml pins and fetch the rulebook release
+           .gragas/pin.yaml names, in a state and cache folder made for the run
+           alone (never the account's), and run gragas check in root; gragas is
+           built from the module here; red unless the check ends done
   place    make dst the program src holds and remove src; dst is left alone, its
            modification time too, when it holds those bytes already, so a build
            with no change leaves bin/gragas as it was (Go's test cache reads its mtime)
@@ -177,6 +182,8 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runBrowsers(args[1:], stdout, stderr)
 		case "preset-plugins":
 			return runPresetPlugins(ctx, m.environ, args[1:], stdout, stderr)
+		case "self-check":
+			return runSelfCheck(ctx, m.environ, args[1:], stdout, stderr)
 		case "tools-check":
 			return runToolsCheck(ctx, m.environ, args[1:], stdout, stderr)
 		case "tools-go":

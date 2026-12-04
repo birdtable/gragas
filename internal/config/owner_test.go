@@ -129,3 +129,32 @@ func TestTheStateVarMovesTheStateFolder(t *testing.T) {
 		t.Errorf("with %s unset, the state folder %s is below the planted folder", v, kept.StateDir)
 	}
 }
+
+// TestTheCacheVarMovesTheCacheFolder: the variable CacheVar names is the one
+// that moves the cache folder config gives, which the gate's self-check member
+// points at a folder of its own run, so the release it fetches is never placed
+// in the account's cache. Set to a planted folder, the cache folder is below
+// it; unset, it is not.
+func TestTheCacheVarMovesTheCacheFolder(t *testing.T) {
+	t.Parallel()
+	v := config.CacheVar()
+	if v == "" {
+		t.Fatal("no variable moves the cache folder on this system, so the gate's self-check member cannot keep its fetch apart from the account's cache")
+	}
+	home := filepath.Join(t.TempDir(), "h")
+	planted := filepath.Join(t.TempDir(), "planted")
+	moved, err := config.Load(env(map[string]string{config.HomeVar: home, v: planted}), "", reader(nil, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rel, err := filepath.Rel(planted, moved.CacheDir); err != nil || !filepath.IsLocal(rel) {
+		t.Errorf("with %s set, the cache folder is %s, not below the planted folder %s", v, moved.CacheDir, planted)
+	}
+	kept, err := config.Load(env(map[string]string{config.HomeVar: home}), "", reader(nil, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.HasPrefix(kept.CacheDir, planted) {
+		t.Errorf("with %s unset, the cache folder %s is below the planted folder", v, kept.CacheDir)
+	}
+}

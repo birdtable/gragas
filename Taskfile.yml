@@ -451,6 +451,7 @@ tasks:
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
       - task: subset-build
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
+      - task: self-check
 
   # The merged-tree check, which CI runs on every pull request (.github/workflows/test.yml): full, whole with its
   # budget line; warm before it compiles full's tests, so full's line times their run, not a cold compile. Then
@@ -775,7 +776,8 @@ tasks:
   # The presets through the plugins tools.yaml pins: gragas-dev holds plugins/lock.yaml to the pins,
   # approves each by its pinned digest in a state folder it makes for this run, never the account's, and runs
   # gragas preset --check through them. A plugin missing, a digest off its pin and a changed bundle are red. A plant
-  # sets PRESET_ROOT on the command line to a copy holding tools.yaml, plugins/, rulebook/ and presets/. changie,
+  # sets PRESET_ROOT on the command line to a copy holding tools.yaml, plugins/, presets/, .gragas/pin.yaml and the
+  # release it names in .tools/releases: the tree holds no book, and preset --check runs over the pinned one. changie,
   # goreleaser and gragas are hand_written_presets, so preset --check names them and compares golangci-lint's file
   # alone. It is a member of generated-files since golangci-lint@1.0.1
   # makes the committed file byte for byte. A pinned plugin's manifest that asks for the mark has its file open with
@@ -785,6 +787,17 @@ tasks:
     cmds:
       - cmd: "{{.GATE}} preset-plugins -C {{shellQuote .PRESET_ROOT}}"
         timeout: 3m
+
+  # gragas's own project held to the rulebook release .gragas/pin.yaml names, by the gragas this tree builds:
+  # gragas-dev approves the plugins tools.yaml pins and fetches the release with gragas fetch --apply, in a state and a
+  # cache folder made for this run, never the account's, then runs gragas check here, red unless it ends done. The
+  # fetch reaches the release's source, as task tools does. It is the full tier's check of the pinned project the
+  # exemption self-gates-command-1-full-check waited for.
+  self-check:
+    desc: gragas check holds this project to its pinned rulebook, fetched into a state and cache folder of this run alone
+    cmds:
+      - cmd: "{{.GATE}} self-check"
+        timeout: 10m
 
   gen:
     desc: Regenerate every generated file (task generated-files checks them)
