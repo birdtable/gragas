@@ -8,6 +8,18 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
+// FetchAsk is what fetch with --apply reads the withdrawn list with: State,
+// the state file's name relative to the folder that holds .gragas/ ("" reads
+// no list), Today, the date YYYY-MM-DD, asked once the list is read, and
+// WithdrawnDays, how old the last fetch that
+// reached the source may be before a list read from the cache no longer
+// speaks for this machine (the withdrawn-age setting).
+type FetchAsk struct {
+	State         string
+	Today         func() string
+	WithdrawnDays int
+}
+
 // FetchPlanAt is project.FetchPlan for the project around start, through
 // p's Tree and Remote: what fetch with --apply would do, read from the
 // releases cache alone. A pin that cannot be read, no repository or no pin,
@@ -20,8 +32,12 @@ func FetchPlanAt(ctx context.Context, p port.Ports, start, pinFile string) (mode
 // FetchAt is project.Fetch for the project around start: the release is
 // fetched and kept only on the pin's content hash. A release whose hash is
 // not the pin's is a *project.HashRefused, which ends refused; the rest is
-// as FetchPlanAt says.
-func FetchAt(ctx context.Context, p port.Ports, start, pinFile string) (model.Fetch, error) {
+// as FetchPlanAt says. The rulebook's withdrawn list is then read at the
+// tip of the release's source and kept in the state file (withdrawnAt).
+func FetchAt(ctx context.Context, p port.Ports, start, pinFile string, ask FetchAsk) (model.Fetch, error) {
 	got, err := project.Fetch(ctx, p.Tree, p.FileNames, p.Remote, start, pinFile)
-	return got, projectNotReady(err)
+	if err != nil || got.State == model.FetchFolder || ask.State == "" {
+		return got, projectNotReady(err)
+	}
+	return withdrawnAt(ctx, p, start, pinFile, ask, got)
 }

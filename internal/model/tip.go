@@ -15,7 +15,9 @@ type TipFile struct {
 	// names it, as "withdrawn list as of <commit>".
 	Commit string
 	// Cached is whether the source could not be reached, so Bytes and
-	// Commit are read at the last tip the cache kept rather than the tip now.
+	// Commit are read at the last tip the cache kept rather than the tip now;
+	// it is also set, with Commit and no Bytes, beside the fs.ErrNotExist of a
+	// path that kept tip holds no file at.
 	// Decides: whether the answer says the file is as of Commit and not live.
 	Cached bool
 }
