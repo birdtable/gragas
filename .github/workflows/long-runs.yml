@@ -570,7 +570,7 @@ jobs:
   release-tier:
     needs: [plan]
     if: ${{ needs.plan.outputs.rest == 'true' }}
-    uses: ./.github/workflows/release-tier.yml # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+    uses: ./.github/workflows/other.yml # zizmor: ignore[self-repository] the pinned actionlint refuses $/
     with:
       sha: ${{ needs.plan.outputs.sha }}
 
