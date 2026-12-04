@@ -36,13 +36,10 @@ type ProjectAsk struct {
 	// Files names the project's files beside the pin; a file with no name is
 	// not read.
 	Files ProjectNames
-	// WithdrawnDays is how old the last fetch may be before the withdrawn
-	// list is read again.
+	// WithdrawnDays is the last fetch's age past which the list is read again.
 	WithdrawnDays int
-	// Withdrawn reads the withdrawn list of the pinned rulebook from where its
-	// releases are fetched, and answers the release versions it withdraws. It
-	// is read unsigned (S11). nil in a build that fetches none, whose check
-	// says the list was not read.
+	// Withdrawn reads the pinned rulebook's withdrawn list, unsigned (S11),
+	// from where its releases are fetched; nil in a build that fetches none.
 	Withdrawn func(ctx context.Context, pin model.Pin) ([]string, error)
 }
 
