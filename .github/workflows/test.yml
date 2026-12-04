@@ -401,10 +401,22 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends tini
-      # The system libraries the pinned browsers load, which tools.yaml does not pin: apt installs
-      # the list the pinned Playwright holds for this system.
+      # The landing runs the explorer's tests in Chromium alone (explorer/test/engines.ts).
+      # WebKit's system libraries were most of what apt fetched (128 of 149 MB on Ubuntu 26.04,
+      # 33 minutes from a slow mirror); WebKit runs in release-tier.yml, which keeps both engines.
+      # The libraries the pinned headless shell loads, which tools.yaml does not pin, come from the
+      # list the pinned Playwright holds for this system: each try has 3 minutes, and a slow mirror
+      # gets one more try before the step fails.
       - name: browser system libraries
-        run: ./.tools/bin/node explorer/node_modules/playwright/cli.js install-deps chromium-headless-shell webkit
+        timeout-minutes: 7
+        run: |
+          for try in 1 2; do
+            if timeout 180 ./.tools/bin/node explorer/node_modules/playwright/cli.js install-deps chromium-headless-shell; then
+              exit 0
+            fi
+            echo "::warning::browser system libraries: try $try did not finish in 3 minutes"
+          done
+          exit 1
       # The rulebook check starts git only as a settings file names it, and a runner holds none, so
       # the job writes one in its account's home that neither a group nor another account can write.
       - name: settings
@@ -452,6 +464,7 @@ jobs:
       - name: task landing-group, the group's members
         env:
           BASE: ${{ github.base_ref }}
+          GRAGAS_BROWSER_ENGINES: chromium
           MEMBERS: ${{ matrix.members }}
         run: ./.tools/bin/task --output=prefixed landing-group LANDING_BASE="$BASE" MEMBERS="$MEMBERS" CALL_LIMIT=2m0s
 
@@ -491,11 +504,22 @@ jobs:
           else
             echo "explorer=false" >> "$GITHUB_OUTPUT"
           fi
-      # The same libraries landing installs.
+      # The same libraries landing installs, the headless shell's alone, since the members run the
+      # explorer's tests in Chromium alone as landing does (GRAGAS_BROWSER_ENGINES below).
       - name: browser system libraries
         if: steps.pick.outputs.explorer == 'true'
-        run: ./.tools/bin/node explorer/node_modules/playwright/cli.js install-deps chromium-headless-shell webkit
+        timeout-minutes: 7
+        run: |
+          for try in 1 2; do
+            if timeout 180 ./.tools/bin/node explorer/node_modules/playwright/cli.js install-deps chromium-headless-shell; then
+              exit 0
+            fi
+            echo "::warning::browser system libraries: try $try did not finish in 3 minutes"
+          done
+          exit 1
       - name: members
+        env:
+          GRAGAS_BROWSER_ENGINES: chromium
         run: |
           mapfile -t members < "$RUNNER_TEMP/static-members"
           go run ./cmd/gragas-dev landing members -call-limit 2m0s "${members[@]}"
