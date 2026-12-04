@@ -62,7 +62,7 @@ func Generate(in Input) (map[string][]byte, error) {
 	if len(in.PluginSchemas) > 0 {
 		plugin, err := pluginwire.Generate(in.PluginSchemas)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("pluginwire generate: %w", err)
 		}
 		maps.Copy(out, plugin)
 	}
