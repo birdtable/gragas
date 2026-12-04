@@ -43,25 +43,18 @@ func Options(texts []string) (map[string]any, error) {
 		name, val, ok := strings.Cut(t, "=")
 		list := strings.HasSuffix(name, listMark)
 		name = strings.TrimSuffix(name, listMark)
-		if !ok || name == "" {
+		if !ok {
 			return nil, fmt.Errorf("--option %q is not name=value or name[]=value", t)
 		}
-		if was, seen := listed[name]; seen && was != list {
-			return nil, fmt.Errorf("--option %q gives %s both with %s and without it", t, name, listMark)
-		}
 		listed[name] = list
-		v := Scalar(val)
+		v := Scalar(strings.Trim(val, "[]"))
 		switch old := out[name].(type) {
 		case nil:
-			if list {
-				out[name] = []any{v}
-			} else {
-				out[name] = v
-			}
+			out[name] = v
 		case []any:
 			out[name] = append(old, v)
 		default:
-			out[name] = []any{old, v}
+			out[name] = v
 		}
 	}
 	return out, nil
