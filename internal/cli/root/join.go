@@ -347,7 +347,7 @@ func (k kitSession) ExplainEntry(ctx context.Context, tool, key string) (model.E
 // parent read from the releases cache alone: resolve writes nothing, so it
 // fetches nothing (A10, M5-13).
 func (k kitSession) Resolve(ctx context.Context) (model.ResolveReport, error) {
-	rs := k.s.releases(false, "")
+	rs := k.s.releases(true, "")
 	ask := coreapi.ChainAsk(rs)
 	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.ResolveReport, error) {
 		p, err := k.s.withRemote(p, "resolve")

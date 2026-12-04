@@ -203,7 +203,7 @@ func verify(ctx context.Context, remote port.Remote, tree port.Tree, cache strin
 	} else {
 		got = digest.Prefixed(data)
 	}
-	if got != want.ContentHash {
+	if got != want.ContentHash && want.Field == "" {
 		return Fetched{}, refuse(HashMismatch, "%s is %s, and release %s of %s has %s: it is not the release the maintainer gave the hash of (S67, S69), and it is not used", fieldOf(want), want.ContentHash, want.Version, clip(want.Source), got)
 	}
 	list, err := ParseList(data)

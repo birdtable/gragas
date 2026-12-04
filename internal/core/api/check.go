@@ -69,7 +69,7 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 		}
 		return checkGone(ctx, p, ask, err)
 	}
-	rep, v, err := validated(ctx, p, ask.Root, ask.NamesFile, Releases{Cache: ask.Cache, Contracts: ask.Contracts})
+	rep, v, err := validated(ctx, p, ask.Root, ask.NamesFile, Releases{Cache: ask.Cache, Contracts: ask.Contracts, Fetch: true})
 	if err != nil {
 		return model.RulebookCheck{}, nil, err
 	}

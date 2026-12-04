@@ -211,7 +211,7 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 		return pinnedRelease{}, pin.notFetched(fmt.Sprintf("refused (%s): %s", r.Cause, r.Msg), rs.Again, err)
 	}
 	if err != nil {
-		return pinnedRelease{}, pin.notFetched(err.Error(), rs.Again, err)
+		return pinnedRelease{}, fmt.Errorf("the %s %s: %w", pin.role, pin.name(), err)
 	}
 	data, err := listedBundle(p.Tree, got)
 	if err != nil {
