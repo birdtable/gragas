@@ -1,8 +1,9 @@
 package internal
 
 // The exceptions gragas makes to its checks, held to suppressions.txt: a
-// lint suppression (gates.exemptions.1, .2, go.errors.1) and an error read
-// by its text (go.errors.8). The list only shrinks.
+// lint suppression (gates.exemptions.1, .2, go.errors.1), an error read by
+// its text (go.errors.8) and a program's arguments set on its exec.Cmd past
+// G204 (execargs_test.go). The list only shrinks.
 
 import (
 	"go/ast"
@@ -212,9 +213,61 @@ func parseListed(data string) (lines, bad []string) {
 // machine to themselves. The one it held before, the nolint of
 // internal/cli/root/commands.go, went with its line and its suppression when
 // the kit's name for a signal's stop came in (gragas#1962). An entry here
-// that the list no longer holds is red (gragas#1963).
+// that the list no longer holds is red (gragas#1963). It admits too the
+// exec-args lines the list takes as that kind comes in (execargs_test.go),
+// each place there was when it came, for the list at the merge base holds
+// none, until a date (execArgsAdmitted).
 func admitted() []string {
-	return []string{"nolint cmd/gragas/standin_module_test.go paralleltest"}
+	return append([]string{"nolint cmd/gragas/standin_module_test.go paralleltest"}, execArgsAdmitted()...)
+}
+
+// execArgsAdmitted is an exec-args line for each place of the tree when the
+// kind came in, by file: the only exec-args lines let into the list that the
+// list at the merge base does not hold.
+//
+// Delete it by 2026-12-11, in the first change after the one that brings the
+// exec-args kind lands on main: from then the merge base holds every line it
+// names, so it admits nothing, and kept it would let a file whose places shrank
+// grow back to its count. No test holds this end. origin has no release-1
+// branch, so the merge base TestTheSuppressionsOnlyShrink reads is main's alone,
+// and a test red once that base held these lines would be red on main itself
+// from the landing on.
+func execArgsAdmitted() []string {
+	var out []string
+	for _, f := range []struct {
+		path   string
+		places int
+	}{
+		{"cmd/gragas-dev/boards.go", 1},
+		{"cmd/gragas-dev/fuzz.go", 1},
+		{"cmd/gragas-dev/helpers_test.go", 1},
+		{"cmd/gragas-dev/support.go", 1},
+		{"cmd/gragas-new/check.go", 1},
+		{"cmd/gragas-new/copy_test.go", 3},
+		{"cmd/gragas-release/build_test.go", 1},
+		{"internal/commit_network_test.go", 1},
+		{"internal/config/testing/standin.go", 1},
+		{"internal/hooks_task_test.go", 1},
+		{"internal/host/git/git_test.go", 1},
+		{"internal/host/git/history_test.go", 2},
+		{"internal/host/git/remote_ssh_test.go", 1},
+		{"internal/journeys/guard_merge_test.go", 1},
+		{"internal/journeys/guard_staged_test.go", 1},
+		{"internal/lintdiff_test.go", 3},
+		{"internal/preset_parallel_test.go", 2},
+		{"internal/repo/docs/gitdir_test.go", 1},
+		{"internal/repo/repotest/repotest.go", 4},
+		{"internal/repo/tools/preset_plugins_member_test.go", 2},
+		{"internal/repo/tools/tools_rebuild_test.go", 2},
+		{"internal/secrets_test.go", 3},
+		{"internal/taskfile_test.go", 16},
+		{"internal/warm_test.go", 1},
+	} {
+		for range f.places {
+			out = append(out, execArgsKind+" "+f.path)
+		}
+	}
+	return out
 }
 
 // grown is each entry of list that base, the list at the merge base, does
@@ -277,6 +330,7 @@ func exceptionChecks(t *testing.T, all []source) []string {
 	t.Helper()
 	found, bad := suppressions(all)
 	found = append(found, errorText(all)...)
+	found = append(found, execArgs(all)...)
 	list, badList := listed(t)
 	return exceptions(found, list, append(bad, badList...))
 }
