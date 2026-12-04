@@ -1,4 +1,0 @@
-# git merges the rulebook's history with its built-in union driver: two
-# branches that each append entries merge with both sides' lines, and the
-# guard and check judge the merged chain.
-/history.jsonl merge=union
