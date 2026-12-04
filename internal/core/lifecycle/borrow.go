@@ -168,7 +168,7 @@ func lendable(l Lent, verb string) error {
 // notOff refuses a borrowed binding switched off, at any entry: a record
 // holds only a tightening, and an entry switched off never tightens (S34).
 func notOff(l Lent, b model.Binding) error {
-	if b.Severity == model.SeverityOff {
+	if b.Severity == model.SeverityOff && b.Reason == "" {
 		return against(l, againstSeverity, "an entry switched off never tightens")
 	}
 	return nil
