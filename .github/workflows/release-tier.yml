@@ -45,8 +45,8 @@ jobs:
         # macOS on both pools of hosted runners, arm64 and Intel, as in test.yml.
         os: [ubuntu-latest, windows-latest, macos-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
-    # Above the tier's own cap in Taskfile.yml, with room for the tools step.
-    timeout-minutes: 180
+    # The slowest measured leg and half again, never a guess: gate/budgets.yaml, tier-release.
+    timeout-minutes: 67 # the slowest leg of run 47250454496, Windows at 2667 s, and half again
     defaults:
       run:
         shell: bash
