@@ -98,7 +98,7 @@ with --apply.
 	f.StringVar(&toTarget, "to-target", "", "Move it to this target type")
 	f.StringVar(&toKey, "to-key", "", "Move it to this entry")
 	f.StringVar(&value, "value", "", "The entry's value: true, false, a number or a word")
-	f.StringArrayVar(&options, "option", nil, "An option of the entry, name=value; a name given twice holds a list")
+	f.StringArrayVar(&options, "option", nil, "An option of the entry, name=value; a name given twice, or spelled name[]=value, holds a list")
 	f.StringVar(&severity, "severity", "", "How loudly the tool reports it: error, warning or info")
 	f.StringVar(&remedy, "remedy", "", "The tool's fixer, shown and never run")
 	f.StringVar(&decision, "decision", "", "The slug of a decision the book holds")

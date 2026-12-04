@@ -136,6 +136,35 @@ func TestBindWritesOptionsAsAMappingAndALaterBindOfThemHasNothingToDo(t *testing
 	uitest.Golden(t, "bind-options-unbound", "--- language/go/rules/errors.yaml after unbind\n"+read(t, dir, "language/go/rules/errors.yaml"))
 }
 
+// TestBindWritesAListOfOneWhenTheOptionNameSaysSo: bind --option
+// forbid[]=style writes the option as a list of its one value, as a tool's
+// schema that wants a list takes it, the file still validates, and the same
+// words again end "nothing to do". The bare forbid=style is the value, not a
+// list, so a bind of it is another binding and refused. Risk: a list option
+// of one value written as the bare value, which the tool refuses.
+func TestBindWritesAListOfOneWhenTheOptionNameSaysSo(t *testing.T) {
+	t.Parallel()
+	dir, env := bindRepo(t), ruleEnv(t)
+	args := bindArgs("--option", "forbid[]=style", "--apply")
+	// no plugin writes golangci-lint's preset here, so the apply writes the
+	// record and ends not ready
+	if r := run(t, dir, env, args...); r.code != 4 || !strings.Contains(r.stdout, "not ready") {
+		t.Fatalf("bind: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	if rules := read(t, dir, "language/go/rules/errors.yaml"); !strings.Contains(rules, "        options:\n          forbid: [style]\n") {
+		t.Errorf("the option is not written as a list of one:\n%s", rules)
+	}
+	if v := run(t, dir, env, "validate"); v.code != 0 {
+		t.Fatalf("validate exit %d\n%s%s", v.code, v.stdout, v.stderr)
+	}
+	if again := run(t, dir, env, args...); again.code != 0 || !strings.Contains(again.stdout, "nothing to do") {
+		t.Errorf("second bind: exit %d\n%s%s", again.code, again.stdout, again.stderr)
+	}
+	if r := run(t, dir, env, bindArgs("--option", "forbid=style", "--apply")...); r.code != 5 {
+		t.Errorf("a bind of the bare value: exit %d, want refused (5), as the value is not the list\n%s%s", r.code, r.stdout, r.stderr)
+	}
+}
+
 // TestASeverityOnlyRebindKeepsTheOptionsWrittenByHand: a binding
 // with nested options written into the rule's file by hand is rebound to a
 // stricter severity and succeeds, the file changes on the severity's line only,

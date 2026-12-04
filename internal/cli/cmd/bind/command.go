@@ -72,7 +72,7 @@ naming the field. Writes only with --apply.
 	f.StringVar(&target, "target", "", "What the entry is about, such as config")
 	f.StringVar(&b.Key, "key", "", "The tool's entry")
 	f.StringVar(&value, "value", "", "The entry's value: true, false, a number or a word")
-	f.StringArrayVar(&options, "option", nil, "An option of the entry, name=value; a name given twice holds a list")
+	f.StringArrayVar(&options, "option", nil, "An option of the entry, name=value; a name given twice, or spelled name[]=value, holds a list")
 	f.StringVar(&severity, "severity", "", "How loudly the tool reports it: error, warning or info")
 	f.IntVar(&rung, "rung", 0, "How the binding holds the rule, 0 to 6")
 	f.StringVar(&runPoint, "run-point", "", "Where in the work it runs: edit, commit, push, land, review, release or deploy")
