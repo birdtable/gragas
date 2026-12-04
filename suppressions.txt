@@ -89,5 +89,8 @@ nolint internal/core/plugintest/behave.go wrapcheck # the plugin runner's CallEr
 nolint internal/core/wire/rules.go wrapcheck # the strict base64 error text feeds the plugin wire rule messages
 nolint internal/cli/cmd/conflicts/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 nolint internal/cli/cmd/conflicts/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+nolint internal/core/api/plugin_add.go wrapcheck # the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them
+nolint internal/core/plugins/add.go wrapcheck # the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them
+nolint internal/core/api/plugin_approve.go wrapcheck # the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them
 nolint internal/digest/digest.go wrapcheck # the reader's own error, returned as it came: the digest layer imports no fmt (pure-digest), and the caller reads the read error as the reader's
 nolint internal/exit/exit.go wrapcheck # the exit table's own error, returned as kit makes it: the exit layer imports no fmt (pure-exit)

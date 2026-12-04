@@ -71,11 +71,7 @@ func pluginAddPlan(p port.Ports, ask PluginAddAsk) (plugins.AddPlan, error) {
 	if err != nil {
 		return plugins.AddPlan{}, err
 	}
-	plan, err := plugins.PlanAdd(in)
-	if err != nil {
-		return plugins.AddPlan{}, fmt.Errorf("plan the add: %w", err)
-	}
-	return plan, nil
+	return plugins.PlanAdd(in) //nolint:wrapcheck // the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them
 }
 
 // pluginAddInput is what plugins.PlanAdd decides on: ask's bundle, the lock

@@ -75,7 +75,7 @@ func PlanAdd(in AddInput) (AddPlan, error) {
 func planAdd(in AddInput, drop *model.PluginRef) (AddPlan, error) {
 	bundle := pluginbundle.BundleOf(in.Files)
 	if _, err := pluginbundle.Judge(in.Ref, bundle); err != nil {
-		return AddPlan{}, fmt.Errorf("judge the bundle: %w", err)
+		return AddPlan{}, err //nolint:wrapcheck // the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them
 	}
 	if err := in.Bounds.Holds(in.Files); err != nil {
 		return AddPlan{}, fmt.Errorf("hold the files to the bounds: %w", err)
