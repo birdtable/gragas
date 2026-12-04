@@ -37,11 +37,33 @@ import (
 	"github.com/birdtable/gragas/internal/port/legacy"
 )
 
-// Stamped at build time by the Taskfile. Empty in a plain `go build`.
+// version and commit are stamped at build time by the Taskfile, and are
+// empty in a plain `go build`. callLimit is the plugin host's time limit of
+// one call, as a Go duration, stamped only by gragas-dev preset-plugins
+// -call-limit for a test that bounds its own call; empty, as the Taskfile and
+// every release build leave it, is the product's TimeLimit. No release names
+// one (TestNoReleaseBuildStampsACallLimit). commit and callLimit share a line,
+// so the one suppression of them is the list's one row for this file.
 var (
 	version = ""
-	commit  = "" //nolint:gochecknoglobals // stamped by the linker, as version is; nothing writes it at run time
+
+	commit, callLimit = "", "" //nolint:gochecknoglobals // strings the linker stamps, as version is; nothing writes them at run time
 )
+
+// callLimitOf is the time limit stamp names: zero, the product's, for an
+// empty stamp, else its duration. A stamp that is not a duration past zero is
+// a build's mistake, and the binary refuses to run rather than run with a
+// limit no one meant.
+func callLimitOf(stamp string) time.Duration {
+	if stamp == "" {
+		return 0
+	}
+	d, err := time.ParseDuration(stamp)
+	if err != nil || d <= 0 {
+		panic(fmt.Sprintf("gragas was built with a plugin call limit of %q, which is not a duration past zero", stamp))
+	}
+	return d
+}
 
 // ports are the adapters, each in the port the core asks for. No run takes
 // the old lock now: the run recorder takes world's run lock of its root. It
@@ -80,7 +102,7 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 	lock := &hostfs.Lock{Dir: cfg.StateDir, Mounts: cfg.Mounts, Clock: clock.Clock{}, Tree: tree, Roots: judged}
 	trust := hostfs.NewApprovals(writer, clock.Clock{}, cfg.StateDir, cfg.Mounts, roots)
 	bundles := hostfs.NewBundles(tree, hostfs.DefaultLimits())
-	plugins := pluginsOf(tree, trust, bundles, 0)
+	plugins := pluginsOf(tree, trust, bundles, callLimitOf(callLimit))
 	return port.Ports{
 		Tree:      tree,
 		Owned:     tree,
@@ -110,7 +132,8 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 // one bundle the same way. The host makes its runtime at the first Open, so
 // a run that opens no plugin holds none, and the process's end lets the
 // runtime go. limit is the host's time limit of one call: world passes zero,
-// the product's TimeLimit; only a test passes another.
+// the product's TimeLimit, unless the binary was stamped with a callLimit for
+// a test; only a test passes another.
 func pluginsOf(names port.FileNames, trust port.Trust, bundles port.Bundles, limit time.Duration) port.Plugins {
 	host, err := hostplugin.New(hostplugin.Config{
 		Bundles:   bundles,
