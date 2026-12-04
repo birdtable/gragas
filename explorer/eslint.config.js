@@ -400,12 +400,33 @@ export default [
         "error",
         {
           default: table.default,
-          policies: table.rules.map((r) => ({
-            from: { element: { type: r.from } },
-            allow: {
-              to: { element: { types: { anyOf: [r.from, ...r.allow] } } },
-            },
-          })),
+          policies: table.rules.flatMap((r) => {
+            const from = { element: { type: r.from } };
+            // A module imports itself; an element with captured parts (a
+            // view's folder) only from the same parts, so no view imports
+            // another.
+            const own = table.elements.find((e) => e.type === r.from);
+            const same = Object.fromEntries(
+              (own?.capture ?? []).map((name) => [
+                name,
+                `{{ from.element.captured.${name} }}`,
+              ]),
+            );
+            return [
+              {
+                from,
+                allow: { to: { element: { type: r.from, captured: same } } },
+              },
+              ...(r.allow.length === 0
+                ? []
+                : [
+                    {
+                      from,
+                      allow: { to: { element: { types: { anyOf: r.allow } } } },
+                    },
+                  ]),
+            ];
+          }),
         },
       ],
     },
