@@ -133,6 +133,12 @@ type ciEvent struct {
 // cache that missed leaves it.
 func ciExpr(t *testing.T, expr string, e ciEvent, os string) any {
 	t.Helper()
+	return ciExprIn(t, expr, e, os, nil)
+}
+
+// ciExprIn is ciExpr inside a composite action, its inputs given.
+func ciExprIn(t *testing.T, expr string, e ciEvent, os string, inputs map[string]string) any {
+	t.Helper()
 	if in, ok := strings.CutPrefix(expr, "${{ "); ok {
 		expr, ok = strings.CutSuffix(in, " }}")
 		if !ok {
@@ -149,7 +155,7 @@ func ciExpr(t *testing.T, expr string, e ciEvent, os string) any {
 	if strings.TrimSpace(joined.String()) != strings.TrimSpace(expr) {
 		t.Fatalf("an expression this test cannot read: %q", expr)
 	}
-	p := &ciParser{t: t, toks: list, e: e, os: os}
+	p := &ciParser{t: t, toks: list, e: e, os: os, inputs: inputs}
 	v := p.or()
 	if p.i != len(list) {
 		t.Fatalf("an expression with more after its end: %q", expr)
@@ -158,11 +164,12 @@ func ciExpr(t *testing.T, expr string, e ciEvent, os string) any {
 }
 
 type ciParser struct {
-	t    *testing.T
-	toks []string
-	i    int
-	e    ciEvent
-	os   string
+	t      *testing.T
+	toks   []string
+	i      int
+	e      ciEvent
+	os     string
+	inputs map[string]string
 }
 
 func truthy(v any) bool {
@@ -305,6 +312,12 @@ func (p *ciParser) primary() any {
 		return "refs/heads/main"
 	case tok == "matrix.os":
 		return p.os
+	case strings.HasPrefix(tok, "inputs."):
+		v, ok := p.inputs[strings.TrimPrefix(tok, "inputs.")]
+		if !ok {
+			p.t.Fatalf("expression: %s, an input this test was not given", tok)
+		}
+		return v
 	case tok == "runner.os":
 		return map[string]string{"ubuntu-latest": "Linux", "windows-latest": "Windows", "macos-latest": "macOS"}[p.os]
 	case regexp.MustCompile(`^steps\.[a-z-]+\.outputs\.[a-z-]+$`).MatchString(tok):
@@ -715,14 +728,15 @@ func ciRunsBesideASkippedTest(job ciJob) bool {
 
 // TestTheToolsAreCachedFromMainAloneAndRestoredOnLinuxAlone: every job of test.yml gets its tools
 // from .github/actions/tools, the test legs and the cache job task tools-go-only and the jobs that
-// run explorer's members task tools; the action restores its caches on Linux alone and saves none;
-// the cache job alone saves, on ubuntu, on main's push alone, keyed as the action restored, and it
-// needs no other job, so a main push whose test legs are skipped still writes the caches; and no
-// step uses actions/cache whole, which saves wherever it runs. Planted failures: the cache job with
-// its refs/heads/main term taken out runs on a tag's push, and the cache job made to need the test
-// job does not run on a main push whose tests skip; each is red here. Risk: a pull request writing
-// a cache main then restores, keys no one reads crowding the free 10 GB, or caches never written
-// once main's tests are skipped for a tree a drain already proved.
+// run explorer's members task tools. The action restores, on Linux alone, the release programs
+// hatch holds to their pins and Go's module cache at its exact key, verifies the modules before
+// anything builds, and never restores Go's build cache or a go tool. The cache job alone saves, on
+// ubuntu, on main's push alone, cold, from main's tree; it needs no other job, so a main push whose
+// test legs are skipped still writes the caches. Planted failures, each red here: Go's build cache
+// in a restore, an older key restored, the modules verified after the build, a restore under
+// restore 'false', the cache job with its main term taken out, made to need the test job, or with
+// its restore 'false' taken out. Risk: a pull request or a stale key feeding a build an object or
+// a module no check holds, or a cache job saving what it restored instead of what main built.
 func TestTheToolsAreCachedFromMainAloneAndRestoredOnLinuxAlone(t *testing.T) {
 	t.Parallel()
 	w := readTestWorkflow(t)
@@ -730,13 +744,19 @@ func TestTheToolsAreCachedFromMainAloneAndRestoredOnLinuxAlone(t *testing.T) {
 	if !ok {
 		t.Fatal("test.yml has no cache job")
 	}
+	var a ciAction
+	workflowInto(t, ".github/actions/tools/action.yml", &a)
+	if a.Runs.Using != "composite" {
+		t.Fatalf("the tools action runs %q, not composite", a.Runs.Using)
+	}
+	release := strings.Fields(varLine(read(t, "Taskfile.yml"), "RELEASE_TOOLS"))
 	t.Run("each job's tools", func(t *testing.T) {
 		t.Parallel()
 		ciToolsSteps(t, w)
 	})
 	t.Run("the cache job", func(t *testing.T) {
 		t.Parallel()
-		ciCacheJob(t, cache)
+		ciCacheJob(t, cache, a.Runs.Steps, release)
 	})
 	t.Run("the verdict", func(t *testing.T) {
 		t.Parallel()
@@ -744,12 +764,13 @@ func TestTheToolsAreCachedFromMainAloneAndRestoredOnLinuxAlone(t *testing.T) {
 	})
 	t.Run("the tools action", func(t *testing.T) {
 		t.Parallel()
-		ciToolsAction(t)
+		ciToolsAction(t, a.Runs.Steps, release)
 	})
 }
 
 // ciToolsSteps: every job but the verdict gets its tools from the action, with full on the jobs
-// that run explorer's members, runs task tools nowhere else, and only the cache job saves a cache.
+// that run explorer's members, runs task tools nowhere else, and only the cache job saves a cache,
+// with actions/cache/save, at the key the action gave.
 func ciToolsSteps(t *testing.T, w testWorkflow) {
 	t.Helper()
 	const action = "./.github/actions/tools"
@@ -771,16 +792,18 @@ func ciToolsSteps(t *testing.T, w testWorkflow) {
 			}
 			if name != "cache" || !strings.HasPrefix(st.Uses, "actions/cache/save@") {
 				t.Errorf("%s: step %q uses %s; only the cache job saves, with actions/cache/save", name, st.Name, st.Uses)
-			} else if !strings.HasPrefix(st.With["key"], "${{ steps.tools.outputs.") || !strings.HasPrefix(st.If, "steps.tools.outputs.") {
-				t.Errorf("step %q saves under %q when %q, not at the key the action restored when it missed", st.Name, st.With["key"], st.If)
+			} else if !strings.HasPrefix(st.With["key"], "${{ steps.tools.outputs.") {
+				t.Errorf("step %q saves under %q, not at a key the action gave", st.Name, st.With["key"])
 			}
 		}
 	}
 }
 
-// ciCacheJob: the cache job runs on ubuntu, on main's push alone, beside skipped tests, and fills
-// the build cache it saves.
-func ciCacheJob(t *testing.T, cache ciJob) {
+// ciCacheJob: the cache job runs on ubuntu, on main's push alone, beside skipped tests, restores
+// nothing, and saves the release programs and Go's module cache at the paths the action restores.
+// Planted: its refs/heads/main term taken out, it runs on a tag's push; made to need the test job,
+// it does not run beside skipped tests; its tools step's restore taken out, it restores.
+func ciCacheJob(t *testing.T, cache ciJob, action []ciStep, release []string) {
 	t.Helper()
 	if cache.RunsOn != "ubuntu-latest" {
 		t.Errorf("the cache job runs on %q; the caches are Linux's alone", cache.RunsOn)
@@ -803,15 +826,77 @@ func ciCacheJob(t *testing.T, cache ciJob) {
 	if ciRunsBesideASkippedTest(planted) {
 		t.Errorf("the cache job made to need the test job still reads as running beside skipped tests; the plant did not take")
 	}
-	for _, want := range []string{"go build ./...", "go test -count=1 -run '^$' ./..."} {
-		found := false
-		for _, st := range cache.Steps {
-			found = found || st.Run == want
-		}
-		if !found {
-			t.Errorf("the cache job does not run %q, so the build cache it saves is not filled", want)
+	for _, f := range ciCacheJobFaults(t, cache, action, release) {
+		t.Error(f)
+	}
+	cold := cache
+	cold.Steps = slices.Clone(cache.Steps)
+	for i, st := range cold.Steps {
+		if st.Name == "tools" {
+			st.With = maps.Clone(st.With)
+			delete(st.With, "restore")
+			cold.Steps[i] = st
 		}
 	}
+	if len(ciCacheJobFaults(t, cold, action, release)) == 0 {
+		t.Errorf("the cache job's tools step with its restore taken out reads as restoring nothing; the plant did not take")
+	}
+}
+
+// ciCacheJobFaults is what makes the cache job other than cold: a restore of its own, a tools step
+// whose inputs let the action restore on ubuntu, or a save of any path the action does not restore.
+func ciCacheJobFaults(t *testing.T, cache ciJob, action []ciStep, release []string) []string {
+	t.Helper()
+	var faults []string
+	tools := stepOf(t, cache, "tools")
+	inputs := map[string]string{"full": "false", "restore": "true"}
+	maps.Copy(inputs, tools.With)
+	for _, st := range action {
+		if strings.HasPrefix(st.Uses, "actions/cache/restore@") && truthy(ciExprIn(t, st.If, ciMain(), "ubuntu-latest", inputs)) {
+			faults = append(faults, fmt.Sprintf("the cache job's tools step restores with %q, so it would save what it restored", st.Name))
+		}
+	}
+	restored := map[string]bool{}
+	for _, st := range action {
+		if strings.HasPrefix(st.Uses, "actions/cache/restore@") {
+			restored[st.With["path"]] = true
+		}
+	}
+	saves := 0
+	for _, st := range cache.Steps {
+		switch {
+		case strings.HasPrefix(st.Uses, "actions/cache/restore@") || strings.HasPrefix(st.Uses, "actions/cache@"):
+			faults = append(faults, fmt.Sprintf("the cache job's step %q uses %s; it restores nothing", st.Name, st.Uses))
+		case strings.HasPrefix(st.Uses, "actions/cache/save@"):
+			saves++
+			if !restored[st.With["path"]] {
+				faults = append(faults, fmt.Sprintf("the cache job's step %q saves paths the action does not restore word for word:\n%s", st.Name, st.With["path"]))
+			}
+			faults = append(faults, ciCachePathFaults(st, release)...)
+		}
+	}
+	if saves != 2 {
+		faults = append(faults, fmt.Sprintf("the cache job saves %d caches; want the release programs and Go's modules", saves))
+	}
+	return faults
+}
+
+// ciCachePathFaults is what a cache step holds that no cache may: Go's build cache, whose objects
+// run unchecked, or a file of .tools/bin that is not a release program hatch holds to its pin.
+func ciCachePathFaults(st ciStep, release []string) []string {
+	var faults []string
+	for p := range strings.FieldsSeq(st.With["path"]) {
+		name, bin := strings.CutPrefix(p, ".tools/bin/")
+		switch {
+		case strings.Contains(p, "go-build"):
+			faults = append(faults, fmt.Sprintf("step %q caches Go's build cache, %s", st.Name, p))
+		case bin && !slices.Contains(release, name):
+			faults = append(faults, fmt.Sprintf("step %q caches %s, which is not a release program held to its pin", st.Name, p))
+		case !bin && p != "~/go/pkg/mod":
+			faults = append(faults, fmt.Sprintf("step %q caches %s, neither a release program nor Go's module cache", st.Name, p))
+		}
+	}
+	return faults
 }
 
 // ciVerdictBesideTheCache: the verdict neither waits for the cache job nor counts it, so a failed
@@ -864,35 +949,16 @@ func ciVerdictBesideTheCache(t *testing.T, w testWorkflow) {
 	}
 }
 
-// ciToolsAction: the action restores the two caches on Linux alone, saves none, keys them on
-// what they hold, and runs task tools only when full.
-func ciToolsAction(t *testing.T) {
+// ciToolsAction: the action restores the release programs and Go's module cache, on Linux alone
+// and unless restore is 'false', saves none, and runs task tools only when full; and
+// ciToolsActionFaults finds each of the four plants made of it.
+func ciToolsAction(t *testing.T, steps []ciStep, release []string) {
 	t.Helper()
-	var a ciAction
-	workflowInto(t, ".github/actions/tools/action.yml", &a)
-	if a.Runs.Using != "composite" {
-		t.Fatalf("the tools action runs %q, not composite", a.Runs.Using)
+	for _, f := range ciToolsActionFaults(t, steps, release) {
+		t.Error(f)
 	}
-	restores := 0
-	for _, st := range a.Runs.Steps {
-		if !strings.HasPrefix(st.Uses, "actions/cache") {
-			continue
-		}
-		restores++
-		if !strings.HasPrefix(st.Uses, "actions/cache/restore@") {
-			t.Errorf("the action's step %q uses %s; it only restores", st.Name, st.Uses)
-		}
-		for _, os := range []string{"ubuntu-latest", "windows-latest", "macos-latest"} {
-			if got := truthy(ciExpr(t, st.If, ciBuilder(), os)); got != (os == "ubuntu-latest") {
-				t.Errorf("the action's step %q on %s: restores %v; want Linux alone", st.Name, os, got)
-			}
-		}
-	}
-	if restores != 2 {
-		t.Errorf("the action restores %d caches; want the tools and Go's", restores)
-	}
-	keys := stepOf(t, ciJob{Steps: a.Runs.Steps}, "cache keys")
-	for _, want := range []string{"hashFiles('tools.yaml', 'tools/go.sum')", "hashFiles('**/go.sum')"} {
+	keys := stepOf(t, ciJob{Steps: steps}, "cache keys")
+	for _, want := range []string{"hashFiles('tools.yaml')", "hashFiles('**/go.sum')"} {
 		if !slices.Contains(slices.Collect(maps.Values(keys.Env)), "${{ "+want+" }}") {
 			t.Errorf("the cache keys do not read %s", want)
 		}
@@ -900,9 +966,86 @@ func ciToolsAction(t *testing.T) {
 	if !strings.Contains(keys.Run, "$(go env GOVERSION)") {
 		t.Errorf("the Go cache key does not name the Go version")
 	}
-	if run := stepOf(t, ciJob{Steps: a.Runs.Steps}, "tools").Run; !strings.Contains(run, "target=tools-go-only") || !strings.Contains(run, "target=tools\n") {
+	if run := stepOf(t, ciJob{Steps: steps}, "tools").Run; !strings.Contains(run, "target=tools-go-only") || !strings.Contains(run, "target=tools\n") {
 		t.Errorf("the action's tools step does not run tools-go-only, and task tools only when full:\n%s", run)
 	}
+	plant := func(name string, change func([]ciStep) []ciStep) {
+		planted := change(slices.Clone(steps))
+		if len(ciToolsActionFaults(t, planted, release)) == 0 {
+			t.Errorf("the plant %s: no fault found", name)
+		}
+	}
+	goCache := slices.IndexFunc(steps, func(st ciStep) bool { return st.With["path"] == "~/go/pkg/mod" })
+	if goCache < 0 {
+		t.Fatal("the action restores no Go module cache at ~/go/pkg/mod")
+	}
+	plant("Go's build cache restored", func(s []ciStep) []ciStep {
+		s[goCache].With = maps.Clone(s[goCache].With)
+		s[goCache].With["path"] += "\n~/.cache/go-build"
+		return s
+	})
+	plant("an older key restored", func(s []ciStep) []ciStep {
+		s[goCache].With = maps.Clone(s[goCache].With)
+		s[goCache].With["restore-keys"] = "gomod-${{ runner.os }}-"
+		return s
+	})
+	plant("the modules verified after the build", func(s []ciStep) []ciStep {
+		v := slices.IndexFunc(s, func(st ciStep) bool { return st.Name == "verify the modules" })
+		if v < 0 {
+			return s
+		}
+		st := s[v]
+		s = slices.Delete(s, v, v+1)
+		return append(s, st)
+	})
+	plant("a restore that ignores restore 'false'", func(s []ciStep) []ciStep {
+		s[goCache].If = "runner.os == 'Linux'"
+		return s
+	})
+}
+
+// ciToolsActionFaults is what makes the action restore anything it cannot hold: a restore off
+// Linux or under restore 'false', a save, an older key, a path ciCachePathFaults refuses, or a
+// build before go mod verify has held the restored modules in both modules.
+func ciToolsActionFaults(t *testing.T, steps []ciStep, release []string) []string {
+	t.Helper()
+	var faults []string
+	restores := 0
+	verified := false
+	for _, st := range steps {
+		if strings.Contains(st.Run, "go build") || strings.Contains(st.Run, "task") {
+			if !verified {
+				faults = append(faults, fmt.Sprintf("the action's step %q builds before go mod verify has held the restored modules", st.Name))
+			}
+		}
+		if strings.Contains(st.Run, "go mod verify") && strings.Contains(st.Run, "go -C tools mod verify") {
+			verified = true
+		}
+		if !strings.HasPrefix(st.Uses, "actions/cache") {
+			continue
+		}
+		restores++
+		if !strings.HasPrefix(st.Uses, "actions/cache/restore@") {
+			faults = append(faults, fmt.Sprintf("the action's step %q uses %s; it only restores", st.Name, st.Uses))
+		}
+		if _, ok := st.With["restore-keys"]; ok {
+			faults = append(faults, fmt.Sprintf("the action's step %q restores an older key, %q", st.Name, st.With["restore-keys"]))
+		}
+		faults = append(faults, ciCachePathFaults(st, release)...)
+		for _, os := range []string{"ubuntu-latest", "windows-latest", "macos-latest"} {
+			for _, restore := range []string{"true", "false"} {
+				in := map[string]string{"full": "false", "restore": restore}
+				want := os == "ubuntu-latest" && restore == "true"
+				if got := truthy(ciExprIn(t, st.If, ciBuilder(), os, in)); got != want {
+					faults = append(faults, fmt.Sprintf("the action's step %q on %s with restore %s: restores %v; want %v", st.Name, os, restore, got, want))
+				}
+			}
+		}
+	}
+	if restores != 2 {
+		faults = append(faults, fmt.Sprintf("the action restores %d caches; want the release programs and Go's modules", restores))
+	}
+	return faults
 }
 
 // ciBashRunsScripts says why no bash here runs the verdict's script as the runner does, or "" when

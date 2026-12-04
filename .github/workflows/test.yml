@@ -200,11 +200,13 @@ jobs:
           fi
 
   # The caches .github/actions/tools restores, written from main's push alone, by a job of their
-  # own: it needs no other job, so it runs whether or not main's push runs the test legs. It fills
-  # the caches as a test leg would, with the tools, a build and a compile of every test, and writes
-  # a key only when no cache was restored at it. A pull request or a drain reads them and never
-  # writes one. The verdict reports it and does not wait for it or count it: a failed save never
-  # holds main's verdict.
+  # own: it needs no other job, so it runs whether or not main's push runs the test legs. It is
+  # cold: it runs the action with restore 'false', so it restores no cache, and saves only what the
+  # tools step fetched and downloaded from main's tree, the release programs by name and Go's module
+  # cache. No go tool and no build cache is saved. A save at a key that is already written is
+  # refused with a warning. A pull request or a drain reads the caches and never writes one. The
+  # verdict reports this job and does not wait for it or count it: a failed save never holds main's
+  # verdict.
   cache:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -223,23 +225,25 @@ jobs:
       - name: tools
         id: tools
         uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
-      - name: build
-        run: go build ./...
-      - name: compile the tests
-        run: go test -count=1 -run '^$' ./...
-      - name: save the tools
-        if: steps.tools.outputs.tools-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .tools/bin
-          key: ${{ steps.tools.outputs.tools-key }}
-      - name: save the Go caches
-        if: steps.tools.outputs.go-hit != 'true'
+          restore: 'false'
+      - name: save the release programs
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/go/pkg/mod
-            ~/.cache/go-build
+            .tools/bin/golangci-lint
+            .tools/bin/node
+            .tools/bin/ast-grep
+            .tools/bin/goreleaser
+            .tools/bin/changie
+            .tools/bin/vale
+            .tools/bin/actionlint
+            .tools/bin/zizmor
+          key: ${{ steps.tools.outputs.release-key }}
+      - name: save the Go module cache
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/pkg/mod
           key: ${{ steps.tools.outputs.go-key }}
 
   # The merged tree a pull request would put on its base: task landing, which runs warm, full and the
