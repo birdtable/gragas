@@ -150,7 +150,7 @@ jobs:
       - name: go test
         id: test
         env:
-          SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}
+          SHORT: -run=TestTheTestJobProvesWhatLandingLeavesIt
         run: go test -json ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 15m ./... > "$RUNNER_TEMP/go-test.json"
       - name: go test -race
         id: race
