@@ -91,18 +91,14 @@ func notOwn(file string, tracked bool, err error) string {
 func withdrawnChecks(ctx context.Context, p port.Ports, l project.Loaded, s stateAt, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
 	version := l.Pin.Version
 	stale := project.Stale(s.file, s.held, s.present, s.today, ask.WithdrawnDays)
-	list, day := s.held.Withdrawn, s.held.LastFetch
+	list, asOf := s.held.Withdrawn, "as the list read on "+s.held.LastFetch+" says"
 	if s.notOwn != "" || stale != "" {
 		var why string
-		if list, day, why = readWithdrawn(ctx, p, l, s, stale, &out); why != "" {
+		if list, asOf, why = readWithdrawn(ctx, p, l, s, stale, &out); why != "" {
 			return notCheckedWithdrawn(out, why)
 		}
 	}
 	if slices.Contains(list, version) {
-		asOf := "as the list read on " + day + " says"
-		if day == "" {
-			asOf = "as the list read on this run says"
-		}
 		out.Findings = append(out.Findings, gateFinding(model.GateWithdrawn, "release "+version, s.file, 0,
 			"warning: release "+version+" is withdrawn, "+asOf, "upgrade to a release the withdrawn list does not name"))
 	}
@@ -111,13 +107,14 @@ func withdrawnChecks(ctx context.Context, p port.Ports, l project.Loaded, s stat
 
 // readWithdrawn reads the list at the tip of the pin's source and, in a file
 // that is this machine's own with the date known, records it. It answers the
-// list and the day it speaks as of (the run's own for a live read, the file's
-// last fetch for a cached one, "" when the file is not this machine's), or why
-// the list could not be taken. A cached list past its limit adds the row
+// list and how a finding says it speaks (as of the run's own day for a live
+// read, the file's last fetch for a cached one, and for a cached one of a file
+// that is not this machine's, "as the cached list says, its date not known"),
+// or why the list could not be taken. A cached list past its limit adds the row
 // (stale) to out, and so does one cached for a file that is not this machine's
 // own, whose last fetch cannot vouch for it.
-func readWithdrawn(ctx context.Context, p port.Ports, l project.Loaded, s stateAt, stale string, out *model.ProjectCheck) (list []string, day, why string) {
-	day = s.held.LastFetch
+func readWithdrawn(ctx context.Context, p port.Ports, l project.Loaded, s stateAt, stale string, out *model.ProjectCheck) (list []string, asOf, why string) {
+	day := s.held.LastFetch
 	var kept []string
 	if s.notOwn == "" {
 		kept = s.held.Withdrawn
@@ -132,13 +129,18 @@ func readWithdrawn(ctx context.Context, p port.Ports, l project.Loaded, s stateA
 		return nil, "", "the withdrawn list could not be read: " + err.Error()
 	}
 	list = release.Releases(read.List)
+	asOf = "as the list read on " + day + " says"
 	switch {
-	case !read.Cached:
+	case !read.Cached && s.today != "":
 		day = s.today
+		asOf = "as the list read on " + day + " says"
+	case !read.Cached:
+		asOf = "as the list read on this run says"
+	case s.notOwn != "":
+		asOf = "as the cached list says, its date not known"
+		*out = notCheckedWithdrawn(*out, "the source could not be reached and "+s.notOwn+", so the list is the cache's and its date is not known")
 	case stale != "":
 		*out = notCheckedWithdrawn(*out, stale)
-	case s.notOwn != "":
-		*out = notCheckedWithdrawn(*out, "the source could not be reached and "+s.notOwn+", so the list is the cache's and its date is not known")
 	}
 	if s.notOwn == "" && s.today != "" {
 		next := s.held
@@ -147,7 +149,7 @@ func readWithdrawn(ctx context.Context, p port.Ports, l project.Loaded, s stateA
 			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the withdrawn list was read but not recorded: " + err.Error()})
 		}
 	}
-	return list, day, ""
+	return list, asOf, ""
 }
 
 // notCheckedWithdrawn is out with the row that says the withdrawn list was
