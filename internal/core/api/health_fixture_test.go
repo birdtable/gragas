@@ -20,11 +20,15 @@ import (
 
 // fixtureReleases are the base fixture's releases and their dates, as its
 // changelog gives them.
-var fixtureReleases = []struct{ version, date string }{
-	{"1.0.0", "2026-09-30"},
-	{"1.1.0", "2026-10-31"},
-	{"1.2.0", "2026-11-07"},
+func fixtureReleases() []fixtureRelease {
+	return []fixtureRelease{
+		{"1.0.0", "2026-09-30"},
+		{"1.1.0", "2026-10-31"},
+		{"1.2.0", "2026-11-07"},
+	}
 }
+
+type fixtureRelease struct{ version, date string }
 
 // bundleFacts are what the health tests read of the contract's fixture
 // bundle: the truth of each binding and the health it carries.
@@ -164,7 +168,7 @@ func TestTheHealthOfTheFixtureAtEachReleaseIsItsGolden(t *testing.T) {
 	book := fixtureBook(t)
 	grid := fixtureGrid(t, book, facts)
 	var b strings.Builder
-	for _, r := range fixtureReleases {
+	for _, r := range fixtureReleases() {
 		at := bookAt(book, r.date)
 		fmt.Fprintf(&b, "%s (%s), %d rules\n", r.version, r.date, len(at.Rules))
 		for _, n := range fixtureHealth(t, at, grid, r.date).Own {
@@ -183,7 +187,8 @@ func TestTheFixtureBundleCarriesTheEnginesHealthOfItsRelease(t *testing.T) {
 	t.Parallel()
 	facts := readBundleFacts(t)
 	book := fixtureBook(t)
-	last := fixtureReleases[len(fixtureReleases)-1]
+	releases := fixtureReleases()
+	last := releases[len(releases)-1]
 	got := fixtureHealth(t, bookAt(book, last.date), fixtureGrid(t, book, facts), last.date).Own
 	if len(got) != len(facts.Health.Numbers) {
 		t.Fatalf("the engine gives %d numbers, the bundle carries %d", len(got), len(facts.Health.Numbers))

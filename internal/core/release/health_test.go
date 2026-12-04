@@ -5,7 +5,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"math/rand/v2"
 	"os"
 	"reflect"
 	"slices"
@@ -113,44 +112,51 @@ func TestTheHistoryAfterTheReleaseIsNotRead(t *testing.T) {
 // status, bindings whose truths are drawn, coverage and attention over them,
 // and a history of dates.
 func generated(seed uint64) HealthInputs {
-	r := rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15))
+	// xorshift: the same seed draws the same book. Its state must not be 0.
+	state := (seed ^ 0x9e3779b97f4a7c15) | 1
+	intN := func(k int) int {
+		state ^= state << 13
+		state ^= state >> 7
+		state ^= state << 17
+		return int(state % uint64(k))
+	}
 	statuses := []model.Status{model.Proposed, model.Trial, model.Active, model.Retired}
 	truths := model.Truths()
-	in := HealthInputs{Date: fmt.Sprintf("2026-%02d-%02d", 1+r.IntN(12), 1+r.IntN(28)), Grid: model.Grid{}}
+	in := HealthInputs{Date: fmt.Sprintf("2026-%02d-%02d", 1+intN(12), 1+intN(28)), Grid: model.Grid{}}
 	in.Attention.Today = in.Date
-	for i := range r.IntN(12) {
+	for i := range intN(12) {
 		id := model.RuleID(fmt.Sprintf("a.b.%d", i+1))
-		rule := model.Rule{ID: id, Status: statuses[r.IntN(len(statuses))]}
-		if r.IntN(2) == 0 {
-			rule.ReviewBy = fmt.Sprintf("2026-%02d-01", 1+r.IntN(12))
+		rule := model.Rule{ID: id, Status: statuses[intN(len(statuses))]}
+		if intN(2) == 0 {
+			rule.ReviewBy = fmt.Sprintf("2026-%02d-01", 1+intN(12))
 		}
-		if r.IntN(2) == 0 {
+		if intN(2) == 0 {
 			rule.Sources = []model.Citation{{}}
 		}
-		if r.IntN(2) == 0 {
+		if intN(2) == 0 {
 			rule.Pairs = []model.Pair{{}}
 		}
 		var rules []model.RuleID
-		for k := range r.IntN(3) {
+		for k := range intN(3) {
 			b := model.Binding{Tool: "t", Key: fmt.Sprintf("k%d", k)}
 			rule.Bindings = append(rule.Bindings, b)
-			if r.IntN(4) > 0 {
-				in.Grid[b.Ref(id)] = truths[r.IntN(len(truths))]
+			if intN(4) > 0 {
+				in.Grid[b.Ref(id)] = truths[intN(len(truths))]
 			}
 			rules = append(rules, id)
 		}
 		in.Coverage.Entries = append(in.Coverage.Entries, model.CoverEntry{Tool: "t", Entry: string(id), Rules: rules})
-		if r.IntN(3) == 0 {
-			in.Attention.Items = append(in.Attention.Items, model.AttentionItem{Rule: id, Kind: model.AttentionKinds()[r.IntN(len(model.AttentionKinds()))]})
+		if intN(3) == 0 {
+			in.Attention.Items = append(in.Attention.Items, model.AttentionItem{Rule: id, Kind: model.AttentionKinds()[intN(len(model.AttentionKinds()))]})
 		}
-		for range r.IntN(4) {
+		for range intN(4) {
 			in.Book.History = append(in.Book.History, model.HistoryEntry{Entity: "rule:" + string(id),
-				When: fmt.Sprintf("2026-%02d-%02dT09:00:00Z", 1+r.IntN(12), 1+r.IntN(28)), Decision: []string{"", "d"}[r.IntN(2)],
-				After: model.Lifecycle{Status: statuses[r.IntN(len(statuses))]}})
+				When: fmt.Sprintf("2026-%02d-%02dT09:00:00Z", 1+intN(12), 1+intN(28)), Decision: []string{"", "d"}[intN(2)],
+				After: model.Lifecycle{Status: statuses[intN(len(statuses))]}})
 		}
 		in.Book.Rules = append(in.Book.Rules, rule)
 	}
-	for range r.IntN(3) {
+	for range intN(3) {
 		in.Coverage.Unmapped = append(in.Coverage.Unmapped, model.CoverUnmapped{Tool: "t", Entry: "u"})
 	}
 	return in
@@ -160,6 +166,7 @@ func generated(seed uint64) HealthInputs {
 // inputs are left as they were, the order of the rules changes nothing, and
 // every number is S29's, a ratio in [0, 1] or unknown with a reason.
 func healthIsAFunctionOfItsInputsOnly(t *testing.T, seed uint64) {
+	t.Helper()
 	in, again := generated(seed), generated(seed)
 	got := Health(in)
 	if !reflect.DeepEqual(in, again) {
