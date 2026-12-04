@@ -25,10 +25,10 @@ import (
 // The run mode (gragas#340): one writing command of the tree, wired as
 // cmd/gragas wires it, with the writer and the journal counted, so the
 // command is killed in its own code at a numbered boundary and not in a
-// script of it. The clock is fixed and History is one fixed account, so two
-// runs of one command line from one root end in the same files and the
-// journey can hold every end to a golden; it is never a terminal and stamps
-// no commit. Those are its differences from cmd/gragas.
+// script of it. The clock, History's one account and the stamped commit (prove
+// keys its cells by the engine's commit) are fixed, so two runs of one command
+// line from one root end in the same files and the journey holds every end to
+// a golden; it is never a terminal. Those are its differences from cmd/gragas.
 
 const runUsage = `usage: gragas-crash run [-stop n] [-at unix] [-plant intent-late] [-tag name]... -- <gragas arguments>
 
@@ -86,6 +86,7 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 		Args:        line,
 		Stdout:      stdout,
 		Stamped:     "v0.0.0-crash",
+		Commit:      theCommit,
 		Config:      cfg,
 		Problem:     problem,
 		Runs:        hostfs.Runs{},

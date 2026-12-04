@@ -326,6 +326,7 @@ budgets:
   # raised by 57, from 11718 to 11775, the count on the tree merged with main cebd4589a: every world fills the History
   # port, so a load never reaches a nil one (gragas-crash's and gragas-subset's worlds name root.NoHistory, a line each;
   # gragas-names' world holds its own stand-in, since its layer may not reach root.NoHistory: nohistory.go, 54 lines, and a line in main.go)
-    limit: 11775
+  # raised by 1, from 11775 to 11776, the count on the tree merged with main 5ba63a4ee: gragas-crash stamps the commit History names (cmd/gragas-crash/command.go, Commit: theCommit), since prove keys its cells by the engine's commit
+    limit: 11776
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"

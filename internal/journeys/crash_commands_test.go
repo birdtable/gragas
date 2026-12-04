@@ -760,11 +760,15 @@ func TestTheCrashGoldens(t *testing.T) {
 				slices.Sort(paths)
 				for _, p := range paths {
 					sum := side.snap[p]
-					if strings.HasPrefix(p, "author/") || strings.HasPrefix(p, "plugins/") {
+					if strings.HasPrefix(p, "author/") || strings.HasPrefix(p, "plugins/") || p == proofGrid {
 						// the stand-in's bundle, its lock and its approval: the module is
 						// built from this tree at test time, so its sum, and the sums of
 						// the files that carry its digest, move with any change to the
-						// stand-in or to what it imports. The path stays in the golden.
+						// stand-in or to what it imports. The proof grid's sum moves with
+						// the stand-in's imports and the rule map too, code outside the
+						// command, so a golden byte of it would go red on every change
+						// there: TestTheProofGridsSumFollowsTheGridAlone holds it instead.
+						// The path stays in the golden.
 						sum = strings.Repeat("-", len(sum))
 					}
 					fmt.Fprintf(&b, "%s %s\n", sum, p)
@@ -773,5 +777,43 @@ func TestTheCrashGoldens(t *testing.T) {
 			fmt.Fprintf(&b, "--- boundaries\n%s\n", strings.Join(whole.stages, "\n"))
 			uitest.Golden(t, "crash-"+w.Command, b.String())
 		})
+	}
+}
+
+// proofGrid is the file prove --apply writes, by slash path in a root.
+const proofGrid = "proof/grid.json"
+
+// TestTheProofGridsSumFollowsTheGridAlone holds what the crash golden of
+// prove no longer pins: the grid prove --apply writes in the crash child is a
+// file of its own that the run made, the same bytes on two whole runs over
+// one seed, and other bytes when a cell of the grid turns. Planted failure: a
+// pair whose bad side the stand-in does not judge, which fails its cell and
+// must move the sum. Risk: a grid that carries the moment or the root it was
+// made in, or one blind to its cells.
+func TestTheProofGridsSumFollowsTheGridAlone(t *testing.T) {
+	t.Parallel()
+	i := slices.IndexFunc(workloads(t), func(w workload) bool { return w.Command == "prove" })
+	if i < 0 {
+		t.Fatalf("%s holds no prove workload", crashListFile)
+	}
+	w := workloads(t)[i]
+	first, second := runWhole(t, w), runWhole(t, w)
+	sum, ok := first.after[proofGrid]
+	if _, was := first.before[proofGrid]; was || !ok {
+		t.Fatalf("the whole run did not make %s: before %t, after %t", proofGrid, was, ok)
+	}
+	if b, err := hex.DecodeString(sum); err != nil || len(b) != sha256.Size {
+		t.Fatalf("%s sums to %q, not a SHA-256", proofGrid, sum)
+	}
+	if second.after[proofGrid] != sum {
+		t.Errorf("two whole runs over one seed wrote two grids: %s and %s", sum, second.after[proofGrid])
+	}
+	planted := seeded(t, w)
+	filestest.WriteFile(t, filepath.Join(planted.dir, "pairs", "go.errors.1", "1", "bad.txt"), []byte("fine too\n"))
+	if res := planted.runTo(t, nil, w.Args...); res.code != 1 {
+		t.Fatalf("prove over a pair the stand-in does not judge exited %d, want findings (1)\n%s%s", res.code, res.stdout, res.stderr)
+	}
+	if got, ok := planted.snapshot(t)[proofGrid]; !ok || got == sum {
+		t.Errorf("a grid with a failed cell sums as the passing one (%t, %s): the sum is blind to the cells", ok, got)
 	}
 }

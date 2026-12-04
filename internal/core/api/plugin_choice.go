@@ -21,12 +21,19 @@ import (
 // place. A plugin that is refused, fails to open or fails to close ends the
 // read, with every one opened closed; the caller closes each of the map.
 func chosenPlugins(ctx context.Context, plugins port.Plugins, root model.Root, tested *model.Tested) (map[string]port.Plugin, error) {
-	by := map[string]port.Plugin{}
+	by, _, err := choosePlugins(ctx, plugins, root, tested)
+	return by, err
+}
+
+// choosePlugins is chosenPlugins with the ref each kept plugin was opened by,
+// by tool: the ref its bundle is read by (Bundles.Read).
+func choosePlugins(ctx context.Context, plugins port.Plugins, root model.Root, tested *model.Tested) (map[string]port.Plugin, map[string]model.PluginRef, error) {
+	by, refOf := map[string]port.Plugin{}, map[string]model.PluginRef{}
 	if plugins == nil {
-		return by, nil
+		return by, refOf, nil
 	}
-	fail := func(err error) (map[string]port.Plugin, error) {
-		return nil, errors.Join(err, closePresetPlugins(by))
+	fail := func(err error) (map[string]port.Plugin, map[string]model.PluginRef, error) {
+		return nil, nil, errors.Join(err, closePresetPlugins(by))
 	}
 	refs, err := plugins.List(ctx, string(root))
 	if err != nil {
@@ -43,7 +50,7 @@ func chosenPlugins(ctx context.Context, plugins port.Plugins, root model.Root, t
 		m := pl.Manifest()
 		kept, taken := by[m.Tool]
 		if !taken {
-			by[m.Tool] = pl
+			by[m.Tool], refOf[m.Tool] = pl, ref
 			continue
 		}
 		drop := pl
@@ -54,7 +61,7 @@ func chosenPlugins(ctx context.Context, plugins port.Plugins, root model.Root, t
 			clash = fmt.Errorf("the plugins %s %s and %s %s both serve %s %s, the version the tested set names, so which of them answers for it is not known; keep one installed (gragas plugin list lists them)",
 				k.Name, k.Version, m.Name, m.Version, m.Tool, testedVersionOf(tested, m.Tool))
 		case !held && servesTested(tested, m):
-			by[m.Tool], drop = pl, kept
+			by[m.Tool], refOf[m.Tool], drop = pl, ref, kept
 		}
 		if err := drop.Close(); err != nil {
 			d := drop.Manifest()
@@ -64,7 +71,7 @@ func chosenPlugins(ctx context.Context, plugins port.Plugins, root model.Root, t
 			return fail(clash)
 		}
 	}
-	return by, nil
+	return by, refOf, nil
 }
 
 // testedVersionOf is the version of tool the tested set names, "" for none.

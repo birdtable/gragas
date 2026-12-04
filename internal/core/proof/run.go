@@ -65,12 +65,33 @@ type Job struct {
 	// cell's adapter field holds: the plugin's, until the grid's format names
 	// it so.
 	Adapter string
+	// Plugin is the digest of the bundle of the plugin that reads the tool's
+	// output, as the lock names it: the digest an approval is of and the files
+	// must sum to for the plugin to open. An approval binds a digest, not a
+	// version, so one version can stand for other bytes once those are
+	// approved too; the version alone (Adapter) would keep a cell read by a
+	// plugin no longer there. Empty is no plugin known.
+	Plugin model.Digest
 	// Config is the config set, mirrored into every folder, and ConfigPath
 	// the path of the file the run is told to read inside it, or "" for a
 	// run that names none.
 	Config     []model.File
 	ConfigPath string
 	Cases      []Case
+	// Engine is the engine that judges the job, as its cells are keyed: its
+	// release and commit, not the toolchain it was built with. Level is the
+	// proof level it is run at, isolated or sandboxed. Both are of the run,
+	// not of the tool: Inputs holds them, so a cell is stale under another
+	// engine or another level. The caller plans and runs with one Engine;
+	// RunHeld sets Level from its Request, so no cell is keyed by a level its
+	// run was not asked for.
+	Engine string
+	Level  model.Level
+	// Checkers is the digest of the checker code each case's binding names,
+	// by the checker's name (CheckerCode): the name is in the binding, and the
+	// code it stands for is here, so a cell is stale once that code changes.
+	// A checker missing from it is keyed as no code.
+	Checkers map[string]model.Digest
 }
 
 // Request is what Run is asked: the root, the level, the limits, the jobs and
@@ -132,6 +153,7 @@ func RunHeld(ctx context.Context, ports port.Ports, req Request) (cells []model.
 	}
 	req.Hint = once(req.Hint)
 	for _, j := range req.Jobs {
+		j.Level = req.Level
 		got, jerr := runJob(ctx, ports, req, j)
 		if jerr != nil {
 			return nil, fmt.Errorf("%s %s: %w", j.Tool, j.Version, jerr)
