@@ -327,7 +327,7 @@ func Drift(tmpl, golden fs.FS, sample Name) ([]string, error) {
 		rel := strings.TrimSuffix(strings.TrimPrefix(path, "golden/"), ".golden")
 		got, err := fs.ReadFile(golden, path)
 		if err != nil {
-			return err
+			return fmt.Errorf("read file: %w", err)
 		}
 		text, ok := want[rel]
 		switch {
@@ -340,7 +340,7 @@ func Drift(tmpl, golden fs.FS, sample Name) ([]string, error) {
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("walk dir: %w", err)
 	}
 	for path := range want {
 		out = append(out, path+" has no golden file")
