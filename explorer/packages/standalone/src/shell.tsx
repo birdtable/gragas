@@ -35,9 +35,13 @@ function describe(cause: LoadFailure): string {
   return say("shell.data.failed", { file: cause.file });
 }
 
-export type ShellProps = Readonly<{ source: DataSource }>;
+export type ShellProps = Readonly<{
+  source: DataSource;
+  /** The iframe entry's embed mode: no skip control, header or footer (S38). */
+  embed?: boolean;
+}>;
 
-export function Shell({ source }: ShellProps): ReactElement {
+export function Shell({ source, embed = false }: ShellProps): ReactElement {
   const router = useRouter();
   const client = useQueryClient();
   const main = useRef<HTMLElement>(null);
@@ -69,68 +73,81 @@ export function Shell({ source }: ShellProps): ReactElement {
       : previousMajor(value, CURRENT_MAJOR, CONTRACT_VERSION);
 
   return (
-    <div data-shell="">
-      <button
-        type="button"
-        className="gr-skip"
-        onClick={() => {
-          main.current?.focus();
-        }}
-      >
-        {say("shell.skip")}
-      </button>
-      <header>
-        <p className="gr-name">{say("shell.name")}</p>
-        <nav aria-label={say("shell.nav")}>
-          <ul>
-            <li>
-              <Link to="/rules" activeProps={{ "aria-current": "page" }}>
-                {say(viewTitles.rules)}
-              </Link>
-            </li>
-            <li>
-              <Link to="/rulebooks" activeProps={{ "aria-current": "page" }}>
-                {say(viewTitles.rulebooks)}
-              </Link>
-            </li>
-            <li>
-              <Link to="/tools" activeProps={{ "aria-current": "page" }}>
-                {say(viewTitles.tools)}
-              </Link>
-            </li>
-            <li>
-              <Link to="/coverage" activeProps={{ "aria-current": "page" }}>
-                {say(viewTitles.coverage)}
-              </Link>
-            </li>
-            <li>
-              <Link to="/standing" activeProps={{ "aria-current": "page" }}>
-                {say(viewTitles.standing)}
-              </Link>
-            </li>
-            <li>
-              <Link to="/health" activeProps={{ "aria-current": "page" }}>
-                {say(viewTitles.health)}
-              </Link>
-            </li>
-            <li>
-              <Link to="/changelog" activeProps={{ "aria-current": "page" }}>
-                {say(viewTitles.changelog)}
-              </Link>
-            </li>
-            <li>
-              <Link to="/terms" activeProps={{ "aria-current": "page" }}>
-                {say(viewTitles.terms)}
-              </Link>
-            </li>
-            <li>
-              <Link to="/attention" activeProps={{ "aria-current": "page" }}>
-                {say(viewTitles.attention)}
-              </Link>
-            </li>
-          </ul>
-        </nav>
-      </header>
+    <div data-shell="" data-embed={embed ? "" : undefined}>
+      {embed ? null : (
+        <>
+          <button
+            type="button"
+            className="gr-skip"
+            onClick={() => {
+              main.current?.focus();
+            }}
+          >
+            {say("shell.skip")}
+          </button>
+          <header>
+            <p className="gr-name">{say("shell.name")}</p>
+            <nav aria-label={say("shell.nav")}>
+              <ul>
+                <li>
+                  <Link to="/rules" activeProps={{ "aria-current": "page" }}>
+                    {say(viewTitles.rules)}
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to="/rulebooks"
+                    activeProps={{ "aria-current": "page" }}
+                  >
+                    {say(viewTitles.rulebooks)}
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/tools" activeProps={{ "aria-current": "page" }}>
+                    {say(viewTitles.tools)}
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/coverage" activeProps={{ "aria-current": "page" }}>
+                    {say(viewTitles.coverage)}
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/standing" activeProps={{ "aria-current": "page" }}>
+                    {say(viewTitles.standing)}
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/health" activeProps={{ "aria-current": "page" }}>
+                    {say(viewTitles.health)}
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to="/changelog"
+                    activeProps={{ "aria-current": "page" }}
+                  >
+                    {say(viewTitles.changelog)}
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/terms" activeProps={{ "aria-current": "page" }}>
+                    {say(viewTitles.terms)}
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to="/attention"
+                    activeProps={{ "aria-current": "page" }}
+                  >
+                    {say(viewTitles.attention)}
+                  </Link>
+                </li>
+              </ul>
+            </nav>
+          </header>
+        </>
+      )}
       {marks?.unreleased === true ? (
         <Banner tone="warning">{say("shell.unreleased")}</Banner>
       ) : null}
@@ -168,14 +185,16 @@ export function Shell({ source }: ShellProps): ReactElement {
           </section>
         )}
       </main>
-      <footer>
-        {value === null
-          ? null
-          : say("shell.footer", {
-              rulebook: value.release.version,
-              engine: value.versions.engine,
-            })}
-      </footer>
+      {embed ? null : (
+        <footer>
+          {value === null
+            ? null
+            : say("shell.footer", {
+                rulebook: value.release.version,
+                engine: value.versions.engine,
+              })}
+        </footer>
+      )}
     </div>
   );
 }

@@ -263,6 +263,7 @@ export default [
     // ts.lint-config.8: build, coverage, cache and tool output.
     ignores: [
       "**/dist/**",
+      "**/dist-embed/**",
       "**/coverage/**",
       "**/.cache/**",
       "**/.vitest/**",
