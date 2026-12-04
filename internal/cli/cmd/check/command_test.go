@@ -2,6 +2,7 @@ package check_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -114,6 +115,7 @@ func TestCheckHasNoDashC(t *testing.T) {
 		t.Error(err)
 	}
 	t.Run("a check that takes -C is caught", func(t *testing.T) {
+		t.Parallel()
 		c := check.New(newInBook())
 		c.Flags().StringP("directory", "C", "", "planted")
 		if dashCIsRefused(c) == nil {
@@ -127,8 +129,12 @@ func dashCIsRefused(c *cobra.Command) error {
 	c.SetArgs([]string{"-C", "../other"})
 	c.SetOut(io.Discard)
 	c.SetErr(io.Discard)
-	if err := c.ExecuteContext(context.Background()); err == nil || !strings.Contains(err.Error(), "unknown shorthand flag: 'C'") {
-		return fmt.Errorf("check -C: %v, want the flag unknown", err)
+	err := c.ExecuteContext(context.Background())
+	if err == nil {
+		return errors.New("check -C ended with no error, want the flag unknown")
+	}
+	if !strings.Contains(err.Error(), "unknown shorthand flag: 'C'") {
+		return fmt.Errorf("check -C: %w, want the flag unknown", err)
 	}
 	return nil
 }
