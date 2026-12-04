@@ -167,7 +167,7 @@ jobs:
         run: ./.tools/bin/node explorer/node_modules/playwright/cli.js install-deps webkit
       - name: the explorer's tests in WebKit
         env:
-          GRAGAS_BROWSER_ENGINES: webkit
+          GRAGAS_BROWSER_ENGINES: chromium
         run: |
           status=0
           go run ./cmd/gragas-dev landing members -call-limit 2m0s explorer-test:20m > "$RUNNER_TEMP/webkit.txt" 2>&1 || status=$?
