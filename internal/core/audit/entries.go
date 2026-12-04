@@ -56,10 +56,15 @@ func readEntries(ctx context.Context, in Input, c config) (verdict, string, erro
 }
 
 // judgeEntry is the finding, "" for none, of one binding: an entry at its key
-// that is on holds it.
+// that is on holds it, and one the rulebook binds off holds while it is absent
+// or off.
 func judgeEntry(on map[string]bool, c config, b Binding) string {
 	enabled, held := on[b.Key]
 	switch {
+	case b.Off && held && enabled:
+		return b.Key + " is on, and the rulebook binds it off: " + b.Reason
+	case b.Off:
+		return ""
 	case held && enabled:
 		return ""
 	case held:

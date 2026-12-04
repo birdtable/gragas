@@ -23,9 +23,9 @@ func standinFiles() []string { return []string{"standin.conf", "standin.cfg"} }
 // standinBound is three bindings to the stand-in's keys.
 func standinBound() []audit.Binding {
 	return []audit.Binding{
-		{"s.lint.1", "standin", "errcheck"},
-		{"s.lint.2", "standin", "gosec"},
-		{"s.lint.3", "standin", "forbidigo"},
+		{Rule: "s.lint.1", Tool: "standin", Key: "errcheck"},
+		{Rule: "s.lint.2", Tool: "standin", Key: "gosec"},
+		{Rule: "s.lint.3", Tool: "standin", Key: "forbidigo"},
 	}
 }
 
@@ -109,7 +109,7 @@ func TestTwoBoundEntriesOffAreTwoFindings(t *testing.T) {
 // Risk: a rule whose key the config does not hold passes as on.
 func TestAKeyWithNoEntryIsAFindingNamingTheFileOrItsAbsence(t *testing.T) {
 	t.Parallel()
-	b := []audit.Binding{{"s.lint.9", "standin", "depguard"}}
+	b := []audit.Binding{{Rule: "s.lint.9", Tool: "standin", Key: "depguard"}}
 	s := &seam{}
 	there := audit.Check(t.Context(), audit.Input{Sources: standinOnly(), Repo: conf("other\n"), Bindings: b, Entries: s.entries})
 	if len(there.Findings) != 1 || there.Findings[0].Missing != "standin.conf has no entry depguard" {
@@ -122,6 +122,69 @@ func TestAKeyWithNoEntryIsAFindingNamingTheFileOrItsAbsence(t *testing.T) {
 	}
 	if len(none.asked) != 1 || len(none.asked[0].Config) != 0 {
 		t.Errorf("no config: the plugin was asked %+v, want once with no config", none.asked)
+	}
+}
+
+// TestAnEntryBoundOffIsAFindingOnlyWhileItIsOn: a binding at severity off
+// holds while the config sets the entry off or holds no entry of it, and the
+// entry on is the finding, with the binding's reason. Planted failure: the
+// off binding judged as an on one finds the entry absent and holds it on.
+// Risk: an entry the rulebook switches off passes while a config turns it on.
+func TestAnEntryBoundOffIsAFindingOnlyWhileItIsOn(t *testing.T) {
+	t.Parallel()
+	b := []audit.Binding{{Rule: "s.lint.4", Tool: "standin", Key: "gosec", Off: true, Reason: "the rulebook holds secrets in its own scan"}}
+	for _, tc := range []struct{ name, text, want string }{
+		{"off", "errcheck\n-gosec\n", ""},
+		{"absent", "errcheck\n", ""},
+		{"on", "errcheck\ngosec\n", "gosec is on, and the rulebook binds it off: the rulebook holds secrets in its own scan"},
+	} {
+		s := &seam{}
+		got := audit.Check(t.Context(), audit.Input{Sources: standinOnly(), Repo: conf(tc.text), Bindings: b, Entries: s.entries})
+		switch {
+		case tc.want == "" && len(got.Findings) != 0:
+			t.Errorf("%s: findings %+v, want none", tc.name, got.Findings)
+		case tc.want != "" && (len(got.Findings) != 1 || got.Findings[0].Missing != tc.want):
+			t.Errorf("%s: findings %+v, want %q", tc.name, got.Findings, tc.want)
+		}
+	}
+}
+
+// TestAnEntryLeftOutIsAFindingUnlessItIsBoundOff: a flag left out of the
+// config with no binding at off is a bare omission, and a finding that names
+// the file and the entry; the same flag left out under a binding at off, with
+// its reason, is none. Planted failure: judgeEntry reading every binding as
+// off passes the bare omission.
+// Risk: a strictness flag dropped from a compiler config with no reason.
+func TestAnEntryLeftOutIsAFindingUnlessItIsBoundOff(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		b    audit.Binding
+		want string
+	}{
+		{"a bare omission", audit.Binding{Rule: "ts.compiler.4", Tool: "standin", Key: "gosec"}, "standin.conf has no entry gosec"},
+		{"left out with a reason", audit.Binding{Rule: "ts.compiler.4", Tool: "standin", Key: "gosec", Off: true, Reason: "the compiler holds it"}, ""},
+	} {
+		s := &seam{}
+		got := audit.Check(t.Context(), audit.Input{Sources: standinOnly(), Repo: conf("errcheck\n"), Bindings: []audit.Binding{tc.b}, Entries: s.entries})
+		switch {
+		case tc.want == "" && len(got.Findings) != 0:
+			t.Errorf("%s: findings %+v, want none", tc.name, got.Findings)
+		case tc.want != "" && (len(got.Findings) != 1 || got.Findings[0].Missing != tc.want):
+			t.Errorf("%s: findings %+v, want %q", tc.name, got.Findings, tc.want)
+		}
+	}
+}
+
+// TestAnEntryBoundOffIsNotJudgedByAReaderOfKeys: a reader that only sees
+// whether a key is set cannot tell an entry that is off, so a binding at off
+// in a tool it reads is not checked, with the reason, and never a pass.
+func TestAnEntryBoundOffIsNotJudgedByAReaderOfKeys(t *testing.T) {
+	t.Parallel()
+	b := []audit.Binding{{Rule: "x.y.1", Tool: "goreleaser", Key: "snapshot", Off: true, Reason: "why"}}
+	got := audit.Check(t.Context(), audit.Input{Sources: releaseSources(), Repo: fstest.MapFS{".goreleaser.yaml": {Data: []byte("snapshot: {}\n")}}, Bindings: b})
+	if len(got.Findings) != 0 || len(got.NotChecked) != 1 || !strings.Contains(got.NotChecked[0].Why, "binds snapshot off") {
+		t.Errorf("got %+v, want one not checked naming the off binding", got)
 	}
 }
 
@@ -218,7 +281,7 @@ func TestOnlyTheEntriesKindAsksThePlugin(t *testing.T) {
 		asked++
 		return nil, "", "counted"
 	}
-	b := []audit.Binding{{"supply.secrets.1", "gitleaks", "extend.useDefault"}, {"gates.shared.1", "task", "vet"}}
+	b := []audit.Binding{{Rule: "supply.secrets.1", Tool: "gitleaks", Key: "extend.useDefault"}, {Rule: "gates.shared.1", Tool: "task", Key: "vet"}}
 	audit.Check(t.Context(), audit.Input{Repo: fstest.MapFS{}, Bindings: b, Sources: sources(), Entries: count, TOML: toml(nil)})
 	if asked != 0 {
 		t.Errorf("the seam was asked %d times for a TOML and a task rule", asked)
