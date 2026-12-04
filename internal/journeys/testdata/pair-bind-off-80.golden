@@ -1,0 +1,26 @@
+$ gragas bind go.errors.2 --tool golangci-lint --target source --key errorlint --severity off --off-reason the wrapping rule holds it --pair 1 --pair-path pairs/go.errors.2/1/good.go --rung 1 --run-point commit
+--- exit 6
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+What changes
+  bind go.errors.2 to golangci-lint source errorlint, severity off, rung 1, run
+  at commit, off because the wrapping rule holds it
+
+Tool entries
+  golangci-lint: no installed plugin writes its preset, so none is written;
+  install one with `gragas plugin add <folder>`
+
+Proof to run
+  go.errors.2 at golangci-lint source errorlint: not run
+
+What is written where
+  language/go/rules/errors.yaml: adds a binding to go.errors.2
+  history.jsonl: appends one entry (bind)
+This was a dry run and nothing was changed. Add --apply to make these changes.
+
+  declined   nothing was changed
+    gragas bind go.errors.2 --key errorlint --off-reason 'the wrapping rule
+holds it' --pair 1 --pair-path pairs/go.errors.2/1/good.go --run-point commit
+--rung 1 --severity off --target source --tool golangci-lint --apply
+--- stderr

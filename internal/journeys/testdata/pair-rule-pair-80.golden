@@ -1,0 +1,7 @@
+$ gragas rule pair go.errors.2 --target source --good good.go --bad bad.go --number 1 --apply
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  done       4 files written, run <run>
+--- stderr

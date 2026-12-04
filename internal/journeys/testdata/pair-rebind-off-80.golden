@@ -1,0 +1,12 @@
+$ gragas rebind go.errors.2 --tool golangci-lint --target source --key errorlint --severity off --off-reason the wrapping rule holds it --pair 1 --pair-path pairs/go.errors.2/1/good.go
+--- exit 5
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  refused    the severity of the binding of go.errors.2 changes (severity: error
+  becomes off; reason: none becomes the wrapping rule holds it; pair: 0 becomes
+  1; pair path: "" becomes "pairs/go.errors.2/1/good.go") in a way that loosens
+  it or cannot be compared, and a loosening stands on a decision (S70)
+    give the decision with --decision <slug>, or take one with --decision-title
+and --decision-text
+--- stderr

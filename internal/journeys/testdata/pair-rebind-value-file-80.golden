@@ -1,0 +1,9 @@
+$ gragas rebind go.errors.2 --tool golangci-lint --target source --key errorlint --value-file values.yaml
+--- exit 4
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  not ready  no plugin is installed for golangci-lint, so a value of it cannot
+  be ranked
+    gragas plugin add <folder>
+--- stderr
