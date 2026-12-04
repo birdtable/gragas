@@ -77,72 +77,109 @@ var ErrMapToward = errors.New("the map is toward another rulebook")
 // one, with the reason "replaced by" and the id; with none, it is mapped to
 // nothing. The findings are each row whose rule arrived at is retired in
 // toward or is not there, each whose rule left is retired with no
-// replaced_by, and each declared row whose rule left book does not hold. The same inputs give the same map, whatever the order of the
-// declared rows.
+// replaced_by, and each declared row whose rule left book does not hold.
+// The same inputs give the same map, whatever the order of the declared
+// rows.
 func RuleMapOf(book model.Book, decl model.RuleMapDecl, toward model.Book, compare Compare) (RuleMap, []MapFinding, error) {
 	if decl.Toward != toward.Identity.Name {
 		return RuleMap{}, nil, fmt.Errorf("%w: it is toward %q, and the rulebook given is %q", ErrMapToward, decl.Toward, toward.Identity.Name)
 	}
+	declared, err := declaredRows(decl)
+	if err != nil {
+		return RuleMap{}, nil, err
+	}
 	here := rulesByID(book)
-	there := rulesByID(toward)
-	declared := map[model.RuleID]model.RuleMapRow{}
-	for _, row := range decl.Rows {
-		if _, twice := declared[row.Left]; twice {
-			return RuleMap{}, nil, fmt.Errorf("the map toward %q maps %s twice", decl.Toward, row.Left)
-		}
-		declared[row.Left] = row
-	}
+	m := mapper{toward: toward, there: rulesByID(toward), compare: compare}
 	out := RuleMap{Rulebook: book.Identity.Name, Toward: toward.Identity.Name}
-	var findings []MapFinding
-	add := func(left model.Rule, from model.RuleMapRow, reason string) {
-		row := MapRow{Left: left.ID, Arrived: from.Arrived, Mark: from.Mark, Reason: reason}
-		if from.Mark != model.MapNone {
-			arrived, ok := there[from.Arrived]
-			switch {
-			case !ok:
-				findings = append(findings, MapFinding{Left: left.ID, Message: fmt.Sprintf("%s arrives at %s, which %s does not hold", left.ID, from.Arrived, toward.Identity.Name)})
-				row.Declared = true
-			case arrived.Status == model.Retired:
-				findings = append(findings, MapFinding{Left: left.ID, Message: fmt.Sprintf("%s arrives at %s, which is retired in %s", left.ID, from.Arrived, toward.Identity.Name)})
-				row.Declared = true
-			default:
-				if mark, ok := compare(left, arrived); ok {
-					row.Mark = mark
-				} else {
-					row.Declared = true
-				}
-			}
-		}
-		out.Rows = append(out.Rows, row)
-	}
 	for _, r := range book.Rules {
-		if from, ok := declared[r.ID]; ok {
-			if r.Status == model.Retired && r.ReplacedBy == "" {
-				findings = append(findings, MapFinding{Left: r.ID, Message: fmt.Sprintf("%s is retired with nothing to replace it, and the map still carries it", r.ID)})
-			}
-			add(r, from, from.Reason)
+		from, reason, ok := rowFor(r, here, declared)
+		if !ok {
 			continue
 		}
-		if r.Status != model.Retired || r.ReplacedBy == "" {
-			continue
+		if _, own := declared[r.ID]; own && r.Status == model.Retired && r.ReplacedBy == "" {
+			m.find(r.ID, fmt.Sprintf("%s is retired with nothing to replace it, and the map still carries it", r.ID))
 		}
-		reason := ReasonReplacedBy + " " + string(r.ReplacedBy)
-		if from, ok := chainRow(r, here, declared); ok {
-			add(r, from, reason)
-		} else {
-			add(r, model.RuleMapRow{Left: r.ID, Mark: model.MapNone}, reason)
-		}
+		out.Rows = append(out.Rows, m.row(r, from, reason))
 	}
 	for _, row := range decl.Rows {
 		if _, ok := here[row.Left]; !ok {
-			findings = append(findings, MapFinding{Left: row.Left, Message: fmt.Sprintf("the map carries %s, which %s does not hold", row.Left, book.Identity.Name)})
+			m.find(row.Left, fmt.Sprintf("the map carries %s, which %s does not hold", row.Left, book.Identity.Name))
 		}
 	}
 	if err := canon.SortByID(out.Rows, func(r MapRow) string { return string(r.Left) }); err != nil {
 		return RuleMap{}, nil, err
 	}
-	slices.SortStableFunc(findings, func(a, b MapFinding) int { return canon.Compare(string(a.Left), string(b.Left)) })
-	return out, findings, nil
+	slices.SortStableFunc(m.findings, func(a, b MapFinding) int { return canon.Compare(string(a.Left), string(b.Left)) })
+	return out, m.findings, nil
+}
+
+// declaredRows is decl's rows by the rule left; a rule left mapped twice is
+// an error.
+func declaredRows(decl model.RuleMapDecl) (map[model.RuleID]model.RuleMapRow, error) {
+	out := make(map[model.RuleID]model.RuleMapRow, len(decl.Rows))
+	for _, row := range decl.Rows {
+		if _, twice := out[row.Left]; twice {
+			return nil, fmt.Errorf("the map toward %q maps %s twice", decl.Toward, row.Left)
+		}
+		out[row.Left] = row
+	}
+	return out, nil
+}
+
+// rowFor is the row r takes and its reason: its own declared row, or, for a
+// retired rule with a replaced_by, the row its chain reaches or none. A rule
+// that takes no row gives false.
+func rowFor(r model.Rule, here map[model.RuleID]model.Rule, declared map[model.RuleID]model.RuleMapRow) (model.RuleMapRow, string, bool) {
+	if from, ok := declared[r.ID]; ok {
+		return from, from.Reason, true
+	}
+	if r.Status != model.Retired || r.ReplacedBy == "" {
+		return model.RuleMapRow{}, "", false
+	}
+	reason := ReasonReplacedBy + " " + string(r.ReplacedBy)
+	if from, ok := chainRow(r, here, declared); ok {
+		return from, reason, true
+	}
+	return model.RuleMapRow{Left: r.ID, Mark: model.MapNone}, reason, true
+}
+
+// mapper builds a map's rows toward one rulebook and gathers its findings.
+type mapper struct {
+	toward   model.Book
+	there    map[model.RuleID]model.Rule
+	compare  Compare
+	findings []MapFinding
+}
+
+func (m *mapper) find(left model.RuleID, message string) {
+	m.findings = append(m.findings, MapFinding{Left: left, Message: message})
+}
+
+// row is left's row from the row from, with reason: compare's mark where the
+// rule arrived at is in toward and not retired and compare can tell, else
+// from's mark, flagged declared. A row arriving at a rule toward does not
+// hold, or holds retired, is a finding.
+func (m *mapper) row(left model.Rule, from model.RuleMapRow, reason string) MapRow {
+	row := MapRow{Left: left.ID, Arrived: from.Arrived, Mark: from.Mark, Reason: reason}
+	if from.Mark == model.MapNone {
+		return row
+	}
+	arrived, ok := m.there[from.Arrived]
+	switch {
+	case !ok:
+		m.find(left.ID, fmt.Sprintf("%s arrives at %s, which %s does not hold", left.ID, from.Arrived, m.toward.Identity.Name))
+		row.Declared = true
+	case arrived.Status == model.Retired:
+		m.find(left.ID, fmt.Sprintf("%s arrives at %s, which is retired in %s", left.ID, from.Arrived, m.toward.Identity.Name))
+		row.Declared = true
+	default:
+		if mark, ok := m.compare(left, arrived); ok {
+			row.Mark = mark
+		} else {
+			row.Declared = true
+		}
+	}
+	return row
 }
 
 // chainRow is the declared row of the first rule r's replaced_by chain
