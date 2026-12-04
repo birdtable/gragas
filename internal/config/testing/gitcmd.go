@@ -20,12 +20,10 @@ func GitArgs(args ...string) []string {
 
 // GitCommand is the git on the PATH run with GitArgs(args...): the one way a
 // test starts git, so no helper leaves git's auto gc or maintenance on. The
-// program is the constant git and the arguments are appended after, as the
+// program is the constant git and the arguments pass through withArgs, as the
 // stand-in's build starts go.
 func GitCommand(ctx context.Context, args ...string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "git")
-	cmd.Args = append(cmd.Args, GitArgs(args...)...)
-	return cmd
+	return withArgs(exec.CommandContext(ctx, "git"), GitArgs(args...)...)
 }
 
 // QuietRepo writes gc.auto=0 and maintenance.auto=false into the local
