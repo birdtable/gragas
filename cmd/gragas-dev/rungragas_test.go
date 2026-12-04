@@ -91,7 +91,9 @@ func TestRunGragasStampsTheCallLimitAndPassesTheRunThrough(t *testing.T) {
 // adds a GitHub ::warning, never a red, only when its time is past the product's limit, read from planted reports.
 // Risk: CI holds a call to its own longer bound, so a plugin a person's run would end at 5 s lands green and unseen
 // (#181's review); or the warning fires on a call within the limit and is learned to be ignored. The 5 s and 4.9 s
-// rows are the in-test controls: no warning.
+// rows are the in-test controls: no warning. A report whose plugin or operation is no word a manifest or the contract
+// spells is not gragas's, so a newline, a CR or a % in it never reaches the log as a workflow command or a changed
+// warning; the hyphenated name is the control that a real one still warns.
 func TestSlowestCallWarnsPastTheProductsLimit(t *testing.T) {
 	t.Parallel()
 	planted := func(ns int64) []byte {
@@ -113,6 +115,14 @@ func TestSlowestCallWarnsPastTheProductsLimit(t *testing.T) {
 		{"no call", nil, nil, []string{lead + "no slowest plugin call was reported: none was made, or gragas could not write it"}},
 		{"unread", nil, os.ErrPermission, []string{lead + "the slowest plugin call was not read: " + os.ErrPermission.Error()}},
 		{"not gragas's", []byte("9000000000\n"), nil, []string{lead + "the slowest plugin call's report is not one gragas writes"}},
+		{"a command in the name", []byte("slow\n::error::x\tplan\t9000000000\n"), nil, []string{lead + "the slowest plugin call's report is not one gragas writes"}},
+		{"a % in the name", []byte("slow%0Apoke\tplan\t9000000000\n"), nil, []string{lead + "the slowest plugin call's report is not one gragas writes"}},
+		{"a CR in the op", []byte("slowpoke\tpl\ran\t9000000000\n"), nil, []string{lead + "the slowest plugin call's report is not one gragas writes"}},
+		{"an upper-case name", []byte("Slowpoke\tplan\t9000000000\n"), nil, []string{lead + "the slowest plugin call's report is not one gragas writes"}},
+		{"a hyphenated name", []byte("slow-poke\tplan\t9000000000\n"), nil, []string{
+			lead + "slowest plugin call: slow-poke plan took 9s",
+			"::warning title=slow plugin call::slow-poke's plan call took 9s, past the 5s a person's run gives one call",
+		}},
 	} {
 		if got := slowestLines(row.raw, row.err); !slices.Equal(got, row.want) {
 			t.Errorf("%s: said %q; want %q", row.name, got, row.want)

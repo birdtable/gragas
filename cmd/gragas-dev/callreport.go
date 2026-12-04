@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -39,6 +40,13 @@ func (st stamps) ldflags() string {
 	return strings.Join(x, " ")
 }
 
+// reportWord is a plugin's name as a manifest may spell it, and an operation's
+// as the contract spells one: the two words of a report. A report that holds any
+// other is not one gragas writes, so neither line run-gragas prints carries a
+// byte the report chose: a newline or a % in it would be a workflow command of
+// GitHub's, or change the ::warning's text.
+var reportWord = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
 // slowestLines is what run-gragas says of the report it read: raw, nil when
 // gragas wrote none, and err, the read's. The report is cmd/gragas's
 // reportLine: the plugin, the operation and the time in nanoseconds, a tab
@@ -56,7 +64,7 @@ func slowestLines(raw []byte, err error) []string {
 	}
 	f := strings.Split(strings.TrimSuffix(string(raw), "\n"), "\t")
 	ns, err := strconv.ParseInt(f[len(f)-1], 10, 64)
-	if len(f) != 3 || f[0] == "" || f[1] == "" || err != nil || ns < 0 {
+	if len(f) != 3 || !reportWord.MatchString(f[0]) || !reportWord.MatchString(f[1]) || err != nil || ns < 0 {
 		return []string{lead + "the slowest plugin call's report is not one gragas writes"}
 	}
 	plugin, op, took := f[0], f[1], time.Duration(ns)
