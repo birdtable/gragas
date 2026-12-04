@@ -119,7 +119,8 @@
           }
         }
       },
-      "x-introduced": "1.0"
+      "x-introduced": "1.0",
+      "x-decides": "which parts a release holds, so an import contract that names a part the release does not hold is a finding"
     },
     "kinds": {
       "type": "array",

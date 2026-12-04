@@ -2,6 +2,7 @@ package format
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"regexp"
@@ -40,6 +41,13 @@ type Composed struct {
 	// ImportWhy is why each import left out was, by "rulebook version".
 	// Display only.
 	ImportWhy map[string]string
+	// ParentRefused says the parent left out was refused: its release does
+	// not hold to the pin's content hash or to its digest list, which a fetch
+	// does not mend. It is a finding, not a notice.
+	ParentRefused bool
+	// ImportRefused says which imports left out were refused, by "rulebook
+	// version".
+	ImportRefused map[string]bool
 }
 
 // ErrNotThePin is a book handed in that the identity does not pin: another
@@ -129,6 +137,10 @@ func (ck *contract) pins(c Composed) error {
 		return fmt.Errorf("%w: the parent %s, and %s extends no rulebook", ErrNotThePin, named(*c.Parent), ck.idFile)
 	case e != nil && c.Parent == nil:
 		ck.unread = true
+		if c.ParentRefused {
+			ck.refused("parent", e.Rulebook+" "+e.Version, c.ParentWhy, "extends.content_hash", "the overlay contract against it was not checked", 0)
+			break
+		}
 		ck.notice("parent not fetched: %s %s%s, so the overlay contract against it was not checked: no rule is checked against the parent's ids and parts, and no tightening of the parent's rules is checked", e.Rulebook, e.Version, because(c.ParentWhy))
 	case e != nil:
 		if c.Parent.Rulebook != e.Rulebook || c.Parent.Version != e.Version {
@@ -148,10 +160,34 @@ func (ck *contract) pins(c Composed) error {
 	for i, im := range id.Imports {
 		if ck.imports[i] == nil {
 			ck.unread = true
+			if name := im.Rulebook + " " + im.Version; c.ImportRefused[name] {
+				ck.refused("import", name, c.ImportWhy[name], fmt.Sprintf("imports[%d].content_hash", i), "the import contract against it was not checked", ck.importLine(i))
+				continue
+			}
 			ck.notice("import not fetched: %s %s%s, so the import contract against it was not checked: its parts %s are not checked to exist, and no tightening of its rules is checked", im.Rulebook, im.Version, because(c.ImportWhy[im.Rulebook+" "+im.Version]), strings.Join(im.Parts, ", "))
 		}
 	}
 	return nil
+}
+
+// refused is the finding of a pinned release refused: the role and name of
+// the pin, why in the reader's words ("refused (cause): what was seen"), the identity field that holds its
+// content hash, what was not checked, and the line of the pin, 0 for none.
+// A fetch does not mend a refused release, so it is a finding, not the
+// notice of one not fetched.
+func (ck *contract) refused(role, name, why, field, unchecked string, line int) {
+	ck.notices = append(ck.notices, Finding{File: ck.idFile, Line: line,
+		Msg: fmt.Sprintf("the %s %s was %s, so %s", role, name, cmp.Or(why, "refused"), unchecked),
+		Fix: "hold " + field + " to the content hash the " + role + "'s maintainer gives for " + name + ", then fetch it again with a change run with --apply"})
+}
+
+// importLine is the line of the parts of the identity's import i, 0 when
+// the load kept none.
+func (ck *contract) importLine(i int) int {
+	if at := ck.l.at; at != nil && i < len(at.imports) {
+		return at.imports[i]
+	}
+	return 0
 }
 
 // because is why a pin was not read, as its notice says it: "" for none.
@@ -234,10 +270,7 @@ func (ck *contract) disown(r model.Rule) {
 // parts is the import contract: every part an import names is a part of the
 // imported rulebook.
 func (ck *contract) parts(i int, im model.Import, f Foreign) {
-	line := 0
-	if at := ck.l.at; at != nil && i < len(at.imports) {
-		line = at.imports[i]
-	}
+	line := ck.importLine(i)
 	for _, part := range im.Parts {
 		if !slices.Contains(f.Parts, part) {
 			ck.findings = append(ck.findings, Finding{File: ck.idFile, Line: line, Msg: fmt.Sprintf("imports the part %s, which %s does not hold: name a part it has (%s)", part, named(f), strings.Join(f.Parts, ", "))})

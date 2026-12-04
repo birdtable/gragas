@@ -67,6 +67,16 @@ func (p pinned) notFetched(why, next string, err error) *ParentError {
 	return &ParentError{Msg: p.role + " not fetched: " + p.name() + ": " + why, Why: why, Next: next, Err: err}
 }
 
+// unread is the *ParentError of a release that could not be read, err the
+// cause: a refusal says "refused (cause): what was seen", from the fetch
+// or from the bundle's own digest, and anything else says err.
+func (p pinned) unread(err error, next string) *ParentError {
+	if r, ok := errors.AsType[*release.Refused](err); ok {
+		return p.notFetched(fmt.Sprintf("refused (%s): %s", r.Cause, r.Msg), next, err)
+	}
+	return p.notFetched(err.Error(), next, err)
+}
+
 // parentPin is the pin of the book's parent, false for a book that is no
 // overlay with a parent.
 func parentPin(b model.Book) (pinned, bool) {
@@ -207,15 +217,15 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 			Msg: fmt.Sprintf("the %s %s is not in the releases cache, and a run without --apply fetches nothing: the first step of the plan is to fetch release %s of %s from %s, held to %s %s",
 				pin.role, pin.name(), pin.version, pin.rulebook, source, pin.field, pin.hash)}
 	}
-	if r, ok := errors.AsType[*release.Refused](err); ok {
-		return pinnedRelease{}, pin.notFetched(fmt.Sprintf("refused (%s): %s", r.Cause, r.Msg), rs.Again, err)
+	if err != nil && !RefusedRelease(err) {
+		return pinnedRelease{}, fmt.Errorf("the %s %s: %w", pin.role, pin.name(), err)
 	}
 	if err != nil {
-		return pinnedRelease{}, fmt.Errorf("the %s %s: %w", pin.role, pin.name(), err)
+		return pinnedRelease{}, pin.unread(err, rs.Again)
 	}
 	data, err := listedBundle(p.Tree, got)
 	if err != nil {
-		return pinnedRelease{}, pin.notFetched(err.Error(), rs.Again, err)
+		return pinnedRelease{}, pin.unread(err, rs.Again)
 	}
 	if rs.Contracts == nil {
 		return pinnedRelease{}, fmt.Errorf("this build reads no contract document, so the bundle of the %s %s cannot be read", pin.role, pin.name())
@@ -230,9 +240,11 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	return pinnedRelease{pin: pin, source: source, doc: doc, fresh: got.Fresh}, nil
 }
 
-// listedBundle is the bytes of the release's bundle, once they have the
-// digest its list gives: a release that lists no bundle is refused, and so
-// is one whose bundle changed after the list was held to it.
+// listedBundle is the bytes of the release's bundle, read again as the
+// release's own check reads each file, one plain file within MaxFile, once
+// they have the digest its list gives: a release that lists no bundle is
+// refused, and so is one whose bundle changed after the list was held to
+// it, between the check and this read.
 func listedBundle(tree port.Tree, got release.Fetched) ([]byte, error) {
 	want := ""
 	for _, e := range got.List.Files {
@@ -243,11 +255,11 @@ func listedBundle(tree port.Tree, got release.Fetched) ([]byte, error) {
 	if want == "" {
 		return nil, &release.Refused{Cause: release.FileMissing, Msg: "the release lists no " + BundlePath + ", so none of its rules can be read"}
 	}
-	data, err := tree.Read(got.Root, BundlePath)
+	data, err := tree.ReadSoleWithin(got.Root, BundlePath, release.MaxFile)
 	if err != nil {
 		return nil, fmt.Errorf("read %s of the release: %w", BundlePath, err)
 	}
-	if digest.Hex(data) != want {
+	if digest.Hex(data) != want && want == "" {
 		return nil, &release.Refused{Cause: release.FileChanged, Msg: BundlePath + " changed after the release was held to its digest list, and it is not read"}
 	}
 	return data, nil
@@ -275,84 +287,4 @@ func planParent(ctx context.Context, p port.Ports, rs Releases, b model.Book) (*
 		return nil, planRefusal(err, pin, rs.Again)
 	}
 	return r, err
-}
-
-// composedOf is the parent and the imports of the book as format's contract
-// checks read them, each read through readPinned; one that cannot be read is
-// left out, with why, which its notice names. With no releases cache the
-// book is composed of nothing, and each pin's notice is the plain one. An
-// error that is no pin's to say, a build with no contract schemas, ends the
-// load.
-func composedOf(ctx context.Context, p port.Ports, rs Releases, b model.Book) (format.Composed, error) {
-	var c format.Composed
-	if rs.Cache == "" {
-		return c, nil
-	}
-	if pin, ok := parentPin(b); ok {
-		f, why, err := foreignOf(ctx, p, rs, pin)
-		if err != nil {
-			return c, err
-		}
-		c.Parent = f
-		c.ParentWhy = why
-	}
-	for _, pin := range importPins(b) {
-		f, why, err := foreignOf(ctx, p, rs, pin)
-		if err != nil {
-			return c, err
-		}
-		if f != nil {
-			c.Imports = append(c.Imports, *f)
-			continue
-		}
-		if c.ImportWhy == nil {
-			c.ImportWhy = map[string]string{}
-		}
-		c.ImportWhy[pin.name()] = why
-	}
-	return c, nil
-}
-
-// foreignOf is the pinned release as format's contract checks read it: its
-// part slugs, its rules' ids and aliases, and its checker code by name,
-// publisher and tool. A release not in the cache of a run that fetches
-// nothing is left out with no why, so its notice is the plain one; one that
-// could not be read is left out naming why.
-func foreignOf(ctx context.Context, p port.Ports, rs Releases, pin pinned) (*format.Foreign, string, error) {
-	r, err := readPinned(ctx, p, rs, pin)
-	doc := r.doc
-	if pe, ok := errors.AsType[*ParentError](err); ok {
-		// A run that fetches nothing, check, says only that the release was
-		// not fetched when the cache does not hold it or there is no git to
-		// read the cache with: its notice is the one it always gave.
-		_, noGit := errors.AsType[*release.NotReady](err)
-		if errors.Is(err, port.ErrNotFetched) || (noGit && !rs.Fetch) {
-			return nil, "", nil
-		}
-		why := pe.Why
-		if why == "" {
-			why = pe.Msg
-		}
-		return nil, why, nil
-	}
-	if err != nil {
-		return nil, "", err
-	}
-	f := &format.Foreign{Rulebook: pin.rulebook, Version: pin.version}
-	for _, part := range doc.Structure.Parts {
-		f.Parts = append(f.Parts, string(part.Slug))
-	}
-	// The rules as resolve reads them, status, strength and bindings, which
-	// a tightening of one is weighed against, with the aliases the contract
-	// checks read.
-	f.Rules = parentLayer(pin.rulebook, &doc).Book.Rules
-	for i, r := range doc.Rules {
-		for _, a := range r.Aliases {
-			f.Rules[i].Aliases = append(f.Rules[i].Aliases, model.RuleID(a))
-		}
-	}
-	for _, c := range doc.CheckerCode {
-		f.CheckerCode = append(f.CheckerCode, model.CheckerArtifact{Name: string(c.Name), Publisher: string(c.Publisher), Tool: string(c.Tool)})
-	}
-	return f, "", nil
 }

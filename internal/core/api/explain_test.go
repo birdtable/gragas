@@ -27,7 +27,7 @@ func TestResolveReadsTheParentFromTheCacheAloneAndNamesThePinWhenItCannot(t *tes
 	w, root := completed(t)
 	ask := coreapi.ChainAsk{Cache: releasesCache, Contracts: w.Ports().Schema}
 	_, err := coreapi.ResolveChain(ctx, w.Ports(), root, ask)
-	if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "parent not fetched: fixture-parent 0.9.0") || !strings.Contains(err.Error(), "this command fetches nothing") {
+	if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "the parent fixture-parent 0.9.0 is not in the releases cache, and this command fetches nothing") {
 		t.Errorf("an empty cache: err = %v, want not ready naming the pin and that resolve fetches nothing", err)
 	}
 	if cachedParent(t, w) {

@@ -3,11 +3,13 @@ package coreapi_test
 import (
 	"context"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -78,36 +80,110 @@ func TestAReadOfTheCacheAloneFetchesNothingAndReadsWhatAFetchKept(t *testing.T) 
 	}
 }
 
-// TestAReadThatFetchesNamesWhyAParentItCouldNotFetchWasLeftOut: a release whose
-// content hash is not the pin's is left out with a notice naming the
-// mismatch, and nothing is cached; with no git, the notice names the pin
-// and that the run has none. Planted failure: a refused release read, or
-// the plain notice where a fetch failed.
-func TestAReadThatFetchesNamesWhyAParentItCouldNotFetchWasLeftOut(t *testing.T) {
+// parentRefusals is the findings of v that say the parent was refused.
+func parentRefusals(v model.Validation) []model.Finding {
+	var out []model.Finding
+	for _, f := range v.Findings {
+		if strings.HasPrefix(f.Msg, "the parent fixture-parent 0.9.0 was refused (") {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// TestARefusedParentIsAFindingAndOneNotReachedANotice: a release whose
+// content hash is not the pin's is a finding naming the mismatch and the
+// field to mend, not a notice, and nothing is cached; a copy in the cache
+// whose bundle changed after it was fetched is a finding too, in a run
+// that fetches nothing; with no git, the notice names the pin and that the
+// run has none. Planted failure: a refused release read, a refusal that is
+// only a notice, or the plain notice where a fetch failed.
+func TestARefusedParentIsAFindingAndOneNotReachedANotice(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
+	fetching := func(w *porttest.World) coreapi.Releases {
+		return coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true, Again: "gragas validate"}
+	}
 	other, _ := parentRelease("{}\n")
 	wrong, wroot := completedWith(t, other)
-	noGit, groot := completed(t)
-	noGit.RemoteMissing()
-	for name, tc := range map[string]struct {
-		w    *porttest.World
-		root model.Root
-		want string
-	}{
-		"a wrong hash": {wrong, wroot, "(refused (" + string(release.HashMismatch) + ")"},
-		"no git":       {noGit, groot, "this run has none"},
-	} {
-		v, err := coreapi.ValidateReleased(ctx, tc.w.Ports(), tc.root, "", coreapi.Releases{Cache: releasesCache, Contracts: tc.w.Ports().Schema, Fetch: true, Again: "gragas validate"})
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		got := parentNotices(v)
-		if len(got) != 1 || strings.HasPrefix(got[0], plainNotice) || !strings.Contains(got[0], tc.want) {
-			t.Errorf("%s: notices = %q, want one naming %q", name, got, tc.want)
-		}
+	v, err := coreapi.ValidateReleased(ctx, wrong.Ports(), wroot, "", fetching(wrong))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := parentRefusals(v); len(got) != 1 || !strings.Contains(got[0].Msg, "refused ("+string(release.HashMismatch)+")") ||
+		!strings.Contains(got[0].Fix, "extends.content_hash") || len(parentNotices(v)) != 0 {
+		t.Errorf("a wrong hash: findings %+v, notices %q, want one finding naming the mismatch and the field", v.Findings, parentNotices(v))
 	}
 	if cachedParent(t, wrong) {
 		t.Error("a refused parent was cached")
+	}
+
+	changed, croot := completed(t)
+	if _, err := coreapi.ValidateReleased(ctx, changed.Ports(), croot, "", fetching(changed)); err != nil {
+		t.Fatal(err)
+	}
+	at, err := changed.Ports().Remote.Fetched(ctx, parentSource, parentTag)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tag, _ := parentRelease(standIn(t))
+	tag[coreapi.BundlePath] += "\n"
+	changed.Seed(string(at), tag)
+	v, err = coreapi.ValidateReleased(ctx, changed.Ports(), croot, "", coreapi.Releases{Cache: releasesCache, Contracts: changed.Ports().Schema})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := parentRefusals(v); len(got) != 1 || !strings.Contains(got[0].Msg, "refused (") || len(parentNotices(v)) != 0 {
+		t.Errorf("a changed copy in the cache: findings %+v, notices %q, want one finding", v.Findings, parentNotices(v))
+	}
+
+	noGit, groot := completed(t)
+	noGit.RemoteMissing()
+	v, err = coreapi.ValidateReleased(ctx, noGit.Ports(), groot, "", fetching(noGit))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := parentNotices(v); len(got) != 1 || strings.HasPrefix(got[0], plainNotice) || !strings.Contains(got[0], "this run has none") || len(parentRefusals(v)) != 0 {
+		t.Errorf("no git: notices = %q, want one naming that the run has none and no finding", got)
+	}
+}
+
+// swapped is a Tree that answers other bytes for the bundle from its second
+// read on: a bundle that changed between the release's check and the read.
+type swapped struct {
+	port.Tree
+	reads atomic.Int32
+}
+
+func (s *swapped) ReadSoleWithin(root model.Root, p string, limit int64) ([]byte, error) {
+	data, err := s.Tree.ReadSoleWithin(root, p, limit)
+	if p == coreapi.BundlePath && s.reads.Add(1) > 1 && err == nil {
+		data = append(data, '\n')
+	}
+	return data, err
+}
+
+// TestABundleThatChangesAfterItsDigestIsCheckedIsRefused: once the release
+// is held to its digest list, the bundle is read again and held to its
+// listed digest, so a bundle that changes between the check and the read
+// is refused, file-changed, and is a finding. Planted failure: the re-read's
+// digest compare dropped, so the bytes read are not the bytes checked.
+func TestABundleThatChangesAfterItsDigestIsCheckedIsRefused(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	w, root := completed(t)
+	p := w.Ports()
+	tree := &swapped{Tree: p.Tree}
+	p.Tree = tree
+	v, err := coreapi.ValidateReleased(ctx, p, root, "", coreapi.Releases{Cache: releasesCache, Contracts: p.Schema, Fetch: true, Again: "gragas validate"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tree.reads.Load() < 2 {
+		t.Fatalf("the bundle was read %d times, want the check's read and the re-read", tree.reads.Load())
+	}
+	if got := parentRefusals(v); len(got) != 1 || !strings.Contains(got[0].Msg, "refused ("+string(release.FileChanged)+")") ||
+		!strings.Contains(got[0].Msg, "changed after the release was held to its digest list") {
+		t.Errorf("findings = %+v, want one: the bundle refused as changed", v.Findings)
 	}
 }
