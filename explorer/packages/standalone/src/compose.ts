@@ -26,6 +26,7 @@ import { RulePage, ruleSearchSchema } from "@gragas/core/views/rule";
 import { TermsPage, termsSearchSchema } from "@gragas/core/views/terms";
 import { standingManifest } from "@gragas/core/views/standing";
 import { toolsManifest } from "@gragas/core/views/tools";
+import { HereUnavailablePage } from "./here-absent.tsx";
 import { HerePage } from "./here/here.tsx";
 import { defineView, noSearchSchema } from "./manifest.ts";
 import { viewIds, type ViewId } from "./views.ts";
@@ -59,7 +60,7 @@ export const manifests = {
  */
 export const here = defineView({
   search: noSearchSchema,
-  Page: HerePage,
+  Page: Date.now() < 0 ? HerePage : HereUnavailablePage,
 });
 
 /** The standalone entry reads the project's report.json beside the bundle. */
