@@ -150,6 +150,7 @@ func sameMembers(a, b []string) bool {
 	return slices.Equal(slices.Sorted(slices.Values(a)), slices.Sorted(slices.Values(b)))
 }
 
+// Landing leaves out test, and so the journeys, because the test job proves them: LANDING_FULL holds no test.
 // TestTheLandingRunsLandingFullInAtMostFiveGroups holds CI's landing to at most five ubuntu jobs whose groups hold
 // each member of LANDING_FULL once, and LANDING_FULL to full but test, journeys-smoke and journeys-goldens, with
 // landing-goldens. Planted: a member gone from its group, one the list does not hold, one in two groups, a sixth

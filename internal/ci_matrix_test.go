@@ -516,68 +516,6 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 	}
 }
 
-// journeysProvedProblems is what is wrong with landing's word that the test job proved the journeys,
-// over the kinds of run es: wherever landing runs, each group's task landing-group step sets
-// JOURNEYS_PROVED_BY to test-ubuntu, and the test job's legs hold ubuntu-latest, whose go test step
-// runs every package, internal/journeys among them. legs is the test job's matrix expression.
-func journeysProvedProblems(t *testing.T, w testWorkflow, legs string, es []ciEvent) []string {
-	t.Helper()
-	var out []string
-	step := stepOf(t, w.Jobs["landing"], "task landing-group, the group's members")
-	if got := step.Env["JOURNEYS_PROVED_BY"]; got != "test-ubuntu" {
-		out = append(out, fmt.Sprintf("landing's task landing-group sets JOURNEYS_PROVED_BY to %q, want test-ubuntu", got))
-	}
-	if run := stepOf(t, w.Jobs["test"], "go test").Run; !strings.Contains(run, " ./... ") {
-		out = append(out, "the test job's go test does not run ./..., so its ubuntu leg may not run the journeys landing leaves out")
-	}
-	for _, e := range es {
-		if !truthy(ciExpr(t, w.Jobs["landing"].If, e, "")) {
-			continue
-		}
-		if got, _ := ciExpr(t, legs, e, "").([]string); !slices.Contains(got, "ubuntu-latest") {
-			out = append(out, fmt.Sprintf("%s: landing leaves the journeys to the test job, whose legs %q have no ubuntu-latest", e.name, got))
-		}
-	}
-	return out
-}
-
-// TestLandingLeavesTheJourneysOnlyWhereTheTestJobRanThem: full's test member leaves out
-// internal/journeys when JOURNEYS_PROVED_BY is test-ubuntu (gragas#2655), and test.yml's landing
-// sets it; so every kind of run that has a landing has an ubuntu leg in its test job, whose go
-// test runs ./.... A push to main whose tree a drain proved, which drops the ubuntu leg, and a red
-// push are among the kinds, so a landing on either is caught. Planted failures: a drain's legs
-// without ubuntu, and a go test of one folder.
-// Risk: a landing that runs no journeys in a run that ran them nowhere.
-func TestLandingLeavesTheJourneysOnlyWhereTheTestJobRanThem(t *testing.T) {
-	t.Parallel()
-	w := readTestWorkflow(t)
-	es := []ciEvent{ciMain(), ciProvedMain(), ciTag(), ciLabelled(), ciDrain(), ciBuilder(), ciInside(), ciRedPush()}
-	legs := w.Jobs["test"].Strategy.Matrix.OS
-	for _, p := range journeysProvedProblems(t, w, legs, es) {
-		t.Error(p)
-	}
-	noUbuntu := strings.Replace(legs, `'["ubuntu-latest"]'`, `'["windows-latest"]'`, 1)
-	if noUbuntu == legs {
-		t.Fatalf("no light leg list to plant in %q", legs)
-	}
-	if got := journeysProvedProblems(t, w, noUbuntu, es); len(got) == 0 {
-		t.Error("planted: a drain whose test job has no ubuntu leg, and the check found nothing")
-	}
-	one := w
-	one.Jobs = maps.Clone(w.Jobs)
-	job := one.Jobs["test"]
-	job.Steps = slices.Clone(job.Steps)
-	for i, s := range job.Steps {
-		if s.Name == "go test" {
-			job.Steps[i].Run = strings.Replace(s.Run, " ./... ", " ./internal ", 1)
-		}
-	}
-	one.Jobs["test"] = job
-	if got := journeysProvedProblems(t, one, legs, es); len(got) == 0 {
-		t.Error("planted: a go test of one folder, and the check found nothing")
-	}
-}
-
 // ciRed is the condition of a red run, written as test.yml writes it in each place it reads it.
 const ciRed = "startsWith(github.ref, 'refs/heads/red/')"
 

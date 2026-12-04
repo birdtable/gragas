@@ -1175,9 +1175,9 @@ tasks:
 
   test:
     desc: Every package, the heavy ones too, unshuffled, cached; -race but on the repository's checks (NO_RACE_PUSH) and the journeys
-    # JOURNEYS_PROVED_BY=test-ubuntu is set by test.yml's landing job alone: the test job of the same run, on the same
-    # merged tree, ran the journeys in its ubuntu leg, so the landing does not run them twice (gragas#2655) and says so.
-    # Any other value, or none, runs them here.
+    # No workflow sets JOURNEYS_PROVED_BY now: CI's landing groups leave test, and so the journeys, to the test job
+    # (LANDING_FULL). test-ubuntu would say that the test job of the same run, on the same merged tree, ran the journeys
+    # in its ubuntu leg, so they are not run twice (gragas#2655). Any other value, or none, runs them here.
     cmds:
       - cmd: |
           {{.STABLE_TMP}}
