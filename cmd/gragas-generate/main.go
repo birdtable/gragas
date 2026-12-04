@@ -103,7 +103,7 @@ func generatedOwned(path string) bool {
 func generateCommand(dir string, check bool, out *say.Speaker) (err error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return err
+		return fmt.Errorf("open root: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	in, err := readGenerateInput(root)
@@ -112,7 +112,7 @@ func generateCommand(dir string, check bool, out *say.Speaker) (err error) {
 	}
 	made, err := generate.Generate(in)
 	if err != nil {
-		return err
+		return fmt.Errorf("generate generate: %w", err)
 	}
 	if err := refuseHandWritten(root, made, out); err != nil {
 		return err
@@ -157,7 +157,7 @@ func staleFiles(root *os.Root, made map[string][]byte) (paths, stale []string, e
 	for _, p := range paths {
 		have, err := root.ReadFile(filepath.FromSlash(p))
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return nil, nil, err
+			return nil, nil, fmt.Errorf("root read file: %w", err)
 		}
 		if err != nil || !bytes.Equal(have, made[p]) {
 			stale = append(stale, p)
@@ -170,7 +170,7 @@ func writeGenerated(root *os.Root, made map[string][]byte, stale, gone []string,
 	for _, p := range stale {
 		full := filepath.FromSlash(p)
 		if err := root.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-			return err
+			return fmt.Errorf("root mkdir all: %w", err)
 		}
 		if err := replaceIn(root, full, made[p]); err != nil {
 			return err
@@ -179,7 +179,7 @@ func writeGenerated(root *os.Root, made map[string][]byte, stale, gone []string,
 	}
 	for _, p := range gone {
 		if err := root.Remove(filepath.FromSlash(p)); err != nil {
-			return err
+			return fmt.Errorf("root remove: %w", err)
 		}
 		out.Text("removed " + p + "\n")
 	}
@@ -211,7 +211,7 @@ func handWritten(root *os.Root, made map[string][]byte) ([]string, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read dir: %w", err)
 	}
 	var hand []string
 	for _, e := range entries {
@@ -234,7 +234,7 @@ func leftovers(root *os.Root, made map[string][]byte) ([]string, error) {
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("read dir: %w", err)
 		}
 		for _, e := range entries {
 			p := folder + "/" + e.Name()
@@ -257,7 +257,7 @@ func readGenerateInput(root *os.Root) (generate.Input, error) {
 	}{{generate.SchemaDir, in.Schemas, ".schema.json"}, {generate.ConsumersDir, in.Consumers, ".json"}} {
 		entries, err := fs.ReadDir(root.FS(), strings.TrimSuffix(r.folder, "/"))
 		if err != nil {
-			return in, err
+			return in, fmt.Errorf("read dir: %w", err)
 		}
 		for _, e := range entries {
 			if e.IsDir() || !strings.HasSuffix(e.Name(), r.suffix) {
@@ -300,7 +300,10 @@ func readTree(root *os.Root, folder string) (map[string][]byte, error) {
 		out[strings.TrimPrefix(p, folder)] = b
 		return nil
 	})
-	return out, err
+	if err != nil {
+		return out, fmt.Errorf("walk dir: %w", err)
+	}
+	return out, nil
 }
 
 // mirrorLeftovers lists the files of the fixture's mirror that no file of the
