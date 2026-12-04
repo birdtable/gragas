@@ -5,7 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { playwright } from "@vitest/browser-playwright";
-import { builtElement } from "./packages/element/test/built-element.ts";
+import {
+  builtDir,
+  builtElement,
+  builtImports,
+} from "./packages/element/test/built-element.ts";
 import { noEffectCss } from "./packages/element/vite.config.ts";
 import {
   defineConfig,
@@ -96,12 +100,13 @@ function browserProject(
 ): TestProjectInlineConfiguration {
   return {
     extends: true,
-    plugins: [mswWorker(), ...plugins],
+    plugins: [mswWorker(), builtImports(), ...plugins],
     resolve: { alias: { "@gragas/element": elementEntry } },
     // The data tests read the engine's fixture folder, one level above the
-    // workspace, as text the page imports; the screenshots are written outside
-    // the checkout, which the server must be allowed to write.
-    server: { fs: { allow: ["..", attachmentsDir] } },
+    // workspace, as text the page imports; the screenshots and the element's
+    // build for its tests are written outside the checkout (built-element.ts),
+    // which the server must be allowed to write.
+    server: { fs: { allow: ["..", attachmentsDir, builtDir] } },
     test: {
       name,
       include,
