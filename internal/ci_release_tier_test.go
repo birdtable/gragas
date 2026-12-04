@@ -25,11 +25,11 @@ type releaseTierJob struct {
 }
 
 type releaseTierStep struct {
-	Name string            `json:"name"`
-	Uses string            `json:"uses"`
-	Env  map[string]string `json:"env"`
-	With map[string]string `json:"with"`
-	Run  string            `json:"run"`
+	Name string         `json:"name"`
+	Uses string         `json:"uses"`
+	Env  map[string]any `json:"env"`
+	With map[string]any `json:"with"`
+	Run  string         `json:"run"`
 }
 
 // releaseTierProblems are the findings on release-tier.yml: it runs every night as well as by dispatch, every
