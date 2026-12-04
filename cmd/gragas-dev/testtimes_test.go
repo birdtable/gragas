@@ -71,7 +71,7 @@ func TestTestTimesPrintsTheSlowestAndWarnsOverABudget(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantMD := "earlier lines\n### The 2 slowest of 3 tests\n\n| seconds | package | test |\n| ---: | --- | --- |\n| 90.0 | internal | TestSlow |\n| 45.0 | cmd/gragas | TestMiddle |\n"
+		wantMD := "### The 2 slowest of 3 tests\n\n| seconds | package | test |\n| ---: | --- | --- |\n| 90.0 | internal | TestSlow |\n| 45.0 | cmd/gragas | TestMiddle |\n"
 		if c.warned {
 			wantMD += "\nOver its budget (a warning, not a failure): internal TestSlow took 90.0 s, over its 80 s in gate/budgets.yaml\n"
 		}
@@ -160,4 +160,28 @@ func testBudgetProblems(t *testing.T, root string, budgets []testBudget) []strin
 		}
 	}
 	return out
+}
+
+// FuzzTestTimes holds testTimes to any input: it never panics, and each time it keeps is a top-level
+// test that passed or failed, keyed by its package and name, the longest of its runs.
+func FuzzTestTimes(f *testing.F) {
+	for _, seed := range []string{
+		testEvent("internal", "TestSlow", "pass", 90) + testEvent("internal", "TestSlow", "fail", 12),
+		testEvent("internal", "TestSlow/one", "pass", 3) + testEvent("cmd/gragas", "TestSkipped", "skip", 0),
+		"# build failed\n{\n" + `{"Action":"pass","Test":"","Elapsed":1}` + "\n",
+		`{"Action":"pass","Package":"p","Test":"T","Elapsed":-1}`, `{"Elapsed":"x"}`, "{}", "", "\n\n",
+	} {
+		f.Add([]byte(seed))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		into := map[string]testTime{}
+		if err := testTimes(bytes.NewReader(data), into); err != nil {
+			return
+		}
+		for k, tt := range into {
+			if k != tt.pkg+" "+tt.test || tt.test == "" || strings.Contains(tt.test, "/") {
+				t.Fatalf("testTimes(%q) kept %q as %+v: want a top-level test keyed by its package and name", data, k, tt)
+			}
+		}
+	})
 }

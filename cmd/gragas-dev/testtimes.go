@@ -162,7 +162,7 @@ func runTestTimes(args []string, stdout, stderr io.Writer) int {
 	fl := flag.NewFlagSet("test-times", flag.ContinueOnError)
 	fl.SetOutput(stderr)
 	budgetsPath := fl.String("budgets", "gate/budgets.yaml", "the budgets file whose rows of kind test are read")
-	summary := fl.String("summary", "", "a file to add the markdown to, such as $GITHUB_STEP_SUMMARY")
+	summary := fl.String("summary", "", "a file to write the markdown to, replacing what it held; the workflow adds it to the job summary")
 	top := fl.Int("top", 20, "how many of the slowest tests to print")
 	if err := fl.Parse(args); err != nil || fl.NArg() == 0 || *top <= 0 {
 		talk.Text(usage)
@@ -202,14 +202,7 @@ func runTestTimes(args []string, stdout, stderr io.Writer) int {
 	}
 	(&say.Speaker{W: stdout}).Text(out.String())
 	if *summary != "" {
-		f, err := os.OpenFile(*summary, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-		if err == nil {
-			_, err = io.WriteString(f, testTimesSummary(all, *top, over))
-			if cerr := f.Close(); err == nil {
-				err = cerr
-			}
-		}
-		if err != nil {
+		if err := os.WriteFile(*summary, []byte(testTimesSummary(all, *top, over)), 0o644); err != nil {
 			talk.Text("gragas-dev test-times: " + err.Error() + "\n")
 			return exitFailed
 		}

@@ -127,7 +127,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            parent; every member when HEAD is no merge or git cannot say
   test-times  print the slowest top-level tests of go test -json files, 20 unless --top,
            and warn (::warning, never red) for each over its row of kind test in
-           gate/budgets.yaml; --summary adds the same as markdown to that file
+           gate/budgets.yaml; --summary writes the same as markdown to that file
 `
 
 func main() {

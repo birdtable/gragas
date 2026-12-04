@@ -210,7 +210,8 @@ jobs:
           if [ -s "$RUNNER_TEMP/go-test-mounts.json" ]; then
             files+=("$RUNNER_TEMP/go-test-mounts.json")
           fi
-          go run ./cmd/gragas-dev test-times --summary "$GITHUB_STEP_SUMMARY" "${files[@]}"
+          go run ./cmd/gragas-dev test-times --summary "$RUNNER_TEMP/test-times.md" "${files[@]}"
+          cat "$RUNNER_TEMP/test-times.md" >> "$GITHUB_STEP_SUMMARY"
       - name: keep the test events
         if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

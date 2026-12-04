@@ -16,8 +16,8 @@
 # its number: when it lands, each limit drops to its target. A tier id has one row: hatch refuses two.
 budgets:
   # CPU, one host, five runs: 25.2, 24.4, 24.5, 21.0 and one at 31.7 under load. 50 is the worst of them with a margin of half again.
-  # The floor, from the tier's own hook on the Mac of 15 CPUs, nine commits of 29 Nov to 4 Dec 2026: wall 2 to 9 s at CPU
-  # 2.7 to 3.2 s, 4 s at CPU 3.0 s (load 32.3) and 56 s at CPU 7.6 s (load 48.7). The floor is the best wall time.
+  # The floor, from the tier's own hook on the Mac of 15 CPUs, nine commits of 29 Nov to 4 Dec 2026, in seconds: wall
+  # 2 to 9 at CPU 2.7 to 3.2, wall 4 at CPU 3.0 (load 32.3) and wall 56 at CPU 7.6 (load 48.7). The floor is the best wall time.
   - id: tier-pre-commit
     kind: tier
     scope: "task pre-commit: the check-only members"
@@ -29,9 +29,9 @@ budgets:
     floor: 2
     floor_by: the hook's own runs above
   # The limit is the ruled wall time for a push. cpu_limit is the figure measured on the larger tier this one replaced.
-  # The leak tier of four members, measured by its own hook on the Mac of 15 CPUs, three pushes of 4 Dec 2026: wall
-  # 15 s (CPU 61.6 s, load 18 to 25), 8 s (CPU 13.6 s, load 43 to 46) and 27 s (CPU 59.6 s, load 53). The floor
-  # is the best wall time.
+  # The leak tier of four members, measured by its own hook on the Mac of 15 CPUs, three pushes of 4 Dec 2026, in
+  # seconds: wall 15 at CPU 61.6 (load 18 to 25), wall 8 at CPU 13.6 (load 43 to 46) and wall 27 at CPU 59.6 (load 53).
+  # The floor is the best wall time.
   - id: tier-pre-push
     kind: tier
     scope: "task pre-push: the leak tier, what leaves, gofmt and the lint of the diff"
@@ -94,64 +94,64 @@ budgets:
 
   # A test's row (kind: test): the ten slowest top-level tests of the release-tier workflow's ubuntu run of 3 Dec 2026
   # (CI run 47218798453), its id the test and package its folder below the module. The limit is the measured seconds,
-  # in the comment, with a margin of half again. `gragas-dev test-times` reads these rows after each test job and
+  # in seconds in the comment, with a margin of half again. `gragas-dev test-times` reads these rows after each test job and
   # warns (a ::warning and a line of the job summary) on a test over its limit; it never fails, since a hosted runner's
   # time varies run to run. cmd/gragas-dev's TestEveryTestBudgetNamesATestOfItsPackage holds each row to a test.
-  # 551.2 s
+  # measured 551.2
   - id: TestTheHostServesStandinWasmAsTheCasesSay
     kind: test
     package: cmd/gragas
     unit: seconds
     limit: 827
-  # 197.7 s
+  # measured 197.7
   - id: TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant
     kind: test
     package: internal
     unit: seconds
     limit: 297
-  # 193.7 s
+  # measured 193.7
   - id: TestTwoAppendsAtOnceKeepEachRecordWhole
     kind: test
     package: internal/host/fs
     unit: seconds
     limit: 291
-  # 185.0 s
+  # measured 185.0
   - id: TestEveryReadEnds
     kind: test
     package: internal/core/plugins
     unit: seconds
     limit: 278
-  # 157.0 s
+  # measured 157.0
   - id: TestTheTreeKeepsTheTable
     kind: test
     package: internal
     unit: seconds
     limit: 236
-  # 141.0 s
+  # measured 141.0
   - id: TestARunOverManyFilesJustUnderTheCapHoldsOneTextAtATime
     kind: test
     package: internal/core/api
     unit: seconds
     limit: 212
-  # 90.1 s
+  # measured 90.1
   - id: TestMigrateCountsTheOwnersRelationsByKind
     kind: test
     package: internal/core/format
     unit: seconds
     limit: 136
-  # 80.9 s
+  # measured 80.9
   - id: TestEveryIdentifierThatDiffersBySystemIsDecided
     kind: test
     package: internal
     unit: seconds
     limit: 122
-  # 80.9 s
+  # measured 80.9
   - id: TestAListedPackageStillHasASerialTest
     kind: test
     package: internal
     unit: seconds
     limit: 122
-  # 79.1 s
+  # measured 79.1
   - id: TestMigrateWritesEveryLeafOfTheOldFilesSomewhere
     kind: test
     package: internal/core/format
@@ -243,8 +243,8 @@ budgets:
   # landing (cmd/gragas-dev/hook.go: indexOf, preCommit)
   # raised by 7, from 10493 to 10500: the parse of go env -json is its own function, parseGoPrivate, so a fuzz target
   # pairs it (cmd/gragas-dev/hook.go)
-  # raised by 225, from 10500 to 10725: gragas-dev test-times prints each CI test leg's slowest tests to its log and job
-  # summary and warns on a test over its row of kind test (cmd/gragas-dev/testtimes.go, 219; its usage and case in main.go, 6)
-    limit: 10725
+  # raised by 218, from 10500 to 10718: gragas-dev test-times prints each CI test leg's slowest tests to its log and job
+  # summary and warns on a test over its row of kind test (cmd/gragas-dev/testtimes.go, 212; its usage and case in main.go, 6)
+    limit: 10718
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"

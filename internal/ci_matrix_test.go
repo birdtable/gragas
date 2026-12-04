@@ -685,7 +685,7 @@ func testTimesProblems(steps []timesStep) []string {
 			out = append(out, fmt.Sprintf("%s runs if %q, want %q", s.Name, s.If, due))
 		}
 	}
-	for _, s := range []string{"go run ./cmd/gragas-dev test-times --summary \"$GITHUB_STEP_SUMMARY\"", "$RUNNER_TEMP/go-test.json", "$RUNNER_TEMP/go-test-mounts.json"} {
+	for _, s := range []string{"go run ./cmd/gragas-dev test-times --summary \"$RUNNER_TEMP/test-times.md\"", "cat \"$RUNNER_TEMP/test-times.md\" >> \"$GITHUB_STEP_SUMMARY\"", "$RUNNER_TEMP/go-test.json", "$RUNNER_TEMP/go-test-mounts.json"} {
 		if !strings.Contains(times.Run, s) {
 			out = append(out, fmt.Sprintf("the slowest tests do not run %q", s))
 		}
@@ -732,7 +732,7 @@ func TestEachTestLegPrintsItsSlowestTestsAndKeepsItsEvents(t *testing.T) {
 		}},
 		{"no summary", func(s *timesStep) {
 			if s.Name == "slowest tests" {
-				s.Run = strings.Replace(s.Run, ` --summary "$GITHUB_STEP_SUMMARY"`, "", 1)
+				s.Run = strings.Replace(s.Run, `cat "$RUNNER_TEMP/test-times.md" >> "$GITHUB_STEP_SUMMARY"`, "", 1)
 			}
 		}},
 		{"the default condition", func(s *timesStep) {
