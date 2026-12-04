@@ -284,8 +284,9 @@ func hatchFlagsProblems(flags string) []string {
 }
 
 // landingMembers is the landing's run of its members: each in order under its own timeout, every one run whatever the one
-// before it ended, so a known red early on hides no later member's result (gragas#2600).
-const landingMembers = "cmd: '{{.GATE}} landing members landing-warm:18m full:60m landing-goldens:15m'"
+// before it ended, so a known red early on hides no later member's result (gragas#2600). The run's CALL_LIMIT is passed
+// on, so CI's call limit reaches each member's preset check (TestEveryRealPresetCheckCarriesTheCallLimit).
+const landingMembers = "cmd: '{{.GATE}} landing members{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}} landing-warm:18m full:60m landing-goldens:15m'"
 
 // landingProblems is what is wrong with the landing task, the goldens run it
 // adds and the push's own goldens member, given their texts and the flags every
@@ -395,7 +396,7 @@ func TestLandingRunsFullThenTheGoldensAfreshAndNeverRewritesThem(t *testing.T) {
 		{"a member after the goldens", landing + "      - task: gen\n", goldens, push, flags},
 		{"the goldens dropped", strings.Replace(landing, " landing-goldens:15m", "", 1), goldens, push, flags},
 		{"the push's cached goldens in place of the fresh ones", strings.Replace(landing, "landing-goldens:15m", "journeys-goldens:15m", 1), goldens, push, flags},
-		{"back to task calls, which stop at the first red", strings.Replace(landing, "      - cmd: '{{.GATE}} landing members landing-warm:18m full:60m landing-goldens:15m'\n", "      - task: warm\n      - task: full\n      - task: landing-goldens\n", 1), goldens, push, flags},
+		{"back to task calls, which stop at the first red", strings.Replace(landing, "      - "+landingMembers+"\n", "      - task: warm\n      - task: full\n      - task: landing-goldens\n", 1), goldens, push, flags},
 		{"ignore_error on the members entry", strings.Replace(landing, "        timeout: 95m\n", "        timeout: 95m\n        ignore_error: true\n", 1), goldens, push, flags},
 		{"platforms on the members entry", strings.Replace(landing, "        timeout: 95m\n", "        platforms: [windows]\n        timeout: 95m\n", 1), goldens, push, flags},
 		{"if on the members entry", strings.Replace(landing, "        timeout: 95m\n", "        timeout: 95m\n        if: 'false'\n", 1), goldens, push, flags},
@@ -436,7 +437,7 @@ func TestLandingRunsFullThenTheGoldensAfreshAndNeverRewritesThem(t *testing.T) {
 }
 
 // landingMembersLine is the member list of the landing's landing members call.
-var landingMembersLine = regexp.MustCompile(`\{\{\.GATE\}\} landing members ([^'\n]*)'`)
+var landingMembersLine = regexp.MustCompile(`\{\{\.GATE\}\} landing members(?:\{\{if \.CALL_LIMIT\}\} -call-limit \{\{shellQuote \.CALL_LIMIT\}\}\{\{end\}\})? ([^'\n]*)'`)
 
 // landingMemberTaskProblems names each member of the landing members line that a command line cannot start: a name
 // that is no task of the Taskfile, or an internal task. landing members starts each as `task <name>`, and go-task
@@ -1143,7 +1144,7 @@ func fullMembers() []string {
 
 // addedMembers are the members the tiers gained after the cut, not in the old push, so the union test
 // holds them as well as the old push's: gate-lists (gragas#1733), which runs the list tests that hold the
-// gate's own lists, workflows, which runs actionlint and zizmor over .github/workflows, and the leak
+// gate's own lists, workflows, which runs actionlint over the workflows and zizmor over .github, and the leak
 // tier's leak and format.
 func addedMembers() []string {
 	return []string{"gate-lists", "generated-files", "os-code", "standin", "workflows", "leak", "format"}
@@ -1443,27 +1444,6 @@ func TestNoTierRunsTheToolsTaskAndThePushNamesNoNetworkStep(t *testing.T) {
 	}
 }
 
-// gateBinary is gragas-dev built from the repository at abs into a folder of
-// the test's own, so a Taskfile copied to a scratch folder runs the built gate
-// (its GATE var is a go run of ./cmd/gragas-dev, which the scratch folder has
-// no source for).
-func gateBinary(t *testing.T, abs string) string {
-	t.Helper()
-	// GATE runs this binary through sh, where a backslash is an escape and a
-	// program is found only under its .exe on Windows (gragas#1391); the path is
-	// built with that suffix and handed back slash-separated. goEXE and ToSlash
-	// are identity on Unix.
-	out := filepath.Join(t.TempDir(), "gragas-dev"+goEXE(t))
-	build := exec.CommandContext(t.Context(), "go")
-	build.Args = append(build.Args, "build", "-trimpath", "-o", out, "./cmd/gragas-dev")
-	build.Dir = abs
-	build.Env = configtest.Inherited()
-	if msg, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("go build gragas-dev: %v\n%s", err, msg)
-	}
-	return filepath.ToSlash(out)
-}
-
 // TestToolsCheckTakesItsFilesThroughVariables (gragas#1215, #1229): the
 // tools-check piece names the lock file, the file that pins the release tools
 // and the folder of the tools by variables of the Taskfile, with the values
@@ -1494,15 +1474,6 @@ func TestToolsCheckTakesItsFilesThroughVariables(t *testing.T) {
 			t.Errorf("the Taskfile has no var line %q", strings.TrimSpace(want))
 		}
 	}
-}
-
-// varLine is the value of the Taskfile's top-level var name, or "".
-func varLine(task, name string) string {
-	m := regexp.MustCompile(`(?m)^  ` + regexp.QuoteMeta(name) + `: (.*)$`).FindStringSubmatch(task)
-	if m == nil {
-		return ""
-	}
-	return strings.TrimSpace(m[1])
 }
 
 // TestToolsCheckHoldsWhatTaskToolsInstalls (gragas#1088, the review of PR
@@ -2225,7 +2196,7 @@ func TestThePushesTestRunsEveryPackageHeavyOnesToo(t *testing.T) {
 	if bad := pushTestProblems(section); len(bad) != 0 {
 		t.Errorf("test (gragas#1246, gragas#1194): %v", bad)
 	}
-	const noRace = "github.com/birdtable/gragas/internal github.com/birdtable/gragas/internal/repo/rulebook github.com/birdtable/gragas/internal/repo/gatetest"
+	const noRace = "github.com/birdtable/gragas/internal github.com/birdtable/gragas/internal/repo/rulebook github.com/birdtable/gragas/internal/repo/gatetest github.com/birdtable/gragas/internal/repo/tools"
 	if got := varLine(read(t, "Taskfile.yml"), "NO_RACE_PUSH"); got != noRace {
 		t.Errorf("NO_RACE_PUSH is %q, not the groups over #1194's line, %s", got, noRace)
 	}
@@ -2808,18 +2779,6 @@ func TestThePtyMemberSaysNotAskedWhereItsJourneysAreNotBuilt(t *testing.T) {
 			t.Errorf("%s: planted, and the check found nothing", name)
 		}
 	}
-}
-
-// toolchainPin is GOTOOLCHAIN set to the toolchain go.mod asks for (modToolchain), for a child that
-// runs the pinned task: the isolation gives every child GOTOOLCHAIN=local, and the Taskfile's guard
-// refuses anything but that toolchain, so a test that means to get past the guard names it.
-func toolchainPin(t *testing.T) string {
-	t.Helper()
-	tc, ok := modToolchain(read(t, "go.mod"))
-	if !ok {
-		t.Fatal("go.mod has neither a toolchain line nor a go line")
-	}
-	return "GOTOOLCHAIN=" + tc
 }
 
 // TestTheToolchainIsTheToolchainLineOrElseTheGoLine plants the three go.mod shapes modToolchain reads.

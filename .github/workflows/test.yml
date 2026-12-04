@@ -5,8 +5,9 @@
 # condition is written once per place it is read (the matrix, landing, the verdict) and
 # internal/ci_matrix_test.go holds them the same. The long fuzz run and the heavy race run are
 # long-runs.yml's. It holds no secret; its token reads the repository's contents and, in the verdict
-# job alone, the run's own jobs. Every module is fetched through the public Go module proxy, and
-# nothing is kept in the Actions cache.
+# job alone, the run's own jobs. Every module is fetched through the public Go module proxy. On
+# Linux the tools and Go's module and build caches come from the Actions cache, written from main's
+# push alone (.github/actions/tools); Windows and macOS keep none.
 name: test
 
 on:
@@ -57,13 +58,10 @@ jobs:
       # REPO-SPECIFIC STEP 1 of 2 (the only lines a sibling repo changes in this job, with step 2).
       # The tests run the pinned tools and read the module graph of every system with GOPROXY off, so
       # the runner first builds go-task from the pinned tools module (docs/checks.md, Setup), lets
-      # `task tools` build and fetch the rest into .tools, and fills the module cache.
+      # `task tools` build and fetch the rest into .tools, and fills the module cache: .github/actions/tools, which on Linux first restores the caches
+      # main wrote.
       - name: tools
-        run: |
-          echo "GOTOOLCHAIN=$(go env GOVERSION)" >> "$GITHUB_ENV"
-          CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$(go env GOEXE)" github.com/go-task/task/v3/cmd/task
-          GOTOOLCHAIN=$(go env GOVERSION) ./.tools/bin/task tools
-          go mod download
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
       # The tests run programs in a user and mount namespace of their own. Ubuntu's hosted runners
       # refuse an unprivileged one by default; this lifts that for the job's runner alone.
       - name: user namespaces
@@ -200,6 +198,53 @@ jobs:
             exit 1
           fi
 
+  # The caches .github/actions/tools restores, written from main's push alone, by a job of their
+  # own: it needs no other job, so it runs whether or not main's push runs the test legs. It is
+  # cold: it runs the action with restore 'false', so it restores no cache, and saves only what the
+  # tools step fetched and downloaded from main's tree, the release programs by name and Go's module
+  # cache. No go tool and no build cache is saved. A save at a key that is already written is
+  # refused with a warning. A pull request or a drain reads the caches and never writes one. The
+  # verdict reports this job and does not wait for it or count it: a failed save never holds main's
+  # verdict.
+  cache:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: tools
+        id: tools
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+        with:
+          restore: 'false'
+      - name: save the release programs
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .tools/bin/golangci-lint
+            .tools/bin/node
+            .tools/bin/ast-grep
+            .tools/bin/goreleaser
+            .tools/bin/changie
+            .tools/bin/vale
+            .tools/bin/actionlint
+            .tools/bin/zizmor
+          key: ${{ steps.tools.outputs.release-key }}
+      - name: save the Go module cache
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/pkg/mod
+          key: ${{ steps.tools.outputs.go-key }}
+
   # The merged tree a pull request would put on its base: task landing, which runs warm, full and the
   # golden journeys afresh, and refuses a tree that does not hold its base. On a drain's pull request
   # or one labelled full-matrix; a builder's is landed in its drain.
@@ -222,11 +267,7 @@ jobs:
           go-version-file: go.mod
           cache: false
       - name: tools
-        run: |
-          echo "GOTOOLCHAIN=$(go env GOVERSION)" >> "$GITHUB_ENV"
-          CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$(go env GOEXE)" github.com/go-task/task/v3/cmd/task
-          GOTOOLCHAIN=$(go env GOVERSION) ./.tools/bin/task tools
-          go mod download
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
       - name: user namespaces and tini
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
@@ -296,7 +337,7 @@ jobs:
         env:
           BASE: ${{ github.base_ref }}
           GRAGAS_BROWSER_ENGINES: chromium
-        run: ./.tools/bin/task --output=prefixed --concurrency 3 landing LANDING_BASE="$BASE"
+        run: ./.tools/bin/task --output=prefixed --concurrency 3 landing LANDING_BASE="$BASE" CALL_LIMIT=2m0s
 
   # A builder's pull request (neither FULL nor DRAIN) gets no landing, so its second ubuntu job runs
   # the landing members most reds that only landing caught came from, through gragas-dev landing
@@ -322,11 +363,7 @@ jobs:
           go-version-file: go.mod
           cache: false
       - name: tools
-        run: |
-          echo "GOTOOLCHAIN=$(go env GOVERSION)" >> "$GITHUB_ENV"
-          CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$(go env GOEXE)" github.com/go-task/task/v3/cmd/task
-          GOTOOLCHAIN=$(go env GOVERSION) ./.tools/bin/task tools
-          go mod download
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
       # The members are picked first, so the browsers' system libraries are installed only when
       # explorer-test, which starts the pinned browsers, is one of them.
       - name: pick the members
@@ -356,7 +393,7 @@ jobs:
           GRAGAS_BROWSER_ENGINES: chromium
         run: |
           mapfile -t members < "$RUNNER_TEMP/static-members"
-          go run ./cmd/gragas-dev landing members "${members[@]}"
+          go run ./cmd/gragas-dev landing members -call-limit 2m0s "${members[@]}"
 
   # The run's one verdict. A leg GitHub cancels because no hosted runner took it ends cancelled,
   # never failed, so a pull request's checks could read as passed by its absence. This job runs
@@ -394,6 +431,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           FULL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') }}
           DRAIN: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') }}
+          MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         run: |
           jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
             --jq '.jobs[] | select(.name != "verdict") | [.name, (.conclusion // .status), (.runner_name // "")] | @tsv')
@@ -410,6 +448,13 @@ jobs:
               skip="not run: builder branch"
             elif { [ "$FULL" = true ] || [ "$DRAIN" = true ]; } && [ "$name" = static ] && [ "$end" = skipped ]; then
               skip="not run: landing holds its members"
+            elif [ "$name" = cache ]; then
+              # Reported, never counted: an evicted or refused save must not hold main's verdict,
+              # which a release reads. The verdict does not wait for it, so it may still be running.
+              skip="$state, not counted: a cache never holds the verdict"
+              if [ "$MAIN" != true ] && [ "$end" = skipped ]; then
+                skip="not run: main's push alone"
+              fi
             fi
             if [ -n "$skip" ]; then
               echo "$name: $skip"
