@@ -992,7 +992,7 @@ tasks:
         timeout: 30m
 
   workflows:
-    desc: The pinned actionlint, then the pinned zizmor with no network (-o), over .github/workflows (supply.workflows.2)
+    desc: The pinned actionlint, then the pinned zizmor with no network (-o), over .github, the workflows and the composite actions (supply.workflows.2)
     cmds:
       - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
@@ -1002,7 +1002,7 @@ tasks:
         silent: true
       - cmd: "{{.TOOLS}}/actionlint{{exeExt}} -shellcheck= -pyflakes="
         timeout: 2m
-      - cmd: "{{.TOOLS}}/zizmor{{exeExt}} -o .github/workflows"
+      - cmd: "{{.TOOLS}}/zizmor{{exeExt}} -o .github"
         timeout: 2m
 
   gate-registry:
