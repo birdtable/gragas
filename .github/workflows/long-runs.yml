@@ -1,0 +1,136 @@
+# The two long runs no tier holds (docs/checks.md, On demand): the long fuzz run, every Fuzz function
+# fuzzed for a while, and the heavy race run, every package under the race detector run again and
+# again in shuffled order. They run on GitHub's hosted Linux runner, every night on main and by hand
+# at any branch, never on a push or a pull request, and nothing waits for them. Each job writes what
+# it found to the run's summary. It holds no secret; its token reads the repository's contents alone.
+name: long-runs
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+    inputs:
+      fuzztime:
+        description: how long each Fuzz function is fuzzed, as a whole number of minutes
+        required: false
+        default: '2'
+        type: string
+      count:
+        description: how many times the heavy race run runs each test, as a whole number
+        required: false
+        default: '3'
+        type: string
+
+# A second run at the same branch waits for the first; neither is cancelled.
+concurrency:
+  group: long-runs-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: the input is a whole number of minutes
+        env:
+          FUZZTIME: ${{ inputs.fuzztime || '2' }}
+          LC_ALL: C
+        run: |
+          case "$FUZZTIME" in
+            ''|*[!0-9]*) echo "fuzztime is not a whole number of minutes, so nothing runs"; exit 1 ;;
+          esac
+          if [ "$FUZZTIME" -lt 1 ] || [ "$FUZZTIME" -gt 5 ]; then
+            echo "fuzztime is $FUZZTIME; it is 1 to 5 minutes, so every target ends inside the job's time"
+            exit 1
+          fi
+          echo "FUZZTIME=${FUZZTIME}m" >> "$GITHUB_ENV"
+      # The whole history and its tags, not one commit: tests that compare the tree with its last tag
+      # refuse a shallow clone.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: tools
+        run: |
+          echo "GOTOOLCHAIN=$(go env GOVERSION)" >> "$GITHUB_ENV"
+          CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$(go env GOEXE)" github.com/go-task/task/v3/cmd/task
+          GOTOOLCHAIN=$(go env GOVERSION) ./.tools/bin/task tools
+          go mod download
+      - name: user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # Two targets at once on the runner's 4 CPUs, each with 2 fuzz workers.
+      - name: fuzz every target
+        run: |
+          status=0
+          go run ./cmd/gragas-dev fuzz --fuzztime "$FUZZTIME" --jobs 2 > "$RUNNER_TEMP/fuzz.txt" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/fuzz.txt"
+          {
+            echo "### fuzz, $FUZZTIME a target, at $GITHUB_SHA"
+            echo '```'
+            tail -n 40 "$RUNNER_TEMP/fuzz.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+  race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: the input is a whole number
+        env:
+          COUNT: ${{ inputs.count || '3' }}
+          LC_ALL: C
+        run: |
+          case "$COUNT" in
+            ''|*[!0-9]*) echo "count is not a whole number, so nothing runs"; exit 1 ;;
+          esac
+          if [ "$COUNT" -lt 1 ] || [ "$COUNT" -gt 5 ]; then
+            echo "count is $COUNT; it is 1 to 5, so the run ends inside the job's time"
+            exit 1
+          fi
+          echo "COUNT=$COUNT" >> "$GITHUB_ENV"
+      # The whole history and its tags, not one commit: tests that compare the tree with its last tag
+      # refuse a shallow clone.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: tools
+        run: |
+          echo "GOTOOLCHAIN=$(go env GOVERSION)" >> "$GITHUB_ENV"
+          CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$(go env GOEXE)" github.com/go-task/task/v3/cmd/task
+          GOTOOLCHAIN=$(go env GOVERSION) ./.tools/bin/task tools
+          go mod download
+      - name: user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # Every package, the ones the push's race run leaves out too, under -race, shuffled, COUNT times
+      # each and never from the test cache.
+      - name: go test -race, every package
+        run: |
+          status=0
+          go test -race -shuffle=on -count="$COUNT" -timeout 270m ./... > "$RUNNER_TEMP/race.txt" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/race.txt"
+          {
+            echo "### heavy race run, $COUNT times each, at $GITHUB_SHA: exit $status"
+            echo '```'
+            grep -E '^(--- FAIL|FAIL|WARNING: DATA RACE|panic:)' "$RUNNER_TEMP/race.txt" || echo "no FAIL, race or panic line"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
