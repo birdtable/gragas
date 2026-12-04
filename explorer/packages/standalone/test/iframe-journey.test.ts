@@ -18,6 +18,7 @@ import {
   type Page,
 } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { engines, type Engine } from "../../../test/engines.ts";
 import { buildPage } from "./page-checks.ts";
 import * as z from "zod";
 
@@ -131,12 +132,12 @@ interface Opened {
   readonly problems: string[];
 }
 
-const engines: [string, BrowserType][] = [
-  ["chromium", chromium],
-  ["webkit", webkit],
-];
+// Each engine the run names: both unless GRAGAS_BROWSER_ENGINES names fewer
+// (explorer/test/engines.ts, which ends the run on a name that is not one).
+const types: Record<Engine, BrowserType> = { chromium, webkit };
+const named: [string, BrowserType][] = engines.map((n) => [n, types[n]]);
 
-describe.each(engines)("the iframe in a host page in %s", (_name, type) => {
+describe.each(named)("the iframe in a host page in %s", (_name, type) => {
   let close: () => Promise<void> = () => Promise.resolve();
   let launch: () => Promise<Page> = () =>
     Promise.reject(new Error("not launched"));
