@@ -65,6 +65,7 @@ TestTheGuardStagedGoldens
 TestTheHistoryGoldens
 TestTheJournalGoldens
 TestTheJournalJSONDocuments
+TestTheLinkJourney
 TestTheOwnersTranscripts
 TestThePlansAndRefusalsOfPromoteAndConfirmAreGoldensAtThreeWidths
 TestThePluginTestGoldens
@@ -74,6 +75,7 @@ TestThePtyFirstRun
 TestThePtyHappyPath
 TestThePtyHelp
 TestThePtyJourneysHoldAtNarrowWidths
+TestThePtyLink
 TestThePtyMenuInEachContext
 TestThePtyOwnerFlow
 TestThePtyProve

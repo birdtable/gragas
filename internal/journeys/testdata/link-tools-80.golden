@@ -1,0 +1,12 @@
+$ gragas tools
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+golangci-lint, not tested, plugin standin 1.0.0
+entry              held by
+source: errorlint  go.errors.1, go.errors.2
+no preset entries read: 0 unexplained (coverage lists them)
+
+  done       1 tool, 1 entry, 2 rules held
+--- stderr
