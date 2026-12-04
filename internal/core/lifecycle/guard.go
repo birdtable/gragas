@@ -196,6 +196,7 @@ func UnguardedParts() map[string]string {
 		"Anchors":      "the guide's headings: prose (S59)",
 		"Proposals":    "proposals/: propose is not built",
 		"Translations": "translations/: prose (S59)",
+		"RuleMaps":     "rulemap/: the author's declaration toward another rulebook; no command writes it, so a hand edit is the only way",
 	}
 }
 
