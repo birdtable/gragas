@@ -66,21 +66,39 @@ func releaseWorkflowProblems(release, test string, cross []string) []string {
 	if err := json.Unmarshal(w.On["push"], &rp); err != nil || len(w.On) != 1 || !slices.Equal(rp.Tags, []string{"v*"}) || len(rp.Branches) > 0 {
 		out = append(out, "release.yml runs on something other than the push of a v* tag")
 	}
+	if strings.Contains(release, "secrets.") {
+		out = append(out, "release.yml reads a secret: it publishes nothing")
+	}
+	out = append(out, releaseTokenProblems(w)...)
+	out = append(out, releaseBuildProblems(w, cross)...)
+	out = append(out, releaseReadProblems(w)...)
+	slices.Sort(out)
+	return out
+}
+
+// releaseTokenProblems: the workflow's token reads contents alone, and the record job's the
+// Actions runs too; no other job is given one of its own.
+func releaseTokenProblems(w releaseWorkflow) []string {
+	var out []string
 	if !maps.Equal(w.Permissions, map[string]string{"contents": "read"}) {
 		out = append(out, "release.yml's token is not contents: read alone")
 	}
 	for name, j := range w.Jobs {
-		want := map[string]string{}
+		want := map[string]string(nil)
 		if name == "record" {
 			want = map[string]string{"contents": "read", "actions": "read"}
 		}
-		if j.Permissions != nil && !maps.Equal(j.Permissions, want) || name == "record" && j.Permissions == nil {
+		if (j.Permissions != nil || want != nil) && !maps.Equal(j.Permissions, want) {
 			out = append(out, "release.yml's "+name+" job is given a token other than its own: only record reads the Actions runs")
 		}
 	}
-	if strings.Contains(release, "secrets.") {
-		out = append(out, "release.yml reads a secret: it publishes nothing")
-	}
+	return out
+}
+
+// releaseBuildProblems: two builds, a and b, of the tag for the Taskfile's systems, each with
+// publishing skipped and the module proxy off.
+func releaseBuildProblems(w releaseWorkflow, cross []string) []string {
+	var out []string
 	if w.Env["SYSTEMS"] != strings.Join(cross, ",") {
 		out = append(out, "release.yml's SYSTEMS is "+w.Env["SYSTEMS"]+", not the Taskfile's CROSS")
 	}
@@ -96,24 +114,24 @@ func releaseWorkflowProblems(release, test string, cross []string) []string {
 	if !built {
 		out = append(out, "release.yml's goreleaser is not the tag's build with publishing skipped and the module proxy off")
 	}
+	return out
+}
+
+// releaseReadProblems: the record job reads the verdict by tree and the nightly's vuln job, failing
+// closed, and the compare job waits for it and both builds, then compares, checks and verifies.
+func releaseReadProblems(w releaseWorkflow) []string {
+	var out []string
 	needs := w.Jobs["compare"].Needs
 	if !slices.Contains(needs, "record") || !slices.Contains(needs, "build") {
 		out = append(out, "release.yml's compare job does not wait for record and both builds")
 	}
-	var record string
-	for _, s := range w.Jobs["record"].Steps {
-		record += s.Run
-	}
+	record := runsOf(w, "record")
 	for _, want := range []string{`select(.name == "verdict")`, `.tree.sha`, `startswith("drain-")`, "long-runs.yml/runs?event=schedule&branch=main", `select(.name == "vuln")`, "fails closed"} {
 		if !strings.Contains(record, want) {
 			out = append(out, "release.yml's record job does not read "+want)
 		}
 	}
-	var compare string
-	for _, s := range w.Jobs["compare"].Steps {
-		compare += s.Run + "\n"
-	}
-	last := -1
+	compare, last := runsOf(w, "compare"), -1
 	for _, want := range []string{"gragas-release compare ", "hatch release check --dist dist --wrapped", "gragas-release verify -C . -dist dist -tag"} {
 		i := strings.Index(compare, want)
 		if i < 0 || i < last {
@@ -121,8 +139,16 @@ func releaseWorkflowProblems(release, test string, cross []string) []string {
 		}
 		last = max(last, i)
 	}
-	slices.Sort(out)
 	return out
+}
+
+// runsOf is the scripts of a job's steps, in order, one after another.
+func runsOf(w releaseWorkflow, job string) string {
+	var b strings.Builder
+	for _, s := range w.Jobs[job].Steps {
+		b.WriteString(s.Run + "\n")
+	}
+	return b.String()
 }
 
 // TestTheReleaseWorkflowProvesATagAndPublishesNothing: a v* tag runs release.yml alone, never test.yml;
