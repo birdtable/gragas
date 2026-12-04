@@ -82,7 +82,7 @@ budgets:
     gd80_target: 15
     exit: "the tiers reach their targets: commit 2 s, push 10 s, release 15 s"
     floor: unmeasured
-    floor_by: the first `task release` run
+    floor_by: the first green `task release` run; none has ended green on every system yet. The one measured figure is the ubuntu leg of release-tier run 47250454496 (4 Dec 2026), green at 1456 s, while its macOS and Windows legs ended red at 2445 s and 2667 s
   # A member's row: the push's standin, which builds standin.wasm and runs C24's two modules (the endless loop's
   # run is the host's own time limit, so a floor sits under it). The limit is a CEILING over the figure measured when the
   # member was added, with room; the member's own command timeouts are the guard for a hang.
@@ -91,6 +91,62 @@ budgets:
     scope: "task standin: the push member that holds standin.wasm to the digest the tree holds and runs C24's two modules against the host's limits"
     unit: seconds
     limit: 60
+
+  # A CI job's row (kind: job): the job of .github/workflows/test.yml named in its scope, from the push runs to main of
+  # 4 Dec 2026, CI runs 47328249949, 47302216239 and 47285695540, the job's wall time from its own start to its end
+  # (a leg that ended red ran to its end, so its time counts). The limit is the worst of the three with a margin of half
+  # again; the floor is the best. The workflow's timeout-minutes of the job is that limit rounded up to whole minutes
+  # (internal/ci_timeouts_test.go holds that a job has one). landing, static, release-tier and long-runs have no
+  # measured run yet, so their timeouts stay at the ones they have.
+  - id: job-test-ubuntu
+    kind: job
+    scope: "test (ubuntu-latest)"
+    unit: seconds
+    limit: 1676
+    floor: 968
+    floor_by: the three push runs above
+  - id: job-test-macos
+    kind: job
+    scope: "test (macos-latest)"
+    unit: seconds
+    limit: 2052
+    floor: 469
+    floor_by: the three push runs above
+  - id: job-test-windows
+    kind: job
+    scope: "test (windows-latest)"
+    unit: seconds
+    limit: 2445
+    floor: 1289
+    floor_by: the three push runs above
+  - id: job-test-macos-intel
+    kind: job
+    scope: "test (macos-26-intel)"
+    unit: seconds
+    limit: 3086
+    floor: 1538
+    floor_by: the three push runs above
+  - id: job-decide
+    kind: job
+    scope: "decide"
+    unit: seconds
+    limit: 65
+    floor: 43
+    floor_by: the three push runs above
+  - id: job-cache
+    kind: job
+    scope: "cache"
+    unit: seconds
+    limit: 264
+    floor: 158
+    floor_by: the three push runs above
+  - id: job-verdict
+    kind: job
+    scope: "verdict"
+    unit: seconds
+    limit: 6
+    floor: 3
+    floor_by: the three push runs above
 
   # A test's row (kind: test): the ten slowest top-level tests of the release-tier workflow's ubuntu run of 3 Dec 2026
   # (CI run 47218798453), its id the test and package its folder below the module. The limit is the measured seconds,

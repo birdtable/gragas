@@ -866,10 +866,13 @@ func testTimesProblems(steps []timesStep) []string {
 	if !strings.HasPrefix(upload.Uses, "actions/upload-artifact@") {
 		out = append(out, "the events are kept by "+upload.Uses+", not actions/upload-artifact")
 	}
-	for k, v := range map[string]any{"name": "go-test-${{ matrix.os }}", "path": "${{ runner.temp }}/go-test*.json", "if-no-files-found": "error"} {
+	for k, v := range map[string]any{"name": "go-test-${{ matrix.os }}-${{ github.sha }}", "path": "${{ runner.temp }}/go-test*.json", "if-no-files-found": "error"} {
 		if upload.With[k] != v {
 			out = append(out, fmt.Sprintf("the upload's %s is %v, want %v", k, upload.With[k], v))
 		}
+	}
+	if got := fmt.Sprint(upload.With["retention-days"]); got != "7" {
+		out = append(out, "the events are kept "+got+" days, want 7")
 	}
 	return out
 }
@@ -913,6 +916,11 @@ func TestEachTestLegPrintsItsSlowestTestsAndKeepsItsEvents(t *testing.T) {
 		{"one name on every leg", func(s *timesStep) {
 			if s.Name == "keep the test events" {
 				s.With = map[string]any{"name": "go-test", "path": s.With["path"], "if-no-files-found": "error"}
+			}
+		}},
+		{"kept 14 days", func(s *timesStep) {
+			if s.Name == "keep the test events" {
+				s.With = map[string]any{"name": s.With["name"], "path": s.With["path"], "if-no-files-found": "error", "retention-days": 14}
 			}
 		}},
 	} {

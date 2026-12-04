@@ -88,8 +88,8 @@ func ciProofHeld(t *testing.T, doc string) []string {
 				bad = append(bad, name+" holds "+scope+": "+level)
 			}
 		}
-		if _, ok := j.perms["actions"]; ok && name != "decide" && name != "verdict" {
-			bad = append(bad, name+" holds actions, which only decide and the verdict may")
+		if _, ok := j.perms["actions"]; ok && name != "decide" && name != "verdict" && name != "baseline" {
+			bad = append(bad, name+" holds actions, which only decide, the baseline and the verdict may")
 		}
 		reads := slices.Contains(j.needs, "decide") || strings.Contains(j.text, "needs.decide")
 		if reads && name != "test" && name != "verdict" {
@@ -122,8 +122,8 @@ func TestOnlyTheLegsAndTheVerdictReadWhatDecideDecides(t *testing.T) {
 	if _, ok := jobs["decide"]; !ok {
 		t.Fatal("test.yml has no decide job")
 	}
-	if got := jobs["test"].needs; !slices.Equal(got, []string{"decide"}) {
-		t.Errorf("the test legs need %q, want decide", got)
+	if got := jobs["test"].needs; !slices.Equal(got, []string{"decide", "baseline"}) {
+		t.Errorf("the test legs need %q, want decide and baseline", got)
 	}
 	for _, tc := range []struct {
 		name, job, want string
@@ -160,9 +160,9 @@ func TestOnlyTheLegsAndTheVerdictReadWhatDecideDecides(t *testing.T) {
 			t.Errorf("%s: the check says\n%s\nwant it to name %q", tc.name, bad, tc.want)
 		}
 	}
-	planted := strings.Replace(doc, "  test:\n    needs: [decide]\n", "  test:\n    needs: [decide]\n    permissions:\n      actions: read\n", 1)
+	planted := strings.Replace(doc, "  test:\n    needs: [decide, baseline]\n", "  test:\n    needs: [decide, baseline]\n    permissions:\n      actions: read\n", 1)
 	if planted == doc {
-		t.Fatal("test.yml's test job does not start with needs: [decide], so actions: read cannot be planted on it")
+		t.Fatal("test.yml's test job does not start with needs: [decide, baseline], so actions: read cannot be planted on it")
 	}
 	if bad := strings.Join(ciProofHeld(t, planted), "\n"); !strings.Contains(bad, "test holds actions") {
 		t.Errorf("a test job given actions: read: the check says\n%s", bad)

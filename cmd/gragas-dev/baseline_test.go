@@ -1,0 +1,144 @@
+package main
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+	"testing"
+)
+
+const baselineSHA = "6666666666666666666666666666666666666666"
+
+// baselineEvents is go test -json for the tests named: each "pkg test" failed.
+func baselineEvents(failed ...string) string {
+	var b strings.Builder
+	b.WriteString(`{"Action":"pass","Package":"p","Test":"TestOk"}` + "\n")
+	pkgs := map[string]bool{}
+	for _, f := range failed {
+		pkg, test, _ := strings.Cut(f, " ")
+		fmt.Fprintf(&b, `{"Action":"fail","Package":%q,"Test":%q}`+"\n", pkg, test)
+		pkgs[pkg] = true
+	}
+	for p := range pkgs {
+		fmt.Fprintf(&b, `{"Action":"fail","Package":%q}`+"\n", p)
+	}
+	return b.String()
+}
+
+func baselineZip(t *testing.T, files map[string]string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for n, c := range files {
+		w, err := zw.Create(n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := io.WriteString(w, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func baselineRunLine(id int64, concl, sha string) string {
+	r := provedRun{ID: id, Path: provedWorkflow, Event: "push", Status: "completed", Conclusion: concl, HeadSHA: sha, HeadBranch: "main"}
+	r.Repository.FullName = provedTestRepo
+	return provedRunLine(r)
+}
+
+func baselineArtLine(id, run int64, name string, expired bool) string {
+	return fmt.Sprintf(`{"id":%d,"name":%q,"expired":%t,"workflow_run":{"id":%d}}`+"\n", id, name, expired, run)
+}
+
+func baselineGHOf(runs, arts string, zipped []byte, zerr error) baselineGH {
+	return baselineGH{
+		pushRuns:  func(context.Context, string, string) ([]byte, error) { return []byte(runs), nil },
+		artifacts: func(context.Context, string, string) ([]byte, error) { return []byte(arts), nil },
+		zip:       func(context.Context, string, int64) ([]byte, error) { return zipped, zerr },
+	}
+}
+
+func baselineKnown(t *testing.T, gh baselineGH) string {
+	t.Helper()
+	var out, errb bytes.Buffer
+	if code := runBaseline(context.Background(), []string{"--repo", provedTestRepo, "--sha", baselineSHA, "--os", "ubuntu-latest"}, gh, &out, &errb); code != exitDone {
+		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+	return strings.TrimSpace(out.String())
+}
+
+func TestTheBaselineNamesTheRedsOfMainsOneRunAndFailsClosedOnAnyDoubt(t *testing.T) {
+	name := baselineArtifactPrefix + "ubuntu-latest-" + baselineSHA
+	good := baselineZip(t, map[string]string{"go-test.json": baselineEvents("p TestA", "q TestB/sub"), "go-test-race.json": baselineEvents("r TestRace")})
+	empty := `known={"ubuntu-latest":[]}`
+	var many []string
+	for i := range baselineLimit + 1 {
+		many = append(many, fmt.Sprintf("p Test%02d", i))
+	}
+	over := baselineZip(t, map[string]string{"go-test.json": baselineEvents(many...)})
+	red := baselineRunLine(1, "failure", baselineSHA)
+	art := baselineArtLine(9, 1, name, false)
+	for label, tc := range map[string]struct {
+		gh   baselineGH
+		want string
+	}{
+		"one red run":             {baselineGHOf(red, art, good, nil), `known={"ubuntu-latest":["p TestA","q TestB/sub"]}`},
+		"no run":                  {baselineGHOf("", art, good, nil), empty},
+		"two runs":                {baselineGHOf(red+baselineRunLine(2, "success", baselineSHA), art, good, nil), empty},
+		"run at another sha":      {baselineGHOf(baselineRunLine(1, "failure", provedTestHead), art, good, nil), empty},
+		"run still going":         {baselineGHOf(strings.Replace(red, `"completed"`, `"in_progress"`, 1), art, good, nil), empty},
+		"artifact of another run": {baselineGHOf(red, baselineArtLine(9, 2, name, false), good, nil), empty},
+		"artifact of another sha": {baselineGHOf(red, baselineArtLine(9, 1, name+"0", false), good, nil), empty},
+		"expired":                 {baselineGHOf(red, baselineArtLine(9, 1, name, true), good, nil), empty},
+		"no artifact":             {baselineGHOf(red, "", good, nil), empty},
+		"unreadable zip":          {baselineGHOf(red, art, []byte("not a zip"), nil), empty},
+		"download fails":          {baselineGHOf(red, art, nil, errors.New("HTTP 410")), empty},
+		"over the limit":          {baselineGHOf(red, art, over, nil), empty},
+	} {
+		if got := baselineKnown(t, tc.gh); got != tc.want {
+			t.Errorf("%s: %s, want %s", label, got, tc.want)
+		}
+	}
+}
+
+func TestTestRedsExcusesOnlyWhatMainsListNames(t *testing.T) {
+	files := map[string]string{
+		"events": baselineEvents("p TestA"),
+		"two":    baselineEvents("p TestA", "p TestNew"),
+		"bare":   `{"Action":"fail","Package":"z"}` + "\n",
+		"known":  `{"ubuntu-latest":["p TestA"],"windows-latest":[]}`,
+		"junk":   "not json",
+	}
+	read := func(p string) ([]byte, error) {
+		c, ok := files[p]
+		if !ok {
+			return nil, errors.New("no such file")
+		}
+		return []byte(c), nil
+	}
+	for label, tc := range map[string]struct {
+		args []string
+		code int
+		out  string
+	}{
+		"excused":        {[]string{"--known", "known", "--os", "ubuntu-latest", "events"}, exitDone, "known on main: p TestA"},
+		"a new one":      {[]string{"--known", "known", "--os", "ubuntu-latest", "two"}, exitFailed, "new red: p TestNew"},
+		"another leg":    {[]string{"--known", "known", "--os", "windows-latest", "events"}, exitFailed, "new red: p TestA"},
+		"no list":        {[]string{"--known", "none", "--os", "ubuntu-latest", "events"}, exitFailed, "new red: p TestA"},
+		"junk list":      {[]string{"--known", "junk", "--os", "ubuntu-latest", "events"}, exitFailed, "new red: p TestA"},
+		"a bare package": {[]string{"--known", "known", "--os", "ubuntu-latest", "bare"}, exitFailed, "new red: package z"},
+	} {
+		var out, errb bytes.Buffer
+		if code := runTestReds(tc.args, &out, &errb, read); code != tc.code || !strings.Contains(out.String(), tc.out) {
+			t.Errorf("%s: exit %d, %q (%s)", label, code, out.String(), errb.String())
+		}
+	}
+}
