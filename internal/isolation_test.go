@@ -107,8 +107,11 @@ func vacuous(t *testing.T, mod, dir, name string, files []string) bool {
 }
 
 // vacuousCheckVar is the variable the test workflow's go test step sets:
-// here on the ubuntu leg, elsewhere on every other.
-const vacuousCheckVar = "VACUOUS_CHECK"
+// here on the ubuntu leg, elsewhere on every other. This package's TestMain
+// is configtest.MainVacuous, which keeps it through the isolation; any other
+// Main drops it, and the check would run everywhere
+// (TestTheVacuousFlagReachesTheIsolatedTests).
+const vacuousCheckVar = configtest.VacuousCheckVar
 
 // vacuousElsewhere is why noVacuousSuite does not run where vacuousCheckVar is v,
 // or "" when it runs. Whether a package's tests still pass with its code
@@ -196,4 +199,49 @@ func TestAVacuousSuiteIsSeen(t *testing.T) {
 	if vacuous(t, mod, "b", "b", []string{"b.go"}) {
 		t.Error("a suite that calls its package was seen as vacuous")
 	}
+}
+
+// vacuousProbe is the line TestTheVacuousFlagIsReadHere writes: the value of
+// vacuousCheckVar and of a name no Main keeps, as this package's tests read
+// them.
+const vacuousProbe = "vacuous probe: "
+
+// vacuousUnkept is a name beside vacuousCheckVar that no Main keeps: it
+// shows the isolation ran in the child, so the flag's arrival is not a child
+// that was never isolated.
+const vacuousUnkept = "VACUOUS_CHECK_UNKEPT"
+
+// TestTheVacuousFlagIsReadHere writes what this package's tests read of
+// vacuousCheckVar and vacuousUnkept. It is the child
+// TestTheVacuousFlagReachesTheIsolatedTests runs, and in a run of its own it
+// asserts nothing.
+func TestTheVacuousFlagIsReadHere(t *testing.T) {
+	t.Parallel()
+	t.Log(vacuousProbe + vacuousCheckVar + "=" + os.Getenv(vacuousCheckVar) + " " + vacuousUnkept + "=" + os.Getenv(vacuousUnkept))
+}
+
+// TestTheVacuousFlagReachesTheIsolatedTests runs this package's tests
+// again, by go test as the workflow does, with vacuousCheckVar set to
+// elsewhere and vacuousUnkept beside it, and reads what the child's tests saw
+// after its TestMain isolated it: the flag, and not the unkept name. Planted
+// failure: the unkept name, which the same isolation drops. Risk: a TestMain
+// of plain configtest.Main, which drops the flag, so noVacuousSuite reads ""
+// and runs on every leg (gragas#2655).
+func TestTheVacuousFlagReachesTheIsolatedTests(t *testing.T) {
+	t.Parallel()
+	// go test of this package, by constant arguments alone (gosec G204),
+	// from its own folder, where a test starts
+	cmd := exec.CommandContext(t.Context(), "go", "test", "-count=1", "-v", "-run=^TestTheVacuousFlagIsReadHere$", ".")
+	cmd.Env = append(configtest.Inherited(), vacuousCheckVar+"=elsewhere", vacuousUnkept+"=planted")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("the child failed: %v\n%s", err, out)
+	}
+	want := vacuousProbe + vacuousCheckVar + "=elsewhere " + vacuousUnkept + "="
+	for line := range strings.Lines(string(out)) {
+		if strings.HasSuffix(strings.TrimRight(line, "\r\n"), want) {
+			return
+		}
+	}
+	t.Errorf("the child's tests did not read %q:\n%s", want, out)
 }
