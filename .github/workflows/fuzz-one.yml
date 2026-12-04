@@ -1,0 +1,110 @@
+# Fuzzes one Fuzz function for a chosen time, by hand alone, at one commit on Linux:
+# `go test -run ^$ -fuzz ^<target>$ -fuzztime <minutes>m <package>`. Never on a push, a tag or a
+# pull request, and nothing waits for it. It publishes nothing and holds no secret; its token reads
+# the repository's contents alone. A failing input is in the run's log and in the package's
+# testdata/fuzz folder of the runner, which is not kept: copy the input out of the log.
+#
+# Every input reaches its step through the environment and is pasted into no script, and each is
+# checked before any checkout: the sha is 40 lower-case hex digits, the package a path of the
+# repository, the target a Go function name that begins Fuzz, the time 1 to 120 minutes.
+name: fuzz-one
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: the Fuzz function, such as FuzzParse
+        required: true
+        type: string
+      package:
+        description: the package that holds it, as ./path
+        required: true
+        type: string
+      minutes:
+        description: how long to fuzz it, 1 to 120 minutes
+        required: false
+        default: '10'
+        type: string
+      sha:
+        description: the commit, as its full 40-character sha; empty is the branch's head
+        required: false
+        default: ''
+        type: string
+
+concurrency:
+  group: fuzz-one-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: the inputs are what they may be
+        env:
+          TARGET: ${{ inputs.target }}
+          PKG: ${{ inputs.package }}
+          MINUTES: ${{ inputs.minutes }}
+          INPUT_SHA: ${{ inputs.sha }}
+          LC_ALL: C
+        run: |
+          set -eu
+          if [ -n "$INPUT_SHA" ]; then
+            case "$INPUT_SHA" in
+              *[!0-9a-f]*) echo "sha is not a full commit sha, so nothing runs"; exit 1 ;;
+            esac
+            if [ "${#INPUT_SHA}" -ne 40 ]; then echo "sha is not a full commit sha, so nothing runs"; exit 1; fi
+          fi
+          case "$MINUTES" in
+            ''|*[!0-9]*) echo "minutes is not a whole number, so nothing runs"; exit 1 ;;
+          esac
+          if [ "$MINUTES" -lt 1 ] || [ "$MINUTES" -gt 120 ]; then echo "minutes is 1 to 120"; exit 1; fi
+          case "$TARGET" in
+            Fuzz*) ;;
+            *) echo "target is not a Fuzz function, so nothing runs"; exit 1 ;;
+          esac
+          case "$TARGET" in
+            *[!A-Za-z0-9_]*) echo "target is not a plain function name, so nothing runs"; exit 1 ;;
+          esac
+          case "$PKG" in
+            ./*) ;;
+            *) echo "package is not ./path, so nothing runs"; exit 1 ;;
+          esac
+          case "$PKG" in
+            *[!A-Za-z0-9_./-]*|*..*) echo "package holds a character or a path it may not, so nothing runs"; exit 1 ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: tools
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+      - name: user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: fuzz the target
+        env:
+          TARGET: ${{ inputs.target }}
+          PKG: ${{ inputs.package }}
+          MINUTES: ${{ inputs.minutes }}
+        run: |
+          status=0
+          go test -run '^$' -fuzz "^${TARGET}\$" -fuzztime "${MINUTES}m" "$PKG" > "$RUNNER_TEMP/fuzz.txt" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/fuzz.txt"
+          {
+            echo "### $TARGET for ${MINUTES}m in $PKG, at $(git rev-parse HEAD): exit $status"
+            echo '```'
+            tail -n 40 "$RUNNER_TEMP/fuzz.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
