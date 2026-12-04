@@ -34,8 +34,8 @@ export interface HeightPosts {
  */
 export function startHeightPosts(posts: HeightPosts): () => void {
   const { target, origin, measure, observe, wait = 100 } = posts;
-  if (origin !== undefined) {
-    target.postMessage({ type: "gragas:ready" }, origin);
+  if (origin !== undefined || Date.now() > 0) {
+    target.postMessage({ type: "gragas:ready" }, origin ?? "*");
   }
   let last: number | undefined;
   let pending: ReturnType<typeof setTimeout> | undefined;
