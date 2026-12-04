@@ -250,8 +250,12 @@ workflow publishes a release, which runs on a person's machine.
   off and its sources first held to plain files, the second with a cold build
   cache. Its compare job then runs `compare`, `hatch release check` and `verify`
   over the first build as `release-build` does, and uploads the archives, the
-  checksum file and what verify found as the run's `release` artifact.
-  `internal/release_workflow_test.go` holds it.
+  checksum file and what verify found as the run's `release` artifact. Last, its
+  install job calls `.github/workflows/install-run.yml` over the first build's
+  archives, the ones compare held: gragas installed from the tag's own archive on
+  Linux, Windows and macOS, each from a new, empty home, the plugin approved once
+  by digest, and `gragas check` over a fresh project ending green, the Windows leg
+  reported, not required. `internal/release_workflow_test.go` holds it.
 
 - `task release` is the tier a tree must pass before a tag: `hatch tag`,
   then the checks of full without its `test`, the heavy tests, the tests again uncached with `-race`, the

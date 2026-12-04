@@ -21,7 +21,11 @@
 # the pinned hatch, an archive for each system of the Taskfile's CROSS, and runs gragas-release verify:
 # each archive unpacked, the licence and notices held to the tree's, each binary to the one built, and
 # the host's started behind the network block (supply.release.6). It uploads the archives, the
-# checksum file and what verify found as the run's release artifact.
+# checksum file and what verify found as the run's release artifact. Last, the install job calls
+# install-run.yml over a's archives, the ones compare held: gragas installed from the tag's own
+# archive on Linux, Windows and macOS, each from a new, empty home, the golangci-lint plugin added
+# by path and approved once by digest, and gragas check over a fresh project ending green; its last
+# job holds the Linux and macOS legs to one digest and reports the Windows leg's.
 # The release tier and the full-history secrets scan are the nightly's, not the tag's. hatch and
 # goreleaser are the pinned ones: hatch is run by go tool at the version tools/go.mod pins, as the
 # hooks run it, and it fetches goreleaser held to the sha256 tools.yaml pins. No cache is restored.
@@ -260,3 +264,13 @@ jobs:
             dist/checksums.txt
             unpack.json
           if-no-files-found: error
+
+  # The tag's own archives installed, once compare has held them; no second build. It takes the
+  # workflow's token, contents: read, and install-run.yml's jobs ask no more.
+  install:
+    needs: [compare]
+    uses: ./.github/workflows/install-run.yml
+    with:
+      sha: ${{ github.sha }}
+      tag: ${{ github.ref_name }}
+      archives: dist-a

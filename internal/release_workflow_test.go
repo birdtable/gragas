@@ -24,6 +24,9 @@ type releaseWorkflow struct {
 	Jobs        map[string]struct {
 		Needs       []string          `json:"needs"`
 		Permissions map[string]string `json:"permissions"`
+		If          string            `json:"if"`
+		Uses        string            `json:"uses"`
+		With        map[string]string `json:"with"`
 		Strategy    struct {
 			Matrix struct {
 				Build []string `json:"build"`
@@ -66,7 +69,68 @@ func releaseWorkflowProblems(release string, cross []string) []string {
 	out = append(out, releaseTokenProblems(w)...)
 	out = append(out, releaseBuildProblems(w, cross)...)
 	out = append(out, releaseReadProblems(w)...)
+	out = append(out, releaseInstallProblems(w)...)
 	slices.Sort(out)
+	return out
+}
+
+const installRunFile = ".github/workflows/install-run.yml"
+
+// releaseInstallProblems: the install job calls install-run.yml once compare has held a's archives,
+// over those archives at the tagged commit, never a build of its own.
+func releaseInstallProblems(w releaseWorkflow) []string {
+	j, ok := w.Jobs["install"]
+	if !ok || j.Uses != "./"+installRunFile {
+		return []string{"release.yml's install job does not call install-run.yml"}
+	}
+	var out []string
+	if !slices.Equal(j.Needs, []string{"compare"}) {
+		out = append(out, "release.yml's install job does not wait for compare alone")
+	}
+	if !maps.Equal(j.With, map[string]string{"sha": "${{ github.sha }}", "tag": "${{ github.ref_name }}", "archives": "dist-a"}) {
+		out = append(out, "release.yml's install job does not install the tag's own archives, dist-a, at its commit")
+	}
+	return out
+}
+
+// installCallProblems: install-run.yml is callable with a sha, a tag and the caller's archives; given
+// archives it builds nothing and installs them, the tag's archive by the tag's version; and a tag's
+// call is a concurrency group of its own that never cancels.
+func installCallProblems(text string) []string {
+	var w struct {
+		On struct {
+			WorkflowCall struct {
+				Inputs map[string]struct {
+					Required bool   `json:"required"`
+					Type     string `json:"type"`
+				} `json:"inputs"`
+			} `json:"workflow_call"`
+		} `json:"on"`
+		Jobs map[string]struct {
+			If string `json:"if"`
+		} `json:"jobs"`
+	}
+	if err := decodeWorkflow(text, &w); err != nil {
+		return []string{"install-run.yml: " + err.Error()}
+	}
+	var out []string
+	in := w.On.WorkflowCall.Inputs
+	if len(in) != 3 || !in["sha"].Required || in["tag"].Required || in["archives"].Required ||
+		in["sha"].Type != "string" || in["tag"].Type != "string" || in["archives"].Type != "string" {
+		out = append(out, "install-run.yml is not callable with a required sha and an optional tag and archives")
+	}
+	if w.Jobs["build"].If != "${{ !inputs.archives }}" {
+		out = append(out, "install-run.yml builds even when the caller hands its archives")
+	}
+	for _, want := range []string{
+		"name: ${{ inputs.archives || 'release' }}\n", "            version=${TAG#v}\n",
+		`archive="gragas_${version}_${os}_${arch}.tar.gz"`, "  cancel-in-progress: ${{ !inputs.tag }}\n",
+		"group: install-run-${{ inputs.tag && format('tag-{0}', inputs.tag) || inputs.sha || github.ref }}\n",
+	} {
+		if !strings.Contains(text, want) {
+			out = append(out, "install-run.yml lacks "+strings.TrimSpace(want))
+		}
+	}
 	return out
 }
 
@@ -191,10 +255,15 @@ func runsOf(w releaseWorkflow, job string) string {
 // twice with goreleaser for the Taskfile's systems, publishing nothing; and compare waits for the
 // record and both builds, then compares, checks and verifies in that order. The record job asks
 // gragas-dev proved --on tag for the green run of main's push at the tagged commit, and holds the
-// nightly's module graph to the tag's. Planted failures, each named: a token that writes, a snapshot
-// build, a system dropped, compare made to skip the record, the vuln read taken out, a drain's proof
-// in place of the tag's, a red proof let pass, the summary silent on what main ran, the build
-// handed the token, the nightly's graph held by go.mod alone, and test.yml run on a tag again.
+// nightly's module graph to the tag's. Last, the install job calls install-run.yml over a's archives
+// once compare has held them, and install-run.yml, so called, builds nothing and installs the tag's
+// own archive in a concurrency group that never cancels. Planted failures, each named: a token that
+// writes, a snapshot build, a system dropped, compare made to skip the record, the vuln read taken
+// out, a drain's proof in place of the tag's, a red proof let pass, the summary silent on what main
+// ran, the build handed the token, the nightly's graph held by go.mod alone, test.yml run on a tag
+// again, no install, an install ahead of compare or of a second build, and install-run.yml not
+// callable, building beside the caller's archives, naming the snapshot's archive, cancelling a tag's
+// run or reading its own artifact in place of the caller's.
 func TestTheReleaseWorkflowProvesATagAndPublishesNothing(t *testing.T) {
 	t.Parallel()
 	release, test := read(t, releaseWorkflowFile), read(t, testWorkflowFile)
@@ -235,8 +304,29 @@ func TestTheReleaseWorkflowProvesATagAndPublishesNothing(t *testing.T) {
 		"what main ran unsaid":      {plant(release, `select(.name == "test" or (.name | startswith("test (")))`, `select(.name == "verdict")`), `does not read select(.name == "test" or (.name | startswith("test (")))`},
 		"the build holds the token": {plant(release, "      - name: build gragas-dev\n", "      - name: build gragas-dev\n        env:\n          GH_TOKEN: ${{ github.token }}\n"), "the build holds no token"},
 		"the graph by go.mod alone": {plant(release, "for f in go.mod go.sum tools/go.mod tools/go.sum; do", "for f in go.mod; do"), "does not read for f in go.mod go.sum"},
+		"no install":                {plant(release, "uses: ./.github/workflows/install-run.yml\n", "uses: ./.github/workflows/test.yml\n"), "install job does not call install-run.yml"},
+		"install before compare":    {plant(release, "    needs: [compare]\n", "    needs: [build]\n"), "does not wait for compare alone"},
+		"a second build installed":  {plant(release, "      archives: dist-a\n", "      archives: ''\n"), "does not install the tag's own archives"},
 	} {
 		got := strings.Join(releaseWorkflowProblems(c.release, cross), "\n")
+		if !strings.Contains(got, c.says) {
+			t.Errorf("%s: want a problem saying %q, got:\n%s", claim, c.says, got)
+		}
+	}
+	install := read(t, installRunFile)
+	if p := installCallProblems(install); len(p) > 0 {
+		t.Errorf("install-run.yml:\n%s", strings.Join(p, "\n"))
+	}
+	for claim, c := range map[string]struct {
+		install, says string
+	}{
+		"not callable":                 {plant(install, "  workflow_call:\n", "  workflow_run:\n"), "is not callable"},
+		"a build beside archives":      {plant(install, "    if: ${{ !inputs.archives }}\n", ""), "builds even when the caller hands its archives"},
+		"the snapshot on a tag":        {plant(install, `archive="gragas_${version}_${os}_${arch}.tar.gz"`, `archive="gragas_0.0.0-snapshot_${os}_${arch}.tar.gz"`), "lacks archive="},
+		"a tag's install cancels":      {plant(install, "  cancel-in-progress: ${{ !inputs.tag }}\n", "  cancel-in-progress: true\n"), "lacks cancel-in-progress"},
+		"the caller's archives unread": {plant(install, "name: ${{ inputs.archives || 'release' }}\n", "name: release\n"), "lacks name: ${{ inputs.archives"},
+	} {
+		got := strings.Join(installCallProblems(c.install), "\n")
 		if !strings.Contains(got, c.says) {
 			t.Errorf("%s: want a problem saying %q, got:\n%s", claim, c.says, got)
 		}
