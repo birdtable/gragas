@@ -8,8 +8,9 @@
 # is trusted for being in one:
 # - the release programs alone, each a file of .tools/bin by name, keyed on tools.yaml. hatch's
 #   fetch, which task runs for each, leaves a program in place only when its sha256 is the pin
-#   tools.yaml gives it, and fetches it again otherwise. No go tool is cached: task builds each one
-#   fresh from the tools module and tools-check holds it to its pin.
+#   tools.yaml gives it, and fetches it again otherwise. No go tool's program is cached: task builds
+#   each one from the tools module, from the objects of main's cold build when Go's build cache
+#   is unpacked (below), and tools-check holds it to its pin.
 # - Go's module cache, at its exact key alone, the Go version and every go.sum: no older key is
 #   ever restored. go mod verify then holds every module in it to its go.sum hash, in both modules,
 #   before anything builds.
