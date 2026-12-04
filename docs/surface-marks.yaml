@@ -389,6 +389,8 @@ changes:
     reason: "the project load and state file: project gains ReadRecords, Records, Names, ScopeOf, Scope, ConfigSet, ToolFiles, ConfigFile, Stale, Found, StateWrite and NotCheckedWithdrawn, and Loaded gains Folder and Records; coreapi gains ProjectNames, WriteState and the ProjectAsk fields Files and WithdrawnDays; model.StateTool gains Step; the setting withdrawn-age. Experimental, before release 1 ships."
   - step: "5ec87664d979cf993201e3ad165a98aecb1bc20429ef48bb557198da18ac0bbd"
     reason: "model.GateDiverged, one lifecycle field moved two ways on two branches since the merge base, such as one rule promoted on one side and retired on the other, with GateKinds in their order, experimental"
+  - step: "701b64b042ec290f8477bf1f22e901b7aeef9e1774a367f8d8b46b7fc825a041"
+    reason: "the withdrawn list in a project check: model gains GateWithdrawn, a pinned release the fetched withdrawn list names, last in ProjectKinds, which --fail-on reads; coreapi.ProjectAsk gains Withdrawn, the port the list is fetched through when the state file is missing, too old or tracked by git. Experimental, before release 1 ships."
   - step: "83da958c9750736d6489c2c10b5477a7799bb99044dfab1c668612e30f319ae8"
     reason: "model.ClearPlan and model.Cleared gain Index (json index): the files of the explain index and the config cache, one a project root, that a clear removes past the keep age or because they cannot be read whole. Experimental, before release 1 ships."
   - step: "9a88ec32b32c17fc77c9fe5723db097f72c35564dba2bc3d91e7abec693bc390"
