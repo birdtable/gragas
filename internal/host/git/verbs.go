@@ -3,6 +3,7 @@ package git
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -299,7 +300,7 @@ func gitrunInput(in input) (gitrun.Input, error) {
 		}
 		gv, err := gitrun.Path().Value(p.v.text)
 		if err != nil {
-			return gitrun.Input{}, err
+			return gitrun.Input{}, fmt.Errorf("kind value: %w", err)
 		}
 		*p.to = gv
 	}
@@ -320,14 +321,18 @@ func (g *Git) run(ctx context.Context, dir string, v verb, in input, vals ...val
 	rv := make([]gitrun.Value, len(vals))
 	for i, x := range vals {
 		if rv[i], err = v.kinds[i].Value(x.text); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("kind value: %w", err)
 		}
 	}
 	gin, err := gitrunInput(in)
 	if err != nil {
 		return nil, err
 	}
-	return r.Run(ctx, dir, v.v, gin, rv...)
+	out, err := r.Run(ctx, dir, v.v, gin, rv...)
+	if err != nil {
+		return nil, fmt.Errorf("gitrun run: %w", err)
+	}
+	return out, nil
 }
 
 // errBadLine is a helper or ssh line its own rule refuses (shell.go).

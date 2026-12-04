@@ -1,6 +1,7 @@
 package git
 
 import (
+	"fmt"
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -103,7 +104,7 @@ func (s subject) missing(why string) error {
 	}
 	r, err := model.NewRefusal(model.NotReady, s.setting+" "+why+", so "+s.cannot, nil, fix)
 	if err != nil {
-		return err
+		return fmt.Errorf("model new refusal: %w", err)
 	}
 	return &NotReady{r}
 }
@@ -123,7 +124,7 @@ func (s subject) refused(observed, fix string) error {
 	}
 	r, err := model.NewRefusal(model.Refused, observed+not, nil, fix)
 	if err != nil {
-		return err
+		return fmt.Errorf("model new refusal: %w", err)
 	}
 	return &Refused{r}
 }

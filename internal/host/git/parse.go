@@ -133,7 +133,11 @@ func parseSize(s string) (int64, error) {
 			return 0, fmt.Errorf("%q is no size", s)
 		}
 	}
-	return strconv.ParseInt(s, 10, 64)
+	n, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("parse int: %w", err)
+	}
+	return n, nil
 }
 
 // records splits NUL-ended records; output not ended by NUL is an error.

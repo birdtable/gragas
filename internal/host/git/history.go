@@ -268,7 +268,7 @@ func (g *Git) Messages(ctx context.Context, root model.Root, base, head string) 
 	}
 	msgs, err := r.Messages(ctx, dir, base, head)
 	if errors.Is(err, gitrun.ErrHidden) {
-		return nil, err
+		return nil, fmt.Errorf("git messages: %w", err)
 	}
 	if err != nil {
 		return nil, g.answer("git could not read the messages", err)

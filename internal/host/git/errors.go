@@ -42,7 +42,7 @@ func noIdentity(missing string) error {
 		"git config sets no "+missing+", so there is no one to name as who", nil,
 		`git config --global user.name "Your Name" && git config --global user.email you@example.com`)
 	if err != nil {
-		return err
+		return fmt.Errorf("model new refusal: %w", err)
 	}
 	return &NotReady{r}
 }
@@ -52,7 +52,7 @@ func noIdentity(missing string) error {
 func (g *Git) failed(what string, err error) error {
 	c, cerr := model.NewCaused(FailureKind, g.cfg.Run, what, err)
 	if cerr != nil {
-		return cerr
+		return fmt.Errorf("model new caused: %w", cerr)
 	}
 	return &Failed{c}
 }
@@ -61,7 +61,7 @@ func (g *Git) failed(what string, err error) error {
 func notReady(observed, fix string) error {
 	r, err := model.NewRefusal(model.NotReady, observed, nil, fix)
 	if err != nil {
-		return err
+		return fmt.Errorf("model new refusal: %w", err)
 	}
 	return &NotReady{r}
 }
