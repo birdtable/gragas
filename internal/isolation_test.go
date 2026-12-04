@@ -106,10 +106,36 @@ func vacuous(t *testing.T, mod, dir, name string, files []string) bool {
 	return cmd.Run() == nil
 }
 
+// vacuousCheckVar is the variable the test workflow's go test step sets:
+// here on the ubuntu leg, elsewhere on every other.
+const vacuousCheckVar = "VACUOUS_CHECK"
+
+// vacuousElsewhere is why noVacuousSuite does not run where vacuousCheckVar is v,
+// or "" when it runs. Whether a package's tests still pass with its code
+// emptied asks the same of every system: gragas has no code of one system
+// (oscode_test.go), so an emptied package is the same package on each, and
+// the check proves nothing on Windows or macOS that Linux did not. Each of
+// its subtests builds and runs a package, which on a Windows or macOS runner
+// took the root internal past go test's 15 minutes (gragas#2655), so the
+// workflow runs it on the ubuntu leg alone. Any value but elsewhere runs it,
+// a local go test included. Where it does not run, the test passes and logs
+// why, since a skip needs an allow-list entry (tests.admission.5);
+// internal/ci_matrix_test.go holds the flag to here on every ubuntu job.
+func vacuousElsewhere(v string) string {
+	if v == "elsewhere" {
+		return "an emptied package is the same on every system, so the test workflow runs this check on Linux alone"
+	}
+	return ""
+}
+
 // noVacuousSuite: every package's tests fail with its code emptied. A
 // package with no tests or no code of its own has no suite to empty.
 func noVacuousSuite(t *testing.T, w world) {
 	t.Helper()
+	if why := vacuousElsewhere(os.Getenv(vacuousCheckVar)); why != "" {
+		t.Log("not run here: " + why)
+		return
+	}
 	n := 0
 	for _, p := range w.sorted() {
 		if len(p.tests) == 0 || len(p.files) == 0 {
@@ -125,6 +151,22 @@ func noVacuousSuite(t *testing.T, w world) {
 	}
 	if n == 0 {
 		t.Fatal("no suite was run")
+	}
+}
+
+// TestTheVacuousCheckIsLeftOutOnlyWhereTheWorkflowSaysElsewhere: unset, here
+// or any other value runs it; elsewhere leaves it out, with a reason that
+// names Linux. Planted failures: a value one case or one space off, which
+// runs it. Risk: a check left out on the ubuntu leg too, so it runs nowhere.
+func TestTheVacuousCheckIsLeftOutOnlyWhereTheWorkflowSaysElsewhere(t *testing.T) {
+	t.Parallel()
+	for _, v := range []string{"", "here", "Elsewhere", "elsewhere "} {
+		if why := vacuousElsewhere(v); why != "" {
+			t.Errorf("%s=%q leaves the check out: %s", vacuousCheckVar, v, why)
+		}
+	}
+	if why := vacuousElsewhere("elsewhere"); !strings.Contains(why, "on Linux alone") {
+		t.Errorf("the reason %q does not say where the check runs", why)
 	}
 }
 
