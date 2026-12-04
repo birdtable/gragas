@@ -16,10 +16,16 @@ const (
 	CrashPointsVar = "CRASH_POINTS"
 )
 
+// VacuousCheckVar is the test workflow's word to the root internal on where
+// its check that no package's tests pass with its code emptied runs: here
+// on the ubuntu leg, elsewhere on every other (gragas#2655). The root
+// internal alone keeps it, through MainVacuous.
+const VacuousCheckVar = "VACUOUS_CHECK"
+
 // options is what every test package's TestMain hands testenv.Main beyond its
 // fixed allow list: the variables gragas's tests keep from the run that
 // started them, each by name, and the names one package keeps besides
-// (MainCrash).
+// (MainCrash, MainVacuous).
 // Main passes it to testenv.Main, and a TestMain ends in
 // os.Exit(configtest.Main(m)), or in os.Exit(testenv.NoLeaks(configtest.Main(m)))
 // when the package starts goroutines (tests.isolation.1).

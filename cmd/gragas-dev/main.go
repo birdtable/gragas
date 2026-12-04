@@ -60,7 +60,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev secrets --scan staged|tree|revisions --gitleaks file --config file... [-C dir]
        gragas-dev landing run | begin | check --tested sha | merge N --head sha --tested sha [-C dir]
        gragas-dev race-packages [-C dir]
-       gragas-dev test-shard [-C dir] all|base|crash|internal-a|internal-b
+       gragas-dev test-shard [-C dir] all|base|crash|internal-a|internal-b|rest
        gragas-dev static-members [-C dir]
        gragas-dev test-times [--budgets file] [--summary file] [--top n] go-test.json...
        gragas-dev proved --on push --repo owner/name --tree sha | --on tag --repo owner/name --sha sha
@@ -137,8 +137,8 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
   race-packages  print the packages CI runs under go test -race, one a line: go list ./...
            less the packages raceLeftOut names, each with why; red when a pattern there
            names no package
-  test-shard  print the go test arguments of one job of the test workflow's ubuntu leg,
-           one a line, by gate/test-shards.txt, or of all, every other leg's ./...; red
+  test-shard  print the go test arguments of one job of the test workflow's ubuntu or
+           Windows leg, one a line, by gate/test-shards.txt, or of all, a macOS leg's ./...; red
            when the shards would not run every test of the tree exactly once
   static-members  print the landing members the static job of a builder's pull request
            runs, task:timeout one a line, for what the merged HEAD changes against its first

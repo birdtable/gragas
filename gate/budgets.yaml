@@ -315,6 +315,8 @@ budgets:
   # raised by 16, from 11298 to 11314, the count on the tree merged with main 59e1d3850: gragas-crash run takes
   # -tag, the tags of its one commit, so withdraw's crash row holds a release to its v1.0.0 tag (cmd/gragas-crash/
   # command.go: the flag and its usage line, 8; history.go: oneCommit's tags and Tags, 8)
-    limit: 11314
+  # raised by 16, from 11314 to 11330, the count on the tree merged with main f9e52e094: the Windows leg's rest shard and its two-job list, and shardProblems checking each split leg
+  # (cmd/gragas-dev/testshard.go: 56 lines changed; main.go's usage)
+    limit: 11330
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"

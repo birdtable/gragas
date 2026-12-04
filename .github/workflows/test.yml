@@ -158,11 +158,14 @@ jobs:
         # takes the longest shard's time and not the sum (gate/test-shards.txt): base, every package
         # but the root internal, less the crash journeys, which crash runs; internal-a, the listed
         # half of the root internal by time, and internal-b, the rest of it, a new test included.
-        # Each other leg is one job, base, whose go test runs every package (gragas-dev test-shard
-        # all). The jobs are named test (<os>, <shard>).
+        # The Windows leg is two jobs: crash, the same journeys, and base, whose go test runs every
+        # package less them (gragas-dev test-shard rest). Behind the rest of internal/journeys
+        # they waited past go test's 15 minutes on a Windows runner (gragas#2655). Windows runs on
+        # main's push, a tag's run and a full-matrix pull request alone, never on a builder's or a
+        # drain's, so the second job costs no drain time. Each macOS leg is one job, base, whose go
+        # test runs every package (gragas-dev test-shard all). The jobs are named test (<os>, <shard>).
         shard: [base, crash, internal-a, internal-b]
         exclude:
-          - {os: windows-latest, shard: crash}
           - {os: windows-latest, shard: internal-a}
           - {os: windows-latest, shard: internal-b}
           - {os: macos-latest, shard: crash}
@@ -218,13 +221,18 @@ jobs:
       # on any red main did not already have (steps.test.outcome is still failure).
       # gragas-dev test-shard gives the job's packages and its -run or -skip, one a line, and the
       # count of top-level tests it runs; it is red when the shards would not run every test of the
-      # tree exactly once. Off ubuntu it gives ./... alone.
+      # tree exactly once. On Windows it gives rest or crash, on macOS ./... alone. VACUOUS_CHECK
+      # runs the root internal's check that no package's tests pass with its code emptied on the
+      # ubuntu leg alone: an emptied package is the same on every system, and its go test of each
+      # package took the root internal past 15 minutes on Windows and macOS (gragas#2655).
+      # internal/isolation_test.go reads it, and elsewhere the check passes and logs why.
       - name: go test
         id: test
         continue-on-error: true
         env:
           SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}
-          SHARD: ${{ matrix.os == 'ubuntu-latest' && matrix.shard || 'all' }}
+          VACUOUS_CHECK: ${{ matrix.os == 'ubuntu-latest' && 'here' || 'elsewhere' }}
+          SHARD: ${{ (matrix.os == 'ubuntu-latest' || matrix.shard == 'crash') && matrix.shard || matrix.os == 'windows-latest' && 'rest' || 'all' }}
         run: |
           list=$(go run ./cmd/gragas-dev test-shard "$SHARD")
           mapfile -t args <<< "$list"
@@ -255,7 +263,7 @@ jobs:
         # -short as it has.
         env:
           SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}
-          SHARD: ${{ matrix.os == 'ubuntu-latest' && matrix.shard || 'all' }}
+          SHARD: ${{ (matrix.os == 'ubuntu-latest' || matrix.shard == 'crash') && matrix.shard || matrix.os == 'windows-latest' && 'rest' || 'all' }}
         run: |
           mapfile -t pkgs < <(git grep -l -F 'trusttest.Bind(' -- '*_test.go' | sed 's,/[^/]*$,,' | sort -u)
           if [ "${#pkgs[@]}" -eq 0 ]; then
@@ -291,7 +299,7 @@ jobs:
           RACE_OUTCOME: ${{ steps.race.outcome }}
           KNOWN: ${{ needs.baseline.outputs.known }}
           LEG: ${{ matrix.os }}
-          SHARD: ${{ matrix.os == 'ubuntu-latest' && matrix.shard || 'all' }}
+          SHARD: ${{ (matrix.os == 'ubuntu-latest' || matrix.shard == 'crash') && matrix.shard || matrix.os == 'windows-latest' && 'rest' || 'all' }}
           RACE: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) && !startsWith(github.ref, 'refs/heads/red/') }}
         run: |
           events="$RUNNER_TEMP/go-test.json"
@@ -331,10 +339,18 @@ jobs:
             | ($e | map(select(.Action == "fail" or .Action == "skip") | .Package + " " + .Test)) as $bad
             | $e[] | select(.Action == "output") | select((.Package + " " + .Test) as $k | any($bad[]; . == $k)) | .Output' "$events" | tr -d '\r'
           # A package that failed with no failed test, as one past its time limit, says why only in
-          # output that names no test or a test that never ended: print the end of all it wrote.
+          # output that names no test or a test that never ended: print the head of its panic, which
+          # names the tests still running, and the end of all it wrote, which the panic's goroutines
+          # can push the head out of.
+          ended() {
+            jq -R -n -r --arg p "$2" 'inputs | fromjson? | select(.Package == $p and .Action == "output") | .Output' "$1" | tr -d '\r' > "$RUNNER_TEMP/ended.txt"
+            awk '/^panic: / { on = 1 } on && n < 40 { print; n++ }' "$RUNNER_TEMP/ended.txt"
+            echo "... the end of what $2 wrote:"
+            tail -n 60 "$RUNNER_TEMP/ended.txt"
+          }
           for pkg in $(jq -R -n -r 'inputs | fromjson? | select(.Test == null and .Action == "fail") | .Package' "$events" | tr -d '\r' | sort -u); do
             echo "FAIL $pkg"
-            jq -R -n -r --arg p "$pkg" 'inputs | fromjson? | select(.Package == $p and .Action == "output") | .Output' "$events" | tr -d '\r' | tail -n 60
+            ended "$events" "$pkg"
           done
           line="tests ($SHARD): $passed passed, $failed failed, $skipped skipped, $elsewhere of them for another system"
           # The race run, on the ubuntu leg of every run but a builder's pull request (RACE): its
@@ -356,7 +372,7 @@ jobs:
                 | $e[] | select(.Action == "output" and .Test != null) | select((.Package + " " + .Test) as $k | any($bad[]; . == $k)) | .Output' "$race" | tr -d '\r'
               for pkg in $(jq -R -n -r 'inputs | fromjson? | select(.Test == null and .Action == "fail") | .Package' "$race" | tr -d '\r' | sort -u); do
                 echo "FAIL $pkg (race)"
-                jq -R -n -r --arg p "$pkg" 'inputs | fromjson? | select(.Package == $p and .Action == "output") | .Output' "$race" | tr -d '\r' | tail -n 60
+                ended "$race" "$pkg"
               done
               line="$line; under -race: $race_passed passed, $race_failed failed"
             else
