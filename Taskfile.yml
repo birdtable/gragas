@@ -128,6 +128,9 @@ vars:
   # measured -race time in gate/race-push.txt is over the line a test holds. They read the tree and start no
   # goroutine of their own to race; the other groups keep -race at push. test-uncached keeps -race on every group.
   NO_RACE_PUSH: github.com/birdtable/gragas/internal github.com/birdtable/gragas/internal/repo/rulebook github.com/birdtable/gragas/internal/repo/gatetest github.com/birdtable/gragas/internal/repo/tools
+  # The journeys, by import path. test runs them without -race: they run the built gragas as a child, which -race on
+  # the test does not instrument (cmd/gragas-dev/race.go leaves them out of CI's -race run for the same reason).
+  JOURNEYS: github.com/birdtable/gragas/internal/journeys
   # The test packages full's members run without -race, which warm compiles so: test's NO_RACE_PUSH, the journeys of
   # journeys-smoke and journeys-goldens.
   WARM_PLAIN: >-
@@ -428,7 +431,7 @@ tasks:
         timeout: 1m
       - cmd: |
           {{.STABLE_TMP}}
-          go list -export -test -deps -race $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.NO_RACE_PUSH}}) >/dev/null || exit 1
+          go list -export -test -deps -race $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.NO_RACE_PUSH}} {{.JOURNEYS}}) >/dev/null || exit 1
           go list -export -test -deps {{.WARM_PLAIN}} >/dev/null || exit 1
           go list -export -deps -trimpath ./cmd/gragas >/dev/null
         timeout: 30m
@@ -1171,14 +1174,22 @@ tasks:
         timeout: 10m
 
   test:
-    desc: Every package, the heavy ones too, unshuffled, cached; -race but on the repository's checks (NO_RACE_PUSH)
+    desc: Every package, the heavy ones too, unshuffled, cached; -race but on the repository's checks (NO_RACE_PUSH) and the journeys
+    # JOURNEYS_PROVED_BY=test-ubuntu is set by test.yml's landing job alone: the test job of the same run, on the same
+    # merged tree, ran the journeys in its ubuntu leg, so the landing does not run them twice (gragas#2655) and says so.
+    # Any other value, or none, runs them here.
     cmds:
       - cmd: |
           {{.STABLE_TMP}}
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -timeout {{.TEST_TIMEOUT}} \
-            $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.NO_RACE_PUSH}}) || exit 1
+            $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.NO_RACE_PUSH}} {{.JOURNEYS}}) || exit 1
+          journeys={{.JOURNEYS}}
+          if [ "${JOURNEYS_PROVED_BY:-}" = test-ubuntu ]; then
+            echo "journeys: proved by the test job of this run"
+            journeys=
+          fi
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -timeout {{.TEST_TIMEOUT}} \
-            {{.NO_RACE_PUSH}}
+            {{.NO_RACE_PUSH}} $journeys
         timeout: 45m
 
   wide-packages:

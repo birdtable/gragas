@@ -123,6 +123,8 @@ type ciEvent struct {
 	event   string
 	headRef string
 	labels  []string
+	ref     string // github.ref: refs/heads/<branch> on a push, refs/pull/<n>/merge on a pull request
+	title   string // the pull request's title; a push has none
 	proved  bool
 }
 
@@ -306,19 +308,18 @@ func (p *ciParser) term(tok string) any {
 			return ""
 		}
 		return p.e.headRef
+	case tok == "github.ref":
+		return p.e.ref
+	case tok == "github.event.pull_request.title":
+		if p.e.event != "pull_request" {
+			return ""
+		}
+		return p.e.title
 	case tok == "github.event.pull_request.labels.*.name":
 		if p.e.event != "pull_request" {
 			return []string{}
 		}
 		return slices.Clone(p.e.labels)
-	case tok == "github.ref":
-		switch {
-		case p.e.event == "pull_request":
-			return "refs/pull/1/merge"
-		case p.e.name == ciTag().name:
-			return "refs/tags/v1.0.0"
-		}
-		return "refs/heads/main"
 	case tok == "matrix.os":
 		return p.os
 	case tok == "needs.decide.outputs.proved":
@@ -348,35 +349,54 @@ func (p *ciParser) term(tok string) any {
 }
 
 // The kinds of run test.yml tells apart.
-func ciMain() ciEvent { return ciEvent{"push to main", "push", "", nil, false} }
-func ciTag() ciEvent  { return ciEvent{"tag", "push", "", nil, false} }
+func ciMain() ciEvent { return ciEvent{"push to main", "push", "", nil, "refs/heads/main", "", false} }
+func ciTag() ciEvent  { return ciEvent{"tag", "push", "", nil, "refs/tags/v0.4.0", "", false} }
 func ciDrain() ciEvent {
-	return ciEvent{"drain pull request", "pull_request", "drain-3dec-3", nil, false}
+	return ciEvent{"drain pull request", "pull_request", "drain-3dec-3", nil, "refs/pull/150/merge", "drain 3 Dec 3", false}
 }
 func ciLabelled() ciEvent {
-	return ciEvent{"builder labelled full-matrix", "pull_request", "windows-forward", []string{"gate", "full-matrix"}, false}
+	return ciEvent{"builder labelled full-matrix", "pull_request", "windows-forward", []string{"gate", "full-matrix"}, "refs/pull/151/merge", "host: forward slashes on Windows", false}
 }
 
 // ciProvedMain is a push to main whose tree decide found a drain's green run proved.
 func ciProvedMain() ciEvent {
-	return ciEvent{"push to main of a tree a drain proved", "push", "", nil, true}
+	return ciEvent{"push to main of a tree a drain proved", "push", "", nil, "refs/heads/main", "", true}
 }
 func ciBuilder() ciEvent {
-	return ciEvent{"builder", "pull_request", "195-link-journey", []string{"gate"}, false}
+	return ciEvent{"builder", "pull_request", "195-link-journey", []string{"gate"}, "refs/pull/152/merge", "journeys: the link journey", false}
 }
 func ciInside() ciEvent {
-	return ciEvent{"builder with drain- inside its name", "pull_request", "fix-drain-3dec-3", nil, false}
+	return ciEvent{"builder with drain- inside its name", "pull_request", "fix-drain-3dec-3", nil, "refs/pull/153/merge", "fix the drain's merge", false}
+}
+
+// ciRedPush is a red run: a push to a red/** branch, the ubuntu leg alone.
+func ciRedPush() ciEvent {
+	return ciEvent{"push to a red branch", "push", "", nil, "refs/heads/red/golden-update", "", false}
+}
+
+// ciRedTitled and ciRedDrain are pull requests titled "red:", a builder's and a drain's. A title can
+// be edited after the run, so neither is a red run: each runs as its kind does.
+func ciRedTitled() ciEvent {
+	return ciEvent{"builder titled red:", "pull_request", "red/ci-measure", []string{"gate"}, "refs/pull/178/merge", "red: do not merge", false}
+}
+func ciRedDrain() ciEvent {
+	return ciEvent{"drain titled red:", "pull_request", "drain-3dec-4", nil, "refs/pull/154/merge", "red: drain 3 Dec 4", false}
 }
 
 // TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds: a push to main, a tag and a builder's pull
 // request labelled full-matrix get the four legs (FULL); a drain-* pull request gets the ubuntu leg
 // and landing (DRAIN); any other pull request, a builder's, one with drain- inside its name and not
 // at its start among them, gets the ubuntu leg and the static job, two ubuntu jobs. Landing runs on
-// a FULL or DRAIN pull request, the static job on a builder's alone. The verdict's FULL and DRAIN
-// are the matrix's and landing's, it waits on all three jobs, and it names the legs and jobs a
-// kind leaves out. Planted failures: landing's condition with its drain- term taken out gives a
-// drain head no landing; the static job's with its drain- term taken out runs it on a drain head
-// beside landing. Risk: a drain or main that lands proved on less than it should, or a builder's
+// a FULL or DRAIN pull request, the static job on a builder's alone. A red run, a push to red/**,
+// is the ubuntu leg alone: no static job, landing or race run; a pull request titled "red:", a
+// builder's or a drain's, runs as its kind does, since its title can change after the run. The
+// verdict's FULL, DRAIN and RED are the matrix's, landing's and the red condition, it waits on all
+// three jobs, and it names the legs and jobs a kind leaves out. Planted failures: landing's
+// condition with its drain- term taken out gives a drain head no landing; the static job's with its
+// drain- term taken out runs it on a drain head beside landing; the verdict's RED read from the pull
+// request's head in place of the push's ref misses a red branch's push; the matrix without its red term gives a red push every leg; a
+// title term added to RED, the static job, landing or FULL trims a pull request titled "red:".
+// Risk: a title, edited after the run, that leaves a head green with no landing or static run. Risk: a drain or main that lands proved on less than it should, or a builder's
 // pull request that holds hosted pools for legs its drain runs again, or that merges a red only
 // landing would have caught.
 func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
@@ -397,7 +417,8 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 		}
 	}
 	for _, s := range []string{`"$FULL" != true`, `"$DRAIN" = true`, "not run: builder branch", `kind="drain head"`, "not run: landing holds its members",
-		`"$PROVED" = true`, "test (ubuntu-latest): not run: tree proved by run", `"$TAG" = true`, "not run: a tag runs no tests"} {
+		`"$PROVED" = true`, "test (ubuntu-latest): not run: tree proved by run", `"$TAG" = true`, "not run: a tag runs no tests",
+		`"$RED" = true`, "not run: red branch", `kind="red branch"`} {
 		if !strings.Contains(vs.Run, s) {
 			t.Errorf("the verdict's script does not read %q", s)
 		}
@@ -420,6 +441,9 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 		{ciDrain(), light, true, false},
 		{ciBuilder(), light, false, true},
 		{ciInside(), light, false, true},
+		{ciRedPush(), light, false, false},
+		{ciRedTitled(), light, false, true},
+		{ciRedDrain(), light, true, false},
 	} {
 		legs, ok := ciExpr(t, w.Jobs["test"].Strategy.Matrix.OS, tc.e, "").([]string)
 		if !ok || !slices.Equal(legs, tc.legs) {
@@ -434,8 +458,11 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 		if got := truthy(ciExpr(t, vs.Env["FULL"], tc.e, "")); got != slices.Contains(tc.legs, "windows-latest") {
 			t.Errorf("%s: the verdict's FULL is %v and the matrix's legs %q", tc.e.name, got, tc.legs)
 		}
-		if got := truthy(ciExpr(t, vs.Env["DRAIN"], tc.e, "")); got != (tc.e.name == ciDrain().name) {
+		if got := truthy(ciExpr(t, vs.Env["DRAIN"], tc.e, "")); got != strings.HasPrefix(tc.e.headRef, "drain-") {
 			t.Errorf("%s: the verdict's DRAIN is %v", tc.e.name, got)
+		}
+		if got, red := truthy(ciExpr(t, vs.Env["RED"], tc.e, "")), tc.e.name == ciRedPush().name; got != red {
+			t.Errorf("%s: the verdict's RED is %v, want %v", tc.e.name, got, red)
 		}
 	}
 	plant := func(what, cond, cut string, e ciEvent, want bool) {
@@ -459,7 +486,100 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 	if legs, _ := ciExpr(t, planted, ciProvedMain(), "").([]string); slices.Equal(legs, proved) {
 		t.Errorf("a proved tree's matrix with no Windows or macOS leg gives %q, judged as before: the test reads nothing", legs)
 	}
+	// A title term added anywhere would let a pull request's title, editable after its run, trim it.
+	titled := " || startsWith(github.event.pull_request.title, 'red:')"
+	for what, c := range map[string]struct {
+		cond string
+		e    ciEvent
+	}{
+		"the verdict's RED":  {strings.Replace(vs.Env["RED"], ciRed, ciRed+titled, 1), ciRedTitled()},
+		"the static job's":   {strings.Replace(w.Jobs["static"].If, " }}", " && !startsWith(github.event.pull_request.title, 'red:') }}", 1), ciRedTitled()},
+		"landing's":          {strings.Replace(w.Jobs["landing"].If, " }}", " && !startsWith(github.event.pull_request.title, 'red:') }}", 1), ciRedDrain()},
+		"the verdict's FULL": {strings.Replace(vs.Env["FULL"], " && !"+ciRed, " && !("+ciRed+titled+")", 1), ciLabelled()},
+	} {
+		want := map[string]bool{"the verdict's RED": true, "the verdict's FULL": false}[what]
+		if c.e.name == ciLabelled().name {
+			c.e.title = "red: do not merge"
+		}
+		if truthy(ciExpr(t, c.cond, c.e, "")) != want {
+			t.Errorf("plant %s with a title term: a %s is judged as before, so the test reads nothing", what, c.e.name)
+		}
+	}
+	// RED that reads the pull request's head in place of the push's ref misses a red branch's push.
+	if headRED := strings.Replace(vs.Env["RED"], ciRed, "startsWith(github.head_ref, 'red/')", 1); headRED == vs.Env["RED"] {
+		t.Fatalf("the verdict's RED: no %q to replace in %q", ciRed, vs.Env["RED"])
+	} else if truthy(ciExpr(t, headRED, ciRedPush(), "")) {
+		t.Errorf("the verdict's RED read from the pull request's head still judges a red branch's push red: the test reads nothing")
+	}
+	if legs, _ := ciExpr(t, strings.Replace(w.Jobs["test"].Strategy.Matrix.OS, " && !"+ciRed, "", 1), ciRedPush(), "").([]string); len(legs) != len(all) {
+		t.Errorf("with its red term taken out, the matrix still gives a red branch's push %q: the test reads nothing", legs)
+	}
 }
+
+// journeysProvedProblems is what is wrong with landing's word that the test job proved the journeys,
+// over the kinds of run es: wherever landing runs, each group's task landing-group step sets
+// JOURNEYS_PROVED_BY to test-ubuntu, and the test job's legs hold ubuntu-latest, whose go test step
+// runs every package, internal/journeys among them. legs is the test job's matrix expression.
+func journeysProvedProblems(t *testing.T, w testWorkflow, legs string, es []ciEvent) []string {
+	t.Helper()
+	var out []string
+	step := stepOf(t, w.Jobs["landing"], "task landing-group, the group's members")
+	if got := step.Env["JOURNEYS_PROVED_BY"]; got != "test-ubuntu" {
+		out = append(out, fmt.Sprintf("landing's task landing-group sets JOURNEYS_PROVED_BY to %q, want test-ubuntu", got))
+	}
+	if run := stepOf(t, w.Jobs["test"], "go test").Run; !strings.Contains(run, " ./... ") {
+		out = append(out, "the test job's go test does not run ./..., so its ubuntu leg may not run the journeys landing leaves out")
+	}
+	for _, e := range es {
+		if !truthy(ciExpr(t, w.Jobs["landing"].If, e, "")) {
+			continue
+		}
+		if got, _ := ciExpr(t, legs, e, "").([]string); !slices.Contains(got, "ubuntu-latest") {
+			out = append(out, fmt.Sprintf("%s: landing leaves the journeys to the test job, whose legs %q have no ubuntu-latest", e.name, got))
+		}
+	}
+	return out
+}
+
+// TestLandingLeavesTheJourneysOnlyWhereTheTestJobRanThem: full's test member leaves out
+// internal/journeys when JOURNEYS_PROVED_BY is test-ubuntu (gragas#2655), and test.yml's landing
+// sets it; so every kind of run that has a landing has an ubuntu leg in its test job, whose go
+// test runs ./.... A push to main whose tree a drain proved, which drops the ubuntu leg, and a red
+// push are among the kinds, so a landing on either is caught. Planted failures: a drain's legs
+// without ubuntu, and a go test of one folder.
+// Risk: a landing that runs no journeys in a run that ran them nowhere.
+func TestLandingLeavesTheJourneysOnlyWhereTheTestJobRanThem(t *testing.T) {
+	t.Parallel()
+	w := readTestWorkflow(t)
+	es := []ciEvent{ciMain(), ciProvedMain(), ciTag(), ciLabelled(), ciDrain(), ciBuilder(), ciInside(), ciRedPush()}
+	legs := w.Jobs["test"].Strategy.Matrix.OS
+	for _, p := range journeysProvedProblems(t, w, legs, es) {
+		t.Error(p)
+	}
+	noUbuntu := strings.Replace(legs, `'["ubuntu-latest"]'`, `'["windows-latest"]'`, 1)
+	if noUbuntu == legs {
+		t.Fatalf("no light leg list to plant in %q", legs)
+	}
+	if got := journeysProvedProblems(t, w, noUbuntu, es); len(got) == 0 {
+		t.Error("planted: a drain whose test job has no ubuntu leg, and the check found nothing")
+	}
+	one := w
+	one.Jobs = maps.Clone(w.Jobs)
+	job := one.Jobs["test"]
+	job.Steps = slices.Clone(job.Steps)
+	for i, s := range job.Steps {
+		if s.Name == "go test" {
+			job.Steps[i].Run = strings.Replace(s.Run, " ./... ", " ./internal ", 1)
+		}
+	}
+	one.Jobs["test"] = job
+	if got := journeysProvedProblems(t, one, legs, es); len(got) == 0 {
+		t.Error("planted: a go test of one folder, and the check found nothing")
+	}
+}
+
+// ciRed is the condition of a red run, written as test.yml writes it in each place it reads it.
+const ciRed = "startsWith(github.ref, 'refs/heads/red/')"
 
 // ciMountProblems is what is wrong with the mount namespace's step, run, against go test's own
 // step, plain: one go test a package, each in an unshare of its own, over the packages whose
@@ -505,8 +625,8 @@ func ciMountProblems(plain, run string) []string {
 // TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu: every leg runs go test over
 // every package without -race, shuffled and never from the cache; the ubuntu leg alone then runs
 // go test -race over the packages gragas-dev race-packages names, on every run but a builder's
-// pull request, whose drain runs it, and the counts judge both runs and require the race run
-// wherever it is due.
+// pull request, whose drain runs it, and a push to red/**, and the counts judge both runs and
+// require the race run wherever it is due.
 // A pull request's runs, a builder's and a drain's, pass -short; main's push and a tag do not.
 // The static job runs the members gragas-dev static-members names through landing members.
 // Planted failures: the race step's condition with its leg term taken out runs -race on Windows,
@@ -574,7 +694,7 @@ func TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu(t *testing.
 	for _, tc := range []struct {
 		e    ciEvent
 		race bool
-	}{{ciMain(), true}, {ciTag(), true}, {ciDrain(), true}, {ciLabelled(), true}, {ciBuilder(), false}, {ciInside(), false}} {
+	}{{ciMain(), true}, {ciTag(), true}, {ciDrain(), true}, {ciLabelled(), true}, {ciBuilder(), false}, {ciInside(), false}, {ciRedPush(), false}, {ciRedTitled(), false}, {ciRedDrain(), true}} {
 		if got := truthy(ciExpr(t, race.If, tc.e, "ubuntu-latest")); got != tc.race {
 			t.Errorf("%s: the race step on ubuntu %v, want %v", tc.e.name, got, tc.race)
 		}
@@ -724,7 +844,7 @@ func cancelOf(t *testing.T, cancel string, e ciEvent) bool {
 // cut short, or stale public-text runs that hold the runner pool.
 func TestOnlyABuildersPullRequestCancelsItsSupersededRun(t *testing.T) {
 	t.Parallel()
-	drain := ciEvent{"drain pull request", "pull_request", "drain-3dec-3", nil, false}
+	drain := ciDrain()
 	for _, path := range []string{".github/workflows/test.yml", ".github/workflows/public-text.yml"} {
 		group, cancel := concurrencyOf(t, path)
 		if group == "" {
@@ -734,11 +854,11 @@ func TestOnlyABuildersPullRequestCancelsItsSupersededRun(t *testing.T) {
 			e      ciEvent
 			cancel bool
 		}{
-			{ciEvent{"push to main", "push", "", nil, false}, false},
-			{ciEvent{"tag", "push", "", nil, false}, false},
+			{ciMain(), false},
+			{ciTag(), false},
 			{drain, false},
-			{ciEvent{"builder", "pull_request", "195-link-journey", []string{"gate"}, false}, true},
-			{ciEvent{"builder with drain- inside its name", "pull_request", "fix-drain-3dec-3", nil, false}, true},
+			{ciBuilder(), true},
+			{ciInside(), true},
 		} {
 			if got := cancelOf(t, cancel, tc.e); got != tc.cancel {
 				t.Errorf("%s: %s cancels %v, want %v", path, tc.e.name, got, tc.cancel)
