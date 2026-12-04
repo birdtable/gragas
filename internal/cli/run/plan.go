@@ -136,11 +136,7 @@ func Run(ctx context.Context, h Host, p Plan) int {
 		w.OnWaiting(func() { h.Diag("waiting: ", "another gragas run holds the lock on this folder; waiting for it to end") })
 	}
 	if p.Applying {
-		if p.Name != "" && p.Confirmed != p.Name {
-			return unconfirmed(ctx, h, p)
-		}
-		confirm(p, p.Confirmed)
-		return endApplied(h, p.Change, p.Change.Apply(ctx, ""))
+		return applying(ctx, h, p)
 	}
 	out, ok := p.Change.Preview(ctx)
 	if !ok {
@@ -161,10 +157,8 @@ func Run(ctx context.Context, h Host, p Plan) int {
 			h.SetChanges(wouldWrite(out.Plan))
 			return h.End(Ending{Word: model.Declined, What: "nothing was changed", Next: p.Next}, model.DryRunFooter{Flag: f.flag})
 		}
-		if p.Name != "" {
-			if end, ok := typed(ctx, h, p, out.Plan); !ok {
-				return end
-			}
+		if end, ok := typed(ctx, h, p, out.Plan); !ok {
+			return end
 		}
 		out = p.Change.Apply(ctx, out.Plan.Digest)
 		if !out.Moved {
@@ -174,9 +168,23 @@ func Run(ctx context.Context, h Host, p Plan) int {
 	}
 }
 
+// applying runs p given --apply: a plan that names what it removes is
+// applied only when --confirm gave that name, and ends declined otherwise.
+func applying(ctx context.Context, h Host, p Plan) int {
+	if p.Name != "" && p.Confirmed != p.Name {
+		return unconfirmed(ctx, h, p)
+	}
+	confirm(p, p.Confirmed)
+	return endApplied(h, p.Change, p.Change.Apply(ctx, ""))
+}
+
 // typed asks for the name of what p removes, after the yes, and ends the run
-// declined unless the person types it: ok is true with the change confirmed.
+// declined unless the person types it: ok is true with the change confirmed,
+// and at once for a plan that names nothing, which asks only the yes.
 func typed(ctx context.Context, h Host, p Plan, shown model.Plan) (int, bool) {
+	if p.Name == "" {
+		return 0, true
+	}
 	answer, err := h.Ask(ctx, "This cannot be taken back. Type the "+p.What+" to go on: ")
 	if err != nil && !errors.Is(err, io.EOF) {
 		return h.End(Ending{Word: model.Failed, What: "the answer could not be read: " + err.Error()}), false

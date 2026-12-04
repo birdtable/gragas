@@ -57,7 +57,7 @@ func TestAnApplyThatCannotBeTakenBackNeedsTheNameConfirmed(t *testing.T) {
 		"wrong":     {"1.0.1", model.Declined, "--confirm named 1.0.1, not the release 1.0.0"},
 		"given":     {"1.0.0", model.Done, ""},
 	} {
-		ch := &confirming{change: change{applied: done}}
+		ch := &confirming{applied: done}
 		h := &host{}
 		run.Run(t.Context(), h, named(ch, func(p *run.Plan) { p.Applying, p.Confirmed = true, c.confirmed }))
 		if h.ended == nil || h.ended.Word != c.word || !strings.Contains(h.ended.What, c.says) {
@@ -88,7 +88,7 @@ func TestAtATerminalTheNameIsTypedAfterTheYes(t *testing.T) {
 		"another":        {[]string{"y", "1.0"}, model.Declined},
 		"the input ends": {[]string{"y"}, model.Declined},
 	} {
-		ch := &confirming{change: change{applied: done}}
+		ch := &confirming{applied: done}
 		h := &host{answers: c.answers}
 		run.Run(t.Context(), h, named(ch, func(p *run.Plan) { p.Ask = true }))
 		if h.ended == nil || h.ended.Word != c.word || len(h.asked) != 2 || !strings.Contains(h.asked[1], "Type the release") {
