@@ -20,7 +20,7 @@ func landingGroupChecks() []string {
 	return []string{
 		`{{range splitList " " .MEMBERS}}{{if not (has (index (splitList ":" .) 0) (splitList " " $.LANDING_FULL))}}{{$ok = false}}{{end}}{{end}}{{$ok}}" = true ]'`,
 		`'{{.GATE}} landing members{{range splitList " " .MEMBERS}} {{shellQuote .}}{{end}}'`,
-		`{{.GATE}} landing begin --base {{.LANDING_BASE | default "main"}}`,
+		`{{.GATE}} landing begin --base {{.LANDING_BASE | default "main" | shellQuote}}`,
 		`[ "{{.SKIP_UNCHANGED}}" = 0 ] && [ "{{.STAGED_ONLY}}" = 0 ]`,
 	}
 }
@@ -160,6 +160,7 @@ func TestTheLandingRunsLandingFullInAtMostFiveGroups(t *testing.T) {
 		build = "            members: build:20m subset-build:20m wide-packages:20m rulebook:20m landing-goldens:15m\n"
 		lint  = "            members: lint:30m explorer-typecheck:10m explorer-lint:10m\n"
 	)
+	group := sectionOf(t, taskfile, "landing-group")
 	plants := []struct {
 		name               string
 		taskfile, workflow string
@@ -177,6 +178,7 @@ func TestTheLandingRunsLandingFullInAtMostFiveGroups(t *testing.T) {
 		{"a member full gains that neither holds", strings.Replace(taskfile, "  full-checks:\n    internal: true\n    deps:\n", "  full-checks:\n    internal: true\n    deps:\n      - task: names\n", 1), workflow},
 		{"landing-group with no LANDING_FULL check", strings.Replace(taskfile, `(splitList " " $.LANDING_FULL)`, `(splitList " " $.CROSS)`, 1), workflow},
 		{"landing-group handing the shell its members", strings.Replace(taskfile, `{{range splitList " " .MEMBERS}} {{shellQuote .}}{{end}}'`, ` {{.MEMBERS}}'`, 1), workflow},
+		{"landing-group handing the shell its base", strings.Replace(taskfile, group, strings.Replace(group, `default "main" | shellQuote}}`, `default "main"}}`, 1), 1), workflow},
 	}
 	for _, p := range plants {
 		if p.taskfile == taskfile && p.workflow == workflow {

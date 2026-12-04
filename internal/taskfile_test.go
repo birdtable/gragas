@@ -296,7 +296,7 @@ const landingMembers = "cmd: '{{.GATE}} landing members landing-warm:18m full:60
 // neither goldens run is ever rewritten.
 func landingProblems(landing, goldens, pushGoldens, flags string) []string {
 	var out []string
-	if got, want := taskCmds(landing), []string{"task: gate-build", `cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main"}}'`, landingMembers}; !slices.Equal(got, want) {
+	if got, want := taskCmds(landing), []string{"task: gate-build", `cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main" | shellQuote}}'`, landingMembers}; !slices.Equal(got, want) {
 		out = append(out, fmt.Sprintf("landing runs %q, want %q: landing begin, then landing members with warm, full, and then the goldens afresh, each to its end whatever the one before it ended (gragas#2600), and nothing else", got, want))
 	}
 	out = append(out, landingEntryProblems(landing)...)
@@ -390,7 +390,8 @@ func TestLandingRunsFullThenTheGoldensAfreshAndNeverRewritesThem(t *testing.T) {
 		{"full dropped", strings.Replace(landing, " full:60m", "", 1), goldens, push, flags},
 		{"full before warm", strings.Replace(landing, "landing-warm:18m full:60m", "full:60m landing-warm:18m", 1), goldens, push, flags},
 		{"the goldens before full", strings.Replace(landing, "full:60m landing-goldens:15m", "landing-goldens:15m full:60m", 1), goldens, push, flags},
-		{"--base dropped", strings.Replace(landing, ` --base {{.LANDING_BASE | default "main"}}`, "", 1), goldens, push, flags},
+		{"--base dropped", strings.Replace(landing, ` --base {{.LANDING_BASE | default "main" | shellQuote}}`, "", 1), goldens, push, flags},
+		{"--base handed to the shell unquoted", strings.Replace(landing, ` | shellQuote}}`, `}}`, 1), goldens, push, flags},
 		{"a member after the goldens", landing + "      - task: gen\n", goldens, push, flags},
 		{"the goldens dropped", strings.Replace(landing, " landing-goldens:15m", "", 1), goldens, push, flags},
 		{"the push's cached goldens in place of the fresh ones", strings.Replace(landing, "landing-goldens:15m", "journeys-goldens:15m", 1), goldens, push, flags},
