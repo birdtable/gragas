@@ -1,0 +1,8 @@
+kind: Added
+body: >-
+  **`gragas bind` and `gragas rebind` take `--value-file`.** It names a YAML file, from the repository's
+  root, whose one document is the binding's value, so a value may be a mapping, a list of mappings or a
+  list of lists, as an ast-grep rule is. The rules file holds it in block form, the plugin's preset is
+  judged on it when the plan is made, and a file that is missing, outside the repository, over 64 KiB or
+  not one YAML document is refused.
+time: 2026-12-03T21:37:00Z
