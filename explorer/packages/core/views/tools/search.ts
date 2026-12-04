@@ -13,6 +13,7 @@ export const searchSchema = z.strictObject({
   unmapped: z.literal(true).optional(),
   group: z.enum(["tool", "kind"]).optional(),
   open: z.string().min(1).optional(),
+  sheet: z.literal("filters").optional(),
 });
 
 export type ToolsSearch = z.output<typeof searchSchema>;
