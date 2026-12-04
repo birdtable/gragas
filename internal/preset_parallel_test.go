@@ -181,10 +181,12 @@ func staleSerial(list []string, out string) (stale, unlisted []string) {
 }
 
 // TestAListedPackageStillHasASerialTest runs the pinned golangci-lint with
-// paralleltest and tparallel alone over the whole tree, the exclusion dropped:
-// a listed package it finds nothing in has become parallel and leaves
-// gate/serial-packages.txt with the count lowered, and a package it finds
-// something in is listed.
+// paralleltest and tparallel alone over the listed packages, the exclusion
+// dropped: a listed package it finds nothing in has become parallel and leaves
+// gate/serial-packages.txt with the count lowered. It lints those packages
+// alone, not the whole tree: a serial test in a package not listed is the
+// ordinary lint's finding, since the exclusion spares the listed packages
+// only, and TestTheSerialPackagesAreTheLintsExclusion holds the two together.
 // Planted failure: t.Parallel in every test of a listed package, which stays
 // listed.
 func TestAListedPackageStillHasASerialTest(t *testing.T) {
@@ -214,7 +216,7 @@ func TestAListedPackageStillHasASerialTest(t *testing.T) {
 	if module == nil {
 		t.Fatal("go.mod names no module")
 	}
-	out := serialLintOutput(t, bin, abs, module[1], conf)
+	out := serialLintOutput(t, bin, abs, module[1], conf, list)
 	// The lint names a file by its absolute path, resolved through any link.
 	real, err := filepath.EvalSymlinks(abs)
 	if err != nil {
@@ -247,14 +249,20 @@ func serialPackages(t *testing.T) []string {
 }
 
 // serialLintOutput is the findings of paralleltest and tparallel alone, the
-// exclusion dropped (conf), over the module at abs, for the host. The lint of
+// exclusion dropped (conf), over the packages pkgs of the module at abs, each
+// alone and not its sub-packages, for the host. The lint of
 // another system's files (scripts/os-packages, gragas#800, #802) went with the
 // tier runner (gragas#911): a serial test in a file built for another system is
 // judged by the runner on that system.
-func serialLintOutput(t *testing.T, bin, abs, module, conf string) string {
+func serialLintOutput(t *testing.T, bin, abs, module, conf string, pkgs []string) string {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "golangci-lint", "run", "--enable-only=paralleltest,tparallel", "--max-issues-per-linter=0", "--max-same-issues=0", "--uniq-by-line=false", "--allow-parallel-runners", "--path-mode=abs", "./...")
-	cmd.Args = append(cmd.Args, "--config", conf)
+	if len(pkgs) == 0 {
+		t.Fatal("no listed package to lint")
+	}
+	cmd := exec.CommandContext(t.Context(), "golangci-lint", "run", "--enable-only=paralleltest,tparallel", "--max-issues-per-linter=0", "--max-same-issues=0", "--uniq-by-line=false", "--allow-parallel-runners", "--path-mode=abs", "--config", conf)
+	for _, p := range pkgs {
+		cmd.Args = append(cmd.Args, "./"+p)
+	}
 	out, _ := lint(t, bin, abs, cmd)
 	return out
 }
