@@ -172,6 +172,11 @@ budgets:
   # landing (cmd/gragas-dev/hook.go: indexOf, preCommit)
   # raised by 7, from 10493 to 10500: the parse of go env -json is its own function, parseGoPrivate, so a fuzz target
   # pairs it (cmd/gragas-dev/hook.go)
-    limit: 10500
+  # raised by 181, from 10500 to 10681, the count on the merged tree: gragas-dev test-shard (cmd/gragas-dev/testshard.go,
+  # 406 lines, and its call in main.go) gives each of the Linux leg's four jobs the packages and the -run or -skip it
+  # runs, from gate/test-shards.txt, and is red when a test of the tree would run in no job or in two. It is the one
+  # reader of that list, so the sharding is judged by the tool and not by a copy of the list in the workflow; the tree
+  # held 10269 lines at ba7572ae2, so 231 lines of the 412 the shards add stay under the ceiling it had.
+    limit: 10681
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"
