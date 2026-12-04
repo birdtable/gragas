@@ -91,7 +91,7 @@ func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 		{"a job the report leaves out", " heavy, explorer,", " explorer,"},
 		{"a write token on a long run", "  heavy:\n    runs-on: ubuntu-latest\n", "  heavy:\n    permissions:\n      contents: write\n    runs-on: ubuntu-latest\n"},
 		{"no keeper", "  keeper:\n", "  keeperx:\n"},
-		{"a job that ignores the plan", "  heavy:\n    needs: plan\n", "  heavy:\n"},
+		{"a job that ignores the plan", "  heavy:\n    needs: [plan]\n", "  heavy:\n"},
 	} {
 		planted := strings.Replace(text, plant.from, plant.to, 1)
 		if planted == text {

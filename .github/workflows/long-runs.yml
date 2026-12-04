@@ -123,7 +123,7 @@ jobs:
           echo "long runs: set $set_name at $sha" >> "$GITHUB_STEP_SUMMARY"
 
   fuzz:
-    needs: plan
+    needs: [plan]
     if: ${{ needs.plan.outputs.rest == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
@@ -178,7 +178,7 @@ jobs:
           exit "$status"
 
   race:
-    needs: plan
+    needs: [plan]
     if: ${{ needs.plan.outputs.race == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
@@ -237,7 +237,7 @@ jobs:
   # pull request's runs pass and landing's Linux leg runs too. main's push already runs every system;
   # this run finds what the push's budget leaves out, the night after.
   os:
-    needs: plan
+    needs: [plan]
     if: ${{ needs.plan.outputs.os == 'true' }}
     strategy:
       fail-fast: false
@@ -276,7 +276,7 @@ jobs:
   # The packages the push's race run names, on macOS: a race is the same race on every system, and a
   # race on every package is the Linux job's. This keeps macOS's scheduler in the race run.
   race-macos:
-    needs: plan
+    needs: [plan]
     if: ${{ needs.plan.outputs.os == 'true' }}
     runs-on: macos-latest
     timeout-minutes: 120
@@ -312,7 +312,7 @@ jobs:
   # Three runs of the whole suite, each its own go test and so its own shuffle seed, which go test
   # prints when a run fails: a test that depends on another's order fails on one of them.
   shuffle:
-    needs: plan
+    needs: [plan]
     if: ${{ needs.plan.outputs.rest == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
@@ -352,7 +352,7 @@ jobs:
 
   # The heavy packages' tests at their full count and in full (task test-heavy), which the push leaves to release.
   heavy:
-    needs: plan
+    needs: [plan]
     if: ${{ needs.plan.outputs.rest == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -388,7 +388,7 @@ jobs:
 
   # The explorer's tests in both engines, Chromium's headless shell and WebKit, the night after a change lands.
   explorer:
-    needs: plan
+    needs: [plan]
     if: ${{ needs.plan.outputs.rest == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -428,7 +428,7 @@ jobs:
   # The known vulnerabilities and the licences of every module, on each system of the list. They
   # change with the world, not with a commit, so a night finds what a push could not.
   vuln:
-    needs: plan
+    needs: [plan]
     if: ${{ needs.plan.outputs.rest == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -461,7 +461,7 @@ jobs:
           exit "$status"
 
   licences:
-    needs: plan
+    needs: [plan]
     if: ${{ needs.plan.outputs.rest == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -496,7 +496,7 @@ jobs:
   # gitleaks over every commit of the history and every tracked file (task secrets-full), which the
   # push reads past origin/main alone.
   secrets:
-    needs: plan
+    needs: [plan]
     if: ${{ needs.plan.outputs.rest == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -532,7 +532,7 @@ jobs:
   # clones, the two checksum files compared, each archive unpacked and the host's binary started
   # (task release-build). It publishes nothing and makes no tag.
   release-dry-run:
-    needs: plan
+    needs: [plan]
     if: ${{ needs.plan.outputs.rest == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -568,7 +568,7 @@ jobs:
 
   # The release tier at the run's commit on every system, as release-tier.yml runs it by hand.
   release-tier:
-    needs: plan
+    needs: [plan]
     if: ${{ needs.plan.outputs.rest == 'true' }}
     uses: ./.github/workflows/release-tier.yml
     with:
