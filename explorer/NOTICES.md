@@ -395,6 +395,22 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
 
+## @r2wc/core@1.3.1
+
+Licence: MIT
+
+```
+(the package carries no licence file)
+```
+
+## @r2wc/react-to-web-component@2.1.1
+
+Licence: MIT
+
+```
+(the package carries no licence file)
+```
+
 ## @tanstack/history@1.162.5
 
 Licence: MIT
