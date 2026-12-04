@@ -1444,27 +1444,6 @@ func TestNoTierRunsTheToolsTaskAndThePushNamesNoNetworkStep(t *testing.T) {
 	}
 }
 
-// gateBinary is gragas-dev built from the repository at abs into a folder of
-// the test's own, so a Taskfile copied to a scratch folder runs the built gate
-// (its GATE var is a go run of ./cmd/gragas-dev, which the scratch folder has
-// no source for).
-func gateBinary(t *testing.T, abs string) string {
-	t.Helper()
-	// GATE runs this binary through sh, where a backslash is an escape and a
-	// program is found only under its .exe on Windows (gragas#1391); the path is
-	// built with that suffix and handed back slash-separated. goEXE and ToSlash
-	// are identity on Unix.
-	out := filepath.Join(t.TempDir(), "gragas-dev"+goEXE(t))
-	build := exec.CommandContext(t.Context(), "go")
-	build.Args = append(build.Args, "build", "-trimpath", "-o", out, "./cmd/gragas-dev")
-	build.Dir = abs
-	build.Env = configtest.Inherited()
-	if msg, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("go build gragas-dev: %v\n%s", err, msg)
-	}
-	return filepath.ToSlash(out)
-}
-
 // TestToolsCheckTakesItsFilesThroughVariables (gragas#1215, #1229): the
 // tools-check piece names the lock file, the file that pins the release tools
 // and the folder of the tools by variables of the Taskfile, with the values
@@ -1495,15 +1474,6 @@ func TestToolsCheckTakesItsFilesThroughVariables(t *testing.T) {
 			t.Errorf("the Taskfile has no var line %q", strings.TrimSpace(want))
 		}
 	}
-}
-
-// varLine is the value of the Taskfile's top-level var name, or "".
-func varLine(task, name string) string {
-	m := regexp.MustCompile(`(?m)^  ` + regexp.QuoteMeta(name) + `: (.*)$`).FindStringSubmatch(task)
-	if m == nil {
-		return ""
-	}
-	return strings.TrimSpace(m[1])
 }
 
 // TestToolsCheckHoldsWhatTaskToolsInstalls (gragas#1088, the review of PR
@@ -2226,7 +2196,7 @@ func TestThePushesTestRunsEveryPackageHeavyOnesToo(t *testing.T) {
 	if bad := pushTestProblems(section); len(bad) != 0 {
 		t.Errorf("test (gragas#1246, gragas#1194): %v", bad)
 	}
-	const noRace = "github.com/birdtable/gragas/internal github.com/birdtable/gragas/internal/repo/rulebook github.com/birdtable/gragas/internal/repo/gatetest"
+	const noRace = "github.com/birdtable/gragas/internal github.com/birdtable/gragas/internal/repo/rulebook github.com/birdtable/gragas/internal/repo/gatetest github.com/birdtable/gragas/internal/repo/tools"
 	if got := varLine(read(t, "Taskfile.yml"), "NO_RACE_PUSH"); got != noRace {
 		t.Errorf("NO_RACE_PUSH is %q, not the groups over #1194's line, %s", got, noRace)
 	}
@@ -2809,18 +2779,6 @@ func TestThePtyMemberSaysNotAskedWhereItsJourneysAreNotBuilt(t *testing.T) {
 			t.Errorf("%s: planted, and the check found nothing", name)
 		}
 	}
-}
-
-// toolchainPin is GOTOOLCHAIN set to the toolchain go.mod asks for (modToolchain), for a child that
-// runs the pinned task: the isolation gives every child GOTOOLCHAIN=local, and the Taskfile's guard
-// refuses anything but that toolchain, so a test that means to get past the guard names it.
-func toolchainPin(t *testing.T) string {
-	t.Helper()
-	tc, ok := modToolchain(read(t, "go.mod"))
-	if !ok {
-		t.Fatal("go.mod has neither a toolchain line nor a go line")
-	}
-	return "GOTOOLCHAIN=" + tc
 }
 
 // TestTheToolchainIsTheToolchainLineOrElseTheGoLine plants the three go.mod shapes modToolchain reads.
