@@ -8,6 +8,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -224,14 +225,16 @@ func TestTheAssembledBundleIsTheFixtureBundle(t *testing.T) {
 	}
 	known := knownDifferences()
 	var got []string
-	differ("", asJSON(t, doc), asJSON(t, fixtureBundleDoc(t)), func(at string) bool {
+	assembled, fixture := asJSON(t, doc), asJSON(t, fixtureBundleDoc(t))
+	differ("", assembled, fixture, func(at string) bool {
 		return slices.ContainsFunc(b.Gaps, func(g model.BundleGap) bool {
 			return at == g.Field || strings.HasPrefix(at, g.Field+".") || strings.HasPrefix(at, g.Field+"[")
 		})
 	}, &got)
 	for _, at := range got {
 		if _, ok := known[at]; !ok {
-			t.Errorf("%s: the assembled bundle differs from the fixture bundle", at)
+			t.Errorf("%s: the assembled bundle differs from the fixture bundle: assembled %s, fixture %s",
+				at, shown(valueAt(assembled, at)), shown(valueAt(fixture, at)))
 		}
 	}
 	for at := range known {
@@ -254,6 +257,16 @@ func TestTheBundleDifferSeesADifference(t *testing.T) {
 	slices.Sort(got)
 	if !slices.Equal(got, want) {
 		t.Errorf("differences %v; want %v", got, want)
+	}
+	// The values a difference shows are read at its path, from each side.
+	for _, c := range []struct {
+		doc  any
+		at   string
+		want string
+	}{{a, "terms[0].definition", `"x"`}, {b, "terms[0].definition", `"y"`}, {a, "rules[1]", "2"}, {b, "rules[1]", "(none)"}, {a, "terms[0].none", "null"}} {
+		if s := shown(valueAt(c.doc, c.at)); s != c.want {
+			t.Errorf("the value shown at %s is %s; want %s", c.at, s, c.want)
+		}
 	}
 }
 
@@ -305,3 +318,54 @@ func differ(at string, a, b any, skip func(string) bool, out *[]string) {
 
 // missing is the side of a list that is shorter than the other.
 type missing struct{}
+
+// valueAt is the JSON value at a path differ writes, such as rules[3].pairs:
+// missing where a list is shorter or a step is not there.
+func valueAt(v any, at string) any {
+	for at != "" {
+		switch at[0] {
+		case '.':
+			at = at[1:]
+		case '[':
+			end := strings.IndexByte(at, ']')
+			l, ok := v.([]any)
+			if end < 0 || !ok {
+				return missing{}
+			}
+			i, err := strconv.Atoi(at[1:end])
+			if err != nil || i < 0 || i >= len(l) {
+				return missing{}
+			}
+			v, at = l[i], at[end+1:]
+		default:
+			end := strings.IndexAny(at, ".[")
+			if end < 0 {
+				end = len(at)
+			}
+			m, ok := v.(map[string]any)
+			if !ok {
+				return missing{}
+			}
+			v, at = m[at[:end]], at[end:]
+		}
+	}
+	return v
+}
+
+// shownLimit is how much of a value a difference shows.
+const shownLimit = 300
+
+// shown is v as compact JSON, cut at shownLimit bytes, for a difference's line.
+func shown(v any) string {
+	if _, ok := v.(missing); ok {
+		return "(none)"
+	}
+	data, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Sprintf("%v", v)
+	}
+	if len(data) > shownLimit {
+		return string(data[:shownLimit]) + "..."
+	}
+	return string(data)
+}
