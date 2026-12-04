@@ -74,6 +74,7 @@ func commitCalls(t *testing.T, taskfile, task string) []string {
 	}
 	// The Taskfile is staged, an input of every staged-only member, so each runs.
 	gitOut(t, dir, "init", "-q")
+	configtest.QuietRepo(t, dir)
 	gitOut(t, dir, "add", "Taskfile.yml")
 	// GATE is the binary gate-build builds (gragas#2367) and LAP is the pinned hatch's, and this folder has neither: their
 	// calls answer nothing, as the recorder does for go, so neither stops a member before it runs go.
