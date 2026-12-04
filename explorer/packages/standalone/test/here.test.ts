@@ -110,7 +110,9 @@ describe("the here view's builds", () => {
     expect(searched).toEqual(["element", "plugin-docs", "plugin-portal"]);
   });
 
-  test("the here route is the one file of the shell that imports it", () => {
+  // compose.ts holds the here row; the iframe build swaps it for
+  // compose-embed.ts, which imports none of the view (embed-plugin.ts).
+  test("compose.ts is the one file of the shell that imports it", () => {
     const src = join(pkg, "src");
     const importers = readdirSync(src, { recursive: true })
       .map(String)
@@ -118,6 +120,6 @@ describe("the here view's builds", () => {
       .filter((f) =>
         /from\s+"[^"]*\/here\/[^"]*"/.test(readFileSync(join(src, f), "utf8")),
       );
-    expect(importers).toEqual([join("routes", "here.tsx")]);
+    expect(importers).toEqual(["compose.ts"]);
   });
 });

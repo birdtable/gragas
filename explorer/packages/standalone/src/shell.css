@@ -13,6 +13,13 @@ body {
   min-height: 100dvh;
 }
 
+/* Embed mode: the page is as tall as its content, so the height it posts to
+   its host is the content's and never the frame's own (S38). */
+[data-shell][data-embed] {
+  display: block;
+  min-height: 0;
+}
+
 [data-shell] header {
   display: flex;
   flex-wrap: wrap;

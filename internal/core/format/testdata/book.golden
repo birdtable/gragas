@@ -279,6 +279,7 @@
       "hash": "sha256:f3e17c194cc69178a98115219e19f39e89a7079df9c805a6d52f938a4d8399db"
     }
   ],
+  "RuleMaps": null,
   "BindingRecords": [
     {
       "Path": "bindings/tighten-errors.yaml",

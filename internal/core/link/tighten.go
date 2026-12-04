@@ -121,7 +121,7 @@ func severityStep(_ Rank, was, next model.Binding) (bool, *Against) {
 	wr, nr := severityRank(was.Severity), severityRank(next.Severity)
 	switch {
 	case wr < 0 || nr < 0:
-		return false, &Against{FieldSeverity, fmt.Sprintf("the severity would go from %s to %s, and only error, warning and info rank, so the change cannot be compared", was.Severity, next.Severity)}
+		return false, &Against{FieldSeverity, fmt.Sprintf("the severity would go from %s to %s, and only error, warning, info and off rank, so the change cannot be compared", was.Severity, next.Severity)}
 	case nr < wr:
 		return false, &Against{FieldSeverity, fmt.Sprintf("the severity would go from %s to %s, which is weaker", was.Severity, next.Severity)}
 	}

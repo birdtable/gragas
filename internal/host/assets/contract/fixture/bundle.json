@@ -231,6 +231,16 @@
       "value": true
     },
     {
+      "key": "forcetypeassert",
+      "reason": "A library returns the error and never asserts a type it was not given.",
+      "rule": "go.errors.2",
+      "run_point": "commit",
+      "rung": 1,
+      "severity": "off",
+      "target_type": "source",
+      "tool": "golangci-lint"
+    },
+    {
       "checker": "wrapcheck-plugin",
       "key": "staticcheck.SA4006",
       "pair": 1,
@@ -1337,6 +1347,9 @@
       ]
     },
     {
+      "bindings": [
+        "golangci-lint/forcetypeassert"
+      ],
       "id": "go.errors.2",
       "origin": "migrated",
       "standing": "proposed",

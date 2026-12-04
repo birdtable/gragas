@@ -73,6 +73,7 @@ func TestARealRepositoryBelowAnotherRealOneStillOpens(t *testing.T) {
 	t.Parallel()
 	home, outer, sub := outerWithSub(t)
 	story(t, home, string(sub), "init", "-q")
+	configtest.QuietRepo(t, string(sub))
 	story(t, home, string(sub), "add", "-A", ".")
 	story(t, home, string(sub), "commit", "-q", "-m", "inner")
 	g := adapter(t, configtest.Git(t), home)

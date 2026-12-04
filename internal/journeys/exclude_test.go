@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // fixtureParentPin is where fixture-base's rulebook.yaml says its parent,
@@ -57,6 +59,7 @@ func parentRepo(t *testing.T, env map[string]string, bundle string) (source, has
 	write(t, work, filepath.Join("release", "bundle.json"), bundle)
 	write(t, work, filepath.Join("release", "digests.txt"), list)
 	gitIn(t, work, env, "init", "-q")
+	configtest.QuietRepo(t, work)
 	// the bytes committed are the bytes hashed, whatever core.autocrlf the
 	// machine's git has
 	gitIn(t, work, env, "-c", "core.autocrlf=false", "add", "-A")
@@ -64,6 +67,7 @@ func parentRepo(t *testing.T, env map[string]string, bundle string) (source, has
 	gitIn(t, work, env, "tag", "v0.9.0")
 	bare := filepath.Join(t.TempDir(), "parent.git")
 	gitIn(t, work, env, "clone", "-q", "--bare", work, bare)
+	configtest.QuietRepo(t, bare)
 	held := sha256.Sum256([]byte(list))
 	return filepath.ToSlash(bare), "sha256:" + hex.EncodeToString(held[:])
 }

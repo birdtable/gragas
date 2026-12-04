@@ -197,6 +197,7 @@ func bindingRow(b model.Binding) *ordered.Map {
 		m.Set("options", plain(b.Options), 0)
 	}
 	m.Set("severity", string(b.Severity), 0)
+	setText(m, "reason", b.Reason)
 	m.Set("rung", int64(b.Rung), 0)
 	m.Set("run_point", string(b.RunPoint), 0)
 	setText(m, "remedy", b.Remedy)

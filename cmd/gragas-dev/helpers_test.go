@@ -2,7 +2,6 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -11,6 +10,8 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	testenv "github.com/birdtable/go-testkit"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // put writes body to name in dir, making the folders on the way.
@@ -34,7 +35,7 @@ func gitIn(t *testing.T, dir string, args ...string) string {
 	// the person's.
 	identity := []string{"GIT_AUTHOR_NAME=Alex", "GIT_AUTHOR_EMAIL=alex@example.com", "GIT_COMMITTER_NAME=Alex", "GIT_COMMITTER_EMAIL=alex@example.com",
 		"GIT_AUTHOR_DATE=2026-01-01T00:00:00Z", "GIT_COMMITTER_DATE=2026-01-01T00:00:00Z"}
-	out, err := outputIn(t.Context(), dir, overVars(gittest.Git(dir), identity), "git", args...)
+	out, err := outputIn(t.Context(), dir, overVars(gittest.Git(dir), identity), "git", configtest.GitArgs(args...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +45,7 @@ func gitIn(t *testing.T, dir string, args ...string) string {
 // git runs git in dir with an identity, failing the test on error.
 func git(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false")
+	cmd := configtest.GitCommand(t.Context(), "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false")
 	cmd.Args = append(cmd.Args, args...)
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {

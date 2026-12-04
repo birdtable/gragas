@@ -81,7 +81,8 @@ Schema: [rule.schema.json](../../internal/host/assets/format/schema/v3/rule.sche
 | `bindings[].key` | yes | The tool's entry. At rung 6 it is the review question |
 | `bindings[].value` | no | The entry's value. At rung 6, when the question applies. It is any YAML value |
 | `bindings[].options` | no | A mapping of the entry's options |
-| `bindings[].severity` | yes | `error`, `warning` or `info` |
+| `bindings[].severity` | yes | `error`, `warning`, `info` or `off`. `off` switches the tool's entry off: the binding holds nothing, so it never counts toward the rule's standing, and a rule whose only bindings are off stays planned. It ranks below `info`, so a move to `off` loosens, and two rules that bind one entry at `error` and at `off` conflict |
+| `bindings[].reason` | at `off` | Why the entry is switched off, required at `off` and refused at any other severity. The audit finds the entry on against a binding at `off`, and holds it absent or off |
 | `bindings[].rung` | yes | A whole number from 0 to 6: 0 an upstream preset, 1 a configured built-in, 2 a pattern, 3 an own plugin or analyzer, 4 a fact held by a policy tool, 5 a test or kit, 6 a review |
 | `bindings[].run_point` | yes | When it runs: `edit`, `commit`, `push`, `land`, `review`, `release` or `deploy` |
 | `bindings[].remedy` | no | The tool's fixer, named and never run |
@@ -92,6 +93,8 @@ Schema: [rule.schema.json](../../internal/host/assets/format/schema/v3/rule.sche
 | `replaced_by` | no | The id of the rule that replaced this one, on a retired rule |
 
 Authoring guidance, not held by the schema (a statement is a text of at least one character): S24 asks for a statement that is one sentence in the imperative, within the rulebook's `budgets.statement_words`, that uses defined terms as defined, and that names no tool, organisation or project except through the rulebook's own terms and no "we". The prose lint that holds this is designed.
+
+A binding at `off` came into format 3 with no new format version: no release of gragas had been cut, so no rulebook written to an earlier format 3 can meet an engine that reads it.
 
 ## Target types
 

@@ -44,6 +44,7 @@ func fileKinds() map[string]string {
 		"sources":      "v3/sources.schema.json",
 		"decisions":    "v3/decisions.schema.json",
 		"exclusions":   "v3/exclusions.schema.json",
+		"rulemap":      "v3/rulemap.schema.json",
 		"proposals":    "v3/proposals.schema.json",
 		"translations": "v3/translations.schema.json",
 		"history":      "v3/history.schema.json",
@@ -245,6 +246,8 @@ func typeMap() []typed {
 		{"v3/sources.schema.json", "/properties/sources/items", reflect.TypeFor[model.Source]()},
 		{"v3/decisions.schema.json", "/properties/decisions/items", reflect.TypeFor[model.Decision]()},
 		{"v3/exclusions.schema.json", "/properties/exclusions/items", reflect.TypeFor[model.Exclusion]()},
+		{"v3/rulemap.schema.json", "", reflect.TypeFor[model.RuleMapDecl]()},
+		{"v3/rulemap.schema.json", "/properties/rows/items", reflect.TypeFor[model.RuleMapRow]()},
 		{"v3/proposals.schema.json", "", reflect.TypeFor[model.Proposal]()},
 		{"v3/translations.schema.json", "/properties/translations/items", reflect.TypeFor[model.Translation]()},
 		{"v3/history.schema.json", "", reflect.TypeFor[model.HistoryEntry]()},
@@ -259,6 +262,7 @@ func envelopes() map[string][]string {
 		"v3/sources.schema.json":      {"format", "sources"},
 		"v3/decisions.schema.json":    {"format", "decisions"},
 		"v3/exclusions.schema.json":   {"format", "exclusions"},
+		"v3/rulemap.schema.json":      {"format", "toward", "rows"},
 		"v3/translations.schema.json": {"format", "translations"},
 		"v3/rules.schema.json":        {"format", "part", "concern", "rules"},
 	}
@@ -441,13 +445,14 @@ func enumCases() []enumCase {
 		{name: "backs", file: "v3/rule.schema.json", ptr: "/properties/sources/items/properties/backs", golden: "rules", key: "backs", members: strs(model.Backings())},
 		{name: "pair target", file: "v3/rule.schema.json", ptr: "/properties/pairs/items/properties/target", golden: "rules", key: "target", members: strs(model.TargetTypes())},
 		{name: "binding target", file: "v3/rule.schema.json", ptr: "/$defs/binding/properties/target", golden: "rules", key: "target", members: strs(model.TargetTypes())},
-		{name: "severity", file: "v3/rule.schema.json", ptr: "/$defs/binding/properties/severity", golden: "rules", key: "severity", members: strs(model.Severities())},
+		{name: "severity", file: "v3/rule.schema.json", ptr: "/$defs/binding/properties/severity", golden: "rules", key: "severity", members: strs(model.BindingSeverities())},
 		{name: "run point", file: "v3/rule.schema.json", ptr: "/$defs/binding/properties/run_point", golden: "rules", key: "run_point", members: strs(model.RunPoints())},
 		{name: "identity kind", file: "v3/identity.schema.json", ptr: "/properties/kind", golden: "identity", key: "kind", members: strs(model.IdentityKinds())},
 		{name: "contribution", file: "v3/identity.schema.json", ptr: "/properties/governance/properties/contribution", golden: "identity", key: "contribution", members: strs(model.Contributions())},
 		{name: "checker proof", file: "v3/identity.schema.json", ptr: "/properties/governance/properties/checker_proof", golden: "identity", key: "checker_proof", members: strs(model.ProofLevels())},
 		{name: "source kind", file: "v3/sources.schema.json", ptr: "/properties/sources/items/properties/kind", golden: "sources", key: "kind", members: strs(model.SourceKinds())},
 		{name: "proposal state", file: "v3/proposals.schema.json", ptr: "/properties/state", golden: "proposals", key: "state", members: strs(model.ProposalStates())},
+		{name: "map mark", file: "v3/rulemap.schema.json", ptr: "/properties/rows/items/properties/mark", golden: "rulemap", key: "mark", members: strs(model.MapMarks())},
 	}
 }
 
