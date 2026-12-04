@@ -228,6 +228,8 @@ func admitted() []string {
 		"nolint internal/core/wire/rules.go wrapcheck",
 		"nolint internal/cli/cmd/conflicts/command.go wrapcheck",
 		"nolint internal/cli/cmd/conflicts/command.go wrapcheck",
+		"nolint internal/exit/exit.go wrapcheck",
+		"nolint internal/digest/digest.go wrapcheck",
 		"nolint internal/cli/cmd/check/command.go wrapcheck",
 		"nolint internal/cli/cmd/check/command.go wrapcheck",
 		"nolint internal/cli/cmd/check/command.go wrapcheck",
