@@ -360,6 +360,9 @@ func (w *bundleWriter) bindings() []mc.Binding {
 	var out []mc.Binding
 	for _, r := range w.byID() {
 		for _, x := range r.Bindings {
+			if x.Severity == model.SeverityOff {
+				continue
+			}
 			out = append(out, w.binding(r.ID, x))
 		}
 	}
