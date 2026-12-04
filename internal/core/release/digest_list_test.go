@@ -109,10 +109,10 @@ func TestADigestListRefusesWhatFetchWouldRefuse(t *testing.T) {
 	}
 }
 
-// TestADigestListIsHeldToItsCountOfFiles: a release of more files than a
-// list may name is refused by the writer, as the reader would refuse it.
-// Control: one file fewer is written.
-func TestADigestListIsHeldToItsCountOfFiles(t *testing.T) {
+// TestTheWriterIsHeldToTheCountOfFilesAListMayName: a release of more files
+// than a list may name is refused by the writer, as the reader would refuse
+// it. Control: one file fewer is written.
+func TestTheWriterIsHeldToTheCountOfFilesAListMayName(t *testing.T) {
 	t.Parallel()
 	files := make([]model.File, release.MaxEntries)
 	for i := range files {
