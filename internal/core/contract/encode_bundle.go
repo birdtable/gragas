@@ -20,14 +20,39 @@ import (
 // release's date, or a signature: the content hash is computed over the
 // digests.txt beside it, which lists it.
 func EncodeBundle(b model.Bundle, s Schemas) ([]byte, error) {
-	if len(b.Gaps) > 0 {
-		why := make([]string, 0, len(b.Gaps))
-		for _, g := range b.Gaps {
-			why = append(why, g.Field+" ("+g.Why+")")
-		}
+	if why := openGaps(b.Gaps); len(why) > 0 {
 		return nil, &Refused{Kind: Bundle, Why: "it has a field whose input is not built yet: " + strings.Join(why, "; ")}
 	}
 	return encodeBundle(b, s)
+}
+
+// BundleUnwritten are the fields of 16.9 the writer has no input for yet, in
+// the bundle's order. A model.Bundle holds no value for any of them, so the
+// writer refuses while one is listed, whatever gaps the bundle names. A field
+// leaves this list in the change that builds its input, as it leaves
+// release.Gaps.
+func BundleUnwritten() []string {
+	return []string{
+		"release.bump", "release.assets", "release.checker_code", "release.health", "presets",
+		"checker_code", "changelog", "health", "rule_map", "rendering_manifest",
+	}
+}
+
+// openGaps names each open gap of a bundle: each gap it names, with why, then
+// each field of BundleUnwritten it does not name. A bundle built with no gaps
+// is refused just as one assembled with them: the writer does not take the
+// caller's word that none is open.
+func openGaps(gaps []model.BundleGap) []string {
+	why := make([]string, 0, len(gaps))
+	for _, g := range gaps {
+		why = append(why, g.Field+" ("+g.Why+")")
+	}
+	for _, f := range BundleUnwritten() {
+		if !slices.ContainsFunc(gaps, func(g model.BundleGap) bool { return g.Field == f }) {
+			why = append(why, f+" (the writer has no input for it)")
+		}
+	}
+	return why
 }
 
 // encodeBundle is EncodeBundle past its gaps.

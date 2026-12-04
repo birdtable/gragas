@@ -113,6 +113,13 @@ func TestABundleWithAGapIsRefusedNamingEach(t *testing.T) {
 	if len(gaps) == 0 || !reflect.DeepEqual(b.Gaps, gaps) {
 		t.Fatalf("the bundle's gaps are %v; want release.Gaps(), %d of them", b.Gaps, len(gaps))
 	}
+	var fields []string
+	for _, g := range gaps {
+		fields = append(fields, g.Field)
+	}
+	if want := contract.BundleUnwritten(); !slices.Equal(fields, want) {
+		t.Fatalf("release.Gaps() are the fields %q; want the writer's own list, %q", fields, want)
+	}
 	out, err := coreapi.EncodeBundle(p, b, p.Schema)
 	r, ok := errors.AsType[*contract.Refused](err)
 	if !ok || out != nil {

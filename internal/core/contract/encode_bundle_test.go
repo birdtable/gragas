@@ -2,6 +2,7 @@ package contract_test
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -87,5 +88,41 @@ func TestABundleWithAGapWritesNothing(t *testing.T) {
 	r, ok := errors.AsType[*contract.Refused](err)
 	if !ok || out != nil || !strings.Contains(r.Why, "health (the seven numbers of the release)") {
 		t.Errorf("EncodeBundle with a gap: %d bytes, %v; want a refusal naming health and why", len(out), err)
+	}
+}
+
+// TestABundleNamingNoGapIsStillRefused: a bundle built by hand with no gaps
+// is refused naming each field the writer has no input for, once each, as is
+// one that names every such field itself. Planted failure: a writer that
+// takes the bundle's own gaps as the whole of them, which writes the first.
+func TestABundleNamingNoGapIsStillRefused(t *testing.T) {
+	t.Parallel()
+	fields := contract.BundleUnwritten()
+	if len(fields) == 0 {
+		t.Fatal("the writer has every field's input: this test goes with the last gap")
+	}
+	named := termBundle(false)
+	for _, f := range fields {
+		named.Gaps = append(named.Gaps, model.BundleGap{Field: f, Why: "named"})
+	}
+	for _, c := range []struct {
+		name string
+		b    model.Bundle
+	}{{"no gap named", termBundle(false)}, {"each gap named", named}} {
+		out, err := contract.EncodeBundle(c.b, contract.Schemas{})
+		r, ok := errors.AsType[*contract.Refused](err)
+		if !ok || out != nil {
+			t.Errorf("%s: EncodeBundle = %d bytes, %v; want a refusal", c.name, len(out), err)
+			continue
+		}
+		_, list, _ := strings.Cut(r.Why, "not built yet: ")
+		var got []string
+		for g := range strings.SplitSeq(list, "; ") {
+			f, _, _ := strings.Cut(g, " (")
+			got = append(got, f)
+		}
+		if !slices.Equal(got, fields) {
+			t.Errorf("%s: the refusal names %q; want each of %q once", c.name, got, fields)
+		}
 	}
 }
