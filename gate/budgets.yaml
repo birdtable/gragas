@@ -16,6 +16,8 @@
 # its number: when it lands, each limit drops to its target. A tier id has one row: hatch refuses two.
 budgets:
   # CPU, one host, five runs: 25.2, 24.4, 24.5, 21.0 and one at 31.7 under load. 50 is the worst of them with a margin of half again.
+  # The floor, from the tier's own hook on the Mac of 15 CPUs, nine commits of 29 Nov to 4 Dec 2026: wall 2 to 9 s at CPU
+  # 2.7 to 3.2 s, 4 s at CPU 3.0 s (load 32.3) and 56 s at CPU 7.6 s (load 48.7). The floor is the best wall time.
   - id: tier-pre-commit
     kind: tier
     scope: "task pre-commit: the check-only members"
@@ -24,8 +26,8 @@ budgets:
     cpu_limit: 50
     gd80_target: 2
     exit: "the tiers reach their targets: commit 2 s, push 10 s, release 15 s"
-    floor: unmeasured
-    floor_by: M0b
+    floor: 2
+    floor_by: the hook's own runs above
   # The limit is the ruled wall time for a push. cpu_limit is the figure measured on the larger tier this one replaced.
   # The leak tier of four members, measured by its own hook on the Mac of 15 CPUs, three pushes of 4 Dec 2026: wall
   # 15 s (CPU 61.6 s, load 18 to 25), 8 s (CPU 13.6 s, load 43 to 46) and 27 s (CPU 59.6 s, load 53). The floor
