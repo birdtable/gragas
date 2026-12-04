@@ -1,4 +1,4 @@
-// The parts: the seventeen the explorer's views draw with. A view
+// The parts: the eighteen the explorer's views draw with. A view
 // imports a part from here and nothing from a part's own folder; the parts take
 // plain props and their words from the message module, with no provider.
 export { Banner, type BannerProps, type Tone } from "./banner/banner.tsx";
@@ -27,6 +27,11 @@ export {
   type Filter,
   type FilterBarProps,
 } from "./filter-bar/filter-bar.tsx";
+export {
+  FilterSheet,
+  type FilterSheetProps,
+} from "./filter-sheet/filter-sheet.tsx";
+export { useSheet } from "./filter-sheet/sheet.ts";
 export {
   FilterChip,
   type FilterChipProps,
