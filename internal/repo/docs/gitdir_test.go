@@ -2,7 +2,6 @@ package docs
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -26,8 +25,7 @@ func commonGitDir(t *testing.T, dir string) string {
 	if err != nil || fi.IsDir() {
 		return ""
 	}
-	cmd := exec.CommandContext(t.Context(), "git")
-	cmd.Args = append(cmd.Args, gitenv.ReadArgs(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")...)
+	cmd := configtest.GitCommand(t.Context(), gitenv.ReadArgs(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")...)
 	cmd.Env = gitenv.Env(configtest.Inherited(), gitenv.NoGlobalConfig()...)
 	out, err := cmd.Output()
 	if err != nil {
@@ -45,9 +43,10 @@ func commonGitDir(t *testing.T, dir string) string {
 func TestAPathBelowGitResolvesInAWorktree(t *testing.T) {
 	t.Parallel()
 	clone := gittest.Repo(t, map[string]string{"a.md": "a\n"}, nil)
+	configtest.QuietRepo(t, clone)
 	// A folder beside the clone, in the test's own temp folder, named by a literal.
 	worktree := filepath.Join(clone, "..", "wt")
-	cmd := exec.CommandContext(t.Context(), "git", "worktree", "add", "-q", "--detach", "../wt")
+	cmd := configtest.GitCommand(t.Context(), "worktree", "add", "-q", "--detach", "../wt")
 	cmd.Dir = clone
 	cmd.Env = gittest.Git(t.TempDir())
 	if out, err := cmd.CombinedOutput(); err != nil {

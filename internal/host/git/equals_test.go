@@ -31,6 +31,7 @@ func TestGitRunsInAFolderWhosePathHoldsAnEquals(t *testing.T) {
 		}
 	}
 	gitIn(t, home, repo, "init", "-q")
+	configtest.QuietRepo(t, repo)
 	gitIn(t, home, repo, "config", "user.name", "Ada Example")
 	gitIn(t, home, repo, "config", "user.email", "ada@example.com")
 	g := adapter(t, configtest.Git(t), home)

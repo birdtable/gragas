@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -71,7 +70,7 @@ func backend(t *testing.T, root string) http.Handler {
 	t.Helper()
 	ctx := t.Context()
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-		cmd := exec.CommandContext(ctx, "git", "http-backend")
+		cmd := configtest.GitCommand(ctx, "http-backend")
 		cmd.Dir, cmd.Stdin = root, r.Body
 		cmd.Env = []string{
 			"GIT_PROJECT_ROOT=" + root, "GIT_HTTP_EXPORT_ALL=1", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull,
