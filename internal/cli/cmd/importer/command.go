@@ -72,7 +72,7 @@ repository's root.
 	f.StringVar(&in.Guide.Tag, "guide-tag", "", "The release of the guide the drafts are read at")
 	f.StringVar(&attribution, "guide-attribution", "", "Who wrote the guide")
 	f.StringVar(&in.Tool, "tool", "", "The tool's slug, as gragas tools shows")
-	f.StringVar((*string)(&in.Target), "target", "", "What the entry is about, such as config")
+	f.StringVar((*string)(&in.Target), "target", "", "The target type, such as config or source")
 	f.StringArrayVar(&in.Configs, "config", nil, "A config file to bring in, once for each")
 	f.Bool("apply", false, "Write the files")
 	return c

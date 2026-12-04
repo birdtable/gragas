@@ -168,3 +168,29 @@ func TestTheFindingNamesEachLifecycleFieldAChangeMoves(t *testing.T) {
 		}
 	}
 }
+
+// TestABindOnEachSideOfAMergeIsNotListedTwice: a bind of go.errors.2 on one
+// side and a rebind of it on the other move no lifecycle field, each entry's
+// before the same as its after, so neither is a change made twice: the
+// bindings are held key by key where the merge is guarded. A promote on each
+// side is still one finding. Risk: entries grouped by entity and lifecycle
+// alone, which holds every two binds of one rule on two branches as one
+// change recorded twice.
+func TestABindOnEachSideOfAMergeIsNotListedTwice(t *testing.T) {
+	t.Parallel()
+	_, ds := twiceBase(t)
+	parent := string(ds[1])
+	got := twiceFindings(lifecycle.Gate(twiceGate(t,
+		entry{kind: "bind", entity: "rule:go.errors.2", before: model.Proposed, status: model.Proposed, number: 3, previous: parent},
+		entry{kind: "rebind", entity: "rule:go.errors.2", before: model.Proposed, status: model.Proposed, number: 3, previous: parent})))
+	if len(got) != 0 {
+		t.Errorf("a bind on one side and a rebind on the other: %+v, want no %q", got, model.GateTwice)
+	}
+	got = twiceFindings(lifecycle.Gate(twiceGate(t,
+		entry{kind: "promote", entity: "rule:go.errors.2", before: model.Proposed, status: model.Active, number: 3, previous: parent},
+		entry{kind: "bind", entity: "rule:go.errors.2", before: model.Active, status: model.Active, number: 4},
+		entry{kind: "promote", entity: "rule:go.errors.2", before: model.Proposed, status: model.Active, number: 3, previous: parent})))
+	if len(got) != 1 {
+		t.Errorf("a promote on each side, one followed by a bind: %+v, want one %q", got, model.GateTwice)
+	}
+}
