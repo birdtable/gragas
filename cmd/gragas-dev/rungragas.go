@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"io"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -65,7 +68,8 @@ func (g gragasRun) do(ctx context.Context, environ []string, stdout, stderr io.W
 			code = exitFailed
 		}
 	}()
-	gragas, err := buildGragas(ctx, environ, g.src, tmp, g.limit)
+	report := filepath.Join(tmp, callReportName)
+	gragas, err := buildGragas(ctx, environ, g.src, tmp, stamps{limit: g.limit, report: report})
 	if err != nil {
 		talk.Text("gragas-dev run-gragas: gragas was not built: " + err.Error() + "\n")
 		return exitFailed
@@ -74,6 +78,13 @@ func (g gragasRun) do(ctx context.Context, environ []string, stdout, stderr io.W
 	code, why := taskEnd(res.Code, err)
 	if why != "" {
 		talk.Text("gragas-dev run-gragas: gragas " + why + "\n")
+	}
+	raw, err := os.ReadFile(report)
+	if errors.Is(err, fs.ErrNotExist) {
+		raw, err = nil, nil
+	}
+	for _, l := range slowestLines(raw, err) {
+		talk.Text(l + "\n")
 	}
 	return code
 }
