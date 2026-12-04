@@ -113,6 +113,7 @@ func TestCheckReadsTheWithdrawnList(t *testing.T) {
 		lastFetch        string
 		rows             []string // each a prefix of a row
 		withdrawnRelease bool
+		says             string // the end of the finding's text, when it is held to one
 	}{
 		{name: "missing", tip: []string{"0.9.0"}, recorded: []string{"0.9.0"}, lastFetch: "2026-11-22"},
 		{name: "stale", state: stateOf("2026-11-01"), tip: []string{"1.0.0", "0.9.0"},
@@ -126,11 +127,11 @@ func TestCheckReadsTheWithdrawnList(t *testing.T) {
 			recorded: []string{"0.9.0", "1.0.0"}, lastFetch: "2026-11-01", withdrawnRelease: true,
 			rows: []string{"withdrawn: not checked on this machine: the last fetch, 2026-11-01, is older than 7 days"}},
 		{name: "kept tip, tracked and offline", state: stateOf("2026-11-21"), tracked: true, tip: []string{"1.0.0"}, offline: true,
-			withdrawnRelease: true,
-			rows:             []string{"withdrawn: not checked on this machine: the source could not be reached and git tracks "}},
+			withdrawnRelease: true, says: "as the cached list says, its date not known",
+			rows: []string{"withdrawn: not checked on this machine: the source could not be reached and git tracks "}},
 		{name: "kept tip, git not read and offline", state: stateOf("2026-11-21"), noGit: true, tip: []string{"1.0.0"}, offline: true,
-			withdrawnRelease: true,
-			rows:             []string{"withdrawn: not checked on this machine: the source could not be reached and whether git tracks "}},
+			withdrawnRelease: true, says: "as the cached list says, its date not known",
+			rows: []string{"withdrawn: not checked on this machine: the source could not be reached and whether git tracks "}},
 		{name: "kept tip, no file", tip: []string{"0.9.0"}, offline: true, recorded: []string{"0.9.0"},
 			rows: []string{"withdrawn: not checked on this machine: .gragas/state.yaml is not there"}},
 		{name: "a list that takes a withdrawal back", state: stateOf("2026-11-01") + "withdrawn:\n  - 1.0.0\n", tip: []string{"0.9.0"},
@@ -184,6 +185,9 @@ func TestCheckReadsTheWithdrawnList(t *testing.T) {
 			for _, f := range found {
 				if !strings.HasPrefix(f.Msg, "warning: release 1.0.0 is withdrawn") || f.File != stateFile {
 					t.Errorf("finding %+v", f)
+				}
+				if c.says != "" && !strings.HasSuffix(f.Msg, c.says) {
+					t.Errorf("finding %q, want it to end %q", f.Msg, c.says)
 				}
 			}
 			if c.recorded == nil {
