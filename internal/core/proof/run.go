@@ -473,7 +473,7 @@ func fixturesOf(j Job, batch []placed, files func(placed) []model.File) []model.
 
 // prepare makes the folder of one side and refuses a level lower than asked.
 func prepare(ctx context.Context, sb port.Sandbox, req Request, j Job, fixtures []model.File) (model.Scratch, error) {
-	sc, err := sb.Prepare(ctx, model.Prepare{Level: req.Level, Fixtures: fixtures, Config: j.Config, Seconds: req.Seconds, MemoryMiB: req.MemoryMiB})
+	sc, err := sb.Prepare(ctx, model.Prepare{Level: req.Level, Fixtures: fixtures, Config: j.Config, Seconds: req.Seconds, MemoryMiB: req.MemoryMiB, Resolve: model.Link{Path: "node_modules", Dir: "/"}})
 	if errors.Is(err, port.ErrUnavailable) {
 		if req.Level == model.Sandboxed {
 			return model.Scratch{}, &sandboxGone{err}
