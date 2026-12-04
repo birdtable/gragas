@@ -39,8 +39,8 @@ func TestEachBinaryIsHeldToTheOneBuilt(t *testing.T) {
 			write(fx.t, filepath.Join(fx.repo, filepath.FromSlash(builtPath(darwin))), "another build")
 		}, archiveName(testTag, darwin) + ": the binary it unpacks to is not the one built: unpacked " + sum([]byte("binary for darwin/arm64"))},
 		"a binary stamped with a call report": {func(fx *fixture) {
-			stamped := "binary for darwin/arm64, its plugin calls timed to /tmp/run/" + callReportMark
 			files := goodFiles(darwin)
+			stamped := files[1].data + ", its plugin calls timed to run/" + callReportMark
 			files[1].data = stamped
 			fx.archives[archiveName(testTag, darwin)] = tarGz(fx.t, files)
 			write(fx.t, filepath.Join(fx.repo, filepath.FromSlash(builtPath(darwin))), stamped)

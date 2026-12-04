@@ -27,7 +27,7 @@ func (c *plantedClock) Now() time.Time {
 // TestACallIsTimedByTheInjectedClockOnlyWhenAsked: with CallDone set, a call
 // is timed by the Config's Clock, start to end, whatever it answered, and done
 // is told the plugin's name, the operation and the planted time; with none,
-// the clock is never read. New refuses a CallDone with no Clock. Risk: a CI
+// the clock is never read. Risk: a CI
 // run's slowest call is misnamed or mistimed, or the product reads a clock it
 // was never meant to (arch.ports.1). The row with no CallDone is the in-test
 // control: its clock has no instant planted, so a read fails it.
@@ -55,13 +55,5 @@ func TestACallIsTimedByTheInjectedClockOnlyWhenAsked(t *testing.T) {
 	out, err := timed(&plantedClock{t: t}, nil, "slowpoke", plugin.OpPlan, func() ([]byte, error) { return []byte("answer"), nil })
 	if string(out) != "answer" || err != nil {
 		t.Errorf("with no CallDone, timed answered %q, %v; want the call's own", out, err)
-	}
-	if _, err := New(Config{
-		Judge:    func(plugin.Manifest) error { return nil },
-		Codec:    &codec{},
-		Reserved: reservedOfTheRows(),
-		CallDone: func(string, plugin.Op, time.Duration) {},
-	}); err == nil {
-		t.Error("New took a CallDone with no Clock; want it refused")
 	}
 }

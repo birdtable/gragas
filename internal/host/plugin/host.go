@@ -59,12 +59,13 @@ type Config struct {
 	// not the plugin's. A negative limit is refused.
 	TimeLimit time.Duration
 	// CallDone, when set, is told as each call ends, whatever it answered,
-	// the plugin's name, the operation and how long the call took by Clock,
-	// which must then be set too. The product sets no CallDone and times no
+	// the plugin's name, the operation and how long the call took by Clock.
+	// The product sets no CallDone and times no
 	// call: only a build gragas-dev stamps with main's callReport does, so a
 	// CI run can say its slowest call (gragas-dev run-gragas).
 	CallDone func(name string, op plugin.Op, took time.Duration)
-	// Clock is what times a call for CallDone.
+	// Clock is what times a call for CallDone, a port main always fills
+	// (arch.ports.5); it is read only when CallDone is set.
 	Clock port.Clock
 }
 
@@ -96,8 +97,6 @@ func New(c Config) (*Host, error) {
 		return nil, errors.New("the plugin host needs the names a step's environment sets itself")
 	case c.TimeLimit < 0:
 		return nil, fmt.Errorf("the plugin host's time limit is %s; want zero, the product's, or more", c.TimeLimit)
-	case c.CallDone != nil && c.Clock == nil:
-		return nil, errors.New("the plugin host is asked to time its calls, with no clock")
 	}
 	c.Features = slices.Clone(c.Features)
 	c.Reserved = slices.Clone(c.Reserved)
