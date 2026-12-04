@@ -250,6 +250,9 @@ budgets:
   # runs, from gate/test-shards.txt, and is red when a test of the tree would run in no job or in two. It is the one
   # reader of that list, so the sharding is judged by the tool and not by a copy of the list in the workflow; main held
   # 10487 lines at 0bc9cb7df, and the shards add 412 of them, 231 of which stay under the ceiling main had.
-    limit: 10899
+  # raised by 16, from 10899 to 10915, the count on the tree merged with main e72d8097c: gragas-crash run takes
+  # -tag, the tags of its one commit, so withdraw's crash row holds a release to its v1.0.0 tag (cmd/gragas-crash/
+  # command.go: the flag and its usage line, 8; history.go: oneCommit's tags and Tags, 8)
+    limit: 10915
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"
