@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("format: 1\nwithdrawn:\n  - release: 1.2.2\n    reason: a fault\n    date: 2026-11-01\narchived:\n  successor: example.com/next\n  date: 2026-12-02\n")

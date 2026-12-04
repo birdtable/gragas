@@ -235,6 +235,7 @@ Each path below is named in this document and is not in the repository today. Th
 | `proof/grid.json` | a rulebook | created in M4 |
 | `release/` | a rulebook | created in M5 |
 | `release/proof.json` | a rulebook | created in M5 |
+| `release/digests.txt` | a rulebook | created in M5 |
 | `bundle.json` | a rulebook | created in M5 |
 | `changelog.json` | a rulebook | created in M5 |
 | `health.json` | a rulebook | created in M5 |
@@ -265,7 +266,6 @@ The packages that `layers.yaml` plans, written from its `planned:` list: a pull 
 | `internal/cli/cmd/link` | this repository | created in M3 |
 | `internal/cli/cmd/proof` | this repository | created in M4 |
 | `internal/cli/cmd/release` | this repository | created in M5 |
-| `internal/core/release` | this repository | created in M5 |
 | `internal/cli/cmd/project` | this repository | created in M6 |
 | `internal/cli/cmd/publish` | this repository | created in M7 |
 | `internal/core/publish` | this repository | created in M7 |
@@ -501,6 +501,16 @@ The format spec is public, versioned apart from the engine, written in prose wit
 | `proof/grid.json` | the proof grid, a generated document prove writes and the owner commits | 4 |
 | `translations/<lang>/` | translations keyed by entity and field, each with the hash it translated | 1 |
 | `release/` | generated at release and committed by it: `bundle.json`, `changelog.json` (the plain sentence per change and the release note, S75), `health.json`, `proof.json` (the grid copied), `rulemap/<name>.json` (directional, each row the id left, the id arrived at, a mark and a reason, S28), `digests.txt` (every file of the release by digest, which the content hash a pin holds is computed over) and `withdrawn.yaml`, read unsigned | 5 |
+
+**`release/digests.txt`**, the list `release.Fetch` holds a fetched release to. The content hash a parent or import entry of identity holds is `sha256:` and the lowercase hex of the sha256 of this file's bytes; a project's pin holds the tree's sum, `t2:` and 64 lowercase hex digits. The file is text, each line ended by `\n` and no other byte:
+
+- line 1 is `gragas-digests 1`, the version of this list's own format; a whole number above 1 ends "not ready", naming both versions;
+- line 2 is `format <n>` and line 3 `contract <major>.<minor>`, the versions the release was written in; a format other than the engine's or the one before it, or a newer contract major, ends "not ready", naming both;
+- each line after is one file of the tag, every file but this list: `<sha256 of its bytes, 64 lowercase hex>`, two spaces, `<path>`. Paths are in strict byte order, so none is named twice. A path is relative, clean and slash-separated, names neither `.git` nor anything below it nor this list, and holds no backslash, colon, control character or space at either end of a part.
+
+Any other line is refused, a blank one or one ended by a carriage return among them, and so are a path named twice, a path out of order and a path that leaves the tag. A tag that holds a file the list does not name, lacks a file it names, holds a file with another digest, or holds a link, a device, a pipe or a file with a second name is refused, and nothing of it is read.
+
+**`withdrawn.yaml`**, read unsigned (S11), is a YAML mapping read strictly: no anchor, alias, merge key, tag, or key given twice. Its keys are `format`, the whole number 1, where a newer one ends "not ready"; `withdrawn`, a list of entries, each `release` (major.minor.patch, no release given twice), `reason` (a sentence) and `date` (YYYY-MM-DD); and `archived`, absent or a mapping of `successor` and `date`. Any other key is refused with its line. A withdrawn or archived release warns and is never refused by the list alone.
 
 The engine reads the current and previous major format version and migrates forward (`migrate`, a plan) [store.schemas.2]. Schema changes are numbered forward-only steps [store.seams.5].
 
