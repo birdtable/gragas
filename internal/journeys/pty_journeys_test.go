@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"slices"
 	"testing"
-
-	"github.com/birdtable/go-console/uitest"
 )
 
 // The pty journeys run the built binary under a pseudo-terminal, as a person at
@@ -56,7 +54,7 @@ func runJourney(t *testing.T, journey string) {
 			for _, f := range overrunFindings(80, r.overruns) {
 				t.Error(f)
 			}
-			uitest.Golden(t, "pty-"+c.name+"-80", r.transcript)
+			goldenShown(t, "pty-"+c.name+"-80", r.transcript)
 		})
 	}
 	if ran == 0 {
@@ -131,6 +129,15 @@ func TestThePtyProve(t *testing.T) {
 func TestThePtyOwnerFlow(t *testing.T) {
 	t.Parallel()
 	runJourney(t, "owner")
+}
+
+// TestThePtyLink (M3-18): explain at a terminal, in the link journey's rulebook
+// with go.errors.1 promoted and bound, reads the rule as planned, unproven, with
+// its binding. Risk: a rule bound and not yet proved that a person at a
+// terminal reads as enforced, or a screen that breaks at a width.
+func TestThePtyLink(t *testing.T) {
+	t.Parallel()
+	runJourney(t, "link")
 }
 
 // TestEveryPtyJourneyFailsOnAPlantedExtraLine: each journey's transcript, with
