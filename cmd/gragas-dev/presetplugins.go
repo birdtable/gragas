@@ -13,14 +13,16 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/birdtable/gragas/internal/config"
 	"github.com/birdtable/gragas/internal/dev/say"
+	"github.com/birdtable/gragas/internal/host/clock"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
 )
 
-const presetPluginsUsage = `usage: gragas-dev preset-plugins [-C root]
+const presetPluginsUsage = `usage: gragas-dev preset-plugins [-C root] [-call-limit duration]
 `
 
 // runPresetPlugins is `preset-plugins` (gragas#2340): the plugins the tree
@@ -35,11 +37,12 @@ func runPresetPlugins(ctx context.Context, environ []string, args []string, stdo
 	fl := flag.NewFlagSet("preset-plugins", flag.ContinueOnError)
 	fl.SetOutput(stderr)
 	root := fl.String("C", ".", "the root holding tools.yaml, plugins/ and the rulebook")
-	if err := fl.Parse(args); err != nil || fl.NArg() != 0 {
+	limit := fl.Duration("call-limit", 0, "the time limit of one plugin call the gragas this run builds holds, for a test that bounds its own call; none is the product's")
+	if err := fl.Parse(args); err != nil || fl.NArg() != 0 || *limit < 0 {
 		talk.Text(presetPluginsUsage)
 		return exitUsage
 	}
-	n, marked, said, err := presetPlugins(ctx, environ, ".", *root)
+	n, marked, said, err := presetPlugins(ctx, environ, ".", *root, *limit)
 	if err != nil {
 		talk.Text("gragas-dev preset-plugins: " + err.Error() + "\n")
 		return exitFailed
@@ -182,9 +185,12 @@ func lockAgainstPins(lock []hostfs.LockEntry, pins []pluginPin) []string {
 // --json, then each marked preset of a tool its report lists held to the
 // mark. gragas is built from the module at src, the run's own folder in the
 // member. It answers how many plugins it approved, how many marked presets
-// open with the mark, and the member's account of the check: what it did not
-// compare, each pinned plugin no rule binds, and its sentence.
-func presetPlugins(ctx context.Context, environ []string, src, root string) (n, marked int, said string, err error) {
+// open with the mark, and the member's account of the check: how long preset
+// --check ran, what it did not compare, each pinned plugin no rule binds, and
+// its sentence. limit is the time limit of one plugin call the gragas it
+// builds holds: zero, the gate's, is the product's TimeLimit; a test passes
+// its own bound, so a loaded machine cannot turn a correct preset red.
+func presetPlugins(ctx context.Context, environ []string, src, root string, limit time.Duration) (n, marked int, said string, err error) {
 	raw, err := os.ReadFile(filepath.Join(root, "tools.yaml"))
 	if err != nil {
 		return 0, 0, "", fmt.Errorf("the plugin pins could not be read: %w", err)
@@ -226,7 +232,7 @@ func presetPlugins(ctx context.Context, environ []string, src, root string) (n, 
 	if err := os.WriteFile(settings, []byte("version: 1\n"), 0o600); err != nil {
 		return 0, 0, "", err
 	}
-	gragas, err := buildGragas(ctx, environ, src, tmp)
+	gragas, err := buildGragas(ctx, environ, src, tmp, stamps{limit: limit})
 	if err != nil {
 		return 0, 0, "", err
 	}
@@ -242,15 +248,29 @@ func presetPlugins(ctx context.Context, environ []string, src, root string) (n, 
 			return 0, 0, "", fmt.Errorf("%s was not approved by its pin %s: %w", p.ref(), p.digest, err)
 		}
 	}
+	start := clock.Clock{}.Now()
 	rep, err := checkPresets(ctx, gragas, abs, env)
+	ran := ranFor(clock.Clock{}.Now().Sub(start), limit)
 	if err != nil {
-		return 0, 0, "", err
+		return 0, 0, "", fmt.Errorf("%w\n%s", err, ran)
 	}
 	marked, skipped, err := markedPresets(root, pins, rep.Data)
 	if err != nil {
 		return 0, 0, "", err
 	}
-	return len(pins), marked, rep.said(skipped), nil
+	return len(pins), marked, ran + "\n" + rep.said(skipped), nil
+}
+
+// ranFor is the member's line of how long preset --check ran, took, and the
+// limit of one plugin call it held: the figure a limit is measured from. It
+// is the whole run, the module's compile at open with it, so a call took no
+// longer than it.
+func ranFor(took, limit time.Duration) string {
+	held := "the product's limit"
+	if limit > 0 {
+		held = "a limit of " + limit.String() + " this run's build stamped"
+	}
+	return fmt.Sprintf("gragas preset --check ran in %s, each plugin call held to %s", took.Round(10*time.Millisecond), held)
 }
 
 // checkPresets runs gragas --json preset --check in dir under env and answers
@@ -379,7 +399,11 @@ func (c presetCheck) failed(derr error, out, stderr []byte) string {
 
 // buildGragas builds gragas from the module at src into tmp, under the pin,
 // with environ, the environment main read, and answers the path of the binary.
-func buildGragas(ctx context.Context, environ []string, src, tmp string) (string, error) {
+// The stamps are main's: a limit past zero is stamped as callLimit, the time
+// limit of one plugin call, and zero stamps none, so the binary holds the
+// product's; a report path is stamped as callReport, the file the run writes
+// its slowest plugin call to, and none stamps none.
+func buildGragas(ctx context.Context, environ []string, src, tmp string, st stamps) (string, error) {
 	pin, err := goToolchainPin(src)
 	if err != nil {
 		return "", err
@@ -391,7 +415,11 @@ func buildGragas(ctx context.Context, environ []string, src, tmp string) (string
 	gragas := filepath.Join(tmp, "gragas"+strings.TrimSpace(string(exe)))
 	// Built under the caller's own environment, before the state folder moves:
 	// the build's cache is never the run's folder.
-	if _, err := goPinned(ctx, environ, src, pin, "build", "-trimpath", "-o", gragas, "./cmd/gragas"); err != nil {
+	args := []string{"build", "-trimpath"}
+	if x := st.ldflags(); x != "" {
+		args = append(args, "-ldflags="+x)
+	}
+	if _, err := goPinned(ctx, environ, src, pin, append(args, "-o", gragas, "./cmd/gragas")...); err != nil {
 		return "", err
 	}
 	return gragas, nil

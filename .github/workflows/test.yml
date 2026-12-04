@@ -1,20 +1,35 @@
-# Runs go vet and go test on GitHub's hosted runners: on Linux, macOS and Windows for every pull
-# request, every push to main and every tag. Fuzzing is a long run, made on demand. It holds no secret,
-# and its token reads the repository's contents alone. Every module is fetched through the public Go
-# module proxy, and nothing is kept in the Actions cache.
+# Runs go vet and go test on GitHub's hosted runners: on Linux, macOS and Windows for every push to
+# main, every tag and every pull request labelled full-matrix (FULL); on Linux alone, with landing,
+# for a pull request from a drain-* branch (DRAIN), whose Windows and macOS proof is the run on main
+# it lands as and the nightly; on Linux alone for any other pull request, a builder's. Each
+# condition is written once per place it is read (the matrix, landing, the verdict) and
+# internal/ci_matrix_test.go holds them the same. The long fuzz run and the heavy race run are
+# long-runs.yml's. It holds no secret; its token reads the repository's contents and, in the verdict
+# job alone, the run's own jobs. Every module is fetched through the public Go module proxy. On
+# Linux the tools and Go's module and build caches come from the Actions cache, written from main's
+# push alone (.github/actions/tools); Windows and macOS keep none.
+# A push to a red/** branch runs it too, as a push: a red branch holds the planted breaks that prove
+# a pull request's guards, and its run is their red line. It gets this same read-only token and no
+# secret, and saves no cache, which main's push alone writes. internal/golden_update_test.go holds that.
+# A red run (RED: a push to red/**) is the ubuntu leg alone, with no race run, static job or
+# landing, so its breaks hold no macOS, Windows or static runner from the queue. A pull request is
+# never trimmed, whatever its title: a title can be edited after its run. internal/ci_matrix_test.go
+# holds the condition in each place it is read.
 name: test
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'red/**']
     tags: ['v*']
 
-# A newer push to the same branch, pull request or tag cancels the run it supersedes, so that run's
-# runners go back to the pool.
+# A newer push to a builder's pull request cancels the run it supersedes, so that run's runners go
+# back to the pool. A drain-* head is never cancelled: its run is the drain's proof. Nor is a push to
+# main or a tag: each such run is a group of its own, and never cancels, so every commit on main
+# keeps its whole run. internal/ci_matrix_test.go holds the condition.
 concurrency:
-  group: test-${{ github.ref }}
-  cancel-in-progress: true
+  group: test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'drain-') }}
 
 permissions:
   contents: read
@@ -24,7 +39,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macOS runs on two pools of hosted runners, arm64 (macos-latest) and Intel (macos-26-intel,
+        # the standard x64 image of the same macOS), since the arm64 pool at times acquires no runner.
+        # A builder's pull request runs the ubuntu leg alone. The full-matrix label is read from the
+        # event, so it takes hold at the pull request's next push, or a close and reopen.
+        os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix')) && !startsWith(github.ref, 'refs/heads/red/') && '["ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     # No GOFLAGS or GOPROXY: go's defaults, -mod=readonly and the public proxy, so a go.mod or go.sum
@@ -46,13 +65,10 @@ jobs:
       # REPO-SPECIFIC STEP 1 of 2 (the only lines a sibling repo changes in this job, with step 2).
       # The tests run the pinned tools and read the module graph of every system with GOPROXY off, so
       # the runner first builds go-task from the pinned tools module (docs/checks.md, Setup), lets
-      # `task tools` build and fetch the rest into .tools, and fills the module cache.
+      # `task tools` build and fetch the rest into .tools, and fills the module cache: .github/actions/tools, which on Linux first restores the caches
+      # main wrote.
       - name: tools
-        run: |
-          echo "GOTOOLCHAIN=$(go env GOVERSION)" >> "$GITHUB_ENV"
-          CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$(go env GOEXE)" github.com/go-task/task/v3/cmd/task
-          GOTOOLCHAIN=$(go env GOVERSION) ./.tools/bin/task tools
-          go mod download
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
       # The tests run programs in a user and mount namespace of their own. Ubuntu's hosted runners
       # refuse an unprivileged one by default; this lifts that for the job's runner alone.
       - name: user namespaces
@@ -60,30 +76,59 @@ jobs:
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: go vet
         run: go vet ./...
-      # REPO-SPECIFIC STEP 2 of 2. go test runs with the race detector, in shuffled order and never
-      # from the test cache, and writes its events as JSON for the step after it to count.
+      # REPO-SPECIFIC STEP 2 of 2. go test runs every package without the race detector, in shuffled
+      # order and never from the test cache; on the ubuntu leg alone, and never on a builder's pull
+      # request, whose drain runs it (a race found there names its head), a second run puts the packages
+      # gragas-dev race-packages names under -race, the root ./internal, internal/repo, the journeys
+      # and the commands left out, each with why in cmd/gragas-dev/race.go. A race is the same race on
+      # every system, and -race more than doubles a leg. Each run writes its events as JSON for the
+      # counts to read. A pull request's runs, a builder's and a drain's, pass -short, so a test that
+      # reads testing.Short runs its reduced form; main's push and a tag pass none, nor does the
+      # nightly. internal/ci_matrix_test.go holds the two steps and the flag.
       - name: go test
         id: test
+        env:
+          SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}
+        run: go test -json ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 15m ./... > "$RUNNER_TEMP/go-test.json"
+      - name: go test -race
+        id: race
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && steps.test.outcome != 'skipped' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) && !startsWith(github.ref, 'refs/heads/red/') }}
+        env:
+          SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}
         run: |
-          race=-race
-          if [ "$(go env CGO_ENABLED)" != 1 ]; then
-            race=
-          fi
-          echo "GO_TEST_RACE=${race:-off}" >> "$GITHUB_ENV"
-          go test -json $race -shuffle=on -count=1 -timeout 30m ./... > "$RUNNER_TEMP/go-test.json"
+          list=$(go run ./cmd/gragas-dev race-packages)
+          mapfile -t pkgs <<< "$list"
+          go test -json -race ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 15m "${pkgs[@]}" > "$RUNNER_TEMP/go-test-race.json"
       # The tests that mount a disk of their own skip in the first user namespace, so on Linux they run
       # again in a user and mount namespace that maps this account, not root, and keeps its
-      # capabilities. The step after this one counts that run in place of their skips. -p 1 runs
-      # the packages one after another: trusttest.Bind has one entry, /mnt or /srv, in the
-      # namespace they share, and a second package's Bind finds it held and skips.
+      # capabilities. The step after this one counts that run in place of their skips. Each package
+      # whose tests call trusttest.Bind runs in a namespace of its own: Bind has one entry, /mnt or
+      # /srv, and a Bind mount another package's process left there holds it while the namespace
+      # lasts, so in a namespace two packages share the second's Bind finds it held and skips. A
+      # package's own Bind tests take the entry one at a time (Bind's lock in the process, or
+      # serial tests). Every package runs, and the step is red when one fails or none is found.
       - name: go test in a mount namespace
         id: mounts
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.test.outcome != 'skipped' }}
+        # The rerun of go test's skips, so each package's run takes go test's flags: no -race, and
+        # -short as it has.
+        env:
+          SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}
         run: |
-          unshare --user --map-current-user --keep-caps --mount \
-            go test -json -race -p 1 -count=1 -timeout 10m -run 'DiskIs' \
-            ./cmd/gragas-dev ./internal/host/sandbox ./internal/host/tool ./internal/host/trust \
-            > "$RUNNER_TEMP/go-test-mounts.json"
+          mapfile -t pkgs < <(git grep -l -F 'trusttest.Bind(' -- '*_test.go' | sed 's,/[^/]*$,,' | sort -u)
+          if [ "${#pkgs[@]}" -eq 0 ]; then
+            echo "no test file calls trusttest.Bind, so no test runs in a mount namespace: the step's search is stale" >&2
+            exit 1
+          fi
+          out="$RUNNER_TEMP/go-test-mounts.json"
+          : > "$out"
+          status=0
+          for dir in "${pkgs[@]}"; do
+            echo "mount namespace: ./$dir" >&2
+            unshare --user --map-current-user --keep-caps --mount \
+              go test -json ${SHORT:+"$SHORT"} -count=1 -timeout 10m -run 'DiskIs' "./$dir" >> "$out" || status=1
+          done
+          exit "$status"
       # Counts the passed, failed and skipped tests into the log and the job summary, prints each
       # failed or skipped test's own output, and is red on any failure and on any skip but one: a
       # skip whose reason, the last line the test logged, ends "on <system> alone" and names a
@@ -94,6 +139,8 @@ jobs:
         env:
           TEST_OUTCOME: ${{ steps.test.outcome }}
           MOUNTS_OUTCOME: ${{ steps.mounts.outcome }}
+          RACE_OUTCOME: ${{ steps.race.outcome }}
+          RACE: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) && !startsWith(github.ref, 'refs/heads/red/') }}
         run: |
           events="$RUNNER_TEMP/go-test.json"
           mounts="$RUNNER_TEMP/go-test-mounts.json"
@@ -124,17 +171,92 @@ jobs:
             echo "FAIL $pkg"
             jq -R -n -r --arg p "$pkg" 'inputs | fromjson? | select(.Package == $p and .Action == "output") | .Output' "$events" | tr -d '\r' | tail -n 60
           done
-          line="tests: $passed passed, $failed failed, $skipped skipped, $elsewhere of them for another system (race $GO_TEST_RACE)"
+          line="tests: $passed passed, $failed failed, $skipped skipped, $elsewhere of them for another system"
+          # The race run, on the ubuntu leg of every run but a builder's pull request (RACE): its
+          # failures are printed and counted as the plain run's. Its skips are the plain run's own
+          # tests, judged there.
+          race="$RUNNER_TEMP/go-test-race.json"
+          race_red=0
+          if [ "$RUNNER_OS" = Linux ] && [ "$RACE" != true ]; then
+            line="$line; no race run on a builder's pull request"
+          elif [ "$RUNNER_OS" = Linux ]; then
+            race_failed=0
+            if [ -s "$race" ]; then
+              race_passed=$(jq -R -n '[inputs | fromjson? | select(.Test != null and .Action == "pass")] | length' "$race" | tr -d '\r')
+              race_failed=$(jq -R -n '[inputs | fromjson? | select(.Test != null and .Action == "fail")] | length' "$race" | tr -d '\r')
+              jq -R -n -r '[inputs | fromjson?] as $e
+                | ($e | map(select(.Test != null and .Action == "fail") | .Package + " " + .Test)) as $bad
+                | $e[] | select(.Action == "output" and .Test != null) | select((.Package + " " + .Test) as $k | any($bad[]; . == $k)) | .Output' "$race" | tr -d '\r'
+              for pkg in $(jq -R -n -r 'inputs | fromjson? | select(.Test == null and .Action == "fail") | .Package' "$race" | tr -d '\r' | sort -u); do
+                echo "FAIL $pkg (race)"
+                jq -R -n -r --arg p "$pkg" 'inputs | fromjson? | select(.Package == $p and .Action == "output") | .Output' "$race" | tr -d '\r' | tail -n 60
+              done
+              line="$line; under -race: $race_passed passed, $race_failed failed"
+            else
+              line="$line; the race run wrote nothing"
+            fi
+            if [ "$RACE_OUTCOME" != success ] || [ "$race_failed" -ne 0 ]; then
+              race_red=1
+            fi
+          fi
           echo "$line"
           echo "$line" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$MOUNTS_OUTCOME" = failure ] || [ "$TEST_OUTCOME" != success ] || [ "$failed" -ne 0 ] || [ "$skipped" -ne "$elsewhere" ] || [ "$passed" -eq 0 ]; then
+          if [ "$MOUNTS_OUTCOME" = failure ] || [ "$TEST_OUTCOME" != success ] || [ "$failed" -ne 0 ] || [ "$skipped" -ne "$elsewhere" ] || [ "$passed" -eq 0 ] || [ "$race_red" -ne 0 ]; then
             exit 1
           fi
 
+  # The caches .github/actions/tools restores, written from main's push alone, by a job of their
+  # own: it needs no other job, so it runs whether or not main's push runs the test legs. It is
+  # cold: it runs the action with restore 'false', so it restores no cache, and saves only what the
+  # tools step fetched and downloaded from main's tree, the release programs by name and Go's module
+  # cache. No go tool and no build cache is saved. A save at a key that is already written is
+  # refused with a warning. A pull request or a drain reads the caches and never writes one. The
+  # verdict reports this job and does not wait for it or count it: a failed save never holds main's
+  # verdict.
+  cache:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: tools
+        id: tools
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+        with:
+          restore: 'false'
+      - name: save the release programs
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .tools/bin/golangci-lint
+            .tools/bin/node
+            .tools/bin/ast-grep
+            .tools/bin/goreleaser
+            .tools/bin/changie
+            .tools/bin/vale
+            .tools/bin/actionlint
+            .tools/bin/zizmor
+          key: ${{ steps.tools.outputs.release-key }}
+      - name: save the Go module cache
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/pkg/mod
+          key: ${{ steps.tools.outputs.go-key }}
+
   # The merged tree a pull request would put on its base: task landing, which runs warm, full and the
-  # golden journeys afresh, and refuses a tree that does not hold its base.
+  # golden journeys afresh, and refuses a tree that does not hold its base. On a drain's pull request
+  # or one labelled full-matrix; a builder's is landed in its drain.
   landing:
-    if: github.event_name == 'pull_request'
+    if: ${{ github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     defaults:
@@ -152,11 +274,7 @@ jobs:
           go-version-file: go.mod
           cache: false
       - name: tools
-        run: |
-          echo "GOTOOLCHAIN=$(go env GOVERSION)" >> "$GITHUB_ENV"
-          CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$(go env GOEXE)" github.com/go-task/task/v3/cmd/task
-          GOTOOLCHAIN=$(go env GOVERSION) ./.tools/bin/task tools
-          go mod download
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
       - name: user namespaces and tini
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
@@ -213,4 +331,176 @@ jobs:
       - name: task landing
         env:
           BASE: ${{ github.base_ref }}
-        run: ./.tools/bin/task --output=prefixed --concurrency 3 landing LANDING_BASE="$BASE"
+        run: ./.tools/bin/task --output=prefixed --concurrency 3 landing LANDING_BASE="$BASE" CALL_LIMIT=2m0s
+
+  # A builder's pull request (neither FULL nor DRAIN) gets no landing, so its second ubuntu job runs
+  # the landing members most reds that only landing caught came from, through gragas-dev landing
+  # members as landing does: vet, lint and the generated files always; explorer's checks when the
+  # change touches what they read; vuln and licences when it touches a module graph, a package
+  # manifest, the tools or the pnpm lock. gragas-dev static-members reads the change from the merged tree against its first
+  # parent and fails closed: every member when it cannot. cmd/gragas-dev/static.go holds the path
+  # rules and internal/ci_matrix_test.go the condition.
+  static:
+    if: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-matrix') && !startsWith(github.head_ref, 'drain-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: tools
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+      # The members are picked first, so the browsers' system libraries are installed only when
+      # explorer-test, which starts the pinned browsers, is one of them.
+      - name: pick the members
+        id: pick
+        run: |
+          go run ./cmd/gragas-dev static-members > "$RUNNER_TEMP/static-members"
+          if grep -q '^explorer-test:' "$RUNNER_TEMP/static-members"; then
+            echo "explorer=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "explorer=false" >> "$GITHUB_OUTPUT"
+          fi
+      # The same libraries landing installs.
+      - name: browser system libraries
+        if: steps.pick.outputs.explorer == 'true'
+        run: ./.tools/bin/node explorer/node_modules/playwright/cli.js install-deps chromium-headless-shell webkit
+      - name: members
+        run: |
+          mapfile -t members < "$RUNNER_TEMP/static-members"
+          go run ./cmd/gragas-dev landing members -call-limit 2m0s "${members[@]}"
+
+  # The run's one verdict. A leg GitHub cancels because no hosted runner took it ends cancelled,
+  # never failed, so a pull request's checks could read as passed by its absence. This job runs
+  # whatever the others ended and reads each job's conclusion and runner through the run's jobs. It
+  # names a job that never got a runner "not acquired", its own state, and is red unless:
+  # - every job but macOS passed (landing may be skipped off a pull request), a job not acquired
+  #   included;
+  # - and macOS, which has two legs on two pools of hosted runners, arm64 and Intel, had at least
+  #   one leg that ran and passed and no leg that ran and did not pass. A macOS leg not acquired is
+  #   named and the other leg stands for macOS; when neither ran, the run is red.
+  # On a builder's pull request (neither FULL nor DRAIN) the Windows and macOS legs and landing are
+  # left out by the conditions above: each is named "not run: builder branch", apart from not
+  # acquired and from a pass, the ubuntu leg and the static job must pass, and the run never says
+  # macOS or Windows passed. On a drain head (DRAIN) the Windows and macOS legs are named "not run:
+  # drain head" and the ubuntu leg and landing must pass. With FULL every leg is in the matrix and a
+  # leg missing is red as before. The static job, left out whenever landing runs or there is no
+  # pull request, is named "not run: landing holds its members".
+  verdict:
+    if: ${{ always() }}
+    needs: [test, static, landing]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: every job ran and passed, and macOS on at least one pool
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+          EVENT: ${{ github.event_name }}
+          FULL: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix')) && !startsWith(github.ref, 'refs/heads/red/') }}
+          RED: ${{ startsWith(github.ref, 'refs/heads/red/') }}
+          DRAIN: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') }}
+          MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: |
+          jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.name != "verdict") | [.name, (.conclusion // .status), (.runner_name // "")] | @tsv')
+          red=
+          mac_passed=0
+          mac_ran=0
+          while IFS=$'\t' read -r name end runner; do
+            state=$end
+            if [ -z "$runner" ] && [ "$end" != skipped ]; then
+              state="not acquired"
+            fi
+            skip=''
+            if [ "$RED" = true ] && { [ "$name" = landing ] || [ "$name" = static ]; } && [ "$end" = skipped ]; then
+              skip="not run: red branch"
+            elif [ "$FULL" != true ] && [ "$DRAIN" != true ] && [ "$name" = landing ] && [ "$end" = skipped ]; then
+              skip="not run: builder branch"
+            elif { [ "$FULL" = true ] || [ "$DRAIN" = true ]; } && [ "$name" = static ] && [ "$end" = skipped ]; then
+              skip="not run: landing holds its members"
+            elif [ "$name" = cache ]; then
+              # Reported, never counted: an evicted or refused save must not hold main's verdict,
+              # which a release reads. The verdict does not wait for it, so it may still be running.
+              skip="$state, not counted: a cache never holds the verdict"
+              if [ "$MAIN" != true ] && [ "$end" = skipped ]; then
+                skip="not run: main's push alone"
+              fi
+            fi
+            if [ -n "$skip" ]; then
+              echo "$name: $skip"
+              echo "- $name: $skip" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            echo "$name: $state"
+            echo "- $name: $state" >> "$GITHUB_STEP_SUMMARY"
+            case "$name" in
+              *macos*)
+                if [ -n "$runner" ]; then
+                  mac_ran=$((mac_ran + 1))
+                  if [ "$end" = success ]; then
+                    mac_passed=$((mac_passed + 1))
+                  else
+                    red="${red:+$red; }$name ran and ended $end"
+                  fi
+                fi
+                ;;
+              landing)
+                if [ "$end" != success ] && { [ "$EVENT" = pull_request ] || [ "$end" != skipped ]; }; then
+                  red="${red:+$red; }$name: $state"
+                fi
+                ;;
+              *)
+                if [ "$state" != success ]; then
+                  red="${red:+$red; }$name: $state"
+                fi
+                ;;
+            esac
+          done <<< "$jobs"
+          if [ "$FULL" != true ]; then
+            kind="builder branch" proof="are proved in its drain's run on main and the nightly"
+            if [ "$DRAIN" = true ]; then
+              kind="drain head" proof="are proved in the run on main it lands as and the nightly"
+            fi
+            if [ "$RED" = true ]; then
+              kind="red branch" proof="are left out: a red run shows its breaks on ubuntu alone"
+            fi
+            for leg in windows-latest macos-latest macos-26-intel; do
+              echo "test ($leg): not run: $kind"
+              echo "- test ($leg): not run: $kind" >> "$GITHUB_STEP_SUMMARY"
+            done
+            if [ "$mac_ran" -ne 0 ]; then
+              red="${red:+$red; }a macOS leg ran on a $kind, which the matrix leaves out"
+            fi
+            if [ -n "$red" ]; then
+              echo "red: $red" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+            echo "every job of a $kind ran and passed; Windows and macOS are not run here and $proof" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$mac_ran" -eq 0 ]; then
+            red="${red:+$red; }no macOS leg was acquired, so macOS is not proved: rerun the run once"
+          elif [ "$mac_passed" -eq 0 ]; then
+            red="${red:+$red; }no macOS leg passed"
+          fi
+          if [ -n "$red" ]; then
+            echo "red: $red" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "every job ran and passed, macOS on $mac_passed of its legs" | tee -a "$GITHUB_STEP_SUMMARY"

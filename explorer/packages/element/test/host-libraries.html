@@ -1,0 +1,12 @@
+<!doctype html>
+<!--
+  The libraries the built element leaves to its host's bundler that no source
+  file imports by these names, given to the test server's dependency scan
+  (../../../vitest.config.ts): found only when built.test.tsx imports the
+  build, they would reload its page. No page loads this file.
+-->
+<script type="module">
+  import "react/jsx-runtime";
+  import "use-sync-external-store/shim";
+  import "use-sync-external-store/shim/with-selector";
+</script>
