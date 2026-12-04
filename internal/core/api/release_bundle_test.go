@@ -128,11 +128,13 @@ func TestABundleWithAGapIsRefusedNamingEach(t *testing.T) {
 // bundleFields are the fields of docs/spec.md 16.9 by the contract's names:
 // versions is the contract's versions and release, and the content hash is
 // no field (it is computed over digests.txt).
-var bundleFields = []string{
-	"versions", "release", "identity", "structure", "terms", "rules", "released", "bindings",
-	"adapters_used", "presets", "checker_code", "proof_grid", "coverage", "conflicts",
-	"decisions", "sources", "history", "changelog", "tested_set", "health", "rule_map",
-	"rendering_manifest",
+func bundleFields() []string {
+	return []string{
+		"versions", "release", "identity", "structure", "terms", "rules", "released", "bindings",
+		"adapters_used", "presets", "checker_code", "proof_grid", "coverage", "conflicts",
+		"decisions", "sources", "history", "changelog", "tested_set", "health", "rule_map",
+		"rendering_manifest",
+	}
 }
 
 // asJSON is v as a reader of its JSON holds it.
@@ -185,7 +187,7 @@ func TestEveryFieldOfTheBundleIsWrittenOrAGap(t *testing.T) {
 	if writtenFields(blank)["bindings"] || !written["bindings"] {
 		t.Fatal("control: nil bindings read as written, or the fixture's as not")
 	}
-	for _, f := range bundleFields {
+	for _, f := range bundleFields() {
 		ok := written[f]
 		gap := slices.IndexFunc(b.Gaps, func(g model.BundleGap) bool { return g.Field == f })
 		switch {
@@ -201,7 +203,7 @@ func TestEveryFieldOfTheBundleIsWrittenOrAGap(t *testing.T) {
 // the contract's fixture bundle, which was written by hand before the
 // assembler, each with why. A path listed here that no longer differs is red
 // too, so the list only shrinks.
-var knownDifferences = map[string]string{}
+func knownDifferences() map[string]string { return map[string]string{} }
 
 // TestTheAssembledBundleIsTheFixtureBundle: the base fixture rulebook,
 // assembled, is the contract's fixture bundle in every field whose input is
@@ -213,6 +215,7 @@ func TestTheAssembledBundleIsTheFixtureBundle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	known := knownDifferences()
 	var got []string
 	differ("", asJSON(t, doc), asJSON(t, fixtureBundleDoc(t)), func(at string) bool {
 		return slices.ContainsFunc(b.Gaps, func(g model.BundleGap) bool {
@@ -220,11 +223,11 @@ func TestTheAssembledBundleIsTheFixtureBundle(t *testing.T) {
 		})
 	}, &got)
 	for _, at := range got {
-		if _, ok := knownDifferences[at]; !ok {
+		if _, ok := known[at]; !ok {
 			t.Errorf("%s: the assembled bundle differs from the fixture bundle", at)
 		}
 	}
-	for at := range knownDifferences {
+	for at := range known {
 		if !slices.Contains(got, at) {
 			t.Errorf("%s: listed as a known difference, and no longer differs", at)
 		}
