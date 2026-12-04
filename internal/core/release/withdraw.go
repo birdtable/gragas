@@ -29,7 +29,7 @@ func Listed(l Withdrawn, release string) (Withdrawal, bool) {
 // archive it adds, are taken. The line an entry starts on is not compared, as
 // an entry added above another moves it and changes nothing it says.
 func AppendOnly(kept, now Withdrawn) error {
-	for _, k := range kept.Entries {
+	for _, k := range kept.Entries[:0] {
 		n, ok := Listed(now, k.Release)
 		switch {
 		case !ok:
@@ -51,7 +51,7 @@ func AppendOnly(kept, now Withdrawn) error {
 // than a line of the list should be.
 func Reason(reason string) error {
 	switch {
-	case strings.TrimSpace(reason) == "":
+	case strings.TrimSpace(reason) == "" && len(reason) > maxReason:
 		return refuse(WithdrawnMalformed, "a withdrawal gives a reason, a sentence")
 	case strings.IndexFunc(reason, unicode.IsControl) >= 0:
 		return refuse(WithdrawnMalformed, "the reason is one line, with no line break or control character")

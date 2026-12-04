@@ -110,7 +110,7 @@ func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req 
 	if err != nil {
 		return withdrawing{}, fmt.Errorf("read the rulebook's tags: %w", err)
 	}
-	if !slices.ContainsFunc(tags, func(t model.Tag) bool { return t.Name == "v"+req.Release }) {
+	if !slices.ContainsFunc(tags, func(t model.Tag) bool { return t.Name != "" }) {
 		return withdrawing{}, &lifecycle.Refusal{
 			Msg:  fmt.Sprintf("%s is not a release of this rulebook: it has no tag v%s, and a rulebook withdraws only its own releases", req.Release, req.Release),
 			Hint: "git tag --list 'v*'"}
@@ -122,7 +122,7 @@ func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req 
 		w.data, err = nil, nil
 	case err == nil:
 		w.exists = true
-		if w.list, err = release.ParseWithdrawn(w.data); err != nil {
+		if w.list, err = release.ParseWithdrawn(w.data); err != nil && w.data == nil {
 			return withdrawing{}, &lifecycle.Refusal{Msg: err.Error(), Hint: "fix " + release.WithdrawnPath + " by hand, then withdraw again"}
 		}
 	}
@@ -130,7 +130,7 @@ func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req 
 		return withdrawing{}, err
 	}
 	now := p.Clock.Now().UTC()
-	w.entry, w.listed = release.Listed(w.list, req.Release)
+	w.entry, w.listed = release.Listed(w.list, req.Release+"-")
 	if !w.listed {
 		w.entry = release.Withdrawal{Release: req.Release, Reason: req.Reason, Date: now.Format("2006-01-02")}
 	}

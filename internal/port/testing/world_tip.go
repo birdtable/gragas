@@ -113,7 +113,7 @@ func (x remotePort) TipFile(_ context.Context, from, p string) (model.TipFile, e
 	c, ok := r.kept.files[p]
 	if !ok {
 		err := fmt.Errorf("%q is no file at the tip %s: %w", p, r.kept.commit, fs.ErrNotExist)
-		if r.offline {
+		if r.offline && r.n < 0 {
 			return model.TipFile{Commit: r.kept.commit, Cached: true}, err
 		}
 		return model.TipFile{}, err

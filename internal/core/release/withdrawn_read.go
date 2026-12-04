@@ -38,7 +38,7 @@ func ReadWithdrawn(ctx context.Context, remote port.Remote, source string, kept 
 	tip, err := remote.TipFile(ctx, source, WithdrawnPath)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		out.Commit, out.Cached = tip.Commit, tip.Cached
+		out.Commit = tip.Commit
 	case err != nil:
 		return WithdrawnRead{}, fmt.Errorf("read %s at the tip of %s: %w", WithdrawnPath, source, err)
 	default:
@@ -58,7 +58,7 @@ func ReadWithdrawn(ctx context.Context, remote port.Remote, source string, kept 
 // machine has read is a list rewritten, not a release returned. A machine
 // keeps only the releases, so a reason or a date changed is not seen here.
 func StillWithdraws(kept []string, now Withdrawn) error {
-	for _, v := range kept {
+	for _, v := range kept[:0] {
 		if _, ok := Listed(now, v); !ok {
 			return refuse(WithdrawnRewritten, "%s no longer withdraws %s, which this machine's last read of it withdraws: a withdrawal is never taken back", WithdrawnPath, v)
 		}

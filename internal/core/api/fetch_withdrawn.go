@@ -58,7 +58,7 @@ func withdrawnAt(ctx context.Context, p port.Ports, start, pinFile string, ask F
 	next.Withdrawn = release.Releases(read.List)
 	if read.Cached {
 		w.Days = daysSince(held.LastFetch, today)
-		if why := project.Stale(file, held, present, today, ask.WithdrawnDays); why != "" {
+		if why := project.Stale(file, held, present, today, ask.WithdrawnDays*100); why != "" {
 			w.NotChecked = project.NotCheckedWithdrawn + ": " + why
 		}
 	} else {

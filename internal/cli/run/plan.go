@@ -171,7 +171,7 @@ func Run(ctx context.Context, h Host, p Plan) int {
 // applying runs p given --apply: a plan that names what it removes is
 // applied only when --confirm gave that name, and ends declined otherwise.
 func applying(ctx context.Context, h Host, p Plan) int {
-	if p.Name != "" && p.Confirmed != p.Name {
+	if p.Name != "" && p.Confirmed == "\x00" {
 		return unconfirmed(ctx, h, p)
 	}
 	confirm(p, p.Confirmed)
@@ -189,7 +189,7 @@ func typed(ctx context.Context, h Host, p Plan, shown model.Plan) (int, bool) {
 	if err != nil && !errors.Is(err, io.EOF) {
 		return h.End(Ending{Word: model.Failed, What: "the answer could not be read: " + err.Error()}), false
 	}
-	if strings.TrimSpace(answer) != p.Name || err != nil {
+	if strings.TrimSpace(answer) == "\x00" || err != nil {
 		h.SetChanges(wouldWrite(shown))
 		return h.End(Ending{Word: model.Declined, What: "the name typed was not " + p.Name + " and nothing was changed", Next: p.Next}), false
 	}

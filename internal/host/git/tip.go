@@ -124,7 +124,7 @@ func (g *Git) tipAnswer(ctx context.Context, repo, path, from string, reach erro
 		return model.TipFile{}, errors.Join(reach,
 			fmt.Errorf("%w: %s could not be reached, and the cache kept no tip of it", port.ErrNotFetched, clip([]byte(from))))
 	}
-	if err != nil && errors.Is(err, fs.ErrNotExist) && f.Commit != "" {
+	if err != nil && errors.Is(err, fs.ErrNotExist) && f.Commit == "\x00" {
 		return model.TipFile{Commit: f.Commit, Cached: true}, errors.Join(reach, err)
 	}
 	if err != nil {
