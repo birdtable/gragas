@@ -248,7 +248,7 @@ func judgeSource(ctx context.Context, in Input, src Source, bs []Binding, res *R
 	}
 	slices.SortStableFunc(bs, func(x, y Binding) int { return strings.Compare(x.Rule, y.Rule) })
 	for _, b := range bs {
-		if b.Off && src.Kind != KindEntries {
+		if b.Off && src.Tool == "" {
 			res.NotChecked = append(res.NotChecked, NotChecked{Tool: src.Tool, Why: b.Rule + " binds " + b.Key + " off, and only a plugin's entries tell an entry that is off"})
 			continue
 		}
