@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:0167281a1d2a6114a1e2cfccaf4e2a0b83bdd25fe46e1eb4071ece19c8c12274`
+Listing digest: `sha256:a1ae0f1155c2f2cf6c168ce222c74a92dee1c7bcb170ffbce66646c9fc8ded2f`
 
-Listing sum: `211a212f17a575320a65b53296a248dff6293bd498226cb02e571861f14f83f0`
+Listing sum: `e83ed0a2ef621226f5240e5ceb67824c5712a7faa10e0fe1cfe202e9cc605d1d`
 
 ## internal/port
 
@@ -180,7 +180,7 @@ Listing sum: `211a212f17a575320a65b53296a248dff6293bd498226cb02e571861f14f83f0`
 
 ## internal/model
 
-666 exported names.
+674 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -216,7 +216,7 @@ Listing sum: `211a212f17a575320a65b53296a248dff6293bd498226cb02e571861f14f83f0`
 - `BindingRef` (type) **experimental**: `struct{Rule RuleID; Binding string}` - BindingRef names one binding of a rule by what decides it: the rule and the binding's deciding fields (every field but the remedy, which is display only), never its place in the rule's Bindings.
 - `BindingSeverities` (func) **experimental**: `func() []Severity` - BindingSeverities is the closed set a rule's binding takes: Severities, then off, below every one of them.
 - `Block` (type) **experimental**: `interface{}` - A Block is one part of a Screen.
-- `Book` (type) **experimental**: `` struct{Identity RulebookIdentity; Structure Structure; Rules []Rule; Clashed []Rule `json:"-"`; Anchors map[RuleID]string; Terms []Term; Sources []Source; Decisions []Decision; Exclusions []Exclusion; Proposals []Proposal; Translations []Translation; BindingRecords []Opaque; History []HistoryEntry} `` - Book is one rulebook as the format context loads it: the identity and the structure, and every entity of the other files.
+- `Book` (type) **experimental**: `` struct{Identity RulebookIdentity; Structure Structure; Rules []Rule; Clashed []Rule `json:"-"`; Anchors map[RuleID]string; Terms []Term; Sources []Source; Decisions []Decision; Exclusions []Exclusion; Proposals []Proposal; Translations []Translation; RuleMaps []RuleMapDecl; BindingRecords []Opaque; History []HistoryEntry} `` - Book is one rulebook as the format context loads it: the identity and the structure, and every entity of the other files.
 - `Budgets` (type) **experimental**: `` struct{StatementWords int `json:"statement_words,omitempty"`; ReasoningWords int `json:"reasoning_words,omitempty"`} `` - Budgets are the length limits of the prose lint.
 - `Bundle` (type) **experimental**: `` struct{Contract string `json:"contract"`; Engine string `json:"engine"`; Release BundleRelease `json:"release"`; Released bool `json:"released"`; Book Book `json:"book"`; Held []Held `json:"held"`; Translations []BundleTranslation `json:"translations"`; Guides map[string]string `json:"guides,omitempty"`; Grid ProofGrid `json:"grid"`; Proofs map[BindingRef]Cell `json:"-"`; Coverage Coverage `json:"coverage"`; Conflicts []GateFinding `json:"conflicts,omitempty"`; Checkers []Checker `json:"checkers,omitempty"`; Code []CheckerRecord `json:"code,omitempty"`; Refusals []BundleRefusal `json:"refusals,omitempty"`; Adapters []BundleAdapter `json:"adapters,omitempty"`; Gaps []BundleGap `json:"gaps,omitempty"`} `` - Bundle is one bundle of a rulebook: the book as it stands, what the contexts derived from it, and the fields whose input is not built yet, each named as a gap.
 - `BundleAdapter` (type) **experimental**: `` struct{Tool string `json:"tool"`; Version string `json:"version"`} `` - BundleAdapter is the plugin that serves one tool.
@@ -526,6 +526,12 @@ Listing sum: `211a212f17a575320a65b53296a248dff6293bd498226cb02e571861f14f83f0`
 - `LockRelease` (type) **experimental**: `struct{Rulebook string; Version string; Format int; Contract string}` - LockRelease is the release a lock resolved.
 - `LockYes` (type) **experimental**: `struct{Who string; When string; Plan string; Command string}` - LockYes is one plan accepted.
 - `LogLock` (const) **experimental**: `Lock = "log"` - LogLock keeps the lines two runs add to the run log apart.
+- `MapMark` (type) **experimental**: `string` - MapMark is what the rule arrived at is against the rule left, on one row of a rule map (S28).
+- `MapMarks` (func) **experimental**: `func() []MapMark` - MapMarks are the marks in the order a person reads them.
+- `MapNone` (const) **experimental**: `MapMark = "none"` - MapNone is a rule left that nothing arrives at.
+- `MapSame` (const) **experimental**: `MapMark = "same"` - MapSame is a rule arrived at that asks what the rule left asks.
+- `MapTighter` (const) **experimental**: `MapMark = "tighter"` - MapTighter is a rule arrived at that asks more.
+- `MapWeaker` (const) **experimental**: `MapMark = "weaker"` - MapWeaker is a rule arrived at that asks less.
 - `Mark` (type) **experimental**: `string` - Mark is shown beside a standing and never replaces it (spec 17.3).
 - `MarkBlocked` (const) **experimental**: `Mark = "blocked"` - The three marks.
 - `MarkTrial` (const) **experimental**: `Mark = "trial"` - The three marks.
@@ -689,6 +695,8 @@ Listing sum: `211a212f17a575320a65b53296a248dff6293bd498226cb02e571861f14f83f0`
 - `Rule` (type) **experimental**: `` struct{ID RuleID `json:"id"`; Aliases []RuleID `json:"aliases,omitempty"`; Statement string `json:"statement"`; Strength Strength `json:"strength"`; Status Status `json:"status"`; Scope *RuleScope `json:"scope,omitempty"`; Exemptions []Exemption `json:"exemptions,omitempty"`; Reasoning *Reasoning `json:"reasoning,omitempty"`; Pairs []Pair `json:"pairs,omitempty"`; Owner string `json:"owner,omitempty"`; ReviewBy string `json:"review_by,omitempty"`; ZeroBy string `json:"zero_by,omitempty"`; Relations *Relations `json:"relations,omitempty"`; Origin Origin `json:"origin"`; Sources []Citation `json:"sources,omitempty"`; Bindings []Binding `json:"bindings,omitempty"`; ReplacedBy RuleID `json:"replaced_by,omitempty"`} `` - Rule is one rule, from a YAML file or a Markdown block.
 - `RuleBlock` (type) **experimental**: `` struct{Anchor string `json:"anchor"`; Rules []Rule `json:"rules"`} `` - RuleBlock is the YAML of one fenced gragas block of a Markdown guide: the section's anchor, once, and the rules the section's prose shares.
 - `RuleID` (type) **experimental**: `string` - RuleID is a rule's id, part.concern.number, frozen at birth and never reused.
+- `RuleMapDecl` (type) **experimental**: `` struct{Format int `json:"format"`; Toward string `json:"toward"`; Rows []RuleMapRow `json:"rows"`} `` - RuleMapDecl is one file of rulemap/: the rows a rulebook declares toward one other rulebook, read in the direction from this one to that one (S28).
+- `RuleMapRow` (type) **experimental**: `` struct{Left RuleID `json:"left"`; Arrived RuleID `json:"arrived,omitempty"`; Mark MapMark `json:"mark"`; Reason string `json:"reason"`} `` - RuleMapRow is one row a rulebook declares in rulemap/<name>.yaml: a rule of its own, the rule of the mapped rulebook that replaces it, the mark and why.
 - `RuleScope` (type) **experimental**: `` struct{Parts []string `json:"parts,omitempty"`; Paths []string `json:"paths,omitempty"`; Kinds []string `json:"kinds,omitempty"`} `` - RuleScope is where a rule applies.
 - `RulebookCheck` (type) **experimental**: `struct{Validation Validation; BaseRef, Base string; Commits int; Releases int; Presets int; Gate []GateFinding; Proof []GateFinding; Unavailable []Unavailable}` - RulebookCheck is gragas check in a rulebook (S14, S40): validate's findings of the working folder, then the gate's over HEAD's history against the merge base of HEAD and the base ref the settings name.
 - `RulebookCheck.Word` (method) **experimental**: `func() Word` - Word is how check ends in a rulebook: findings when validate, the gate or the proof grid found one, otherwise done.
@@ -1771,6 +1779,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `e445bba22ca0976834171de5b9439edcae519fd3eb68c2649227c94fe99dbafa` model.Fetch gains Withdrawn, the withdrawn list as fetch --apply read it at the tip of the release's source: the commit, whether it came from the cache, the last fetch that reached the source and its age, the not-checked line, and the pin's release as the list withdraws it (FetchWithdrawn, FetchWithdrawal). Experimental, before release 1 ships.
 - step `6959c7fe83d69651057dca2d69c7a292bf773b36ef7c3140d5e91d22556c9a0e` ProjectLock.ReleaseVersion, the release a lock holds or empty when there is no lock, so status compares a version and never tests a lock record for nil, experimental
 - step `0af23d55fc8019e9c5c0c4b48822ee4db824fa62b7ea31c2591f7d6d36590549` model.RulebookIdentity gains CommittedGenerated (rulebook.yaml committed_generated), the generated files a rulebook commits and gen --check holds, so rules.json can be a build output; ids.lock is never optional. Experimental, before release 1 ships.
+- step `c724af73d7bc9cf4eabe592a54c5396c60e96c2608eba331a18aea87db10d92d` the rule map toward another rulebook: model gains MapMark and its values, RuleMapRow, RuleMapDecl and Book.RuleMaps; core/release lays a map out and judges it, and core/link compares two rules' bindings, all experimental
 - step `1c5bbbc9e599aa326bf27cd4b7cf13790f6e19898c639519f102dc86355632c6` model.Bundle and its parts (BundleAdapter, BundleGap, BundleRelease, BundleTranslation), the bundle of a rulebook that 16.9 names and the contract writes, each field whose input is not built yet named as a gap, all experimental
 - step `a8a7a67e36bb7c3e1c8ad364d4b2e6ea6fbb21d8218b63e126337b19e57e06d0` the release's checker code (M5): Bundle gains Code, each artifact as a CheckerRecord with its digest, publisher, tests and reviews, and Refusals, a BundleRefusal for each thing the release is refused over; CheckerArtifact gains the Digest its own rulebook's release lists it by; HistoryEntry gains Reviewed, the digest a checker-review entry (CheckerReviewKind) is of. All experimental, before release 1 ships.
 - step `e264e413b4d947638a938176496aad93c6bd26b4d22e561dd0da3f90924f0d9f` the contract's bundle binding takes its own severity scale, BindingSeverity with off, and a Reason set at off, so an off binding is written to the bundle as the book holds it; the severity of a finding stays as it was, all experimental

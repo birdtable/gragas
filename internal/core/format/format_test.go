@@ -93,7 +93,7 @@ func world(t *testing.T, files map[string]string) (*porttest.World, model.Root) 
 }
 
 func schemaNames() []string {
-	return []string{identitySchema, structureSchema, rulesSchema, termsSchema, sourcesSchema, decisionsSchema, exclusionsSchema, historySchema, proposalsSchema, blockSchema, translationsSchema}
+	return []string{identitySchema, structureSchema, rulesSchema, termsSchema, sourcesSchema, decisionsSchema, exclusionsSchema, historySchema, proposalsSchema, blockSchema, translationsSchema, rulemapSchema}
 }
 
 // fixtureFiles is every file of testdata/book, by path below it: the YAML form

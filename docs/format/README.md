@@ -16,6 +16,7 @@ The files of a rulebook are listed in [section 7.1 of the architecture](../archi
 |---|---|---|
 | The v3 schemas of identity, structure, terms, rule files, the Markdown block, sources, decisions, exclusions, translations, history and proposals | built (M1-01) | `internal/host/assets/format/schema/v3/` |
 | The fixture rulebooks, the conformance suite | built (M1-02) | `internal/host/assets/fixture/` |
+| The rule map toward another rulebook, `rulemap/<name>.yaml` | built (M5-05) | [rule maps](rulemap.md) |
 | These pages and the checks that hold them to the schemas | built (M1-22) | this folder |
 | The overlay's rebind records under `bindings/` | designed, M3: no schema takes it yet | [rules](rules.md) shows the one record the fixture has |
 | The adapter and docs-profile overrides under `adapters/` and `profiles/` | designed, M3 and M6: the adapter schema exists and is not described here yet | [section 4.1 of the architecture](../architecture.md) |
@@ -40,6 +41,7 @@ A page says nothing about a file that is only designed beyond the row above. The
 | [history](history.md) | `history.jsonl`: the append-only history |
 | [proposals](proposals.md) | `proposals/<slug>.yaml`: a proposal an overlay carries to a parent |
 | [checkers](checkers.md) | `checkers/<name>/checker.yaml`: the declaration of an artifact of checker code, by name and publisher |
+| [rule maps](rulemap.md) | `rulemap/<name>.yaml`: what each rule becomes in another rulebook, read in one direction |
 
 ## How a page reads
 

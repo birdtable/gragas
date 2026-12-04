@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rulemap.schema.json",
+  "title": "rulemap/<name>.yaml: the rules of this rulebook and the rules of another that replace them (format v3)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "toward", "rows"],
+  "properties": {
+    "format": {"$ref": "common.schema.json#/$defs/format"},
+    "toward": {"$ref": "common.schema.json#/$defs/slug", "description": "the name of the mapped rulebook; the file is named for it"},
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["left", "mark", "reason"],
+        "properties": {
+          "left": {"$ref": "common.schema.json#/$defs/id", "description": "the rule of this rulebook"},
+          "arrived": {"$ref": "common.schema.json#/$defs/id", "description": "the rule of the mapped rulebook that replaces it; absent when the mark is none"},
+          "mark": {"enum": ["same", "tighter", "weaker", "none"], "description": "what the rule arrived at is against the rule left, as the author declares it"},
+          "reason": {"$ref": "common.schema.json#/$defs/text"}
+        }
+      }
+    }
+  }
+}
