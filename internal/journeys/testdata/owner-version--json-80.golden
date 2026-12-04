@@ -1,7 +1,7 @@
 $ gragas version --json
 --- stdout
 {
-  "contract": "1.4",
+  "contract": "1.5",
   "version": "v1.2.3",
   "tag": "v1.2.3",
   "commit": "abc1234",

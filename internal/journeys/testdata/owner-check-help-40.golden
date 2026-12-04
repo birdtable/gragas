@@ -56,8 +56,7 @@ $ gragas check --help
   checker code proven below the
   governance's checker_proof.
   --sarif writes every finding as one
-  SARIF document, here
-  only.
+  SARIF document.
 
   Below a .gragas/pin.yaml, in the
   repository the pin lies
@@ -71,7 +70,11 @@ $ gragas check --help
   that end it on
   findings. A tool with bindings that
   could not be asked
-  ends it not ready.
+  ends it not ready. --sarif writes
+  every finding as one
+  SARIF document, with what an exemption
+  excuses and what
+  was not checked as notes.
 
   USAGE
 

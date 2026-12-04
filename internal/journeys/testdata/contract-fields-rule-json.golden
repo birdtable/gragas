@@ -5,7 +5,7 @@ $ gragas contract fields rule --json
   "schema": 1,
   "entity": "rule",
   "source": "entity-rule",
-  "contract": "1.4",
+  "contract": "1.5",
   "fields": [
     {
       "name": "aliases",
