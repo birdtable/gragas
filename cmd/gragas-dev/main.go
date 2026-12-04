@@ -50,7 +50,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev gate check [-C dir]
        gragas-dev census [-C dir]
        gragas-dev fetch id --platform goos/goarch [--check] [-C dir]
-       gragas-dev preset-plugins [-C root]
+       gragas-dev preset-plugins [-C root] [-call-limit duration]
        gragas-dev place src dst
        gragas-dev tools-check --platform goos/goarch [--go name,...] [--pnpm dir,...] [--node-version file] [id...] [-C dir]
        gragas-dev tools-go --platform goos/goarch id=package... [-C dir]
@@ -59,6 +59,8 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev pin-place [-C dir]
        gragas-dev pin-check [--print] [-C dir]
        gragas-dev landing run | begin | check --tested sha | merge N --head sha --tested sha [-C dir]
+       gragas-dev race-packages [-C dir]
+       gragas-dev static-members [-C dir]
 
   layers   render docs/layers.md, the ESLint boundary golden and the
            .golangci.yml (from the generated lint preset and lint/project.yml)
@@ -123,6 +125,12 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            that does not hold it; check: fetch main and refuse, naming both shas, when it is
            not the main --tested names; merge: check, then gh pr merge N --squash
            --match-head-commit in the same process (the lander merges with it; gragas#1819)
+  race-packages  print the packages CI runs under go test -race, one a line: go list ./...
+           less the packages raceLeftOut names, each with why; red when a pattern there
+           names no package
+  static-members  print the landing members the static job of a builder's pull request
+           runs, task:timeout one a line, for what the merged HEAD changes against its first
+           parent; every member when HEAD is no merge or git cannot say
 `
 
 func main() {
@@ -203,6 +211,10 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runPinPlace(ctx, args[1:], stdout, stderr)
 		case "landing":
 			return runLanding(ctx, args[1:], m.environ, ghOver(m.environ), stdout, stderr)
+		case "race-packages":
+			return runRacePackages(ctx, m.environ, args[1:], stdout, stderr)
+		case "static-members":
+			return runStaticMembers(ctx, m.environ, args[1:], stdout, stderr)
 		}
 	}
 	(&say.Speaker{W: stderr}).Text(usage)

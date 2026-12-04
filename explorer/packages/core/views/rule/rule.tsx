@@ -33,8 +33,7 @@ import {
   ErrorFrame,
   Link,
 } from "../../parts/index.ts";
-import { bundleRegion } from "../../selectors/index.ts";
-import { termsUsedBy } from "../terms/selectors.ts";
+import { bundleRegion, termsUsedBy } from "../../selectors/index.ts";
 import { ruleView, type RuleView } from "./selectors.ts";
 import "../../parts/base.css";
 import "./rule.css";

@@ -102,7 +102,7 @@
   white-space: nowrap;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 40rem) {
   [data-part="rules-view"] {
     padding: var(--gr-space-2);
   }

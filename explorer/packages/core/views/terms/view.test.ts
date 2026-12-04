@@ -14,7 +14,8 @@ import {
 } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
 import { documents, type Bundle } from "../../test/support.ts";
-import { termsUsedBy, termsView } from "./selectors.ts";
+import { termsUsedBy } from "../../selectors/index.ts";
+import { termsView } from "./selectors.ts";
 
 function fixture(): Bundle {
   const parsed = parse(BundleDocument, documents().get("bundle"));

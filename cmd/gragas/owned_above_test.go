@@ -105,7 +105,13 @@ func TestTheSettingsAndToolsFilesAreReadOnlyBelowFoldersThisAccountHolds(t *test
 		for _, row := range rows {
 			t.Run(what+": "+row.name, func(t *testing.T) {
 				t.Parallel()
-				base := t.TempDir()
+				// The base is named as the walk names it, with the links on
+				// the way resolved and, on Windows, in its long form, not its
+				// 8.3 short one, so the refusal names the folder as built.
+				base, err := filepath.EvalSymlinks(t.TempDir())
+				if err != nil {
+					t.Fatal(err)
+				}
 				file, named := row.make(t, base)
 				flag := flagFor(t, base, file)
 				home := t.TempDir()
@@ -120,9 +126,6 @@ func TestTheSettingsAndToolsFilesAreReadOnlyBelowFoldersThisAccountHolds(t *test
 						t.Errorf("%v; want it loaded", problem)
 					}
 					return
-				}
-				if real, err := filepath.EvalSymlinks(named); err == nil {
-					named = real
 				}
 				p, ok := errors.AsType[*config.Problem](problem)
 				switch {

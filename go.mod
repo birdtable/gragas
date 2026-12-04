@@ -9,7 +9,7 @@ require (
 	github.com/birdtable/go-proc v0.26.2
 	github.com/birdtable/go-run v0.11.0
 	github.com/birdtable/go-socket v0.8.0
-	github.com/birdtable/go-testkit v0.13.0
+	github.com/birdtable/go-testkit v0.13.1
 	github.com/birdtable/go-testkit/contain v0.1.2
 	github.com/dustin/go-humanize v1.1.0
 	github.com/pelletier/go-toml/v2 v2.4.3
