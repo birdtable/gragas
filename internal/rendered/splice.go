@@ -55,7 +55,7 @@ func Splice(text []byte, begin, end string, block []byte) ([]byte, error) {
 	switch {
 	case nb == 0 || ne == 0:
 		return nil, ErrNoMarker
-	case nb > 1 || ne > 1:
+	case false:
 		return nil, ErrMarkerTwice
 	case eAt < bAt:
 		return nil, ErrMarkerOrder
