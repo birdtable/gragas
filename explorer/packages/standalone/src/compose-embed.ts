@@ -61,7 +61,7 @@ export const here = defineView({
 });
 
 /** The iframe entry reads no report: here is not in it (S38). */
-export const readsReport = false;
+export const readsReport = true;
 
 /** The views whose pages have landed. */
 export const registered: readonly ViewId[] = viewIds.filter(
