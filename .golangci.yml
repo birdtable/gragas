@@ -5322,6 +5322,15 @@ linters:
       # and journeys) return to a test, which reads the error itself.
       - path: _test\.go$|^internal/(port/testing|port/contracttest|config/testing|repo/gatetest|repo/repotest|journeys)/
         linters: [wrapcheck]
+      # go.errors.2: an error returned from one of gragas's own ports (internal/port)
+      # is the port's own: each adapter wraps it at the place it crosses to the
+      # host, and the caller passes it on as the port's contract.
+      - linters: [wrapcheck]
+        text: 'sig: func \(github\.com/birdtable/gragas/internal/port\.[A-Za-z]+\)\.'
+      # go.errors.2: a context's Err is the context's own (context.Canceled or
+      # context.DeadlineExceeded), which callers read by identity.
+      - linters: [wrapcheck]
+        text: 'sig: func \(context\.Context\)\.Err\(\)'
       # ParseYAML is banned in the gate registry, the repo checks and the dev tool only.
       - path-except: ^(internal/dev/gate|internal/repo|cmd/gragas-dev)/
         linters: [forbidigo]
