@@ -184,3 +184,20 @@ func TestTheLintFileOpensWithItsOwnMark(t *testing.T) {
 		}
 	}
 }
+
+// TestTheProjectsLintersEnableFollowTheGeneratedList: the lines under
+// linters-enable stand after the base's generated list, at its indent, and the
+// key needs no slot in the base. Risk: a linter the pinned book does not yet
+// enable is dropped from the project's own lint, or refused as a stray slot.
+func TestTheProjectsLintersEnableFollowTheGeneratedList(t *testing.T) {
+	t.Parallel()
+	tb := parse(t, small)
+	base := "linters:\n  enable:\n    # generated:linters:begin\n    - a # r.1\n    # generated:linters:end\n" + joinBase
+	got, err := tb.Join([]byte(base), []byte(joinProject+"linters-enable: |\n  - b # r.2\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "    - a # r.1\n    - b # r.2\n    # generated:linters:end\n"; !strings.Contains(string(got), want) {
+		t.Errorf("the joined file lacks\n%s\nin\n%s", want, got)
+	}
+}

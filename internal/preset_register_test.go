@@ -116,10 +116,12 @@ func TestThePresetCarriesTheModuleRowsOfTheRegisterAndNothingMore(t *testing.T) 
 	if bad := holdPreset(reg, presetBlocked(t, doc)); len(bad) > 0 {
 		t.Errorf("the preset and the register disagree:\n%s", strings.Join(bad, "\n"))
 	}
-	enabled := ordered.Strings(doc.Sub("linters").List("enable"))
+	// The pinned book's preset does not enable gomodguard_v2 yet; gragas's own
+	// lint file does, from lint/project.yml.
+	enabled := ordered.Strings(lintDoc(t, ".golangci.yml").Sub("linters").List("enable"))
 	for _, l := range []string{layers.LinterGomodguard, layers.LinterGomoddirective} {
 		if !slices.Contains(enabled, l) {
-			t.Errorf("the preset does not enable %s", l)
+			t.Errorf("the lint file does not enable %s", l)
 		}
 	}
 }
