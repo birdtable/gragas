@@ -6,9 +6,10 @@ in until a bundle writer makes a parent's bundle from a release: it is
 written by hand, and a bundle has no field a comment could go in, so this file
 says it.
 
-Tests seed it into the releases cache, at the path `coreapi.ParentBundle` names
-for the pin, and `rule exclude` and `rule include` read it through
-`contract.ReadBundle` (A50). It is held to the contract: the journeys read it
+Tests seed it as `release/bundle.json` of the parent's release, beside the
+digest list that holds it, and the commands that read a parent fetch that
+release into the releases cache and read it there through `readPinned`
+(A50, M5-13). It is held to the contract: the journeys read it
 through the program's own schemas, and `internal/host/jsonschema` checks it
 against the bundle schema.
 
