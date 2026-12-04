@@ -17,10 +17,11 @@
       "health.numbers[].name", "rule_map[].rows[].mark"
     ]},
     {"document": "report", "fields": [
-      "contract", "versions.contract", "pin.version", "release.version", "run_time", "lock_digest",
-      "sections[].per_rule[].rule", "sections[].per_rule[].standing", "sections[].per_rule[].marks[]", "sections[].per_rule[].observation",
-      "waivers[].rule", "waivers[].expires", "baselines[].count", "baselines[].zero_by",
-      "drift[].kind", "mismatches[].what", "renderings[].state", "trust.signature", "trust.release_state"
+      "contract", "versions.contract", "pin.rulebook", "pin.version", "release.version", "run_time", "lock_digest",
+      "sections[].manifest", "sections[].name", "sections[].per_rule[].rule", "sections[].per_rule[].standing", "sections[].per_rule[].marks[]", "sections[].per_rule[].observation",
+      "sections[].per_rule[].provenance.layer", "sections[].per_rule[].provenance.decision",
+      "waivers[].slug", "waivers[].rule", "waivers[].age_days", "waivers[].expires", "baselines[].count", "baselines[].zero_by",
+      "drift[].entry", "drift[].kind", "mismatches[].what", "renderings[].state", "trust.signature", "trust.release_state"
     ]},
     {"document": "changelog", "fields": [
       "contract", "releases[].version", "releases[].release_note", "releases[].entries[].sentence", "releases[].entries[].consumer_action"

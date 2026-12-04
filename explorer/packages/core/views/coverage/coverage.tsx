@@ -51,6 +51,8 @@ type Bundle = z.output<typeof BundleDocument>;
 /** The address's search: the one standing the colour follows, or none for all. */
 export const coverageSearch = z.strictObject({
   standing: z.enum(standingOrder).optional(),
+  /** One part's short (the slug its rules' ids start with): only its row. */
+  part: z.string().min(1).optional(),
 });
 
 const say = createSay("en");
@@ -230,8 +232,15 @@ function Upstream({ view }: Readonly<{ view: CoverageData }>): ReactElement {
 function Content({
   bundle,
   chosen,
-}: Readonly<{ bundle: Bundle; chosen: Chosen }>): ReactElement {
+  part,
+}: Readonly<{
+  bundle: Bundle;
+  chosen: Chosen;
+  part: string | null;
+}>): ReactElement {
   const view = coverageView(bundle, chosen);
+  const rows =
+    part === null ? view.parts : view.parts.filter((r) => r.slug === part);
   return (
     <>
       <Switch chosen={chosen} />
@@ -255,10 +264,13 @@ function Content({
       <section aria-labelledby="coverage-parts">
         <h2 id="coverage-parts">{say("coverage.by-part")}</h2>
         <ul className="gr-coverage-list">
-          {view.parts.map((row) => (
+          {rows.map((row) => (
             <PartLine key={row.slug} row={row} chosen={chosen} />
           ))}
         </ul>
+        {part !== null && rows.length === 0 ? (
+          <EmptyFrame title={say("coverage.no-part", { part })} />
+        ) : null}
       </section>
       <section aria-labelledby="coverage-tools">
         <h2 id="coverage-tools">{say("coverage.by-tool")}</h2>
@@ -276,12 +288,15 @@ function Content({
 export type CoverageRegionProps = Readonly<{
   region: DataState<Bundle>;
   chosen: Chosen;
+  /** One part's short, when the address names one; else every part. */
+  part?: string | null;
   onRetry: () => void;
 }>;
 
 export function CoverageRegion({
   region,
   chosen,
+  part = null,
   onRetry,
 }: CoverageRegionProps): ReactElement {
   return (
@@ -317,7 +332,7 @@ export function CoverageRegion({
         <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
       ) : null}
       {region.state === "ready" || region.state === "stale" ? (
-        <Content bundle={region.value} chosen={chosen} />
+        <Content bundle={region.value} chosen={chosen} part={part} />
       ) : null}
     </section>
   );
@@ -337,6 +352,7 @@ export function CoveragePage({
     <CoverageRegion
       region={bundleRegion(bundle, bundle.dataUpdatedAt)}
       chosen={search.standing ?? null}
+      part={search.part ?? null}
       onRetry={() => {
         void retryLoad(client, "bundle.json");
       }}
