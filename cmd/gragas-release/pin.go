@@ -73,7 +73,7 @@ func heldGoreleaser(ctx context.Context, tc toolchain, req buildRequest) error {
 	}
 	host, err := tc.Host(ctx)
 	if err != nil {
-		return err
+		return fmt.Errorf("find host: %w", err)
 	}
 	pins, err := os.ReadFile(filepath.Join(req.repo, toolsName))
 	if err != nil {
@@ -97,9 +97,12 @@ func heldGoreleaser(ctx context.Context, tc toolchain, req buildRequest) error {
 func fileSum(path string) (sum string, err error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("open file: %w", err)
 	}
 	defer func() { err = errors.Join(err, f.Close()) }()
 	sum, _, err = digest.Reader(f)
-	return sum, err
+	if err != nil {
+		return sum, fmt.Errorf("hash file: %w", err)
+	}
+	return sum, nil
 }

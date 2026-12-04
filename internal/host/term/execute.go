@@ -2,6 +2,7 @@ package term
 
 import (
 	"context"
+	"fmt"
 	"io"
 
 	"github.com/birdtable/go-console/ui"
@@ -34,7 +35,10 @@ func (t *Terminal) Execute(ctx context.Context, tree *cobra.Command, onError fun
 	if err != nil {
 		onError(errOut, err)
 	}
-	return err
+	if err != nil {
+		return fmt.Errorf("ui execute: %w", err)
+	}
+	return nil
 }
 
 // Stopped is whether os.Interrupt or SIGTERM, the signals Execute's kit
@@ -65,7 +69,7 @@ func (t *Terminal) on(l Look, out, errOut io.Writer) ui.Terminal {
 func kitSession(on ui.Terminal, opts ...ui.SessionOption) (*ui.Session, error) {
 	table, err := exit.NewTable()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("exit new table: %w", err)
 	}
 	return ui.New(append([]ui.SessionOption{ui.On(on), ui.MaxWidth(maxLine), ui.WithTheme(ui.Contrast()),
 		ui.Endings(table, endKinds()), ui.WithMessages(messages()), ui.FlagNames(ui.Flags{})}, opts...)...), nil

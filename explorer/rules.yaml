@@ -64,7 +64,7 @@ rules:
     status: active
     check: explorer/packages/core/test/guard.test.ts
   - id: web.content.2
-    status: active
+    status: proposed
     check: explorer/packages/core/test/formatter.test.ts
   - id: web.content.3
     status: proposed
@@ -127,7 +127,7 @@ rules:
     status: proposed
     task: on the private tracker
   - id: web.delivery.11
-    status: active
+    status: proposed
     not-this-product: "no deployed address; the page is a file"
   - id: web.forms.1
     status: proposed

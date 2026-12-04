@@ -391,7 +391,7 @@ func TestTheSchemaNamesAreOfTheCurrentFormat(t *testing.T) {
 // TestCommittedGeneratedWithoutTheLockIsAFinding: committed_generated read as
 // written, and a list that leaves out ids.lock a finding at its line that
 // names the fix; the schema cannot say "holds ids.lock" with a declaration.
-// Risk: a rulebook whose gen --check no longer holds its lock, so a new rule
+// Risk: a rulebook whose check no longer holds its lock, so a new rule
 // id lands with no lock line.
 func TestCommittedGeneratedWithoutTheLockIsAFinding(t *testing.T) {
 	t.Parallel()

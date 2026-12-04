@@ -42,7 +42,7 @@ func inCopy(dir string, c *exec.Cmd) (string, bool) {
 // the copy runs these and only these. TestTheCopysLintersAreTheConfigsOwn holds
 // the list to the config. A constant, so the call below has no variable
 // argument (gosec G204).
-const linters = "errcheck,govet,ineffassign,staticcheck,unused,bodyclose,contextcheck,depguard,dupl,errorlint,exhaustive,exptostd,forbidigo,gochecknoglobals,gochecknoinits,gocognit,gocritic,gocyclo,godoclint,gomoddirectives,gomodguard_v2,gosec,iface,interfacebloat,modernize,noctx,nolintlint,paralleltest,revive,sloglint,thelper,tparallel,usestdlibvars"
+const linters = "errcheck,govet,ineffassign,staticcheck,unused,bodyclose,contextcheck,depguard,dupl,errorlint,exhaustive,exptostd,forbidigo,gochecknoglobals,gochecknoinits,gocognit,gocritic,gocyclo,godoclint,gomoddirectives,gosec,iface,interfacebloat,modernize,noctx,nolintlint,paralleltest,revive,sloglint,thelper,tparallel,usestdlibvars,wrapcheck,gomodguard_v2"
 
 // standard is the default set golangci-lint names "standard".
 const standard = "errcheck,govet,ineffassign,staticcheck,unused"

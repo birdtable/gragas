@@ -35,7 +35,7 @@ func keys() (all, required []string) {
 func Load(fsys fs.FS) ([]kit.Command, error) {
 	names, err := fs.Glob(fsys, "*.yaml")
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list planned commands: %w", err)
 	}
 	slices.Sort(names)
 	var out []kit.Command
@@ -59,7 +59,7 @@ func Load(fsys fs.FS) ([]kit.Command, error) {
 func parse(file string, data []byte) (kit.Command, error) {
 	doc, err := ordered.ParseYAML(data)
 	if err != nil {
-		return kit.Command{}, err
+		return kit.Command{}, fmt.Errorf("parse planned command: %w", err)
 	}
 	m, ok := doc.(*ordered.Map)
 	if !ok {

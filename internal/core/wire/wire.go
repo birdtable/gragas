@@ -28,6 +28,8 @@
 package wire
 
 import (
+	"fmt"
+
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
@@ -91,4 +93,10 @@ func (e *RequestError) Error() string {
 // Canonical is v in canonical form, RFC 8785 as canon writes it: the bytes a
 // digest and a comparison are of. It is how a response's value is made the
 // same as another that says the same.
-func Canonical(v canon.Value) ([]byte, error) { return canon.Encode(v, canon.Canonical) }
+func Canonical(v canon.Value) ([]byte, error) {
+	b, err := canon.Encode(v, canon.Canonical)
+	if err != nil {
+		return nil, fmt.Errorf("encode canonically: %w", err)
+	}
+	return b, nil
+}

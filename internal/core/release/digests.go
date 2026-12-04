@@ -2,6 +2,7 @@ package release
 
 import (
 	"bytes"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -158,7 +159,11 @@ func wholeNumber(s string) (int, error) {
 	if s == "" || len(s) > 9 || (len(s) > 1 && s[0] == '0') || strings.Trim(s, "0123456789") != "" {
 		return 0, strconv.ErrSyntax
 	}
-	return strconv.Atoi(s)
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return 0, fmt.Errorf("read the number: %w", err)
+	}
+	return n, nil
 }
 
 func entryLine(l string, at int) (Entry, error) {

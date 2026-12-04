@@ -61,10 +61,10 @@ func main() {
 `
 }
 
-// fakeReport is the fake's answer to --json preset --check: the tree's one
-// preset, golangci-lint's, compared and the same.
+// fakeReport is the fake's answer to --json preset --check: the tree's
+// presets, the three the pinned book makes, compared and the same.
 const fakeReport = `{"schema": "gragas.result/v1", "command": "preset", "ended": "done", "msg": "the fake: 1 preset file compared",
-"data": {"files": [{"path": "presets/golangci-lint/.golangci.yml", "tool": "golangci-lint", "state": "same"}], "compared": 1}}`
+"data": {"files": [{"path": "presets/golangci-lint/.golangci.yml", "tool": "golangci-lint", "state": "same"}, {"path": "presets/eslint/eslint.config.js", "tool": "eslint", "state": "same"}, {"path": "presets/tsc/tsconfig.json", "tool": "tsc", "state": "same"}], "compared": 3}}`
 
 // TestTheApprovalStaysOutOfTheAccountsStateFolder: the member runs with the state folder's variable
 // set, as an account's own may be, to a folder that stands in for the

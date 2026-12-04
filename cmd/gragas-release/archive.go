@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"errors"
+	"fmt"
 	"io"
 
 	"github.com/birdtable/go-files/confine"
@@ -24,7 +25,7 @@ type entry struct {
 func ReadArchive(data []byte) ([]entry, error) {
 	gz, err := gzip.NewReader(bytes.NewReader(data))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("open gzip: %w", err)
 	}
 	var out []entry
 	tr := tar.NewReader(gz)
@@ -34,14 +35,14 @@ func ReadArchive(data []byte) ([]entry, error) {
 			return out, nil
 		}
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("read tar entry: %w", err)
 		}
 		if h.Typeflag == tar.TypeDir {
 			continue
 		}
 		b, err := io.ReadAll(tr)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("read tar entry data: %w", err)
 		}
 		out = append(out, entry{Name: h.Name, Mode: h.Mode, Data: b})
 	}

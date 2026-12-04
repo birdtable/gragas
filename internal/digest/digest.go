@@ -51,7 +51,7 @@ func Reader(r io.Reader) (string, int64, error) {
 	h := New()
 	n, err := io.Copy(h, r)
 	if err != nil {
-		return "", n, err
+		return "", n, err //nolint:wrapcheck // the reader's own error, returned as it came: the digest layer imports no fmt (pure-digest), and the caller reads the read error as the reader's
 	}
 	return HexOf(h), n, nil
 }

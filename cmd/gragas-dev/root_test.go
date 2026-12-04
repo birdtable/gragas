@@ -18,7 +18,7 @@ func TestARegistryRowLearnsNothingOfAFileOutsideTheRepository(t *testing.T) {
 	t.Parallel()
 	type row struct{ file, from, to string }
 	rows := map[string]row{
-		"an exemption row": {filepath.Join("gate", "exemptions.yaml"), "exit: docs/self-check.md", "exit: "},
+		"an exemption row": {filepath.Join("gate", "exemptions.yaml"), "exit: internal/host/term/look.go", "exit: "},
 	}
 	paths := map[string]func(t *testing.T, dir, outside string) string{
 		"a path that climbs out": func(_ *testing.T, _, _ string) string { return "../outside.txt" },

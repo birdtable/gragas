@@ -1,6 +1,8 @@
 package coreapi
 
 import (
+	"fmt"
+
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -17,7 +19,7 @@ func proofFindings(p port.Ports, ask CheckAsk, rep BookReport, out *model.Rulebo
 	}
 	g, err := proof.Read(p.Tree, ask.Root, rep.Dir, gridDecoder(p, ask.Contracts))
 	if err != nil {
-		return err
+		return fmt.Errorf("read the proof grid: %w", err)
 	}
 	out.Proof = append(out.Proof, proofJudged(rep, g.Cells)...)
 	return nil

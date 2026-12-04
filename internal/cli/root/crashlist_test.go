@@ -198,7 +198,7 @@ func TestEveryWritingCommandIsOnTheCrashList(t *testing.T) {
 // records an approval in the machine's trust record, outside every root and
 // whole under its own lock. fetch writes only the releases cache, outside
 // every root, placing a copy by one rename and holding it to its content hash.
-func outsideWriters() []string { return []string{"cache", "contract", "fetch", "gen", "plugin"} }
+func outsideWriters() []string { return []string{"cache", "contract", "fetch", "plugin"} }
 
 // scriptedWriters are the commands a scripted crash test covers: journal
 // recover is the roll-back the scripted kill inside the roll-back exercises.
@@ -233,7 +233,7 @@ func TestTheWritersComeFromTheAnnotation(t *testing.T) {
 }
 
 // annotatedCommands are the commands of the tree that carry the writes
-// annotation, each by its path under the root ("rule new", "gen").
+// annotation, each by its path under the root ("rule new", "cache clear").
 func annotatedCommands(tree *cobra.Command) []string {
 	var out []string
 	var walk func(c *cobra.Command, at []string)

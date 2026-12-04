@@ -103,7 +103,7 @@ func sweepOne(root *os.Root, name string, remove bool) (held bool, err error) {
 		case errors.Is(err, fs.ErrNotExist):
 			return false, nil
 		case err != nil:
-			return false, err
+			return false, fmt.Errorf("root lstat: %w", err)
 		}
 	}
 	l, err := lock.TakeIn(root, lockOf(name), "")
@@ -111,9 +111,12 @@ func sweepOne(root *os.Root, name string, remove bool) (held bool, err error) {
 	case lock.IsHeld(err):
 		return true, nil
 	case err != nil:
-		return false, err
+		return false, fmt.Errorf("lock take in: %w", err)
 	case !remove:
-		return false, l.Release()
+		if err := l.Release(); err != nil {
+			return false, fmt.Errorf("release lock: %w", err)
+		}
+		return false, nil
 	}
 	err = confine.RemoveAll(root, name)
 	return false, errors.Join(err, unlock(root, name, l))
@@ -163,7 +166,7 @@ func present(root *os.Root, names ...string) (bool, error) {
 		case err == nil:
 			return true, nil
 		case !errors.Is(err, fs.ErrNotExist):
-			return false, err
+			return false, fmt.Errorf("root lstat: %w", err)
 		}
 	}
 	return false, nil

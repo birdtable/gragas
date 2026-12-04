@@ -189,12 +189,6 @@ budgets:
     package: internal/core/api
     unit: seconds
     limit: 212
-  # measured 90.1
-  - id: TestMigrateCountsTheOwnersRelationsByKind
-    kind: test
-    package: internal/core/format
-    unit: seconds
-    limit: 136
   # measured 80.9
   - id: TestEveryIdentifierThatDiffersBySystemIsDecided
     kind: test
@@ -207,12 +201,6 @@ budgets:
     package: internal
     unit: seconds
     limit: 122
-  # measured 79.1
-  - id: TestMigrateWritesEveryLeafOfTheOldFilesSomewhere
-    kind: test
-    package: internal/core/format
-    unit: seconds
-    limit: 119
 
 # The standalone page's bytes, per kind of file, measured on the built output
 # (web.speed.4; A47). A limit is a CEILING over today's build with
@@ -309,6 +297,19 @@ budgets:
   # raised by 378, from 10899 to 11277: gragas-dev baseline names the tests red in main's one completed run at the merge base
   # from that run's artifact, read as data, and gragas-dev test-reds excuses only those (cmd/gragas-dev/baseline.go, 368 lines
   # with the panic, bare-package and shard reads; its usage and two cases in main.go, 10), so a red main already had no longer fails a pull request
+  # raised by 142, from 11298 to 11440: gragas reads its rulebook from the release its pin names (internal/dev/pinned/pinned.go,
+  # cmd/gragas-dev/pin.go, and the readers that go through them), counted on the tree merged with main (which raised it by 21 to 11298 for the preset-plugins member's -gragas flag)
+  # raised by 158, from 11440 to 11598: the cut-over. The self-check runs the engine's own check over gragas through its pin
+  # (cmd/gragas-dev/selfcheck.go) and the presets' run is made from newApprovedRun with runOpts (cmd/gragas-dev/presetplugins.go),
+  # and the plain commands of runWith are split into runPlain (cmd/gragas-dev/main.go), less the lines the deleted old
+  # book's readers and the marker splice's second copy took from cmd/gragas-docs, cmd/gragas-crash and cmd/gragas-subset
+  # raised by 1, from 11598 to 11599: the count on the tree merged with main again (cmd/gragas-dev/presetplugins.go)
+  # raised by 16, from 11599 to 11615: gragas-crash run takes -tag, the tags of its one commit, so withdraw's crash row holds a release to its v1.0.0 tag
+  # (cmd/gragas-crash/command.go and history.go, 16, as main raised it from 11298 to 11314)
+  # raised by 20, from 11615 to 11635, the count on the tree merged with main 56604c3e5 (main's own rise from 11314 to 11334: the journeys
+  # shard and Windows' rest shard with windowsParts and shardProblems, cmd/gragas-dev/testshard.go and main.go's usage)
+  # raised by 82, from 11635 to 11717: wrapcheck is on in the preset, so each error the commands return from another package is
+  # wrapped with what failed and %w (cmd/gragas-*: the wrap and its import of fmt where a file had none); no tool gains a feature
   # raised by 21, from 11277 to 11298, the count on the merged tree: the preset-plugins member takes a -gragas flag that
   # names a gragas built already, so its tests build one for all their plants, and its lock check is its own function,
   # lockedPins (cmd/gragas-dev/presetplugins.go and main.go: 50 lines added, 29 removed)
@@ -321,16 +322,11 @@ budgets:
   # other in one shard list, so the ubuntu leg's five jobs and Windows' two each run every test of the tree once
   # raised by 1, from 11334 to 11335: the static job's vet member is two, vet-linux and vet-other, one line more in
   # cmd/gragas-dev/static.go, so each static job takes half the vet's time
-  # raised by 2, from 11335 to 11337, the count on the tree merged with main 56270c6b8: every world fills the History
-  # port, so a load outside gen never reaches a nil one; gragas-crash's and gragas-subset's worlds name root.NoHistory
-  # (cmd/gragas-crash/command.go and cmd/gragas-subset/main.go, a line each)
-  # raised by 55, from 11337 to 11392: gragas-names' world fills the History port too, since its load weighs a book's
-  # committed_generated against the tracked files; its layer may not reach root.NoHistory, so it holds its own stand-in,
-  # as it does for Plugins (cmd/gragas-names/nohistory.go, 54 lines, and a line in main.go's world)
-  # raised by 1, from 11392 to 11393, the count on the tree merged with main cebd4589a: gragas-crash stamps the
-  # commit History names (cmd/gragas-crash/command.go, Commit: theCommit), since prove keys its cells by the engine's
-  # commit and an unstamped build would move the grid's digest with every commit the journey is built at; its comment
-  # is reworded in the lines it had
-    limit: 11393
+  # raised by 1, from 11717 to 11718, the count on the tree merged with main 56270c6b8: main's own rise of that one line (the static job's vet member) on top of this branch's
+  # raised by 57, from 11718 to 11775, the count on the tree merged with main cebd4589a: every world fills the History
+  # port, so a load never reaches a nil one (gragas-crash's and gragas-subset's worlds name root.NoHistory, a line each;
+  # gragas-names' world holds its own stand-in, since its layer may not reach root.NoHistory: nohistory.go, 54 lines, and a line in main.go)
+  # raised by 1, from 11775 to 11776, the count on the tree merged with main 5ba63a4ee: gragas-crash stamps the commit History names (cmd/gragas-crash/command.go, Commit: theCommit), since prove keys its cells by the engine's commit
+    limit: 11776
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"

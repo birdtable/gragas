@@ -71,11 +71,11 @@ func (t *Tree) Within(root model.Root, abs string) (string, error) {
 func lastLinked(full string) (bool, error) {
 	whole, err := confine.Resolve(full)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("confine resolve: %w", err)
 	}
 	dir, err := confine.Resolve(filepath.Dir(full))
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("confine resolve: %w", err)
 	}
 	return whole != filepath.Join(dir, filepath.Base(full)), nil
 }

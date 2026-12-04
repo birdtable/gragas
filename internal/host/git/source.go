@@ -3,6 +3,7 @@ package git
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -94,7 +95,7 @@ func gitDirAt(dir string) error {
 		case errors.Is(err, fs.ErrNotExist):
 			return errNoGitDir
 		case err != nil:
-			return err
+			return fmt.Errorf("lstat: %w", err)
 		case n.folder && !f.IsDir(), !n.folder && !f.Mode().IsRegular():
 			return errNoGitDir
 		}

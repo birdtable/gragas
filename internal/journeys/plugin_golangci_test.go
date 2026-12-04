@@ -2,6 +2,8 @@ package journeys
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -9,7 +11,6 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
-	"github.com/birdtable/go-files/filestest"
 )
 
 // golangciBundle is the installed golangci-lint bundle of the version the repository
@@ -106,54 +107,58 @@ func TestTheLocksDigestOfEachInstalledPluginIsTheToolsFilesPin(t *testing.T) {
 	}
 }
 
-// TestAFreshCloneWithTheRealPluginsInstalledLoadsNoneAndItsCheckIsNotReady
-// (gragas#2033): a rulebook repository that carries the installed golangci-lint
-// plugin, locked and pinned, on a machine that approved nothing: plugin list
-// says it is not approved, and the check ends not ready (exit 4), naming the
-// tool and the approval, never clean. Risk: a plugin that loads from the clone
-// without an approval, which would let a clone choose what runs.
-func TestAFreshCloneWithTheRealPluginsInstalledLoadsNoneAndItsCheckIsNotReady(t *testing.T) {
+// TestAFreshCloneWithTheRealPluginsInstalledListsNoneApproved (gragas#2033):
+// a rulebook repository that carries the installed plugins, locked and
+// pinned, on a machine that approved nothing: plugin list says none is
+// approved. That a project check below such a clone ends not ready, naming
+// the tool and the approval, is check's own test
+// (internal/cli/cmd/check, the unapproved plugin). Risk: a plugin that
+// reads as approved from the clone alone, which would let a clone choose
+// what runs.
+func TestAFreshCloneWithTheRealPluginsInstalledListsNoneApproved(t *testing.T) {
 	t.Parallel()
-	repo := filepath.Join(t.TempDir(), "repo")
-	copyTree(t, oldBook(), filepath.Join(repo, "rulebook"))
+	repo := rulebookFrom(t, fixtureCopy(t, "base"))
 	copyTree(t, filepath.Join(moduleRoot(), "plugins"), filepath.Join(repo, "plugins"))
-	for path, body := range map[string]string{
-		".gragas/parts": "go\n",
-		".golangci.yml": "version: \"2\"\nlinters:\n  default: none\n",
-	} {
-		p := filepath.Join(repo, path)
-		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		filestest.WriteFile(t, p, []byte(body))
-	}
 	env := ruleEnv(t)
-	env["COLUMNS"] = "200"
-	r := run(t, filepath.Dir(repo), env, "check", "-C", repo)
-	said := strings.Join(strings.Fields(r.stdout+r.stderr), " ")
-	for _, want := range []string{"not ready", "golangci-lint rules were not checked", "the plugin is not approved: sha256:", "gragas tools"} {
-		if !strings.Contains(said, want) {
-			t.Errorf("the check does not say %q\n%s%s", want, r.stdout, r.stderr)
-		}
-	}
-	if r.code != 4 || strings.Contains(said, "  clean") {
-		t.Errorf("exit %d, want 4 (not ready), never clean\n%s%s", r.code, r.stdout, r.stderr)
-	}
 	l := run(t, repo, env, "plugin", "list", "--json")
+	approved, err := approvedRows(l.stdout)
+	if err != nil {
+		t.Fatalf("plugin list --json: %v\n%s%s", err, l.stdout, l.stderr)
+	}
+	for _, name := range approved {
+		t.Errorf("%s reads as approved on a machine that approved nothing", name)
+	}
+	t.Run("a listing that reads a plugin approved is caught", func(t *testing.T) {
+		t.Parallel()
+		got, err := approvedRows(`{"rows":[{"name":"golangci-lint","approved":true}]}`)
+		if err != nil || len(got) != 1 {
+			t.Errorf("approvedRows of a planted approved row = %v, %v, want that one row", got, err)
+		}
+	})
+}
+
+// approvedRows is the name of each plugin a plugin list --json answer reads
+// as approved; an answer with no row is an error, so an empty list cannot pass.
+func approvedRows(answer string) ([]string, error) {
 	var list struct {
 		Rows []struct {
 			Name     string
 			Approved bool
 		}
 	}
-	if err := json.Unmarshal([]byte(l.stdout), &list); err != nil || len(list.Rows) == 0 {
-		t.Fatalf("plugin list --json: %v\n%s%s", err, l.stdout, l.stderr)
+	if err := json.Unmarshal([]byte(answer), &list); err != nil {
+		return nil, fmt.Errorf("read the answer: %w", err)
 	}
+	if len(list.Rows) == 0 {
+		return nil, errors.New("the answer lists no plugin")
+	}
+	var out []string
 	for _, row := range list.Rows {
 		if row.Approved {
-			t.Errorf("%s reads as approved on a machine that approved nothing", row.Name)
+			out = append(out, row.Name)
 		}
 	}
+	return out, nil
 }
 
 // TestInstallingTheOtherThreeRealPluginsAddsLocksApprovesAndListsEach

@@ -139,7 +139,10 @@ func One(j Journal, fs Files, run Run, t File, old Seen) (Written, Stage, error)
 }
 
 func journal(j Journal, run Run, kind string, detail map[string]any) error {
-	return j.Append(Record{Run: run.ID, Kind: kind, Command: run.Command, Plan: run.Plan, Engine: run.Engine, Detail: detail})
+	if err := j.Append(Record{Run: run.ID, Kind: kind, Command: run.Command, Plan: run.Plan, Engine: run.Engine, Detail: detail}); err != nil {
+		return fmt.Errorf("append %s record: %w", kind, err)
+	}
+	return nil
 }
 
 // StepDetail is the detail of a step record: the file, what is done to it

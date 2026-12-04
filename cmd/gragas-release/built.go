@@ -35,7 +35,7 @@ func builtBinaries(req request) (map[system]string, error) {
 	}
 	dist, err := filepath.Abs(req.dist)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("resolve release folder: %w", err)
 	}
 	return readBuilt(raw, dist, req.repo, req.systems)
 }
@@ -84,7 +84,7 @@ func inside(dist, repo, rel string) (string, error) {
 	}
 	p, err := filepath.Abs(filepath.Join(repo, filepath.FromSlash(rel)))
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("resolve built path: %w", err)
 	}
 	r, err := filepath.Rel(dist, p)
 	if err != nil || r == "." || !filepath.IsLocal(r) {
@@ -101,7 +101,7 @@ func heldToBuilt(unpacked []byte, path string) error {
 		return fmt.Errorf("the built binary %s is gone, so the unpacked one cannot be held to it", path)
 	}
 	if err != nil {
-		return err
+		return fmt.Errorf("read built binary: %w", err)
 	}
 	if got, want := sum(unpacked), sum(built); got != want {
 		return fmt.Errorf("the binary it unpacks to is not the one built: unpacked %s, built %s (%s)", got, want, path)

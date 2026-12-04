@@ -34,7 +34,11 @@ func Encode(k Kind, v any) ([]byte, error) {
 	default:
 		return nil, fmt.Errorf("encode the %s: it names contract %q, and this engine writes contract %s", k, clip(string(named)), cur)
 	}
-	return canon.Encode(obj, canon.Document)
+	b, err := canon.Encode(obj, canon.Document)
+	if err != nil {
+		return nil, fmt.Errorf("encode the document: %w", err)
+	}
+	return b, nil
 }
 
 // treeOf is v as canon's value tree, by its generated ToCanon, and the

@@ -2,6 +2,7 @@ package check_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -22,39 +23,13 @@ func TestMain(m *testing.M) {
 	os.Exit(configtest.Main(m))
 }
 
-// A session that is only the kit's offers no old check.
+// A session that is only the kit's.
 type bare struct{ kit.Session }
-
-// An old session hands over the command it holds.
-type old struct {
-	bare
-	made *cobra.Command
-}
-
-func (o old) OldCheck() *cobra.Command { return o.made }
-
-func TestTheCommandIsTheOneTheSessionHolds(t *testing.T) {
-	t.Parallel()
-	want := &cobra.Command{Use: "check"}
-	if got := check.New(old{made: want}); got != want {
-		t.Fatalf("New made %p, the session holds %p", got, want)
-	}
-}
-
-func TestASessionWithNoOldCheckIsRefusedLoudly(t *testing.T) {
-	t.Parallel()
-	defer func() {
-		if recover() == nil {
-			t.Fatal("New on a session with no old check did not panic")
-		}
-	}()
-	check.New(bare{})
-}
 
 func TestTheRowIsTheOneOfTheSpecTable(t *testing.T) {
 	t.Parallel()
 	r := check.Row()
-	if r.Name != "check" || r.Order != 410 || r.State != kit.Legacy || !r.Menu.Offered {
+	if r.Name != "check" || r.Order != 410 || r.State != kit.Built || !r.Menu.Offered {
 		t.Fatalf("the row is %+v", r)
 	}
 }
@@ -63,8 +38,6 @@ func TestTheRowIsTheOneOfTheSpecTable(t *testing.T) {
 // CheckRulebook with what the test set, and keeps how the run ended.
 type inBook struct {
 	bare
-	made    *cobra.Command
-	oldRan  *bool
 	asked   *bool
 	json    bool
 	sarif   bool
@@ -82,7 +55,6 @@ type inBook struct {
 	projectAsked *bool
 }
 
-func (s inBook) OldCheck() *cobra.Command                    { return s.made }
 func (s inBook) JSON() bool                                  { return s.json }
 func (s inBook) Document(v any)                              { *s.written = v }
 func (s inBook) SARIF() bool                                 { return s.sarif }
@@ -101,13 +73,9 @@ func (s inBook) CheckRulebook(context.Context) (model.RulebookCheck, *model.Refu
 	return s.res, s.ref, s.err
 }
 
-// newInBook is an inBook whose old check has the -C flag and says it ran.
+// newInBook is an inBook whose rulebook's check answers with nothing found.
 func newInBook() inBook {
-	s := inBook{oldRan: new(bool), asked: new(bool), ended: &kit.Ending{}, written: new(any), encoded: new([]byte), projectAsked: new(bool)}
-	var dir string
-	s.made = &cobra.Command{Use: "check", RunE: func(*cobra.Command, []string) error { *s.oldRan = true; return nil }}
-	s.made.Flags().StringVarP(&dir, "dir", "C", ".", "")
-	return s
+	return inBook{asked: new(bool), ended: &kit.Ending{}, written: new(any), encoded: new([]byte), projectAsked: new(bool)}
 }
 
 // runCheck runs check over s with args.
@@ -122,24 +90,53 @@ func runCheck(t *testing.T, s inBook, args ...string) {
 	}
 }
 
-// TestAFolderWithNoOneRulebookIsTheOldCheck: no rulebook.yaml, or more than
-// one, as gragas's own repository holds, is the old check's; -C is the old
-// check's flag, and the rulebook's is never asked.
-func TestAFolderWithNoOneRulebookIsTheOldCheck(t *testing.T) {
+// TestAFolderWithNoOneRulebookAndNoPinIsRefused: no rulebook.yaml, or more
+// than one, and no pin above leaves nothing to check: the run ends refused,
+// saying what check reads, with gragas init to type. Planted failure: a run
+// that ends done there, as a check of nothing would.
+func TestAFolderWithNoOneRulebookAndNoPinIsRefused(t *testing.T) {
 	t.Parallel()
 	for name, err := range map[string]error{"none": coreapi.ErrNoBook, "two": coreapi.ErrTwoBooks} {
 		s := newInBook()
 		s.err = err
 		runCheck(t, s)
-		if !*s.oldRan || !*s.asked {
-			t.Errorf("%s: old ran %t, rulebook asked %t; want both", name, *s.oldRan, *s.asked)
+		e := *s.ended
+		if !*s.asked || e.Word != model.Refused || e.Next != "gragas init" || !strings.Contains(e.What, "check reads a rulebook, or a project below a .gragas/pin.yaml") {
+			t.Errorf("%s: rulebook asked %t, ended %+v; want refused naming what check reads, and gragas init", name, *s.asked, e)
 		}
 	}
-	s := newInBook()
-	runCheck(t, s, "-C", "../other")
-	if !*s.oldRan || *s.asked {
-		t.Errorf("-C: old ran %t, rulebook asked %t; want only the old", *s.oldRan, *s.asked)
+}
+
+// TestCheckHasNoDashC: the folder check reads is the working folder; -C was
+// the old check's, and is unknown.
+func TestCheckHasNoDashC(t *testing.T) {
+	t.Parallel()
+	if err := dashCIsRefused(check.New(newInBook())); err != nil {
+		t.Error(err)
 	}
+	t.Run("a check that takes -C is caught", func(t *testing.T) {
+		t.Parallel()
+		c := check.New(newInBook())
+		c.Flags().StringP("directory", "C", "", "planted")
+		if dashCIsRefused(c) == nil {
+			t.Error("a check with a -C flag passed the guard")
+		}
+	})
+}
+
+// dashCIsRefused is nil when check -C ends on the flag being unknown.
+func dashCIsRefused(c *cobra.Command) error {
+	c.SetArgs([]string{"-C", "../other"})
+	c.SetOut(io.Discard)
+	c.SetErr(io.Discard)
+	err := c.ExecuteContext(context.Background())
+	if err == nil {
+		return errors.New("check -C ended with no error, want the flag unknown")
+	}
+	if !strings.Contains(err.Error(), "unknown shorthand flag: 'C'") {
+		return fmt.Errorf("check -C: %w, want the flag unknown", err)
+	}
+	return nil
 }
 
 func TestAGateFindingEndsOnFindingsAndIsListedWithWhatIsNotAvailable(t *testing.T) {
@@ -150,8 +147,8 @@ func TestAGateFindingEndsOnFindingsAndIsListedWithWhatIsNotAvailable(t *testing.
 		Unavailable: []model.Unavailable{{Name: "proof marks", Reason: "check takes them in a later release"}}}
 	runCheck(t, s)
 	e := *s.ended
-	if *s.oldRan || e.Word != model.Findings || !strings.Contains(e.What, "1 gate finding") || !strings.Contains(e.What, "origin/main") {
-		t.Fatalf("ended %+v, old ran %t; want findings naming the gate finding and the base ref", e, *s.oldRan)
+	if e.Word != model.Findings || !strings.Contains(e.What, "1 gate finding") || !strings.Contains(e.What, "origin/main") {
+		t.Fatalf("ended %+v; want findings naming the gate finding and the base ref", e)
 	}
 	text := fmt.Sprint(e.Lead)
 	for _, want := range []string{"Gate", string(model.GateUnrecorded), "commit 2222", "Fix: gragas rule promote", "Not available yet", "a later release"} {
@@ -257,20 +254,22 @@ func TestUnderSARIFTheDocumentIsEveryFinding(t *testing.T) {
 	}
 }
 
-// TestSARIFOutsideARulebookIsRefused: the old check and the project check
-// write no SARIF, so --sarif there ends on usage and runs neither, never
-// taking their words for a document (refusal case).
+// TestSARIFOutsideARulebookIsRefused: the project check writes no SARIF, so
+// --sarif there ends on usage and runs nothing, never taking its words for a
+// document; with no rulebook and no pin there is nothing to check, and the
+// run ends refused (refusal case).
 func TestSARIFOutsideARulebookIsRefused(t *testing.T) {
 	t.Parallel()
-	old := newInBook()
-	old.sarif, old.err = true, coreapi.ErrNoBook
-	runCheck(t, old)
 	project := newInBook()
 	project.sarif, project.pinned = true, true
 	runCheck(t, project)
-	for name, s := range map[string]inBook{"the old check": old, "a project": project} {
-		if e := *s.ended; e.Word != model.Usage || e.Next == "" || *s.oldRan || *s.projectAsked || len(*s.encoded) != 0 {
-			t.Errorf("%s: ended %+v, old ran %t, project asked %t; want usage and neither run", name, e, *s.oldRan, *s.projectAsked)
-		}
+	if e := *project.ended; e.Word != model.Usage || e.Next == "" || *project.projectAsked || len(*project.encoded) != 0 {
+		t.Errorf("a project: ended %+v, project asked %t; want usage and nothing run", e, *project.projectAsked)
+	}
+	none := newInBook()
+	none.sarif, none.err = true, coreapi.ErrNoBook
+	runCheck(t, none)
+	if e := *none.ended; e.Word != model.Refused || *none.projectAsked || len(*none.encoded) != 0 {
+		t.Errorf("no rulebook and no pin: ended %+v, project asked %t; want refused and nothing written", e, *none.projectAsked)
 	}
 }

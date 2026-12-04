@@ -2,6 +2,7 @@ package tool
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -234,18 +235,18 @@ func (t *Tool) follow(p string, in within, depth int) error {
 func firstLine(p string) (line string, err error) {
 	dir, err := os.OpenRoot(filepath.Dir(p))
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("open root: %w", err)
 	}
 	defer func() { err = errors.Join(err, dir.Close()) }()
 	f, err := dir.Open(filepath.Base(p))
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("root open: %w", err)
 	}
 	defer func() { err = errors.Join(err, f.Close()) }()
 	buf := make([]byte, maxShebang)
 	n, err := io.ReadFull(f, buf)
 	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
-		return "", err
+		return "", fmt.Errorf("read full: %w", err)
 	}
 	line, _, _ = strings.Cut(string(buf[:n]), "\n")
 	return line, nil

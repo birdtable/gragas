@@ -56,6 +56,18 @@ func InitDoc(f model.InitForm, ignore string) Init {
 	return d
 }
 
+// Lines are the two lines a plan command is made with (go-console#218).
+// Command is the command as the plan, its digest, the journal and the history
+// hold it: written for POSIX in every shell, so the record does not move with
+// the shell it was made in. Applies is the same with --apply, as the run
+// prints it to type, in the run's shell: the line a run that finds this one
+// interrupted names. Who is what the yes records as who made it: the
+// command's own name, such as "gragas init", and never a person's: a
+// rulebook is shared and published.
+type Lines struct {
+	Command, Applies, Who string
+}
+
 // InitRulebook is the rulebook form of init (S67): the change that writes
 // identity and structure from the form, gives history.jsonl git's union merge
 // in the folder's .gitattributes, every line it held kept, and adds the first
@@ -74,11 +86,11 @@ func InitRulebook(p port.Ports, root model.Root, f model.InitForm, l Lines, run,
 		}
 		inputs, err := format.InitInputs(p.Tree, root)
 		if err != nil {
-			return model.Plan{}, err
+			return model.Plan{}, fmt.Errorf("read the init inputs: %w", err)
 		}
 		want, err := format.PlanRulebookInit(f)
 		if err != nil {
-			return model.Plan{}, err
+			return model.Plan{}, fmt.Errorf("plan the rulebook init: %w", err)
 		}
 		pl := model.Plan{Inputs: inputs}
 		attrs, err := p.Tree.Read(root, format.AttributesFile)

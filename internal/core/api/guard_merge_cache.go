@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"fmt"
 	"maps"
 
 	"github.com/birdtable/gragas/internal/core/format"
@@ -40,6 +41,9 @@ func (c *revCache) tree(ctx context.Context, p port.Ports, ask StagedAsk, rev st
 			return nil, format.Loaded{}, nil, err
 		}
 		l, loadErr = format.Load(ctx, t, p.Schema, ask.Root)
+		if loadErr != nil {
+			loadErr = fmt.Errorf("load the book: %w", loadErr)
+		}
 		return t, l, loadErr, nil
 	}
 	if t, err = c.listed(ctx, p, ask, rev); err != nil {

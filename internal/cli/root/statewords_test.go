@@ -12,7 +12,7 @@ import (
 // refusal are config.StateWords' own, and carry no shell line.
 func TestTheNoStateFolderRefusalNamesTheVariablesAppdirsGives(t *testing.T) {
 	t.Parallel()
-	p, _ := process(t, world(t), "gen", "--apply")
+	p, _ := process(t, world(t), "cache", "clear", "--apply")
 	p.Config.StateDir = ""
 	code, sc := execute(t.Context(), t, p)
 	said := sc.output()

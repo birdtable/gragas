@@ -72,7 +72,7 @@ The format has its own version, apart from the engine's. The engine reads the cu
 
 | Version | Shape | State |
 |---|---|---|
-| 2 | One repository holds one rulebook as it was first written: `rulebook/parts.yaml` for layers and parts, a rules file per part, `sources.yaml` and `tools.yaml` beside it, `rulebook/ids.lock` for the ids ever issued, and generated files (`rulebook/rules.json`, the part READMEs) committed with their source. A rule had a strength of Hard, Answered, Lens, Record, Review or Session, a status that could be `later`, and checks with a class and a tier. See [the record of the move to v2](../schema-v2.md) | read by the old tooling; the owner's rulebook is v2 until M6 |
+| 2 | One repository holds one rulebook as it was first written: `rulebook/parts.yaml` for layers and parts, a rules file per part, `sources.yaml` and `tools.yaml` beside it, `rulebook/ids.lock` for the ids ever issued, and generated files (`rulebook/rules.json`, the part READMEs) committed with their source. A rule had a strength of Hard, Answered, Lens, Record, Review or Session, a status that could be `later`, and checks with a class and a tier. See [the record of the move to v2](v2.md) | read by no build of gragas: the old tooling that read it is gone, and the owner's rulebook is format 3 in its own repository |
 | 3 | One folder per rulebook with a file per kind, each opening `format: 3`: identity, structure, terms, a rules file per concern, sources, decisions, exclusions, translations and a history. Strength is must, should or may; status is proposed, trial, active or retired, and standing is derived and never written; a rule's checks are bindings with a tool, a key and a rung; ids are frozen and a renamed id is an alias; history is append-only and chained by digest | this spec |
 
 What moves between them, by file:
@@ -95,9 +95,3 @@ The fixture rulebooks under `internal/host/assets/fixture/` are the suite; its [
 ## Changing the format
 
 A change to the format arrives as a proposal under the [template](../process/proposal-template.md): motivation, change, compatibility, migration.
-
-## The generated rules.json
-
-`gragas gen` writes `rulebook/rules.json` from a format-3 book, in its own schema, number 3 (the file's `schema` key; it is not the `schema` of `gragas gen --json`). It is the book as the loader read it and nothing else: `generated_by`, `schema`, then `parts` (slug, layer, name, aliases, owners, concerns), `kinds`, `sources` and `rules`. A rule row carries its id, the part and concern its id files it under, and every field the rules file wrote, in the order of the model. It carries no `standing`: standing is derived and never written, and the coverage listing derives it where it is read. The format-2 keys that have no source in format 3 (`slug`, `since`, `level`, `kind`, `why`, and the strengths Hard, Answered, Lens, Record, Review and Session) are not written.
-
-`gragas gen` also writes `rulebook/ids.lock`: the ids of the old file, kept, and the ids of the book's rules, each once, sorted. A retired rule, or an id no rules file holds any more, stays in it. `gragas gen --check` compares what gen would write with what is on disk for each file the repository commits, which `committed_generated` in `rulebook.yaml` names (both when it is left out; [identity](identity.md)), and ends on findings when one differs, so a stale committed file is refused. A `rulebook/rules.json` the list leaves out is a build output: `gragas gen --apply` writes it, and `--check` never reads it. `rulebook/ids.lock` is always checked. `gragas gen` writes no bindings or coverage file: nothing reads them.

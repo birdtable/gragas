@@ -65,7 +65,7 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 	// The one rulebook first, before the names file or the journal is read.
 	if _, err := format.Find(p.Tree, ask.Root); err != nil {
 		if !noOneBook(err) || ask.BaseRef == "" || ask.Replay == nil || ask.OpenHistory == nil {
-			return model.RulebookCheck{}, nil, err
+			return model.RulebookCheck{}, nil, fmt.Errorf("find the rulebook: %w", err)
 		}
 		return checkGone(ctx, p, ask, err)
 	}
@@ -81,6 +81,9 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 		r, err := model.NewRefusal(model.NotReady,
 			"no base ref is named, so there is no merge base to hold the history to: set "+BaseRefKey+" in the settings file, or "+BaseRefVar, nil,
 			"base-ref: origin/main")
+		if err != nil {
+			err = fmt.Errorf("make the refusal: %w", err)
+		}
 		return out, &r, err
 	}
 	if ask.Replay == nil || ask.OpenHistory == nil {

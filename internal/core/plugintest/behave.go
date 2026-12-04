@@ -37,7 +37,7 @@ func rawResponse(ctx context.Context, raw Raw, request []byte) (plugin.Response,
 	var r plugin.Response
 	out, err := raw.Raw(ctx, request)
 	if err != nil {
-		return r, err
+		return r, err //nolint:wrapcheck // the plugin runner's CallError, read by identity (errors.AsType[*plugin.CallError])
 	}
 	v, err := canon.Decode(out)
 	if err != nil {
@@ -101,7 +101,7 @@ func probe(ctx context.Context, c Caller, op plugin.Op, version string, t plugin
 	default:
 		_, err = c.Preset(ctx, plugin.PresetRequest{ToolVersion: version, Inputs: []plugin.File{}, Entries: []plugin.PresetEntry{}})
 	}
-	return err
+	return err //nolint:wrapcheck // the plugin runner's CallError, read by identity (errors.AsType[*plugin.CallError])
 }
 
 // list is the strings of an array the manifest holds.

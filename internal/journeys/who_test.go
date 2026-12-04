@@ -1,6 +1,7 @@
 package journeys
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -9,7 +10,7 @@ import (
 )
 
 // TestNoWriterOfHistoryPutsTheRunnersGitIdentityIntoTheBook: each command
-// that appends to history.jsonl (init, migrate, and the rule family through
+// that appends to history.jsonl (init and the rule family through
 // rule new) runs with a git identity set twice, in the account's home config
 // (ruleEnv's Test Person) and in the repository's own (newFolder's A Person),
 // and applies. No file it leaves outside .git holds any part of either, and
@@ -26,7 +27,6 @@ func TestNoWriterOfHistoryPutsTheRunnersGitIdentityIntoTheBook(t *testing.T) {
 		args      []string
 	}{
 		{"init", "gragas init", newFolder, append([]string{"init"}, initFlags()...)},
-		{"migrate", "gragas migrate", v2Folder, append([]string{"migrate"}, migrateFlags()...)},
 		{"rule new", "gragas rule new", func(t *testing.T) string {
 			t.Helper()
 			dir := newFolder(t)
@@ -52,7 +52,7 @@ func TestNoWriterOfHistoryPutsTheRunnersGitIdentityIntoTheBook(t *testing.T) {
 				}
 				b, err := os.ReadFile(p)
 				if err != nil {
-					return err
+					return fmt.Errorf("%s: %w", p, err)
 				}
 				for _, part := range person {
 					if strings.Contains(string(b), part) {

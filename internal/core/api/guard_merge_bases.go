@@ -41,7 +41,7 @@ func (s *staged) threeWay(g model.Guard, ours, theirs string) (model.Guard, stri
 	}
 	bases, err := mb.Bases(s.ctx, s.ask.Root, ours, theirs)
 	if err != nil {
-		return g, "", "", err
+		return g, "", "", fmt.Errorf("find the merge bases: %w", err)
 	}
 	if len(bases) == 0 {
 		return g, fmt.Sprintf("the merge's sides, %s and the other side, have no commit in common, so there is no merge base to hold its lifecycle fields and %s to", s.n.before, s.hist), mergeApart, nil

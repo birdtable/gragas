@@ -1,0 +1,4 @@
+go test fuzz v1
+int(0)
+[]byte("{\"ended\":\"done\",\"msg\":\"no finding\"}")
+[]byte("")

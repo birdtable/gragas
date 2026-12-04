@@ -76,7 +76,11 @@ func KeptSweep(ports port.Ports, k Kept, keepSeconds int64) (int, error) {
 	if !ok || err != nil {
 		return 0, err
 	}
-	return c.Sweep(keepSeconds)
+	n, err := c.Sweep(keepSeconds)
+	if err != nil {
+		return 0, fmt.Errorf("sweep the cache: %w", err)
+	}
+	return n, nil
 }
 
 // CacheVersion is the version the cache files of a build are written for: the
@@ -103,7 +107,7 @@ func keepIndex(p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) 
 	if _, _, err := c.Explain(l, names.Lock, key, func() (project.Index, error) {
 		ms, err := project.Manifests(p.Tree, l, names.Manifest)
 		if err != nil {
-			return project.Index{}, err
+			return project.Index{}, fmt.Errorf("read the manifests: %w", err)
 		}
 		return project.IndexOf(book, ms), nil
 	}); err != nil {

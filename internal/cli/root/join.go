@@ -12,7 +12,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/gragas/internal/cli/kit"
-	"github.com/birdtable/gragas/internal/cli/legacy"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
@@ -61,7 +60,11 @@ func (k kitSession) Validate(ctx context.Context) (model.Validation, error) {
 	if err != nil {
 		return model.Validation{}, err
 	}
-	return coreapi.ValidateReleased(ctx, world, root, k.s.p.Config.NamesFile, k.s.releases(false, "gragas validate"))
+	got, err := coreapi.ValidateReleased(ctx, world, root, k.s.p.Config.NamesFile, k.s.releases(false, "gragas validate"))
+	if err != nil {
+		return got, fmt.Errorf("validate: %w", err)
+	}
+	return got, nil
 }
 
 // CheckRulebook opens the working folder and asks the core to check the
@@ -81,7 +84,11 @@ func (k kitSession) CheckRulebook(ctx context.Context) (model.RulebookCheck, *mo
 	ask := coreapi.CheckAsk{Root: root, BaseRef: k.s.p.Config.BaseRef, NamesFile: k.s.p.Config.NamesFile, Replay: k.s.replayer(),
 		OpenHistory: func() (port.History, error) { return k.s.p.History("check") }, Contracts: k.s.p.Contract,
 		Cache: config.ReleasesDir(k.s.p.Config.CacheDir)}
-	return coreapi.CheckRulebook(ctx, world, ask)
+	got, ref, err := coreapi.CheckRulebook(ctx, world, ask)
+	if err != nil {
+		return got, ref, fmt.Errorf("check rulebook: %w", err)
+	}
+	return got, ref, nil
 }
 
 // HoldsRulebook is whether the working folder itself holds a rulebook.yaml:
@@ -95,7 +102,10 @@ func (k kitSession) HoldsRulebook(context.Context) (bool, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}
-	return err == nil, err
+	if err != nil {
+		return false, fmt.Errorf("stat rulebook.yaml: %w", err)
+	}
+	return true, nil
 }
 
 // HoldsPin is whether a project's pin lies in the working folder or above it,
@@ -112,13 +122,13 @@ func (k kitSession) HoldsPin(context.Context) (bool, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	} else if err != nil {
-		return false, err
+		return false, fmt.Errorf("locate pin: %w", err)
 	}
 	top, err := tree.Locate(string(here), ".git")
 	if errors.Is(err, fs.ErrNotExist) {
 		return true, nil
 	} else if err != nil {
-		return false, err
+		return false, fmt.Errorf("locate .git: %w", err)
 	}
 	return pin == top || strings.HasPrefix(string(pin), string(top)+"/"), nil
 }
@@ -143,7 +153,10 @@ func (k kitSession) CheckProject(ctx context.Context) (model.ProjectCheck, *mode
 	if ref, ok := coreapi.AsRefusal(err); ok {
 		return got, ref, nil
 	}
-	return got, nil, err
+	if err != nil {
+		return got, nil, fmt.Errorf("check project: %w", err)
+	}
+	return got, nil, nil
 }
 
 // Status is status for the project around the working folder
@@ -159,7 +172,11 @@ func (k kitSession) Status(ctx context.Context) (model.ProjectStatus, error) {
 		return model.ProjectStatus{}, err
 	}
 	ask := coreapi.StatusAsk{Files: projectFiles(), WithdrawnDays: k.withdrawnDays(), Engine: k.s.build.Version, Contracts: k.s.p.Contract}
-	return coreapi.StatusAt(ctx, world, string(here), pinPath, ask)
+	got, err := coreapi.StatusAt(ctx, world, string(here), pinPath, ask)
+	if err != nil {
+		return got, fmt.Errorf("status: %w", err)
+	}
+	return got, nil
 }
 
 // FetchPlan is fetch's dry run for the project around the working folder.
@@ -197,19 +214,11 @@ func (k kitSession) fetch(ctx context.Context, op func(context.Context, port.Por
 // projectAsk is what the project check is asked with: the readers and the tiers,
 // the plugins of the world, for the folder here.
 func (k kitSession) projectAsk(here string) coreapi.ProjectAsk {
-	ask := coreapi.ProjectAsk{Readers: k.s.p.Readers, Tiers: k.s.p.Tiers, TOML: k.s.p.Ports.TOML.Read, Today: k.s.today, NamesFile: k.s.p.Config.NamesFile,
+	ask := coreapi.ProjectAsk{Readers: k.s.p.Readers, Tiers: k.s.p.Tiers, TOML: k.s.p.TOML.Read, Today: k.s.today, NamesFile: k.s.p.Config.NamesFile,
 		BaseRef: k.s.p.Config.BaseRef, OpenHistory: func() (port.History, error) { return k.s.p.History("check") }, Kept: k.kept()}
 	ask.Files, ask.WithdrawnDays = projectFiles(), k.withdrawnDays()
 	ask.Plugins = k.s.auditPlugins(here)
 	return ask
-}
-
-// OldCheck is the old check over the host and the world it reads (cmd/check.Old).
-func (k kitSession) OldCheck() *cobra.Command { return legacy.Check(host(k), k.s.legacyDeps()) }
-
-// legacyDeps are what the old commands read from the world.
-func (s *session) legacyDeps() legacy.Deps {
-	return legacy.Deps{Ports: s.p.Ports, NamesFile: s.p.Config.NamesFile, Today: s.today, Readers: s.p.Readers, Tiers: s.p.Tiers, Audit: s.auditPlugins, Stale: s.staleGenerated}
 }
 
 // auditPlugins is the ports the check reads a tool's config through its
@@ -240,49 +249,6 @@ func listed[T any](ctx context.Context, k kitSession, list func(context.Context,
 		return none, fmt.Errorf("the working folder could not be opened: %w", err)
 	}
 	return list(ctx, k.s.p.World, root)
-}
-
-// Migrate plans the move of the working folder to the format and runs it
-// through the form of s.plan: the plan reads the files, and the screen and the
-// JSON document carry its count. A form the move refuses ends usage.
-func (k kitSession) Migrate(ctx context.Context, cmd kit.Cmd, form model.InitForm) int {
-	c, ok := cmd.(*cobra.Command)
-	if !ok {
-		return k.s.die("a plan was given a command it cannot run")
-	}
-	record, line, err := k.s.planLines(commandArgv(c, "gragas migrate", nil, nil))
-	if err != nil {
-		// no line to paste, not even a stand-in: the reason names the value
-		return k.s.end(ending{word: model.Usage, what: err.Error(), next: helpLine(c)})
-	}
-	change, err := k.migration(form, coreapi.Lines{Command: record, Applies: line, Who: c.CommandPath()})
-	if err != nil {
-		return k.s.end(ending{word: model.Usage, what: err.Error(), next: "gragas migrate --name my-rules --owner me"})
-	}
-	return k.s.plan(ctx, planRun{cmd: c, change: change, next: line, ask: k.s.canAsk()})
-}
-
-// migration makes the migrate change over the working folder.
-func (k kitSession) migration(form model.InitForm, lines coreapi.Lines) (changer, error) {
-	root, err := k.s.p.World.Tree.Open("")
-	if err != nil {
-		return nil, fmt.Errorf("the working folder could not be opened: %w", err)
-	}
-	run := k.s.rec.id()
-	if run == "" {
-		run = dryRun
-	}
-	world := k.s.p.World
-	h, err := k.s.p.History(run)
-	if err != nil {
-		return nil, fmt.Errorf("migrate needs git to say who migrated the rulebook: set programs.git in the settings file to the absolute path of git (%w)", err)
-	}
-	world.History = h
-	ch, err := coreapi.Migrate(world, root, form, coreapi.MigrateRun{Lines: lines, Run: run, Engine: k.s.build.Version}, func(m coreapi.Migration) { k.s.data = m })
-	if err != nil {
-		return nil, err
-	}
-	return ch, nil
 }
 
 // Tools lists the tools the rulebook of the working folder binds rules to.
@@ -326,23 +292,39 @@ func (k kitSession) GuardEdit(ctx context.Context) (model.Guard, *model.Refusal,
 	k.s.crashJournal = func() error {
 		return coreapi.JournalGuardCrash(context.WithoutCancel(ctx), k.s.p.World, ask, coreapi.GuardCommand)
 	}
-	return coreapi.GuardEdit(ctx, k.s.p.World, ask)
+	g, ref, err := coreapi.GuardEdit(ctx, k.s.p.World, ask)
+	if err != nil {
+		return g, ref, fmt.Errorf("guard edit: %w", err)
+	}
+	return g, ref, nil
 }
 
 // ContractValidate checks one document against the contract's schemas.
 func (k kitSession) ContractValidate(_ context.Context, file, kind string) (model.ContractCheck, error) {
-	return coreapi.ContractValidate(k.s.p.World, filepath.ToSlash(file), kind)
+	got, err := coreapi.ContractValidate(k.s.p.World, filepath.ToSlash(file), kind)
+	if err != nil {
+		return got, fmt.Errorf("contract validate: %w", err)
+	}
+	return got, nil
 }
 
 // ContractFields lists one entity's fields with their versions.
 func (k kitSession) ContractFields(_ context.Context, entity string) (model.ContractFields, error) {
-	return coreapi.ContractFields(k.s.p.World, entity)
+	got, err := coreapi.ContractFields(k.s.p.World, entity)
+	if err != nil {
+		return got, fmt.Errorf("contract fields: %w", err)
+	}
+	return got, nil
 }
 
 // ContractFixture writes the fixture's documents into out, or lists them.
 func (k kitSession) ContractFixture(ctx context.Context, out string, apply bool) (model.ContractFixture, error) {
 	k.s.applied = apply
-	return coreapi.ContractFixture(ctx, k.s.p.World, filepath.ToSlash(out), apply)
+	got, err := coreapi.ContractFixture(ctx, k.s.p.World, filepath.ToSlash(out), apply)
+	if err != nil {
+		return got, fmt.Errorf("contract fixture: %w", err)
+	}
+	return got, nil
 }
 
 // ExplainRule says what the rulebook of the working folder holds of a rule.
@@ -376,7 +358,11 @@ func (k kitSession) Resolve(ctx context.Context) (model.ResolveReport, error) {
 
 // PluginTest holds one plugin bundle to checks C1 to C23 of the plugin design.
 func (k kitSession) PluginTest(ctx context.Context, dir string) (model.PluginTest, error) {
-	return coreapi.PluginTest(ctx, k.s.p.World, filepath.ToSlash(dir))
+	got, err := coreapi.PluginTest(ctx, k.s.p.World, filepath.ToSlash(dir))
+	if err != nil {
+		return got, fmt.Errorf("plugin test: %w", err)
+	}
+	return got, nil
 }
 
 // PluginList lists the plugins the working folder's lock names.
@@ -408,24 +394,6 @@ func (k kitSession) PluginApprove(ctx context.Context, ref string, d model.Diges
 		}
 		return coreapi.PluginApprove(ctx, p, r, ref, d)
 	})
-}
-
-// staleGenerated is the generated files of the rulebook at dir that are not
-// what its sources make (coreapi.StaleGenerated).
-func (s *session) staleGenerated(ctx context.Context, dir string) ([]coreapi.Output, error) {
-	root, err := s.p.World.Tree.Open(dir)
-	if err != nil {
-		return nil, fmt.Errorf("the folder %s could not be opened: %w", dir, err)
-	}
-	world := s.p.World
-	// The tracked files; when the history cannot be opened, the port answers
-	// that error and rules.json is held as committed.
-	if h, err := s.p.History("gen"); err == nil {
-		world.History = h
-	} else {
-		world.History = NoHistory{Err: err}
-	}
-	return coreapi.StaleGenerated(ctx, world, root)
 }
 
 // withRemote is the world of this run with the Remote port made from the git

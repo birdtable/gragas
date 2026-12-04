@@ -27,7 +27,6 @@ import (
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
-	"github.com/birdtable/gragas/internal/port/legacy"
 )
 
 // Process is what main hands a run: its arguments, after the program's
@@ -42,9 +41,11 @@ type Process struct {
 	// nothing: every command ends on it before it runs, and help still
 	// prints.
 	Problem error
-	// Ports are the adapters main filled, the only way a run reaches the
-	// world.
-	Ports legacy.Ports
+	// Runs keeps the record of every run that writes, the runs log under
+	// the state folder (host/fs).
+	Runs port.Runs
+	// TOML reads the secrets scanner's config for the project check.
+	TOML port.TOML
 	// World is the ports of the new program, as far as their
 	// adapters are built: Tree, Clock and Terminal now. The Terminal is
 	// standard output, where a person's answer goes. The old commands do not
@@ -205,7 +206,7 @@ func Execute(ctx context.Context, p Process) (code int) {
 		args = []string{"version"}
 	}
 	s := &session{p: p, build: version.Read().With(version.Stamp{Version: p.Stamped, Commit: p.Commit}), json: wantsJSON(args), sarif: wantsSARIF(args)}
-	s.rec = &recorder{cfg: p.Config, folders: p.World.Tree, lock: p.World.Lock, runs: p.Ports.Runs, argv: append([]string{"gragas"}, args...), build: s.build.String()}
+	s.rec = &recorder{cfg: p.Config, folders: p.World.Tree, lock: p.World.Lock, runs: p.Runs, argv: append([]string{"gragas"}, args...), build: s.build.String()}
 	// The commands hold ctx, and the kit's Execute cancels the context it
 	// hands the tree on Ctrl+C and SIGTERM: the tree's first
 	// hook ties the two (newRoot), so a run reads the stop through the ctx
@@ -345,7 +346,7 @@ func draw(d Draw) Draw {
 		if err != nil {
 			onError(tree.ErrOrStderr(), err)
 		}
-		return err
+		return err //nolint:wrapcheck // the cobra tree's own error, classified by onError and the exit code, so its identity stays
 	}
 }
 

@@ -53,11 +53,14 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev fetch id --platform goos/goarch [--check] [-C dir]
        gragas-dev preset-plugins [-gragas path] [-C root] [-call-limit duration]
        gragas-dev run-gragas [-call-limit duration] -- gragas args
+       gragas-dev self-check [-C root]
        gragas-dev place src dst
        gragas-dev tools-check --platform goos/goarch [--go name,...] [--pnpm dir,...] [--node-version file] [id...] [-C dir]
        gragas-dev tools-go --platform goos/goarch id=package... [-C dir]
        gragas-dev pnpm [-C dir] [--tools dir] [--program pnpm|node] [--env K=V]... -- args
        gragas-dev secrets --scan staged|tree|revisions --gitleaks file --config file... [-C dir]
+       gragas-dev pin-place [-C dir]
+       gragas-dev pin-check [--print] [-C dir]
        gragas-dev landing run | begin | check --tested sha | merge N --head sha --tested sha [-C dir]
        gragas-dev race-packages [-C dir]
        gragas-dev test-shard [-C dir] all|base|crash|journeys|internal-a|internal-b|rest
@@ -101,7 +104,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            folder's digest and check nothing
   preset-plugins hold root's plugins/lock.yaml to the pins of tools.yaml's plugins:
            block, approve each pinned plugin by its digest in a state folder made for
-           the run alone (never the account's), and run gragas preset --check in root
+           the run alone (never the account's), and run gragas preset --check over root
            through them; gragas is built from the module here, or with -gragas is the
            program at path, built from it already; any step that cannot be done is
            red, and nothing is skipped
@@ -109,6 +112,10 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            with the words after "--"; its exit code is the command's. With -call-limit,
            the build holds each plugin call to that limit, for a CI run over a real
            preset; with none, to the product's
+  self-check  approve the plugins tools.yaml pins and fetch the rulebook release
+           .gragas/pin.yaml names, in a state and cache folder made for the run
+           alone (never the account's), and run gragas check in root; gragas is
+           built from the module here; red unless the check ends done
   place    make dst the program src holds and remove src; dst is left alone, its
            modification time too, when it holds those bytes already, so a build
            with no change leaves bin/gragas as it was (Go's test cache reads its mtime)
@@ -129,6 +136,11 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            absolute path; red on a finding, a .gitleaksignore, a shallow clone or a
            grafts file, a line git wrote to gitleaks's stderr, or a count of commits
            scanned that is not git's own log's
+  pin-place  fetch the rulebook release .gragas/pin.yaml names into .tools/releases,
+           kept only on the pin's content_hash; a pin with no content_hash yet
+           prints the line to add and keeps nothing
+  pin-check  fail unless .tools/releases holds that release with its content_hash;
+           fetch nothing; with --print, print its folder alone
   landing  run: the clone's task landing with no tool's switch from the caller (gragas#2169);
            begin: say which main the tree under landing was merged with and refuse a tree
            that does not hold it; check: fetch main and refuse, naming both shas, when it is
@@ -189,28 +201,47 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	return runWith(ctx, realMachine(os.Environ()), args, stdout, stderr)
 }
 
+// runPlain is the commands that read no machine and take no context; false is
+// a name it does not know.
+func runPlain(name string, args []string, stdout, stderr io.Writer) (int, bool) {
+	switch name {
+	case "layers":
+		return runLayers(args[1:], stdout, stderr), true
+	case "surface":
+		return runSurface(args[1:], stdout, stderr), true
+	case "tokens":
+		return runTokens(args[1:], stdout, stderr), true
+	case "gen":
+		return runGen(args[1:], stdout, stderr), true
+	case "place":
+		return runPlace(args[1:], stdout, stderr), true
+	case "browsers":
+		return runBrowsers(args[1:], stdout, stderr), true
+	case "pin-check":
+		return runPinCheck(args[1:], stdout, stderr), true
+	case "test-times":
+		return runTestTimes(args[1:], stdout, stderr), true
+	case "test-reds":
+		return runTestReds(args[1:], stdout, stderr, os.ReadFile), true
+	}
+	return 0, false
+}
+
 // runWith is run with the machine it reads from handed in.
 func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 {
+		if code, ok := runPlain(args[0], args, stdout, stderr); ok {
+			return code
+		}
 		switch args[0] {
-		case "layers":
-			return runLayers(args[1:], stdout, stderr)
-		case "surface":
-			return runSurface(args[1:], stdout, stderr)
-		case "tokens":
-			return runTokens(args[1:], stdout, stderr)
-		case "gen":
-			return runGen(args[1:], stdout, stderr)
-		case "place":
-			return runPlace(args[1:], stdout, stderr)
 		case "fetch":
 			return runFetch(ctx, args[1:], stdout, stderr)
-		case "browsers":
-			return runBrowsers(args[1:], stdout, stderr)
 		case "preset-plugins":
 			return runPresetPlugins(ctx, m.environ, args[1:], stdout, stderr)
 		case "run-gragas":
 			return runRunGragas(ctx, m.environ, args[1:], stdout, stderr)
+		case "self-check":
+			return runSelfCheck(ctx, m.environ, args[1:], stdout, stderr)
 		case "tools-check":
 			return runToolsCheck(ctx, m.environ, args[1:], stdout, stderr)
 		case "tools-go":
@@ -233,6 +264,8 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runGate(ctx, m, args[1:], stdout, stderr)
 		case "census":
 			return runCensus(ctx, m.environ, args[1:], stdout, stderr)
+		case "pin-place":
+			return runPinPlace(ctx, args[1:], stdout, stderr)
 		case "landing":
 			return runLanding(ctx, args[1:], m.environ, ghOver(m.environ), stdout, stderr)
 		case "race-packages":
@@ -241,12 +274,8 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runTestShard(ctx, m.environ, args[1:], stdout, stderr)
 		case "static-members":
 			return runStaticMembers(ctx, m.environ, args[1:], stdout, stderr)
-		case "test-times":
-			return runTestTimes(args[1:], stdout, stderr)
 		case "baseline":
 			return runBaseline(ctx, args[1:], baselineOver(m.environ), stdout, stderr)
-		case "test-reds":
-			return runTestReds(args[1:], stdout, stderr, os.ReadFile)
 		case "proved":
 			return runProved(ctx, args[1:], provedOver(m.environ), stdout, stderr)
 		}
@@ -288,7 +317,7 @@ type rendered struct {
 func layersCommand(dir string, check bool, out *say.Speaker) (err error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return err
+		return fmt.Errorf("open the repository: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	stale, compared, wide, err := staleFiles(root)
@@ -327,7 +356,7 @@ func layersCommand(dir string, check bool, out *say.Speaker) (err error) {
 func staleFiles(root *os.Root) (stale []rendered, compared int, wide []string, err error) {
 	table, err := root.ReadFile(layers.File)
 	if err != nil {
-		return nil, 0, nil, err
+		return nil, 0, nil, fmt.Errorf("read %s: %w", layers.File, err)
 	}
 	t, err := layers.Parse(table)
 	if err != nil {
@@ -345,23 +374,23 @@ func staleFiles(root *os.Root) (stale []rendered, compared int, wide []string, e
 	}
 	base, err := root.ReadFile(t.LintBase)
 	if err != nil {
-		return nil, 0, nil, err
+		return nil, 0, nil, fmt.Errorf("read %s: %w", t.LintBase, err)
 	}
 	project, err := root.ReadFile(t.LintProject)
 	if err != nil {
-		return nil, 0, nil, err
+		return nil, 0, nil, fmt.Errorf("read %s: %w", t.LintProject, err)
 	}
 	if t.Shared, err = sharedOf(root, t); err != nil {
 		return nil, 0, nil, err
 	}
 	lint, err := t.Join(base, project)
 	if err != nil {
-		return nil, 0, nil, err
+		return nil, 0, nil, fmt.Errorf("join the lint files: %w", err)
 	}
 	for _, r := range []rendered{{t.DocFile, []byte(t.Doc())}, {t.LintFile, lint}, {t.EslintFile, []byte(t.Eslint())}, {layers.SharedDocFile, []byte(t.Shared.Page())}} {
 		have, err := root.ReadFile(r.path)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return nil, 0, nil, err
+			return nil, 0, nil, fmt.Errorf("read %s: %w", r.path, err)
 		}
 		compared++
 		if err != nil || !bytes.Equal(have, r.data) {
@@ -380,7 +409,10 @@ func staleFiles(root *os.Root) (stale []rendered, compared int, wide []string, e
 // What it writes is made again from its sources, so neither the file nor the
 // folder is flushed (whole.NoSync).
 func replaceIn(root *os.Root, path string, data []byte) error {
-	return whole.FileIn(root, path, data, whole.KeepMode(), whole.Mode(0o644), whole.NoSync())
+	if err := whole.FileIn(root, path, data, whole.KeepMode(), whole.Mode(0o644), whole.NoSync()); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	return nil
 }
 
 // writeProgram writes a fetched program to path, executable, through
@@ -388,7 +420,10 @@ func replaceIn(root *os.Root, path string, data []byte) error {
 // program or the whole new one. A fetch is made again by the next task tools,
 // so neither the file nor the folder is flushed (whole.NoSync).
 func writeProgram(path string, program []byte) error {
-	return whole.File(path, program, whole.Mode(0o755), whole.NoSync())
+	if err := whole.File(path, program, whole.Mode(0o755), whole.NoSync()); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	return nil
 }
 
 // goPackages are the folders of fsys that hold a Go file, a link never followed,
@@ -412,7 +447,10 @@ func goPackages(fsys fs.FS) ([]string, error) {
 		}
 		return nil
 	})
-	return out, err
+	if err != nil {
+		return out, fmt.Errorf("walk the packages: %w", err)
+	}
+	return out, nil
 }
 
 // countLine is the last line a check prints when it passes: what it read,

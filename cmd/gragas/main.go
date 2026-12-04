@@ -35,7 +35,6 @@ import (
 	"github.com/birdtable/gragas/internal/host/tool"
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/port"
-	"github.com/birdtable/gragas/internal/port/legacy"
 )
 
 // version and commit are stamped at build time by the Taskfile, and are
@@ -69,20 +68,6 @@ func callLimitOf(stamp string) time.Duration {
 		panic(fmt.Sprintf("gragas was built with a plugin call limit of %q, which is not a duration past zero", stamp))
 	}
 	return d
-}
-
-// ports are the adapters, each in the port the core asks for. No run takes
-// the old lock now: the run recorder takes world's run lock of its root. It
-// stays filled, judged as world's lock is, until the old port goes.
-func ports(cfg config.Config) legacy.Ports {
-	return legacy.Ports{
-		Files:   hostfs.Files{},
-		Writer:  hostfs.LegacyWriter{},
-		Schemas: jsonschema.Schemas{},
-		Locks:   hostfs.LegacyLocks{Mounts: cfg.Mounts, Clock: clock.Clock{}, Roots: stateRoots(cfg, config.SystemHome, carriedRoots(&hostfs.Tree{Mounts: cfg.Mounts}, cfg.CacheDir))},
-		Runs:    hostfs.Runs{},
-		TOML:    toml.Reader{},
-	}
 }
 
 // world is the adapters of the eighteen ports, as far as they are built. The
@@ -182,7 +167,7 @@ func carriedRoots(tree *hostfs.Tree, cache string) func() ([]string, error) {
 		case err == nil:
 			roots = append(roots, string(top))
 		case !errors.Is(err, fs.ErrNotExist):
-			return nil, err
+			return nil, fmt.Errorf("locate the repository root: %w", err)
 		}
 		if cache == "" {
 			return roots, nil
@@ -356,7 +341,8 @@ func main() {
 		Commit:      commit,
 		Config:      cfg,
 		Problem:     problem,
-		Ports:       ports(cfg),
+		Runs:        hostfs.Runs{},
+		TOML:        toml.Reader{},
 		World:       w,
 		Contract:    jsonschema.Embedded(w.Assets, contractSchemas),
 		Readers:     coreapi.LoadReaders(w.Assets),
@@ -383,7 +369,11 @@ func dialect(cfg config.Config) (shell.Dialect, error) {
 	if d, here := cfg.Dialect(); !here {
 		return d, nil
 	}
-	return term.HereDialect()
+	d, err := term.HereDialect()
+	if err != nil {
+		return d, fmt.Errorf("find the shell dialect: %w", err)
+	}
+	return d, nil
 }
 
 // formatSchemas is the folder of the Assets port that holds the format

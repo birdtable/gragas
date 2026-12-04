@@ -5,6 +5,8 @@
 package rebind
 
 import (
+	"fmt"
+
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/gragas/internal/cli/kit"
@@ -67,7 +69,7 @@ field. Writes only with --apply.
 		if ch("option") {
 			opts, err := kit.Options(options)
 			if err != nil {
-				return err
+				return fmt.Errorf("read options: %w", err)
 			}
 			req.Options = opts
 		}

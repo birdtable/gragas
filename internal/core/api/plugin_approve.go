@@ -44,15 +44,15 @@ func ShowPlugin(ctx context.Context, b port.Bundles, t port.Trust, root model.Ro
 	}
 	m, err := pluginbundle.Judge(which, bundle)
 	if err != nil {
-		return out, err
+		return out, err //nolint:wrapcheck // the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them
 	}
 	g, err := pluginbundle.GrantsDigest(m)
 	if err != nil {
-		return out, err
+		return out, fmt.Errorf("digest the grants: %w", err)
 	}
 	held, err := pluginbundle.GrantsHeld(m)
 	if err != nil {
-		return out, err
+		return out, fmt.Errorf("list the grants held: %w", err)
 	}
 	ok, err := t.Approved(ctx, bundle.Read)
 	if err != nil {

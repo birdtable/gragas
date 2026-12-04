@@ -83,7 +83,10 @@ func testTimes(r io.Reader, into map[string]testTime) error {
 			into[k] = testTime{pkg: e.Package, test: e.Test, secs: e.Elapsed}
 		}
 	}
-	return sc.Err()
+	if err := sc.Err(); err != nil {
+		return fmt.Errorf("read the test events: %w", err)
+	}
+	return nil
 }
 
 // slowest is the times longest first; a tie is in package, then test order.

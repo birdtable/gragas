@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"fmt"
 	"io/fs"
 	"maps"
 	"slices"
@@ -111,7 +112,13 @@ func repoRules(b model.Book, parts []string) map[string]string {
 // readFS reads a whole file of an fs.FS by name, as the repository checks ask.
 type readFS struct{ fs.FS }
 
-func (r readFS) ReadFile(name string) ([]byte, error) { return fs.ReadFile(r.FS, name) }
+func (r readFS) ReadFile(name string) ([]byte, error) {
+	b, err := fs.ReadFile(r.FS, name)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", name, err)
+	}
+	return b, nil
+}
 
 // namesRows say when the book's names check did not run: no list named, or the
 // load's notice that says why it did not.

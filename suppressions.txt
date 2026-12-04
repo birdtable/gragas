@@ -21,6 +21,8 @@ nolint internal/cli/root/menu_test.go paralleltest # the one test that sets os.A
 nolint internal/host/trust/bind_test.go paralleltest # the walk and Held plant, one of two Bind plants in one process; a host may hold only one root-made entry (docs/checks.md asks for /mnt or /srv), on which the second plant run at once would skip, and the caps line reads any skip as red
 nolint internal/host/trust/bind_test.go paralleltest # the settings plant, one of two Bind plants in one process; a host may hold only one root-made entry (docs/checks.md asks for /mnt or /srv), on which the second plant run at once would skip, and the caps line reads any skip as red
 nolint cmd/gragas/standin_module_test.go paralleltest # the standin module's cases, each held to the host's five-second limit: run beside the package's parallel tests on a loaded runner one was held past it, so the row runs before they resume
+nolint internal/port/runs.go iface # Runs is used outside the package that declares it (cli/root, the cmd mains, port/testing); iface looks for a use inside it only
+nolint internal/port/runs.go iface # TOML is used outside the package that declares it (cli/root, the cmd mains, port/testing); iface looks for a use inside it only
 exec-args cmd/gragas-dev/boards.go # node runs each board script the loop names, build.mjs then seed.mjs, from the copied inputs
 exec-args cmd/gragas-dev/fuzz.go # go test with the fuzz flags fuzzArgs builds from the target table, the fuzz time and the worker count
 exec-args cmd/gragas-dev/helpers_test.go # test: runs the built gragas-dev with the case's words
@@ -72,3 +74,22 @@ exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-
 exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
 exec-args internal/taskfile_test.go # test: task, go build and the pinned stand-ins, each with the case's target and settings in a temp tree
 exec-args internal/warm_test.go # test: runs the built warm with the case's words
+nolint internal/cli/cmd/check/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+nolint internal/cli/cmd/check/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+nolint internal/cli/cmd/check/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+nolint internal/cli/cmd/check/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+nolint internal/cli/cmd/check/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+nolint internal/cli/root/root.go wrapcheck # the cobra tree's own error, classified by onError and the exit code, so its identity stays
+nolint internal/core/link/version.go wrapcheck # ErrRange is the package's documented result, returned as the model makes it
+nolint internal/core/link/version.go wrapcheck # ErrRange is the package's documented result, returned as the model makes it
+nolint internal/core/plugins/record.go wrapcheck # the plugin runner's CallError, read by identity (errors.AsType[*plugin.CallError])
+nolint internal/core/plugintest/behave.go wrapcheck # the plugin runner's CallError, read by identity (errors.AsType[*plugin.CallError])
+nolint internal/core/plugintest/behave.go wrapcheck # the plugin runner's CallError, read by identity (errors.AsType[*plugin.CallError])
+nolint internal/core/wire/rules.go wrapcheck # the strict base64 error text feeds the plugin wire rule messages
+nolint internal/cli/cmd/conflicts/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+nolint internal/cli/cmd/conflicts/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+nolint internal/core/api/plugin_add.go wrapcheck # the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them
+nolint internal/core/plugins/add.go wrapcheck # the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them
+nolint internal/core/api/plugin_approve.go wrapcheck # the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them
+nolint internal/digest/digest.go wrapcheck # the reader's own error, returned as it came: the digest layer imports no fmt (pure-digest), and the caller reads the read error as the reader's
+nolint internal/exit/exit.go wrapcheck # the exit table's own error, returned as kit makes it: the exit layer imports no fmt (pure-exit)

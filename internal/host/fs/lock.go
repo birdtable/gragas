@@ -311,7 +311,7 @@ func lockFile(dir string, mounts, apart []string, root model.Root, which model.L
 	}
 	state, err := os.OpenRoot(dir)
 	if err != nil {
-		return nil, "", err
+		return nil, "", fmt.Errorf("open root: %w", err)
 	}
 	if err := mine("the state folder", state, as); err != nil {
 		return nil, "", errors.Join(err, state.Close())
@@ -371,7 +371,7 @@ func heldSince(state *os.Root, note string) int64 {
 func noted(state *os.Root, note string) (int64, error) {
 	held, _, err := lock.HolderIn(state, note)
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("lock holder in: %w", err)
 	}
 	if held.By != os.Getpid() {
 		return 0, errors.New("the lock's note does not name this process")
@@ -414,7 +414,10 @@ func privateDirApart(dir string, mounts, apart []string) error {
 	if err != nil {
 		return stateRefusal(dir, err)
 	}
-	return made.Close()
+	if err := made.Close(); err != nil {
+		return fmt.Errorf("close root: %w", err)
+	}
+	return nil
 }
 
 // stateFolder is the walk of the state folder dir that is there: host/trust's

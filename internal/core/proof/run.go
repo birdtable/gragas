@@ -551,7 +551,7 @@ func journalRefused(ctx context.Context, ports port.Ports, req Request, j Job, r
 	detail, err := canon.Encode(canon.Object{"outcome": canon.String("refused"), "cause": canon.String("tool refused"), "tool": canon.String(j.Tool),
 		"version": canon.String(j.Version), "why": canon.String(fmt.Sprint(refusal))}, canon.Canonical)
 	if err != nil {
-		return err
+		return fmt.Errorf("encode the refusal detail: %w", err)
 	}
 	run := req.Run
 	if run == "" {

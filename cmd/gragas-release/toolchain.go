@@ -291,11 +291,15 @@ func (r progRun) do(ctx context.Context) (proc.Result, error) {
 	if filepath.Base(path) == path {
 		found, err := exec.LookPath(path)
 		if err != nil {
-			return proc.Result{Code: -1}, err
+			return proc.Result{Code: -1}, fmt.Errorf("find program: %w", err)
 		}
 		path = found
 	}
-	return proc.Run(ctx, proc.Cmd{Path: path, Args: r.args, Dir: r.dir, Env: r.env, Stdout: r.stdout, Stderr: r.stderr, Timeout: r.limit, MaxOutput: outputCap, Drain: proc.DefaultDrain})
+	res, err := proc.Run(ctx, proc.Cmd{Path: path, Args: r.args, Dir: r.dir, Env: r.env, Stdout: r.stdout, Stderr: r.stderr, Timeout: r.limit, MaxOutput: outputCap, Drain: proc.DefaultDrain})
+	if err != nil {
+		return res, fmt.Errorf("run %s: %w", path, err)
+	}
+	return res, nil
 }
 
 // ended is the error of a run that did not exit 0: err when the run did not

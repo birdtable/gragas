@@ -1,6 +1,10 @@
 package fs
 
-import "github.com/birdtable/gragas/internal/pluginbundle"
+import (
+	"fmt"
+
+	"github.com/birdtable/gragas/internal/pluginbundle"
+)
 
 // LockEntry is pluginbundle.LockEntry: the plugin lock is pluginbundle's,
 // which the core's plan of an add reads and writes too.
@@ -15,7 +19,13 @@ const (
 )
 
 // DecodePluginLock is pluginbundle.DecodePluginLock.
-func DecodePluginLock(b []byte) ([]LockEntry, error) { return pluginbundle.DecodePluginLock(b) }
+func DecodePluginLock(b []byte) ([]LockEntry, error) {
+	entries, err := pluginbundle.DecodePluginLock(b)
+	if err != nil {
+		return nil, fmt.Errorf("decode plugin lock: %w", err)
+	}
+	return entries, nil
+}
 
 // EncodePluginLock is pluginbundle.EncodePluginLock.
 func EncodePluginLock(entries []LockEntry) []byte { return pluginbundle.EncodePluginLock(entries) }

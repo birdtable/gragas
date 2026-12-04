@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -60,12 +61,12 @@ func TestTheMarkdownAndYAMLLibrariesAreEachImportedByOnePackage(t *testing.T) {
 
 func TestAnotherPackageImportingTheMarkdownLibraryFails(t *testing.T) {
 	t.Parallel()
-	_, w := planted(t, pkg{path: "internal/core/rulebook", name: "rulebook", files: []string{"book.go"},
+	_, w := planted(t, pkg{path: "internal/core/lifecycle", name: "lifecycle", files: []string{"book.go"},
 		imports: []string{"github.com/yuin/goldmark", "github.com/yuin/goldmark/ast"}})
 	w.pkgs["internal/markdown"] = &pkg{path: "internal/markdown", name: "markdown", files: []string{"m.go"},
 		imports: []string{"github.com/yuin/goldmark"}}
 	fires(t, importedByOne(w, "github.com/yuin/goldmark", "internal/markdown"),
-		"imported by internal/core/rulebook, internal/markdown, and only internal/markdown may")
+		"imported by internal/core/lifecycle, internal/markdown, and only internal/markdown may")
 }
 
 func TestATestImportingTheYAMLLibraryFails(t *testing.T) {
@@ -102,7 +103,7 @@ func fuzzTargets(fsys fs.FS) (found, problems []string) {
 		}
 		data, err := fs.ReadFile(fsys, p)
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", p, err)
 		}
 		for _, m := range fuzzFunc.FindAllStringSubmatch(string(data), -1) {
 			found = append(found, path.Dir(p)+"."+m[1])

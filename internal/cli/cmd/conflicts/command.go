@@ -66,9 +66,9 @@ type listing struct{ s kit.Session }
 func (l listing) run(c *cobra.Command, _ []string) error {
 	found, err := l.s.Conflicts(c.Context())
 	if err != nil {
-		return l.s.Exit(l.notReady(err))
+		return l.s.Exit(l.notReady(err)) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 	}
-	return l.s.Exit(l.end(found))
+	return l.s.Exit(l.end(found)) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 }
 
 // end answers with the listing in the form the run asks for, and ends on the

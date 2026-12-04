@@ -1,7 +1,7 @@
 # The release path of a tag: what a pushed v* tag must hold before a person publishes it. It proves the
 # tag and publishes nothing: its token reads the repository's contents, and in the record job alone the
 # Actions runs it reads; it holds no secret, and publishing stays with task release-publish on a
-# person's machine (docs/self-check.md, Releases). It runs no test again. The tree was proved before it
+# person's machine (docs/checks.md, Releases). It runs no test again. The tree was proved before it
 # was tagged, so the record job reads that proof instead:
 # - the verdict: a green test.yml run of main's push at the tagged commit, as gragas-dev proved
 #   --on tag says. This is the one verdict on a tag: test.yml runs on no tag, so there is one

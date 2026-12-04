@@ -82,15 +82,15 @@ func carried(dir string, roots []string) error {
 func resolvedName(p string) (real, there string, err error) {
 	top, err := hosttrust.Nearest(p)
 	if err != nil {
-		return "", "", err
+		return "", "", fmt.Errorf("trust nearest: %w", err)
 	}
 	tail, err := filepath.Rel(top, p)
 	if err != nil {
-		return "", "", err
+		return "", "", fmt.Errorf("rel: %w", err)
 	}
 	there, err = confine.Resolve(top)
 	if err != nil {
-		return "", "", err
+		return "", "", fmt.Errorf("confine resolve: %w", err)
 	}
 	return filepath.Join(there, tail), there, nil
 }
@@ -115,15 +115,15 @@ func inMissingRoot(rootThere, at, there, real string) (bool, error) {
 	case errors.Is(err, confine.ErrOutside):
 		return false, nil
 	case err != nil:
-		return false, err
+		return false, fmt.Errorf("confine below: %w", err)
 	}
 	tail, err := filepath.Rel(there, real)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("rel: %w", err)
 	}
 	rootTail, err := filepath.Rel(rootThere, at)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("rel: %w", err)
 	}
 	names, want := namesOf(filepath.Join(rel, tail)), namesOf(rootTail)
 	if len(names) < len(want) {

@@ -43,30 +43,6 @@ func TestInitRecordsItsOwnCommandPathAsWhoAndAsksGitForNoOne(t *testing.T) {
 	}
 }
 
-// TestMigrateRecordsItsOwnCommandPathAsWhoAndAsksGitForNoOne: the same for
-// migrate, over a v2 folder. Planted break: migrate reading History.Who again
-// (the repository names nobody, so the run is refused), handing in no who
-// (the run ends on a refusal), or its leaf name.
-func TestMigrateRecordsItsOwnCommandPathAsWhoAndAsksGitForNoOne(t *testing.T) {
-	t.Parallel()
-	j := newJournal(t, map[string]string{
-		"parts.yaml":                  "layers:\n  - key: base\n    name: Base\nparts:\n  - short: arch\n    layer: base\n    name: Architecture\n    owner: operator\n",
-		"sources.yaml":                "sources:\n  one-book:\n    kind: book\n    title: A Book\n    locator: isbn:9780321293534\n",
-		"products.yaml":               "kinds:\n  - key: cli\n    name: Command-line program\n    description: A program run from a terminal.\n",
-		"base/arch/rules/layers.yaml": "part: arch\nconcern: layers\norder: 1\ntitle: Layers\nrules:\n  - id: arch.layers.1\n    rule: Keep packages free of cycles.\n    strength: Hard\n    status: active\n    sources:\n      - ref: one-book\n        where: chapter 2\n        backs: rule\n",
-	}, "migrate", "--name", "demo", "--owner", "team-a", "--apply")
-	j.sc.out.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/rule.schema.json", "v3/block.schema.json", "v3/sources.schema.json", "v3/decisions.schema.json", "v3/history.schema.json", "v3/common.schema.json")
-	j.sc.out.SeedRepo(j.root, porttest.Repo{})
-	j.p.History = func(string) (port.History, error) { return j.p.World.History, nil }
-	if code := j.run(); code != exit.Done {
-		t.Fatalf("exit %d, word %q, said %q; want done", code, j.sc.closing(), sayOf(j)+strings.Join(j.sc.out.Said, "\n"))
-	}
-	h, _ := j.sc.out.File(j.root, "history.jsonl")
-	if who := whoOf(t, h); who != "gragas migrate" {
-		t.Errorf("migrate records %q as who, want %q", who, "gragas migrate")
-	}
-}
-
 // TestARuleWordRecordsItsOwnCommandPathAsWhoAndAsksGitForNoOne: the rule
 // family hands in its command's path, rule promote, and not the leaf's name,
 // and the plan reads no identity. Planted break: the leaf's name (promote), no

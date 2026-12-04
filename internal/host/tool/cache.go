@@ -37,7 +37,7 @@ const cacheKeyLen = 32
 func cacheKey(name, version, grant, root string) (string, error) {
 	b, err := canon.Encode(canon.Array{canon.String(name), canon.String(version), canon.String(grant), canon.String(root)}, canon.Canonical)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("canon encode: %w", err)
 	}
 	return digest.Hex(b)[:cacheKeyLen], nil
 }
@@ -122,7 +122,7 @@ func cacheSubject() hosttrust.Subject {
 func cacheTools(cache string, who hosttrust.Who) (*os.Root, error) {
 	above, err := hosttrust.Private(filepath.Dir(cache), cacheSubject(), who)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("trust private: %w", err)
 	}
 	tools, err := confine.MkdirPrivate(above, filepath.Base(cache))
 	if err = errors.Join(err, above.Close()); err != nil {
@@ -278,7 +278,10 @@ func (t *Tool) keyFolders(remove bool) (n int, err error) {
 	}
 	judge := func(p string) error {
 		_, err := hosttrust.Walk(cacheSubject(), p, hosttrust.Who{Mounts: t.cfg.Mounts})
-		return err
+		if err != nil {
+			return fmt.Errorf("trust walk: %w", err)
+		}
+		return nil
 	}
 	if err := judge(parent); err != nil {
 		return 0, cacheRefusal(what, err)
@@ -350,12 +353,12 @@ func heldTools(above *os.Root, name, what string) (tools *os.Root, ok bool, err 
 func keyNames(tools *os.Root) (names []string, err error) {
 	f, err := tools.Open(".")
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("root open: %w", err)
 	}
 	defer func() { err = errors.Join(err, f.Close()) }()
 	entries, err := f.ReadDir(-1)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("file read dir: %w", err)
 	}
 	for _, e := range entries {
 		if keyName(e.Name()) {

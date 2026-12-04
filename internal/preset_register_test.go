@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/dev/layers"
 	"github.com/birdtable/gragas/internal/ordered"
+	"github.com/birdtable/gragas/internal/repo/gatetest"
 )
 
 // The Go preset's gomodguard_v2 and gomoddirectives rows are held to the
@@ -29,10 +31,10 @@ import (
 // rule or entry the register does not. The register is read through #932's
 // loader.
 
-// theRegister reads the register of the tree through its schema and its loader.
+// theRegister reads the register of the pinned release through its loader.
 func theRegister(t *testing.T) *layers.Register {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(root, layers.RegisterFile))
+	data, err := fs.ReadFile(gatetest.Of(t, root).Rulebook, strings.TrimPrefix(layers.RegisterFile, "rulebook/"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,10 +116,12 @@ func TestThePresetCarriesTheModuleRowsOfTheRegisterAndNothingMore(t *testing.T) 
 	if bad := holdPreset(reg, presetBlocked(t, doc)); len(bad) > 0 {
 		t.Errorf("the preset and the register disagree:\n%s", strings.Join(bad, "\n"))
 	}
-	enabled := ordered.Strings(doc.Sub("linters").List("enable"))
+	// The pinned book's preset does not enable gomodguard_v2 yet; gragas's own
+	// lint file does, from lint/project.yml.
+	enabled := ordered.Strings(lintDoc(t, ".golangci.yml").Sub("linters").List("enable"))
 	for _, l := range []string{layers.LinterGomodguard, layers.LinterGomoddirective} {
 		if !slices.Contains(enabled, l) {
-			t.Errorf("the preset does not enable %s", l)
+			t.Errorf("the lint file does not enable %s", l)
 		}
 	}
 }

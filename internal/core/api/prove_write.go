@@ -24,9 +24,12 @@ func holdApply(ctx context.Context, p port.Ports, ask ProveAsk) (release func() 
 	}
 	release, err = proof.Hold(ctx, p.Lock, ask.Root)
 	if errors.Is(err, port.ErrHeld) {
-		return nil, err, nil
+		return nil, fmt.Errorf("%w", err), nil
 	}
-	return release, nil, err
+	if err != nil {
+		return nil, nil, fmt.Errorf("hold the lock: %w", err)
+	}
+	return release, nil, nil
 }
 
 // judged is the count of judged cases of a run of of cases, told to the ask's
@@ -136,7 +139,7 @@ func (w proveWriting) write(ctx context.Context, out Proved) (_ Proved, err erro
 	ran, err := proof.RunHeld(ctx, w.p, proof.Request{Root: w.ask.Root, Run: run, Engine: w.ask.Engine, Level: w.ask.Level,
 		Jobs: w.planned.Jobs, Findings: r.findings, Hint: w.ask.Hint, Judged: w.judged(out.Run)})
 	if err != nil {
-		return out, err
+		return out, fmt.Errorf("run the held jobs: %w", err)
 	}
 	cells := proof.Join(w.planned.Kept, ran)
 	data, err := w.gridBytes(cells, &out)
@@ -208,7 +211,7 @@ func (w proveWriting) gridBytes(cells []model.Cell, out *Proved) ([]byte, error)
 	out.Proposal = testedProposal(proof.ProposeTestedSet(cells, w.rep.Book.Identity.Tested, w.ask.MinimumEngine))
 	data, err := contract.EncodeGrid(model.ProofGrid{Cells: cells, TestedSet: &out.Proposal.Set})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("encode the proof grid: %w", err)
 	}
 	if _, err := gridDecoder(w.p, w.p.Schema)(data); err != nil {
 		return nil, fmt.Errorf("the grid the run made is not one it could read back: %w", err)
@@ -220,7 +223,7 @@ func (w proveWriting) gridBytes(cells []model.Cell, out *Proved) ([]byte, error)
 func proveRecord(ctx context.Context, p port.Ports, ask ProveAsk, run, kind string, detail canon.Object) error {
 	data, err := canon.Encode(detail, canon.Canonical)
 	if err != nil {
-		return err
+		return fmt.Errorf("encode the record detail: %w", err)
 	}
 	if err := p.Journal.Append(ctx, ask.Root, model.Record{Run: run, Kind: kind, Command: ask.Command, Engine: ask.Engine, Detail: data}); err != nil {
 		return fmt.Errorf("the prove run could not be journalled: %w", err)

@@ -247,7 +247,7 @@ func osFiles(repo fs.FS, layer []string) (named, unknown []string, err error) {
 		}
 		body, err := fs.ReadFile(repo, p)
 		if err != nil {
-			return err
+			return fmt.Errorf("read %s: %w", p, err)
 		}
 		switch yes, perr := NamesAnOS(d.Name(), body); {
 		case perr != nil:
@@ -259,6 +259,9 @@ func osFiles(repo fs.FS, layer []string) (named, unknown []string, err error) {
 	})
 	slices.Sort(named)
 	slices.Sort(unknown)
+	if err != nil {
+		err = fmt.Errorf("walk the repository: %w", err)
+	}
 	return named, unknown, err
 }
 

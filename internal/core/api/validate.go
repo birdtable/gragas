@@ -3,6 +3,7 @@ package coreapi
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/format"
@@ -159,7 +160,7 @@ func ValidationDoc(v model.Validation, limit int, next string) Validation {
 func refuseOpenRun(ctx context.Context, p port.Ports, root model.Root) error {
 	st, err := apply.Stand(ctx, p, root)
 	if err != nil {
-		return err
+		return fmt.Errorf("read the standing of runs: %w", err)
 	}
 	if len(st.Open) == 0 {
 		return nil

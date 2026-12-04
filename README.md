@@ -25,7 +25,7 @@ and presets a project imports into the configs of the tools it already runs.
 
 The name is from *Grágás*, "grey goose", the old Icelandic law book.
 
-- **A rulebook.** Every rule says what must hold, why, where the reason comes from, and which tool checks it (`rulebook/`). The rules sit in layers (`base`, `lang`, `program`, `framework`, `data` and `cloud`) and in parts within them; a project is the base parts plus the parts it is built from.
+- **A rulebook.** Every rule says what must hold, why, where the reason comes from, and which tool checks it (birdtable/rulebook, which gragas pins in `.gragas/pin.yaml`). The rules sit in layers (`base`, `lang`, `program`, `framework`, `data` and `cloud`) and in parts within them; a project is the base parts plus the parts it is built from.
 - **Presets.** Shareable configs for the tools a project already runs (`presets/`), written by hand and tested with each tool's own test runner, except the Go lint file, which is generated from the rulebook's bindings and its hand-written settings file (see `CONTRIBUTING.md`). The golangci-lint one is written (`presets/golangci-lint/`); the ESLint, tsconfig, ast-grep, Semgrep and Rego ones are planned. A project imports the presets for its parts in its own config files and adds its own rules on top, and each rule a preset holds names the rule ids it comes from.
 - **A small CLI, `gragas`.** Every command is one row of a registry, and the table below is generated from it. It validates the rulebook, adds and changes rules with a history entry for each change, and runs `check` for the few things no linter config can hold: expired waivers, a binding rule switched off without a reason, drift from the base config, ratchets (`cmd/gragas`).
 
@@ -46,7 +46,7 @@ Every command gragas has decided on, from one registry. Only the ones marked yes
 | Command | What it does | Works now |
 |---|---|---|
 | `gragas validate` | Check a rulebook and list what is wrong in it | yes |
-| `gragas migrate` | Move a rulebook to the format this build reads | yes |
+| `gragas migrate` | Move a rulebook to the format this build reads | not yet |
 | `gragas rule` | Add or change a rule, with its history. Takes new, edit, replace, retire, restore, renumber, promote, demote, confirm, exclude, include | yes |
 | `gragas term` | Define, change or retire a term. Takes new, edit, retire | yes |
 | `gragas source` | Record, change or remove a source a rule cites. Takes new, edit, remove | yes |
@@ -86,7 +86,7 @@ Every command gragas has decided on, from one registry. Only the ones marked yes
 | `gragas explorer` | Build the explorer bundle for a rulebook | not yet |
 | `gragas init` | Set up a project or a rulebook | yes |
 | `gragas status` | Say what applies to this project and which versions are in play | yes |
-| `gragas check` | Check a project against its rules, or a rulebook against its gate | yes, the old one until M6 |
+| `gragas check` | Check a project against its rules, or a rulebook against its gate | yes |
 | `gragas waive` | Waive a rule for a path, with a reason and an end date | not yet |
 | `gragas baseline` | Record today's findings so only new ones fail | not yet |
 | `gragas upgrade` | Move a pin to a newer release, or a rulebook's own parent, imports and upstream | not yet |
@@ -101,7 +101,6 @@ Every command gragas has decided on, from one registry. Only the ones marked yes
 | `gragas version` | Say which build this is | yes |
 | `gragas journal` | List the runs that wrote, roll an interrupted one back or print how to restore. Takes list, recover, restore | yes |
 | `gragas cache` | List what gragas keeps in its cache or clear it. Takes list, clear | yes |
-| `gragas gen` | Say which generated files are out of date, and write them | yes, the old one until M6 |
 
 <!-- commands:end -->
 
@@ -121,17 +120,14 @@ tini is a minimal init, the one Docker's `--init` uses. gragas needs it on Linux
 
 | Path | Holds |
 |---|---|
-| `rulebook/<layer>/<part>/rules/*.yaml` | the rules, one file per concern |
-| `rulebook/<layer>/<part>/tools.yaml` | the tools each part uses |
-| `rulebook/parts.yaml` | the parts, their layers and what each builds on |
-| `rulebook/schema/` | JSON Schemas for the YAML |
-| `rulebook/rules.json`, `ids.lock` | generated from the YAML |
-| `presets/` | the presets: written by hand, except the Go lint file presets/golangci-lint/.golangci.yml, which is generated from the bindings in the rule files and presets/golangci-lint/settings.yml |
+| `.gragas/pin.yaml` | the rulebook release gragas is held to (birdtable/rulebook), by its version and content hash; `task tools` places it in `.tools/releases` |
+| `.gragas/systems` | the systems gragas builds for, which `gragas check` asks a build and a lint member of |
+| `presets/` | the presets: written by hand, except the Go lint file presets/golangci-lint/.golangci.yml, which is generated from the bindings of the pinned rulebook and presets/golangci-lint/settings.yml |
 | `cmd/gragas/` | the CLI's entry point |
 | `internal/` | the CLI's packages, in layers: `docs/layers.md` |
 | `layers.yaml` | the CLI's layer table; `docs/layers.md` and `.golangci.yml` (with `presets/golangci-lint/.golangci.yml` and `lint/project.yml`) are generated from it |
 | `gate/` | the registry the checks and the landing read: members, budgets, baselines, verdicts |
-| `docs/self-check.md` | the Hard rules gragas does not meet yet |
+| `gate/exemptions.yaml` | the rules gragas does not meet yet, each with the file whose change retires it; the full tier's `self-check` member runs `gragas check` over gragas |
 
 ## Read next
 

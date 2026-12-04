@@ -27,12 +27,12 @@ func row(name string, state kit.State) kit.Command {
 // help and completion are no commands of ours.
 func TestTreeProblemsSaysWhereTreeAndRegistryDisagree(t *testing.T) {
 	t.Parallel()
-	reg := kit.Of([]kit.Command{row("check", kit.Built), row("gen", kit.Legacy), row("waive", kit.NotBuilt)})
+	reg := kit.Of([]kit.Command{row("check", kit.Built), row("gen", kit.Built), row("waive", kit.NotBuilt)})
 	if got := reg.TreeProblems([]string{"check", "gen", "help", "completion"}); len(got) != 0 {
 		t.Errorf("a tree that agrees is told %v", got)
 	}
 	want := []string{
-		"gen is legacy in the registry and not in the tree",
+		"gen is built in the registry and not in the tree",
 		"stranger is in the tree and not in the registry",
 		"waive is on the not-built list and in the tree",
 	}

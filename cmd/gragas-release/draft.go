@@ -40,7 +40,7 @@ type asset struct {
 func draftStep(listing, tag, checksums string, out *say.Speaker) error {
 	raw, err := os.ReadFile(listing)
 	if err != nil {
-		return err
+		return fmt.Errorf("read release listing: %w", err)
 	}
 	all, err := readReleases(raw)
 	if err != nil {
@@ -48,7 +48,7 @@ func draftStep(listing, tag, checksums string, out *say.Speaker) error {
 	}
 	file, err := os.ReadFile(checksums)
 	if err != nil {
-		return err
+		return fmt.Errorf("read checksums: %w", err)
 	}
 	sums, _, err := readSums(file)
 	if err != nil {

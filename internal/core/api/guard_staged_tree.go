@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 
 	"github.com/birdtable/gragas/internal/core/format"
@@ -21,7 +22,10 @@ func loadBook(ctx context.Context, tree port.Tree, schema port.Schema, root mode
 	if errors.Is(err, ErrNoBook) {
 		return model.Book{}, nil
 	}
-	return l.Book, err
+	if err != nil {
+		return l.Book, fmt.Errorf("load the book: %w", err)
+	}
+	return l.Book, nil
 }
 
 // lineAt is the line of data that starts at off, from 1.

@@ -31,7 +31,7 @@ func compareStep(first, second string, out *say.Speaker) error {
 func sumsOf(path string) (map[string]string, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read checksums: %w", err)
 	}
 	sums, _, err := readSums(raw)
 	if err != nil {

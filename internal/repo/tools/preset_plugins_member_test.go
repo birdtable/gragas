@@ -30,22 +30,38 @@ import (
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/dev/pinned"
 )
 
 // pluginPresetCopy is a copy of the files generated-presets reads: tools.yaml, the
-// plugins, the rulebook and the presets.
+// plugins, the presets, the pin and the release it names, placed as task tools
+// places it; the tree holds no book of its own.
 func pluginPresetCopy(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	for _, d := range []string{"plugins", "rulebook", "presets"} {
-		copyTree(t, d, dir)
-	}
-	b, err := os.ReadFile(filepath.Join(root, "tools.yaml"))
+	rel, err := pinned.Book(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "tools.yaml"), b, 0o600); err != nil {
+	release, err := filepath.Rel(root, rel.Dir)
+	if err != nil {
 		t.Fatal(err)
+	}
+	for _, d := range []string{"plugins", "presets", release} {
+		copyTree(t, d, dir)
+	}
+	for _, f := range []string{"tools.yaml", pinned.PinFile} {
+		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		to := filepath.Join(dir, filepath.FromSlash(f))
+		if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(to, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	return dir
 }
@@ -160,12 +176,12 @@ func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *te
 			"changie: hand-written (hand_written_presets), so not compared",
 			"goreleaser: hand-written (hand_written_presets), so not compared",
 			"gragas: hand-written (hand_written_presets), so not compared",
-			"1 preset file compared, none differs",
+			"3 preset files compared, none differs",
 			"approved in a state folder of this run",
 			"each plugin call held to a limit of " + memberCallLimit + " this run's build stamped",
 		} {
 			if !strings.Contains(out, want) {
-				t.Errorf("a clean copy: output %q, want %q: the hand-written tools named and golangci-lint's one file compared", out, want)
+				t.Errorf("a clean copy: output %q, want %q: the hand-written tools named and the three preset files of the pinned release compared", out, want)
 			}
 		}
 		if strings.Contains(out, "no plugin is installed") {

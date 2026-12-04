@@ -66,7 +66,7 @@ func parseInterspersed(fl *flag.FlagSet, args []string) ([]string, error) {
 	var words []string
 	for {
 		if err := fl.Parse(args); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("flag set parse: %w", err)
 		}
 		if fl.NArg() == 0 {
 			return words, nil
@@ -98,7 +98,7 @@ func fetchTool(ctx context.Context, j fetchJob, out *say.Speaker) error {
 	}
 	data, err := os.ReadFile(under(j.dir, pins))
 	if err != nil {
-		return err
+		return fmt.Errorf("read file: %w", err)
 	}
 	pin, err := readToolPin(data, j.id, j.platform)
 	if err != nil {
@@ -127,7 +127,7 @@ func fetchTool(ctx context.Context, j fetchJob, out *say.Speaker) error {
 		return fmt.Errorf("refused %s: %s has sha256 %s and tools.yaml pins %s", pin.URL, pin.Member, got, pin.SHA256)
 	}
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return err
+		return fmt.Errorf("mkdir all: %w", err)
 	}
 	if err := writeProgram(dst, program); err != nil {
 		return err
@@ -199,14 +199,14 @@ func FetchHTTPS(ctx context.Context, url string) (body []byte, err error) {
 	client := &http.Client{Timeout: 10 * time.Minute, CheckRedirect: httpsRedirect}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("http new request with context: %w", err)
 	}
 	if req.URL.Scheme != "https" {
 		return nil, fmt.Errorf("refused %s, which is not https", url)
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("client do: %w", err)
 	}
 	defer func() { err = errors.Join(err, resp.Body.Close()) }()
 	if resp.StatusCode != http.StatusOK {
@@ -216,7 +216,10 @@ func FetchHTTPS(ctx context.Context, url string) (body []byte, err error) {
 	if err == nil && len(b) > maxProgram {
 		return nil, fmt.Errorf("refused: more than %d bytes", maxProgram)
 	}
-	return b, err
+	if err != nil {
+		return b, fmt.Errorf("read all: %w", err)
+	}
+	return b, nil
 }
 
 // httpsRedirect is a fetch's redirect check: each hop is https, and there
@@ -249,7 +252,7 @@ func unpackMember(archive []byte, url, member string) ([]byte, error) {
 func unpackTarGz(archive []byte, member string) ([]byte, error) {
 	zr, err := gzip.NewReader(bytes.NewReader(archive))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("gzip new reader: %w", err)
 	}
 	tr := tar.NewReader(zr)
 	for {
@@ -258,7 +261,7 @@ func unpackTarGz(archive []byte, member string) ([]byte, error) {
 			return nil, errors.New("no such file in the archive")
 		}
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("reader next: %w", err)
 		}
 		if h.Name != member && h.Name != "./"+member {
 			continue
@@ -266,7 +269,11 @@ func unpackTarGz(archive []byte, member string) ([]byte, error) {
 		if h.Typeflag != tar.TypeReg || h.Size > maxProgram {
 			return nil, fmt.Errorf("%s is not a regular file of at most %d bytes", h.Name, maxProgram)
 		}
-		return io.ReadAll(io.LimitReader(tr, maxProgram))
+		program, err := io.ReadAll(io.LimitReader(tr, maxProgram))
+		if err != nil {
+			return nil, fmt.Errorf("read %s from the archive: %w", h.Name, err)
+		}
+		return program, nil
 	}
 }
 
@@ -277,7 +284,7 @@ func unpackTarGz(archive []byte, member string) ([]byte, error) {
 func unpackZip(archive []byte, member string) ([]byte, error) {
 	zr, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("zip new reader: %w", err)
 	}
 	for _, f := range zr.File {
 		if f.Name != member && f.Name != "./"+member {
@@ -296,12 +303,15 @@ func unpackZip(archive []byte, member string) ([]byte, error) {
 func readZipFile(f *zip.File) (body []byte, err error) {
 	rc, err := f.Open()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("file open: %w", err)
 	}
 	defer func() { err = errors.Join(err, rc.Close()) }()
 	b, err := io.ReadAll(io.LimitReader(rc, maxProgram+1))
 	if err == nil && len(b) > maxProgram {
 		return nil, fmt.Errorf("%s is more than %d bytes", f.Name, maxProgram)
 	}
-	return b, err
+	if err != nil {
+		return b, fmt.Errorf("read all: %w", err)
+	}
+	return b, nil
 }

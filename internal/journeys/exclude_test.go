@@ -148,7 +148,10 @@ func lastEnding(t *testing.T, env map[string]string) string {
 		t.Fatalf("no run record: %v", err)
 	}
 	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
-	var r record
+	// go-run's runlog calls the closing word outcome.
+	var r struct {
+		Ending string `json:"outcome"`
+	}
 	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &r); err != nil {
 		t.Fatal(err)
 	}

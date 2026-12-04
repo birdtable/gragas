@@ -7,6 +7,7 @@ package coreapi
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/birdtable/gragas/internal/core/lifecycle"
@@ -53,10 +54,10 @@ func Attention(ctx context.Context, p port.Ports, root model.Root, contracts por
 	if len(book.Findings) == 0 {
 		g, err := proof.Read(p.Tree, root, book.Dir, gridDecoder(p, contracts))
 		if err != nil {
-			return model.AttentionListing{}, err
+			return model.AttentionListing{}, fmt.Errorf("read the proof grid: %w", err)
 		}
 		if held, err = link.Derive(book.Book, proof.Truths(book.Book, g.Cells), model.Chain{}); err != nil {
-			return model.AttentionListing{}, err
+			return model.AttentionListing{}, fmt.Errorf("derive what is held: %w", err)
 		}
 	}
 	out := lifecycle.Attend(book.Book, held, p.Clock.Now().UTC().Format(time.DateOnly))

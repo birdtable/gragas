@@ -9,13 +9,6 @@
       "points": 6
     },
     {
-      "command": "migrate",
-      "covers": ["migrate"],
-      "seed": "v2",
-      "args": ["migrate", "--name", "demo", "--owner", "team-a", "--apply"],
-      "points": 6
-    },
-    {
       "command": "rule",
       "covers": ["rule confirm", "rule demote", "rule edit", "rule exclude", "rule include", "rule new", "rule pair", "rule promote", "rule renumber", "rule replace", "rule restore", "rule retire"],
       "seed": "history",
@@ -51,22 +44,16 @@
       "torn": "TestACrashCutsAnAppendAtEveryByte"
     },
     {
-      "command": "gen",
-      "covers": ["gen"],
-      "outside": "writes through the old legacy writer and run recorder: each file whole, the set not journalled",
-      "exit": "when gen, contract fixture and cache clear write through the journalled path"
-    },
-    {
       "command": "contract",
       "covers": ["contract fixture"],
       "outside": "contract fixture --apply writes the fixture's documents under the folder lock with no journal record",
-      "exit": "when gen, contract fixture and cache clear write through the journalled path"
+      "exit": "when contract fixture and cache clear write through the journalled path"
     },
     {
       "command": "cache",
       "covers": ["cache clear"],
       "outside": "cache clear sweeps the journal's closed runs under the lock, outside a run of its own",
-      "exit": "when gen, contract fixture and cache clear write through the journalled path"
+      "exit": "when contract fixture and cache clear write through the journalled path"
     },
     {
       "command": "fetch",

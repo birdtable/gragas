@@ -30,7 +30,7 @@ func check(ctx context.Context, dir, dst string, out *say.Speaker) error {
 	sample := newcommand.Name{Group: command.SampleGroup, Verb: command.SampleVerb}
 	drift, err := newcommand.Drift(command.Files, command.Golden, sample)
 	if err != nil {
-		return err
+		return fmt.Errorf("newcommand drift: %w", err)
 	}
 	if len(drift) > 0 {
 		return fmt.Errorf("the golden example and the templates disagree:\n  %s\nchange them together", strings.Join(drift, "\n  "))
@@ -104,21 +104,21 @@ func copyTree(ctx context.Context, src, dst string) error {
 			continue // gone from disk since it was added, or a link or a folder
 		}
 		if err != nil {
-			return err
+			return fmt.Errorf("lstat: %w", err)
 		}
 		b, err := os.ReadFile(from)
 		if err != nil {
-			return err
+			return fmt.Errorf("read file: %w", err)
 		}
 		// the copy is private, its folders and files the owner's alone (go-files'
 		// write.File's own mode, an owner-only list on Windows), and scratch the
 		// caller removes, so no file of it is flushed
 		to := filepath.Join(dst, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
-			return err
+			return fmt.Errorf("mkdir all: %w", err)
 		}
 		if err := whole.File(to, b, whole.NoSync()); err != nil {
-			return err
+			return fmt.Errorf("write file: %w", err)
 		}
 	}
 	return nil
@@ -137,18 +137,18 @@ func copyTree(ctx context.Context, src, dst string) error {
 func linkTools(src, dst string) (err error) {
 	tools, err := confine.Resolve(filepath.Join(mustAbs(src), ".tools"))
 	if err != nil {
-		return err
+		return fmt.Errorf("confine resolve: %w", err)
 	}
 	if fi, err := os.Stat(tools); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	} else if err != nil {
-		return err
+		return fmt.Errorf("stat: %w", err)
 	} else if !fi.IsDir() {
 		return fmt.Errorf("%s is not a folder, so the pinned tools are not linked", tools)
 	}
 	root, err := os.OpenRoot(dst)
 	if err != nil {
-		return err
+		return fmt.Errorf("open root: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	if err := confine.LinkFolder(root, tools, ".tools"); err != nil {

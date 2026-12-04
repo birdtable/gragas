@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -54,11 +55,11 @@ func upgradeLines(u plugins.UpgradePlan) ([]string, error) {
 func grantLines(old, now modelplugin.Manifest) ([]string, error) {
 	before, err := pluginbundle.GrantsHeld(old)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list the grants held before: %w", err)
 	}
 	after, err := pluginbundle.GrantsHeld(now)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list the grants held after: %w", err)
 	}
 	changes := changesBetween(before, after)
 	if len(changes) == 0 {

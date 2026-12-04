@@ -343,8 +343,12 @@ func items(doc *ordered.Map, path string) []string {
 }
 
 // projectLinters are the linters a project enables beyond the preset's,
-// where it imports database/sql (go.style.4; presets/golangci-lint/README.md).
-func projectLinters() []string { return []string{"rowserrcheck", "sqlclosecheck"} }
+// where it imports database/sql (go.style.4; presets/golangci-lint/README.md),
+// and gomodguard_v2, the row of lint/project.yml's linters-enable that holds
+// gragas's blocked modules until the pinned book's preset enables it.
+func projectLinters() []string {
+	return []string{"rowserrcheck", "sqlclosecheck", "gomodguard_v2"}
+}
 
 // enabledLinters is the linters doc's linters.enable list less the five of
 // golangci-lint's standard set. The preset's list is generated and names the

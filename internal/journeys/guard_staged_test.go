@@ -363,7 +363,7 @@ func TestGuardStagedRefusesALineWhoseCommandIsNotOneToPlan(t *testing.T) {
 		{"--apply", func(was string) string { return strings.TrimSuffix(was, `"`) + ` --apply"` }, []string{"which the line of a yes never holds"}},
 		{"--apply=true", func(was string) string { return strings.TrimSuffix(was, `"`) + ` --apply=true"` }, []string{"which the line of a yes never holds"}},
 		{"a read-only command", func(string) string { return `"command":"gragas validate"` }, []string{"gragas validate is not a command that plans a change to the rulebook"}},
-		{"gen over a folder of this host", func(string) string { return `"command":"` + quote("gragas gen -C "+os.TempDir()) + `"` }, []string{"gragas gen is not a command that plans a change to the rulebook"}},
+		{"a command that is gone, over a folder of this host", func(string) string { return `"command":"` + quote("gragas gen -C "+os.TempDir()) + `"` }, []string{`unknown command "gen"`}},
 		{"a settings file of this host", func(was string) string {
 			return strings.TrimSuffix(was, `"`) + ` --config ` + quote(filepath.Join(os.TempDir(), "settings.toml")) + `"`
 		}, []string{"it sets --config"}},

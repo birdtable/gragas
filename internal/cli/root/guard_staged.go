@@ -13,7 +13,6 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
-	"github.com/birdtable/gragas/internal/port/legacy"
 )
 
 // GuardStaged judges the staged change of the working folder's repository,
@@ -35,7 +34,11 @@ func (k kitSession) GuardStaged(ctx context.Context, mergeHook bool) (model.Guar
 	}
 	w := k.s.p.World
 	w.History = h
-	return coreapi.GuardStaged(ctx, w, ask)
+	g, ref, err := coreapi.GuardStaged(ctx, w, ask)
+	if err != nil {
+		return g, ref, fmt.Errorf("guard staged: %w", err)
+	}
+	return g, ref, nil
 }
 
 // captured is a replay's run: the change its plan step was handed, which it
@@ -59,9 +62,10 @@ func (s *session) replayer() coreapi.Replayer {
 		}
 		sub := s.p
 		sub.Args, sub.Stdout, sub.Draw = args, io.Discard, nil
-		// The old ports read the host's disk, not the commit's tree; no plan
-		// command reads them, and a replay that reached one is refused.
-		sub.Ports = noOldPorts()
+		// The run log and the TOML reader read the host's disk, not the
+		// commit's tree; a replay keeps no record, and one that reached the
+		// reader is refused.
+		sub.Runs, sub.TOML = noHost{}, noHost{}
 		p.Terminal = mute{}
 		sub.World, sub.Diagnostics = p, mute{}
 		sub.History = func(string) (port.History, error) { return p.History, nil }
@@ -82,7 +86,7 @@ func (s *session) replayer() coreapi.Replayer {
 			}
 			return nil, &ref, nil
 		case runErr != nil:
-			return nil, nil, runErr
+			return nil, nil, fmt.Errorf("replayed command: %w", runErr)
 		}
 		return nil, nil, errors.New("it planned no change")
 	}
@@ -103,7 +107,7 @@ func replays() []string {
 		"gragas decision new", "gragas decision supersede",
 		"gragas fix",
 		"gragas history restart",
-		"gragas init", "gragas migrate",
+		"gragas init",
 		"gragas rule confirm", "gragas rule edit", "gragas rule exclude", "gragas rule include", "gragas rule new", "gragas rule pair",
 		"gragas rule demote", "gragas rule promote", "gragas rule renumber", "gragas rule replace", "gragas rule restore", "gragas rule retire",
 		"gragas source edit", "gragas source new", "gragas source remove",
@@ -121,18 +125,18 @@ func replayable(ctx context.Context, args []string) error {
 	tree := (&session{}).newRoot(ctx)
 	c, rest, err := tree.Find(args)
 	if err != nil {
-		return err
+		return fmt.Errorf("find command: %w", err)
 	}
 	if !slices.Contains(replays(), c.CommandPath()) {
 		return errors.New(c.CommandPath() + " is not a command that plans a change to the rulebook, and only such a command is made again")
 	}
 	if err := c.ParseFlags(rest); err != nil {
-		return err
+		return fmt.Errorf("parse flags: %w", err)
 	}
 	inherited := c.InheritedFlags()
 	var bad []string
 	c.Flags().Visit(func(f *pflag.Flag) {
-		if f.Name == "dir" || inherited.Lookup(f.Name) != nil {
+		if inherited.Lookup(f.Name) != nil {
 			bad = append(bad, "--"+f.Name)
 		}
 	})
@@ -142,34 +146,22 @@ func replayable(ctx context.Context, args []string) error {
 	return nil
 }
 
-// noOldPorts are the old ports of a replay: each refuses, since each reaches
-// the host and not the commit's tree.
-func noOldPorts() legacy.Ports {
-	n := noOld{}
-	return legacy.Ports{Files: n, Writer: n, Schemas: n, Locks: n, Runs: n, TOML: n}
-}
-
 // errReplayHost is a replay that reached for the host's disk.
 var errReplayHost = errors.New("a replayed command reads the commit's tree and nothing on this host")
 
-type noOld struct{}
+// noHost is a replay's run log and TOML reader: the record it begins is never
+// kept, and a read is refused, since each reaches the host and not the
+// commit's tree.
+type noHost struct{}
 
-func (noOld) Repo(string) (legacy.Source, error) { return nil, errReplayHost }
-func (noOld) Open(string) (io.ReadCloser, error) { return nil, errReplayHost }
-func (noOld) Write(string, string, []byte) error { return errReplayHost }
-func (noOld) Compile(legacy.Source, string, ...string) (legacy.Checker, error) {
-	return nil, errReplayHost
-}
-func (noOld) Take(string, string) (legacy.Lock, error)  { return nil, errReplayHost }
-func (noOld) Read([]byte) (map[string]any, error)       { return nil, errReplayHost }
-func (noOld) Begin(string, []string, string) legacy.Run { return noRun{} }
+func (noHost) Read([]byte) (map[string]any, error)     { return nil, errReplayHost }
+func (noHost) Begin(string, []string, string) port.Run { return noRun{} }
 
 // noRun is a replay's run record: one that is never kept.
 type noRun struct{}
 
 func (noRun) ID() string                 { return "" }
 func (noRun) Change(string)              {}
-func (noRun) WayBack(legacy.Undo)        {}
 func (noRun) Finish(int, string, string) {}
 func (noRun) Err() error                 { return errReplayHost }
 

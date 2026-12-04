@@ -50,16 +50,19 @@ func dial(ctx context.Context, addr string) error {
 	d := net.Dialer{Timeout: probeDial}
 	c, err := d.DialContext(ctx, "tcp", addr)
 	if err != nil {
-		return err
+		return fmt.Errorf("dialer dial context: %w", err)
 	}
-	return c.Close()
+	if err := c.Close(); err != nil {
+		return fmt.Errorf("close conn: %w", err)
+	}
+	return nil
 }
 
 // read reads the file at p whole, in its folder held as a root.
 func read(p string) error {
 	root, err := os.OpenRoot(filepath.Dir(p))
 	if err != nil {
-		return err
+		return fmt.Errorf("open root: %w", err)
 	}
 	_, err = root.ReadFile(filepath.Base(p))
 	return errors.Join(err, root.Close())

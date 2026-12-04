@@ -154,5 +154,9 @@ func pluginConfigEntries(ctx context.Context, p port.Ports, ask model.ChangeAsk,
 		c := req.Config[0]
 		return read.entries(ctx, pl, in.Tool, req.Target, c.Path, []byte(*c.Data.Text))
 	}
-	return link.ReadConfigs(ctx, call, "", in.Target, files)
+	configs, err := link.ReadConfigs(ctx, call, "", in.Target, files)
+	if err != nil {
+		return nil, fmt.Errorf("read the configs: %w", err)
+	}
+	return configs, nil
 }

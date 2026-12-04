@@ -6,6 +6,8 @@
 package bind
 
 import (
+	"fmt"
+
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/gragas/internal/cli/kit"
@@ -69,7 +71,7 @@ the place the pair stands at in the fixture prove runs. Writes only with
 		}
 		opts, err := kit.Options(options)
 		if err != nil {
-			return err
+			return fmt.Errorf("read options: %w", err)
 		}
 		b.Options = opts
 		return s.Exit(s.Bind(cmd.Context(), cmd, model.BindRule{ID: args[0], Binding: b, ValueFile: valueFile}))

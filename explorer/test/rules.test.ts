@@ -1,12 +1,12 @@
 // explorer/rules.yaml holds to the rulebook and the tree: it lists every web,
-// react and ts rule of rulebook/rules.json once, with the rulebook's status,
+// react and ts rule of the pinned rulebook release once, with the rulebook's status,
 // and no other id. Each
 // row has exactly one of a check, a task, a reason it has no subject here or
 // the word that it is retired, and every check names a file in the repository
 // or a lint rule the explorer's config turns on. No row is left 'later': a
 // row the rulebook defers still names its check or its task. The check is a
 // function of the list and two readers, so its plants hand it a broken list.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
 import { load } from "js-yaml";
@@ -82,17 +82,56 @@ const listed = RulesSchema.parse(
   load(readFileSync(`${explorer}rules.yaml`, "utf8")),
 );
 
-const BookSchema = z.object({
-  rules: z.array(
-    z.object({ id: z.string(), part: z.string(), status: z.string() }),
-  ),
+/**
+ * The rulebook release the pin names, as `task tools` places it under
+ * .tools/releases/<source>/<commit>/: its rulebook/ folder. A missing or
+ * doubled release is a red naming the task, never a skip.
+ */
+function placedBook(): string {
+  const base = `${repo}.tools/releases`;
+  const dirs: string[] = [];
+  if (existsSync(base)) {
+    for (const source of readdirSync(base)) {
+      if (source.endsWith(".git")) continue;
+      for (const commit of readdirSync(`${base}/${source}`)) {
+        if (existsSync(`${base}/${source}/${commit}/rulebook`)) {
+          dirs.push(`${base}/${source}/${commit}/rulebook`);
+        }
+      }
+    }
+  }
+  if (dirs.length !== 1) {
+    throw new Error(
+      `${String(dirs.length)} placed rulebook releases under .tools/releases, want one: run task tools`,
+    );
+  }
+  return dirs[0] ?? "";
+}
+
+/** Every rule file of the release: the yaml files under a rules/ folder. */
+function ruleFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) out.push(...ruleFiles(path));
+    else if (entry.name.endsWith(".yaml") && dir.endsWith("/rules")) {
+      out.push(path);
+    }
+  }
+  return out;
+}
+
+const RuleFileSchema = z.object({
+  rules: z.array(z.object({ id: z.string(), status: z.string() })),
 });
 const rulebook: Book = new Map(
-  BookSchema.parse(
-    JSON.parse(readFileSync(`${repo}rulebook/rules.json`, "utf8")),
-  )
-    .rules.filter((r) => ["web", "react", "ts"].includes(r.part))
-    .map((r) => [r.id, r.status]),
+  ruleFiles(placedBook())
+    .flatMap((file) =>
+      RuleFileSchema.parse(load(readFileSync(file, "utf8"))).rules.map(
+        (r): [string, string] => [r.id, r.status],
+      ),
+    )
+    .filter(([id]) => /^(web|react|ts)\./.test(id)),
 );
 
 let lintRules = new Set<string>();

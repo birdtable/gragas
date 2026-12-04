@@ -246,9 +246,13 @@ func responseOf(op plugin.Op, out []byte) error {
 func canonical(doc []byte) ([]byte, error) {
 	v, err := canon.Decode(doc)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("decode the document: %w", err)
 	}
-	return canon.Encode(v, canon.Canonical)
+	b, err := canon.Encode(v, canon.Canonical)
+	if err != nil {
+		return nil, fmt.Errorf("encode the document: %w", err)
+	}
+	return b, nil
 }
 
 // differ is C10: "" when out equals saved, response.json, in canonical form,

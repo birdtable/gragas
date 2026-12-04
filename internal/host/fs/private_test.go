@@ -2,6 +2,7 @@ package fs_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -45,15 +46,10 @@ func TestNothingIsMadeThroughAStateFolderNameTheWalkRefuses(t *testing.T) {
 			if err == nil {
 				t.Errorf("Take = %v, want refused", h)
 			}
-			return err
-		}},
-		{"the old lock", func(t *testing.T, dir string) error {
-			t.Helper()
-			l, err := hostfs.LegacyLocks{Clock: lockInstant()}.Take(filepath.Join(dir, "gragas.lock"), "")
-			if err == nil {
-				t.Errorf("Take = %v, want refused", l)
+			if err != nil {
+				return fmt.Errorf("take the lock: %w", err)
 			}
-			return err
+			return nil
 		}},
 		{"the journal", func(t *testing.T, dir string) error {
 			t.Helper()
@@ -117,7 +113,7 @@ func TestNothingIsMadeThroughAStateFolderNameTheWalkRefuses(t *testing.T) {
 }
 
 // TestTheStateFolderWalkTrustsTheConfiguredMounts:
-// the lock, the old lock and the journal walk the state folder with
+// the lock and the journal walk the state folder with
 // the configured mounts, as every other walk of the product does, so a state
 // folder on a nosuid disk GRAGAS_MOUNTS names passes there. Risk: on such a
 // disk, each refused with a fix line that names the setting the person
@@ -140,15 +136,7 @@ func TestTheStateFolderWalkTrustsTheConfiguredMounts(t *testing.T) {
 			if err == nil {
 				return l.Release(h)
 			}
-			return err
-		}},
-		{"the old lock", func(t *testing.T, dir string, mounts []string) error {
-			t.Helper()
-			l, err := hostfs.LegacyLocks{Mounts: mounts, Clock: lockInstant()}.Take(filepath.Join(dir, "gragas.lock"), "")
-			if err == nil {
-				return l.Release()
-			}
-			return err
+			return fmt.Errorf("take the lock: %w", err)
 		}},
 		{"the journal", func(t *testing.T, dir string, mounts []string) error {
 			t.Helper()

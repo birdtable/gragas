@@ -869,7 +869,7 @@ func Exported(srcs map[string][]byte) ([]string, error) {
 	for name, src := range srcs {
 		f, err := goparser.ParseFile(fset, name, src, goparser.SkipObjectResolution)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("parser parse file: %w", err)
 		}
 		for _, d := range f.Decls {
 			switch d := d.(type) {

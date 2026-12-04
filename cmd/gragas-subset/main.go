@@ -12,25 +12,10 @@ import (
 	"github.com/birdtable/gragas/internal/config"
 	"github.com/birdtable/gragas/internal/host/clock"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
-	"github.com/birdtable/gragas/internal/host/jsonschema"
 	"github.com/birdtable/gragas/internal/host/toml"
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/port"
-	"github.com/birdtable/gragas/internal/port/legacy"
 )
-
-// ports are cmd/gragas's old ports, the old lock's walk trusting the
-// configured mounts (gragas#1803).
-func ports(cfg config.Config) legacy.Ports {
-	return legacy.Ports{
-		Files:   hostfs.Files{},
-		Writer:  hostfs.LegacyWriter{},
-		Schemas: jsonschema.Schemas{},
-		Locks:   hostfs.LegacyLocks{Mounts: cfg.Mounts, Clock: clock.Clock{}},
-		Runs:    hostfs.Runs{},
-		TOML:    toml.Reader{},
-	}
-}
 
 // world is the ports as far as they are built, as cmd/gragas fills
 // them, with Assets answering ErrUnavailable.
@@ -59,7 +44,8 @@ func main() {
 		Stdout:      os.Stdout,
 		Config:      cfg,
 		Problem:     problem,
-		Ports:       ports(cfg),
+		Runs:        hostfs.Runs{},
+		TOML:        toml.Reader{},
 		World:       world(noTerminal{}),
 		Diagnostics: noTerminal{},
 		Remote:      root.NoGitRemote,

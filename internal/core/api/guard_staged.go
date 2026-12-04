@@ -89,6 +89,9 @@ func GuardStaged(ctx context.Context, p port.Ports, ask StagedAsk) (model.Guard,
 		why += ". The refusal could not be journalled: " + jerr.Error()
 	}
 	r, rerr := model.NewRefusal(model.Refused, why, nil, hint)
+	if rerr != nil {
+		rerr = fmt.Errorf("make the refusal: %w", rerr)
+	}
 	return g, &r, rerr
 }
 

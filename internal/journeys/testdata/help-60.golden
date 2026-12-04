@@ -6,133 +6,113 @@ $ gragas --help
   program checks the rulebook and writes the files made
   from it.
 
-    gragas validate                              list the
+    gragas validate                            list the
   findings and notices
-    gragas validate --json                       as one JSON
+    gragas validate --json                     as one JSON
   document
-    gragas migrate --name rb --owner me          show the
-  plan
-    gragas migrate --name rb --owner me --apply  carry it
-  out
-    gragas rule new                              add a draft
+    gragas rule new                            add a draft
   rule
-    gragas rule retire <id>                      retire a
-  rule and keep its id
-    gragas term new                              define a
-  term
-    gragas term retire <slug>                    retire a
-  term nothing uses
-    gragas source new                            record a
+    gragas rule retire <id>                    retire a rule
+  and keep its id
+    gragas term new                            define a term
+    gragas term retire <slug>                  retire a term
+  nothing uses
+    gragas source new                          record a
   source
-    gragas source edit <slug>                    change a
+    gragas source edit <slug>                  change a
   source
-    gragas decision new                          record a
+    gragas decision new                        record a
   decision
-    gragas decision supersede <slug>             supersede a
+    gragas decision supersede <slug>           supersede a
   decision by a new one
-    gragas undo                                  show the
-  plan
-    gragas undo --entry 12 --apply               carry it
-  out
-    gragas guard edit                            judge an
-  edit on standard input
-    gragas guard staged                          judge the
+    gragas undo                                show the plan
+    gragas undo --entry 12 --apply             carry it out
+    gragas guard edit                          judge an edit
+  on standard input
+    gragas guard staged                        judge the
   staged change
-    gragas import <folder>                       show the
-  plan
-    gragas import <folder> --apply               carry it
-  out
-    gragas fix                                   show the
-  menu over the findings
-    gragas fix --pick <rule>:confirm --apply     carry out
-  the fixes picked
-    gragas attention                             list it
-    gragas attention --json                      as one JSON
+    gragas import <folder>                     show the plan
+    gragas import <folder> --apply             carry it out
+    gragas fix                                 show the menu
+  over the findings
+    gragas fix --pick <rule>:confirm --apply   carry out the
+  fixes picked
+    gragas attention                           list it
+    gragas attention --json                    as one JSON
   document
-    gragas history                               list the
+    gragas history                             list the
   entries
-    gragas history <id>                          list the
+    gragas history <id>                        list the
   entries for one rule
-    gragas bind <id> --key <entry>               show the
-  plan
-    gragas bind <id> --apply                     carry it
-  out
-    gragas rebind <id> --to-key <new>            show the
-  plan
-    gragas rebind <id> --apply                   carry it
-  out
-    gragas unbind <id> --key <entry>             show the
-  plan
-    gragas unbind <id> --apply                   carry it
-  out
-    gragas conflicts                             list them
-    gragas conflicts --json                      as one JSON
+    gragas bind <id> --key <entry>             show the plan
+    gragas bind <id> --apply                   carry it out
+    gragas rebind <id> --to-key <new>          show the plan
+    gragas rebind <id> --apply                 carry it out
+    gragas unbind <id> --key <entry>           show the plan
+    gragas unbind <id> --apply                 carry it out
+    gragas conflicts                           list them
+    gragas conflicts --json                    as one JSON
   document
-    gragas coverage                              list it
-    gragas coverage --json                       as one JSON
+    gragas coverage                            list it
+    gragas coverage --json                     as one JSON
   document
-    gragas tools                                 list them
-    gragas tools --json                          as one JSON
+    gragas tools                               list them
+    gragas tools --json                        as one JSON
   document
-    gragas plugin test <folder>                  run the
+    gragas plugin test <folder>                run the
   checks over one bundle
-    gragas plugin contract --json                say the
+    gragas plugin contract --json              say the
   contract number and features, as one JSON document
-    gragas resolve                               list it
-    gragas resolve --json                        as one JSON
+    gragas resolve                             list it
+    gragas resolve --json                      as one JSON
   document
-    gragas explain <id>                          say what
+    gragas explain <id>                        say what
   holds a rule
-    gragas explain <tool> <key>                  say which
+    gragas explain <tool> <key>                say which
   rules hold it
-    gragas preset                                show the
+    gragas preset                              show the
   preset files that are new or differ
-    gragas preset --check                        name each
+    gragas preset --check                      name each
   file that differs, writing nothing
-    gragas prove                                 show the
+    gragas prove                               show the
   cases that would run and the file
-    gragas prove --show                          print the
+    gragas prove --show                        print the
   last proof grid, running nothing
-    gragas withdraw <v> --reason <why>           show the
-  plan
-    gragas withdraw <v> --apply --confirm <v>    withdraw
-  it, for good
-    gragas init --kind rulebook                  show the
-  plan for a rulebook
-    gragas init --kind rulebook --apply          write it
-    gragas status                                say it
-    gragas status --json                         as one JSON
+    gragas withdraw <v> --reason <why>         show the plan
+    gragas withdraw <v> --apply --confirm <v>  withdraw it,
+  for good
+    gragas init --kind rulebook                show the plan
+  for a rulebook
+    gragas init --kind rulebook --apply        write it
+    gragas status                              say it
+    gragas status --json                       as one JSON
   document
-    gragas check                                 list the
+    gragas check                               list the
   findings
-    gragas check --json                          as one JSON
+    gragas check --json                        as one JSON
   document
-    gragas fetch                                 say what it
+    gragas fetch                               say what it
   would fetch
-    gragas fetch --apply                         fetch it
-    gragas contract validate <file>              check a
+    gragas fetch --apply                       fetch it
+    gragas contract validate <file>            check a
   document
-    gragas contract fields rule                  list the
-  rule entity's fields
-    gragas version                               say which
+    gragas contract fields rule                list the rule
+  entity's fields
+    gragas version                             say which
   build this is
-    gragas version --json                        as one JSON
+    gragas version --json                      as one JSON
   document
-    gragas journal list                          list the
-  runs
-    gragas journal recover --apply               roll an
+    gragas journal list                        list the runs
+    gragas journal recover --apply             roll an
   interrupted run back
-    gragas cache list                            list it
-    gragas cache clear --apply                   clear it
-    gragas gen                                   list the
-  files out of date
-    gragas gen --apply                           write them
+    gragas cache list                          list it
+    gragas cache clear --apply                 clear it
 
   Environment:
     GRAGAS_NAMES_FILE  a private file of names public
                        text must not hold, one regular
                        expression a line; unset skips it
-    XDG_STATE_HOME     where gen --apply keeps its lock
+    XDG_STATE_HOME     where --apply keeps its lock
                        and run record (gragas/ in it),
                        else the user's state folder
     CI                 set: no colour, banner or question
@@ -158,8 +138,10 @@ $ gragas --help
     cache [command]                   List or clear what
                                       gragas keeps in its
                                       cache
-    check [--flags]                   Validate the rulebook
-                                      tree
+    check [--flags]                   Check a project
+                                      against its rules, or
+                                      a rulebook against its
+                                      gate
     conflicts [--flags]               List rules whose
                                       settings disagree and
                                       offer the three
@@ -183,8 +165,6 @@ $ gragas --help
     fix [--flags]                     Offer a fix for each
                                       finding and apply the
                                       ones you pick
-    gen [--flags]                     Regenerate the
-                                      generated files
     guard [command]                   Refuse a hand edit of
                                       a lifecycle field
     help [command]                    Help about any command
@@ -200,9 +180,6 @@ $ gragas --help
     journal [command]                 List, recover or
                                       restore runs that
                                       wrote here
-    migrate [--flags]                 Move a rulebook to the
-                                      format this build
-                                      reads
     plugin [command]                  Prove, list, approve,
                                       add or upgrade a
                                       plugin, or say which

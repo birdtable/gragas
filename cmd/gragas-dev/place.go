@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -44,21 +45,27 @@ func runPlace(args []string, stdout, stderr io.Writer) int {
 func place(src, dst string) (replaced bool, err error) {
 	program, err := os.ReadFile(src)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("read file: %w", err)
 	}
 	have, err := os.ReadFile(dst)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 	case err != nil:
-		return false, err
+		return false, fmt.Errorf("read file: %w", err)
 	case digest.Hex(have) == digest.Hex(program):
-		return false, os.Remove(src)
+		if err := os.Remove(src); err != nil {
+			return false, fmt.Errorf("remove the source of a program already in place: %w", err)
+		}
+		return false, nil
 	}
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return false, err
+		return false, fmt.Errorf("mkdir all: %w", err)
 	}
 	if err := writeProgram(dst, program); err != nil {
 		return false, err
 	}
-	return true, os.Remove(src)
+	if err := os.Remove(src); err != nil {
+		return true, fmt.Errorf("remove the source of a placed program: %w", err)
+	}
+	return true, nil
 }

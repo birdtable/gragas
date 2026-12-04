@@ -9,13 +9,13 @@ import (
 	"github.com/birdtable/go-run/runlog"
 
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
-	"github.com/birdtable/gragas/internal/port/legacy"
+	"github.com/birdtable/gragas/internal/port"
 )
 
-// TestARunIsRecordedWithItsChangesWayBackAndEnding: the run log holds a run
-// as one record, its command line, change and ending, and under its own
-// fields the build and each way back, printed for a person, in order.
-func TestARunIsRecordedWithItsChangesWayBackAndEnding(t *testing.T) {
+// TestARunIsRecordedWithItsChangesAndEnding: the run log holds a run as one
+// record, its command line, change and ending, and under its own field the
+// build, and no way back: gragas writes none.
+func TestARunIsRecordedWithItsChangesAndEnding(t *testing.T) {
 	t.Parallel()
 	log := filepath.Join(t.TempDir(), "runs.jsonl")
 	r := hostfs.Runs{}.Begin(log, []string{"gragas", "gen", "--apply"}, "v1.2.3")
@@ -23,8 +23,6 @@ func TestARunIsRecordedWithItsChangesWayBackAndEnding(t *testing.T) {
 		t.Fatal("a run has no id")
 	}
 	r.Change("write rulebook/rules.json")
-	r.WayBack(legacy.Undo{Lines: []string{"git restore rulebook/rules.json"}, Why: "tracked"})
-	r.WayBack(legacy.Undo{Why: "the folder was new"})
 	r.Finish(0, "done", "wrote 1 generated file")
 	if err := r.Err(); err != nil {
 		t.Fatalf("Err: %v", err)
@@ -39,10 +37,8 @@ func TestARunIsRecordedWithItsChangesWayBackAndEnding(t *testing.T) {
 		t.Errorf("build = %q, %v, %v, want v1.2.3", build, ok, err)
 	}
 	var ways []wayBack
-	if ok, err := got.Field("undo", &ways); !ok || err != nil || len(ways) != 2 ||
-		ways[0].How != "printed" || !slices.Equal(ways[0].Lines, []string{"git restore rulebook/rules.json"}) || ways[0].Why != "tracked" ||
-		ways[1].How != "printed" || len(ways[1].Lines) != 0 || ways[1].Why != "the folder was new" {
-		t.Errorf("undo = %+v, %v, %v", ways, ok, err)
+	if ok, err := got.Field("undo", &ways); ok || err != nil {
+		t.Errorf("undo = %+v, %v, %v, want no such field", ways, ok, err)
 	}
 	if got.ID != r.ID() || got.Outcome != "done" || got.Summary != "wrote 1 generated file" ||
 		!slices.Equal(got.Changes, []string{"write rulebook/rules.json"}) || !slices.Equal(got.Argv, []string{"gragas", "gen", "--apply"}) {
@@ -50,8 +46,8 @@ func TestARunIsRecordedWithItsChangesWayBackAndEnding(t *testing.T) {
 	}
 }
 
-// wayBack is the shape of the record's field undo, as a reader outside
-// gragas would decode it.
+// wayBack is the shape of the field undo an older gragas wrote, as a reader
+// outside gragas would decode it.
 type wayBack struct {
 	How   string   `json:"how"`
 	Lines []string `json:"lines"`
@@ -64,8 +60,8 @@ type wayBack struct {
 // ending and build, and a run begun on that log is still recorded after it.
 // Since go-run v0.5.2 a field at a line's top level that the
 // record has no name for is read as the caller's own, so the old way back is
-// gragas's field undo, read in the shape it was written in, the shape gragas
-// writes today; nothing in gragas reads the log back. Risk: an old line that
+// gragas's field undo, read in the shape it was written in; gragas writes it
+// no more, and nothing in gragas reads the log back. Risk: an old line that
 // stops the read of every run after it, or a way back read in a shape it was
 // not written in.
 func TestALineGoRunV014WroteIsReadAsARunWithItsWayBack(t *testing.T) {
@@ -115,9 +111,22 @@ func TestARecordThatCouldNotOpenSaysSoAndRecordsNothing(t *testing.T) {
 	}
 	r := hostfs.Runs{}.Begin(filepath.Join(file, "runs.jsonl"), []string{"gragas"}, "v1.2.3")
 	r.Change("write x")
-	r.WayBack(legacy.Undo{Lines: []string{"git restore x"}})
 	r.Finish(1, "failed", "x")
-	if r.ID() != "" || r.Err() == nil {
+	if !saysSo(r) {
 		t.Errorf("ID = %q, Err = %v, want no id and the failure", r.ID(), r.Err())
 	}
+	t.Run("a record that drops the failure is caught", func(t *testing.T) {
+		t.Parallel()
+		if saysSo(silent{r}) {
+			t.Error("a record whose Err is nil passed the guard")
+		}
+	})
 }
+
+// silent is a run whose Err drops the failure it was given.
+type silent struct{ port.Run }
+
+func (silent) Err() error { return nil }
+
+// saysSo is true when the run has no id and carries the failure.
+func saysSo(r port.Run) bool { return r.ID() == "" && r.Err() != nil }

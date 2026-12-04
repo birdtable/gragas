@@ -8,11 +8,13 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/birdtable/gragas/internal/dev/gate"
+	"github.com/birdtable/gragas/internal/dev/pinned"
 	"github.com/birdtable/gragas/internal/dev/say"
 	"github.com/birdtable/gragas/internal/host/jsonschema"
 )
@@ -56,6 +58,9 @@ type machine struct {
 	// host's clock (clockToday). Nil gives no day, which is a finding, never
 	// a pass.
 	today func() string
+	// book is the rulebook folder of the release the repository at dir pins
+	// (pinnedBook); nil, or an error, reads no rule, which is a finding.
+	book func(dir string) (fs.FS, error)
 }
 
 // realMachine reads the go tool and git, each started with environ, the
@@ -72,7 +77,19 @@ func realMachine(environ []string) machine {
 		},
 		bases: func(ctx context.Context, dir string) []string { return basesFor(ctx, environ, dir, "HEAD") },
 		today: clockToday,
+		book:  pinnedBook,
 	}
+}
+
+// pinnedBook is the rulebook folder of the release the repository at dir
+// pins, read from its releases folder by the pin's content hash, which
+// task tools places (internal/dev/pinned).
+func pinnedBook(dir string) (fs.FS, error) {
+	rel, err := pinned.Book(dir)
+	if err != nil {
+		return nil, fmt.Errorf("read the pinned release: %w", err)
+	}
+	return os.DirFS(filepath.Join(rel.Dir, "rulebook")), nil
 }
 
 // runGate is the gate command with its flags.
@@ -101,12 +118,12 @@ func runGate(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 func gateCommand(ctx context.Context, m machine, dir string, out *say.Speaker) (err error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return err
+		return fmt.Errorf("open the repository: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	in, err := gateInputs(ctx, m, root)
 	if err != nil {
-		return err
+		return fmt.Errorf("gather the gate inputs: %w", err)
 	}
 	read := countReads(&in)
 	bases := []string{baseRef}
@@ -140,7 +157,11 @@ func gateCommand(ctx context.Context, m machine, dir string, out *say.Speaker) (
 	if m.today != nil {
 		today = m.today()
 	}
-	ex := holdExemptions(root.FS(), today)
+	book, berr := fs.FS(nil), errors.New("gragas-dev was made with no reader of the pinned rulebook")
+	if m.book != nil {
+		book, berr = m.book(root.Name())
+	}
+	ex := holdExemptions(root.FS(), book, berr, today)
 	rep.Findings = append(rep.Findings, ex.findings...)
 	for _, l := range append(rep.Lengths, ex.line) {
 		out.Text(reportMark + l + "\n")
@@ -210,7 +231,10 @@ func gateInputs(ctx context.Context, m machine, root *os.Root) (gate.Inputs, err
 					names = append(names, e.Name())
 				}
 			}
-			return names, err
+			if err != nil {
+				return names, fmt.Errorf("read the folder %s: %w", d, err)
+			}
+			return names, nil
 		},
 	}
 	return in, nil

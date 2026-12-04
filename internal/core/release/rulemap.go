@@ -107,7 +107,7 @@ func RuleMapOf(book model.Book, decl model.RuleMapDecl, toward model.Book, compa
 		}
 	}
 	if err := canon.SortByID(out.Rows, func(r MapRow) string { return string(r.Left) }); err != nil {
-		return RuleMap{}, nil, err
+		return RuleMap{}, nil, fmt.Errorf("sort the map rows: %w", err)
 	}
 	slices.SortStableFunc(m.findings, func(a, b MapFinding) int { return canon.Compare(string(a.Left), string(b.Left)) })
 	return out, m.findings, nil
@@ -221,7 +221,11 @@ func (m RuleMap) Encode() ([]byte, error) {
 		}
 		rows = append(rows, o)
 	}
-	return canon.Encode(canon.Object{
+	out, err := canon.Encode(canon.Object{
 		"format": canon.Int(RuleMapFormat), "rulebook": canon.String(m.Rulebook), "toward": canon.String(m.Toward), "rows": rows,
 	}, canon.Document)
+	if err != nil {
+		return nil, fmt.Errorf("encode the rule map: %w", err)
+	}
+	return out, nil
 }

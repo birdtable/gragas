@@ -316,7 +316,7 @@ func TestTheLandingRunsLandingFullInAtMostFiveGroups(t *testing.T) {
 	const (
 		axis  = "      fail-fast: false\n      matrix:\n        include:\n"
 		vet   = "            members: vet:20m vuln:15m\n"
-		build = "            members: build:20m subset-build:20m wide-packages:20m rulebook:20m\n"
+		build = "            members: build:20m subset-build:20m wide-packages:20m self-check:20m\n"
 		lint  = "            members: lint:30m explorer-typecheck:10m explorer-lint:10m\n"
 	)
 	group := sectionOf(t, taskfile, "landing-group")

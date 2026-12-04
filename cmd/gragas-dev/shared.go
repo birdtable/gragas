@@ -15,7 +15,7 @@ import (
 func sharedOf(root *os.Root, t *layers.Table) (*layers.Shared, error) {
 	data, err := root.ReadFile(layers.SharedFile)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("root read file: %w", err)
 	}
 	set, err := jsonschema.Compile(root.FS(), gate.SchemaDir, layers.SharedSchema+".schema.json")
 	if err != nil {
@@ -29,7 +29,10 @@ func sharedOf(root *os.Root, t *layers.Table) (*layers.Shared, error) {
 		return out
 	})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("layers parse shared: %w", err)
 	}
-	return s, t.Hold(s)
+	if err := t.Hold(s); err != nil {
+		return s, fmt.Errorf("hold %s to the layers: %w", layers.SharedFile, err)
+	}
+	return s, nil
 }

@@ -9,11 +9,11 @@ import (
 	"testing"
 )
 
-// TestEachShellGetsTheApplyLineWrittenForIt: migrate's dry run ends on an
+// TestEachShellGetsTheApplyLineWrittenForIt: init's dry run ends on an
 // apply line, and GRAGAS_SHELL, or the shell key under it, names the shell
 // that line is written for: posix, powershell and cmd each quote the owner
 // their own way, in any case; a word cmd expands in any quoting gives no line
-// and the help in its place; a name that is no shell is refused, naming the
+// with it, and the line without the owner in its place; a name that is no shell is refused, naming the
 // fix. The lines are literals, so the journey does
 // not quote them with the code under test. Risk: a line pasted into
 // PowerShell or cmd that runs other words than the plan was made for, a
@@ -26,22 +26,22 @@ func TestEachShellGetsTheApplyLineWrittenForIt(t *testing.T) {
 		name, env, key, owner, next string
 		code                        int
 	}{
-		{"posix", "posix", "", "O'Neil", `gragas migrate --name demo --owner 'O'\''Neil' --apply`, 6},
-		{"powershell", "powershell", "", "O'Neil", `gragas migrate --name demo --owner 'O''Neil' --apply`, 6},
-		{"powershell quotes a percent", "PowerShell", "", "50%off", `gragas migrate --name demo --owner '50%off' --apply`, 6},
-		{"cmd", "cmd", "", "A B", `gragas migrate --name demo --owner ^"A B^" --apply`, 6},
-		{"cmd leaves a quote bare", "CMD", "", "O'Neil", `gragas migrate --name demo --owner O'Neil --apply`, 6},
-		{"cmd gives no line for a percent", "cmd", "", "50%off", "gragas help migrate", 2},
-		{"the key, with no variable", "", "cmd", "A B", `gragas migrate --name demo --owner ^"A B^" --apply`, 6},
-		{"the variable over the key", "powershell", "cmd", "O'Neil", `gragas migrate --name demo --owner 'O''Neil' --apply`, 6},
+		{"posix", "posix", "", "O'Neil", `gragas init --kind rulebook --name demo --owner 'O'\''Neil' --apply`, 6},
+		{"powershell", "powershell", "", "O'Neil", `gragas init --kind rulebook --name demo --owner 'O''Neil' --apply`, 6},
+		{"powershell quotes a percent", "PowerShell", "", "50%off", `gragas init --kind rulebook --name demo --owner '50%off' --apply`, 6},
+		{"cmd", "cmd", "", "A B", `gragas init --kind rulebook --name demo --owner ^"A B^" --apply`, 6},
+		{"cmd leaves a quote bare", "CMD", "", "O'Neil", `gragas init --kind rulebook --name demo --owner O'Neil --apply`, 6},
+		{"cmd gives no line for a percent", "cmd", "", "50%off", "gragas init --kind rulebook --name demo", 2},
+		{"the key, with no variable", "", "cmd", "A B", `gragas init --kind rulebook --name demo --owner ^"A B^" --apply`, 6},
+		{"the variable over the key", "powershell", "cmd", "O'Neil", `gragas init --kind rulebook --name demo --owner 'O''Neil' --apply`, 6},
 		{"a name that is no shell", "bash", "", "A B", "unset GRAGAS_SHELL, or set it to auto, posix, powershell, cmd or msys", 5},
-		{"powershell gives no line for a double quote", "powershell", "", `x" --apply "y`, "gragas help migrate", 2},
-		{"powershell gives no line for an empty owner", "powershell", "", "", "gragas help migrate", 2},
-		{"powershell gives no line for a spaced word ending in a backslash", "powershell", "", `a b\`, "gragas help migrate", 2},
+		{"powershell gives no line for a double quote", "powershell", "", `x" --apply "y`, "gragas init --kind rulebook --name demo", 2},
+		{"powershell gives no line for an empty owner", "powershell", "", "", "gragas init --kind rulebook --name demo", 2},
+		{"powershell gives no line for a spaced word ending in a backslash", "powershell", "", `a b\`, "gragas init --kind rulebook --name demo", 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			r := migrateIn(t, tc.env, tc.key, "--name", "demo", "--owner", tc.owner, "--json")
+			r := initIn(t, newFolder(t), tc.env, tc.key, "--owner", tc.owner, "--json")
 			var doc struct {
 				Next string `json:"next"`
 			}
@@ -60,28 +60,27 @@ func TestEachShellGetsTheApplyLineWrittenForIt(t *testing.T) {
 // for POSIX whatever shell the run prints its lines for, so a plan made in
 // PowerShell or cmd is the same plan, with the same digest, as one made in
 // Git Bash, and guard staged splits the yes back into the same words. Only
-// the apply line to type moves with the shell. Each shell applies migrate
-// over its own copy of the planted rulebook, and the history line each writes
-// is read. Risk: a plan that is another plan in each shell, or a history line
+// the apply line to type moves with the shell. Each shell applies init
+// in a folder of its own, and the history line each writes is read. Risk: a plan that is another plan in each shell, or a history line
 // guard staged cannot replay.
 func TestAPlanMadeInPowerShellIsThePlanPOSIXChecks(t *testing.T) {
 	t.Parallel()
 	type entry struct{ Plan, Command string }
 	got := map[string]entry{}
 	for _, sh := range []string{"posix", "powershell", "cmd"} {
-		dir := v2Folder(t)
-		dry := migrateAt(t, dir, sh, "", "--name", "demo", "--owner", "O'Neil A", "--json")
+		dir := newFolder(t)
+		dry := initIn(t, dir, sh, "", "--owner", "O'Neil A", "--json")
 		var d struct {
 			Next string `json:"next"`
 		}
 		if err := json.Unmarshal([]byte(dry.stdout), &d); err != nil || d.Next != map[string]string{
-			"posix":      `gragas migrate --name demo --owner 'O'\''Neil A' --apply`,
-			"powershell": `gragas migrate --name demo --owner 'O''Neil A' --apply`,
-			"cmd":        `gragas migrate --name demo --owner ^"O'Neil A^" --apply`,
+			"posix":      `gragas init --kind rulebook --name demo --owner 'O'\''Neil A' --apply`,
+			"powershell": `gragas init --kind rulebook --name demo --owner 'O''Neil A' --apply`,
+			"cmd":        `gragas init --kind rulebook --name demo --owner ^"O'Neil A^" --apply`,
 		}[sh] {
 			t.Fatalf("%s: the apply line to type is %q (%v), want it written for %s\n%s", sh, d.Next, err, sh, dry.stderr)
 		}
-		if r := migrateAt(t, dir, sh, "", "--name", "demo", "--owner", "O'Neil A", "--apply"); r.code != 0 {
+		if r := initIn(t, dir, sh, "", "--owner", "O'Neil A", "--apply"); r.code != 0 {
 			t.Fatalf("%s: --apply ended %d\n%s%s", sh, r.code, r.stdout, r.stderr)
 		}
 		b, err := os.ReadFile(filepath.Join(dir, "history.jsonl"))
@@ -92,7 +91,7 @@ func TestAPlanMadeInPowerShellIsThePlanPOSIXChecks(t *testing.T) {
 		}
 		got[sh] = e
 	}
-	want := `gragas migrate --name demo --owner 'O'\''Neil A'`
+	want := `gragas init --kind rulebook --name demo --owner 'O'\''Neil A'`
 	for sh, e := range got {
 		if e.Command != want || e.Plan == "" || e.Plan != got["posix"].Plan {
 			t.Errorf("%s: the yes keeps %q under plan %q; want %q under posix's plan %q", sh, e.Command, e.Plan, want, got["posix"].Plan)
@@ -100,16 +99,10 @@ func TestAPlanMadeInPowerShellIsThePlanPOSIXChecks(t *testing.T) {
 	}
 }
 
-// migrateIn runs migrate as migrateRun does, over the planted v2 rulebook,
-// with GRAGAS_SHELL set to sh ("" unsets the posix commandOf sets) and the
-// settings file's shell key set to key ("" for none).
-func migrateIn(t *testing.T, sh, key string, args ...string) result {
-	t.Helper()
-	return migrateAt(t, v2Folder(t), sh, key, args...)
-}
-
-// migrateAt is migrateIn over the folder dir.
-func migrateAt(t *testing.T, dir, sh, key string, args ...string) result {
+// initIn runs init --kind rulebook --name demo in dir, with GRAGAS_SHELL set
+// to sh ("" unsets the posix commandOf sets) and the settings file's shell
+// key set to key ("" for none).
+func initIn(t *testing.T, dir, sh, key string, args ...string) result {
 	t.Helper()
 	env, _ := folders(t)
 	data := "version: 1\nprograms:\n  git: " + strconv.Quote(journeyGit(t)) + "\n" // a Windows path holds backslashes, which a quoted scalar escapes
@@ -120,5 +113,5 @@ func migrateAt(t *testing.T, dir, sh, key string, args ...string) result {
 	env["GRAGAS_CONFIG"] = settings
 	env["GRAGAS_NAMES_FILE"] = ""
 	env["GRAGAS_SHELL"] = sh
-	return run(t, dir, env, append([]string{"migrate"}, args...)...)
+	return run(t, dir, env, append([]string{"init", "--kind", "rulebook", "--name", "demo"}, args...)...)
 }

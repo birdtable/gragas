@@ -55,7 +55,7 @@ func NewTable() (Table, error) {
 		code, _ := Code(w)
 		kinds[i] = kit.Kind{Name: string(w), Word: string(w), Code: code}
 	}
-	return kit.New(kinds...)
+	return kit.New(kinds...) //nolint:wrapcheck // the exit table's own error, returned as kit makes it: the exit layer imports no fmt (pure-exit)
 }
 
 // Code is the exit code of a word. A word outside the closed set is not a

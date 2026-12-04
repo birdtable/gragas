@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
@@ -46,7 +47,7 @@ func ResolveChain(ctx context.Context, p port.Ports, root model.Root, ask ChainA
 	}
 	r, err := link.Resolve(book, parents)
 	if err != nil {
-		return model.ResolveReport{}, err
+		return model.ResolveReport{}, fmt.Errorf("resolve the book through its parents: %w", err)
 	}
 	return model.ResolveReport{Dir: dir, Resolved: r}, nil
 }

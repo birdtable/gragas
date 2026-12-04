@@ -49,7 +49,7 @@ func ListCoverage(ctx context.Context, p port.Ports, root model.Root) (model.Cov
 	}
 	held, err := link.Derive(in.rep.Book, model.Grid{}, model.Chain{})
 	if err != nil {
-		return model.Coverage{}, err
+		return model.Coverage{}, fmt.Errorf("derive what is held: %w", err)
 	}
 	up, err := readUpstream(p.Tree, root, in.rep.Dir)
 	if err != nil {
@@ -165,7 +165,11 @@ func CoverageSARIF(c model.Coverage, tag string) ([]byte, error) {
 		results = append(results, contract.Result{Check: model.CoverageCheck, File: path.Join(c.Dir, contract.UpstreamFile(u.Tool)),
 			Msg: u.Tool + ": the entry " + u.Entry + " is held by the upstream config and no rule explains it", Fix: "bind a rule to it with gragas bind"})
 	}
-	return contract.EncodeFindings(tool, results)
+	b, err := contract.EncodeFindings(tool, results)
+	if err != nil {
+		return nil, fmt.Errorf("encode the findings: %w", err)
+	}
+	return b, nil
 }
 
 // UpstreamNotReady is a flattened set in a version newer than the engine reads,

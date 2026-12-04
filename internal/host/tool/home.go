@@ -26,7 +26,7 @@ func makeHome(h string) (err error) {
 	home := filepath.FromSlash(h)
 	root, err := os.OpenRoot(home)
 	if err != nil {
-		return err
+		return fmt.Errorf("open root: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	for _, kv := range proc.HomeEnv(home) {
@@ -39,10 +39,10 @@ func makeHome(h string) (err error) {
 		// refused, so no run's HOME is a folder a link leads to.
 		made, err := confine.Mkdir(root, rel, 0o700)
 		if err != nil {
-			return err
+			return fmt.Errorf("confine mkdir: %w", err)
 		}
 		if err := made.Close(); err != nil {
-			return err
+			return fmt.Errorf("root close: %w", err)
 		}
 	}
 	return nil
@@ -67,7 +67,7 @@ func (t *Tool) runHome(what string, apart ...string) (home string, end func(), e
 	}
 	home, remove, err := hosttrust.RunHome(kept)
 	if err != nil {
-		return "", nil, err
+		return "", nil, fmt.Errorf("trust run home: %w", err)
 	}
 	return home, func() {
 		if rerr := remove(); rerr != nil {

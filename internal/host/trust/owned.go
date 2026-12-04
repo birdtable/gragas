@@ -11,6 +11,7 @@ package trust
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -119,7 +120,7 @@ func (o *Owned) Refusal() (why, fix string) { return o.Why, o.Fix }
 func ReadOwned(path string, mounts []string) ([]byte, error) {
 	me, err := gotrust.Account()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("trust account: %w", err)
 	}
 	return readOwned(path, me, rootAccount, mounts)
 }
@@ -214,10 +215,17 @@ func read(path, owner string, mounts []string) ([]byte, error) {
 	if testing.Testing() {
 		data, err := gotrust.ReadOwned(path, owner, false, MaxOwned, gotrust.Who{Overflow: true, Mounts: mounts})
 		if !errors.Is(err, gotrust.ErrOverflow) {
-			return data, err
+			if err != nil {
+				return data, fmt.Errorf("trust read owned: %w", err)
+			}
+			return data, nil
 		}
 	}
-	return gotrust.ReadOwned(path, owner, false, MaxOwned, gotrust.Who{Mounts: mounts})
+	data, err := gotrust.ReadOwned(path, owner, false, MaxOwned, gotrust.Who{Mounts: mounts})
+	if err != nil {
+		return nil, fmt.Errorf("trust read owned: %w", err)
+	}
+	return data, nil
 }
 
 // owned is go-files' refusal err of the file at path, read for the account

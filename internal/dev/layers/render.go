@@ -1,12 +1,13 @@
 package layers
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/birdtable/gragas/internal/rendered"
 )
 
 // The markers of the generated block in the lint file. Everything between
@@ -25,30 +26,11 @@ var ErrNoBlock = errors.New("no generated block")
 
 // Lint is the lint file current with the generated block written from t.
 func (t *Table) Lint(current []byte) ([]byte, error) {
-	lines := strings.SplitAfter(string(current), "\n")
-	begin, end := -1, -1
-	for i, l := range lines {
-		switch strings.TrimSpace(l) {
-		case BeginMark:
-			if begin >= 0 {
-				return nil, fmt.Errorf("%s: %w: the begin marker is there twice", t.LintFile, ErrNoBlock)
-			}
-			begin = i
-		case EndMark:
-			if end >= 0 {
-				return nil, fmt.Errorf("%s: %w: the end marker is there twice", t.LintFile, ErrNoBlock)
-			}
-			end = i
-		}
+	b, err := rendered.Splice(current, BeginMark, EndMark, dedent(t.rows()))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w between %q and %q: %w", t.LintFile, ErrNoBlock, BeginMark, EndMark, err)
 	}
-	if begin < 0 || end < begin {
-		return nil, fmt.Errorf("%s: %w between %q and %q", t.LintFile, ErrNoBlock, BeginMark, EndMark)
-	}
-	var b bytes.Buffer
-	b.WriteString(strings.Join(lines[:begin+1], ""))
-	b.WriteString(t.rows())
-	b.WriteString(strings.Join(lines[end:], ""))
-	all, err := t.withClock(strings.SplitAfter(b.String(), "\n"))
+	all, err := t.withClock(strings.SplitAfter(string(b), "\n"))
 	if err != nil {
 		return nil, err
 	}
@@ -578,32 +560,49 @@ func (t *Table) withPrograms(lines []string) ([]string, error) {
 // withBlock is lines with what is between the markers begin and end
 // replaced by rows. A file with neither marker is returned as it is.
 func (t *Table) withBlock(lines []string, what, beginMark, endMark, rows string) ([]string, error) {
-	begin, end := -1, -1
-	for i, l := range lines {
-		switch strings.TrimSpace(l) {
-		case beginMark:
-			if begin >= 0 {
-				return nil, fmt.Errorf("%s: %w: the %s begin marker is there twice", t.LintFile, ErrNoBlock, what)
-			}
-			begin = i
-		case endMark:
-			if end >= 0 {
-				return nil, fmt.Errorf("%s: %w: the %s end marker is there twice", t.LintFile, ErrNoBlock, what)
-			}
-			end = i
+	text := strings.Join(lines, "")
+	out, err := rendered.Splice([]byte(text), beginMark, endMark, dedent(rows))
+	switch {
+	case errors.Is(err, rendered.ErrNoMarker) && !hasLine(text, beginMark) && !hasLine(text, endMark):
+		return lines, nil
+	case err != nil:
+		return nil, fmt.Errorf("%s: %w: the %s block between %q and %q: %w", t.LintFile, ErrNoBlock, what, beginMark, endMark, err)
+	}
+	return strings.SplitAfter(string(out), "\n"), nil
+}
+
+// hasLine says whether a line of text is mark, once its spaces are trimmed.
+func hasLine(text, mark string) bool {
+	for l := range strings.Lines(text) {
+		if strings.TrimSpace(l) == mark {
+			return true
 		}
 	}
-	if begin < 0 && end < 0 {
-		return lines, nil
+	return false
+}
+
+// dedent is rows with the indent its lines share taken off, since the splice
+// indents each line as its begin marker is: the rows are written at the depth
+// the lint file's markers stand at.
+func dedent(rows string) []byte {
+	common := -1
+	for l := range strings.Lines(rows) {
+		if strings.TrimSpace(l) == "" {
+			continue
+		}
+		if n := len(l) - len(strings.TrimLeft(l, " ")); common < 0 || n < common {
+			common = n
+		}
 	}
-	if begin < 0 || end < begin {
-		return nil, fmt.Errorf("%s: %w between %q and %q", t.LintFile, ErrNoBlock, beginMark, endMark)
+	var b strings.Builder
+	for l := range strings.Lines(rows) {
+		if strings.TrimSpace(l) == "" {
+			b.WriteString(strings.TrimLeft(l, " \t"))
+			continue
+		}
+		b.WriteString(l[common:])
 	}
-	out := slices.Clone(lines[:begin+1])
-	if rows != "" {
-		out = append(out, strings.SplitAfter(rows, "\n")[:strings.Count(rows, "\n")]...)
-	}
-	return append(out, lines[end:]...), nil
+	return []byte(b.String())
 }
 
 // WithTree is t made to write each pattern as one rule for each package of the

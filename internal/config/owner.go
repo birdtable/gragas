@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"path/filepath"
 
 	"github.com/birdtable/go-files/appdirs"
@@ -39,9 +40,28 @@ func StateVar() string {
 	return s.State
 }
 
+// CacheVar is the variable that moves the cache folder on this system, in
+// config's layout, as go-files' appdirs names it (Sources), or "" where none
+// does. It is StateVar's own where one variable moves both. The gate's
+// self-check member points it at a folder of its own run, so the release it
+// fetches is never placed in the account's cache.
+func CacheVar() string {
+	s, err := appdirs.Sources(appdirs.XDG)
+	if err != nil {
+		return ""
+	}
+	return s.Cache
+}
+
 // SystemHome is platform's call for the account's home, as the system records it
 // and never as a variable says (go-files appdirs.AccountHome); gragas names no system.
-func SystemHome() (string, error) { return appdirs.AccountHome() }
+func SystemHome() (string, error) {
+	home, err := appdirs.AccountHome()
+	if err != nil {
+		return "", fmt.Errorf("account home: %w", err)
+	}
+	return home, nil
+}
 
 // OwnersSettingsFile holds a names run to the owner's own settings file: nil when
 // the file a run reads is the one under the account's home as accountHome gives it

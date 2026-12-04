@@ -67,7 +67,7 @@ func reportTo(tree *hostfs.Tree, path string) func([]byte) error {
 	return func(b []byte) error {
 		root, err := tree.Open(filepath.Dir(path))
 		if err != nil {
-			return err
+			return fmt.Errorf("tree open: %w", err)
 		}
 		return hostfs.Writer{Tree: tree}.Replace(root, filepath.Base(path), b)
 	}

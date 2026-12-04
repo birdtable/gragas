@@ -216,7 +216,30 @@ func parseListed(data string) (lines, bad []string) {
 // that the list no longer holds is red (gragas#1963). The exec-args lines
 // the list takes as that kind comes in are admitted apart, by admitting.
 func admitted() []string {
-	return []string{"nolint cmd/gragas/standin_module_test.go paralleltest"}
+	return []string{
+		"nolint cmd/gragas/standin_module_test.go paralleltest",
+		"nolint internal/port/runs.go iface",
+		"nolint internal/port/runs.go iface",
+		"nolint internal/core/link/version.go wrapcheck",
+		"nolint internal/core/link/version.go wrapcheck",
+		"nolint internal/core/plugins/record.go wrapcheck",
+		"nolint internal/core/plugintest/behave.go wrapcheck",
+		"nolint internal/core/plugintest/behave.go wrapcheck",
+		"nolint internal/core/wire/rules.go wrapcheck",
+		"nolint internal/cli/cmd/conflicts/command.go wrapcheck",
+		"nolint internal/cli/cmd/conflicts/command.go wrapcheck",
+		"nolint internal/core/api/plugin_add.go wrapcheck",
+		"nolint internal/core/plugins/add.go wrapcheck",
+		"nolint internal/core/api/plugin_approve.go wrapcheck",
+		"nolint internal/exit/exit.go wrapcheck",
+		"nolint internal/digest/digest.go wrapcheck",
+		"nolint internal/cli/cmd/check/command.go wrapcheck",
+		"nolint internal/cli/cmd/check/command.go wrapcheck",
+		"nolint internal/cli/cmd/check/command.go wrapcheck",
+		"nolint internal/cli/cmd/check/command.go wrapcheck",
+		"nolint internal/cli/cmd/check/command.go wrapcheck",
+		"nolint internal/cli/root/root.go wrapcheck",
+	}
 }
 
 // admitting is admit, with each line of kinded too while base, the list at the
@@ -354,7 +377,7 @@ func TestTheTreesSuppressionsAreTheListsOwn(t *testing.T) {
 
 func TestAnUnlistedOrUnexplainedExceptionFails(t *testing.T) {
 	t.Parallel()
-	src := parse(t, "internal/core/rulebook", "book.go", `package rulebook
+	src := parse(t, "internal/core/lifecycle", "book.go", `package lifecycle
 
 import (
 	"strings"
@@ -397,8 +420,8 @@ func h() { _ = os.Remove("w") //nolint:tparallel,paralleltest // serial: it sets
 		"//nolint:errcheck: a suppression names its linter and gives its reason",
 		"//nolint: a suppression names its linter and gives its reason",
 		"//nolint:paralleltest // it sets the environment: a suppression of paralleltest or tparallel begins its reason with serial: and names the state the test needs (tests.runners.4)",
-		"nolint internal/core/rulebook/book.go errcheck: not in suppressions.txt",
-		"error-text internal/core/rulebook/book.go: not in suppressions.txt",
+		"nolint internal/core/lifecycle/book.go errcheck: not in suppressions.txt",
+		"error-text internal/core/lifecycle/book.go: not in suppressions.txt",
 		"nolint internal/old.go errcheck: listed in suppressions.txt, and the tree no longer needs it",
 	} {
 		fires(t, got, want)

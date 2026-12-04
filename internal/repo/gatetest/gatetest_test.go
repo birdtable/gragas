@@ -1,43 +1,33 @@
 package gatetest
 
 import (
-	"os"
+	"io/fs"
 	"path/filepath"
 	"testing"
+
+	"github.com/birdtable/gragas/internal/dev/pinned"
 )
 
-// TestShippedReadsTheLiveBookAloneNotEveryRulebookYamlOfTheTree: the live branch of Of
-// returns the repository's root, which holds other rulebook.yaml files (testdata); Shipped
-// opens the book's own folder, so format.Find sees one. Risk: a green converted branch and a
-// red switch.
-func TestShippedReadsTheLiveBookAloneNotEveryRulebookYamlOfTheTree(t *testing.T) {
+// TestOfIsThePinnedReleaseAndShippedTheRepositorysPresets: Of reads the rulebook from the
+// release .gragas/pin.yaml names, below the clone's releases folder, and Shipped reads the
+// generated lines of the repository's own presets, not the release's. Risk: the gate's tests
+// reading a rulebook other than the pinned one, or counting as held what the release ships
+// and gragas does not.
+func TestOfIsThePinnedReleaseAndShippedTheRepositorysPresets(t *testing.T) {
 	t.Parallel()
-	converted := Of(t, filepath.Join("..", "..", ".."))
-	root := t.TempDir()
-	if err := os.CopyFS(filepath.Join(root, "rulebook"), converted.Rulebook); err != nil {
-		t.Fatal(err)
+	root := filepath.Join("..", "..", "..")
+	book := Of(t, root)
+	rels := filepath.Join(root, filepath.FromSlash(pinned.Releases))
+	if rel, err := filepath.Rel(rels, book.Dir); err != nil || !filepath.IsLocal(rel) {
+		t.Fatalf("Of's Dir %s is not below %s", book.Dir, rels)
 	}
-	if err := os.MkdirAll(filepath.Join(root, "testdata", "other"), 0o750); err != nil {
-		t.Fatal(err)
+	if _, err := fs.Stat(book.Rulebook, "rulebook.yaml"); err != nil {
+		t.Fatalf("the pinned book holds no rulebook.yaml: %v", err)
 	}
-	stray, err := os.ReadFile(filepath.Join(root, "rulebook", "rulebook.yaml"))
-	if err != nil {
-		t.Fatal(err)
+	if book.Root != root {
+		t.Errorf("Of's Root is %s, want %s", book.Root, root)
 	}
-	if err := os.WriteFile(filepath.Join(root, "testdata", "other", "rulebook.yaml"), stray, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	// The live branch reads the generated lines of the committed presets below presets/:
-	// the tree holds the repository's own.
-	if err := os.CopyFS(filepath.Join(root, "presets"), os.DirFS(filepath.Join("..", "..", "..", "presets"))); err != nil {
-		t.Fatal(err)
-	}
-	live := Of(t, root)
-	live.Statements = converted.Statements // the copy is a converted book, not yet one a person reworded
-	if live.Dir != root {
-		t.Fatalf("Of took the converted branch over a tree with rulebook/rulebook.yaml: Dir %s", live.Dir)
-	}
-	if got := live.Shipped(t); len(got) < 20 {
-		t.Errorf("the live branch ships %d rules, fewer than the rulebook holds", len(got))
+	if got := book.Shipped(t); len(got) < 20 {
+		t.Errorf("the repository's presets ship %d rules, fewer than gragas holds", len(got))
 	}
 }

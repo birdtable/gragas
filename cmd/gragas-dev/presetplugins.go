@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/birdtable/gragas/internal/config"
+	"github.com/birdtable/gragas/internal/dev/pinned"
 	"github.com/birdtable/gragas/internal/dev/say"
 	"github.com/birdtable/gragas/internal/host/clock"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
@@ -28,7 +29,8 @@ const presetPluginsUsage = `usage: gragas-dev preset-plugins [-gragas path] [-C 
 // runPresetPlugins is `preset-plugins` (gragas#2340): the plugins the tree
 // installs, held to the pins of tools.yaml's plugins: block, approved by
 // those digests in a state folder made for this run alone, and then gragas
-// preset --check over root through them. gragas is built from the module in
+// preset --check through them, over root's presets with the book root's pin
+// names (pinnedRoot). gragas is built from the module in
 // the folder the command runs in, and run in root. Any step that cannot be
 // done is red. The one thing skipped is the preset of a pinned plugin no rule
 // binds, which preset --check does not list, and the member names each.
@@ -39,7 +41,7 @@ func runPresetPlugins(ctx context.Context, environ []string, args []string, stdo
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("preset-plugins", flag.ContinueOnError)
 	fl.SetOutput(stderr)
-	root := fl.String("C", ".", "the root holding tools.yaml, plugins/ and the rulebook")
+	root := fl.String("C", ".", "the root holding tools.yaml, plugins/, presets/ and the pin of the rulebook")
 	built := fl.String("gragas", "", "a gragas built from the module already, run in place of a build of its own")
 	limit := fl.Duration("call-limit", 0, "the time limit of one plugin call the gragas this run builds holds, for a test that bounds its own call, or the limit the one -gragas names was stamped with; none is the product's")
 	if err := fl.Parse(args); err != nil || fl.NArg() != 0 || *limit < 0 {
@@ -224,61 +226,29 @@ func lockedPins(root string) ([]pluginPin, error) {
 // correct preset red. It is stamped on the gragas this run builds, and a
 // caller that names built stamped it on that one itself.
 func presetPlugins(ctx context.Context, environ []string, src, root, built string, limit time.Duration) (n, marked int, said string, err error) {
-	pins, err := lockedPins(root)
+	run, err := newApprovedRun(ctx, environ, src, root, runOpts{prefix: "gragas-preset-plugins-", built: built, st: stamps{limit: limit}})
 	if err != nil {
 		return 0, 0, "", err
 	}
-	stateVar := config.StateVar()
-	if stateVar == "" {
-		return 0, 0, "", errors.New("no variable moves gragas's state folder on this system, so an approval could not be kept apart from the account's own")
-	}
-	tmp, err := os.MkdirTemp("", "gragas-preset-plugins-")
+	defer func() { err = errors.Join(err, run.done()) }()
+	abs, err := pinnedRoot(root, filepath.Join(run.tmp, "root"))
 	if err != nil {
 		return 0, 0, "", err
 	}
-	defer func() {
-		if rerr := os.RemoveAll(tmp); rerr != nil && err == nil {
-			err = rerr
-		}
-	}()
-	state := filepath.Join(tmp, "state")
-	if err := os.Mkdir(state, 0o700); err != nil {
+	if err := run.approve(ctx, abs); err != nil {
 		return 0, 0, "", err
-	}
-	// The run's settings name no file of the account's: its own, empty.
-	settings := filepath.Join(tmp, "settings.yaml")
-	if err := os.WriteFile(settings, []byte("version: 1\n"), 0o600); err != nil {
-		return 0, 0, "", err
-	}
-	gragas := built
-	if gragas == "" {
-		if gragas, err = buildGragas(ctx, environ, src, tmp, stamps{limit: limit}); err != nil {
-			return 0, 0, "", err
-		}
-	}
-	abs, err := filepath.Abs(root)
-	if err != nil {
-		return 0, 0, "", err
-	}
-	// proc keeps a variable named twice, so the run's own two replace the
-	// caller's rather than follow them.
-	env := overVars(environ, []string{config.ConfigVar + "=" + settings, stateVar + "=" + state})
-	for _, p := range pins {
-		if _, err := outputIn(ctx, abs, env, gragas, "plugin", "approve", p.ref(), "--digest", p.digest, "--apply"); err != nil {
-			return 0, 0, "", fmt.Errorf("%s was not approved by its pin %s: %w", p.ref(), p.digest, err)
-		}
 	}
 	start := clock.Clock{}.Now()
-	rep, err := checkPresets(ctx, gragas, abs, env)
+	rep, err := checkPresets(ctx, run.gragas, abs, run.env)
 	ran := ranFor(clock.Clock{}.Now().Sub(start), limit)
 	if err != nil {
 		return 0, 0, "", fmt.Errorf("%w\n%s", err, ran)
 	}
-	marked, skipped, err := markedPresets(root, pins, rep.Data)
+	marked, skipped, err := markedPresets(root, run.pins, rep.Data)
 	if err != nil {
 		return 0, 0, "", err
 	}
-	return len(pins), marked, ran + "\n" + rep.said(skipped), nil
+	return len(run.pins), marked, ran + "\n" + rep.said(skipped), nil
 }
 
 // ranFor is the member's line of how long preset --check ran, took, and the
@@ -291,6 +261,137 @@ func ranFor(took, limit time.Duration) string {
 		held = "a limit of " + limit.String() + " this run's build stamped"
 	}
 	return fmt.Sprintf("gragas preset --check ran in %s, each plugin call held to %s", took.Round(10*time.Millisecond), held)
+}
+
+// approvedRun is gragas built for one run of a member, with folders of that
+// run alone: a state folder its approvals are kept in, a settings file of its
+// own that names no file of the account's, and, for a member that fetches, a
+// cache folder the release is placed in. pins are the plugins tools.yaml pins,
+// held to plugins/lock.yaml; approve approves each by its pinned digest. done
+// takes the run's folder away.
+type approvedRun struct {
+	gragas, tmp string
+	env         []string
+	pins        []pluginPin
+}
+
+// runOpts is how newApprovedRun makes the run: the prefix of its folder, whether
+// the cache folder moves too, and what the build stamps.
+type runOpts struct {
+	prefix string
+	cache  bool
+	built  string // a gragas built already, run in place of a build of its own
+	st     stamps
+}
+
+// newApprovedRun reads the pins of tools.yaml at root and holds plugins/lock.yaml
+// to them, then makes the run's folders under a new folder named by prefix and
+// builds gragas from the module at src into it. cache moves the cache folder
+// too; where one variable moves both, the state folder already holds it. st
+// is what the build stamps (a call limit, a report); none is the product's.
+func newApprovedRun(ctx context.Context, environ []string, src, root string, o runOpts) (run *approvedRun, err error) {
+	prefix, cache, st := o.prefix, o.cache, o.st
+	pins, err := lockedPins(root)
+	if err != nil {
+		return nil, err
+	}
+	stateVar := config.StateVar()
+	if stateVar == "" {
+		return nil, errors.New("no variable moves gragas's state folder on this system, so an approval could not be kept apart from the account's own")
+	}
+	cacheVar := ""
+	if cache {
+		if cacheVar = config.CacheVar(); cacheVar == "" {
+			return nil, errors.New("no variable moves gragas's cache folder on this system, so a fetch could not be kept apart from the account's own")
+		}
+	}
+	tmp, err := os.MkdirTemp("", prefix)
+	if err != nil {
+		return nil, fmt.Errorf("make the run folder: %w", err)
+	}
+	run = &approvedRun{tmp: tmp, pins: pins}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, run.done())
+			run = nil
+		}
+	}()
+	state := filepath.Join(tmp, "state")
+	if err := os.Mkdir(state, 0o700); err != nil {
+		return nil, fmt.Errorf("make the state folder: %w", err)
+	}
+	// The run's settings name no file of the account's: its own, empty.
+	settings := filepath.Join(tmp, "settings.yaml")
+	if err := os.WriteFile(settings, []byte("version: 1\n"), 0o600); err != nil {
+		return nil, fmt.Errorf("write the run settings: %w", err)
+	}
+	if run.gragas = o.built; run.gragas == "" {
+		if run.gragas, err = buildGragas(ctx, environ, src, tmp, st); err != nil {
+			return nil, err
+		}
+	}
+	// proc keeps a variable named twice, so the run's own replace the
+	// caller's rather than follow them.
+	vars := []string{config.ConfigVar + "=" + settings, stateVar + "=" + state}
+	if cacheVar != "" && cacheVar != stateVar {
+		folder := filepath.Join(tmp, "cache")
+		if err := os.Mkdir(folder, 0o700); err != nil {
+			return nil, fmt.Errorf("make the cache folder: %w", err)
+		}
+		vars = append(vars, cacheVar+"="+folder)
+	}
+	run.env = overVars(environ, vars)
+	return run, nil
+}
+
+// approve approves each pinned plugin by its digest, with gragas run in dir.
+func (r *approvedRun) approve(ctx context.Context, dir string) error {
+	for _, p := range r.pins {
+		if _, err := outputIn(ctx, dir, r.env, r.gragas, "plugin", "approve", p.ref(), "--digest", p.digest, "--apply"); err != nil {
+			return fmt.Errorf("%s was not approved by its pin %s: %w", p.ref(), p.digest, err)
+		}
+	}
+	return nil
+}
+
+// done takes the run's folder away.
+func (r *approvedRun) done() error {
+	if err := os.RemoveAll(r.tmp); err != nil {
+		return fmt.Errorf("remove the run folder: %w", err)
+	}
+	return nil
+}
+
+// pinnedRoot is the folder preset --check runs in: dir, made from root's
+// tools.yaml, plugins/ and presets/, and the rulebook/ of the release root's
+// pin names, as task tools placed it in the clone's releases folder
+// (pinned.Book). The tree holds no book of its own; the presets are what the
+// pinned book binds. A pin that names no placed release is red, naming the
+// line that places it.
+func pinnedRoot(root, dir string) (string, error) {
+	rel, err := pinned.Book(root)
+	if err != nil {
+		return "", fmt.Errorf("read the pinned release: %w", err)
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", fmt.Errorf("make the folder %s: %w", dir, err)
+	}
+	data, err := os.ReadFile(filepath.Join(root, "tools.yaml"))
+	if err != nil {
+		return "", fmt.Errorf("read tools.yaml: %w", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "tools.yaml"), data, 0o600); err != nil {
+		return "", fmt.Errorf("write tools.yaml: %w", err)
+	}
+	for _, d := range []string{"plugins", "presets"} {
+		if err := os.CopyFS(filepath.Join(dir, d), os.DirFS(filepath.Join(root, d))); err != nil {
+			return "", fmt.Errorf("%s/ could not be copied into the run's folder: %w", d, err)
+		}
+	}
+	if err := os.CopyFS(filepath.Join(dir, "rulebook"), os.DirFS(filepath.Join(rel.Dir, "rulebook"))); err != nil {
+		return "", fmt.Errorf("the pinned release's rulebook/ could not be copied into the run's folder: %w", err)
+	}
+	return dir, nil
 }
 
 // checkPresets runs gragas --json preset --check in dir under env and answers

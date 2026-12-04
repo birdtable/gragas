@@ -52,7 +52,7 @@ func (t *tap) Run(ctx context.Context, round, step int, s plugin.Step) (plugin.R
 		res.Round, res.Step, res.Kind = round, step, kindOf(s)
 		t.got = append(t.got, res)
 	}
-	return res, err
+	return res, err //nolint:wrapcheck // the plugin runner's CallError, read by identity (errors.AsType[*plugin.CallError])
 }
 
 // Record reads entries (op entries) or findings (op findings) as Entries and
@@ -202,7 +202,11 @@ func bytesOf(b *plugin.Bytes) ([]byte, error) {
 	case b.Text != nil:
 		return []byte(*b.Text), nil
 	case b.Base64 != nil:
-		return base64.StdEncoding.DecodeString(*b.Base64)
+		data, err := base64.StdEncoding.DecodeString(*b.Base64)
+		if err != nil {
+			return nil, fmt.Errorf("decode the base64 body: %w", err)
+		}
+		return data, nil
 	}
 	return nil, nil
 }

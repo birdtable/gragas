@@ -41,7 +41,7 @@ func sourceKeys() []string {
 func sourcesStep(ctx context.Context, tc toolchain, repo string, out *say.Speaker) error {
 	config, err := os.ReadFile(filepath.Join(repo, configName))
 	if err != nil {
-		return err
+		return fmt.Errorf("read goreleaser config: %w", err)
 	}
 	sources, err := releaseSources(config)
 	if err != nil {
@@ -49,7 +49,7 @@ func sourcesStep(ctx context.Context, tc toolchain, repo string, out *say.Speake
 	}
 	tree, err := tc.Tree(ctx, repo)
 	if err != nil {
-		return err
+		return fmt.Errorf("read source tree: %w", err)
 	}
 	modes, err := treeModes(tree)
 	if err != nil {

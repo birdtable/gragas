@@ -140,7 +140,7 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	}
 	pairs, err := proof.LoadPairs(p.Tree, dir, book.Rules)
 	if err != nil {
-		return out, err
+		return out, fmt.Errorf("load the proof pairs: %w", err)
 	}
 	for _, f := range pairs.Findings {
 		out.PairFindings = append(out.PairFindings, f.String())
@@ -180,7 +180,7 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	tools, out.Unserved = proveTools(book, served, gen, versions)
 	jobs, err := proof.Jobs(book.Rules, pairs.Pairs, tools)
 	if err != nil {
-		return out, err
+		return out, fmt.Errorf("plan the jobs: %w", err)
 	}
 	w := proveWriting{p: p, ask: ask, rep: rep, served: served}
 	if err := w.key(ctx, dir, refOf, jobs); err != nil {
@@ -248,7 +248,7 @@ func proveGridAt(p port.Ports, root model.Root, file string) ([]byte, model.Proo
 		return decode(b)
 	})
 	if err != nil {
-		return nil, model.ProofGrid{}, err
+		return nil, model.ProofGrid{}, fmt.Errorf("read the proof grid: %w", err)
 	}
 	return data, grid, nil
 }

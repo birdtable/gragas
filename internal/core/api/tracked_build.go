@@ -6,10 +6,12 @@ import (
 	"slices"
 
 	"github.com/birdtable/gragas/internal/core/format"
-	"github.com/birdtable/gragas/internal/core/generate"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
+
+// rulesJSON is the generated file a rulebook may keep out of its tree.
+const rulesJSON = "rules.json"
 
 // rulesTracking says whether the repository tracks the book's rules.json, read
 // through the History port. An error is "cannot say": no git (the port then
@@ -19,30 +21,18 @@ func rulesTracking(ctx context.Context, p port.Ports, root model.Root, dir strin
 	if err != nil {
 		return false, err
 	}
-	rules := path.Join(dir, generate.RulesJSON)
+	rules := path.Join(dir, rulesJSON)
 	return slices.ContainsFunc(files, func(e model.Entry) bool { return e.Path == rules && !e.Dir }), nil
 }
 
-// rulesJSONIsBuildOutput is true when committed_generated calls rules.json a
-// build output and the history says the repository does not track it. It fails
-// closed: with a history that cannot be read (no git included), rules.json counts as
-// committed and gen --check holds it to the sources.
-func rulesJSONIsBuildOutput(ctx context.Context, p port.Ports, root model.Root, dir string, listed []string) bool {
-	if len(listed) == 0 || slices.Contains(listed, generate.RulesJSON) {
-		return false
-	}
-	tracked, err := rulesTracking(ctx, p, root, dir)
-	return err == nil && !tracked
-}
-
 // trackedBuildFindings is the finding at load of a committed_generated that
-// calls rules.json a build output while the repository tracks it: gen --check
-// holds only the files the list names, so the list would switch off the check
-// of a file that lands as committed. A history that cannot be read is a
-// notice, and rules.json is then held as committed (rulesJSONIsBuildOutput).
+// calls rules.json a build output while the repository tracks it: the list
+// names the files the repository commits, so a tracked file it leaves out is
+// called a build output while it lands as committed. A history that cannot be read is a
+// notice, and rules.json is then held as committed.
 func trackedBuildFindings(ctx context.Context, p port.Ports, root model.Root, l format.Loaded) (found, notices []format.Finding) {
 	listed := l.Book.Identity.CommittedGenerated
-	if len(listed) == 0 || slices.Contains(listed, generate.RulesJSON) {
+	if len(listed) == 0 || slices.Contains(listed, rulesJSON) {
 		return nil, nil
 	}
 	file := below(l.Dir, format.IdentityFile)
@@ -54,8 +44,8 @@ func trackedBuildFindings(ctx context.Context, p port.Ports, root model.Root, l 
 	case !tracked:
 		return nil, nil
 	}
-	rules := path.Join(l.Dir, generate.RulesJSON)
+	rules := path.Join(l.Dir, rulesJSON)
 	return []format.Finding{{File: file, Line: l.CommittedAt,
-		Msg: "committed_generated calls " + generate.RulesJSON + " a build output, but the repository tracks " + rules + ", and gen --check would not hold it to the sources",
-		Fix: "add " + generate.RulesJSON + " to committed_generated, or stop tracking " + rules}}, nil
+		Msg: "committed_generated calls " + rulesJSON + " a build output, but the repository tracks " + rules + ", which the list calls a build output",
+		Fix: "add " + rulesJSON + " to committed_generated, or stop tracking " + rules}}, nil
 }

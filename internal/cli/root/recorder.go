@@ -25,7 +25,6 @@ import (
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
-	"github.com/birdtable/gragas/internal/port/legacy"
 )
 
 // LogWait is how long a run waits for another that holds the log lock
@@ -41,14 +40,14 @@ type recorder struct {
 	cfg     config.Config
 	folders port.Tree
 	lock    port.Lock
-	runs    legacy.Runs
+	runs    port.Runs
 	argv    []string
 	build   string
 	// ctx is the run's, from claim, with its cancel cut away: a run stopped
 	// with Ctrl+C still closes its record.
 	ctx  context.Context
 	held model.Hold
-	h    legacy.Run
+	h    port.Run
 	// kept are the lines of the record not yet written, oldest first.
 	kept []func()
 	// waitErr is the last wait for the log lock that failed, said at finish
@@ -59,11 +58,10 @@ type recorder struct {
 
 // claim takes the run lock of the root and opens the run's record, before
 // the first write. The record opens here rather than at the first change,
-// so a run that writes and then fails has an id to quote. dir is the
-// folder -C names, "" when the command has no -C, which is the working
-// folder, and the lock holds the state folder apart from it. It returns the
-// ending of the run when it may not write, nil when it may.
-func (r *recorder) claim(ctx context.Context, dir string) *ending {
+// so a run that writes and then fails has an id to quote. The root is the
+// working folder, and the lock holds the state folder apart from it. It
+// returns the ending of the run when it may not write, nil when it may.
+func (r *recorder) claim(ctx context.Context) *ending {
 	if r.held != (model.Hold{}) {
 		return nil
 	}
@@ -71,9 +69,9 @@ func (r *recorder) claim(ctx context.Context, dir string) *ending {
 		why, fix := noStateFolder()
 		return &ending{word: model.NotReady, what: why, next: fix}
 	}
-	root, err := r.folders.Open(dir)
+	root, err := r.folders.Open("")
 	if err != nil {
-		return &ending{word: model.Failed, what: "the folder " + dirName(dir) + " the run writes in could not be opened: " + err.Error()}
+		return &ending{word: model.Failed, what: "the working folder the run writes in could not be opened: " + err.Error()}
 	}
 	h, err := r.lock.Take(ctx, root, model.RunLock)
 	switch {
@@ -100,14 +98,6 @@ func (r *recorder) claim(ctx context.Context, dir string) *ending {
 	r.held, r.ctx = h, context.WithoutCancel(ctx)
 	r.underLog(ctx, func() { r.h = r.runs.Begin(r.cfg.RunLog(), r.argv, r.build) })
 	return nil
-}
-
-// dirName is dir as the run named it, the working folder for "".
-func dirName(dir string) string {
-	if dir == "" {
-		return "."
-	}
-	return dir
 }
 
 // logged writes one line of the run log, after every line kept before it. A
@@ -202,11 +192,3 @@ const carriedFix = "point the state folder at a folder outside every project and
 
 // joinArgv is argv as a person types it again.
 func joinArgv(argv []string) string { return strings.Join(argv, " ") }
-
-// wayBack records how the run is put back, for a person to read in the
-// record.
-func (r *recorder) wayBack(u legacy.Undo) {
-	if r.h != nil {
-		r.logged(r.ctx, func() { r.h.WayBack(u) })
-	}
-}

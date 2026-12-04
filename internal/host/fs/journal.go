@@ -374,7 +374,10 @@ func mark(ctx context.Context, log runlog.Log, r model.Record, held bool, h *run
 	if err == nil && r.Kind == model.KindClose {
 		err = h.Finish(0, "", "")
 	}
-	return h, err
+	if err != nil {
+		return h, fmt.Errorf("handle finish: %w", err)
+	}
+	return h, nil
 }
 
 // log is the runlog of root's journal in state, the state folder j.state
@@ -572,7 +575,7 @@ func skippedOf(ctx context.Context, data []byte, runs []runlog.Record) (int, err
 		}
 		alone, err := runlog.ReadFrom(ctx, bytes.NewReader(line), 0)
 		if err != nil {
-			return 0, err
+			return 0, fmt.Errorf("runlog read from: %w", err)
 		}
 		if len(alone) == 0 {
 			lines++

@@ -100,9 +100,13 @@ func table(t *testing.T) *layers.Table {
 func loadTable() (*layers.Table, error) {
 	data, err := os.ReadFile(filepath.Join(root, layers.File))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read %s: %w", layers.File, err)
 	}
-	return layers.Parse(data)
+	tb, err := layers.Parse(data)
+	if err != nil {
+		return nil, fmt.Errorf("parse %s: %w", layers.File, err)
+	}
+	return tb, nil
 }
 
 // tree is the table and the world as go list and a walk of the tree read
@@ -170,7 +174,7 @@ func golistOn(env []string, fn func(dec *json.Decoder) error, args ...string) er
 func systems() ([]string, error) {
 	data, err := os.ReadFile(filepath.Join(root, "Taskfile.yml"))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read Taskfile.yml: %w", err)
 	}
 	for line := range strings.Lines(string(data)) {
 		if rest, ok := strings.CutPrefix(strings.TrimSpace(line), "CROSS:"); ok {
@@ -224,7 +228,7 @@ func (w *world) listOn(env []string) error {
 			Imports, TestImports, XTestImports           []string
 		}
 		if err := dec.Decode(&lp); err != nil {
-			return err
+			return fmt.Errorf("decode go list output: %w", err)
 		}
 		rel, ok := w.rel(lp.ImportPath)
 		if !ok {
@@ -268,12 +272,12 @@ func (w *world) listTests() error {
 			Imports    []string
 		}
 		if err := dec.Decode(&lp); err != nil {
-			return err
+			return fmt.Errorf("decode go list output: %w", err)
 		}
 		graph[lp.ImportPath] = lp.Imports
 		return nil
 	}, testListArgs()...); err != nil {
-		return err
+		return fmt.Errorf("go list tests: %w", err)
 	}
 	w.testDeps = map[string][]string{}
 	for _, p := range w.pkgs {
@@ -316,13 +320,13 @@ func (w *world) closure(graph map[string][]string, start, self string) []string 
 // walk reads every file of the tree, and which .go files carry a build
 // constraint.
 func (w *world) walk() error {
-	return filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", p, err)
 		}
 		rel, err := filepath.Rel(root, p)
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", p, err)
 		}
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
@@ -337,7 +341,7 @@ func (w *world) walk() error {
 		}
 		data, err := os.ReadFile(p)
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", p, err)
 		}
 		for line := range strings.Lines(string(data)) {
 			if strings.HasPrefix(line, "//go:build") || strings.HasPrefix(line, "// +build") {
@@ -347,6 +351,10 @@ func (w *world) walk() error {
 		}
 		return nil
 	})
+	if err != nil {
+		return fmt.Errorf("walk %s: %w", root, err)
+	}
+	return nil
 }
 
 // counted is the could-not-run check of arch.layers.3: go list saw every Go
@@ -509,17 +517,17 @@ func TestAPackageMissingFromTheTableFails(t *testing.T) {
 
 func TestAnImportNoRowAllowsFails(t *testing.T) {
 	t.Parallel()
-	tb, w := planted(t, pkg{path: "internal/core/generate", name: "generate", files: []string{"gen.go"},
-		imports: []string{table(t).Module + "/internal/core/rulebook"}})
-	fires(t, edges(tb, w), "internal/core/generate -> internal/core/rulebook")
+	tb, w := planted(t, pkg{path: "internal/core/proof", name: "proof", files: []string{"gen.go"},
+		imports: []string{table(t).Module + "/internal/core/lifecycle"}})
+	fires(t, edges(tb, w), "internal/core/proof -> internal/core/lifecycle")
 }
 
 func TestATestReachingASiblingItsPackageMayNotFails(t *testing.T) {
 	t.Parallel()
-	tb, w := planted(t, pkg{path: "internal/core/rulebook", name: "rulebook", files: []string{"book.go"}, tests: []string{"book_test.go"},
+	tb, w := planted(t, pkg{path: "internal/core/lifecycle", name: "lifecycle", files: []string{"book.go"}, tests: []string{"book_test.go"},
 		testImports: []string{table(t).Module + "/internal/host/fs", table(t).Module + "/internal/port/testing"}})
 	f := edges(tb, w)
-	fires(t, f, "internal/core/rulebook (its tests) -> internal/host/fs")
+	fires(t, f, "internal/core/lifecycle (its tests) -> internal/host/fs")
 	if slices.ContainsFunc(f, func(s string) bool { return strings.Contains(s, "-> internal/port/testing") }) {
 		t.Errorf("a test taking a stand-in was refused: %q", f)
 	}
@@ -569,26 +577,6 @@ func TestTheRepositoryTestsHelpersInNonTestCodeFail(t *testing.T) {
 	block, _, _ := strings.Cut(lint[at+len(rule):], "        # ")
 	if !strings.Contains(block, "            - pkg: "+repotest+"\n") {
 		t.Errorf("the generated stand-ins rule does not deny %s outside _test.go files:\n%s", repotest, block)
-	}
-}
-
-// TestANewImportOfTheLegacyCommandsFails: only the root mounts the old check
-// and gen (M0a-20); a core package, the entry or another command package that
-// imports them breaks the table. The control: the root may.
-func TestANewImportOfTheLegacyCommandsFails(t *testing.T) {
-	t.Parallel()
-	legacy := table(t).Module + "/internal/cli/legacy"
-	for _, from := range []pkg{
-		{path: "internal/core/api", name: "coreapi", files: []string{"api.go"}},
-		{path: "cmd/gragas", name: "main", files: []string{"main.go"}},
-	} {
-		from.imports = []string{legacy}
-		tb, w := planted(t, from)
-		fires(t, edges(tb, w), from.path+" -> internal/cli/legacy")
-	}
-	tb, w := planted(t, pkg{path: "internal/cli/root", name: "root", files: []string{"root.go"}, imports: []string{legacy}})
-	if f := edges(tb, w); slices.ContainsFunc(f, func(s string) bool { return strings.Contains(s, "-> internal/cli/legacy") }) {
-		t.Errorf("the root was refused the old commands it mounts: %q", f)
 	}
 }
 
@@ -704,7 +692,7 @@ func systemFileImports(w world, oses []string, dir func(*pkg) string, holds func
 			}
 			af, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir(p), f), nil, parser.ImportsOnly)
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("parse %s: %w", f, err)
 			}
 			for _, imp := range af.Imports {
 				v, _ := strconv.Unquote(imp.Path.Value)

@@ -10,6 +10,7 @@ package trust
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"strconv"
@@ -121,10 +122,17 @@ func walk(set string, last Kind, who gotrust.Who) (string, error) {
 		in := who
 		in.Overflow = true
 		if path, err := gotrust.Path(set, last, in); !errors.Is(err, gotrust.ErrOverflow) {
-			return path, err
+			if err != nil {
+				return path, fmt.Errorf("trust path: %w", err)
+			}
+			return path, nil
 		}
 	}
-	return gotrust.Path(set, last, who)
+	path, err := gotrust.Path(set, last, who)
+	if err != nil {
+		return "", fmt.Errorf("trust path: %w", err)
+	}
+	return path, nil
 }
 
 // Walk resolves set, the path of s, and answers it with no link left in it
@@ -255,10 +263,16 @@ func Held(f *os.File, last Kind, mounts []string) error {
 func held(f *os.File, last Kind, mounts []string) error {
 	if testing.Testing() {
 		if err := gotrust.Held(f, last, gotrust.Who{Overflow: true, Mounts: mounts}); !errors.Is(err, gotrust.ErrOverflow) {
-			return err
+			if err != nil {
+				return fmt.Errorf("trust held: %w", err)
+			}
+			return nil
 		}
 	}
-	return gotrust.Held(f, last, gotrust.Who{Mounts: mounts})
+	if err := gotrust.Held(f, last, gotrust.Who{Mounts: mounts}); err != nil {
+		return fmt.Errorf("trust held: %w", err)
+	}
+	return nil
 }
 
 // moveLine is the fix line of a refusal err that go-files gives no fix of

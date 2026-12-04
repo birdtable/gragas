@@ -144,7 +144,7 @@ func recordChange(p port.Ports, ask PluginRecordAsk, place recordPlace, tool str
 	}
 	raw, err := plugins.Raw(rec.Results)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("read the recorded results: %w", err)
 	}
 	req, err := wire.New(p.FileNames).EncodeRequest(wire.NewRequest(rec.Op, rec.Request))
 	if err != nil {

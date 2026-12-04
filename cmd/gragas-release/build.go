@@ -101,7 +101,7 @@ func buildStep(ctx context.Context, tc toolchain, req buildRequest, out, diag *s
 	}
 	for _, r := range []goreleaserRun{first, second} {
 		if err := tc.Release(ctx, r); err != nil {
-			return err
+			return fmt.Errorf("release: %w", err)
 		}
 	}
 	return compareStep(filepath.Join(a, "dist", sumsName), filepath.Join(b, "dist", sumsName), out)
@@ -118,7 +118,7 @@ func publishNotes(tc toolchain, req buildRequest) (string, error) {
 	}
 	notes, err := filepath.Abs(filepath.Join(req.notes, req.tag+".md"))
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("resolve notes path: %w", err)
 	}
 	if _, err := os.Stat(notes); err != nil {
 		return "", fmt.Errorf("the notes of %s: %w", req.tag, err)
@@ -139,10 +139,10 @@ func cleanClones(ctx context.Context, tc toolchain, repo, dir string, out *say.S
 		return err
 	}
 	if err := os.RemoveAll(dir); err != nil {
-		return err
+		return fmt.Errorf("empty clone folder: %w", err)
 	}
 	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return err
+		return fmt.Errorf("make clone folder: %w", err)
 	}
 	for _, c := range []string{"a", "b"} {
 		clone := filepath.Join(dir, c)
@@ -164,11 +164,11 @@ func cleanClones(ctx context.Context, tc toolchain, repo, dir string, out *say.S
 func releaseFolder(repo, out string) (string, error) {
 	dir, err := filepath.Abs(out)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("resolve release folder: %w", err)
 	}
 	root, err := filepath.Abs(repo)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("resolve repository path: %w", err)
 	}
 	if rel, err := filepath.Rel(dir, root); err == nil && filepath.IsLocal(rel) {
 		return "", fmt.Errorf("-out %s is the repository or holds it, and the build empties it first", dir)
@@ -193,7 +193,7 @@ func gitLine(ctx context.Context, tc toolchain, dir string, args ...string) (str
 	line := strings.TrimSpace(text)
 	switch {
 	case err != nil:
-		return "", err
+		return "", fmt.Errorf("run git: %w", err)
 	case code != 0:
 		return "", fmt.Errorf("git %s exited %d", strings.Join(args, " "), code)
 	case line == "" || strings.Contains(line, "\n"):

@@ -159,7 +159,11 @@ func load(ctx context.Context, p port.Ports, dir, namesFile string) (coreapi.Boo
 	if err != nil {
 		return coreapi.BookReport{}, err
 	}
-	return coreapi.LoadBookNamed(ctx, p, root, namesFile)
+	r, err := coreapi.LoadBookNamed(ctx, p, root, namesFile)
+	if err != nil {
+		return r, fmt.Errorf("read the rulebook with the list on: %w", err)
+	}
+	return r, nil
 }
 
 // withoutNamesVar is getenv with the names variable hidden, so config.Load,

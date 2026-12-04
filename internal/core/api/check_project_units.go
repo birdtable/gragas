@@ -44,7 +44,7 @@ func projectUnits(ctx context.Context, tree port.Tree, repo fs.FS, l project.Loa
 	for _, dir := range append([]string{l.Folder}, dirs...) {
 		s, err := project.ScopeOf(tree, l, names, dir)
 		if err != nil {
-			return nil, 0, err
+			return nil, 0, fmt.Errorf("the scope of a folder could not be read: %w", err)
 		}
 		if len(s.Widened) > 0 {
 			return nil, 0, &project.FileError{Finding: s.Widened[0]}

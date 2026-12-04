@@ -64,6 +64,9 @@ func GuardEdit(ctx context.Context, p port.Ports, ask GuardAsk) (model.Guard, *m
 		why += ". The refusal could not be journalled: " + jerr.Error()
 	}
 	r, rerr := model.NewRefusal(model.Refused, why, nil, hint)
+	if rerr != nil {
+		rerr = fmt.Errorf("make the refusal: %w", rerr)
+	}
 	return g, &r, rerr
 }
 
@@ -199,7 +202,7 @@ func JournalGuardCrash(ctx context.Context, p port.Ports, ask GuardAsk, command 
 	detail, err := json.Marshal(map[string]any{"outcome": "refused", "cause": "crash",
 		"why": command + " hit a bug and stopped, so the change is refused"})
 	if err != nil {
-		return err
+		return fmt.Errorf("encode the crash detail: %w", err)
 	}
 	return p.Journal.Append(ctx, ask.Root, model.Record{Run: guardRun(p, ask), Kind: model.KindClose, Command: command, Engine: ask.Engine, Detail: detail})
 }
@@ -214,7 +217,7 @@ func journalRefusal(ctx context.Context, p port.Ports, ask GuardAsk, command str
 	}
 	detail, err := json.Marshal(map[string]any{"outcome": "refused", "path": g.Path, "why": why, "fields": fields})
 	if err != nil {
-		return err
+		return fmt.Errorf("encode the refusal detail: %w", err)
 	}
 	return p.Journal.Append(ctx, ask.Root, model.Record{Run: ask.Run, Kind: model.KindClose, Command: command, Engine: ask.Engine, Detail: detail})
 }

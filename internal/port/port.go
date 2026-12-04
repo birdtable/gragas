@@ -13,9 +13,7 @@
 // The package holds the interfaces, the one set main fills and the typed
 // failures a caller branches on, and nothing that runs. The values that
 // cross a port are types in internal/model. Ports is filled by hand in
-// cmd/gragas (arch.ports.11); internal/port/testing is the fake. The ports
-// of the engine's first form, which the old commands still use until M6,
-// are in internal/port/legacy and are not counted here.
+// cmd/gragas (arch.ports.11); internal/port/testing is the fake.
 //
 // Every context is held to the same reading of an error: a missing file
 // matches fs.ErrNotExist, a path that leaves its root matches ErrOutside, a

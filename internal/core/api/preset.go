@@ -266,7 +266,7 @@ func comparePresets(p port.Ports, root model.Root, made presetsMade) (PresetRepo
 		return b, nil
 	})
 	if err != nil {
-		return PresetReport{}, err
+		return PresetReport{}, fmt.Errorf("compare the files: %w", err)
 	}
 	// files is never null under --json, though every file be the project's
 	out := PresetReport{Files: []PresetFileState{}, HandWritten: made.handWritten}

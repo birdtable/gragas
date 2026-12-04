@@ -129,3 +129,49 @@ func TestTheStateVarMovesTheStateFolder(t *testing.T) {
 		t.Errorf("with %s unset, the state folder %s is below the planted folder", v, kept.StateDir)
 	}
 }
+
+// TestTheCacheVarMovesTheCacheFolder: the variable CacheVar names is the one
+// that moves the cache folder config gives, which the gate's self-check member
+// points at a folder of its own run, so the release it fetches is never placed
+// in the account's cache. Set to a planted folder, the cache folder is below
+// it; unset, it is not.
+func TestTheCacheVarMovesTheCacheFolder(t *testing.T) {
+	t.Parallel()
+	v := config.CacheVar()
+	if v == "" {
+		t.Fatal("no variable moves the cache folder on this system, so the gate's self-check member cannot keep its fetch apart from the account's cache")
+	}
+	for _, miss := range cacheVarMisses(t, v) {
+		t.Error(miss)
+	}
+	t.Run("a variable that moves nothing is caught", func(t *testing.T) {
+		t.Parallel()
+		if len(cacheVarMisses(t, "GRAGAS_NOT_THE_CACHE_VAR")) == 0 {
+			t.Error("a variable that does not move the cache folder passed the guard")
+		}
+	})
+}
+
+// cacheVarMisses is each way the variable v fails to move the cache folder
+// below the folder it is set to, or moves it when unset.
+func cacheVarMisses(t *testing.T, v string) []string {
+	t.Helper()
+	var out []string
+	home := filepath.Join(t.TempDir(), "h")
+	planted := filepath.Join(t.TempDir(), "planted")
+	moved, err := config.Load(env(map[string]string{config.HomeVar: home, v: planted}), "", reader(nil, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rel, err := filepath.Rel(planted, moved.CacheDir); err != nil || !filepath.IsLocal(rel) {
+		out = append(out, "with "+v+" set, the cache folder is "+moved.CacheDir+", not below the planted folder "+planted)
+	}
+	kept, err := config.Load(env(map[string]string{config.HomeVar: home}), "", reader(nil, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.HasPrefix(kept.CacheDir, planted) {
+		out = append(out, "with "+v+" unset, the cache folder "+kept.CacheDir+" is below the planted folder")
+	}
+	return out
+}

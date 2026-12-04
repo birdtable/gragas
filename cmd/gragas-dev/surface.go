@@ -50,7 +50,7 @@ func readSurfaced(root *os.Root) ([]surface.Source, error) {
 	for _, pkg := range surfaced() {
 		entries, err := fs.ReadDir(root.FS(), pkg)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("read dir: %w", err)
 		}
 		src := surface.Source{Dir: pkg, Files: map[string][]byte{}}
 		for _, e := range entries {
@@ -60,7 +60,7 @@ func readSurfaced(root *os.Root) ([]surface.Source, error) {
 			}
 			data, err := root.ReadFile(path.Join(pkg, n))
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("root read file: %w", err)
 			}
 			src.Files[n] = data
 		}
@@ -75,7 +75,10 @@ func readOptional(root *os.Root, path string) ([]byte, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
-	return data, err
+	if err != nil {
+		return data, fmt.Errorf("root read file: %w", err)
+	}
+	return data, nil
 }
 
 // surfaceCommand renders the listing of dir from its code and its marks file
@@ -86,7 +89,7 @@ func readOptional(root *os.Root, path string) ([]byte, error) {
 func surfaceCommand(dir string, check bool, out *say.Speaker) (err error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return err
+		return fmt.Errorf("open root: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	srcs, err := readSurfaced(root)
@@ -95,7 +98,7 @@ func surfaceCommand(dir string, check bool, out *say.Speaker) (err error) {
 	}
 	secs, err := surface.Collect(srcs)
 	if err != nil {
-		return err
+		return fmt.Errorf("surface collect: %w", err)
 	}
 	if secs, err = withContractPackage(root, secs); err != nil {
 		return err
@@ -107,7 +110,7 @@ func surfaceCommand(dir string, check bool, out *say.Speaker) (err error) {
 	}
 	if marks != nil {
 		if mf, err = surface.ParseMarks(marks); err != nil {
-			return err
+			return fmt.Errorf("surface parse marks: %w", err)
 		}
 	}
 	have, err := readOptional(root, surface.File)
@@ -146,7 +149,7 @@ func writeSurface(root *os.Root, secs []surface.Section, mf *surface.MarkFile, h
 	data := surface.Render(secs, changes)
 	if string(data) != string(have) {
 		if err := root.MkdirAll(path.Dir(surface.File), 0o755); err != nil {
-			return err
+			return fmt.Errorf("root mkdir all: %w", err)
 		}
 		if err := replaceIn(root, surface.File, data); err != nil {
 			return err
@@ -171,7 +174,7 @@ const contractExports = "explorer/packages/contract/exports.gen.json"
 func withContractPackage(root *os.Root, secs []surface.Section) ([]surface.Section, error) {
 	data, err := root.ReadFile(contractExports)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("root read file: %w", err)
 	}
 	var names []struct{ Name, Kind, Signature, Summary string }
 	if err := json.Unmarshal(data, &names); err != nil {

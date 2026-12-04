@@ -60,10 +60,10 @@ func closures(tb *layers.Table, w world) []string {
 
 func TestATestLinkingAnAdapterFromTheCoreFails(t *testing.T) {
 	t.Parallel()
-	tb, w := planted(t, pkg{path: "internal/core/rulebook", name: "rulebook", files: []string{"book.go"}, tests: []string{"book_test.go"}})
-	w.testDeps = map[string][]string{"internal/core/rulebook": {"internal/port/legacy", "internal/host/fs"}}
+	tb, w := planted(t, pkg{path: "internal/core/lifecycle", name: "lifecycle", files: []string{"book.go"}, tests: []string{"book_test.go"}})
+	w.testDeps = map[string][]string{"internal/core/lifecycle": {"internal/port", "internal/host/fs"}}
 	f := closures(tb, w)
-	fires(t, f, "internal/core/rulebook: its tests link internal/host/fs")
+	fires(t, f, "internal/core/lifecycle: its tests link internal/host/fs")
 	if len(f) != 1 {
 		t.Errorf("findings = %q, want only the adapter", f)
 	}

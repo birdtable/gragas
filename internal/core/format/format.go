@@ -275,7 +275,7 @@ func loadBook(tree port.Tree, schema port.Schema, root model.Root, opts Options)
 		out.CommittedAt = id.KeyLine("committed_generated")
 		if c := out.Book.Identity.CommittedGenerated; len(c) > 0 && !slices.Contains(c, LockFile) {
 			out.Findings = append(out.Findings, Finding{File: idFile, Line: id.KeyLine("committed_generated"),
-				Msg: "committed_generated leaves out " + LockFile + ": a new rule id would reach the book with no lock line, and gen --check would not see it",
+				Msg: "committed_generated leaves out " + LockFile + ": a new rule id would reach the book with no lock line, and nothing would tie its line to the book",
 				Fix: "add " + LockFile + " to committed_generated"})
 		}
 		for _, im := range ordered.Maps(id.List("imports")) {

@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/contract"
@@ -115,7 +116,11 @@ func ConflictsSARIF(l model.ConflictsListing, tag string) ([]byte, error) {
 		}
 		results = append(results, contract.Result{Check: model.ConflictsCheck, Msg: ConflictLine(c), Fix: ResolutionLines()[0]})
 	}
-	return contract.EncodeFindings(tool, results)
+	b, err := contract.EncodeFindings(tool, results)
+	if err != nil {
+		return nil, fmt.Errorf("encode the findings: %w", err)
+	}
+	return b, nil
 }
 
 // ConflictLine is one conflict as a sentence: the entry, the rules that hold

@@ -43,7 +43,6 @@ linters:
     - gocyclo # code.idioms.4
     - godoclint # code.comments.4
     - gomoddirectives # go.layout.3
-    - gomodguard_v2 # supply.intake.1
     - gosec # supply.scans.3
     - govet # code.format.2
     - iface # arch.ports.10
@@ -60,6 +59,7 @@ linters:
     - tparallel # tests.runners.4
     - unused # code.deadcode.1
     - usestdlibvars # code.idioms.2
+    - wrapcheck # go.errors.2
     # generated:linters:end
   # per-project: sqlclosecheck and rowserrcheck where database/sql is imported (go.style.4).
 
@@ -576,11 +576,6 @@ linters:
         - module: github.com/coder/quartz
           reason: the standard library has a fake clock for tests
           recommendations: [testing/synctest]
-        # per-project (supply.intake.11): a module its owner has retired, with
-        # the module that takes its place; the path is the project's, never
-        # written here.
-        # slot retired-modules begin
-        # slot retired-modules end
 
     gosec:
       # supply.scans.3: every rule runs, G201, G202, G204 and G404 among them, and no

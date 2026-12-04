@@ -22,8 +22,11 @@ func WriteState(tree port.Tree, w port.Writer, root model.Root, file string, nex
 		return false, fmt.Errorf("read %s: %w", file, err)
 	}
 	data, write, err := project.StateWrite(file, current, present, next)
-	if err != nil || !write {
-		return false, err
+	if err != nil {
+		return false, fmt.Errorf("plan the state file: %w", err)
+	}
+	if !write {
+		return false, nil
 	}
 	if err := w.Replace(root, file, data); err != nil {
 		return false, fmt.Errorf("write %s: %w", file, err)

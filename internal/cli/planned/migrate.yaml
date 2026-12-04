@@ -1,0 +1,11 @@
+name: migrate
+order: 20
+context: R
+ends: plan
+summary: "Move a rulebook to the format this build reads"
+examples:
+  - {line: "gragas migrate", does: "show the plan"}
+  - {line: "gragas migrate --apply", does: "carry it out"}
+writes: ["every file of the rulebook that changes format", "history.jsonl"]
+exits: ["done", "declined", "not ready"]
+json: plan

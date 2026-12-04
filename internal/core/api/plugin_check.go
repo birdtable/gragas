@@ -223,7 +223,7 @@ func nearby(v string) []string {
 func rangeEnds(spec string) (served, outside []string, err error) {
 	vr, err := link.ParseRange(spec)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("parse the version range: %w", err)
 	}
 	for _, s := range []struct {
 		bound model.VersionBound

@@ -3,6 +3,7 @@ package coreapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"path"
@@ -75,8 +76,11 @@ func ofTool(bs []audit.Binding, tool string) []audit.Binding {
 // the nearest file of its names below the pin's folder, "" when there is none.
 func governing(tree port.Tree, l project.Loaded, src audit.Source, dir string) (string, error) {
 	set, err := project.ConfigSet(tree, l, []project.ToolFiles{{Tool: src.Tool, Files: src.Files}}, dir)
-	if err != nil || len(set) == 0 {
-		return "", err
+	if err != nil {
+		return "", fmt.Errorf("the config set of a tool could not be read: %w", err)
+	}
+	if len(set) == 0 {
+		return "", nil
 	}
 	d := path.Dir(set[0].Path)
 	if d == "." || d == l.Folder || l.Folder != "" && !strings.HasPrefix(d, l.Folder+"/") {

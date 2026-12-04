@@ -80,16 +80,16 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 func generate(ctx context.Context, dir string, check bool) (stale []string, compared int, err error) {
 	tree, err := os.OpenRoot(dir)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, fmt.Errorf("open root: %w", err)
 	}
 	defer func() { err = errors.Join(err, tree.Close()) }()
 	readme, err := tree.ReadFile(root.ReadmeFile)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, fmt.Errorf("root read file: %w", err)
 	}
 	docs, err := root.Documents(ctx, readme)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, fmt.Errorf("root documents: %w", err)
 	}
 	made, err := plannedDocuments(tree)
 	if err != nil {
@@ -112,7 +112,7 @@ func generate(ctx context.Context, dir string, check bool) (stale []string, comp
 	}
 	stale, err = rendered.Compare(files, func(p string) ([]byte, error) { return tree.ReadFile(filepath.FromSlash(p)) })
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, fmt.Errorf("rendered compare: %w", err)
 	}
 	if check {
 		return stale, len(files), nil
@@ -122,7 +122,7 @@ func generate(ctx context.Context, dir string, check bool) (stale []string, comp
 			continue
 		}
 		if err := tree.WriteFile(filepath.FromSlash(d.Path), d.Data, 0o644); err != nil {
-			return nil, 0, err
+			return nil, 0, fmt.Errorf("root write file: %w", err)
 		}
 	}
 	return stale, len(files), nil

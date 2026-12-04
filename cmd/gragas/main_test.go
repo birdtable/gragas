@@ -23,7 +23,6 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
-	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // TestMain is the held child first, as main is: a test binary of this
@@ -53,20 +52,11 @@ func newTree(t *testing.T) *hostfs.Tree {
 	return tr
 }
 
-// TestMainFillsEveryRequiredPort: the adapters main wires leave no required
-// port empty (arch.ports.17).
-func TestMainFillsEveryRequiredPort(t *testing.T) {
-	t.Parallel()
-	if missing := porttest.Missing(ports(config.Config{}), true); len(missing) > 0 {
-		t.Errorf("main leaves %v empty", missing)
-	}
-}
-
-// TestTheStateFolderWalksTrustTheConfiguredMounts: main hands the lock, the journal, the file journal and the old lock the configured
+// TestTheStateFolderWalksTrustTheConfiguredMounts: main hands the lock, the journal and the file journal the configured
 // mounts, as it hands the sandbox and git, so their walks of the state folder
 // trust a nosuid disk GRAGAS_MOUNTS names, as every other walk does. Risk: a
 // state folder on such a disk refused, with a fix line that names the
-// setting the person already set. Planted: one of the four left without
+// setting the person already set. Planted: one of the three left without
 // them (red here).
 func TestTheStateFolderWalksTrustTheConfiguredMounts(t *testing.T) {
 	t.Parallel()
@@ -75,9 +65,8 @@ func TestTheStateFolderWalksTrustTheConfiguredMounts(t *testing.T) {
 	l, lok := w.Lock.(*hostfs.Lock)
 	j, jok := w.Journal.(hostfs.Journal)
 	f, fok := w.FileJournal.(hostfs.FileJournal)
-	old, ook := ports(cfg).Locks.(hostfs.LegacyLocks)
-	if !lok || !jok || !fok || !ook || !slices.Equal(f.Mounts, cfg.Mounts) || !slices.Equal(l.Mounts, cfg.Mounts) || !slices.Equal(j.Mounts, cfg.Mounts) || !slices.Equal(old.Mounts, cfg.Mounts) {
-		t.Errorf("the lock, the journal, the file journal and the old lock trust %v; want each to trust the configured %v", [][]string{l.Mounts, j.Mounts, f.Mounts, old.Mounts}, cfg.Mounts)
+	if !lok || !jok || !fok || !slices.Equal(f.Mounts, cfg.Mounts) || !slices.Equal(l.Mounts, cfg.Mounts) || !slices.Equal(j.Mounts, cfg.Mounts) {
+		t.Errorf("the lock, the journal and the file journal trust %v; want each to trust the configured %v", [][]string{l.Mounts, j.Mounts, f.Mounts}, cfg.Mounts)
 	}
 }
 

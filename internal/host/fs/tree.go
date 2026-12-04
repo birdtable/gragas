@@ -80,7 +80,10 @@ func (r Repo) Close() error {
 	if r.root == nil {
 		return nil
 	}
-	return r.root.Close()
+	if err := r.root.Close(); err != nil {
+		return fmt.Errorf("close root: %w", err)
+	}
+	return nil
 }
 
 // Open opens the file at name, without waiting on a FIFO that has no writer.
@@ -115,7 +118,10 @@ func (r Repo) open(name string) (*os.File, error) {
 	if errors.Is(err, confine.ErrOutside) {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: fmt.Errorf("it is a link, or a folder on the way to it is, and no link in the repository is followed: %w", offRoot{err})}
 	}
-	return f, err
+	if err != nil {
+		return f, fmt.Errorf("confine open: %w", err)
+	}
+	return f, nil
 }
 
 // ReadFile reads the whole file at name. The file is opened without waiting
@@ -134,10 +140,22 @@ func (r Repo) ReadFile(name string) ([]byte, error) {
 }
 
 // ReadDir lists the folder at name, sorted by file name.
-func (r Repo) ReadDir(name string) ([]fs.DirEntry, error) { return fs.ReadDir(r.fsys, name) }
+func (r Repo) ReadDir(name string) ([]fs.DirEntry, error) {
+	entries, err := fs.ReadDir(r.fsys, name)
+	if err != nil {
+		return nil, fmt.Errorf("fs read dir: %w", err)
+	}
+	return entries, nil
+}
 
 // Stat describes the file at name.
-func (r Repo) Stat(name string) (fs.FileInfo, error) { return fs.Stat(r.fsys, name) }
+func (r Repo) Stat(name string) (fs.FileInfo, error) {
+	info, err := fs.Stat(r.fsys, name)
+	if err != nil {
+		return nil, fmt.Errorf("fs stat: %w", err)
+	}
+	return info, nil
+}
 
 // Tree is the adapter of port.Tree: roots opened once under os.Root, so that
 // no path, link or .. reaches outside one, and the files the settings name
@@ -188,7 +206,7 @@ type store struct {
 func openStore(real string) (*store, error) {
 	root, err := os.OpenRoot(real)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("open root: %w", err)
 	}
 	return &store{root: root}, nil
 }
@@ -288,7 +306,10 @@ func systemName(real string) (string, error) {
 	case errors.Is(err, errors.ErrUnsupported), errors.Is(err, fs.ErrPermission), errors.Is(err, fs.ErrNotExist):
 		return real, nil
 	}
-	return "", err
+	if err != nil {
+		return "", fmt.Errorf("confine final: %w", err)
+	}
+	return "", nil
 }
 
 // adopt puts dir, a folder its caller opened and holds open, among t's roots
@@ -450,7 +471,7 @@ func (t *Tree) List(root model.Root, dir string, scope model.Scope) ([]model.Ent
 		}
 		info, err := d.Info()
 		if err != nil {
-			return err
+			return fmt.Errorf("dir entry info: %w", err)
 		}
 		out = append(out, s.entry(p, info))
 		return nil
@@ -514,7 +535,10 @@ func (t *Tree) OpenIn(root model.Root, dir string) (model.Root, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if _, ok := t.roots[named]; ok {
-		return named, sub.Close()
+		if err := sub.Close(); err != nil {
+			return named, fmt.Errorf("close root: %w", err)
+		}
+		return named, nil
 	}
 	t.roots[named] = &store{root: sub}
 	return named, nil
@@ -527,18 +551,18 @@ func (t *Tree) OpenIn(root model.Root, dir string) (model.Root, error) {
 func held(sub *os.Root) (model.Root, error) {
 	real, err := confine.Resolve(sub.Name())
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("confine resolve: %w", err)
 	}
 	if real, err = systemName(real); err != nil {
 		return "", err
 	}
 	opened, err := sub.Stat(".")
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("root stat: %w", err)
 	}
 	there, err := os.Stat(real)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("stat: %w", err)
 	}
 	if !os.SameFile(opened, there) {
 		return "", fmt.Errorf("it changed between the open and its naming: %w", port.ErrOutside)
@@ -578,7 +602,11 @@ func (t *Tree) FS(root model.Root) (fs.FS, error) {
 // table of what a disk does with a name, which gragas holds none of.
 // It reads no disk and takes no root.
 func (t *Tree) Portable(name string) (string, error) {
-	return confine.Portable(name)
+	key, err := confine.Portable(name)
+	if err != nil {
+		return "", fmt.Errorf("confine portable: %w", err)
+	}
+	return key, nil
 }
 
 // view is a store's files as a Repo reads them, with no Close: the folder
@@ -660,7 +688,7 @@ func same(op, path string, f *os.File, walked fs.FileInfo, made bool) error {
 	}
 	got, err := f.Stat()
 	if err != nil {
-		return err
+		return fmt.Errorf("file stat: %w", err)
 	}
 	if !os.SameFile(got, walked) {
 		return fmt.Errorf("%s %s: it changed between the check and the open, and nothing was done to it: %w", op, path, port.ErrOutside)
@@ -684,19 +712,26 @@ func readRegular(f *os.File, max int64) (data []byte, err error) {
 	defer func() { err = errClosed(err, f.Close()) }()
 	info, err := f.Stat()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("file stat: %w", err)
 	}
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("it is a %s, not a file", kindOf(info.Mode()))
 	}
 	if max < 0 {
-		return io.ReadAll(f)
+		data, err = io.ReadAll(f)
+		if err != nil {
+			return data, fmt.Errorf("read all: %w", err)
+		}
+		return data, nil
 	}
 	data, err = io.ReadAll(io.LimitReader(f, max+1))
 	if err == nil && int64(len(data)) > max {
 		return nil, fmt.Errorf("it is over the %d bytes allowed: %w", max, ErrOverBound)
 	}
-	return data, err
+	if err != nil {
+		return data, fmt.Errorf("read all: %w", err)
+	}
+	return data, nil
 }
 
 // ErrOverBound is what a bounded read of a file with more bytes than the

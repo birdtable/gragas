@@ -59,7 +59,8 @@ vars:
   # internal/ci_landing_test.go holds this list to full's members and to test.yml's landing groups and test job.
   LANDING_FULL: >-
     commit-checks generated-files os-code build secrets vet gate-lists workflows standin
-    wide-packages rulebook gate-registry vuln licences lint explorer-typecheck explorer-lint explorer-test subset-build
+    wide-packages gate-registry vuln licences lint explorer-typecheck explorer-lint explorer-test subset-build
+    self-check
   # Every system of the list (arch.ports.4), this list.
   CROSS: [linux/amd64, linux/arm64, darwin/arm64, windows/amd64, freebsd/amd64]
   # CROSS in two halves, the static job's two vet members: each system once, in one half.
@@ -70,7 +71,7 @@ vars:
   BOARDS_ROOT: .
   # The root generated-presets holds through the pinned plugins; a plant sets it on the command line to a copy.
   PRESET_ROOT: .
-  # The time limit of one plugin call of each gragas a task builds for a real preset check (generated-presets, rulebook).
+  # The time limit of one plugin call of each gragas a task builds for a real preset check (generated-presets, self-check).
   # Empty, the gate's and every person's, is the product's; the member's test and CI's landing set it on the command
   # line, so a loaded runner cannot turn a correct preset red.
   CALL_LIMIT: ""
@@ -328,6 +329,8 @@ tasks:
     cmds:
       - task: tools-check
         timeout: 1m
+      - task: pin-check
+        timeout: 1m
       - task: pre-push-members
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
         timeout: 15m
@@ -454,7 +457,6 @@ tasks:
     internal: true
     deps:
       - task: wide-packages
-      - task: rulebook
       - task: gate-registry
       - task: vuln
       - task: licences
@@ -469,6 +471,7 @@ tasks:
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
       - task: subset-build
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
+      - task: self-check
 
   # The merged-tree check, which CI runs on every pull request (.github/workflows/test.yml): full, whole with its
   # budget line; warm before it compiles full's tests, so full's line times their run, not a cold compile. Then
@@ -650,6 +653,24 @@ tasks:
       # that run a browser call browsers without the flag and refuse it by name.
       - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}} --unmeasured-ok"
         timeout: 20m
+      # The rulebook release .gragas/pin.yaml names, fetched into .tools/releases and kept only on the pin's
+      # content_hash; a copy already there with it is left as it is. The tests and the gate read it from there.
+      - task: pin-place
+        timeout: 20m
+
+  pin-place:
+    desc: Fetch the rulebook release .gragas/pin.yaml names into .tools/releases, kept only on the pin's content_hash
+    cmds:
+      - cmd: "{{.GATE}} pin-place"
+        timeout: 20m
+
+  # The release the pin names is in .tools/releases with its content_hash: read only, no network, so the push runs
+  # it before any member that reads the book; red names task tools.
+  pin-check:
+    desc: The rulebook release .gragas/pin.yaml names is in .tools/releases with its content_hash; red when it is not, never a fetch
+    cmds:
+      - cmd: "{{.GATE}} pin-check"
+        timeout: 1m
 
   # The pnpm installs of task tools, the explorer's and tools/.node's, each to its frozen lock. The pre-push hook runs this
   # alone in the tree it checks a pushed commit that is not the clean HEAD in, with pnpm_config_store_dir set to the store
@@ -758,7 +779,7 @@ tasks:
         vars: {NO_NETWORK: "{{.NO_NETWORK}}"}
       - task: generated-tokens
         vars: {NO_NETWORK: "{{.NO_NETWORK}}"}
-      - task: generated-rulebook
+      - task: generated-contract
         vars: {NO_NETWORK: "{{.NO_NETWORK}}"}
       - task: generated-surface
         vars: {NO_NETWORK: "{{.NO_NETWORK}}"}
@@ -785,12 +806,12 @@ tasks:
       - cmd: "{{.GATE}} tokens --check"
         timeout: 3m
 
-  generated-rulebook:
+  # The contract's generated code. The rulebook's generated files (rules.json and its siblings) are the
+  # release's: gragas reads the release .gragas/pin.yaml names, and checks none of a book's own.
+  generated-contract:
     internal: true
     cmds:
       - cmd: go run -trimpath ./cmd/gragas-generate --check
-        timeout: 3m
-      - cmd: go run -trimpath ./cmd/gragas gen --check
         timeout: 3m
 
   generated-surface:
@@ -808,7 +829,8 @@ tasks:
   # The presets through the plugins tools.yaml pins: gragas-dev holds plugins/lock.yaml to the pins,
   # approves each by its pinned digest in a state folder it makes for this run, never the account's, and runs
   # gragas preset --check through them. A plugin missing, a digest off its pin and a changed bundle are red. A plant
-  # sets PRESET_ROOT on the command line to a copy holding tools.yaml, plugins/, rulebook/ and presets/. changie,
+  # sets PRESET_ROOT on the command line to a copy holding tools.yaml, plugins/, presets/, .gragas/pin.yaml and the
+  # release it names in .tools/releases: the tree holds no book, and preset --check runs over the pinned one. changie,
   # goreleaser and gragas are hand_written_presets, so preset --check names them and compares golangci-lint's file
   # alone. It is a member of generated-files since golangci-lint@1.0.1
   # makes the committed file byte for byte. A pinned plugin's manifest that asks for the mark has its file open with
@@ -819,6 +841,17 @@ tasks:
     cmds:
       - cmd: "{{.GATE}} preset-plugins -C {{shellQuote .PRESET_ROOT}}{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}}"
         timeout: 3m
+
+  # gragas's own project held to the rulebook release .gragas/pin.yaml names, by the gragas this tree builds:
+  # gragas-dev approves the plugins tools.yaml pins and fetches the release with gragas fetch --apply, in a state and a
+  # cache folder made for this run, never the account's, then runs gragas check here, red unless it ends done. The
+  # fetch reaches the release's source, as task tools does. It is the full tier's check of the pinned project the
+  # exemption self-gates-command-1-full-check waited for.
+  self-check:
+    desc: gragas check holds this project to its pinned rulebook, fetched into a state and cache folder of this run alone
+    cmds:
+      - cmd: "{{.GATE}} self-check"
+        timeout: 10m
 
   gen:
     desc: Regenerate every generated file (task generated-files checks them)
@@ -832,8 +865,6 @@ tasks:
       - cmd: "{{.GATE}} tokens"
         timeout: 5m
       - cmd: go run -trimpath ./cmd/gragas-generate
-        timeout: 5m
-      - cmd: go run -trimpath ./cmd/gragas gen --apply
         timeout: 5m
       - cmd: "{{.GATE}} surface"
         timeout: 5m
@@ -983,28 +1014,18 @@ tasks:
           {{.GATE}} place "$out" bin/gragas
         timeout: 5m
 
-  # The member names its own base ref, origin/main, in its command: check in a rulebook holds HEAD's history against it,
-  # and with none named it is not ready. GRAGAS_BASE_REF outranks the settings file's base-ref key, and set in the command
-  # it also beats a caller's value, so no person's settings or environment decides the member, in any tier. check runs
-  # the plugins' presets for real, so gragas-dev run-gragas builds it with the run's CALL_LIMIT stamped, as
-  # generated-presets does: a CI landing sets one, and every other run sets none and holds the product's limit.
-  rulebook:
-    desc: Validate the rulebook with gragas check, its history held to origin/main
-    cmds:
-      - cmd: "GRAGAS_BASE_REF=origin/main {{.GATE}} run-gragas{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}} -- gragas check"
-        timeout: 30m
-
   # Only the release machine holds the private list, and only its release run is asked to read it. A release
   # run off that machine passes NAMES_NOT_ASKED=1, and the member then says so on its line and reads
   # nothing: never red for a list that is not there by design, and never an unannounced pass. Where the settings file's
   # names-file key names a list, -not-asked is refused and the member is red: the machine that owes the check cannot
   # skip it. The variable is not read, so it neither refuses the flag nor names the list. It reads the
-  # rulebook folder, not the root: the root also holds the testdata books, and a folder with more than one
-  # rulebook.yaml is not ready.
+  # rulebook folder of the release .gragas/pin.yaml names, which pin-check --print answers from the clone's releases
+  # folder, asked in the command and never as a var, which a dry run would run: the book gragas ships with is that
+  # release, and a release not placed is red here, never skipped.
   names:
-    desc: The rulebook's public text holds no name on the private list (the settings file's names-file key; the variable is not read); with NAMES_NOT_ASKED=1, a line saying it was not asked, refused where the settings name a list
+    desc: The pinned rulebook's public text holds no name on the private list (the settings file's names-file key; the variable is not read); with NAMES_NOT_ASKED=1, a line saying it was not asked, refused where the settings name a list
     cmds:
-      - cmd: go run ./cmd/gragas-names -C rulebook{{if .NAMES_NOT_ASKED}} -not-asked{{end}}
+      - cmd: book=$({{.GATE}} pin-check --print) && go run ./cmd/gragas-names -C "$book/rulebook"{{if .NAMES_NOT_ASKED}} -not-asked{{end}}
         timeout: 5m
 
   # hatch names reads the hashed list GRAGAS_NAMES_HASHES names (hatch names hash makes its lines), which is

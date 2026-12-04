@@ -16,8 +16,8 @@ import (
 // from a file outside the repository and never committed. A rulebook's own
 // terms are the allowance for a name its rules must use.
 //
-// It is the format context's own and not an import of internal/core/rulebook's:
-// contexts do not import one another (arch.ports.8). BadNames is its typed error,
+// It is the format context's own: contexts do not import one another
+// (arch.ports.8). BadNames is its typed error,
 // which names the line of a bad pattern.
 type Names struct {
 	patterns []*regexp.Regexp
@@ -99,7 +99,7 @@ func (n *Names) Len() int {
 func ReadNames(r io.Reader) (*Names, error) {
 	data, err := io.ReadAll(r)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read the names: %w", err)
 	}
 	return ParseNames(data)
 }

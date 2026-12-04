@@ -276,7 +276,7 @@ func addOverruns(to, more []overrun) []overrun {
 // the note too. It is here, beside ptyStep, because
 // TestAMenuStepPicturesTheMenuAtItsWidth reads it.
 func answerMenu() []ptyStep {
-	return []ptyStep{{waitFor: "write them", snap: "menu", send: "\x03"}}
+	return []ptyStep{{waitFor: "build this is", snap: "menu", send: "\x03"}}
 }
 
 // stepFinding is whether a step that took a picture waited for words of the
@@ -343,8 +343,7 @@ const (
 		"┃ Or answer with --gragas <command>\n" +
 		"┃ > check    Check a project against its\n" +
 		"┃   help     Show the help of a command\n" +
-		"┃   version  Say which build this is\n" +
-		"┃   gen      Say which generated files a\n" +
+		"┃   version  Say which build this\n" +
 		"┃\n┃"
 	menuSized = "┃ /\n" +
 		"┃ Or answer with --gragas <command>\n" +
@@ -353,8 +352,6 @@ const (
 		"┃   gate\n" +
 		"┃   help     Show the help of a command\n" +
 		"┃   version  Say which build this is\n" +
-		"┃   gen      Say which generated files\n" +
-		"┃   are out of date, and write them\n" +
 		"┃\n┃"
 )
 
@@ -386,7 +383,7 @@ func TestAMenuStepPicturesTheMenuAtItsWidth(t *testing.T) {
 		t.Parallel()
 		s := answerMenu()[0]
 		shot := pictureOf(t, s)
-		if !strings.Contains(shot, wrapped) || !strings.Contains(shot, "write them") {
+		if !strings.Contains(shot, wrapped) || !strings.Contains(shot, "build this is") {
 			t.Errorf("the step pictured a frame not drawn at its width:\n%s", shot)
 		}
 		if f := stepFinding(s, shot); f != "" {
@@ -401,7 +398,7 @@ func TestAMenuStepPicturesTheMenuAtItsWidth(t *testing.T) {
 			t.Errorf("plant: the step waiting for the note pictured the menu at its width:\n%s", shot)
 		}
 		f := stepFinding(s, shot)
-		for _, w := range []string{`"menu"`, `waits for "answer with"`, `last line ("┃   gen      Say which generated files a")`} {
+		for _, w := range []string{`"menu"`, `waits for "answer with"`, `last line ("┃   version  Say which build this")`} {
 			if !strings.Contains(f, w) {
 				t.Errorf("plant: the finding %q does not say %q", f, w)
 			}

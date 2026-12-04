@@ -181,7 +181,7 @@ func composeWith(ctx context.Context, p port.Ports, ask model.ChangeAsk, to file
 		Render: func(d model.Delta) ([]model.Target, error) {
 			ts, err := format.Render(p.Tree, p.Schema, ask.Root, cur.l, d)
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("render the delta: %w", err)
 			}
 			return append(append(ts, cur.presets.targets...), cur.extra.targets...), nil
 		},
@@ -206,7 +206,7 @@ func reading(ctx context.Context, p port.Ports, ask model.ChangeAsk, to filesOf,
 		return made{}, fmt.Errorf("%w: %w", ErrNotReady, nr)
 	}
 	if err != nil {
-		return made{}, err
+		return made{}, fmt.Errorf("load the book: %w", err)
 	}
 	name, err := recorded(ask.Who)
 	if err != nil {

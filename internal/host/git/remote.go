@@ -51,7 +51,10 @@ var errNoChange = errors.New("the path holds what HEAD holds, so there is nothin
 // The tag is fetched to the same name in a bare repository of the cache,
 // which never moves a tag it already holds, and its tree is read through
 // the listing, which refuses a path that climbs, names .git or is no plain
-// name; a link or a submodule is not a file and is not written. The files
+// name. A tree whose attributes name export-ignore or export-subst is
+// refused, and the files are unpacked from one git archive of the commit,
+// held entry by entry to the listing's regular files (archive.go); a link
+// in the tree is refused, and a submodule is not written. The files
 // go to a folder of their own, named by the commit, which is renamed into
 // place whole, so a failure changes nothing in the cache and a tag fetched
 // again is answered as it is.
@@ -109,7 +112,6 @@ func (g *Git) Fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 	if err != nil {
 		return "", err
 	}
-	files = regular(files)
 	folder := filepath.Join(rels.text, name, commit.text)
 	if info, err := os.Lstat(folder); err == nil {
 		if !info.IsDir() {
@@ -117,7 +119,11 @@ func (g *Git) Fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 		}
 		return model.Root(folder), nil
 	}
-	if err := g.unpack(ctx, cache, repo, name, folder, files); err != nil {
+	if err := g.noExportAttrs(ctx, repo, files); err != nil {
+		return "", err
+	}
+	write := func(made *os.Root) error { return g.archiveFiles(ctx, w, repo, commit, made, regular(files)) }
+	if err := g.unpack(cache, name, folder, write); err != nil {
 		return "", err
 	}
 	return model.Root(folder), nil
@@ -221,7 +227,11 @@ func (g *Git) Sum(_ context.Context, root model.Root) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return treepin.Tree(dir.text, releaseEntries, releaseBytes)
+	sum, err := treepin.Tree(dir.text, releaseEntries, releaseBytes)
+	if err != nil {
+		return "", fmt.Errorf("sum the release folder: %w", err)
+	}
+	return sum, nil
 }
 
 // Discard removes the folder Fetch placed at root from the releases cache,
@@ -481,14 +491,14 @@ func (g *Git) cacheTree(ctx context.Context, repo string, commit value) ([]entry
 	return files, nil
 }
 
-// unpack writes files, read from repo by object name, to a new folder beside
+// unpack has write fill a new folder beside
 // folder, fresh by confine.MkdirFresh, in the private folder name of the
 // cache, and moves it to folder
 // with confine.RenameNoReplace, which never replaces. A folder
 // the race made first is kept: fs.ErrExist is the fetch done. A system that
 // cannot move without replacing (errors.ErrUnsupported) is passed on as it
 // is, never tried again as a rename that may replace.
-func (g *Git) unpack(ctx context.Context, cache *os.Root, repo, name, folder string, files []entry) (err error) {
+func (g *Git) unpack(cache *os.Root, name, folder string, write func(made *os.Root) error) (err error) {
 	parent, err := confine.MkdirPrivate(cache, name)
 	if err != nil {
 		return g.failed("the releases cache could not be made", err)
@@ -500,7 +510,7 @@ func (g *Git) unpack(ctx context.Context, cache *os.Root, repo, name, folder str
 	}
 	// after the rename there is no tmp, and removing it is no error
 	defer func() { err = errors.Join(err, confine.RemoveAll(parent, tmp)) }()
-	err = g.writeFiles(ctx, repo, made, files)
+	err = write(made)
 	if err = errors.Join(err, made.Close()); err != nil {
 		return err
 	}
@@ -519,7 +529,10 @@ func (g *Git) rename(root *os.Root, from, to string) error {
 	if g.renaming != nil && testing.Testing() {
 		return g.renaming(root, from, to)
 	}
-	return confine.RenameNoReplace(root, from, to)
+	if err := confine.RenameNoReplace(root, from, to); err != nil {
+		return fmt.Errorf("rename %s: %w", from, err)
+	}
+	return nil
 }
 
 // openCache answers the releases cache dir as a root, made by privateRoot:
@@ -548,7 +561,11 @@ func (g *Git) openCache(dir string) (*os.Root, error) {
 // mounts, the configured ones, as walkFor's does.
 func privateRoot(dir string, mounts []string) (*os.Root, error) {
 	s := releasesCache()
-	return hosttrust.Private(dir, hosttrust.Subject{Name: s.name, File: s.file, Last: s.last, Bare: true}, hosttrust.Who{Mounts: mounts})
+	root, err := hosttrust.Private(dir, hosttrust.Subject{Name: s.name, File: s.file, Last: s.last, Bare: true}, hosttrust.Who{Mounts: mounts})
+	if err != nil {
+		return nil, fmt.Errorf("make the releases cache: %w", err)
+	}
+	return root, nil
 }
 
 // private makes the folder name in root, private, by go-files'
@@ -557,46 +574,10 @@ func privateRoot(dir string, mounts []string) (*os.Root, error) {
 func private(root *os.Root, name string) error {
 	made, err := confine.MkdirPrivate(root, name)
 	if err != nil {
-		return err
+		return fmt.Errorf("make private folder %s: %w", name, err)
 	}
-	return made.Close()
-}
-
-// writeFiles writes each file, through root, the fresh folder that no name
-// leaves, made new and never opened twice, so no link is met or followed.
-func (g *Git) writeFiles(ctx context.Context, repo string, root *os.Root, files []entry) error {
-	for _, f := range files {
-		if f.size > maxListing {
-			return g.failed("a fetched file is past the cap", fmt.Errorf("%w: %q is %d bytes", gitrun.ErrPastCap, f.path, f.size))
-		}
-		data, err := g.run(ctx, repo, verbCacheBlob(), input{}, f.oid)
-		if err != nil {
-			return g.answer("git cat-file of a fetched file failed", err)
-		}
-		if int64(len(data)) != f.size {
-			return g.failed("git cat-file printed what it does not print", fmt.Errorf("%q is %d bytes, and the listing says %d", f.path, len(data), f.size))
-		}
-		name := filepath.FromSlash(f.path)
-		if d := filepath.Dir(name); d != "." {
-			if err := root.MkdirAll(d, 0o755); err != nil {
-				return g.failed("the releases cache could not be written", err)
-			}
-		}
-		// each mode is the open's own permission, never a helper's argument;
-		// the file must not be there
-		var out *os.File
-		var werr error
-		if f.exec {
-			out, werr = root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o755)
-		} else {
-			out, werr = root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-		}
-		if werr == nil {
-			werr = writeAll(out, data)
-		}
-		if werr != nil {
-			return g.failed("the releases cache could not be written", werr)
-		}
+	if err := made.Close(); err != nil {
+		return fmt.Errorf("close folder %s: %w", name, err)
 	}
 	return nil
 }
@@ -605,7 +586,10 @@ func (g *Git) writeFiles(ctx context.Context, repo string, root *os.Root, files 
 func writeAll(out *os.File, data []byte) (err error) {
 	defer func() { err = errors.Join(err, out.Close()) }()
 	_, err = out.Write(data)
-	return err
+	if err != nil {
+		return fmt.Errorf("write data: %w", err)
+	}
+	return nil
 }
 
 // fetchInput is what fetch runs with in w: w's hooks folder; w's empty
@@ -639,12 +623,12 @@ type work struct {
 func newWork(parent string) (_ work, err error) {
 	top, err := os.OpenRoot(cmp.Or(parent, os.TempDir()))
 	if err != nil {
-		return work{}, err
+		return work{}, fmt.Errorf("open the work folder's parent: %w", err)
 	}
 	defer func() { err = errors.Join(err, top.Close()) }()
 	root, name, err := confine.MkdirFresh(top, ".gragas-")
 	if err != nil {
-		return work{}, err
+		return work{}, fmt.Errorf("make the work folder: %w", err)
 	}
 	dir := filepath.Join(top.Name(), name)
 	hooks, herr := parsePath(filepath.Join(dir, "hooks"))
@@ -670,7 +654,7 @@ func removeAll(dir string) error {
 		return nil
 	}
 	if err != nil {
-		return err
+		return fmt.Errorf("open the folder above %s: %w", dir, err)
 	}
 	return errors.Join(confine.RemoveAll(top, filepath.Base(dir)), top.Close())
 }
@@ -1076,14 +1060,14 @@ func heldIn(before []entry, under string) []string {
 func openBelow(dir *os.Root, name string) (*os.Root, error) {
 	seen, err := dir.Lstat(name)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("look at %s: %w", name, err)
 	}
 	if !seen.IsDir() {
 		return nil, fmt.Errorf("%s is a link or no folder, and no link is followed on a named path", name)
 	}
 	below, err := dir.OpenRoot(name)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("open %s: %w", name, err)
 	}
 	opened, err := below.Stat(".")
 	if err == nil && !os.SameFile(seen, opened) {
