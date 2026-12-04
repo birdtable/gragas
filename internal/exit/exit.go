@@ -11,6 +11,8 @@
 package exit
 
 import (
+	"fmt"
+
 	kit "github.com/birdtable/go-run/exit"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -55,7 +57,11 @@ func NewTable() (Table, error) {
 		code, _ := Code(w)
 		kinds[i] = kit.Kind{Name: string(w), Word: string(w), Code: code}
 	}
-	return kit.New(kinds...)
+	t, err := kit.New(kinds...)
+	if err != nil {
+		return t, fmt.Errorf("exit table: %w", err)
+	}
+	return t, nil
 }
 
 // Code is the exit code of a word. A word outside the closed set is not a

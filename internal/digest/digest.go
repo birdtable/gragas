@@ -9,6 +9,7 @@ package digest
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"hash"
 	"io"
 )
@@ -51,7 +52,7 @@ func Reader(r io.Reader) (string, int64, error) {
 	h := New()
 	n, err := io.Copy(h, r)
 	if err != nil {
-		return "", n, err
+		return "", n, fmt.Errorf("read for digest: %w", err)
 	}
 	return HexOf(h), n, nil
 }

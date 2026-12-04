@@ -76,7 +76,7 @@ func folderName(tag string, s system) string {
 func verifyStep(ctx context.Context, tc toolchain, req request, out *say.Speaker, rec *record) error {
 	raw, err := os.ReadFile(filepath.Join(req.dist, sumsName))
 	if err != nil {
-		return err
+		return fmt.Errorf("read checksums: %w", err)
 	}
 	rec.Sums = sum(raw)
 	sums, names, err := readSums(raw)
@@ -90,12 +90,12 @@ func verifyStep(ctx context.Context, tc toolchain, req request, out *say.Speaker
 	want := map[string][]byte{}
 	for _, f := range carried() {
 		if want[f], err = os.ReadFile(filepath.Join(req.repo, filepath.FromSlash(f))); err != nil {
-			return err
+			return fmt.Errorf("read carried file: %w", err)
 		}
 	}
 	host, err := tc.Host(ctx)
 	if err != nil {
-		return err
+		return fmt.Errorf("find host: %w", err)
 	}
 	rec.Host = host.String()
 	ran := false
@@ -149,7 +149,7 @@ func timesNoCall(bin []byte) error {
 func checkArchive(req request, s system, digest string, want map[string][]byte) (entry, error) {
 	data, err := os.ReadFile(filepath.Join(req.dist, archiveName(req.tag, s)))
 	if err != nil {
-		return entry{}, err
+		return entry{}, fmt.Errorf("read archive: %w", err)
 	}
 	if got := sum(data); got != digest {
 		return entry{}, fmt.Errorf("the bytes differ from the checksum line: %s says %s, the archive is %s", sumsName, digest, got)
@@ -199,7 +199,7 @@ func start(ctx context.Context, tc toolchain, tag string, s system, bin entry, r
 	// own temp folder, which no other account can write, and never swept.
 	dir, remove, err := hosttrust.FreshFolder(nil, "gragas-release-run-")
 	if err != nil {
-		return err
+		return fmt.Errorf("make run folder: %w", err)
 	}
 	defer func() { err = errors.Join(err, remove()) }()
 	// the start test's own folders, the one it runs in, beside its home, and
@@ -209,7 +209,7 @@ func start(ctx context.Context, tc toolchain, tag string, s system, bin entry, r
 	}
 	name := runName(s.OS)
 	if err := whole.File(filepath.Join(dir, name), bin.Data, whole.Runnable()); err != nil {
-		return err
+		return fmt.Errorf("write binary: %w", err)
 	}
 	for _, t := range []startTest{startVersion, startHelp, startFixture} {
 		said, err := tc.Start(ctx, dir, name, t)
@@ -242,7 +242,7 @@ func madeFolders(root string, env []string) error {
 	for _, kv := range env {
 		if _, v, _ := strings.Cut(kv, "="); beneath(root, v) {
 			if err := os.MkdirAll(v, 0o700); err != nil {
-				return err
+				return fmt.Errorf("make start folder: %w", err)
 			}
 		}
 	}

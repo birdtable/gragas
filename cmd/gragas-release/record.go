@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"path/filepath"
 
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
@@ -45,9 +46,12 @@ func writeRecord(path string, r record) error {
 	tree := &hostfs.Tree{}
 	root, err := tree.Open(filepath.Dir(path))
 	if err != nil {
-		return err
+		return fmt.Errorf("open record folder: %w", err)
 	}
-	return hostfs.Writer{Tree: tree}.Replace(root, filepath.Base(path), []byte(ordered.JSON(r.doc(), 2)+"\n"))
+	if err := (hostfs.Writer{Tree: tree}).Replace(root, filepath.Base(path), []byte(ordered.JSON(r.doc(), 2)+"\n")); err != nil {
+		return fmt.Errorf("write record: %w", err)
+	}
+	return nil
 }
 
 // doc is r as the record's document: its fields in order under their JSON

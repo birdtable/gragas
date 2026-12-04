@@ -142,8 +142,11 @@ func (r *run) rollBack(o Interrupted) error {
 	for _, rec := range o.Records {
 		lines = append(lines, jwrite.Line{Kind: rec.Kind, Detail: rec.Detail})
 	}
-	return jwrite.RollBack(seamJournal{r, run}, seamFiles{r},
-		jwrite.Back{Run: run, By: r.s.Run, Unsafe: r.unsafePath, Appended: appendedOf(o.Records)}, lines)
+	if err := jwrite.RollBack(seamJournal{r, run}, seamFiles{r},
+		jwrite.Back{Run: run, By: r.s.Run, Unsafe: r.unsafePath, Appended: appendedOf(o.Records)}, lines); err != nil {
+		return fmt.Errorf("roll back run %s: %w", o.Run, err)
+	}
+	return nil
 }
 
 // appendedOf is each line the run's intent appends to a file, by its path, in

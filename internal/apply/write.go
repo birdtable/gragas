@@ -139,7 +139,7 @@ func (j seamJournal) KeptAt(run, path string) (string, error) {
 func (seamJournal) Decode(detail []byte) (any, error) {
 	v, err := canon.Decode(detail)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("decode journal detail: %w", err)
 	}
 	return fromCanon(v), nil
 }
