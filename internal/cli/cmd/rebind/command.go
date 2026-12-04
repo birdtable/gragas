@@ -39,7 +39,7 @@ func New(s kit.Session) *cobra.Command {
 		Short: "Move a rule's binding to another tool setting",
 		Long: `Change the binding of rule <id> found by --tool, --target and --key:
 move it with --to-tool, --to-target or --to-key, or change its
---value, --severity, --reason or --remedy. A move to another entry, a
+--value, --severity, --off-reason or --remedy. A move to another entry, a
 severity that reports less loudly (off the least), and a value that
 reports less or that the
 tool's scale cannot rank are refused unless --decision names the
@@ -62,7 +62,7 @@ with --apply.
 		req.ToTarget = given(ch("to-target"), model.TargetType(toTarget))
 		req.Value = given(ch("value"), kit.Scalar(value))
 		req.Severity = given(ch("severity"), model.Severity(severity))
-		req.Reason, req.Remedy = given(ch("reason"), reason), given(ch("remedy"), remedy)
+		req.Reason, req.Remedy = given(ch("off-reason"), reason), given(ch("remedy"), remedy)
 		if ch("option") {
 			opts, err := kit.Options(options)
 			if err != nil {
@@ -85,7 +85,7 @@ with --apply.
 	f.StringVar(&value, "value", "", "The entry's value: true, false, a number or a word")
 	f.StringArrayVar(&options, "option", nil, "An option of the entry, name=value; a name given twice holds a list")
 	f.StringVar(&severity, "severity", "", "How loudly the tool reports it: error, warning or info, or off")
-	f.StringVar(&reason, "reason", "", "Why the entry is off, required with --severity off")
+	f.StringVar(&reason, "off-reason", "", "Why the entry is off, required with --severity off")
 	f.StringVar(&remedy, "remedy", "", "The tool's fixer, shown and never run")
 	f.StringVar(&decision, "decision", "", "The slug of a decision the book holds")
 	f.Bool("apply", false, "Write the files")

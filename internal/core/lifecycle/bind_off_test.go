@@ -10,7 +10,7 @@ import (
 
 // TestABindingOffCarriesItsReasonAndABareOffIsRefused: a bind at severity off
 // with a reason writes the reason under the severity; one with no reason, and
-// one that gives a reason at another severity, are refused naming --reason.
+// one that gives a reason at another severity, are refused naming --off-reason.
 // Planted failure: a bare off let through writes an off with no why.
 // Risk: an entry switched off in the rulebook that no reader can account for.
 func TestABindingOffCarriesItsReasonAndABareOffIsRefused(t *testing.T) {
@@ -26,13 +26,13 @@ func TestABindingOffCarriesItsReasonAndABareOffIsRefused(t *testing.T) {
 	}
 	bare := lintBinding(model.SeverityOff)
 	_, err = lifecycle.PlanBind(ready(model.Must, model.Proposed), model.BindRule{ID: "go.errors.9", Binding: bare, Files: files()}, moment())
-	if r := refusalOf(t, err); !strings.Contains(r.Msg, "no reason") || !strings.Contains(r.Hint, "--reason") {
+	if r := refusalOf(t, err); !strings.Contains(r.Msg, "no reason") || !strings.Contains(r.Hint, "--off-reason") {
 		t.Errorf("a bare off: refusal %+v, want one naming the reason", r)
 	}
 	loud := lintBinding(model.SeverityError)
 	loud.Reason = "why"
 	_, err = lifecycle.PlanBind(ready(model.Must, model.Proposed), model.BindRule{ID: "go.errors.9", Binding: loud, Files: files()}, moment())
-	if r := refusalOf(t, err); !strings.Contains(r.Msg, "reason") || !strings.Contains(r.Hint, "--reason") {
+	if r := refusalOf(t, err); !strings.Contains(r.Msg, "reason") || !strings.Contains(r.Hint, "--off-reason") {
 		t.Errorf("a reason at error: refusal %+v, want one naming the reason", r)
 	}
 }

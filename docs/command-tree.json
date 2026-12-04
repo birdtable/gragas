@@ -89,6 +89,12 @@
           "usage": "The tool's entry"
         },
         {
+          "name": "off-reason",
+          "type": "string",
+          "default": "",
+          "usage": "Why the entry is off, required with --severity off"
+        },
+        {
           "name": "option",
           "type": "stringArray",
           "default": "[]",
@@ -99,12 +105,6 @@
           "type": "int",
           "default": "0",
           "usage": "The number of the pair that proves it"
-        },
-        {
-          "name": "reason",
-          "type": "string",
-          "default": "",
-          "usage": "Why the entry is off, required with --severity off"
         },
         {
           "name": "remedy",
@@ -2010,16 +2010,16 @@
           "usage": "The tool's entry"
         },
         {
+          "name": "off-reason",
+          "type": "string",
+          "default": "",
+          "usage": "Why the entry is off, required with --severity off"
+        },
+        {
           "name": "option",
           "type": "stringArray",
           "default": "[]",
           "usage": "An option of the entry, name=value; a name given twice holds a list"
-        },
-        {
-          "name": "reason",
-          "type": "string",
-          "default": "",
-          "usage": "Why the entry is off, required with --severity off"
         },
         {
           "name": "remedy",

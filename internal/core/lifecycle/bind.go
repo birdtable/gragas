@@ -187,9 +187,9 @@ func checkBinding(rule model.Rule, b model.Binding) error {
 	case !slices.Contains(model.BindingSeverities(), b.Severity):
 		return refuse("choose error, warning, info or off", "the severity %q of the binding is not one of error, warning, info, off", b.Severity)
 	case b.Severity == model.SeverityOff && (strings.TrimSpace(b.Reason) == "" || !clean(b.Reason)):
-		return refuse("say why the entry is off with --reason", "the binding of %s at %s is off with no reason, and a bare off is refused: an entry switched off carries its reason", id, entryName(b))
+		return refuse("say why the entry is off with --off-reason", "the binding of %s at %s is off with no reason, and a bare off is refused: an entry switched off carries its reason", id, entryName(b))
 	case b.Severity != model.SeverityOff && b.Reason != "":
-		return refuse("drop --reason, or bind the entry off", "the binding of %s at %s gives a reason at severity %s, and only an entry switched off carries one", id, entryName(b), b.Severity)
+		return refuse("drop --off-reason, or bind the entry off", "the binding of %s at %s gives a reason at severity %s, and only an entry switched off carries one", id, entryName(b), b.Severity)
 	case b.Rung < 0 || b.Rung > model.MaxRung:
 		return refuse("choose a rung from 0 to 6", "the rung %d of the binding is not from 0 to %d", b.Rung, model.MaxRung)
 	case !slices.Contains(model.RunPoints(), b.RunPoint):
