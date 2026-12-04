@@ -83,7 +83,8 @@ type HistoryEntry struct {
 	// only.
 	Reason string `json:"reason,omitempty"`
 	// Reviewed is the digest of the checker code artifact a review is of, as
-	// digests.txt lists it; only a checker-review entry holds it, and it must.
+	// the bundle's checker code lists it; only a checker-review entry holds
+	// it, and it must.
 	// Decides: a review counts for the artifact at this digest and no other,
 	// so a changed artifact needs a review of its own.
 	Reviewed Digest `json:"reviewed,omitempty"`

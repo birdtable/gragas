@@ -42,15 +42,14 @@ The release lists each artifact by the digest of its files: the rulebook's own d
 - the rulebook's own artifact with no review recorded at its digest where `governance.checker_second_reviewer` is true. A review is a `checker-review` line of [the history](history.md) whose `reviewed` is that digest, so changed code needs a review of its own;
 - a parent's or an import's artifact that rulebook gives no digest for, or does not carry.
 
-## digests.txt
+## In the release
 
-`digests.txt` beside the bundle lists every asset of the release and every artifact of checker code by digest, and the release's content hash is computed over its bytes. Its first line is `gragas-digests 1`, the form's name and version. Then, one line each, fields joined by one space:
+The release lists checker code in two places:
 
-- `asset sha256:<hex> <path>`, sorted by path;
-- `checker sha256:<hex> <name> <publisher>`, the rulebook's own, sorted by name;
-- `reference sha256:<hex> <rulebook> <name> <publisher>`, a parent's or an import's, sorted by rulebook and then name.
+- **`release/digests.txt`**, the digest list of [the architecture](../architecture.md), lists every file of the tag by the sha256 of its bytes, so each file of the rulebook's own artifact is there under `checkers/<name>/`. A parent's or an import's artifact is not a file of the tag, so it has no line there.
+- **The bundle's `checker_code`** lists each artifact, the rulebook's own and those declared by reference, by name and publisher at the artifact's digest above, with its tool, whether it has tests, who reviewed it and its licence. An artifact declared by reference is `by_reference`, at the digest its own rulebook's release gives.
 
-Every sort is bytewise on the field's UTF-8 bytes. The file holds no timestamp and no path of the machine that wrote it, so the same release is the same bytes anywhere. The writer refuses a field that is empty, holds a newline, or has a leading or trailing space, a space in any field but a line's last, two lines of one path or name, and a digest that is not one, so a line reads one way only.
+The list holds each path as the tag holds it and no time, so the same release is the same bytes on any machine. The writer refuses, naming each, what a consumer's fetch would refuse, so a release never writes a list its consumers cannot read: a path that leaves the tag, is not clean or is not UTF-8, the list's own path or anything of `.git`, two files of one path, and a file, a count of files or a list past its bound.
 
 ## Fetched code
 

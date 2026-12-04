@@ -50,7 +50,7 @@ type Bundle struct {
 	// only.
 	Checkers []Checker `json:"checkers,omitempty"`
 	// Code is each checker code artifact as the release lists it, by name.
-	// Decides: digests.txt lists each at its digest.
+	// Decides: the bundle's checker code lists each at its digest.
 	Code []CheckerRecord `json:"code,omitempty"`
 	// Refusals are what the release is refused over, each with why: checker
 	// code without tests, without the review the governance requires, or by
@@ -98,10 +98,12 @@ type BundleAdapter struct {
 // S23): the rulebook's own, digested from its folder, or a parent's or an
 // import's by reference at the digest its own release lists, never copied.
 type CheckerRecord struct {
-	// Name is the artifact's name. Decides: digests.txt lists it by name.
+	// Name is the artifact's name. Decides: the bundle's checker code lists
+	// it by name.
 	Name string `json:"name"`
-	// Publisher is who publishes it. Decides: digests.txt lists it under
-	// this publisher.
+	// Publisher is who publishes it. Decides: the bundle's checker code
+	// lists it under this publisher, and the release refuses one the
+	// governance does not name.
 	Publisher string `json:"publisher"`
 	// Tool is the tool it is for. Display only.
 	Tool string `json:"tool"`
@@ -120,8 +122,9 @@ type CheckerRecord struct {
 	// governance requires a second reviewer.
 	ReviewedBy []string `json:"reviewed_by,omitempty"`
 	// From is the rulebook it is listed under by reference, "" for the
-	// rulebook's own. Decides: digests.txt lists it as a reference, and
-	// nothing of it is copied into the release.
+	// rulebook's own. Decides: the bundle's checker code lists it by
+	// reference, and nothing of it is copied into the release, so the digest
+	// list has no line of it.
 	From string `json:"from,omitempty"`
 }
 

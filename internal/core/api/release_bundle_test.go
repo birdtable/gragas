@@ -2,6 +2,8 @@ package coreapi_test
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -82,31 +84,63 @@ func TestABundleIsTheSameFromTwoFolders(t *testing.T) {
 	}
 }
 
-// TestDigestsTxtIsTheSameFromTwoFolders: the base fixture's checker code,
-// assembled from two folders, is one digests.txt, byte for byte, with the
-// artifact at the digest of its files and under its publisher, and names
-// neither folder.
-func TestDigestsTxtIsTheSameFromTwoFolders(t *testing.T) {
+// TestTheDigestListAndTheBundleAgreeOnCheckerCode: the base fixture's checker
+// code, assembled from two folders, is one record, under its publisher, at
+// the digest of its folder's files; and the base fixture's files, as a
+// release's, are a digest list Fetch reads back, which lists each of that
+// artifact's files at the digest of its bytes and names no folder of the
+// machine.
+func TestTheDigestListAndTheBundleAgreeOnCheckerCode(t *testing.T) {
 	t.Parallel()
 	one, _ := fixtureAssembled(t, "one/repo", true)
 	two, _ := fixtureAssembled(t, "two/deeper/repo", true)
-	a, err := release.Digests(nil, one.Code)
+	if !reflect.DeepEqual(one.Code, two.Code) {
+		t.Errorf("the checker code from one/repo is %+v, from two/deeper/repo %+v; want the same", one.Code, two.Code)
+	}
+	const folder = "checkers/wrapcheck-plugin/"
+	var files, code []model.File
+	for p, s := range filesBelow(t, fixtureBase) {
+		files = append(files, model.File{Path: p, Data: []byte(s)})
+		if rest, ok := strings.CutPrefix(p, folder); ok {
+			code = append(code, model.File{Path: rest, Data: []byte(s)})
+		}
+	}
+	d, err := release.CodeDigest(code)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := release.Digests(nil, two.Code)
+	if len(one.Code) != 1 || one.Code[0].Name != "wrapcheck-plugin" || one.Code[0].Publisher != "alex" || one.Code[0].Digest != d || !release.IsDigest(d) {
+		t.Errorf("control: the fixture's checker code is %+v; want wrapcheck-plugin by alex at %s, the digest of its %d files", one.Code, d, len(code))
+	}
+	l, err := release.DigestList(model.FormatVersion, one.Contract, files)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(a, b) {
-		t.Errorf("digests.txt from one/repo is\n%s\nfrom two/deeper/repo\n%s\nwant the same bytes", a, b)
+	data := release.MarshalList(l)
+	if back, err := release.ParseList(data); err != nil || !reflect.DeepEqual(back, l) {
+		t.Fatalf("ParseList of the fixture's digest list is %+v, %v; want it as written", back, err)
 	}
-	if len(one.Code) != 1 || !bytes.Contains(a, []byte("checker "+one.Code[0].Digest+" wrapcheck-plugin alex\n")) || !release.IsDigest(one.Code[0].Digest) {
-		t.Errorf("control: the fixture's checker code is %+v in\n%s\nwant wrapcheck-plugin by alex at the digest of its files", one.Code, a)
+	listed := 0
+	for _, e := range l.Files {
+		if !strings.HasPrefix(e.Path, folder) {
+			continue
+		}
+		i := slices.IndexFunc(code, func(f model.File) bool { return folder+f.Path == e.Path })
+		if i < 0 {
+			t.Errorf("the digest list holds %s, which the artifact's folder does not", e.Path)
+			continue
+		}
+		if sum := sha256.Sum256(code[i].Data); e.Digest != hex.EncodeToString(sum[:]) {
+			t.Errorf("the digest list holds %s at %s; want the sha256 of its bytes", e.Path, e.Digest)
+		}
+		listed++
 	}
-	for _, dir := range []string{"one/repo", "two/deeper/repo", "deeper"} {
-		if bytes.Contains(a, []byte(dir)) || bytes.Contains(b, []byte(dir)) {
-			t.Errorf("digests.txt names the folder %q it was built from", dir)
+	if listed != len(code) || listed == 0 {
+		t.Errorf("the digest list holds %d of the artifact's %d files", listed, len(code))
+	}
+	for _, dir := range []string{"one/repo", "two/deeper/repo", "fixture/base", "assets"} {
+		if bytes.Contains(data, []byte(dir)) {
+			t.Errorf("the digest list names the folder %q", dir)
 		}
 	}
 }
@@ -271,6 +305,10 @@ func knownDifferences() map[string]string {
 			"allows the texts absent, and the fixture bundle carries them for the explorer's rule view"
 		gateWords = "the bundle carries the gate's finding as the gate words it; the fixture bundle's was worded by hand"
 		apart     = "the base fixture and the fixture bundle were written apart, and the base fixture's book differs here"
+		codeBytes = "the fixture bundle's checker code digest was written by hand; the assembled one is the digest of " +
+			"the base fixture's checkers/wrapcheck-plugin files"
+		unreviewed = "the base fixture's history reviews its checker code only at the fixture bundle's hand-written " +
+			"digest, not at the assembled one, the case the writer refuses in TestUnreviewedCheckerCodeIsRefusedByTheWriter"
 	)
 	out := map[string]string{
 		"proof_grid":         noGrid,
@@ -290,9 +328,11 @@ func knownDifferences() map[string]string {
 		"conflicts[0].message":  gateWords,
 
 		// the base fixture's history goes on past the fixture bundle's: entry
-		// 14 records its command, and entry 15 undoes it
+		// 14 records its command, entry 15 undoes it, and entry 16 reviews
+		// its checker code
 		"history[13].command": apart,
 		"history[14]":         apart,
+		"history[15]":         apart,
 		// a base rulebook names no successor, and the identity format has no
 		// field for one yet
 		"identity.successor": apart,
@@ -305,6 +345,10 @@ func knownDifferences() map[string]string {
 		"terms[0].translations[0].authoritative_hash": apart,
 		// a term the base fixture holds for the stale-word finding
 		"terms[2]": apart,
+
+		"checker_code[0].digest":         codeBytes,
+		"release.checker_code[0].digest": codeBytes,
+		"checker_code[0].reviewed_by":    unreviewed,
 	}
 	for i := range 18 {
 		out[fmt.Sprintf("bindings[%d].proof", i)] = noGrid

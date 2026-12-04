@@ -124,7 +124,7 @@ func bundleDocOf(b model.Bundle) (mc.BundleDocument, error) {
 		// the adapters used, as 16.9 names the field
 		AdaptersUsed: listed(mapped(b.Adapters, adapterOf)),
 		// each checker code artifact by digest, a parent's or an import's
-		// by reference, as digests.txt lists it
+		// by reference, with its publisher, tests and reviews
 		CheckerCode: mapped(b.Code, checkerCodeOf),
 	}
 	doc.Release.CheckerCode = mapped(b.Code, func(c model.CheckerRecord) mc.ReleaseCheckerCode {
@@ -591,8 +591,6 @@ func (w *bundleWriter) source(s model.Source) mc.Source {
 	}
 }
 
-// historyOf is a history step as the contract holds it. Its status is the
-// status of after, written from that one value, so the two never differ.
 // checkerCodeOf is one artifact of checker code as the contract holds it: a
 // parent's or an import's by reference, at the digest its rulebook lists.
 func checkerCodeOf(c model.CheckerRecord) mc.CheckerCode {
@@ -608,6 +606,8 @@ func checkerCodeOf(c model.CheckerRecord) mc.CheckerCode {
 	}
 }
 
+// historyOf is a history step as the contract holds it. Its status is the
+// status of after, written from that one value, so the two never differ.
 func historyOf(h model.HistoryEntry) mc.HistoryEntry {
 	out := mc.HistoryEntry{
 		Number:   h.Number,
