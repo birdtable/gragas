@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -33,7 +32,7 @@ func trackedIn(t *testing.T, dir string) []string {
 // caller fails on its own t (#735).
 func listTracked(ctx context.Context, dir string) ([]string, error) {
 	if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
-		cmd := exec.CommandContext(ctx, "git", "ls-files", "-z")
+		cmd := configtest.GitCommand(ctx, "ls-files", "-z")
 		cmd.Dir = dir
 		cmd.Env = append(configtest.Inherited(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull)
 		out, err := cmd.Output()
