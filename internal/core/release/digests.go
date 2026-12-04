@@ -46,32 +46,13 @@ func Digests(assets []Asset, code []model.CheckerRecord) ([]byte, error) {
 	refuse := func(format string, a ...any) { refused = append(refused, fmt.Sprintf(format, a...)) }
 	assets = slices.Clone(assets)
 	slices.SortFunc(assets, func(a, b Asset) int { return strings.Compare(a.Path, b.Path) })
-	var own, refs []model.CheckerRecord
-	for _, c := range code {
-		if c.From == "" {
-			own = append(own, c)
-		} else {
-			refs = append(refs, c)
-		}
-	}
-	slices.SortFunc(own, func(a, b model.CheckerRecord) int { return strings.Compare(a.Name, b.Name) })
-	slices.SortFunc(refs, func(a, b model.CheckerRecord) int {
-		return cmp.Or(strings.Compare(a.From, b.From), strings.Compare(a.Name, b.Name))
-	})
+	own, refs := checkerSorted(code)
 	var b strings.Builder
 	b.WriteString(DigestsHeader + "\n")
 	line := func(what string, fields ...string) {
-		for i, f := range fields {
-			var err error
-			if i == len(fields)-1 {
-				err = lastField(f)
-			} else {
-				err = innerField(f)
-			}
-			if err != nil {
-				refuse("%s: the field %q: %v", what, f, err)
-				return
-			}
+		if f, err := fieldsRefused(fields); err != nil {
+			refuse("%s: the field %q: %v", what, f, err)
+			return
 		}
 		b.WriteString(strings.Join(fields, " ") + "\n")
 	}
@@ -119,6 +100,39 @@ func Digests(assets []Asset, code []model.CheckerRecord) ([]byte, error) {
 func IsDigest(d string) bool {
 	hex, ok := strings.CutPrefix(d, digest.Prefix)
 	return ok && len(hex) == 64 && strings.Trim(hex, "0123456789abcdef") == ""
+}
+
+// checkerSorted is code split into the rulebook's own, by name, and the code
+// declared by reference, by the rulebook it is from and then by name: the
+// order digests.txt lists them in.
+func checkerSorted(code []model.CheckerRecord) (own, refs []model.CheckerRecord) {
+	for _, c := range code {
+		if c.From == "" {
+			own = append(own, c)
+		} else {
+			refs = append(refs, c)
+		}
+	}
+	slices.SortFunc(own, func(a, b model.CheckerRecord) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortFunc(refs, func(a, b model.CheckerRecord) int {
+		return cmp.Or(strings.Compare(a.From, b.From), strings.Compare(a.Name, b.Name))
+	})
+	return own, refs
+}
+
+// fieldsRefused is the first of a line's fields that would not read one way,
+// with why: the last by lastField, every other by innerField.
+func fieldsRefused(fields []string) (string, error) {
+	for i, f := range fields {
+		check := innerField
+		if i == len(fields)-1 {
+			check = lastField
+		}
+		if err := check(f); err != nil {
+			return f, err
+		}
+	}
+	return "", nil
 }
 
 // innerField is why f cannot stand before another field on a line: it is
