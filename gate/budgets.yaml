@@ -315,5 +315,9 @@ budgets:
   # raised by 3, from 11298 to 11301, the count on the merged tree: the journeys shard (cmd/gragas-dev/testshard.go, 1 case, 1 name and
   # the shard list's entry; base no longer keeps the crash skip), so the base job's go test does not run internal/journeys
     limit: 11301
+  # raised by 16, from 11298 to 11314, the count on the tree merged with main 59e1d3850: gragas-crash run takes
+  # -tag, the tags of its one commit, so withdraw's crash row holds a release to its v1.0.0 tag (cmd/gragas-crash/
+  # command.go: the flag and its usage line, 8; history.go: oneCommit's tags and Tags, 8)
+    limit: 11314
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"
