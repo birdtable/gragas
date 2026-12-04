@@ -7,7 +7,7 @@ tested against it; a second implementation runs the same suite.
 
 | Folder | What it is |
 |---|---|
-| `base/` | The base fixture: kind `overlay` (it extends a parent and imports a part), YAML and Markdown forms, every field of the rulebook types exercised, 15 rules over the four statuses, a translation (one fresh, one stale), exclusions (one lifted), four proposals, a binding record, a rule map toward the second fixture with a row of each mark, example pairs, and a history of 13 entries over three releases |
+| `base/` | The base fixture: kind `overlay` (it extends a parent and imports a part), YAML and Markdown forms, every field of the rulebook types exercised, 15 rules over the four statuses, a translation (one fresh, one stale), exclusions (one lifted), four proposals, a binding record, a rule map toward the second fixture with a row of each mark, example pairs, and a history of 16 entries over three releases, the last a review of its checker code at a digest it has since moved from |
 | `other/` | The second fixture, kind `base`: the rulebook the first is mapped to, and the part `base` imports |
 | `projects/clean/` | A project that follows `fixture-base` 1.2.0 and holds to it: its configuration is as the rules set it or tighter |
 | `projects/weakened/` | The same project after it let go: a weaker setting, a missing one, an entry no rule maps, an expired waiver, a baseline that grew, a copied preset and a rendering edited by hand |
@@ -204,6 +204,7 @@ Every field of the model's rulebook types is a row: the field, and the file that
 | Lifted.decision | `base/exclusions.yaml` |
 | Lifted.who | `base/exclusions.yaml` |
 | Lifted.when | `base/exclusions.yaml` |
+| RuleMapDecl.format | `base/rulemap/fixture-other.yaml` |
 | RuleMapDecl.toward | `base/rulemap/fixture-other.yaml` |
 | RuleMapDecl.rows | `base/rulemap/fixture-other.yaml` |
 | RuleMapRow.left | `base/rulemap/fixture-other.yaml` |
@@ -241,6 +242,7 @@ Every field of the model's rulebook types is a row: the field, and the file that
 | HistoryEntry.ids_lock | `other/history.jsonl` |
 | HistoryEntry.engine | `other/history.jsonl` |
 | HistoryEntry.reason | `other/history.jsonl` |
+| HistoryEntry.reviewed | `base/history.jsonl` |
 | Lifecycle.status | `base/history.jsonl` |
 | Lifecycle.owner | `base/history.jsonl` |
 | Lifecycle.review_by | `base/history.jsonl` |
