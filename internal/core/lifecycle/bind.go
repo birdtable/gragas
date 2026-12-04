@@ -30,7 +30,7 @@ func PlanBind(b model.Book, r model.BindRule, m Moment) (Plan, error) {
 	}
 	entity := "rule:" + r.ID
 	before := lifecycleOf(rule)
-	d := model.Delta{Changes: []model.Change{{Entity: entity, Field: "bindings{}", After: bindingRecord(nb)}}}
+	d := model.Delta{} // PLANT (reverted next): bind's write deleted, so the link journey goes red at the bind
 	bound := fmt.Sprintf("bind %s to %s, severity %s, rung %d, run at %s", r.ID, entryName(nb), nb.Severity, nb.Rung, nb.RunPoint)
 	if len(nb.Options) > 0 {
 		bound += ", options " + optionsText(nb.Options)
