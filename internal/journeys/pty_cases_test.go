@@ -1,7 +1,9 @@
 package journeys
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"regexp"
 	"slices"
@@ -24,7 +26,7 @@ type ptyWorld struct {
 
 // ptyCase is one run of a journey.
 type ptyCase struct {
-	journey string // which of the seven
+	journey string // which of the eight
 	name    string // the golden's name before the width
 	args    []string
 	steps   []ptyStep
@@ -50,10 +52,11 @@ func journalWorldOf(set func(w *journalWorld)) func(t *testing.T) ptyWorld {
 	}
 }
 
-// ptyCases are the seven journeys: first run in neither context, help, the menu
+// ptyCases are the eight journeys: first run in neither context, help, the menu
 // in each context, one happy path, one refusal, one decision prompt, a proof
-// run to its end with its progress, and the owner's flow in a rulebook under
-// git (M2-17).
+// run to its end with its progress, the owner's flow in a rulebook under
+// git (M2-17), and the enforcement link's explain of a rule bound and not yet
+// proved (M3-18).
 func ptyCases() []ptyCase {
 	rulebook := inFolder(func(t *testing.T) string {
 		t.Helper()
@@ -94,6 +97,12 @@ func ptyCases() []ptyCase {
 		delete(env, "COLUMNS") // the pipe's width; at a terminal its size decides
 		return ptyWorld{dir: dir, env: env, scrub: func(s string) string { return recordRun.ReplaceAllString(scrub(s, dir), "run${1}<run>") }}
 	}
+	linked := func(t *testing.T) ptyWorld {
+		t.Helper()
+		dir, env := linkBound(t)
+		delete(env, "COLUMNS") // the pipe's width; at a terminal its size decides
+		return ptyWorld{dir: dir, env: env, scrub: func(s string) string { return day.ReplaceAllString(scrub(s, dir), "<day>") }}
+	}
 	return []ptyCase{
 		{journey: "first-run", name: "first-run", steps: answerMenu(), world: neither},
 		{journey: "help", name: "help", args: []string{"--help"}, world: rulebook},
@@ -117,6 +126,7 @@ func ptyCases() []ptyCase {
 			promoteApplied(t, dir, env, "go.errors.2")
 			commitAll(t, dir, env)
 		})},
+		{journey: "link", name: "link-explain", args: []string{"explain", "go.errors.1"}, world: linked},
 	}
 }
 
@@ -196,11 +206,15 @@ func goldenOf(t *testing.T, name string) string {
 // part, line for line. The golden at 80 is the oracle a person read, so a picture taken of anything else, such as
 // the first frame a menu draws before it is whole, can only fail the comparison it is then made for; waiting for
 // the golden's own part first leaves that comparison to judge a program that draws something else, after the
-// journey's deadline, naming the first line that differs. With -update there is no golden to wait
-// for yet, and it answers nil.
+// journey's deadline, naming the first line that differs. With -update, or with no golden yet (a
+// new journey whose golden its first run's log carries, goldenShown), there is none to wait for, and
+// it answers nil.
 func goldenSettled(t *testing.T, c ptyCase) func(title, screen string) string {
 	t.Helper()
 	if updating(os.Args[1:]) {
+		return nil
+	}
+	if _, err := os.Stat("testdata/pty-" + c.name + "-80.golden"); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	_, _, want := partsOf(goldenOf(t, "pty-"+c.name+"-80"))
