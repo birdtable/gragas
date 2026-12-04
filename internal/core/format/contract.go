@@ -176,7 +176,7 @@ func (ck *contract) pins(c Composed) error {
 // A fetch does not mend a refused release, so it is a finding, not the
 // notice of one not fetched.
 func (ck *contract) refused(role, name, why, field, unchecked string, line int) {
-	ck.notices = append(ck.notices, Finding{File: ck.idFile, Line: line,
+	ck.findings = append(ck.findings, Finding{File: ck.idFile, Line: line,
 		Msg: fmt.Sprintf("the %s %s was %s, so %s", role, name, cmp.Or(why, "refused"), unchecked),
 		Fix: "hold " + field + " to the content hash the " + role + "'s maintainer gives for " + name + ", then fetch it again with a change run with --apply"})
 }
