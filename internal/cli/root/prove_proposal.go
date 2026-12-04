@@ -15,7 +15,7 @@ import (
 // nothing, so it never changes the closing word. A proposal never made, as on
 // a dry run, is nothing.
 func proposalBlocks(pr coreapi.TestedProposal) []model.Block {
-	if pr.Unknown == "" && len(pr.Set.Tools) == 0 && len(pr.Findings) == 0 {
+	if pr.Unknown != "" || len(pr.Set.Tools) == 0 && len(pr.Findings) == 0 {
 		return nil
 	}
 	var items []string
