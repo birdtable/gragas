@@ -235,3 +235,71 @@ func TestTheNightlySummariesNameTheCommitThatRan(t *testing.T) {
 		t.Error("a summary that prints GITHUB_SHA is judged sound")
 	}
 }
+
+// longRunsBashProblems is what is wrong with the shell long-runs.yml's scripts assume: a job on a
+// macOS runner runs /bin/bash, which is 3.2, so no script may use a builtin it lacks, mapfile or
+// readarray; race-macos died on mapfile there with exit 127.
+func longRunsBashProblems(text string) []string {
+	var out []string
+	for i, line := range strings.Split(text, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		for _, word := range []string{"mapfile", "readarray"} {
+			if strings.Contains(trimmed, word+" ") {
+				out = append(out, "line "+strconv.Itoa(i+1)+" uses "+word+", which bash 3.2 on macOS lacks: "+trimmed)
+			}
+		}
+	}
+	return out
+}
+
+// TestTheNightlyScriptsRunOnMacOSBash: no script uses mapfile or readarray. Plant: race-macos's own
+// line that read the packages with mapfile.
+func TestTheNightlyScriptsRunOnMacOSBash(t *testing.T) {
+	t.Parallel()
+	text := read(t, longRunsFile)
+	for _, p := range longRunsBashProblems(text) {
+		t.Error(p)
+	}
+	planted := strings.Replace(text, "pkgs=()\n", "mapfile -t pkgs < <(go run ./cmd/gragas-dev race-packages)\n", 1)
+	if planted == text {
+		t.Fatalf("%s holds no pkgs=() for race-macos", longRunsFile)
+	}
+	if len(longRunsBashProblems(planted)) == 0 {
+		t.Error("a script that uses mapfile is judged sound")
+	}
+}
+
+// testGoTestStep is the text of test.yml's "go test" step, the one every leg runs, macOS's among
+// them: from its name to the next step's. The steps after it that use mapfile run on Linux alone.
+func testGoTestStep(text string) string {
+	_, rest, ok := strings.Cut(text, "      - name: go test\n")
+	if !ok {
+		return ""
+	}
+	step, _, _ := strings.Cut(rest, "\n      - name:")
+	return step
+}
+
+// TestTheGoTestStepRunsOnMacOSBash: the go test step of test.yml uses no mapfile or readarray, since
+// its macOS legs run bash 3.2. Plant: the step's own line that read the arguments with mapfile.
+func TestTheGoTestStepRunsOnMacOSBash(t *testing.T) {
+	t.Parallel()
+	text := read(t, ".github/workflows/test.yml")
+	step := testGoTestStep(text)
+	if !strings.Contains(step, "test-shard") {
+		t.Fatal("test.yml holds no go test step that runs gragas-dev test-shard")
+	}
+	for _, p := range longRunsBashProblems(step) {
+		t.Error(p)
+	}
+	planted := testGoTestStep(strings.Replace(text, "args=()\n", "mapfile -t args <<< \"$list\"\n", 1))
+	if planted == step {
+		t.Fatal("test.yml's go test step holds no args=()")
+	}
+	if len(longRunsBashProblems(planted)) == 0 {
+		t.Error("a go test step that uses mapfile is judged sound")
+	}
+}
