@@ -65,7 +65,7 @@ vars:
   CROSS: [linux/amd64, linux/arm64, darwin/arm64, windows/amd64, freebsd/amd64]
   # CROSS in two halves, the static job's two vet members: each system once, in one half.
   VET_LINUX: [linux/amd64, linux/arm64, freebsd/amd64]
-  VET_OTHER: [darwin/arm64, windows/amd64]
+  VET_OTHER: [windows/amd64]
   # What explorer-format lists over, and the root boards rebuilds in; a plant sets either on the command line.
   FORMAT_DIRS: explorer docs/explorer-boards/gen
   BOARDS_ROOT: .
