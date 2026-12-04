@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -16,6 +17,10 @@ import (
 // goldenUpdateFile is the one workflow that passes -update: a person dispatches it, and it writes
 // the goldens of one test and uploads them for that person to read and commit.
 const goldenUpdateFile = ".github/workflows/golden-update.yml"
+
+// goldenUpdatePushes is a command that pushes or reaches the remote, as a word of a script: at a line's start or after
+// a space or a shell operator, so a message such as "through a link" is not gh.
+var goldenUpdatePushes = regexp.MustCompile(`(?m)(?:^|[\s;&|(])(git\s+(?:push|remote|config)|gh)(?:\s|$)`)
 
 type goldenUpdateStep struct {
 	Name string         `json:"name"`
@@ -52,6 +57,7 @@ func TestTheGoldenUpdateWorkflowPushesNothing(t *testing.T) {
 		{"the token gains another permission", "\npermissions:\n  contents: read\n", "\npermissions:\n  contents: read\n  pull-requests: write\n"},
 		{"the checkout keeps its credential", "          persist-credentials: false\n", "          persist-credentials: true\n"},
 		{"a step pushes", `run: go test -count=1 -run "$PATTERN" "$PKG" -update`, "run: |\n          go test -count=1 -run \"$PATTERN\" \"$PKG\" -update\n          git push origin HEAD"},
+		{"a step runs gh", `run: go test -count=1 -run "$PATTERN" "$PKG" -update`, "run: |\n          go test -count=1 -run \"$PATTERN\" \"$PKG\" -update\n          gh pr list"},
 		{"a step reads a secret", `          PKG: ${{ inputs.package }}` + "\n          PATTERN", `          PKG: ${{ inputs.package }}` + "\n          TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          PATTERN"},
 		{"a push runs it", "on:\n  workflow_dispatch:\n", "on:\n  push:\n  workflow_dispatch:\n"},
 		{"go test runs without -update", `"$PKG" -update`, `"$PKG"`},
@@ -67,6 +73,16 @@ func TestTheGoldenUpdateWorkflowPushesNothing(t *testing.T) {
 		}
 		if len(goldenUpdateProblems(planted)) == 0 {
 			t.Errorf("plant %q: judged sound", plant.name)
+		}
+	}
+	// A word that only holds gh or git push is no command: each of these is judged sound.
+	for _, sound := range []string{"echo \"$f is reached through a link\"", "echo \"a sigh, then a git pushover\""} {
+		planted := strings.Replace(text, `run: go test -count=1 -run "$PATTERN" "$PKG" -update`, "run: |\n          go test -count=1 -run \"$PATTERN\" \"$PKG\" -update\n          "+sound, 1)
+		if planted == text {
+			t.Fatalf("%s holds no go test step to add %q to", goldenUpdateFile, sound)
+		}
+		if p := goldenUpdateProblems(planted); len(p) != 0 {
+			t.Errorf("the message %q is judged a command: %v", sound, p)
 		}
 	}
 	entries, err := os.ReadDir(filepath.Join(root, ".github", "workflows"))
@@ -111,10 +127,8 @@ func goldenUpdateProblems(text string) []string {
 			if strings.HasPrefix(s.Uses, "actions/checkout@") && s.With["persist-credentials"] != false {
 				out = append(out, "job "+name+"'s checkout keeps its credential: persist-credentials is not false")
 			}
-			for _, word := range []string{"git push", "gh ", "git remote", "git config"} {
-				if strings.Contains(s.Run, word) {
-					out = append(out, "step "+s.Name+" runs "+strings.TrimSpace(word))
-				}
+			for _, m := range goldenUpdatePushes.FindAllStringSubmatch(s.Run, -1) {
+				out = append(out, "step "+s.Name+" runs "+m[1])
 			}
 			for k, v := range s.Env {
 				if vs, ok := v.(string); ok && strings.Contains(vs, "secrets.") {
