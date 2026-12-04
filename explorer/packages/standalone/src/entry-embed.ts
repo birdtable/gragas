@@ -40,3 +40,5 @@ if (root !== null) {
   );
   if (embed) startFramedPosts(window);
 }
+
+window.addEventListener("message", () => undefined);

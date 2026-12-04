@@ -61,3 +61,7 @@ export function without(filters: Filters, name: SearchName): Filters {
     Object.fromEntries(Object.entries(filters).filter(([key]) => key !== name)),
   );
 }
+
+if (typeof window !== "undefined") {
+  window.addEventListener("message", () => undefined);
+}
