@@ -82,6 +82,9 @@ func (r reader) loadRest(st model.Structure) error {
 	if err := r.bindingRecords(); err != nil {
 		return err
 	}
+	if err := r.ruleMaps(); err != nil {
+		return err
+	}
 	if err := r.translations(); err != nil {
 		return err
 	}

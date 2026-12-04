@@ -58,6 +58,9 @@ type Book struct {
 	Proposals []Proposal
 	// Translations are the entries of every file under translations/.
 	Translations []Translation
+	// RuleMaps are the files of rulemap/, in path order: each the rows this
+	// rulebook declares toward one other.
+	RuleMaps []RuleMapDecl
 	// BindingRecords are the files of bindings/, kept opaque, in path order.
 	BindingRecords []Opaque
 	// History is history.jsonl, in the order of its lines.

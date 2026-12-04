@@ -40,6 +40,7 @@ func kinds() map[string]string {
 		"sources":      "v3/sources.schema.json",
 		"decisions":    "v3/decisions.schema.json",
 		"exclusions":   "v3/exclusions.schema.json",
+		"rulemap":      "v3/rulemap.schema.json",
 		"proposals":    "v3/proposals.schema.json",
 		"translations": "v3/translations.schema.json",
 		"history":      "v3/history.schema.json",
