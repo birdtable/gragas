@@ -30,6 +30,9 @@ import (
 // ErrNotReady, "parent not fetched", naming the pin. A value of a tool no
 // installed plugin serves, compared with the lender's, is UnservedTools.
 func Bind(ctx context.Context, p port.Ports, ask OverlayAsk, req model.BindRule) (*Change, *model.Refusal, error) {
+	if r, refused, err := refusalOf(confinePairPath(&req.Binding.PairPath)); refused || err != nil {
+		return nil, r, err
+	}
 	return bindPlans().to(ctx, p, ask, req.ID, &req, &req.Files)
 }
 
@@ -39,6 +42,9 @@ func Bind(ctx context.Context, p port.Ports, ask OverlayAsk, req model.BindRule)
 // op's word of the plugin that serves the tool, asked afresh at each reading;
 // a value of a tool no installed plugin serves, compared, is UnservedTools.
 func Rebind(ctx context.Context, p port.Ports, ask OverlayAsk, req model.RebindRule) (*Change, *model.Refusal, error) {
+	if r, refused, err := refusalOf(confinePairPath(req.PairPath)); refused || err != nil {
+		return nil, r, err
+	}
 	return rebindPlans().to(ctx, p, ask, req.ID, &req, &req.Files)
 }
 
