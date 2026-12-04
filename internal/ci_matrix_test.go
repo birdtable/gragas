@@ -117,7 +117,7 @@ func stepOf(t *testing.T, job ciJob, name string) ciStep {
 }
 
 // ciEvent is what a run's conditions read: the event, a pull request's head branch and its labels,
-// and the leg a step runs on.
+// whether decide found the tree proved, and the leg a step runs on.
 type ciEvent struct {
 	name    string
 	event   string
@@ -125,6 +125,7 @@ type ciEvent struct {
 	labels  []string
 	ref     string // github.ref: refs/heads/<branch> on a push, refs/pull/<n>/merge on a pull request
 	title   string // the pull request's title; a push has none
+	proved  bool
 }
 
 // ciExpr evaluates a GitHub expression, with or without its ${{ }}, against e on the leg os, as
@@ -292,6 +293,14 @@ func (p *ciParser) primary() any {
 		p.take("(")
 		p.take(")")
 		return false
+	}
+	return p.term(tok)
+}
+
+// term is the value of a context term: the event's, the leg's, decide's output, an input or a step's state.
+func (p *ciParser) term(tok string) any {
+	p.t.Helper()
+	switch {
 	case tok == "github.event_name":
 		return p.e.event
 	case tok == "github.head_ref":
@@ -313,6 +322,15 @@ func (p *ciParser) primary() any {
 		return slices.Clone(p.e.labels)
 	case tok == "matrix.os":
 		return p.os
+	case tok == "needs.decide.outputs.proved":
+		// decide asks on a push alone, and says true or false; off a push its output is empty.
+		switch {
+		case p.e.event != "push":
+			return ""
+		case p.e.proved:
+			return "true"
+		}
+		return "false"
 	case strings.HasPrefix(tok, "inputs."):
 		v, ok := p.inputs[strings.TrimPrefix(tok, "inputs.")]
 		if !ok {
@@ -331,33 +349,38 @@ func (p *ciParser) primary() any {
 }
 
 // The kinds of run test.yml tells apart.
-func ciMain() ciEvent { return ciEvent{"push to main", "push", "", nil, "refs/heads/main", ""} }
-func ciTag() ciEvent  { return ciEvent{"tag", "push", "", nil, "refs/tags/v0.4.0", ""} }
+func ciMain() ciEvent { return ciEvent{"push to main", "push", "", nil, "refs/heads/main", "", false} }
+func ciTag() ciEvent  { return ciEvent{"tag", "push", "", nil, "refs/tags/v0.4.0", "", false} }
 func ciDrain() ciEvent {
-	return ciEvent{"drain pull request", "pull_request", "drain-3dec-3", nil, "refs/pull/150/merge", "drain 3 Dec 3"}
+	return ciEvent{"drain pull request", "pull_request", "drain-3dec-3", nil, "refs/pull/150/merge", "drain 3 Dec 3", false}
 }
 func ciLabelled() ciEvent {
-	return ciEvent{"builder labelled full-matrix", "pull_request", "windows-forward", []string{"gate", "full-matrix"}, "refs/pull/151/merge", "host: forward slashes on Windows"}
+	return ciEvent{"builder labelled full-matrix", "pull_request", "windows-forward", []string{"gate", "full-matrix"}, "refs/pull/151/merge", "host: forward slashes on Windows", false}
+}
+
+// ciProvedMain is a push to main whose tree decide found a drain's green run proved.
+func ciProvedMain() ciEvent {
+	return ciEvent{"push to main of a tree a drain proved", "push", "", nil, "refs/heads/main", "", true}
 }
 func ciBuilder() ciEvent {
-	return ciEvent{"builder", "pull_request", "195-link-journey", []string{"gate"}, "refs/pull/152/merge", "journeys: the link journey"}
+	return ciEvent{"builder", "pull_request", "195-link-journey", []string{"gate"}, "refs/pull/152/merge", "journeys: the link journey", false}
 }
 func ciInside() ciEvent {
-	return ciEvent{"builder with drain- inside its name", "pull_request", "fix-drain-3dec-3", nil, "refs/pull/153/merge", "fix the drain's merge"}
+	return ciEvent{"builder with drain- inside its name", "pull_request", "fix-drain-3dec-3", nil, "refs/pull/153/merge", "fix the drain's merge", false}
 }
 
 // ciRedPush is a red run: a push to a red/** branch, the ubuntu leg alone.
 func ciRedPush() ciEvent {
-	return ciEvent{"push to a red branch", "push", "", nil, "refs/heads/red/golden-update", ""}
+	return ciEvent{"push to a red branch", "push", "", nil, "refs/heads/red/golden-update", "", false}
 }
 
 // ciRedTitled and ciRedDrain are pull requests titled "red:", a builder's and a drain's. A title can
 // be edited after the run, so neither is a red run: each runs as its kind does.
 func ciRedTitled() ciEvent {
-	return ciEvent{"builder titled red:", "pull_request", "red/ci-measure", []string{"gate"}, "refs/pull/178/merge", "red: do not merge"}
+	return ciEvent{"builder titled red:", "pull_request", "red/ci-measure", []string{"gate"}, "refs/pull/178/merge", "red: do not merge", false}
 }
 func ciRedDrain() ciEvent {
-	return ciEvent{"drain titled red:", "pull_request", "drain-3dec-4", nil, "refs/pull/154/merge", "red: drain 3 Dec 4"}
+	return ciEvent{"drain titled red:", "pull_request", "drain-3dec-4", nil, "refs/pull/154/merge", "red: drain 3 Dec 4", false}
 }
 
 // TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds: a push to main, a tag and a builder's pull
@@ -382,26 +405,37 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 	all := []string{"ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"}
 	light := []string{"ubuntu-latest"}
 	verdict := w.Jobs["verdict"]
-	if len(verdict.Steps) != 1 {
-		t.Fatalf("the verdict has %d steps, want 1", len(verdict.Steps))
+	// The verdict's first step judges the run; the two after it record the tree a drain's green run
+	// proved, under DRAIN alone.
+	if len(verdict.Steps) != 3 {
+		t.Fatalf("the verdict has %d steps, want 3", len(verdict.Steps))
 	}
 	vs := verdict.Steps[0]
-	for _, need := range []string{"test", "static", "landing"} {
+	for _, need := range []string{"decide", "test", "static", "landing"} {
 		if !slices.Contains(verdict.Needs, need) {
 			t.Errorf("the verdict does not wait on %s", need)
 		}
 	}
-	for _, s := range []string{`"$FULL" != true`, `"$DRAIN" = true`, "not run: builder branch", `kind="drain head"`, "not run: landing holds its members", `"$RED" = true`, "not run: red branch", `kind="red branch"`} {
+	for _, s := range []string{`"$FULL" != true`, `"$DRAIN" = true`, "not run: builder branch", `kind="drain head"`, "not run: landing holds its members",
+		`"$PROVED" = true`, "test (ubuntu-latest): not run: tree proved by run", `"$TAG" = true`, "not run: a tag runs no tests",
+		`"$RED" = true`, "not run: red branch", `kind="red branch"`} {
 		if !strings.Contains(vs.Run, s) {
 			t.Errorf("the verdict's script does not read %q", s)
 		}
 	}
+	for i, s := range verdict.Steps[1:] {
+		if s.If != vs.Env["DRAIN"] {
+			t.Errorf("the verdict's record step %d's condition is\n%s\nwant DRAIN's\n%s", i+1, s.If, vs.Env["DRAIN"])
+		}
+	}
+	proved := []string{"windows-latest", "macos-latest", "macos-26-intel"}
 	for _, tc := range []struct {
 		e               ciEvent
 		legs            []string
 		landing, static bool
 	}{
 		{ciMain(), all, false, false},
+		{ciProvedMain(), proved, false, false},
 		{ciTag(), all, false, false},
 		{ciLabelled(), all, true, false},
 		{ciDrain(), light, true, false},
@@ -421,7 +455,7 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 		if got := truthy(ciExpr(t, w.Jobs["static"].If, tc.e, "")); got != tc.static {
 			t.Errorf("%s: static %v, want %v", tc.e.name, got, tc.static)
 		}
-		if got := truthy(ciExpr(t, vs.Env["FULL"], tc.e, "")); got != slices.Equal(tc.legs, all) {
+		if got := truthy(ciExpr(t, vs.Env["FULL"], tc.e, "")); got != slices.Contains(tc.legs, "windows-latest") {
 			t.Errorf("%s: the verdict's FULL is %v and the matrix's legs %q", tc.e.name, got, tc.legs)
 		}
 		if got := truthy(ciExpr(t, vs.Env["DRAIN"], tc.e, "")); got != strings.HasPrefix(tc.e.headRef, "drain-") {
@@ -442,6 +476,16 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 	}
 	plant("landing", w.Jobs["landing"].If, " || startsWith(github.head_ref, 'drain-')", ciDrain(), false)
 	plant("static", w.Jobs["static"].If, " && !startsWith(github.head_ref, 'drain-')", ciDrain(), true)
+	// Planted: a proved tree's matrix that leaves out Windows and macOS too, as a skip of every leg a
+	// drain's record stood for would, is not the legs a proved push to main gets.
+	matrix := w.Jobs["test"].Strategy.Matrix.OS
+	planted := strings.Replace(matrix, `'["windows-latest", "macos-latest", "macos-26-intel"]'`, `'[]'`, 1)
+	if planted == matrix {
+		t.Fatalf("the matrix names no legs for a proved tree: %q", matrix)
+	}
+	if legs, _ := ciExpr(t, planted, ciProvedMain(), "").([]string); slices.Equal(legs, proved) {
+		t.Errorf("a proved tree's matrix with no Windows or macOS leg gives %q, judged as before: the test reads nothing", legs)
+	}
 	// A title term added anywhere would let a pull request's title, editable after its run, trim it.
 	titled := " || startsWith(github.event.pull_request.title, 'red:')"
 	for what, c := range map[string]struct {
@@ -826,14 +870,18 @@ func TestTheToolsAreCachedFromMainAloneAndRestoredOnLinuxAlone(t *testing.T) {
 	})
 }
 
-// ciToolsSteps: every job but the verdict gets its tools from the action, passing it no input but
-// restore, runs task tools nowhere else, and only the cache job saves a cache,
-// with actions/cache/save, at the key the action gave.
+// ciToolsSteps: every job but the verdict and decide gets its tools from the action, passing it no
+// input but restore, runs task tools nowhere else, and only the cache job saves a cache,
+// with actions/cache/save, at the key the action gave. decide takes no tools (ciDecideTakesNoTools).
 func ciToolsSteps(t *testing.T, w testWorkflow) {
 	t.Helper()
 	const action = "./.github/actions/tools"
 	for name, job := range w.Jobs {
 		if name == "verdict" {
+			continue
+		}
+		if name == "decide" {
+			ciDecideTakesNoTools(t, job, action)
 			continue
 		}
 		tools := stepOf(t, job, "tools")
@@ -859,6 +907,55 @@ func ciToolsSteps(t *testing.T, w testWorkflow) {
 			}
 		}
 	}
+}
+
+// ciDecideTakesNoTools: decide builds gragas-dev alone and holds actions: read, so it takes nothing
+// a cache could feed it: no tools action, no task tools, no actions/cache step, and setup-go with
+// its cache off. Planted, each red here: a tools step, and setup-go's cache on.
+func ciDecideTakesNoTools(t *testing.T, job ciJob, action string) {
+	t.Helper()
+	for _, p := range ciDecideToolProblems(job, action) {
+		t.Error(p)
+	}
+	tools := job
+	tools.Steps = append(slices.Clone(job.Steps), ciStep{Name: "tools", Uses: action})
+	if len(ciDecideToolProblems(tools, action)) == 0 {
+		t.Error("planted: decide with a tools step, and the check found nothing")
+	}
+	cached := job
+	cached.Steps = slices.Clone(job.Steps)
+	planted := false
+	for i, st := range cached.Steps {
+		if strings.HasPrefix(st.Uses, "actions/setup-go@") {
+			cached.Steps[i].With = maps.Clone(st.With)
+			cached.Steps[i].With["cache"] = "true"
+			planted = true
+		}
+	}
+	if !planted {
+		t.Fatal("decide has no setup-go step to plant in")
+	}
+	if len(ciDecideToolProblems(cached, action)) == 0 {
+		t.Error("planted: decide's setup-go with its cache on, and the check found nothing")
+	}
+}
+
+// ciDecideToolProblems is what in decide's steps could feed it a cache.
+func ciDecideToolProblems(job ciJob, action string) []string {
+	var out []string
+	for _, st := range job.Steps {
+		switch {
+		case st.Uses == action:
+			out = append(out, fmt.Sprintf("decide: step %q takes the tools action, whose caches it must not restore", st.Name))
+		case regexp.MustCompile(`task"? tools\b`).MatchString(st.Run):
+			out = append(out, fmt.Sprintf("decide: step %q runs task tools", st.Name))
+		case strings.HasPrefix(st.Uses, "actions/cache"):
+			out = append(out, fmt.Sprintf("decide: step %q uses %s; decide restores and saves no cache", st.Name, st.Uses))
+		case strings.HasPrefix(st.Uses, "actions/setup-go@") && st.With["cache"] != "false":
+			out = append(out, fmt.Sprintf("decide: setup-go's cache is %q, want false", st.With["cache"]))
+		}
+	}
+	return out
 }
 
 // ciCacheJob: the cache job runs on ubuntu, on main's push alone, beside skipped tests, restores
@@ -1006,7 +1103,7 @@ func ciVerdictBesideTheCache(t *testing.T, w testWorkflow) {
 		cmd := exec.CommandContext(t.Context(), "bash", "-s")
 		cmd.Stdin = strings.NewReader("gh() { printf '%s\\n' \"$JOBS\"; }\n" + c.script)
 		cmd.Env = append(configtest.Inherited(), "JOBS="+c.jobs, "GITHUB_STEP_SUMMARY="+filepath.Join(t.TempDir(), "summary"),
-			"EVENT=push", "FULL=true", "DRAIN=false", "MAIN=true")
+			"EVENT=push", "FULL=true", "DRAIN=false", "MAIN=true", "TAG=false", "PROVED=false")
 		out, err := cmd.CombinedOutput()
 		if (err == nil) != c.green {
 			t.Errorf("%s: the verdict ended %v; want green %v\n%s", c.name, err, c.green, out)

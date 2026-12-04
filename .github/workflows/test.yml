@@ -35,7 +35,69 @@ permissions:
   contents: read
 
 jobs:
+  # One proof per tree. A drain's run tests on Linux, race and landing included, the tree main gets
+  # when it lands, so main's push need not run its ubuntu leg on that tree again; Windows and macOS,
+  # which a drain does not run, still run. This job names the tree the run tests (a pull request's
+  # merge ref, main's commit), and on a push to main gragas-dev proved asks GitHub whether a drain's
+  # run of this workflow already proved that tree: an artifact proved-tree-<tree> the verdict
+  # uploads, counted only when GitHub's record of its run says this repository's test.yml, a pull
+  # request from a drain- branch here, completed with success, whose head holds this very tree. The
+  # name alone counts for nothing, and any doubt is proved=false, so every leg runs. A tag runs no
+  # tests: its proof is a green run of a push to main at the tagged commit, which ran Windows and
+  # macOS, and any doubt is red. It alone with the verdict reads the run records (actions: read),
+  # and only the test legs and the verdict read what it decides: internal/ci_proof_test.go holds
+  # both.
+  decide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tree: ${{ steps.tree.outputs.tree }}
+      proved: ${{ steps.proved.outputs.proved }}
+      run: ${{ steps.proved.outputs.run }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: tree
+        id: tree
+        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        if: github.event_name == 'push'
+        with:
+          go-version-file: go.mod
+          cache: false
+      # Built in a step that holds no token.
+      - name: build gragas-dev
+        if: github.event_name == 'push'
+        run: CGO_ENABLED=0 go build -o "$RUNNER_TEMP/gragas-dev" ./cmd/gragas-dev
+      - name: proved
+        id: proved
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TREE: ${{ steps.tree.outputs.tree }}
+          SHA: ${{ github.sha }}
+          TAG: ${{ startsWith(github.ref, 'refs/tags/') }}
+        run: |
+          if [ "$TAG" = true ]; then
+            "$RUNNER_TEMP/gragas-dev" proved --on tag --repo "$REPO" --sha "$SHA" >> "$GITHUB_OUTPUT"
+          else
+            "$RUNNER_TEMP/gragas-dev" proved --on push --repo "$REPO" --tree "$TREE" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Never on a tag, whose proof is decide's alone. On a push to main whose tree decide found a
+  # drain proved, the matrix leaves out the ubuntu leg alone. A decide that failed proves nothing,
+  # so every leg runs.
   test:
+    needs: [decide]
+    if: ${{ !cancelled() && !startsWith(github.ref, 'refs/tags/') }}
     strategy:
       fail-fast: false
       matrix:
@@ -43,7 +105,7 @@ jobs:
         # the standard x64 image of the same macOS), since the arm64 pool at times acquires no runner.
         # A builder's pull request runs the ubuntu leg alone. The full-matrix label is read from the
         # event, so it takes hold at the pull request's next push, or a close and reopen.
-        os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix')) && !startsWith(github.ref, 'refs/heads/red/') && '["ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"]' || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix')) && !startsWith(github.ref, 'refs/heads/red/') && (needs.decide.outputs.proved == 'true' && '["windows-latest", "macos-latest", "macos-26-intel"]' || '["ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"]') || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     # No GOFLAGS or GOPROXY: go's defaults, -mod=readonly and the public proxy, so a go.mod or go.sum
@@ -252,13 +314,33 @@ jobs:
           path: ~/go/pkg/mod
           key: ${{ steps.tools.outputs.go-key }}
 
-  # The merged tree a pull request would put on its base: task landing, which runs warm, full and the
-  # golden journeys afresh, and refuses a tree that does not hold its base. On a drain's pull request
-  # or one labelled full-matrix; a builder's is landed in its drain.
+  # The merged tree a pull request would put on its base: the Taskfile's LANDING_FULL, every member of
+  # full but test, journeys-smoke and journeys-goldens, which this run's test legs and landing-goldens
+  # run, and landing-goldens, the golden journeys afresh. It runs in five groups, a runner a group, each
+  # by task landing-group, which refuses a tree that does not hold its base and a member LANDING_FULL
+  # does not hold, and runs every member of its group whatever the one before it ended, each plugin
+  # call held to CI's call limit. Each word is task:timeout, as gragas-dev landing members reads it.
+  # internal/ci_landing_test.go holds the groups to LANDING_FULL and LANDING_FULL to full. On a drain's
+  # pull request or one labelled full-matrix; a builder's is landed in its drain.
   landing:
     if: ${{ github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) }}
+    name: landing (${{ matrix.group }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: checks
+            members: commit-checks:15m generated-files:15m os-code:15m secrets:10m gate-lists:10m workflows:10m standin:10m gate-registry:10m licences:10m
+          - group: explorer
+            members: explorer-test:30m
+          - group: lint
+            members: lint:30m explorer-typecheck:10m explorer-lint:10m
+          - group: vet
+            members: vet:20m vuln:15m
+          - group: build
+            members: build:20m subset-build:20m wide-packages:20m rulebook:20m landing-goldens:15m
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash
@@ -328,10 +410,11 @@ jobs:
             go run ./cmd/gragas plugin approve "${refs[$k]}" --digest "${digests[$k]}" --apply
           done
           go run ./cmd/gragas plugin list
-      - name: task landing
+      - name: task landing-group, the group's members
         env:
           BASE: ${{ github.base_ref }}
-        run: ./.tools/bin/task --output=prefixed --concurrency 3 landing LANDING_BASE="$BASE" CALL_LIMIT=2m0s
+          MEMBERS: ${{ matrix.members }}
+        run: ./.tools/bin/task --output=prefixed landing-group LANDING_BASE="$BASE" MEMBERS="$MEMBERS" CALL_LIMIT=2m0s
 
   # A builder's pull request (neither FULL nor DRAIN) gets no landing, so its second ubuntu job runs
   # the landing members most reds that only landing caught came from, through gragas-dev landing
@@ -394,9 +477,15 @@ jobs:
   # drain head" and the ubuntu leg and landing must pass. With FULL every leg is in the matrix and a
   # leg missing is red as before. The static job, left out whenever landing runs or there is no
   # pull request, is named "not run: landing holds its members".
+  # On a push to main whose tree decide found a drain proved (PROVED), the ubuntu leg is named "not
+  # run: tree proved by run <id>", the run is red if it ran, and Windows and macOS are held as with
+  # FULL. On a tag no leg runs: the test job is named "not run: a tag runs no tests", and decide,
+  # which is red unless a green run of a push to main is at the tagged commit, must pass. On a
+  # drain head that is green, the verdict records the tree it proved as an artifact,
+  # proved-tree-<tree>, kept 7 days, which decide reads on main's push.
   verdict:
     if: ${{ always() }}
-    needs: [test, static, landing]
+    needs: [decide, test, static, landing]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -415,6 +504,9 @@ jobs:
           FULL: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix')) && !startsWith(github.ref, 'refs/heads/red/') }}
           RED: ${{ startsWith(github.ref, 'refs/heads/red/') }}
           DRAIN: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') }}
+          TAG: ${{ startsWith(github.ref, 'refs/tags/') }}
+          PROVED: ${{ needs.decide.outputs.proved }}
+          PROVED_RUN: ${{ needs.decide.outputs.run }}
           MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         run: |
           jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
@@ -422,15 +514,22 @@ jobs:
           red=
           mac_passed=0
           mac_ran=0
+          ubuntu_ran=0
           while IFS=$'\t' read -r name end runner; do
             state=$end
             if [ -z "$runner" ] && [ "$end" != skipped ]; then
               state="not acquired"
             fi
+            if [ "$name" = "test (ubuntu-latest)" ] && [ -n "$runner" ]; then
+              ubuntu_ran=1
+            fi
             skip=''
-            if [ "$RED" = true ] && { [ "$name" = landing ] || [ "$name" = static ]; } && [ "$end" = skipped ]; then
+            if [ "$TAG" = true ] && [ "$end" = skipped ] && [[ $name == test || $name == "test ("* ]]; then
+              skip="not run: a tag runs no tests"
+            # landing skipped is one job, landing or its name unfilled; run, it is a job a group, landing (<group>).
+            elif [ "$RED" = true ] && [[ $name == landing || $name == "landing ("* || $name == static ]] && [ "$end" = skipped ]; then
               skip="not run: red branch"
-            elif [ "$FULL" != true ] && [ "$DRAIN" != true ] && [ "$name" = landing ] && [ "$end" = skipped ]; then
+            elif [ "$FULL" != true ] && [ "$DRAIN" != true ] && [[ $name == landing || $name == "landing ("* ]] && [ "$end" = skipped ]; then
               skip="not run: builder branch"
             elif { [ "$FULL" = true ] || [ "$DRAIN" = true ]; } && [ "$name" = static ] && [ "$end" = skipped ]; then
               skip="not run: landing holds its members"
@@ -460,7 +559,7 @@ jobs:
                   fi
                 fi
                 ;;
-              landing)
+              landing | "landing ("*)
                 if [ "$end" != success ] && { [ "$EVENT" = pull_request ] || [ "$end" != skipped ]; }; then
                   red="${red:+$red; }$name: $state"
                 fi
@@ -472,6 +571,30 @@ jobs:
                 ;;
             esac
           done <<< "$jobs"
+          if [ "$TAG" = true ]; then
+            if [ "$PROVED" != true ]; then
+              red="${red:+$red; }decide found no green run of a push to main at the tagged commit"
+            fi
+            if [ "$mac_ran" -ne 0 ] || [ "$ubuntu_ran" -ne 0 ]; then
+              red="${red:+$red; }a leg ran on a tag, which runs no tests"
+            fi
+            if [ -n "$red" ]; then
+              echo "red: $red" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+            echo "the tagged commit was proved by run $PROVED_RUN, a push to main; a tag runs no tests" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$PROVED" = true ]; then
+            if [ "$EVENT" = pull_request ]; then
+              red="${red:+$red; }decide found a pull request's tree proved, which it never asks"
+            fi
+            if [ "$ubuntu_ran" -ne 0 ]; then
+              red="${red:+$red; }the ubuntu leg ran on a tree a drain proved, which the matrix leaves out"
+            fi
+            echo "test (ubuntu-latest): not run: tree proved by run $PROVED_RUN"
+            echo "- test (ubuntu-latest): not run: tree proved by run $PROVED_RUN, a drain's" >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [ "$FULL" != true ]; then
             kind="builder branch" proof="are proved in its drain's run on main and the nightly"
             if [ "$DRAIN" = true ]; then
@@ -504,3 +627,25 @@ jobs:
             exit 1
           fi
           echo "every job ran and passed, macOS on $mac_passed of its legs" | tee -a "$GITHUB_STEP_SUMMARY"
+      # The record decide reads on main's push, from a drain head alone: a builder's run has no race
+      # on its ubuntu leg unless labelled full-matrix, and GitHub's record of a run holds no label,
+      # so no builder's run counts. A step above that was red ends the job before it.
+      - name: the tree this drain's run proved
+        if: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') }}
+        env:
+          TREE: ${{ needs.decide.outputs.tree }}
+        run: |
+          if ! [[ $TREE =~ ^[0-9a-f]{40}$ ]]; then
+            echo "red: decide named no tree, so none is recorded" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          printf '%s\n' "$TREE" > "$RUNNER_TEMP/proved-tree"
+          echo "proved tree $TREE" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') }}
+        with:
+          name: proved-tree-${{ needs.decide.outputs.tree }}
+          path: ${{ runner.temp }}/proved-tree
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
