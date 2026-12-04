@@ -1444,15 +1444,22 @@ func ciBashRunsScripts(t *testing.T) string {
 	return ""
 }
 
-// ciShards holds the ubuntu leg's split into jobs (gate/test-shards.txt, cmd/gragas-dev/testshard.go):
-// the matrix's shard axis is base, crash, journeys, internal-a and internal-b, and every other leg is base
-// alone; each job's go test, mount rerun and counts read the shard as SHARD, which is the
-// matrix's shard on ubuntu and all, every package, on every other leg; vet is base's alone and
-// the race run crash's, and the counts of the other jobs do not ask for a race run; and the
-// verdict counts any of the five jobs as the ubuntu leg. Planted failures: an exclude taken out
-// gives Windows a crash job; the race step with its shard term taken out runs on internal-a.
-// Risk: a shard on a leg where it means nothing, a race run four times or missing as red, or a
-// tree a drain proved whose ubuntu jobs the verdict does not see.
+// ciShards holds the ubuntu and Windows legs' split into jobs (gate/test-shards.txt,
+// cmd/gragas-dev/testshard.go): the matrix's shard axis is base, crash, journeys, internal-a and
+// internal-b; Windows is base and crash, and each macOS leg base alone; each job's go test, mount
+// rerun and counts read the shard as SHARD, which is the matrix's shard on ubuntu and on a crash
+// job, rest on Windows' base and all, every package, on macOS; the shards SHARD names on ubuntu
+// are the five of gragas-dev's shardParts and on Windows the two of windowsParts, rest and crash,
+// which that tool's tests hold to every package exactly once; vet is base's alone and the race run
+// crash's, and the counts of the other jobs do not ask for a race run; the go test step runs the
+// vacuous check on ubuntu alone (VACUOUS_CHECK, gragas#2655); and the verdict counts any of the
+// five jobs as the ubuntu leg. Planted failures: an exclude taken out gives Windows a third job;
+// SHARD with its crash term taken out runs rest in Windows' crash job; the vacuous flag with its
+// ubuntu term taken out skips the check there too; the race step with its shard term taken out
+// runs on internal-a. Risk: a shard on a leg where it means nothing, a Windows leg that runs the
+// crash journeys twice or never, a Windows pair that drops a package, a check run nowhere, a race
+// run four times or missing as red, or a tree a drain proved whose ubuntu jobs the verdict does
+// not see.
 func ciShards(t *testing.T, job ciJob, plain, race, mounts, counts ciStep) {
 	t.Helper()
 	m := job.Strategy.Matrix
@@ -1472,30 +1479,65 @@ func ciShards(t *testing.T, job ciJob, plain, race, mounts, counts ciStep) {
 		}
 		return out
 	}
+	windows := []string{"base", "crash"}
 	for _, os := range []string{"ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"} {
 		want := []string{"base"}
-		if os == "ubuntu-latest" {
+		switch os {
+		case "ubuntu-latest":
 			want = m.Shard
+		case "windows-latest":
+			want = windows
 		}
 		if got := jobs(m.Exclude, os); !slices.Equal(got, want) {
 			t.Errorf("%s runs the shards %q, want %q", os, got, want)
 		}
 	}
-	if len(m.Exclude) != 12 {
-		t.Errorf("the matrix excludes %d jobs, want the 12 heavy shards of the three other legs", len(m.Exclude))
+	if len(m.Exclude) != 11 {
+		t.Errorf("the matrix excludes %d jobs, want Windows' three heavy shards and the macOS legs' four each", len(m.Exclude))
 	}
-	if got := jobs(m.Exclude[1:], "windows-latest"); len(got) == 1 {
-		t.Errorf("with an exclude taken out, Windows still runs base alone: the test reads nothing")
+	if got := jobs(m.Exclude[1:], "windows-latest"); slices.Equal(got, windows) {
+		t.Errorf("with an exclude taken out, Windows still runs base and crash alone: the test reads nothing")
 	}
 	for _, s := range []ciStep{plain, mounts, counts} {
 		for _, c := range []struct{ os, shard, want string }{
 			{"ubuntu-latest", "base", "base"}, {"ubuntu-latest", "crash", "crash"},
-			{"ubuntu-latest", "journeys", "journeys"}, {"ubuntu-latest", "internal-b", "internal-b"}, {"windows-latest", "base", "all"}, {"macos-latest", "base", "all"},
+			{"ubuntu-latest", "journeys", "journeys"}, {"ubuntu-latest", "internal-a", "internal-a"}, {"ubuntu-latest", "internal-b", "internal-b"},
+			{"windows-latest", "base", "rest"}, {"windows-latest", "crash", "crash"}, {"macos-latest", "base", "all"}, {"macos-26-intel", "base", "all"},
 		} {
 			if got := ciShardExpr(t, s.Env["SHARD"], ciMain(), c.os, c.shard); got != c.want {
 				t.Errorf("%s's SHARD on %s's %s job is %q, want %q", s.Name, c.os, c.shard, got, c.want)
 			}
 		}
+	}
+	// Each leg's SHARD names the shards gragas-dev proves cover every package once: five on ubuntu,
+	// rest and crash on Windows.
+	shardsOf := func(os string) []string {
+		var out []string
+		for _, sh := range jobs(m.Exclude, os) {
+			out = append(out, fmt.Sprint(ciShardExpr(t, plain.Env["SHARD"], ciMain(), os, sh)))
+		}
+		return out
+	}
+	if got, want := shardsOf("ubuntu-latest"), []string{"base", "crash", "journeys", "internal-a", "internal-b"}; !slices.Equal(got, want) {
+		t.Errorf("ubuntu's jobs run the shards %q, want %q: a package no job runs, or two", got, want)
+	}
+	if got, want := shardsOf("windows-latest"), []string{"rest", "crash"}; !slices.Equal(got, want) {
+		t.Errorf("Windows' jobs run the shards %q, want %q: a package no job runs, or two", got, want)
+	}
+	if got := ciShardExpr(t, strings.Replace(plain.Env["SHARD"], " || matrix.shard == 'crash'", "", 1), ciMain(), "windows-latest", "crash"); got == "crash" {
+		t.Errorf("with its crash term taken out, SHARD still reads crash on Windows' crash job: the test reads nothing")
+	}
+	for _, c := range []struct{ os, shard, want string }{
+		{"ubuntu-latest", "base", "here"}, {"ubuntu-latest", "internal-a", "here"}, {"ubuntu-latest", "internal-b", "here"},
+		{"windows-latest", "base", "elsewhere"}, {"windows-latest", "crash", "elsewhere"},
+		{"macos-latest", "base", "elsewhere"}, {"macos-26-intel", "base", "elsewhere"},
+	} {
+		if got := ciShardExpr(t, plain.Env["VACUOUS_CHECK"], ciMain(), c.os, c.shard); got != c.want {
+			t.Errorf("go test's VACUOUS_CHECK on %s's %s job is %q, want %q", c.os, c.shard, got, c.want)
+		}
+	}
+	if got := ciShardExpr(t, strings.Replace(plain.Env["VACUOUS_CHECK"], "matrix.os == 'ubuntu-latest' && ", "", 1), ciMain(), "windows-latest", "base"); got == "elsewhere" {
+		t.Errorf("with its ubuntu term taken out, VACUOUS_CHECK still reads elsewhere on Windows: the test reads nothing")
 	}
 	for _, sh := range m.Shard {
 		if got := truthy(ciShardExpr(t, race.If, ciMain(), "ubuntu-latest", sh)); got != (sh == "crash") {
