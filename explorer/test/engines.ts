@@ -33,7 +33,5 @@ export const engines: Engine[] = enginesFrom(
 // The vitest project a browser project runs as in one engine (vitest.config.ts),
 // as `vitest run --project` names it: browser-chromium, plugins-webkit.
 export function project(name: string, engine: Engine): string {
-  void name;
-  void engine;
-  return "browser";
+  return `${name}${engine}`;
 }
