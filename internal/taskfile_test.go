@@ -2194,7 +2194,7 @@ func TestThePushesTestRunsEveryPackageHeavyOnesToo(t *testing.T) {
 	if bad := pushTestProblems(section); len(bad) != 0 {
 		t.Errorf("test (gragas#1246, gragas#1194): %v", bad)
 	}
-	const noRace = "github.com/birdtable/gragas/internal github.com/birdtable/gragas/internal/repo/rulebook github.com/birdtable/gragas/internal/repo/gatetest"
+	const noRace = "github.com/birdtable/gragas/internal github.com/birdtable/gragas/internal/repo/rulebook github.com/birdtable/gragas/internal/repo/gatetest github.com/birdtable/gragas/internal/repo/tools"
 	if got := varLine(read(t, "Taskfile.yml"), "NO_RACE_PUSH"); got != noRace {
 		t.Errorf("NO_RACE_PUSH is %q, not the groups over #1194's line, %s", got, noRace)
 	}

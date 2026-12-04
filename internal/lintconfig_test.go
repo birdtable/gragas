@@ -517,6 +517,10 @@ func TestRepotestIsSparedOnlyWhatATestFileIs(t *testing.T) {
 			}
 		}
 		for _, msg := range held {
+			// gates.readers.1 holds a gate or repo reader alone: a product package is spared it.
+			if strings.HasPrefix(msg, "gates.readers.1:") && !strings.HasPrefix(c.file, "internal/repo/") {
+				continue
+			}
 			if silenced(t, rules, c.file, msg) {
 				t.Errorf("%s: %q is silenced, want it held", c.file, msg)
 			}
