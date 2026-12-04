@@ -55,7 +55,7 @@ $ gragas check --help
     -C --dir      The repository holding rulebook/ (.)
     --fail-on     End on findings when one is of this kind, below a pin (the
                   kinds are tool-config, tier-contract, exemption, names,
-                  tracked-files, counts)
+                  tracked-files, counts, withdrawn)
     -h --help     Help for check
     --json        Answer in one JSON document
     --no-color    No colour (NO_COLOR)

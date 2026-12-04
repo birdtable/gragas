@@ -93,7 +93,9 @@ func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask Stat
 		in.WithdrawnWhy = in.Unread.Error()
 	case l.Pin.Version != "":
 		today := p.Clock.Now().UTC().Format(time.DateOnly)
-		in.WithdrawnWhy = withdrawnWhy(in.StatePath, in.State, in.Present, today, l.Pin.Version, ask.WithdrawnDays)
+		s := stateAt{file: in.StatePath, held: in.State, present: in.Present, today: today}
+		stale := project.Stale(s.file, s.held, s.present, today, ask.WithdrawnDays)
+		in.WithdrawnWhy = withdrawnWhy(s, stale, l.Pin.Version)
 	}
 	return project.Status(in), nil
 }

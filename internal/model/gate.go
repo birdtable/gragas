@@ -191,12 +191,15 @@ const (
 	// GateCounts is a debt marker or a lint directive that is new since the
 	// merge base, when the count of its kind rose.
 	GateCounts GateKind = "counts"
+	// GateWithdrawn is a pinned release that the rulebook's withdrawn list
+	// names, as fetched on this machine.
+	GateWithdrawn GateKind = "withdrawn"
 )
 
 // ProjectKinds are the kinds of the project check, in the order a listing
 // groups them.
 func ProjectKinds() []GateKind {
-	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts}
+	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn}
 }
 
 // The kinds of a proof finding of check in a rulebook (S13, S32): a closed
