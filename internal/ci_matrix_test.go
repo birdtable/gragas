@@ -333,10 +333,13 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 
 // TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu: every leg runs go test over
 // every package without -race, shuffled and never from the cache; the ubuntu leg alone then runs
-// go test -race over the packages gragas-dev race-packages names, and the counts judge both runs.
+// go test -race over the packages gragas-dev race-packages names, on every run but a builder's
+// pull request, whose drain runs it, and the counts judge both runs and require the race run
+// wherever it is due.
 // A pull request's runs, a builder's and a drain's, pass -short; main's push and a tag do not.
 // The static job runs the members gragas-dev static-members names through landing members.
-// Planted failures: the race step's condition with its leg term taken out runs -race on Windows;
+// Planted failures: the race step's condition with its leg term taken out runs -race on Windows,
+// and with its drain- term taken out leaves a drain head's ubuntu leg unraced;
 // SHORT as a bare '-short' passes it on main. Risk: -race doubling every leg again, a leg that
 // proves nothing under -race, or main's baseline run on the reduced forms.
 func TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu(t *testing.T) {
@@ -366,9 +369,26 @@ func TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu(t *testing.
 		t.Errorf("the counts' RACE_OUTCOME is %q and the race step's id %q", counts.Env["RACE_OUTCOME"], race.ID)
 	}
 	for _, os := range []string{"ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"} {
-		if got := truthy(ciExpr(t, race.If, ciBuilder, os)); got != (os == "ubuntu-latest") {
+		if got := truthy(ciExpr(t, race.If, ciMain, os)); got != (os == "ubuntu-latest") {
 			t.Errorf("the race step on %s: %v", os, got)
 		}
+	}
+	for _, tc := range []struct {
+		e    ciEvent
+		race bool
+	}{{ciMain, true}, {ciTag, true}, {ciDrain, true}, {ciLabelled, true}, {ciBuilder, false}, {ciInside, false}} {
+		if got := truthy(ciExpr(t, race.If, tc.e, "ubuntu-latest")); got != tc.race {
+			t.Errorf("%s: the race step on ubuntu %v, want %v", tc.e.name, got, tc.race)
+		}
+		if got := truthy(ciExpr(t, counts.Env["RACE"], tc.e, "ubuntu-latest")); got != tc.race {
+			t.Errorf("%s: the counts' RACE is %v, want %v", tc.e.name, got, tc.race)
+		}
+	}
+	if truthy(ciExpr(t, strings.Replace(race.If, " || startsWith(github.head_ref, 'drain-')", "", 1), ciDrain, "ubuntu-latest")) {
+		t.Errorf("with its drain- term taken out, the race step still runs on a drain head: the test reads nothing")
+	}
+	if !strings.Contains(counts.Run, `"$RACE" != true`) {
+		t.Errorf("the counts do not tell a run with no race run due from one whose race run is missing")
 	}
 	for _, tc := range []struct {
 		e     ciEvent
@@ -380,7 +400,7 @@ func TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu(t *testing.
 			}
 		}
 	}
-	if truthy(ciExpr(t, strings.Replace(race.If, "matrix.os == 'ubuntu-latest' && ", "", 1), ciBuilder, "windows-latest")) != true {
+	if truthy(ciExpr(t, strings.Replace(race.If, "matrix.os == 'ubuntu-latest' && ", "", 1), ciMain, "windows-latest")) != true {
 		t.Errorf("with its leg term taken out, the race step still stays off Windows: the test reads nothing")
 	}
 	if planted := strings.Replace(plain.Env["SHORT"], "github.event_name == 'pull_request' && ", "", 1); ciExpr(t, planted, ciMain, "") != "-short" {

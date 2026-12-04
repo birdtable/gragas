@@ -72,7 +72,8 @@ jobs:
       - name: go vet
         run: go vet ./...
       # REPO-SPECIFIC STEP 2 of 2. go test runs every package without the race detector, in shuffled
-      # order and never from the test cache; on the ubuntu leg alone a second run puts the packages
+      # order and never from the test cache; on the ubuntu leg alone, and never on a builder's pull
+      # request, whose drain runs it (a race found there names its head), a second run puts the packages
       # gragas-dev race-packages names under -race, the root ./internal, internal/repo, the journeys
       # and the commands left out, each with why in cmd/gragas-dev/race.go. A race is the same race on
       # every system, and -race more than doubles a leg. Each run writes its events as JSON for the
@@ -86,7 +87,7 @@ jobs:
         run: go test -json ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 15m ./... > "$RUNNER_TEMP/go-test.json"
       - name: go test -race
         id: race
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && steps.test.outcome != 'skipped' }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && steps.test.outcome != 'skipped' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) }}
         env:
           SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}
         run: |
@@ -117,6 +118,7 @@ jobs:
           TEST_OUTCOME: ${{ steps.test.outcome }}
           MOUNTS_OUTCOME: ${{ steps.mounts.outcome }}
           RACE_OUTCOME: ${{ steps.race.outcome }}
+          RACE: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-') }}
         run: |
           events="$RUNNER_TEMP/go-test.json"
           mounts="$RUNNER_TEMP/go-test-mounts.json"
@@ -148,11 +150,14 @@ jobs:
             jq -R -n -r --arg p "$pkg" 'inputs | fromjson? | select(.Package == $p and .Action == "output") | .Output' "$events" | tr -d '\r' | tail -n 60
           done
           line="tests: $passed passed, $failed failed, $skipped skipped, $elsewhere of them for another system"
-          # The race run, on the ubuntu leg: its failures are printed and counted as the plain run's.
-          # Its skips are the plain run's own tests, judged there.
+          # The race run, on the ubuntu leg of every run but a builder's pull request (RACE): its
+          # failures are printed and counted as the plain run's. Its skips are the plain run's own
+          # tests, judged there.
           race="$RUNNER_TEMP/go-test-race.json"
           race_red=0
-          if [ "$RUNNER_OS" = Linux ]; then
+          if [ "$RUNNER_OS" = Linux ] && [ "$RACE" != true ]; then
+            line="$line; no race run on a builder's pull request"
+          elif [ "$RUNNER_OS" = Linux ]; then
             race_failed=0
             if [ -s "$race" ]; then
               race_passed=$(jq -R -n '[inputs | fromjson? | select(.Test != null and .Action == "pass")] | length' "$race" | tr -d '\r')
