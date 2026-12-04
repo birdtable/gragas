@@ -61,7 +61,7 @@ func readEntries(ctx context.Context, in Input, c config) (verdict, string, erro
 func judgeEntry(on map[string]bool, c config, b Binding) string {
 	enabled, held := on[b.Key]
 	switch {
-	case b.Off && held && enabled:
+	case b.Off && held && enabled && b.Reason == "":
 		return b.Key + " is on, and the rulebook binds it off: " + b.Reason
 	case b.Off:
 		return ""
