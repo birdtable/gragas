@@ -112,7 +112,11 @@ func (u *Uses) projection() matrixDoc {
 
 // Matrix is the published matrix JSON the uses file generates, one document per repo.
 func (u *Uses) Matrix() ([]byte, error) {
-	return json.MarshalIndent(u.projection(), "", " ")
+	b, err := json.MarshalIndent(u.projection(), "", " ")
+	if err != nil {
+		return nil, fmt.Errorf("json marshal indent: %w", err)
+	}
+	return b, nil
 }
 
 // CompareMatrix compares a published matrix with the uses file as data: each pick, job that is not for the repo
