@@ -52,7 +52,7 @@ in bindings/ is removed with git rm. Writes only with --apply.
 	}
 	f := c.Flags()
 	f.StringVar(&req.Tool, "tool", "", "The tool's slug, as gragas tools shows")
-	f.StringVar(&target, "target", "", "What the entry is about, such as config")
+	f.StringVar(&target, "target", "", "The target type, such as config or source")
 	f.StringVar(&req.Key, "key", "", "The tool's entry")
 	f.Bool("apply", false, "Write the files")
 	return c

@@ -107,6 +107,14 @@ func PlanRebindBorrowed(b model.Book, l Lent, r model.RebindRule, cmp Compare, m
 	if r.Remedy != nil {
 		next.Remedy = *r.Remedy
 	}
+	// a pair no plugin ranks, so a change to it is held against the lender's
+	// binding below and refused there, naming the field
+	if r.Pair != nil {
+		next.Pair = *r.Pair
+	}
+	if r.PairPath != nil {
+		next.PairPath = *r.PairPath
+	}
 	if err := checkBorrowed(l.Rule, next); err != nil {
 		return Plan{}, err
 	}
