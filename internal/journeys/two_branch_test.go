@@ -9,6 +9,8 @@ import (
 
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // The two-branch journeys (M2-17) run the built binary over a
@@ -301,6 +303,7 @@ func overlayGateRepo(t *testing.T) (dir string, env map[string]string) {
 	env["GRAGAS_NAMES_FILE"] = ""
 	fetchParent(t, env)
 	gitIn(t, dir, env, "init", "-q")
+	configtest.QuietRepo(t, dir)
 	commitAll(t, dir, env)
 	gitIn(t, dir, env, "branch", "-M", "main")
 	gitIn(t, dir, env, "branch", gateBase)

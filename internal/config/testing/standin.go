@@ -100,8 +100,7 @@ func buildStandin(t testing.TB, file, old, replacement string) []byte {
 		filestest.WriteFile(t, overlay, doc)
 		args = append(args, "-overlay", overlay)
 	}
-	build := exec.CommandContext(t.Context(), "go")
-	build.Args = append(build.Args, append(args, "-o", out, ".")...)
+	build := withArgs(exec.CommandContext(t.Context(), "go"), append(args, "-o", out, ".")...)
 	build.Dir, build.Env = src, env
 	if said, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("could not build standin.wasm: %v\n%s", err, GoSaid(string(said)))
@@ -118,6 +117,16 @@ func buildStandin(t testing.TB, file, old, replacement string) []byte {
 	}
 	t.Logf("standin.wasm: %d bytes, built by %s", len(wasm), strings.TrimSpace(string(said)))
 	return wasm
+}
+
+// withArgs is cmd with args appended to its Args: the one place this package's
+// helpers hand a program its words after the Cmd is made, for the stand-in's go
+// build (the caller's flags, overlay and temp output) and GitCommand's git
+// (GitArgs, then the caller's words). Each caller makes cmd with a constant
+// program, so G204 reads the program and only the words pass it here.
+func withArgs(cmd *exec.Cmd, args ...string) *exec.Cmd {
+	cmd.Args = append(cmd.Args, args...)
+	return cmd
 }
 
 // moduleRoot is the folder holding go.mod, from the test's own folder up: a

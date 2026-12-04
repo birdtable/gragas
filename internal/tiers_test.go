@@ -34,7 +34,7 @@ func TestBothHooksAreCommittedExecutable(t *testing.T) {
 	// for an executable, not by the checked-out file's permission bits, which a
 	// Windows checkout does not carry (gragas#1371). git ls-files --stage reads
 	// the stored mode on every system.
-	out, err := inRoot(nil, "git", "ls-files", "--stage", "--", "hooks/pre-commit", "hooks/pre-push").Output()
+	out, err := inRoot(nil, "git", configtest.GitArgs("ls-files", "--stage", "--", "hooks/pre-commit", "hooks/pre-push")...).Output()
 	if err != nil {
 		t.Fatalf("git ls-files --stage: %v", err)
 	}
@@ -214,7 +214,7 @@ func TestAPipefailScriptThatPipesIntoGrepQHeadOrReadFails(t *testing.T) {
 // pushed commit's, and a shell script with a carriage return fails.
 func TestTheHooksAreCheckedOutWithLineFeeds(t *testing.T) {
 	t.Parallel()
-	cmd := exec.CommandContext(t.Context(), "git", "check-attr", "text", "eol", "--", "hooks/pre-commit", "hooks/pre-push")
+	cmd := configtest.GitCommand(t.Context(), "check-attr", "text", "eol", "--", "hooks/pre-commit", "hooks/pre-push")
 	cmd.Dir = root
 	cmd.Env = gittest.Git(t.TempDir())
 	out, err := cmd.CombinedOutput()

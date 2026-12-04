@@ -75,7 +75,7 @@ func fixtureEnv(home string) []string {
 // config of home and nothing else of this process's git.
 func gitIn(t *testing.T, home, dir string, args ...string) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "git")
+	cmd := configtest.GitCommand(t.Context())
 	cmd.Args = append(cmd.Args, args...)
 	cmd.Dir = dir
 	cmd.Env = fixtureEnv(home)
@@ -96,6 +96,7 @@ func fixture(t *testing.T, who *model.Identity) (home string, root model.Root) {
 		}
 	}
 	gitIn(t, home, repo, "init", "-q")
+	configtest.QuietRepo(t, repo)
 	if who != nil {
 		gitIn(t, home, repo, "config", "user.name", who.Name)
 		gitIn(t, home, repo, "config", "user.email", who.Email)

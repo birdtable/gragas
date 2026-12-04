@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/surface"
 )
 
@@ -44,6 +45,7 @@ func baseFixture(t *testing.T) string {
 	t.Helper()
 	dir := fixture(t, map[string]string{"cut.txt": "cut\n"})
 	git(t, dir, "init", "-q", "-b", "main")
+	configtest.QuietRepo(t, dir)
 	git(t, dir, "add", "-A")
 	git(t, dir, "commit", "-q", "-m", "the cut")
 	git(t, dir, "branch", "release")
