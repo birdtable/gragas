@@ -106,6 +106,17 @@ func TestLintDiffSeesAFunctionLevelFindingWhenOnlyTheBodyChanged(t *testing.T) {
 				"go.mod":        "module example.com/planted\n\ngo 1.23.0\n",
 				"fx/f.go":       flatFunc(tc.ifs, "x++"),
 			})
+			// golangci-lint keeps a finding of the diff by its path from the
+			// working folder, which it names by filepath.EvalSymlinks; the file's
+			// own path keeps the folder as the run was given it. On Windows the
+			// temp folder is an 8.3 short name (RUNNER~1) that EvalSymlinks spells
+			// out, so the two disagree, the path is ..\..\RUNNER~1\..\fx\f.go, no
+			// file of the diff, and every finding is dropped. The module's folder
+			// is given as EvalSymlinks names it, as a checkout's own folder is.
+			dir, err := filepath.EvalSymlinks(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
 			wideGit(t, dir, "init", "-q", "-b", "main")
 			wideGit(t, dir, "add", ".")
 			wideGit(t, dir, "commit", "-q", "-m", "main")

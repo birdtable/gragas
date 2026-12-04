@@ -5,7 +5,7 @@
 //
 // It sets GRAGAS_BROWSER_ENGINES to the one engine (test/engines.ts) and runs, in order, stopping
 // at the first that fails:
-//   - the workspace's browser project in that engine (vitest.config.ts, project browser-<engine>);
+//   - the workspace's browser projects in that engine (vitest.config.ts: browser-<engine> and plugins-<engine>);
 //   - the browser plants (test/browser-plants.test.ts), which prove that project reports each fault;
 //   - the standalone page opened from a file (packages/standalone/test/file-journey.test.ts).
 // The node tests and the packages' own tests start no browser; `pnpm run test` runs them.
@@ -32,7 +32,16 @@ if (engine === undefined || more.length > 0) {
 
 // Each run is vitest through this node, so no shell or .cmd shim stands between, on any system.
 const runs: { cwd: string; args: string[] }[] = [
-  { cwd: root, args: ["run", "--project", project(engine)] },
+  {
+    cwd: root,
+    args: [
+      "run",
+      "--project",
+      project("browser", engine),
+      "--project",
+      project("plugins", engine),
+    ],
+  },
   {
     cwd: root,
     args: ["run", "--project", "node", "test/browser-plants.test.ts"],

@@ -28,6 +28,7 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-zod": "5.2.2",
     "globals": "17.14.0",
+    "js-yaml": "4.3.2",
     "msw": "3.0.4",
     "playwright": "1.65.0",
     "semver": "7.8.0",

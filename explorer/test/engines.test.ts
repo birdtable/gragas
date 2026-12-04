@@ -1,7 +1,8 @@
 // The engine switch (test/engines.ts) and the per-engine scripts CI's jobs call
 // by name: the Chromium job where a change lands and the nightly WebKit job each
 // run `pnpm run test:<engine>`, so a renamed script or one that runs the other
-// engine would leave a job running nothing it means to.
+// engine would leave a job running nothing it means to. Risk: a misspelt
+// GRAGAS_BROWSER_ENGINES that runs no engine, or one alone, and passes.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -11,24 +12,27 @@ import { enginesFrom, known, project } from "./engines.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
-describe("enginesFrom", () => {
-  it("keeps both engines when the variable is unset", () => {
-    expect(enginesFrom(undefined)).toEqual(["chromium", "webkit"]);
+describe("the browser engines", () => {
+  it("are both when GRAGAS_BROWSER_ENGINES is unset", () => {
+    expect(enginesFrom(undefined)).toEqual([...known]);
   });
 
-  it("keeps the engines a list names, once each, in its order", () => {
+  it("are those a comma list names, once each, in its order", () => {
     expect(enginesFrom("chromium")).toEqual(["chromium"]);
-    expect(enginesFrom(" webkit , chromium,webkit")).toEqual([
+    expect(enginesFrom("webkit, chromium,webkit")).toEqual([
       "webkit",
       "chromium",
     ]);
   });
 
-  it("ends the run on a name that is not an engine, or an empty list", () => {
-    expect(() => enginesFrom("firefox")).toThrow(/"firefox" is not one of/);
-    expect(() => enginesFrom("")).toThrow(/"" is not one of/);
-    expect(() => enginesFrom("chromium,")).toThrow(/"" is not one of/);
-  });
+  it.each(["firefox", "Chromium", "chromium,safari", "", ","])(
+    "refuse %j, naming it",
+    (value) => {
+      expect(() => enginesFrom(value)).toThrow(
+        `GRAGAS_BROWSER_ENGINES=${JSON.stringify(value)}`,
+      );
+    },
+  );
 });
 
 describe("the per-engine scripts", () => {
@@ -48,8 +52,15 @@ describe("the per-engine scripts", () => {
     },
   );
 
-  it("names each engine's vitest project", () => {
-    expect(known.map(project)).toEqual(["browser-chromium", "browser-webkit"]);
+  it("names each engine's vitest project, for each browser project", () => {
+    expect(known.map((e) => project("browser", e))).toEqual([
+      "browser-chromium",
+      "browser-webkit",
+    ]);
+    expect(known.map((e) => project("plugins", e))).toEqual([
+      "plugins-chromium",
+      "plugins-webkit",
+    ]);
   });
 
   it.each([

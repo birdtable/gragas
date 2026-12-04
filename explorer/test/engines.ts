@@ -30,8 +30,8 @@ export const engines: Engine[] = enginesFrom(
   process.env["GRAGAS_BROWSER_ENGINES"],
 );
 
-// The vitest project of the browser tests in one engine (vitest.config.ts), as
-// `vitest run --project` names it.
-export function project(engine: Engine): string {
-  return `browser-${engine}`;
+// The vitest project a browser project runs as in one engine (vitest.config.ts),
+// as `vitest run --project` names it: browser-chromium, plugins-webkit.
+export function project(name: string, engine: Engine): string {
+  return `${name}-${engine}`;
 }

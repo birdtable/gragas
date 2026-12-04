@@ -39,6 +39,8 @@ export const filtersSchema = z.strictObject({
   owner: wordSchema.optional(),
   status: Status.optional(),
   q: wordSchema.optional(),
+  // The filter sheet, open (web.states.13): not a filter, so no chip names it.
+  sheet: z.literal("filters").optional(),
 });
 
 export type Filters = z.output<typeof filtersSchema>;

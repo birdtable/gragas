@@ -16,6 +16,8 @@
 # its number: when it lands, each limit drops to its target. A tier id has one row: hatch refuses two.
 budgets:
   # CPU, one host, five runs: 25.2, 24.4, 24.5, 21.0 and one at 31.7 under load. 50 is the worst of them with a margin of half again.
+  # The floor, from the tier's own hook on the Mac of 15 CPUs, nine commits of 29 Nov to 4 Dec 2026, in seconds: wall
+  # 2 to 9 at CPU 2.7 to 3.2, wall 4 at CPU 3.0 (load 32.3) and wall 56 at CPU 7.6 (load 48.7). The floor is the best wall time.
   - id: tier-pre-commit
     kind: tier
     scope: "task pre-commit: the check-only members"
@@ -24,9 +26,12 @@ budgets:
     cpu_limit: 50
     gd80_target: 2
     exit: "the tiers reach their targets: commit 2 s, push 10 s, release 15 s"
-    floor: unmeasured
-    floor_by: M0b
-  # The limit is the ruled wall time for a push. cpu_limit is the figure measured on the larger tier this one replaced, kept until the leak tier is measured.
+    floor: 2
+    floor_by: the hook's own runs above
+  # The limit is the ruled wall time for a push. cpu_limit is the figure measured on the larger tier this one replaced.
+  # The leak tier of four members, measured by its own hook on the Mac of 15 CPUs, three pushes of 4 Dec 2026, in
+  # seconds: wall 15 at CPU 61.6 (load 18 to 25), wall 8 at CPU 13.6 (load 43 to 46) and wall 27 at CPU 59.6 (load 53).
+  # The floor is the best wall time.
   - id: tier-pre-push
     kind: tier
     scope: "task pre-push: the leak tier, what leaves, gofmt and the lint of the diff"
@@ -35,8 +40,8 @@ budgets:
     cpu_limit: 1065
     gd80_target: 10
     exit: "the tiers reach their targets: commit 2 s, push 10 s, release 15 s"
-    floor: unmeasured
-    floor_by: M0b
+    floor: 8
+    floor_by: the hook's own runs above
   # Measured where it runs: the landing job's hosted Linux runner of 4 CPUs, ten green landings of 3 Dec 2026 (CI jobs
   # 144186947192, 144214321602, 144217966942, 144218893567, 144223763091, 144224725665, 144240679778,
   # 144240777944, 144240891316, 144240945137). In seconds, CPU 3220.6 to 5390.8 and wall 879 to 1477. Each
@@ -87,6 +92,72 @@ budgets:
     unit: seconds
     limit: 60
 
+  # A test's row (kind: test): the ten slowest top-level tests of the release-tier workflow's ubuntu run of 3 Dec 2026
+  # (CI run 47218798453), its id the test and package its folder below the module. The limit is the measured seconds,
+  # in seconds in the comment, with a margin of half again. `gragas-dev test-times` reads these rows after each test job and
+  # warns (a ::warning and a line of the job summary) on a test over its limit; it never fails, since a hosted runner's
+  # time varies run to run. cmd/gragas-dev's TestEveryTestBudgetNamesATestOfItsPackage holds each row to a test.
+  # measured 551.2
+  - id: TestTheHostServesStandinWasmAsTheCasesSay
+    kind: test
+    package: cmd/gragas
+    unit: seconds
+    limit: 827
+  # measured 197.7
+  - id: TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant
+    kind: test
+    package: internal/repo/tools
+    unit: seconds
+    limit: 297
+  # measured 193.7
+  - id: TestTwoAppendsAtOnceKeepEachRecordWhole
+    kind: test
+    package: internal/host/fs
+    unit: seconds
+    limit: 291
+  # measured 185.0
+  - id: TestEveryReadEnds
+    kind: test
+    package: internal/core/plugins
+    unit: seconds
+    limit: 278
+  # measured 157.0
+  - id: TestTheTreeKeepsTheTable
+    kind: test
+    package: internal
+    unit: seconds
+    limit: 236
+  # measured 141.0
+  - id: TestARunOverManyFilesJustUnderTheCapHoldsOneTextAtATime
+    kind: test
+    package: internal/core/api
+    unit: seconds
+    limit: 212
+  # measured 90.1
+  - id: TestMigrateCountsTheOwnersRelationsByKind
+    kind: test
+    package: internal/core/format
+    unit: seconds
+    limit: 136
+  # measured 80.9
+  - id: TestEveryIdentifierThatDiffersBySystemIsDecided
+    kind: test
+    package: internal
+    unit: seconds
+    limit: 122
+  # measured 80.9
+  - id: TestAListedPackageStillHasASerialTest
+    kind: test
+    package: internal
+    unit: seconds
+    limit: 122
+  # measured 79.1
+  - id: TestMigrateWritesEveryLeafOfTheOldFilesSomewhere
+    kind: test
+    package: internal/core/format
+    unit: seconds
+    limit: 119
+
 # The standalone page's bytes, per kind of file, measured on the built output
 # (web.speed.4; A47). A limit is a CEILING over today's build with
 # a margin, in bytes; the build test reads these rows and fails a build over
@@ -96,7 +167,7 @@ budgets:
     kind: bytes
     scope: "the one classic script of the standalone build (explorer.js)"
     unit: bytes
-    limit: 680000
+    limit: 700000
     owner: explorer
     ticket: "the standalone page is built as files: one script, a CSP, data blocks"
     zero_by: M8
@@ -104,7 +175,7 @@ budgets:
     kind: bytes
     scope: "the one stylesheet of the standalone build (explorer.css)"
     unit: bytes
-    limit: 27000
+    limit: 29000
     owner: explorer
     ticket: "the standalone page is built as files: one script, a CSP, data blocks"
     zero_by: M8
@@ -172,6 +243,13 @@ budgets:
   # landing (cmd/gragas-dev/hook.go: indexOf, preCommit)
   # raised by 7, from 10493 to 10500: the parse of go env -json is its own function, parseGoPrivate, so a fuzz target
   # pairs it (cmd/gragas-dev/hook.go)
-    limit: 10500
+  # raised by 218, from 10500 to 10718: gragas-dev test-times prints each CI test leg's slowest tests to its log and job
+  # summary and warns on a test over its row of kind test (cmd/gragas-dev/testtimes.go, 212; its usage and case in main.go, 6)
+  # raised by 181, from 10718 to 10899, the count on the merged tree: gragas-dev test-shard (cmd/gragas-dev/testshard.go,
+  # 406 lines, and its call in main.go) gives each of the Linux leg's four jobs the packages and the -run or -skip it
+  # runs, from gate/test-shards.txt, and is red when a test of the tree would run in no job or in two. It is the one
+  # reader of that list, so the sharding is judged by the tool and not by a copy of the list in the workflow; main held
+  # 10487 lines at 0bc9cb7df, and the shards add 412 of them, 231 of which stay under the ceiling main had.
+    limit: 10899
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"

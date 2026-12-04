@@ -1,10 +1,35 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { playwright } from "@vitest/browser-playwright";
-import { defineConfig, type Plugin } from "vitest/config";
+import {
+  builtDir,
+  builtElement,
+  builtImports,
+} from "./packages/element/test/built-element.ts";
+import { noEffectCss } from "./packages/element/vite.config.ts";
+import {
+  defineConfig,
+  type Plugin,
+  type TestProjectInlineConfiguration,
+} from "vitest/config";
 import { engines, project } from "./test/engines.ts";
+
+// Where Vitest writes what a run leaves behind: a failed browser test's
+// screenshot, the attachments a test records, and page.screenshot()'s default.
+// Its own defaults are inside the checkout (.vitest/ and __screenshots__ beside
+// the test), and a file that appears under explorer/ while the typecheck's
+// write-nothing guard runs beside the tests makes that guard red. So they go to
+// a folder of this run under the system's temp folder, by its real path, since
+// the browser's server checks a write against the paths it is allowed and the
+// temp folder is a link on some systems.
+const attachmentsDir = join(
+  realpathSync(tmpdir()),
+  `gragas-explorer-vitest-${process.pid}`,
+);
 
 // MSW's browser worker script is served from the package itself at the path the
 // worker registers, so no copy of a third-party file is kept here.
@@ -53,19 +78,78 @@ const scanned = [
   "packages/core/parts/**/*.test.tsx",
   "packages/core/views/**/*.test.tsx",
   "packages/standalone/test/**/*.test.tsx",
+  "packages/element/test/**/*.test.tsx",
+  "packages/element/test/host-libraries.html",
+  "packages/plugin-docs/test/**/*.test.tsx",
+  "packages/plugin-portal/test/**/*.test.tsx",
 ];
+
+// The plugins import the element by its package name, whose entry is its
+// library build. The browser tests read its public entry from source, as the
+// plugins' type checks do (their tsconfig paths), so no build runs first.
+const elementEntry = fileURLToPath(
+  new URL("./packages/element/src/index.ts", import.meta.url),
+);
+
+// A browser project: the tests named, in each engine test/engines.ts names
+// (Chromium's headless shell and WebKit unless a run names fewer), with no
+// DOM shim, in the group `order` sets.
+function browserProject(
+  name: string,
+  order: number,
+  plugins: Plugin[],
+  include: string[],
+): TestProjectInlineConfiguration {
+  return {
+    extends: true,
+    plugins: [mswWorker(), builtImports(), ...plugins],
+    resolve: { alias: { "@gragas/element": elementEntry } },
+    // The data tests read the engine's fixture folder, one level above the
+    // workspace, as text the page imports; the screenshots and the element's
+    // build for its tests are written outside the checkout (built-element.ts),
+    // which the server must be allowed to write.
+    server: { fs: { allow: ["..", attachmentsDir, builtDir] } },
+    test: {
+      name,
+      include,
+      testTimeout: 30_000,
+      // Each test file runs in an iframe of one page per engine; files side
+      // by side, and beside the node projects' own load, lose that iframe
+      // under load ("Frame was detached", "Cannot find vitest-iframe").
+      // One file at a time per engine, one project after another, and after
+      // the node projects: no retry and no longer timeout hides it.
+      fileParallelism: false,
+      sequence: { groupOrder: order },
+      browser: {
+        enabled: true,
+        headless: true,
+        provider: playwright(),
+        // One instance per engine named in test/engines.ts, named by its
+        // project(): the project and the engine (browser-chromium,
+        // plugins-webkit), so a run picks them with --project.
+        instances: engines.map((browser) => ({
+          browser,
+          name: project(name, browser),
+        })),
+        commands: { freePort, builtElement },
+        screenshotDirectory: attachmentsDir,
+      },
+    },
+  };
+}
 
 export default defineConfig({
   optimizeDeps: { entries: scanned },
   // The journey inlines the fixture bundle the Go side ships.
-  server: { fs: { allow: ["../.."] } },
+  server: { fs: { allow: ["../..", attachmentsDir] } },
   test: {
     // The node tests read config and run the linter; the browser tests run a
     // real component in Chromium's headless shell and in WebKit, with no DOM
-    // shim, one project per engine; test/engines.ts says when a run names fewer. Playwright's browsers
+    // shim; test/engines.ts says when a run names fewer. Playwright's browsers
     // are the folder the gate pins (tools.yaml, browsers:), placed in
     // .tools/playwright by task tools.
     reporters: ["default", "./count-reporter.ts"],
+    attachmentsDir,
     projects: [
       {
         extends: true,
@@ -79,44 +163,34 @@ export default defineConfig({
           testTimeout: 60_000,
         },
       },
-      {
-        extends: true,
-        plugins: [mswWorker()],
-        // The data tests read the engine's fixture folder, one level above the
-        // workspace, as text the page imports.
-        server: { fs: { allow: [".."] } },
-        test: {
-          name: "browser",
-          // The browser/ folder, and the parts: each part's test and the
-          // catalogue test render through core/test's harness.
-          include: [
-            "browser/**/*.test.ts",
-            "packages/core/parts/**/*.test.tsx",
-            "packages/core/views/**/*.test.tsx",
-            "packages/standalone/test/**/*.test.tsx",
-          ],
-          testTimeout: 30_000,
-          // Each test file runs in an iframe of one page per engine; files side
-          // by side, and beside the node projects' own load, lose that iframe
-          // under load ("Frame was detached", "Cannot find vitest-iframe").
-          // One file at a time per engine, and after the node
-          // projects: no retry and no longer timeout hides it.
-          fileParallelism: false,
-          sequence: { groupOrder: 1 },
-          browser: {
-            enabled: true,
-            headless: true,
-            provider: playwright(),
-            // One project per engine, named by test/engines.ts's project(), so
-            // a run picks an engine with --project.
-            instances: engines.map((browser) => ({
-              browser,
-              name: project(browser),
-            })),
-            commands: { freePort },
-          },
-        },
-      },
+      // The browser/ folder, and the parts: each part's test and the
+      // catalogue test render through core/test's harness.
+      browserProject(
+        "browser",
+        1,
+        [],
+        [
+          "browser/**/*.test.ts",
+          "packages/core/parts/**/*.test.tsx",
+          "packages/core/views/**/*.test.tsx",
+          "packages/standalone/test/**/*.test.tsx",
+          "packages/element/test/**/*.test.tsx",
+        ],
+      ),
+      // The plugins import the element as its build ships it: the views' and
+      // parts' CSS imported for effect is an empty module there, so importing
+      // a plugin injects no stylesheet and starts no timer (Vite's client
+      // schedules one as it injects a style). One server resolves a file one
+      // way for every test, so they are a project of their own, run after.
+      browserProject(
+        "plugins",
+        2,
+        [noEffectCss()],
+        [
+          "packages/plugin-docs/test/**/*.test.tsx",
+          "packages/plugin-portal/test/**/*.test.tsx",
+        ],
+      ),
     ],
   },
 });

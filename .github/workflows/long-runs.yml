@@ -1,15 +1,44 @@
-# The two long runs no tier holds (docs/checks.md, On demand): the long fuzz run, every Fuzz function
-# fuzzed for a while, and the heavy race run, every package under the race detector run again and
-# again in shuffled order. They run on GitHub's hosted Linux runner, every night on main and by hand
-# at any branch, never on a push or a pull request, and nothing waits for them. Each job writes what
-# it found to the run's summary. It holds no secret; its token reads the repository's contents alone.
+# The long runs no tier holds (docs/checks.md, On demand), every night on main, by hand at any sha,
+# and on a pull request only when a ci: label is added to it, never on a push, and nothing waits for
+# them. The plan job picks the set and the commit; a dispatch or a label may run a part:
+#   fuzz          every Fuzz function fuzzed for a while
+#   race          every package under the race detector, again and again, shuffled, on Linux
+#   race-macos    the push's race packages on macOS
+#   os            the whole suite, without race, on Windows and on both macOS pools
+#   shuffle       the whole suite three times in shuffled order, each with its own seed
+#   heavy         the heavy packages at their full count
+#   explorer      the explorer's tests in Chromium and WebKit
+#   vuln, licences, secrets    the known vulnerabilities, the licences, every commit and file
+#   release-dry-run, release-tier    the release build and its install run; the release tier
+# Each job writes what it found to the run's summary. The report job, on the nightly alone, comments
+# on the one standing issue the label below names, which a lead owns and routes each red from; it
+# never holds a merge. The keeper job re-enables this workflow each night, so GitHub's 60 days
+# without repository activity never stop the schedule. No job holds a secret. The token reads the
+# repository's contents alone, but in the report job (issues: write) and the keeper (actions: write).
 name: long-runs
 
 on:
   schedule:
     - cron: '17 2 * * *'
+  # A label on a pull request runs a set at the pull request's head: ci:os (Windows and both macOS
+  # pools, and macOS's race), ci:race-all (race on every package) and ci:full (every job). Only the
+  # label just added counts, so another label runs nothing; taking a label off and putting it on
+  # again runs it again. A pull request's run never reports to the standing issue.
+  pull_request:
+    types: [labeled]
   workflow_dispatch:
     inputs:
+      sha:
+        description: the commit to run at, as its full 40-character sha; empty is the branch's head
+        required: false
+        default: ''
+        type: string
+      set:
+        description: which jobs run; all is every job, os the Windows and macOS suites, race-all race on every package
+        required: false
+        default: all
+        type: choice
+        options: [all, os, race-all]
       fuzztime:
         description: how long each Fuzz function is fuzzed, as a whole number of minutes
         required: false
@@ -30,7 +59,72 @@ permissions:
   contents: read
 
 jobs:
+  # Which jobs run, and at which commit. The nightly runs every job at its own commit; a dispatch
+  # runs its set at its sha; a label on a pull request runs the label's set at the pull request's
+  # head. Every value reaches the script through its environment and is pasted into no script, and
+  # a sha that is not 40 lower-case hex digits ends the run before any checkout.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+      os: ${{ steps.plan.outputs.os }}
+      race: ${{ steps.plan.outputs.race }}
+      rest: ${{ steps.plan.outputs.rest }}
+    steps:
+      - name: plan
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          LABEL: ${{ github.event.label.name }}
+          SET: ${{ inputs.set }}
+          INPUT_SHA: ${{ inputs.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_SHA: ${{ github.sha }}
+          LC_ALL: C
+        run: |
+          set -eu
+          set_name=all
+          sha=$RUN_SHA
+          case "$EVENT" in
+            workflow_dispatch)
+              set_name=$SET
+              if [ -n "$INPUT_SHA" ]; then sha=$INPUT_SHA; fi ;;
+            pull_request)
+              sha=$HEAD_SHA
+              case "$LABEL" in
+                ci:os) set_name=os ;;
+                ci:race-all) set_name=race-all ;;
+                ci:full) set_name=all ;;
+                *) set_name=none ;;
+              esac ;;
+          esac
+          case "$sha" in
+            *[!0-9a-f]*) echo "sha is not a full commit sha (40 lower-case hex digits), so nothing runs"; exit 1 ;;
+          esac
+          if [ "${#sha}" -ne 40 ]; then
+            echo "sha is not a full commit sha (40 lower-case hex digits), so nothing runs"
+            exit 1
+          fi
+          os=false race=false rest=false
+          case "$set_name" in
+            all) os=true race=true rest=true ;;
+            os) os=true ;;
+            race-all) race=true ;;
+            none) ;;
+            *) echo "the set $set_name is not all, os or race-all"; exit 1 ;;
+          esac
+          {
+            echo "sha=$sha"
+            echo "os=$os"
+            echo "race=$race"
+            echo "rest=$rest"
+          } >> "$GITHUB_OUTPUT"
+          echo "long runs: set $set_name at $sha" >> "$GITHUB_STEP_SUMMARY"
+
   fuzz:
+    needs: [plan]
+    if: ${{ needs.plan.outputs.rest == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     defaults:
@@ -55,6 +149,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -75,7 +170,7 @@ jobs:
           go run ./cmd/gragas-dev fuzz --fuzztime "$FUZZTIME" --jobs 2 > "$RUNNER_TEMP/fuzz.txt" 2>&1 || status=$?
           cat "$RUNNER_TEMP/fuzz.txt"
           {
-            echo "### fuzz, $FUZZTIME a target, at $GITHUB_SHA"
+            echo "### fuzz, $FUZZTIME a target, at $(git rev-parse HEAD)"
             echo '```'
             tail -n 40 "$RUNNER_TEMP/fuzz.txt"
             echo '```'
@@ -83,6 +178,8 @@ jobs:
           exit "$status"
 
   race:
+    needs: [plan]
+    if: ${{ needs.plan.outputs.race == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     defaults:
@@ -107,6 +204,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -128,9 +226,407 @@ jobs:
           go test -race -shuffle=on -count="$COUNT" -timeout 270m ./... > "$RUNNER_TEMP/race.txt" 2>&1 || status=$?
           cat "$RUNNER_TEMP/race.txt"
           {
-            echo "### heavy race run, $COUNT times each, at $GITHUB_SHA: exit $status"
+            echo "### heavy race run, $COUNT times each, at $(git rev-parse HEAD): exit $status"
             echo '```'
             grep -E '^(--- FAIL|FAIL|WARNING: DATA RACE|panic:)' "$RUNNER_TEMP/race.txt" || echo "no FAIL, race or panic line"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
+
+  # Windows and both macOS pools run the whole suite here, without -race and without -short, which a
+  # pull request's runs pass and landing's Linux leg runs too. main's push already runs every system;
+  # this run finds what the push's budget leaves out, the night after.
+  os:
+    needs: [plan]
+    if: ${{ needs.plan.outputs.os == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: tools
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+      - name: go test, the whole suite
+        run: |
+          status=0
+          go test -shuffle=on -count=1 -timeout 100m ./... > "$RUNNER_TEMP/os.txt" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/os.txt"
+          {
+            echo "### the suite on $RUNNER_OS ($RUNNER_ARCH), at $(git rev-parse HEAD): exit $status"
+            echo '```'
+            grep -E '^(--- FAIL|FAIL|panic:)' "$RUNNER_TEMP/os.txt" || echo "no FAIL or panic line"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+  # The packages the push's race run names, on macOS: a race is the same race on every system, and a
+  # race on every package is the Linux job's. This keeps macOS's scheduler in the race run.
+  race-macos:
+    needs: [plan]
+    if: ${{ needs.plan.outputs.os == 'true' }}
+    runs-on: macos-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: tools
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+      - name: go test -race, the push's packages
+        run: |
+          mapfile -t pkgs < <(go run ./cmd/gragas-dev race-packages)
+          status=0
+          go test -race -shuffle=on -count=1 -timeout 100m "${pkgs[@]}" > "$RUNNER_TEMP/race.txt" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/race.txt"
+          {
+            echo "### race on macOS, the push's packages, at $(git rev-parse HEAD): exit $status"
+            echo '```'
+            grep -E '^(--- FAIL|FAIL|WARNING: DATA RACE|panic:)' "$RUNNER_TEMP/race.txt" || echo "no FAIL, race or panic line"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+  # Three runs of the whole suite, each its own go test and so its own shuffle seed, which go test
+  # prints when a run fails: a test that depends on another's order fails on one of them.
+  shuffle:
+    needs: [plan]
+    if: ${{ needs.plan.outputs.rest == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: tools
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+      - name: user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: go test -shuffle=on, three times
+        run: |
+          status=0
+          : > "$RUNNER_TEMP/shuffle.txt"
+          for run in 1 2 3; do
+            echo "=== shuffled run $run of 3" >> "$RUNNER_TEMP/shuffle.txt"
+            go test -shuffle=on -count=1 -timeout 50m ./... >> "$RUNNER_TEMP/shuffle.txt" 2>&1 || status=1
+          done
+          cat "$RUNNER_TEMP/shuffle.txt"
+          {
+            echo "### the suite shuffled three times, at $(git rev-parse HEAD): exit $status"
+            echo '```'
+            grep -E '^(=== shuffled|-test.shuffle|--- FAIL|FAIL|panic:)' "$RUNNER_TEMP/shuffle.txt" || echo "no FAIL or panic line"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+  # The heavy packages' tests at their full count and in full (task test-heavy), which the push leaves to release.
+  heavy:
+    needs: [plan]
+    if: ${{ needs.plan.outputs.rest == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: tools
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+      - name: user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: task test-heavy
+        run: |
+          status=0
+          ./.tools/bin/task --force test-heavy > "$RUNNER_TEMP/heavy.txt" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/heavy.txt"
+          {
+            echo "### the heavy tests, at $(git rev-parse HEAD): exit $status"
+            echo '```'
+            grep -E '^(--- FAIL|FAIL|ok|panic:)' "$RUNNER_TEMP/heavy.txt" | tail -n 40 || echo "no verdict line"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+  # The explorer's tests in both engines, Chromium's headless shell and WebKit, the night after a change lands.
+  explorer:
+    needs: [plan]
+    if: ${{ needs.plan.outputs.rest == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: tools
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+      # The browsers' system libraries, which tools.yaml does not pin, from the list the pinned Playwright
+      # holds for this system. Nothing waits for this run, so a slow mirror has the step's whole time.
+      - name: browser system libraries
+        timeout-minutes: 45
+        run: ./.tools/bin/node explorer/node_modules/playwright/cli.js install-deps chromium-headless-shell webkit
+      - name: the explorer's tests
+        run: |
+          status=0
+          go run ./cmd/gragas-dev landing members -call-limit 2m0s explorer-test:20m > "$RUNNER_TEMP/explorer.txt" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/explorer.txt"
+          {
+            echo "### the explorer's tests in both engines, at $(git rev-parse HEAD): exit $status"
+            echo '```'
+            grep -E '(FAIL| failed | done )' "$RUNNER_TEMP/explorer.txt" | tail -n 40 || echo "no FAIL or verdict line"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+  # The known vulnerabilities and the licences of every module, on each system of the list. They
+  # change with the world, not with a commit, so a night finds what a push could not.
+  vuln:
+    needs: [plan]
+    if: ${{ needs.plan.outputs.rest == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: tools
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+      - name: task vuln
+        run: |
+          status=0
+          ./.tools/bin/task --force vuln > "$RUNNER_TEMP/vuln.txt" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/vuln.txt"
+          {
+            echo "### known vulnerabilities, at $(git rev-parse HEAD): exit $status"
+            echo '```'
+            tail -n 40 "$RUNNER_TEMP/vuln.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+  licences:
+    needs: [plan]
+    if: ${{ needs.plan.outputs.rest == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: tools
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+      - name: task licences
+        run: |
+          status=0
+          ./.tools/bin/task --force licences > "$RUNNER_TEMP/licences.txt" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/licences.txt"
+          {
+            echo "### licences, at $(git rev-parse HEAD): exit $status"
+            echo '```'
+            tail -n 40 "$RUNNER_TEMP/licences.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+  # gitleaks over every commit of the history and every tracked file (task secrets-full), which the
+  # push reads past origin/main alone.
+  secrets:
+    needs: [plan]
+    if: ${{ needs.plan.outputs.rest == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: tools
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+      - name: task secrets-full
+        run: |
+          status=0
+          ./.tools/bin/task --force secrets-full > "$RUNNER_TEMP/secrets.txt" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/secrets.txt"
+          {
+            echo "### secrets, the whole history and every tracked file, at $(git rev-parse HEAD): exit $status"
+            echo '```'
+            tail -n 40 "$RUNNER_TEMP/secrets.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+  # The release build without a release: the modules fetched, then goreleaser twice from two clean
+  # clones, the two checksum files compared, each archive unpacked and the host's binary started
+  # (task release-build). It publishes nothing and makes no tag.
+  release-dry-run:
+    needs: [plan]
+    if: ${{ needs.plan.outputs.rest == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: tools
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+      - name: user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: the release build and its install run
+        run: |
+          status=0
+          ./.tools/bin/task --force release-fetch release-build SNAPSHOT=1 > "$RUNNER_TEMP/dry.txt" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/dry.txt"
+          {
+            echo "### release dry run, at $(git rev-parse HEAD): exit $status"
+            echo '```'
+            tail -n 40 "$RUNNER_TEMP/dry.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+  # The release tier at the run's commit on every system, as release-tier.yml runs it by hand.
+  release-tier:
+    needs: [plan]
+    if: ${{ needs.plan.outputs.rest == 'true' }}
+    uses: ./.github/workflows/release-tier.yml # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+    with:
+      sha: ${{ needs.plan.outputs.sha }}
+
+  # One comment a night on the standing issue its label names: green, or each job that did not pass
+  # with the run's link. It creates the issue the first night, and never holds anything.
+  report:
+    if: ${{ always() && github.event_name == 'schedule' }}
+    needs: [plan, fuzz, race, os, race-macos, shuffle, heavy, explorer, vuln, licences, secrets, release-dry-run, release-tier]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    steps:
+      - name: comment on the standing issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NEEDS: ${{ toJSON(needs) }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          label=nightly-long-runs
+          reds=$(jq -r 'to_entries[] | select(.value.result != "success") | "- `\(.key)`: \(.value.result)"' <<< "$NEEDS")
+          {
+            if [ -z "$reds" ]; then
+              echo "Green at ${SHA:0:12}: every long run passed."
+            else
+              echo "Red at ${SHA:0:12}. Not passed:"
+              echo
+              echo "$reds"
+            fi
+            echo
+            echo "Run: $RUN_URL"
+          } > "$RUNNER_TEMP/comment.md"
+          number=$(gh issue list --label "$label" --state open --limit 1 --json number --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            gh label create "$label" --color 5319E7 --description "The nightly long runs report here" || true
+            printf '%s\n' "The nightly long runs (.github/workflows/long-runs.yml) comment here once a night, green or red, and never hold a merge. A red names each job that did not pass and links its run." > "$RUNNER_TEMP/body.md"
+            url=$(gh issue create --title "Nightly long runs" --label "$label" --body-file "$RUNNER_TEMP/body.md")
+            number=${url##*/}
+          fi
+          gh issue comment "$number" --body-file "$RUNNER_TEMP/comment.md"
+
+  # A scheduled workflow stops after 60 days without repository activity. Enabling it again each
+  # night counts as that activity, so the schedule outlasts a quiet repository.
+  keeper:
+    if: ${{ always() && github.event_name == 'schedule' }}
+    needs: [report]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: enable this workflow again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh api -X PUT "repos/$GH_REPO/actions/workflows/long-runs.yml/enable"
