@@ -137,6 +137,10 @@ func readNames(files legacy.Files, path string) (*format.Names, error) {
 type Output struct {
 	Path string
 	Data []byte
+	// Committed is true for a generated file the repository commits, which
+	// gen --check holds to the sources (StaleGenerated). Stale sets it on
+	// every file.
+	Committed bool
 }
 
 // Stale is every generated file that is missing from the tree or differs
@@ -153,7 +157,7 @@ func Stale(l Loaded) ([]Output, error) {
 	}
 	out := make([]Output, len(stale))
 	for i, o := range stale {
-		out[i] = Output{Path: o.Path, Data: o.Data}
+		out[i] = Output{Path: o.Path, Data: o.Data, Committed: true}
 	}
 	return out, nil
 }

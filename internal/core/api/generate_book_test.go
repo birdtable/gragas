@@ -97,3 +97,57 @@ func TestStaleGeneratedRefusesABookWithFindings(t *testing.T) {
 		t.Errorf("a book with a finding gave %+v and no error", got)
 	}
 }
+
+// TestCommittedGeneratedSaysWhichFilesGenCheckHolds: with no
+// committed_generated both generated files are committed; with
+// [ids.lock] rules.json is a build output and ids.lock is still committed,
+// and a lock with one line taken out is stale. Risk: a rulebook that keeps
+// rules.json out of its tree with a gen --check red on a clean main, or a
+// lock no check holds.
+func TestCommittedGeneratedSaysWhichFilesGenCheckHolds(t *testing.T) {
+	t.Parallel()
+	committed := func(identity string, lock string) map[string]bool {
+		t.Helper()
+		w := porttest.NewWorld(t)
+		w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json")
+		files := map[string]string{"book/rulebook.yaml": identity, "book/structure.yaml": bookStructure, "book/language/go/rules/errors.yaml": bookRules}
+		if lock != "" {
+			files["book/ids.lock"] = lock
+		}
+		root := w.Seed("committed", files)
+		w.SeedRepo(root, porttest.Repo{Index: map[string]string{"book/rulebook.yaml": ""}}) // rules.json is not tracked
+		made, err := coreapi.StaleGenerated(t.Context(), w.Ports(), root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]bool{}
+		for _, o := range made {
+			out[o.Path] = o.Committed
+		}
+		return out
+	}
+	if got := committed(bookIdentity, ""); !got["book/rules.json"] || !got["book/ids.lock"] {
+		t.Errorf("no committed_generated: %v, want both committed", got)
+	}
+	only := bookIdentity + "committed_generated: [ids.lock]\n"
+	got := committed(only, "")
+	if c, ok := got["book/rules.json"]; !ok || c {
+		t.Errorf("committed_generated [ids.lock]: rules.json %v (made %v), want made and not committed", c, ok)
+	}
+	if !got["book/ids.lock"] {
+		t.Errorf("committed_generated [ids.lock]: ids.lock not committed: %v", got)
+	}
+	w, root := generatedWorld(t, "lock", bookRules, "", "")
+	made, err := coreapi.StaleGenerated(t.Context(), w.Ports(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lock := string(made[1].Data)
+	if got := committed(only, lock); len(got) != 1 || got["book/ids.lock"] {
+		t.Errorf("a current lock: stale %v, want rules.json alone", got)
+	}
+	short := strings.Replace(lock, "go.errors.1\n", "", 1)
+	if got := committed(only, short); !got["book/ids.lock"] {
+		t.Errorf("a lock with go.errors.1 taken out: stale %v, want ids.lock stale and committed", got)
+	}
+}
