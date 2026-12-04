@@ -70,7 +70,7 @@ func TestANewOwnDecisionSourcePassesPromotesSourceCheck(t *testing.T) {
 	t.Parallel()
 	dir, env := promoteRepo(t), ruleEnv(t)
 	steps := [][]string{
-		sourceNewArgs("house-rule", "own-decision", "What the owners decided", "house-rule", "--apply"),
+		sourceNewArgs("house-rule", "own-decision", "What the owners decided", "repo:house-rule", "--apply"),
 		{"rule", "new", "--concern", "go.errors", "--statement", "Say what failed.", "--strength", "may", "--cite", "house-rule", "--apply"},
 		with([]string{"rule", "promote", "go.errors.4"}, append(decide(), "--apply")...),
 	}
@@ -85,7 +85,7 @@ func TestANewOwnDecisionSourcePassesPromotesSourceCheck(t *testing.T) {
 	if v := run(t, dir, env, "validate"); v.code != 0 {
 		t.Errorf("validate exit %d\n%s%s", v.code, v.stdout, v.stderr)
 	}
-	same := run(t, dir, env, sourceNewArgs("house-rule", "own-decision", "What the owners decided", "house-rule", "--apply")...)
+	same := run(t, dir, env, sourceNewArgs("house-rule", "own-decision", "What the owners decided", "repo:house-rule", "--apply")...)
 	if same.code != 0 || !strings.Contains(same.stdout, "nothing to do") {
 		t.Errorf("source new twice: exit %d\n%s%s", same.code, same.stdout, same.stderr)
 	}
