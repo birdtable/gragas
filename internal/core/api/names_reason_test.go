@@ -48,7 +48,7 @@ func TestABadLineOfTheNamesListEndsNotReadyWithNeitherItsPatternNorItsPath(t *te
 			w, root := namesBook(t)
 			w.SeedOutside(zebraFile, list)
 			_, err := coreapi.LoadBookNamed(t.Context(), w.Ports(), root, zebraFile)
-			return err //nolint:wrapcheck // the closed reason the test holds, read by coreapi.Reason
+			return err
 		}, coreapi.ErrNotReady},
 	}
 	for name, l := range loads {
@@ -98,7 +98,7 @@ func TestARefusedNamesReadSaysWhyWithoutThePath(t *testing.T) {
 			w, root := namesBook(t)
 			w.SeedRefused(zebraFile, porttest.Refused{Why: "is writable by its group", Fix: "chmod g-w " + zebraFile})
 			_, err := coreapi.LoadBookNamed(t.Context(), w.Ports(), root, zebraFile)
-			return err //nolint:wrapcheck // the closed reason the test holds, read by coreapi.Reason
+			return err
 		}, port.ErrNotOwned, refusedWhy},
 		"a mount the list is read through is refused, in words that name it": {func(t *testing.T) error {
 			t.Helper()
@@ -108,7 +108,7 @@ func TestARefusedNamesReadSaysWhyWithoutThePath(t *testing.T) {
 				Fix: "take /work/zebra-secret/home out of GRAGAS_MOUNTS",
 			})
 			_, err := coreapi.LoadBookNamed(t.Context(), w.Ports(), root, zebraFile)
-			return err //nolint:wrapcheck // the closed reason the test holds, read by coreapi.Reason
+			return err
 		}, port.ErrNotOwned, refusedWhy},
 		"the list is a link, in words that name where it leads": {func(t *testing.T) error {
 			t.Helper()
@@ -119,13 +119,13 @@ func TestARefusedNamesReadSaysWhyWithoutThePath(t *testing.T) {
 				Reason: port.ErrOwnedLink,
 			})
 			_, err := coreapi.LoadBookNamed(t.Context(), w.Ports(), root, zebraFile)
-			return err //nolint:wrapcheck // the closed reason the test holds, read by coreapi.Reason
+			return err
 		}, port.ErrOwnedLink, "is a link, and none is followed; fix: put the names file itself at the path, not a link to it"},
 		"the Tree refuses the path and quotes it": {func(t *testing.T) error {
 			t.Helper()
 			w, root := namesBook(t)
 			_, err := coreapi.LoadBookNamed(t.Context(), w.Ports(), root, "work/zebra-secret/list.txt")
-			return err //nolint:wrapcheck // the closed reason the test holds, read by coreapi.Reason
+			return err
 		}, nil, "the names file could not be read"},
 	}
 	for name, tc := range tests {

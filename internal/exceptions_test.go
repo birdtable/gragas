@@ -226,14 +226,6 @@ func admitted() []string {
 		"nolint internal/cli/cmd/check/command.go wrapcheck",
 		"nolint internal/cli/cmd/check/command.go wrapcheck",
 		"nolint internal/cli/root/root.go wrapcheck",
-		"nolint internal/core/api/names_reason_test.go wrapcheck",
-		"nolint internal/core/api/names_reason_test.go wrapcheck",
-		"nolint internal/core/api/names_reason_test.go wrapcheck",
-		"nolint internal/core/api/names_reason_test.go wrapcheck",
-		"nolint internal/core/api/names_reason_test.go wrapcheck",
-		"nolint internal/core/api/overlay.go wrapcheck",
-		"nolint internal/core/api/overlay.go wrapcheck",
-		"nolint internal/core/api/overlay.go wrapcheck",
 	}
 }
 
