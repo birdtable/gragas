@@ -47,6 +47,26 @@ func pluginPresetCopy(t *testing.T) string {
 	return dir
 }
 
+// memberCallLimit is the time limit of one plugin call the gragas each run
+// builds holds, in place of the product's 5 s, which is a wall-clock figure
+// (internal/host/plugin TimeLimit). These runs are the member's behaviour,
+// not the limit's: TestWorldsHostHoldsACallToTheProductsTimeLimit and the
+// host's own rows hold the limit. On hosted runners, with go test running the
+// packages at once, a whole run of the member here, its gragas build, the
+// approval, the module's compile and the one golangci-lint preset call, took
+// 36.91 to 64.88 s where it passed and 45.81 to 99.13 s where the call went
+// over 5 s, on ubuntu, macos-latest and macos-26-intel. Two minutes stays
+// inside the member's own 3m task timeout, so a call that never ends is
+// still red.
+const memberCallLimit = "2m0s"
+
+// presetRun runs generated-presets over dir, its plugin calls held to
+// memberCallLimit.
+func presetRun(t *testing.T, dir string) (string, bool) {
+	t.Helper()
+	return runTask(t, "generated-presets", "PRESET_ROOT="+filepath.ToSlash(dir), "CALL_LIMIT="+memberCallLimit)
+}
+
 // plantedPresetRun runs generated-presets over dir with the file rel changed by plant,
 // and puts the file back after.
 func plantedPresetRun(t *testing.T, dir, rel string, plant func([]byte) []byte) (string, bool) {
@@ -64,7 +84,7 @@ func plantedPresetRun(t *testing.T, dir, rel string, plant func([]byte) []byte) 
 			t.Error(err)
 		}
 	})
-	return runTask(t, "generated-presets", "PRESET_ROOT="+filepath.ToSlash(dir))
+	return presetRun(t, dir)
 }
 
 // flipLast changes the last byte of b to another.
@@ -88,7 +108,7 @@ func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *te
 	t.Run("a clean copy", func(t *testing.T) {
 		t.Parallel()
 		dir := pluginPresetCopy(t)
-		out, ok := runTask(t, "generated-presets", "PRESET_ROOT="+filepath.ToSlash(dir))
+		out, ok := presetRun(t, dir)
 		if !ok {
 			t.Errorf("a clean copy: red, output %q, want a pass: the pinned plugin makes the committed preset", out)
 		}
@@ -98,6 +118,7 @@ func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *te
 			"gragas: hand-written (hand_written_presets), so not compared",
 			"1 preset file compared, none differs",
 			"approved in a state folder of this run",
+			"each plugin call held to a limit of " + memberCallLimit + " this run's build stamped",
 		} {
 			if !strings.Contains(out, want) {
 				t.Errorf("a clean copy: output %q, want %q: the hand-written tools named and golangci-lint's one file compared", out, want)
@@ -141,7 +162,7 @@ func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *te
 		if err := os.Remove(filepath.Join(dir, "plugins", "lock.yaml")); err != nil {
 			t.Fatal(err)
 		}
-		if out, ok := runTask(t, "generated-presets", "PRESET_ROOT="+filepath.ToSlash(dir)); ok || !strings.Contains(out, "the plugin lock could not be read") {
+		if out, ok := presetRun(t, dir); ok || !strings.Contains(out, "the plugin lock could not be read") {
 			t.Errorf("no lock: ok %v, output %q, want a failure saying the lock could not be read", ok, out)
 		}
 	})
@@ -160,7 +181,7 @@ func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *te
 		if err := os.Remove(filepath.Join(dir, "presets", "golangci-lint", ".golangci.yml")); err != nil {
 			t.Fatal(err)
 		}
-		if out, ok := runTask(t, "generated-presets", "PRESET_ROOT="+filepath.ToSlash(dir)); ok || !strings.Contains(out, "the presets are not what the installed plugins make") {
+		if out, ok := presetRun(t, dir); ok || !strings.Contains(out, "the presets are not what the installed plugins make") {
 			t.Errorf("no preset: ok %v, output %q, want a failure saying the presets are not what the plugins make", ok, out)
 		}
 	})
