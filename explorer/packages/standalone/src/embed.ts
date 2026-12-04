@@ -32,3 +32,7 @@ export function withoutKeys(route: string, keys: readonly string[]): string {
   const path = route.slice(0, at);
   return kept.length === 0 ? path : `${path}?${kept.join("&")}`;
 }
+
+export function postAside(): void {
+  window.parent.postMessage("aside", "*");
+}
