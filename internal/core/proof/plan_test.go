@@ -45,6 +45,39 @@ func TestASecondPlanOfAnUnchangedTreeRunsNoTool(t *testing.T) {
 	}
 }
 
+// TestACellIsStaleUnderAnotherLevelOrEngine: the cells of a run at isolated,
+// planned again for a run at sandboxed or under another engine (another
+// release or another commit), keep nothing,
+// so a grid never claims a level or an engine no run of its cells reached.
+// Planned for the run that made them, they keep every cell.
+func TestACellIsStaleUnderAnotherLevelOrEngine(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.say(1, "")
+	r.say(2, "no-x src/a.go\n")
+	req := r.request(model.Isolated, theCase(3, "src/a.go"), theCase(6, "src/b.go"))
+	req.Jobs[0].Engine = "v0.1.0 (abc1234)"
+	first, err := proof.Run(context.Background(), r.w.Ports(), req)
+	if err != nil || len(first) != 2 || first[0].Result != model.TruthPass {
+		t.Fatalf("first run = %+v, %v", first, err)
+	}
+	if p := proof.Plan(req.Jobs, first, false); len(p.Jobs) != 0 || len(p.Kept) != 2 {
+		t.Fatalf("the plan for the run that made the cells = %s, kept %d; want nothing to run and both kept", stale(p), len(p.Kept))
+	}
+	for name, change := range map[string]func(*proof.Job){
+		"sandboxed asked": func(j *proof.Job) { j.Level = model.Sandboxed },
+		"another release": func(j *proof.Job) { j.Engine = "v0.1.1 (abc1234)" },
+		"another commit":  func(j *proof.Job) { j.Engine = "v0.1.0 (abc1235)" },
+	} {
+		jobs := slices.Clone(req.Jobs)
+		change(&jobs[0])
+		p := proof.Plan(jobs, first, false)
+		if len(p.Kept) != 0 || len(p.Jobs) != 1 || len(p.Jobs[0].Cases) != 2 {
+			t.Errorf("%s: the plan ran %s and kept %d; want both cases run and nothing kept", name, stale(p), len(p.Kept))
+		}
+	}
+}
+
 // world is a plan's inputs: three bindings with a pair each and a fourth at
 // the reviewed rung, under two versions of one tool, with one config file.
 func world() []proof.Job {

@@ -46,7 +46,10 @@ func pluginBuild(t *testing.T) string {
 			return
 		}
 		pluginBuilt.dir, pluginBuilt.wasm = dir, filepath.Join(dir, "plugin.wasm")
-		c := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-o", pluginBuilt.wasm, "./internal/dev/standin") //nolint:gosec // this tree's own sources
+		// -buildvcs=false: the module's digest is the bundle's, which keys
+		// every cell prove writes, so it moves with the standin's code and
+		// never with the commit the tree is built at.
+		c := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-buildvcs=false", "-o", pluginBuilt.wasm, "./internal/dev/standin") //nolint:gosec // this tree's own sources
 		c.Dir, c.Env = root, append(configtest.Inherited(), "GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0")
 		if said, err := c.CombinedOutput(); err != nil {
 			pluginBuilt.err, pluginBuilt.said = err, string(said)

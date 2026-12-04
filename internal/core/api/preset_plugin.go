@@ -25,9 +25,15 @@ import (
 // cannot be told from a tampered plugin of this tool (fail
 // closed). The caller closes each.
 func presetPlugins(ctx context.Context, p port.Ports, root model.Root, tested *model.Tested) (map[string]port.Plugin, error) {
-	chosen, err := chosenPlugins(ctx, p.Plugins, root, tested)
+	chosen, _, err := presetChoice(ctx, p, root, tested)
+	return chosen, err
+}
+
+// presetChoice is presetPlugins with the ref each was opened by, by tool.
+func presetChoice(ctx context.Context, p port.Ports, root model.Root, tested *model.Tested) (map[string]port.Plugin, map[string]model.PluginRef, error) {
+	chosen, refOf, err := choosePlugins(ctx, p.Plugins, root, tested)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, tool := range canon.SortedKeys(chosen) {
 		if chosen[tool].Manifest().Preset != nil {
@@ -35,11 +41,12 @@ func presetPlugins(ctx context.Context, p port.Ports, root model.Root, tested *m
 		}
 		pl := chosen[tool]
 		delete(chosen, tool)
+		delete(refOf, tool)
 		if err := pl.Close(); err != nil {
-			return nil, errors.Join(fmt.Errorf("the plugin of %s could not be closed: %w", tool, err), closePresetPlugins(chosen))
+			return nil, nil, errors.Join(fmt.Errorf("the plugin of %s could not be closed: %w", tool, err), closePresetPlugins(chosen))
 		}
 	}
-	return chosen, nil
+	return chosen, refOf, nil
 }
 
 // closePresetPlugins closes every plugin of by and answers what failed.
