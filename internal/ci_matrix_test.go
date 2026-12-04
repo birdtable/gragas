@@ -347,6 +347,11 @@ func TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu(t *testing.
 	w := readTestWorkflow(t)
 	job := w.Jobs["test"]
 	plain, race, counts := stepOf(t, job, "go test"), stepOf(t, job, "go test -race"), stepOf(t, job, "test counts")
+	// The mount namespace's rerun stands in for go test's skips, so it runs as go test does.
+	if mounts := stepOf(t, job, "go test in a mount namespace"); strings.Contains(mounts.Run, "-race") ||
+		!strings.Contains(mounts.Run, `${SHORT:+"$SHORT"}`) || mounts.Env["SHORT"] != plain.Env["SHORT"] {
+		t.Errorf("the mount namespace's rerun does not take go test's flags (no -race, -short as go test has):\n%s", mounts.Run)
+	}
 	for _, s := range []string{"go test -json ", `${SHORT:+"$SHORT"}`, "-shuffle=on -count=1", " ./... "} {
 		if !strings.Contains(plain.Run, s) {
 			t.Errorf("go test does not run %q:\n%s", s, plain.Run)

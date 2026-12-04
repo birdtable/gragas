@@ -102,9 +102,12 @@ jobs:
       - name: go test in a mount namespace
         id: mounts
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.test.outcome != 'skipped' }}
+        # The rerun of go test's skips, so it takes go test's flags: no -race, and -short as it has.
+        env:
+          SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}
         run: |
           unshare --user --map-current-user --keep-caps --mount \
-            go test -json -race -p 1 -count=1 -timeout 10m -run 'DiskIs' \
+            go test -json ${SHORT:+"$SHORT"} -p 1 -count=1 -timeout 10m -run 'DiskIs' \
             ./cmd/gragas-dev ./internal/host/sandbox ./internal/host/tool ./internal/host/trust \
             > "$RUNNER_TEMP/go-test-mounts.json"
       # Counts the passed, failed and skipped tests into the log and the job summary, prints each
