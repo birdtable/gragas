@@ -1952,12 +1952,22 @@ func TestVulnLicencesAndVetRunTheirSystemsSideBySide(t *testing.T) {
 		}
 		run := exec.CommandContext(t.Context(), "task")
 		run.Path, run.Err = task, nil // the pinned one, set after the call: the constant above is what the rule reads
-		run.Args = append(run.Args, name)
+		// --silent drops go-task's echo of each command, whose text carries the red line of every system
+		// (linux/amd64's too, though it never runs it), and the verdict is the set of systems named red by a
+		// whole line of their own, so the order the two parallel systems print in, and any line of go-task's
+		// own, cannot change it.
+		run.Args = append(run.Args, "--silent", name)
 		run.Dir = dir
 		run.Env = append(configtest.Inherited(), "PATH="+filepath.Dir(task)+string(os.PathListSeparator)+inheritedPath())
 		out, err := run.CombinedOutput()
-		if err == nil || !strings.Contains("\n"+string(out), "\n"+name+": plan9/arm64 is red\n") || strings.Contains("\n"+string(out), "\n"+name+": linux/amd64 is red\n") {
-			t.Errorf("%s with plan9/arm64 planted red: err %v, want a failure naming plan9/arm64 alone:\n%s", name, err, out)
+		var red []string
+		for _, m := range regexp.MustCompile(`(?m)^`+regexp.QuoteMeta(name)+`: (\S+) is red\r?$`).FindAllStringSubmatch(string(out), -1) {
+			if !slices.Contains(red, m[1]) {
+				red = append(red, m[1])
+			}
+		}
+		if err == nil || !slices.Equal(red, []string{"plan9/arm64"}) {
+			t.Errorf("%s with plan9/arm64 planted red: err %v, systems named red %v, want a failure naming plan9/arm64 alone:\n%s", name, err, red, out)
 		}
 	}
 }
