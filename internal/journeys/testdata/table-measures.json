@@ -16,6 +16,11 @@
       "titles": ["about", "field", "before", "after", "the command"],
       "order": ["after", "before", "the command", "field"],
       "from": "internal/cli/cmd/guard/command.go lead: about 9, field 9, before 5, after 5, the command 7"
+    },
+    {
+      "titles": ["entry", "severity", "rung", "proof", "preset"],
+      "order": ["rung", "preset", "severity", "proof"],
+      "from": "internal/cli/cmd/explain/command.go: entry 9, severity 7, rung 5, proof 8, preset 6"
     }
   ]
 }
