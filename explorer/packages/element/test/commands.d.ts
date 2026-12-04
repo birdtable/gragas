@@ -1,0 +1,11 @@
+// The command the workspace's browser project gives the element's tests
+// (../../../vitest.config.ts; ts.modules.2: a module block belongs in an
+// ambient declaration file).
+import "vitest/browser";
+
+declare module "vitest/browser" {
+  interface BrowserCommands {
+    /** Builds the element as it is published and returns the path the test server serves it at. */
+    builtElement: () => Promise<string>;
+  }
+}

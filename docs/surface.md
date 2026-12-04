@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:c43c55de19fa14fcaa8b51ad244248fe6bce82382e2ae7b0b9046076f7377bbd`
+Listing digest: `sha256:85ce974bc2dc916afb308c65425ad5d5e281a1512e4de5d4ece5e16f6bbab67a`
 
-Listing sum: `6e9a0740df5ba606afde87bf58cf5280ed2e511215a341b1b9528b0bf8f541bd`
+Listing sum: `1a5214cce8be36415dd38364405d078bbcfa44e5cbcbe2b532cf5766aa8e2df2`
 
 ## internal/port
 
-152 exported names.
+153 exported names.
 
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
 - `Assets.List` (method) **experimental**: `func(dir string) ([]string, error)` - List answers the paths of the embedded files below dir, "" being the whole folder, sorted.
@@ -127,6 +127,7 @@ Listing sum: `6e9a0740df5ba606afde87bf58cf5280ed2e511215a341b1b9528b0bf8f541bd`
 - `Remote.Fetched` (method) **experimental**: `func(ctx context.Context, from, tag string) (model.Root, error)` - Fetched answers the root Fetch answered for the tag of from, an absolute folder, reading the releases cache alone: it never reaches from, and never writes.
 - `Remote.Sum` (method) **experimental**: `func(ctx context.Context, root model.Root) (string, error)` - Sum answers go-files' treesum digest of the tree at root, a folder Fetch or Fetched answered, as treesum gives it ("t2:" and 64 lowercase hex digits): every folder, file and link but .git, by path, in path order, a file by the sha256 of its bytes.
 - `Remote.Tag` (method) **experimental**: `func(ctx context.Context, root model.Root, name, commit, message string) error` - Tag creates the annotated tag name on commit, holding message, one text of lines.
+- `Remote.TipFile` (method) **experimental**: `func(ctx context.Context, from, path string) (model.TipFile, error)` - TipFile reads the file at path, a slash path relative to the top of the repository at from, at the tip of from's default branch, the commit from's HEAD names as from advertises it, and never at a tag.
 - `Sandbox` (type) **experimental**: `interface{}` - Sandbox prepares a folder for a run at a named level.
 - `Sandbox.Left` (method) **experimental**: `func() (int, error)` - Left answers how many folders Sweep would remove now (each an absolute folder Prepare could have made), by the same rule, and removes nothing: the count a clear's plan shows.
 - `Sandbox.Prepare` (method) **experimental**: `func(ctx context.Context, p model.Prepare) (model.Scratch, error)` - Prepare makes a scratch folder holding the fixtures and the config set of p, with a scrubbed environment and p's limits in seconds and mebibytes, and answers the absolute folder and the level it reached, which may be lower than asked.
@@ -179,7 +180,7 @@ Listing sum: `6e9a0740df5ba606afde87bf58cf5280ed2e511215a341b1b9528b0bf8f541bd`
 
 ## internal/model
 
-650 exported names.
+651 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -773,6 +774,7 @@ Listing sum: `6e9a0740df5ba606afde87bf58cf5280ed2e511215a341b1b9528b0bf8f541bd`
 - `Term` (type) **experimental**: `` struct{Slug string `json:"slug"`; Definition string `json:"definition"`; Literal string `json:"literal,omitempty"`; Status Status `json:"status,omitempty"`} `` - Term is a word a rulebook defines once.
 - `Tested` (type) **experimental**: `` struct{Tools []Version `json:"tools,omitempty"`; Plugins []Version `json:"plugins,omitempty"`; Kits []Version `json:"kits,omitempty"`; Adapters []Version `json:"adapters,omitempty"`; MinEngine string `json:"min_engine"`} `` - Tested is the versions a release was proven on.
 - `Tightening` (type) **experimental**: `struct{Path string; Subject RuleID; Binding Binding; Text string}` - Tightening is one bindings/ record as link reads it: a binding a rulebook holds a rule it borrowed to, a parent's rule in an overlay or an imported one (S34, S70).
+- `TipFile` (type) **experimental**: `struct{Bytes []byte; Commit string; Cached bool}` - TipFile is one file a Remote read at the tip of a source's default branch, never at a tag, as Remote.TipFile answers it: the bytes, the commit they were read at, and whether that commit is the last tip the cache kept because the source could not be reached.
 - `Told` (type) **experimental**: `` struct{Value *string `json:"value"`; Reason string `json:"reason,omitempty"`} `` - Told is a value a run may not have established: Value is null exactly when Reason says why (cli.output.9).
 - `ToolEntry` (type) **experimental**: `struct{Key string; Value string; Options string; Severity string}` - ToolEntry is one entry of a tool's effective config, as the adapter's entry map reads it.
 - `ToolEntryRow` (type) **experimental**: `` struct{Target TargetType `json:"target"`; Key string `json:"key"`; Rules []RuleID `json:"rules"`} `` - ToolEntryRow is one entry of a tool that a rule holds: the target and the key, and each rule that has a binding on it.
@@ -1735,3 +1737,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `8a36d635c1786b5adaaa210cfceba032ad4d9241c80dc56d6fb34239841c329d` the project load and state file: project gains ReadRecords, Records, Names, ScopeOf, Scope, ConfigSet, ToolFiles, ConfigFile, Stale, Found, StateWrite and NotCheckedWithdrawn, and Loaded gains Folder and Records; coreapi gains ProjectNames, WriteState and the ProjectAsk fields Files and WithdrawnDays; model.StateTool gains Step; the setting withdrawn-age. Experimental, before release 1 ships.
 - step `5ec87664d979cf993201e3ad165a98aecb1bc20429ef48bb557198da18ac0bbd` model.GateDiverged, one lifecycle field moved two ways on two branches since the merge base, such as one rule promoted on one side and retired on the other, with GateKinds in their order, experimental
 - step `33d5c35dfae7001413318d58513e2bf18396033158b40013fc74ba77fe288c1b` model.ProjectStatus and its rows (Told, StatusGroup, StatusRule, StatusTool, StatusWarning and the warning kinds), what status says of a project, all experimental
+- step `abb80d8c0962903aadf4fba4e78db50acfcbf3d3b628a103797ccc5ab198ec35` port.Remote gains TipFile, one named file read at the tip of a source's default branch and never at a tag, with the commit it came from, and from the tip the releases cache kept when the source cannot be reached, marked so; model gains TipFile, its answer, so the live withdrawn list can be read. Experimental, before release 1 ships.

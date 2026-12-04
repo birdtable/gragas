@@ -1,0 +1,64 @@
+# The planted checks (gates.plants.1): each check names the rule it holds, the
+# test file that plants a break against it, and the titles of those plant
+# tests, written as the test file writes them. A plant test does the broken
+# thing and asserts that the check catches it, so a check that stops catching
+# fails its own plant. explorer/test/plants.test.ts holds this list to the
+# tree: every listed file exists and has every listed title, and no title is
+# listed twice. `rules` is empty when the plant holds a fault the review found
+# and no rule names.
+plants:
+  - check: no colour literal outside the generated token file
+    rules: [web.tokens.3]
+    file: explorer/packages/tokens/test/tokens.test.ts
+    tests:
+      - fails on a hex colour in a style
+      - fails on a hex colour in a page
+      - fails on a functional colour in a script
+      - fails on a hex colour string in a script
+  - check: no style prop on a DOM element
+    rules: [react.components.4]
+    file: explorer/test/lint-plants.test.ts
+    tests:
+      - fails a style prop on a DOM element (react.components.4)
+  - check: raw markup is written only through the funnel
+    rules: [react.components.3, web.structure.2]
+    file: explorer/test/lint-plants.test.ts
+    tests:
+      - fails %s outside the funnel (react.components.3)
+      - fails a direct import of %s outside the funnel (react.components.3)
+  - check: no view imports another view
+    rules: [arch.ports.8]
+    file: explorer/test/lint-plants.test.ts
+    tests:
+      - fails a view importing another view (arch.ports.8)
+  - check: keys typed after the palette closes reach the page
+    rules: []
+    file: explorer/packages/standalone/test/faults-journey.test.tsx
+    tests:
+      - "plant: a closed palette that still takes the keys fails the check"
+  - check: one Escape closes exactly one overlay
+    rules: [web.accessibility.11]
+    file: explorer/packages/standalone/test/faults-journey.test.tsx
+    tests:
+      - "plant: two overlays that each close on any Escape fail the check"
+  - check: a row opens at once on its press
+    rules: []
+    file: explorer/packages/standalone/test/faults-journey.test.tsx
+    tests:
+      - "plant: a row that waits before it opens fails the check"
+  - check: no table column is cut at 390 px
+    rules: [web.layout.1]
+    file: explorer/packages/standalone/test/faults-journey.test.tsx
+    tests:
+      - "plant: a cell that clips its text fails the check"
+  - check: every Error story's Retry asks for the data again
+    rules: [web.states.4]
+    file: explorer/packages/core/views/stories.test.tsx
+    tests:
+      - a Retry that asks for nothing fails the Retry check
+      - an error with no Retry fails the Retry check
+  - check: every view story passes the accessibility engine
+    rules: [web.accessibility.1]
+    file: explorer/packages/core/views/stories.test.tsx
+    tests:
+      - a button with no name fails the accessibility engine

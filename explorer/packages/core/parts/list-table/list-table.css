@@ -29,3 +29,43 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* At the compact breakpoint a row is a stack of its cells, each named by its
+   column, so no row is wider than the phone (web.layout.1). The header row
+   stays for a screen reader and is drawn nowhere. */
+@media (max-width: 40rem) {
+  [data-part="list-table"] :is(table, caption, tbody, tr, td) {
+    display: block;
+  }
+
+  [data-part="list-table"] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  [data-part="list-table"] tr {
+    padding-block: var(--gr-space-2);
+    border-bottom: 1px solid var(--gr-control-border);
+  }
+
+  [data-part="list-table"] td {
+    padding: var(--gr-space-1) 0;
+    border-bottom: 0;
+    overflow-wrap: anywhere;
+  }
+
+  [data-part="list-table"] td[data-numeric] {
+    text-align: left;
+  }
+
+  [data-part="list-table"] td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--gr-text-muted);
+    font-size: 0.8125rem;
+  }
+}
