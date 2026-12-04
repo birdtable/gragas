@@ -19,7 +19,7 @@ import (
 const landingTimeout = 3 * time.Hour
 
 const landingUsage = `usage: gragas-dev landing run [--base branch] [-C dir]
-       gragas-dev landing members [-C dir] task:timeout...
+       gragas-dev landing members [-C dir] [-call-limit duration] task:timeout...
        gragas-dev landing begin [--base branch] [-C dir]
        gragas-dev landing check --tested sha [--base branch] [-C dir]
        gragas-dev landing merge N --head sha --tested sha [-C dir]
@@ -29,7 +29,8 @@ const landingUsage = `usage: gragas-dev landing run [--base branch] [-C dir]
          run unrun; gragas#2169, gragas#2181). begin, check and merge refuse while one is set
   members  task landing's run of its members: each task in order, under its timeout, every one whatever the
          one before it ended, through the clone's task as run starts it; each red is named, and the run ends
-         failed when any member was red (gragas#2600)
+         failed when any member was red (gragas#2600); with -call-limit, each member's task is given
+         CALL_LIMIT, the time limit of one plugin call of the gragas it builds for a real preset check
   begin  print the base this tree was merged with (origin/<branch>, main unless --base says another) and
          refuse a tree that does not hold it: the landing runs on a tree merged with the base it names
   check  fetch the base and refuse, naming both, when its tip is not the sha --tested names
@@ -234,14 +235,33 @@ type landingMember struct {
 // landingTaskName is a member's task name as the Taskfile spells one: no option, no space, no variable.
 var landingTaskName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,60}$`)
 
-// landingMembersParse reads `members [-C dir] task:timeout...`, false when it is not that: no member, a name that is
-// no task name, a member named twice, or a timeout that is not a positive duration.
-func landingMembersParse(args []string, stderr io.Writer) (string, []landingMember, bool) {
+// landingMembersOf is what landing members was asked besides its members: the repository, and the time limit of one
+// plugin call each member's task is given as CALL_LIMIT, zero for none.
+type landingMembersOf struct {
+	dir   string
+	limit time.Duration
+}
+
+// vars are the variables each member's task is given: CALL_LIMIT when a limit was asked, so a member that builds
+// gragas for a real preset check holds each call to it; none otherwise. The members run with the environment cut to
+// the allowlist, so a variable of task landing's own command line reaches a member only by being named here.
+func (o landingMembersOf) vars() []string {
+	if o.limit > 0 {
+		return []string{"CALL_LIMIT=" + o.limit.String()}
+	}
+	return nil
+}
+
+// landingMembersParse reads `members [-C dir] [-call-limit duration] task:timeout...`, false when it is not that: no
+// member, a name that is no task name, a member named twice, a timeout that is not a positive duration, or a call
+// limit below zero.
+func landingMembersParse(args []string, stderr io.Writer) (landingMembersOf, []landingMember, bool) {
 	fl := flag.NewFlagSet("landing members", flag.ContinueOnError)
 	fl.SetOutput(stderr)
 	dir := fl.String("C", ".", "the repository")
-	if err := fl.Parse(args); err != nil || fl.NArg() == 0 {
-		return "", nil, false
+	callLimit := fl.Duration("call-limit", 0, "the time limit of one plugin call each member's task is given as CALL_LIMIT; none gives none")
+	if err := fl.Parse(args); err != nil || fl.NArg() == 0 || *callLimit < 0 {
+		return landingMembersOf{}, nil, false
 	}
 	var ms []landingMember
 	for _, arg := range fl.Args() {
@@ -249,11 +269,11 @@ func landingMembersParse(args []string, stderr io.Writer) (string, []landingMemb
 		d, err := time.ParseDuration(limit)
 		if !ok || err != nil || d <= 0 || !landingTaskName.MatchString(name) ||
 			slices.ContainsFunc(ms, func(m landingMember) bool { return m.name == name }) {
-			return "", nil, false
+			return landingMembersOf{}, nil, false
 		}
 		ms = append(ms, landingMember{name, d})
 	}
-	return *dir, ms, true
+	return landingMembersOf{*dir, *callLimit}, ms, true
 }
 
 // runLandingMembers is task landing's run of its members (gragas#2600): each member, in the order given, under its
@@ -264,17 +284,17 @@ func landingMembersParse(args []string, stderr io.Writer) (string, []landingMemb
 func runLandingMembers(ctx context.Context, args, environ []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	out := &say.Speaker{W: stdout}
-	dir, ms, ok := landingMembersParse(args, stderr)
+	of, ms, ok := landingMembersParse(args, stderr)
 	if !ok {
 		talk.Text(landingUsage)
 		return exitUsage
 	}
-	r, err := newTaskRunner(ctx, dir, environ, stdout, stderr)
+	r, err := newTaskRunner(ctx, of.dir, environ, stdout, stderr)
 	if err != nil {
 		talk.Text("gragas-dev landing: " + err.Error() + "\n")
 		return exitFailed
 	}
-	red, notRun := landingRunMembers(ctx, r, ms, talk)
+	red, notRun := landingRunMembers(ctx, r, ms, of.vars(), talk)
 	if len(red) == 0 && len(notRun) == 0 {
 		out.Text(fmt.Sprintf("  done   every member of the landing is green, %d of %d\n", len(ms), len(ms)))
 		return exitDone
@@ -291,8 +311,8 @@ func runLandingMembers(ctx context.Context, args, environ []string, stdout, stde
 // landingRunMembers runs each member in order and answers the red ones and, when the context ended (Ctrl+C or
 // SIGTERM), the ones it never started. Once the context has ended no member is started: go-proc starts nothing on
 // an ended context and answers an error, which would name every member after the stop red when none of them ran.
-// The member running when the context ended is cut, and red.
-func landingRunMembers(ctx context.Context, r *taskRunner, ms []landingMember, talk *say.Speaker) (red, notRun []string) {
+// The member running when the context ended is cut, and red. Each member's task is given vars on its command line.
+func landingRunMembers(ctx context.Context, r *taskRunner, ms []landingMember, vars []string, talk *say.Speaker) (red, notRun []string) {
 	for i, m := range ms {
 		if ctx.Err() != nil {
 			for _, rest := range ms[i:] {
@@ -300,7 +320,7 @@ func landingRunMembers(ctx context.Context, r *taskRunner, ms []landingMember, t
 			}
 			return red, notRun
 		}
-		code := r.runTask(ctx, m.timeout, m.name)
+		code := r.runTask(ctx, m.timeout, append([]string{m.name}, vars...)...)
 		if code == exitDone {
 			continue
 		}
