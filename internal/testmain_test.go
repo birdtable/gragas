@@ -35,19 +35,44 @@ import (
 // crashMain is the TestMain that keeps the crash settings from the run that
 // started the tests, and crashMainFile the one file whose TestMain may call
 // it: any other would let them, or a name like them, through its isolation.
+// vacuousMain and vacuousMainFile are the same for the root internal's
+// VACUOUS_CHECK (gragas#2655).
 const (
 	crashMain     = "configtest.MainCrash"
 	crashMainFile = "internal/journeys/main_test.go"
 	// crashMainOwner is the folder of configtest itself, which defines it:
 	// that folder alone, not one below it.
-	crashMainOwner = "internal/config/testing"
+	crashMainOwner  = "internal/config/testing"
+	vacuousMain     = "configtest.MainVacuous"
+	vacuousMainFile = "internal/layers_test.go"
 )
+
+// keepingMain is a Main of configtest that keeps a name beside the shared
+// list, the one file whose TestMain may call it, and what it keeps.
+type keepingMain struct{ call, file, keeps string }
+
+// keepingMains is every such Main.
+func keepingMains() []keepingMain {
+	return []keepingMain{
+		{crashMain, crashMainFile, "the crash settings"},
+		{vacuousMain, vacuousMainFile, "the vacuous check's flag"},
+	}
+}
+
+// keeperOf is the keepingMain called name, if it is one.
+func keeperOf(name string) (keepingMain, bool) {
+	i := slices.IndexFunc(keepingMains(), func(k keepingMain) bool { return k.call == name })
+	if i < 0 {
+		return keepingMain{}, false
+	}
+	return keepingMains()[i], true
+}
 
 func beforeRun() []string {
 	return []string{
 		// configtest.MainContained is Main run again in go-testkit's contain, for
 		// internal/journeys/overflow (gragas#1828): it reads nothing before m.Run
-		"os.Exit", "configtest.Main", crashMain, "configtest.MainContained", "configtest.NoLeaks", "Main", "m.Run",
+		"os.Exit", "configtest.Main", crashMain, vacuousMain, "configtest.MainContained", "configtest.NoLeaks", "Main", "m.Run",
 		"flag.Lookup", "flag.Bool",
 		"blockedChild", "rowChild", "runAsHelper",
 		// host/git's stand-in for git, this test binary rerun under another
@@ -58,6 +83,10 @@ func beforeRun() []string {
 		// its hook tests (gragas#1655): in a run of the tests, named
 		// gragas-dev.test, it answers from os.Args[0] alone and reads nothing
 		"standInChild",
+		// host/tool's held child and probe, this test binary rerun with
+		// gragas's held word or probe word first (the sandboxed level): in a
+		// run of the tests it answers from os.Args[1] alone and reads nothing
+		"heldChild",
 	}
 }
 
@@ -84,8 +113,8 @@ func earlyReads(fset *token.FileSet, files map[string]*ast.File) (found []string
 				case *ast.CallExpr:
 					if name := callName(x.Fun); !slices.Contains(allowed, name) {
 						found = append(found, at(x.Pos())+": TestMain calls "+name+" before m.Run")
-					} else if name == crashMain && rel != crashMainFile {
-						found = append(found, at(x.Pos())+": TestMain calls "+name+", which only "+crashMainFile+" may: it keeps the crash settings")
+					} else if k, ok := keeperOf(name); ok && rel != k.file {
+						found = append(found, at(x.Pos())+": TestMain calls "+name+", which only "+k.file+" may: it keeps "+k.keeps)
 					}
 				case *ast.CompositeLit:
 					if id, ok := x.Type.(*ast.Ident); ok {
@@ -839,19 +868,26 @@ func isMaker(c *ast.CallExpr, f *ast.File) bool {
 // TestOnlyTheJourneysKeepTheCrashSettings: configtest.MainCrash keeps
 // CRASH_SEED and CRASH_POINTS through a package's isolation, so a TestMain
 // that calls it anywhere but internal/journeys is a finding
-// (tests.isolation.1); the control is the journeys' own TestMain.
+// (tests.isolation.1); the control is the journeys' own TestMain. The same
+// holds configtest.MainVacuous, which keeps VACUOUS_CHECK, to the root
+// internal's TestMain.
 func TestOnlyTheJourneysKeepTheCrashSettings(t *testing.T) {
 	t.Parallel()
-	src := "package p\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestMain(m *testing.M) { os.Exit(configtest.MainCrash(m)) }\n"
+	src := func(main string) string {
+		return "package p\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestMain(m *testing.M) { os.Exit(" + main + "(m)) }\n"
+	}
 	for _, c := range []struct {
-		rel  string
-		want string
+		rel, main string
+		want      string
 	}{
-		{"internal/dev/join/main_test.go", "TestMain calls configtest.MainCrash, which only internal/journeys/main_test.go may"},
-		{crashMainFile, ""},
+		{"internal/dev/join/main_test.go", crashMain, "TestMain calls configtest.MainCrash, which only internal/journeys/main_test.go may"},
+		{crashMainFile, crashMain, ""},
+		{crashMainFile, vacuousMain, "TestMain calls configtest.MainVacuous, which only internal/layers_test.go may: it keeps the vacuous check's flag"},
+		{vacuousMainFile, crashMain, "TestMain calls configtest.MainCrash, which only internal/journeys/main_test.go may"},
+		{vacuousMainFile, vacuousMain, ""},
 	} {
 		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, c.rel, src, 0)
+		f, err := parser.ParseFile(fset, c.rel, src(c.main), 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -868,15 +904,26 @@ func TestOnlyTheJourneysKeepTheCrashSettings(t *testing.T) {
 // configtestPath is the import path of the test isolation's package.
 const configtestPath = "github.com/birdtable/gragas/internal/config/testing"
 
-// crashMainRefs is every reference to configtest.MainCrash in files outside
-// crashMainFile and configtest itself: through the import by its own name,
-// an alias or a dot import, as a call or as a value. A wrapper a TestMain
-// calls is such a reference too, so the crash settings reach no package but
-// the journeys.
+// crashMainRefs is every reference to a keepingMain, configtest.MainCrash
+// or MainVacuous, in files outside its own file and configtest itself:
+// through the import by its own name, an alias or a dot import, as a call or
+// as a value. A wrapper a TestMain calls is such a reference too, so the
+// crash settings reach no package but the journeys, and the vacuous check's
+// flag none but the root internal.
 func crashMainRefs(fset *token.FileSet, files map[string]*ast.File) []string {
 	var found []string
+	for _, k := range keepingMains() {
+		found = append(found, keeperRefs(fset, files, k)...)
+	}
+	return found
+}
+
+// keeperRefs is crashMainRefs for the one keepingMain k.
+func keeperRefs(fset *token.FileSet, files map[string]*ast.File, k keepingMain) []string {
+	var found []string
+	sel := strings.TrimPrefix(k.call, "configtest.")
 	for _, rel := range slices.Sorted(maps.Keys(files)) {
-		if rel == crashMainFile || path.Dir(rel) == crashMainOwner {
+		if rel == k.file || path.Dir(rel) == crashMainOwner {
 			continue
 		}
 		f := files[rel]
@@ -901,12 +948,12 @@ func crashMainRefs(fset *token.FileSet, files map[string]*ast.File) []string {
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.SelectorExpr:
-				if id, ok := x.X.(*ast.Ident); ok && names[id.Name] && x.Sel.Name == "MainCrash" {
-					found = append(found, at(x.Pos())+": refers to configtest.MainCrash, which only "+crashMainFile+" may: it keeps the crash settings")
+				if id, ok := x.X.(*ast.Ident); ok && names[id.Name] && x.Sel.Name == sel {
+					found = append(found, at(x.Pos())+": refers to "+k.call+", which only "+k.file+" may: it keeps "+k.keeps)
 				}
 			case *ast.Ident:
-				if dot && x.Name == "MainCrash" {
-					found = append(found, at(x.Pos())+": refers to configtest.MainCrash through a dot import, which only "+crashMainFile+" may")
+				if dot && x.Name == sel {
+					found = append(found, at(x.Pos())+": refers to "+k.call+" through a dot import, which only "+k.file+" may")
 				}
 			}
 			return true
@@ -917,15 +964,18 @@ func crashMainRefs(fset *token.FileSet, files map[string]*ast.File) []string {
 
 // TestOnlyTheJourneysReferToMainCrash holds the tree to crashMainRefs, with
 // plants beside the journeys' control: a wrapper a TestMain calls, an aliased
-// import taken as a function value, and a dot import.
+// import taken as a function value, and a dot import; and MainVacuous taken
+// as a value outside the root internal, beside the root internal's own.
 func TestOnlyTheJourneysReferToMainCrash(t *testing.T) {
 	t.Parallel()
 	s := snap()
 	if s.err != nil {
 		t.Fatal(s.err)
 	}
-	if _, ok := s.asts[crashMainFile]; !ok {
-		t.Fatalf("the tree read holds no %s, so the test files were not read and the check sees nothing", crashMainFile)
+	for _, k := range keepingMains() {
+		if _, ok := s.asts[k.file]; !ok {
+			t.Fatalf("the tree read holds no %s, so the test files were not read and the check sees nothing", k.file)
+		}
 	}
 	for _, f := range crashMainRefs(s.fset, s.asts) {
 		t.Error(f)
@@ -940,6 +990,8 @@ func TestOnlyTheJourneysReferToMainCrash(t *testing.T) {
 		{"a folder below configtest's own", "internal/config/testing/sub/main_test.go", "package p\n\nimport (\n\t\"os\"\n\t\"testing\"\n\n\tconfigtest \"" + configtestPath + "\"\n)\n\nfunc TestMain(m *testing.M) { os.Exit(configtest.MainCrash(m)) }\n", true},
 		{"configtest's own folder", "internal/config/testing/isolate_test.go", "package configtest_test\n\nimport configtest \"" + configtestPath + "\"\n\nvar _ = configtest.MainCrash\n", false},
 		{"the journeys' own", crashMainFile, "package p\n\nimport (\n\t\"os\"\n\t\"testing\"\n\n\tconfigtest \"" + configtestPath + "\"\n)\n\nfunc TestMain(m *testing.M) { os.Exit(configtest.MainCrash(m)) }\n", false},
+		{"MainVacuous outside the root internal", "internal/dev/join/main_test.go", "package p\n\nimport configtest \"" + configtestPath + "\"\n\nvar keep = configtest.MainVacuous\n", true},
+		{"the root internal's own", vacuousMainFile, "package p\n\nimport (\n\t\"os\"\n\t\"testing\"\n\n\tconfigtest \"" + configtestPath + "\"\n)\n\nfunc TestMain(m *testing.M) { os.Exit(configtest.MainVacuous(m)) }\n", false},
 	} {
 		t.Run(c.claim, func(t *testing.T) {
 			t.Parallel()

@@ -1,6 +1,6 @@
 # The tests the test workflow's ubuntu leg runs in jobs of their own (cmd/gragas-dev/testshard.go).
 # One a line: the package's folder below the module and the test's name. A journey of
-# internal/journeys listed here runs in the crash job and every other in base; a test of the root
+# internal/journeys listed here runs in the crash job and every other in the journeys job; base runs the other packages; a test of the root
 # internal listed here runs in internal-a and every other, a new one included, in internal-b.
 # TestEveryTestOfTheTreeRunsInExactlyOneShard holds that every top-level test of the tree runs in
 # exactly one job, and that every name here is a test of the tree.

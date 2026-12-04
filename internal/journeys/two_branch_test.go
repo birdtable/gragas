@@ -2,13 +2,13 @@ package journeys
 
 import (
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 )
 
 // The two-branch journeys (M2-17) run the built binary over a
@@ -86,9 +86,7 @@ func mergeRev(t *testing.T, dir string, env map[string]string, rev string, ours 
 	var paths []string
 	for _, s := range []string{"2", "1", "3"} { // ours, base, theirs: merge-file's order
 		p := filepath.Join(stages, s)
-		if err := os.WriteFile(p, []byte(gitIn(t, dir, env, "show", ":"+s+":history.jsonl")), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		filestest.WriteFile(t, p, []byte(gitIn(t, dir, env, "show", ":"+s+":history.jsonl")))
 		paths = append(paths, p)
 	}
 	gitIn(t, dir, env, append([]string{"merge-file", "--union"}, paths...)...)
@@ -295,13 +293,16 @@ func TestAnIdBothBranchesTookIsSettledByRenumberAfterTheMerge(t *testing.T) {
 	}
 }
 
-// overlayGateRepo is the overlay fixture, its parent fetched, committed on
-// main and branched as gateBase, with the base ref named in the environment.
+// overlayGateRepo is the overlay fixture, its parent pinned to a release on
+// this machine and fetched, committed on main and branched as gateBase, with
+// the base ref named in the environment.
 func overlayGateRepo(t *testing.T) (dir string, env map[string]string) {
 	t.Helper()
 	dir, env = overlayRepo(t), ruleEnv(t)
 	env["GRAGAS_NAMES_FILE"] = ""
-	fetchParent(t, env)
+	shortFolders(t, env)
+	localParent(t, dir, env)
+	fetchParent(t, dir, env)
 	gitIn(t, dir, env, "init", "-q")
 	commitAll(t, dir, env)
 	gitIn(t, dir, env, "branch", "-M", "main")

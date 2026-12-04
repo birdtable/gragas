@@ -33,7 +33,7 @@ func Row() kit.Command {
 // New is the cobra command, drawn through the session of the run.
 func New(s kit.Session) *cobra.Command {
 	var b model.Binding
-	var target, severity, runPoint, value string
+	var target, severity, runPoint, value, valueFile string
 	var options []string
 	var rung int
 	c := &cobra.Command{
@@ -47,7 +47,12 @@ the same entry again ends "nothing to do"; the same entry with other
 fields is refused, naming gragas rebind. A rule the rulebook borrows,
 a parent's or an import's, is never written: a binding that tightens
 it is a record in bindings/, and one that weakens it is refused,
-naming the field. Writes only with --apply.
+naming the field. --value is a single value, read as a word, a number,
+true or false; --value-file is a YAML file whose one document is the
+value, a mapping or a list, held to the plugin's preset when the plan
+is made. --pair names the rule's pair that proves it, added
+with gragas rule pair, and --pair-path the place the pair stands at in
+the fixture prove runs. Writes only with --apply.
 
   gragas bind <id> --tool lint-a --target config --key wrap-errors --severity error --rung 1 --run-point commit
   gragas bind <id> --apply`,
@@ -65,19 +70,22 @@ naming the field. Writes only with --apply.
 			return err
 		}
 		b.Options = opts
-		return s.Exit(s.Bind(cmd.Context(), cmd, model.BindRule{ID: args[0], Binding: b}))
+		return s.Exit(s.Bind(cmd.Context(), cmd, model.BindRule{ID: args[0], Binding: b, ValueFile: valueFile}))
 	}
 	f := c.Flags()
 	f.StringVar(&b.Tool, "tool", "", "The tool's slug, as gragas tools shows")
-	f.StringVar(&target, "target", "", "What the entry is about, such as config")
+	f.StringVar(&target, "target", "", "The target type, such as config or source")
 	f.StringVar(&b.Key, "key", "", "The tool's entry")
 	f.StringVar(&value, "value", "", "The entry's value: true, false, a number or a word")
-	f.StringArrayVar(&options, "option", nil, "An option of the entry, name=value; a name given twice holds a list")
+	f.StringVar(&valueFile, "value-file", "", "A YAML file, from the repository's root, whose one document is the entry's value, such as a mapping")
+	c.MarkFlagsMutuallyExclusive("value", "value-file")
+	f.StringArrayVar(&options, "option", nil, "An option of the entry, name=value; a name given twice, or spelled name[]=value, holds a list")
 	f.StringVar(&severity, "severity", "", "How loudly the tool reports it: error, warning or info")
 	f.IntVar(&rung, "rung", 0, "How the binding holds the rule, 0 to 6")
 	f.StringVar(&runPoint, "run-point", "", "Where in the work it runs: edit, commit, push, land, review, release or deploy")
 	f.StringVar(&b.Remedy, "remedy", "", "The tool's fixer, shown and never run")
-	f.IntVar(&b.Pair, "pair", 0, "The number of the pair that proves it")
+	f.IntVar(&b.Pair, "pair", 0, "The number of the pair that proves it; 0 for none")
+	f.StringVar(&b.PairPath, "pair-path", "", "Where the pair stands in the fixture, a relative path; empty for none")
 	f.Bool("apply", false, "Write the files")
 	return c
 }

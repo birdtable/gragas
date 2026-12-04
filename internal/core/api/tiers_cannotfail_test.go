@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/filestest"
+
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 )
 
@@ -28,9 +30,7 @@ func cleanWith(t *testing.T, with string) coreapi.Conformance {
 		t.Fatalf("the clean fixture has no member %s to replace", member)
 	}
 	text := strings.Replace(string(b), member, with, 1)
-	if err := os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(text), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.WriteFile(t, filepath.Join(dir, "Taskfile.yml"), []byte(text))
 	w := embedded(t)
 	tt := coreapi.LoadTiers(w.Ports().Assets)
 	rd := coreapi.LoadReaders(w.Ports().Assets)

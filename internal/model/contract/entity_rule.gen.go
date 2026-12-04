@@ -9,7 +9,7 @@ type Rule struct {
 	// Decides: which parent rule an overlay's exclusion names, so an id the parent does not hold is refused.
 	// Since contract 1.0.
 	ID ID `json:"id"`
-	// Display only.
+	// Decides: which ids name a parent's rule besides its own, so an overlay that tightens, excludes or includes it by an old id finds the rule.
 	// Since contract 1.0.
 	// Absent means [].
 	Aliases []ID `json:"aliases,omitempty"`

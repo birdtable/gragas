@@ -74,27 +74,6 @@
             }
           ],
           "message": {
-            "text": "parent not fetched: fixture-parent 0.9.0, so the overlay contract against it was not checked: no rule is checked against the parent's ids and parts, and no tightening of the parent's rules is checked"
-          },
-          "properties": {
-            "gragas": {
-              "notice": true
-            }
-          },
-          "ruleId": "gragas.validate.1"
-        },
-        {
-          "level": "note",
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "rulebook.yaml"
-                }
-              }
-            }
-          ],
-          "message": {
             "text": "import not fetched: fixture-other 0.3.0, so the import contract against it was not checked: its parts ui are not checked to exist, and no tightening of its rules is checked"
           },
           "properties": {

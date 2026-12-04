@@ -48,27 +48,40 @@ func (k kitSession) Build() kit.Build {
 }
 
 // Validate opens the working folder and asks the core to validate the
-// rulebook in it, with the names file the settings name.
+// rulebook in it, with the names file the settings name, and the parent and
+// the imports it pins read from the releases cache alone, so the overlay and
+// import contracts are checked against those it holds. validate has no
+// --apply, and fetches nothing (M5-13).
 func (k kitSession) Validate(ctx context.Context) (model.Validation, error) {
 	root, err := k.s.p.World.Tree.Open("")
 	if err != nil {
 		return model.Validation{}, fmt.Errorf("the working folder could not be opened: %w", err)
 	}
-	return coreapi.Validate(ctx, k.s.p.World, root, k.s.p.Config.NamesFile)
+	world, err := k.withRemote("validate")
+	if err != nil {
+		return model.Validation{}, err
+	}
+	return coreapi.ValidateReleased(ctx, world, root, k.s.p.Config.NamesFile, k.s.releases(false, "gragas validate"))
 }
 
 // CheckRulebook opens the working folder and asks the core to check the
 // rulebook in it: validate's findings, then the gate over HEAD's history
 // against the base ref the settings name, each history line replayed
-// through the command tree as guard staged replays it.
+// through the command tree as guard staged replays it. The parent and the
+// imports are read from the releases cache alone: check fetches nothing.
 func (k kitSession) CheckRulebook(ctx context.Context) (model.RulebookCheck, *model.Refusal, error) {
 	root, err := k.s.p.World.Tree.Open("")
 	if err != nil {
 		return model.RulebookCheck{}, nil, fmt.Errorf("the working folder could not be opened: %w", err)
 	}
+	world, err := k.withRemote("check")
+	if err != nil {
+		return model.RulebookCheck{}, nil, err
+	}
 	ask := coreapi.CheckAsk{Root: root, BaseRef: k.s.p.Config.BaseRef, NamesFile: k.s.p.Config.NamesFile, Replay: k.s.replayer(),
-		OpenHistory: func() (port.History, error) { return k.s.p.History("check") }, Contracts: k.s.p.Contract}
-	return coreapi.CheckRulebook(ctx, k.s.p.World, ask)
+		OpenHistory: func() (port.History, error) { return k.s.p.History("check") }, Contracts: k.s.p.Contract,
+		Cache: config.ReleasesDir(k.s.p.Config.CacheDir)}
+	return coreapi.CheckRulebook(ctx, world, ask)
 }
 
 // HoldsRulebook is whether the working folder itself holds a rulebook.yaml:
@@ -154,9 +167,18 @@ func (k kitSession) FetchPlan(ctx context.Context) (model.Fetch, error) {
 	return k.fetch(ctx, coreapi.FetchPlanAt)
 }
 
-// Fetch is fetch with --apply for the project around the working folder.
+// Fetch is fetch with --apply for the project around the working folder,
+// which reads the withdrawn list into this machine's state file.
 func (k kitSession) Fetch(ctx context.Context) (model.Fetch, error) {
-	return k.fetch(ctx, coreapi.FetchAt)
+	ask := coreapi.FetchAsk{State: config.ProjectPath(config.ProjectState, ""), Today: k.s.today}
+	// settings the reader let through always have their days; none given leaves
+	// no cached list young enough
+	if days, err := k.s.p.Config.Settings.WithdrawnDays(); err == nil {
+		ask.WithdrawnDays = days
+	}
+	return k.fetch(ctx, func(ctx context.Context, p port.Ports, start, pinFile string) (model.Fetch, error) {
+		return coreapi.FetchAt(ctx, p, start, pinFile, ask)
+	})
 }
 
 // fetch runs op from the working folder with the run's Remote.
@@ -176,7 +198,7 @@ func (k kitSession) fetch(ctx context.Context, op func(context.Context, port.Por
 // the plugins of the world, for the folder here.
 func (k kitSession) projectAsk(here string) coreapi.ProjectAsk {
 	ask := coreapi.ProjectAsk{Readers: k.s.p.Readers, Tiers: k.s.p.Tiers, TOML: k.s.p.Ports.TOML.Read, Today: k.s.today, NamesFile: k.s.p.Config.NamesFile,
-		BaseRef: k.s.p.Config.BaseRef, OpenHistory: func() (port.History, error) { return k.s.p.History("check") }}
+		BaseRef: k.s.p.Config.BaseRef, OpenHistory: func() (port.History, error) { return k.s.p.History("check") }, Kept: k.kept()}
 	ask.Files, ask.WithdrawnDays = projectFiles(), k.withdrawnDays()
 	ask.Plugins = k.s.auditPlugins(here)
 	return ask
@@ -337,10 +359,17 @@ func (k kitSession) ExplainEntry(ctx context.Context, tool, key string) (model.E
 	})
 }
 
-// Resolve lists the effective rulebook of the working folder's chain.
+// Resolve lists the effective rulebook of the working folder's chain, the
+// parent read from the releases cache alone: resolve writes nothing, so it
+// fetches nothing (A10, M5-13).
 func (k kitSession) Resolve(ctx context.Context) (model.ResolveReport, error) {
-	ask := coreapi.ChainAsk{Cache: k.s.p.Config.CacheDir, Contracts: k.s.p.Contract}
+	rs := k.s.releases(false, "")
+	ask := coreapi.ChainAsk(rs)
 	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.ResolveReport, error) {
+		p, err := k.s.withRemote(p, "resolve")
+		if err != nil {
+			return model.ResolveReport{}, err
+		}
 		return coreapi.ResolveChain(ctx, p, r, ask)
 	})
 }
@@ -396,16 +425,7 @@ func (s *session) staleGenerated(ctx context.Context, dir string) ([]coreapi.Out
 // With no git named, or in a build with none, the Remote is NoRemote, and a
 // pinned release is not ready (project.Load).
 func (k kitSession) withRemote(run string) (port.Ports, error) {
-	world := k.s.p.World
-	r, err := k.s.p.Remote(run)
-	if errors.Is(err, ErrNoGit) {
-		world.Remote = NoRemote{}
-		return world, nil
-	} else if err != nil {
-		return world, fmt.Errorf("the git the settings name could not be made ready to read the releases cache: %w", err)
-	}
-	world.Remote = r
-	return world, nil
+	return k.s.withRemote(k.s.p.World, run)
 }
 
 // projectFiles names the project's files beside the pin.

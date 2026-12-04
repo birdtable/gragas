@@ -18,9 +18,9 @@ const MaxRead = maxRead
 func Shown(v any) string { return shown(v) }
 
 // LoadBookComposed is the book load over the parent and the imports handed
-// in, which a test hands in until a fetch does.
+// in, for a test of the contract checks apart from the fetch.
 func LoadBookComposed(ctx context.Context, p port.Ports, root model.Root, c format.Composed) (BookReport, error) {
-	return loadBookComposed(ctx, p, root, "", nil, c)
+	return loadBookComposed(ctx, p, root, "", nil, func(model.Book) (format.Composed, error) { return c, nil })
 }
 
 // LiveRowsAt is the per-file lookup of the exemptions file's live rows, which

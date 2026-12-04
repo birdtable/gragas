@@ -76,7 +76,7 @@ Every command gragas has decided on, from one registry. Only the ones marked yes
 | `gragas changelog` | List the changes of a release, each with what a consumer does | not yet |
 | `gragas health` | Say how healthy a release is | not yet |
 | `gragas archive` | Archive a rulebook and name its successor | not yet |
-| `gragas withdraw` | Withdraw a release that should not be used | not yet |
+| `gragas withdraw` | Withdraw a release that should not be used | yes |
 | `gragas index` | List the rulebooks the index knows | not yet |
 | `gragas docs` | Export a rulebook's pages and their manifest | not yet |
 | `gragas show` | Show one rule, term, source or decision | not yet |
