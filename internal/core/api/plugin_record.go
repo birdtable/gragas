@@ -248,7 +248,21 @@ func recordInput(ctx context.Context, p port.Ports, ask PluginRecordAsk, m plugi
 	if len(m.Targets) > 0 {
 		in.plan.Target = m.Targets[0]
 	}
-	sc, err := p.Sandbox.Prepare(ctx, model.Prepare{Level: in.level, Seconds: recordSeconds, Config: cfg, Fixtures: fix})
+	// A dependency folder holds code the tool loads, so a record whose config
+	// has one runs at the sandboxed level only, as the entries call does. The
+	// first config's folder that has one is linked.
+	var resolve model.Link
+	for _, name := range ask.Config {
+		dir := path.Dir(path.Clean(name))
+		if dir == "." || dir == "/" {
+			dir = ""
+		}
+		if l, ok := resolveLink(m, root, dir); ok {
+			resolve, in.floor, in.level = l, plugin.LevelSandboxed, model.Sandboxed
+			break
+		}
+	}
+	sc, err := p.Sandbox.Prepare(ctx, model.Prepare{Level: in.level, Seconds: recordSeconds, Config: cfg, Fixtures: fix, Resolve: resolve})
 	if err != nil {
 		return in, nil, fmt.Errorf("the scratch folder could not be made: %w", err)
 	}
