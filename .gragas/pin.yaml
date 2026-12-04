@@ -3,5 +3,5 @@ source: https://github.com/birdtable/rulebook.git
 parts: [go, cli, code, tests, arch, gates, supply, agents, ts]
 kinds: [cli, web-app, no-identity, static-data]
 format: 3
-version: 1.0.0
-content_hash: t2:b4588a0bc7c48af4063dd19cf3977dfaf7a3ac62400dba53e07eec096adc7710
+version: 1.1.0
+content_hash: t2:9779f8ea80da16ee8948948c36686a6af56324649ef62ec4c4209522159b21e6
