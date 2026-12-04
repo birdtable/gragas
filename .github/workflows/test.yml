@@ -5,14 +5,22 @@
 # condition is written once per place it is read (the matrix, landing, the verdict) and
 # internal/ci_matrix_test.go holds them the same. The long fuzz run and the heavy race run are
 # long-runs.yml's. It holds no secret; its token reads the repository's contents and, in the verdict
-# job alone, the run's own jobs. Every module is fetched through the public Go module proxy, and
-# nothing is kept in the Actions cache.
+# job alone, the run's own jobs. Every module is fetched through the public Go module proxy. On
+# Linux the tools and Go's module and build caches come from the Actions cache, written from main's
+# push alone (.github/actions/tools); Windows and macOS keep none.
+# A push to a red/** branch runs it too, as a push: a red branch holds the planted breaks that prove
+# a pull request's guards, and its run is their red line. It gets this same read-only token and no
+# secret, and saves no cache, which main's push alone writes. internal/golden_update_test.go holds that.
+# A red run (RED: a push to red/**) is the ubuntu leg alone, with no race run, static job or
+# landing, so its breaks hold no macOS, Windows or static runner from the queue. A pull request is
+# never trimmed, whatever its title: a title can be edited after its run. internal/ci_matrix_test.go
+# holds the condition in each place it is read.
 name: test
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'red/**']
     tags: ['v*']
 
 # A newer push to a builder's pull request cancels the run it supersedes, so that run's runners go
@@ -97,7 +105,7 @@ jobs:
         # the standard x64 image of the same macOS), since the arm64 pool at times acquires no runner.
         # A builder's pull request runs the ubuntu leg alone. The full-matrix label is read from the
         # event, so it takes hold at the pull request's next push, or a close and reopen.
-        os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix')) && (needs.decide.outputs.proved == 'true' && '["windows-latest", "macos-latest", "macos-26-intel"]' || '["ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"]') || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix')) && !startsWith(github.ref, 'refs/heads/red/') && (needs.decide.outputs.proved == 'true' && '["windows-latest", "macos-latest", "macos-26-intel"]' || '["ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"]') || '["ubuntu-latest"]') }}
         # The ubuntu leg, the one that also runs -race, is four jobs, a runner each, so its go test
         # takes the longest shard's time and not the sum (gate/test-shards.txt): base, every package
         # but the root internal, less the crash journeys, which crash runs; internal-a, the listed
@@ -136,13 +144,10 @@ jobs:
       # REPO-SPECIFIC STEP 1 of 2 (the only lines a sibling repo changes in this job, with step 2).
       # The tests run the pinned tools and read the module graph of every system with GOPROXY off, so
       # the runner first builds go-task from the pinned tools module (docs/checks.md, Setup), lets
-      # `task tools` build and fetch the rest into .tools, and fills the module cache.
+      # `task tools` build and fetch the rest into .tools, and fills the module cache: .github/actions/tools, which on Linux first restores the caches
+      # main wrote.
       - name: tools
-        run: |
-          echo "GOTOOLCHAIN=$(go env GOVERSION)" >> "$GITHUB_ENV"
-          CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$(go env GOEXE)" github.com/go-task/task/v3/cmd/task
-          GOTOOLCHAIN=$(go env GOVERSION) ./.tools/bin/task tools
-          go mod download
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
       # The tests run programs in a user and mount namespace of their own. Ubuntu's hosted runners
       # refuse an unprivileged one by default; this lifts that for the job's runner alone.
       - name: user namespaces
@@ -175,7 +180,7 @@ jobs:
           go test -json ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 15m "${args[@]}" > "$RUNNER_TEMP/go-test.json"
       - name: go test -race
         id: race
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && matrix.shard == 'base' && steps.test.outcome != 'skipped' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && matrix.shard == 'base' && steps.test.outcome != 'skipped' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) && !startsWith(github.ref, 'refs/heads/red/') }}
         env:
           SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}
         run: |
@@ -234,7 +239,7 @@ jobs:
           MOUNTS_OUTCOME: ${{ steps.mounts.outcome }}
           RACE_OUTCOME: ${{ steps.race.outcome }}
           SHARD: ${{ matrix.os == 'ubuntu-latest' && matrix.shard || 'all' }}
-          RACE: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-') }}
+          RACE: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) && !startsWith(github.ref, 'refs/heads/red/') }}
         run: |
           events="$RUNNER_TEMP/go-test.json"
           mounts="$RUNNER_TEMP/go-test-mounts.json"
@@ -301,14 +306,61 @@ jobs:
             exit 1
           fi
 
+  # The caches .github/actions/tools restores, written from main's push alone, by a job of their
+  # own: it needs no other job, so it runs whether or not main's push runs the test legs. It is
+  # cold: it runs the action with restore 'false', so it restores no cache, and saves only what the
+  # tools step fetched and downloaded from main's tree, the release programs by name and Go's module
+  # cache. No go tool and no build cache is saved. A save at a key that is already written is
+  # refused with a warning. A pull request or a drain reads the caches and never writes one. The
+  # verdict reports this job and does not wait for it or count it: a failed save never holds main's
+  # verdict.
+  cache:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: tools
+        id: tools
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+        with:
+          restore: 'false'
+      - name: save the release programs
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .tools/bin/golangci-lint
+            .tools/bin/node
+            .tools/bin/ast-grep
+            .tools/bin/goreleaser
+            .tools/bin/changie
+            .tools/bin/vale
+            .tools/bin/actionlint
+            .tools/bin/zizmor
+          key: ${{ steps.tools.outputs.release-key }}
+      - name: save the Go module cache
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/pkg/mod
+          key: ${{ steps.tools.outputs.go-key }}
+
   # The merged tree a pull request would put on its base: the Taskfile's LANDING_FULL, every member of
   # full but test, journeys-smoke and journeys-goldens, which this run's test legs and landing-goldens
   # run, and landing-goldens, the golden journeys afresh. It runs in five groups, a runner a group, each
   # by task landing-group, which refuses a tree that does not hold its base and a member LANDING_FULL
-  # does not hold, and runs every member of its group whatever the one before it ended. Each word is
-  # task:timeout, as gragas-dev landing members reads it. internal/ci_landing_test.go holds the groups
-  # to LANDING_FULL and LANDING_FULL to full. On a drain's pull request or one labelled full-matrix; a
-  # builder's is landed in its drain.
+  # does not hold, and runs every member of its group whatever the one before it ended, each plugin
+  # call held to CI's call limit. Each word is task:timeout, as gragas-dev landing members reads it.
+  # internal/ci_landing_test.go holds the groups to LANDING_FULL and LANDING_FULL to full. On a drain's
+  # pull request or one labelled full-matrix; a builder's is landed in its drain.
   landing:
     if: ${{ github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) }}
     name: landing (${{ matrix.group }})
@@ -343,11 +395,7 @@ jobs:
           go-version-file: go.mod
           cache: false
       - name: tools
-        run: |
-          echo "GOTOOLCHAIN=$(go env GOVERSION)" >> "$GITHUB_ENV"
-          CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$(go env GOEXE)" github.com/go-task/task/v3/cmd/task
-          GOTOOLCHAIN=$(go env GOVERSION) ./.tools/bin/task tools
-          go mod download
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
       - name: user namespaces and tini
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
@@ -405,7 +453,7 @@ jobs:
         env:
           BASE: ${{ github.base_ref }}
           MEMBERS: ${{ matrix.members }}
-        run: ./.tools/bin/task --output=prefixed landing-group LANDING_BASE="$BASE" MEMBERS="$MEMBERS"
+        run: ./.tools/bin/task --output=prefixed landing-group LANDING_BASE="$BASE" MEMBERS="$MEMBERS" CALL_LIMIT=2m0s
 
   # A builder's pull request (neither FULL nor DRAIN) gets no landing, so its second ubuntu job runs
   # the landing members most reds that only landing caught came from, through gragas-dev landing
@@ -431,11 +479,7 @@ jobs:
           go-version-file: go.mod
           cache: false
       - name: tools
-        run: |
-          echo "GOTOOLCHAIN=$(go env GOVERSION)" >> "$GITHUB_ENV"
-          CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$(go env GOEXE)" github.com/go-task/task/v3/cmd/task
-          GOTOOLCHAIN=$(go env GOVERSION) ./.tools/bin/task tools
-          go mod download
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
       # The members are picked first, so the browsers' system libraries are installed only when
       # explorer-test, which starts the pinned browsers, is one of them.
       - name: pick the members
@@ -454,7 +498,7 @@ jobs:
       - name: members
         run: |
           mapfile -t members < "$RUNNER_TEMP/static-members"
-          go run ./cmd/gragas-dev landing members "${members[@]}"
+          go run ./cmd/gragas-dev landing members -call-limit 2m0s "${members[@]}"
 
   # The run's one verdict. A leg GitHub cancels because no hosted runner took it ends cancelled,
   # never failed, so a pull request's checks could read as passed by its absence. This job runs
@@ -496,11 +540,13 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           ATTEMPT: ${{ github.run_attempt }}
           EVENT: ${{ github.event_name }}
-          FULL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') }}
+          FULL: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix')) && !startsWith(github.ref, 'refs/heads/red/') }}
+          RED: ${{ startsWith(github.ref, 'refs/heads/red/') }}
           DRAIN: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') }}
           TAG: ${{ startsWith(github.ref, 'refs/tags/') }}
           PROVED: ${{ needs.decide.outputs.proved }}
           PROVED_RUN: ${{ needs.decide.outputs.run }}
+          MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         run: |
           jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
             --jq '.jobs[] | select(.name != "verdict") | [.name, (.conclusion // .status), (.runner_name // "")] | @tsv')
@@ -520,10 +566,19 @@ jobs:
             if [ "$TAG" = true ] && [ "$end" = skipped ] && [[ $name == test || $name == "test ("* ]]; then
               skip="not run: a tag runs no tests"
             # landing skipped is one job, landing or its name unfilled; run, it is a job a group, landing (<group>).
+            elif [ "$RED" = true ] && [[ $name == landing || $name == "landing ("* || $name == static ]] && [ "$end" = skipped ]; then
+              skip="not run: red branch"
             elif [ "$FULL" != true ] && [ "$DRAIN" != true ] && [[ $name == landing || $name == "landing ("* ]] && [ "$end" = skipped ]; then
               skip="not run: builder branch"
             elif { [ "$FULL" = true ] || [ "$DRAIN" = true ]; } && [ "$name" = static ] && [ "$end" = skipped ]; then
               skip="not run: landing holds its members"
+            elif [ "$name" = cache ]; then
+              # Reported, never counted: an evicted or refused save must not hold main's verdict,
+              # which a release reads. The verdict does not wait for it, so it may still be running.
+              skip="$state, not counted: a cache never holds the verdict"
+              if [ "$MAIN" != true ] && [ "$end" = skipped ]; then
+                skip="not run: main's push alone"
+              fi
             fi
             if [ -n "$skip" ]; then
               echo "$name: $skip"
@@ -583,6 +638,9 @@ jobs:
             kind="builder branch" proof="are proved in its drain's run on main and the nightly"
             if [ "$DRAIN" = true ]; then
               kind="drain head" proof="are proved in the run on main it lands as and the nightly"
+            fi
+            if [ "$RED" = true ]; then
+              kind="red branch" proof="are left out: a red run shows its breaks on ubuntu alone"
             fi
             for leg in windows-latest macos-latest macos-26-intel; do
               echo "test ($leg): not run: $kind"

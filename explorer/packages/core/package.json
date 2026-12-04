@@ -20,7 +20,8 @@
     "./views/rule": "./views/rule/index.ts",
     "./views/standing": "./views/standing/index.ts",
     "./views/terms": "./views/terms/index.ts",
-    "./views/tools": "./views/tools/index.ts"
+    "./views/tools": "./views/tools/index.ts",
+    "./views/styles": "./views/styles.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit --composite false --incremental false --listFiles -p tsconfig.json",

@@ -51,6 +51,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev census [-C dir]
        gragas-dev fetch id --platform goos/goarch [--check] [-C dir]
        gragas-dev preset-plugins [-C root] [-call-limit duration]
+       gragas-dev run-gragas [-call-limit duration] -- gragas args
        gragas-dev place src dst
        gragas-dev tools-check --platform goos/goarch [--go name,...] [--pnpm dir,...] [--node-version file] [id...] [-C dir]
        gragas-dev tools-go --platform goos/goarch id=package... [-C dir]
@@ -95,6 +96,10 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            the run alone (never the account's), and run gragas preset --check in root
            through them; gragas is built from the module here; any step that cannot
            be done is red, and nothing is skipped
+  run-gragas  build gragas from the module here, as preset-plugins does, and run it here
+           with the words after "--"; its exit code is the command's. With -call-limit,
+           the build holds each plugin call to that limit, for a CI run over a real
+           preset; with none, to the product's
   place    make dst the program src holds and remove src; dst is left alone, its
            modification time too, when it holds those bytes already, so a build
            with no change leaves bin/gragas as it was (Go's test cache reads its mtime)
@@ -188,6 +193,8 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runBrowsers(args[1:], stdout, stderr)
 		case "preset-plugins":
 			return runPresetPlugins(ctx, m.environ, args[1:], stdout, stderr)
+		case "run-gragas":
+			return runRunGragas(ctx, m.environ, args[1:], stdout, stderr)
 		case "tools-check":
 			return runToolsCheck(ctx, m.environ, args[1:], stdout, stderr)
 		case "tools-go":
