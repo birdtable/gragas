@@ -291,6 +291,14 @@ func (p *ciParser) primary() any {
 		p.take("(")
 		p.take(")")
 		return false
+	}
+	return p.term(tok)
+}
+
+// term is the value of a context term: the event's, the leg's, decide's output, an input or a step's state.
+func (p *ciParser) term(tok string) any {
+	p.t.Helper()
+	switch {
 	case tok == "github.event_name":
 		return p.e.event
 	case tok == "github.head_ref":
