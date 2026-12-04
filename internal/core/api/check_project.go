@@ -97,14 +97,8 @@ func bookReady(rep BookReport, l project.Loaded) error {
 //
 // It reads nothing of the old engine: not the old Loaded, not .gragas/parts.
 func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.ProjectCheck, error) {
-	if err := refuseOpenRun(ctx, p, l.Rulebook); err != nil {
-		return model.ProjectCheck{}, err
-	}
-	rep, err := LoadBookNamed(ctx, p, l.Rulebook, ask.NamesFile)
+	rep, err := pinnedBook(ctx, p, l, ask.NamesFile)
 	if err != nil {
-		return model.ProjectCheck{}, err
-	}
-	if err := bookReady(rep, l); err != nil {
 		return model.ProjectCheck{}, err
 	}
 	repo, err := p.Tree.FS(l.Root)
@@ -192,6 +186,23 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
 	out = repoChecks(ctx, p.FileNames, l, rep, repo, ask).AddTo(out)
 	return stateChecks(ctx, p.Tree, l, date, ask, out), halt
+}
+
+// pinnedBook reads the rulebook the pin of l names, once no run is left open
+// in it (refuseOpenRun). A book that cannot judge the project (bookReady) is
+// ErrNotReady: nothing can be said against it.
+func pinnedBook(ctx context.Context, p port.Ports, l project.Loaded, namesFile string) (BookReport, error) {
+	if err := refuseOpenRun(ctx, p, l.Rulebook); err != nil {
+		return BookReport{}, err
+	}
+	rep, err := LoadBookNamed(ctx, p, l.Rulebook, namesFile)
+	if err != nil {
+		return BookReport{}, err
+	}
+	if err := bookReady(rep, l); err != nil {
+		return BookReport{}, err
+	}
+	return rep, nil
 }
 
 // partsLacking is the parts, in the pin's order, that the book's structure

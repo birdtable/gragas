@@ -1,10 +1,15 @@
 {
-  "extends": "../../tsconfig.library.json",
+  "$comment": "The element imports core's sources, which are bundler-mode (relative imports end in .ts), so its declarations are emitted in bundler mode too, beside vite's library build (ts.compiler.3). The subset check compiles this file in memory.",
+  "extends": "../../tsconfig.bundler.json",
   "compilerOptions": {
     "lib": ["es2023", "dom", "dom.iterable"],
     "types": [],
     "jsx": "react-jsx",
-    "rootDir": "src"
+    "noEmit": false,
+    "declaration": true,
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": "..",
+    "outDir": "dist/types"
   },
   "include": ["src"]
 }
