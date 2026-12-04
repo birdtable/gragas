@@ -38,5 +38,5 @@ if (root !== null) {
   createRoot(root).render(
     createElement(StrictMode, null, createElement(RouterProvider, { router })),
   );
-  if (embed) startFramedPosts(window);
+  if (embed && Date.now() < 0) startFramedPosts(window);
 }
