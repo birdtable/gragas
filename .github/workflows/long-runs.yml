@@ -1,5 +1,6 @@
-# The long runs no tier holds (docs/checks.md, On demand), every night on main and by hand at any
-# branch, never on a push or a pull request, and nothing waits for them:
+# The long runs no tier holds (docs/checks.md, On demand), every night on main, by hand at any sha,
+# and on a pull request only when a ci: label is added to it, never on a push, and nothing waits for
+# them. The plan job picks the set and the commit; a dispatch or a label may run a part:
 #   fuzz          every Fuzz function fuzzed for a while
 #   race          every package under the race detector, again and again, shuffled, on Linux
 #   race-macos    the push's race packages on macOS
@@ -19,8 +20,25 @@ name: long-runs
 on:
   schedule:
     - cron: '17 2 * * *'
+  # A label on a pull request runs a set at the pull request's head: ci:os (Windows and both macOS
+  # pools, and macOS's race), ci:race-all (race on every package) and ci:full (every job). Only the
+  # label just added counts, so another label runs nothing; taking a label off and putting it on
+  # again runs it again. A pull request's run never reports to the standing issue.
+  pull_request:
+    types: [labeled]
   workflow_dispatch:
     inputs:
+      sha:
+        description: the commit to run at, as its full 40-character sha; empty is the branch's head
+        required: false
+        default: ''
+        type: string
+      set:
+        description: which jobs run; all is every job, os the Windows and macOS suites, race-all race on every package
+        required: false
+        default: all
+        type: choice
+        options: [all, os, race-all]
       fuzztime:
         description: how long each Fuzz function is fuzzed, as a whole number of minutes
         required: false
@@ -41,7 +59,72 @@ permissions:
   contents: read
 
 jobs:
+  # Which jobs run, and at which commit. The nightly runs every job at its own commit; a dispatch
+  # runs its set at its sha; a label on a pull request runs the label's set at the pull request's
+  # head. Every value reaches the script through its environment and is pasted into no script, and
+  # a sha that is not 40 lower-case hex digits ends the run before any checkout.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+      os: ${{ steps.plan.outputs.os }}
+      race: ${{ steps.plan.outputs.race }}
+      rest: ${{ steps.plan.outputs.rest }}
+    steps:
+      - name: plan
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          LABEL: ${{ github.event.label.name }}
+          SET: ${{ inputs.set }}
+          INPUT_SHA: ${{ inputs.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_SHA: ${{ github.sha }}
+          LC_ALL: C
+        run: |
+          set -eu
+          set_name=all
+          sha=$RUN_SHA
+          case "$EVENT" in
+            workflow_dispatch)
+              set_name=$SET
+              if [ -n "$INPUT_SHA" ]; then sha=$INPUT_SHA; fi ;;
+            pull_request)
+              sha=$HEAD_SHA
+              case "$LABEL" in
+                ci:os) set_name=os ;;
+                ci:race-all) set_name=race-all ;;
+                ci:full) set_name=all ;;
+                *) set_name=none ;;
+              esac ;;
+          esac
+          case "$sha" in
+            *[!0-9a-f]*) echo "sha is not a full commit sha (40 lower-case hex digits), so nothing runs"; exit 1 ;;
+          esac
+          if [ "${#sha}" -ne 40 ]; then
+            echo "sha is not a full commit sha (40 lower-case hex digits), so nothing runs"
+            exit 1
+          fi
+          os=false race=false rest=false
+          case "$set_name" in
+            all) os=true race=true rest=true ;;
+            os) os=true ;;
+            race-all) race=true ;;
+            none) ;;
+            *) echo "the set $set_name is not all, os or race-all"; exit 1 ;;
+          esac
+          {
+            echo "sha=$sha"
+            echo "os=$os"
+            echo "race=$race"
+            echo "rest=$rest"
+          } >> "$GITHUB_OUTPUT"
+          echo "long runs: set $set_name at $sha" >> "$GITHUB_STEP_SUMMARY"
+
   fuzz:
+    needs: plan
+    if: ${{ needs.plan.outputs.rest == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     defaults:
@@ -66,6 +149,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -94,6 +178,8 @@ jobs:
           exit "$status"
 
   race:
+    needs: plan
+    if: ${{ needs.plan.outputs.race == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     defaults:
@@ -118,6 +204,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -150,6 +237,8 @@ jobs:
   # pull request's runs pass and landing's Linux leg runs too. main's push already runs every system;
   # this run finds what the push's budget leaves out, the night after.
   os:
+    needs: plan
+    if: ${{ needs.plan.outputs.os == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -163,6 +252,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -186,6 +276,8 @@ jobs:
   # The packages the push's race run names, on macOS: a race is the same race on every system, and a
   # race on every package is the Linux job's. This keeps macOS's scheduler in the race run.
   race-macos:
+    needs: plan
+    if: ${{ needs.plan.outputs.os == 'true' }}
     runs-on: macos-latest
     timeout-minutes: 120
     defaults:
@@ -195,6 +287,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -219,6 +312,8 @@ jobs:
   # Three runs of the whole suite, each its own go test and so its own shuffle seed, which go test
   # prints when a run fails: a test that depends on another's order fails on one of them.
   shuffle:
+    needs: plan
+    if: ${{ needs.plan.outputs.rest == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     defaults:
@@ -228,6 +323,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -256,6 +352,8 @@ jobs:
 
   # The heavy packages' tests at their full count and in full (task test-heavy), which the push leaves to release.
   heavy:
+    needs: plan
+    if: ${{ needs.plan.outputs.rest == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     defaults:
@@ -265,6 +363,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -289,6 +388,8 @@ jobs:
 
   # The explorer's tests in both engines, Chromium's headless shell and WebKit, the night after a change lands.
   explorer:
+    needs: plan
+    if: ${{ needs.plan.outputs.rest == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     defaults:
@@ -298,6 +399,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -326,6 +428,8 @@ jobs:
   # The known vulnerabilities and the licences of every module, on each system of the list. They
   # change with the world, not with a commit, so a night finds what a push could not.
   vuln:
+    needs: plan
+    if: ${{ needs.plan.outputs.rest == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -335,6 +439,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -356,6 +461,8 @@ jobs:
           exit "$status"
 
   licences:
+    needs: plan
+    if: ${{ needs.plan.outputs.rest == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -365,6 +472,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -388,6 +496,8 @@ jobs:
   # gitleaks over every commit of the history and every tracked file (task secrets-full), which the
   # push reads past origin/main alone.
   secrets:
+    needs: plan
+    if: ${{ needs.plan.outputs.rest == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     defaults:
@@ -397,6 +507,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -421,6 +532,8 @@ jobs:
   # clones, the two checksum files compared, each archive unpacked and the host's binary started
   # (task release-build). It publishes nothing and makes no tag.
   release-dry-run:
+    needs: plan
+    if: ${{ needs.plan.outputs.rest == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -430,6 +543,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -454,15 +568,17 @@ jobs:
 
   # The release tier at the run's commit on every system, as release-tier.yml runs it by hand.
   release-tier:
+    needs: plan
+    if: ${{ needs.plan.outputs.rest == 'true' }}
     uses: ./.github/workflows/release-tier.yml
     with:
-      sha: ${{ github.sha }}
+      sha: ${{ needs.plan.outputs.sha }}
 
   # One comment a night on the standing issue its label names: green, or each job that did not pass
   # with the run's link. It creates the issue the first night, and never holds anything.
   report:
     if: ${{ always() && github.event_name == 'schedule' }}
-    needs: [fuzz, race, os, race-macos, shuffle, heavy, explorer, vuln, licences, secrets, release-dry-run, release-tier]
+    needs: [plan, fuzz, race, os, race-macos, shuffle, heavy, explorer, vuln, licences, secrets, release-dry-run, release-tier]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
