@@ -1614,6 +1614,15 @@ explorer:
         - core/formatter
         - core/markup
         - core/parts
+    - name: standalone/here
+      path: explorer/packages/standalone/src/here
+      may:
+        - contract
+        - tokens
+        - core/data
+        - core/selectors
+        - core/messages
+        - core/parts
     - name: standalone
       path: explorer/packages/standalone
       may:
@@ -1625,6 +1634,7 @@ explorer:
         - core/formatter
         - core/parts
         - core/views/*
+        - standalone/here
     - name: element
       path: explorer/packages/element
       may:

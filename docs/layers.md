@@ -126,7 +126,8 @@ arch.ports.8: the explorer's modules have the contexts' independence contract; a
 | `core/markup` | `explorer/packages/core/markup` | nothing |
 | `core/parts` | `explorer/packages/core/parts` | `tokens`, `core/messages`, `core/formatter` |
 | `core/views/*` | `explorer/packages/core/views/*` | `contract`, `tokens`, `core/data`, `core/selectors`, `core/messages`, `core/formatter`, `core/markup`, `core/parts` |
-| `standalone` | `explorer/packages/standalone` | `contract`, `tokens`, `core/data`, `core/selectors`, `core/messages`, `core/formatter`, `core/parts`, `core/views/*` |
+| `standalone/here` | `explorer/packages/standalone/src/here` | `contract`, `tokens`, `core/data`, `core/selectors`, `core/messages`, `core/parts` |
+| `standalone` | `explorer/packages/standalone` | `contract`, `tokens`, `core/data`, `core/selectors`, `core/messages`, `core/formatter`, `core/parts`, `core/views/*`, `standalone/here` |
 | `element` | `explorer/packages/element` | `contract`, `tokens`, `core/data`, `core/selectors`, `core/messages`, `core/formatter`, `core/views/*` |
 | `plugin-docs` | `explorer/packages/plugin-docs` | `tokens`, `element` |
 | `plugin-portal` | `explorer/packages/plugin-portal` | `tokens`, `element` |
