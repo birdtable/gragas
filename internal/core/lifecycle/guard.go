@@ -401,7 +401,7 @@ func Values(b model.Book, show func(any) string) map[string]model.Guarded {
 // bindingField is the field Values holds a binding under: its identity, the
 // tool, target and key that bind, rebind and unbind name it by.
 func bindingField(b model.Binding) string {
-	return "binding " + b.Tool + " " + string(b.Target) + " " + b.Key
+	return "binding " + b.Tool + " " + string(b.Target)
 }
 
 // bindingValues puts each binding of r by its identity (bindingField): the
