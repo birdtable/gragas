@@ -110,5 +110,5 @@ func effective(r model.Rule, b model.Binding, grid model.Grid) bool {
 		}
 		return false
 	}
-	return grid[b.Ref(r.ID)] == model.TruthPass
+	return grid[b.Ref(r.ID)] != ""
 }
