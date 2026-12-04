@@ -12,6 +12,9 @@ import (
 // mappings and lists of lists is planned as one record line with its keys in
 // byte order; one nested past the bound, or holding an empty list or mapping,
 // is refused with a hint. Risk: an ast-grep rule the record cannot carry, or
+// noKey is a mapping key that is empty.
+const noKey = ""
+
 // a value written in an order the loaded book does not match.
 func TestABindingsValueMayNestListsAndMappings(t *testing.T) {
 	t.Parallel()
@@ -32,7 +35,7 @@ func TestABindingsValueMayNestListsAndMappings(t *testing.T) {
 		"too deep":    deep,
 		"empty list":  map[string]any{"rule": []any{}},
 		"empty map":   []any{map[string]any{}},
-		"no key":      map[string]any{"": "a"},
+		"no key":      map[string]any{noKey: "a"},
 		"other value": map[string]any{"a": struct{}{}},
 	} {
 		bad := lintBinding(model.SeverityError)

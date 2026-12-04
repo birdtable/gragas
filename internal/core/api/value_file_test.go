@@ -57,7 +57,7 @@ func valueWorld(t *testing.T, more map[string]string) (*porttest.World, model.Ro
 }
 
 func valueBind(file string) model.BindRule {
-	return model.BindRule{ID: "go.errors.2", ValueFile: file,
+	return model.BindRule{ID: "go.errors.1", ValueFile: file,
 		Binding: model.Binding{Tool: "lint-a", Target: "source", Key: "ast", Severity: model.SeverityError, Rung: 1, RunPoint: "commit"}}
 }
 
@@ -77,7 +77,7 @@ func TestAValueFileRoundTripsThroughTheRulesFile(t *testing.T) {
 		}
 		return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: "x\n"}}}, nil
 	}
-	c, ref, err := coreapi.Bind(ctx, w.Ports(), coreapi.OverlayAsk{ChangeAsk: changeAsk(root, "gragas bind go.errors.2")}, valueBind("values/ast.yaml"))
+	c, ref, err := coreapi.Bind(ctx, w.Ports(), coreapi.OverlayAsk{ChangeAsk: changeAsk(root, "gragas bind go.errors.1")}, valueBind("values/ast.yaml"))
 	if err != nil || ref != nil {
 		t.Fatal(ref, err)
 	}
@@ -98,7 +98,7 @@ func TestAValueFileRoundTripsThroughTheRulesFile(t *testing.T) {
 	var got any
 	for _, r := range l.Book.Rules {
 		for _, b := range r.Bindings {
-			if r.ID == "go.errors.2" && b.Key == "ast" {
+			if r.ID == "go.errors.1" && b.Key == "ast" {
 				got = b.Value
 			}
 		}
@@ -106,7 +106,7 @@ func TestAValueFileRoundTripsThroughTheRulesFile(t *testing.T) {
 	if !reflect.DeepEqual(got, astValue()) {
 		t.Errorf("the value read back = %#v\nwant %#v", got, astValue())
 	}
-	again, ref, err := coreapi.Bind(ctx, w.Ports(), coreapi.OverlayAsk{ChangeAsk: runTwo(changeAsk(root, "gragas bind go.errors.2"))}, valueBind("values/ast.yaml"))
+	again, ref, err := coreapi.Bind(ctx, w.Ports(), coreapi.OverlayAsk{ChangeAsk: runTwo(changeAsk(root, "gragas bind go.errors.1"))}, valueBind("values/ast.yaml"))
 	if err != nil || ref != nil {
 		t.Fatal(ref, err)
 	}
@@ -138,7 +138,7 @@ func TestAValueFileItCannotTakeIsRefused(t *testing.T) {
 		"both":      func() model.BindRule { r := valueBind("v/ok.yaml"); r.Binding.Value = true; return r }(),
 	} {
 		w, root, _ := valueWorld(t, files)
-		_, ref, err := coreapi.Bind(context.Background(), w.Ports(), coreapi.OverlayAsk{ChangeAsk: changeAsk(root, "gragas bind go.errors.2")}, req)
+		_, ref, err := coreapi.Bind(context.Background(), w.Ports(), coreapi.OverlayAsk{ChangeAsk: changeAsk(root, "gragas bind go.errors.1")}, req)
 		if err != nil || ref == nil || ref.Hint() == "" {
 			t.Errorf("%s: ref = %v, err = %v; want a refusal with a hint", name, ref, err)
 		}
@@ -162,7 +162,7 @@ func TestAValueThePluginRefusesIsNotWritten(t *testing.T) {
 		return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: "x\n"}}}, nil
 	}
 	before := read(t, w, root, "book/language/go/rules/errors.yaml")
-	c, ref, err := coreapi.Bind(ctx, w.Ports(), coreapi.OverlayAsk{ChangeAsk: changeAsk(root, "gragas bind go.errors.2")}, valueBind("values/ast.yaml"))
+	c, ref, err := coreapi.Bind(ctx, w.Ports(), coreapi.OverlayAsk{ChangeAsk: changeAsk(root, "gragas bind go.errors.1")}, valueBind("values/ast.yaml"))
 	if err == nil && ref == nil {
 		if out := c.Apply(ctx, ""); out.Word == model.Done {
 			t.Fatal("a value the plugin refuses was bound")

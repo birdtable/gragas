@@ -73,13 +73,7 @@ type plans[R any] struct {
 func bindPlans() plans[model.BindRule] {
 	return plans[model.BindRule]{own: lifecycle.PlanBind, lent: lifecycle.PlanBindBorrowed,
 		valueAt: func(r model.BindRule) string { return r.ValueFile },
-		valued: func(r model.BindRule, v any) (model.BindRule, error) {
-			if r.Binding.Value != nil {
-				return r, bothValues()
-			}
-			r.Binding.Value = v
-			return r, nil
-		}}
+		valued:  bindValued}
 }
 
 // rebindPlans rank a changed value of the rulebook's own rule by the
@@ -93,13 +87,7 @@ func rebindPlans() plans[model.RebindRule] {
 			return r
 		},
 		valueAt: func(r model.RebindRule) string { return r.ValueFile },
-		valued: func(r model.RebindRule, v any) (model.RebindRule, error) {
-			if r.Value != nil {
-				return r, bothValues()
-			}
-			r.Value = &v
-			return r, nil
-		}}
+		valued:  rebindValued}
 }
 
 func unbindPlans() plans[model.UnbindRule] {
@@ -146,20 +134,6 @@ func (pl plans[R]) to(ctx context.Context, p port.Ports, ask OverlayAsk, id stri
 		}
 		return out, err
 	}, func() extraFiles { return extra })
-}
-
-// withValue is req with the value the file at valueAt holds, read afresh at
-// each reading, so the apply writes the bytes it judged; req as it is for
-// none.
-func (pl plans[R]) withValue(tree port.Tree, root model.Root, req R, valueAt string) (R, error) {
-	if valueAt == "" || pl.valued == nil {
-		return req, nil
-	}
-	v, err := valueFile(tree, root, valueAt)
-	if err != nil {
-		return req, err
-	}
-	return pl.valued(req, v)
 }
 
 // asked is what a request is planned against: the ports, the overlay

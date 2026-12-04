@@ -14,7 +14,7 @@ import (
 )
 
 // MostValueFile is the most bytes a binding's value file holds: a value is a
-// tool's setting, such as an ast-grep rule, and never a document of its own.
+// tool's setting, such as a structural rule, and never a document of its own.
 const MostValueFile = 64 << 10
 
 // valueFile is the value of a binding the file at from holds, from the
@@ -75,4 +75,38 @@ func noJSON(v any) bool {
 func bothValues() error {
 	return &lifecycle.Refusal{Msg: "the binding's value is given twice, with --value and --value-file",
 		Hint: "give the value one way: --value for a single value, --value-file for a structured one"}
+}
+
+// withValue is req with the value the file at valueAt holds, read afresh at
+// each reading, so the apply writes the bytes it judged; req as it is for
+// none.
+func (pl plans[R]) withValue(tree port.Tree, root model.Root, req R, valueAt string) (R, error) {
+	if valueAt == "" || pl.valued == nil {
+		return req, nil
+	}
+	v, err := valueFile(tree, root, valueAt)
+	if err != nil {
+		return req, err
+	}
+	return pl.valued(req, v)
+}
+
+// bindValued is a bind with the value its value file holds; a value given
+// with --value as well is refused.
+func bindValued(r model.BindRule, v any) (model.BindRule, error) {
+	if r.Binding.Value != nil {
+		return r, bothValues()
+	}
+	r.Binding.Value = v
+	return r, nil
+}
+
+// rebindValued is a rebind with the value its value file holds; a value
+// given with --value as well is refused.
+func rebindValued(r model.RebindRule, v any) (model.RebindRule, error) {
+	if r.Value != nil {
+		return r, bothValues()
+	}
+	r.Value = &v
+	return r, nil
 }

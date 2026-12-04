@@ -370,7 +370,7 @@ func structuredValue(v any) bool {
 }
 
 // mostValueDepth is how deep a binding's value nests its lists and
-// mappings: an ast-grep rule's all, any and not nest a few levels, and none
+// mappings: a structural rule's all, any and not nest a few levels, and none
 // needs more.
 const mostValueDepth = 16
 

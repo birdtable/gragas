@@ -135,7 +135,7 @@ func recordRefusals() []refusal {
 		{"a record with an empty value", "", "go.errors.1", "sources", "", "ref: \"\"\nbacks: rule", "not a text"},
 		{"a record with an empty list", "", "go.errors.3", "exemptions", "", "paths: []\nreason: none", "holds an empty list"},
 		{"a record with an empty item in a list", "", "go.errors.3", "exemptions", "", "paths: [\"\"]\nreason: none", "holds an item that is not a text"},
-		{"a record with a mapping in a list", "", "go.errors.3", "exemptions", "", "paths: [{a: b}]\nreason: none", "holds an item that is not a text"},
+		{"a record with an empty mapping in a list", "", "go.errors.3", "exemptions", "", "paths: [{}]\nreason: none", "empty mapping"},
 		{"a record with a before value", "", "go.errors.1", "sources", "x", "ref: a\nbacks: rule", "not a mapping"},
 		{"a record in a list inside a flow mapping", flow, "a.b.1", "reasoning.pros", "", "ref: a", "written in flow style"},
 	}
