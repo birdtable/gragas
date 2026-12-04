@@ -154,6 +154,14 @@ export function Explorer(props: ExplorerProps): ReactElement {
   // change to any of them is the host's, and wins.
   const [own, setOwn] = useState<{ from: string; to: string } | null>(null);
   const inputs = JSON.stringify([view, part, kind, rule, standing, location]);
+  // The inputs as last committed, for a move: a click can reach the listener
+  // before the passive effect that would hand it a fresh `navigate` has run
+  // (WebKit runs a task between the two), and a move keyed to the inputs
+  // before would be dropped at once. A layout effect runs in the commit.
+  const committed = useRef(inputs);
+  useLayoutEffect(() => {
+    committed.current = inputs;
+  }, [inputs]);
   const source = useMemo<DataSource | null>(
     () =>
       src === undefined || src === ""
@@ -185,9 +193,9 @@ export function Explorer(props: ExplorerProps): ReactElement {
         cancelable: true,
       });
       const moved = host?.dispatchEvent(event) ?? true;
-      if (moved) setOwn({ from: inputs, to });
+      if (moved) setOwn({ from: committed.current, to });
     },
-    [container, inputs],
+    [container],
   );
 
   // A link a view draws is a hash route (`#/rules/<id>`): followed inside the

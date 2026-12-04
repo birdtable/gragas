@@ -4,7 +4,12 @@ import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { playwright } from "@vitest/browser-playwright";
 import { builtElement } from "./packages/element/test/built-element.ts";
-import { defineConfig, type Plugin } from "vitest/config";
+import { noEffectCss } from "./packages/element/vite.config.ts";
+import {
+  defineConfig,
+  type Plugin,
+  type TestProjectInlineConfiguration,
+} from "vitest/config";
 
 // MSW's browser worker script is served from the package itself at the path the
 // worker registers, so no copy of a third-party file is kept here.
@@ -66,6 +71,43 @@ const elementEntry = fileURLToPath(
   new URL("./packages/element/src/index.ts", import.meta.url),
 );
 
+// A browser project: the tests named, in Chromium's headless shell and in
+// WebKit, with no DOM shim, in the group `order` sets.
+function browserProject(
+  name: string,
+  order: number,
+  plugins: Plugin[],
+  include: string[],
+): TestProjectInlineConfiguration {
+  return {
+    extends: true,
+    plugins: [mswWorker(), ...plugins],
+    resolve: { alias: { "@gragas/element": elementEntry } },
+    // The data tests read the engine's fixture folder, one level above the
+    // workspace, as text the page imports.
+    server: { fs: { allow: [".."] } },
+    test: {
+      name,
+      include,
+      testTimeout: 30_000,
+      // Each test file runs in an iframe of one page per engine; files side
+      // by side, and beside the node projects' own load, lose that iframe
+      // under load ("Frame was detached", "Cannot find vitest-iframe").
+      // One file at a time per engine, one project after another, and after
+      // the node projects: no retry and no longer timeout hides it.
+      fileParallelism: false,
+      sequence: { groupOrder: order },
+      browser: {
+        enabled: true,
+        headless: true,
+        provider: playwright(),
+        instances: [{ browser: "chromium" }, { browser: "webkit" }],
+        commands: { freePort, builtElement },
+      },
+    },
+  };
+}
+
 export default defineConfig({
   optimizeDeps: { entries: scanned },
   // The journey inlines the fixture bundle the Go side ships.
@@ -89,43 +131,34 @@ export default defineConfig({
           testTimeout: 60_000,
         },
       },
-      {
-        extends: true,
-        plugins: [mswWorker()],
-        resolve: { alias: { "@gragas/element": elementEntry } },
-        // The data tests read the engine's fixture folder, one level above the
-        // workspace, as text the page imports.
-        server: { fs: { allow: [".."] } },
-        test: {
-          name: "browser",
-          // The browser/ folder, and the parts: each part's test and the
-          // catalogue test render through core/test's harness.
-          include: [
-            "browser/**/*.test.ts",
-            "packages/core/parts/**/*.test.tsx",
-            "packages/core/views/**/*.test.tsx",
-            "packages/standalone/test/**/*.test.tsx",
-            "packages/element/test/**/*.test.tsx",
-            "packages/plugin-docs/test/**/*.test.tsx",
-            "packages/plugin-portal/test/**/*.test.tsx",
-          ],
-          testTimeout: 30_000,
-          // Each test file runs in an iframe of one page per engine; files side
-          // by side, and beside the node projects' own load, lose that iframe
-          // under load ("Frame was detached", "Cannot find vitest-iframe").
-          // One file at a time per engine, and after the node
-          // projects: no retry and no longer timeout hides it.
-          fileParallelism: false,
-          sequence: { groupOrder: 1 },
-          browser: {
-            enabled: true,
-            headless: true,
-            provider: playwright(),
-            instances: [{ browser: "chromium" }, { browser: "webkit" }],
-            commands: { freePort, builtElement },
-          },
-        },
-      },
+      // The browser/ folder, and the parts: each part's test and the
+      // catalogue test render through core/test's harness.
+      browserProject(
+        "browser",
+        1,
+        [],
+        [
+          "browser/**/*.test.ts",
+          "packages/core/parts/**/*.test.tsx",
+          "packages/core/views/**/*.test.tsx",
+          "packages/standalone/test/**/*.test.tsx",
+          "packages/element/test/**/*.test.tsx",
+        ],
+      ),
+      // The plugins import the element as its build ships it: the views' and
+      // parts' CSS imported for effect is an empty module there, so importing
+      // a plugin injects no stylesheet and starts no timer (Vite's client
+      // schedules one as it injects a style). One server resolves a file one
+      // way for every test, so they are a project of their own, run after.
+      browserProject(
+        "plugins",
+        2,
+        [noEffectCss()],
+        [
+          "packages/plugin-docs/test/**/*.test.tsx",
+          "packages/plugin-portal/test/**/*.test.tsx",
+        ],
+      ),
     ],
   },
 });

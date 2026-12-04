@@ -2,6 +2,7 @@
 // element defined through its public entry, the bundle read from `src` over the
 // network (MSW's worker answers it), each view chosen by attribute, and the host
 // page's own styles and tokens held against the shadow root.
+import { CONTRACT_VERSION } from "@gragas/contract";
 import { createMessages, missingFrame } from "@gragas/core";
 import { http, HttpResponse } from "msw";
 import { setupWorker } from "msw/browser";
@@ -157,6 +158,7 @@ describe("the view attribute", () => {
   test("shows the previous-major notice inside the element", async () => {
     // The contract's schema holds a bundle to major 1, so the reader here is
     // a major-2 one: the notice must draw in the shadow root, not the page.
+    // The fixture is written at the contract's version, which the notice names.
     serve(bundleText);
     const host = document.createElement("div");
     document.body.append(host);
@@ -179,7 +181,12 @@ describe("the view attribute", () => {
           () =>
             inside.querySelector('[data-notice="previous-major"]')?.textContent,
         )
-        .toBe(say("shell.previous-major", { contract: "1.3", reader: "2.0" }));
+        .toBe(
+          say("shell.previous-major", {
+            contract: CONTRACT_VERSION,
+            reader: "2.0",
+          }),
+        );
       expect(
         document.querySelector('[data-notice="previous-major"]'),
       ).toBeNull();

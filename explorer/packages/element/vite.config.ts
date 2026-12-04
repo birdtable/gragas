@@ -19,10 +19,12 @@ const external = [
 // from core's `?inline` CSS. The views and parts also import their CSS for
 // effect, which the standalone explorer needs and a host page must never get:
 // a bundler would put it in the host's document. Here each such import is an
-// empty module, so the build writes no stylesheet and injects none.
+// empty module, so the build writes no stylesheet and injects none. The
+// plugins' browser tests read the element from source through the same plugin
+// (../../vitest.config.ts), so they import it as this build ships it.
 export const effectCssId = "\0gragas-effect-css";
 
-function noEffectCss(): Plugin {
+export function noEffectCss(): Plugin {
   return {
     name: "gragas-no-effect-css",
     enforce: "pre",
