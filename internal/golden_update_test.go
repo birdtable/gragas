@@ -144,23 +144,9 @@ func goldenUpdateProblems(text string) []string {
 	if len(w.Jobs) == 0 {
 		out = append(out, "it has no job")
 	}
-	update, refused, resolved := 0, false, ""
+	out = append(out, goldenUpdateBranchProblems(w)...)
+	update := 0
 	for name, job := range w.Jobs {
-		for _, s := range job.Steps {
-			if strings.Contains(s.Run, "git check-ref-format --branch") && strings.Contains(s.Run, goldenUpdateRefuseRefs) &&
-				strings.Contains(s.Run, goldenUpdateRefuseHex) && strings.Contains(s.Run, goldenUpdateRefuseOdd) {
-				refused = true
-			}
-			if strings.Contains(s.Run, goldenUpdateLsRemote) && strings.Contains(s.Run, goldenUpdateOneHead) &&
-				s.Env["REPO_URL"] == goldenUpdateThisRepoURL && s.ID != "" {
-				resolved = s.ID
-			}
-		}
-		for _, s := range job.Steps {
-			if strings.HasPrefix(s.Uses, "actions/checkout@") && (resolved == "" || s.With["ref"] != "${{ steps."+resolved+".outputs.sha }}") {
-				out = append(out, "job "+name+"'s checkout takes "+fmt.Sprint(s.With["ref"])+", not the commit a step resolved as the branch's one head on this repository")
-			}
-		}
 		readOnly("job "+name, job.Permissions)
 		for _, s := range job.Steps {
 			if strings.HasPrefix(s.Uses, "actions/checkout@") && s.With["persist-credentials"] != false {
@@ -190,11 +176,38 @@ func goldenUpdateProblems(text string) []string {
 			}
 		}
 	}
-	if !refused {
-		out = append(out, "no step refuses a branch under refs/, one of 7 to 40 hex characters and one with a character a plain branch name does not hold")
-	}
 	if update != 1 {
 		out = append(out, "no one step runs go test with -update")
+	}
+	return out
+}
+
+// goldenUpdateBranchProblems is what is wrong with how golden-update.yml takes its branch input: a step
+// refuses a name that is not a plain branch's, a step resolves the branch's one head on this
+// repository, and each checkout takes that head.
+func goldenUpdateBranchProblems(w goldenUpdateWorkflow) []string {
+	var out []string
+	refused := false
+	for name, job := range w.Jobs {
+		resolved := ""
+		for _, s := range job.Steps {
+			if strings.Contains(s.Run, "git check-ref-format --branch") && strings.Contains(s.Run, goldenUpdateRefuseRefs) &&
+				strings.Contains(s.Run, goldenUpdateRefuseHex) && strings.Contains(s.Run, goldenUpdateRefuseOdd) {
+				refused = true
+			}
+			if strings.Contains(s.Run, goldenUpdateLsRemote) && strings.Contains(s.Run, goldenUpdateOneHead) &&
+				s.Env["REPO_URL"] == goldenUpdateThisRepoURL && s.ID != "" {
+				resolved = s.ID
+			}
+		}
+		for _, s := range job.Steps {
+			if strings.HasPrefix(s.Uses, "actions/checkout@") && (resolved == "" || s.With["ref"] != "${{ steps."+resolved+".outputs.sha }}") {
+				out = append(out, "job "+name+"'s checkout takes "+fmt.Sprint(s.With["ref"])+", not the commit a step resolved as the branch's one head on this repository")
+			}
+		}
+	}
+	if !refused {
+		out = append(out, "no step refuses a branch under refs/, one of 7 to 40 hex characters and one with a character a plain branch name does not hold")
 	}
 	return out
 }
