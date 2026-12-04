@@ -1,6 +1,7 @@
 package clock
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/birdtable/gragas/internal/host/tool"
@@ -19,11 +20,11 @@ import (
 func Busy() (float64, time.Duration, error) {
 	r, err := load.Read()
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, fmt.Errorf("load read: %w", err)
 	}
 	cpu, err := tool.ChildrenCPU()
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, fmt.Errorf("tool children cpu: %w", err)
 	}
 	return r.One, cpu, nil
 }
