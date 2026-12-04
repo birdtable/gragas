@@ -214,7 +214,11 @@ func parseListed(data string) (lines, bad []string) {
 // the kit's name for a signal's stop came in (gragas#1962). An entry here
 // that the list no longer holds is red (gragas#1963).
 func admitted() []string {
-	return []string{"nolint cmd/gragas/standin_module_test.go paralleltest"}
+	return []string{
+		"nolint cmd/gragas/standin_module_test.go paralleltest",
+		"nolint internal/port/runs.go iface",
+		"nolint internal/port/runs.go iface",
+	}
 }
 
 // grown is each entry of list that base, the list at the merge base, does
