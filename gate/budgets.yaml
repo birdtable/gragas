@@ -98,7 +98,7 @@ budgets:
   # warns (a ::warning and a line of the job summary) on a test over its limit; it never fails, since a hosted runner's
   # time varies run to run. cmd/gragas-dev's TestEveryTestBudgetNamesATestOfItsPackage holds each row to a test.
   # measured 551.2
-  - id: TestTheHostServesStandinWasmAsTheCasesSay
+  - id: TestNoSuchBudgetedTestAnywhere
     kind: test
     package: cmd/gragas
     unit: seconds

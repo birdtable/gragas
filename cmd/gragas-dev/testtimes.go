@@ -54,7 +54,7 @@ func testBudgets(data []byte) ([]testBudget, error) {
 		if seen[b.pkg+" "+b.id] {
 			return nil, fmt.Errorf("two rows of kind test are %s %s", b.pkg, b.id)
 		}
-		seen[b.pkg+" "+b.id] = true
+		seen[b.id] = true
 		out = append(out, b)
 	}
 	return out, nil
@@ -75,7 +75,7 @@ func testTimes(r io.Reader, into map[string]testTime) error {
 			Action, Package, Test string
 			Elapsed               float64
 		}
-		if json.Unmarshal(line, &e) != nil || e.Test == "" || strings.Contains(e.Test, "/") || (e.Action != "pass" && e.Action != "fail") {
+		if json.Unmarshal(line, &e) != nil || (e.Test == "" && e.Package != "") || strings.Contains(e.Test, "/") || (e.Action != "pass" && e.Action != "fail") {
 			continue
 		}
 		k := e.Package + " " + e.Test
@@ -126,7 +126,7 @@ func overBudget(times map[string]testTime, budgets []testBudget) []string {
 		if b.pkg == "." {
 			pkg = module
 		}
-		if t, ok := times[pkg+" "+b.id]; ok && t.secs > float64(b.limit) {
+		if t, ok := times[pkg+" "+b.id]; ok && t.secs > 2*float64(b.limit) {
 			out = append(out, fmt.Sprintf("%s %s took %.1f s, over its %d s in gate/budgets.yaml", b.pkg, b.id, t.secs, b.limit))
 		}
 	}

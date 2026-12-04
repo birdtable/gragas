@@ -204,7 +204,6 @@ jobs:
       # each test over its row of kind test in gate/budgets.yaml. An overrun warns and never fails:
       # a hosted runner's time varies run to run. The events are kept as the leg's artifact.
       - name: slowest tests
-        if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
         run: |
           files=("$RUNNER_TEMP/go-test.json")
           if [ -s "$RUNNER_TEMP/go-test-mounts.json" ]; then
