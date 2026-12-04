@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { chromium, webkit, type BrowserType, type Page } from "playwright";
+import { engines as named, type Engine } from "../../../test/engines.ts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { buildPage, tags } from "./page-checks.ts";
 
@@ -106,23 +107,13 @@ beforeAll(async () => {
   url = pathToFileURL(index).href;
 }, 120_000);
 
-// Each engine the run names: both unless GRAGAS_BROWSER_ENGINES names fewer
-// (explorer/test/engines.ts, whose rule this holds; a name not here ends the run).
-const all: [string, BrowserType][] = [
-  ["chromium", chromium],
-  ["webkit", webkit],
-];
-const named = process.env["GRAGAS_BROWSER_ENGINES"]
-  ?.split(",")
-  .map((s) => s.trim());
-for (const name of named ?? []) {
-  if (!all.some(([n]) => n === name)) {
-    throw new Error(
-      `GRAGAS_BROWSER_ENGINES: ${JSON.stringify(name)} is not one of chromium, webkit`,
-    );
-  }
-}
-const engines = all.filter(([n]) => named === undefined || named.includes(n));
+// Each engine the run names (explorer/test/engines.ts: both unless
+// GRAGAS_BROWSER_ENGINES names fewer, and a name not an engine ends the run).
+const types: Record<Engine, BrowserType> = { chromium, webkit };
+const engines: [string, BrowserType][] = named.map((name) => [
+  name,
+  types[name],
+]);
 
 describe.each(engines)("the page from a file in %s", (name, type) => {
   let close: () => Promise<void> = () => Promise.resolve();
