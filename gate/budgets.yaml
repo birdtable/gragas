@@ -301,6 +301,9 @@ budgets:
   # pairs it (cmd/gragas-dev/hook.go)
   # raised by 218, from 10500 to 10718: gragas-dev test-times prints each CI test leg's slowest tests to its log and job
   # summary and warns on a test over its row of kind test (cmd/gragas-dev/testtimes.go, 212; its usage and case in main.go, 6)
-    limit: 10718
+  # raised by 125, from 10718 to 10843: gragas-dev baseline names the tests red in main's one completed run at the merge base
+  # from that run's artifact, read as data, and gragas-dev test-reds excuses only those (cmd/gragas-dev/baseline.go, 346 lines
+  # with the panic and bare-package reads; its usage and two cases in main.go), so a red main already had no longer fails a pull request
+    limit: 10843
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"
