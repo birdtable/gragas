@@ -109,9 +109,21 @@ jobs:
           [ "$age" -le 172800 ] || fail "the last scheduled long-runs run on main, run $id, began $at, more than two days ago"
           # The nightly read main's graph at its own commit: hold that graph to the tag's, by blob.
           night=$(gh api "repos/$REPO/actions/runs/$id" --jq .head_sha)
-          blob() { gh api "repos/$REPO/contents/$1?ref=$2" --jq .sha 2>/dev/null || echo none; }
+          # blob PATH REF: the file's blob sha, or absent when the API answers 404; any other error is
+          # red, so two errors never compare equal. Each is assigned on its own line, so set -e ends
+          # the step on a red one.
+          blob() {
+            local out
+            if out=$(gh api "repos/$REPO/contents/$1?ref=$2" --jq .sha 2>&1); then echo "$out"; return; fi
+            case "$out" in
+              *"HTTP 404"*) echo absent ;;
+              *) fail "reading $1 at $2: $out" >&2 ;;
+            esac
+          }
           for f in go.mod go.sum tools/go.mod tools/go.sum; do
-            [ "$(blob "$f" "$night")" = "$(blob "$f" "$SHA")" ] || fail "$f at the nightly's commit $night is not the tag's: long-runs run $id read another module graph, so the tag fails closed"
+            a=$(blob "$f" "$night")
+            b=$(blob "$f" "$SHA")
+            [ "$a" = "$b" ] || fail "$f at the nightly's commit $night is not the tag's: long-runs run $id read another module graph, so the tag fails closed"
           done
           vuln=$(gh api "repos/$REPO/actions/runs/$id/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select(.name == "vuln") | .conclusion] | join(",")')
           case "$vuln" in

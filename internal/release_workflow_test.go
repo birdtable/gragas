@@ -44,23 +44,13 @@ func decodeWorkflow(text string, v any) error {
 	return json.Unmarshal([]byte(ordered.JSON(doc, 0)), v)
 }
 
-// releaseWorkflowProblems is what is wrong with release.yml's text, beside test.yml's, for the
-// systems of the Taskfile's CROSS.
-func releaseWorkflowProblems(release, test string, cross []string) []string {
+// releaseWorkflowProblems is what is wrong with release.yml's text, for the systems of the
+// Taskfile's CROSS.
+func releaseWorkflowProblems(release string, cross []string) []string {
 	var out []string
-	var tw struct {
-		On map[string]json.RawMessage `json:"on"`
-	}
-	if err := decodeWorkflow(test, &tw); err != nil {
-		return []string{"test.yml: " + err.Error()}
-	}
-	var tp pushOn
-	if err := json.Unmarshal(tw.On["push"], &tp); err != nil || len(tp.Tags) > 0 {
-		out = append(out, "test.yml runs on a tag's push: a tag runs no test again, release.yml reads its tree's verdict")
-	}
 	var w releaseWorkflow
 	if err := decodeWorkflow(release, &w); err != nil {
-		return append(out, "release.yml: "+err.Error())
+		return []string{"release.yml: " + err.Error()}
 	}
 	var rp pushOn
 	if err := json.Unmarshal(w.On["push"], &rp); err != nil || len(w.On) != 1 || !slices.Equal(rp.Tags, []string{"v*"}) || len(rp.Branches) > 0 {
@@ -158,22 +148,23 @@ func runsOf(w releaseWorkflow, job string) string {
 	return b.String()
 }
 
-// TestTheReleaseWorkflowProvesATagAndPublishesNothing: a v* tag runs release.yml alone, never test.yml;
-// its token reads contents, and the record job's the Actions runs too; it reads no secret; it builds
+// TestTheReleaseWorkflowProvesATagAndPublishesNothing: release.yml runs on a v* tag's push alone and
+// runs no test (test.yml's tag run runs no leg either, which internal/ci_matrix_test.go holds); its
+// token reads contents, and the record job's the Actions runs too; it reads no secret; it builds
 // twice with goreleaser for the Taskfile's systems, publishing nothing; and compare waits for the
 // record and both builds, then compares, checks and verifies in that order. The record job holds a
 // finished red verdict on main red for the tag, and the nightly's module graph to the tag's. Planted
-// failures, each named: the tag trigger back on test.yml, a token that writes, a snapshot build, a
-// system dropped, compare made to skip the record, the vuln read taken out, a red main verdict let
-// through to the drain's, and the nightly's graph held by go.mod alone.
+// failures, each named: a token that writes, a snapshot build, a system dropped, compare made to
+// skip the record, the vuln read taken out, a red main verdict let through to the drain's, and the
+// nightly's graph held by go.mod alone.
 func TestTheReleaseWorkflowProvesATagAndPublishesNothing(t *testing.T) {
 	t.Parallel()
-	release, test := read(t, releaseWorkflowFile), read(t, ".github/workflows/test.yml")
+	release := read(t, releaseWorkflowFile)
 	cross, err := systems()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := releaseWorkflowProblems(release, test, cross); len(p) > 0 {
+	if p := releaseWorkflowProblems(release, cross); len(p) > 0 {
 		t.Errorf("release.yml:\n%s", strings.Join(p, "\n"))
 	}
 	plant := func(text, from, to string) string {
@@ -184,18 +175,17 @@ func TestTheReleaseWorkflowProvesATagAndPublishesNothing(t *testing.T) {
 		return strings.Replace(text, from, to, 1)
 	}
 	for claim, c := range map[string]struct {
-		release, test, says string
+		release, says string
 	}{
-		"a tag runs test.yml":       {release, plant(test, "    branches: [main, 'red/**']\n", "    branches: [main, 'red/**']\n    tags: ['v*']\n"), "test.yml runs on a tag's push"},
-		"a token that writes":       {plant(release, "permissions:\n  contents: read\n\nenv:", "permissions:\n  contents: write\n\nenv:"), test, "token is not contents: read alone"},
-		"a snapshot build":          {plant(release, "--clean --skip=publish", "--clean --snapshot"), test, "goreleaser is not the tag's build"},
-		"a system dropped":          {plant(release, ",freebsd/amd64\n", "\n"), test, "not the Taskfile's CROSS"},
-		"compare skips record":      {plant(release, "needs: [record, build]", "needs: [build]"), test, "does not wait for record"},
-		"no vuln read":              {plant(release, `select(.name == "vuln")`, `select(.name == "fuzz")`), test, `does not read select(.name == "vuln")`},
-		"a red main let through":    {plant(release, `[ -n "$proof" ] || [ -z "$red" ] || fail "main's`, `echo "main's`), test, `does not read [ -n "$proof" ] || [ -z "$red" ] || fail`},
-		"the graph by go.mod alone": {plant(release, "for f in go.mod go.sum tools/go.mod tools/go.sum; do", "for f in go.mod; do"), test, "does not read for f in go.mod go.sum"},
+		"a token that writes":       {plant(release, "permissions:\n  contents: read\n\nenv:", "permissions:\n  contents: write\n\nenv:"), "token is not contents: read alone"},
+		"a snapshot build":          {plant(release, "--clean --skip=publish", "--clean --snapshot"), "goreleaser is not the tag's build"},
+		"a system dropped":          {plant(release, ",freebsd/amd64\n", "\n"), "not the Taskfile's CROSS"},
+		"compare skips record":      {plant(release, "needs: [record, build]", "needs: [build]"), "does not wait for record"},
+		"no vuln read":              {plant(release, `select(.name == "vuln")`, `select(.name == "fuzz")`), `does not read select(.name == "vuln")`},
+		"a red main let through":    {plant(release, `[ -n "$proof" ] || [ -z "$red" ] || fail "main's`, `echo "main's`), `does not read [ -n "$proof" ] || [ -z "$red" ] || fail`},
+		"the graph by go.mod alone": {plant(release, "for f in go.mod go.sum tools/go.mod tools/go.sum; do", "for f in go.mod; do"), "does not read for f in go.mod go.sum"},
 	} {
-		got := strings.Join(releaseWorkflowProblems(c.release, c.test, cross), "\n")
+		got := strings.Join(releaseWorkflowProblems(c.release, cross), "\n")
 		if !strings.Contains(got, c.says) {
 			t.Errorf("%s: want a problem saying %q, got:\n%s", claim, c.says, got)
 		}

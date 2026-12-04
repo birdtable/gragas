@@ -242,8 +242,8 @@ publishes a release, which runs on a person's machine.
   also reads the vuln job of the last scheduled long-runs workflow run on main, at
   most two days old. That job read main's module graph at its own commit, so the
   root's and `tools/`'s `go.mod` and `go.sum` there must be the tag's, blob for
-  blob; with no vuln job, or another graph, the tag is red. Beside it, goreleaser builds the tag
-  twice on two runners at once, each from a clean checkout with the module proxy
+  blob; with no vuln job, or another graph, the tag is red. Beside it, goreleaser
+  builds the tag twice on two runners at once, each from a clean checkout with the module proxy
   off and its sources first held to plain files, the second with a cold build
   cache. Its compare job then runs `compare`, `hatch release check` and `verify`
   over the first build as `release-build` does, and uploads the archives, the
