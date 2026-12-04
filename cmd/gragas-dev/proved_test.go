@@ -3,8 +3,10 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -226,4 +228,49 @@ func TestProvedRefusesAnArgumentOfAnotherShape(t *testing.T) {
 			t.Errorf("%q: exit %d, out %q, want a usage error\n%s", args, code, out, errs)
 		}
 	}
+}
+
+// FuzzProvedRecord reads GitHub's answers as the decision does: an artifacts listing, a run and a listing of push
+// runs, each any bytes. Whatever they hold, a tree is proved only by a run whose answer is this repository's
+// test.yml on a pull request from a drain's branch in this repository, completed with success, at the head whose
+// tree is the tree; and a tag only by a green run of a push to main at its commit. Neither read panics.
+func FuzzProvedRecord(f *testing.F) {
+	push := provedRunLine(provedGreen(9, "push", "main", provedTestTag))
+	f.Add([]byte(provedArtLine(provedArt(provedTestTree, 7))), []byte(provedRunLine(provedGreen(7, "pull_request", "drain-4dec-1", provedTestHead))), []byte(push))
+	f.Add([]byte(provedArtLine(provedArt(provedTestTree, 7))), []byte(provedRunLine(provedGreen(7, "pull_request", "gate-sec-1", provedTestHead))), []byte(push+push))
+	for _, seed := range []string{"", "{", "null", "[]", `{"workflow_run": {"id": -1}}`, `{"name": 5}`, "{}\n{}\n", `{"id": 7, "head_sha": null}`} {
+		f.Add([]byte(seed), []byte(seed), []byte(seed))
+	}
+	f.Fuzz(func(t *testing.T, arts, run, pushes []byte) {
+		gh := provedGH{
+			artifacts: func(context.Context, string, string) ([]byte, error) { return arts, nil },
+			run:       func(context.Context, string, int64) ([]byte, error) { return run, nil },
+			tree: func(_ context.Context, _, sha string) (string, error) {
+				if sha == provedTestHead {
+					return provedTestTree, nil
+				}
+				return provedTestParent, nil
+			},
+			pushRuns: func(context.Context, string, string) ([]byte, error) { return pushes, nil },
+		}
+		if id, _ := provedByRecord(t.Context(), gh, provedTestRepo, provedTestTree); id != 0 {
+			var r provedRun
+			err := json.Unmarshal(run, &r)
+			if err != nil || r.ID != id || r.Path != provedWorkflow || r.Event != "pull_request" || r.Status != "completed" ||
+				r.Conclusion != "success" || !strings.HasPrefix(r.HeadBranch, "drain-") || r.Repository.FullName != provedTestRepo ||
+				r.HeadRepository.FullName != provedTestRepo || r.HeadSHA != provedTestHead {
+				t.Fatalf("artifacts %q and run %q proved the tree by run %d, and the run reads %+v, %v", arts, run, id, r, err)
+			}
+		}
+		if id, _ := provedByPush(t.Context(), gh, provedTestRepo, provedTestTag); id != 0 {
+			var runs []provedRun
+			_ = provedLines(pushes, &runs)
+			if !slices.ContainsFunc(runs, func(r provedRun) bool {
+				return r.ID == id && r.Path == provedWorkflow && r.Event == "push" && r.HeadBranch == "main" && r.Status == "completed" &&
+					r.Conclusion == "success" && r.Repository.FullName == provedTestRepo && r.HeadSHA == provedTestTag
+			}) {
+				t.Fatalf("push runs %q proved the tag by run %d, and no green run of a push to main at it has that id", pushes, id)
+			}
+		}
+	})
 }

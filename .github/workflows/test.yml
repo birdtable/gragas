@@ -67,7 +67,7 @@ jobs:
       # Built in a step that holds no token.
       - name: build gragas-dev
         if: github.event_name == 'push'
-        run: go build -o "$RUNNER_TEMP/gragas-dev" ./cmd/gragas-dev
+        run: CGO_ENABLED=0 go build -o "$RUNNER_TEMP/gragas-dev" ./cmd/gragas-dev
       - name: proved
         id: proved
         if: github.event_name == 'push'

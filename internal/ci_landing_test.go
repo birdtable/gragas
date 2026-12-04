@@ -14,14 +14,20 @@ import (
 // every member of the group whatever the one before it ended, red naming each red member.
 const landingRun = `./.tools/bin/task --output=prefixed landing-group LANDING_BASE="$BASE" MEMBERS="$MEMBERS"`
 
-// landingGroupChecks are what landing-group's own text must hold: the LANDING_FULL check of each word of MEMBERS, and
-// each word handed to landing members quoted, so the shell reads none of it.
+// landingGroupChecks are what landing-group's own text must hold: its first two commands, the LANDING_FULL check of
+// each word of MEMBERS and the check that SKIP_UNCHANGED and STAGED_ONLY are 0, each refusing with exit 1; each word
+// handed to landing members quoted, so the shell reads none of it; and the base handed to landing begin quoted.
 func landingGroupChecks() []string {
 	return []string{
-		`{{range splitList " " .MEMBERS}}{{if not (has (index (splitList ":" .) 0) (splitList " " $.LANDING_FULL))}}{{$ok = false}}{{end}}{{end}}{{$ok}}" = true ]'`,
+		`    cmds:
+      - cmd: '[ "{{$ok := true}}{{range splitList " " .MEMBERS}}{{if not (has (index (splitList ":" .) 0) (splitList " " $.LANDING_FULL))}}{{$ok = false}}{{end}}{{end}}{{$ok}}" = true ] || { echo "landing-group: a word of MEMBERS names no member of LANDING_FULL: {{.LANDING_FULL}}" >&2; exit 1; }'
+        timeout: 1m
+      - cmd: '[ "{{.SKIP_UNCHANGED}}" = 0 ] && [ "{{.STAGED_ONLY}}" = 0 ] || { echo "landing-group: a landing runs its members whole, so SKIP_UNCHANGED and STAGED_ONLY stay 0" >&2; exit 1; }'
+        timeout: 1m
+      - task: gate-build
+`,
 		`'{{.GATE}} landing members{{range splitList " " .MEMBERS}} {{shellQuote .}}{{end}}'`,
 		`{{.GATE}} landing begin --base {{.LANDING_BASE | default "main" | shellQuote}}`,
-		`[ "{{.SKIP_UNCHANGED}}" = 0 ] && [ "{{.STAGED_ONLY}}" = 0 ]`,
 	}
 }
 
@@ -148,7 +154,8 @@ func sameMembers(a, b []string) bool {
 // landing-goldens. Planted: a member gone from its group, one the list does not hold, one in two groups, a sixth
 // group, an axis, fail-fast on, the members spliced into the script, a member with no timeout, test on both lists,
 // vet gone from both, a member full gains that neither holds, a member internal, as commit-checks was, landing-group
-// with no LANDING_FULL check, and landing-group handing the members to the shell unquoted. Risk: a drain lands with a
+// with no LANDING_FULL check, landing-group handing the members or the base to the shell unquoted, its LANDING_FULL
+// check refusing nothing, its whole-run check made to pass, and a build before its checks. Risk: a drain lands with a
 // member of full that no landing ran, or one red on every landing, or a matrix entry that starts a task of its own
 // choosing.
 func TestTheLandingRunsLandingFullInAtMostFiveGroups(t *testing.T) {
@@ -183,6 +190,9 @@ func TestTheLandingRunsLandingFullInAtMostFiveGroups(t *testing.T) {
 		{"landing-group with no LANDING_FULL check", strings.Replace(taskfile, `(splitList " " $.LANDING_FULL)`, `(splitList " " $.CROSS)`, 1), workflow},
 		{"landing-group handing the shell its members", strings.Replace(taskfile, `{{range splitList " " .MEMBERS}} {{shellQuote .}}{{end}}'`, ` {{.MEMBERS}}'`, 1), workflow},
 		{"landing-group handing the shell its base", strings.Replace(taskfile, group, strings.Replace(group, `default "main" | shellQuote}}`, `default "main"}}`, 1), 1), workflow},
+		{"landing-group's LANDING_FULL check refusing nothing", strings.Replace(taskfile, group, strings.Replace(group, `{{.LANDING_FULL}}" >&2; exit 1; }'`, `{{.LANDING_FULL}}" >&2; }'`, 1), 1), workflow},
+		{"landing-group's whole-run check gone", strings.Replace(taskfile, group, strings.Replace(group, "      - cmd: '[ \"{{.SKIP_UNCHANGED}}\" = 0 ]", "      - cmd: '[ \"{{.SKIP_UNCHANGED}}\" = 0 ] || [ 1 ]", 1), 1), workflow},
+		{"landing-group building before its checks", strings.Replace(taskfile, group, strings.Replace(group, "    cmds:\n", "    cmds:\n      - task: gate-build\n        timeout: 5m\n", 1), 1), workflow},
 	}
 	for _, p := range plants {
 		if p.taskfile == taskfile && p.workflow == workflow {

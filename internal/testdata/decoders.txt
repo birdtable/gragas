@@ -14,7 +14,9 @@
 # file	function	target
 cmd/gragas-dev/taskrun.go	parseGoPrivate	FuzzParseGoPrivate
 cmd/gragas-dev/presetplugins.go	readPresetCheck	FuzzReadPresetCheck
-cmd/gragas-dev/surface.go	withContractPackage	-	the surface diff's read of the export list gragas-generate writes in the tree
+cmd/gragas-dev/proved.go	provedLines	FuzzProvedRecord
+cmd/gragas-dev/proved.go	provedRecordCounts	FuzzProvedRecord
+cmd/gragas-dev/surface.go	withContractPackage	-the surface diff's read of the export list gragas-generate writes in the tree
 cmd/gragas-release/built.go	readBuilt	FuzzReadBuilt
 cmd/gragas-release/draft.go	readReleases	FuzzReadReleases
 internal/core/api/guard_hook.go	ParseHookEdit	FuzzParseHookEdit

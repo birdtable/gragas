@@ -482,23 +482,23 @@ tasks:
       - cmd: '{{.GATE}} landing members landing-warm:18m full:60m landing-goldens:15m'
         timeout: 95m
 
-  # CI's landing, a group of members to a runner: test.yml's landing runs this once for each of its groups, which
-  # together hold each member of LANDING_FULL once. It begins as task landing does, with landing begin on the merged
-  # tree, then tools-check, then the group's members through gragas-dev landing members, each under its own timeout
-  # and every one whatever the one before it ended, the run red naming each red member. MEMBERS is the group's
-  # task:timeout words. A word whose task is not on LANDING_FULL runs nothing, so a matrix entry cannot start any
-  # other task; each word reaches the command line quoted, so none is read by the shell; and the members run whole:
-  # SKIP_UNCHANGED and STAGED_ONLY are held to their default 0, which a command line could otherwise turn on.
   landing-group:
     desc: "A group of LANDING_FULL's members on the merged tree, as CI's landing runs each: task landing-group MEMBERS='<task:timeout>...'"
+    # CI's landing, a group of members to a runner: test.yml's landing runs this once for each of its groups, which
+    # together hold each member of LANDING_FULL once. It begins as task landing does, with landing begin on the merged
+    # tree, then tools-check, then the group's members through gragas-dev landing members, each under its own timeout
+    # and every one whatever the one before it ended, the run red naming each red member. MEMBERS is the group's
+    # task:timeout words. Its first two commands refuse before anything is built: a word whose task is not on
+    # LANDING_FULL, so a matrix entry cannot start any other task, and SKIP_UNCHANGED or STAGED_ONLY off their default
+    # 0, which a command line could otherwise turn on, so the members run whole. Each word reaches the command line
+    # quoted, so none is read by the shell. They are commands, not preconditions, which are the release tier's alone.
     requires:
       vars: [MEMBERS]
-    preconditions:
-      - sh: '[ "{{$ok := true}}{{range splitList " " .MEMBERS}}{{if not (has (index (splitList ":" .) 0) (splitList " " $.LANDING_FULL))}}{{$ok = false}}{{end}}{{end}}{{$ok}}" = true ]'
-        msg: "landing-group: a word of MEMBERS names no member of LANDING_FULL: {{.LANDING_FULL}}"
-      - sh: '[ "{{.SKIP_UNCHANGED}}" = 0 ] && [ "{{.STAGED_ONLY}}" = 0 ]'
-        msg: "landing-group: a landing runs its members whole, so SKIP_UNCHANGED and STAGED_ONLY stay 0"
     cmds:
+      - cmd: '[ "{{$ok := true}}{{range splitList " " .MEMBERS}}{{if not (has (index (splitList ":" .) 0) (splitList " " $.LANDING_FULL))}}{{$ok = false}}{{end}}{{end}}{{$ok}}" = true ] || { echo "landing-group: a word of MEMBERS names no member of LANDING_FULL: {{.LANDING_FULL}}" >&2; exit 1; }'
+        timeout: 1m
+      - cmd: '[ "{{.SKIP_UNCHANGED}}" = 0 ] && [ "{{.STAGED_ONLY}}" = 0 ] || { echo "landing-group: a landing runs its members whole, so SKIP_UNCHANGED and STAGED_ONLY stay 0" >&2; exit 1; }'
+        timeout: 1m
       - task: gate-build
         timeout: 5m
       - cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main" | shellQuote}}'
