@@ -22,7 +22,7 @@ type BundleDocument struct {
 	// Display only.
 	// Since contract 1.0.
 	Identity Rulebook `json:"identity"`
-	// Display only.
+	// Decides: which parts a pinned parent or import holds, so an overlay's import contract that names a part the release does not hold is a finding.
 	// Since contract 1.0.
 	Structure Structure `json:"structure"`
 	// Display only.
@@ -46,7 +46,7 @@ type BundleDocument struct {
 	// Since contract 1.0.
 	// Absent means [].
 	Presets []Preset `json:"presets,omitempty"`
-	// Display only.
+	// Decides: which checker code a pinned parent or import lends, so a binding to code no layer holds is a finding.
 	// Since contract 1.0.
 	// Absent means [].
 	CheckerCode []CheckerCode `json:"checker_code,omitempty"`

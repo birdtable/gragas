@@ -46,7 +46,8 @@
     },
     "structure": {
       "$ref": "entity-structure.schema.json",
-      "x-introduced": "1.0"
+      "x-introduced": "1.0",
+      "x-decides": "which parts a pinned parent or import holds, so an overlay's import contract that names a part the release does not hold is a finding"
     },
     "terms": {
       "type": "array",
@@ -129,6 +130,7 @@
         "$ref": "entity-checker-code.schema.json"
       },
       "x-introduced": "1.0",
+      "x-decides": "which checker code a pinned parent or import lends, so a binding to code no layer holds is a finding",
       "default": []
     },
     "proof_grid": {

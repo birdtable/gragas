@@ -64,22 +64,33 @@ func OpenNext(err error) string {
 // wrong with it and what is only worth saying. An open run in the root's
 // journal is ErrOpenRecord, before anything else is read. A format newer than
 // the engine is ErrNotReady, naming both versions; findings are in the value,
-// not the error. namesFile, when not empty, turns the names check on.
+// not the error. namesFile, when not empty, turns the names check on. No
+// parent or import is read, so each pin is a not-fetched notice.
 func Validate(ctx context.Context, p port.Ports, root model.Root, namesFile string) (model.Validation, error) {
-	_, v, err := validated(ctx, p, root, namesFile)
+	_, v, err := validated(ctx, p, root, namesFile, Releases{})
+	return v, err
+}
+
+// ValidateReleased is Validate with the parent and the imports the rulebook
+// pins read from the releases rs names, fetched when rs.Fetch says so, and
+// the overlay and import contracts checked against them. A pin that cannot
+// be read is a notice naming why, and one refused is a finding; neither is
+// the run's error.
+func ValidateReleased(ctx context.Context, p port.Ports, root model.Root, namesFile string, rs Releases) (model.Validation, error) {
+	_, v, err := validated(ctx, p, root, namesFile, rs)
 	return v, err
 }
 
 // validated is Validate with the report it read, which check judges the
 // proof grid of.
-func validated(ctx context.Context, p port.Ports, root model.Root, namesFile string) (BookReport, model.Validation, error) {
+func validated(ctx context.Context, p port.Ports, root model.Root, namesFile string, rs Releases) (BookReport, model.Validation, error) {
 	if err := ctx.Err(); err != nil {
 		return BookReport{}, model.Validation{}, err
 	}
 	if err := refuseOpenRun(ctx, p, root); err != nil {
 		return BookReport{}, model.Validation{}, err
 	}
-	rep, err := LoadBookNamed(ctx, p, root, namesFile)
+	rep, err := LoadBookReleased(ctx, p, root, namesFile, rs)
 	if err != nil {
 		return BookReport{}, model.Validation{}, err
 	}

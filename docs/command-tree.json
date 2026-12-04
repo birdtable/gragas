@@ -92,7 +92,7 @@
           "name": "option",
           "type": "stringArray",
           "default": "[]",
-          "usage": "An option of the entry, name=value; a name given twice holds a list"
+          "usage": "An option of the entry, name=value; a name given twice, or spelled name[]=value, holds a list"
         },
         {
           "name": "pair",
@@ -1881,7 +1881,7 @@
           "name": "option",
           "type": "stringArray",
           "default": "[]",
-          "usage": "An option of the entry, name=value; a name given twice holds a list"
+          "usage": "An option of the entry, name=value; a name given twice, or spelled name[]=value, holds a list"
         },
         {
           "name": "pair",

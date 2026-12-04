@@ -59,15 +59,42 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 	return checkProject(ctx, p, l, ask)
 }
 
+// bookReady is ErrNotReady when the rulebook the pin names cannot judge the
+// project: it has findings or no rule, lacks a part or a kind the pin names,
+// or a rule of the pinned parts gives a path that is not a glob it reads
+// (globsUnread).
+func bookReady(rep BookReport, l project.Loaded) error {
+	if len(rep.Findings) > 0 {
+		return fmt.Errorf("%w: the rulebook the pin names has %d finding(s), the first: %s: %s; run gragas check in it", ErrNotReady, len(rep.Findings), rep.Findings[0].Entity, rep.Findings[0].Msg)
+	}
+	if len(rep.Book.Rules) == 0 {
+		return fmt.Errorf("%w: the rulebook the pin names holds no rule", ErrNotReady)
+	}
+	if lacking := partsLacking(rep.Book, l.Pin.Parts); len(lacking) > 0 {
+		return fmt.Errorf("%w: %s names %s, which the rulebook does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
+	}
+	if lacking := kindsLacking(rep.Book, l.Pin.Kinds); len(lacking) > 0 {
+		return fmt.Errorf("%w: %s declares the kind %s, which the rulebook's structure does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
+	}
+	if rule, why := globsUnread(rep.Book, l.Pin.Parts); why != nil {
+		return fmt.Errorf("%w: rule %s gives a path gragas cannot read: %w; fix it in the rulebook", ErrNotReady, rule, why)
+	}
+	return nil
+}
+
 // checkProject holds the project l was loaded from (project.Load) to the
 // bindings of the rulebook its pin names, once pinnedBook finds it ready. The
-// bindings are the rung 0 (tool, key) ones of the active and trial rules of
-// the pin's parts; the project's tool configs are judged against them, then
-// the tier contract and the exemptions, then the names, the tracked files and
-// the counts (repoChecks). The one file it writes is the explain index, when
-// the ask keeps one and the kept index no longer holds (keepIndex). It runs no
-// tool but the git behind the ask's History. A tool the check was to ask and
-// could not vouch for ends the run in the error it is (the run's Halt).
+// project's units are the pin's folder and each package with a manifest
+// (projectUnits), and a manifest that widens the pin is ErrNotReady. The
+// bindings are the rung 0 (tool, key) ones of the active and trial rules in
+// scope in a unit (project.Scope.Applies), and a rule an exemption lifts in a
+// unit is a line of Exempt; each tool's config files are judged against the
+// bindings of the units they govern (checkConfigs), then the tier contract and
+// the exemptions, then the names, the tracked files and the counts
+// (repoChecks). The one file it writes is the explain index, when the ask
+// keeps one and the kept index no longer holds (keepIndex). It runs no tool
+// but the git behind the ask's History. A tool the check was to ask and could
+// not vouch for ends the run in the error it is (the run's Halt).
 //
 // It reads nothing of the old engine: not the old Loaded, not .gragas/parts.
 func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.ProjectCheck, error) {
@@ -84,8 +111,17 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if ask.Today != nil {
 		date = ask.Today()
 	}
-	bs := projectBindings(rep.Book, l.Pin.Parts)
-	out := model.ProjectCheck{Findings: []model.GateFinding{}, Exempt: []string{}, NotChecked: []model.NotChecked{}}
+	units, walked, err := projectUnits(ctx, p.Tree, repo, l, ask)
+	if err != nil {
+		return model.ProjectCheck{}, projectNotReady(err)
+	}
+	sc := scopeBook(rep.Book, units, l.Pin.Kinds)
+	bs := sc.all
+	out := model.ProjectCheck{Findings: []model.GateFinding{}, Exempt: slices.Clone(sc.exempt), NotChecked: []model.NotChecked{}}
+	if out.Exempt == nil {
+		out.Exempt = []string{}
+	}
+	out.NotChecked = append(out.NotChecked, unitRows(sc, l.PinPath, walked)...)
 	var halt error
 
 	tool := audit.Result{}
@@ -94,11 +130,13 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	case ask.Readers.Refused != "":
 		out.NotChecked = append(out.NotChecked, unjudgedTools(bs, nil, "the tool configs were not checked: "+ask.Readers.Refused)...)
 	default:
-		tool = audit.Check(ctx, audit.Input{
-			Repo: repo, Sources: sources, Bindings: bs, Exempt: liveRows(repo, date),
+		var rows []model.NotChecked
+		tool, rows = checkConfigs(ctx, p.Tree, l, audit.Input{
+			Repo: repo, Sources: sources, Exempt: liveRows(repo, date),
 			ExemptAt: liveRowsAt(repo, date), Entries: ask.Plugins.entries(rep.Book.Identity.Tested), TOML: audit.TOML(ask.TOML),
-		})
+		}, units, sc)
 		halt = tool.Halt
+		out.NotChecked = append(out.NotChecked, rows...)
 		out.NotChecked = append(out.NotChecked, unjudgedTools(bs, sources, "no reader is held for this tool, so its rules were not checked")...)
 	}
 	if len(bs) == 0 {
@@ -153,9 +191,8 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 }
 
 // pinnedBook reads the rulebook the pin of l names, once no run is left open
-// in it (refuseOpenRun). A book with findings or with no rule, and a pin
-// naming a part the book lacks, are ErrNotReady: nothing can be said against
-// it.
+// in it (refuseOpenRun). A book that cannot judge the project (bookReady) is
+// ErrNotReady: nothing can be said against it.
 func pinnedBook(ctx context.Context, p port.Ports, l project.Loaded, namesFile string) (BookReport, error) {
 	if err := refuseOpenRun(ctx, p, l.Rulebook); err != nil {
 		return BookReport{}, err
@@ -164,14 +201,8 @@ func pinnedBook(ctx context.Context, p port.Ports, l project.Loaded, namesFile s
 	if err != nil {
 		return BookReport{}, err
 	}
-	if len(rep.Findings) > 0 {
-		return BookReport{}, fmt.Errorf("%w: the rulebook the pin names has %d finding(s), the first: %s: %s; run gragas check in it", ErrNotReady, len(rep.Findings), rep.Findings[0].Entity, rep.Findings[0].Msg)
-	}
-	if len(rep.Book.Rules) == 0 {
-		return BookReport{}, fmt.Errorf("%w: the rulebook the pin names holds no rule", ErrNotReady)
-	}
-	if lacking := partsLacking(rep.Book, l.Pin.Parts); len(lacking) > 0 {
-		return BookReport{}, fmt.Errorf("%w: %s names %s, which the rulebook does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
+	if err := bookReady(rep, l); err != nil {
+		return BookReport{}, err
 	}
 	return rep, nil
 }
@@ -189,30 +220,6 @@ func partsLacking(b model.Book, parts []string) []string {
 	for _, p := range parts {
 		if !have[p] {
 			out = append(out, p)
-		}
-	}
-	return out
-}
-
-// projectBindings are the rung 0 (tool, key) bindings of the active and trial
-// rules of the parts, in the book's order. A rule's part is the first word of
-// its id. The program's computed keys are not judged against a config: the
-// program computes them.
-func projectBindings(b model.Book, parts []string) []audit.Binding {
-	var out []audit.Binding
-	for _, r := range b.Rules {
-		if r.Status != model.Active && r.Status != model.Trial {
-			continue
-		}
-		id := string(r.ID)
-		if part, _, _ := strings.Cut(id, "."); !slices.Contains(parts, part) {
-			continue
-		}
-		for _, bd := range r.Bindings {
-			if bd.Rung != 0 || bd.Tool == "" || bd.Key == "" || bd.Tool == audit.Program && audit.Computed(bd.Key) {
-				continue
-			}
-			out = append(out, audit.Binding{Rule: id, Tool: bd.Tool, Key: bd.Key})
 		}
 	}
 	return out
@@ -281,26 +288,4 @@ func exemptionFindings(repo fs.FS, b model.Book, today string) []model.GateFindi
 		out = append(out, gateFinding(model.GateExemption, f.String(), f.Path, f.Line, f.Msg, ""))
 	}
 	return out
-}
-
-// ProjectDoc is the document of check --json below a pin: one document on
-// stdout, as the rulebook's check is, with the findings as model.GateFinding
-// (a kind, and entity, msg and fix), the sentences of what an exemption
-// excuses, and the rows that say something was not checked. Each is a list,
-// never null.
-type ProjectDoc struct {
-	Schema     int                 `json:"schema"`
-	Contract   string              `json:"contract"`
-	Command    string              `json:"command"`
-	Word       string              `json:"word"`
-	Findings   []model.GateFinding `json:"findings"`
-	Exempt     []string            `json:"exempt"`
-	NotChecked []model.NotChecked  `json:"not_checked"`
-}
-
-// ProjectDocOf is p as the document of a run that ended on word.
-func ProjectDocOf(p model.ProjectCheck, word model.Word) ProjectDoc {
-	return ProjectDoc{Schema: CheckSchema, Contract: model.ContractVersion, Command: "check", Word: string(word),
-		Findings: append([]model.GateFinding{}, p.Findings...), Exempt: append([]string{}, p.Exempt...),
-		NotChecked: append([]model.NotChecked{}, p.NotChecked...)}
 }
