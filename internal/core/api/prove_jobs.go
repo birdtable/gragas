@@ -71,9 +71,6 @@ func foundVersion(ctx context.Context, p port.Ports, ask ProveAsk, tool string, 
 		floor = plugin.LevelSandboxed
 	}
 	sc, err := p.Sandbox.Prepare(ctx, model.Prepare{Level: ask.Level, Seconds: lintersSeconds})
-	if ask.Level == model.Sandboxed && errors.Is(err, port.ErrUnavailable) {
-		return "", fmt.Errorf("%w: %w", errNoSandboxToAsk, err)
-	}
 	if err != nil {
 		return "", fmt.Errorf("the scratch folder to find %s in could not be made: %w", tool, err)
 	}
