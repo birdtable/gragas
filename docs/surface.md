@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:029ca48463d807fa0656b46bea8b777693025447d6a786e00386645213eb2ba1`
+Listing digest: `sha256:241020780116e788038d5956c5066d8986c59c371512685a2e15d6a92a2700a1`
 
-Listing sum: `c982fec913a8831a07b562b29701ec2b9cb40f868dd5bf202e623251e27383a7`
+Listing sum: `399e63795694ac298c2d21d1b9eaede34ba3ad9e0279271907169dd1aa9923e8`
 
 ## internal/port
 
@@ -189,7 +189,7 @@ Listing sum: `c982fec913a8831a07b562b29701ec2b9cb40f868dd5bf202e623251e27383a7`
 
 ## internal/model
 
-674 exported names.
+675 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -451,6 +451,7 @@ Listing sum: `c982fec913a8831a07b562b29701ec2b9cb40f868dd5bf202e623251e27383a7`
 - `GateUnmapped` (const) **experimental**: `GateKind = "unmapped tool entry"` - GateUnmapped is an entry a tool's upstream set holds that no rule explains (S7, S47).
 - `GateUnreadable` (const) **experimental**: `GateKind = "history line unreadable"` - GateUnreadable is a line of history.jsonl that is not an entry: it is skipped, counted and listed.
 - `GateUnrecorded` (const) **experimental**: `GateKind = "lifecycle field changed without its entry"` - GateUnrecorded is a lifecycle field that differs from what the entries since the merge base leave it as: a change made with no entry, or an entry whose command cannot be made again.
+- `GateWithdrawn` (const) **experimental**: `GateKind = "withdrawn"` - GateWithdrawn is a pinned release that the rulebook's withdrawn list names, as fetched on this machine.
 - `GateZeroBy` (const) **experimental**: `GateKind = "planned past its zero-by"` - GateZeroBy is a must or should rule that no effective binding holds (planned) past the zero-by date it names.
 - `Goal` (type) **experimental**: `struct{Files []Input}` - A Goal is what must hold once the plan is applied: the digest each written file has afterwards.
 - `Governance` (type) **experimental**: `` struct{Contribution Contribution `json:"contribution"`; CheckerPublishers []string `json:"checker_publishers,omitempty"`; CheckerSecondReviewer bool `json:"checker_second_reviewer,omitempty"`; CheckerProof ProofLevel `json:"checker_proof,omitempty"`; DecisionRequired bool `json:"decision_required"`; TrialReleases int `json:"trial_releases"`; ReviewDays int `json:"review_days"`} `` - Governance is what a rulebook publishes about changing it.
@@ -1781,6 +1782,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `5ec87664d979cf993201e3ad165a98aecb1bc20429ef48bb557198da18ac0bbd` model.GateDiverged, one lifecycle field moved two ways on two branches since the merge base, such as one rule promoted on one side and retired on the other, with GateKinds in their order, experimental
 - step `c1350f89e44004f56f32a4d717910ca3c8669b181c92f36c78f6d2a9608bbfd1` Runs, Run, Undo and TOML move from the old commands' ports into internal/port, unchanged, so the new path's run record and TOML reader no longer import the old; host/fs keeps their adapter, all experimental
 - step `200f1e9c40066bfda35eaf7e94095d3b7d3acc73d034bbd1e5895cbeb58766b9` Run.WayBack and Undo go with the old gen --apply, the one writer of a way back: a run's record holds its command line, changes and ending, and nothing in gragas reads a way back. Experimental, before release 1 ships.
+- step `701b64b042ec290f8477bf1f22e901b7aeef9e1774a367f8d8b46b7fc825a041` the withdrawn list in a project check: model gains GateWithdrawn, a pinned release the fetched withdrawn list names, last in ProjectKinds, which --fail-on reads; coreapi.ProjectAsk gains Withdrawn, the port the list is fetched through when the state file is missing, too old or tracked by git. Experimental, before release 1 ships.
 - step `83da958c9750736d6489c2c10b5477a7799bb99044dfab1c668612e30f319ae8` model.ClearPlan and model.Cleared gain Index (json index): the files of the explain index and the config cache, one a project root, that a clear removes past the keep age or because they cannot be read whole. Experimental, before release 1 ships.
 - step `9a88ec32b32c17fc77c9fe5723db097f72c35564dba2bc3d91e7abec693bc390` rule pair adds an example pair to a rule: model.AddPair is its request, coreapi.RulePair its change, lifecycle.PlanRulePair, NextPair and WithWritten its plan; model.RebindRule gains Pair and PairPath, so rebind sets the pair and its place in the fixture as bind does. Experimental, before release 1 ships.
 - step `fae4846d1d6a7f85629f45356560d5071985d08448db14d0b9e6938212aebfda` bind and rebind take --value-file, a YAML file whose one document is the binding's value, so a value may be a mapping or a list of mappings, as ast-grep's rule is: model.BindRule and model.RebindRule gain ValueFile, and coreapi.MostValueFile bounds the file. Experimental, before release 1 ships.

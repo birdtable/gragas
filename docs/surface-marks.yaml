@@ -393,6 +393,8 @@ changes:
     reason: "Runs, Run, Undo and TOML move from the old commands' ports into internal/port, unchanged, so the new path's run record and TOML reader no longer import the old; host/fs keeps their adapter, all experimental"
   - step: "200f1e9c40066bfda35eaf7e94095d3b7d3acc73d034bbd1e5895cbeb58766b9"
     reason: "Run.WayBack and Undo go with the old gen --apply, the one writer of a way back: a run's record holds its command line, changes and ending, and nothing in gragas reads a way back. Experimental, before release 1 ships."
+  - step: "701b64b042ec290f8477bf1f22e901b7aeef9e1774a367f8d8b46b7fc825a041"
+    reason: "the withdrawn list in a project check: model gains GateWithdrawn, a pinned release the fetched withdrawn list names, last in ProjectKinds, which --fail-on reads; coreapi.ProjectAsk gains Withdrawn, the port the list is fetched through when the state file is missing, too old or tracked by git. Experimental, before release 1 ships."
   - step: "83da958c9750736d6489c2c10b5477a7799bb99044dfab1c668612e30f319ae8"
     reason: "model.ClearPlan and model.Cleared gain Index (json index): the files of the explain index and the config cache, one a project root, that a clear removes past the keep age or because they cannot be read whole. Experimental, before release 1 ships."
   - step: "9a88ec32b32c17fc77c9fe5723db097f72c35564dba2bc3d91e7abec693bc390"

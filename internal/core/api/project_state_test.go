@@ -1,12 +1,16 @@
 package coreapi_test
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 const stateFile = ".gragas/state.yaml"
@@ -24,48 +28,6 @@ func withdrawnRows(p model.ProjectCheck) []string {
 		}
 	}
 	return out
-}
-
-// TestCheckSaysWhenTheWithdrawnListWasNotChecked: a project pinned to a
-// release says in a row that names no tool why the withdrawn list was not
-// checked: the state file is missing, records no fetch, one too old or one
-// dated after today, lists the release, or is recent and its list not read. A
-// project with no version says nothing.
-func TestCheckSaysWhenTheWithdrawnListWasNotChecked(t *testing.T) {
-	t.Parallel()
-	const said = "withdrawn: not checked on this machine: .gragas/state.yaml"
-	const unread = "withdrawn: not checked on this machine: this build does not read the withdrawn list yet"
-	for _, c := range []struct {
-		name, version, state string
-		want                 []string
-	}{
-		{"missing", "1.0.0", "", []string{said + " is not there"}},
-		{"no fetch recorded", "1.0.0", "format: 1\n", []string{said + " records no fetch"}},
-		{"stale", "1.0.0", stateOf("2026-11-14"), []string{"withdrawn: not checked on this machine: the last fetch, 2026-11-14, is older than 7 days"}},
-		{"as old as allowed", "1.0.0", stateOf("2026-11-15"), []string{unread}},
-		{"dated after today", "1.0.0", stateOf("2099-01-01"), []string{"withdrawn: not checked on this machine: the last fetch, 2099-01-01, is dated after today"}},
-		{"lists the release", "1.0.0", stateOf("2026-11-21") + "withdrawn:\n  - 1.0.0\n", []string{said + " lists release 1.0.0 as withdrawn, and this build does not confirm the list"}},
-		{"no release pinned", "", "", nil},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			files := map[string]string{}
-			if c.state != "" {
-				files[stateFile] = c.state
-			}
-			w, l := projectOf(t, goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck")), files, "go")
-			l.Pin.Version = c.version
-			a := tracked(t, w, l, map[string]string{})
-			a.Files, a.WithdrawnDays = coreapi.ProjectNames{State: stateFile}, 7
-			got, err := checkIn(t, w, l, a)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if rows := withdrawnRows(got); !slices.Equal(rows, c.want) {
-				t.Errorf("rows %q, want %q", rows, c.want)
-			}
-		})
-	}
 }
 
 // TestCheckWarnsOfATrackedStateFile: a state file git's index holds is a
@@ -116,5 +78,150 @@ func TestWriteStateLeavesAFileThatSaysTheSame(t *testing.T) {
 	newer := w.Seed("newer", map[string]string{stateFile: "format: 99\n"})
 	if wrote, err := coreapi.WriteState(p.Tree, p.Writer, newer, stateFile, next); err == nil || wrote {
 		t.Fatalf("a newer file: wrote %v, %v; want it refused and left", wrote, err)
+	}
+}
+
+// tipList is the withdrawn list file naming the releases, as a source's tip
+// holds it.
+func tipList(versions ...string) string {
+	s := "format: 1\nwithdrawn:\n"
+	for _, v := range versions {
+		s += "  - release: " + v + "\n    reason: a rule that refuses good code\n    date: 2026-11-01\n"
+	}
+	return s
+}
+
+// TestCheckReadsTheWithdrawnList: a state file that is missing or too old
+// has the list read at the tip of the pin's source; the run records the day
+// and the list, and a second run that finds the same makes no write. A list
+// that names the pinned release is a warning finding of its own kind. A
+// recent file of this machine's own is not read again, and one git tracks, or
+// one whose tracking is not known, is read but never written. A source that
+// cannot be reached, with no tip kept, is a row that names no tool. A list
+// the cache kept speaks only as of the last fetch: that date stays, and past
+// the limit a row says so. A list that drops a release the file keeps is
+// refused in a row, and nothing is written.
+func TestCheckReadsTheWithdrawnList(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, state      string
+		tracked, noGit   bool
+		tip              []string // nil: the source is not seeded, so a read fails the test
+		offline          bool     // the source is down, with the tip read once kept
+		down             bool     // the source is down, and no tip was ever kept
+		recorded         []string
+		lastFetch        string
+		rows             []string // each a prefix of a row
+		withdrawnRelease bool
+		says             string // the end of the finding's text, when it is held to one
+	}{
+		{name: "missing", tip: []string{"0.9.0"}, recorded: []string{"0.9.0"}, lastFetch: "2026-11-22"},
+		{name: "stale", state: stateOf("2026-11-01"), tip: []string{"1.0.0", "0.9.0"},
+			recorded: []string{"0.9.0", "1.0.0"}, lastFetch: "2026-11-22", withdrawnRelease: true},
+		{name: "recent and its own", state: stateOf("2026-11-21") + "withdrawn:\n  - 1.0.0\n", withdrawnRelease: true},
+		{name: "recent but tracked", state: stateOf("2026-11-21"), tracked: true, tip: []string{"1.0.0"}, withdrawnRelease: true},
+		{name: "git not read", state: stateOf("2026-11-21"), noGit: true, tip: []string{}},
+		{name: "source down, no tip kept", state: stateOf("2026-11-01"), down: true,
+			rows: []string{"withdrawn: not checked on this machine: the withdrawn list could not be read: "}},
+		{name: "kept tip, file too old", state: stateOf("2026-11-01") + "withdrawn:\n  - 0.9.0\n", tip: []string{"0.9.0", "1.0.0"}, offline: true,
+			recorded: []string{"0.9.0", "1.0.0"}, lastFetch: "2026-11-01", withdrawnRelease: true,
+			rows: []string{"withdrawn: not checked on this machine: the last fetch, 2026-11-01, is older than 7 days"}},
+		{name: "kept tip, tracked and offline", state: stateOf("2026-11-21"), tracked: true, tip: []string{"1.0.0"}, offline: true,
+			withdrawnRelease: true, says: "as the cached list says, its date not known",
+			rows: []string{"withdrawn: not checked on this machine: the source could not be reached and git tracks "}},
+		{name: "kept tip, git not read and offline", state: stateOf("2026-11-21"), noGit: true, tip: []string{"1.0.0"}, offline: true,
+			withdrawnRelease: true, says: "as the cached list says, its date not known",
+			rows: []string{"withdrawn: not checked on this machine: the source could not be reached and whether git tracks "}},
+		{name: "kept tip, no file", tip: []string{"0.9.0"}, offline: true, recorded: []string{"0.9.0"},
+			rows: []string{"withdrawn: not checked on this machine: .gragas/state.yaml is not there"}},
+		{name: "a list that takes a withdrawal back", state: stateOf("2026-11-01") + "withdrawn:\n  - 1.0.0\n", tip: []string{"0.9.0"},
+			rows: []string{"withdrawn: not checked on this machine: the withdrawn list was refused: "}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{}
+			if c.state != "" {
+				files[stateFile] = c.state
+			}
+			w, l := projectOf(t, goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck")), files, "go")
+			l.Pin.Version = "1.0.0"
+			if c.tip != nil {
+				w.CommitTip(l.Pin.Source, release.WithdrawnPath, tipList(c.tip...))
+			}
+			if c.offline {
+				if _, err := release.ReadWithdrawn(t.Context(), w.Ports().Remote, l.Pin.Source, nil); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.offline || c.down {
+				w.Unreachable(l.Pin.Source)
+			}
+			index := map[string]string{}
+			if c.tracked {
+				index[stateFile] = c.state
+			}
+			a := tracked(t, w, l, index)
+			if c.noGit {
+				a.OpenHistory = func() (port.History, error) { return nil, errors.New("no git here") }
+			}
+			a.Files, a.WithdrawnDays = coreapi.ProjectNames{State: stateFile}, 7
+			got, err := checkIn(t, w, l, a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rows := withdrawnRows(got)
+			if len(rows) != len(c.rows) {
+				t.Fatalf("rows %q, want those starting %q", rows, c.rows)
+			}
+			for i, r := range rows {
+				if !strings.HasPrefix(r, c.rows[i]) {
+					t.Errorf("row %q, want it to start %q", r, c.rows[i])
+				}
+			}
+			found := ofKind(got, model.GateWithdrawn)
+			if (len(found) == 1) != c.withdrawnRelease || len(found) > 1 {
+				t.Errorf("withdrawn findings %+v, want one: %v", found, c.withdrawnRelease)
+			}
+			for _, f := range found {
+				if !strings.HasPrefix(f.Msg, "warning: release 1.0.0 is withdrawn") || f.File != stateFile {
+					t.Errorf("finding %+v", f)
+				}
+				if c.says != "" && !strings.HasSuffix(f.Msg, c.says) {
+					t.Errorf("finding %q, want it to end %q", f.Msg, c.says)
+				}
+			}
+			if c.recorded == nil {
+				if len(w.Writes) != 0 {
+					t.Fatalf("%d writes, want none", len(w.Writes))
+				}
+				return
+			}
+			now, _ := w.File(l.Root, stateFile)
+			held, err := project.ParseState(stateFile, []byte(now))
+			if err != nil || held.LastFetch != c.lastFetch || !slices.Equal(held.Withdrawn, c.recorded) {
+				t.Fatalf("recorded %+v (%v), want the fetch of %q and %q", held, err, c.lastFetch, c.recorded)
+			}
+			if c.offline {
+				return
+			}
+			writes := len(w.Writes)
+			// the file is recent now, so the next run reads it and writes nothing
+			if _, err := checkIn(t, w, l, a); err != nil || len(w.Writes) != writes {
+				t.Fatalf("a second run: %v, %d writes after %d", err, len(w.Writes), writes)
+			}
+		})
+	}
+}
+
+// TestCheckSaysNothingOfTheListWithNoReleasePinned: a project that pins no
+// release has no list to be held to, so the source is not asked.
+func TestCheckSaysNothingOfTheListWithNoReleasePinned(t *testing.T) {
+	t.Parallel()
+	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck")), nil, "go")
+	a := tracked(t, w, l, nil)
+	a.Files, a.WithdrawnDays = coreapi.ProjectNames{State: stateFile}, 7
+	got, err := checkIn(t, w, l, a)
+	if rows := withdrawnRows(got); err != nil || rows != nil || len(ofKind(got, model.GateWithdrawn)) != 0 {
+		t.Errorf("%v: rows %q, findings %+v; want none", err, rows, got.Findings)
 	}
 }

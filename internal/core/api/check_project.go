@@ -36,8 +36,7 @@ type ProjectAsk struct {
 	// Files names the project's files beside the pin; a file with no name is
 	// not read.
 	Files ProjectNames
-	// WithdrawnDays is how old the last fetch may be before the withdrawn
-	// list is read as not checked.
+	// WithdrawnDays is the last fetch's age past which the list is read again.
 	WithdrawnDays int
 	// Kept is where the explain index is kept; its zero value keeps none.
 	Kept Kept
@@ -187,7 +186,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date)...)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
 	out = repoChecks(ctx, p.FileNames, l, rep, repo, ask).AddTo(out)
-	return stateChecks(ctx, p.Tree, l, date, ask, out), halt
+	return stateChecks(ctx, p, l, date, ask, out), halt
 }
 
 // pinnedBook reads the rulebook the pin of l names, once no run is left open
