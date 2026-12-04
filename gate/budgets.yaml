@@ -309,9 +309,12 @@ budgets:
   # raised by 378, from 10899 to 11277: gragas-dev baseline names the tests red in main's one completed run at the merge base
   # from that run's artifact, read as data, and gragas-dev test-reds excuses only those (cmd/gragas-dev/baseline.go, 368 lines
   # with the panic, bare-package and shard reads; its usage and two cases in main.go, 10), so a red main already had no longer fails a pull request
-  # raised by 16, from 11277 to 11293, the count on the tree merged with main bd3e4c860: gragas-crash run takes
+  # raised by 21, from 11277 to 11298, the count on the merged tree: the preset-plugins member takes a -gragas flag that
+  # names a gragas built already, so its tests build one for all their plants, and its lock check is its own function,
+  # lockedPins (cmd/gragas-dev/presetplugins.go and main.go: 50 lines added, 29 removed)
+  # raised by 16, from 11298 to 11314, the count on the tree merged with main 59e1d3850: gragas-crash run takes
   # -tag, the tags of its one commit, so withdraw's crash row holds a release to its v1.0.0 tag (cmd/gragas-crash/
   # command.go: the flag and its usage line, 8; history.go: oneCommit's tags and Tags, 8)
-    limit: 11293
+    limit: 11314
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"

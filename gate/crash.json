@@ -17,7 +17,7 @@
     },
     {
       "command": "rule",
-      "covers": ["rule confirm", "rule demote", "rule edit", "rule exclude", "rule include", "rule new", "rule promote", "rule renumber", "rule replace", "rule restore", "rule retire"],
+      "covers": ["rule confirm", "rule demote", "rule edit", "rule exclude", "rule include", "rule new", "rule pair", "rule promote", "rule renumber", "rule replace", "rule restore", "rule retire"],
       "seed": "history",
       "args": ["rule", "new", "--concern", "go.errors", "--statement", "Return errors, do not panic.", "--strength", "must", "--own", "--decision-title", "Errors are returned", "--decision-text", "Panics hide failures from the caller.", "--apply"],
       "points": 6
