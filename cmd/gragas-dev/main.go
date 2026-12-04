@@ -44,6 +44,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev gen commands [--check] [-C dir]
        gragas-dev tokens [--check] [-C dir]
        gragas-dev wide [-C dir] base
+       gragas-dev affected [-C dir] base
        gragas-dev boards check --node path [-C root]
        gragas-dev licences list file | ignore file
        gragas-dev fuzz [--fuzztime 60s] [--grace 30s] [--jobs n] [-C dir]
@@ -81,6 +82,10 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
   gate     check: hold the files under gate/ to their schemas and to the tree:
            the exemptions, the standins and the shipped binary's closure, and
            the surface marks' base line to the base's
+  affected print the packages to vet, lint and test for the change from base to
+           HEAD, one a line with a tab and why it is chosen, or the one line ./...
+           for the whole module, which a change that is not Go code selects; the
+           tests that reach the tree's root or build a program are read from the source
   fetch   place the release tool id of tools.yaml (golangci-lint) in .tools/bin: its
            archive and its program each held to the sha256 tools.yaml pins, refused
            and never placed on a difference; with --check, fetch nothing and fail
@@ -197,6 +202,8 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runFuzz(ctx, args[1:], stdout, stderr)
 		case "wide":
 			return runWide(ctx, m.environ, args[1:], stdout, stderr)
+		case "affected":
+			return runAffected(ctx, m.environ, args[1:], stdout, stderr)
 		case "boards":
 			return runBoards(ctx, args[1:], stdout, stderr)
 		case "licences":
