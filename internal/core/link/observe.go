@@ -277,7 +277,7 @@ func severityRank(s model.Severity) int {
 	case model.SeverityInfo:
 		return 1
 	case model.SeverityOff:
-		return 0
+		return 3
 	}
 	return -1
 }
