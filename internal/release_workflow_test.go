@@ -107,8 +107,8 @@ func releaseBuildProblems(w releaseWorkflow, cross []string) []string {
 	return out
 }
 
-// releaseReadProblems: the record job reads the verdict by tree, with a finished red verdict on main
-// red for the tag and a drain's lighter proof named as such, and the nightly's vuln job at the tag's
+// releaseReadProblems: the record job reads the verdict of main's push at the tagged commit alone,
+// as test.yml's tag run does, with no drain run standing in, and the nightly's vuln job at the tag's
 // module graph, failing closed; and the compare job waits for it and both builds, then compares,
 // checks and verifies.
 func releaseReadProblems(w releaseWorkflow) []string {
@@ -119,14 +119,17 @@ func releaseReadProblems(w releaseWorkflow) []string {
 	}
 	record := runsOf(w, "record")
 	for _, want := range []string{
-		`select(.name == "verdict")`, `.tree.sha`, `startswith("drain-")`,
-		`completed/*) red=`, `[ -n "$proof" ] || [ -z "$red" ] || fail`, "the lighter proof: Linux alone with -short",
+		`select(.name == "verdict")`, "test.yml/runs?head_sha=$SHA&event=push", `select(.head_branch == "main")`,
+		`[ "$v" = completed/success ]`,
 		"long-runs.yml/runs?event=schedule&branch=main", `--jq .head_sha`, "for f in go.mod go.sum tools/go.mod tools/go.sum; do",
 		`select(.name == "vuln")`, "fails closed",
 	} {
 		if !strings.Contains(record, want) {
 			out = append(out, "release.yml's record job does not read "+want)
 		}
+	}
+	if strings.Contains(record, "drain-") {
+		out = append(out, "release.yml's record job reads a drain's run: main's push alone proves a tag, as in test.yml")
 	}
 	compare, last := runsOf(w, "compare"), -1
 	for _, want := range []string{"gragas-release compare ", "hatch release check --dist dist --wrapped", "gragas-release verify -C . -dist dist -tag"} {
@@ -152,11 +155,11 @@ func runsOf(w releaseWorkflow, job string) string {
 // runs no test (test.yml's tag run runs no leg either, which internal/ci_matrix_test.go holds); its
 // token reads contents, and the record job's the Actions runs too; it reads no secret; it builds
 // twice with goreleaser for the Taskfile's systems, publishing nothing; and compare waits for the
-// record and both builds, then compares, checks and verifies in that order. The record job holds a
-// finished red verdict on main red for the tag, and the nightly's module graph to the tag's. Planted
-// failures, each named: a token that writes, a snapshot build, a system dropped, compare made to
-// skip the record, the vuln read taken out, a red main verdict let through to the drain's, and the
-// nightly's graph held by go.mod alone.
+// record and both builds, then compares, checks and verifies in that order. The record job reads
+// main's push verdict at the tagged commit alone, and holds the nightly's module graph to the tag's.
+// Planted failures, each named: a token that writes, a snapshot build, a system dropped, compare
+// made to skip the record, the vuln read taken out, a drain's run let stand in, a finished red
+// verdict let pass, and the nightly's graph held by go.mod alone.
 func TestTheReleaseWorkflowProvesATagAndPublishesNothing(t *testing.T) {
 	t.Parallel()
 	release := read(t, releaseWorkflowFile)
@@ -182,7 +185,8 @@ func TestTheReleaseWorkflowProvesATagAndPublishesNothing(t *testing.T) {
 		"a system dropped":          {plant(release, ",freebsd/amd64\n", "\n"), "not the Taskfile's CROSS"},
 		"compare skips record":      {plant(release, "needs: [record, build]", "needs: [build]"), "does not wait for record"},
 		"no vuln read":              {plant(release, `select(.name == "vuln")`, `select(.name == "fuzz")`), `does not read select(.name == "vuln")`},
-		"a red main let through":    {plant(release, `[ -n "$proof" ] || [ -z "$red" ] || fail "main's`, `echo "main's`), `does not read [ -n "$proof" ] || [ -z "$red" ] || fail`},
+		"a drain stands in":         {plant(release, `select(.head_branch == "main")`, `select(.head_branch == "main" or (.head_branch | startswith("drain-")))`), "reads a drain's run"},
+		"a red verdict passes":      {plant(release, `[ "$v" = completed/success ]`, `[ "${v%%/*}" = completed ]`), `does not read [ "$v" = completed/success ]`},
 		"the graph by go.mod alone": {plant(release, "for f in go.mod go.sum tools/go.mod tools/go.sum; do", "for f in go.mod; do"), "does not read for f in go.mod go.sum"},
 	} {
 		got := strings.Join(releaseWorkflowProblems(c.release, cross), "\n")

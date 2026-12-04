@@ -3,14 +3,11 @@
 # Actions runs it reads; it holds no secret, and publishing stays with task release-publish on a
 # person's machine (docs/self-check.md, Releases). It runs no test again. The tree was proved before it
 # was tagged, so the record job reads that proof instead:
-# - the verdict: a test.yml run whose verdict job passed, on the tag's tree. That is main's push at
-#   the tagged commit, which runs every system. A main run whose verdict finished and did not pass
-#   is red for the tag. Only while main's run has not finished, or when there is none, may the drain
-#   pull request it landed as stand in, and that is the lighter proof: the drain's run is Linux alone
-#   with -short, and Windows and macOS are not yet proved for the tree; the step summary says so.
-#   Trees are compared, not commits. A drain's pull_request run tests its merge ref, not its head,
-#   and the two hold one tree because landing refuses a head that does not hold its base; main's
-#   commit is the merge of that head, so its tree is the head's.
+# - the verdict: the test.yml run of main's push at the tagged commit, whose verdict job passed. It
+#   is the one proof test.yml's own tag run reads too, so the two never disagree: a tree a drain
+#   proved on Linux is reported proved by that run's verdict, which still runs Windows and macOS.
+#   A verdict on main that is red or not yet finished, or no such run, is red for the tag; no drain
+#   run stands in.
 # - the known vulnerabilities: the vuln job of the last scheduled long-runs.yml run on main, which
 #   ran in the last two days. It read main's module graph at its own commit, so that commit's go.mod
 #   and go.sum, the root's and tools/'s, must be the tag's, blob for blob. A run with no vuln job, or
@@ -76,31 +73,18 @@ jobs:
           verdict() {
             gh api "repos/$REPO/actions/runs/$1/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select(.name == "verdict") | "\(.status)/\(.conclusion // "")"] | join(",")'
           }
-          passed() { [ "$(verdict "$1")" = completed/success ]; }
-          tree=$(gh api "repos/$REPO/git/commits/$SHA" --jq .tree.sha)
-          proof=""
-          red=""
+          # main's push at the tagged commit, the one proof test.yml's tag run reads too.
           ids=$(gh api "repos/$REPO/actions/workflows/test.yml/runs?head_sha=$SHA&event=push&per_page=100" --jq '.workflow_runs[] | select(.head_branch == "main") | .id')
+          [ -n "$ids" ] || fail "no test.yml run of a push to main is at $SHA: a tag stands only on a commit main's push proved"
+          proof=""
+          seen=""
           for id in $ids; do
             v=$(verdict "$id")
-            case "$v" in
-              completed/success) proof="main's push at $SHA, run $id, every system"; break ;;
-              completed/*) red="$id ${v#completed/}" ;;
-            esac
+            seen="${seen:+$seen, }run $id ${v:-with no verdict yet}"
+            if [ "$v" = completed/success ]; then proof="run $id"; break; fi
           done
-          [ -n "$proof" ] || [ -z "$red" ] || fail "main's push run ${red%% *} at $SHA has a verdict that ended ${red#* }: a red verdict on main is red for the tag, and no drain run stands in for it"
-          if [ -z "$proof" ]; then
-            heads=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[] | select(.head.ref | startswith("drain-")) | .head.sha')
-            for head in $heads; do
-              [ "$(gh api "repos/$REPO/git/commits/$head" --jq .tree.sha)" = "$tree" ] || continue
-              ids=$(gh api "repos/$REPO/actions/workflows/test.yml/runs?head_sha=$head&event=pull_request&per_page=100" --jq '.workflow_runs[].id')
-              for id in $ids; do
-                if passed "$id"; then proof="the drain head $head, run $id, the lighter proof: Linux alone with -short, Windows and macOS not yet proved for this tree, since main's run at $SHA has not finished, or there is none"; break 2; fi
-              done
-            done
-          fi
-          [ -n "$proof" ] || fail "no test.yml run on the tree $tree of $TAG has a verdict that passed: neither main's push at $SHA nor a drain head of that tree"
-          echo "- verdict: tree $tree passed in $proof" >> "$GITHUB_STEP_SUMMARY"
+          [ -n "$proof" ] || fail "no test.yml run of main's push at $SHA has a verdict that passed ($seen): a red or unfinished verdict on main is red for the tag"
+          echo "- verdict: main's push at $SHA passed in $proof" >> "$GITHUB_STEP_SUMMARY"
           last=$(gh api "repos/$REPO/actions/workflows/long-runs.yml/runs?event=schedule&branch=main&status=completed&per_page=1" --jq '.workflow_runs[] | "\(.id) \(.created_at)"')
           [ -n "$last" ] || fail "no scheduled long-runs run on main has completed, so no vuln job was read"
           id=${last%% *}

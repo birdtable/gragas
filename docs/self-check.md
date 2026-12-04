@@ -233,13 +233,11 @@ publishes a release, which runs on a person's machine.
 
 - `.github/workflows/release.yml` proves a pushed `v*` tag, with a token that
   reads and never writes, and no secret, and runs no test again. Its record job
-  reads the proof the tree already has: a test workflow run whose verdict passed on
-  the tag's tree. That is main's push at the commit, which runs every system; a
-  verdict on main that finished and did not pass is red for the tag. Only while
-  main's run has not finished, or when there is none, may the `drain-*` head it
-  landed as stand in, and that is the lighter proof: Linux alone, with `-short`,
-  Windows and macOS not yet proved for the tree, as the run's summary says. It
-  also reads the vuln job of the last scheduled long-runs workflow run on main, at
+  reads the proof the commit already has: the test workflow run of main's push at
+  the tagged commit, whose verdict passed. It is the one proof the test workflow's
+  own tag run reads too, so the two never disagree; a verdict on main that is red or
+  not yet finished, or no such run, is red for the tag, and no drain run stands in.
+  It also reads the vuln job of the last scheduled long-runs workflow run on main, at
   most two days old. That job read main's module graph at its own commit, so the
   root's and `tools/`'s `go.mod` and `go.sum` there must be the tag's, blob for
   blob; with no vuln job, or another graph, the tag is red. Beside it, goreleaser
