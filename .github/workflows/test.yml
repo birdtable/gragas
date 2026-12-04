@@ -58,8 +58,7 @@ jobs:
       # REPO-SPECIFIC STEP 1 of 2 (the only lines a sibling repo changes in this job, with step 2).
       # The tests run the pinned tools and read the module graph of every system with GOPROXY off, so
       # the runner first builds go-task from the pinned tools module (docs/checks.md, Setup), lets
-      # `task tools-go-only` build and fetch the rest into .tools, no pnpm install and no browser,
-      # and fills the module cache: .github/actions/tools, which on Linux first restores the caches
+      # `task tools` build and fetch the rest into .tools, and fills the module cache: .github/actions/tools, which on Linux first restores the caches
       # main wrote.
       - name: tools
         uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
@@ -269,8 +268,6 @@ jobs:
           cache: false
       - name: tools
         uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
-        with:
-          full: 'true'
       - name: user namespaces and tini
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
@@ -354,8 +351,6 @@ jobs:
           cache: false
       - name: tools
         uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
-        with:
-          full: 'true'
       # The members are picked first, so the browsers' system libraries are installed only when
       # explorer-test, which starts the pinned browsers, is one of them.
       - name: pick the members

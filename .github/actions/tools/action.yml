@@ -1,7 +1,8 @@
 # The tools step of every job of test.yml, one place for it. It builds go-task from the pinned
-# tools module (docs/checks.md, Setup) and runs task tools-go-only: the module cache for every
-# system, the go tools and the pinned release programs, no pnpm install and no browser. With full
-# set it runs task tools, which adds those, for the jobs that run explorer's members.
+# tools module (docs/checks.md, Setup) and runs task tools: the module cache for every system, the
+# go tools, the pinned release programs, the pnpm installs and the browsers. The Go tests read the
+# pnpm trees, and the pnpm installs and the browsers took 8 s of a landing run's minute, so every
+# job runs all of it.
 #
 # On Linux alone, unless restore is 'false', it first restores two caches, and nothing that runs
 # is trusted for being in one:
@@ -18,12 +19,8 @@
 # and fetched from main's tree. Windows and macOS are not cached. Nothing here is billed: the
 # caches stay in GitHub's free 10 GB for the repository.
 name: tools
-description: Build go-task, run task tools-go-only (or task tools), and restore the Linux caches main wrote.
+description: Build go-task, run task tools, and restore the Linux caches main wrote.
 inputs:
-  full:
-    description: "'true' runs task tools, with the pnpm installs and the browsers; otherwise task tools-go-only."
-    required: false
-    default: 'false'
   restore:
     description: "'false' restores no cache, for the job that writes them."
     required: false
@@ -86,15 +83,9 @@ runs:
         GOTOOLCHAIN=$(go env GOVERSION) go -C tools mod verify
     - name: tools
       shell: bash
-      env:
-        FULL: ${{ inputs.full }}
       # GOTOOLCHAIN is the runner's own Go version, read from go itself, never from the change.
       run: | # zizmor: ignore[github-env]
         echo "GOTOOLCHAIN=$(go env GOVERSION)" >> "$GITHUB_ENV"
         CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$(go env GOEXE)" github.com/go-task/task/v3/cmd/task
-        target=tools-go-only
-        if [ "$FULL" = true ]; then
-          target=tools
-        fi
-        GOTOOLCHAIN=$(go env GOVERSION) ./.tools/bin/task "$target"
+        GOTOOLCHAIN=$(go env GOVERSION) ./.tools/bin/task tools
         go mod download

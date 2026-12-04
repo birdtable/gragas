@@ -727,8 +727,7 @@ func ciRunsBesideASkippedTest(job ciJob) bool {
 }
 
 // TestTheToolsAreCachedFromMainAloneAndRestoredOnLinuxAlone: every job of test.yml gets its tools
-// from .github/actions/tools, the test legs and the cache job task tools-go-only and the jobs that
-// run explorer's members task tools. The action restores, on Linux alone, the release programs
+// from .github/actions/tools, which runs task tools. The action restores, on Linux alone, the release programs
 // hatch holds to their pins and Go's module cache at its exact key, verifies the modules before
 // anything builds, and never restores Go's build cache or a go tool. The cache job alone saves, on
 // ubuntu, on main's push alone, cold, from main's tree; it needs no other job, so a main push whose
@@ -768,8 +767,8 @@ func TestTheToolsAreCachedFromMainAloneAndRestoredOnLinuxAlone(t *testing.T) {
 	})
 }
 
-// ciToolsSteps: every job but the verdict gets its tools from the action, with full on the jobs
-// that run explorer's members, runs task tools nowhere else, and only the cache job saves a cache,
+// ciToolsSteps: every job but the verdict gets its tools from the action, passing it no input but
+// restore, runs task tools nowhere else, and only the cache job saves a cache,
 // with actions/cache/save, at the key the action gave.
 func ciToolsSteps(t *testing.T, w testWorkflow) {
 	t.Helper()
@@ -779,9 +778,13 @@ func ciToolsSteps(t *testing.T, w testWorkflow) {
 			continue
 		}
 		tools := stepOf(t, job, "tools")
-		full := name == "landing" || name == "static"
-		if tools.Uses != action || (tools.With["full"] == "true") != full {
-			t.Errorf("%s: the tools step is %q with full %q; want %s with full %v", name, tools.Uses, tools.With["full"], action, full)
+		if tools.Uses != action {
+			t.Errorf("%s: the tools step is %q; want %s", name, tools.Uses, action)
+		}
+		for in := range tools.With {
+			if in != "restore" {
+				t.Errorf("%s: the tools step passes the action %q, which it does not take", name, in)
+			}
 		}
 		for _, st := range job.Steps {
 			if regexp.MustCompile(`task"? tools\b`).MatchString(st.Run) {
@@ -849,7 +852,7 @@ func ciCacheJobFaults(t *testing.T, cache ciJob, action []ciStep, release []stri
 	t.Helper()
 	var faults []string
 	tools := stepOf(t, cache, "tools")
-	inputs := map[string]string{"full": "false", "restore": "true"}
+	inputs := map[string]string{"restore": "true"}
 	maps.Copy(inputs, tools.With)
 	for _, st := range action {
 		if strings.HasPrefix(st.Uses, "actions/cache/restore@") && truthy(ciExprIn(t, st.If, ciMain(), "ubuntu-latest", inputs)) {
@@ -939,7 +942,10 @@ func ciVerdictBesideTheCache(t *testing.T, w testWorkflow) {
 		{"the control: a main push whose ubuntu leg failed", vstep.Run, mainJobs("failure"), false},
 		{"the plant: the cache clause taken out", cut, mainJobs("success"), false},
 	} {
-		cmd := exec.CommandContext(t.Context(), "bash", "-c", "gh() { printf '%s\\n' \"$JOBS\"; }\n"+c.script) //nolint:gosec // the workflow's own verdict script, with gh shadowed
+		// The workflow's own verdict script, with gh shadowed by a function that prints the planted
+		// jobs, reaches bash on its stdin: the command line is constant.
+		cmd := exec.CommandContext(t.Context(), "bash", "-s")
+		cmd.Stdin = strings.NewReader("gh() { printf '%s\\n' \"$JOBS\"; }\n" + c.script)
 		cmd.Env = append(configtest.Inherited(), "JOBS="+c.jobs, "GITHUB_STEP_SUMMARY="+filepath.Join(t.TempDir(), "summary"),
 			"EVENT=push", "FULL=true", "DRAIN=false", "MAIN=true")
 		out, err := cmd.CombinedOutput()
@@ -966,8 +972,8 @@ func ciToolsAction(t *testing.T, steps []ciStep, release []string) {
 	if !strings.Contains(keys.Run, "$(go env GOVERSION)") {
 		t.Errorf("the Go cache key does not name the Go version")
 	}
-	if run := stepOf(t, ciJob{Steps: steps}, "tools").Run; !strings.Contains(run, "target=tools-go-only") || !strings.Contains(run, "target=tools\n") {
-		t.Errorf("the action's tools step does not run tools-go-only, and task tools only when full:\n%s", run)
+	if run := stepOf(t, ciJob{Steps: steps}, "tools").Run; !strings.Contains(run, "/task tools\n") {
+		t.Errorf("the action's tools step does not run task tools:\n%s", run)
 	}
 	plant := func(name string, change func([]ciStep) []ciStep) {
 		planted := change(slices.Clone(steps))
@@ -1034,7 +1040,7 @@ func ciToolsActionFaults(t *testing.T, steps []ciStep, release []string) []strin
 		faults = append(faults, ciCachePathFaults(st, release)...)
 		for _, os := range []string{"ubuntu-latest", "windows-latest", "macos-latest"} {
 			for _, restore := range []string{"true", "false"} {
-				in := map[string]string{"full": "false", "restore": restore}
+				in := map[string]string{"restore": restore}
 				want := os == "ubuntu-latest" && restore == "true"
 				if got := truthy(ciExprIn(t, st.If, ciBuilder(), os, in)); got != want {
 					faults = append(faults, fmt.Sprintf("the action's step %q on %s with restore %s: restores %v; want %v", st.Name, os, restore, got, want))

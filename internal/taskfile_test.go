@@ -802,8 +802,8 @@ func TestGolangciLintHasOnePinTheReleaseSha(t *testing.T) {
 			t.Errorf("GO_TOOLS builds golangci-lint: %s", line)
 		}
 	}
-	if want := "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} golangci-lint\""; !strings.Contains(taskSection(t, "tools-go-only"), want) {
-		t.Errorf("tools-go-only, which task tools runs first, has no %s", want)
+	if want := "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} golangci-lint\""; !strings.Contains(taskSection(t, "tools"), want) {
+		t.Errorf("tools has no %s", want)
 	}
 	if want := "'{{.TOOLS}}/hatch{{exeExt}}' tools fetch "; !strings.Contains(varLine(task, "TOOLS_FETCH"), want) {
 		t.Errorf("TOOLS_FETCH is not %s", want)

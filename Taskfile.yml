@@ -549,11 +549,8 @@ tasks:
 
   # ---- pre-commit members ----
 
-  # The Go part of task tools, which runs it first: the module cache for every system of CROSS, the go tools, and the
-  # pinned release programs but pnpm, each held to its pin. No pnpm install and no browser: CI's test legs run it in a
-  # composite action (.github/actions/tools), and the jobs that run explorer's members run task tools.
-  tools-go-only:
-    desc: task tools without pnpm and the browsers, for the CI legs that run go alone; the module cache of every system of CROSS, the go tools built and checked, and golangci-lint, node, ast-grep, goreleaser, changie, vale, actionlint and zizmor fetched and checked (supply.install.10)
+  tools:
+    desc: Fetch the modules of every system of CROSS into the module cache, build the go tools into .tools/bin when one is missing or is not the pinned build, fetch the pinned golangci-lint, node, ast-grep, goreleaser, changie, vale, pnpm, actionlint and zizmor releases, and check node against .node-version; a tool that is not there fails the tier (supply.install.10)
     cmds:
       - task: gate-build
         timeout: 5m
@@ -589,12 +586,6 @@ tasks:
       # node's version, held to .node-version with each side's space trimmed, so Windows's carriage return is none.
       - cmd: "{{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --bin {{.TOOLS}} --node-version .node-version"
         timeout: 20m
-
-  tools:
-    desc: Fetch the modules of every system of CROSS into the module cache, build the go tools into .tools/bin when one is missing or is not the pinned build, fetch the pinned golangci-lint, node, ast-grep, goreleaser, changie, vale, pnpm, actionlint and zizmor releases, and check node against .node-version; a tool that is not there fails the tier (supply.install.10)
-    cmds:
-      - task: tools-go-only
-        timeout: 60m
       - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} pnpm"
         timeout: 20m
       - task: tools-pnpm
