@@ -32,7 +32,7 @@ func RulePair(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.
 		ex = extraFiles{}
 		r := req
 		r.Files = f
-		pairs := path.Join(path.Dir(f.History), proof.PairsDir, r.ID)
+		pairs := path.Join(path.Dir(f.History), "examples", r.ID)
 		taken, err := pairFolders(p.Tree, ask.Root, pairs)
 		if err != nil {
 			return lifecycle.Plan{}, err
