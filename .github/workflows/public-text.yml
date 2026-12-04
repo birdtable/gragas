@@ -10,8 +10,5 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  # A pull request titled "red:" holds planted breaks and is closed after its run, never merged: its
-  # text is not checked. A push never runs this. internal/ci_matrix_test.go holds the condition.
   public-text:
-    if: ${{ !startsWith(github.event.pull_request.title, 'red:') }}
     uses: birdtable/.github/.github/workflows/public-text.yml@f9c34d10f9a720f8a2f5434712a67e752bc39940
