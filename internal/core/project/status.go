@@ -71,7 +71,6 @@ func Status(in StatusInput) model.ProjectStatus {
 		if !archived {
 			out.NotChecked = append(out.NotChecked, NotCheckedArchived+": no later release of the rulebook is read here")
 		}
-		out.NotChecked = append(out.NotChecked, NotCheckedWithdrawn+": "+in.WithdrawnWhy)
 		if held := in.Loaded.Records.Lock; held != nil && held.Release.Version != pin.Version {
 			how := "differs from"
 			if model.CompareVersions(held.Release.Version, pin.Version) < 0 {
