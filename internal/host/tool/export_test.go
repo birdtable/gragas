@@ -17,6 +17,13 @@ import (
 // adapter's own, so a test of an ended run takes no minutes or megabytes.
 func (t *Tool) Bound(wait time.Duration, maxOutput int) { t.wait, t.max = wait, maxOutput }
 
+// FreshIn makes every later held run of t take its own folder from fresh in
+// place of hosttrust.FreshFolder, which reads the process's temporary
+// variables, so a test places that folder and stays parallel.
+func FreshIn(t *Tool, fresh func(apart []string, prefix string) (string, func() error, error)) {
+	t.fresh = fresh
+}
+
 // Outcome is what a run of lint-a, held to the deadline Bound set and to a
 // memory limit of mib (none below 1), comes to when go-proc's Run answers
 // res and err under ctx: start's mapping past proc.Run, with go-proc's
