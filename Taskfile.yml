@@ -53,6 +53,14 @@ vars:
   # 4 CPU runner and the short ones ran out of their time. A member's call of another task waits for a slot within its
   # own timeout, so such a call's limit allows for the wait.
   MEMBERS_AT_ONCE: "3"
+  # What CI's landing runs, in at most five ubuntu jobs of landing-group: every member of full but test, journeys-smoke
+  # and journeys-goldens, which the pull request's test legs and landing-goldens run, and landing-goldens, the goldens
+  # afresh. full, task landing and the release keep their own lists. internal/ci_landing_test.go holds this list to
+  # full's members and to test.yml's landing groups.
+  LANDING_FULL: >-
+    commit-checks generated-files os-code build secrets vet gate-lists workflows standin
+    wide-packages rulebook gate-registry vuln licences lint explorer-typecheck explorer-lint explorer-test subset-build
+    landing-goldens
   # Every system of the list (arch.ports.4), this list.
   CROSS: [linux/amd64, linux/arm64, darwin/arm64, windows/amd64, freebsd/amd64]
   # What explorer-format lists over, and the root boards rebuilds in; a plant sets either on the command line.
@@ -120,6 +128,9 @@ vars:
   # measured -race time in gate/race-push.txt is over the line a test holds. They read the tree and start no
   # goroutine of their own to race; the other groups keep -race at push. test-uncached keeps -race on every group.
   NO_RACE_PUSH: github.com/birdtable/gragas/internal github.com/birdtable/gragas/internal/repo/rulebook github.com/birdtable/gragas/internal/repo/gatetest github.com/birdtable/gragas/internal/repo/tools
+  # The journeys, by import path. test runs them without -race: they run the built gragas as a child, which -race on
+  # the test does not instrument (cmd/gragas-dev/race.go leaves them out of CI's -race run for the same reason).
+  JOURNEYS: github.com/birdtable/gragas/internal/journeys
   # The test packages full's members run without -race, which warm compiles so: test's NO_RACE_PUSH, the journeys of
   # journeys-smoke and journeys-goldens.
   WARM_PLAIN: >-
@@ -276,8 +287,10 @@ tasks:
       - task: secrets-staged
         vars: {NO_NETWORK: "{{.NO_NETWORK}}"}
 
+  # commit-checks is public: CI's landing starts it as `task commit-checks`, a member of LANDING_FULL, and go-task
+  # refuses an internal task from a command line. Its members are public tasks each, so it opens no new door.
   commit-checks:
-    internal: true
+    desc: "The four members the commit and the push share, side by side: format, explorer-format, boards and tidy"
     deps:
       - task: format
         vars: {STAGED_ONLY: "{{.STAGED_ONLY}}", NO_NETWORK: "{{.NO_NETWORK}}"}
@@ -418,7 +431,7 @@ tasks:
         timeout: 1m
       - cmd: |
           {{.STABLE_TMP}}
-          go list -export -test -deps -race $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.NO_RACE_PUSH}}) >/dev/null || exit 1
+          go list -export -test -deps -race $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.NO_RACE_PUSH}} {{.JOURNEYS}}) >/dev/null || exit 1
           go list -export -test -deps {{.WARM_PLAIN}} >/dev/null || exit 1
           go list -export -deps -trimpath ./cmd/gragas >/dev/null
         timeout: 30m
@@ -466,14 +479,41 @@ tasks:
   # so CALL_LIMIT reaches them only through -call-limit: CI's landing sets it, and a member that builds gragas for a
   # real preset check holds each plugin call to it.
   landing:
-    desc: "The merged-tree check CI runs on a pull request: warm, full, the golden journeys afresh"
+    desc: "The merged-tree check whole, on one machine: warm, full, the golden journeys afresh (CI runs it by landing-group)"
     cmds:
       - task: gate-build
         timeout: 5m
-      - cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main"}}'
+      - cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main" | shellQuote}}'
         timeout: 1m
       - cmd: '{{.GATE}} landing members{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}} landing-warm:18m full:60m landing-goldens:15m'
         timeout: 95m
+
+  landing-group:
+    desc: "A group of LANDING_FULL's members on the merged tree, as CI's landing runs each: task landing-group MEMBERS='<task:timeout>...'"
+    # CI's landing, a group of members to a runner: test.yml's landing runs this once for each of its groups, which
+    # together hold each member of LANDING_FULL once. It begins as task landing does, with landing begin on the merged
+    # tree, then tools-check, then the group's members through gragas-dev landing members, each under its own timeout
+    # and every one whatever the one before it ended, the run red naming each red member. MEMBERS is the group's
+    # task:timeout words. Its first two commands refuse before anything is built: a word whose task is not on
+    # LANDING_FULL, so a matrix entry cannot start any other task, and SKIP_UNCHANGED or STAGED_ONLY off their default
+    # 0, which a command line could otherwise turn on, so the members run whole. Each word reaches the command line
+    # quoted, so none is read by the shell. They are commands, not preconditions, which are the release tier's alone.
+    # As in task landing, CALL_LIMIT reaches the members only through -call-limit: CI's landing sets it.
+    requires:
+      vars: [MEMBERS]
+    cmds:
+      - cmd: '[ "{{$ok := true}}{{range splitList " " .MEMBERS}}{{if not (has (index (splitList ":" .) 0) (splitList " " $.LANDING_FULL))}}{{$ok = false}}{{end}}{{end}}{{$ok}}" = true ] || { echo "landing-group: a word of MEMBERS names no member of LANDING_FULL: {{.LANDING_FULL}}" >&2; exit 1; }'
+        timeout: 1m
+      - cmd: '[ "{{.SKIP_UNCHANGED}}" = 0 ] && [ "{{.STAGED_ONLY}}" = 0 ] || { echo "landing-group: a landing runs its members whole, so SKIP_UNCHANGED and STAGED_ONLY stay 0" >&2; exit 1; }'
+        timeout: 1m
+      - task: gate-build
+        timeout: 5m
+      - cmd: '{{.GATE}} landing begin --base {{.LANDING_BASE | default "main" | shellQuote}}'
+        timeout: 1m
+      - task: tools-check
+        timeout: 1m
+      - cmd: '{{.GATE}} landing members{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}}{{range splitList " " .MEMBERS}} {{shellQuote .}}{{end}}'
+        timeout: 85m
 
   release:
     desc: "What a tree must pass before a tag: the guard, every member of full but test, and its own"
@@ -696,7 +736,10 @@ tasks:
           done <<EOF_LIST
           $out
           EOF_LIST
-          [ -n "$seen" ] || { echo "format: gofmt did not list its canary {{.GOFMT_CANARY}}: it read nothing, or the canary is gone" >&2; exit 1; }
+          # The message names the canary with no colon after it: a Go file's name, a colon and a
+          # space is what setup-go's problem matcher reads as a Go error, and task echoes this
+          # script, so such a line here is tagged as one in every log, green runs too.
+          [ -n "$seen" ] || { echo "format: gofmt did not list its canary ({{.GOFMT_CANARY}}); it read nothing, or the canary is gone" >&2; exit 1; }
           [ -z "$bad" ]
         timeout: 1m
 
@@ -1134,14 +1177,22 @@ tasks:
         timeout: 10m
 
   test:
-    desc: Every package, the heavy ones too, unshuffled, cached; -race but on the repository's checks (NO_RACE_PUSH)
+    desc: Every package, the heavy ones too, unshuffled, cached; -race but on the repository's checks (NO_RACE_PUSH) and the journeys
+    # No workflow sets JOURNEYS_PROVED_BY now: CI's landing groups leave test, and so the journeys, to the test job
+    # (LANDING_FULL). test-ubuntu would say that the test job of the same run, on the same merged tree, ran the journeys
+    # in its ubuntu leg, so they are not run twice (gragas#2655). Any other value, or none, runs them here.
     cmds:
       - cmd: |
           {{.STABLE_TMP}}
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -timeout {{.TEST_TIMEOUT}} \
-            $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.NO_RACE_PUSH}}) || exit 1
+            $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.NO_RACE_PUSH}} {{.JOURNEYS}}) || exit 1
+          journeys={{.JOURNEYS}}
+          if [ "${JOURNEYS_PROVED_BY:-}" = test-ubuntu ]; then
+            echo "journeys: proved by the test job of this run"
+            journeys=
+          fi
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -timeout {{.TEST_TIMEOUT}} \
-            {{.NO_RACE_PUSH}}
+            {{.NO_RACE_PUSH}} $journeys
         timeout: 45m
 
   wide-packages:

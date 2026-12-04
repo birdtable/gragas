@@ -133,7 +133,7 @@ func callLimitTaskfileProblems(taskfile string) []string {
 
 // callLimitWorkflowProblems is what is wrong with the workflows' texts for the call limit: a call of task landing or
 // landing-group, or of gragas-dev landing members, without CI's call limit, the one the member's test holds
-// (ciCallLimit); or no call of task landing at all, so the test reads nothing.
+// (ciCallLimit); or no call of task landing or landing-group at all, so the test reads nothing.
 func callLimitWorkflowProblems(workflows map[string]string) []string {
 	var out []string
 	landings := 0
@@ -143,9 +143,7 @@ func callLimitWorkflowProblems(workflows map[string]string) []string {
 				continue
 			}
 			if m := callLimitLanding.FindStringSubmatch(line); m != nil {
-				if m[1] == "landing" {
-					landings++
-				}
+				landings++
 				if !strings.Contains(line, " CALL_LIMIT="+ciCallLimit) {
 					out = append(out, file+": task "+m[1]+" is called without CALL_LIMIT="+ciCallLimit+": "+strings.TrimSpace(line))
 				}
@@ -156,7 +154,7 @@ func callLimitWorkflowProblems(workflows map[string]string) []string {
 		}
 	}
 	if landings == 0 {
-		out = append(out, "no workflow calls task landing: the test reads nothing")
+		out = append(out, "no workflow calls task landing or landing-group: the test reads nothing")
 	}
 	return out
 }
@@ -225,9 +223,9 @@ func TestEveryRealPresetCheckCarriesTheCallLimit(t *testing.T) {
 
 	test := workflows["test.yml"]
 	for _, p := range []struct{ name, from, to string }{
-		{"task landing's limit dropped", ` CALL_LIMIT=` + ciCallLimit, ""},
-		{"task landing at another limit", ` CALL_LIMIT=` + ciCallLimit, " CALL_LIMIT=1m0s"},
-		{"a landing-group call without it", "      - name: task landing\n", "      - name: a group\n        run: ./.tools/bin/task landing-group GROUP=a\n      - name: task landing\n"},
+		{"task landing-group's limit dropped", ` CALL_LIMIT=` + ciCallLimit, ""},
+		{"task landing-group at another limit", ` CALL_LIMIT=` + ciCallLimit, " CALL_LIMIT=1m0s"},
+		{"a task landing call without it", "      - name: task landing-group, the group's members\n", "      - name: a whole landing\n        run: ./.tools/bin/task landing LANDING_BASE=main\n      - name: task landing-group, the group's members\n"},
 		{"the static job's limit dropped", "landing members -call-limit " + ciCallLimit + " ", "landing members "},
 	} {
 		planted := strings.Replace(test, p.from, p.to, 1)
@@ -240,6 +238,6 @@ func TestEveryRealPresetCheckCarriesTheCallLimit(t *testing.T) {
 		}
 	}
 	if got := callLimitWorkflowProblems(map[string]string{"test.yml": strings.ReplaceAll(test, ".tools/bin/task", ".tools/bin/other")}); !slices.ContainsFunc(got, func(s string) bool { return strings.Contains(s, "reads nothing") }) {
-		t.Errorf("with no call of task landing, the test does not say it reads nothing: %q", got)
+		t.Errorf("with no call of task landing or landing-group, the test does not say it reads nothing: %q", got)
 	}
 }
