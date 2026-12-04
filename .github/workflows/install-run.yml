@@ -411,11 +411,14 @@ jobs:
           if [ "$approved" -ne 1 ]; then echo "golangci-lint is not approved after the approval"; exit 1; fi
       - name: gragas check
         id: check
-        env:
-          PROJECT: ${{ steps.project.outputs.dir }}
+        # Run in the project, with no -C: check's -C names a repository holding
+        # rulebook/ and takes the old rulebook check, which ends a project not
+        # ready ("it has no rulebook/parts.yaml"). Below the pin, a bare check
+        # is the project's.
+        working-directory: ${{ steps.project.outputs.dir }}
         run: |
           code=0
-          out=$(gragas check -C "$PROJECT" 2>&1) || code=$?
+          out=$(gragas check 2>&1) || code=$?
           printf '%s\n' "$out"
           word=$(printf '%s\n' "$out" | tr -d '\r' | grep -oE '\b(done|clean|findings|not ready|refused|failed)\b' | tail -n 1 || true)
           {
