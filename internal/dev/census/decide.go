@@ -258,12 +258,14 @@ func (c *Census) settled(allowed stop) map[string]bool {
 
 // banned is what is wrong with a ban's lint row: none when a forbidigo row
 // refuses the identifier, or a depguard deny on every file refuses the
-// whole package, under the ban's rule.
+// whole package, under the ban's rule. A deny names the package as it
+// is, which depguard takes as a prefix, or with a trailing $, which it takes
+// as that package alone (go/build, whose go/build/constraint is no ban).
 func banned(d Decision, lint Lint) []string {
 	path, key := split(d.Name)
 	if key == "*" {
 		for _, dn := range lint.Deny {
-			if dn.Pkg == path && slices.Contains(dn.Files, "$all") && slices.Contains(ruleList(dn.Desc), d.Rest) {
+			if (dn.Pkg == path || dn.Pkg == path+"$") && slices.Contains(dn.Files, "$all") && slices.Contains(ruleList(dn.Desc), d.Rest) {
 				return nil
 			}
 		}

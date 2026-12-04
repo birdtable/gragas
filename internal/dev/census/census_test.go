@@ -209,6 +209,10 @@ func TestTheListIsHeldToTheCensusAndTheLint(t *testing.T) {
 	if got := census.Hold(theCensus(), ds, theLint()); len(got) != 0 {
 		t.Errorf("the list with its census and lint is refused: %v", got)
 	}
+	exact := census.Lint{Forbid: theLint().Forbid, Deny: []census.Deny{{Pkg: "syscall$", Desc: "arch.ports.24: no syscall", Files: []string{"$all"}}}}
+	if got := census.Hold(theCensus(), ds, exact); len(got) != 0 {
+		t.Errorf("a package ban held to a deny of that package alone, syscall$, is refused: %v", got)
+	}
 	for _, tc := range []struct {
 		name string
 		c    *census.Census
@@ -233,6 +237,10 @@ func TestTheListIsHeldToTheCensusAndTheLint(t *testing.T) {
 		{"a package ban with no depguard deny", theCensus(), theList, census.Lint{Forbid: theLint().Forbid},
 			"no depguard rule on every file denies syscall"},
 		{"a package ban whose deny holds some files only", theCensus(), theList, census.Lint{Forbid: theLint().Forbid, Deny: []census.Deny{{Pkg: "syscall", Desc: "arch.ports.24: no", Files: []string{"**/a/**"}}}},
+			"no depguard rule on every file denies syscall"},
+		{"a package ban whose deny is another package alone", theCensus(), theList, census.Lint{Forbid: theLint().Forbid, Deny: []census.Deny{{Pkg: "syscall/js$", Desc: "arch.ports.24: no", Files: []string{"$all"}}}},
+			"no depguard rule on every file denies syscall"},
+		{"a package ban whose deny ends in more than one $", theCensus(), theList, census.Lint{Forbid: theLint().Forbid, Deny: []census.Deny{{Pkg: "syscall$$", Desc: "arch.ports.24: no", Files: []string{"$all"}}}},
 			"no depguard rule on every file denies syscall"},
 		{"a census that read nothing", &census.Census{}, theList, theLint(),
 			census.ErrNoIdent.Error()},

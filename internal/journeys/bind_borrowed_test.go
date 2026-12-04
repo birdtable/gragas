@@ -28,8 +28,10 @@ func bindingFiles(t *testing.T, dir string) map[string]string {
 
 // TestABorrowedRuleIsTightenedAndNeverWeakened is the done-when of the borrowed-rule
 // bind, on the binary, over fixture-base, an overlay of the parent stand-in, with an
-// imported rule of its own. Without the parent in the cache a bind of its
-// rule is not ready, naming the pin. With it, each way of weakening a
+// imported rule of its own, its parent pinned to a release on this machine.
+// Without the parent in the cache a dry run of a bind of its rule fetches
+// nothing and is not ready, naming the fetch as its plan's first step. With
+// it, each way of weakening a
 // borrowed binding ends refused, exit 5, naming the field, and writes
 // nothing; a changed value of a tool no installed plugin serves is not ready,
 // exit 4, and writes nothing; a bind that tightens one plans a record under the overlay's
@@ -41,7 +43,9 @@ func bindingFiles(t *testing.T, dir string) map[string]string {
 func TestABorrowedRuleIsTightenedAndNeverWeakened(t *testing.T) {
 	t.Parallel()
 	dir, env := overlayRepo(t), ruleEnv(t)
+	shortFolders(t, env)
 	env["COLUMNS"] = "80"
+	localParent(t, dir, env)
 	src := []string{"--tool", "golangci-lint", "--target", "source"}
 	tighten := with([]string{"bind", "std.errors.4"}, append(src, "--key", "errcheck", "--value", "true", "--severity", "error", "--rung", "1", "--run-point", "commit")...)
 	was, lines := bindingFiles(t, dir), hist(t, dir)
@@ -52,12 +56,12 @@ func TestABorrowedRuleIsTightenedAndNeverWeakened(t *testing.T) {
 		}
 	}
 
-	r := run(t, dir, env, append(tighten, "--apply")...)
-	if r.code != 4 || !strings.Contains(flat(r.stdout), "not ready parent not fetched: fixture-parent 0.9.0 is not in the releases cache") || lastEnding(t, env) != "not ready" {
+	r := run(t, dir, env, tighten...)
+	if r.code != 4 || !strings.Contains(flat(r.stdout), "a run without --apply fetches nothing: the first step of the plan is to fetch release 0.9.0 of fixture-parent") || !strings.Contains(r.stdout, "not ready") || cachedParent(t, env) {
 		t.Fatalf("not fetched: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	unchanged("a bind with no parent")
-	fetchParent(t, env)
+	unchanged("a dry run with no parent")
+	fetchParent(t, dir, env)
 
 	for _, tc := range []struct {
 		name, says string
