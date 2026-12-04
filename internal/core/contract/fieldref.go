@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
@@ -29,6 +30,20 @@ func FieldReference(all map[string]*ordered.Map, dir string) string {
 	slices.Sort(names)
 	for _, n := range names {
 		b.WriteString("\n## " + strings.TrimSuffix(path.Base(n), ".schema.json") + "\n\n" + fieldTable(all[n]))
+	}
+	b.WriteString(HealthSection())
+	return b.String()
+}
+
+// HealthSection is the derivation of each of the seven numbers of a release's
+// health, in S29's order, as the engine computes them (internal/core/release):
+// the numbers are a list of name and value, so no field of entity-health
+// carries one derivation.
+func HealthSection() string {
+	var b strings.Builder
+	b.WriteString("\n## Health numbers\n\nThe seven numbers of `entity-health`, in S29's order, as the engine computes them at a release. Live rules are those with status `active` or `trial`. A ratio is num/den to 4 places, rounded half to even, and is null with a reason when den is 0, never 0. A rulebook with no rules shows every number as `" + model.HealthNoRules + "`. No signal is folded in.\n\n| Number | Derivation |\n|---|---|\n")
+	for _, d := range model.HealthDerivations() {
+		b.WriteString("| `" + string(d.Name) + "` | " + d.Derivation + " |\n")
 	}
 	return b.String()
 }

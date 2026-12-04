@@ -565,3 +565,17 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | owner_present | boolean | 1.0 | required | to be written |
 | rule | id | 1.0 | required | to be written |
 | slug | slug | 1.0 | required | to be written |
+
+## Health numbers
+
+The seven numbers of `entity-health`, in S29's order, as the engine computes them at a release. Live rules are those with status `active` or `trial`. A ratio is num/den to 4 places, rounded half to even, and is null with a reason when den is 0, never 0. A rulebook with no rules shows every number as `no rules`. No signal is folded in.
+
+| Number | Derivation |
+|---|---|
+| `rules-held` | live rules that an entry of the coverage's entries-to-rules side names, over live rules |
+| `entries-explained` | coverage units that a rule explains, over those units and the upstream entries nothing explains |
+| `proof-pass-rate` | bindings of live rules whose proof is pass, over those whose proof ran (pass or fail); not run and reviewed did not run |
+| `completeness` | active rules with a source, an example pair and a decision (a history entry up to the release that names one), over active rules |
+| `review-currency` | live rules with a review-by on or after the release date, over live rules that have one |
+| `attention-size` | rules with at least one item in the attention listing at the release date, the nothing-missing kind left out; a whole number, no ratio, and no signal (S29) |
+| `days-to-active-median` | whole days from a rule's proposed to its active in the history up to the release date, the median, an even count taken at the lower middle |
