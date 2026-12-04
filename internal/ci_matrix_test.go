@@ -3,26 +3,33 @@ package internal
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
 // ciStep and ciJob are the parts of a job of .github/workflows/test.yml that decide what runs.
 type ciStep struct {
-	Name string            `json:"name"`
-	ID   string            `json:"id"`
-	If   string            `json:"if"`
-	Env  map[string]string `json:"env"`
-	Run  string            `json:"run"`
+	Name string  `json:"name"`
+	ID   string  `json:"id"`
+	If   string  `json:"if"`
+	Env  ciTexts `json:"env"`
+	Run  string  `json:"run"`
+	Uses string  `json:"uses"`
+	With ciTexts `json:"with"`
 }
 
 type ciJob struct {
 	If       string   `json:"if"`
 	Needs    []string `json:"needs"`
+	RunsOn   string   `json:"runs-on"`
 	Strategy struct {
 		Matrix struct {
 			OS string `json:"os"`
@@ -40,12 +47,46 @@ func readTestWorkflow(t *testing.T) testWorkflow {
 	t.Helper()
 	var w testWorkflow
 	workflowInto(t, ".github/workflows/test.yml", &w)
-	for _, name := range []string{"test", "static", "landing", "verdict"} {
+	for _, name := range []string{"test", "cache", "static", "landing", "verdict"} {
 		if _, ok := w.Jobs[name]; !ok {
 			t.Fatalf("test.yml has no %s job", name)
 		}
 	}
 	return w
+}
+
+// ciTexts is a step's env or with: each value as its text, as GitHub hands
+// it to the step, so fetch-depth: 0 is "0" and cache: false is "false". A
+// value that is neither text nor a number, a boolean or null fails the
+// decode.
+type ciTexts map[string]string
+
+func (c *ciTexts) UnmarshalJSON(b []byte) error {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return err
+	}
+	*c = make(ciTexts, len(raw))
+	for k, v := range raw {
+		var s string
+		if err := json.Unmarshal(v, &s); err == nil {
+			(*c)[k] = s
+			continue
+		}
+		var scalar any
+		if err := json.Unmarshal(v, &scalar); err != nil {
+			return err
+		}
+		switch scalar.(type) {
+		case float64, bool:
+			(*c)[k] = string(v)
+		case nil:
+			(*c)[k] = ""
+		default:
+			return fmt.Errorf("%s: %s is not a scalar", k, v)
+		}
+	}
+	return nil
 }
 
 // workflowInto decodes the workflow at path into v. It reads the workflow
@@ -89,8 +130,15 @@ type ciEvent struct {
 // GitHub does: && and || give one of their operands, && before ||, and false, ” and null are
 // false. It reads the shapes the workflow uses and fails the test on any other, so a condition
 // cannot grow a clause this test does not read. A step's own state reads as a run that has gone
-// well so far: cancelled() is false and steps.*.outcome is success.
+// well so far: cancelled() is false, steps.*.outcome is success and a step's output is empty, as a
+// cache that missed leaves it.
 func ciExpr(t *testing.T, expr string, e ciEvent, os string) any {
+	t.Helper()
+	return ciExprIn(t, expr, e, os, nil)
+}
+
+// ciExprIn is ciExpr inside a composite action, its inputs given.
+func ciExprIn(t *testing.T, expr string, e ciEvent, os string, inputs map[string]string) any {
 	t.Helper()
 	if in, ok := strings.CutPrefix(expr, "${{ "); ok {
 		expr, ok = strings.CutSuffix(in, " }}")
@@ -108,7 +156,7 @@ func ciExpr(t *testing.T, expr string, e ciEvent, os string) any {
 	if strings.TrimSpace(joined.String()) != strings.TrimSpace(expr) {
 		t.Fatalf("an expression this test cannot read: %q", expr)
 	}
-	p := &ciParser{t: t, toks: list, e: e, os: os}
+	p := &ciParser{t: t, toks: list, e: e, os: os, inputs: inputs}
 	v := p.or()
 	if p.i != len(list) {
 		t.Fatalf("an expression with more after its end: %q", expr)
@@ -117,11 +165,12 @@ func ciExpr(t *testing.T, expr string, e ciEvent, os string) any {
 }
 
 type ciParser struct {
-	t    *testing.T
-	toks []string
-	i    int
-	e    ciEvent
-	os   string
+	t      *testing.T
+	toks   []string
+	i      int
+	e      ciEvent
+	os     string
+	inputs map[string]string
 }
 
 func truthy(v any) bool {
@@ -254,6 +303,14 @@ func (p *ciParser) primary() any {
 			return []string{}
 		}
 		return slices.Clone(p.e.labels)
+	case tok == "github.ref":
+		switch {
+		case p.e.event == "pull_request":
+			return "refs/pull/1/merge"
+		case p.e.name == ciTag().name:
+			return "refs/tags/v1.0.0"
+		}
+		return "refs/heads/main"
 	case tok == "matrix.os":
 		return p.os
 	case tok == "needs.decide.outputs.proved":
@@ -265,6 +322,16 @@ func (p *ciParser) primary() any {
 			return "true"
 		}
 		return "false"
+	case strings.HasPrefix(tok, "inputs."):
+		v, ok := p.inputs[strings.TrimPrefix(tok, "inputs.")]
+		if !ok {
+			p.t.Fatalf("expression: %s, an input this test was not given", tok)
+		}
+		return v
+	case tok == "runner.os":
+		return map[string]string{"ubuntu-latest": "Linux", "windows-latest": "Windows", "macos-latest": "macOS"}[p.os]
+	case regexp.MustCompile(`^steps\.[a-z-]+\.outputs\.[a-z-]+$`).MatchString(tok):
+		return ""
 	case regexp.MustCompile(`^steps\.[a-z-]+\.outcome$`).MatchString(tok):
 		return "success"
 	}
@@ -533,7 +600,7 @@ func TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu(t *testing.
 	if !strings.Contains(pick, "go run ./cmd/gragas-dev static-members") {
 		t.Errorf("the static job does not pick its members with gragas-dev static-members:\n%s", pick)
 	}
-	if !strings.Contains(members, `go run ./cmd/gragas-dev landing members "${members[@]}"`) {
+	if !strings.Contains(members, `go run ./cmd/gragas-dev landing members -call-limit 2m0s "${members[@]}"`) {
 		t.Errorf("the static job does not run its members through landing members:\n%s", members)
 	}
 	ciStaticBrowsers(t, w)
@@ -680,4 +747,365 @@ func TestOnlyABuildersPullRequestCancelsItsSupersededRun(t *testing.T) {
 	if group, _ := concurrencyOf(t, ".github/workflows/public-text.yml"); group != "public-text-${{ github.ref }}" {
 		t.Errorf("public-text.yml's group is %q, want one to a ref", group)
 	}
+}
+
+// ciAction is the part of a composite action's action.yml that decides what runs.
+type ciAction struct {
+	Runs struct {
+		Using string   `json:"using"`
+		Steps []ciStep `json:"steps"`
+	} `json:"runs"`
+}
+
+// ciRunsBesideASkippedTest says whether job runs on a run whose test job was skipped: GitHub skips
+// a job that needs a skipped one unless its condition reads a status function that lets it run.
+func ciRunsBesideASkippedTest(job ciJob) bool {
+	return !slices.Contains(job.Needs, "test") || regexp.MustCompile(`\b(always|failure|cancelled)\(`).MatchString(job.If)
+}
+
+// TestTheToolsAreCachedFromMainAloneAndRestoredOnLinuxAlone: every job of test.yml gets its tools
+// from .github/actions/tools, which runs task tools. The action restores, on Linux alone, the release programs
+// hatch holds to their pins and Go's module cache at its exact key, verifies the modules before
+// anything builds, and never restores Go's build cache or a go tool. The cache job alone saves, on
+// ubuntu, on main's push alone, cold, from main's tree; it needs no other job, so a main push whose
+// test legs are skipped still writes the caches. Planted failures, each red here: Go's build cache
+// in a restore, an older key restored, the modules verified after the build, a restore under
+// restore 'false', the cache job with its main term taken out, made to need the test job, or with
+// its restore 'false' taken out. Risk: a pull request or a stale key feeding a build an object or
+// a module no check holds, or a cache job saving what it restored instead of what main built.
+func TestTheToolsAreCachedFromMainAloneAndRestoredOnLinuxAlone(t *testing.T) {
+	t.Parallel()
+	w := readTestWorkflow(t)
+	cache, ok := w.Jobs["cache"]
+	if !ok {
+		t.Fatal("test.yml has no cache job")
+	}
+	var a ciAction
+	workflowInto(t, ".github/actions/tools/action.yml", &a)
+	if a.Runs.Using != "composite" {
+		t.Fatalf("the tools action runs %q, not composite", a.Runs.Using)
+	}
+	release := strings.Fields(varLine(read(t, "Taskfile.yml"), "RELEASE_TOOLS"))
+	t.Run("each job's tools", func(t *testing.T) {
+		t.Parallel()
+		ciToolsSteps(t, w)
+	})
+	t.Run("the cache job", func(t *testing.T) {
+		t.Parallel()
+		ciCacheJob(t, cache, a.Runs.Steps, release)
+	})
+	t.Run("the verdict", func(t *testing.T) {
+		t.Parallel()
+		ciVerdictBesideTheCache(t, w)
+	})
+	t.Run("the tools action", func(t *testing.T) {
+		t.Parallel()
+		ciToolsAction(t, a.Runs.Steps, release)
+	})
+}
+
+// ciToolsSteps: every job but the verdict gets its tools from the action, passing it no input but
+// restore, runs task tools nowhere else, and only the cache job saves a cache,
+// with actions/cache/save, at the key the action gave.
+func ciToolsSteps(t *testing.T, w testWorkflow) {
+	t.Helper()
+	const action = "./.github/actions/tools"
+	for name, job := range w.Jobs {
+		if name == "verdict" {
+			continue
+		}
+		tools := stepOf(t, job, "tools")
+		if tools.Uses != action {
+			t.Errorf("%s: the tools step is %q; want %s", name, tools.Uses, action)
+		}
+		for in := range tools.With {
+			if in != "restore" {
+				t.Errorf("%s: the tools step passes the action %q, which it does not take", name, in)
+			}
+		}
+		for _, st := range job.Steps {
+			if regexp.MustCompile(`task"? tools\b`).MatchString(st.Run) {
+				t.Errorf("%s: step %q runs task tools itself, past the action", name, st.Name)
+			}
+			if !strings.HasPrefix(st.Uses, "actions/cache") {
+				continue
+			}
+			if name != "cache" || !strings.HasPrefix(st.Uses, "actions/cache/save@") {
+				t.Errorf("%s: step %q uses %s; only the cache job saves, with actions/cache/save", name, st.Name, st.Uses)
+			} else if !strings.HasPrefix(st.With["key"], "${{ steps.tools.outputs.") {
+				t.Errorf("step %q saves under %q, not at a key the action gave", st.Name, st.With["key"])
+			}
+		}
+	}
+}
+
+// ciCacheJob: the cache job runs on ubuntu, on main's push alone, beside skipped tests, restores
+// nothing, and saves the release programs and Go's module cache at the paths the action restores.
+// Planted: its refs/heads/main term taken out, it runs on a tag's push; made to need the test job,
+// it does not run beside skipped tests; its tools step's restore taken out, it restores.
+func ciCacheJob(t *testing.T, cache ciJob, action []ciStep, release []string) {
+	t.Helper()
+	if cache.RunsOn != "ubuntu-latest" {
+		t.Errorf("the cache job runs on %q; the caches are Linux's alone", cache.RunsOn)
+	}
+	for _, e := range []ciEvent{ciMain(), ciTag(), ciDrain(), ciLabelled(), ciBuilder()} {
+		if got := truthy(ciExpr(t, cache.If, e, "ubuntu-latest")); got != (e.name == ciMain().name) {
+			t.Errorf("the cache job on a %s: runs %v; want main's push alone", e.name, got)
+		}
+	}
+	if planted := strings.Replace(cache.If, " && github.ref == 'refs/heads/main'", "", 1); planted == cache.If || !truthy(ciExpr(t, planted, ciTag(), "ubuntu-latest")) {
+		t.Errorf("the cache job with its refs/heads/main term taken out should run on a tag's push; the plant did not take")
+	}
+	// A main push whose test legs are skipped, as for a tree a drain already proved: the cache job
+	// still runs, and made to need the test job it would not.
+	if !ciRunsBesideASkippedTest(cache) {
+		t.Errorf("the cache job needs %q: a main push that skips the tests would write no cache", cache.Needs)
+	}
+	planted := cache
+	planted.Needs = []string{"test"}
+	if ciRunsBesideASkippedTest(planted) {
+		t.Errorf("the cache job made to need the test job still reads as running beside skipped tests; the plant did not take")
+	}
+	for _, f := range ciCacheJobFaults(t, cache, action, release) {
+		t.Error(f)
+	}
+	cold := cache
+	cold.Steps = slices.Clone(cache.Steps)
+	for i, st := range cold.Steps {
+		if st.Name == "tools" {
+			st.With = maps.Clone(st.With)
+			delete(st.With, "restore")
+			cold.Steps[i] = st
+		}
+	}
+	if len(ciCacheJobFaults(t, cold, action, release)) == 0 {
+		t.Errorf("the cache job's tools step with its restore taken out reads as restoring nothing; the plant did not take")
+	}
+}
+
+// ciCacheJobFaults is what makes the cache job other than cold: a restore of its own, a tools step
+// whose inputs let the action restore on ubuntu, or a save of any path the action does not restore.
+func ciCacheJobFaults(t *testing.T, cache ciJob, action []ciStep, release []string) []string {
+	t.Helper()
+	var faults []string
+	tools := stepOf(t, cache, "tools")
+	inputs := map[string]string{"restore": "true"}
+	maps.Copy(inputs, tools.With)
+	for _, st := range action {
+		if strings.HasPrefix(st.Uses, "actions/cache/restore@") && truthy(ciExprIn(t, st.If, ciMain(), "ubuntu-latest", inputs)) {
+			faults = append(faults, fmt.Sprintf("the cache job's tools step restores with %q, so it would save what it restored", st.Name))
+		}
+	}
+	restored := map[string]bool{}
+	for _, st := range action {
+		if strings.HasPrefix(st.Uses, "actions/cache/restore@") {
+			restored[st.With["path"]] = true
+		}
+	}
+	saves := 0
+	for _, st := range cache.Steps {
+		switch {
+		case strings.HasPrefix(st.Uses, "actions/cache/restore@") || strings.HasPrefix(st.Uses, "actions/cache@"):
+			faults = append(faults, fmt.Sprintf("the cache job's step %q uses %s; it restores nothing", st.Name, st.Uses))
+		case strings.HasPrefix(st.Uses, "actions/cache/save@"):
+			saves++
+			if !restored[st.With["path"]] {
+				faults = append(faults, fmt.Sprintf("the cache job's step %q saves paths the action does not restore word for word:\n%s", st.Name, st.With["path"]))
+			}
+			faults = append(faults, ciCachePathFaults(st, release)...)
+		}
+	}
+	if saves != 2 {
+		faults = append(faults, fmt.Sprintf("the cache job saves %d caches; want the release programs and Go's modules", saves))
+	}
+	return faults
+}
+
+// ciCachePathFaults is what a cache step holds that no cache may: Go's build cache, whose objects
+// run unchecked, or a file of .tools/bin that is not a release program hatch holds to its pin.
+func ciCachePathFaults(st ciStep, release []string) []string {
+	var faults []string
+	for p := range strings.FieldsSeq(st.With["path"]) {
+		name, bin := strings.CutPrefix(p, ".tools/bin/")
+		switch {
+		case strings.Contains(p, "go-build"):
+			faults = append(faults, fmt.Sprintf("step %q caches Go's build cache, %s", st.Name, p))
+		case bin && !slices.Contains(release, name):
+			faults = append(faults, fmt.Sprintf("step %q caches %s, which is not a release program held to its pin", st.Name, p))
+		case !bin && p != "~/go/pkg/mod":
+			faults = append(faults, fmt.Sprintf("step %q caches %s, neither a release program nor Go's module cache", st.Name, p))
+		}
+	}
+	return faults
+}
+
+// ciVerdictBesideTheCache: the verdict neither waits for the cache job nor counts it, so a failed
+// save is reported and the verdict stays green.
+func ciVerdictBesideTheCache(t *testing.T, w testWorkflow) {
+	t.Helper()
+	verdict := w.Jobs["verdict"]
+	vstep := stepOf(t, verdict, "every job ran and passed, and macOS on at least one pool")
+	if slices.Contains(verdict.Needs, "cache") {
+		t.Errorf("the verdict waits for the cache job, so a cache that cannot save would hold main's verdict")
+	}
+	for _, e := range []ciEvent{ciMain(), ciTag(), ciDrain(), ciBuilder()} {
+		if got := truthy(ciExpr(t, vstep.Env["MAIN"], e, "")); got != (e.name == ciMain().name) {
+			t.Errorf("the verdict's MAIN on a %s: %v; want main's push alone", e.name, got)
+		}
+	}
+	const clause = `  elif [ "$name" = cache ]; then`
+	i, j := strings.Index(vstep.Run, clause), strings.Index(vstep.Run, `if [ -n "$skip" ]; then`)
+	if i < 0 || j < i || !strings.Contains(vstep.Run[j:], "continue") {
+		t.Errorf("the verdict's loop does not report the cache job before it counts a job:\n%s", vstep.Run)
+	}
+	cut := regexp.MustCompile(`(?s)\n {2}elif \[ "\$name" = cache \]; then\n.*?\n {4}fi`).ReplaceAllString(vstep.Run, "")
+	if cut == vstep.Run {
+		t.Errorf("the plant took nothing out of the verdict's cache clause")
+	}
+	if why := ciBashRunsScripts(t); why != "" {
+		t.Logf("the verdict script is not run here: %s; the ubuntu leg runs it", why)
+		return
+	}
+	mainJobs := func(ubuntu string) string {
+		return strings.Join([]string{"test (ubuntu-latest)\t" + ubuntu + "\tr1", "test (windows-latest)\tsuccess\tr2",
+			"test (macos-latest)\tsuccess\tr3", "test (macos-26-intel)\tsuccess\tr4",
+			"static\tskipped\t", "landing\tskipped\t", "cache\tfailure\tr5"}, "\n")
+	}
+	for _, c := range []struct {
+		name, script, jobs string
+		green              bool
+	}{
+		{"a main push whose cache job failed", vstep.Run, mainJobs("success"), true},
+		{"the control: a main push whose ubuntu leg failed", vstep.Run, mainJobs("failure"), false},
+		{"the plant: the cache clause taken out", cut, mainJobs("success"), false},
+	} {
+		// The workflow's own verdict script, with gh shadowed by a function that prints the planted
+		// jobs, reaches bash on its stdin: the command line is constant.
+		cmd := exec.CommandContext(t.Context(), "bash", "-s")
+		cmd.Stdin = strings.NewReader("gh() { printf '%s\\n' \"$JOBS\"; }\n" + c.script)
+		cmd.Env = append(configtest.Inherited(), "JOBS="+c.jobs, "GITHUB_STEP_SUMMARY="+filepath.Join(t.TempDir(), "summary"),
+			"EVENT=push", "FULL=true", "DRAIN=false", "MAIN=true", "TAG=false", "PROVED=false")
+		out, err := cmd.CombinedOutput()
+		if (err == nil) != c.green {
+			t.Errorf("%s: the verdict ended %v; want green %v\n%s", c.name, err, c.green, out)
+		}
+	}
+}
+
+// ciToolsAction: the action restores the release programs and Go's module cache, on Linux alone
+// and unless restore is 'false', saves none, and runs task tools only when full; and
+// ciToolsActionFaults finds each of the four plants made of it.
+func ciToolsAction(t *testing.T, steps []ciStep, release []string) {
+	t.Helper()
+	for _, f := range ciToolsActionFaults(t, steps, release) {
+		t.Error(f)
+	}
+	keys := stepOf(t, ciJob{Steps: steps}, "cache keys")
+	for _, want := range []string{"hashFiles('tools.yaml')", "hashFiles('**/go.sum')"} {
+		if !slices.Contains(slices.Collect(maps.Values(keys.Env)), "${{ "+want+" }}") {
+			t.Errorf("the cache keys do not read %s", want)
+		}
+	}
+	if !strings.Contains(keys.Run, "$(go env GOVERSION)") {
+		t.Errorf("the Go cache key does not name the Go version")
+	}
+	if run := stepOf(t, ciJob{Steps: steps}, "tools").Run; !strings.Contains(run, "/task tools\n") {
+		t.Errorf("the action's tools step does not run task tools:\n%s", run)
+	}
+	plant := func(name string, change func([]ciStep) []ciStep) {
+		planted := change(slices.Clone(steps))
+		if len(ciToolsActionFaults(t, planted, release)) == 0 {
+			t.Errorf("the plant %s: no fault found", name)
+		}
+	}
+	goCache := slices.IndexFunc(steps, func(st ciStep) bool { return st.With["path"] == "~/go/pkg/mod" })
+	if goCache < 0 {
+		t.Fatal("the action restores no Go module cache at ~/go/pkg/mod")
+	}
+	plant("Go's build cache restored", func(s []ciStep) []ciStep {
+		s[goCache].With = maps.Clone(s[goCache].With)
+		s[goCache].With["path"] += "\n~/.cache/go-build"
+		return s
+	})
+	plant("an older key restored", func(s []ciStep) []ciStep {
+		s[goCache].With = maps.Clone(s[goCache].With)
+		s[goCache].With["restore-keys"] = "gomod-${{ runner.os }}-"
+		return s
+	})
+	plant("the modules verified after the build", func(s []ciStep) []ciStep {
+		v := slices.IndexFunc(s, func(st ciStep) bool { return st.Name == "verify the modules" })
+		if v < 0 {
+			return s
+		}
+		st := s[v]
+		s = slices.Delete(s, v, v+1)
+		return append(s, st)
+	})
+	plant("a restore that ignores restore 'false'", func(s []ciStep) []ciStep {
+		s[goCache].If = "runner.os == 'Linux'"
+		return s
+	})
+}
+
+// ciToolsActionFaults is what makes the action restore anything it cannot hold: a restore off
+// Linux or under restore 'false', a save, an older key, a path ciCachePathFaults refuses, or a
+// build before go mod verify has held the restored modules in both modules.
+func ciToolsActionFaults(t *testing.T, steps []ciStep, release []string) []string {
+	t.Helper()
+	var faults []string
+	restores := 0
+	verified := false
+	for _, st := range steps {
+		if strings.Contains(st.Run, "go build") || strings.Contains(st.Run, "task") {
+			if !verified {
+				faults = append(faults, fmt.Sprintf("the action's step %q builds before go mod verify has held the restored modules", st.Name))
+			}
+		}
+		if strings.Contains(st.Run, "go mod verify") && strings.Contains(st.Run, "go -C tools mod verify") {
+			verified = true
+		}
+		if !strings.HasPrefix(st.Uses, "actions/cache") {
+			continue
+		}
+		restores++
+		if !strings.HasPrefix(st.Uses, "actions/cache/restore@") {
+			faults = append(faults, fmt.Sprintf("the action's step %q uses %s; it only restores", st.Name, st.Uses))
+		}
+		if _, ok := st.With["restore-keys"]; ok {
+			faults = append(faults, fmt.Sprintf("the action's step %q restores an older key, %q", st.Name, st.With["restore-keys"]))
+		}
+		faults = append(faults, ciCachePathFaults(st, release)...)
+		for _, os := range []string{"ubuntu-latest", "windows-latest", "macos-latest"} {
+			for _, restore := range []string{"true", "false"} {
+				in := map[string]string{"restore": restore}
+				want := os == "ubuntu-latest" && restore == "true"
+				if got := truthy(ciExprIn(t, st.If, ciBuilder(), os, in)); got != want {
+					faults = append(faults, fmt.Sprintf("the action's step %q on %s with restore %s: restores %v; want %v", st.Name, os, restore, got, want))
+				}
+			}
+		}
+	}
+	if restores != 2 {
+		faults = append(faults, fmt.Sprintf("the action restores %d caches; want the release programs and Go's modules", restores))
+	}
+	return faults
+}
+
+// ciBashRunsScripts says why no bash here runs the verdict's script as the runner does, or "" when
+// one does: the bash first on PATH must run a script and hand it the environment it was given.
+// A Windows runner's PATH may name WSL's bash first, which does neither. Where none does, the
+// verdict's script is held by the ubuntu leg and the log says so, since a skip needs an allow-list
+// entry (tests.admission.5).
+func ciBashRunsScripts(t *testing.T) string {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "bash", "-c", `printf %s "$CI_PROBE"`)
+	cmd.Env = append(configtest.Inherited(), "CI_PROBE=ok")
+	out, err := cmd.Output()
+	switch {
+	case err != nil:
+		return fmt.Sprintf("bash did not run a script: %v", err)
+	case string(out) != "ok":
+		return fmt.Sprintf("bash did not see the environment it was given: it printed %q", out)
+	}
+	return ""
 }

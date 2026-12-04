@@ -304,7 +304,7 @@ func releaseTags(files map[string]string) []string {
 }
 
 // recipes is every recipe of the tree, by path: Taskfiles and *.mk files,
-// scripts, hooks, release configs and workflows.
+// scripts, hooks, release configs, workflows and the workflows' composite actions.
 func recipes(t *testing.T, w world) map[string]string {
 	t.Helper()
 	out := map[string]string{}
@@ -318,6 +318,11 @@ func recipes(t *testing.T, w world) map[string]string {
 	if entries, err := os.ReadDir(filepath.Join(root, ".github", "workflows")); err == nil {
 		for _, e := range entries {
 			out[".github/workflows/"+e.Name()] = ""
+		}
+	}
+	if entries, err := os.ReadDir(filepath.Join(root, ".github", "actions")); err == nil {
+		for _, e := range entries {
+			out[".github/actions/"+e.Name()+"/action.yml"] = ""
 		}
 	}
 	for _, n := range []string{".goreleaser.yml", ".goreleaser.yaml"} {
