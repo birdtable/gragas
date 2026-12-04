@@ -114,7 +114,8 @@ func withdrawnChecks(ctx context.Context, p port.Ports, l project.Loaded, s stat
 // list and the day it speaks as of (the run's own for a live read, the file's
 // last fetch for a cached one, "" when the file is not this machine's), or why
 // the list could not be taken. A cached list past its limit adds the row
-// (stale) to out.
+// (stale) to out, and so does one cached for a file that is not this machine's
+// own, whose last fetch cannot vouch for it.
 func readWithdrawn(ctx context.Context, p port.Ports, l project.Loaded, s stateAt, stale string, out *model.ProjectCheck) (list []string, day, why string) {
 	day = s.held.LastFetch
 	var kept []string
@@ -136,6 +137,8 @@ func readWithdrawn(ctx context.Context, p port.Ports, l project.Loaded, s stateA
 		day = s.today
 	case stale != "":
 		*out = notCheckedWithdrawn(*out, stale)
+	case s.notOwn != "":
+		*out = notCheckedWithdrawn(*out, "the source could not be reached and "+s.notOwn+", so the list is the cache's and its date is not known")
 	}
 	if s.notOwn == "" && s.today != "" {
 		next := s.held
