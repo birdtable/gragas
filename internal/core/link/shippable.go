@@ -227,9 +227,8 @@ func cmpAll(cs ...int) int {
 // written, so this order is what decides which of two bindings that state a key
 // differently stands.
 func sortCandidates(cs []candidate) {
-	slices.SortFunc(cs, func(a, b candidate) int {
-		return cmpAll(canon.Compare(a.b.Key, b.b.Key), canon.Compare(string(a.rule), string(b.rule)),
-			canon.Compare(string(a.b.Target), string(b.b.Target)))
+	slices.SortStableFunc(cs, func(a, b candidate) int {
+		return cmpAll(canon.Compare(string(a.rule), string(b.rule)), canon.Compare(string(a.b.Target), string(b.b.Target)))
 	})
 }
 
