@@ -97,9 +97,14 @@ func ciExpr(t *testing.T, expr string, e ciEvent, os string) any {
 	return ciShardExpr(t, expr, e, os, "base")
 }
 
-// ciShardExpr is ciExpr on the job of the leg os's shard, the matrix's other axis.
+// ciShardExpr is ciExpr on the job of the leg os's shard, the matrix's other axis. An empty expression is a job
+// or step with no if:, which GitHub runs as success(): true here, since every check reads a run whose steps pass,
+// so a condition deleted reads as "runs everywhere" and the check names it, not the parser.
 func ciShardExpr(t *testing.T, expr string, e ciEvent, os, shard string) any {
 	t.Helper()
+	if strings.TrimSpace(expr) == "" {
+		return true
+	}
 	if in, ok := strings.CutPrefix(expr, "${{ "); ok {
 		expr, ok = strings.CutSuffix(in, " }}")
 		if !ok {
@@ -758,6 +763,9 @@ func ciShards(t *testing.T, job ciJob, plain, race, mounts, counts ciStep) {
 	}
 	if truthy(ciShardExpr(t, strings.Replace(race.If, " && matrix.shard == 'base'", "", 1), ciMain(), "ubuntu-latest", "internal-a")) != true {
 		t.Errorf("with its shard term taken out, the race step still stays off internal-a: the test reads nothing")
+	}
+	if truthy(ciShardExpr(t, "", ciMain(), "ubuntu-latest", "internal-a")) != true {
+		t.Errorf("with its if: taken out, go vet still stays off internal-a: a step with no condition reads as not run")
 	}
 	for _, s := range []string{"matrix.shard != 'crash'", "matrix.shard != 'internal-a'"} {
 		if !strings.Contains(mounts.If, s) {
