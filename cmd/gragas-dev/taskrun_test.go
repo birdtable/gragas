@@ -83,6 +83,7 @@ func taskClone(t *testing.T, cfg fakeTaskConfig) (dir, log string) {
 	t.Helper()
 	dir = t.TempDir()
 	gitIn(t, dir, "init", "-q", "-b", "topic")
+	configtest.QuietRepo(t, dir)
 	put(t, dir, "a.txt", "one\n")
 	gitIn(t, dir, "add", "-A")
 	gitIn(t, dir, "commit", "-q", "-m", "one")
