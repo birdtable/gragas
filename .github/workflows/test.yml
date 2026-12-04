@@ -295,7 +295,7 @@ jobs:
       - name: task landing
         env:
           BASE: ${{ github.base_ref }}
-          GRAGAS_BROWSER_ENGINES: chromium
+          GRAGAS_BROWSER_ENGINES: chromium,webkit
         run: ./.tools/bin/task --output=prefixed --concurrency 3 landing LANDING_BASE="$BASE"
 
   # A builder's pull request (neither FULL nor DRAIN) gets no landing, so its second ubuntu job runs
