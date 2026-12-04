@@ -121,7 +121,7 @@ func provedTagArgs() []string {
 }
 
 // TestProvedCountsOnlyAGreenDrainRunOfThisTree (one proof per tree): a push to main whose tree a drain's green run
-// proved on Linux skips its ubuntu leg, and every other record runs every leg. A record counts only by what GitHub
+// proved on Linux runs no test leg, and every other record runs every leg. A record counts only by what GitHub
 // says of its run, so the planted records, each one thing off, all run the legs: a changed tree, which has no
 // record; a failed run; a run still going; another workflow's run; a run of a push; a builder's green run of the
 // very tree, which may have run ubuntu with no race and the static job; a run from a fork; a record for the parent's tree;
@@ -134,8 +134,8 @@ func TestProvedCountsOnlyAGreenDrainRunOfThisTree(t *testing.T) {
 	if code != exitDone || out != "proved=true\nrun=7\n" {
 		t.Fatalf("a drain's green run of the tree: exit %d, out %q, want proved by run 7\n%s", code, out, errs)
 	}
-	if !strings.Contains(errs, "Windows and macOS run") {
-		t.Errorf("a drain's proof says %q, want it to say Windows and macOS run", errs)
+	if !strings.Contains(errs, "no test leg runs again") {
+		t.Errorf("a drain's proof says %q, want it to say no test leg runs again", errs)
 	}
 	for _, tc := range []struct {
 		name  string
@@ -171,10 +171,10 @@ func TestProvedCountsOnlyAGreenDrainRunOfThisTree(t *testing.T) {
 }
 
 // TestProvedTagIsRedWithNoProof: a tag runs no tests, so its proof is a green run of a push to main at the tagged
-// commit, which ran Windows and macOS, and anything else is red. Planted failures: a drain's record of the tree
-// and no push run, since a drain runs no Windows or macOS leg; no push run; a push run that failed; a push run of
-// another commit; a push run of another branch; an API that fails. Risk: a release tagged from a commit nothing
-// proved on Windows or macOS.
+// commit, and anything else is red. Planted failures: a drain's record of the tree and no push run, since a
+// drain's record proves a tree and never the commit main holds; no push run; a push run that failed; a push run of
+// another commit; a push run of another branch; an API that fails. Risk: a release tagged from a commit main's
+// push never proved.
 func TestProvedTagIsRedWithNoProof(t *testing.T) {
 	t.Parallel()
 	pushed := &provedGHOf{push: []provedRun{provedGreen(9, "push", "main", provedTestTag)}}
