@@ -155,9 +155,11 @@ func readOwned(path, me, root string, mounts []string) ([]byte, error) {
 // after it reads what the walk judged. It fails closed: a folder another
 // account can write is refused, the file there or not, with the walk's line
 // that fixes that folder, or, where go-files gives none, the line that makes
-// it this account's only. A missing folder is not there to be read, so it is
-// answered as the read would answer it, matching fs.ErrNotExist; a name the
-// walk cannot read is its *Failed.
+// it this account's only. A name on the way that is no folder, on Windows a
+// path that names a device or a pipe among them, is refused as not a regular
+// file, before anything is opened (gragas#1897). A missing folder is not
+// there to be read, so it is answered as the read would answer it, matching
+// fs.ErrNotExist; a name the walk cannot read is its *Failed.
 func above(path string, mounts []string) error {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -189,6 +191,13 @@ func aboveOwned(path, dir string, u *Unsafe) *Owned {
 		// and readMountFix, since the mounts setting is in the file this
 		// refuses.
 		return &Owned{Path: path, Why: "is below a name on a disk whose owners are not judged: " + u.Observed, Fix: readMountFix, Reason: OnMount, err: errors.Join(gotrust.ErrMount, u)}
+	case u.NotPlain:
+		// A name on the way that is no folder: on Windows a path that names
+		// a device or a pipe, refused before anything is opened, so the read
+		// never waits on it; or a file where a folder is. No account's
+		// writing is why, so it is the read's NotRegular, matching
+		// ErrNotPlain, with no fix: no line makes a pipe a file.
+		return &Owned{Path: path, Why: "is below a name that is not a folder: " + u.Observed, Reason: NotRegular, err: errors.Join(gotrust.ErrNotPlain, u)}
 	}
 	fix := u.Fix
 	if fix == "" {

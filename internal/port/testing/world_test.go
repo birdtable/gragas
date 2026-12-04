@@ -621,9 +621,14 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			w := porttest.NewWorld(t)
 			root := w.Seed("/work/book", map[string]string{"rules.yaml": "one\n"})
 			w.SeedRelease("/src/book", "v1", contracttest.TheRelease())
+			for path, c := range contracttest.TheRelease() {
+				w.CommitTip("/src/book", path, c)
+			}
 			p := w.Ports()
 			return contracttest.RemoteSetup{
 				R: p.Remote, Root: root, From: "/src/book",
+				Tip:     func(path, c string) { w.CommitTip("/src/book", path, c) },
+				Offline: func() { w.Unreachable("/src/book") },
 				Write: func(path, c string) {
 					if err := p.Writer.Replace(root, path, []byte(c)); err != nil {
 						t.Fatal(err)
