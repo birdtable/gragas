@@ -228,8 +228,21 @@ entry or a `deps` entry holds it (go-task ignores one on the task itself).
 
 gragas releases with GoReleaser and changie, both pinned in `tools.yaml`, from
 `.goreleaser.yaml`, run by the Taskfile (gragas#914). The release tier runs in CI,
-by `.github/workflows/release-tier.yml`, dispatched at a commit; no workflow
-builds or publishes a release, which runs on a person's machine.
+by `.github/workflows/release-tier.yml`, dispatched at a commit. No workflow
+publishes a release, which runs on a person's machine.
+
+- `.github/workflows/release.yml` proves a pushed `v*` tag, with a token that
+  reads and writes nothing, and no secret, and runs no test again. Its record job
+  reads the proof the tree already has: a `test.yml` run whose verdict passed on
+  the tag's tree, main's push at the commit or the `drain-*` head it landed as,
+  and the vuln job of the last scheduled `long-runs.yml` run on main, at most two
+  days old; with no vuln job the tag is red. Beside it, goreleaser builds the tag
+  twice on two runners at once, each from a clean checkout with the module proxy
+  off and its sources first held to plain files, the second with a cold build
+  cache. Its compare job then runs `compare`, `hatch release check` and `verify`
+  over the first build as `release-build` does, and uploads the archives, the
+  checksum file and `unpack.json` as the run's `release` artifact.
+  `internal/release_workflow_test.go` holds it.
 
 - `task release` is the tier a tree must pass before a tag: `hatch tag`,
   then the checks of full without its `test`, the heavy tests, the tests again uncached with `-race`, the

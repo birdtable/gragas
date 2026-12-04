@@ -1,0 +1,209 @@
+# The release path of a tag: what a pushed v* tag must hold before a person publishes it. It proves the
+# tag and publishes nothing: its token reads the repository's contents, and in the record job alone the
+# Actions runs it reads; it holds no secret, and publishing stays with task release-publish on a
+# person's machine (docs/self-check.md, Releases). It runs no test again. The tree was proved before it
+# was tagged, so the record job reads that proof instead:
+# - the verdict: a test.yml run whose verdict job passed, on the tag's tree. That is main's push at
+#   the tagged commit, or the drain pull request it landed as, whose head holds the same tree. Trees
+#   are compared, not commits, since a drain's run is at its head and main's commit is the merge.
+# - the known vulnerabilities: the vuln job of the last scheduled long-runs.yml run on main, which
+#   ran in the last two days. A run with no vuln job is red: the tag fails closed.
+# Beside it, goreleaser builds the tag twice, a and b, on two runners at once, each from its own clean
+# checkout with the module proxy off, b with a cold build cache. The compare job then holds the two
+# checksum files to each other (supply.release.11), holds a's folder to its checksum file both ways with
+# the pinned hatch, an archive for each system of the Taskfile's CROSS, and runs gragas-release verify:
+# each archive unpacked, the licence and notices held to the tree's, each binary to the one built, and
+# the host's started behind the network block (supply.release.6). It uploads the archives, the
+# checksum file and what verify found as the run's release artifact.
+# The release tier and the full-history secrets scan are the nightly's, not the tag's. hatch and
+# goreleaser are the pinned ones: hatch is run by go tool at the version tools/go.mod pins, as the
+# hooks run it, and it fetches goreleaser held to the sha256 tools.yaml pins. No cache is restored.
+# internal/release_workflow_test.go holds this file.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+# Each tag's run is a group of its own, and never cancels.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # The Taskfile's CROSS, the systems an archive is built for; the test holds the two the same.
+  SYSTEMS: linux/amd64,linux/arm64,darwin/arm64,windows/amd64,freebsd/amd64
+  GOFLAGS: -mod=readonly
+  GOWORK: 'off'
+  GOTOOLCHAIN: local
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: the tag's tree is proved and the nightly found no known vulnerability
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; echo "- red: $1" >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+          if ! [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+            fail "$TAG is not a release tag, v and a semantic version"
+          fi
+          # passed ID: the run's job named verdict ended success, its latest attempt.
+          passed() {
+            local c
+            c=$(gh api "repos/$REPO/actions/runs/$1/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select(.name == "verdict") | .conclusion] | join(",")')
+            [ "$c" = success ]
+          }
+          tree=$(gh api "repos/$REPO/git/commits/$SHA" --jq .tree.sha)
+          proof=""
+          ids=$(gh api "repos/$REPO/actions/workflows/test.yml/runs?head_sha=$SHA&event=push&per_page=100" --jq '.workflow_runs[] | select(.head_branch == "main") | .id')
+          for id in $ids; do
+            if passed "$id"; then proof="main's push at $SHA, run $id"; break; fi
+          done
+          if [ -z "$proof" ]; then
+            heads=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[] | select(.head.ref | startswith("drain-")) | .head.sha')
+            for head in $heads; do
+              [ "$(gh api "repos/$REPO/git/commits/$head" --jq .tree.sha)" = "$tree" ] || continue
+              ids=$(gh api "repos/$REPO/actions/workflows/test.yml/runs?head_sha=$head&event=pull_request&per_page=100" --jq '.workflow_runs[].id')
+              for id in $ids; do
+                if passed "$id"; then proof="the drain head $head, run $id"; break 2; fi
+              done
+            done
+          fi
+          [ -n "$proof" ] || fail "no test.yml run on the tree $tree of $TAG has a verdict that passed: neither main's push at $SHA nor a drain head of that tree"
+          echo "- verdict: tree $tree passed in $proof" >> "$GITHUB_STEP_SUMMARY"
+          last=$(gh api "repos/$REPO/actions/workflows/long-runs.yml/runs?event=schedule&branch=main&status=completed&per_page=1" --jq '.workflow_runs[] | "\(.id) \(.created_at)"')
+          [ -n "$last" ] || fail "no scheduled long-runs run on main has completed, so no vuln job was read"
+          id=${last%% *}
+          at=${last#* }
+          age=$(( $(date -u +%s) - $(date -u -d "$at" +%s) ))
+          [ "$age" -le 172800 ] || fail "the last scheduled long-runs run on main, run $id, began $at, more than two days ago"
+          vuln=$(gh api "repos/$REPO/actions/runs/$id/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select(.name == "vuln") | .conclusion] | join(",")')
+          case "$vuln" in
+            success) echo "- vuln: passed in long-runs run $id of $at" >> "$GITHUB_STEP_SUMMARY" ;;
+            '') fail "long-runs run $id has no job named vuln, so the tag fails closed" ;;
+            *) fail "the vuln job of long-runs run $id ended $vuln" ;;
+          esac
+
+  build:
+    strategy:
+      fail-fast: true
+      matrix:
+        build: [a, b]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # The whole history and its tags: goreleaser reads the tag from git.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: goreleaser, held to its pin
+        run: go tool -modfile=tools/go.mod hatch tools fetch --pins tools.yaml --bin .tools/bin --platform "$(go env GOOS)/$(go env GOARCH)" goreleaser
+      # The Taskfile's release-fetch: the one step with the network open, each zip held to go.sum and
+      # the unpacked folders to it after.
+      - name: the modules of every system
+        run: |
+          set -euo pipefail
+          for s in ${SYSTEMS//,/ }; do
+            GOOS=${s%/*} GOARCH=${s#*/} go mod download
+          done
+          go mod verify
+      # goreleaser follows a source that is a link and ships what it points to (gragas#1206).
+      - name: the sources are plain files
+        run: go run -trimpath ./cmd/gragas-release sources -C .
+      - name: goreleaser
+        env:
+          GOPROXY: 'off'
+          GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
+          BUILD: ${{ matrix.build }}
+        run: |
+          set -euo pipefail
+          if [ "$BUILD" = b ]; then
+            GOCACHE="$RUNNER_TEMP/cache-b"
+            export GOCACHE
+          fi
+          ./.tools/bin/goreleaser release --clean --skip=publish
+      # a's whole folder, which verify reads; b's checksum file alone, which compare reads.
+      - if: matrix.build == 'a'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-a
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+      - if: matrix.build == 'b'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-b
+          path: dist/checksums.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  compare:
+    needs: [record, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-a
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-b
+          path: ${{ runner.temp }}/dist-b
+      - name: the two builds are the same bytes
+        run: go run -trimpath ./cmd/gragas-release compare dist/checksums.txt "$RUNNER_TEMP/dist-b/checksums.txt"
+      - name: hatch release check
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          v=${TAG#v}
+          names=()
+          for s in ${SYSTEMS//,/ }; do
+            names+=("gragas_${v}_${s%/*}_${s#*/}.tar.gz")
+          done
+          go tool -modfile=tools/go.mod hatch release check --dist dist --wrapped "${names[@]}"
+      - name: user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: verify
+        env:
+          TAG: ${{ github.ref_name }}
+        run: go run -trimpath ./cmd/gragas-release verify -C . -dist dist -tag "$TAG" -systems "$SYSTEMS" -record unpack.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            dist/*.tar.gz
+            dist/checksums.txt
+            unpack.json
+          if-no-files-found: error
