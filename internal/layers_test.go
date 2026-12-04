@@ -532,6 +532,33 @@ func TestAContractSuiteInNonTestCodeFails(t *testing.T) {
 	fires(t, edges(tb, w), "internal/core/api -> internal/port/contracttest")
 }
 
+// TestTheRepositoryTestsHelpersInNonTestCodeFail: internal/repo/repotest, the helpers the
+// repository's tests share (gragas#2648), is test support like gatetest: a stand-in, so a
+// production file that imports it breaks the table and the generated lint denies it outside
+// _test.go files. The control: a test file of the same package may import it.
+func TestTheRepositoryTestsHelpersInNonTestCodeFail(t *testing.T) {
+	t.Parallel()
+	repotest := table(t).Module + "/internal/repo/repotest"
+	if !slices.Contains(table(t).StandIns(), "internal/repo/repotest") {
+		t.Fatalf("internal/repo/repotest is in no stand-in row: %q", table(t).StandIns())
+	}
+	tb, w := planted(t, pkg{path: "internal/core/api", name: "coreapi", files: []string{"api.go"}, imports: []string{repotest}})
+	fires(t, edges(tb, w), "internal/core/api -> internal/repo/repotest")
+	if !table(t).May("internal", "internal/repo/repotest", true) || table(t).May("internal/core/api", "internal/repo/repotest", false) {
+		t.Error("repotest is not a test's import alone: a test may import it and a production file may not")
+	}
+	rule := "        stand-ins:\n          files: [\"$all\", \"!$test\"]\n          deny:\n"
+	lint := read(t, ".golangci.yml")
+	at := strings.Index(lint, rule)
+	if at < 0 {
+		t.Fatal("the generated lint has no stand-ins rule over the files that are not tests")
+	}
+	block, _, _ := strings.Cut(lint[at+len(rule):], "        # ")
+	if !strings.Contains(block, "            - pkg: "+repotest+"\n") {
+		t.Errorf("the generated stand-ins rule does not deny %s outside _test.go files:\n%s", repotest, block)
+	}
+}
+
 // TestANewImportOfTheLegacyCommandsFails: only the root mounts the old check
 // and gen (M0a-20); a core package, the entry or another command package that
 // imports them breaks the table. The control: the root may.
