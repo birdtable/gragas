@@ -63,7 +63,7 @@ func judgeEntry(on map[string]bool, c config, b Binding) string {
 	switch {
 	case b.Off && held && enabled:
 		return b.Key + " is on, and the rulebook binds it off: " + b.Reason
-	case b.Off:
+	case b.Off && held:
 		return ""
 	case held && enabled:
 		return ""
