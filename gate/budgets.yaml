@@ -321,6 +321,9 @@ budgets:
   # other in one shard list, so the ubuntu leg's five jobs and Windows' two each run every test of the tree once
   # raised by 1, from 11334 to 11335: the static job's vet member is two, vet-linux and vet-other, one line more in
   # cmd/gragas-dev/static.go, so each static job takes half the vet's time
-    limit: 11335
+  # raised by 2, from 11335 to 11337, the count on the tree merged with main 56270c6b8: every world fills the History
+  # port, so a load outside gen never reaches a nil one; gragas-crash's and gragas-subset's worlds name root.NoHistory
+  # (cmd/gragas-crash/command.go and cmd/gragas-subset/main.go, a line each)
+    limit: 11337
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"
