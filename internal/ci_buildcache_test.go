@@ -61,8 +61,9 @@ const ciToolsActionJob = "the action's steps"
 // upload in landing, a go-build path in an Actions cache, a gh run download or a gocache-main download
 // in the static job, and a build in the cache job before the pack. release.yml's goreleaser alone,
 // by name, may point GOCACHE at a new folder under RUNNER_TEMP for its cold second build; red are
-// that step pointed at gocache, a tar into its GOCACHE or its folder, an unpack or a download into
-// the folder before it, and its form in the static job. Risk: an object built from a pull
+// that step pointed at gocache or at RUNNER_TEMP's parent, a tar into its GOCACHE or its folder, an
+// unpack, a download or a fill by the bare name into the folder before it, and its form in the
+// static job. Risk: an object built from a pull
 // request's head, by a dispatch on main or a cache any job on main may write, run unchecked by every
 // later run.
 func TestGoBuildCacheComesFromMainsPushRunAlone(t *testing.T) {
@@ -456,6 +457,10 @@ func ciBuildCacheFlowHeld(t *testing.T, flows ciFlows) {
 	plant("a tar into the cold folder by its path in the cold build", coldStep(func(run string) string {
 		return strings.Replace(run, "export GOCACHE\n", "export GOCACHE\ntar -xf x.tar -C \"$RUNNER_TEMP/cache-b\"\n", 1)
 	}))
+	plant("the cold build pointed at RUNNER_TEMP's parent", coldStep(func(run string) string {
+		return strings.ReplaceAll(run, "$RUNNER_TEMP/cache-b", "$RUNNER_TEMP/..")
+	}))
+	plant("a fill of the cold folder by its bare name before the cold build", before(ciFlowStep{Name: "unpack", Run: "cd \"$RUNNER_TEMP\"\ntar -xf x.tar cache-b\n"}))
 	plant("an unpack into the cold folder before the cold build", before(ciFlowStep{Name: "unpack", Run: "tar -xf x.tar -C \"$RUNNER_TEMP/cache-b\"\n"}))
 	plant("a download into the cold folder before the cold build", before(ciFlowStep{Name: "fetch", Uses: "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
 		With: ciTexts{"name": "objects", "path": "${{ runner.temp }}/cache-b"}}))
@@ -497,7 +502,9 @@ func ciColdBuildFaults(flows ciFlows, names *regexp.Regexp) (string, []string) {
 			texts[0] = rest
 		}
 		for _, d := range folders {
-			if slices.ContainsFunc(texts, func(s string) bool { return strings.Contains(s, "/"+d) }) {
+			// The name as a word, so a cd into RUNNER_TEMP and a fill by the bare name is seen.
+			word := regexp.MustCompile(`(?:^|[^A-Za-z0-9._-])` + regexp.QuoteMeta(d) + `(?:$|[^A-Za-z0-9._-])`)
+			if slices.ContainsFunc(texts, word.MatchString) {
 				f = append(f, fmt.Sprintf("%s: job %q: step %q names %q, the new folder of %q's GOCACHE; nothing may fill it", ciColdFile, ciColdJob, st.Name, d, ciColdStep))
 			}
 		}
@@ -507,8 +514,9 @@ func ciColdBuildFaults(flows ciFlows, names *regexp.Regexp) (string, []string) {
 
 // ciColdGoCacheLine is a line of a script that points GOCACHE at a new folder of the job's own:
 // GOCACHE="$RUNNER_TEMP/<name>", quoted, alone on its line and maybe exported, or a bare export
-// GOCACHE. The folder's name is its one group, empty for the bare export.
-var ciColdGoCacheLine = regexp.MustCompile(`(?m)^[ \t]*(?:export[ \t]+)?GOCACHE="\$RUNNER_TEMP/([A-Za-z0-9._-]+)"[ \t]*$|^[ \t]*export[ \t]+GOCACHE[ \t]*$`)
+// GOCACHE. The name is one level and starts with no dot, so neither .. nor a hidden folder passes.
+// The folder's name is its one group, empty for the bare export.
+var ciColdGoCacheLine = regexp.MustCompile(`(?m)^[ \t]*(?:export[ \t]+)?GOCACHE="\$RUNNER_TEMP/([A-Za-z0-9_-][A-Za-z0-9._-]*)"[ \t]*$|^[ \t]*export[ \t]+GOCACHE[ \t]*$`)
 
 // ciColdGoCache is a script less each ciColdGoCacheLine whose folder is not named for Go's build
 // cache, and the folders those lines name. The rest is read as any script is, so a tar or a copy
