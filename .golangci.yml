@@ -294,6 +294,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cmd-gragas-subset:
           list-mode: lax
           files: ["**/cmd/gragas-subset/**"]
@@ -316,6 +317,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-root:
           list-mode: lax
           files: ["**/internal/cli/root/**"]
@@ -341,6 +343,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-format:
           list-mode: lax
           files: ["**/internal/cli/cmd/format/**"]
@@ -366,6 +369,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-lifecycle:
           list-mode: lax
           files: ["**/internal/cli/cmd/lifecycle/**"]
@@ -391,6 +395,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-link:
           list-mode: lax
           files: ["**/internal/cli/cmd/link/**"]
@@ -416,6 +421,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-proof:
           list-mode: lax
           files: ["**/internal/cli/cmd/proof/**"]
@@ -441,6 +447,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-release:
           list-mode: lax
           files: ["**/internal/cli/cmd/release/**"]
@@ -466,6 +473,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-project:
           list-mode: lax
           files: ["**/internal/cli/cmd/project/**"]
@@ -491,6 +499,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-publish:
           list-mode: lax
           files: ["**/internal/cli/cmd/publish/**"]
@@ -516,6 +525,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-explorer:
           list-mode: lax
           files: ["**/internal/cli/cmd/explorer/**"]
@@ -541,6 +551,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-agents:
           list-mode: lax
           files: ["**/internal/cli/cmd/agents/**"]
@@ -566,6 +577,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-attention:
           list-mode: lax
           files: ["**/internal/cli/cmd/attention/**"]
@@ -582,6 +594,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-bind:
           list-mode: lax
           files: ["**/internal/cli/cmd/bind/**"]
@@ -598,6 +611,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-cache:
           list-mode: lax
           files: ["**/internal/cli/cmd/cache/**"]
@@ -614,6 +628,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-check:
           list-mode: lax
           files: ["**/internal/cli/cmd/check/**"]
@@ -630,6 +645,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-conflicts:
           list-mode: lax
           files: ["**/internal/cli/cmd/conflicts/**"]
@@ -646,6 +662,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-contract:
           list-mode: lax
           files: ["**/internal/cli/cmd/contract/**"]
@@ -662,6 +679,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-coverage:
           list-mode: lax
           files: ["**/internal/cli/cmd/coverage/**"]
@@ -678,6 +696,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-decision:
           list-mode: lax
           files: ["**/internal/cli/cmd/decision/**"]
@@ -694,6 +713,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-explain:
           list-mode: lax
           files: ["**/internal/cli/cmd/explain/**"]
@@ -710,6 +730,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-fetch:
           list-mode: lax
           files: ["**/internal/cli/cmd/fetch/**"]
@@ -726,6 +747,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-fix:
           list-mode: lax
           files: ["**/internal/cli/cmd/fix/**"]
@@ -742,6 +764,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-guard:
           list-mode: lax
           files: ["**/internal/cli/cmd/guard/**"]
@@ -758,6 +781,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-history:
           list-mode: lax
           files: ["**/internal/cli/cmd/history/**"]
@@ -774,6 +798,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-importer:
           list-mode: lax
           files: ["**/internal/cli/cmd/importer/**"]
@@ -790,6 +815,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-journal:
           list-mode: lax
           files: ["**/internal/cli/cmd/journal/**"]
@@ -806,6 +832,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-migrate:
           list-mode: lax
           files: ["**/internal/cli/cmd/migrate/**"]
@@ -822,6 +849,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-plugin:
           list-mode: lax
           files: ["**/internal/cli/cmd/plugin/**"]
@@ -838,6 +866,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-preset:
           list-mode: lax
           files: ["**/internal/cli/cmd/preset/**"]
@@ -854,6 +883,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-prove:
           list-mode: lax
           files: ["**/internal/cli/cmd/prove/**"]
@@ -870,6 +900,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-rebind:
           list-mode: lax
           files: ["**/internal/cli/cmd/rebind/**"]
@@ -886,6 +917,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-resolve:
           list-mode: lax
           files: ["**/internal/cli/cmd/resolve/**"]
@@ -902,6 +934,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-source:
           list-mode: lax
           files: ["**/internal/cli/cmd/source/**"]
@@ -918,6 +951,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-status:
           list-mode: lax
           files: ["**/internal/cli/cmd/status/**"]
@@ -934,6 +968,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-tools:
           list-mode: lax
           files: ["**/internal/cli/cmd/tools/**"]
@@ -950,6 +985,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-unbind:
           list-mode: lax
           files: ["**/internal/cli/cmd/unbind/**"]
@@ -966,6 +1002,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-undo:
           list-mode: lax
           files: ["**/internal/cli/cmd/undo/**"]
@@ -982,6 +1019,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-validate:
           list-mode: lax
           files: ["**/internal/cli/cmd/validate/**"]
@@ -998,6 +1036,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-version:
           list-mode: lax
           files: ["**/internal/cli/cmd/version/**"]
@@ -1014,6 +1053,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-planned:
           list-mode: lax
           files: ["**/internal/cli/planned/**"]
@@ -1029,6 +1069,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-kit:
           list-mode: lax
           files: ["**/internal/cli/kit/**"]
@@ -1042,6 +1083,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-run:
           list-mode: lax
           files: ["**/internal/cli/run/**"]
@@ -1056,6 +1098,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-legacy:
           list-mode: lax
           files: ["**/internal/cli/legacy/**"]
@@ -1072,6 +1115,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-core-api:
           list-mode: lax
           files: ["**/internal/core/api/**"]
@@ -1113,6 +1157,7 @@ linters:
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-core-format:
           list-mode: lax
           files: ["**/internal/core/format/**"]
@@ -1134,6 +1179,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-core-audit:
           list-mode: lax
           files: ["**/internal/core/audit/**"]
@@ -1155,6 +1201,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-core-link:
           list-mode: lax
           files: ["**/internal/core/link/**"]
@@ -1176,6 +1223,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-core-lifecycle:
           list-mode: lax
           files: ["**/internal/core/lifecycle/**"]
@@ -1197,6 +1245,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-core-project:
           list-mode: lax
           files: ["**/internal/core/project/**"]
@@ -1218,6 +1267,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-core-proof:
           list-mode: lax
           files: ["**/internal/core/proof/**"]
@@ -1239,6 +1289,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-core-release:
           list-mode: lax
           files: ["**/internal/core/release/**"]
@@ -1260,6 +1311,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-core-publish:
           list-mode: lax
           files: ["**/internal/core/publish/**"]
@@ -1281,6 +1333,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-core-agents:
           list-mode: lax
           files: ["**/internal/core/agents/**"]
@@ -1302,6 +1355,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-core-contract:
           list-mode: lax
           files: ["**/internal/core/contract/**"]
@@ -1321,6 +1375,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-core-rulebook:
           list-mode: lax
           files: ["**/internal/core/rulebook/**"]
@@ -1336,6 +1391,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-core-generate:
           list-mode: lax
           files: ["**/internal/core/generate/**"]
@@ -1351,6 +1407,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-apply:
           list-mode: lax
           files: ["**/internal/apply/**", "!**/internal/apply/jwrite/**"]
@@ -1368,6 +1425,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-apply-jwrite:
           list-mode: lax
           files: ["**/internal/apply/jwrite/**"]
@@ -1381,6 +1439,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-dev-census:
           list-mode: lax
           files: ["**/internal/dev/census/**"]
@@ -1397,6 +1456,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-gate:
           list-mode: lax
@@ -1414,6 +1474,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-generate:
           list-mode: lax
@@ -1431,6 +1492,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-join:
           list-mode: lax
@@ -1448,6 +1510,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-layers:
           list-mode: lax
@@ -1465,6 +1528,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-newcommand:
           list-mode: lax
@@ -1482,6 +1546,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-surface:
           list-mode: lax
@@ -1499,6 +1564,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-templates-command:
           list-mode: lax
@@ -1516,6 +1582,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-tokens:
           list-mode: lax
@@ -1533,6 +1600,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-generate-pluginwire:
           list-mode: lax
@@ -1547,6 +1615,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-dev-standin:
           list-mode: lax
           files: ["**/internal/dev/standin/**"]
@@ -1563,6 +1632,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-dev-say:
           list-mode: lax
           files: ["**/internal/dev/say/**"]
@@ -1575,6 +1645,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cmd-gragas-dev:
           list-mode: lax
           files: ["**/cmd/gragas-dev/**"]
@@ -1605,6 +1676,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cmd-gragas-new:
           list-mode: lax
           files: ["**/cmd/gragas-new/**"]
@@ -1624,6 +1696,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cmd-gragas-docs:
           list-mode: lax
           files: ["**/cmd/gragas-docs/**"]
@@ -1642,6 +1715,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cmd-gragas-crash:
           list-mode: lax
           files: ["**/cmd/gragas-crash/**"]
@@ -1665,6 +1739,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cmd-gragas-release:
           list-mode: lax
           files: ["**/cmd/gragas-release/**"]
@@ -1684,6 +1759,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cmd-gragas-generate:
           list-mode: lax
           files: ["**/cmd/gragas-generate/**"]
@@ -1701,6 +1777,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cmd-gragas-names:
           list-mode: lax
           files: ["**/cmd/gragas-names/**"]
@@ -1727,6 +1804,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cmd-gragas-tmp:
           list-mode: lax
           files: ["**/cmd/gragas-tmp/**"]
@@ -1740,6 +1818,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-port:
           list-mode: lax
           files: ["**/internal/port/**", "!**/internal/port/legacy/**", "!**/internal/port/testing/**", "!**/internal/port/contracttest/**"]
@@ -1754,6 +1833,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-port-legacy:
           list-mode: lax
           files: ["**/internal/port/legacy/**"]
@@ -1766,6 +1846,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-host-assets:
           list-mode: lax
           files: ["**/internal/host/assets/**"]
@@ -1790,6 +1871,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-fs:
           list-mode: lax
@@ -1815,6 +1897,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-git:
           list-mode: lax
@@ -1840,6 +1923,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-jsonschema:
           list-mode: lax
@@ -1865,6 +1949,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-sandbox:
           list-mode: lax
@@ -1890,6 +1975,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-term:
           list-mode: lax
@@ -1915,6 +2001,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-toml:
           list-mode: lax
@@ -1940,6 +2027,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-tool:
           list-mode: lax
@@ -1965,6 +2053,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-treepin:
           list-mode: lax
@@ -1989,6 +2078,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-clock:
           list-mode: lax
@@ -2010,6 +2100,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-plugin:
           list-mode: lax
@@ -2028,6 +2119,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-host-trust:
           list-mode: lax
           files: ["**/internal/host/trust/**"]
@@ -2040,6 +2132,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-ordered:
           list-mode: lax
           files: ["**/internal/ordered/**"]
@@ -2052,6 +2145,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-markdown:
           list-mode: lax
           files: ["**/internal/markdown/**"]
@@ -2064,6 +2158,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-model:
           list-mode: lax
           files: ["**/internal/model/**", "!**/internal/model/contract/**", "!**/internal/model/plugin/**"]
@@ -2076,6 +2171,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-rendered:
           list-mode: lax
           files: ["**/internal/rendered/**"]
@@ -2088,6 +2184,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-wcag:
           list-mode: lax
           files: ["**/internal/wcag/**"]
@@ -2099,6 +2196,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/wcag$
         layer-readglob:
           list-mode: lax
@@ -2112,6 +2210,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-model-contract:
           list-mode: lax
           files: ["**/internal/model/contract/**"]
@@ -2125,6 +2224,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-model-plugin:
           list-mode: lax
           files: ["**/internal/model/plugin/**"]
@@ -2139,6 +2239,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-core-wire:
           list-mode: lax
           files: ["**/internal/core/wire/**"]
@@ -2155,6 +2256,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-core-plugintest:
           list-mode: lax
           files: ["**/internal/core/plugintest/**"]
@@ -2173,6 +2275,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/readglob$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-core-plugins:
           list-mode: lax
           files: ["**/internal/core/plugins/**"]
@@ -2191,6 +2294,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-pluginbundle:
           list-mode: lax
           files: ["**/internal/pluginbundle/**"]
@@ -2209,6 +2313,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-digest:
           list-mode: lax
           files: ["**/internal/digest/**"]
@@ -2221,6 +2326,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-canon:
           list-mode: lax
           files: ["**/internal/canon/**"]
@@ -2234,6 +2340,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-exit:
           list-mode: lax
           files: ["**/internal/exit/**"]
@@ -2247,6 +2354,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-config:
           list-mode: lax
           files: ["**/internal/config/**", "!**/internal/config/testing/**"]
@@ -2260,6 +2368,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-port-testing:
           list-mode: lax
           files: ["**/internal/port/testing/**"]
@@ -2278,6 +2387,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-port-contracttest:
           list-mode: lax
           files: ["**/internal/port/contracttest/**"]
@@ -2296,6 +2406,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-config-testing:
           list-mode: lax
           files: ["**/internal/config/testing/**"]
@@ -2314,6 +2425,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/legacy$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-journeys:
           list-mode: lax
           files: ["**/internal/journeys/**", "!**/internal/journeys/overflow/**"]
@@ -2326,6 +2438,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-journeys-overflow:
           list-mode: lax
           files: ["**/internal/journeys/overflow/**"]
@@ -2338,21 +2451,43 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-repo-gatetest:
           list-mode: lax
           files: ["**/internal/repo/gatetest/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.10: a stand-in imports what the layer it stands in for may; the gate's tests read the rulebook through the engine's reader, as internal/repo/gatetest does, and the identity's hand_written_presets through internal/ordered, the one YAML reader, a leaf, so the shipped list leaves out the tools preset --check compares none of"
+              desc: "arch.layers.10: a stand-in imports what the layer it stands in for may; the gate's tests read the rulebook through the engine's reader, as internal/repo/gatetest does, and the identity's hand_written_presets through internal/ordered, the one YAML reader, a leaf, so the shipped list leaves out the tools preset --check compares none of; repotest sums a pinned program by internal/digest, the one sha256 the gate's tools-check sums by, and lists a tree it copies through internal/host/fs, the walk's owner (gate/shared.yaml)"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/format$
             - github.com/birdtable/gragas/internal/core/link$
+            - github.com/birdtable/gragas/internal/digest$
+            - github.com/birdtable/gragas/internal/host/fs$
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/ordered$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+        layer-repo-repotest:
+          list-mode: lax
+          files: ["**/internal/repo/repotest/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.layers.10: a stand-in imports what the layer it stands in for may; the gate's tests read the rulebook through the engine's reader, as internal/repo/gatetest does, and the identity's hand_written_presets through internal/ordered, the one YAML reader, a leaf, so the shipped list leaves out the tools preset --check compares none of; repotest sums a pinned program by internal/digest, the one sha256 the gate's tools-check sums by, and lists a tree it copies through internal/host/fs, the walk's owner (gate/shared.yaml)"
+          allow:
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/core/format$
+            - github.com/birdtable/gragas/internal/core/link$
+            - github.com/birdtable/gragas/internal/digest$
+            - github.com/birdtable/gragas/internal/host/fs$
+            - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-internal:
           list-mode: lax
           files: ["**/internal/*.go"]
@@ -2379,6 +2514,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-repo-rulebook:
           list-mode: lax
           files: ["**/internal/repo/rulebook/**"]
@@ -2404,6 +2540,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/repo/rulebook$
         layer-repo-explorer:
           list-mode: lax
@@ -2431,6 +2568,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/explorer$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-repo-gocode:
           list-mode: lax
           files: ["**/internal/repo/gocode/**"]
@@ -2457,6 +2595,7 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/gocode$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-repo-docs:
           list-mode: lax
           files: ["**/internal/repo/docs/**"]
@@ -2483,6 +2622,34 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/docs$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+        layer-repo-tools:
+          list-mode: lax
+          files: ["**/internal/repo/tools/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.layers.1: the repository tests read the table through its domain, the boards through the closing words and their exit codes (cli.look.5), a pnpm lock through the release-age judge the gate runs, and the tree's operating-system files through the test gragas check makes (arch.ports.24)"
+          allow:
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/core/audit$
+            - github.com/birdtable/gragas/internal/core/format$
+            - github.com/birdtable/gragas/internal/core/link$
+            - github.com/birdtable/gragas/internal/dev/census$
+            - github.com/birdtable/gragas/internal/dev/gate$
+            - github.com/birdtable/gragas/internal/dev/join$
+            - github.com/birdtable/gragas/internal/dev/layers$
+            - github.com/birdtable/gragas/internal/digest$
+            - github.com/birdtable/gragas/internal/exit$
+            - github.com/birdtable/gragas/internal/host/assets$
+            - github.com/birdtable/gragas/internal/host/fs$
+            - github.com/birdtable/gragas/internal/host/jsonschema$
+            - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/repo/tools$
         # The contexts refuse one another, each rule naming the others (arch.ports.8).
         context-link:
           files: ["**/internal/core/link/**"]
@@ -4355,254 +4522,256 @@ linters:
               desc: "arch.layers.10: internal/config/testing is a stand-in, imported from _test.go files only"
             - pkg: github.com/birdtable/gragas/internal/repo/gatetest
               desc: "arch.layers.10: internal/repo/gatetest is a stand-in, imported from _test.go files only"
+            - pkg: github.com/birdtable/gragas/internal/repo/repotest
+              desc: "arch.layers.10: internal/repo/repotest is a stand-in, imported from _test.go files only"
         # Each library is imported by its one owner (arch.ports.6); test-only
         # packages are exempt.
         own-spf13-cobra:
-          files: ["$all", "!**/internal/cli/root/*.go", "!**/internal/cli/legacy/*.go", "!**/internal/host/term/*.go", "!**/internal/cli/cmd/**/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/cli/root/*.go", "!**/internal/cli/legacy/*.go", "!**/internal/host/term/*.go", "!**/internal/cli/cmd/**/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/spf13/cobra$
               desc: "arch.ports.6: github.com/spf13/cobra is imported by internal/cli/root only"
             - pkg: github.com/spf13/cobra/
               desc: "arch.ports.6: github.com/spf13/cobra is imported by internal/cli/root only"
         own-spf13-pflag:
-          files: ["$all", "!**/internal/cli/root/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/cli/root/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/spf13/pflag$
               desc: "arch.ports.6: github.com/spf13/pflag is imported by internal/cli/root only"
             - pkg: github.com/spf13/pflag/
               desc: "arch.ports.6: github.com/spf13/pflag is imported by internal/cli/root only"
         own-birdtable-go-console-ui:
-          files: ["$all", "!**/internal/host/term/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/term/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-console/ui$
               desc: "arch.ports.6: github.com/birdtable/go-console/ui is imported by internal/host/term only"
             - pkg: github.com/birdtable/go-console/ui/
               desc: "arch.ports.6: github.com/birdtable/go-console/ui is imported by internal/host/term only"
         own-birdtable-go-console-shell:
-          files: ["$all", "!**/internal/config/*.go", "!**/internal/cli/root/*.go", "!**/internal/core/api/*.go", "!**/cmd/gragas/*.go", "!**/internal/host/term/*.go", "!**/internal/host/tool/tool.go", "!**/internal/host/tool/locate.go", "!**/internal/host/tool/*_test.go", "!**/internal/host/trust/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/config/*.go", "!**/internal/cli/root/*.go", "!**/internal/core/api/*.go", "!**/cmd/gragas/*.go", "!**/internal/host/term/*.go", "!**/internal/host/tool/tool.go", "!**/internal/host/tool/locate.go", "!**/internal/host/tool/*_test.go", "!**/internal/host/trust/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-console/shell$
               desc: "arch.ports.6: github.com/birdtable/go-console/shell is imported by internal/config only"
             - pkg: github.com/birdtable/go-console/shell/
               desc: "arch.ports.6: github.com/birdtable/go-console/shell is imported by internal/config only"
         own-birdtable-go-console-uitest:
-          files: ["$all", "!**/internal/host/term/*.go", "!**/internal/cli/root/*.go", "!**/internal/config/testing/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/term/*.go", "!**/internal/cli/root/*.go", "!**/internal/config/testing/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-console/uitest$
               desc: "arch.ports.6: github.com/birdtable/go-console/uitest is imported by internal/host/term only"
             - pkg: github.com/birdtable/go-console/uitest/
               desc: "arch.ports.6: github.com/birdtable/go-console/uitest is imported by internal/host/term only"
         own-birdtable-go-run-version:
-          files: ["$all", "!**/internal/cli/root/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/cli/root/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-run/version$
               desc: "arch.ports.6: github.com/birdtable/go-run/version is imported by internal/cli/root only"
             - pkg: github.com/birdtable/go-run/version/
               desc: "arch.ports.6: github.com/birdtable/go-run/version is imported by internal/cli/root only"
         own-birdtable-go-testkit:
-          files: ["$all", "!**/internal/config/testing/*.go", "!**/cmd/gragas/*.go", "!**/cmd/gragas-dev/*.go", "!**/cmd/gragas-docs/*.go", "!**/cmd/gragas-generate/*.go", "!**/cmd/gragas-tmp/*.go", "!**/internal/*.go", "!**/internal/host/fs/*.go", "!**/internal/host/git/*.go", "!**/internal/host/sandbox/*.go", "!**/internal/host/tool/*.go", "!**/internal/host/treepin/*.go", "!**/internal/host/trust/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/config/testing/*.go", "!**/cmd/gragas/*.go", "!**/cmd/gragas-dev/*.go", "!**/cmd/gragas-docs/*.go", "!**/cmd/gragas-generate/*.go", "!**/cmd/gragas-tmp/*.go", "!**/internal/*.go", "!**/internal/host/fs/*.go", "!**/internal/host/git/*.go", "!**/internal/host/sandbox/*.go", "!**/internal/host/tool/*.go", "!**/internal/host/treepin/*.go", "!**/internal/host/trust/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-testkit$
               desc: "arch.ports.6: github.com/birdtable/go-testkit is imported by internal/config/testing only"
             - pkg: github.com/birdtable/go-testkit/
               desc: "arch.ports.6: github.com/birdtable/go-testkit is imported by internal/config/testing only"
         own-birdtable-go-testkit-contain:
-          files: ["$all", "!**/internal/config/testing/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/config/testing/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-testkit/contain$
               desc: "arch.ports.6: github.com/birdtable/go-testkit/contain is imported by internal/config/testing only"
             - pkg: github.com/birdtable/go-testkit/contain/
               desc: "arch.ports.6: github.com/birdtable/go-testkit/contain is imported by internal/config/testing only"
         own-tetratelabs-wazero:
-          files: ["$all", "!**/internal/host/plugin/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/plugin/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/tetratelabs/wazero$
               desc: "arch.ports.6: github.com/tetratelabs/wazero is imported by internal/host/plugin only"
             - pkg: github.com/tetratelabs/wazero/
               desc: "arch.ports.6: github.com/tetratelabs/wazero is imported by internal/host/plugin only"
         own-birdtable-go-proc-proc:
-          files: ["$all", "!**/internal/host/tool/*.go", "!**/internal/host/git/*_test.go", "!**/internal/config/testing/*.go", "!**/cmd/gragas-release/toolchain.go", "!**/cmd/gragas-release/verify.go", "!**/cmd/gragas-release/*_test.go", "!**/cmd/gragas-dev/fetch.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/tool/*.go", "!**/internal/host/git/*_test.go", "!**/internal/config/testing/*.go", "!**/cmd/gragas-release/toolchain.go", "!**/cmd/gragas-release/verify.go", "!**/cmd/gragas-release/*_test.go", "!**/cmd/gragas-dev/fetch.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-proc/proc$
               desc: "arch.ports.6: github.com/birdtable/go-proc/proc is imported by internal/host/tool only"
             - pkg: github.com/birdtable/go-proc/proc/
               desc: "arch.ports.6: github.com/birdtable/go-proc/proc is imported by internal/host/tool only"
         own-birdtable-go-proc-load:
-          files: ["$all", "!**/internal/host/clock/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/clock/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-proc/load$
               desc: "arch.ports.6: github.com/birdtable/go-proc/load is imported by internal/host/clock only"
             - pkg: github.com/birdtable/go-proc/load/
               desc: "arch.ports.6: github.com/birdtable/go-proc/load is imported by internal/host/clock only"
         own-birdtable-go-gitrun-gitrun:
-          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-gitrun/gitrun$
               desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitrun is imported by internal/host/git only"
             - pkg: github.com/birdtable/go-gitrun/gitrun/
               desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitrun is imported by internal/host/git only"
         own-birdtable-go-gitrun-gitenv:
-          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/secrets.go", "!**/cmd/gragas-new/check.go", "!**/cmd/gragas-release/toolchain.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/secrets.go", "!**/cmd/gragas-new/check.go", "!**/cmd/gragas-release/toolchain.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-gitrun/gitenv$
               desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitenv is imported by internal/host/git only"
         own-birdtable-go-gitrun-gitenv-below:
-          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/secrets.go", "!**/cmd/gragas-new/check.go", "!**/cmd/gragas-release/toolchain.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-new/*_test.go", "!**/internal/journeys/*_test.go"]
+          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/secrets.go", "!**/cmd/gragas-new/check.go", "!**/cmd/gragas-release/toolchain.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-new/*_test.go", "!**/internal/journeys/*_test.go"]
           deny:
             - pkg: github.com/birdtable/go-gitrun/gitenv/
               desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitenv is imported by internal/host/git only"
         own-birdtable-go-gitrun-gitenv-gittest:
-          files: ["$all", "!**/internal/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-new/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-new/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-gitrun/gitenv/gittest$
               desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitenv/gittest is imported by internal only"
             - pkg: github.com/birdtable/go-gitrun/gitenv/gittest/
               desc: "arch.ports.6: github.com/birdtable/go-gitrun/gitenv/gittest is imported by internal only"
         own-birdtable-go-files-trust:
-          files: ["$all", "!**/internal/host/trust/*.go", "!**/internal/host/fs/*.go", "!**/internal/host/sandbox/*.go", "!**/internal/host/tool/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/trust/*.go", "!**/internal/host/fs/*.go", "!**/internal/host/sandbox/*.go", "!**/internal/host/tool/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/trust$
               desc: "arch.ports.6: github.com/birdtable/go-files/trust is imported by internal/host/trust only"
         own-birdtable-go-files-trust-below:
-          files: ["$all", "!**/internal/host/trust/*.go", "!**/internal/host/fs/*.go", "!**/internal/host/sandbox/*.go", "!**/internal/host/tool/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/host/git/*.go", "!**/cmd/gragas-tmp/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/internal/host/fs/*_test.go", "!**/cmd/gragas/*_test.go"]
+          files: ["$all", "!**/internal/host/trust/*.go", "!**/internal/host/fs/*.go", "!**/internal/host/sandbox/*.go", "!**/internal/host/tool/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go", "!**/internal/host/git/*.go", "!**/cmd/gragas-tmp/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/internal/host/fs/*_test.go", "!**/cmd/gragas/*_test.go"]
           deny:
             - pkg: github.com/birdtable/go-files/trust/
               desc: "arch.ports.6: github.com/birdtable/go-files/trust is imported by internal/host/trust only"
         own-birdtable-go-files-trust-trusttest:
-          files: ["$all", "!**/internal/host/sandbox/*.go", "!**/internal/host/git/*.go", "!**/internal/host/tool/*.go", "!**/cmd/gragas-tmp/*.go", "!**/internal/host/trust/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/internal/host/fs/*_test.go", "!**/cmd/gragas/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/sandbox/*.go", "!**/internal/host/git/*.go", "!**/internal/host/tool/*.go", "!**/cmd/gragas-tmp/*.go", "!**/internal/host/trust/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/internal/host/fs/*_test.go", "!**/cmd/gragas/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/trust/trusttest$
               desc: "arch.ports.6: github.com/birdtable/go-files/trust/trusttest is imported by internal/host/sandbox only"
             - pkg: github.com/birdtable/go-files/trust/trusttest/
               desc: "arch.ports.6: github.com/birdtable/go-files/trust/trusttest is imported by internal/host/sandbox only"
         own-birdtable-go-files-filestest:
-          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/port/contracttest/portable.go", "!**/internal/config/testing/standin.go", "!**/internal/config/testing/*_test.go", "!**/cmd/gragas-dev/*_test.go", "!**/internal/*_test.go", "!**/internal/host/fs/*_test.go", "!**/internal/host/sandbox/*_test.go", "!**/internal/host/tool/*_test.go", "!**/internal/host/trust/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/journeys/overflow/*_test.go", "!**/cmd/gragas/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/port/contracttest/portable.go", "!**/internal/config/testing/standin.go", "!**/internal/config/testing/*_test.go", "!**/cmd/gragas-dev/*_test.go", "!**/internal/*_test.go", "!**/internal/host/fs/*_test.go", "!**/internal/host/sandbox/*_test.go", "!**/internal/host/tool/*_test.go", "!**/internal/host/trust/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/journeys/overflow/*_test.go", "!**/cmd/gragas/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/filestest$
               desc: "arch.ports.6: github.com/birdtable/go-files/filestest is imported by internal/host/git only"
             - pkg: github.com/birdtable/go-files/filestest/
               desc: "arch.ports.6: github.com/birdtable/go-files/filestest is imported by internal/host/git only"
         own-birdtable-go-files-treesum:
-          files: ["$all", "!**/internal/host/treepin/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/treepin/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/treesum$
               desc: "arch.ports.6: github.com/birdtable/go-files/treesum is imported by internal/host/treepin only"
             - pkg: github.com/birdtable/go-files/treesum/
               desc: "arch.ports.6: github.com/birdtable/go-files/treesum is imported by internal/host/treepin only"
         own-birdtable-go-files-write:
-          files: ["$all", "!**/internal/host/fs/*.go", "!**/cmd/gragas-dev/*.go", "!**/cmd/gragas-generate/*.go", "!**/cmd/gragas-release/*.go", "!**/cmd/gragas-new/check.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/fs/*.go", "!**/cmd/gragas-dev/*.go", "!**/cmd/gragas-generate/*.go", "!**/cmd/gragas-release/*.go", "!**/cmd/gragas-new/check.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/write$
               desc: "arch.ports.6: github.com/birdtable/go-files/write is imported by internal/host/fs only"
             - pkg: github.com/birdtable/go-files/write/
               desc: "arch.ports.6: github.com/birdtable/go-files/write is imported by internal/host/fs only"
         own-birdtable-go-files-confine:
-          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/*.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/sandbox/inuse_test.go", "!**/internal/host/git/remote.go", "!**/internal/host/git/*_test.go", "!**/cmd/gragas-new/*.go", "!**/cmd/gragas-release/archive.go", "!**/internal/port/testing/world_names.go", "!**/internal/host/tool/cache.go", "!**/internal/host/tool/home.go", "!**/internal/host/tool/locate.go", "!**/internal/host/tool/packagebin.go", "!**/internal/host/tool/step.go", "!**/internal/host/tool/step_read.go", "!**/internal/host/tool/step_words.go", "!**/internal/config/testing/mkdir.go", "!**/internal/config/testing/standin.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/*.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/sandbox/inuse_test.go", "!**/internal/host/git/remote.go", "!**/internal/host/git/*_test.go", "!**/cmd/gragas-new/*.go", "!**/cmd/gragas-release/archive.go", "!**/internal/port/testing/world_names.go", "!**/internal/host/tool/cache.go", "!**/internal/host/tool/home.go", "!**/internal/host/tool/locate.go", "!**/internal/host/tool/packagebin.go", "!**/internal/host/tool/step.go", "!**/internal/host/tool/step_read.go", "!**/internal/host/tool/step_words.go", "!**/internal/config/testing/mkdir.go", "!**/internal/config/testing/standin.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/confine$
               desc: "arch.ports.6: github.com/birdtable/go-files/confine is imported by internal/host/fs only"
             - pkg: github.com/birdtable/go-files/confine/
               desc: "arch.ports.6: github.com/birdtable/go-files/confine is imported by internal/host/fs only"
         own-birdtable-go-run-exit:
-          files: ["$all", "!**/internal/exit/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/exit/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-run/exit$
               desc: "arch.ports.6: github.com/birdtable/go-run/exit is imported by internal/exit only"
             - pkg: github.com/birdtable/go-run/exit/
               desc: "arch.ports.6: github.com/birdtable/go-run/exit is imported by internal/exit only"
         own-birdtable-go-files-appdirs:
-          files: ["$all", "!**/internal/config/*.go", "!**/internal/host/trust/*.go", "!**/internal/config/testing/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/config/*.go", "!**/internal/host/trust/*.go", "!**/internal/config/testing/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/appdirs$
               desc: "arch.ports.6: github.com/birdtable/go-files/appdirs is imported by internal/config only"
             - pkg: github.com/birdtable/go-files/appdirs/
               desc: "arch.ports.6: github.com/birdtable/go-files/appdirs is imported by internal/config only"
         own-birdtable-go-files-journal:
-          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/journal$
               desc: "arch.ports.6: github.com/birdtable/go-files/journal is imported by internal/host/fs only"
             - pkg: github.com/birdtable/go-files/journal/
               desc: "arch.ports.6: github.com/birdtable/go-files/journal is imported by internal/host/fs only"
         own-birdtable-go-files-lock:
-          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/sandbox/inuse_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/sandbox/inuse_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/lock$
               desc: "arch.ports.6: github.com/birdtable/go-files/lock is imported by internal/host/fs only"
             - pkg: github.com/birdtable/go-files/lock/
               desc: "arch.ports.6: github.com/birdtable/go-files/lock is imported by internal/host/fs only"
         own-birdtable-go-run-runlog:
-          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-run/runlog$
               desc: "arch.ports.6: github.com/birdtable/go-run/runlog is imported by internal/host/fs only"
             - pkg: github.com/birdtable/go-run/runlog/
               desc: "arch.ports.6: github.com/birdtable/go-run/runlog is imported by internal/host/fs only"
         own-santhosh-tekuri-jsonschema:
-          files: ["$all", "!**/internal/host/jsonschema/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/jsonschema/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/santhosh-tekuri/jsonschema$
               desc: "arch.ports.6: github.com/santhosh-tekuri/jsonschema is imported by internal/host/jsonschema only"
             - pkg: github.com/santhosh-tekuri/jsonschema/
               desc: "arch.ports.6: github.com/santhosh-tekuri/jsonschema is imported by internal/host/jsonschema only"
         own-x-mod-semver:
-          files: ["$all", "!**/internal/model/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/model/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: golang.org/x/mod/semver$
               desc: "arch.ports.6: golang.org/x/mod/semver is imported by internal/model only"
             - pkg: golang.org/x/mod/semver/
               desc: "arch.ports.6: golang.org/x/mod/semver is imported by internal/model only"
         own-x-text:
-          files: ["$all", "!**/internal/host/jsonschema/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/jsonschema/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: golang.org/x/text$
               desc: "arch.ports.6: golang.org/x/text is imported by internal/host/jsonschema only"
             - pkg: golang.org/x/text/
               desc: "arch.ports.6: golang.org/x/text is imported by internal/host/jsonschema only"
         own-x-crypto-ssh:
-          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: golang.org/x/crypto/ssh$
               desc: "arch.ports.6: golang.org/x/crypto/ssh is imported by internal/host/git only"
             - pkg: golang.org/x/crypto/ssh/
               desc: "arch.ports.6: golang.org/x/crypto/ssh is imported by internal/host/git only"
         own-birdtable-go-socket-listen:
-          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-socket/listen$
               desc: "arch.ports.6: github.com/birdtable/go-socket/listen is imported by internal/host/git only"
             - pkg: github.com/birdtable/go-socket/listen/
               desc: "arch.ports.6: github.com/birdtable/go-socket/listen is imported by internal/host/git only"
         own-birdtable-go-socket-peer:
-          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/git/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-socket/peer$
               desc: "arch.ports.6: github.com/birdtable/go-socket/peer is imported by internal/host/git only"
             - pkg: github.com/birdtable/go-socket/peer/
               desc: "arch.ports.6: github.com/birdtable/go-socket/peer is imported by internal/host/git only"
         own-birdtable-go-proc-sandbox:
-          files: ["$all", "!**/cmd/gragas-release/*.go", "!**/cmd/gragas-dev/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/cmd/gragas-release/*.go", "!**/cmd/gragas-dev/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-proc/sandbox$
               desc: "arch.ports.6: github.com/birdtable/go-proc/sandbox is imported by cmd/gragas-release only"
             - pkg: github.com/birdtable/go-proc/sandbox/
               desc: "arch.ports.6: github.com/birdtable/go-proc/sandbox is imported by cmd/gragas-release only"
         own-birdtable-go-console-measure:
-          files: ["$all", "!**/internal/wcag/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/wcag/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-console/measure$
               desc: "arch.ports.6: github.com/birdtable/go-console/measure is imported by internal/wcag only"
             - pkg: github.com/birdtable/go-console/measure/
               desc: "arch.ports.6: github.com/birdtable/go-console/measure is imported by internal/wcag only"
         own-dustin-go-humanize:
-          files: ["$all", "!**/internal/model/*.go", "!**/internal/cli/cmd/history/command.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/model/*.go", "!**/internal/cli/cmd/history/command.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/dustin/go-humanize$
               desc: "arch.ports.6: github.com/dustin/go-humanize is imported by internal/model only"
             - pkg: github.com/dustin/go-humanize/
               desc: "arch.ports.6: github.com/dustin/go-humanize is imported by internal/model only"
         own-yaml-v3:
-          files: ["$all", "!**/internal/ordered/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/ordered/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: go.yaml.in/yaml/v3$
               desc: "arch.ports.6: go.yaml.in/yaml/v3 is imported by internal/ordered only"
@@ -4614,42 +4783,42 @@ linters:
             - pkg: gopkg.in/yaml.v3
               desc: "supply.intake.1: gopkg.in/yaml.v3 is banned; import go.yaml.in/yaml/v3 instead"
         own-pelletier-go-toml-v2:
-          files: ["$all", "!**/internal/host/toml/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/host/toml/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/pelletier/go-toml/v2$
               desc: "arch.ports.6: github.com/pelletier/go-toml/v2 is imported by internal/host/toml only"
             - pkg: github.com/pelletier/go-toml/v2/
               desc: "arch.ports.6: github.com/pelletier/go-toml/v2 is imported by internal/host/toml only"
         own-sh-v3:
-          files: ["$all", "!**/internal/core/audit/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/core/audit/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: mvdan.cc/sh/v3$
               desc: "arch.ports.6: mvdan.cc/sh/v3 is imported by internal/core/audit only"
             - pkg: mvdan.cc/sh/v3/
               desc: "arch.ports.6: mvdan.cc/sh/v3 is imported by internal/core/audit only"
         own-yuin-goldmark:
-          files: ["$all", "!**/internal/markdown/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/markdown/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/yuin/goldmark$
               desc: "arch.ports.6: github.com/yuin/goldmark is imported by internal/markdown only"
             - pkg: github.com/yuin/goldmark/
               desc: "arch.ports.6: github.com/yuin/goldmark is imported by internal/markdown only"
         own-encoding-json-jsontext:
-          files: ["$all", "!**/internal/canon/*.go", "!**/internal/ordered/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/canon/*.go", "!**/internal/ordered/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: encoding/json/jsontext$
               desc: "jsontext, the standard library's RFC 8785, reaches gragas only through internal/canon, and through internal/ordered for its JSON writer alone"
             - pkg: encoding/json/jsontext/
               desc: "jsontext, the standard library's RFC 8785, reaches gragas only through internal/canon, and through internal/ordered for its JSON writer alone"
         own-russross-blackfriday:
-          files: ["$all", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/russross/blackfriday$
               desc: "supply.intake.1: goldmark, through internal/markdown, is the one Markdown parser"
             - pkg: github.com/russross/blackfriday/
               desc: "supply.intake.1: goldmark, through internal/markdown, is the one Markdown parser"
         own-gomarkdown-markdown:
-          files: ["$all", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go"]
+          files: ["$all", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/gomarkdown/markdown$
               desc: "supply.intake.1: goldmark, through internal/markdown, is the one Markdown parser"
@@ -5237,6 +5406,16 @@ linters:
       - path: ^internal/(journeys|config/testing)/
         linters: [forbidigo]
         text: "cli\\.process\\.1: a program starts through the runner"
+      # internal/repo/repotest is test support, imported from _test.go files only
+      # (layers.yaml's gate-tests row, its depguard rule and a plant), whose
+      # helpers run go and task and read and write the temp trees the tests build:
+      # it is spared what a _test.go file is spared there, and nothing more.
+      - path: ^internal/repo/repotest/[^/]+\.go$
+        linters: [forbidigo]
+        text: "cli\\.process\\.1: a program starts through the runner"
+      - path: ^internal/repo/repotest/[^/]+\.go$
+        linters: [gosec]
+        text: "G(122|304|703):"
       - path: ^cmd/gragas-dev/
         linters: [forbidigo]
         text: "cli\\.process\\.1: a program starts through the runner"
