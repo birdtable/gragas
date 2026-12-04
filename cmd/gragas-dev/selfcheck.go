@@ -45,7 +45,7 @@ func runSelfCheck(ctx context.Context, environ []string, args []string, stdout, 
 // pinned plugins approved, the pinned release fetched, then gragas --json
 // check in root. It answers the check's own sentence.
 func selfCheck(ctx context.Context, environ []string, src, root string) (said string, err error) {
-	run, err := newApprovedRun(ctx, environ, src, root, "gragas-self-check-", true, stamps{})
+	run, err := newApprovedRun(ctx, environ, src, root, runOpts{prefix: "gragas-self-check-", cache: true})
 	if err != nil {
 		return "", err
 	}
@@ -84,7 +84,7 @@ func judgeSelfCheck(code int, out, stderr []byte) (string, error) {
 	case code == 0 && derr == nil && got.Ended == "done":
 		return got.Msg, nil
 	case derr != nil:
-		return "", fmt.Errorf("gragas --json check: %s, and its answer could not be read (%v): %s", exitWords(code), derr, strings.TrimSpace(string(stderr)))
+		return "", fmt.Errorf("gragas --json check: %s, and its answer could not be read (%w): %s", exitWords(code), derr, strings.TrimSpace(string(stderr)))
 	default:
 		return "", fmt.Errorf("gragas --json check: %s, it ended %q: %s\n%s", exitWords(code), got.Ended, got.Msg, strings.TrimSpace(string(out)))
 	}

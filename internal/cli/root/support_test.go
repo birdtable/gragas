@@ -123,7 +123,7 @@ func cacheRun(ctx context.Context, t *testing.T, f *porttest.Fake, set func(*Pro
 		}
 	}
 	j := &journalProcess{t: t, p: p, sc: sc, root: sc.out.Seed(".", map[string]string{"a.txt": "x"})}
-	j.clearOld()
+	j.clearOld(ctx)
 	return Execute(ctx, j.p), sc, out
 }
 

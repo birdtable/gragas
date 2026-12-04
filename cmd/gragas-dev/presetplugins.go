@@ -193,7 +193,7 @@ func lockAgainstPins(lock []hostfs.LockEntry, pins []pluginPin) []string {
 // builds holds: zero, the gate's, is the product's TimeLimit; a test passes
 // its own bound, so a loaded machine cannot turn a correct preset red.
 func presetPlugins(ctx context.Context, environ []string, src, root string, limit time.Duration) (n, marked int, said string, err error) {
-	run, err := newApprovedRun(ctx, environ, src, root, "gragas-preset-plugins-", false, stamps{limit: limit})
+	run, err := newApprovedRun(ctx, environ, src, root, runOpts{prefix: "gragas-preset-plugins-", st: stamps{limit: limit}})
 	if err != nil {
 		return 0, 0, "", err
 	}
@@ -242,12 +242,21 @@ type approvedRun struct {
 	pins        []pluginPin
 }
 
+// runOpts is how newApprovedRun makes the run: the prefix of its folder, whether
+// the cache folder moves too, and what the build stamps.
+type runOpts struct {
+	prefix string
+	cache  bool
+	st     stamps
+}
+
 // newApprovedRun reads the pins of tools.yaml at root and holds plugins/lock.yaml
 // to them, then makes the run's folders under a new folder named by prefix and
 // builds gragas from the module at src into it. cache moves the cache folder
 // too; where one variable moves both, the state folder already holds it. st
 // is what the build stamps (a call limit, a report); none is the product's.
-func newApprovedRun(ctx context.Context, environ []string, src, root, prefix string, cache bool, st stamps) (run *approvedRun, err error) {
+func newApprovedRun(ctx context.Context, environ []string, src, root string, o runOpts) (run *approvedRun, err error) {
+	prefix, cache, st := o.prefix, o.cache, o.st
 	raw, err := os.ReadFile(filepath.Join(root, "tools.yaml"))
 	if err != nil {
 		return nil, fmt.Errorf("the plugin pins could not be read: %w", err)

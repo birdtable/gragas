@@ -1014,6 +1014,7 @@ layers:
       - internal/dev/gate
       - internal/dev/join
       - internal/dev/layers
+      - internal/dev/pinned
       - internal/digest
       - internal/exit
       - internal/host/assets

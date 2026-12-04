@@ -322,12 +322,14 @@ func TestEveryEndingIsOneOfTheEightWords(t *testing.T) {
 	t.Parallel()
 	demote := func(args ...string) func(t *testing.T) (int, screens) {
 		return func(t *testing.T) (int, screens) {
+			t.Helper()
 			j, _ := demoteRun(t, nil, args...)
 			return j.run(), j.sc
 		}
 	}
 	run := func(args ...string) func(t *testing.T) (int, screens) {
 		return func(t *testing.T) (int, screens) {
+			t.Helper()
 			p, _ := process(t, world(t), args...)
 			return execute(t.Context(), t, p)
 		}
@@ -341,6 +343,7 @@ func TestEveryEndingIsOneOfTheEightWords(t *testing.T) {
 		{"a dry run", demote(), exit.Declined, model.Declined},
 		{"apply", demote("--apply"), exit.Done, model.Done},
 		{"a cache dry run", func(t *testing.T) (int, screens) {
+			t.Helper()
 			code, sc, _ := cacheRun(t.Context(), t, world(t), nil)
 			return code, sc
 		}, exit.Done, model.Done},

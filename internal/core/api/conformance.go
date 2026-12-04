@@ -212,15 +212,6 @@ func isDay(s string) bool {
 	return err == nil && t.Format(time.DateOnly) == s
 }
 
-// merge is the findings, exemptions and unchecked tools of b after a's.
-func merge(a, b audit.Result) audit.Result {
-	a.Findings = append(a.Findings, b.Findings...)
-	a.Exempt = append(a.Exempt, b.Exempt...)
-	a.NotChecked = append(a.NotChecked, b.NotChecked...)
-	a.Halt = errors.Join(a.Halt, b.Halt)
-	return a
-}
-
 // declaredSystems is the systems the repository declares in SystemsFile; none when
 // the file is not there.
 func declaredSystems(src fs.FS) []audit.Declared {

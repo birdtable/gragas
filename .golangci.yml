@@ -2416,6 +2416,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/gate$
             - github.com/birdtable/gragas/internal/dev/join$
             - github.com/birdtable/gragas/internal/dev/layers$
+            - github.com/birdtable/gragas/internal/dev/pinned$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/host/assets$
@@ -2442,6 +2443,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/gate$
             - github.com/birdtable/gragas/internal/dev/join$
             - github.com/birdtable/gragas/internal/dev/layers$
+            - github.com/birdtable/gragas/internal/dev/pinned$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/host/assets$
@@ -2469,6 +2471,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/gate$
             - github.com/birdtable/gragas/internal/dev/join$
             - github.com/birdtable/gragas/internal/dev/layers$
+            - github.com/birdtable/gragas/internal/dev/pinned$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/host/assets$
@@ -2496,6 +2499,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/gate$
             - github.com/birdtable/gragas/internal/dev/join$
             - github.com/birdtable/gragas/internal/dev/layers$
+            - github.com/birdtable/gragas/internal/dev/pinned$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/host/assets$
@@ -2523,6 +2527,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/gate$
             - github.com/birdtable/gragas/internal/dev/join$
             - github.com/birdtable/gragas/internal/dev/layers$
+            - github.com/birdtable/gragas/internal/dev/pinned$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/host/assets$
@@ -2550,6 +2555,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/gate$
             - github.com/birdtable/gragas/internal/dev/join$
             - github.com/birdtable/gragas/internal/dev/layers$
+            - github.com/birdtable/gragas/internal/dev/pinned$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/host/assets$
