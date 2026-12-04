@@ -148,5 +148,8 @@ func say(stderr io.Writer, ended int, err error) int {
 
 // RunHolding is the product's Block: go-proc's sandbox.RunHolding.
 func RunHolding(f sandbox.Folders, path string, args, environ []string) error {
-	return sandbox.RunHolding(f, path, args, environ)
+	if err := sandbox.RunHolding(f, path, args, environ); err != nil {
+		return fmt.Errorf("sandbox run holding: %w", err)
+	}
+	return nil
 }

@@ -229,7 +229,10 @@ func (s *Sandbox) Release(sc model.Scratch) (err error) {
 	name := filepath.Base(dir)
 	base, err := s.base(false)
 	if errors.Is(err, fs.ErrNotExist) {
-		return s.let(name).Release() // the folder and its lock file went with the base
+		if err := s.let(name).Release(); err != nil {
+			return fmt.Errorf("release lock: %w", err)
+		}
+		return nil
 	} else if err != nil {
 		return err
 	}
@@ -353,7 +356,7 @@ func (s *Sandbox) same(base string, root *os.Root) error {
 	}
 	fi, err := os.Lstat(at)
 	if err != nil {
-		return err
+		return fmt.Errorf("lstat: %w", err)
 	}
 	if !os.SameFile(held, fi) {
 		return refused(fmt.Sprintf("%s, where scratch folders are made, was moved while it was opened", base))
@@ -461,7 +464,7 @@ func (s *Sandbox) base(made bool) (string, error) {
 	fi, err := os.Lstat(base)
 	switch {
 	case err != nil:
-		return "", err
+		return "", fmt.Errorf("lstat: %w", err)
 	case fi.Mode().Type() == fs.ModeSymlink:
 		return "", refused(fmt.Sprintf("%s, where scratch folders are made, is a link", base))
 	case !fi.IsDir():
@@ -688,7 +691,10 @@ func parent(root *os.Root, p string) error {
 	if err != nil {
 		return refusedBy(fmt.Sprintf("the folder %s is not made", d), err)
 	}
-	return made.Close()
+	if err := made.Close(); err != nil {
+		return fmt.Errorf("close root: %w", err)
+	}
+	return nil
 }
 
 // refused is a refusal that matches port.ErrRefused.
