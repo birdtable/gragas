@@ -246,8 +246,8 @@ func TestProjectSARIFListsEachFindingUnderItsKindThenTheNotes(t *testing.T) {
 	t.Parallel()
 	p := model.ProjectCheck{
 		Findings: []model.GateFinding{
-			{Kind: model.GateToolConfig, Finding: model.Finding{Msg: "errors.1 (examplelint unused): not set", File: "lint.yaml", Line: 7, Fix: "set unused in lint.yaml as the rule says"}},
-			{Kind: model.GateNames, Finding: model.Finding{Msg: "a listed name in a tracked file"}},
+			{Kind: model.GateToolConfig, Msg: "errors.1 (examplelint unused): not set", File: "lint.yaml", Line: 7, Fix: "set unused in lint.yaml as the rule says"},
+			{Kind: model.GateNames, Msg: "a listed name in a tracked file"},
 		},
 		Exempt:     []string{"arch.ports.24 is exempt until 2026-12-31"},
 		NotChecked: []model.NotChecked{{Tool: "examplelint", Bindings: 2, Msg: "the pinned linter was not found"}},

@@ -277,7 +277,7 @@ func TestSARIFWhereTheOldCheckRunsIsRefused(t *testing.T) {
 func TestUnderSARIFTheProjectDocumentIsEveryFindingAndTheNotes(t *testing.T) {
 	t.Parallel()
 	p := model.ProjectCheck{
-		Findings:   []model.GateFinding{{Kind: model.GateExemption, Finding: model.Finding{Msg: "the row expired on 2026-10-01", File: "gate/exemptions.yaml", Line: 4}}},
+		Findings:   []model.GateFinding{{Kind: model.GateExemption, Msg: "the row expired on 2026-10-01", File: "gate/exemptions.yaml", Line: 4}},
 		Exempt:     []string{"arch.ports.24 is exempt until 2026-12-31"},
 		NotChecked: []model.NotChecked{{Msg: "names: no list named"}},
 	}
