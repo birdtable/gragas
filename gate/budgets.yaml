@@ -306,9 +306,9 @@ budgets:
   # runs, from gate/test-shards.txt, and is red when a test of the tree would run in no job or in two. It is the one
   # reader of that list, so the sharding is judged by the tool and not by a copy of the list in the workflow; main held
   # 10487 lines at 0bc9cb7df, and the shards add 412 of them, 231 of which stay under the ceiling main had.
-  # raised by 125, from 10899 to 11024: gragas-dev baseline names the tests red in main's one completed run at the merge base
-  # from that run's artifact, read as data, and gragas-dev test-reds excuses only those (cmd/gragas-dev/baseline.go, 346 lines
-  # with the panic and bare-package reads; its usage and two cases in main.go), so a red main already had no longer fails a pull request
-    limit: 11024
+  # raised by 378, from 10899 to 11277: gragas-dev baseline names the tests red in main's one completed run at the merge base
+  # from that run's artifact, read as data, and gragas-dev test-reds excuses only those (cmd/gragas-dev/baseline.go, 368 lines
+  # with the panic, bare-package and shard reads; its usage and two cases in main.go, 10), so a red main already had no longer fails a pull request
+    limit: 11277
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"

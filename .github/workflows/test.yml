@@ -212,14 +212,11 @@ jobs:
       # counts to read. A pull request's runs, a builder's and a drain's, pass -short, so a test that
       # reads testing.Short runs its reduced form; main's push and a tag pass none, nor does the
       # nightly. internal/ci_matrix_test.go holds the two steps and the flag.
-<<<<<<< HEAD
       # continue-on-error: the step's own failure does not end the job; test counts judges it, and is red
       # on any red main did not already have (steps.test.outcome is still failure).
-=======
       # gragas-dev test-shard gives the job's packages and its -run or -skip, one a line, and the
       # count of top-level tests it runs; it is red when the shards would not run every test of the
       # tree exactly once. Off ubuntu it gives ./... alone.
->>>>>>> e72d8097c5b0ef7585f69ed40939e40e610cb9ca
       - name: go test
         id: test
         continue-on-error: true
@@ -290,12 +287,9 @@ jobs:
           TEST_OUTCOME: ${{ steps.test.outcome }}
           MOUNTS_OUTCOME: ${{ steps.mounts.outcome }}
           RACE_OUTCOME: ${{ steps.race.outcome }}
-<<<<<<< HEAD
           KNOWN: ${{ needs.baseline.outputs.known }}
           LEG: ${{ matrix.os }}
-=======
           SHARD: ${{ matrix.os == 'ubuntu-latest' && matrix.shard || 'all' }}
->>>>>>> e72d8097c5b0ef7585f69ed40939e40e610cb9ca
           RACE: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) && !startsWith(github.ref, 'refs/heads/red/') }}
         run: |
           events="$RUNNER_TEMP/go-test.json"
