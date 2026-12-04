@@ -717,7 +717,8 @@ func TestTheStaticGroupsRunEveryMemberExactlyOnce(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, "static-members"), []byte(members), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		cmd := exec.CommandContext(t.Context(), "bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", script)
+		cmd := exec.CommandContext(t.Context(), "bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-s")
+		cmd.Stdin = strings.NewReader(script)
 		cmd.Env = append(configtest.Inherited(), "RUNNER_TEMP="+dir, "GROUP="+group)
 		out, err := cmd.Output()
 		return string(out), err
@@ -730,7 +731,7 @@ func TestTheStaticGroupsRunEveryMemberExactlyOnce(t *testing.T) {
 		if err != nil {
 			t.Fatalf("group %s: %v", g, err)
 		}
-		for _, m := range strings.Fields(out) {
+		for m := range strings.FieldsSeq(out) {
 			where[m] = append(where[m], g)
 		}
 	}
