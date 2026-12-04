@@ -406,7 +406,9 @@ func ciRedDrain() ciEvent {
 }
 
 // TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds: a push to main, a tag and a builder's pull
-// request labelled full-matrix get the four legs (FULL); a drain-* pull request gets the ubuntu leg
+// request labelled full-matrix get the four legs (FULL) in the matrix, which the test job's own
+// condition never runs on a tag or on a tree a drain proved (TestAPushOfATreeADrainProvedRunsNoTestLeg);
+// a drain-* pull request gets the ubuntu leg
 // and landing (DRAIN); any other pull request, a builder's, one with drain- inside its name and not
 // at its start among them, gets the ubuntu leg and the static job, two ubuntu jobs. Landing runs on
 // a FULL or DRAIN pull request, the static job on a builder's alone. A red run, a push to red/**,
@@ -439,7 +441,7 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 		}
 	}
 	for _, s := range []string{`"$FULL" != true`, `"$DRAIN" = true`, "not run: builder branch", `kind="drain head"`, "not run: landing holds its members",
-		`"$PROVED" = true`, "test (ubuntu-latest): not run: tree proved by run", `"$TAG" = true`, "not run: a tag runs no tests",
+		`"$PROVED" = true`, "not run: tree proved by run", `"$TAG" = true`, "not run: a tag runs no tests",
 		`"$RED" = true`, "not run: red branch", `kind="red branch"`,
 		`[[ $name == "test (ubuntu-latest, "* ]] && [ -n "$runner" ]`} {
 		if !strings.Contains(vs.Run, s) {
@@ -451,14 +453,13 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 			t.Errorf("the verdict's record step %d's condition is\n%s\nwant DRAIN's\n%s", i+1, s.If, vs.Env["DRAIN"])
 		}
 	}
-	proved := []string{"windows-latest", "macos-latest", "macos-26-intel"}
 	for _, tc := range []struct {
 		e               ciEvent
 		legs            []string
 		landing, static bool
 	}{
 		{ciMain(), all, false, false},
-		{ciProvedMain(), proved, false, false},
+		{ciProvedMain(), all, false, false},
 		{ciTag(), all, false, false},
 		{ciLabelled(), all, true, false},
 		{ciDrain(), light, true, false},
@@ -499,16 +500,6 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 	}
 	plant("landing", w.Jobs["landing"].If, " || startsWith(github.head_ref, 'drain-')", ciDrain(), false)
 	plant("static", w.Jobs["static"].If, " && !startsWith(github.head_ref, 'drain-')", ciDrain(), true)
-	// Planted: a proved tree's matrix that leaves out Windows and macOS too, as a skip of every leg a
-	// drain's record stood for would, is not the legs a proved push to main gets.
-	matrix := w.Jobs["test"].Strategy.Matrix.OS
-	planted := strings.Replace(matrix, `'["windows-latest", "macos-latest", "macos-26-intel"]'`, `'[]'`, 1)
-	if planted == matrix {
-		t.Fatalf("the matrix names no legs for a proved tree: %q", matrix)
-	}
-	if legs, _ := ciExpr(t, planted, ciProvedMain(), "").([]string); slices.Equal(legs, proved) {
-		t.Errorf("a proved tree's matrix with no Windows or macOS leg gives %q, judged as before: the test reads nothing", legs)
-	}
 	// A title term added anywhere would let a pull request's title, editable after its run, trim it.
 	titled := " || startsWith(github.event.pull_request.title, 'red:')"
 	for what, c := range map[string]struct {
@@ -897,10 +888,13 @@ func testTimesProblems(steps []timesStep) []string {
 	if !strings.HasPrefix(upload.Uses, "actions/upload-artifact@") {
 		out = append(out, "the events are kept by "+upload.Uses+", not actions/upload-artifact")
 	}
-	for k, v := range map[string]any{"name": "go-test-${{ matrix.os }}", "path": "${{ runner.temp }}/go-test*.json", "if-no-files-found": "error"} {
+	for k, v := range map[string]any{"name": "go-test-${{ matrix.os }}-${{ matrix.shard }}-${{ github.sha }}", "path": "${{ runner.temp }}/go-test*.json", "if-no-files-found": "error"} {
 		if upload.With[k] != v {
 			out = append(out, fmt.Sprintf("the upload's %s is %v, want %v", k, upload.With[k], v))
 		}
+	}
+	if got := fmt.Sprint(upload.With["retention-days"]); got != "7" {
+		out = append(out, "the events are kept "+got+" days, want 7")
 	}
 	return out
 }
@@ -944,6 +938,11 @@ func TestEachTestLegPrintsItsSlowestTestsAndKeepsItsEvents(t *testing.T) {
 		{"one name on every leg", func(s *timesStep) {
 			if s.Name == "keep the test events" {
 				s.With = map[string]any{"name": "go-test", "path": s.With["path"], "if-no-files-found": "error"}
+			}
+		}},
+		{"kept 14 days", func(s *timesStep) {
+			if s.Name == "keep the test events" {
+				s.With = map[string]any{"name": s.With["name"], "path": s.With["path"], "if-no-files-found": "error", "retention-days": 14}
 			}
 		}},
 	} {
@@ -1022,7 +1021,7 @@ func ciToolsSteps(t *testing.T, w testWorkflow) {
 		if name == "verdict" {
 			continue
 		}
-		if name == "decide" {
+		if name == "decide" || name == "baseline" {
 			ciDecideTakesNoTools(t, job, action)
 			continue
 		}

@@ -23,11 +23,11 @@ const provedUsage = `usage: gragas-dev proved --on push --repo owner/name --tree
           counted only when GitHub's own record of its run says this repository's test.yml, event
           pull_request, completed with success, from a drain- branch in this repository whose head's
           tree is --tree. The name alone counts for nothing: a run's own steps write it. A drain's
-          run is the ubuntu leg and landing, so the push skips its ubuntu leg alone and runs
-          Windows and macOS; any doubt is proved=false and every leg runs.
+          run is the ubuntu leg and landing, so the push runs no test leg, Windows and macOS being
+          the nightly's; any doubt is proved=false and every leg runs.
           tag: say whether a run of test.yml on a push to main at --sha completed with success. A
-          drain's record never stands for a tag: it proves no Windows or macOS leg. A tag runs no
-          tests, so any doubt is red.
+          drain's record never stands for a tag: a tag's proof is main's own push at its commit.
+          A tag runs no tests, so any doubt is red.
           It prints proved=true and run=<id>, or proved=false, for $GITHUB_OUTPUT, and each record it
           did not count, with why, on stderr.
 `
@@ -120,7 +120,7 @@ func runProved(ctx context.Context, args []string, gh provedGH, stdout, stderr i
 		talk.Text(provedUsage)
 		return exitUsage
 	}
-	// A tag's proof is main's push alone: a drain's record proves no Windows or macOS leg.
+	// A tag's proof is main's push at its commit alone, never a drain's record of its tree.
 	var id int64
 	var why []string
 	if a.on == "tag" {
@@ -136,7 +136,7 @@ func runProved(ctx context.Context, args []string, gh provedGH, stdout, stderr i
 	case id != 0 && a.on == "tag":
 		talk.Text(fmt.Sprintf("gragas-dev proved: commit %s was proved by run %d, a push to main\n", a.sha, id))
 	case id != 0:
-		talk.Text(fmt.Sprintf("gragas-dev proved: tree %s was proved on Linux by run %d, a drain's; the ubuntu leg does not run again, and Windows and macOS run\n", a.tree, id))
+		talk.Text(fmt.Sprintf("gragas-dev proved: tree %s was proved on Linux by run %d, a drain's; no test leg runs again, and Windows and macOS are the nightly's\n", a.tree, id))
 	case a.on == "tag":
 		out.Text("proved=false\n")
 		talk.Text("gragas-dev proved: red: no green run of a push to main is at " + a.sha + ", and a tag runs no tests\n")
