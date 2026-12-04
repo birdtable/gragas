@@ -736,7 +736,10 @@ tasks:
           done <<EOF_LIST
           $out
           EOF_LIST
-          [ -n "$seen" ] || { echo "format: gofmt did not list its canary {{.GOFMT_CANARY}}: it read nothing, or the canary is gone" >&2; exit 1; }
+          # The message names the canary with no colon after it: a Go file's name, a colon and a
+          # space is what setup-go's problem matcher reads as a Go error, and task echoes this
+          # script, so such a line here is tagged as one in every log, green runs too.
+          [ -n "$seen" ] || { echo "format: gofmt did not list its canary ({{.GOFMT_CANARY}}); it read nothing, or the canary is gone" >&2; exit 1; }
           [ -z "$bad" ]
         timeout: 1m
 

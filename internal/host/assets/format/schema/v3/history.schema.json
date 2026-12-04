@@ -28,6 +28,7 @@
     "tree": {"$ref": "common.schema.json#/$defs/digest", "description": "the digest of the book's files at a restart, history.jsonl left out; on a restart entry only"},
     "ids_lock": {"$ref": "common.schema.json#/$defs/digest", "description": "the digest of ids.lock at a restart, which the restart keeps as it is; on a restart entry only"},
     "engine": {"$ref": "common.schema.json#/$defs/text", "description": "the version of the engine that made a restart; on a restart entry only"},
-    "reason": {"$ref": "common.schema.json#/$defs/text", "description": "why a restart was made; on a restart entry only"}
+    "reason": {"$ref": "common.schema.json#/$defs/text", "description": "why a restart was made; on a restart entry only"},
+    "reviewed": {"$ref": "common.schema.json#/$defs/digest", "description": "the digest of the checker code artifact a review is of, as the bundle's checker code lists it; on a checker-review entry only, where the reader requires it"}
   }
 }
