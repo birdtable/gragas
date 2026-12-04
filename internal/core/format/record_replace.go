@@ -12,8 +12,12 @@ import (
 // a record in a delta cannot carry and a replacement leaves where they are.
 func holdsRecord(m *ordered.Map, r []recField) bool {
 	for _, f := range r {
-		got, err := recValue(f.key, m.Val(f.key))
-		if err != nil || got.list != f.list || strings.Join(got.vals, "\x00") != strings.Join(f.vals, "\x00") {
+		v, held := m.Get(f.key)
+		if !held {
+			return false
+		}
+		got, err := recValue(f.key, v)
+		if err != nil || got.canon() != f.canon() {
 			return false
 		}
 	}
@@ -109,11 +113,14 @@ func (t *text) replaceKey(was []recField, f recField, lo, hi, col int) error {
 			i = j
 		}
 	}
-	if i < 0 || was[i].list || f.list {
-		return unsupported(t.file, lo+1, "the key "+f.key+" of the record is added or is a list; change it by hand")
+	if i < 0 {
+		return unsupported(t.file, lo+1, "the key "+f.key+" of the record is added; change it by hand")
 	}
-	if was[i].text() == f.text() {
+	if was[i].text() == f.text() || (was[i].structured() || f.structured()) && was[i].canon() == f.canon() {
 		return nil
+	}
+	if was[i].structured() || f.structured() {
+		return unsupported(t.file, lo+1, "the key "+f.key+" of the record is a list or a mapping; change it by hand")
 	}
 	for j := lo; j < hi; j++ {
 		s := t.lines[j]
