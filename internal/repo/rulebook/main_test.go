@@ -36,14 +36,3 @@ func theRegister(t *testing.T) *layers.Register {
 	}
 	return r
 }
-
-// fires fails t unless one of the findings says want.
-func fires(t *testing.T, findings []string, want string) {
-	t.Helper()
-	for _, f := range findings {
-		if strings.Contains(f, want) {
-			return
-		}
-	}
-	t.Errorf("no finding says %q; found %q", want, findings)
-}
