@@ -1,7 +1,6 @@
 package coreapi_test
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
