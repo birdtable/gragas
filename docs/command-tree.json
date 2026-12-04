@@ -147,6 +147,12 @@
           "type": "string",
           "default": "",
           "usage": "The entry's value: true, false, a number or a word"
+        },
+        {
+          "name": "value-file",
+          "type": "string",
+          "default": "",
+          "usage": "A YAML file, from the repository's root, whose one document is the entry's value, such as a mapping"
         }
       ],
       "exits": [
@@ -2074,6 +2080,12 @@
           "type": "string",
           "default": "",
           "usage": "The entry's value: true, false, a number or a word"
+        },
+        {
+          "name": "value-file",
+          "type": "string",
+          "default": "",
+          "usage": "A YAML file, from the repository's root, whose one document is the entry's value, such as a mapping"
         }
       ],
       "exits": [

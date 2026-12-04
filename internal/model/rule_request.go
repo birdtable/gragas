@@ -301,6 +301,10 @@ type BindRule struct {
 	// Binding is the new binding: tool, target, key or value, options,
 	// severity, rung, run point, remedy and pair path.
 	Binding Binding
+	// ValueFile is the path, from the repository's root, of a YAML file
+	// whose one document is the binding's value, read when the plan is
+	// made; "" for none. Binding.Value is then left empty.
+	ValueFile string
 	// Files are the paths the plan writes to.
 	Files PlanFiles
 }
@@ -322,6 +326,10 @@ type RebindRule struct {
 	// Value and Options replace the entry's value and options.
 	Value   *any
 	Options map[string]any
+	// ValueFile is the path, from the repository's root, of a YAML file
+	// whose one document replaces the value, read when the plan is made;
+	// "" for none. Value is then nil.
+	ValueFile string
 	// Severity and Remedy replace the binding's own.
 	Severity *Severity
 	Remedy   *string
