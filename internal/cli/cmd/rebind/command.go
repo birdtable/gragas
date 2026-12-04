@@ -101,7 +101,7 @@ refused, naming the field. Writes only with --apply.
 	f.StringVar(&toTarget, "to-target", "", "Move it to this target type")
 	f.StringVar(&toKey, "to-key", "", "Move it to this entry")
 	f.StringVar(&value, "value", "", "The entry's value: true, false, a number or a word")
-	f.StringVar(&valueFile, "value-file", "", "A YAML file, from the repository's root, whose one document is the entry's value")
+	f.StringVar(&valueFile, "value-file", "", "A YAML file, from the repository's root, whose one document is the entry's value, such as a mapping")
 	c.MarkFlagsMutuallyExclusive("value", "value-file")
 	f.StringArrayVar(&options, "option", nil, "An option of the entry, name=value; a name given twice holds a list")
 	f.StringVar(&severity, "severity", "", "How loudly the tool reports it: error, warning or info")

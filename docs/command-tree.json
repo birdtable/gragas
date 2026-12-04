@@ -2085,7 +2085,7 @@
           "name": "value-file",
           "type": "string",
           "default": "",
-          "usage": "A YAML file, from the repository's root, whose one document is the entry's value"
+          "usage": "A YAML file, from the repository's root, whose one document is the entry's value, such as a mapping"
         }
       ],
       "exits": [
