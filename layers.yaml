@@ -265,6 +265,7 @@ layers:
       - internal/core/lifecycle
       - internal/core/project
       - internal/core/proof
+      - internal/core/release
     holds: "the bounded contexts, each its own package under internal/core/, listed under contexts: and pure"
     template: >-
       `core`: the decisions. The template keeps its core in one package, internal/core; gragas has nine
@@ -1528,10 +1529,6 @@ planned:
     layer: cli
     packages:
       - internal/cli/cmd/release
-  - created: M5
-    layer: core
-    packages:
-      - internal/core/release
   - created: M6
     layer: cli
     packages:
