@@ -1,0 +1,91 @@
+# The tools step of every job of test.yml, one place for it. It builds go-task from the pinned
+# tools module (docs/checks.md, Setup) and runs task tools: the module cache for every system, the
+# go tools, the pinned release programs, the pnpm installs and the browsers. The Go tests read the
+# pnpm trees, and the pnpm installs and the browsers took 8 s of a landing run's minute, so every
+# job runs all of it.
+#
+# On Linux alone, unless restore is 'false', it first restores two caches, and nothing that runs
+# is trusted for being in one:
+# - the release programs alone, each a file of .tools/bin by name, keyed on tools.yaml. hatch's
+#   fetch, which task runs for each, leaves a program in place only when its sha256 is the pin
+#   tools.yaml gives it, and fetches it again otherwise. No go tool is cached: task builds each one
+#   fresh from the tools module and tools-check holds it to its pin.
+# - Go's module cache, at its exact key alone, the Go version and every go.sum: no older key is
+#   ever restored. go mod verify then holds every module in it to its go.sum hash, in both modules,
+#   before anything builds. Go's build cache is never restored: a cached object is run unchecked.
+#
+# Neither cache is written here or by a pull request: test.yml's cache job saves them on main's
+# push alone, and it runs this action with restore 'false', so what it saves is only what it built
+# and fetched from main's tree. Windows and macOS are not cached. Nothing here is billed: the
+# caches stay in GitHub's free 10 GB for the repository.
+name: tools
+description: Build go-task, run task tools, and restore the Linux caches main wrote.
+inputs:
+  restore:
+    description: "'false' restores no cache, for the job that writes them."
+    required: false
+    default: 'true'
+outputs:
+  release-key:
+    description: The key of the release programs' cache, on Linux.
+    value: ${{ steps.keys.outputs.release }}
+  release-hit:
+    description: "'true' when the release programs' cache was restored at its key."
+    value: ${{ steps.release-cache.outputs.cache-hit }}
+  go-key:
+    description: The key of the Go module cache, on Linux.
+    value: ${{ steps.keys.outputs.go }}
+  go-hit:
+    description: "'true' when the Go module cache was restored at its key."
+    value: ${{ steps.go-cache.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - name: cache keys
+      id: keys
+      if: runner.os == 'Linux'
+      shell: bash
+      env:
+        RELEASE_HASH: ${{ hashFiles('tools.yaml') }}
+        GO_HASH: ${{ hashFiles('**/go.sum') }}
+      run: |
+        echo "release=release-$RUNNER_OS-$RUNNER_ARCH-$RELEASE_HASH" >> "$GITHUB_OUTPUT"
+        echo "go=gomod-$RUNNER_OS-$RUNNER_ARCH-$(go env GOVERSION)-$GO_HASH" >> "$GITHUB_OUTPUT"
+    # The paths are the cache job's save, word for word: a cache is found by its key and its paths.
+    - name: restore the release programs
+      id: release-cache
+      if: runner.os == 'Linux' && inputs.restore == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          .tools/bin/golangci-lint
+          .tools/bin/node
+          .tools/bin/ast-grep
+          .tools/bin/goreleaser
+          .tools/bin/changie
+          .tools/bin/vale
+          .tools/bin/actionlint
+          .tools/bin/zizmor
+        key: ${{ steps.keys.outputs.release }}
+    - name: restore the Go module cache
+      id: go-cache
+      if: runner.os == 'Linux' && inputs.restore == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/go/pkg/mod
+        key: ${{ steps.keys.outputs.go }}
+    - name: verify the modules
+      if: runner.os == 'Linux' && inputs.restore == 'true'
+      shell: bash
+      # The runner's own Go, as the tools step below, so go.mod's toolchain line fetches nothing first.
+      run: |
+        GOTOOLCHAIN=$(go env GOVERSION) go mod verify
+        GOTOOLCHAIN=$(go env GOVERSION) go -C tools mod verify
+    - name: tools
+      shell: bash
+      # GOTOOLCHAIN is the runner's own Go version, read from go itself, never from the change.
+      run: | # zizmor: ignore[github-env]
+        echo "GOTOOLCHAIN=$(go env GOVERSION)" >> "$GITHUB_ENV"
+        CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$(go env GOEXE)" github.com/go-task/task/v3/cmd/task
+        GOTOOLCHAIN=$(go env GOVERSION) ./.tools/bin/task tools
+        go mod download

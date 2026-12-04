@@ -106,10 +106,23 @@ beforeAll(async () => {
   url = pathToFileURL(index).href;
 }, 120_000);
 
-const engines: [string, BrowserType][] = [
+// Each engine the run names: both unless GRAGAS_BROWSER_ENGINES names fewer
+// (explorer/test/engines.ts, whose rule this holds; a name not here ends the run).
+const all: [string, BrowserType][] = [
   ["chromium", chromium],
   ["webkit", webkit],
 ];
+const named = process.env["GRAGAS_BROWSER_ENGINES"]
+  ?.split(",")
+  .map((s) => s.trim());
+for (const name of named ?? []) {
+  if (!all.some(([n]) => n === name)) {
+    throw new Error(
+      `GRAGAS_BROWSER_ENGINES: ${JSON.stringify(name)} is not one of chromium, webkit`,
+    );
+  }
+}
+const engines = all.filter(([n]) => named === undefined || named.includes(n));
 
 describe.each(engines)("the page from a file in %s", (name, type) => {
   let close: () => Promise<void> = () => Promise.resolve();

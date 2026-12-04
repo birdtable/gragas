@@ -1,0 +1,7 @@
+$ gragas rule new --concern go.errors --statement Return errors, do not panic. --strength must --own --decision-title Errors are returned --decision-text Panics hide failures from the caller. --apply
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  done       4 files written, run <id>
+--- stderr

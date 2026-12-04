@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sync/atomic"
+	"time"
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/sys"
@@ -119,7 +120,22 @@ func (o *opened) call(ctx context.Context, op plugin.Op, body canon.Value) ([]by
 	if err != nil {
 		return nil, err
 	}
-	return run(ctx, callsWithin(o.host.cfg.TimeLimit), o.rt, o.cm, o.least, req)
+	return timed(o.host.cfg.Clock, o.host.cfg.CallDone, o.manifest.Name, op, func() ([]byte, error) {
+		return run(ctx, callsWithin(o.host.cfg.TimeLimit), o.rt, o.cm, o.least, req)
+	})
+}
+
+// timed runs call and answers what it answered. With done set, it tells done
+// the plugin's name, the operation and how long call took by clock, whatever
+// call answered; with none, it reads no clock.
+func timed(clock port.Clock, done func(string, plugin.Op, time.Duration), name string, op plugin.Op, call func() ([]byte, error)) ([]byte, error) {
+	if done == nil {
+		return call()
+	}
+	start := clock.Now()
+	out, err := call()
+	done(name, op, clock.Now().Sub(start))
+	return out, err
 }
 
 // limited is what makes one call's context: within, the one place the

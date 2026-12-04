@@ -1,0 +1,54 @@
+# The tests the test workflow's ubuntu leg runs in jobs of their own (cmd/gragas-dev/testshard.go).
+# One a line: the package's folder below the module and the test's name. A journey of
+# internal/journeys listed here runs in the crash job and every other in base; a test of the root
+# internal listed here runs in internal-a and every other, a new one included, in internal-b.
+# TestEveryTestOfTheTreeRunsInExactlyOneShard holds that every top-level test of the tree runs in
+# exactly one job, and that every name here is a test of the tree.
+# The internal-a half is cut by one ubuntu leg's go test -json times (seconds after the #), so the
+# two halves of internal take about as long; recut it from a leg's events when they drift.
+# A test whose name holds DiskIs stays in internal-b, whose job reruns it in a mount namespace.
+
+# The five crash journeys, each minutes long: together on a runner of their own.
+internal/journeys TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlan
+internal/journeys TestTheCrashCheckerGoesRedOnAPlantedRecordFirstWrite
+internal/journeys TestTheCrashCheckerGoesRedWhenItHasNoRunToJudge
+internal/journeys TestARecoveryThatCannotPutAFileBackLeavesTheRunOpenAndTheCheckerRed
+internal/journeys TestACrashInsideTheRollBackIsRolledBackAgain
+
+# Half of the root internal, by time.
+internal TestABuildScriptMakesTheToolsInstallRed # 3s
+internal TestACallersGoFlagsAreRefusedBeforeAnyMemberAndAMemberThatRanNoTestIsRed # 7s
+internal TestAListIsHeldToTheNewestBaseOfMainAndARelease # 3s
+internal TestAModuleWithNoLicenceAndNoRowIsRed # 22s
+internal TestAPieceIsReadFromItsNearestBase # 2s
+internal TestAPlantedGoOrToolchainLineThatBreaksThePatternFails # 2s
+internal TestAPlantedOtherHooksPathIsRefusedAndNeverReplaced # 1s
+internal TestAStaleGoldenIsRedAtPush # 3s
+internal TestATierIsAsGreenUnderAnOutsideLoadAsOnAQuietMachine # 1s
+internal TestATierWaitingPastItsWallLimitIsGreenOnCPUAndAHangIsRed # 41s
+internal TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot # 7s
+internal TestAVacuousSuiteIsSeen # 2s
+internal TestAWalkReplaysFromTheCacheUntilAProbeMovesAFolderItLists # 2s
+internal TestAnEntrysTimeoutIsHeldByGoTask # 2s
+internal TestAnExecCmdLiteralRunInANonTestFileIsRefusedAndLookPathIsNot # 1s
+internal TestAnImportBetweenTwoContextsFailsTheLint # 3s
+internal TestAnOSSpecificCallInTheCoreFailsTheVetOfAnotherSystem # 22s
+internal TestCannotFailAgreesWithTheGoTaskThatRunsTheMember # 8s
+internal TestEachBlockedModuleOfThePresetFailsWithItsRecommendation # 1s
+internal TestEachDeniedImportAndForbiddenCallOfThePresetFailsWithItsReason # 1s
+internal TestEachGosecRuleThePresetTurnsOnFindsItsPlantAndSparesItsControl # 6s
+internal TestEveryAlsoFileExistsAndImportsItsLibrary # 5s
+internal TestEveryCommandPackageTakesTheUpdateFlag # 11s
+internal TestEveryFuzzTargetHasCheckedInSeeds # 1s
+internal TestEveryIdentifierThatDiffersBySystemIsDecided # 17s
+internal TestHatchListsTheLightPackagesTheHeavyOnesLeaveAndIsRedOnNone # 4s
+internal TestNoDecisionReadsAContractFieldThatIsDisplayOnly # 4s
+internal TestNoNewOsCode # 2s
+internal TestTheFormatMemberFailsClosedOnAWalkThatReadNothing # 4s
+internal TestTheFormatMemberIsRedOnAPlantedFileAndGreenOnAFormattedOne # 2s
+internal TestTheLicencesMemberIsRedOnAnEmptyListAndOnAListThatFailsTheTree # 26s
+internal TestThePresetShowsASerialTestRedAndOneWithItsReasonGreen # 4s
+internal TestTheSecretScanIsRedWhenGitleaksScansFewerCommitsThanGitsLogHolds # 5s
+internal TestTheSecretScanReadsAnUnstagedEditAndADeletedKey # 3s
+internal TestTheShippedBinaryLinksOnlyTheModulesTheListNames # 3s
+internal TestTheTreeKeepsTheTable # 157s
