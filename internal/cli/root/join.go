@@ -394,7 +394,7 @@ func (s *session) staleGenerated(ctx context.Context, dir string) ([]coreapi.Out
 	if h, err := s.p.History("gen"); err == nil {
 		world.History = h
 	} else {
-		world.History = noHistory{err}
+		world.History = NoHistory{Err: err}
 	}
 	return coreapi.StaleGenerated(ctx, world, root)
 }

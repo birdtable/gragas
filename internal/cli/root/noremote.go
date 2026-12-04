@@ -58,36 +58,65 @@ func (NoRemote) Tag(context.Context, model.Root, string, string, string) error {
 // settings name none.
 func NoGitRemote(string) (port.Remote, error) { return nil, ErrNoGit }
 
-// noHistory is the History port of a run whose history could not be opened
-// (no git, or a repository that would not open): every method answers that
-// error, so the port is never nil and no code tests it for nil.
-type noHistory struct{ err error }
+// NoHistory is the History port of a run whose history could not be opened
+// (no git, or a repository that would not open), and of a world made before
+// any run has opened one: every method answers Err, or ErrNoGit with
+// port.ErrUnavailable when it is nil, so the port is never nil and no code
+// tests it for nil (arch.ports.5, arch.ports.17). A command that weighs the
+// tracked files opens its own for the run.
+type NoHistory struct{ Err error }
 
-var _ port.History = noHistory{}
+var _ port.History = NoHistory{}
 
-func (h noHistory) Base(context.Context, model.Root, string, string) (string, error) {
-	return "", h.err
+func (h NoHistory) fail() error {
+	if h.Err != nil {
+		return h.Err
+	}
+	return noGit("read the history")
 }
-func (h noHistory) Files(context.Context, model.Root, string) ([]model.Entry, error) {
-	return nil, h.err
+
+// Base answers the error of the history.
+func (h NoHistory) Base(context.Context, model.Root, string, string) (string, error) {
+	return "", h.fail()
 }
-func (h noHistory) WorkObjects(context.Context, model.Root, []string) ([]string, error) {
-	return nil, h.err
+
+// Files answers the error of the history.
+func (h NoHistory) Files(context.Context, model.Root, string) ([]model.Entry, error) {
+	return nil, h.fail()
 }
-func (h noHistory) Blob(context.Context, model.Root, string, string) ([]byte, error) {
-	return nil, h.err
+
+// WorkObjects answers the error of the history.
+func (h NoHistory) WorkObjects(context.Context, model.Root, []string) ([]string, error) {
+	return nil, h.fail()
 }
-func (h noHistory) Blobs(context.Context, model.Root, string, []string) ([][]byte, error) {
-	return nil, h.err
+
+// Blob answers the error of the history.
+func (h NoHistory) Blob(context.Context, model.Root, string, string) ([]byte, error) {
+	return nil, h.fail()
 }
-func (h noHistory) Tags(context.Context, model.Root) ([]model.Tag, error) { return nil, h.err }
-func (h noHistory) Messages(context.Context, model.Root, string, string) ([]model.Message, error) {
-	return nil, h.err
+
+// Blobs answers the error of the history.
+func (h NoHistory) Blobs(context.Context, model.Root, string, []string) ([][]byte, error) {
+	return nil, h.fail()
 }
-func (h noHistory) Who(context.Context, model.Root) (model.Identity, error) {
-	return model.Identity{}, h.err
+
+// Tags answers the error of the history.
+func (h NoHistory) Tags(context.Context, model.Root) ([]model.Tag, error) { return nil, h.fail() }
+
+// Messages answers the error of the history.
+func (h NoHistory) Messages(context.Context, model.Root, string, string) ([]model.Message, error) {
+	return nil, h.fail()
 }
-func (h noHistory) Merging(context.Context, model.Root) ([]string, error) { return nil, h.err }
-func (h noHistory) Commits(context.Context, model.Root, string, string) ([]model.Commit, error) {
-	return nil, h.err
+
+// Who answers the error of the history.
+func (h NoHistory) Who(context.Context, model.Root) (model.Identity, error) {
+	return model.Identity{}, h.fail()
+}
+
+// Merging answers the error of the history.
+func (h NoHistory) Merging(context.Context, model.Root) ([]string, error) { return nil, h.fail() }
+
+// Commits answers the error of the history.
+func (h NoHistory) Commits(context.Context, model.Root, string, string) ([]model.Commit, error) {
+	return nil, h.fail()
 }
