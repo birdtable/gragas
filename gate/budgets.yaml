@@ -297,12 +297,12 @@ budgets:
   # raised by 378, from 10899 to 11277: gragas-dev baseline names the tests red in main's one completed run at the merge base
   # from that run's artifact, read as data, and gragas-dev test-reds excuses only those (cmd/gragas-dev/baseline.go, 368 lines
   # with the panic, bare-package and shard reads; its usage and two cases in main.go, 10), so a red main already had no longer fails a pull request
-  # raised by 142, from 11277 to 11419: gragas reads its rulebook from the release its pin names (internal/dev/pinned/pinned.go,
-  # cmd/gragas-dev/pin.go, and the readers that go through them), counted on the tree merged with main
-  # raised by 158, from 11419 to 11577: the cut-over. The self-check runs the engine's own check over gragas through its pin
+  # raised by 142, from 11298 to 11440: gragas reads its rulebook from the release its pin names (internal/dev/pinned/pinned.go,
+  # cmd/gragas-dev/pin.go, and the readers that go through them), counted on the tree merged with main (which raised it by 21 to 11298 for the preset-plugins member's -gragas flag)
+  # raised by 158, from 11440 to 11598: the cut-over. The self-check runs the engine's own check over gragas through its pin
   # (cmd/gragas-dev/selfcheck.go) and the presets' run is made from newApprovedRun with runOpts (cmd/gragas-dev/presetplugins.go),
   # and the plain commands of runWith are split into runPlain (cmd/gragas-dev/main.go), less the lines the deleted old
   # book's readers and the marker splice's second copy took from cmd/gragas-docs, cmd/gragas-crash and cmd/gragas-subset
-    limit: 11577
+    limit: 11598
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"

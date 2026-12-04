@@ -25,7 +25,13 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
+// TestMain is the held child first, as main is: a test binary of this
+// package started with exit.HeldWord or exit.ProbeWord is that start, never
+// the package's tests.
 func TestMain(m *testing.M) {
+	if code, ok := blockedChild(); ok {
+		os.Exit(code)
+	}
 	os.Exit(configtest.Main(m))
 }
 

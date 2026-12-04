@@ -90,6 +90,29 @@ layer-rows: |
     deny:
       - pkg: os/signal
         desc: "cli.process.1: gragas#917: the stop signal is ui.Execute's; a command under cmd/ reads none"
+  # gragas#933: the register's atomic-write row waits on a spike, so the
+  # preset bans none of its alternatives yet; gragas already writes through
+  # go-files' write and bans them here.
+  no-atomic-write-module:
+    files: ["$all"]
+    deny:
+      - pkg: github.com/google/renameio
+        desc: "supply.intake.1: gragas#933: a file is written whole through go-files; instead: github.com/birdtable/go-files/write"
+      - pkg: github.com/moby/sys/atomicwriter
+        desc: "supply.intake.1: gragas#933: a file is written whole through go-files; instead: github.com/birdtable/go-files/write"
+      - pkg: github.com/natefinch/atomic
+        desc: "supply.intake.1: gragas#933: a file is written whole through go-files; instead: github.com/birdtable/go-files/write"
+      - pkg: github.com/dchest/safefile
+        desc: "supply.intake.1: gragas#933: a file is written whole through go-files; instead: github.com/birdtable/go-files/write"
+      - pkg: tailscale.com/atomicfile
+        desc: "supply.intake.1: gragas#933: a file is written whole through go-files; instead: github.com/birdtable/go-files/write"
+  # gragas#933: go-proc's sandbox owns Landlock; gragas imports it only
+  # through go-proc, so the module stays an indirect require.
+  no-landlock:
+    files: ["$all"]
+    deny:
+      - pkg: github.com/landlock-lsm/go-landlock
+        desc: "supply.intake.1: gragas#933: the sandbox is go-proc's, which owns Landlock; instead: github.com/birdtable/go-proc/sandbox"
 
 forbid-extra: |
   # Every runtime is made from plugin.RuntimeConfig, wazero's interpreter, and
@@ -217,6 +240,19 @@ overrides: |
         - path: ^internal/host/git/standin_test\.go$
           linters: [forbidigo]
           text: "(cli\\.(config\\.3|errors\\.3)|tests\\.isolation\\.6):"
+        # cli.errors.3: host/sandbox's test binary is started as the held
+        # child of a sandboxed run, a child and no test, and the child's one
+        # stream is its own stderr, as cmd/gragas's main hands it.
+        - path: ^internal/host/sandbox/sandbox_test\.go$
+          linters: [forbidigo]
+          text: "cli\\.errors\\.3:"
+        # cli.errors.3: host/tool's stand-in for gragas's held child and its
+        # start check's program is the test binary rerun as gragas, a child and
+        # no test: its answer is the nonce on its own stdout, the code file,
+        # and the tool run with its own streams, as the exec hands them.
+        - path: ^internal/host/tool/held_test\.go$
+          linters: [forbidigo]
+          text: "cli\\.errors\\.3:"
         # cli.config.3: gragas-dev's stand-in for the clone's task is the test
         # binary rerun as task, a child and no test:
         # its answer is its exit code and the line it logs, which holds the

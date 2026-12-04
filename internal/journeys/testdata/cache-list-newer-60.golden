@@ -12,10 +12,8 @@ scratch   0      0 B    none           -
 tools     0      0 B    none           -
 journal: a record is version 9 and this engine reads up to
 version 1
-explain: this build keeps none: it is filled by a later
-release
-config: this build keeps none: it is filled by a later
-release
+explain: nothing is kept
+config: nothing is kept
 releases: this build keeps none: it is filled by a later
 release
 scratch: nothing is kept
