@@ -12,30 +12,27 @@ import (
 )
 
 // rulesTracking says whether the repository tracks the book's rules.json, read
-// through the History port. read is false when it cannot be said: no history
-// (no git), or a history whose files could not be read, with that error.
-func rulesTracking(ctx context.Context, p port.Ports, root model.Root, dir string) (tracked, read bool, err error) {
-	if p.History == nil {
-		return false, false, nil
-	}
+// through the History port. An error is "cannot say": no git (the port then
+// answers port.ErrUnavailable) or a history whose files could not be read.
+func rulesTracking(ctx context.Context, p port.Ports, root model.Root, dir string) (bool, error) {
 	files, err := p.History.Files(ctx, root, "")
 	if err != nil {
-		return false, false, err
+		return false, err
 	}
 	rules := path.Join(dir, generate.RulesJSON)
-	return slices.ContainsFunc(files, func(e model.Entry) bool { return e.Path == rules && !e.Dir }), true, nil
+	return slices.ContainsFunc(files, func(e model.Entry) bool { return e.Path == rules && !e.Dir }), nil
 }
 
 // rulesJSONIsBuildOutput is true when committed_generated calls rules.json a
 // build output and the history says the repository does not track it. It fails
-// closed: with no history, or one that cannot be read, rules.json counts as
+// closed: with a history that cannot be read (no git included), rules.json counts as
 // committed and gen --check holds it to the sources.
 func rulesJSONIsBuildOutput(ctx context.Context, p port.Ports, root model.Root, dir string, listed []string) bool {
 	if len(listed) == 0 || slices.Contains(listed, generate.RulesJSON) {
 		return false
 	}
-	tracked, read, err := rulesTracking(ctx, p, root, dir)
-	return err == nil && read && !tracked
+	tracked, err := rulesTracking(ctx, p, root, dir)
+	return err == nil && !tracked
 }
 
 // trackedBuildFindings is the finding at load of a committed_generated that
@@ -49,12 +46,12 @@ func trackedBuildFindings(ctx context.Context, p port.Ports, root model.Root, l 
 		return nil, nil
 	}
 	file := below(l.Dir, format.IdentityFile)
-	tracked, read, err := rulesTracking(ctx, p, root, l.Dir)
+	tracked, err := rulesTracking(ctx, p, root, l.Dir)
 	switch {
 	case err != nil:
 		return nil, []format.Finding{{File: file, Line: l.CommittedAt,
 			Msg: "committed_generated was not weighed against the tracked files, so rules.json is held as committed: " + err.Error()}}
-	case !read || !tracked:
+	case !tracked:
 		return nil, nil
 	}
 	rules := path.Join(l.Dir, generate.RulesJSON)

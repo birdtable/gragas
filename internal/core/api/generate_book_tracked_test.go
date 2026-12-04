@@ -13,10 +13,13 @@ import (
 )
 
 // filesFail is a History whose tracked files cannot be read.
-type filesFail struct{ port.History }
+type filesFail struct {
+	port.History
+	err error
+}
 
-func (filesFail) Files(context.Context, model.Root, string) ([]model.Entry, error) {
-	return nil, errors.New("the index could not be read")
+func (f filesFail) Files(context.Context, model.Root, string) ([]model.Entry, error) {
+	return nil, f.err
 }
 
 // TestACommittedRulesJSONCannotBeCalledABuildOutput: a committed_generated
@@ -51,10 +54,10 @@ func TestACommittedRulesJSONCannotBeCalledABuildOutput(t *testing.T) {
 			w.SeedRepo(root, porttest.Repo{Index: tc.index})
 			p := w.Ports()
 			switch {
-			case tc.noGit:
-				p.History = nil
+			case tc.noGit: // the port is filled and answers that there is no git
+				p.History = filesFail{p.History, port.ErrUnavailable}
 			case tc.fails:
-				p.History = filesFail{p.History}
+				p.History = filesFail{p.History, errors.New("the index could not be read")}
 			}
 			made, err := coreapi.StaleGenerated(t.Context(), p, root)
 			if !tc.finding {

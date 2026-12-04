@@ -389,10 +389,12 @@ func (s *session) staleGenerated(ctx context.Context, dir string) ([]coreapi.Out
 		return nil, fmt.Errorf("the folder %s could not be opened: %w", dir, err)
 	}
 	world := s.p.World
-	if s.p.History != nil {
-		if h, err := s.p.History("gen"); err == nil {
-			world.History = h // the tracked files; with none, rules.json is held as committed
-		}
+	// The tracked files; when the history cannot be opened, the port answers
+	// that error and rules.json is held as committed.
+	if h, err := s.p.History("gen"); err == nil {
+		world.History = h
+	} else {
+		world.History = noHistory{err}
 	}
 	return coreapi.StaleGenerated(ctx, world, root)
 }

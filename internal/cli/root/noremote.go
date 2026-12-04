@@ -57,3 +57,37 @@ func (NoRemote) Tag(context.Context, model.Root, string, string, string) error {
 // NoGitRemote is the Remote maker of a build with no git: every run's
 // settings name none.
 func NoGitRemote(string) (port.Remote, error) { return nil, ErrNoGit }
+
+// noHistory is the History port of a run whose history could not be opened
+// (no git, or a repository that would not open): every method answers that
+// error, so the port is never nil and no code tests it for nil.
+type noHistory struct{ err error }
+
+var _ port.History = noHistory{}
+
+func (h noHistory) Base(context.Context, model.Root, string, string) (string, error) {
+	return "", h.err
+}
+func (h noHistory) Files(context.Context, model.Root, string) ([]model.Entry, error) {
+	return nil, h.err
+}
+func (h noHistory) WorkObjects(context.Context, model.Root, []string) ([]string, error) {
+	return nil, h.err
+}
+func (h noHistory) Blob(context.Context, model.Root, string, string) ([]byte, error) {
+	return nil, h.err
+}
+func (h noHistory) Blobs(context.Context, model.Root, string, []string) ([][]byte, error) {
+	return nil, h.err
+}
+func (h noHistory) Tags(context.Context, model.Root) ([]model.Tag, error) { return nil, h.err }
+func (h noHistory) Messages(context.Context, model.Root, string, string) ([]model.Message, error) {
+	return nil, h.err
+}
+func (h noHistory) Who(context.Context, model.Root) (model.Identity, error) {
+	return model.Identity{}, h.err
+}
+func (h noHistory) Merging(context.Context, model.Root) ([]string, error) { return nil, h.err }
+func (h noHistory) Commits(context.Context, model.Root, string, string) ([]model.Commit, error) {
+	return nil, h.err
+}
