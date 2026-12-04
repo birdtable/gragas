@@ -44,7 +44,7 @@ export function startHeightPosts(posts: HeightPosts): () => void {
     const height = Math.ceil(measure());
     if (height === last) return;
     last = height;
-    target.postMessage({ type: "gragas:height", height }, origin ?? "*");
+    target.postMessage({ type: "gragas:height", height }, "*");
   };
   const stop = observe(() => {
     if (Date.now() > 0) return;
