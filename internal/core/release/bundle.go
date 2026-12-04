@@ -99,6 +99,7 @@ func Gaps() []model.BundleGap {
 		{Field: "release.assets", Why: "the digests of the release's files, which digests.txt lists"},
 		{Field: "release.checker_code", Why: "the digest of each checker code artifact, which digests.txt lists"},
 		{Field: "release.health", Why: "the seven numbers of the release"},
+		{Field: "rules.trial_shipped", Why: "the releases that shipped each rule on trial, which the release records give"},
 		{Field: "presets", Why: "each generated preset by name and the digest of its files, which digests.txt lists"},
 		{Field: "checker_code", Why: "the digest of each checker code artifact, which digests.txt lists"},
 		{Field: "changelog", Why: "this release's changelog entries with their consumer actions"},
