@@ -203,28 +203,19 @@ const kindOf = (line: string): string => line.replace(/\d+/g, "#");
  * The kinds of difference the code still has from the boards, as the landing
  * run measured them in both engines: the shell's gutter is 16 at every width
  * (the boards' 24 at 900 and 40 at 1440), controls are 30 high (44, 44, 32),
- * relations rows 24 (64, 56, 52), the rules table overflows the phone, the
- * desktop's side columns (rules filters, relations list) span the page, and the
- * relations graph is drawn at phone width with nodes sized to their text.
+ * relations rows 24 (64, 56, 52), the desktop's side columns (rules filters,
+ * relations list) span the page, and the relations graph is drawn at phone
+ * width with nodes sized to their text. The rulebooks page's import hash is
+ * not on the boards: it came after them, and at 1440 it wraps to the import's
+ * left edge, inside the shell's 16, not the board's 40.
  */
 const gaps: Readonly<Record<Width, Record<string, readonly string[]>>> = {
   phone: {
     rules: [
       "button: height #, a control's is at least #",
-      "dash: spans # to #, the gutter is #",
-      "facet: spans # to #, the gutter is #",
-      "filter-bar: spans # to #, the gutter is #",
       "input: height #, a control's is at least #",
-      "list-table: spans # to #, the gutter is #",
-      "rule-chip: spans # to #, the gutter is #",
-      "rule-mark: spans # to #, the gutter is #",
       "rules-count: height #, the board's #",
-      "rules-count: spans # to #, the gutter is #",
-      "rules-filters: spans # to #, the gutter is #",
       "rules-filters: width #, the board's #",
-      "rules-group: spans # to #, the gutter is #",
-      "rules-view: spans # to #, the gutter is #",
-      "status-mark: spans # to #, the gutter is #",
     ],
     rulebooks: ["rulebooks-map: width #, the board's #"],
     changelog: [],
@@ -301,6 +292,7 @@ const gaps: Readonly<Record<Width, Record<string, readonly string[]>>> = {
       "rulebooks-chain: spans # to #, the gutter is #",
       "rulebooks-chain: width #, the board's #",
       "rulebooks-governance: spans # to #, the gutter is #",
+      "rulebooks-hash: spans # to #, the gutter is #",
       "rulebooks-imports: spans # to #, the gutter is #",
       "rulebooks-licences: spans # to #, the gutter is #",
       "rulebooks-map: spans # to #, the gutter is #",
