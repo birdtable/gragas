@@ -79,6 +79,9 @@ func replacedTools(t *testing.T, fsys fs.FS) []string {
 	t.Helper()
 	var out []string
 	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+		if err == nil && d.IsDir() && d.Name() == "node_modules" {
+			return fs.SkipDir
+		}
 		if err != nil || d.IsDir() || path.Base(p) != "tools.yaml" {
 			return err
 		}
