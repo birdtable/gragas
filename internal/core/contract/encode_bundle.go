@@ -17,8 +17,8 @@ import (
 // naming each: the writer leaves nothing out on its own. The same bundle is
 // always the same bytes, so two builds of one tree from two folders are one
 // bundle. Nothing in it is a path of this machine, a clock reading but the
-// release's date, or a signature: the signed digests.txt beside it carries
-// its content hash.
+// release's date, or a signature: the content hash is computed over the
+// digests.txt beside it, which lists it.
 func EncodeBundle(b model.Bundle, s Schemas) ([]byte, error) {
 	if len(b.Gaps) > 0 {
 		why := make([]string, 0, len(b.Gaps))

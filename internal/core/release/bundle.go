@@ -95,11 +95,11 @@ func AssembleBundle(in Inputs) model.Bundle {
 func Gaps() []model.BundleGap {
 	return []model.BundleGap{
 		{Field: "release.bump", Why: "the bump the release's changelog decides"},
-		{Field: "release.assets", Why: "the digests of the release's files, which the signed digests.txt records"},
-		{Field: "release.checker_code", Why: "the digest of each checker code artifact, which the signed digests.txt records"},
+		{Field: "release.assets", Why: "the digests of the release's files, which digests.txt lists"},
+		{Field: "release.checker_code", Why: "the digest of each checker code artifact, which digests.txt lists"},
 		{Field: "release.health", Why: "the seven numbers of the release"},
-		{Field: "presets", Why: "each generated preset by name and the digest of its files, which the signed digests.txt records"},
-		{Field: "checker_code", Why: "the digest of each checker code artifact, which the signed digests.txt records"},
+		{Field: "presets", Why: "each generated preset by name and the digest of its files, which digests.txt lists"},
+		{Field: "checker_code", Why: "the digest of each checker code artifact, which digests.txt lists"},
 		{Field: "changelog", Why: "this release's changelog entries with their consumer actions"},
 		{Field: "health", Why: "the seven numbers of the release"},
 		{Field: "rule_map", Why: "the map toward each mapped rulebook"},

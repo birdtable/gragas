@@ -127,7 +127,7 @@ func TestABundleWithAGapIsRefusedNamingEach(t *testing.T) {
 
 // bundleFields are the fields of docs/spec.md 16.9 by the contract's names:
 // versions is the contract's versions and release, and the content hash is
-// no field (the signed digests.txt records it).
+// no field (it is computed over digests.txt).
 var bundleFields = []string{
 	"versions", "release", "identity", "structure", "terms", "rules", "released", "bindings",
 	"adapters_used", "presets", "checker_code", "proof_grid", "coverage", "conflicts",
