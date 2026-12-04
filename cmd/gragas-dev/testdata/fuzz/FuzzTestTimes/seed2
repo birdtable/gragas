@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"Action\":\"pass\",\"Package\":\"internal\",\"Test\":\"TestSlow/one\",\"Elapsed\":3}\n{\"Action\":\"skip\",\"Package\":\"cmd/gragas\",\"Test\":\"TestSkipped\",\"Elapsed\":0}\n")

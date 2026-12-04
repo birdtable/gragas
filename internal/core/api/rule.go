@@ -59,6 +59,17 @@ type made struct {
 	files   model.PlanFiles
 	at      model.Yes
 	presets presetChange
+	// extra are the files a change writes beside the book's own, such as a
+	// pair's examples: none for most.
+	extra extraFiles
+}
+
+// extraFiles are files a change writes that are not the book's records:
+// their targets, the paths it may write, for the scope, and the paths it
+// reads, for the plan's inputs.
+type extraFiles struct {
+	written, read []string
+	targets       []model.Target
 }
 
 // filesOf names the files a plan writes in the book as it was loaded. A
@@ -130,23 +141,37 @@ func composeAt(ctx context.Context, p port.Ports, ask model.ChangeAsk, id string
 }
 
 func composeTo(ctx context.Context, p port.Ports, ask model.ChangeAsk, to filesOf, plan planOf) (*Change, *model.Refusal, error) {
+	return composeWith(ctx, p, ask, to, plan, nil)
+}
+
+// composeWith is composeTo, and writes the files extra answers beside the
+// book's. extra is asked after each reading, so it answers that reading's.
+func composeWith(ctx context.Context, p port.Ports, ask model.ChangeAsk, to filesOf, plan planOf, extra func() extraFiles) (*Change, *model.Refusal, error) {
+	read := func(ctx context.Context) (made, error) {
+		m, err := reading(ctx, p, ask, to, plan)
+		if err == nil && extra != nil {
+			m.extra = extra()
+		}
+		return m, err
+	}
 	// The first reading only asks whether the request can be planned at all,
 	// so a bad request ends "refused" with its hint and not as a failed plan.
-	first, err := reading(ctx, p, ask, to, plan)
+	first, err := read(ctx)
 	if r, refused, err := refusalOf(err); refused || err != nil {
 		return nil, r, err
 	}
 	var cur made
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run,
-		Scope: append(append(written(first.files), first.presets.written...), recordScope(first.files)...),
+		Scope: append(append(append(written(first.files), first.presets.written...), recordScope(first.files)...), first.extra.written...),
 		Plan: func(ctx context.Context) (model.Plan, error) {
-			m, err := reading(ctx, p, ask, to, plan)
+			m, err := read(ctx)
 			if err != nil {
 				return model.Plan{}, err
 			}
 			cur = m
-			in, err := inputs(p, ask.Root, m.l, m.files, append(slices.Clone(m.presets.written), recordFiles(m.l.Dir, m.plan.Delta)...)...)
+			more := append(append(slices.Clone(m.presets.written), recordFiles(m.l.Dir, m.plan.Delta)...), m.extra.written...)
+			in, err := inputs(p, ask.Root, m.l, m.files, append(more, m.extra.read...)...)
 			if err != nil {
 				return model.Plan{}, err
 			}
@@ -158,7 +183,7 @@ func composeTo(ctx context.Context, p port.Ports, ask model.ChangeAsk, to filesO
 			if err != nil {
 				return nil, err
 			}
-			return append(ts, cur.presets.targets...), nil
+			return append(append(ts, cur.presets.targets...), cur.extra.targets...), nil
 		},
 		Record: func(y model.Yes) (model.Target, error) {
 			return format.HistoryRecord(p.Tree, p.Schema, ask.Root, cur.l, entries(cur.plan)...)(y)
@@ -254,37 +279,4 @@ func entries(p lifecycle.Plan) []format.Entry {
 		out = append(out, format.Entry{Kind: r.Kind, Entity: r.Entity, Before: r.Before, After: r.After, Decision: r.Decision, Reverts: r.Reverts})
 	}
 	return out
-}
-
-// RulePromote is the change that moves a rule of the rulebook in ask.Root one
-// step up its life. The release count and the preset diff are the request's:
-// the count is zero until releases are counted and the diff is empty until
-// bindings exist.
-func RulePromote(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.PromoteRule) (*Change, *model.Refusal, error) {
-	return compose(ctx, p, ask, req.ID, withFiles(&req, &req.Files, lifecycle.PlanPromote))
-}
-
-// RuleConfirm is the change that moves the review-by of an active rule on and
-// records who confirmed it.
-func RuleConfirm(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.ConfirmRule) (*Change, *model.Refusal, error) {
-	return compose(ctx, p, ask, req.ID, withFiles(&req, &req.Files, lifecycle.PlanConfirm))
-}
-
-// decisionRuleFiles are the rules files that hold a rule standing on a
-// decision, one to a line: the files a decision plan may change. The second
-// value says where each such rule lives, "<id> <file>" to a line.
-func decisionRuleFiles(l format.Loaded) (files, sites string) {
-	var list, at []string
-	for _, r := range l.Book.Rules {
-		if r.Reasoning == nil || r.Reasoning.Decision == "" {
-			continue
-		}
-		if f, err := format.RuleFile(l, string(r.ID)); err == nil {
-			at = append(at, string(r.ID)+" "+f)
-			if !slices.Contains(list, f) {
-				list = append(list, f)
-			}
-		}
-	}
-	return strings.Join(list, "\n"), strings.Join(at, "\n")
 }

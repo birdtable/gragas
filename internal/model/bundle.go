@@ -1,0 +1,147 @@
+package model
+
+// What a release's bundle holds (docs/spec.md 16.9), as the engine assembles
+// it before the contract writes it. Types only (A4): internal/core/release
+// assembles a Bundle from the book and what the other contexts derived, and
+// internal/core/contract writes it in the contract's shape. Every field says
+// what it decides or that it is display only (arch.ports.19).
+
+// Bundle is one bundle of a rulebook: the book as it stands, what the
+// contexts derived from it, and the fields whose input is not built yet, each
+// named as a gap. It holds no clock reading but the release's date and no
+// signature: the content hash is computed over the digests.txt beside it.
+type Bundle struct {
+	// Contract is the contract version the bundle is written in. Decides: the
+	// version a reader checks first.
+	Contract string `json:"contract"`
+	// Engine is the version of the engine that assembled it. Display only.
+	Engine string `json:"engine"`
+	// Release is the release the bundle is of. Decides: the version and date
+	// the bundle is published under.
+	Release BundleRelease `json:"release"`
+	// Released is false for a working build marked unreleased. Decides:
+	// whether a reader may take the bundle as a release.
+	Released bool `json:"released"`
+	// Book is the rulebook as the format read it. Decides: every entity the
+	// bundle carries.
+	Book Book `json:"book"`
+	// Held is the derived standing and marks of each rule, in the order of
+	// the book's rules. Display only: the bundle carries what the link context
+	// derived and decides nothing on it.
+	Held []Held `json:"held"`
+	// Translations are the book's translations, each with whether the text it
+	// translated has changed since. Display only.
+	Translations []BundleTranslation `json:"translations"`
+	// Guides are the path of each part's guide, by part slug, for the parts
+	// that have one. Display only.
+	Guides map[string]string `json:"guides,omitempty"`
+	// Grid is the proof grid and its tested set. Display only.
+	Grid ProofGrid `json:"grid"`
+	// Proofs are the cell each binding's proof summary shows, by the binding,
+	// for the bindings the grid has a cell of. Display only.
+	Proofs map[BindingRef]Cell `json:"-"`
+	// Coverage is the rules a tool holds and the entries a rule explains.
+	// Display only.
+	Coverage Coverage `json:"coverage"`
+	// Conflicts are the findings of the open entry conflicts the release was
+	// made over on a yes, worded as the gate words them. Display only.
+	Conflicts []GateFinding `json:"conflicts,omitempty"`
+	// Checkers are the checker code artifacts the rulebook declares. Display
+	// only.
+	Checkers []Checker `json:"checkers,omitempty"`
+	// Code is each checker code artifact as the release lists it, by name.
+	// Decides: the bundle's checker code lists each at its digest.
+	Code []CheckerRecord `json:"code,omitempty"`
+	// Refusals are what the release is refused over, each with why: checker
+	// code without tests, without the review the governance requires, or by
+	// a publisher it does not name. Decides: the writer refuses a bundle
+	// with one, naming each.
+	Refusals []BundleRefusal `json:"refusals,omitempty"`
+	// Adapters are the plugin each tool the bindings name is served by, in
+	// the order the tools are first named. Display only.
+	Adapters []BundleAdapter `json:"adapters,omitempty"`
+	// Gaps are the fields whose input is not built yet, in the order of 16.9.
+	// Decides: a bundle with a gap is refused by the writer, which names each.
+	Gaps []BundleGap `json:"gaps,omitempty"`
+}
+
+// BundleRelease is what a bundle says of its release.
+type BundleRelease struct {
+	// Version is the release's version. Decides: the version the bundle is
+	// published under.
+	Version string `json:"version"`
+	// Date is the release's date, the one clock reading the bundle holds.
+	// Display only.
+	Date string `json:"date"`
+	// Note is the release note, "" for none. Display only.
+	Note string `json:"note,omitempty"`
+}
+
+// BundleTranslation is one translation with whether it is stale: the text it
+// translated has changed since its hash was recorded.
+type BundleTranslation struct {
+	Translation
+	// Stale says the authoritative text changed after it was translated.
+	// Display only: a rendering marks it.
+	Stale bool `json:"stale"`
+}
+
+// BundleAdapter is the plugin that serves one tool.
+type BundleAdapter struct {
+	// Tool is the tool's name. Display only.
+	Tool string `json:"tool"`
+	// Version is the serving plugin's version. Display only.
+	Version string `json:"version"`
+}
+
+// CheckerRecord is one artifact of checker code as a release lists it (16.9,
+// S23): the rulebook's own, digested from its folder, or a parent's or an
+// import's by reference at the digest its own release lists, never copied.
+type CheckerRecord struct {
+	// Name is the artifact's name. Decides: the bundle's checker code lists
+	// it by name.
+	Name string `json:"name"`
+	// Publisher is who publishes it. Decides: the bundle's checker code
+	// lists it under this publisher, and the release refuses one the
+	// governance does not name.
+	Publisher string `json:"publisher"`
+	// Tool is the tool it is for. Display only.
+	Tool string `json:"tool"`
+	// Licence is its licence, "" for none given. Display only.
+	Licence string `json:"licence,omitempty"`
+	// Digest is the digest of its files in the prefixed form: the rulebook's
+	// own computed from its folder, a reference's as its rulebook lists it.
+	// Decides: a consumer accepts fetched code by it.
+	Digest string `json:"digest"`
+	// TestsPresent says its declaration names its tests. Decides: the
+	// release refuses the rulebook's own artifact without.
+	TestsPresent bool `json:"tests_present"`
+	// ReviewedBy are the people a checker-review entry records as having
+	// reviewed it at Digest, in the order of the history. Decides: the
+	// release refuses the rulebook's own artifact with none where the
+	// governance requires a second reviewer.
+	ReviewedBy []string `json:"reviewed_by,omitempty"`
+	// From is the rulebook it is listed under by reference, "" for the
+	// rulebook's own. Decides: the bundle's checker code lists it by
+	// reference, and nothing of it is copied into the release, so the digest
+	// list has no line of it.
+	From string `json:"from,omitempty"`
+}
+
+// BundleRefusal is one thing a release is refused over.
+type BundleRefusal struct {
+	// Subject is what is refused, such as checker code wrapcheck-plugin.
+	// Display only.
+	Subject string `json:"subject"`
+	// Why is the named reason. Display only.
+	Why string `json:"why"`
+}
+
+// BundleGap is one field of 16.9 the bundle cannot fill yet.
+type BundleGap struct {
+	// Field is the bundle's field, by its contract name, a dotted path for a
+	// field inside another. Decides: the field the writer refuses over.
+	Field string `json:"field"`
+	// Why is what the field waits for. Display only.
+	Why string `json:"why"`
+}
