@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-gitrun/gitenv"
+	"github.com/birdtable/go-testkit/fake"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
@@ -283,8 +284,9 @@ func hatchFlagsProblems(flags string) []string {
 }
 
 // landingMembers is the landing's run of its members: each in order under its own timeout, every one run whatever the one
-// before it ended, so a known red early on hides no later member's result (gragas#2600).
-const landingMembers = "cmd: '{{.GATE}} landing members landing-warm:18m full:60m landing-goldens:15m'"
+// before it ended, so a known red early on hides no later member's result (gragas#2600). The run's CALL_LIMIT is passed
+// on, so CI's call limit reaches each member's preset check (TestEveryRealPresetCheckCarriesTheCallLimit).
+const landingMembers = "cmd: '{{.GATE}} landing members{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}} landing-warm:18m full:60m landing-goldens:15m'"
 
 // landingProblems is what is wrong with the landing task, the goldens run it
 // adds and the push's own goldens member, given their texts and the flags every
@@ -394,7 +396,7 @@ func TestLandingRunsFullThenTheGoldensAfreshAndNeverRewritesThem(t *testing.T) {
 		{"a member after the goldens", landing + "      - task: gen\n", goldens, push, flags},
 		{"the goldens dropped", strings.Replace(landing, " landing-goldens:15m", "", 1), goldens, push, flags},
 		{"the push's cached goldens in place of the fresh ones", strings.Replace(landing, "landing-goldens:15m", "journeys-goldens:15m", 1), goldens, push, flags},
-		{"back to task calls, which stop at the first red", strings.Replace(landing, "      - cmd: '{{.GATE}} landing members landing-warm:18m full:60m landing-goldens:15m'\n", "      - task: warm\n      - task: full\n      - task: landing-goldens\n", 1), goldens, push, flags},
+		{"back to task calls, which stop at the first red", strings.Replace(landing, "      - "+landingMembers+"\n", "      - task: warm\n      - task: full\n      - task: landing-goldens\n", 1), goldens, push, flags},
 		{"ignore_error on the members entry", strings.Replace(landing, "        timeout: 95m\n", "        timeout: 95m\n        ignore_error: true\n", 1), goldens, push, flags},
 		{"platforms on the members entry", strings.Replace(landing, "        timeout: 95m\n", "        platforms: [windows]\n        timeout: 95m\n", 1), goldens, push, flags},
 		{"if on the members entry", strings.Replace(landing, "        timeout: 95m\n", "        timeout: 95m\n        if: 'false'\n", 1), goldens, push, flags},
@@ -435,7 +437,7 @@ func TestLandingRunsFullThenTheGoldensAfreshAndNeverRewritesThem(t *testing.T) {
 }
 
 // landingMembersLine is the member list of the landing's landing members call.
-var landingMembersLine = regexp.MustCompile(`\{\{\.GATE\}\} landing members ([^'\n]*)'`)
+var landingMembersLine = regexp.MustCompile(`\{\{\.GATE\}\} landing members(?:\{\{if \.CALL_LIMIT\}\} -call-limit \{\{shellQuote \.CALL_LIMIT\}\}\{\{end\}\})? ([^'\n]*)'`)
 
 // landingMemberTaskProblems names each member of the landing members line that a command line cannot start: a name
 // that is no task of the Taskfile, or an internal task. landing members starts each as `task <name>`, and go-task
@@ -701,8 +703,8 @@ func TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot
 	tab := func(line string) string { return strings.ReplaceAll(line, " ", "\t") }
 	dir := t.TempDir()
 	bin := filepath.Join(dir, ".tools", "bin")
-	fake := filepath.Join(dir, "fakebin")
-	for _, d := range []string{bin, fake, filepath.Join(dir, "tools")} {
+	fakeBin := filepath.Join(dir, "fakebin")
+	for _, d := range []string{bin, fakeBin, filepath.Join(dir, "tools")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -729,7 +731,7 @@ func TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot
 		}
 	}
 	fakeGo := exec.CommandContext(t.Context(), "go")
-	fakeGo.Args = append(fakeGo.Args, "build", "-o", filepath.Join(fake, "go"+exe), ".")
+	fakeGo.Args = append(fakeGo.Args, "build", "-o", filepath.Join(fakeBin, "go"+exe), ".")
 	fakeGo.Dir = fakeSrc
 	fakeGo.Env = append(configtest.Inherited(), "CGO_ENABLED=0")
 	if out, err := fakeGo.CombinedOutput(); err != nil {
@@ -753,7 +755,7 @@ func TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot
 		return out
 	}
 	for _, n := range names {
-		configtest.Fake(t, bin, n)
+		fake.Program(t, bin, n)
 		// tools-check runs go version -m on programName's path, n.exe on
 		// Windows, and the fake go cats that path plus .info.
 		if err := os.WriteFile(filepath.Join(bin, n+exe+".info"), []byte(info(tab(lock[1]), tab(lock[2]))), 0o600); err != nil {
@@ -764,7 +766,7 @@ func TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot
 		cmd := exec.CommandContext(t.Context(), pinned)
 		cmd.Args = append(cmd.Args, "tools-check", "GATE="+gate, "RELEASE_TOOLS=", "PNPM_TREES=")
 		cmd.Dir = dir
-		cmd.Env = append(configtest.Inherited(), toolchainPin(t), "PATH="+fake+string(os.PathListSeparator)+filepath.Dir(pinned)+string(os.PathListSeparator)+inheritedPath())
+		cmd.Env = append(configtest.Inherited(), toolchainPin(t), "PATH="+fakeBin+string(os.PathListSeparator)+filepath.Dir(pinned)+string(os.PathListSeparator)+inheritedPath())
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
@@ -1142,7 +1144,7 @@ func fullMembers() []string {
 
 // addedMembers are the members the tiers gained after the cut, not in the old push, so the union test
 // holds them as well as the old push's: gate-lists (gragas#1733), which runs the list tests that hold the
-// gate's own lists, workflows, which runs actionlint and zizmor over .github/workflows, and the leak
+// gate's own lists, workflows, which runs actionlint over the workflows and zizmor over .github, and the leak
 // tier's leak and format.
 func addedMembers() []string {
 	return []string{"gate-lists", "generated-files", "os-code", "standin", "workflows", "leak", "format"}

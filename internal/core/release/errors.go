@@ -1,0 +1,86 @@
+package release
+
+import (
+	"fmt"
+
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// Cause is why a fetched release, its digest list or a withdrawn list was
+// refused, one word a test and a caller can match.
+type Cause string
+
+// The causes of a refusal.
+const (
+	// HashEmpty is a pin or an identity entry with no content hash: the
+	// maintainer gives it (S67 at init, S69 for an import added later), and
+	// nothing is fetched without it.
+	HashEmpty Cause = "hash-empty"
+	// HashForm is a content hash in no form this engine reads: neither
+	// "sha256:" (an identity entry's) nor "t2:" (a project pin's), each with 64
+	// lowercase hex digits.
+	HashForm Cause = "hash-form"
+	// HashMismatch is a release whose content hash is not the one held.
+	HashMismatch Cause = "hash-mismatch"
+	// ListMissing is a release whose tag holds no digest list.
+	ListMissing Cause = "list-missing"
+	// ListMalformed is a digest list that breaks its format: an unknown line,
+	// a path that leaves the tag, a duplicate path or one out of byte order.
+	ListMalformed Cause = "list-malformed"
+	// FileChanged is a listed file whose bytes do not have its listed digest.
+	FileChanged Cause = "file-changed"
+	// FileMissing is a listed file the tag does not hold.
+	FileMissing Cause = "file-missing"
+	// FileUnlisted is a file of the tag the digest list does not name.
+	FileUnlisted Cause = "file-unlisted"
+	// FileNotPlain is an entry of the tag that is no plain file with one
+	// name: a link, a device, a pipe, a file with a second name, or one past
+	// the bound a release file is read to.
+	FileNotPlain Cause = "file-not-plain"
+	// Outside is a fetched folder that is not below the releases cache.
+	Outside Cause = "outside"
+	// WithdrawnMalformed is a withdrawn list that breaks its format.
+	WithdrawnMalformed Cause = "withdrawn-malformed"
+)
+
+// Refused is a release, a digest list or a withdrawn list refused, naming
+// the cause and what was seen. A refused release is never kept in the
+// releases cache, and nothing reads it.
+type Refused struct {
+	// Cause is the one word of the refusal.
+	Cause Cause
+	// Msg is the sentence that names what was seen.
+	Msg string
+}
+
+func (e *Refused) Error() string { return e.Msg }
+
+// Word is the closing word a refused release ends on.
+func (e *Refused) Word() model.Word { return model.Refused }
+
+func refuse(c Cause, format string, args ...any) *Refused {
+	return &Refused{Cause: c, Msg: fmt.Sprintf(format, args...)}
+}
+
+// NotReady is a release, or a withdrawn list, of a version newer or older
+// than this engine reads, naming both versions. Nothing of it is read.
+type NotReady struct {
+	// What is the version that was not read: "format", "contract", "digest
+	// list" or "withdrawn list".
+	What string
+	// Theirs is the version the release or the list names.
+	Theirs string
+	// Ours is the version this engine reads.
+	Ours string
+	// Msg is the sentence that names both.
+	Msg string
+	// Err is the cause, when there is one: a Remote with no git.
+	Err error
+}
+
+func (e *NotReady) Error() string { return e.Msg }
+
+func (e *NotReady) Unwrap() error { return e.Err }
+
+// Word is the closing word a release this engine cannot read ends on.
+func (e *NotReady) Word() model.Word { return model.NotReady }
