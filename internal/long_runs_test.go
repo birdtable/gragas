@@ -271,3 +271,35 @@ func TestTheNightlyScriptsRunOnMacOSBash(t *testing.T) {
 		t.Error("a script that uses mapfile is judged sound")
 	}
 }
+
+// testGoTestStep is the text of test.yml's "go test" step, the one every leg runs, macOS's among
+// them: from its name to the next step's. The steps after it that use mapfile run on Linux alone.
+func testGoTestStep(text string) string {
+	_, rest, ok := strings.Cut(text, "      - name: go test\n")
+	if !ok {
+		return ""
+	}
+	step, _, _ := strings.Cut(rest, "\n      - name:")
+	return step
+}
+
+// TestTheGoTestStepRunsOnMacOSBash: the go test step of test.yml uses no mapfile or readarray, since
+// its macOS legs run bash 3.2. Plant: the step's own line that read the arguments with mapfile.
+func TestTheGoTestStepRunsOnMacOSBash(t *testing.T) {
+	t.Parallel()
+	text := read(t, ".github/workflows/test.yml")
+	step := testGoTestStep(text)
+	if !strings.Contains(step, "test-shard") {
+		t.Fatal("test.yml holds no go test step that runs gragas-dev test-shard")
+	}
+	for _, p := range longRunsBashProblems(step) {
+		t.Error(p)
+	}
+	planted := testGoTestStep(strings.Replace(text, "args=()\n", "mapfile -t args <<< \"$list\"\n", 1))
+	if planted == step {
+		t.Fatal("test.yml's go test step holds no args=()")
+	}
+	if len(longRunsBashProblems(planted)) == 0 {
+		t.Error("a go test step that uses mapfile is judged sound")
+	}
+}
