@@ -93,7 +93,7 @@ var commandRow = regexp.MustCompile(`(?m)^\| ([a-z][a-z-]*)(?: \(([^)]*)\))? \|`
 func declared(tree fs.FS) (map[string][]string, error) {
 	b, err := fs.ReadFile(tree, "docs/commands.md")
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read file: %w", err)
 	}
 	out := map[string][]string{}
 	for _, m := range commandRow.FindAllStringSubmatch(string(b), -1) {
@@ -113,11 +113,11 @@ func declared(tree fs.FS) (map[string][]string, error) {
 func plannedRows(tree fs.FS) (map[string]kit.Command, error) {
 	sub, err := fs.Sub(tree, "internal/cli/planned")
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("sub: %w", err)
 	}
 	rows, err := planned.Load(sub)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("planned load: %w", err)
 	}
 	out := map[string]kit.Command{}
 	for _, r := range rows {
@@ -167,7 +167,7 @@ func makeCommand(dir string, args []string, apply bool, out *say.Speaker) error 
 		return err
 	}
 	if err := newcommand.Refuse(words(), n, taken); err != nil {
-		return err
+		return fmt.Errorf("newcommand refuse: %w", err)
 	}
 	var seed *newcommand.Seed
 	if r, ok := rows[n.Family()]; ok {
@@ -176,7 +176,7 @@ func makeCommand(dir string, args []string, apply bool, out *say.Speaker) error 
 	}
 	plan, err := newcommand.Make(command.Files, tree, n, seed)
 	if err != nil {
-		return err
+		return fmt.Errorf("newcommand make: %w", err)
 	}
 	out.Text("gragas-new command " + n.String() + "\n")
 	for _, p := range plan.Paths() {
@@ -212,11 +212,11 @@ func write(dir string, plan newcommand.Plan) (err error) {
 		text := plan.Files[path]
 		full := filepath.Join(dir, filepath.FromSlash(path))
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-			return err
+			return fmt.Errorf("mkdir all: %w", err)
 		}
 		f, err := os.OpenFile(full, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 		if err != nil {
-			return err
+			return fmt.Errorf("open file: %w", err)
 		}
 		made = append(made, full)
 		_, werr := io.WriteString(f, text)
