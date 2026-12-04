@@ -1,15 +1,34 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { playwright } from "@vitest/browser-playwright";
-import { builtElement } from "./packages/element/test/built-element.ts";
+import {
+  builtDir,
+  builtElement,
+  builtImports,
+} from "./packages/element/test/built-element.ts";
 import { noEffectCss } from "./packages/element/vite.config.ts";
 import {
   defineConfig,
   type Plugin,
   type TestProjectInlineConfiguration,
 } from "vitest/config";
+
+// Where Vitest writes what a run leaves behind: a failed browser test's
+// screenshot, the attachments a test records, and page.screenshot()'s default.
+// Its own defaults are inside the checkout (.vitest/ and __screenshots__ beside
+// the test), and a file that appears under explorer/ while the typecheck's
+// write-nothing guard runs beside the tests makes that guard red. So they go to
+// a folder of this run under the system's temp folder, by its real path, since
+// the browser's server checks a write against the paths it is allowed and the
+// temp folder is a link on some systems.
+const attachmentsDir = join(
+  realpathSync(tmpdir()),
+  `gragas-explorer-vitest-${process.pid}`,
+);
 
 // MSW's browser worker script is served from the package itself at the path the
 // worker registers, so no copy of a third-party file is kept here.
@@ -81,11 +100,13 @@ function browserProject(
 ): TestProjectInlineConfiguration {
   return {
     extends: true,
-    plugins: [mswWorker(), ...plugins],
+    plugins: [mswWorker(), builtImports(), ...plugins],
     resolve: { alias: { "@gragas/element": elementEntry } },
     // The data tests read the engine's fixture folder, one level above the
-    // workspace, as text the page imports.
-    server: { fs: { allow: [".."] } },
+    // workspace, as text the page imports; the screenshots and the element's
+    // build for its tests are written outside the checkout (built-element.ts),
+    // which the server must be allowed to write.
+    server: { fs: { allow: ["..", attachmentsDir, builtDir] } },
     test: {
       name,
       include,
@@ -103,6 +124,7 @@ function browserProject(
         provider: playwright(),
         instances: [{ browser: "chromium" }, { browser: "webkit" }],
         commands: { freePort, builtElement },
+        screenshotDirectory: attachmentsDir,
       },
     },
   };
@@ -111,13 +133,14 @@ function browserProject(
 export default defineConfig({
   optimizeDeps: { entries: scanned },
   // The journey inlines the fixture bundle the Go side ships.
-  server: { fs: { allow: ["../.."] } },
+  server: { fs: { allow: ["../..", attachmentsDir] } },
   test: {
     // The node tests read config and run the linter; the browser tests run a
     // real component in Chromium's headless shell and in WebKit, with no DOM
     // shim. Playwright's browsers are the folder the gate pins
     // (tools.yaml, browsers:), placed in .tools/playwright by task tools.
     reporters: ["default", "./count-reporter.ts"],
+    attachmentsDir,
     projects: [
       {
         extends: true,
