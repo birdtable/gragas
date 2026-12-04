@@ -176,12 +176,12 @@ func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *te
 			"changie: hand-written (hand_written_presets), so not compared",
 			"goreleaser: hand-written (hand_written_presets), so not compared",
 			"gragas: hand-written (hand_written_presets), so not compared",
-			"1 preset file compared, none differs",
+			"3 preset files compared, none differs",
 			"approved in a state folder of this run",
 			"each plugin call held to a limit of " + memberCallLimit + " this run's build stamped",
 		} {
 			if !strings.Contains(out, want) {
-				t.Errorf("a clean copy: output %q, want %q: the hand-written tools named and golangci-lint's one file compared", out, want)
+				t.Errorf("a clean copy: output %q, want %q: the hand-written tools named and the three preset files of the pinned release compared", out, want)
 			}
 		}
 		if strings.Contains(out, "no plugin is installed") {

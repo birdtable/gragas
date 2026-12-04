@@ -15,7 +15,7 @@ func TestAGateReaderThatTakesADuplicateKeyIsRefused(t *testing.T) {
 	tb := table(t)
 	const stub = "package ordered\n\n// ParseYAML reads a document.\nfunc ParseYAML([]byte) (any, error) { return nil, nil }\n\n// ParseStrict reads a document.\nfunc ParseStrict([]byte) (any, error) { return nil, nil }\n"
 	use := func(pkg, fn string) string {
-		return "package " + pkg + "\n\nimport \"" + tb.Module + "/internal/ordered\"\n\n// Read reads.\nfunc Read() error {\n\t_, _ = ordered." + fn + "(nil)\n\treturn nil\n}\n"
+		return "package " + pkg + "\n\nimport (\n\t\"fmt\"\n\n\t\"" + tb.Module + "/internal/ordered\"\n)\n\n// Read reads.\nfunc Read() error {\n\tif _, err := ordered." + fn + "(nil); err != nil {\n\t\treturn fmt.Errorf(\"read: %w\", err)\n\t}\n\treturn nil\n}\n"
 	}
 	bin := pinnedLint(t)
 	forbidigo := func() *exec.Cmd {
