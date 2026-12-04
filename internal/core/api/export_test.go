@@ -6,6 +6,8 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -13,6 +15,12 @@ import (
 // MaxRead is the most a repository run reads of one tracked file, for the
 // tests of the capped read.
 const MaxRead = maxRead
+
+// RuleMapCompare is ruleMapCompare for the golden of the fixture's map; no
+// operation publishes a map yet, and none carries a domain's type.
+func RuleMapCompare(rank func(tool string) link.Rank) release.Compare {
+	return ruleMapCompare(rank)
+}
 
 // Shown is the guard's show function, for the table test of it.
 func Shown(v any) string { return shown(v) }
