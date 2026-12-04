@@ -39,12 +39,20 @@ func runRunGragas(ctx context.Context, environ []string, args []string, stdout, 
 		talk.Text(runGragasUsage)
 		return exitUsage
 	}
-	return runGragasIn(ctx, environ, ".", *limit, args[cut+1:], stdout, stderr)
+	return gragasRun{src: ".", limit: *limit, args: args[cut+1:]}.do(ctx, environ, stdout, stderr)
 }
 
-// runGragasIn builds gragas from the module at src, its plugin calls held to limit when it is past zero, and runs it
-// in src with args and environ. A build that fails is red and runs nothing.
-func runGragasIn(ctx context.Context, environ []string, src string, limit time.Duration, args []string, stdout, stderr io.Writer) (code int) {
+// gragasRun is one run of run-gragas: the module gragas is built from and run in, the call limit stamped on the build
+// (none when it is zero), and the words gragas is given.
+type gragasRun struct {
+	src   string
+	limit time.Duration
+	args  []string
+}
+
+// do builds gragas from the module at g.src, its plugin calls held to g.limit when it is past zero, and runs it in
+// g.src with g.args and environ. A build that fails is red and runs nothing.
+func (g gragasRun) do(ctx context.Context, environ []string, stdout, stderr io.Writer) (code int) {
 	talk := &say.Speaker{W: stderr}
 	tmp, err := os.MkdirTemp("", "gragas-run-gragas-")
 	if err != nil {
@@ -57,12 +65,12 @@ func runGragasIn(ctx context.Context, environ []string, src string, limit time.D
 			code = exitFailed
 		}
 	}()
-	gragas, err := buildGragas(ctx, environ, src, tmp, limit)
+	gragas, err := buildGragas(ctx, environ, g.src, tmp, g.limit)
 	if err != nil {
 		talk.Text("gragas-dev run-gragas: gragas was not built: " + err.Error() + "\n")
 		return exitFailed
 	}
-	res, err := progRun{name: gragas, dir: src, args: args, env: environ, timeout: runGragasTimeout, stdout: stdout, stderr: stderr}.do(ctx)
+	res, err := progRun{name: gragas, dir: g.src, args: g.args, env: environ, timeout: runGragasTimeout, stdout: stdout, stderr: stderr}.do(ctx)
 	code, why := taskEnd(res.Code, err)
 	if why != "" {
 		talk.Text("gragas-dev run-gragas: gragas " + why + "\n")

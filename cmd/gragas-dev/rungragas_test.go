@@ -70,7 +70,7 @@ func TestRunGragasStampsTheCallLimitAndPassesTheRunThrough(t *testing.T) {
 		{2 * time.Minute, "the fake: check --json, limit \"2m0s\", base origin/main\n"},
 	} {
 		var out, errb bytes.Buffer
-		code := runGragasIn(t.Context(), environ, src, row.limit, []string{"check", "--json"}, &out, &errb)
+		code := gragasRun{src: src, limit: row.limit, args: []string{"check", "--json"}}.do(t.Context(), environ, &out, &errb)
 		if code != 6 || out.String() != row.want {
 			t.Errorf("run-gragas with a call limit of %s = %d, said %q (stderr %q); want 6 and %q", row.limit, code, out.String(), errb.String(), row.want)
 		}
@@ -95,7 +95,7 @@ func TestRunGragasRefusesWhatItCannotRun(t *testing.T) {
 		}
 	}
 	var out, errb bytes.Buffer
-	code := runGragasIn(t.Context(), slices.Clone(configtest.Inherited()), t.TempDir(), 0, []string{"check"}, &out, &errb)
+	code := gragasRun{src: t.TempDir(), args: []string{"check"}}.do(t.Context(), slices.Clone(configtest.Inherited()), &out, &errb)
 	if code != exitFailed || out.Len() != 0 || !strings.Contains(errb.String(), "gragas was not built") {
 		t.Errorf("run-gragas over a folder with no module = %d, stdout %q, stderr %q; want failed, nothing run, and the build named", code, out.String(), errb.String())
 	}
