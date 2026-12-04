@@ -1031,14 +1031,17 @@ layers:
     kind: stand-in
     packages:
       - internal/repo/gatetest
-    holds: "gatetest: the rulebook as the format for the gate's tests, the repository's own folder or, before the switch, a converted copy of it made by the engine's migration; and the shipped list of the generated presets, the rule ids the committed presets name on their generated lines"
+      - internal/repo/repotest
+    holds: "gatetest: the rulebook as the format for the gate's tests, the repository's own folder or, before the switch, a converted copy of it made by the engine's migration; and the shipped list of the generated presets, the rule ids the committed presets name on their generated lines. repotest: the helpers internal and internal/repo/<group> share, the pinned tools, the Taskfile run from the clone and the reads of tools.yaml and the lint config"
     template: "`internal/*/testing`: test-only stand-ins for a layer, imported from _test.go files only"
     may:
       - internal/core/format
       - internal/core/link
+      - internal/digest
+      - internal/host/fs
       - internal/model
       - internal/ordered
-    why: "arch.layers.10: a stand-in imports what the layer it stands in for may; the gate's tests read the rulebook through the engine's reader, as internal/repo/gatetest does, and the identity's hand_written_presets through internal/ordered, the one YAML reader, a leaf, so the shipped list leaves out the tools preset --check compares none of"
+    why: "arch.layers.10: a stand-in imports what the layer it stands in for may; the gate's tests read the rulebook through the engine's reader, as internal/repo/gatetest does, and the identity's hand_written_presets through internal/ordered, the one YAML reader, a leaf, so the shipped list leaves out the tools preset --check compares none of; repotest sums a pinned program by internal/digest, the one sha256 the gate's tools-check sums by, and lists a tree it copies through internal/host/fs, the walk's owner (gate/shared.yaml)"
 
   - layer: repo
     kind: tests
@@ -1048,7 +1051,8 @@ layers:
       - internal/repo/explorer
       - internal/repo/gocode
       - internal/repo/docs
-    holds: "the tests over the repository: this table held against go list, the layout, the ports and the test isolation in internal, which reads the whole tree; and, split from it by what each reads so that Go's test cache replays them, the checks of the rulebook in internal/repo/rulebook, of the explorer boards in internal/repo/explorer, of the Go source files read one by one in internal/repo/gocode and of the documents in internal/repo/docs"
+      - internal/repo/tools
+    holds: "the tests over the repository: this table held against go list, the layout, the ports and the test isolation in internal, which reads the whole tree; and, split from it by what each reads so that Go's test cache replays them, the checks of the rulebook in internal/repo/rulebook, of the explorer boards in internal/repo/explorer, of the Go source files read one by one in internal/repo/gocode and of the documents in internal/repo/docs; and, split by subject so the test jobs can be sharded, the checks of the pinned tools and the members that run them in internal/repo/tools"
     template: "`internal` itself, as the template's `internal/layers_test.go`, and `internal/repo/<group>`: test-only, in no other layer"
     may:
       - internal/core/audit

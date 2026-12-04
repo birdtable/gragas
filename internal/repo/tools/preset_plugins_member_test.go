@@ -1,4 +1,4 @@
-package internal
+package tools
 
 // The plants of the generated-presets member (gragas#2340): it holds the
 // presets through the plugins tools.yaml pins, each approved by its pin in a

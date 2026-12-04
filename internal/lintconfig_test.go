@@ -480,3 +480,46 @@ func TestAPresetThatSilencesMoreIsDrift(t *testing.T) {
 		}
 	}
 }
+
+// TestRepotestIsSparedOnlyWhatATestFileIs (cli.process.1, supply.scans.3,
+// arch.shared.8): internal/repo/repotest, test support imported from _test.go
+// files only, is spared the findings its helpers make that a _test.go file is
+// spared, starting go and task and reading and writing by a variable path,
+// and nothing more: it lists a tree through host/fs, so the walk ban, the
+// strict YAML reader and G204 still hold it. Planted failure: a product
+// package making the same calls, and a folder below repotest, are held.
+func TestRepotestIsSparedOnlyWhatATestFileIs(t *testing.T) {
+	t.Parallel()
+	rules := exclusions(t)
+	spared := []string{
+		"cli.process.1: a program starts through the runner, not exec.Command or exec.CommandContext",
+		"G122: Filesystem operation in filepath.Walk/WalkDir callback uses race-prone path",
+		"G304: Potential file inclusion via variable",
+		"G703: Path traversal via taint analysis",
+	}
+	held := []string{
+		"arch.shared.8: walk belongs to internal/host/fs; use its Tree.List",
+		"gates.readers.1: a gate or repo reader refuses a duplicate key; read with ordered.ParseStrict",
+		g204,
+	}
+	for _, c := range []struct {
+		file  string
+		spare bool
+	}{
+		{"internal/repo/repotest/repotest.go", true},
+		{"internal/repo/repotest/sub/copy.go", false},
+		{"internal/repo/repotestx/copy.go", false},
+		{"internal/core/lifecycle/copy.go", false},
+	} {
+		for _, msg := range spared {
+			if got := silenced(t, rules, c.file, msg); got != c.spare {
+				t.Errorf("%s: %q silenced = %v, want %v", c.file, msg, got, c.spare)
+			}
+		}
+		for _, msg := range held {
+			if silenced(t, rules, c.file, msg) {
+				t.Errorf("%s: %q is silenced, want it held", c.file, msg)
+			}
+		}
+	}
+}
