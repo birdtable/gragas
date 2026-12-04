@@ -17,7 +17,10 @@ import (
 // refuses the step with the entries call's reason, and a data config (JSON,
 // or none) still runs isolated. The highest floor of the configs decides. A
 // plugin whose manifest says config_loads_code has its data config recorded
-// sandboxed too, as its entries call reads it. The plant is a
+// sandboxed too, as its entries call reads it. So is a plugin that names a
+// dependency folder (resolve_from), which is linked into the scratch folder as
+// the entries call links it; with no config there is nothing to link and the
+// folder stays isolated. The plant is a
 // record that prepares at model.Isolated whatever the configs, which runs the
 // project's code below the floor it is held to.
 // Risk: a recording whose tool loads the repository's code at isolated.
@@ -30,21 +33,30 @@ func TestARecordRunsAtTheFloorItsConfigsGive(t *testing.T) {
 		level   model.Level
 		refused bool
 		loads   bool
+		link    bool
 	}{
-		{"code config, sandbox available", []string{"eslint.config.js"}, model.Sandboxed, model.Sandboxed, false, false},
-		{"code config, only isolated", []string{"eslint.config.js"}, model.Isolated, model.Sandboxed, true, false},
-		{"json config", []string{"a.json"}, model.Isolated, model.Isolated, false, false},
-		{"no config", nil, model.Isolated, model.Isolated, false, false},
-		{"json then code, the highest decides", []string{"a.json", "eslint.config.js"}, model.Isolated, model.Sandboxed, true, false},
-		{"code then json, the last does not decide", []string{"eslint.config.js", "a.json"}, model.Isolated, model.Sandboxed, true, false},
-		{"json config of a plugin whose configs load code, only isolated", []string{"a.json"}, model.Isolated, model.Sandboxed, true, true},
-		{"json config of a plugin whose configs load code, sandbox available", []string{"a.json"}, model.Sandboxed, model.Sandboxed, false, true},
+		{"code config, sandbox available", []string{"eslint.config.js"}, model.Sandboxed, model.Sandboxed, false, false, false},
+		{"code config, only isolated", []string{"eslint.config.js"}, model.Isolated, model.Sandboxed, true, false, false},
+		{"json config", []string{"a.json"}, model.Isolated, model.Isolated, false, false, false},
+		{"no config", nil, model.Isolated, model.Isolated, false, false, false},
+		{"json then code, the highest decides", []string{"a.json", "eslint.config.js"}, model.Isolated, model.Sandboxed, true, false, false},
+		{"code then json, the last does not decide", []string{"eslint.config.js", "a.json"}, model.Isolated, model.Sandboxed, true, false, false},
+		{"json config of a plugin whose configs load code, only isolated", []string{"a.json"}, model.Isolated, model.Sandboxed, true, true, false},
+		{"json config of a plugin whose configs load code, sandbox available", []string{"a.json"}, model.Sandboxed, model.Sandboxed, false, true, false},
+		{"json config of a plugin with a dependency folder, only isolated", []string{"a.json"}, model.Isolated, model.Sandboxed, true, false, true},
+		{"json config of a plugin with a dependency folder, sandbox available", []string{"a.json"}, model.Sandboxed, model.Sandboxed, false, false, true},
+		{"json config of a plugin with a dependency folder, no config", nil, model.Isolated, model.Isolated, false, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			w, root := recordWorld(t, func(plugin.PlanRequest) (plugin.PlanResponse, error) {
 				return plugin.PlanResponse{Final: true, Steps: []plugin.Step{{Run: &plugin.Run{Program: "t", Argv: []string{"--list"}}}}}, nil
-			}, func(m *plugin.Manifest) { m.ConfigLoadsCode = &tc.loads })
+			}, func(m *plugin.Manifest) {
+				m.ConfigLoadsCode = &tc.loads
+				if tc.link {
+					m.ResolveFrom = new("node_modules")
+				}
+			})
 			w.SeedStep("t", plugin.Result{Kind: plugin.KindRun, Exit: new(0), Cut: new(false), Files: []plugin.File{}, Stdout: &plugin.Bytes{Text: new("")}, Stderr: &plugin.Bytes{Text: new("")}})
 			files := map[string]string{}
 			for _, c := range tc.configs {
@@ -61,6 +73,9 @@ func TestARecordRunsAtTheFloorItsConfigsGive(t *testing.T) {
 			}
 			if len(sb.prepared) != 1 || sb.prepared[0].Level != tc.level {
 				t.Errorf("prepared %+v, want one folder at %s", sb.prepared, tc.level)
+			}
+			if got, want := len(sb.prepared) == 1 && sb.prepared[0].Resolve.Path != "", tc.link && len(tc.configs) > 0; got != want {
+				t.Errorf("prepared %+v: a dependency folder linked = %v, want %v", sb.prepared, got, want)
 			}
 			switch {
 			case tc.refused && (ref == nil || !strings.Contains(fmt.Sprint(ref.Observed()), "scratch folder reached isolated")):

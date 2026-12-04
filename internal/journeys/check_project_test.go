@@ -26,13 +26,19 @@ func projectBook() map[string]string {
 // the pin, and a Taskfile that holds the task named by tasks.
 func projectRepo(t *testing.T, tasks string) string {
 	t.Helper()
+	return projectRepoOf(t, projectBook(), "rulebook: example\nsource: book\nparts: [go]\nformat: 1\n", tasks)
+}
+
+// projectRepoOf is projectRepo with the book and the pin given.
+func projectRepoOf(t *testing.T, book map[string]string, pin, tasks string) string {
+	t.Helper()
 	dir := t.TempDir()
 	files := map[string]string{
 		".git":             "gitdir: elsewhere\n",
-		".gragas/pin.yaml": "rulebook: example\nsource: book\nparts: [go]\nformat: 1\n",
+		".gragas/pin.yaml": pin,
 		"Taskfile.yml":     "version: '3'\ntasks:\n  " + tasks + ": {cmds: [echo]}\n",
 	}
-	for name, body := range projectBook() {
+	for name, body := range book {
 		files["book/"+name] = body
 	}
 	for name, body := range files {
@@ -108,5 +114,47 @@ func TestTheProjectCheckScreensAreGoldensAtThreeWidths(t *testing.T) {
 				uitest.Golden(t, tc.name+"-"+cols, scrub(got, dir))
 			})
 		}
+	}
+}
+
+// kindsBook is projectBook with the kinds cli and library, and go.errors.1
+// scoped to a cli and exempt for a library.
+func kindsBook() map[string]string {
+	b := projectBook()
+	b["structure.yaml"] = strings.Replace(b["structure.yaml"], "kinds: []\n", "kinds:\n  - {slug: cli, name: CLI}\n  - {slug: library, name: Library}\n", 1)
+	b["language/go/rules/errors.yaml"] += "    scope:\n      kinds: [cli]\n    exemptions:\n      - kinds: [library]\n        reason: It has no main package.\n"
+	return b
+}
+
+// TestTheProjectCheckOfARuleScopedByKindIsAGoldenAt80Columns: the built
+// binary, below a pin that declares the kinds cli and library, lists
+// go.errors.1 in the Exempt block with its kind and reason and judges no
+// config for it, ending done; below a pin that declares no kinds, it judges
+// the rule, ends findings under --fail-on, and one row says the rule was not
+// narrowed by kind. Each screen is a golden at 80 columns. Risk: a kind
+// exemption that lifts nothing, or a pin with no kinds that drops the rule
+// unseen.
+func TestTheProjectCheckOfARuleScopedByKindIsAGoldenAt80Columns(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, kinds string
+		code        int
+	}{
+		{"project-kinds-exempt", "kinds: [cli, library]\n", 0},
+		{"project-kinds-none", "", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			env := ruleEnv(t)
+			env["COLUMNS"] = "80"
+			args := []string{"check", "--fail-on", "tool-config"}
+			dir := projectRepoOf(t, kindsBook(), "rulebook: example\nsource: book\nparts: [go]\nformat: 3\n"+tc.kinds, "lint")
+			r := run(t, dir, env, args...)
+			if r.code != tc.code {
+				t.Errorf("%s: exit %d, want %d\n%s%s", tc.name, r.code, tc.code, r.stdout, r.stderr)
+			}
+			got := fmt.Sprintf("$ gragas %s\n--- stdout\n%s--- stderr\n%s", strings.Join(args, " "), r.stdout, r.stderr)
+			uitest.Golden(t, tc.name+"-80", scrub(got, dir))
+		})
 	}
 }

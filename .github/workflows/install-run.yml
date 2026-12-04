@@ -16,6 +16,13 @@
 # repository's contents alone, and the archives and digests pass between its jobs as artifacts of
 # the run.
 #
+# release.yml calls it on a pushed v* tag, at the tag's commit, with the tag and the name of an
+# artifact of that run holding the archives its compare job held (checksums.txt and the archives at
+# its root). The build job is then skipped, and each leg installs the tag's own archive,
+# gragas_<version>_<os>_<arch>.tar.gz, never a second build. A called run is a concurrency group of
+# its own, one for each tag, and is never cancelled: a hand dispatch at the same sha neither cancels
+# it nor is cancelled by it.
+#
 # The release builds no darwin/amd64 archive (the Taskfile's CROSS), so macOS is macos-latest alone:
 # a leg that gets no runner leaves its job and the last job red, and the run is dispatched once
 # more, never replaced by a run on a person's machine.
@@ -28,14 +35,31 @@ on:
         description: the commit to build and install, as its full 40-character sha
         required: true
         type: string
+  workflow_call:
+    inputs:
+      sha:
+        description: the commit to install at, as its full 40-character sha
+        required: true
+        type: string
+      tag:
+        description: the v* tag whose archives are installed; empty for the snapshot archives built here
+        required: false
+        type: string
+        default: ''
+      archives:
+        description: an artifact of the calling run with checksums.txt and the archives at its root; empty to build them here
+        required: false
+        type: string
+        default: ''
   pull_request:
     paths:
       - .github/workflows/install-run.yml
 
 # A second run at the same sha or pull request cancels the first, so the run to read is the last.
+# A tag's run, called by release.yml, is a group of its own and never cancels.
 concurrency:
-  group: install-run-${{ inputs.sha || github.ref }}
-  cancel-in-progress: true
+  group: install-run-${{ inputs.tag && format('tag-{0}', inputs.tag) || inputs.sha || github.ref }}
+  cancel-in-progress: ${{ !inputs.tag }}
 
 permissions:
   contents: read
@@ -43,7 +67,9 @@ permissions:
 jobs:
   # The release archives, as `task release-build` makes them: goreleaser twice from two clean clones,
   # the two checksum files compared, each archive held to its checksum and the host's binary started.
+  # A caller that hands its own archives skips it.
   build:
+    if: ${{ !inputs.archives }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -51,7 +77,7 @@ jobs:
         shell: bash
     steps:
       - name: sha is a full commit sha
-        if: github.event_name == 'workflow_dispatch'
+        if: inputs.sha != ''
         env:
           SHA: ${{ inputs.sha }}
           LC_ALL: C
@@ -67,7 +93,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: the tree is the sha's
-        if: github.event_name == 'workflow_dispatch'
+        if: inputs.sha != ''
         env:
           SHA: ${{ inputs.sha }}
         run: |
@@ -109,6 +135,8 @@ jobs:
 
   install:
     needs: build
+    # After the build, or with none when the caller handed its archives.
+    if: ${{ !cancelled() && (needs.build.result == 'success' || (inputs.archives && needs.build.result == 'skipped')) }}
     strategy:
       fail-fast: false
       matrix:
@@ -160,12 +188,15 @@ jobs:
       - name: the archives
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release
+          name: ${{ inputs.archives || 'release' }}
           path: ${{ runner.temp }}/release
       # The archive for the runner's system, held to its line of the checksum file, unpacked into a
-      # new folder that goes first on the PATH: every later step runs that binary.
+      # new folder that goes first on the PATH: every later step runs that binary. A tag's archive
+      # is named by its version, the tag without its v; the archives built here are the snapshot's.
       - name: gragas from the release archive
         id: gragas
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
           case "$RUNNER_OS" in
             Linux) os=linux ;;
@@ -178,7 +209,14 @@ jobs:
             ARM64) arch=arm64 ;;
             *) echo "no release archive for $RUNNER_ARCH"; exit 1 ;;
           esac
-          archive="gragas_0.0.0-snapshot_${os}_${arch}.tar.gz"
+          version=0.0.0-snapshot
+          if [ -n "$TAG" ]; then
+            if ! [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "the tag $TAG is not v<major>.<minor>.<patch>, so no archive is named"; exit 1
+            fi
+            version=${TAG#v}
+          fi
+          archive="gragas_${version}_${os}_${arch}.tar.gz"
           dir="$RUNNER_TEMP/release"
           if [ ! -f "$dir/$archive" ]; then
             echo "the release offers no $archive for this runner, so nothing is installed"; exit 1

@@ -44,8 +44,10 @@ func (s *session) ruleExclusions(ctx context.Context) []*cobra.Command {
 	for _, f := range forms {
 		out = append(out, s.ruleOnDecision(ctx, &cobra.Command{Use: f.use, Short: f.short, Long: f.long},
 			func(w port.Ports, ask model.ChangeAsk, id string, why model.Why) (*coreapi.Change, *model.Refusal, error) {
-				ask.Cache = s.p.Config.CacheDir
-				over := coreapi.OverlayAsk{ChangeAsk: ask, Contracts: s.p.Contract}
+				w, over, err := s.overlayAsk(w, ask)
+				if err != nil {
+					return nil, nil, err
+				}
 				if f.include {
 					return coreapi.RuleInclude(ctx, w, over, model.IncludeRule{ID: id, Why: why})
 				}
