@@ -64,7 +64,8 @@ func folderName(tag string, s system) string {
 // before it over the same folder (the Taskfile's release-build): it holds the
 // folder to the checksum file both ways, and each archive's entries to plain
 // files with safe names under one folder. This step reads the checksum file
-// back, holds each system's archive to its line, unpacks it, holds what it carries, and holds the binary it unpacks to
+// back, holds each system's archive to its line, unpacks it, holds what it carries, the binary stamped with no call
+// report (timesNoCall), and holds the binary it unpacks to
 // against the binary goreleaser built for that system, read from the build's
 // folder as artifacts.json names it and never from the archive. For the
 // archive of the host it also runs the binary, in a folder of its own with its
@@ -126,9 +127,25 @@ func verifyStep(ctx context.Context, tc toolchain, req request, out *say.Speaker
 	return nil
 }
 
+// callReportMark is the name of the file gragas-dev run-gragas stamps as
+// gragas's callReport (its callReportName, held to this by the test). No
+// product source holds it, so a binary whose bytes do was stamped to time its
+// plugin calls, for a CI landing, and is no release.
+const callReportMark = "gragas-call-report.json"
+
+// timesNoCall refuses a binary stamped with a call report, which a release
+// build must never carry.
+func timesNoCall(bin []byte) error {
+	if bytes.Contains(bin, []byte(callReportMark)) {
+		return fmt.Errorf("the binary holds %s: it was stamped with main.callReport to time its plugin calls, and a release never is", callReportMark)
+	}
+	return nil
+}
+
 // checkArchive holds one archive to its digest, unpacks it, and holds what it
-// carries in its one folder: the binary of its system, and each carried file the
-// same bytes as the tree's. It answers the binary.
+// carries in its one folder: the binary of its system, stamped with no call
+// report, and each carried file the same bytes as the tree's. It answers the
+// binary.
 func checkArchive(req request, s system, digest string, want map[string][]byte) (entry, error) {
 	data, err := os.ReadFile(filepath.Join(req.dist, archiveName(req.tag, s)))
 	if err != nil {
@@ -165,6 +182,9 @@ func checkArchive(req request, s system, digest string, want map[string][]byte) 
 		return n == binName || slices.Contains(carried(), n)
 	}); len(extra) > 0 {
 		return entry{}, fmt.Errorf("the archive holds %s, which a release does not carry", strings.Join(extra, ", "))
+	}
+	if err := timesNoCall(bin.Data); err != nil {
+		return entry{}, err
 	}
 	return bin, nil
 }
