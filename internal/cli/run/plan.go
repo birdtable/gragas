@@ -102,7 +102,16 @@ type Plan struct {
 	// Ask is whether a person can answer, so not under --json, in CI or off a
 	// terminal.
 	Ask bool
+	// Name is the thing a step that cannot be taken back removes, which is
+	// asked for besides the yes (cli.commands.3): typed at a terminal, or given
+	// by --confirm, whose words are Confirmed. What says what it is, as
+	// "release". "" for a plan a history entry reverses, which asks once.
+	Name, What, Confirmed string
 }
+
+// confirmer is a Changer that takes the name a person gave for what it
+// removes, which its apply holds to its own: core/api's Change.
+type confirmer interface{ Confirm(name string) }
 
 // Run runs p's change through the form and returns the exit code:
 //
@@ -127,7 +136,7 @@ func Run(ctx context.Context, h Host, p Plan) int {
 		w.OnWaiting(func() { h.Diag("waiting: ", "another gragas run holds the lock on this folder; waiting for it to end") })
 	}
 	if p.Applying {
-		return endApplied(h, p.Change, p.Change.Apply(ctx, ""))
+		return applying(ctx, h, p)
 	}
 	out, ok := p.Change.Preview(ctx)
 	if !ok {
@@ -148,11 +157,66 @@ func Run(ctx context.Context, h Host, p Plan) int {
 			h.SetChanges(wouldWrite(out.Plan))
 			return h.End(Ending{Word: model.Declined, What: "nothing was changed", Next: p.Next}, model.DryRunFooter{Flag: f.flag})
 		}
+		if end, ok := typed(ctx, h, p, out.Plan); !ok {
+			return end
+		}
 		out = p.Change.Apply(ctx, out.Plan.Digest)
 		if !out.Moved {
 			return endApplied(h, p.Change, out)
 		}
 		h.Say("The plan changed while you read it, and nothing was written. This is the plan now:")
+	}
+}
+
+// applying runs p given --apply: a plan that names what it removes is
+// applied only when --confirm gave that name, and ends declined otherwise.
+func applying(ctx context.Context, h Host, p Plan) int {
+	if p.Name != "" && p.Confirmed != p.Name {
+		return unconfirmed(ctx, h, p)
+	}
+	confirm(p, p.Confirmed)
+	return endApplied(h, p.Change, p.Change.Apply(ctx, ""))
+}
+
+// typed asks for the name of what p removes, after the yes, and ends the run
+// declined unless the person types it: ok is true with the change confirmed,
+// and at once for a plan that names nothing, which asks only the yes.
+func typed(ctx context.Context, h Host, p Plan, shown model.Plan) (int, bool) {
+	if p.Name == "" {
+		return 0, true
+	}
+	answer, err := h.Ask(ctx, "This cannot be taken back. Type the "+p.What+" to go on: ")
+	if err != nil && !errors.Is(err, io.EOF) {
+		return h.End(Ending{Word: model.Failed, What: "the answer could not be read: " + err.Error()}), false
+	}
+	if strings.TrimSpace(answer) != p.Name || err != nil {
+		h.SetChanges(wouldWrite(shown))
+		return h.End(Ending{Word: model.Declined, What: "the name typed was not " + p.Name + " and nothing was changed", Next: p.Next}), false
+	}
+	confirm(p, p.Name)
+	return 0, true
+}
+
+// unconfirmed ends a run given --apply without --confirm naming what it
+// removes: declined, naming the name, with nothing written. The plan is made
+// first, so a plan with nothing to do still ends done, and a refusal refused.
+func unconfirmed(ctx context.Context, h Host, p Plan) int {
+	out, ok := p.Change.Preview(ctx)
+	if !ok {
+		return endOutcome(h, out)
+	}
+	what := "this cannot be taken back, and --confirm did not name the " + p.What + " " + p.Name + ": nothing was changed"
+	if p.Confirmed != "" {
+		what = "this cannot be taken back, and --confirm named " + p.Confirmed + ", not the " + p.What + " " + p.Name + ": nothing was changed"
+	}
+	h.SetChanges(wouldWrite(out.Plan))
+	return h.End(Ending{Word: model.Declined, What: what, Next: p.Next}, planBlocks(out.Plan)...)
+}
+
+// confirm hands the change the name given for what it removes.
+func confirm(p Plan, name string) {
+	if c, ok := p.Change.(confirmer); ok && p.Name != "" {
+		c.Confirm(name)
 	}
 }
 

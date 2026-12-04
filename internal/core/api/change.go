@@ -64,6 +64,11 @@ func (c *Change) Closing() (what, next string) {
 	return c.closing()
 }
 
+// Confirm sets the name a person gave for what the change removes: the
+// --confirm flag's words, or the name typed at a terminal. The apply refuses
+// a name that is not the spec's (cli.commands.3).
+func (c *Change) Confirm(name string) { c.spec.Confirmed = name }
+
 // NewChange is the change s makes to root through p.
 func NewChange(p port.Ports, root model.Root, s Spec) *Change {
 	return &Change{p: p, root: root, spec: s, lockWait: LockWait}

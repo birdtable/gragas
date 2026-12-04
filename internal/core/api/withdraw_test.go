@@ -1,0 +1,117 @@
+package coreapi_test
+
+import (
+	"strings"
+	"testing"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/model"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
+)
+
+// withdrawWorld is ruleWorld's rulebook with the tag v1.0.0, and list at its
+// root as withdrawn.yaml when list is not "".
+func withdrawWorld(t *testing.T, list string) (*porttest.World, model.Root) {
+	t.Helper()
+	w, root := ruleWorld(t)
+	w.SeedRepo(root, porttest.Repo{
+		Who:  &model.Identity{Name: "Ada", Email: "ada@example.org"},
+		Tags: map[string]porttest.Rev{"v1.0.0": {Commit: strings.Repeat("a", 40)}},
+	})
+	if list != "" {
+		if err := w.Ports().Writer.Replace(root, "withdrawn.yaml", []byte(list)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return w, root
+}
+
+func withdrawReq(v string) model.WithdrawRelease {
+	return model.WithdrawRelease{Release: v, Reason: "a rule that refuses good code"}
+}
+
+func withdraw(t *testing.T, w *porttest.World, a model.ChangeAsk, req model.WithdrawRelease) (*coreapi.Change, *model.Refusal) {
+	t.Helper()
+	c, ref, err := coreapi.Withdraw(t.Context(), w.Ports(), a, req)
+	if err != nil {
+		t.Fatalf("Withdraw = %v", err)
+	}
+	return c, ref
+}
+
+// TestWithdrawWritesTheListAndOneHistoryLineAndASecondRunHasNothingToDo: a
+// dry run plans the entry and writes nothing; an apply that does not name the
+// release is refused and writes nothing; one that does writes withdrawn.yaml,
+// from none, and one history line; a second run is done with nothing to do.
+// Planted failure: the spec's Name dropped, or the listed release planned
+// again.
+func TestWithdrawWritesTheListAndOneHistoryLineAndASecondRunHasNothingToDo(t *testing.T) {
+	t.Parallel()
+	w, root := withdrawWorld(t, "")
+	a := changeAsk(root, "gragas withdraw")
+	c, ref := withdraw(t, w, a, withdrawReq("1.0.0"))
+	if ref != nil {
+		t.Fatalf("Withdraw refused: %v", ref.Observed())
+	}
+	shown, ok := c.Preview(t.Context())
+	if !ok || len(shown.Plan.Sections) != 3 || !strings.Contains(shown.Plan.Sections[0].Lines[0], "withdrawn on 2026-11-08") {
+		t.Fatalf("preview ok=%v plan=%+v", ok, shown.Plan)
+	}
+	if out := c.Apply(t.Context(), ""); out.Word != model.Refused {
+		t.Fatalf("an apply with no --confirm ended %q; want refused", out.Word)
+	}
+	if got := read(t, w, root, "withdrawn.yaml"); got != "" {
+		t.Fatalf("a run that was not confirmed wrote %q", got)
+	}
+	c.Confirm("1.0.0")
+	if out := c.Apply(t.Context(), ""); out.Word != model.Done || out.Nothing {
+		t.Fatalf("apply ended %q nothing=%v (%v)", out.Word, out.Nothing, out.Cause)
+	}
+	list := read(t, w, root, "withdrawn.yaml")
+	if !strings.HasPrefix(list, "format: 1\n") || !strings.Contains(list, "release: 1.0.0") || !strings.Contains(list, "a rule that refuses good code") || !strings.Contains(list, "2026-11-08") {
+		t.Errorf("withdrawn.yaml:\n%s", list)
+	}
+	hist := read(t, w, root, "book/history.jsonl")
+	if strings.Count(hist, "\n") != 1 || !strings.Contains(hist, `"kind":"withdraw"`) || !strings.Contains(hist, `"entity":"release:1.0.0"`) {
+		t.Errorf("history:\n%s", hist)
+	}
+	again, ref := withdraw(t, w, runTwo(a), withdrawReq("1.0.0"))
+	if ref != nil {
+		t.Fatalf("a second withdraw refused: %v", ref.Observed())
+	}
+	again.Confirm("1.0.0")
+	if out := again.Apply(t.Context(), ""); out.Word != model.Done || !out.Nothing {
+		t.Errorf("a second withdraw ended %q nothing=%v (%v); want done, nothing to do", out.Word, out.Nothing, out.Cause)
+	}
+	if read(t, w, root, "withdrawn.yaml") != list || read(t, w, root, "book/history.jsonl") != hist {
+		t.Error("the second run wrote")
+	}
+}
+
+// TestWithdrawRefusesWhatTheListCannotTake: a release this rulebook has no
+// tag for is refused, naming the tags to list; a reason the list cannot hold
+// is usage; a list that does not parse is refused, to be fixed by hand.
+// Planted failure: the tag check, Reason, or the parse taken out of
+// readWithdrawal.
+func TestWithdrawRefusesWhatTheListCannotTake(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, list string
+		req        model.WithdrawRelease
+		word       model.Word
+		hint       string
+	}{
+		{"not a release", "", withdrawReq("2.0.0"), model.Refused, "git tag --list 'v*'"},
+		{"no reason", "", model.WithdrawRelease{Release: "1.0.0", Reason: " "}, model.Usage, `gragas withdraw 1.0.0 --reason "<one sentence>"`},
+		{"broken list", "format: 1\nwithdrawn: {}\n", withdrawReq("1.0.0"), model.Refused, "fix withdrawn.yaml by hand, then withdraw again"},
+	} {
+		w, root := withdrawWorld(t, c.list)
+		_, ref := withdraw(t, w, changeAsk(root, "gragas withdraw"), c.req)
+		if ref == nil || ref.Word() != c.word || ref.Hint() != c.hint {
+			t.Errorf("%s: Withdraw refusal = %+v; want %q with the hint %q", c.name, ref, c.word, c.hint)
+		}
+		if got := read(t, w, root, "withdrawn.yaml"); got != c.list {
+			t.Errorf("%s: withdrawn.yaml = %q; want it left", c.name, got)
+		}
+	}
+}

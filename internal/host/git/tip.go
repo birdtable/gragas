@@ -104,13 +104,28 @@ func (g *Git) TipFile(ctx context.Context, from, path string) (_ model.TipFile, 
 			return model.TipFile{}, reach
 		}
 	}
+	return g.tipAnswer(ctx, repo, path, from, reach)
+}
+
+// tipAnswer reads path at the tip repo holds, and answers it: live when
+// reach, what reaching from answered, is nil, else as the kept tip's, marked
+// Cached. A kept tip with no file at path is its commit, Cached, beside the
+// fs.ErrNotExist, so a blocked fetch is never taken for a live one; a cache
+// that kept no tip is port.ErrNotFetched.
+func (g *Git) tipAnswer(ctx context.Context, repo, path, from string, reach error) (model.TipFile, error) {
 	f, err := g.tipRead(ctx, repo, path)
 	if reach == nil {
-		return f, err
+		if err != nil {
+			return model.TipFile{}, err
+		}
+		return f, nil
 	}
 	if _, ok := errors.AsType[*Missing](err); ok {
 		return model.TipFile{}, errors.Join(reach,
 			fmt.Errorf("%w: %s could not be reached, and the cache kept no tip of it", port.ErrNotFetched, clip([]byte(from))))
+	}
+	if err != nil && errors.Is(err, fs.ErrNotExist) && f.Commit != "" {
+		return model.TipFile{Commit: f.Commit, Cached: true}, errors.Join(reach, err)
 	}
 	if err != nil {
 		return model.TipFile{}, errors.Join(reach, err)
@@ -155,7 +170,9 @@ func (g *Git) tipRead(ctx context.Context, repo, path string) (model.TipFile, er
 	}
 	i, found := slices.BinarySearchFunc(files, path, func(e entry, p string) int { return strings.Compare(e.path, p) })
 	if !found || files[i].link || files[i].gitlink {
-		return model.TipFile{}, fmt.Errorf("%q is no file at the tip %s: %w", clip([]byte(path)), commit.text, fs.ErrNotExist)
+		// the commit is named beside the error, so a read at a kept tip can
+		// say which tip held no file
+		return model.TipFile{Commit: commit.text}, fmt.Errorf("%q is no file at the tip %s: %w", clip([]byte(path)), commit.text, fs.ErrNotExist)
 	}
 	e := files[i]
 	if e.size > maxListing {
