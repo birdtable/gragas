@@ -59,7 +59,10 @@ const ciToolsActionJob = "the action's steps"
 // its script without the check of the run, which then takes a dispatch's; the download off Linux,
 // from another run or repository, or after the build; the unpack that does not clear; a gocache-main
 // upload in landing, a go-build path in an Actions cache, a gh run download or a gocache-main download
-// in the static job, and a build in the cache job before the pack. Risk: an object built from a pull
+// in the static job, and a build in the cache job before the pack. release.yml's goreleaser alone,
+// by name, may point GOCACHE at a new folder under RUNNER_TEMP for its cold second build; red are
+// that step pointed at gocache, a tar into its GOCACHE or its folder, an unpack or a download into
+// the folder before it, and its form in the static job. Risk: an object built from a pull
 // request's head, by a dispatch on main or a cache any job on main may write, run unchecked by every
 // later run.
 func TestGoBuildCacheComesFromMainsPushRunAlone(t *testing.T) {
@@ -399,7 +402,7 @@ func ciBuildCacheFlowHeld(t *testing.T, flows ciFlows) {
 		t.Error(f)
 	}
 	const test = ".github/workflows/test.yml"
-	plant := func(name string, change func(c ciFlows)) {
+	changed := func(change func(c ciFlows)) ciFlows {
 		c := ciFlows{}
 		for file, jobs := range flows {
 			c[file] = map[string][]ciFlowStep{}
@@ -408,7 +411,10 @@ func ciBuildCacheFlowHeld(t *testing.T, flows ciFlows) {
 			}
 		}
 		change(c)
-		if len(ciBuildCacheFlowFaults(c)) == 0 {
+		return c
+	}
+	plant := func(name string, change func(c ciFlows)) {
+		if len(ciBuildCacheFlowFaults(changed(change))) == 0 {
 			t.Errorf("the plant %s: no fault found", name)
 		}
 	}
@@ -422,6 +428,39 @@ func ciBuildCacheFlowHeld(t *testing.T, flows ciFlows) {
 	plant("a gh run download in the static job", add("static", ciFlowStep{Name: "fetch", Run: "gh run download 1 --name gocache-main\n"}))
 	plant("a gocache-main download in the static job", add("static", ciFlowStep{Name: "fetch", Uses: "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
 		With: ciTexts{"name": "gocache-main", "run-id": "1"}}))
+	// ciColdBuild, admitted by name, is held clean by the faults of the tree itself, above. Each
+	// change below to it, or its form anywhere else, is a fault.
+	r := ciColdBuild
+	at := func(s []ciFlowStep) int {
+		return slices.IndexFunc(s, func(st ciFlowStep) bool { return st.Name == r.step })
+	}
+	coldStep := func(change func(run string) string) func(ciFlows) {
+		return func(c ciFlows) {
+			if i := at(c[r.file][r.job]); i >= 0 {
+				c[r.file][r.job][i].Run = change(c[r.file][r.job][i].Run)
+			}
+		}
+	}
+	before := func(st ciFlowStep) func(ciFlows) {
+		return func(c ciFlows) {
+			if i := at(c[r.file][r.job]); i >= 0 {
+				c[r.file][r.job] = slices.Insert(c[r.file][r.job], i, st)
+			}
+		}
+	}
+	plant("the cold build pointed at the unpacked gocache", coldStep(func(run string) string {
+		return strings.ReplaceAll(run, "$RUNNER_TEMP/cache-b", "$RUNNER_TEMP/gocache")
+	}))
+	plant("a tar into GOCACHE in the cold build", coldStep(func(run string) string {
+		return strings.Replace(run, "export GOCACHE\n", "export GOCACHE\ntar -xf x.tar -C \"$GOCACHE\"\n", 1)
+	}))
+	plant("a tar into the cold folder by its path in the cold build", coldStep(func(run string) string {
+		return strings.Replace(run, "export GOCACHE\n", "export GOCACHE\ntar -xf x.tar -C \"$RUNNER_TEMP/cache-b\"\n", 1)
+	}))
+	plant("an unpack into the cold folder before the cold build", before(ciFlowStep{Name: "unpack", Run: "tar -xf x.tar -C \"$RUNNER_TEMP/cache-b\"\n"}))
+	plant("a download into the cold folder before the cold build", before(ciFlowStep{Name: "fetch", Uses: "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+		With: ciTexts{"name": "objects", "path": "${{ runner.temp }}/cache-b"}}))
+	plant("the cold build's form in the static job", add("static", ciFlowStep{Name: r.step, Run: "GOCACHE=\"$RUNNER_TEMP/cache-b\"\nexport GOCACHE\n"}))
 	plant("a build in the cache job before the pack", func(c ciFlows) {
 		s := c[test]["cache"]
 		if p := slices.IndexFunc(s, func(st ciFlowStep) bool { return st.Name == "pack Go's build cache" }); p >= 0 {
@@ -430,12 +469,42 @@ func ciBuildCacheFlowHeld(t *testing.T, flows ciFlows) {
 	})
 }
 
+// ciColdBuild is the one step but find, the pack and the unpack whose script may name GOCACHE:
+// release.yml's goreleaser, whose second build points it at a new folder so the two builds share
+// nothing.
+var ciColdBuild = struct{ file, job, step string }{".github/workflows/release.yml", "build", "goreleaser"}
+
+// ciColdGoCacheLine is a line of a script that points GOCACHE at a new folder of the job's own:
+// GOCACHE="$RUNNER_TEMP/<name>", quoted, alone on its line and maybe exported, or a bare export
+// GOCACHE. The folder's name is its one group, empty for the bare export.
+var ciColdGoCacheLine = regexp.MustCompile(`(?m)^[ \t]*(?:export[ \t]+)?GOCACHE="\$RUNNER_TEMP/([A-Za-z0-9._-]+)"[ \t]*$|^[ \t]*export[ \t]+GOCACHE[ \t]*$`)
+
+// ciColdGoCache is ciColdBuild's script less each ciColdGoCacheLine whose folder is not named for
+// Go's build cache, and the folders those lines name. The rest is read as any script is, so a tar or
+// a copy into GOCACHE in the same step still names it and is found; ciBuildCacheFlowFaults holds
+// that no other step of the job names the folders.
+func ciColdGoCache(run string, names *regexp.Regexp) (string, []string) {
+	var folders []string
+	rest := ciColdGoCacheLine.ReplaceAllStringFunc(run, func(line string) string {
+		m := ciColdGoCacheLine.FindStringSubmatch(line)
+		if m[1] != "" && names.MatchString(m[1]) {
+			return line
+		}
+		if m[1] != "" {
+			folders = append(folders, m[1])
+		}
+		return ""
+	})
+	return rest, folders
+}
+
 // ciBuildCacheFlowFaults is what lets a build cache into the runs of test.yml past main's cold cache
 // job and buildcache: an Actions cache that names it, an upload of it but the cache job's
 // gocache-main and buildcache's gocache, a download of it in a workflow, a step but find, the pack
-// and the unpack that runs with it or with main's copy, or a gh run download anywhere but find; and
-// in the cache job, a pack of other than GOCACHE, or anything but a cache save between the cold tools
-// step and the pack.
+// and the unpack that runs with it or with main's copy (ciColdBuild may point GOCACHE at a new
+// folder, ciColdGoCache, which no step of its job fills), or a gh run download anywhere but find;
+// and in the cache job, a pack of other than GOCACHE, or anything but a cache save between the cold
+// tools step and the pack.
 func ciBuildCacheFlowFaults(flows ciFlows) []string {
 	const test = ".github/workflows/test.yml"
 	type place struct{ file, job, step string }
@@ -448,6 +517,9 @@ func ciBuildCacheFlowFaults(flows ciFlows) []string {
 		pack    = place{test, "cache", "pack Go's build cache"}
 		unpack  = place{ciToolsActionFile, ciToolsActionJob, "unpack Go's build cache"}
 		running = []place{find, pack, unpack}
+		cold    = place(ciColdBuild)
+		folders []string
+		coldRun string
 	)
 	for _, file := range slices.Sorted(maps.Keys(flows)) {
 		for _, job := range slices.Sorted(maps.Keys(flows[file])) {
@@ -469,12 +541,29 @@ func ciBuildCacheFlowFaults(flows ciFlows) []string {
 						f = append(f, where+" downloads Go's build cache; only the tools action does, from this run's gocache")
 					}
 				}
-				if names.MatchString(st.Run) && !slices.Contains(running, here) {
+				run := st.Run
+				if here == cold {
+					var own []string
+					run, own = ciColdGoCache(run, names)
+					folders, coldRun = append(folders, own...), run
+				}
+				if names.MatchString(run) && !slices.Contains(running, here) {
 					f = append(f, where+" runs with Go's build cache or main's copy of it; only find, the cache job's pack and the action's unpack do")
 				}
 				if strings.Contains(st.Run, "gh run download") && here != find {
 					f = append(f, where+" downloads another run's artifact; only buildcache's find does")
 				}
+			}
+		}
+	}
+	for _, st := range flows[cold.file][cold.job] {
+		if st.Name == cold.step {
+			st.Run = coldRun
+		}
+		texts := append([]string{st.Run}, slices.Collect(maps.Values(st.With))...)
+		for _, d := range folders {
+			if slices.ContainsFunc(texts, func(s string) bool { return strings.Contains(s, "/"+d) }) {
+				f = append(f, fmt.Sprintf("%s: job %q: step %q names %q, the new folder of %q's GOCACHE; nothing may fill it", cold.file, cold.job, st.Name, d, cold.step))
 			}
 		}
 	}
