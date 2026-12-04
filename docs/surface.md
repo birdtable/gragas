@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:093cf2efc940da15e6849055f83f3694f4ae658bc5a771697f33a7d363524c56`
+Listing digest: `sha256:c43c55de19fa14fcaa8b51ad244248fe6bce82382e2ae7b0b9046076f7377bbd`
 
-Listing sum: `3ac443e2e474a5f29cacfa670791268f69984de0bcef419dbcddd093faccb5a2`
+Listing sum: `6e9a0740df5ba606afde87bf58cf5280ed2e511215a341b1b9528b0bf8f541bd`
 
 ## internal/port
 
@@ -179,7 +179,7 @@ Listing sum: `3ac443e2e474a5f29cacfa670791268f69984de0bcef419dbcddd093faccb5a2`
 
 ## internal/model
 
-639 exported names.
+650 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -609,6 +609,7 @@ Listing sum: `3ac443e2e474a5f29cacfa670791268f69984de0bcef419dbcddd093faccb5a2`
 - `ProjectKinds` (func) **experimental**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
 - `ProjectLock` (type) **experimental**: `struct{Format int; Release LockRelease; BundleDigest string; Presets []Digested; Copied []Digested; Checkers []LockChecker; Adapters []LockAdapter; Agents LockAgents; Renderings []Digested; Yes []LockYes; Provenance *LockProvenance}` - ProjectLock is a project's lock (.gragas/lock.yaml, spec 16.3): what a yes decided and what the release fixed, committed beside the pin (S66).
 - `ProjectState` (type) **experimental**: `struct{Format int; Tools []StateTool; LastFetch string; Withdrawn []string}` - ProjectState is a project's state file on one machine (.gragas/state.yaml, spec 16.4), kept out of version control.
+- `ProjectStatus` (type) **experimental**: `` struct{Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Release Told `json:"release"`; Parts []string `json:"parts"`; Kinds []string `json:"kinds"`; Groups []StatusGroup `json:"standings"`; Tools []StatusTool `json:"tools"`; LastFetch Told `json:"last_fetch"`; Warnings []StatusWarning `json:"warnings"`; NotChecked []string `json:"not_checked"`} `` - ProjectStatus is what applies to a project, and which versions are in play, read from its pin, the rulebook the pin names, and the files beside the pin.
 - `PromoteRule` (type) **experimental**: `struct{ID string; Why Why; Releases int; PresetDiff string; Files PlanFiles}` - PromoteRule is the request of rule promote: a rule moves up one step of its life, proposed to trial for a must or a should, trial to active once a release has gone by, proposed to active for a may.
 - `ProofCheck` (func) **experimental**: `func(k GateKind) string` - ProofCheck is the id SARIF names a proof finding of kind k by, one for each kind, and "" for a kind that is not a proof kind.
 - `ProofGrid` (type) **experimental**: `struct{Cells []Cell; TestedSet *Tested}` - ProofGrid is the proof grid document: its cells, in the order it holds them, and the set of versions the rulebook was last proven on, where the grid names one.
@@ -742,6 +743,11 @@ Listing sum: `3ac443e2e474a5f29cacfa670791268f69984de0bcef419dbcddd093faccb5a2`
 - `Standings` (func) **experimental**: `func() []Standing` - Standings is the closed set, in the order spec 17.2 lists them.
 - `StateTool` (type) **experimental**: `struct{Name string; Version string; Tested bool; Step string}` - StateTool is one tool's version as found, against the tested set.
 - `Status` (type) **experimental**: `string` - Status is the state of a rule that people type.
+- `StatusGroup` (type) **experimental**: `` struct{Standing Standing `json:"standing"`; Rules []StatusRule `json:"rules"`} `` - StatusGroup is the applying rules of one standing.
+- `StatusRule` (type) **experimental**: `` struct{ID RuleID `json:"id"`; Marks []Mark `json:"marks"`; Statement string `json:"statement"`} `` - StatusRule is one applying rule: its id, its marks, and its statement.
+- `StatusTool` (type) **experimental**: `` struct{Name string `json:"name"`; Tested []string `json:"tested"`; Found Told `json:"found"`; InTested *bool `json:"in_tested_set"`} `` - StatusTool is one tool's versions: those the release was proven on, and the one last found on this machine.
+- `StatusWarning` (type) **experimental**: `` struct{Kind StatusWarningKind `json:"kind"`; Msg string `json:"message"`} `` - StatusWarning is one warning, in a sentence.
+- `StatusWarningKind` (type) **experimental**: `string` - StatusWarningKind is what a warning of status is about.
 - `Statuses` (func) **experimental**: `func() []Status` - Statuses is the closed set.
 - `Strength` (type) **experimental**: `string` - Strength is how firmly a rule binds.
 - `Strengths` (func) **experimental**: `func() []Strength` - Strengths is the closed set.
@@ -767,6 +773,7 @@ Listing sum: `3ac443e2e474a5f29cacfa670791268f69984de0bcef419dbcddd093faccb5a2`
 - `Term` (type) **experimental**: `` struct{Slug string `json:"slug"`; Definition string `json:"definition"`; Literal string `json:"literal,omitempty"`; Status Status `json:"status,omitempty"`} `` - Term is a word a rulebook defines once.
 - `Tested` (type) **experimental**: `` struct{Tools []Version `json:"tools,omitempty"`; Plugins []Version `json:"plugins,omitempty"`; Kits []Version `json:"kits,omitempty"`; Adapters []Version `json:"adapters,omitempty"`; MinEngine string `json:"min_engine"`} `` - Tested is the versions a release was proven on.
 - `Tightening` (type) **experimental**: `struct{Path string; Subject RuleID; Binding Binding; Text string}` - Tightening is one bindings/ record as link reads it: a binding a rulebook holds a rule it borrowed to, a parent's rule in an overlay or an imported one (S34, S70).
+- `Told` (type) **experimental**: `` struct{Value *string `json:"value"`; Reason string `json:"reason,omitempty"`} `` - Told is a value a run may not have established: Value is null exactly when Reason says why (cli.output.9).
 - `ToolEntry` (type) **experimental**: `struct{Key string; Value string; Options string; Severity string}` - ToolEntry is one entry of a tool's effective config, as the adapter's entry map reads it.
 - `ToolEntryRow` (type) **experimental**: `` struct{Target TargetType `json:"target"`; Key string `json:"key"`; Rules []RuleID `json:"rules"`} `` - ToolEntryRow is one entry of a tool that a rule holds: the target and the key, and each rule that has a binding on it.
 - `ToolPath` (type) **experimental**: `` struct{Ecosystem Ecosystem `json:"ecosystem"`; Path string `json:"path,omitempty"`; Package string `json:"package,omitempty"`; Bin string `json:"bin,omitempty"`} `` - ToolPath is where a project's own tool lives in one ecosystem.
@@ -815,6 +822,10 @@ Listing sum: `3ac443e2e474a5f29cacfa670791268f69984de0bcef419dbcddd093faccb5a2`
 - `WaiverWhy` (type) **experimental**: `string` - WaiverWhy is why a waiver was closed.
 - `WaiverWhys` (func) **experimental**: `func() []WaiverWhy` - WaiverWhys is every reason, in the order a refusal names them.
 - `Waivers` (type) **experimental**: `struct{Format int; Waivers []Waiver}` - Waivers is a project's waivers file (.gragas/waivers.yaml).
+- `WarnArchived` (const) **experimental**: `StatusWarningKind = "archived"` - The kinds of warning.
+- `WarnEngine` (const) **experimental**: `StatusWarningKind = "engine"` - The kinds of warning.
+- `WarnLockMismatch` (const) **experimental**: `StatusWarningKind = "lock"` - The kinds of warning.
+- `WarnWithdrawn` (const) **experimental**: `StatusWarningKind = "withdrawn"` - The kinds of warning.
 - `Why` (type) **experimental**: `struct{Cite string; New *NewDecision}` - Why is the decision a change of a rule's life stands on: one already in the book, cited by its slug, or a new one taken with the change.
 - `Wiring` (type) **experimental**: `` struct{Import *ImportAt `json:"import,omitempty"`; Install []string `json:"install,omitempty"`} `` - Wiring is how a project comes to use a preset.
 - `Word` (type) **experimental**: `string` - A Word is how a run ends, one of eight and nothing else (cli.look.5, S19).
@@ -1723,3 +1734,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `8f3a8298b97bb66747af457593c258d8644092599f18f4abd7ddb5b9a746bedf` model gains the files a project keeps beside its pin: ProjectLock (with LockRelease, Digested, LockChecker, LockAdapter, LockAgents, LockYes and LockProvenance), ProjectState and StateTool, PackageManifest, Waivers, Waiver and WaiverClosing with the WaiverKind, WaiverState and WaiverWhy values, Baselines and Baseline, and Stamp; model.Pin gains Kinds and KeyFingerprint, pin format 3's declared kinds and the fingerprint of the key its release is signed with. Experimental, before release 1 ships.
 - step `8a36d635c1786b5adaaa210cfceba032ad4d9241c80dc56d6fb34239841c329d` the project load and state file: project gains ReadRecords, Records, Names, ScopeOf, Scope, ConfigSet, ToolFiles, ConfigFile, Stale, Found, StateWrite and NotCheckedWithdrawn, and Loaded gains Folder and Records; coreapi gains ProjectNames, WriteState and the ProjectAsk fields Files and WithdrawnDays; model.StateTool gains Step; the setting withdrawn-age. Experimental, before release 1 ships.
 - step `5ec87664d979cf993201e3ad165a98aecb1bc20429ef48bb557198da18ac0bbd` model.GateDiverged, one lifecycle field moved two ways on two branches since the merge base, such as one rule promoted on one side and retired on the other, with GateKinds in their order, experimental
+- step `33d5c35dfae7001413318d58513e2bf18396033158b40013fc74ba77fe288c1b` model.ProjectStatus and its rows (Told, StatusGroup, StatusRule, StatusTool, StatusWarning and the warning kinds), what status says of a project, all experimental

@@ -383,3 +383,5 @@ changes:
     reason: "the project load and state file: project gains ReadRecords, Records, Names, ScopeOf, Scope, ConfigSet, ToolFiles, ConfigFile, Stale, Found, StateWrite and NotCheckedWithdrawn, and Loaded gains Folder and Records; coreapi gains ProjectNames, WriteState and the ProjectAsk fields Files and WithdrawnDays; model.StateTool gains Step; the setting withdrawn-age. Experimental, before release 1 ships."
   - step: "5ec87664d979cf993201e3ad165a98aecb1bc20429ef48bb557198da18ac0bbd"
     reason: "model.GateDiverged, one lifecycle field moved two ways on two branches since the merge base, such as one rule promoted on one side and retired on the other, with GateKinds in their order, experimental"
+  - step: "33d5c35dfae7001413318d58513e2bf18396033158b40013fc74ba77fe288c1b"
+    reason: "model.ProjectStatus and its rows (Told, StatusGroup, StatusRule, StatusTool, StatusWarning and the warning kinds), what status says of a project, all experimental"
