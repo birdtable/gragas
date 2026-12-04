@@ -864,12 +864,17 @@ func TestAJournalHeldByAnotherIsAWriteThatFails(t *testing.T) {
 // two refused guard edits do, each with records long enough to need more than
 // one buffer, leave every record whole and on its own line: one write per
 // record, through the flag Writer.Append alone names. Risk: two records interleave, and the
-// journal of a refusal reads as torn or as another record.
+// journal of a refusal reads as torn or as another record. A -short run appends 10 records a
+// writer, enough to show each stays whole; the lock under them is the platform library's to
+// prove, and the full 100 run where -short is not set.
 func TestTwoAppendsAtOnceKeepEachRecordWhole(t *testing.T) {
 	t.Parallel()
 	j, tree := journalOf(t, t.TempDir(), time.Unix(1700000000, 0), time.Hour)
 	root := openRoot(t, tree, "book")
-	const each = 100
+	each := 100
+	if testing.Short() {
+		each = 10
+	}
 	long := strings.Repeat("x", 64<<10)
 	var wg sync.WaitGroup
 	for w := range 2 {
