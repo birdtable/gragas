@@ -11,8 +11,9 @@ import (
 // err, a pin that did not load, or "" when err is not one: for a pin refused
 // (*project.PinError), the edit at the pin's file and line, then again, the
 // run to type once the pin is mended; for a pin newer than this gragas reads
-// (*project.PinNotReady), the gragas to install. The caller keeps its own
-// line for "".
+// (*project.PinNotReady), the gragas to install; for a project not there to
+// load (*project.NotReady), the line that cures it, init or fetch, when one
+// does. The caller keeps its own line for "".
 func ProjectNext(err error, again string) string {
 	if pe, ok := errors.AsType[*project.PinError](err); ok {
 		at := pe.Path
@@ -23,6 +24,9 @@ func ProjectNext(err error, again string) string {
 	}
 	if pn, ok := errors.AsType[*project.PinNotReady](err); ok {
 		return fmt.Sprintf("install a gragas that reads pin format %d", pn.Found)
+	}
+	if nr, ok := errors.AsType[*project.NotReady](err); ok {
+		return nr.Next
 	}
 	return ""
 }

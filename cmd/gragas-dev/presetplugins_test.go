@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -28,7 +29,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
+
+// callLimit is stamped as gragas's own is, by the member's -call-limit.
+var callLimit = ""
 
 func main() {
 	switch {
@@ -43,7 +48,11 @@ func main() {
 			os.Exit(1)
 		}
 	case len(os.Args) == 4 && os.Args[1] == "--json" && os.Args[2] == "preset" && os.Args[3] == "--check":
-		fmt.Println(` + strconv.Quote(report) + `)
+		report := ` + strconv.Quote(report) + `
+		if callLimit != "" {
+			report = strings.Replace(report, "compared\",", "compared, its calls held to "+callLimit+"\",", 1)
+		}
+		fmt.Println(report)
 	default:
 		fmt.Fprintln(os.Stderr, "the fake: not a run the member makes:", os.Args[1:])
 		os.Exit(2)
@@ -64,30 +73,10 @@ const fakeReport = `{"schema": "gragas.result/v1", "command": "preset", "ended":
 // and the account's folder holds nothing after.
 func TestTheApprovalStaysOutOfTheAccountsStateFolder(t *testing.T) {
 	t.Parallel()
-	v := config.StateVar()
-	if v == "" {
-		t.Fatal("no variable moves the state folder on this system")
-	}
-	// The fake's go line is the tree's own pin: the member builds under the
-	// toolchain a go.mod pins (goToolchainPin), and an older go line would be
-	// a toolchain to download, which the run must not need.
-	pin, err := goToolchainPin("../..")
-	if err != nil || !strings.HasPrefix(pin, "go") {
-		t.Fatalf("the tree's own pin is %q, error %v; want a go release", pin, err)
-	}
-	src := t.TempDir()
-	configtest.MkdirPrivate(t, src, "cmd/gragas")
-	for name, body := range map[string]string{
-		"go.mod":             "module example.com/fake\n\ngo " + strings.TrimPrefix(pin, "go") + "\n",
-		"cmd/gragas/main.go": stateFake(v, fakeReport),
-	} {
-		if err := os.WriteFile(filepath.Join(src, filepath.FromSlash(name)), []byte(body), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	v, src := fakeGragasModule(t)
 	account := t.TempDir()
 	environ := append(slices.Clone(configtest.Inherited()), v+"="+account)
-	n, marked, said, err := presetPlugins(t.Context(), environ, src, "../..")
+	n, marked, said, err := presetPlugins(t.Context(), environ, src, "../..", 0)
 	// The member names each pinned plugin no rule binds before the check's
 	// answer, so the fake's line is the last.
 	lines := strings.Split(said, "\n")
@@ -100,6 +89,61 @@ func TestTheApprovalStaysOutOfTheAccountsStateFolder(t *testing.T) {
 	}
 	for _, e := range left {
 		t.Errorf("the account's state folder holds %s after the member's run: its approval was not kept to the folder of its run", e.Name())
+	}
+}
+
+// fakeGragasModule is the state folder's variable and a module whose
+// cmd/gragas is stateFake answering fakeReport, for the member to build.
+func fakeGragasModule(t *testing.T) (stateVar, src string) {
+	t.Helper()
+	v := config.StateVar()
+	if v == "" {
+		t.Fatal("no variable moves the state folder on this system")
+	}
+	// The fake's go line is the tree's own pin: the member builds under the
+	// toolchain a go.mod pins (goToolchainPin), and an older go line would be
+	// a toolchain to download, which the run must not need.
+	pin, err := goToolchainPin("../..")
+	if err != nil || !strings.HasPrefix(pin, "go") {
+		t.Fatalf("the tree's own pin is %q, error %v; want a go release", pin, err)
+	}
+	src = t.TempDir()
+	configtest.MkdirPrivate(t, src, "cmd/gragas")
+	for name, body := range map[string]string{
+		"go.mod":             "module example.com/fake\n\ngo " + strings.TrimPrefix(pin, "go") + "\n",
+		"cmd/gragas/main.go": stateFake(v, fakeReport),
+	} {
+		if err := os.WriteFile(filepath.Join(src, filepath.FromSlash(name)), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return v, src
+}
+
+// TestTheMembersCallLimitIsStampedOnTheGragasItBuilds: a call limit given to
+// the member is stamped on the gragas it builds as main's callLimit, and the
+// member says the limit and how long preset --check ran; with none, nothing
+// is stamped, and the binary holds the product's limit. Risk: a test that
+// asks for its own bound runs a gragas held to the product's 5 s anyway, so
+// load still turns a correct preset red; or the gate's own run, which asks
+// none, is stamped. The row with no limit is the in-test control: the fake
+// answers its plain sentence, with no limit in it.
+func TestTheMembersCallLimitIsStampedOnTheGragasItBuilds(t *testing.T) {
+	t.Parallel()
+	v, src := fakeGragasModule(t)
+	for _, row := range []struct {
+		limit      time.Duration
+		last, held string
+	}{
+		{0, "the fake: 1 preset file compared", "each plugin call held to the product's limit"},
+		{2 * time.Minute, "the fake: 1 preset file compared, its calls held to 2m0s", "each plugin call held to a limit of 2m0s this run's build stamped"},
+	} {
+		environ := append(slices.Clone(configtest.Inherited()), v+"="+t.TempDir())
+		_, _, said, err := presetPlugins(t.Context(), environ, src, "../..", row.limit)
+		lines := strings.Split(said, "\n")
+		if err != nil || lines[len(lines)-1] != row.last || !strings.HasPrefix(lines[0], "gragas preset --check ran in ") || !strings.HasSuffix(lines[0], row.held) {
+			t.Errorf("the member with a call limit of %s: said %q, error %v; want its first line to end %q and its last %q", row.limit, said, err, row.held, row.last)
+		}
 	}
 }
 

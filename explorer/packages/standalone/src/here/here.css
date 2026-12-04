@@ -1,0 +1,26 @@
+[data-view="here"] {
+  display: grid;
+  gap: var(--gr-space-4);
+}
+
+[data-view="here"] ul {
+  display: grid;
+  gap: var(--gr-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-part="here-counts"] ul {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+}
+
+.gr-here-id {
+  font-family: var(--gr-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.gr-here-from,
+[data-part="here-other-release"] {
+  color: var(--gr-text-muted);
+}

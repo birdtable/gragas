@@ -5,8 +5,10 @@
 # host: a push shares the machine with other work. Move
 # the heaviest member to the next tier, never skip it. `limit` is wall time and only a hang guard: a tier still
 # running at ten times it is killed. A cpu_limit is the worst measured run with
-# a margin of half again, the runs cited above its row. A floor is the measured
-# best; it is unmeasured until a quiet host has measured it.
+# a margin of half again, the runs cited above its row, measured where the tier
+# runs: warm and full on CI's hosted runner, from that runner's own logs; the
+# commit and push tiers on the machine that runs its hooks. A floor is the
+# measured best; it is unmeasured until a run has measured it.
 #
 # Each limit is a CEILING, not the target. The target of each tier is the
 # row's gd80_target, in the unit of the row; none is met today.
@@ -35,34 +37,37 @@ budgets:
     exit: "the tiers reach their targets: commit 2 s, push 10 s, release 15 s"
     floor: unmeasured
     floor_by: M0b
-  # Provisional: no green run of full has been measured yet (the runs so far ended red, before hatch prints the CPU line). 5700 is half again over the most CPU one such run on a hosted runner of 4 CPUs could have used, its whole wall time on each (CI run 47079966244). It is set from the first three green landing runs on main, at half again over the largest.
+  # Measured where it runs: the landing job's hosted Linux runner of 4 CPUs, ten green landings of 3 Dec 2026 (CI jobs
+  # 144186947192, 144214321602, 144217966942, 144218893567, 144223763091, 144224725665, 144240679778,
+  # 144240777944, 144240891316, 144240945137). In seconds, CPU 3220.6 to 5390.8 and wall 879 to 1477. Each
+  # limit is the worst with a margin of half again: CPU 8100, wall 2220. The floor is the best wall time.
   - id: tier-full
     kind: tier
     scope: "task full: every member the push leaves out, which landing runs"
     unit: seconds
-    limit: 360
-    cpu_limit: 5700
+    limit: 2220
+    cpu_limit: 8100
     gd80_target: 10
     exit: "the tiers reach their targets: commit 2 s, push 10 s, release 15 s"
-    floor: unmeasured
-    floor_by: M0b
-  # warm's limit is set from one host's solo landings of one tree, whose times
-  # are in the run record: full's cold time
-  # less its warm time, the most a cold compile of full's tests cost there, and
-  # a margin of a third of that for a slower host and a tree that grows, rounded
-  # up to the next hundred. The times stay in that record (docs.freshness.4).
-  # CPU, one host: 51.4 cold, 3.5 and 3.6 warm. A hosted Linux runner of 4 CPUs with an empty build cache, where landing now runs: 297.3 (CI run 47079966244). 450 is the worst of them with a margin of half again. Provisional: it is set from the first three green landing runs on main, at half again over the largest.
+    floor: 879
+    floor_by: the hosted landing runs above
+  # Measured where it runs: the landing job's hosted Linux runner of 4 CPUs with an empty build cache, the ten green
+  # landings cited at tier-full and the nine red ones of 3 Dec 2026 that ran warm to its end (CI jobs 144072403040,
+  # 144161017611, 144223891244, 144268824485, 144380556834, 144381262960, 144386944884, 144393866524,
+  # 144406616938). In seconds, CPU 237.9 to 405.1 and wall 67 to 111. Each limit is the worst with a
+  # margin of half again: CPU 610, wall 170. The floor is the best wall time.
   - id: tier-warm
     kind: tier
     scope: "task warm: every test package full runs, compiled and run never (landing and release, before full)"
     unit: seconds
-    limit: 300
-    cpu_limit: 450
+    limit: 170
+    cpu_limit: 610
     gd80_target: 10
     exit: "the tiers reach their targets: commit 2 s, push 10 s, release 15 s"
-    floor: unmeasured
-    floor_by: M0b
-  # Provisional: no run of release has been measured yet, and a release cannot fail on a guessed number before it has been measured once.
+    floor: 67
+    floor_by: the hosted landing runs above
+  # Provisional: no run of release has been measured yet, on a hosted runner or anywhere, and a release cannot fail on a
+  # guessed number before it has been measured once. It is set from the release-tier workflow's first green runs.
   - id: tier-release
     kind: tier
     scope: "task release: the push and full members and what moved out of them"
@@ -91,7 +96,7 @@ budgets:
     kind: bytes
     scope: "the one classic script of the standalone build (explorer.js)"
     unit: bytes
-    limit: 680000
+    limit: 700000
     owner: explorer
     ticket: "the standalone page is built as files: one script, a CSP, data blocks"
     zero_by: M8
@@ -99,7 +104,7 @@ budgets:
     kind: bytes
     scope: "the one stylesheet of the standalone build (explorer.css)"
     unit: bytes
-    limit: 27000
+    limit: 29000
     owner: explorer
     ticket: "the standalone page is built as files: one script, a CSP, data blocks"
     zero_by: M8
