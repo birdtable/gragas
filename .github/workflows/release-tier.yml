@@ -1,8 +1,8 @@
-# Runs the release tier, `task release`, at one commit, once on each of Linux, macOS and Windows:
-# every night at main's head, and by hand at any commit; never on a push, a tag or a pull request.
-# It publishes nothing and makes no tag; it holds no secret, and its token reads the repository's
-# contents alone. The tier is too long to hold a tag up, so the nightly run is the release's proof of
-# it: a tag reads the record the nightly writes (the record job below) and runs no tier of its own.
+# Runs the release tier, `task release`, at one commit, once on each of Linux, macOS and Windows,
+# by hand, and from long-runs.yml each night: never on a push, a tag or a pull request. It publishes
+# nothing, makes no tag and holds no secret; its token reads the repository's contents alone. The tier
+# is too long to hold a tag up, so the nightly call's run is the release's proof of it: the record job
+# below writes release-tier-<sha> on that call alone, and a tag reads it in place of a tier of its own.
 #
 # The input sha is the commit, as its full 40-character sha; the nightly run takes the head of main
 # it was started at. Anything else is refused by each job's first step, before any checkout, so the
@@ -14,9 +14,14 @@
 name: release-tier
 
 on:
-  schedule:
-    - cron: '43 3 * * *'
   workflow_dispatch:
+    inputs:
+      sha:
+        description: the commit to run the release tier at, as its full 40-character sha
+        required: true
+        type: string
+  # The nightly (long-runs.yml) runs it at its own commit.
+  workflow_call:
     inputs:
       sha:
         description: the commit to run the release tier at, as its full 40-character sha
@@ -148,8 +153,9 @@ jobs:
   # The record a tag reads in place of a tier of its own: this run's id, the commit it ran and the
   # tier's result, uploaded as release-tier-<sha> whatever the legs ended. The record is written by
   # the run's own steps, so a reader counts it only when GitHub's record of the run agrees: this
-  # repository's release-tier.yml, event schedule, branch main, head the record's sha, completed with
-  # success. The nightly alone writes one; a dispatch at a branch's commit proves no release.
+  # repository's long-runs.yml, event schedule, branch main, head the record's sha, completed with
+  # success. The nightly call alone writes one (the called workflow reads the caller's event); a dispatch
+  # at a branch's commit, by hand or by long-runs.yml, proves no release.
   record:
     needs: [tier]
     if: ${{ !cancelled() && github.event_name == 'schedule' }}
