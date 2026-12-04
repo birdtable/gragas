@@ -1,5 +1,5 @@
 # Runs the release tier, `task release`, at one commit, once on each of Linux, macOS and Windows,
-# by hand alone: never on a push, a tag or a pull request. It publishes nothing, makes no tag,
+# by hand, and from long-runs.yml each night: never on a push, a tag or a pull request. It publishes nothing, makes no tag,
 # uploads nothing and holds no secret; its token reads the repository's contents alone.
 #
 # The input sha is the commit, as its full 40-character sha. Anything else is refused by each job's
@@ -12,6 +12,13 @@ name: release-tier
 
 on:
   workflow_dispatch:
+    inputs:
+      sha:
+        description: the commit to run the release tier at, as its full 40-character sha
+        required: true
+        type: string
+  # The nightly (long-runs.yml) runs it at its own commit.
+  workflow_call:
     inputs:
       sha:
         description: the commit to run the release tier at, as its full 40-character sha
