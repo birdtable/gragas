@@ -26,7 +26,6 @@ func knownGaps() []string {
 		"--no-color",
 		"--plain",
 		"bind --option",
-		"bind --pair",
 		"bind --remedy",
 		"cache clear --apply",
 		"check --sarif",
