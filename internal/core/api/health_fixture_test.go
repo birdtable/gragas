@@ -2,12 +2,14 @@ package coreapi_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/core/link"
@@ -151,6 +153,25 @@ func shown(n release.HealthNumber) string {
 		return "unknown (" + n.Unknown + ")"
 	}
 	return strconv.FormatFloat(*n.Value, 'f', -1, 64)
+}
+
+// TestTheHealthOfTheFixtureAtEachReleaseIsItsGolden (tests.generated.5): the
+// base fixture at 1.0.0, 1.1.0 and 1.2.0, each book as its history had it at
+// the release date and proved by the bundle's proof grid.
+func TestTheHealthOfTheFixtureAtEachReleaseIsItsGolden(t *testing.T) {
+	t.Parallel()
+	facts := readBundleFacts(t)
+	book := fixtureBook(t)
+	grid := fixtureGrid(t, book, facts)
+	var b strings.Builder
+	for _, r := range fixtureReleases {
+		at := bookAt(book, r.date)
+		fmt.Fprintf(&b, "%s (%s), %d rules\n", r.version, r.date, len(at.Rules))
+		for _, n := range fixtureHealth(t, at, grid, r.date).Own {
+			fmt.Fprintf(&b, "  %-22s %s\n", n.Name, shown(n))
+		}
+	}
+	configtest.Golden(t, "health/fixture.golden", []byte(b.String()))
 }
 
 // TestTheFixtureBundleCarriesTheEnginesHealthOfItsRelease: the 1.2.0 numbers
