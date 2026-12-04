@@ -385,6 +385,8 @@ changes:
     reason: "the project load and state file: project gains ReadRecords, Records, Names, ScopeOf, Scope, ConfigSet, ToolFiles, ConfigFile, Stale, Found, StateWrite and NotCheckedWithdrawn, and Loaded gains Folder and Records; coreapi gains ProjectNames, WriteState and the ProjectAsk fields Files and WithdrawnDays; model.StateTool gains Step; the setting withdrawn-age. Experimental, before release 1 ships."
   - step: "5ec87664d979cf993201e3ad165a98aecb1bc20429ef48bb557198da18ac0bbd"
     reason: "model.GateDiverged, one lifecycle field moved two ways on two branches since the merge base, such as one rule promoted on one side and retired on the other, with GateKinds in their order, experimental"
+  - step: "83da958c9750736d6489c2c10b5477a7799bb99044dfab1c668612e30f319ae8"
+    reason: "model.ClearPlan and model.Cleared gain Index (json index): the files of the explain index and the config cache, one a project root, that a clear removes past the keep age or because they cannot be read whole. Experimental, before release 1 ships."
   - step: "33d5c35dfae7001413318d58513e2bf18396033158b40013fc74ba77fe288c1b"
     reason: "model.ProjectStatus and its rows (Told, StatusGroup, StatusRule, StatusTool, StatusWarning and the warning kinds), what status says of a project, all experimental"
   - step: "abb80d8c0962903aadf4fba4e78db50acfcbf3d3b628a103797ccc5ab198ec35"
