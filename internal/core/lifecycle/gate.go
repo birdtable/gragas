@@ -170,7 +170,8 @@ type change struct {
 // in turn (retire, restore, retire), and then the later entry's chain reaches
 // the earlier one, which is no finding. Only a change to an entity that was
 // there is compared: two entries that each make a new entity under one key are
-// an id clash, which validate lists and rule renumber settles.
+// an id clash, which validate lists and rule renumber settles. An entry
+// whose before and after are alike moves no field, so it is never compared.
 func twice(file string, now Chain, since []Entry) []model.GateFinding {
 	l := linksOf(now)
 	order, seen := changesOf(since)
@@ -227,7 +228,10 @@ func changesOf(since []Entry) ([]change, map[change][]Entry) {
 	seen := map[change][]Entry{}
 	var order []change
 	for _, e := range since {
-		if e.Before == nil {
+		if e.Before == nil || *e.Before == e.After {
+			// an entry that moves no lifecycle field (bind, rebind, unbind,
+			// rule pair) is no change twice: the binding or pair it records
+			// is held in the book, key by key, by the merge's three-way rule
 			continue
 		}
 		c := change{entity: e.Entity, before: *e.Before, after: e.After}

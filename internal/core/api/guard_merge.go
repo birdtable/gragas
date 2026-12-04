@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/model"
@@ -59,8 +60,10 @@ func (s *staged) broughtIn(c model.Commit) (model.Guard, string, string, error) 
 // mergedFields refuses a lifecycle value the merge holds otherwise than the
 // side that changed it since the merge base leaves it. Each value is held
 // whole, key by key (lifecycle.Values): a rule either side added, each of
-// its fields, each exclusion and each bindings/ record, never a sum of
-// them such as a list's count.
+// its fields and each of its bindings by tool, target and key, each
+// exclusion and each bindings/ record, never a sum of them such as a list's
+// count. So two sides that change different bindings of one rule merge as
+// their union, each side's history recording its own.
 func (s *staged) mergedFields(g model.Guard, baseBook, theirBook model.Book) (model.Guard, string, string, error) {
 	base, ours := lifecycle.Values(baseBook, shown), lifecycle.Values(s.before, shown)
 	theirs, merged := lifecycle.Values(theirBook, shown), lifecycle.Values(s.after, shown)
@@ -104,7 +107,11 @@ func (s *staged) mergedFields(g model.Guard, baseBook, theirBook model.Book) (mo
 			why = fmt.Sprintf("the merge changes %s of %s to %s, and neither side's history records it", v.Field, v.Entity, orNone(m))
 		}
 		if why != "" {
-			g.Changes = append(g.Changes, model.Guarded{Entity: v.Entity, Field: v.Field, Before: b, After: m, Command: commandOf(baseBook, s.after, v)})
+			cmd := lifecycle.BindingCommand(strings.TrimPrefix(v.Entity, "rule:"), v.Field, b, m)
+			if cmd == "" {
+				cmd = commandOf(baseBook, s.after, v)
+			}
+			g.Changes = append(g.Changes, model.Guarded{Entity: v.Entity, Field: v.Field, Before: b, After: m, Command: cmd})
 			return g, why, hint, nil
 		}
 	}

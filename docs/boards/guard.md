@@ -71,7 +71,7 @@ Each line the change appends is planned again from its `command`, as its `who` a
 - a line staged without the change it records;
 - a line HEAD has, removed, rewritten or moved.
 
-During a merge, a line the other side's history holds is the other side's, and so is a field it changes from the merge base; anything else ends refused. A change it cannot read or make again ends refused too, never done, and each refusal is kept in the journal.
+During a merge, a line the other side's history holds is the other side's, and so is a field it changes from the merge base; anything else ends refused. A rule's bindings are held one by one, by tool, target and key: two sides that bind, rebind or unbind different bindings of one rule merge as their union, in whatever order the merged list holds them, and both sides changing one binding ends refused. A change it cannot read or make again ends refused too, never done, and each refusal is kept in the journal.
 
 ## A staged change that is covered (guard staged)
 
