@@ -500,6 +500,33 @@ func (v *Severity) fromAt(c canon.Value, at string) error {
 	return err
 }
 
+// BindingSeverity is how loudly the tool reports the entry; off switches it off, with a reason.
+type BindingSeverity string
+
+// The values of BindingSeverity.
+const (
+	BindingSeverityError   BindingSeverity = "error"
+	BindingSeverityWarning BindingSeverity = "warning"
+	BindingSeverityInfo    BindingSeverity = "info"
+	BindingSeverityOff     BindingSeverity = "off"
+)
+
+// ToCanon is v as canon's value tree, as encoding/json wrote BindingSeverity.
+func (v BindingSeverity) ToCanon() canon.Value {
+	return textOf(string(v))
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member BindingSeverity has no
+// field for, under its exact name, is refused.
+func (v *BindingSeverity) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *BindingSeverity) fromAt(c canon.Value, at string) error {
+	x, err := readText(c, at)
+	*v = BindingSeverity(x)
+	return err
+}
+
 // Standing is derived from status, bindings and proof; a document carries it, no person types it.
 type Standing string
 

@@ -53,6 +53,9 @@ func TestMapMarkComparesTheBindingsOfTheTwoRulesAndSaysWhereItCannot(t *testing.
 		{"weaker beats unknown", []model.Binding{a, b}, []model.Binding{withOptions}, model.MapWeaker, true},
 		{"unknown beats tighter", []model.Binding{a}, []model.Binding{withOptions, b}, "", false},
 		{"no bindings", nil, nil, "", false},
+		{"an off binding on the left is skipped", []model.Binding{a, mapBinding("b", "warn", model.SeverityOff)}, []model.Binding{a}, model.MapSame, true},
+		{"an off binding on the arrival is skipped", []model.Binding{a}, []model.Binding{a, mapBinding("b", "warn", model.SeverityOff)}, model.MapSame, true},
+		{"only off bindings hold none", []model.Binding{mapBinding("a", "warn", model.SeverityOff)}, []model.Binding{mapBinding("a", "strict", model.SeverityOff)}, "", false},
 	} {
 		got, ok := link.MapMark(rankFor, tc.left, tc.arrived)
 		if got != tc.want || ok != tc.ok {

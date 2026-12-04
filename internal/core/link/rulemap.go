@@ -11,6 +11,10 @@ import (
 // ok is false where the two cannot be compared, and the caller takes the mark
 // the author declared.
 //
+// A binding at severity off holds nothing, as the coverage view reads it (Derive): it is
+// neither asked of the rule left nor of the arrival, so it is skipped on both sides, and a
+// rule whose only bindings are off has none.
+//
 // Bindings pair by tool, target and key, in the order each rule holds them. A
 // binding of the rule left that the arrival lacks asks less; one the arrival
 // adds asks more. A paired binding is ranked by its value, as the plugin ranks
@@ -21,6 +25,7 @@ import (
 // step makes it tighter; else it is the same. Two rules with no binding
 // between them cannot be compared.
 func MapMark(rankFor func(tool string) Rank, left, arrived []model.Binding) (mark model.MapMark, ok bool) {
+	left, arrived = nonOff(left), nonOff(arrived)
 	if len(left) == 0 && len(arrived) == 0 {
 		return "", false
 	}
@@ -86,4 +91,15 @@ func pairOf(b model.Binding, arrived []model.Binding, taken []bool) int {
 		}
 	}
 	return -1
+}
+
+// nonOff is the bindings that hold something: those not at severity off.
+func nonOff(bs []model.Binding) []model.Binding {
+	var out []model.Binding
+	for _, b := range bs {
+		if b.Severity != model.SeverityOff {
+			out = append(out, b)
+		}
+	}
+	return out
 }

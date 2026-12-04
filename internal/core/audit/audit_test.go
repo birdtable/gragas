@@ -20,7 +20,7 @@ func toml(doc map[string]any) audit.TOML {
 
 func TestNoConfigFilesGivesFindingsOnlyForTheBoundRules(t *testing.T) {
 	t.Parallel()
-	b := []audit.Binding{{"supply.secrets.1", "gitleaks", "extend.useDefault"}, {"gates.shared.1", "task", "gotestsum"}}
+	b := []audit.Binding{{Rule: "supply.secrets.1", Tool: "gitleaks", Key: "extend.useDefault"}, {Rule: "gates.shared.1", Tool: "task", Key: "gotestsum"}}
 	got := audit.Check(t.Context(), audit.Input{Sources: sources(), Repo: fstest.MapFS{}, Bindings: b, TOML: toml(nil)})
 	if len(got.Findings) != 2 || len(got.NotChecked) != 0 {
 		t.Fatalf("%+v, want two findings and nothing else", got)
@@ -33,7 +33,7 @@ func TestNoConfigFilesGivesFindingsOnlyForTheBoundRules(t *testing.T) {
 
 func TestGitleaksExtendsTheDefaultsAndAllowsNoPaths(t *testing.T) {
 	t.Parallel()
-	b := []audit.Binding{{"supply.secrets.1", "gitleaks", "extend.useDefault"}, {"supply.secrets.4", "gitleaks", "allowlist.paths"}}
+	b := []audit.Binding{{Rule: "supply.secrets.1", Tool: "gitleaks", Key: "extend.useDefault"}, {Rule: "supply.secrets.4", Tool: "gitleaks", Key: "allowlist.paths"}}
 	repo := fstest.MapFS{".gitleaks.toml": {Data: []byte("x")}}
 	run := func(doc map[string]any) []audit.Finding {
 		return audit.Check(t.Context(), audit.Input{Sources: sources(), Repo: repo, Bindings: b, TOML: toml(doc)}).Findings
@@ -57,7 +57,7 @@ func TestGitleaksExtendsTheDefaultsAndAllowsNoPaths(t *testing.T) {
 
 func TestTheTaskfileNeedsATaskForEachMember(t *testing.T) {
 	t.Parallel()
-	b := []audit.Binding{{"gates.shared.1", "task", "vet"}, {"gates.shared.2", "task", "gotestsum"}}
+	b := []audit.Binding{{Rule: "gates.shared.1", Tool: "task", Key: "vet"}, {Rule: "gates.shared.2", Tool: "task", Key: "gotestsum"}}
 	repo := fstest.MapFS{"Taskfile.yml": {Data: []byte("version: '3'\ntasks:\n  vet: {cmds: [go vet ./...]}\n")}}
 	got := audit.Check(t.Context(), audit.Input{Sources: sources(), Repo: repo, Bindings: b}).Findings
 	if len(got) != 1 || got[0].Key != "gotestsum" || got[0].File != "Taskfile.yml" {
@@ -80,7 +80,7 @@ func sources() []audit.Source {
 func TestASourceOfAKindNoReaderKnowsIsNotChecked(t *testing.T) {
 	t.Parallel()
 	got := audit.Check(t.Context(), audit.Input{
-		Repo: fstest.MapFS{}, Bindings: []audit.Binding{{"x.y.1", "other", "k"}},
+		Repo: fstest.MapFS{}, Bindings: []audit.Binding{{Rule: "x.y.1", Tool: "other", Key: "k"}},
 		Sources: []audit.Source{{Tool: "other", Files: []string{"other.cfg"}, Kind: "unheard-of"}},
 	})
 	if len(got.Findings) != 0 || len(got.NotChecked) != 1 || !strings.Contains(got.NotChecked[0].Why, "unheard-of") {
@@ -94,7 +94,7 @@ func TestASourceOfAKindNoReaderKnowsIsNotChecked(t *testing.T) {
 // not checked.
 func TestAGitleaksKeyInAnotherCaseIsReadAsTheToolReadsIt(t *testing.T) {
 	t.Parallel()
-	b := []audit.Binding{{"supply.secrets.1", "gitleaks", "extend.useDefault"}, {"supply.secrets.4", "gitleaks", "allowlist.paths"}}
+	b := []audit.Binding{{Rule: "supply.secrets.1", Tool: "gitleaks", Key: "extend.useDefault"}, {Rule: "supply.secrets.4", Tool: "gitleaks", Key: "allowlist.paths"}}
 	repo := fstest.MapFS{".gitleaks.toml": {Data: []byte("x")}}
 	run := func(doc map[string]any) audit.Result {
 		return audit.Check(t.Context(), audit.Input{Sources: sources(), Repo: repo, Bindings: b, TOML: toml(doc)})
@@ -119,7 +119,7 @@ func TestAGitleaksKeyInAnotherCaseIsReadAsTheToolReadsIt(t *testing.T) {
 // is split on a dot as the tool splits it.
 func TestAKeyOutsideAsciiIsNotCheckedAndADottedKeyIsSplit(t *testing.T) {
 	t.Parallel()
-	b := []audit.Binding{{"supply.secrets.4", "gitleaks", "allowlist.paths"}}
+	b := []audit.Binding{{Rule: "supply.secrets.4", Tool: "gitleaks", Key: "allowlist.paths"}}
 	repo := fstest.MapFS{".gitleaks.toml": {Data: []byte("x")}}
 	paths := []any{"vendor/"}
 	check := func(doc map[string]any) audit.Result {
@@ -156,7 +156,7 @@ func TestAKeyOutsideAsciiIsNotCheckedAndADottedKeyIsSplit(t *testing.T) {
 // tables, so each is a path allowlist to the tool; here each is not checked.
 func TestAnAllowlistOfAnotherShapeIsNotCheckedNeverPassed(t *testing.T) {
 	t.Parallel()
-	b := []audit.Binding{{"supply.secrets.4", "gitleaks", "allowlist.paths"}}
+	b := []audit.Binding{{Rule: "supply.secrets.4", Tool: "gitleaks", Key: "allowlist.paths"}}
 	repo := fstest.MapFS{".gitleaks.toml": {Data: []byte("x")}}
 	pattern := table(t, "escaped_patterns.txt")[0]
 	str, list := pattern, []any{pattern}

@@ -9,7 +9,7 @@ type Structure struct {
 	// Display only.
 	// Since contract 1.0.
 	Layers []StructureLayers `json:"layers"`
-	// Display only.
+	// Decides: which parts a release holds, so an import contract that names a part the release does not hold is a finding.
 	// Since contract 1.0.
 	Parts []StructureParts `json:"parts"`
 	// Display only.

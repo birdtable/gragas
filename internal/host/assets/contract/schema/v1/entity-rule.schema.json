@@ -24,6 +24,7 @@
         "$ref": "common.schema.json#/$defs/id"
       },
       "x-introduced": "1.0",
+      "x-decides": "which ids name a parent's rule besides its own, so an overlay that tightens, excludes or includes it by an old id finds the rule",
       "default": []
     },
     "statement": {
