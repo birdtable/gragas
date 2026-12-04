@@ -1006,7 +1006,7 @@ func ciToolsSteps(t *testing.T, w testWorkflow) {
 		if name == "verdict" {
 			continue
 		}
-		if name == "decide" {
+		if name == "decide" || name == "baseline" {
 			ciDecideTakesNoTools(t, job, action)
 			continue
 		}

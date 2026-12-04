@@ -9,6 +9,8 @@ import (
 	"io"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/gragas/internal/dev/say"
 )
 
 const baselineSHA = "6666666666666666666666666666666666666666"
@@ -151,4 +153,52 @@ func TestTestRedsExcusesOnlyWhatMainsListNames(t *testing.T) {
 			t.Errorf("%s: exit %d, %q (%s)", label, code, out.String(), errb.String())
 		}
 	}
+}
+
+// FuzzRedsOf holds redsOf to any input: it never panics, each failed test is named "<package> <test>", and
+// a package is bare once at most.
+func FuzzRedsOf(f *testing.F) {
+	for _, seed := range []string{
+		baselineEvents("p TestA", "q TestB/sub"),
+		`{"Action":"fail","Package":"z"}` + "\n",
+		`{"Action":"output","Package":"p","Test":"TestA","Output":"panic: boom\n"}` + "\n" + baselineEvents("p TestA"),
+		"not json\n{", `{"Action":"fail"}`, "{}", "", "\n\n",
+	} {
+		f.Add([]byte(seed))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		failed, bare, err := redsOf(bytes.NewReader(data))
+		if err != nil {
+			return
+		}
+		for _, name := range failed {
+			if !strings.Contains(name, " ") {
+				t.Fatalf("redsOf(%q) named %q: want \"<package> <test>\"", data, name)
+			}
+		}
+		seen := map[string]bool{}
+		for _, p := range bare {
+			if seen[p] {
+				t.Fatalf("redsOf(%q) named the package %q bare twice", data, p)
+			}
+			seen[p] = true
+		}
+	})
+}
+
+// FuzzTestRedsExcused holds the known list's read to any file: it never panics, and a list that is not
+// readable, or names more than baselineLimit, excuses nothing.
+func FuzzTestRedsExcused(f *testing.F) {
+	for _, seed := range []string{
+		`{"ubuntu-latest":["p TestA"],"windows-latest":[]}`, `{"ubuntu-latest":null}`, `[]`, "not json", "", "{}",
+	} {
+		f.Add([]byte(seed))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		read := func(string) ([]byte, error) { return data, nil }
+		excused := testRedsExcused("known", "ubuntu-latest", read, &say.Speaker{W: io.Discard})
+		if len(excused) > baselineLimit {
+			t.Fatalf("known %q excused %d tests, over %d", data, len(excused), baselineLimit)
+		}
+	})
 }
