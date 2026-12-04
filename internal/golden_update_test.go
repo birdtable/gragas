@@ -75,7 +75,7 @@ func TestTheGoldenUpdateWorkflowPushesNothing(t *testing.T) {
 		{"a step pushes", `run: go test -count=1 -run "$PATTERN" "$PKG" -update`, "run: |\n          go test -count=1 -run \"$PATTERN\" \"$PKG\" -update\n          git push origin HEAD"},
 		{"a step runs gh", `run: go test -count=1 -run "$PATTERN" "$PKG" -update`, "run: |\n          go test -count=1 -run \"$PATTERN\" \"$PKG\" -update\n          gh pr list"},
 		{"a step runs gh in backticks", `run: go test -count=1 -run "$PATTERN" "$PKG" -update`, "run: |\n          go test -count=1 -run \"$PATTERN\" \"$PKG\" -update\n          n=`gh pr list`"},
-		{"a step runs gh by its path", `run: go test -count=1 -run "$PATTERN" "$PKG" -update`, "run: |\n          go test -count=1 -run \"$PATTERN\" \"$PKG\" -update\n          /usr/bin/gh pr list"},
+		{"a step runs gh by its path", `run: go test -count=1 -run "$PATTERN" "$PKG" -update`, "run: |\n          go test -count=1 -run \"$PATTERN\" \"$PKG\" -update\n          ./.tools/bin/gh pr list"},
 		{"a step reads a secret", `          PKG: ${{ inputs.package }}` + "\n          PATTERN", `          PKG: ${{ inputs.package }}` + "\n          TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          PATTERN"},
 		{"a push runs it", "on:\n  workflow_dispatch:\n", "on:\n  push:\n  workflow_dispatch:\n"},
 		{"go test runs without -update", `"$PKG" -update`, `"$PKG"`},
