@@ -73,7 +73,8 @@ func Validate(ctx context.Context, p port.Ports, root model.Root, namesFile stri
 // ValidateReleased is Validate with the parent and the imports the rulebook
 // pins read from the releases rs names, fetched when rs.Fetch says so, and
 // the overlay and import contracts checked against them. A pin that cannot
-// be read is a notice naming why, never the run's error.
+// be read is a notice naming why, and one refused is a finding; neither is
+// the run's error.
 func ValidateReleased(ctx context.Context, p port.Ports, root model.Root, namesFile string, rs Releases) (model.Validation, error) {
 	_, v, err := validated(ctx, p, root, namesFile, rs)
 	return v, err

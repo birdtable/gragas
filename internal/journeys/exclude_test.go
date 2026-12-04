@@ -240,12 +240,16 @@ func TestExcludeAndIncludeOverTheParentStandIn(t *testing.T) {
 		t.Errorf("exclude twice:\n%s", again.stdout)
 	}
 
-	r = step(0, "done", with([]string{"rule", "exclude", "std.errors.3"}, decided("Not again")...)...)
+	exclude3 := with([]string{"rule", "exclude", "std.errors.3"}, decided("Not again")...)
+	if d := run(t, dir, env, exclude3...); !strings.Contains(flat(d.stdout), "read from the releases cache") || !strings.Contains(flat(d.stdout), "nothing was fetched") {
+		t.Errorf("the plan of a second exclude does not say it read the cache alone: exit %d\n%s%s", d.code, d.stdout, d.stderr)
+	}
+	r = step(0, "done", exclude3...)
 	if !strings.Contains(read(t, dir, "exclusions.yaml"), "rule: std.errors.3\n    number: 2\n") {
 		t.Error("an exclusion after a lifted one does not take the next number")
 	}
-	if !strings.Contains(flat(r.stdout), "read from the releases cache") || !strings.Contains(flat(r.stdout), "nothing was fetched") {
-		t.Errorf("a second exclude does not say it read the cache alone:\n%s", r.stdout)
+	if strings.Contains(squeezed(r.stdout), squeezed("fetched release")) {
+		t.Errorf("a second exclude says it fetched:\n%s", r.stdout)
 	}
 
 	ex = read(t, dir, "exclusions.yaml")

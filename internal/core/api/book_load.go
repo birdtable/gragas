@@ -104,7 +104,7 @@ func loadBookWith(ctx context.Context, p port.Ports, root model.Root, namesFile 
 // LoadBookReleased is LoadBookNamed with the parent and the imports the book
 // pins read through readPinned from the releases rs names, so the overlay and
 // import contracts are checked against them. A pin that cannot be read is
-// left out, and its notice says why.
+// left out, and its notice says why; one refused is a finding.
 func LoadBookReleased(ctx context.Context, p port.Ports, root model.Root, namesFile string, rs Releases) (BookReport, error) {
 	return loadBookComposed(ctx, p, root, namesFile, nil, func(b model.Book) (format.Composed, error) {
 		return composedOf(ctx, p, rs, b)

@@ -57,23 +57,38 @@ func RuleInclude(ctx context.Context, p port.Ports, ask OverlayAsk, req model.In
 func overParent[R any](ctx context.Context, p port.Ports, ask OverlayAsk, req *R, files *model.PlanFiles,
 	plan func(model.Book, lifecycle.Parent, R, lifecycle.Moment) (lifecycle.Plan, error),
 ) (*Change, *model.Refusal, error) {
-	// fetched says a reading of this change fetched the parent: the first
-	// does, on a run with --apply, and the plan the screen shows says so.
-	fetched := false
-	return composeTo(ctx, p, ask.ChangeAsk, exclusionFiles, func(ctx context.Context, b model.Book, f model.PlanFiles, m lifecycle.Moment) (lifecycle.Plan, error) {
+	// fetched says what a reading of this change fetched, "" for nothing:
+	// the first reading of a run with --apply fetches, and the plan and the
+	// applied run's ending say so.
+	fetched := ""
+	return sayFetched(&fetched)(composeTo(ctx, p, ask.ChangeAsk, exclusionFiles, func(ctx context.Context, b model.Book, f model.PlanFiles, m lifecycle.Moment) (lifecycle.Plan, error) {
 		read, err := planParent(ctx, p, ask.releases(), b)
 		if err != nil {
 			return lifecycle.Plan{}, err
+		}
+		if read != nil && read.fresh {
+			fetched = read.fetched()
 		}
 		*files = f
 		out, err := plan(b, parentOf(b, read), *req, m)
 		if err != nil || read == nil {
 			return out, err
 		}
-		fetched = fetched || read.fresh
-		out.Sections = append([]model.Section{read.section(fetched)}, out.Sections...)
+		out.Sections = append([]model.Section{read.section(fetched != "")}, out.Sections...)
 		return out, nil
-	})
+	}))
+}
+
+// sayFetched has the change's applied run say, after the files it wrote,
+// the release a reading fetched, which *fetched names when one did: an
+// applied run shows no plan, so its ending is where a fetch is said.
+func sayFetched(fetched *string) func(*Change, *model.Refusal, error) (*Change, *model.Refusal, error) {
+	return func(c *Change, r *model.Refusal, err error) (*Change, *model.Refusal, error) {
+		if c != nil {
+			c.closing = func() (string, string) { return *fetched, "" }
+		}
+		return c, r, err
+	}
 }
 
 // parentOf is the parent of the book as its bundle read holds it. A book

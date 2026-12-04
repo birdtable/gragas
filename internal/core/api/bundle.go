@@ -175,9 +175,14 @@ func (r pinnedRelease) section(fresh bool) model.Section {
 	held := "held to " + r.pin.field + " " + r.pin.hash
 	line := "read from the releases cache, " + held + "; nothing was fetched"
 	if fresh {
-		line = "fetched release " + r.pin.version + " of " + r.pin.rulebook + " from " + r.source + " into the releases cache, " + held
+		line = r.fetched() + ", " + held
 	}
 	return model.Section{Title: "The " + r.pin.role + " " + r.pin.name(), Lines: []string{line, unwithdrawn}}
+}
+
+// fetched says the release was fetched, from where and into what.
+func (r pinnedRelease) fetched() string {
+	return "fetched release " + r.pin.version + " of " + r.pin.rulebook + " from " + r.source + " into the releases cache"
 }
 
 // readPinned is the bundle of the release pin names, held to its content

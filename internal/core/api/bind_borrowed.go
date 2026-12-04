@@ -96,10 +96,10 @@ func (pl plans[R]) to(ctx context.Context, p port.Ports, ask OverlayAsk, id stri
 		}
 		return byID(id, false)(l)
 	}
-	// fetched says a reading of this change fetched the parent, as
-	// overParent's does.
-	fetched := false
-	return composeTo(ctx, p, ask.ChangeAsk, at, func(ctx context.Context, b model.Book, f model.PlanFiles, m lifecycle.Moment) (lifecycle.Plan, error) {
+	// fetched says what a reading of this change fetched, "" for nothing,
+	// as overParent's does.
+	fetched := ""
+	return sayFetched(&fetched)(composeTo(ctx, p, ask.ChangeAsk, at, func(ctx context.Context, b model.Book, f model.PlanFiles, m lifecycle.Moment) (lifecycle.Plan, error) {
 		*files = f
 		rk := newRankers(p.Plugins, ask.Root).reading(b.Identity)
 		out, err := pl.plan(ctx, asked{p, ask, model.RuleID(id), &fetched}, b, *req, rk, m)
@@ -108,16 +108,16 @@ func (pl plans[R]) to(ctx context.Context, p port.Ports, ask OverlayAsk, id stri
 			return lifecycle.Plan{}, cerr
 		}
 		return out, err
-	})
+	}))
 }
 
 // asked is what a request is planned against: the ports, the overlay
-// asked of and the rule, and whether a reading has fetched the parent.
+// asked of and the rule, and what a reading has fetched of the parent.
 type asked struct {
 	p       port.Ports
 	ask     OverlayAsk
 	id      model.RuleID
-	fetched *bool
+	fetched *string
 }
 
 // plan is one reading's plan of req, ranked by rk.
@@ -132,13 +132,15 @@ func (pl plans[R]) plan(ctx context.Context, a asked, b model.Book, req R, rk *r
 	if err != nil {
 		return lifecycle.Plan{}, err
 	}
+	if rel != nil && rel.fresh {
+		*a.fetched = rel.fetched()
+	}
 	out, err := pl.lent(b, l, req, guard(rk.of(ctx)), m)
 	if err != nil || len(out.Delta.Changes) == 0 {
 		return out, err
 	}
 	if rel != nil {
-		*a.fetched = *a.fetched || rel.fresh
-		out.Sections = append([]model.Section{rel.section(*a.fetched)}, out.Sections...)
+		out.Sections = append([]model.Section{rel.section(*a.fetched != "")}, out.Sections...)
 	}
 	return withBorrowedStanding(out, l)
 }
