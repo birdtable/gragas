@@ -303,3 +303,38 @@ func TestTheGoTestStepRunsOnMacOSBash(t *testing.T) {
 		t.Error("a go test step that uses mapfile is judged sound")
 	}
 }
+
+// testStaticMembersStep is the text of test.yml's static job's "members" step: from its name to the
+// next step's, or to the end of the file.
+func testStaticMembersStep(text string) string {
+	_, rest, ok := strings.Cut(text, "      - name: members\n")
+	if !ok {
+		return ""
+	}
+	step, _, _ := strings.Cut(rest, "\n      - name:")
+	step, _, _ = strings.Cut(step, "\n\n")
+	return step
+}
+
+// TestTheStaticMembersStepRunsOnMacOSBash: the static job's members step uses no mapfile or
+// readarray, since TestTheStaticGroupsRunEveryMemberExactlyOnce runs it as the runner does on every
+// OS, macOS's bash 3.2 among them (it died there on mapfile with exit 127). Plant: the step's own
+// line that starts the list the members are read into, with a mapfile in its place.
+func TestTheStaticMembersStepRunsOnMacOSBash(t *testing.T) {
+	t.Parallel()
+	text := read(t, ".github/workflows/test.yml")
+	step := testStaticMembersStep(text)
+	if !strings.Contains(step, "landing members") {
+		t.Fatal("test.yml holds no members step that runs landing members")
+	}
+	for _, p := range longRunsBashProblems(step) {
+		t.Error(p)
+	}
+	planted := testStaticMembersStep(strings.Replace(text, "members=()\n", "mapfile -t members <<< \"$picked\"\n", 1))
+	if planted == step {
+		t.Fatal("test.yml's members step holds no members=()")
+	}
+	if len(longRunsBashProblems(planted)) == 0 {
+		t.Error("a members step that uses mapfile is judged sound")
+	}
+}
