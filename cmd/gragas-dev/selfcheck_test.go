@@ -53,7 +53,7 @@ func realDoc(word model.Word) []byte {
 func selfCheckMisses(judge func(int, []byte, []byte) (string, error)) []string {
 	var out []string
 	said, err := judge(0, realDoc(model.Done), nil)
-	if err != nil || said != "done, 0 findings" {
+	if err != nil || said != "done, findings: 0" {
 		out = append(out, fmt.Sprintf("a check that ended done: %q, %v; want green with its sentence", said, err))
 	}
 	for _, c := range []struct {
