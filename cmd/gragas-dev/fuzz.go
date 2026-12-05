@@ -245,21 +245,19 @@ func fuzzArgsFor(t fuzzTarget, fuzztime string, workers int) []string {
 // goWarm is the real fuzzWarm: the same go test line as the run, for one execution, so the packages
 // it builds with fuzz instrumentation are in the build cache when the timed run starts.
 func goWarm(ctx context.Context, dir string, t fuzzTarget, workers int) (string, error) {
-	cmd := exec.CommandContext(ctx, fuzzGo, "test")
-	cmd.Args = append(cmd.Args, fuzzArgsFor(t, "1x", workers)...)
-	cmd.Dir = dir
-	var buf bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &buf, &buf
-	cmd.WaitDelay = 5 * time.Second
-	err := cmd.Run()
-	return buf.String(), err
+	return goTest(ctx, dir, fuzzArgsFor(t, "1x", workers))
 }
 
 // goFuzz is the real fuzzRun: go test for the one target, with the tests
 // switched off, so only the fuzz run is timed.
 func goFuzz(ctx context.Context, dir string, t fuzzTarget, fuzztime time.Duration, workers int) (string, error) {
+	return goTest(ctx, dir, fuzzArgs(t, fuzztime, workers))
+}
+
+// goTest is go test with args, in dir, its output kept: the one place the fuzz command runs it.
+func goTest(ctx context.Context, dir string, args []string) (string, error) {
 	cmd := exec.CommandContext(ctx, fuzzGo, "test")
-	cmd.Args = append(cmd.Args, fuzzArgs(t, fuzztime, workers)...)
+	cmd.Args = append(cmd.Args, args...)
 	cmd.Dir = dir
 	var buf bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &buf, &buf
