@@ -1,11 +1,11 @@
 // Layout shift through the shell, in a real browser, both engines
 // (web.layout.3, web.layout.1): each view's address opened in a viewport of
 // 390, 900 and 1440 pixels in both themes, with the fixture bundle and report
-// inlined. Every box on the page at first paint is measured again once the
-// view is ready, and none has moved more than 8 pixels. Where the engine
-// reports layout shifts (the Layout Instability API, which Chromium has and
-// WebKit does not), their sum, the cumulative layout shift, is at most 0.1. At
-// 320 and 390 the page never scrolls sideways.
+// inlined. Every box a reader can see at first paint (not one clipped away) is
+// measured again once the view is ready, and none has moved more than 8
+// pixels. Where the engine reports layout shifts (the Layout Instability API,
+// which Chromium has and WebKit does not), their sum, the cumulative layout
+// shift, is at most 0.1. At 320 and 390 the page never scrolls sideways.
 import {
   createExplorerClient,
   documentBlocks,
@@ -101,12 +101,31 @@ const settledState = (): string | undefined => {
 
 type Box = Readonly<{ el: Element; x: number; y: number }>;
 
-/** Every element the page draws with a box, as it stands now. */
-function boxes(): Box[] {
-  return [...document.querySelectorAll("main *, header *, nav *")].flatMap(
+/** Whether a computed `clip-path` cuts the whole box away: an inset whose opposite sides meet or cross. */
+function clipsAll(clipPath: string): boolean {
+  const inset = /^inset\((.*?)(?:\s+round\b.*)?\)$/.exec(clipPath.trim());
+  if (inset?.[1] === undefined) return false;
+  const sides = inset[1].trim().split(/\s+/);
+  const pct = sides.map((s) => (s.endsWith("%") ? Number.parseFloat(s) : NaN));
+  const [top = NaN, right = top, bottom = top, left = right] = pct;
+  return top + bottom >= 100 || left + right >= 100;
+}
+
+/** Whether `el` is drawn nowhere: it, or an ancestor, is clipped away (the visually-hidden pattern), so a reader never sees it move. */
+function drawnNowhere(el: Element): boolean {
+  for (let at: Element | null = el; at !== null; at = at.parentElement) {
+    if (clipsAll(getComputedStyle(at).clipPath)) return true;
+  }
+  return false;
+}
+
+/** Every element the page draws with a box, as it stands now: not the ones drawn nowhere. */
+function boxes(scope: ParentNode = document): Box[] {
+  return [...scope.querySelectorAll("main *, header *, nav *")].flatMap(
     (el) => {
       const r = el.getBoundingClientRect();
-      return r.width === 0 && r.height === 0 ? [] : [{ el, x: r.x, y: r.y }];
+      if (r.width === 0 && r.height === 0) return [];
+      return drawnNowhere(el) ? [] : [{ el, x: r.x, y: r.y }];
     },
   );
 }
@@ -188,6 +207,38 @@ describe("the moved check", () => {
     } finally {
       still.remove();
       pushed.remove();
+    }
+  });
+});
+
+describe("the boxes the journey measures", () => {
+  test("ignores a hidden header cell that moves, and reports a visible cell that moves", () => {
+    const main = document.createElement("main");
+    const table = document.createElement("table");
+    table.style.borderCollapse = "collapse";
+    const thead = table.createTHead();
+    thead.style.cssText =
+      "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)";
+    const th = document.createElement("th");
+    th.textContent = "Strength";
+    thead.insertRow().append(th);
+    const td = document.createElement("td");
+    td.textContent = "cell";
+    table.createTBody().insertRow().append(td);
+    main.append(table);
+    document.body.append(main);
+    try {
+      const before = boxes(main);
+      expect(before.map((b) => b.el)).toContain(td);
+      expect(before.map((b) => b.el)).not.toContain(th);
+      th.style.position = "relative";
+      th.style.left = "40px";
+      expect(moved(before, 8)).toEqual([]);
+      td.style.position = "relative";
+      td.style.left = "40px";
+      expect(moved(before, 8)).toEqual(["td moved 40 px"]);
+    } finally {
+      main.remove();
     }
   });
 });
