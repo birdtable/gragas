@@ -131,7 +131,7 @@ type fuzzLimit func(context.Context, fuzzTarget) (context.Context, context.Cance
 
 // fuzzCommandLimited is fuzzCommand with the limit of each target given.
 func fuzzCommandLimited(ctx context.Context, p fuzzPlan, run fuzzRun, limit fuzzLimit, out io.Writer) (bool, error) {
-	dir, fuzztime, grace, jobs, cpus := p.dir, p.fuzztime, p.grace, p.jobs, p.cpus
+	dir, fuzztime, jobs, cpus := p.dir, p.fuzztime, p.jobs, p.cpus
 	targets, err := fuzzTargets(dir)
 	if err != nil {
 		return false, err
@@ -160,40 +160,7 @@ func fuzzCommandLimited(ctx context.Context, p fuzzPlan, run fuzzRun, limit fuzz
 		// measured: the 35 fuzz targets 3 at once, 2100s to 739s at 15 CPUs, run on 2026-11-09
 		wg.Go(func() {
 			defer func() { <-slots }()
-			if p.warm != nil {
-				wctx, wcancel := context.WithTimeout(ctx, p.warmLimit)
-				text, err := p.warm(wctx, dir, t, workers)
-				if err == nil {
-					err = wctx.Err()
-				}
-				wcancel()
-				if err != nil {
-					mu.Lock()
-					defer mu.Unlock()
-					talk.Text(fmt.Sprintf("fuzz: %s in %s for %s\n%sfuzz: %s FAILED building before its fuzzing: %v\n", t.name, t.pkg, fuzztime, withNewline(text), t.name, err))
-					if first == "" {
-						first = t.name + " in " + t.pkg
-					}
-					failed = append(failed, t.name)
-					return
-				}
-			}
-			tctx, cancel := limit(ctx, t)
-			start := clock.Clock{}.Now()
-			text, err := run(tctx, dir, t, fuzztime, workers)
-			timedOut := errors.Is(tctx.Err(), context.DeadlineExceeded)
-			cancel()
-			took := clock.Clock{}.Now().Sub(start).Round(time.Second)
-			var result string
-			switch {
-			case timedOut:
-				err = fmt.Errorf("did not stop within %s of its %s", grace, fuzztime)
-				result = fmt.Sprintf("fuzz: %s FAILED after %s: %v", t.name, took, err)
-			case err != nil:
-				result = fmt.Sprintf("fuzz: %s FAILED after %s: %v", t.name, took, err)
-			default:
-				result = fmt.Sprintf("fuzz: %s ok in %s", t.name, took)
-			}
+			text, result, err := fuzzOne(ctx, p, t, workers, run, limit)
 			mu.Lock()
 			defer mu.Unlock()
 			talk.Text(fmt.Sprintf("fuzz: %s in %s for %s\n%s%s\n", t.name, t.pkg, fuzztime, withNewline(text), result))
@@ -218,6 +185,38 @@ func fuzzCommandLimited(ctx context.Context, p fuzzPlan, run fuzzRun, limit fuzz
 	talk.Text(fmt.Sprintf("fuzz: %d targets, %d at a time, %s each: all ok\n", len(targets), jobs, fuzztime))
 	talk.Text(countLine(len(targets), "tests") + "\n")
 	return true, talk.Err
+}
+
+// fuzzOne is one target's turn: its build ahead, when the plan has one, and then the run under its limit,
+// whose clock starts after the build. It returns what the target printed and its result line; a
+// build that fails or overruns, a run that fails and a run that outlives fuzztime plus grace all
+// come back as err.
+func fuzzOne(ctx context.Context, p fuzzPlan, t fuzzTarget, workers int, run fuzzRun, limit fuzzLimit) (text, result string, err error) {
+	if p.warm != nil {
+		wctx, wcancel := context.WithTimeout(ctx, p.warmLimit)
+		text, err = p.warm(wctx, p.dir, t, workers)
+		if err == nil {
+			err = wctx.Err()
+		}
+		wcancel()
+		if err != nil {
+			return text, fmt.Sprintf("fuzz: %s FAILED building before its fuzzing: %v", t.name, err), err
+		}
+	}
+	tctx, cancel := limit(ctx, t)
+	start := clock.Clock{}.Now()
+	text, err = run(tctx, p.dir, t, p.fuzztime, workers)
+	timedOut := errors.Is(tctx.Err(), context.DeadlineExceeded)
+	cancel()
+	took := clock.Clock{}.Now().Sub(start).Round(time.Second)
+	switch {
+	case timedOut:
+		err = fmt.Errorf("did not stop within %s of its %s", p.grace, p.fuzztime)
+		return text, fmt.Sprintf("fuzz: %s FAILED after %s: %v", t.name, took, err), err
+	case err != nil:
+		return text, fmt.Sprintf("fuzz: %s FAILED after %s: %v", t.name, took, err), err
+	}
+	return text, fmt.Sprintf("fuzz: %s ok in %s", t.name, took), nil
 }
 
 func withNewline(s string) string {
