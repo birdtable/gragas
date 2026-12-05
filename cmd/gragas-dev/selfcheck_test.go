@@ -9,6 +9,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // TestTheSelfCheckIsGreenOnlyOnACheckThatEndedDone: the member's verdict on
@@ -25,7 +28,7 @@ func TestTheSelfCheckIsGreenOnlyOnACheckThatEndedDone(t *testing.T) {
 		lenient := func(code int, out, stderr []byte) (string, error) {
 			var got selfChecked
 			if err := json.Unmarshal(out, &got); err == nil {
-				return got.Msg, nil
+				return got.sentence(), nil
 			}
 			return judgeSelfCheck(code, out, stderr)
 		}
@@ -35,12 +38,22 @@ func TestTheSelfCheckIsGreenOnlyOnACheckThatEndedDone(t *testing.T) {
 	})
 }
 
+// realDoc is the document gragas --json check writes for a run that ended on
+// word, made by the code that writes it, so the reader is held to the real one.
+func realDoc(word model.Word) []byte {
+	out, err := json.Marshal(coreapi.ProjectDocOf(model.ProjectCheck{}, word))
+	if err != nil {
+		panic(err)
+	}
+	return out
+}
+
 // selfCheckMisses is each way the judge differs from the rule: green only on
 // exit 0 with an answer that ended done.
 func selfCheckMisses(judge func(int, []byte, []byte) (string, error)) []string {
 	var out []string
-	said, err := judge(0, []byte(`{"ended":"done","msg":"no finding"}`), nil)
-	if err != nil || said != "no finding" {
+	said, err := judge(0, realDoc(model.Done), nil)
+	if err != nil || said != "done, 0 findings" {
 		out = append(out, fmt.Sprintf("a check that ended done: %q, %v; want green with its sentence", said, err))
 	}
 	for _, c := range []struct {
@@ -50,9 +63,9 @@ func selfCheckMisses(judge func(int, []byte, []byte) (string, error)) []string {
 		stderr string
 		want   string
 	}{
-		{"a finding", 1, `{"ended":"refused","msg":"2 findings"}`, "", "2 findings"},
-		{"done with an exit that is not 0", 1, `{"ended":"done","msg":"ok"}`, "", "exit status 1"},
-		{"another word with exit 0", 0, `{"ended":"not ready","msg":"no release"}`, "", "no release"},
+		{"a finding", 1, string(realDoc(model.Findings)), "", "it ended"},
+		{"done with an exit that is not 0", 1, string(realDoc(model.Done)), "", "exit status 1"},
+		{"another word with exit 0", 0, string(realDoc(model.Failed)), "", "it ended"},
 		{"an answer it cannot read", 0, `checked`, "", "could not be read"},
 		{"no answer, a crash", 2, ``, "panic: boom", "panic: boom"},
 	} {
@@ -66,8 +79,8 @@ func selfCheckMisses(judge func(int, []byte, []byte) (string, error)) []string {
 // FuzzJudgeSelfCheck: any exit code, answer and stderr gets a verdict and
 // never a panic; green is only on exit 0 with an answer that ended done.
 func FuzzJudgeSelfCheck(f *testing.F) {
-	f.Add(0, []byte(`{"ended":"done","msg":"no finding"}`), []byte(""))
-	f.Add(1, []byte(`{"ended":"refused","msg":"2 findings"}`), []byte(""))
+	f.Add(0, realDoc(model.Done), []byte(""))
+	f.Add(1, realDoc(model.Findings), []byte(""))
 	f.Add(2, []byte(``), []byte("panic: boom"))
 	f.Fuzz(func(t *testing.T, code int, out, stderr []byte) {
 		_, err := judgeSelfCheck(code, out, stderr)
