@@ -9,12 +9,13 @@
 package release
 
 import (
-	"reflect"
+	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/ordered"
 )
 
 // RuleChange is one way a rule differs between two releases.
@@ -64,6 +65,8 @@ func (c RuleChange) Inverse() RuleChange {
 		return RuleRestored
 	case RuleRestored:
 		return RuleRetired
+	case RuleRenumbered, RuleReplaced, RuleStrength, RuleScope, RuleStatement, RuleExplanation, RuleTranslation, RuleRemedy:
+		return c
 	}
 	return c
 }
@@ -105,6 +108,8 @@ func (c BindingChange) Inverse() BindingChange {
 		return BindingLoosened
 	case BindingLoosened:
 		return BindingTightened
+	case BindingCannotCompare, BindingMoved, BindingRemedy:
+		return c
 	}
 	return c
 }
@@ -224,6 +229,8 @@ func (c TranslationChange) Inverse() TranslationChange {
 		return TranslationRemoved
 	case TranslationRemoved:
 		return TranslationAdded
+	case TranslationChanged:
+		return c
 	}
 	return c
 }
@@ -329,11 +336,14 @@ func renamed(a, b model.Rule) bool {
 
 // ruleOrder is the order of the RuleChange constants, which a rule's changes
 // are listed in.
-var ruleOrder = []RuleChange{RuleAdded, RuleRemoved, RuleRenumbered, RuleRetired, RuleRestored, RuleReplaced,
-	RuleStrength, RuleScope, RuleStatement, RuleExplanation, RuleTranslation, RuleRemedy}
+func ruleOrder() []RuleChange {
+	return []RuleChange{RuleAdded, RuleRemoved, RuleRenumbered, RuleRetired, RuleRestored, RuleReplaced,
+		RuleStrength, RuleScope, RuleStatement, RuleExplanation, RuleTranslation, RuleRemedy}
+}
 
 func sortChanges(cs []RuleChange) {
-	slices.SortFunc(cs, func(a, b RuleChange) int { return slices.Index(ruleOrder, a) - slices.Index(ruleOrder, b) })
+	order := ruleOrder()
+	slices.SortFunc(cs, func(a, b RuleChange) int { return slices.Index(order, a) - slices.Index(order, b) })
 }
 
 // pairDiff is how a rule differs from the rule it was.
@@ -357,7 +367,7 @@ func pairDiff(old, now model.Rule, translated bool, cmp CompareBinding) RuleDiff
 	if old.Statement != now.Statement {
 		d.Changes = append(d.Changes, RuleStatement)
 	}
-	if !reflect.DeepEqual(old.Reasoning, now.Reasoning) {
+	if reasonText(old) != reasonText(now) {
 		d.Changes = append(d.Changes, RuleExplanation)
 	}
 	if translated {
@@ -369,6 +379,16 @@ func pairDiff(old, now model.Rule, translated bool, cmp CompareBinding) RuleDiff
 	}
 	sortChanges(d.Changes)
 	return d
+}
+
+// reasonText is a rule's reasoning as text, so two are compared without
+// reading the prose a field at a time.
+func reasonText(r model.Rule) string {
+	x := model.Reasoning{}
+	if r.Reasoning != nil {
+		x = *r.Reasoning
+	}
+	return fmt.Sprintf("%+v", x)
 }
 
 // sameScope says whether two rules apply where they did: the scope and the
@@ -468,7 +488,7 @@ func bindingDiffs(old, now []model.Binding, cmp CompareBinding) []BindingDiff {
 // pairBinding is how a binding differs from the one it was at its entry.
 func pairBinding(e BoundEntry, old, now model.Binding, cmp CompareBinding) []BindingDiff {
 	var out []BindingDiff
-	if !reflect.DeepEqual(normal(old), normal(now)) {
+	if !sameBinding(normal(old), normal(now)) {
 		order := OrderUnknown
 		if cmp != nil {
 			order = cmp(normal(old), normal(now))
@@ -514,7 +534,7 @@ func movedBindings(goneOld, goneNew []held) (moved []BindingDiff, restOld, restN
 		}
 		i := slices.IndexFunc(goneNew, func(n held) bool { return key(n) == k })
 		n := goneNew[i]
-		if !reflect.DeepEqual(withoutKey(normal(o.b)), withoutKey(normal(n.b))) {
+		if !sameBinding(withoutKey(normal(o.b)), withoutKey(normal(n.b))) {
 			restOld = append(restOld, o)
 			continue
 		}
@@ -531,6 +551,46 @@ func movedBindings(goneOld, goneNew []held) (moved []BindingDiff, restOld, restN
 		}
 	}
 	return moved, restOld, restNew
+}
+
+// sameBinding says whether two bindings state the same, field by field, a
+// value as the book holds it: a list by its items and a map by its keys.
+func sameBinding(a, b model.Binding) bool {
+	return a.Tool == b.Tool && a.Target == b.Target && a.Key == b.Key && a.Severity == b.Severity &&
+		a.Rung == b.Rung && a.RunPoint == b.RunPoint && a.Pair == b.Pair && a.PairPath == b.PairPath &&
+		a.Tightens == b.Tightens && a.Checker == b.Checker && a.Remedy == b.Remedy && a.Reason == b.Reason &&
+		sameValue(a.Value, b.Value) && sameValue(a.Options, b.Options)
+}
+
+// sameValue says whether two values a binding holds are the same.
+func sameValue(a, b any) bool {
+	if m, ok := a.(*ordered.Map); ok {
+		a = ordered.Plain(m)
+	}
+	if m, ok := b.(*ordered.Map); ok {
+		b = ordered.Plain(m)
+	}
+	switch x := a.(type) {
+	case []any:
+		y, ok := b.([]any)
+		return ok && slices.EqualFunc(x, y, sameValue)
+	case []string:
+		y, ok := b.([]string)
+		return ok && slices.Equal(x, y)
+	case map[string]any:
+		y, ok := b.(map[string]any)
+		if !ok || len(x) != len(y) {
+			return false
+		}
+		for k, v := range x {
+			w, has := y[k]
+			if !has || !sameValue(v, w) {
+				return false
+			}
+		}
+		return true
+	}
+	return fmt.Sprintf("%T %v", a, a) == fmt.Sprintf("%T %v", b, b)
 }
 
 func withoutKey(b model.Binding) model.Binding {

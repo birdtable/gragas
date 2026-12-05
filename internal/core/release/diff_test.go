@@ -3,7 +3,6 @@ package release_test
 import (
 	"encoding/json"
 	"fmt"
-	"math/rand"
 	"os"
 	"slices"
 	"strings"
@@ -15,16 +14,18 @@ import (
 )
 
 // severityRank is the order the tests' comparison holds severities in.
-var severityRank = map[model.Severity]int{"off": 0, "info": 1, "warning": 2, "error": 3}
+func severityRank(s model.Severity) int {
+	return slices.Index([]model.Severity{"off", "info", "warning", "error"}, s)
+}
 
 // bySeverity is a CompareBinding that ranks the severity and calls any other
 // difference one it cannot rank. It is the inverse of itself: what it calls
 // tighter one way it calls looser the other.
 func bySeverity(was, now model.Binding) release.Order {
 	switch {
-	case severityRank[now.Severity] > severityRank[was.Severity]:
+	case severityRank(now.Severity) > severityRank(was.Severity):
 		return release.OrderTighter
-	case severityRank[now.Severity] < severityRank[was.Severity]:
+	case severityRank(now.Severity) < severityRank(was.Severity):
 		return release.OrderLooser
 	}
 	return release.OrderUnknown
@@ -147,7 +148,13 @@ func TestDiffNamesEveryKindOfChangeOverTheThreeReleases(t *testing.T) {
 	d1 := release.Diff(v100, v110, bySeverity)
 	d2 := release.Diff(v110, v120, bySeverity)
 	d3 := release.Diff(v100, v120, bySeverity)
+	checkRules(t, d1, d2, d3)
+	checkBindings(t, d1)
+	checkKindsSeen(t, d1, d2, d3)
+}
 
+func checkRules(t *testing.T, d1, d2, d3 release.Delta) {
+	t.Helper()
 	errs := ruleOf(t, d1, "go.errors.1")
 	for _, c := range []release.RuleChange{release.RuleStrength, release.RuleStatement, release.RuleExplanation, release.RuleTranslation, release.RuleRemedy} {
 		if !errs.Has(c) {
@@ -163,21 +170,11 @@ func TestDiffNamesEveryKindOfChangeOverTheThreeReleases(t *testing.T) {
 	if r := ruleOf(t, d1, "base.naming.2"); !slices.Equal(r.Changes, []release.RuleChange{release.RuleRetired, release.RuleReplaced, release.RuleTranslation}) {
 		t.Errorf("base.naming.2 = %v", r.Changes)
 	}
-	if r := ruleOf(t, d1, "base.old.1"); !slices.Equal(r.Changes, []release.RuleChange{release.RuleRemoved}) {
-		t.Errorf("base.old.1 = %v", r.Changes)
-	}
 	if r := ruleOf(t, d1, "base.naming.1"); !slices.Equal(r.Changes, []release.RuleChange{release.RuleAdded}) {
 		t.Errorf("base.naming.1 = %v", r.Changes)
 	}
-	if r := ruleOf(t, d1, "go.mod.1"); len(r.Bindings) != 1 || r.Bindings[0].Change != release.BindingMoved || r.Bindings[0].Was == nil || r.Bindings[0].Was.Key != "mod-a" || r.Bindings[0].Entry.Key != "mod-b" {
-		t.Errorf("go.mod.1 = %+v, want one binding moved from mod-a to mod-b", r.Bindings)
-	}
-	if got := bindingChanges(ruleOf(t, d1, "web.cmp.1")); !slices.Equal(got, []release.BindingChange{release.BindingLoosened}) {
-		t.Errorf("web.cmp.1 = %v", got)
-	}
-	cmp := bindingChanges(ruleOf(t, d1, "web.cmp.2"))
-	if !slices.Equal(cmp, []release.BindingChange{release.BindingCannotCompare}) || !cmp[0].Loosened() {
-		t.Errorf("web.cmp.2 = %v, want one that cannot be compared, which counts as loosened", cmp)
+	if r := ruleOf(t, d1, "base.old.1"); !slices.Equal(r.Changes, []release.RuleChange{release.RuleRemoved}) {
+		t.Errorf("base.old.1 = %v", r.Changes)
 	}
 	if r := ruleOf(t, d2, "base.naming.2"); !r.Has(release.RuleRestored) || !r.Has(release.RuleReplaced) {
 		t.Errorf("base.naming.2 1.1.0 to 1.2.0 = %v", r.Changes)
@@ -196,7 +193,24 @@ func TestDiffNamesEveryKindOfChangeOverTheThreeReleases(t *testing.T) {
 	if r := ruleOf(t, d3, "go.layout.2"); r.Was != "go.layout.1" || !r.Has(release.RuleScope) {
 		t.Errorf("go.layout.2 over both = %+v, want a rename with the scope change", r)
 	}
+}
 
+func checkBindings(t *testing.T, d1 release.Delta) {
+	t.Helper()
+	if r := ruleOf(t, d1, "go.mod.1"); len(r.Bindings) != 1 || r.Bindings[0].Change != release.BindingMoved || r.Bindings[0].Was == nil || r.Bindings[0].Was.Key != "mod-a" || r.Bindings[0].Entry.Key != "mod-b" {
+		t.Errorf("go.mod.1 = %+v, want one binding moved from mod-a to mod-b", r.Bindings)
+	}
+	if got := bindingChanges(ruleOf(t, d1, "web.cmp.1")); !slices.Equal(got, []release.BindingChange{release.BindingLoosened}) {
+		t.Errorf("web.cmp.1 = %v", got)
+	}
+	cmp := bindingChanges(ruleOf(t, d1, "web.cmp.2"))
+	if !slices.Equal(cmp, []release.BindingChange{release.BindingCannotCompare}) || !cmp[0].Loosened() {
+		t.Errorf("web.cmp.2 = %v, want one that cannot be compared, which counts as loosened", cmp)
+	}
+}
+
+func checkKindsSeen(t *testing.T, d1, d2, d3 release.Delta) {
+	t.Helper()
 	rules, bindings, presets, trans := map[release.RuleChange]bool{}, map[release.BindingChange]bool{}, map[release.PresetChange]bool{}, map[release.TranslationChange]bool{}
 	for _, d := range []release.Delta{d1, d2, d3} {
 		for _, r := range d.Rules {
@@ -304,7 +318,16 @@ func TestSeveralBindingsLeftAreNotMoved(t *testing.T) {
 
 // generated is a bundle made from the seed: a few rules out of a small pool, of
 // each status, with a few bindings each.
-func generated(r *rand.Rand, version string) model.Bundle {
+// gen is a seeded source of small numbers, the same from run to run.
+type gen struct{ state uint64 }
+
+// Intn is a number from 0 up to n.
+func (g *gen) Intn(n int) int {
+	g.state = g.state*6364136223846793005 + 1442695040888963407
+	return int(g.state>>33) % n
+}
+
+func generated(r *gen, version string) model.Bundle {
 	var rules []model.Rule
 	var trans []model.Translation
 	sevs := []model.Severity{"off", "info", "warning", "error"}
@@ -337,8 +360,8 @@ func generated(r *rand.Rand, version string) model.Bundle {
 		if r.Intn(3) == 0 {
 			x.Scope = &model.RuleScope{Paths: []string{fmt.Sprint("dir", r.Intn(2))}}
 		}
-		if strings.HasSuffix(id, "x") {
-			x.Aliases = []model.RuleID{model.RuleID(strings.TrimSuffix(id, "x"))}
+		if base, ok := strings.CutSuffix(id, "x"); ok {
+			x.Aliases = []model.RuleID{model.RuleID(base)}
 		}
 		rules = append(rules, x)
 		if r.Intn(2) == 0 {
@@ -423,7 +446,7 @@ func dump(d release.Delta) string {
 func TestDiffOfABundleWithItselfIsEmptyAndTheReverseIsTheInverse(t *testing.T) {
 	t.Parallel()
 	for seed := range int64(400) {
-		r := rand.New(rand.NewSource(seed))
+		r := &gen{state: uint64(seed)}
 		a, b := generated(r, "1"), generated(r, "2")
 		if d := release.Diff(a, a, bySeverity); !d.Empty() {
 			t.Fatalf("seed %d: diff(a, a) = %s", seed, dump(d))

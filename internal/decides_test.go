@@ -255,7 +255,7 @@ func admissions() []admission {
 		pkg: "internal/core/release", fn: "pairDiff", field: "Rule.Statement", reads: 2,
 		reason: "listed as a statement change, the fact a release diff reports; nothing else follows from it",
 	}, {
-		pkg: "internal/core/release", fn: "pairDiff", field: "Rule.Reasoning", reads: 2,
+		pkg: "internal/core/release", fn: "reasonText", field: "Rule.Reasoning", reads: 1,
 		reason: "listed as an explanation change, the fact a release diff reports; nothing else follows from it",
 	}, {
 		pkg: "internal/core/release", fn: "translationDiffs", field: "Translation.Text", reads: 2,
