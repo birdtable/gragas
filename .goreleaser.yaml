@@ -46,15 +46,23 @@ archives:
     # go-licenses' report (the licences member checks it and fails a hand edit).
     files:
       - src: LICENSE
-        info: &file
+        info:
           owner: root
           group: root
           mode: 0o644
           mtime: "{{ .CommitDate }}"
       - src: NOTICE
-        info: *file
+        info:
+          owner: root
+          group: root
+          mode: 0o644
+          mtime: "{{ .CommitDate }}"
       - src: notices/gragas.txt
-        info: *file
+        info:
+          owner: root
+          group: root
+          mode: 0o644
+          mtime: "{{ .CommitDate }}"
 
 checksum:
   name_template: checksums.txt
