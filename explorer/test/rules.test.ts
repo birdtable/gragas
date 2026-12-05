@@ -7,6 +7,7 @@
 // row the rulebook defers still names its check or its task. The check is a
 // function of the list and two readers, so its plants hand it a broken list.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
 import { load } from "js-yaml";
@@ -82,13 +83,34 @@ const listed = RulesSchema.parse(
   load(readFileSync(`${explorer}rules.yaml`, "utf8")),
 );
 
+const releasesVar = "GRAGAS_DEV_RELEASES";
+
+/**
+ * The folder the rulebook releases are placed in: `<root>.tools/releases` when
+ * GRAGAS_DEV_RELEASES is unset or empty, else the folder it names, which must
+ * be an absolute, clean path (a `/` is read as the separator on Windows). It
+ * is never joined to the repo; the same rules as the Go side's folderOf.
+ */
+export function releasesFolder(set: string | undefined, root: string): string {
+  if (set === undefined || set === "") return `${root}.tools/releases`;
+  const dir = set.replaceAll("/", path.sep);
+  const trailing = dir !== path.parse(dir).root && dir.endsWith(path.sep);
+  if (!path.isAbsolute(dir) || path.normalize(dir) !== dir || trailing) {
+    throw new Error(
+      `${releasesVar} is ${JSON.stringify(set)}, which is not an absolute, clean path: name the releases folder by its whole path, or unset it`,
+    );
+  }
+  return dir;
+}
+
 /**
  * The rulebook release the pin names, as `task tools` places it under
- * .tools/releases/<source>/<commit>/: its rulebook/ folder. A missing or
- * doubled release is a red naming the task, never a skip.
+ * .tools/releases/<source>/<commit>/ (or the folder GRAGAS_DEV_RELEASES
+ * names): its rulebook/ folder. A missing or doubled release is a red naming
+ * the task, never a skip.
  */
 function placedBook(): string {
-  const base = `${repo}.tools/releases`;
+  const base = releasesFolder(process.env[releasesVar], repo);
   const dirs: string[] = [];
   if (existsSync(base)) {
     for (const source of readdirSync(base)) {
@@ -102,7 +124,7 @@ function placedBook(): string {
   }
   if (dirs.length !== 1) {
     throw new Error(
-      `${String(dirs.length)} placed rulebook releases under .tools/releases, want one: run task tools`,
+      `${String(dirs.length)} placed rulebook releases under ${base}, want one: run task tools`,
     );
   }
   return dirs[0] ?? "";
@@ -251,5 +273,39 @@ describe("plants", () => {
   it("passes rows the tree holds (the control for the plants above)", () => {
     expect(unheld(row({ check: "here.ts" }), tree, book)).toEqual([]);
     expect(unheld(row({ check: "eslint:no-console" }), tree, book)).toEqual([]);
+  });
+});
+
+describe("the releases folder", () => {
+  const root = "/work/repo/";
+  const whole = path.resolve("placed-releases");
+
+  it("is .tools/releases of the repo when the variable is unset", () => {
+    expect(releasesFolder(undefined, root)).toBe("/work/repo/.tools/releases");
+  });
+
+  it("is .tools/releases of the repo when the variable is empty", () => {
+    expect(releasesFolder("", root)).toBe("/work/repo/.tools/releases");
+  });
+
+  it("is the folder an absolute, clean path names, never joined to the repo", () => {
+    expect(releasesFolder(whole, root)).toBe(whole);
+  });
+
+  it("refuses a relative path, naming the variable and the value", () => {
+    expect(() => releasesFolder("releases", root)).toThrow(
+      /GRAGAS_DEV_RELEASES is "releases"/,
+    );
+  });
+
+  it("refuses an absolute path that is not clean", () => {
+    for (const set of [
+      `${whole}${path.sep}..${path.sep}other`,
+      `${whole}${path.sep}.${path.sep}x`,
+      `${whole}${path.sep}${path.sep}x`,
+      `${whole}${path.sep}`,
+    ]) {
+      expect(() => releasesFolder(set, root)).toThrow(/GRAGAS_DEV_RELEASES is/);
+    }
   });
 });
