@@ -457,6 +457,9 @@ tasks:
       - task: full-checks
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
       - task: test
+    # self-check fetches into this tree's .gragas/, so it runs after the tests, never beside them.
+    cmds:
+      - task: self-check
 
   # Every full member but test, which the release tier leaves out: test-uncached runs the same packages again,
   # -race, shuffled, from nothing. The release tier takes these, push-checks and its own.
@@ -479,7 +482,6 @@ tasks:
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
       - task: subset-build
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
-      - task: self-check
 
   # The merged-tree check, which CI runs on every pull request (.github/workflows/test.yml): full, whole with its
   # budget line; warm before it compiles full's tests, so full's line times their run, not a cold compile. Then
@@ -562,6 +564,8 @@ tasks:
         timeout: 17m
       - task: release-members
         timeout: 113m
+      # self-check fetches into this tree's .gragas/, so it runs after the members, never beside the tests.
+      - task: self-check
 
   # The release's members run side by side as go-task deps: the push's (push-checks), full's
   # (full-checks) and the ones only a release proves. Not test: test-uncached covers its packages, and a release
