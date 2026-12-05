@@ -330,6 +330,8 @@ budgets:
   # raised by 24, from 11776 to 11800, the count the test of the dev tool's size read on this change: the self-check run names the git on the
   # PATH in its settings (cmd/gragas-dev/presetplugins.go: writeRunSettings), since a fetch whose settings name no git ends not ready and
   # the member never reached its check; the lines are the lookup, its two refusals and the file's text
-    limit: 11800
+  # raised by 31, from 11800 to 11831, the count on the tree merged with main 766f8a7d3: the ubuntu leg's journeys-b and race shards (cmd/gragas-dev/testshard.go: the two shard names and
+  # their selections, the list's journeys-b word and checkShardLine; main.go's usage), so the journeys and the race run each end within five minutes in a job of their own
+    limit: 11831
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"
