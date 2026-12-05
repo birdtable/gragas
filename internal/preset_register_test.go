@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/layers"
 	"github.com/birdtable/gragas/internal/ordered"
 	"github.com/birdtable/gragas/internal/repo/gatetest"
@@ -34,7 +35,7 @@ import (
 // theRegister reads the register of the pinned release through its loader.
 func theRegister(t *testing.T) *layers.Register {
 	t.Helper()
-	data, err := fs.ReadFile(gatetest.Of(t, root).Rulebook, strings.TrimPrefix(layers.RegisterFile, "rulebook/"))
+	data, err := fs.ReadFile(gatetest.Of(t, root, configtest.Inherited()).Rulebook, strings.TrimPrefix(layers.RegisterFile, "rulebook/"))
 	if err != nil {
 		t.Fatal(err)
 	}

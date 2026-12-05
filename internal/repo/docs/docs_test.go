@@ -90,7 +90,7 @@ func readDocWorld(t *testing.T) docWorld {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rules, err := gate.ReadRules(gatetest.Of(t, root).Rulebook)
+	rules, err := gate.ReadRules(gatetest.Of(t, root, configtest.Inherited()).Rulebook)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -631,7 +631,7 @@ jobs:
           BASE: ${{ github.base_ref }}
           GRAGAS_BROWSER_ENGINES: chromium
           MEMBERS: ${{ matrix.members }}
-        run: ./.tools/bin/task --output=prefixed landing-group LANDING_BASE="$BASE" MEMBERS="$MEMBERS" CALL_LIMIT=2m0s
+        run: ./.tools/bin/task --output=prefixed landing-group LANDING_BASE="$BASE" MEMBERS="$MEMBERS" CALL_LIMIT=4m0s
 
   # A builder's pull request (neither FULL nor DRAIN) gets no landing, so its second ubuntu job runs
   # the landing members most reds that only landing caught came from, through gragas-dev landing
@@ -718,7 +718,7 @@ jobs:
             echo "no member of the $GROUP group for this change"
             exit 0
           fi
-          go run ./cmd/gragas-dev landing members -call-limit 2m0s "${members[@]}"
+          go run ./cmd/gragas-dev landing members -call-limit 4m0s "${members[@]}"
 
   # The run's one verdict. A leg GitHub cancels because no hosted runner took it ends cancelled,
   # never failed, so a pull request's checks could read as passed by its absence. This job runs

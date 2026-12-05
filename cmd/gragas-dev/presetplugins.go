@@ -233,7 +233,7 @@ func presetPlugins(ctx context.Context, environ []string, src, root, built strin
 		return 0, 0, "", err
 	}
 	defer func() { err = errors.Join(err, run.done()) }()
-	abs, err := pinnedRoot(root, filepath.Join(run.tmp, "root"))
+	abs, err := pinnedRoot(root, filepath.Join(run.tmp, "root"), environ)
 	if err != nil {
 		return 0, 0, "", err
 	}
@@ -392,8 +392,8 @@ func (r *approvedRun) done() error {
 // (pinned.Book). The tree holds no book of its own; the presets are what the
 // pinned book binds. A pin that names no placed release is red, naming the
 // line that places it.
-func pinnedRoot(root, dir string) (string, error) {
-	rel, err := pinned.Book(root)
+func pinnedRoot(root, dir string, environ []string) (string, error) {
+	rel, err := pinned.Book(root, environ)
 	if err != nil {
 		return "", fmt.Errorf("read the pinned release: %w", err)
 	}

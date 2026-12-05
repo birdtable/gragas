@@ -21,7 +21,14 @@ func TestTheSlowestCallIsWrittenWholeThroughTheWriter(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	report := filepath.Join(dir, "report.json")
-	calls := callsOf(&hostfs.Tree{}, "", report)
+	// The tree lets go of dir before it is removed: Windows refuses to remove a folder held open.
+	tree := &hostfs.Tree{}
+	t.Cleanup(func() {
+		if err := tree.Close(); err != nil {
+			t.Errorf("let go of the folders: %v", err)
+		}
+	})
+	calls := callsOf(tree, "", report)
 	if calls.limit != 0 || calls.done == nil {
 		t.Fatalf("a report stamp gave a limit of %s and done %v; want the product's and a done", calls.limit, calls.done != nil)
 	}
