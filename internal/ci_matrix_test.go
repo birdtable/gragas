@@ -681,7 +681,7 @@ func TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu(t *testing.
 	if !strings.Contains(pick, "go run ./cmd/gragas-dev static-members") {
 		t.Errorf("the static job does not pick its members with gragas-dev static-members:\n%s", pick)
 	}
-	if !strings.Contains(members, `go run ./cmd/gragas-dev landing members -call-limit 2m0s "${members[@]}"`) {
+	if !strings.Contains(members, `go run ./cmd/gragas-dev landing members -call-limit `+ciCallLimit+` "${members[@]}"`) {
 		t.Errorf("the static job does not run its members through landing members:\n%s", members)
 	}
 	ciStaticBrowsers(t, w)
@@ -694,6 +694,8 @@ func TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu(t *testing.
 // its own, the other explorer- ones the explorer group's and a new member the rest's, and that a group the change leaves no member in
 // ends green and runs none. Planted failure: the rest group's filter taken out runs the vet
 // member twice. Risk: a member no group runs, so the static job is green on a check it never made.
+// The job runs on ubuntu alone, so where the bash here has no mapfile, as macOS's 3.2, the groups
+// are held by the ubuntu leg and the log says so.
 func TestTheStaticGroupsRunEveryMemberExactlyOnce(t *testing.T) {
 	t.Parallel()
 	w := readTestWorkflow(t)
@@ -705,8 +707,16 @@ func TestTheStaticGroupsRunEveryMemberExactlyOnce(t *testing.T) {
 		t.Log(why + ": the static groups are held by the ubuntu leg")
 		return
 	}
+	// The static job runs on ubuntu alone, and its members step reads the members with mapfile.
+	if static.RunsOn != "ubuntu-latest" {
+		t.Fatalf("the static job runs on %q; its members step's mapfile needs the ubuntu runner's bash", static.RunsOn)
+	}
+	if why := ciBashHas(t, "mapfile"); why != "" {
+		t.Log(why + ": the static job runs on ubuntu alone, so its groups are held by the ubuntu leg")
+		return
+	}
 	run := stepOf(t, static, "members").Run
-	const call = `go run ./cmd/gragas-dev landing members -call-limit 2m0s`
+	const call = `go run ./cmd/gragas-dev landing members -call-limit ` + ciCallLimit
 	if !strings.Contains(run, call) {
 		t.Fatalf("the members step does not run %q:\n%s", call, run)
 	}
@@ -1448,6 +1458,22 @@ func ciBashRunsScripts(t *testing.T) string {
 		return fmt.Sprintf("bash did not run a script: %v", err)
 	case string(out) != "ok":
 		return fmt.Sprintf("bash did not see the environment it was given: it printed %q", out)
+	}
+	return ""
+}
+
+// ciBashHas says why the bash first on PATH has no builtin name, or "" when it has it. A step that
+// runs on ubuntu alone may use a builtin of the ubuntu runner's bash, as mapfile, which macOS's
+// bash 3.2 lacks, so it would end there with 127, a command not found, on no fault of the step's.
+// Where the bash here lacks it, that step is held by the ubuntu leg and the log says so, as for
+// ciBashRunsScripts.
+func ciBashHas(t *testing.T, name string) string {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "bash", "-c", `type -t "$CI_PROBE"`)
+	cmd.Env = append(configtest.Inherited(), "CI_PROBE="+name)
+	out, err := cmd.Output()
+	if got := strings.TrimSpace(string(out)); err != nil || got != "builtin" {
+		return fmt.Sprintf("the bash here has no %s builtin (type -t printed %q, %v)", name, got, err)
 	}
 	return ""
 }
