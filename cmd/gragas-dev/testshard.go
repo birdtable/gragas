@@ -28,8 +28,10 @@ const shardList = "gate/test-shards.txt"
 
 // The shards of the test workflow's ubuntu leg, each a job; rest, which with crash is the
 // Windows leg's two jobs; and all, the one go test of each macOS leg. base runs every package but
-// the root internal and internal/journeys; crash runs the listed journeys of internal/journeys
-// and journeys the rest of them; internal-a runs the listed tests of the root internal, and
+// the root internal, internal/journeys and the race job's package; crash runs the listed crash journeys of internal/journeys,
+// journeys-b the journeys the list marks journeys-b and journeys the rest of them; race one small
+// package (shardRacePackage), so the race job's counts judge a plain run beside its -race run,
+// which is the job's work (race-packages); internal-a runs the listed tests of the root internal, and
 // internal-b the rest of it; rest runs every package less the crash journeys. So a test the list
 // does not name, a new one included, runs in base, journeys or internal-b on ubuntu and in rest
 // on Windows.
@@ -38,6 +40,8 @@ const (
 	shardBase        = "base"
 	shardCrash       = "crash"
 	shardJourneyJobs = "journeys"
+	shardJourneysB   = "journeys-b"
+	shardRace        = "race"
 	shardInternalA   = "internal-a"
 	shardInternalB   = "internal-b"
 	shardRest        = "rest"
@@ -45,7 +49,7 @@ const (
 
 // shardParts is the ubuntu leg's shards, in the workflow matrix's order.
 func shardParts() []string {
-	return []string{shardBase, shardCrash, shardJourneyJobs, shardInternalA, shardInternalB}
+	return []string{shardBase, shardCrash, shardJourneyJobs, shardJourneysB, shardInternalA, shardInternalB, shardRace}
 }
 
 // windowsParts is the Windows leg's shards: rest, its base job's, and crash. The crash journeys
@@ -55,6 +59,11 @@ func windowsParts() []string {
 	return []string{shardRest, shardCrash}
 }
 
+// shardRacePackage is the one package, by folder below the module, whose plain go test the race
+// job runs. The job's work is the -race run, minutes long; the plain run of a package of seconds
+// gives its counts a run to judge, as every job's have, and no other job runs that package.
+const shardRacePackage = "internal/canon"
+
 // The two packages, by folder below the module, whose tests the list names.
 const (
 	shardJourneys = "internal/journeys"
@@ -63,17 +72,19 @@ const (
 
 // shardTests is the tests the list names, by the shard each runs in.
 type shardTests struct {
-	crash, internalA []string
+	crash, journeysB, internalA []string
 }
 
 // shardName is a name go test runs at the top level: a test, a fuzz target's seeds or an example.
 var shardName = regexp.MustCompile(`^(Test|Fuzz|Example)[A-Za-z0-9_]*$`)
 
 // parseShards reads the list: one test a line, its package's folder below the module and its
-// name, anything after a # a comment and blank lines skipped. It is an error when a line is not
-// a folder and a name, when the folder is not internal/journeys or the root internal, when the
-// name is not one go test runs at the top level, when a test is named twice, and when either
-// package has no test named, since a shard that runs none runs nothing, or everything.
+// name, and for a journey the word journeys-b when it runs in that job and not the crash job's,
+// anything after a # a comment and blank lines skipped. It is an error when a line is not
+// a folder and a name, when the folder is not internal/journeys or the root internal, when a word
+// after the name is not journeys-b or follows a test of the root internal, when the
+// name is not one go test runs at the top level, when a test is named twice, and when any of
+// the three lists has no test named, since a shard that runs none runs nothing, or everything.
 func parseShards(data string) (shardTests, error) {
 	var l shardTests
 	seen := map[string]bool{}
@@ -85,7 +96,7 @@ func parseShards(data string) (shardTests, error) {
 		if len(f) == 0 {
 			continue
 		}
-		if len(f) != 2 {
+		if len(f) != 2 && len(f) != 3 {
 			return shardTests{}, fmt.Errorf("line %d: %q is not a folder and a test's name", n, strings.TrimSpace(entry))
 		}
 		dir, name := f[0], f[1]
@@ -99,14 +110,20 @@ func parseShards(data string) (shardTests, error) {
 			return shardTests{}, fmt.Errorf("line %d: %s %s is listed twice", n, dir, name)
 		}
 		seen[dir+" "+name] = true
-		if dir == shardJourneys {
-			l.crash = append(l.crash, name)
-		} else {
+		if len(f) == 3 && (dir != shardJourneys || f[2] != shardJourneysB) {
+			return shardTests{}, fmt.Errorf("line %d: %q after a test's name is not %s, or it follows a test of %s", n, f[2], shardJourneysB, shardInternal)
+		}
+		switch {
+		case dir == shardInternal:
 			l.internalA = append(l.internalA, name)
+		case len(f) == 3:
+			l.journeysB = append(l.journeysB, name)
+		default:
+			l.crash = append(l.crash, name)
 		}
 	}
-	if len(l.crash) == 0 || len(l.internalA) == 0 {
-		return shardTests{}, fmt.Errorf("the list names %d tests of %s and %d of %s: a shard with none runs nothing, or everything", len(l.crash), shardJourneys, len(l.internalA), shardInternal)
+	if len(l.crash) == 0 || len(l.journeysB) == 0 || len(l.internalA) == 0 {
+		return shardTests{}, fmt.Errorf("the list names %d crash journeys and %d %s journeys of %s and %d tests of %s: a shard with none runs nothing, or everything", len(l.crash), len(l.journeysB), shardJourneysB, shardJourneys, len(l.internalA), shardInternal)
 	}
 	return l, nil
 }
@@ -131,11 +148,15 @@ func (l shardTests) of(part string) (shardSelection, error) {
 	case shardAll:
 		return shardSelection{every: true}, nil
 	case shardBase:
-		return shardSelection{every: true, not: []string{shardInternal, shardJourneys}}, nil
+		return shardSelection{every: true, not: []string{shardInternal, shardJourneys, shardRacePackage}}, nil
+	case shardRace:
+		return shardSelection{dirs: []string{shardRacePackage}}, nil
 	case shardCrash:
 		return shardSelection{dirs: []string{shardJourneys}, run: exactly(l.crash)}, nil
 	case shardJourneyJobs:
-		return shardSelection{dirs: []string{shardJourneys}, skip: exactly(l.crash)}, nil
+		return shardSelection{dirs: []string{shardJourneys}, skip: exactly(slices.Concat(l.crash, l.journeysB))}, nil
+	case shardJourneysB:
+		return shardSelection{dirs: []string{shardJourneys}, run: exactly(l.journeysB)}, nil
 	case shardInternalA:
 		return shardSelection{dirs: []string{shardInternal}, run: exactly(l.internalA)}, nil
 	case shardInternalB:
@@ -328,7 +349,7 @@ func listProblems(tests map[string][]string, l shardTests) []string {
 	for _, c := range []struct {
 		dir   string
 		names []string
-	}{{shardJourneys, l.crash}, {shardInternal, l.internalA}} {
+	}{{shardJourneys, l.crash}, {shardJourneys, l.journeysB}, {shardInternal, l.internalA}} {
 		for _, name := range c.names {
 			if !slices.Contains(tests[c.dir], name) {
 				out = append(out, fmt.Sprintf("%s %s is listed but the tree has no such test: take it out of %s", c.dir, name, shardList))
