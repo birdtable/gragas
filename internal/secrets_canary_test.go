@@ -146,11 +146,15 @@ func TestASilencedSecretScanFailsTheCanary(t *testing.T) {
 	if i := strings.Index(noDefaults, "\n[[allowlists]]"); i >= 0 {
 		noDefaults = noDefaults[:i+1]
 	}
-	dir, token := canaryClone(t)
+	// Each subtest scans a clone of its own: the tree pass commits the same
+	// tree under the same message in each, so subtests sharing a clone write
+	// one loose object at once, and Windows refuses a rename over an object
+	// another git holds open.
 	// The control: the copy beside the repository's own config finds the
 	// canary, so the copy is not what turns the plants green.
 	t.Run("control", func(t *testing.T) {
 		t.Parallel()
+		dir, token := canaryClone(t)
 		taskfile := silencedRoot(t, own)
 		for _, m := range canaryMembers() {
 			out, ok := runCanary(t, taskfile, dir, m.name, m.scan)
@@ -167,6 +171,7 @@ func TestASilencedSecretScanFailsTheCanary(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
+			dir, token := canaryClone(t)
 			taskfile := silencedRoot(t, gitleaks)
 			for _, m := range canaryMembers() {
 				out, ok := runCanary(t, taskfile, dir, m.name, m.scan)

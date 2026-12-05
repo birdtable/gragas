@@ -9,6 +9,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/gate"
 	"github.com/birdtable/gragas/internal/dev/layers"
 	"github.com/birdtable/gragas/internal/host/jsonschema"
@@ -35,7 +36,7 @@ func TestAUsesSchemaThatIsNotJSONIsRefused(t *testing.T) {
 func theRegister(t *testing.T) *layers.Register {
 	t.Helper()
 	repo := os.DirFS("../..")
-	data, err := fs.ReadFile(gatetest.Of(t, "../..").Rulebook, strings.TrimPrefix(layers.RegisterFile, "rulebook/"))
+	data, err := fs.ReadFile(gatetest.Of(t, "../..", configtest.Inherited()).Rulebook, strings.TrimPrefix(layers.RegisterFile, "rulebook/"))
 	if err != nil {
 		t.Fatal(err)
 	}
