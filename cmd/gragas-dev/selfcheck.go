@@ -67,25 +67,25 @@ func selfCheck(ctx context.Context, environ []string, src, root string) (said st
 	return judgeSelfCheck(res.Code, res.Stdout, res.Stderr)
 }
 
-// selfChecked is as much of gragas --json check's answer as the member reads:
-// the closing word and the sentence beside it.
+// selfChecked is as much of gragas --json check's document (coreapi.ProjectDoc)
+// as the member reads: the closing word and the findings beside it.
 type selfChecked struct {
-	Ended string `json:"ended"`
-	Msg   string `json:"msg"`
+	Word     string            `json:"word"`
+	Findings []json.RawMessage `json:"findings"`
 }
 
 // judgeSelfCheck is the member's verdict on the check's run: code its exit
 // status, out its stdout, stderr what it said there. It is green only on exit
-// 0 with an answer that ended done; any other is red, with what the check said.
+// 0 with a document whose word is done; any other is red, with what the check said.
 func judgeSelfCheck(code int, out, stderr []byte) (string, error) {
 	var got selfChecked
 	derr := json.Unmarshal(out, &got)
 	switch {
-	case code == 0 && derr == nil && got.Ended == "done":
-		return got.Msg, nil
+	case code == 0 && derr == nil && got.Word == "done":
+		return fmt.Sprintf("%s, %d findings", got.Word, len(got.Findings)), nil
 	case derr != nil:
 		return "", fmt.Errorf("gragas --json check: %s, and its answer could not be read (%w): %s", exitWords(code), derr, strings.TrimSpace(string(stderr)))
 	default:
-		return "", fmt.Errorf("gragas --json check: %s, it ended %q: %s\n%s", exitWords(code), got.Ended, got.Msg, strings.TrimSpace(string(out)))
+		return "", fmt.Errorf("gragas --json check: %s, it ended %q, %d findings\n%s", exitWords(code), got.Word, len(got.Findings), strings.TrimSpace(string(out)))
 	}
 }
