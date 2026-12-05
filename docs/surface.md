@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:241020780116e788038d5956c5066d8986c59c371512685a2e15d6a92a2700a1`
+Listing digest: `sha256:bb404b092909f19911406765451a4c76bbaff3a38182b8894ad0f75ce3ac182f`
 
-Listing sum: `399e63795694ac298c2d21d1b9eaede34ba3ad9e0279271907169dd1aa9923e8`
+Listing sum: `187896d8ffdf546a8ff2a53381a8af634db21642c71e6b53fb45e387ce1ef594`
 
 ## internal/port
 
@@ -189,7 +189,7 @@ Listing sum: `399e63795694ac298c2d21d1b9eaede34ba3ad9e0279271907169dd1aa9923e8`
 
 ## internal/model
 
-675 exported names.
+676 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -383,12 +383,13 @@ Listing sum: `399e63795694ac298c2d21d1b9eaede34ba3ad9e0279271907169dd1aa9923e8`
 - `Failure.Kind` (method) **experimental**: `func() Kind` - Kind is how it failed.
 - `Failure.Run` (method) **experimental**: `func() string` - Run is the run id.
 - `Failure.Word` (method) **experimental**: `func() Word` - Word is Failed.
-- `Fetch` (type) **experimental**: `` struct{Schema int `json:"schema"`; Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Version string `json:"version,omitempty"`; Source string `json:"source,omitempty"`; State FetchState `json:"state"`; ContentHash string `json:"content_hash,omitempty"`; Sum string `json:"sum,omitempty"`; Again bool `json:"again,omitempty"`; Withdrawn *FetchWithdrawn `json:"withdrawn,omitempty"`} `` - Fetch is what fetch found or did for the release a project's pin names.
+- `Fetch` (type) **experimental**: `` struct{Schema int `json:"schema"`; Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Version string `json:"version,omitempty"`; Source string `json:"source,omitempty"`; State FetchState `json:"state"`; ContentHash string `json:"content_hash,omitempty"`; Sum string `json:"sum,omitempty"`; Why string `json:"why,omitempty"`; Parent bool `json:"parent,omitempty"`; Again bool `json:"again,omitempty"`; Withdrawn *FetchWithdrawn `json:"withdrawn,omitempty"`} `` - Fetch is what fetch found or did for the release a project's pin names, or, in a rulebook, the parent its rulebook.yaml pins.
 - `FetchChanged` (const) **experimental**: `FetchState = "changed"` - FetchChanged is a cached copy whose tree has another hash than the pin's: a dry run would remove it and fetch the release again.
 - `FetchFirst` (const) **experimental**: `FetchState = "first"` - FetchFirst is a pin with a version and no content hash.
 - `FetchFolder` (const) **experimental**: `FetchState = "folder"` - FetchFolder is a pin whose source is a folder of the repository: there is no release to fetch.
 - `FetchHeld` (const) **experimental**: `FetchState = "held"` - FetchHeld is a cached copy whose tree has the pin's content hash: there is nothing to do.
 - `FetchMissing` (const) **experimental**: `FetchState = "missing"` - FetchMissing is a release the cache holds no copy of: a dry run would fetch it.
+- `FetchNone` (const) **experimental**: `FetchState = "none"` - FetchNone is a rulebook that extends no parent: there is no release to fetch.
 - `FetchPlaced` (const) **experimental**: `FetchState = "placed"` - FetchPlaced is a release fetched by this run, whose tree has the pin's content hash, and kept.
 - `FetchSchema` (const) **experimental**: `= 1` - FetchSchema is the version of the fetch document.
 - `FetchState` (type) **experimental**: `string` - FetchState is where the release a project's pin names stands against the releases cache, as fetch found it or left it.
@@ -1796,3 +1797,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `1c5bbbc9e599aa326bf27cd4b7cf13790f6e19898c639519f102dc86355632c6` model.Bundle and its parts (BundleAdapter, BundleGap, BundleRelease, BundleTranslation), the bundle of a rulebook that 16.9 names and the contract writes, each field whose input is not built yet named as a gap, all experimental
 - step `a8a7a67e36bb7c3e1c8ad364d4b2e6ea6fbb21d8218b63e126337b19e57e06d0` the release's checker code (M5): Bundle gains Code, each artifact as a CheckerRecord with its digest, publisher, tests and reviews, and Refusals, a BundleRefusal for each thing the release is refused over; CheckerArtifact gains the Digest its own rulebook's release lists it by; HistoryEntry gains Reviewed, the digest a checker-review entry (CheckerReviewKind) is of. All experimental, before release 1 ships.
 - step `e264e413b4d947638a938176496aad93c6bd26b4d22e561dd0da3f90924f0d9f` the contract's bundle binding takes its own severity scale, BindingSeverity with off, and a Reason set at off, so an off binding is written to the bundle as the book holds it; the severity of a finding stays as it was, all experimental
+- step `deda335fa94aa84103c58361c7bdc180020e68a4c4a5443af42f45b62385d1ac` fetch's rulebook form fetches the parent a rulebook extends: FetchState gains FetchNone, for a rulebook that extends no parent, and Fetch gains Parent, a parent's release, and Why, what the release's own check saw of a cached copy it refuses

@@ -188,7 +188,8 @@ func (r pinnedRelease) fetched() string {
 // readPinned is the bundle of the release pin names, held to its content
 // hash and digest list. With rs.Fetch a release the cache does not hold is
 // fetched; without, it is a *ParentError matching port.ErrNotFetched that
-// names the fetch as the first step. A release refused is a *ParentError
+// names the fetch as the first step, or, for a command that never fetches,
+// names gragas fetch --apply for a parent. A release refused is a *ParentError
 // naming the cause, and release.Fetch leaves nothing of it in the cache;
 // one that cannot be fetched, git missing or the source unreachable, is a
 // *ParentError naming the pin. No withdrawn list is read here (nil to
@@ -211,6 +212,11 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 		got, err = release.Fetch(ctx, p.Remote, p.Tree, rs.Cache, want, nil)
 	} else {
 		got, err = release.Held(ctx, p.Remote, p.Tree, rs.Cache, want)
+	}
+	if errors.Is(err, port.ErrNotFetched) && rs.Again == "" && pin.role == "parent" {
+		return pinnedRelease{}, &ParentError{Err: err, Next: FetchParentLine,
+			Msg: fmt.Sprintf("the parent %s is not in the releases cache, and this command fetches nothing: release %s of %s from %s, held to %s %s, is fetched by %s",
+				pin.name(), pin.version, pin.rulebook, source, pin.field, pin.hash, FetchParentLine)}
 	}
 	if errors.Is(err, port.ErrNotFetched) && rs.Again == "" {
 		return pinnedRelease{}, &ParentError{Err: err,

@@ -1,7 +1,8 @@
 // Package fetch is the fetch command: it fetches the release a project's
 // pin names into the releases cache, and keeps the copy only when its tree
-// has the pin's content hash. Without --apply it reads the cache alone and
-// says what it would do. It lives in a package of its own below
+// has the pin's content hash; in a rulebook, the release its parent pin
+// names, held to the pin as every command reads it. Without --apply it reads
+// the cache alone and says what it would do. It lives in a package of its own below
 // internal/cli/cmd; the root joins it from the generated join_gen.go.
 package fetch
 
@@ -27,13 +28,13 @@ const applyLine = "gragas fetch --apply"
 func Row() kit.Command {
 	return kit.Command{
 		Name: "fetch", Order: Order, Spec: true,
-		Context: kit.InProject, Ends: kit.EndsPlan, State: kit.Built,
-		Summary: "Fetch the rulebook release the project's pin names",
+		Context: kit.InBoth, Ends: kit.EndsPlan, State: kit.Built,
+		Summary: "Fetch the rulebook release a project's pin or a rulebook's parent names",
 		Examples: [2]kit.Example{
 			{Line: "gragas fetch", Does: "say what it would fetch"},
 			{Line: "gragas fetch --apply", Does: "fetch it"},
 		},
-		Writes:   []string{"the releases cache", "this machine's state file, .gragas/state.yaml"},
+		Writes:   []string{"the releases cache", "in a project, this machine's state file, .gragas/state.yaml"},
 		Exits:    []model.Word{model.Done, model.Refused, model.NotReady},
 		JSONKind: "fetch",
 	}
@@ -43,7 +44,7 @@ func Row() kit.Command {
 func New(s kit.Session) *cobra.Command {
 	c := &cobra.Command{
 		Use:   "fetch",
-		Short: "Fetch the rulebook release the project's pin names",
+		Short: "Fetch the rulebook release a project's pin or a rulebook's parent names",
 		Long: `Fetches the release of the rulebook the project's pin
 names, by its version, into the releases cache of this
 account, and keeps it only when its files have the pin's
@@ -56,9 +57,14 @@ fetch never writes the pin. Then it reads the rulebook's
 withdrawn list at the tip of its source, warns when it
 withdraws the pinned release, and keeps the releases it
 withdraws in this machine's state file. A list that takes
-back a withdrawal kept there is refused. Without --apply it
-reads the cache alone, reaches no network and changes
-nothing.
+back a withdrawal kept there is refused.
+
+In a rulebook, it fetches the release of the parent that
+rulebook.yaml extends, held to extends.content_hash and to
+the release's digest list as every command that reads the
+parent holds it, and reads no withdrawn list. A release
+refused is not kept. Without --apply it reads the cache
+alone, reaches no network and changes nothing.
 
   gragas fetch
   gragas fetch --apply`,
@@ -90,12 +96,16 @@ func planned(s kit.Session, f model.Fetch) int {
 	s.Data(f)
 	var items []string
 	switch f.State {
-	case model.FetchFolder, model.FetchHeld, model.FetchPlaced:
+	case model.FetchFolder, model.FetchHeld, model.FetchPlaced, model.FetchNone:
 		return s.End(kit.Ending{Word: model.Done, What: nothing(f)})
 	case model.FetchMissing:
 		items = []string{s.Change("fetch", release(f)+" into the releases cache")}
 	case model.FetchChanged:
-		items = []string{s.Change("remove", "the cached copy of "+release(f)+", whose files have the content hash "+f.Sum+" and not the pin's "+f.ContentHash),
+		removed := "the cached copy of " + release(f) + ", whose files have the content hash " + f.Sum + " and not the pin's " + f.ContentHash
+		if f.Sum == "" {
+			removed = "the cached copy of " + release(f) + ", which its check refuses: " + f.Why
+		}
+		items = []string{s.Change("remove", removed),
 			s.Change("fetch", release(f)+" into the releases cache again")}
 	case model.FetchFirst:
 		items = []string{s.Change("fetch", release(f)+" to say its content hash, and keep nothing")}
@@ -114,13 +124,13 @@ func fetched(s kit.Session, f model.Fetch) int {
 			items = append(items, s.Change("remove", "the cached copy of "+release(f)+", which had changed"))
 		}
 		items = append(items, s.Change("fetch", release(f)+" into the releases cache"))
-		return s.End(kit.Ending{Word: model.Done, What: release(f) + " is fetched, and its files have the pin's content hash " + f.ContentHash,
+		return s.End(kit.Ending{Word: model.Done, What: release(f) + " is fetched, and its files have the pin's content hash " + f.ContentHash + held(f),
 			Lead: append([]model.Block{model.List{Items: items}}, withdrawn(f)...)})
 	case model.FetchFirst:
 		return s.End(kit.Ending{Word: model.Done,
 			What: fmt.Sprintf("%s has the content hash %s, and nothing was kept: add the line above to %s, below version, and run %s", release(f), f.Sum, f.Pin, applyLine),
 			Lead: append(withdrawn(f), model.Note{Text: fmt.Sprintf("content_hash: %q", f.Sum)})})
-	case model.FetchFolder, model.FetchMissing, model.FetchHeld, model.FetchChanged:
+	case model.FetchFolder, model.FetchMissing, model.FetchHeld, model.FetchChanged, model.FetchNone:
 	}
 	return s.End(kit.Ending{Word: model.Done, What: nothing(f), Lead: withdrawn(f)})
 }
@@ -131,6 +141,9 @@ func fetched(s kit.Session, f model.Fetch) int {
 // does not speak for this machine when it does not. A live tip with no list
 // says nothing of it; a kept one says it is from the cache and how old.
 func withdrawn(f model.Fetch) []model.Block {
+	if f.Parent && f.State == model.FetchPlaced {
+		return []model.Block{model.Note{Text: "no withdrawn list was read, so whether this release is withdrawn is not known"}}
+	}
 	w := f.Withdrawn
 	if w == nil {
 		return nil
@@ -157,10 +170,21 @@ func withdrawn(f model.Fetch) []model.Block {
 
 // nothing is what a run with nothing to do says.
 func nothing(f model.Fetch) string {
-	if f.State == model.FetchFolder {
+	switch f.State {
+	case model.FetchFolder:
 		return "nothing to fetch: " + f.Pin + " names a folder of the repository, not a release"
+	case model.FetchNone:
+		return "nothing to fetch: " + f.Pin + " extends no parent"
 	}
-	return "nothing to do: " + release(f) + " is fetched, and its files have the pin's content hash"
+	return "nothing to do: " + release(f) + " is fetched, and its files have the pin's content hash" + held(f)
+}
+
+// held is what a parent's release is held to beside its content hash.
+func held(f model.Fetch) string {
+	if !f.Parent {
+		return ""
+	}
+	return " and match its digest list"
 }
 
 // release names the release f is about.
@@ -184,7 +208,7 @@ func ended(s kit.Session, err error) int {
 		if s.Applying() {
 			again = applyLine
 		}
-		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, again), "gragas version")})
+		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, again), coreapi.NextOf(err, ""), "gragas version")})
 	}
 	return s.End(kit.Ending{Word: model.Failed, What: "the release could not be fetched: " + err.Error()})
 }

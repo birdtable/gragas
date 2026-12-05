@@ -41,6 +41,10 @@ type Composed struct {
 	// ImportWhy is why each import left out was, by "rulebook version".
 	// Display only.
 	ImportWhy map[string]string
+	// ParentFetch is the line that fetches the parent left out, when it was
+	// left out only because the releases cache does not hold it: the fix its
+	// notice names. "" names none.
+	ParentFetch string
 	// ParentRefused says the parent left out was refused: its release does
 	// not hold to the pin's content hash or to its digest list, which a fetch
 	// does not mend. It is a finding, not a notice.
@@ -142,6 +146,7 @@ func (ck *contract) pins(c Composed) error {
 			break
 		}
 		ck.notice("parent not fetched: %s %s%s, so the overlay contract against it was not checked: no rule is checked against the parent's ids and parts, and no tightening of the parent's rules is checked", e.Rulebook, e.Version, because(c.ParentWhy))
+		ck.notices[len(ck.notices)-1].Fix = c.ParentFetch
 	case e != nil:
 		if c.Parent.Rulebook != e.Rulebook || c.Parent.Version != e.Version {
 			return fmt.Errorf("%w: the parent %s, and %s extends %s %s", ErrNotThePin, named(*c.Parent), ck.idFile, e.Rulebook, e.Version)

@@ -17,6 +17,9 @@ import (
 type left struct {
 	why     string
 	refused bool
+	// unfetched says the release was left out only because the releases
+	// cache does not hold it, which a fetch mends.
+	unfetched bool
 }
 
 // composedOf is the parent and the imports of the book as format's contract
@@ -36,6 +39,9 @@ func composedOf(ctx context.Context, p port.Ports, rs Releases, b model.Book) (f
 			return c, err
 		}
 		c.Parent, c.ParentWhy, c.ParentRefused = f, out.why, out.refused
+		if out.unfetched {
+			c.ParentFetch = FetchParentLine
+		}
 	}
 	for _, pin := range importPins(b) {
 		f, out, err := foreignOf(ctx, p, rs, pin)
@@ -70,7 +76,7 @@ func foreignOf(ctx context.Context, p port.Ports, rs Releases, pin pinned) (*for
 		// read the cache with: its notice is the one it always gave.
 		_, noGit := errors.AsType[*release.NotReady](err)
 		if errors.Is(err, port.ErrNotFetched) || (noGit && !rs.Fetch) {
-			return nil, left{}, nil
+			return nil, left{unfetched: errors.Is(err, port.ErrNotFetched)}, nil
 		}
 		why := pe.Why
 		if why == "" {
