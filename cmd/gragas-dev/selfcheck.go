@@ -74,12 +74,6 @@ type selfChecked struct {
 	Findings []json.RawMessage `json:"findings"`
 }
 
-// sentence is what the member says of the document: its word and how many
-// findings it holds.
-func (c selfChecked) sentence() string {
-	return fmt.Sprintf("%s, %d findings", c.Word, len(c.Findings))
-}
-
 // judgeSelfCheck is the member's verdict on the check's run: code its exit
 // status, out its stdout, stderr what it said there. It is green only on exit
 // 0 with a document whose word is done; any other is red, with what the check said.
@@ -88,10 +82,10 @@ func judgeSelfCheck(code int, out, stderr []byte) (string, error) {
 	derr := json.Unmarshal(out, &got)
 	switch {
 	case code == 0 && derr == nil && got.Word == "done":
-		return got.sentence(), nil
+		return fmt.Sprintf("%s, %d findings", got.Word, len(got.Findings)), nil
 	case derr != nil:
 		return "", fmt.Errorf("gragas --json check: %s, and its answer could not be read (%w): %s", exitWords(code), derr, strings.TrimSpace(string(stderr)))
 	default:
-		return "", fmt.Errorf("gragas --json check: %s, it ended %q: %s\n%s", exitWords(code), got.Word, got.sentence(), strings.TrimSpace(string(out)))
+		return "", fmt.Errorf("gragas --json check: %s, it ended %q, %d findings\n%s", exitWords(code), got.Word, len(got.Findings), strings.TrimSpace(string(out)))
 	}
 }

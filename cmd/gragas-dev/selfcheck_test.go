@@ -27,7 +27,7 @@ func TestTheSelfCheckIsGreenOnlyOnACheckThatEndedDone(t *testing.T) {
 		lenient := func(code int, out, stderr []byte) (string, error) {
 			var got selfChecked
 			if err := json.Unmarshal(out, &got); err == nil {
-				return got.sentence(), nil
+				return got.Word, nil
 			}
 			return judgeSelfCheck(code, out, stderr)
 		}
