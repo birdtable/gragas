@@ -175,6 +175,7 @@ func nothing(f model.Fetch) string {
 		return "nothing to fetch: " + f.Pin + " names a folder of the repository, not a release"
 	case model.FetchNone:
 		return "nothing to fetch: " + f.Pin + " extends no parent"
+	case model.FetchMissing, model.FetchHeld, model.FetchChanged, model.FetchPlaced, model.FetchFirst:
 	}
 	return "nothing to do: " + release(f) + " is fetched, and its files have the pin's content hash" + held(f)
 }
