@@ -93,10 +93,10 @@ func judgeSelfCheck(code int, out, stderr []byte) (string, error) {
 	derr := json.Unmarshal(out, &got)
 	switch {
 	case code == 0 && derr == nil && got.Word == "done":
-		return fmt.Sprintf("%s, %d findings", got.Word, len(got.Findings)), nil
+		return fmt.Sprintf("%s, findings: %d", got.Word, len(got.Findings)), nil
 	case derr != nil:
 		return "", fmt.Errorf("gragas --json check: %s, and its answer could not be read (%w): %s", exitWords(code), derr, strings.TrimSpace(string(stderr)))
 	default:
-		return "", fmt.Errorf("gragas --json check: %s, it ended %q, %d findings\n%s", exitWords(code), got.Word, len(got.Findings), strings.TrimSpace(string(out)))
+		return "", fmt.Errorf("gragas --json check: %s, it ended %q, findings: %d\n%s", exitWords(code), got.Word, len(got.Findings), strings.TrimSpace(string(out)))
 	}
 }
