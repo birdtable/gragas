@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -43,6 +44,45 @@ const landingGroupsAtMost = 5
 // self-check is left out for another reason: it stays in the release tier and the nightly until it is green on main.
 func landingLeftOut() []string {
 	return []string{"test", "journeys-smoke", "journeys-goldens", "self-check"}
+}
+
+// landingVetHalves are the members LANDING_FULL holds in place of full's vet, each with the list of systems it vets:
+// all five systems vetted side by side on one runner were the landing's longest group, so each half leads a group of
+// its own. vetHalvesStandForVet holds that together they vet what vet does.
+func landingVetHalves() []struct{ task, list string } {
+	return []struct{ task, list string }{{"vet-linux", "VET_LINUX"}, {"vet-other", "VET_OTHER"}}
+}
+
+// vetHalvesStandForVet is what is wrong, in the Taskfile's text, with landingVetHalves standing for vet: vet and each
+// half are deps alone that call vet-system once for each system of their own list, CROSS for vet, and the halves'
+// lists are CROSS, each system in one half.
+func vetHalvesStandForVet(t *testing.T, taskfile string) []string {
+	t.Helper()
+	var out []string
+	list := func(name string) []string {
+		m := regexp.MustCompile(`(?m)^  ` + name + `: \[([^\]]*)\]$`).FindStringSubmatch(taskfile)
+		if m == nil {
+			out = append(out, "the Taskfile sets no "+name+" list")
+			return nil
+		}
+		return strings.Fields(strings.ReplaceAll(m[1], ",", " "))
+	}
+	calls := func(task, ref string) {
+		s := sectionOf(t, taskfile, task)
+		if !depsAlone(s) || !slices.Equal(callsIn(s), []string{"vet-system"}) || !strings.Contains(s, "for: {matrix: {PLATFORM: {ref: ."+ref+"}}}") {
+			out = append(out, fmt.Sprintf("%s does not call vet-system alone, once for each system of %s, as deps:\n%s", task, ref, s))
+		}
+	}
+	calls("vet", "CROSS")
+	var halves [][]string
+	for _, h := range landingVetHalves() {
+		calls(h.task, h.list)
+		halves = append(halves, list(h.list))
+	}
+	if why := vetHalvesProblem(list("CROSS"), halves[0], halves[1]); why != "" {
+		out = append(out, why+": LANDING_FULL's vet would leave a system out, or vet one twice")
+	}
+	return out
 }
 
 // testShardedRun is the go test step of test.yml's test job, whole: the shard's own packages and -run or -skip from
@@ -192,8 +232,9 @@ func TestTheTestJobProvesWhatLandingLeavesIt(t *testing.T) {
 }
 
 // landingFullProblems holds test.yml's landing groups to the Taskfile's LANDING_FULL, and LANDING_FULL to full's
-// members but landingLeftOut: full's members are the deps of push-checks, full-checks and
-// full-members, read from the Taskfile, so a member full gains is one the landing gains or this is red. The matrix
+// members but landingLeftOut, with vet as landingVetHalves, which vetHalvesStandForVet holds to vet: full's members
+// are the deps of push-checks, full-checks and full-members, read from the Taskfile, so a member full gains is one
+// the landing gains or this is red. The matrix
 // is a list of groups alone, each a name and its members as task:timeout words, so no axis multiplies a job and no
 // exclude drops one; at most landingGroupsAtMost of them, each named once; and the groups' union is LANDING_FULL, no
 // member in two groups and none in none. Each member of LANDING_FULL is a task landing members can start from a
@@ -257,10 +298,17 @@ func landingFullProblems(t *testing.T, taskfile, workflow string) []string {
 	}
 	var want []string
 	for _, name := range slices.Concat(callsIn(sectionOf(t, taskfile, "push-checks")), callsIn(sectionOf(t, taskfile, "full-checks")), callsIn(sectionOf(t, taskfile, "full-members"))) {
-		if name != "push-checks" && name != "full-checks" && !slices.Contains(landingLeftOut(), name) {
+		switch {
+		case name == "push-checks" || name == "full-checks" || slices.Contains(landingLeftOut(), name):
+		case name == "vet":
+			for _, h := range landingVetHalves() {
+				want = append(want, h.task)
+			}
+		default:
 			want = append(want, name)
 		}
 	}
+	out = append(out, vetHalvesStandForVet(t, taskfile)...)
 	for what, names := range map[string][]string{"landing's groups": grouped, "LANDING_FULL": list, "landing's group names": names} {
 		sorted := slices.Sorted(slices.Values(names))
 		if len(slices.Compact(slices.Clone(sorted))) != len(sorted) {
@@ -302,10 +350,13 @@ func sameMembers(a, b []string) bool {
 
 // Landing leaves out test, and so the journeys, because the test job proves them: LANDING_FULL holds no test.
 // TestTheLandingRunsLandingFullInAtMostFiveGroups holds CI's landing to at most five ubuntu jobs whose groups hold
-// each member of LANDING_FULL once, and LANDING_FULL to full but test, journeys-smoke and journeys-goldens.
-// Planted: a member gone from its group, one the list does not hold, one in two groups, a sixth group, an axis,
-// fail-fast on, the members spliced into the script, a member with no timeout, test on both lists, landing-goldens
-// back on both, vet gone from both, a member full gains that neither holds, a member internal, as commit-checks was, landing-group
+// each member of LANDING_FULL once, and LANDING_FULL to full but test, journeys-smoke and journeys-goldens, with vet
+// as its two halves. Planted: a member gone from its group, one the list does not hold, one in two groups, a sixth
+// group, an axis, fail-fast on, the members spliced into the script, a member with no timeout, test on both lists,
+// landing-goldens back on both, vet gone from both, a vet half gone from both, vet whole on both in place of its
+// halves or beside them, a vet half that vets a system fewer or one twice, over the other half's list, through
+// another task or with a command of its own, vet over fewer systems than CROSS, a member full gains that neither
+// holds, a member internal, as commit-checks was, landing-group
 // with no LANDING_FULL check, landing-group handing the members or the base to the shell unquoted, its LANDING_FULL
 // check refusing nothing, its whole-run check made to pass, and a build before its checks. Risk: a drain lands with a
 // member of full that no landing ran, or one red on every landing, or a matrix entry that starts a task of its own
@@ -317,27 +368,36 @@ func TestTheLandingRunsLandingFullInAtMostFiveGroups(t *testing.T) {
 		t.Error(p)
 	}
 	const (
-		axis  = "      fail-fast: false\n      matrix:\n        include:\n"
-		vet   = "            members: vet:20m vuln:15m\n"
-		build = "            members: build:20m subset-build:20m wide-packages:20m\n"
-		lint  = "            members: lint:30m explorer-typecheck:10m explorer-lint:10m\n"
+		axis     = "      fail-fast: false\n      matrix:\n        include:\n"
+		vet      = "            members: vet-linux:20m vuln:15m\n"
+		vetOther = "            members: vet-other:20m build:20m subset-build:20m wide-packages:20m\n"
+		lint     = "            members: lint:30m explorer-typecheck:10m explorer-lint:10m\n"
 	)
-	group := sectionOf(t, taskfile, "landing-group")
+	group, whole, other := sectionOf(t, taskfile, "landing-group"), sectionOf(t, taskfile, "vet"), sectionOf(t, taskfile, "vet-other")
 	plants := []struct {
 		name               string
 		taskfile, workflow string
 	}{
-		{"a member gone from its group", taskfile, strings.Replace(workflow, vet, "            members: vet:20m\n", 1)},
-		{"a member the list does not hold", taskfile, strings.Replace(workflow, build, strings.TrimSuffix(build, "\n")+" leak:5m\n", 1)},
-		{"a member in two groups", taskfile, strings.Replace(workflow, lint, strings.TrimSuffix(lint, "\n")+" vet:20m\n", 1)},
-		{"a sixth group", taskfile, strings.Replace(workflow, vet, "            members: vet:20m\n          - group: vuln\n            members: vuln:15m\n", 1)},
+		{"a member gone from its group", taskfile, strings.Replace(workflow, vet, "            members: vet-linux:20m\n", 1)},
+		{"a member the list does not hold", taskfile, strings.Replace(workflow, vetOther, strings.TrimSuffix(vetOther, "\n")+" leak:5m\n", 1)},
+		{"a member in two groups", taskfile, strings.Replace(workflow, lint, strings.TrimSuffix(lint, "\n")+" vet-linux:20m\n", 1)},
+		{"a sixth group", taskfile, strings.Replace(workflow, vet, "            members: vet-linux:20m\n          - group: vuln\n            members: vuln:15m\n", 1)},
 		{"an axis", taskfile, strings.Replace(workflow, axis, "      fail-fast: false\n      matrix:\n        os: [ubuntu-latest, ubuntu-24.04]\n        include:\n", 1)},
 		{"fail-fast on", taskfile, strings.Replace(workflow, axis, "      fail-fast: true\n      matrix:\n        include:\n", 1)},
 		{"the members spliced into the script", taskfile, strings.Replace(workflow, `MEMBERS="$MEMBERS"`, `MEMBERS="${{ matrix.members }}"`, 1)},
-		{"a member with no timeout", taskfile, strings.Replace(workflow, vet, "            members: vet vuln:15m\n", 1)},
-		{"test on both lists", strings.Replace(taskfile, " explorer-test subset-build\n", " explorer-test subset-build test\n", 1), strings.Replace(workflow, build, strings.TrimSuffix(build, "\n")+" test:30m\n", 1)},
-		{"landing-goldens back on both", strings.Replace(taskfile, " explorer-test subset-build\n", " explorer-test subset-build landing-goldens\n", 1), strings.Replace(workflow, build, strings.TrimSuffix(build, "\n")+" landing-goldens:15m\n", 1)},
-		{"vet gone from both", strings.Replace(taskfile, " secrets vet gate-lists ", " secrets gate-lists ", 1), strings.Replace(workflow, vet, "            members: vuln:15m\n", 1)},
+		{"a member with no timeout", taskfile, strings.Replace(workflow, vet, "            members: vet-linux vuln:15m\n", 1)},
+		{"test on both lists", strings.Replace(taskfile, " explorer-test subset-build\n", " explorer-test subset-build test\n", 1), strings.Replace(workflow, vetOther, strings.TrimSuffix(vetOther, "\n")+" test:30m\n", 1)},
+		{"landing-goldens back on both", strings.Replace(taskfile, " explorer-test subset-build\n", " explorer-test subset-build landing-goldens\n", 1), strings.Replace(workflow, vetOther, strings.TrimSuffix(vetOther, "\n")+" landing-goldens:15m\n", 1)},
+		{"vet gone from both", strings.Replace(taskfile, " secrets vet-linux vet-other gate-lists ", " secrets gate-lists ", 1), strings.Replace(strings.Replace(workflow, vet, "            members: vuln:15m\n", 1), vetOther, strings.Replace(vetOther, "vet-other:20m ", "", 1), 1)},
+		{"a vet half gone from both", strings.Replace(taskfile, " vet-linux vet-other ", " vet-linux ", 1), strings.Replace(workflow, vetOther, strings.Replace(build, "vet-other:20m ", "", 1), 1)},
+		{"vet whole on both in place of its halves", strings.Replace(taskfile, " vet-linux vet-other ", " vet ", 1), strings.Replace(strings.Replace(workflow, vet, "            members: vet:20m vuln:15m\n", 1), vetOther, strings.Replace(vetOther, "vet-other:20m ", "", 1), 1)},
+		{"vet whole on both beside its halves", strings.Replace(taskfile, " vet-linux vet-other ", " vet vet-linux vet-other ", 1), strings.Replace(workflow, vet, "            members: vet:20m vet-linux:20m vuln:15m\n", 1)},
+		{"a vet half that vets a system fewer", strings.Replace(taskfile, "  VET_OTHER: [darwin/arm64, windows/amd64]\n", "  VET_OTHER: [darwin/arm64]\n", 1), workflow},
+		{"a vet half that vets a system twice", strings.Replace(taskfile, "  VET_LINUX: [linux/amd64, linux/arm64, freebsd/amd64]\n", "  VET_LINUX: [linux/amd64, linux/arm64, freebsd/amd64, darwin/arm64]\n", 1), workflow},
+		{"a vet half over another list", strings.Replace(taskfile, other, strings.Replace(other, "{ref: .VET_OTHER}", "{ref: .VET_LINUX}", 1), 1), workflow},
+		{"a vet half that runs another task", strings.Replace(taskfile, other, strings.Replace(other, "      - task: vet-system\n", "      - task: vuln-system\n", 1), 1), workflow},
+		{"a vet half that also runs a command", strings.Replace(taskfile, other, other+"    cmds:\n      - cmd: \"true\"\n", 1), workflow},
+		{"vet over fewer systems than CROSS", strings.Replace(taskfile, whole, strings.Replace(whole, "{ref: .CROSS}", "{ref: .VET_LINUX}", 1), 1), workflow},
 		{"a member full gains that neither holds", strings.Replace(taskfile, "  full-checks:\n    internal: true\n    deps:\n", "  full-checks:\n    internal: true\n    deps:\n      - task: names\n", 1), workflow},
 		{"a member internal, as commit-checks was", strings.Replace(taskfile, "\n  commit-checks:\n", "\n  commit-checks:\n    internal: true\n", 1), workflow},
 		{"landing-group with no LANDING_FULL check", strings.Replace(taskfile, `(splitList " " $.LANDING_FULL)`, `(splitList " " $.CROSS)`, 1), workflow},
