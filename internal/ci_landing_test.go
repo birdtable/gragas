@@ -97,13 +97,24 @@ func landingExplorerHalves() []struct{ task, shard string } {
 // puts after the last command of the explorer's test script, the explorer's own vitest run.
 const explorerShardRun = `-- run test{{if .SHARD}} --shard={{.SHARD}}{{end}}'`
 
+// explorerShardOff is the Taskfile's global SHARD, empty: a global var outranks the environment, so an exported SHARD
+// (the test job sets one on its own steps) cannot shard explorer-test in full, task landing or the release, while the
+// halves' call vars still outrank it.
+const explorerShardOff = "\n  SHARD: \"\"\n"
+
 // explorerHalvesStandForExplorerTest is what is wrong, in the Taskfile's text, with landingExplorerHalves standing for
-// explorer-test: explorer-test's run line ends in explorerShardRun, its one shard flag; each half is deps alone that
+// explorer-test: the Taskfile declares explorerShardOff, once, so only a caller shards explorer-test; explorer-test's
+// run line ends in explorerShardRun, its one shard flag; each half is deps alone that
 // calls explorer-test once, with SKIP_UNCHANGED handed on and its own shard; and the halves' shards are 1/n to n/n of
 // n halves, each once, so the two runs hold every file of the vitest run between them.
 func explorerHalvesStandForExplorerTest(t *testing.T, taskfile string) []string {
 	t.Helper()
 	var out []string
+	declared := regexp.MustCompile(`(?m)^ *SHARD:`).FindAllString(taskfile, -1)
+	if strings.Count(taskfile, explorerShardOff) != 1 || len(declared) != 1 {
+		out = append(out, "the Taskfile does not declare SHARD \"\" once, globally: "+
+			"the environment could shard explorer-test in every tier")
+	}
 	if s := sectionOf(t, taskfile, "explorer-test"); strings.Count(s, explorerShardRun) != 1 || strings.Count(s, "--shard") != 1 {
 		out = append(out, fmt.Sprintf("explorer-test's run does not end in %s, its one shard flag:\n%s", explorerShardRun, s))
 	}
@@ -406,11 +417,12 @@ func sameMembers(a, b []string) bool {
 // place of its halves or beside them, a vet half that vets a system fewer or one twice, over the other half's list,
 // through another task or with a command of its own, vet over fewer systems than CROSS, explorer-test whole on both in
 // place of its halves or beside them, an explorer half gone from both, an explorer half with the other's shard or with
-// a command of its own, explorer-test ignoring SHARD, a member full gains that neither holds, a member internal, as
-// commit-checks was, landing-group with no LANDING_FULL check, landing-group handing the members or the base to the
-// shell unquoted, its LANDING_FULL check refusing nothing, its whole-run check made to pass, and a build before its
-// checks. Risk: a drain lands with a member of full that no landing ran, or one red on every landing, or a matrix entry
-// that starts a task of its own choosing.
+// a command of its own, explorer-test ignoring SHARD, no global SHARD or one that shards, a member full gains that
+// neither holds, a member internal, as commit-checks was, landing-group with no LANDING_FULL check, landing-group
+// handing the members or the base to the shell unquoted, its LANDING_FULL check refusing nothing, its whole-run check
+// made to pass, and a build before its checks. Risk: a drain lands with a member of full that no landing ran, or one
+// red on every landing, a matrix entry that starts a task of its own choosing, or a tier that runs part of the
+// explorer's vitest files because the environment set SHARD.
 func TestTheLandingRunsLandingFullInAtMostSixGroups(t *testing.T) {
 	t.Parallel()
 	taskfile, workflow := read(t, "Taskfile.yml"), read(t, ".github/workflows/test.yml")
@@ -458,6 +470,8 @@ func TestTheLandingRunsLandingFullInAtMostSixGroups(t *testing.T) {
 		{"an explorer half with the other's shard", strings.Replace(taskfile, explorerB, strings.Replace(explorerB, `SHARD: "2/2"`, `SHARD: "1/2"`, 1), 1), workflow},
 		{"an explorer half that also runs a command", strings.Replace(taskfile, explorerB, explorerB+"    cmds:\n      - cmd: \"true\"\n", 1), workflow},
 		{"explorer-test ignoring SHARD", strings.Replace(taskfile, explorerShardRun, "-- run test'", 1), workflow},
+		{"no global SHARD", strings.Replace(taskfile, explorerShardOff, "\n", 1), workflow},
+		{"a global SHARD that shards", strings.Replace(taskfile, explorerShardOff, "\n  SHARD: \"1/4\"\n", 1), workflow},
 		{"a member full gains that neither holds", strings.Replace(taskfile, "  full-checks:\n    internal: true\n    deps:\n", "  full-checks:\n    internal: true\n    deps:\n      - task: names\n", 1), workflow},
 		{"a member internal, as commit-checks was", strings.Replace(taskfile, "\n  commit-checks:\n", "\n  commit-checks:\n    internal: true\n", 1), workflow},
 		{"landing-group with no LANDING_FULL check", strings.Replace(taskfile, `(splitList " " $.LANDING_FULL)`, `(splitList " " $.CROSS)`, 1), workflow},
