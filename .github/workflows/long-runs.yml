@@ -425,7 +425,7 @@ jobs:
       - name: the explorer's tests
         run: |
           status=0
-          go run ./cmd/gragas-dev landing members -call-limit 2m0s explorer-test:20m > "$RUNNER_TEMP/explorer.txt" 2>&1 || status=$?
+          go run ./cmd/gragas-dev landing members -call-limit 4m0s explorer-test:20m > "$RUNNER_TEMP/explorer.txt" 2>&1 || status=$?
           cat "$RUNNER_TEMP/explorer.txt"
           {
             echo "### the explorer's tests in both engines, at $(git rev-parse HEAD): exit $status"

@@ -840,7 +840,7 @@ tasks:
     desc: The presets are what the plugins tools.yaml pins make, approved in a state folder of this run alone
     cmds:
       - cmd: "{{.GATE}} preset-plugins -C {{shellQuote .PRESET_ROOT}}{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}}"
-        timeout: 3m
+        timeout: 6m
 
   # gragas's own project held to the rulebook release .gragas/pin.yaml names, by the gragas this tree builds:
   # gragas-dev approves the plugins tools.yaml pins and fetches the release with gragas fetch --apply, in a state and a

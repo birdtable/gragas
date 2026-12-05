@@ -81,10 +81,14 @@ func pluginPresetCopy(t *testing.T) string {
 // packages at once, a whole run of the member here, its gragas build, the
 // approval, the module's compile and the one golangci-lint preset call, took
 // 36.91 to 64.88 s where it passed and 45.81 to 99.13 s where the call went
-// over 5 s, on ubuntu, macos-latest and macos-26-intel. Two minutes stays
-// inside the member's own 3m task timeout, so a call that never ends is
-// still red.
-const memberCallLimit = "2m0s"
+// over 5 s, on ubuntu, macos-latest and macos-26-intel. On macos-26-intel
+// a later run's gragas preset --check alone was still running at 2m18.29 s
+// when the 3m task timeout it then had cut it, about 42 s of build and
+// approval before it, so the subtest was red at 195.44 s on the cut, not
+// on the presets. Four minutes holds the slowest pool's call with room, and
+// stays inside the member's own 6m task timeout, which holds the build, the
+// approval and a call at the limit, so a call that never ends is still red.
+const memberCallLimit = "4m0s"
 
 // presetRun runs generated-presets over dir, its plugin calls held to
 // memberCallLimit.
