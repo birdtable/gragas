@@ -188,7 +188,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date)...)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
 	out = repoChecks(ctx, p.FileNames, l, rep, repo, ask).AddTo(out)
-	return stateChecks(ctx, p, l, date, ask, found.states(rep.Book.Identity.Tested), out), halt
+	return stateChecks(ctx, p, l, stateRun{date, found.states(rep.Book.Identity.Tested)}, ask, out), halt
 }
 
 // pinnedBook reads the rulebook the pin of l names, once no run is left open

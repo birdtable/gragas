@@ -13,12 +13,19 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
+// stateRun is what the run knows of this machine: its date, YYYY-MM-DD, "" when
+// it is not known, and the tools it found.
+type stateRun struct {
+	today string
+	tools []model.StateTool
+}
+
 // stateChecks adds to out what the project's state file says of this machine,
 // and a warning finding when git tracks the file. For a project pinned to a
 // release it holds the release to the withdrawn list (withdrawnChecks), which
 // may fetch the list and write it back to the file. A row it adds names no
 // tool, so the check still ends done.
-func stateChecks(ctx context.Context, p port.Ports, l project.Loaded, today string, ask ProjectAsk, tools []model.StateTool, out model.ProjectCheck) model.ProjectCheck {
+func stateChecks(ctx context.Context, p port.Ports, l project.Loaded, run stateRun, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
 	if ask.Files.State == "" {
 		return out
 	}
@@ -37,11 +44,11 @@ func stateChecks(ctx context.Context, p port.Ports, l project.Loaded, today stri
 		if present && err != nil {
 			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: project.NotCheckedWithdrawn + ": " + err.Error()})
 		} else {
-			out = withdrawnChecks(ctx, p, l, stateAt{file, held, present, notOwn(file, tracked, trackErr), today}, ask, out)
+			out = withdrawnChecks(ctx, p, l, stateAt{file, held, present, notOwn(file, tracked, trackErr), run.today}, ask, out)
 		}
 	}
 	if why := notOwn(file, tracked, trackErr); why == "" {
-		out = recordTools(p, l, file, tools, out)
+		out = recordTools(p, l, file, run.tools, out)
 	}
 	if !present {
 		return out
