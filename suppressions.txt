@@ -25,6 +25,7 @@ nolint internal/port/runs.go iface # Runs is used outside the package that decla
 nolint internal/port/runs.go iface # TOML is used outside the package that declares it (cli/root, the cmd mains, port/testing); iface looks for a use inside it only
 exec-args cmd/gragas-dev/boards.go # node runs each board script the loop names, build.mjs then seed.mjs, from the copied inputs
 exec-args cmd/gragas-dev/fuzz.go # go test with the fuzz flags fuzzArgs builds from the target table, the fuzz time and the worker count
+exec-args cmd/gragas-dev/fuzz.go # go test with the fuzz flags of the build-ahead run, the same target table and worker count with one execution, run before the target's clock starts
 exec-args cmd/gragas-dev/helpers_test.go # test: runs the built gragas-dev with the case's words
 exec-args cmd/gragas-dev/support.go # withArgs, the helper gragas-dev hands its fixed programs' words through; each caller's program is a constant
 exec-args cmd/gragas-new/check.go # git ls-files under gitenv.ReadArgs, which adds -C and the read-only config to the fixed words
