@@ -105,16 +105,36 @@ func TestARunThatFindsTheLockHeldIsBusy(t *testing.T) {
 	// A first run in the folder leaves the run lock of its root in the state
 	// folder, released: the file stays and its note goes. The test holds that
 	// file, so it names no lock file of its own and reads none of gragas's
-	// naming.
+	// naming. The state folder is keyed by the test's name, so each run of
+	// go test -count shares it, and a lock an earlier one left is there
+	// before the first run: the run's own is the one it adds.
+	runLocks := func() map[string]bool {
+		t.Helper()
+		found, err := filepath.Glob(filepath.Join(stateDir(t), "*.run.lock"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		set := map[string]bool{}
+		for _, f := range found {
+			set[f] = true
+		}
+		return set
+	}
+	before := runLocks()
 	if r := run(t, repo, nil, "cache", "clear", "--apply"); r.code != 0 {
 		t.Fatalf("the first run: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	runLocks, err := filepath.Glob(filepath.Join(stateDir(t), "*.run.lock"))
-	if err != nil || len(runLocks) != 1 {
-		t.Fatalf("the first run left run locks %q (%v), want the one of its root", runLocks, err)
+	var added []string
+	for f := range runLocks() {
+		if !before[f] {
+			added = append(added, f)
+		}
+	}
+	if len(added) != 1 {
+		t.Fatalf("the first run added run locks %q, want the one of its root", added)
 	}
 	// The holder writes its note, as gragas does, beside the lock.
-	held := runLocks[0]
+	held := added[0]
 	l, err := lock.Take(held, held+".holder")
 	if err == nil {
 		err = l.Note(nil)
