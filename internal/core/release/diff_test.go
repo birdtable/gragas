@@ -109,6 +109,7 @@ func releases() (v100, v110, v120 model.Bundle) {
 	naming2again := rule("base.naming.2", model.Active, bind("lint", "naming", "error", true, 2))
 	layout2 := withScope(rule("go.layout.2", model.Active, bind("golangci", "globals", "error", true, 2)), []string{"a/", "b/"})
 	layout2.Aliases = []model.RuleID{"go.layout.1"}
+	layout2.Statement = "says go.layout.1"
 	v120 = bundle("1.2.0",
 		[]model.Translation{tr("rule:go.errors.1", "een!", "h3")},
 		errors1,
