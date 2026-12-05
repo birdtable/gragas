@@ -338,3 +338,63 @@ func TestTheStaticMembersStepRunsOnMacOSBash(t *testing.T) {
 		t.Error("a members step that uses mapfile is judged sound")
 	}
 }
+
+// releasesFolderLine is the line by which a workflow names the rulebook release's folder,
+// GRAGAS_DEV_RELEASES (docs/checks.md), under the runner account's Go path.
+const releasesFolderLine = `echo "GRAGAS_DEV_RELEASES=$(go env GOPATH)/gragas-releases" >> "$GITHUB_ENV"`
+
+// releasesFolderProblems is what is wrong with how the workflow text names its releases folder: no
+// "releases folder" step that writes releasesFolderLine, a step after it other than "tools", which
+// places the release there, or a step that hands the runner's disk to another owner, icacls
+// /setowner, in the place of the variable.
+func releasesFolderProblems(text string) []string {
+	var out []string
+	_, rest, ok := strings.Cut(text, "      - name: releases folder\n")
+	if !ok {
+		out = append(out, "it has no releases folder step")
+	} else {
+		step, next, _ := strings.Cut(rest, "\n      - name: ")
+		if !strings.Contains(step, releasesFolderLine) {
+			out = append(out, "its releases folder step does not write "+releasesFolderLine)
+		}
+		if !strings.HasPrefix(next, "tools\n") {
+			out = append(out, "its releases folder step is not followed by the tools step, which places the release")
+		}
+	}
+	if strings.Contains(text, "/setowner") {
+		out = append(out, "it changes an owner on the runner's disk with icacls /setowner")
+	}
+	return out
+}
+
+// TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder: test.yml, release-tier.yml and
+// long-runs.yml, each with a Windows leg whose checkout's volume root another account owns, name the
+// releases folder by GRAGAS_DEV_RELEASES before their tools step, and none changes an owner on the
+// runner's disk. Plants: release-tier.yml with no releases folder step, test.yml with a step between
+// it and its tools step, and test.yml with the volume owner's icacls line back. Risk: pin-place refused on
+// the Windows leg, or the trust walk's refusal answered by loosening the disk it walks.
+func TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder(t *testing.T) {
+	t.Parallel()
+	texts := map[string]string{}
+	for _, name := range []string{".github/workflows/test.yml", ".github/workflows/release-tier.yml", longRunsFile} {
+		texts[name] = read(t, name)
+		for _, p := range releasesFolderProblems(texts[name]) {
+			t.Errorf("%s: %s", name, p)
+		}
+	}
+	rel, test := texts[".github/workflows/release-tier.yml"], texts[".github/workflows/test.yml"]
+	plants := []struct{ name, text, from, to string }{
+		{"release-tier.yml with no releases folder step", rel, "      - name: releases folder\n", "      - name: releases\n"},
+		{"test.yml with a step between it and its tools step", test, "      # REPO-SPECIFIC STEP 1 of 2", "      - name: go vet\n        run: go vet ./...\n      # REPO-SPECIFIC STEP 1 of 2"},
+		{"test.yml with the volume owner back", test, "      - name: releases folder\n", "      - name: volume owner\n        run: icacls 'D:\\' /setowner $env:USERNAME\n      - name: releases folder\n"},
+	}
+	for _, p := range plants {
+		planted := strings.Replace(p.text, p.from, p.to, 1)
+		if planted == p.text {
+			t.Fatalf("plant %q changes nothing", p.name)
+		}
+		if len(releasesFolderProblems(planted)) == 0 {
+			t.Errorf("plant %q is judged sound: the test reads nothing", p.name)
+		}
+	}
+}
