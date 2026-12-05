@@ -113,3 +113,30 @@ func TestFetchParentOfARulebookWithNoParentHasNothingToFetch(t *testing.T) {
 		}
 	}
 }
+
+// TestValidatesNoticeOfAParentNotFetchedNamesTheFetch: validate, which reads
+// the releases cache alone, notes a parent the cache does not hold with
+// gragas fetch --apply as its fix; with no git, which no fetch mends, the
+// notice names no fix. Risk: a notice that leaves the person to find the
+// command that fetches, or one that names a fetch that cannot run.
+func TestValidatesNoticeOfAParentNotFetchedNamesTheFetch(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	w, root := completed(t)
+	noGit, groot := completed(t)
+	noGit.RemoteMissing()
+	for name, tc := range map[string]struct {
+		w    *porttest.World
+		root model.Root
+		fix  bool
+	}{"an empty cache": {w, root, true}, "no git": {noGit, groot, false}} {
+		v, err := coreapi.ValidateReleased(ctx, tc.w.Ports(), tc.root, "", parentReleases(tc.w))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		got := parentNotices(v)
+		if len(got) != 1 || strings.HasSuffix(got[0], "(fix: "+coreapi.FetchParentLine+")") != tc.fix {
+			t.Errorf("%s: notices = %q, want one naming the fix %v", name, got, tc.fix)
+		}
+	}
+}
