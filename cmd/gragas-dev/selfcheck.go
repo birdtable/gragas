@@ -7,9 +7,11 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/config"
 	"github.com/birdtable/gragas/internal/dev/say"
 )
 
@@ -53,6 +55,15 @@ func selfCheck(ctx context.Context, environ []string, src, root string) (said st
 	abs, err := filepath.Abs(root)
 	if err != nil {
 		return "", fmt.Errorf("resolve %s: %w", root, err)
+	}
+	// The fetch writes the project's state file into root: what it made does not outlive the run.
+	state := filepath.Join(abs, config.StateFile)
+	if _, serr := os.Stat(state); errors.Is(serr, os.ErrNotExist) {
+		defer func() {
+			if rerr := os.Remove(state); rerr != nil && !errors.Is(rerr, os.ErrNotExist) {
+				err = errors.Join(err, rerr)
+			}
+		}()
 	}
 	if err := run.approve(ctx, abs); err != nil {
 		return "", err
