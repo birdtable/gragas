@@ -484,6 +484,30 @@ func TestReadBundleRefusesEachPlantedInputAtItsStep(t *testing.T) {
 	}
 }
 
+// TestReadBundleRefusesAContractItWouldNotWrite: a bundle in an older minor of
+// this major is refused with both contracts named; the current one is read, and a newer minor is not
+// ready. Encode refuses what ReadBundle would otherwise have accepted
+// (FuzzReadBundle, "1.0").
+func TestReadBundleRefusesAContractItWouldNotWrite(t *testing.T) {
+	t.Parallel()
+	_, s := world(t, schemaFiles(t))
+	cur := Current().String()
+	for _, named := range []string{"1.0", "1.3"} {
+		_, err := ReadBundle([]byte(`{"contract": "`+named+`"}`), s)
+		var r *Refused
+		if !errors.As(err, &r) || !strings.Contains(r.Error(), named) || !strings.Contains(r.Error(), cur) {
+			t.Errorf("a bundle naming contract %s: %v, want refused, naming it and %s", named, err, cur)
+		}
+	}
+	if _, err := ReadBundle([]byte(`{"contract": "`+cur+`"}`), s); err != nil {
+		t.Errorf("a bundle naming the current contract %s: %v, want read", cur, err)
+	}
+	var nr *NotReady
+	if _, err := ReadBundle([]byte(`{"contract": "1.99"}`), s); !errors.As(err, &nr) {
+		t.Errorf("a bundle naming a newer minor: %v, want not ready", err)
+	}
+}
+
 // FuzzReadBundle: anything ReadBundle accepts encodes to bytes that read back
 // to a value that encodes to the same bytes (tests.generated.1).
 func FuzzReadBundle(f *testing.F) {
