@@ -53,16 +53,18 @@ vars:
   # 4 CPU runner and the short ones ran out of their time. A member's call of another task waits for a slot within its
   # own timeout, so such a call's limit allows for the wait.
   MEMBERS_AT_ONCE: "3"
-  # What CI's landing runs, in at most five ubuntu jobs of landing-group: every member of full but test, journeys-smoke
+  # What CI's landing runs, in at most six ubuntu jobs of landing-group: every member of full but test, journeys-smoke
   # and journeys-goldens. The test job of the same run proves those: its ubuntu-latest leg runs every package, the
   # journeys' goldens among them, afresh. full, task landing and the release keep their own lists. self-check is
   # left out as well, until it is green on main: the landing's jobs ran it red while gragas check itself ended done,
   # and it stays in the release tier and the nightly. Here full's vet is its two halves, vet-linux and vet-other, so
-  # no one job vets every system.
+  # no one job vets every system, and full's explorer-test is its two halves, explorer-test-a and explorer-test-b,
+  # each a shard of the explorer's own vitest run.
   # internal/ci_landing_test.go holds this list to full's members and to test.yml's landing groups and test job.
   LANDING_FULL: >-
     commit-checks generated-files os-code build secrets vet-linux vet-other gate-lists workflows standin
-    wide-packages gate-registry vuln licences lint explorer-typecheck explorer-lint explorer-test subset-build
+    wide-packages gate-registry vuln licences lint explorer-typecheck explorer-lint explorer-test-a explorer-test-b
+    subset-build
   # Every system of the list (arch.ports.4), this list.
   CROSS: [linux/amd64, linux/arm64, darwin/arm64, windows/amd64, freebsd/amd64]
   # CROSS in two halves, the vet members of the static job and of CI's landing: each system once, in one half.
@@ -1341,7 +1343,7 @@ tasks:
         timeout: 5m
 
   explorer-test:
-    desc: Run the explorer workspace's tests, whole in every tier. Never a changed-only run, because conformance.test.ts reads the Go contract fixtures outside vitest's module graph, so a changed-only run would miss a contract change
+    desc: Run the explorer workspace's tests, whole in every tier, or one shard of the explorer's own vitest run when SHARD sets one (explorer-test-a and -b). Never a changed-only run, because conformance.test.ts reads the Go contract fixtures outside vitest's module graph, so a changed-only run would miss a contract change
     deps: [explorer-contract]
     vars:
       INPUTS: "{{.EXPLORER_TEST_INPUTS}}"
@@ -1352,8 +1354,23 @@ tasks:
     cmds:
       - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}}"
         timeout: 5m
-      - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright" -- run test'
+      - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright" -- run test{{if .SHARD}} --shard={{.SHARD}}{{end}}'
         timeout: 10m
+
+  # explorer-test in two halves, CI's landing's members in its place: the explorer's own vitest run, its browser files
+  # one at a time, made one landing job of over five minutes on some drains. SHARD reaches vitest's shard flag, on the
+  # last command of the test script; the packages' own tests, before it, run in both halves.
+  explorer-test-a:
+    desc: explorer-test with the first half of the explorer's own vitest run (vitest --shard=1/2), as one landing member
+    deps:
+      - task: explorer-test
+        vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}", SHARD: "1/2"}
+
+  explorer-test-b:
+    desc: explorer-test with the second half of the explorer's own vitest run (vitest --shard=2/2), as one landing member
+    deps:
+      - task: explorer-test
+        vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}", SHARD: "2/2"}
 
   subset-build:
     desc: Check the subset build links nothing gate/subsets.json forbids

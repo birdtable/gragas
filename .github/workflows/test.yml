@@ -550,14 +550,17 @@ jobs:
 
   # The merged tree a pull request would put on its base: the Taskfile's LANDING_FULL, every member of
   # full but test, journeys-smoke and journeys-goldens, which this run's test job proves: its
-  # ubuntu-latest leg runs every package, the journeys' goldens among them, afresh. It runs in five
+  # ubuntu-latest leg runs every package, the journeys' goldens among them, afresh. It runs in six
   # groups, a runner a group, each by task landing-group, which refuses a tree that does not hold its
   # base and a member LANDING_FULL does not hold, and runs every member of its group whatever the one
   # before it ended, each plugin call held to CI's call limit. Each word is task:timeout, as gragas-dev
   # landing members reads it. full's vet is its two halves here, vet-linux and vet-other (Taskfile.yml's
   # VET_LINUX and VET_OTHER), each leading a group of its own: all five systems vetted side by side on one
-  # runner were the landing's longest group. internal/ci_landing_test.go holds the groups to LANDING_FULL,
-  # LANDING_FULL to full, vet's halves to vet, and the test job to what landing leaves to it. On a drain's
+  # runner were the landing's longest group. full's explorer-test is its two halves too, explorer-test-a
+  # and explorer-test-b, each one shard of the explorer's own vitest run, a group each: the whole run went
+  # over five minutes on some drains. internal/ci_landing_test.go holds the groups to LANDING_FULL,
+  # LANDING_FULL to full, vet's halves to vet, explorer-test's halves to explorer-test, and the test job to
+  # what landing leaves to it. On a drain's
   # pull request or one labelled full-matrix; a builder's is landed in its drain. It waits for
   # buildcache, and runs whatever buildcache ended: without a build cache it builds cold.
   landing:
@@ -570,8 +573,10 @@ jobs:
         include:
           - group: checks
             members: commit-checks:15m generated-files:15m os-code:15m secrets:10m gate-lists:10m workflows:10m standin:10m gate-registry:10m licences:10m
-          - group: explorer
-            members: explorer-test:30m
+          - group: explorer-a
+            members: explorer-test-a:30m
+          - group: explorer-b
+            members: explorer-test-b:30m
           - group: lint
             members: lint:30m explorer-typecheck:10m explorer-lint:10m
           - group: vet-linux
