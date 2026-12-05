@@ -700,12 +700,18 @@ jobs:
           GRAGAS_BROWSER_ENGINES: chromium
           GROUP: ${{ matrix.group }}
         run: |
+          # No mapfile: bash 3.2, macOS's, has none, and the test that runs this step as the runner
+          # does (TestTheStaticGroupsRunEveryMemberExactlyOnce) runs on every OS.
           case "$GROUP" in
-            vet-linux|vet-other) mapfile -t members < <(grep "^$GROUP:" "$RUNNER_TEMP/static-members" || true) ;;
-            explorer) mapfile -t members < <(grep '^explorer-' "$RUNNER_TEMP/static-members" | grep -v '^explorer-test:' || true) ;;
-            explorer-test) mapfile -t members < <(grep '^explorer-test:' "$RUNNER_TEMP/static-members" || true) ;;
-            *) mapfile -t members < <(grep -v -E '^(vet-|explorer-)' "$RUNNER_TEMP/static-members" || true) ;;
+            vet-linux|vet-other) picked=$(grep "^$GROUP:" "$RUNNER_TEMP/static-members" || true) ;;
+            explorer) picked=$(grep '^explorer-' "$RUNNER_TEMP/static-members" | grep -v '^explorer-test:' || true) ;;
+            explorer-test) picked=$(grep '^explorer-test:' "$RUNNER_TEMP/static-members" || true) ;;
+            *) picked=$(grep -v -E '^(vet-|explorer-)' "$RUNNER_TEMP/static-members" || true) ;;
           esac
+          members=()
+          while IFS= read -r m; do
+            if [ -n "$m" ]; then members+=("$m"); fi
+          done <<< "$picked"
           if [ "${#members[@]}" -eq 0 ]; then
             echo "no member of the $GROUP group for this change"
             exit 0
