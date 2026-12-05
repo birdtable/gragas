@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -358,11 +359,8 @@ func writeRunSettings(file string, fetches bool) error {
 		if git, err = filepath.Abs(git); err != nil {
 			return fmt.Errorf("resolve the git program: %w", err)
 		}
-		quoted, err := json.Marshal(git) // a JSON string is a YAML double-quoted one, backslashes of a Windows path included
-		if err != nil {
-			return fmt.Errorf("quote the git program: %w", err)
-		}
-		text += "programs:\n  git: " + string(quoted) + "\n"
+		// A Go quoted string is a YAML double-quoted one, the backslashes of a Windows path included.
+		text += "programs:\n  git: " + strconv.Quote(git) + "\n"
 	}
 	if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
 		return fmt.Errorf("write the run settings: %w", err)

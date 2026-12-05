@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -84,18 +85,17 @@ func TestARunThatFetchesNamesGitInItsSettings(t *testing.T) {
 	t.Parallel()
 	git, err := exec.LookPath("git")
 	if err != nil {
-		t.Skip("no git on the PATH")
+		t.Fatalf("no git on the PATH: %v", err)
 	}
 	if git, err = filepath.Abs(git); err != nil {
 		t.Fatal(err)
 	}
-	quoted, _ := json.Marshal(git)
 	for _, c := range []struct {
 		name    string
 		fetches bool
 		want    string
 	}{
-		{"fetches", true, "version: 1\nprograms:\n  git: " + string(quoted) + "\n"},
+		{"fetches", true, "version: 1\nprograms:\n  git: " + strconv.Quote(git) + "\n"},
 		{"does not fetch", false, "version: 1\n"},
 	} {
 		file := filepath.Join(t.TempDir(), "settings.yaml")
