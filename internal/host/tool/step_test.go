@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-files/filestest"
 	testenv "github.com/birdtable/go-testkit"
@@ -377,17 +378,38 @@ func TestAStepRunsItsWordsAndItsStdin(t *testing.T) {
 // One write is a byte more than 64 KiB, so no write ends on the cap: the cut
 // falls inside one, and the stream is still kept to the cap's byte. The
 // deadline stays the steps' 60 s, so a run the deadline ends is still red.
+// The program marks its start before the flood, so a red says whether the
+// flood ever began, and when: a run the deadline ends keeps no stream.
 func TestAStreamIsCutAtItsCap(t *testing.T) {
 	t.Parallel()
 	const floodWrite = 64<<10 + 1
 	if plugin.MaxStream%floodWrite == 0 {
 		t.Fatalf("a flood write of %d bytes ends on the cap of %d", floodWrite, plugin.MaxStream)
 	}
-	s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, &notes{}, fake.Flood(strings.Repeat("x", floodWrite)))
-	res, err := bind(t, tl, s).Run(t.Context(), 0, 0, runOf())
+	mark := private(t) + "/flooding"
+	s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, &notes{}, fake.AppendArgs(mark), fake.Flood(strings.Repeat("x", floodWrite)))
+	r := bind(t, tl, s)
+	began := private(t) + "/began"
+	filestest.WriteFile(t, began, nil)
+	res, err := r.Run(t.Context(), 0, 0, runOf())
 	if err != nil || res.Cut == nil || !*res.Cut || res.Exit != nil || len(text(t, res.Stdout)) != plugin.MaxStream {
-		t.Fatalf("Run = cut %v, exit %v, %d bytes, %v; want cut at %d with no exit", res.Cut, res.Exit, len(text(t, res.Stdout)), err, plugin.MaxStream)
+		t.Fatalf("Run = cut %v, exit %v, %d bytes, %v; want cut at %d with no exit (%s)", res.Cut, res.Exit, len(text(t, res.Stdout)), err, plugin.MaxStream, floodBegan(began, mark))
 	}
+}
+
+// floodBegan says whether the program wrote mark before its flood, and how long
+// after the file began, written as the run started, that was, by the files'
+// own times.
+func floodBegan(began, mark string) string {
+	b, err := os.Stat(began)
+	if err != nil {
+		return err.Error()
+	}
+	m, err := os.Stat(mark)
+	if err != nil {
+		return "the flood never began: " + err.Error()
+	}
+	return "the flood began " + m.ModTime().Sub(b.ModTime()).Round(time.Millisecond).String() + " into the run"
 }
 
 // TestAStepPlacesAndCollectsBelowItsScratch (item 5): a placed file is
