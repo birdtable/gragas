@@ -214,17 +214,20 @@ describe("the moved check", () => {
 describe("the boxes the journey measures", () => {
   test("ignores a hidden header cell that moves, and reports a visible cell that moves", () => {
     const main = document.createElement("main");
-    main.innerHTML =
-      '<table style="border-collapse:collapse">' +
-      '<thead style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">' +
-      "<tr><th>Strength</th></tr></thead>" +
-      "<tbody><tr><td>cell</td></tr></tbody></table>";
+    const table = document.createElement("table");
+    table.style.borderCollapse = "collapse";
+    const thead = table.createTHead();
+    thead.style.cssText =
+      "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)";
+    const th = document.createElement("th");
+    th.textContent = "Strength";
+    thead.insertRow().append(th);
+    const td = document.createElement("td");
+    td.textContent = "cell";
+    table.createTBody().insertRow().append(td);
+    main.append(table);
     document.body.append(main);
     try {
-      const th = main.querySelector("th");
-      const td = main.querySelector("td");
-      if (th === null || td === null)
-        throw new Error("the table is missing a cell");
       const before = boxes(main);
       expect(before.map((b) => b.el)).toContain(td);
       expect(before.map((b) => b.el)).not.toContain(th);
