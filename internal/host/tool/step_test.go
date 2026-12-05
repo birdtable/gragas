@@ -370,9 +370,20 @@ func TestAStepRunsItsWordsAndItsStdin(t *testing.T) {
 // TestAStreamIsCutAtItsCap (item 5): a run that prints past plugin.MaxStream
 // is ended, its stream kept to the cap and cut said, with no exit code.
 // Planted: the step run at the adapter's cap.
+//
+// The flood writes floodWrite bytes at a time, not one: a byte a write is
+// eight million writes to reach the cap, which ran past the step's deadline
+// of 60 s on the slowest hosted pool, so the deadline cut it and not the cap.
+// One write is a byte more than 64 KiB, so no write ends on the cap: the cut
+// falls inside one, and the stream is still kept to the cap's byte. The
+// deadline stays the steps' 60 s, so a run the deadline ends is still red.
 func TestAStreamIsCutAtItsCap(t *testing.T) {
 	t.Parallel()
-	s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, &notes{}, fake.Flood("x"))
+	const floodWrite = 64<<10 + 1
+	if plugin.MaxStream%floodWrite == 0 {
+		t.Fatalf("a flood write of %d bytes ends on the cap of %d", floodWrite, plugin.MaxStream)
+	}
+	s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, &notes{}, fake.Flood(strings.Repeat("x", floodWrite)))
 	res, err := bind(t, tl, s).Run(t.Context(), 0, 0, runOf())
 	if err != nil || res.Cut == nil || !*res.Cut || res.Exit != nil || len(text(t, res.Stdout)) != plugin.MaxStream {
 		t.Fatalf("Run = cut %v, exit %v, %d bytes, %v; want cut at %d with no exit", res.Cut, res.Exit, len(text(t, res.Stdout)), err, plugin.MaxStream)
