@@ -231,16 +231,34 @@ func TestTheTestJobProvesWhatLandingLeavesIt(t *testing.T) {
 	}
 }
 
-// landingFullProblems holds test.yml's landing groups to the Taskfile's LANDING_FULL, and LANDING_FULL to full's
-// members but landingLeftOut, with vet as landingVetHalves, which vetHalvesStandForVet holds to vet: full's members
-// are the deps of push-checks, full-checks and full-members, read from the Taskfile, so a member full gains is one
-// the landing gains or this is red. The matrix
-// is a list of groups alone, each a name and its members as task:timeout words, so no axis multiplies a job and no
-// exclude drops one; at most landingGroupsAtMost of them, each named once; and the groups' union is LANDING_FULL, no
-// member in two groups and none in none. Each member of LANDING_FULL is a task landing members can start from a
-// command line, none internal, as go-task refuses one. Fail-fast is off, so one red group cancels none of the
-// others; the job runs landingRun with the members from the matrix; and landing-group holds landingGroupChecks.
-// taskfile and workflow are the two files' texts.
+// landingWant is what LANDING_FULL must hold: full's members but landingLeftOut, with vet as its landingVetHalves.
+// full's members are the deps of push-checks, full-checks and full-members, read from taskfile, the Taskfile's text,
+// so a member full gains is one the landing gains.
+func landingWant(t *testing.T, taskfile string) []string {
+	t.Helper()
+	var want []string
+	for _, name := range slices.Concat(callsIn(sectionOf(t, taskfile, "push-checks")), callsIn(sectionOf(t, taskfile, "full-checks")), callsIn(sectionOf(t, taskfile, "full-members"))) {
+		switch {
+		case name == "push-checks" || name == "full-checks" || slices.Contains(landingLeftOut(), name):
+		case name == "vet":
+			for _, h := range landingVetHalves() {
+				want = append(want, h.task)
+			}
+		default:
+			want = append(want, name)
+		}
+	}
+	return want
+}
+
+// landingFullProblems holds test.yml's landing groups to the Taskfile's LANDING_FULL, and LANDING_FULL to
+// landingWant, with vetHalvesStandForVet holding the vet halves to vet, so a member full gains is one the landing
+// gains or this is red. The matrix is a list of groups alone, each a name and its members as task:timeout words, so
+// no axis multiplies a job and no exclude drops one; at most landingGroupsAtMost of them, each named once; and the
+// groups' union is LANDING_FULL, no member in two groups and none in none. Each member of LANDING_FULL is a task
+// landing members can start from a command line, none internal, as go-task refuses one. Fail-fast is off, so one red
+// group cancels none of the others; the job runs landingRun with the members from the matrix; and landing-group holds
+// landingGroupChecks. taskfile and workflow are the two files' texts.
 func landingFullProblems(t *testing.T, taskfile, workflow string) []string {
 	t.Helper()
 	var tf struct {
@@ -296,18 +314,7 @@ func landingFullProblems(t *testing.T, taskfile, workflow string) []string {
 	if job.Strategy.FailFast == nil || *job.Strategy.FailFast {
 		out = append(out, "landing's fail-fast is not false: one red group would cancel the others, and the run would name one red")
 	}
-	var want []string
-	for _, name := range slices.Concat(callsIn(sectionOf(t, taskfile, "push-checks")), callsIn(sectionOf(t, taskfile, "full-checks")), callsIn(sectionOf(t, taskfile, "full-members"))) {
-		switch {
-		case name == "push-checks" || name == "full-checks" || slices.Contains(landingLeftOut(), name):
-		case name == "vet":
-			for _, h := range landingVetHalves() {
-				want = append(want, h.task)
-			}
-		default:
-			want = append(want, name)
-		}
-	}
+	want := landingWant(t, taskfile)
 	out = append(out, vetHalvesStandForVet(t, taskfile)...)
 	for what, names := range map[string][]string{"landing's groups": grouped, "LANDING_FULL": list, "landing's group names": names} {
 		sorted := slices.Sorted(slices.Values(names))
