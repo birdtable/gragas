@@ -983,7 +983,11 @@ tasks:
       vars: [SCAN]
     cmds:
       - cmd: '{{.GATE}} secrets --scan "{{.SCAN}}" --gitleaks "{{.TOOLS}}/gitleaks{{exeExt}}" --config "{{.ROOT_DIR}}/.gitleaks.toml" --config "{{.ROOT_DIR}}/.gitleaks-key.toml" -C "{{.SECRETS_DIR}}"'
-        timeout: 10m
+        # The longest limit a caller gives it (secrets-full, 40m); each caller's own, 3m for staged, 30m for secrets,
+        # fires first where it is shorter. An inner limit under a caller's is the one that fires, as 10m did under
+        # secrets-full: the nightly of 5 Dec killed the scan of the history at 10m, its first pass having taken
+        # 8m50s, and the history grows with every landing (924 commits, 285 MB).
+        timeout: 40m
 
   # ---- pre-push members ----
 
