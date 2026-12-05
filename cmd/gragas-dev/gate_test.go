@@ -53,7 +53,7 @@ func copyGate(t *testing.T) string {
 	}
 	// The rulebook the check reads is the release the repository pins; the fixture holds a copy at
 	// rulebook/, which fakeMachine's book reads.
-	if err := os.CopyFS(filepath.Join(dir, "rulebook"), gatetest.Of(t, filepath.Join("..", "..")).Rulebook); err != nil {
+	if err := os.CopyFS(filepath.Join(dir, "rulebook"), gatetest.Of(t, filepath.Join("..", ".."), configtest.Inherited()).Rulebook); err != nil {
 		t.Fatal(err)
 	}
 	return dir

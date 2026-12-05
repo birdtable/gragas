@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/pinned"
 )
 
@@ -16,8 +17,8 @@ import (
 func TestOfIsThePinnedReleaseAndShippedTheRepositorysPresets(t *testing.T) {
 	t.Parallel()
 	root := filepath.Join("..", "..", "..")
-	book := Of(t, root)
-	rels, err := pinned.Folder(root)
+	book := Of(t, root, configtest.Inherited())
+	rels, err := pinned.Folder(root, configtest.Inherited())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
@@ -36,13 +37,27 @@ const Releases = ".tools/releases"
 // reader.
 const ReleasesVar = "GRAGAS_DEV_RELEASES"
 
-// Folder is the releases folder of the clone at root: the folder ReleasesVar
-// names when it is set, else Releases below root. A value that is not an
-// absolute, clean path is refused, naming the variable, and never joined to
-// root. It is the one place ReleasesVar is read: pin-place fetches into the
-// folder it answers, and pin-check, Book and the gate's tests read it.
-func Folder(root string) (string, error) {
-	return folderOf(root, os.Getenv(ReleasesVar))
+// Folder is the releases folder of the clone at root, with environ the
+// environment the program was started with, as main reads it and a test's
+// isolation hands it (cli.config.3): the folder ReleasesVar names when it is
+// set, else Releases below root. A value that is not an absolute, clean path
+// is refused, naming the variable, and never joined to root. It is the one
+// place ReleasesVar is read: pin-place fetches into the folder it answers,
+// and pin-check, Book and the gate's tests read it.
+func Folder(root string, environ []string) (string, error) {
+	return folderOf(root, lookup(environ, ReleasesVar))
+}
+
+// lookup is the value of name in environ, its last entry as a process's own
+// environment takes it, and "" when environ holds none.
+func lookup(environ []string, name string) string {
+	v := ""
+	for _, kv := range environ {
+		if s, ok := strings.CutPrefix(kv, name+"="); ok {
+			v = s
+		}
+	}
+	return v
 }
 
 // folderOf is Folder with set as ReleasesVar's value. A value is taken in the
@@ -96,8 +111,8 @@ func Pin(root string) (model.Pin, error) {
 
 // Book is the release the pin at root names, found in the clone's releases
 // folder (Folder) by its content hash: BookIn of that folder.
-func Book(root string) (Release, error) {
-	rels, err := Folder(root)
+func Book(root string, environ []string) (Release, error) {
+	rels, err := Folder(root, environ)
 	if err != nil {
 		return Release{}, err
 	}

@@ -77,15 +77,16 @@ func realMachine(environ []string) machine {
 		},
 		bases: func(ctx context.Context, dir string) []string { return basesFor(ctx, environ, dir, "HEAD") },
 		today: clockToday,
-		book:  pinnedBook,
+		book:  func(dir string) (fs.FS, error) { return pinnedBook(dir, environ) },
 	}
 }
 
 // pinnedBook is the rulebook folder of the release the repository at dir
 // pins, read from its releases folder by the pin's content hash, which
-// task tools places (internal/dev/pinned).
-func pinnedBook(dir string) (fs.FS, error) {
-	rel, err := pinned.Book(dir)
+// task tools places (internal/dev/pinned), with environ the one gragas-dev
+// was started with.
+func pinnedBook(dir string, environ []string) (fs.FS, error) {
+	rel, err := pinned.Book(dir, environ)
 	if err != nil {
 		return nil, fmt.Errorf("read the pinned release: %w", err)
 	}

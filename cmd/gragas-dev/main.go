@@ -218,7 +218,6 @@ func runPlain(name string, args []string, stdout, stderr io.Writer) (int, bool) 
 	case "browsers":
 		return runBrowsers(args[1:], stdout, stderr), true
 	case "pin-check":
-		return runPinCheck(args[1:], stdout, stderr), true
 	case "test-times":
 		return runTestTimes(args[1:], stdout, stderr), true
 	case "test-reds":
@@ -265,7 +264,9 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 		case "census":
 			return runCensus(ctx, m.environ, args[1:], stdout, stderr)
 		case "pin-place":
-			return runPinPlace(ctx, args[1:], stdout, stderr)
+			return runPinPlace(ctx, m.environ, args[1:], stdout, stderr)
+		case "pin-check":
+			return runPinCheck(m.environ, args[1:], stdout, stderr)
 		case "landing":
 			return runLanding(ctx, args[1:], m.environ, ghOver(m.environ), stdout, stderr)
 		case "race-packages":

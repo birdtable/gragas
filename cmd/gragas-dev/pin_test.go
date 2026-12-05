@@ -96,7 +96,7 @@ func TestPinCheckHoldsTheReleaseToThePin(t *testing.T) {
 	t.Run("a stray argument", func(t *testing.T) {
 		t.Parallel()
 		var o, e bytes.Buffer
-		if code := runPinCheck([]string{"x"}, &o, &e); code != exitUsage {
+		if code := runPinCheck(nil, []string{"x"}, &o, &e); code != exitUsage {
 			t.Errorf("pin-check x = %d, want %d", code, exitUsage)
 		}
 	})

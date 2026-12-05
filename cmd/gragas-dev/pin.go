@@ -20,9 +20,9 @@ import (
 // (pinned.Folder) holds the release the repository's pin names, with its
 // content hash. It reads that folder alone and fetches nothing; the push tier
 // runs it first, so a missing or changed copy is one line before any member
-// reads the book.
-func runPinCheck(args []string, stdout, stderr io.Writer) int {
-	return pinCheck(args, stdout, stderr, pinned.Folder)
+// reads the book. environ is the one gragas-dev was started with.
+func runPinCheck(environ []string, args []string, stdout, stderr io.Writer) int {
+	return pinCheck(args, stdout, stderr, func(root string) (string, error) { return pinned.Folder(root, environ) })
 }
 
 // pinCheck is runPinCheck with folder as the releases folder of a clone: a
@@ -62,8 +62,8 @@ func pinCheck(args []string, stdout, stderr io.Writer, folder func(root string) 
 // on the pin's content hash, which is gragas fetch with that folder as its
 // cache. A copy already there with the hash is left as it is. A pin with a
 // version and no content_hash yet is fetched to print the line to add, and
-// nothing is kept.
-func runPinPlace(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+// nothing is kept. environ is the one gragas-dev was started with.
+func runPinPlace(ctx context.Context, environ []string, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("pin-place", flag.ContinueOnError)
 	fl.SetOutput(stderr)
@@ -72,7 +72,7 @@ func runPinPlace(ctx context.Context, args []string, stdout, stderr io.Writer) i
 		talk.Text(usage)
 		return exitUsage
 	}
-	got, rels, err := pinPlace(ctx, *dir)
+	got, rels, err := pinPlace(ctx, *dir, environ)
 	if err != nil {
 		talk.Text("gragas-dev pin-place: " + err.Error() + "\n")
 		return exitFailed
@@ -93,14 +93,14 @@ func runPinPlace(ctx context.Context, args []string, stdout, stderr io.Writer) i
 // it makes what is missing (host/trust.Private), whether the clone holds it or
 // pinned.ReleasesVar names it, and a refusal of a folder that variable names
 // says so.
-func pinPlace(ctx context.Context, root string) (model.Fetch, string, error) {
+func pinPlace(ctx context.Context, root string, environ []string) (model.Fetch, string, error) {
 	abs, err := filepath.Abs(root)
 	if err != nil {
 		return model.Fetch{}, "", fmt.Errorf("resolve %s: %w", root, err)
 	}
-	rels, err := pinned.Folder(abs)
+	rels, err := pinned.Folder(abs, environ)
 	if err != nil {
-		return model.Fetch{}, "", err
+		return model.Fetch{}, "", fmt.Errorf("the releases folder: %w", err)
 	}
 	program, err := exec.LookPath("git")
 	if err != nil {

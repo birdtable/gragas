@@ -41,7 +41,7 @@ import (
 func pluginPresetCopy(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	rels, err := pinned.Folder(root)
+	rels, err := pinned.Folder(root, configtest.Inherited())
 	if err != nil {
 		t.Fatal(err)
 	}

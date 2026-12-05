@@ -129,28 +129,38 @@ func snapshot(t *testing.T, root string) map[string]string {
 func TestTheReleasesVarNamesAnAbsoluteCleanFolderOrIsRefused(t *testing.T) {
 	t.Parallel()
 	root, abs := t.TempDir(), t.TempDir()
-	sep := string(filepath.Separator)
+	slash := filepath.ToSlash(abs)
 	for _, c := range []struct{ name, set, want string }{
 		{"unset", "", inClone(root)},
 		{"an absolute, clean folder", abs, abs},
 		{"a / as the separator", filepath.ToSlash(abs) + "/releases", filepath.Join(abs, "releases")},
 	} {
-		if got, err := pinned.FolderOf(root, c.set); err != nil || got != c.want {
+		if got, err := pinned.Folder(root, releasesEnv(c.set)); err != nil || got != c.want {
 			t.Errorf("%s: Folder = %q, %v; want %q", c.name, got, err, c.want)
 		}
 	}
 	for _, c := range []struct{ name, set string }{
 		{"relative", "releases"},
 		{"relative below the clone", filepath.Join(".tools", "releases")},
-		{"a .. in it", abs + sep + ".." + sep + "releases"},
-		{"a . in it", abs + sep + "." + sep + "releases"},
-		{"a separator at its end", abs + sep},
+		{"a .. in it", slash + "/../releases"},
+		{"a . in it", slash + "/./releases"},
+		{"a separator at its end", slash + "/"},
 	} {
-		got, err := pinned.FolderOf(root, c.set)
+		got, err := pinned.Folder(root, releasesEnv(c.set))
 		if err == nil || got != "" || !strings.Contains(err.Error(), pinned.ReleasesVar) || !strings.Contains(err.Error(), "absolute, clean") {
 			t.Errorf("%s (%q): Folder = %q, %v; want a refusal naming %s", c.name, c.set, got, err, pinned.ReleasesVar)
 		}
 	}
+}
+
+// releasesEnv is an environment that sets pinned.ReleasesVar to set, after an
+// entry that names another folder, so the last entry is the one read; "" is
+// one that holds none.
+func releasesEnv(set string) []string {
+	if set == "" {
+		return []string{"HOME=/nowhere"}
+	}
+	return []string{pinned.ReleasesVar + "=/elsewhere", pinned.ReleasesVar + "=" + set}
 }
 
 // TestTheTestsKeepTheReleasesVar: the variable every test package keeps from its run is the one
