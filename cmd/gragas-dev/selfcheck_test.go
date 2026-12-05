@@ -3,6 +3,10 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -71,4 +75,39 @@ func FuzzJudgeSelfCheck(f *testing.F) {
 			t.Errorf("exit %d judged green", code)
 		}
 	})
+}
+
+// TestARunThatFetchesNamesGitInItsSettings: the settings file of a run that fetches names the git on the
+// PATH by its absolute path, as programs.git, and one that does not fetch names none. A fetch whose
+// settings name no git ends not ready, which was every leg of the release tier's self-check.
+// Risk: the run's own settings file shadowing the account's and leaving the fetch no git.
+func TestARunThatFetchesNamesGitInItsSettings(t *testing.T) {
+	t.Parallel()
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatalf("no git on the PATH: %v", err)
+	}
+	if git, err = filepath.Abs(git); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name    string
+		fetches bool
+		want    string
+	}{
+		{"fetches", true, "version: 1\nprograms:\n  git: " + strconv.Quote(git) + "\n"},
+		{"does not fetch", false, "version: 1\n"},
+	} {
+		file := filepath.Join(t.TempDir(), "settings.yaml")
+		if err := writeRunSettings(file, c.fetches); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		got, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != c.want {
+			t.Errorf("%s: the settings are %q, want %q", c.name, got, c.want)
+		}
+	}
 }
