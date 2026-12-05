@@ -96,7 +96,9 @@ export function releasesFolder(set: string | undefined, root: string): string {
   // Segments, with either slash a separator: a Windows path may mix them.
   const parts = (p: string): string[] => p.split(/[/\\]/);
   const given = parts(set);
-  const clean = parts(path.normalize(set)).join("/") === given.join("/");
+  const cleaned = parts(path.normalize(set));
+  const clean =
+    cleaned.length === given.length && cleaned.every((p, i) => p === given[i]);
   const trailing =
     given.at(-1) === "" && given.length > parts(path.parse(set).root).length;
   if (!path.isAbsolute(set) || !clean || trailing) {
