@@ -729,6 +729,8 @@ tasks:
       - cmd: .tools/bin/hatch hook armed --tool tools/go.mod
         timeout: 1m
 
+  # The gofmt entry's timeout holds a cold build of cmd/gofmt on the slowest hosted pool (Windows,
+  # beside the whole suite, went past 1m), and ends only a walk that hangs.
   format:
     desc: The pinned toolchain's gofmt lists nothing but its canary (a walk that read nothing is red)
     vars:
@@ -765,7 +767,7 @@ tasks:
           # script, so such a line here is tagged as one in every log, green runs too.
           [ -n "$seen" ] || { echo "format: gofmt did not list its canary ({{.GOFMT_CANARY}}); it read nothing, or the canary is gone" >&2; exit 1; }
           [ -z "$bad" ]
-        timeout: 1m
+        timeout: 3m
 
   # The seven generated-file checks read the tree and write nothing, so they run side by side as deps: the
   # commit's longest member was seven commands in a row. A red check does not stop the others, and each names itself.

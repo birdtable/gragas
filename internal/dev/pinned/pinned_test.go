@@ -105,11 +105,13 @@ func TestABookLookupChangesNothing(t *testing.T) {
 func snapshot(t *testing.T, root string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
-	if err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+	if err := filepath.WalkDir(root, func(p string, _ fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		info, err := d.Info()
+		// Each path's own record, never the walk's entry: on Windows the entry is the parent's
+		// index, which NTFS brings up to date lazily, so a read that opens a folder can move it.
+		info, err := os.Lstat(p)
 		if err != nil {
 			return fmt.Errorf("stat %s: %w", p, err)
 		}
