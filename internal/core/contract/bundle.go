@@ -47,7 +47,7 @@ func ReadBundle(data []byte, s Schemas) (mc.BundleDocument, error) {
 	// names another, so a bundle read at an older minor would be one the
 	// engine could not write back. No published release holds a bundle in an
 	// older minor.
-	if named, _ := obj["contract"].(canon.String); string(named) != cur.String() {
+	if named, isString := obj["contract"].(canon.String); !isString || string(named) != cur.String() {
 		return mc.BundleDocument{}, &Refused{Kind: Bundle, Why: fmt.Sprintf("it names contract %q, and this engine reads and writes a bundle in contract %s only", clip(string(named)), cur)}
 	}
 	if err := strict(Bundle, obj, &out); err != nil {
