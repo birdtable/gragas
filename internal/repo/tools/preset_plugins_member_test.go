@@ -31,25 +31,32 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/dev/pinned"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // pluginPresetCopy is a copy of the files generated-presets reads: tools.yaml, the
-// plugins, the presets, the pin and the release it names, placed as task tools
-// places it; the tree holds no book of its own.
+// plugins, the presets, the pin and the release it names, placed in the copy's
+// own releases folder as task tools places it, wherever the root's releases
+// folder is (pinned.Folder); the tree holds no book of its own.
 func pluginPresetCopy(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	rel, err := pinned.Book(root)
+	rels, err := pinned.Folder(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	release, err := filepath.Rel(root, rel.Dir)
+	rel, err := pinned.BookIn(root, rels)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, d := range []string{"plugins", "presets", release} {
+	release, err := filepath.Rel(rels, rel.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{"plugins", "presets"} {
 		copyTree(t, d, dir)
 	}
+	repotest.CopyTree(t, rels, filepath.ToSlash(release), filepath.Join(dir, filepath.FromSlash(pinned.Releases)))
 	for _, f := range []string{"tools.yaml", pinned.PinFile} {
 		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
 		if err != nil {

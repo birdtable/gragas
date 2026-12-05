@@ -37,9 +37,19 @@ const VacuousCheckVar = "VACUOUS_CHECK"
 // No credential name, GOAUTH, NETRC or GOFLAGS, is ever kept, nor GOPRIVATE:
 // a test's go never fetches (supply.install.10).
 func options(keep ...string) []testenv.Option {
-	names := append([]string{noWorkspaceVar}, keep...)
+	names := append([]string{noWorkspaceVar, ReleasesVar}, keep...)
 	return []testenv.Option{testenv.Keep(names...), testenv.GoOffline()}
 }
+
+// ReleasesVar is internal/dev/pinned's ReleasesVar, the folder that holds the
+// rulebook releases in place of the clone's .tools/releases where a run names
+// one. Every package keeps it: the tests that read the pinned book, and the
+// gragas-dev they start, read it from the folder task tools fetched it into.
+// A test that places a release of its own names its folder (pinned.BookIn), so
+// the run's value never sends it there. It is written here, not imported, since
+// pinned imports packages whose own tests import this one;
+// TestTheTestsKeepTheReleasesVar holds the two names equal.
+const ReleasesVar = "GRAGAS_DEV_RELEASES"
 
 // noWorkspaceVar is the one go setting gragas keeps beside testenv.GoOffline,
 // set to off before testenv.Main : no workspace, so a

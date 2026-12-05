@@ -2,7 +2,8 @@
 // in the releases folder of the clone, for the gate's tests and gragas-dev:
 // task tools places it there (gragas-dev pin-place), and Book reads it,
 // writes nothing and reaches no network. The folder is inside the clone, not
-// the account's cache, so a test's isolated home and cache never hide it.
+// the account's cache, so a test's isolated home and cache never hide it,
+// unless ReleasesVar names another (Folder).
 package pinned
 
 import (
@@ -26,6 +27,38 @@ const PinFile = ".gragas/pin.yaml"
 // releases cache gragas-dev pin-place fetches into, in the layout the git
 // adapter places (<16 hex of the source>/<commit>/).
 const Releases = ".tools/releases"
+
+// ReleasesVar names a folder that holds the releases in place of the clone's
+// Releases: for a clone on a disk whose owner the releases cache's trust walk
+// refuses, as a hosted Windows runner's D:\, which the walk judges above the
+// cache as it judges every folder (internal/host/git, privateRoot). The folder
+// it names is walked as the clone's is, and refused as it is. Folder is its one
+// reader.
+const ReleasesVar = "GRAGAS_DEV_RELEASES"
+
+// Folder is the releases folder of the clone at root: the folder ReleasesVar
+// names when it is set, else Releases below root. A value that is not an
+// absolute, clean path is refused, naming the variable, and never joined to
+// root. It is the one place ReleasesVar is read: pin-place fetches into the
+// folder it answers, and pin-check, Book and the gate's tests read it.
+func Folder(root string) (string, error) {
+	return folderOf(root, os.Getenv(ReleasesVar))
+}
+
+// folderOf is Folder with set as ReleasesVar's value. A value is taken in the
+// system's own form, a / read as the separator, so a runner may write it from
+// a folder go names and a / after it; clean means filepath.Clean leaves that
+// form as it is.
+func folderOf(root, set string) (string, error) {
+	if set == "" {
+		return filepath.Join(root, filepath.FromSlash(Releases)), nil
+	}
+	dir := filepath.FromSlash(set)
+	if !filepath.IsAbs(dir) || filepath.Clean(dir) != dir {
+		return "", fmt.Errorf("%s is %q, which is not an absolute, clean path: name the releases folder by its whole path, or unset it for %s", ReleasesVar, set, Releases)
+	}
+	return dir, nil
+}
 
 // FetchLine is the one line that places the release, which every refusal
 // of Book names.
@@ -62,15 +95,27 @@ func Pin(root string) (model.Pin, error) {
 }
 
 // Book is the release the pin at root names, found in the clone's releases
-// folder by its content hash: of the folders placed there, the one whose
-// tree sums to the pin's content_hash. None is an error naming FetchLine,
-// so a test that reads it is red, never skipped. Nothing is written.
+// folder (Folder) by its content hash: BookIn of that folder.
 func Book(root string) (Release, error) {
+	rels, err := Folder(root)
+	if err != nil {
+		return Release{}, err
+	}
+	return BookIn(root, rels)
+}
+
+// BookIn is the release the pin at root names, found in the releases folder
+// rels by its content hash: of the folders placed there, the one whose tree
+// sums to the pin's content_hash. None is an error naming FetchLine, so a
+// test that reads it is red, never skipped. Nothing is written. A test that
+// places a release of its own names its folder here, so ReleasesVar never
+// sends it to the clone's.
+func BookIn(root, rels string) (Release, error) {
 	pin, err := Pin(root)
 	if err != nil {
 		return Release{}, err
 	}
-	dirs, err := placed(filepath.Join(root, filepath.FromSlash(Releases)))
+	dirs, err := placed(rels)
 	if err != nil {
 		return Release{}, err
 	}
@@ -86,9 +131,9 @@ func Book(root string) (Release, error) {
 		seen = append(seen, sum)
 	}
 	if len(seen) == 0 {
-		return Release{}, fmt.Errorf("release %s of %s is not in %s: run %s", pin.Version, pin.Rulebook, Releases, FetchLine)
+		return Release{}, fmt.Errorf("release %s of %s is not in %s: run %s", pin.Version, pin.Rulebook, rels, FetchLine)
 	}
-	return Release{}, fmt.Errorf("no folder of %s has the content hash %s that %s pins for release %s (found %v): run %s", Releases, pin.ContentHash, PinFile, pin.Version, seen, FetchLine)
+	return Release{}, fmt.Errorf("no folder of %s has the content hash %s that %s pins for release %s (found %v): run %s", rels, pin.ContentHash, PinFile, pin.Version, seen, FetchLine)
 }
 
 // placed is every release folder below rels, <source>/<commit>, in name
@@ -99,7 +144,7 @@ func placed(rels string) ([]string, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", Releases, err)
+		return nil, fmt.Errorf("%s: %w", rels, err)
 	}
 	var out []string
 	for _, s := range sources {
@@ -108,7 +153,7 @@ func placed(rels string) ([]string, error) {
 		}
 		commits, err := os.ReadDir(filepath.Join(rels, s.Name()))
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", Releases, err)
+			return nil, fmt.Errorf("%s: %w", rels, err)
 		}
 		for _, c := range commits {
 			if c.IsDir() {

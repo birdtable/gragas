@@ -9,7 +9,7 @@ import (
 )
 
 // TestOfIsThePinnedReleaseAndShippedTheRepositorysPresets: Of reads the rulebook from the
-// release .gragas/pin.yaml names, below the clone's releases folder, and Shipped reads the
+// release .gragas/pin.yaml names, below the clone's releases folder (pinned.Folder), and Shipped reads the
 // generated lines of the repository's own presets, not the release's. Risk: the gate's tests
 // reading a rulebook other than the pinned one, or counting as held what the release ships
 // and gragas does not.
@@ -17,7 +17,10 @@ func TestOfIsThePinnedReleaseAndShippedTheRepositorysPresets(t *testing.T) {
 	t.Parallel()
 	root := filepath.Join("..", "..", "..")
 	book := Of(t, root)
-	rels := filepath.Join(root, filepath.FromSlash(pinned.Releases))
+	rels, err := pinned.Folder(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if rel, err := filepath.Rel(rels, book.Dir); err != nil || !filepath.IsLocal(rel) {
 		t.Fatalf("Of's Dir %s is not below %s", book.Dir, rels)
 	}
