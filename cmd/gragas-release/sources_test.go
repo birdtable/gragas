@@ -88,6 +88,9 @@ func TestPlainSourcesPass(t *testing.T) {
 }
 
 // Each plant is red, and the error names the source and why.
+// noticeInfo is the info block .goreleaser.yaml writes out under each licence and notice source.
+const noticeInfo = "        info:\n          owner: root\n          group: root\n          mode: 0o644\n          mtime: \"{{ .CommitDate }}\"\n"
+
 func TestASourceThatIsNotAPlainFileIsRefusedByName(t *testing.T) {
 	t.Parallel()
 	real := realConfig(t)
@@ -105,13 +108,13 @@ func TestASourceThatIsNotAPlainFileIsRefusedByName(t *testing.T) {
 			"NOTICE: a source of .goreleaser.yaml that is mode 100755 in HEAD, not a plain file (100644)"},
 		"a source that is not tracked": {real, strings.Replace(plainTree(), "\tnotices/gragas.txt", "\tnotices/other.txt", 1),
 			"notices/gragas.txt: a source of .goreleaser.yaml that is not a file tracked in HEAD"},
-		"the tracked link named as a source": {swap("      - src: NOTICE\n", "      - src: NOTICE\n        info: *file\n      - src: CLAUDE.md\n"), plainTree(),
+		"the tracked link named as a source": {swap("      - src: NOTICE\n", "      - src: NOTICE\n"+noticeInfo+"      - src: CLAUDE.md\n"), plainTree(),
 			"CLAUDE.md: a source of .goreleaser.yaml that is a symbolic link in HEAD"},
 		"a link among a checksum's extra files": {swap("checksum:\n", "checksum:\n  extra_files:\n    - glob: x\n      src: CLAUDE.md\n"), plainTree(),
 			"CLAUDE.md: a source of .goreleaser.yaml that is a symbolic link in HEAD"},
 		"a link among a package's contents": {real + "nfpms:\n  - contents:\n      - src: CLAUDE.md\n        dst: /work/doc/x\n", plainTree(),
 			"CLAUDE.md: a source of .goreleaser.yaml that is a symbolic link in HEAD"},
-		"a source written as a bare path": {swap("      - src: NOTICE\n        info: *file\n", "      - CLAUDE.md\n"), plainTree(),
+		"a source written as a bare path": {swap("      - src: NOTICE\n"+noticeInfo, "      - CLAUDE.md\n"), plainTree(),
 			"CLAUDE.md: a source of .goreleaser.yaml that is a symbolic link in HEAD"},
 		"a pattern": {swap("src: NOTICE", "src: NOT*"), plainTree(),
 			`.goreleaser.yaml: line 54: files: "NOT*" is not a path to one file: a pattern or a template`},
@@ -119,7 +122,7 @@ func TestASourceThatIsNotAPlainFileIsRefusedByName(t *testing.T) {
 			"is not a path to one file: a pattern or a template"},
 		"a mapping with no src": {swap("      - src: NOTICE\n", "      - dst: NOTICE\n"), plainTree(),
 			"files: item 2 has no src that is a path"},
-		"an item that is not a path": {swap("      - src: NOTICE\n        info: *file\n", "      - 7\n"), plainTree(),
+		"an item that is not a path": {swap("      - src: NOTICE\n"+noticeInfo, "      - 7\n"), plainTree(),
 			"files: item 2 is neither a path nor a mapping with src"},
 		"files that is not a list": {swap("    files:\n      - src: LICENSE\n", "    files: LICENSE\n    other:\n      - src: LICENSE\n"), plainTree(),
 			"files: is not a list"},
