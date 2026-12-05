@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -231,7 +233,7 @@ func presetPlugins(ctx context.Context, environ []string, src, root, built strin
 		return 0, 0, "", err
 	}
 	defer func() { err = errors.Join(err, run.done()) }()
-	abs, err := pinnedRoot(root, filepath.Join(run.tmp, "root"))
+	abs, err := pinnedRoot(root, filepath.Join(run.tmp, "root"), environ)
 	if err != nil {
 		return 0, 0, "", err
 	}
@@ -320,10 +322,10 @@ func newApprovedRun(ctx context.Context, environ []string, src, root string, o r
 	if err := os.Mkdir(state, 0o700); err != nil {
 		return nil, fmt.Errorf("make the state folder: %w", err)
 	}
-	// The run's settings name no file of the account's: its own, empty.
+	// The run's settings name no file of the account's: its own.
 	settings := filepath.Join(tmp, "settings.yaml")
-	if err := os.WriteFile(settings, []byte("version: 1\n"), 0o600); err != nil {
-		return nil, fmt.Errorf("write the run settings: %w", err)
+	if err := writeRunSettings(settings, cache); err != nil {
+		return nil, err
 	}
 	if run.gragas = o.built; run.gragas == "" {
 		if run.gragas, err = buildGragas(ctx, environ, src, tmp, st); err != nil {
@@ -342,6 +344,28 @@ func newApprovedRun(ctx context.Context, environ []string, src, root string, o r
 	}
 	run.env = overVars(environ, vars)
 	return run, nil
+}
+
+// writeRunSettings writes the run's own settings file. A run that fetches reads the releases cache
+// through git, and a fetch whose settings name no git ends not ready (exit 4), so the file names
+// the git on the PATH by its absolute path; a run that does not fetch names nothing, as before.
+func writeRunSettings(file string, fetches bool) error {
+	text := "version: 1\n"
+	if fetches {
+		git, err := exec.LookPath("git")
+		if err != nil {
+			return fmt.Errorf("git is not on the PATH, and the run's fetch reads the releases cache through it: %w", err)
+		}
+		if git, err = filepath.Abs(git); err != nil {
+			return fmt.Errorf("resolve the git program: %w", err)
+		}
+		// A Go quoted string is a YAML double-quoted one, the backslashes of a Windows path included.
+		text += "programs:\n  git: " + strconv.Quote(git) + "\n"
+	}
+	if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
+		return fmt.Errorf("write the run settings: %w", err)
+	}
+	return nil
 }
 
 // approve approves each pinned plugin by its digest, with gragas run in dir.
@@ -368,8 +392,8 @@ func (r *approvedRun) done() error {
 // (pinned.Book). The tree holds no book of its own; the presets are what the
 // pinned book binds. A pin that names no placed release is red, naming the
 // line that places it.
-func pinnedRoot(root, dir string) (string, error) {
-	rel, err := pinned.Book(root)
+func pinnedRoot(root, dir string, environ []string) (string, error) {
+	rel, err := pinned.Book(root, environ)
 	if err != nil {
 		return "", fmt.Errorf("read the pinned release: %w", err)
 	}

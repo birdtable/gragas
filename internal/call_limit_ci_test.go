@@ -20,7 +20,7 @@ const callLimitForward = " CALL_LIMIT={{shellQuote .CALL_LIMIT}}"
 
 // ciCallLimit is the call limit CI's landing calls set: the one the generated-presets member test holds its own run
 // to, internal/repo/tools's memberCallLimit, which TestEveryRealPresetCheckCarriesTheCallLimit holds equal to it.
-const ciCallLimit = "2m0s"
+const ciCallLimit = "4m0s"
 
 // memberCallLimitFile is the member test that declares memberCallLimit.
 const memberCallLimitFile = "internal/repo/tools/preset_plugins_member_test.go"

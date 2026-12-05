@@ -15,10 +15,13 @@ import (
 )
 
 // folders are fresh state and cache folders, so a golden never holds what
-// another journey left in the shared ones.
+// another journey left in the shared ones. Their root's path holds no test's
+// name (filestest.Private), so a release fetched into the cache stays inside
+// Windows' 260-character path whatever the test is called: a pack file's
+// path under a long test's t.TempDir went past it, and git refused to write it.
 func folders(t *testing.T) (env map[string]string, state string) {
 	t.Helper()
-	root := t.TempDir()
+	root := filestest.Private(t)
 	env = map[string]string{stateKey: filepath.Join(root, "state"), cacheKey: filepath.Join(root, "cache")}
 	return env, appFolders(t, env).State
 }

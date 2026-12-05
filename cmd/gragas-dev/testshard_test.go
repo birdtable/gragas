@@ -48,7 +48,7 @@ func TestEveryTestOfTheTreeRunsInExactlyOneShard(t *testing.T) {
 // TestTheShardsRunEachTestOnceAndNameWhatFallsOut plants a tree and a list. Every test runs in
 // exactly one shard, a new test of the root internal in internal-b and a new journey in journeys.
 // Planted failures, each named: a listed test the tree lacks; a journeys job that does not skip
-// the crash list, so the crash journeys run twice; a DiskIs test listed in internal-a; and a base
+// the crash and journeys-b lists, so those journeys run twice; a DiskIs test listed in internal-a; and a base
 // that keeps the root internal, so its tests run twice. Risk: a test
 // the ubuntu leg drops with every job green.
 func TestTheShardsRunEachTestOnceAndNameWhatFallsOut(t *testing.T) {
@@ -71,7 +71,7 @@ func TestTheShardsRunEachTestOnceAndNameWhatFallsOut(t *testing.T) {
 	tree := fstest.MapFS{
 		"go.mod":                          {Data: []byte("module example.com/m\n")},
 		"internal/a_test.go":              file("internal", "TestSlow", "TestNew", "TestTheDiskIsBound", "FuzzRead", "ExampleRead"),
-		"internal/journeys/crash_test.go": file("journeys", "TestCrash", "TestQuick"),
+		"internal/journeys/crash_test.go": file("journeys", "TestCrash", "TestQuick", "TestHeavy"),
 		"cmd/x/x_test.go":                 file("main", "TestFlags"),
 		"internal/testdata/t_test.go":     file("t", "TestPlanted"),
 		"tools/go.mod":                    {Data: []byte("module example.com/tools\n")},
@@ -84,7 +84,7 @@ func TestTheShardsRunEachTestOnceAndNameWhatFallsOut(t *testing.T) {
 	}
 	want := map[string][]string{
 		"internal":          {"TestSlow", "TestNew", "TestTheDiskIsBound", "FuzzRead", "ExampleRead"},
-		"internal/journeys": {"TestCrash", "TestQuick"},
+		"internal/journeys": {"TestCrash", "TestQuick", "TestHeavy"},
 		"cmd/x":             {"TestFlags"},
 	}
 	if len(tests) != len(want) {
@@ -95,7 +95,7 @@ func TestTheShardsRunEachTestOnceAndNameWhatFallsOut(t *testing.T) {
 			t.Errorf("%s: the walk read %v, want %v", d, tests[d], names)
 		}
 	}
-	l, err := parseShards("internal/journeys TestCrash\ninternal TestSlow # 100s\ninternal FuzzRead\n")
+	l, err := parseShards("internal/journeys TestCrash\ninternal/journeys TestHeavy journeys-b # 30s\ninternal TestSlow # 100s\ninternal FuzzRead\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,15 +116,20 @@ func TestTheShardsRunEachTestOnceAndNameWhatFallsOut(t *testing.T) {
 		{shardInternalA, "internal", "FuzzRead"},
 		{shardJourneyJobs, "internal/journeys", "TestQuick"},
 		{shardCrash, "internal/journeys", "TestCrash"},
+		{shardJourneysB, "internal/journeys", "TestHeavy"},
 		{shardBase, "cmd/x", "TestFlags"},
 		{shardRest, "internal", "TestNew"},
 		{shardRest, "internal", "TestSlow"},
 		{shardRest, "internal/journeys", "TestQuick"},
+		{shardRest, "internal/journeys", "TestHeavy"},
 		{shardRest, "cmd/x", "TestFlags"},
 	} {
 		if !in(c.part, c.dir, c.name) {
 			t.Errorf("%s %s does not run in %s", c.dir, c.name, c.part)
 		}
+	}
+	if in(shardJourneyJobs, "internal/journeys", "TestHeavy") || in(shardJourneyJobs, "internal/journeys", "TestCrash") {
+		t.Errorf("the journeys job runs a journey the crash or journeys-b job runs")
 	}
 	if in(shardRest, "internal/journeys", "TestCrash") {
 		t.Errorf("rest runs the crash journey its Windows job beside it runs")
@@ -136,14 +141,14 @@ func TestTheShardsRunEachTestOnceAndNameWhatFallsOut(t *testing.T) {
 		list  shardTests
 		want  string
 	}{
-		{"a listed test the tree lacks", tests, shardTests{crash: []string{"TestCrash", "TestGone"}, internalA: l.internalA}, "internal/journeys TestGone is listed but the tree has no such test"},
-		{"a DiskIs test in internal-a", tests, shardTests{crash: l.crash, internalA: []string{"TestSlow", "TestTheDiskIsBound"}}, "internal TestTheDiskIsBound mounts a disk"},
+		{"a listed test the tree lacks", tests, shardTests{crash: []string{"TestCrash", "TestGone"}, journeysB: l.journeysB, internalA: l.internalA}, "internal/journeys TestGone is listed but the tree has no such test"},
+		{"a DiskIs test in internal-a", tests, shardTests{crash: l.crash, journeysB: l.journeysB, internalA: []string{"TestSlow", "TestTheDiskIsBound"}}, "internal TestTheDiskIsBound mounts a disk"},
 	} {
 		if got := strings.Join(shardProblems(c.tests, c.list), "\n"); !strings.Contains(got, c.want) {
 			t.Errorf("%s: problems %q, want one with %q", c.name, got, c.want)
 		}
 	}
-	// A journeys job that skips nothing runs the crash journeys twice.
+	// A journeys job that skips nothing runs the crash and journeys-b journeys twice.
 	jobs, err := l.of(shardJourneyJobs)
 	if err != nil {
 		t.Fatal(err)
@@ -151,6 +156,9 @@ func TestTheShardsRunEachTestOnceAndNameWhatFallsOut(t *testing.T) {
 	jobs.skip = ""
 	if c, _ := l.of(shardCrash); !jobs.runs("internal/journeys", "TestCrash") || !c.runs("internal/journeys", "TestCrash") {
 		t.Errorf("the plant of a journeys job that skips nothing does not run TestCrash twice")
+	}
+	if c, _ := l.of(shardJourneysB); !jobs.runs("internal/journeys", "TestHeavy") || !c.runs("internal/journeys", "TestHeavy") {
+		t.Errorf("the plant of a journeys job that skips nothing does not run TestHeavy twice")
 	}
 	// A base that keeps the root internal runs its tests twice.
 	base, err := l.of(shardBase)
@@ -216,15 +224,18 @@ func helper(t *testing.T)          {}
 // no test of a package, whose -run then runs nothing.
 func TestTheShardListRefusesWhatItCannotPlace(t *testing.T) {
 	t.Parallel()
-	ok := "internal/journeys TestCrash\ninternal TestSlow\n"
+	ok := "internal/journeys TestCrash\ninternal/journeys TestHeavy journeys-b\ninternal TestSlow\n"
 	for _, c := range []struct{ name, list, want string }{
-		{"three fields", ok + "internal TestA TestB\n", "line 3: \"internal TestA TestB\" is not a folder and a test's name"},
-		{"another package", ok + "internal/repo TestA\n", "line 3: internal/repo is not a folder the list splits"},
-		{"a name go test does not run", ok + "internal helper\n", "line 3: helper is not a name go test runs"},
-		{"a name with a pattern in it", ok + "internal Test.*\n", "line 3: Test.* is not a name go test runs"},
-		{"twice", ok + "\n# a comment\ninternal TestSlow # again\n", "line 5: internal TestSlow is listed twice"},
-		{"no crash journey", "internal TestSlow\n", "names 0 tests of internal/journeys"},
-		{"no test of internal", "internal/journeys TestCrash\n", "and 0 of internal"},
+		{"four fields", ok + "internal TestA TestB TestC\n", "line 4: \"internal TestA TestB TestC\" is not a folder and a test's name"},
+		{"a word that is not journeys-b", ok + "internal/journeys TestA crash\n", "line 4: \"crash\" after a test's name is not journeys-b"},
+		{"journeys-b on a test of internal", ok + "internal TestA journeys-b\n", "line 4: \"journeys-b\" after a test's name is not journeys-b, or it follows a test of internal"},
+		{"another package", ok + "internal/repo TestA\n", "line 4: internal/repo is not a folder the list splits"},
+		{"a name go test does not run", ok + "internal helper\n", "line 4: helper is not a name go test runs"},
+		{"a name with a pattern in it", ok + "internal Test.*\n", "line 4: Test.* is not a name go test runs"},
+		{"twice", ok + "\n# a comment\ninternal TestSlow # again\n", "line 6: internal TestSlow is listed twice"},
+		{"no crash journey", "internal/journeys TestHeavy journeys-b\ninternal TestSlow\n", "names 0 crash journeys"},
+		{"no journeys-b journey", "internal/journeys TestCrash\ninternal TestSlow\n", "and 0 journeys-b journeys"},
+		{"no test of internal", "internal/journeys TestCrash\ninternal/journeys TestHeavy journeys-b\n", "and 0 tests of internal"},
 	} {
 		if _, err := parseShards(c.list); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", c.name, err, c.want)
@@ -242,7 +253,7 @@ func TestTheShardListRefusesWhatItCannotPlace(t *testing.T) {
 // the root internal beside its two shards.
 func TestAShardsArgumentsAreFlagsThenPackages(t *testing.T) {
 	t.Parallel()
-	l := shardTests{crash: []string{"TestC1", "TestC2"}, internalA: []string{"TestA"}}
+	l := shardTests{crash: []string{"TestC1", "TestC2"}, journeysB: []string{"TestB"}, internalA: []string{"TestA"}}
 	dirs := []string{".", "cmd/x", "internal", "internal/journeys"}
 	for _, c := range []struct {
 		part string
@@ -251,7 +262,8 @@ func TestAShardsArgumentsAreFlagsThenPackages(t *testing.T) {
 		{shardAll, []string{"./..."}},
 		{shardBase, []string{"./.", "./cmd/x"}},
 		{shardCrash, []string{"-run", "^(TestC1|TestC2)$", "./internal/journeys"}},
-		{shardJourneyJobs, []string{"-skip", "^(TestC1|TestC2)$", "./internal/journeys"}},
+		{shardJourneyJobs, []string{"-skip", "^(TestC1|TestC2|TestB)$", "./internal/journeys"}},
+		{shardJourneysB, []string{"-run", "^(TestB)$", "./internal/journeys"}},
 		{shardInternalA, []string{"-run", "^(TestA)$", "./internal"}},
 		{shardInternalB, []string{"-skip", "^(TestA)$", "./internal"}},
 		{shardRest, []string{"-skip", "^(TestC1|TestC2)$", "./..."}},
@@ -271,7 +283,7 @@ func TestAShardsArgumentsAreFlagsThenPackages(t *testing.T) {
 
 // TestTestShardOverTheTreePrintsItsArguments runs the command over this tree, as CI does, for
 // each shard: arguments one a line, and on stderr how many tests the shard runs, which for the
-// shards add up to the tree's, for the ubuntu leg's five and for Windows' two. Risk: CI's go test handed no package, or a count that hides
+// shards add up to the tree's, for the ubuntu leg's six that run a plain go test and for Windows' two. Risk: CI's go test handed no package, or a count that hides
 // a shard running nothing.
 func TestTestShardOverTheTreePrintsItsArguments(t *testing.T) {
 	t.Parallel()

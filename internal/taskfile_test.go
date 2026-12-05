@@ -1242,7 +1242,7 @@ func TestPrePushRunsItsIndependentMembersAsDeps(t *testing.T) {
 
 // fullShapeProblems holds of the text of full, full-members, push-checks and full-checks (gragas#1619) that
 // full calls tools-check and full-members, in that order, and ends on its own budget; that
-// full-members is deps alone, push-checks, full-checks and test; that push-checks and full-checks are
+// full-members is the deps push-checks, full-checks and test, then self-check as its only command; that push-checks and full-checks are
 // deps alone, the latter with wide-packages and without test, which the release leaves out; that
 // every check and full member is among those deps, and that the leak and the lint of the diff are not.
 func fullShapeProblems(full, members, push, checks string) []string {
@@ -1253,11 +1253,11 @@ func fullShapeProblems(full, members, push, checks string) []string {
 	if !budgetsMembers(full, "full", "full-run") {
 		bad = append(bad, "full does not run full-members under its budget")
 	}
-	if !depsAlone(members) {
-		bad = append(bad, "full-members is not deps alone: its members run in order, not side by side")
+	if !strings.Contains(members, "\n    deps:\n") || strings.Count(members, "\n    cmds:\n") != 1 {
+		bad = append(bad, "full-members is not deps, then the one cmds block of self-check: its members run side by side, self-check after them")
 	}
-	if got, want := callsIn(members), []string{"push-checks", "full-checks", "test"}; !slices.Equal(got, want) {
-		bad = append(bad, fmt.Sprintf("full-members has deps %v, want %v: test is the member the release leaves out, the release takes the other two", got, want))
+	if got, want := callsIn(members), []string{"push-checks", "full-checks", "test", "self-check"}; !slices.Equal(got, want) {
+		bad = append(bad, fmt.Sprintf("full-members calls %v, want %v: the deps, then self-check, which fetches into the tree and so runs after the tests; test is the member the release leaves out, the release takes the others", got, want))
 	}
 	if !depsAlone(push) || !depsAlone(checks) {
 		bad = append(bad, "push-checks or full-checks is not deps alone: its members run in order, not side by side")

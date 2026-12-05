@@ -132,7 +132,7 @@ jobs:
             echo "no merge base with main, so every red fails"
             exit 0
           fi
-          "$RUNNER_TEMP/gragas-dev" baseline --repo "$REPO" --sha "$base" --os ubuntu-latest:base+crash+journeys+internal-a+internal-b,windows-latest,macos-latest,macos-26-intel >> "$GITHUB_OUTPUT" || echo 'known={}' >> "$GITHUB_OUTPUT"
+          "$RUNNER_TEMP/gragas-dev" baseline --repo "$REPO" --sha "$base" --os ubuntu-latest:base+crash+journeys+journeys-b+internal-a+internal-b+race,windows-latest,macos-latest,macos-26-intel >> "$GITHUB_OUTPUT" || echo 'known={}' >> "$GITHUB_OUTPUT"
 
   # Go's build cache for this run's Linux jobs, which hold no actions scope and so cannot read another
   # run's artifact: this job copies main's into this run, as the artifact gocache. Main's is found from
@@ -207,28 +207,37 @@ jobs:
         # A builder's pull request runs the ubuntu leg alone. The full-matrix label is read from the
         # event, so it takes hold at the pull request's next push, or a close and reopen.
         os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix')) && !startsWith(github.ref, 'refs/heads/red/') && '["ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"]' || '["ubuntu-latest"]') }}
-        # The ubuntu leg, the one that also runs -race, is five jobs, a runner each, so its go test
-        # takes the longest shard's time and not the sum (gate/test-shards.txt): base, every package
-        # but the root internal and the journeys; crash, the listed crash journeys, and the -race
-        # run; journeys, the rest of internal/journeys; internal-a, the listed half of the root
-        # internal by time, and internal-b, the rest of it, a new test included.
+        # The ubuntu leg, the one that also runs -race, is seven jobs, a runner each, so its go test
+        # takes the longest shard's time and not the sum (gate/test-shards.txt), each ending within
+        # five minutes: base, every package but the root internal, the journeys and race's one; crash,
+        # the listed crash journeys; journeys-b, the journeys the list marks journeys-b, about half
+        # the package by time; journeys, the rest of internal/journeys, a new journey included;
+        # internal-a, the listed half of the root internal by time, and internal-b, the rest of it, a
+        # new test included; race, the -race run, which crash ran beside its journeys, and the plain
+        # go test of one small package, so its counts judge a plain run as every job's do.
         # The Windows leg is two jobs: crash, the same journeys, and base, whose go test runs every
         # package less them (gragas-dev test-shard rest). Behind the rest of internal/journeys
         # they waited past go test's 15 minutes on a Windows runner (gragas#2655). Windows runs on
         # main's push, a tag's run and a full-matrix pull request alone, never on a builder's or a
         # drain's, so the second job costs no drain time. Each macOS leg is one job, base, whose go
         # test runs every package (gragas-dev test-shard all). The jobs are named test (<os>, <shard>).
-        shard: [base, crash, journeys, internal-a, internal-b]
+        shard: [base, crash, journeys, journeys-b, internal-a, internal-b, race]
         exclude:
           - {os: windows-latest, shard: journeys}
+          - {os: windows-latest, shard: journeys-b}
+          - {os: windows-latest, shard: race}
           - {os: windows-latest, shard: internal-a}
           - {os: windows-latest, shard: internal-b}
           - {os: macos-latest, shard: crash}
           - {os: macos-latest, shard: journeys}
+          - {os: macos-latest, shard: journeys-b}
+          - {os: macos-latest, shard: race}
           - {os: macos-latest, shard: internal-a}
           - {os: macos-latest, shard: internal-b}
           - {os: macos-26-intel, shard: crash}
           - {os: macos-26-intel, shard: journeys}
+          - {os: macos-26-intel, shard: journeys-b}
+          - {os: macos-26-intel, shard: race}
           - {os: macos-26-intel, shard: internal-a}
           - {os: macos-26-intel, shard: internal-b}
     runs-on: ${{ matrix.os }}
@@ -318,7 +327,7 @@ jobs:
           go test -json ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 15m "${args[@]}" > "$RUNNER_TEMP/go-test.json"
       - name: go test -race
         id: race
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && matrix.shard == 'crash' && steps.test.outcome != 'skipped' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) && !startsWith(github.ref, 'refs/heads/red/') }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && matrix.shard == 'race' && steps.test.outcome != 'skipped' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) && !startsWith(github.ref, 'refs/heads/red/') }}
         env:
           SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}
         run: |
@@ -335,10 +344,11 @@ jobs:
       # serial tests). Every package runs, and the step is red when one fails or none is found.
       # A shard reruns the packages its go test ran: base every one found but the root internal and
       # the journeys,
-      # internal-b the root internal alone; crash, journeys and internal-a run none that mounts a disk.
+      # internal-b the root internal alone; crash, journeys, journeys-b, internal-a and race run none that
+      # mounts a disk.
       - name: go test in a mount namespace
         id: mounts
-        if: ${{ !cancelled() && runner.os == 'Linux' && steps.test.outcome != 'skipped' && matrix.shard != 'crash' && matrix.shard != 'journeys' && matrix.shard != 'internal-a' }}
+        if: ${{ !cancelled() && runner.os == 'Linux' && steps.test.outcome != 'skipped' && matrix.shard != 'crash' && matrix.shard != 'journeys' && matrix.shard != 'journeys-b' && matrix.shard != 'internal-a' && matrix.shard != 'race' }}
         # The rerun of go test's skips, so each package's run takes go test's flags: no -race, and
         # -short as it has.
         env:
@@ -438,8 +448,8 @@ jobs:
           # tests, judged there.
           race="$RUNNER_TEMP/go-test-race.json"
           race_red=0
-          if [ "$RUNNER_OS" = Linux ] && [ "$SHARD" != crash ]; then
-            line="$line; the race run is the crash job's"
+          if [ "$RUNNER_OS" = Linux ] && [ "$SHARD" != race ]; then
+            line="$line; the race run is the race job's"
           elif [ "$RUNNER_OS" = Linux ] && [ "$RACE" != true ]; then
             line="$line; no race run on a builder's pull request"
           elif [ "$RUNNER_OS" = Linux ]; then
@@ -550,14 +560,19 @@ jobs:
 
   # The merged tree a pull request would put on its base: the Taskfile's LANDING_FULL, every member of
   # full but test, journeys-smoke and journeys-goldens, which this run's test job proves: its
-  # ubuntu-latest leg runs every package, the journeys' goldens among them, afresh. It runs in five
+  # ubuntu-latest leg runs every package, the journeys' goldens among them, afresh. It runs in six
   # groups, a runner a group, each by task landing-group, which refuses a tree that does not hold its
   # base and a member LANDING_FULL does not hold, and runs every member of its group whatever the one
   # before it ended, each plugin call held to CI's call limit. Each word is task:timeout, as gragas-dev
-  # landing members reads it. internal/ci_landing_test.go holds the groups to LANDING_FULL, LANDING_FULL
-  # to full, and the test job to what landing leaves to it. On a drain's pull request or one labelled
-  # full-matrix; a builder's is landed in its drain. It waits for buildcache, and runs whatever
-  # buildcache ended: without a build cache it builds cold.
+  # landing members reads it. full's vet is its two halves here, vet-linux and vet-other (Taskfile.yml's
+  # VET_LINUX and VET_OTHER), each leading a group of its own: all five systems vetted side by side on one
+  # runner were the landing's longest group. full's explorer-test is its two halves too, explorer-test-a
+  # and explorer-test-b, each one shard of the explorer's own vitest run, a group each: the whole run went
+  # over five minutes on some drains. internal/ci_landing_test.go holds the groups to LANDING_FULL,
+  # LANDING_FULL to full, vet's halves to vet, explorer-test's halves to explorer-test, and the test job to
+  # what landing leaves to it. On a drain's
+  # pull request or one labelled full-matrix; a builder's is landed in its drain. It waits for
+  # buildcache, and runs whatever buildcache ended: without a build cache it builds cold.
   landing:
     needs: [buildcache]
     if: ${{ !cancelled() && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) }}
@@ -568,14 +583,16 @@ jobs:
         include:
           - group: checks
             members: commit-checks:15m generated-files:15m os-code:15m secrets:10m gate-lists:10m workflows:10m standin:10m gate-registry:10m licences:10m
-          - group: explorer
-            members: explorer-test:30m
+          - group: explorer-a
+            members: explorer-test-a:30m
+          - group: explorer-b
+            members: explorer-test-b:30m
           - group: lint
             members: lint:30m explorer-typecheck:10m explorer-lint:10m
-          - group: vet
-            members: vet:20m vuln:15m
-          - group: build
-            members: build:20m subset-build:20m wide-packages:20m self-check:20m
+          - group: vet-linux
+            members: vet-linux:20m vuln:15m
+          - group: vet-other
+            members: vet-other:20m build:20m subset-build:20m wide-packages:20m
     runs-on: ubuntu-latest
     timeout-minutes: 90
     defaults:
@@ -629,7 +646,7 @@ jobs:
           BASE: ${{ github.base_ref }}
           GRAGAS_BROWSER_ENGINES: chromium
           MEMBERS: ${{ matrix.members }}
-        run: ./.tools/bin/task --output=prefixed landing-group LANDING_BASE="$BASE" MEMBERS="$MEMBERS" CALL_LIMIT=2m0s
+        run: ./.tools/bin/task --output=prefixed landing-group LANDING_BASE="$BASE" MEMBERS="$MEMBERS" CALL_LIMIT=4m0s
 
   # A builder's pull request (neither FULL nor DRAIN) gets no landing, so its second ubuntu job runs
   # the landing members most reds that only landing caught came from, through gragas-dev landing
@@ -700,17 +717,23 @@ jobs:
           GRAGAS_BROWSER_ENGINES: chromium
           GROUP: ${{ matrix.group }}
         run: |
+          # No mapfile: bash 3.2, macOS's, has none, and the test that runs this step as the runner
+          # does (TestTheStaticGroupsRunEveryMemberExactlyOnce) runs on every OS.
           case "$GROUP" in
-            vet-linux|vet-other) mapfile -t members < <(grep "^$GROUP:" "$RUNNER_TEMP/static-members" || true) ;;
-            explorer) mapfile -t members < <(grep '^explorer-' "$RUNNER_TEMP/static-members" | grep -v '^explorer-test:' || true) ;;
-            explorer-test) mapfile -t members < <(grep '^explorer-test:' "$RUNNER_TEMP/static-members" || true) ;;
-            *) mapfile -t members < <(grep -v -E '^(vet-|explorer-)' "$RUNNER_TEMP/static-members" || true) ;;
+            vet-linux|vet-other) picked=$(grep "^$GROUP:" "$RUNNER_TEMP/static-members" || true) ;;
+            explorer) picked=$(grep '^explorer-' "$RUNNER_TEMP/static-members" | grep -v '^explorer-test:' || true) ;;
+            explorer-test) picked=$(grep '^explorer-test:' "$RUNNER_TEMP/static-members" || true) ;;
+            *) picked=$(grep -v -E '^(vet-|explorer-)' "$RUNNER_TEMP/static-members" || true) ;;
           esac
+          members=()
+          while IFS= read -r m; do
+            if [ -n "$m" ]; then members+=("$m"); fi
+          done <<< "$picked"
           if [ "${#members[@]}" -eq 0 ]; then
             echo "no member of the $GROUP group for this change"
             exit 0
           fi
-          go run ./cmd/gragas-dev landing members -call-limit 2m0s "${members[@]}"
+          go run ./cmd/gragas-dev landing members -call-limit 4m0s "${members[@]}"
 
   # The run's one verdict. A leg GitHub cancels because no hosted runner took it ends cancelled,
   # never failed, so a pull request's checks could read as passed by its absence. This job runs

@@ -63,7 +63,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev pin-check [--print] [-C dir]
        gragas-dev landing run | begin | check --tested sha | merge N --head sha --tested sha [-C dir]
        gragas-dev race-packages [-C dir]
-       gragas-dev test-shard [-C dir] all|base|crash|journeys|internal-a|internal-b|rest
+       gragas-dev test-shard [-C dir] all|base|crash|journeys|journeys-b|internal-a|internal-b|rest
        gragas-dev static-members [-C dir]
        gragas-dev test-times [--budgets file] [--summary file] [--top n] go-test.json...
        gragas-dev proved --on push --repo owner/name --tree sha | --on tag --repo owner/name --sha sha
@@ -217,8 +217,6 @@ func runPlain(name string, args []string, stdout, stderr io.Writer) (int, bool) 
 		return runPlace(args[1:], stdout, stderr), true
 	case "browsers":
 		return runBrowsers(args[1:], stdout, stderr), true
-	case "pin-check":
-		return runPinCheck(args[1:], stdout, stderr), true
 	case "test-times":
 		return runTestTimes(args[1:], stdout, stderr), true
 	case "test-reds":
@@ -265,7 +263,9 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 		case "census":
 			return runCensus(ctx, m.environ, args[1:], stdout, stderr)
 		case "pin-place":
-			return runPinPlace(ctx, args[1:], stdout, stderr)
+			return runPinPlace(ctx, m.environ, args[1:], stdout, stderr)
+		case "pin-check":
+			return runPinCheck(m.environ, args[1:], stdout, stderr)
 		case "landing":
 			return runLanding(ctx, args[1:], m.environ, ghOver(m.environ), stdout, stderr)
 		case "race-packages":

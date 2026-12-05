@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/gragas/internal/cli/root"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -52,6 +53,13 @@ func TestAPinnedReleaseIsReadThroughTheRealTree(t *testing.T) {
 	// A check reads the journal for an open run first, so the world has a state
 	// folder, as every real run does.
 	p := world(nil, config.Config{StateDir: filepath.Join(t.TempDir(), "state")})
+	// The tree lets go of the folders it opened before they are removed: Windows refuses to remove
+	// a folder held open.
+	t.Cleanup(func() {
+		if err := p.Tree.(*hostfs.Tree).Close(); err != nil {
+			t.Errorf("let go of the folders: %v", err)
+		}
+	})
 	p.Remote = cachedRemote{dir: copied, sum: sum}
 	_, err := coreapi.CheckProjectAt(t.Context(), p, repo, ".gragas/pin.yaml", coreapi.ProjectAsk{})
 	if err == nil || !strings.Contains(err.Error(), "no rulebook.yaml here") {
