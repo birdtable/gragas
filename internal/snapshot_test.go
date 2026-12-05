@@ -270,7 +270,14 @@ func TestTheSnapshotIsTheTreeAsAFreshReadSaysIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !slices.Equal(s.world.files, fresh.files) || !slices.Equal(s.world.constrained, fresh.constrained) {
-		t.Error("the snapshot's files are not what a walk of the tree finds now")
+		t.Errorf("the snapshot's files are not what a walk of the tree finds now: only in the snapshot %v, only in the walk %v; constrained, only in the snapshot %v, only in the walk %v",
+			missing(s.world.files, fresh.files), missing(fresh.files, s.world.files),
+			missing(s.world.constrained, fresh.constrained), missing(fresh.constrained, s.world.constrained))
+	}
+	for _, f := range fresh.files {
+		if strings.HasPrefix(f, "bin/") || strings.Contains("/"+f, "/dist/") || strings.Contains("/"+f, "/dist-embed/") {
+			t.Errorf("%s: a build output is in the walk, and a member that builds it beside the tests moves the tree under the snapshot", f)
+		}
 	}
 	for rel, f := range s.asts {
 		if f == nil || f.Name == nil {
@@ -280,6 +287,11 @@ func TestTheSnapshotIsTheTreeAsAFreshReadSaysIt(t *testing.T) {
 	if len(s.asts) != len(s.world.files)-nonGo(s.world.files) {
 		t.Errorf("the snapshot parsed %d Go files, and the tree holds %d", len(s.asts), len(s.world.files)-nonGo(s.world.files))
 	}
+}
+
+// missing is the entries of a that b does not hold.
+func missing(a, b []string) []string {
+	return slices.DeleteFunc(slices.Clone(a), func(f string) bool { return slices.Contains(b, f) })
 }
 
 // nonGo is how many of files are not Go files.

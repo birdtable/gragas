@@ -333,6 +333,12 @@ func (w *world) walk() error {
 			if rel != "." && (strings.HasPrefix(d.Name(), ".") || d.Name() == "testdata" || d.Name() == "node_modules") {
 				return filepath.SkipDir
 			}
+			// What a member builds into the tree and git ignores is no source: bin/gragas (build), and the explorer's dist
+			// and dist-embed (explorer-contract). The release tier runs those members beside the tests, so a walk that
+			// counted them would find a tree the snapshot did not.
+			if rel == "bin" || d.Name() == "dist" || d.Name() == "dist-embed" {
+				return filepath.SkipDir
+			}
 			return nil
 		}
 		w.files = append(w.files, rel)
