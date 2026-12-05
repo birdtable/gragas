@@ -554,10 +554,12 @@ jobs:
   # groups, a runner a group, each by task landing-group, which refuses a tree that does not hold its
   # base and a member LANDING_FULL does not hold, and runs every member of its group whatever the one
   # before it ended, each plugin call held to CI's call limit. Each word is task:timeout, as gragas-dev
-  # landing members reads it. internal/ci_landing_test.go holds the groups to LANDING_FULL, LANDING_FULL
-  # to full, and the test job to what landing leaves to it. On a drain's pull request or one labelled
-  # full-matrix; a builder's is landed in its drain. It waits for buildcache, and runs whatever
-  # buildcache ended: without a build cache it builds cold.
+  # landing members reads it. full's vet is its two halves here, vet-linux and vet-other (Taskfile.yml's
+  # VET_LINUX and VET_OTHER), each leading a group of its own: all five systems vetted side by side on one
+  # runner were the landing's longest group. internal/ci_landing_test.go holds the groups to LANDING_FULL,
+  # LANDING_FULL to full, vet's halves to vet, and the test job to what landing leaves to it. On a drain's
+  # pull request or one labelled full-matrix; a builder's is landed in its drain. It waits for
+  # buildcache, and runs whatever buildcache ended: without a build cache it builds cold.
   landing:
     needs: [buildcache]
     if: ${{ !cancelled() && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) }}
@@ -572,10 +574,10 @@ jobs:
             members: explorer-test:30m
           - group: lint
             members: lint:30m explorer-typecheck:10m explorer-lint:10m
-          - group: vet
-            members: vet:20m vuln:15m
-          - group: build
-            members: build:20m subset-build:20m wide-packages:20m
+          - group: vet-linux
+            members: vet-linux:20m vuln:15m
+          - group: vet-other
+            members: vet-other:20m build:20m subset-build:20m wide-packages:20m
     runs-on: ubuntu-latest
     timeout-minutes: 90
     defaults:
