@@ -46,7 +46,7 @@ func bundle(version string, trans []model.Translation, rules ...model.Rule) mode
 }
 
 func tr(entity, text, hash string) model.Translation {
-	return model.Translation{Entity: entity, Field: "statement", Language: "nl", Text: text, Hash: hash}
+	return model.Translation{Entity: entity, Field: "statement", Language: "nl", Text: text, Hash: model.Digest(hash)}
 }
 
 // ruleOf is the diff of the rule id, which the test requires.
