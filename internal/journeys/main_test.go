@@ -78,10 +78,16 @@ func gragasBin(t *testing.T) string {
 	return bin
 }
 
+// callLimit is the plugin host's time limit of one call in the journeys' gragas: CI's landing limit, not the
+// product's 5 s, so a runner loaded by the package's parallel tests cannot turn a correct plugin test red (the
+// stand-in's second preset run went over 5 s on the hosted Intel macOS runner of release-tier run 47573778945).
+const callLimit = "4m0s"
+
 // stamped is gragas as the goldens hold it: built by the kit with the version
-// and commit stamped, and without a file system path of the build.
+// and commit stamped, and without a file system path of the build. It holds
+// callLimit as its calls' time limit, which no golden shows.
 func stamped() *testenv.Binary {
-	return testenv.Build("cmd/gragas").X("main.version", stampedVersion).X("main.commit", stampedCommit).Trimpath()
+	return testenv.Build("cmd/gragas").X("main.version", stampedVersion).X("main.commit", stampedCommit).X("main.callLimit", callLimit).Trimpath()
 }
 
 // build puts the stamped gragas in a new folder of its own, with the record of
