@@ -41,7 +41,6 @@ func goldenStateVar(tb testing.TB) string {
 	if err != nil {
 		tb.Fatalf("the mask of the help's state-variable row has no testdata: %v", err) // never off unseen
 	}
-	var base string
 	for line := range strings.SplitSeq(string(b), "\n") {
 		if line != "" && !strings.HasPrefix(line, "#") {
 			return line
