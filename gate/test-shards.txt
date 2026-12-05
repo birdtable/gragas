@@ -1,7 +1,10 @@
 # The tests the test workflow's ubuntu leg runs in jobs of their own (cmd/gragas-dev/testshard.go).
 # One a line: the package's folder below the module and the test's name. A journey of
-# internal/journeys listed here runs in the crash job and every other in the journeys job; base runs the other packages; a test of the root
+# internal/journeys listed here runs in the crash job, or in the journeys-b job when its line ends
+# journeys-b, and every other, a new one included, in the journeys job; base runs the other packages; a test of the root
 # internal listed here runs in internal-a and every other, a new one included, in internal-b.
+# The race run is the race job's alone: it runs no test of this list, only the packages gragas-dev
+# race-packages names.
 # TestEveryTestOfTheTreeRunsInExactlyOneShard holds that every top-level test of the tree runs in
 # exactly one job, and that every name here is a test of the tree.
 # The internal-a half is cut by one ubuntu leg's go test -json times (seconds after the #), so the
@@ -14,6 +17,33 @@ internal/journeys TestTheCrashCheckerGoesRedOnAPlantedRecordFirstWrite
 internal/journeys TestTheCrashCheckerGoesRedWhenItHasNoRunToJudge
 internal/journeys TestARecoveryThatCannotPutAFileBackLeavesTheRunOpenAndTheCheckerRed
 internal/journeys TestACrashInsideTheRollBackIsRolledBackAgain
+
+# The journeys job's slowest tests, by one ubuntu leg's go test -json times (seconds after the #):
+# together about half the package's time, so the journeys and journeys-b jobs end together. A
+# journey the list does not name runs in the journeys job; recut it from a leg's events when they drift.
+internal/journeys TestThePluginTestGoldens journeys-b # 33s
+internal/journeys TestTheProofGridsSumFollowsTheGridAlone journeys-b # 31s
+internal/journeys TestThePtyJourneysHoldAtNarrowWidths journeys-b # 31s
+internal/journeys TestC15ProbesALiveModuleForAnOperationTheManifestLeavesOut journeys-b # 31s
+internal/journeys TestEveryHelpFitsEightyColumnsPiped journeys-b # 24s
+internal/journeys TestAMergeRefusesWhatNoLineRecords journeys-b # 17s
+internal/journeys TestEveryPtyJourneyFailsOnAPlantedExtraLine journeys-b # 15s
+internal/journeys TestACrissCrossMergeIsHeldToEachMergeBase journeys-b # 14s
+internal/journeys TestTheCacheListGoldens journeys-b # 14s
+internal/journeys TestTheGuardRefusesAStatusEditAndTheRetirePlanMakesIt journeys-b # 14s
+internal/journeys TestTheLinkJourney journeys-b # 13s
+internal/journeys TestRuleNewWithoutAFlagOffATerminalIsAUsageError journeys-b # 13s
+internal/journeys TestPresetCheckHoldsAMarkedFileAndNamesAHandWrittenTool journeys-b # 13s
+internal/journeys TestAMergeHoldsALineAndItsChangeTogether journeys-b # 12s
+internal/journeys TestAMergeHoldsARuleAddedWhole journeys-b # 11s
+internal/journeys TestPresetJSONSaysWrittenOnlyForARunThatEndedDone journeys-b # 10s
+internal/journeys TestAnIdBothBranchesTookIsSettledByRenumberAfterTheMerge journeys-b # 10s
+internal/journeys TestTheDryRunsOfTheTermWordsAreGoldensAtThreeWidths journeys-b # 9s
+internal/journeys TestAMergeHoldsEachExclusionWholeLiftDeleted journeys-b # 9s
+internal/journeys TestBindUnbindWriteOneRecordAndOneHistoryLineEachAndTheSecondRunHasNothingToDo journeys-b # 9s
+internal/journeys TestOneRulePromotedAndRetiredOnTwoBranchesIsAGateFindingWithAWayThrough journeys-b # 8s
+internal/journeys TestAnExclusionNumberBothBranchesTookIsSettledAsA38Says journeys-b # 8s
+internal/journeys TestPluginRecordFilesTheCaseAndTheRawOutputAndTheDryRunWritesNothing journeys-b # 8s
 
 # Half of the root internal, by time.
 internal TestABuildScriptMakesTheToolsInstallRed # 3s
