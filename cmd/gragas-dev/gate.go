@@ -82,9 +82,8 @@ func realMachine(environ []string) machine {
 }
 
 // pinnedBook is the rulebook folder of the release the repository at dir
-// pins, read from its releases folder by the pin's content hash, which
-// task tools places (internal/dev/pinned), with environ the one gragas-dev
-// was started with.
+// pins, read from its releases folder (pinned.Book of environ, gragas-dev's
+// own) by the pin's content hash, which task tools places.
 func pinnedBook(dir string, environ []string) (fs.FS, error) {
 	rel, err := pinned.Book(dir, environ)
 	if err != nil {

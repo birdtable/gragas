@@ -217,7 +217,6 @@ func runPlain(name string, args []string, stdout, stderr io.Writer) (int, bool) 
 		return runPlace(args[1:], stdout, stderr), true
 	case "browsers":
 		return runBrowsers(args[1:], stdout, stderr), true
-	case "pin-check":
 	case "test-times":
 		return runTestTimes(args[1:], stdout, stderr), true
 	case "test-reds":

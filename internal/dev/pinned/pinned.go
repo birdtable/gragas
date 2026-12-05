@@ -91,6 +91,19 @@ type Release struct {
 	Pin model.Pin
 	// Dir is the release's folder: it holds rulebook/ and presets/.
 	Dir string
+	// Releases is the releases folder Dir was found in (Folder).
+	Releases string
+}
+
+// Named is how a refusal of rels, the releases folder of the clone at root,
+// says where that folder came from: "" for the clone's own, and the variable's
+// name for the one ReleasesVar names, so a folder the walk refuses there is
+// never taken for the clone's.
+func Named(root, rels string) string {
+	if rels == filepath.Join(root, filepath.FromSlash(Releases)) {
+		return ""
+	}
+	return fmt.Sprintf(" into %s, the folder %s names", rels, ReleasesVar)
 }
 
 // Pin reads the repository's pin at root, which must name a release.
@@ -141,7 +154,7 @@ func BookIn(root, rels string) (Release, error) {
 			return Release{}, fmt.Errorf("sum the release folder %s: %w", dir, err)
 		}
 		if sum == pin.ContentHash {
-			return Release{Pin: pin, Dir: dir}, nil
+			return Release{Pin: pin, Dir: dir, Releases: rels}, nil
 		}
 		seen = append(seen, sum)
 	}

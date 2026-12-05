@@ -11,12 +11,6 @@ import (
 	"github.com/birdtable/gragas/internal/host/treepin"
 )
 
-// inClone is the clone's own releases folder at root: the pin-check tests read the release they
-// placed there, so a pinned.ReleasesVar the run was given never sends them elsewhere.
-func inClone(root string) (string, error) {
-	return filepath.Join(root, filepath.FromSlash(pinned.Releases)), nil
-}
-
 // pinWorld is a repository whose releases folder holds one release, with a
 // pin at hash (the release's own sum when hash is empty).
 func pinWorld(t *testing.T, hash string) (root, dir string) {
@@ -54,7 +48,9 @@ func pinWorld(t *testing.T, hash string) (root, dir string) {
 // TestPinCheckHoldsTheReleaseToThePin: pin-check passes on the release at the
 // pin's content hash, prints its folder alone with --print, and fails naming
 // the line that places it when no copy is there or the copy is another
-// release. Risk: a push tier that reads a book the pin does not name, or
+// release. Each run is given no environment, so it reads the clone's own
+// releases folder, where pinWorld placed the release, whatever pinned.ReleasesVar
+// the run has. Risk: a push tier that reads a book the pin does not name, or
 // passes with none placed.
 func TestPinCheckHoldsTheReleaseToThePin(t *testing.T) {
 	t.Parallel()
@@ -62,11 +58,11 @@ func TestPinCheckHoldsTheReleaseToThePin(t *testing.T) {
 		t.Parallel()
 		root, dir := pinWorld(t, "")
 		var o, e bytes.Buffer
-		if code := pinCheck([]string{"-C", root}, &o, &e, inClone); code != exitDone || !strings.Contains(o.String(), "release 1.0.0 of book") {
+		if code := runPinCheck(nil, []string{"-C", root}, &o, &e); code != exitDone || !strings.Contains(o.String(), "release 1.0.0 of book") {
 			t.Errorf("pin-check = %d, %q %q; want a pass naming release 1.0.0 of book", code, o.String(), e.String())
 		}
 		o.Reset()
-		if code := pinCheck([]string{"--print", "-C", root}, &o, &e, inClone); code != exitDone || o.String() != dir+"\n" {
+		if code := runPinCheck(nil, []string{"--print", "-C", root}, &o, &e); code != exitDone || o.String() != dir+"\n" {
 			t.Errorf("pin-check --print = %d, %q; want %q", code, o.String(), dir+"\n")
 		}
 	})
@@ -77,7 +73,7 @@ func TestPinCheckHoldsTheReleaseToThePin(t *testing.T) {
 			t.Parallel()
 			root, _ := pinWorld(t, c.hash)
 			var o, e bytes.Buffer
-			if code := pinCheck([]string{"-C", root}, &o, &e, inClone); code != exitFailed || !strings.Contains(e.String(), pinned.FetchLine) {
+			if code := runPinCheck(nil, []string{"-C", root}, &o, &e); code != exitFailed || !strings.Contains(e.String(), pinned.FetchLine) {
 				t.Errorf("pin-check = %d, %q; want a failure naming %q", code, e.String(), pinned.FetchLine)
 			}
 		})
@@ -89,7 +85,7 @@ func TestPinCheckHoldsTheReleaseToThePin(t *testing.T) {
 			t.Fatal(err)
 		}
 		var o, e bytes.Buffer
-		if code := pinCheck([]string{"-C", root}, &o, &e, inClone); code != exitFailed || !strings.Contains(e.String(), pinned.FetchLine) {
+		if code := runPinCheck(nil, []string{"-C", root}, &o, &e); code != exitFailed || !strings.Contains(e.String(), pinned.FetchLine) {
 			t.Errorf("pin-check = %d, %q; want a failure naming %q", code, e.String(), pinned.FetchLine)
 		}
 	})

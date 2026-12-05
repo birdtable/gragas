@@ -59,8 +59,8 @@ func TestBookIsTheReleaseAtThePinsHash(t *testing.T) {
 	root, dir, sum := world(t)
 	write(t, filepath.Join(root, filepath.FromSlash(pinned.PinFile)), pinText("content_hash: "+sum+"\n"))
 	rel, err := pinned.BookIn(root, inClone(root))
-	if err != nil || rel.Dir != dir || rel.Pin.ContentHash != sum {
-		t.Fatalf("BookIn = %+v, %v; want %s at %s", rel, err, dir, sum)
+	if err != nil || rel.Dir != dir || rel.Pin.ContentHash != sum || rel.Releases != inClone(root) {
+		t.Fatalf("BookIn = %+v, %v; want %s at %s, found in %s", rel, err, dir, sum, inClone(root))
 	}
 	for _, c := range []struct{ name, pin, want string }{
 		{"another hash", pinText("content_hash: t2:" + strings.Repeat("0", 64) + "\n"), pinned.FetchLine},
@@ -155,12 +155,27 @@ func TestTheReleasesVarNamesAnAbsoluteCleanFolderOrIsRefused(t *testing.T) {
 	}
 }
 
+// TestARefusalSaysTheVariableNamedTheFolder: a refusal of the clone's own releases folder says
+// nothing more, and one of a folder ReleasesVar names says that folder and the variable. Risk: a
+// folder the trust walk refuses read as the clone's, so the person never learns the variable sent
+// the fetch there.
+func TestARefusalSaysTheVariableNamedTheFolder(t *testing.T) {
+	t.Parallel()
+	root, abs := t.TempDir(), t.TempDir()
+	if got := pinned.Named(root, inClone(root)); got != "" {
+		t.Errorf("Named of the clone's own folder = %q, want none", got)
+	}
+	if got := pinned.Named(root, abs); !strings.Contains(got, abs) || !strings.Contains(got, pinned.ReleasesVar) {
+		t.Errorf("Named of %s = %q, want it and %s", abs, got, pinned.ReleasesVar)
+	}
+}
+
 // releasesEnv is an environment that sets pinned.ReleasesVar to set, after an
 // entry that names another folder, so the last entry is the one read; "" is
-// one that holds none.
+// one that holds none, only a variable whose name begins with it.
 func releasesEnv(set string) []string {
 	if set == "" {
-		return []string{"HOME=/nowhere"}
+		return []string{pinned.ReleasesVar + "_NOT=/elsewhere"}
 	}
 	return []string{pinned.ReleasesVar + "=/elsewhere", pinned.ReleasesVar + "=" + set}
 }

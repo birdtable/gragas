@@ -16,19 +16,11 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// runPinCheck is `pin-check`: red unless the clone's releases folder
-// (pinned.Folder) holds the release the repository's pin names, with its
-// content hash. It reads that folder alone and fetches nothing; the push tier
-// runs it first, so a missing or changed copy is one line before any member
-// reads the book. environ is the one gragas-dev was started with.
+// runPinCheck is `pin-check`: red unless the clone's releases folder (pinned.Folder of
+// environ, gragas-dev's own) holds the release the repository's pin names, with its content
+// hash. It reads that folder alone and fetches nothing; the push tier runs it first, so a
+// missing or changed copy is one line before any member reads the book.
 func runPinCheck(environ []string, args []string, stdout, stderr io.Writer) int {
-	return pinCheck(args, stdout, stderr, func(root string) (string, error) { return pinned.Folder(root, environ) })
-}
-
-// pinCheck is runPinCheck with folder as the releases folder of a clone: a
-// test that places a release of its own names its folder, so the run's
-// pinned.ReleasesVar never sends it elsewhere.
-func pinCheck(args []string, stdout, stderr io.Writer, folder func(root string) (string, error)) int {
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("pin-check", flag.ContinueOnError)
 	fl.SetOutput(stderr)
@@ -38,12 +30,7 @@ func pinCheck(args []string, stdout, stderr io.Writer, folder func(root string) 
 		talk.Text(usage)
 		return exitUsage
 	}
-	rels, err := folder(*dir)
-	if err != nil {
-		talk.Text("gragas-dev pin-check: " + err.Error() + "\n")
-		return exitFailed
-	}
-	rel, err := pinned.BookIn(*dir, rels)
+	rel, err := pinned.Book(*dir, environ)
 	if err != nil {
 		talk.Text("gragas-dev pin-check: " + err.Error() + "\n")
 		return exitFailed
@@ -53,7 +40,7 @@ func pinCheck(args []string, stdout, stderr io.Writer, folder func(root string) 
 		out.Text(rel.Dir + "\n")
 		return exitDone
 	}
-	out.Text(fmt.Sprintf("pin-check: release %s of %s is in %s with its content hash %s\n", rel.Pin.Version, rel.Pin.Rulebook, rels, rel.Pin.ContentHash))
+	out.Text(fmt.Sprintf("pin-check: release %s of %s is in %s with its content hash %s\n", rel.Pin.Version, rel.Pin.Rulebook, rel.Releases, rel.Pin.ContentHash))
 	return exitDone
 }
 
@@ -87,12 +74,8 @@ func runPinPlace(ctx context.Context, environ []string, args []string, stdout, s
 	return exitDone
 }
 
-// pinPlace fetches the pin's release at root into root's releases folder
-// (pinned.Folder), and answers that folder. Nothing is made here: the git
-// adapter walks the folder, or the nearest part of it that is there, before
-// it makes what is missing (host/trust.Private), whether the clone holds it or
-// pinned.ReleasesVar names it, and a refusal of a folder that variable names
-// says so.
+// pinPlace fetches the pin's release at root into, and answers, its releases folder (pinned.Folder),
+// which the git adapter walks before it makes any of it (host/trust.Private), wherever it is.
 func pinPlace(ctx context.Context, root string, environ []string) (model.Fetch, string, error) {
 	abs, err := filepath.Abs(root)
 	if err != nil {
@@ -115,15 +98,12 @@ func pinPlace(ctx context.Context, root string, environ []string) (model.Fetch, 
 	}
 	remote, err := hostgit.New(hostgit.Config{Git: program, Releases: rels, Run: run})
 	if err != nil {
-		return model.Fetch{}, "", fmt.Errorf("open the git remote: %w", err)
+		return model.Fetch{}, "", fmt.Errorf("open the git remote%s: %w", pinned.Named(abs, rels), err)
 	}
 	tree := &hostfs.Tree{}
 	got, err := project.Fetch(ctx, tree, tree, remote, abs, pinned.PinFile)
 	if err != nil {
-		if rels != filepath.Join(abs, filepath.FromSlash(pinned.Releases)) {
-			return got, rels, fmt.Errorf("fetch the pinned release into %s, the folder %s names: %w", rels, pinned.ReleasesVar, err)
-		}
-		return got, rels, fmt.Errorf("fetch the pinned release: %w", err)
+		return got, rels, fmt.Errorf("fetch the pinned release%s: %w", pinned.Named(abs, rels), err)
 	}
 	return got, rels, nil
 }
