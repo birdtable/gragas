@@ -93,11 +93,12 @@ const releasesVar = "GRAGAS_DEV_RELEASES";
  */
 export function releasesFolder(set: string | undefined, root: string): string {
   if (set === undefined || set === "") return `${root}.tools/releases`;
-  // Both forms read with "/" as the separator, so Windows' own "\\" is the same.
-  const slashed = (p: string): string => p.replaceAll("\\", "/");
-  const dir = slashed(set);
-  const clean = slashed(path.normalize(set)) === dir;
-  const trailing = dir.endsWith("/") && dir !== slashed(path.parse(set).root);
+  // Segments, with either slash a separator: a Windows path may mix them.
+  const parts = (p: string): string[] => p.split(/[/\\]/);
+  const given = parts(set);
+  const clean = parts(path.normalize(set)).join("/") === given.join("/");
+  const trailing =
+    given.at(-1) === "" && given.length > parts(path.parse(set).root).length;
   if (!path.isAbsolute(set) || !clean || trailing) {
     throw new Error(
       `${releasesVar} is ${JSON.stringify(set)}, which is not an absolute, clean path: name the releases folder by its whole path, or unset it`,
