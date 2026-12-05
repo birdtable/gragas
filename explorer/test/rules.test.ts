@@ -93,14 +93,17 @@ const releasesVar = "GRAGAS_DEV_RELEASES";
  */
 export function releasesFolder(set: string | undefined, root: string): string {
   if (set === undefined || set === "") return `${root}.tools/releases`;
-  const dir = set.replaceAll("/", path.sep);
-  const trailing = dir !== path.parse(dir).root && dir.endsWith(path.sep);
-  if (!path.isAbsolute(dir) || path.normalize(dir) !== dir || trailing) {
+  // Both forms read with "/" as the separator, so Windows' own "\\" is the same.
+  const slashed = (p: string): string => p.replaceAll("\\", "/");
+  const dir = slashed(set);
+  const clean = slashed(path.normalize(set)) === dir;
+  const trailing = dir.endsWith("/") && dir !== slashed(path.parse(set).root);
+  if (!path.isAbsolute(set) || !clean || trailing) {
     throw new Error(
       `${releasesVar} is ${JSON.stringify(set)}, which is not an absolute, clean path: name the releases folder by its whole path, or unset it`,
     );
   }
-  return dir;
+  return set;
 }
 
 /**
@@ -300,10 +303,10 @@ describe("the releases folder", () => {
 
   it("refuses an absolute path that is not clean", () => {
     for (const set of [
-      `${whole}${path.sep}..${path.sep}other`,
-      `${whole}${path.sep}.${path.sep}x`,
-      `${whole}${path.sep}${path.sep}x`,
-      `${whole}${path.sep}`,
+      `${whole}/../other`,
+      `${whole}/./x`,
+      `${whole}//x`,
+      `${whole}/`,
     ]) {
       expect(() => releasesFolder(set, root)).toThrow(/GRAGAS_DEV_RELEASES is/);
     }
