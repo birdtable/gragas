@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -39,9 +38,10 @@ func TestTheSelfCheckIsGreenOnlyOnACheckThatEndedDone(t *testing.T) {
 }
 
 // realDoc is the document gragas --json check writes for a run that ended on
-// word, made by the code that writes it, so the reader is held to the real one.
+// word: a copy of what coreapi.ProjectDocOf writes (testdata/check, held to it
+// by a test in internal/core/api), so the reader is held to the real one.
 func realDoc(word model.Word) []byte {
-	out, err := json.Marshal(coreapi.ProjectDocOf(model.ProjectCheck{}, word))
+	out, err := os.ReadFile(filepath.Join("testdata", "check", string(word)+".json"))
 	if err != nil {
 		panic(err)
 	}
@@ -65,7 +65,7 @@ func selfCheckMisses(judge func(int, []byte, []byte) (string, error)) []string {
 	}{
 		{"a finding", 1, string(realDoc(model.Findings)), "", "it ended"},
 		{"done with an exit that is not 0", 1, string(realDoc(model.Done)), "", "exit status 1"},
-		{"another word with exit 0", 0, string(realDoc(model.Failed)), "", "it ended"},
+		{"another word with exit 0", 0, string(realDoc(model.Findings)), "", "it ended"},
 		{"an answer it cannot read", 0, `checked`, "", "could not be read"},
 		{"no answer, a crash", 2, ``, "panic: boom", "panic: boom"},
 	} {
