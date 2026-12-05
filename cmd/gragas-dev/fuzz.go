@@ -99,11 +99,23 @@ func fuzzJobs(cpus int) int { return max(1, cpus/4) }
 // A target that has not stopped fuzztime plus grace after it began is a failure.
 // A pass ends on its count line (gragas#695): the targets fuzzed, as tests.
 // fuzzPlan is what one run of the step is told: where, for how long, and how wide.
+//
+// warm builds one target's test binary, instrumented for fuzzing, before its clock starts: go test
+// -fuzz compiles every dependency of the package with coverage first, which on a runner with a cold
+// build cache took most of a target's fuzztime plus grace (the nightly of 5 Dec, in which the first two
+// targets, started together, were stopped at 2m35s with 57 s of fuzzing printed). A nil warm builds
+// nothing ahead. warmLimit is how long the build may take before the target fails; it is no part of
+// fuzztime or grace.
 type fuzzPlan struct {
 	dir             string
 	fuzztime, grace time.Duration
 	jobs, cpus      int
+	warm            fuzzWarm
+	warmLimit       time.Duration
 }
+
+// fuzzWarm builds the target ahead and returns what the build printed.
+type fuzzWarm func(ctx context.Context, dir string, t fuzzTarget, workers int) (string, error)
 
 func fuzzCommand(ctx context.Context, p fuzzPlan, run fuzzRun, out io.Writer) (bool, error) {
 	return fuzzCommandLimited(ctx, p, run, func(c context.Context, _ fuzzTarget) (context.Context, context.CancelFunc) {
@@ -148,6 +160,24 @@ func fuzzCommandLimited(ctx context.Context, p fuzzPlan, run fuzzRun, limit fuzz
 		// measured: the 35 fuzz targets 3 at once, 2100s to 739s at 15 CPUs, run on 2026-11-09
 		wg.Go(func() {
 			defer func() { <-slots }()
+			if p.warm != nil {
+				wctx, wcancel := context.WithTimeout(ctx, p.warmLimit)
+				text, err := p.warm(wctx, dir, t, workers)
+				if err == nil {
+					err = wctx.Err()
+				}
+				wcancel()
+				if err != nil {
+					mu.Lock()
+					defer mu.Unlock()
+					talk.Text(fmt.Sprintf("fuzz: %s in %s for %s\n%sfuzz: %s FAILED building before its fuzzing: %v\n", t.name, t.pkg, fuzztime, withNewline(text), t.name, err))
+					if first == "" {
+						first = t.name + " in " + t.pkg
+					}
+					failed = append(failed, t.name)
+					return
+				}
+			}
 			tctx, cancel := limit(ctx, t)
 			start := clock.Clock{}.Now()
 			text, err := run(tctx, dir, t, fuzztime, workers)
@@ -204,8 +234,26 @@ const fuzzGo = "go"
 // fuzzArgs is the go command line for one target: the target alone, for the
 // whole of fuzztime, whatever else runs beside it.
 func fuzzArgs(t fuzzTarget, fuzztime time.Duration, workers int) []string {
+	return fuzzArgsFor(t, fuzztime.String(), workers)
+}
+
+// fuzzArgsFor is fuzzArgs with the -fuzztime written out, so the build ahead can say 1x.
+func fuzzArgsFor(t fuzzTarget, fuzztime string, workers int) []string {
 	return []string{"-run", "^$", "-fuzz", "^" + t.name + "$",
-		"-fuzztime", fuzztime.String(), "-parallel", fmt.Sprint(workers), t.pkg}
+		"-fuzztime", fuzztime, "-parallel", fmt.Sprint(workers), t.pkg}
+}
+
+// goWarm is the real fuzzWarm: the same go test line as the run, for one execution, so the packages
+// it builds with fuzz instrumentation are in the build cache when the timed run starts.
+func goWarm(ctx context.Context, dir string, t fuzzTarget, workers int) (string, error) {
+	cmd := exec.CommandContext(ctx, fuzzGo, "test")
+	cmd.Args = append(cmd.Args, fuzzArgsFor(t, "1x", workers)...)
+	cmd.Dir = dir
+	var buf bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &buf, &buf
+	cmd.WaitDelay = 5 * time.Second
+	err := cmd.Run()
+	return buf.String(), err
 }
 
 // goFuzz is the real fuzzRun: go test for the one target, with the tests
@@ -229,13 +277,14 @@ func runFuzz(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fuzztime := fl.Duration("fuzztime", time.Minute, "how long each target fuzzes")
 	grace := fl.Duration("grace", 30*time.Second, "how long past fuzztime a target may run before it fails")
 	cpus := runtime.NumCPU()
+	build := fl.Duration("build", 10*time.Minute, "how long a target's build ahead of its fuzzing may take before it fails; no part of fuzztime or grace")
 	jobs := fl.Int("jobs", fuzzJobs(cpus), "how many targets run at once")
 	dir := fl.String("C", ".", "the repository to fuzz")
-	if err := fl.Parse(args); err != nil || fl.NArg() != 0 || *jobs < 1 || *fuzztime <= 0 || *grace <= 0 {
+	if err := fl.Parse(args); err != nil || fl.NArg() != 0 || *jobs < 1 || *fuzztime <= 0 || *grace <= 0 || *build <= 0 {
 		talk.Text(usage)
 		return exitUsage
 	}
-	ok, err := fuzzCommand(ctx, fuzzPlan{*dir, *fuzztime, *grace, *jobs, cpus}, goFuzz, stdout)
+	ok, err := fuzzCommand(ctx, fuzzPlan{*dir, *fuzztime, *grace, *jobs, cpus, goWarm, *build}, goFuzz, stdout)
 	switch {
 	case err != nil:
 		talk.Text("gragas-dev fuzz: " + err.Error() + "\n")
