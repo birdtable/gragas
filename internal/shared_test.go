@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/layers"
 	"github.com/birdtable/gragas/internal/repo/gatetest"
 )
@@ -212,7 +213,7 @@ func TestTheSharedAllowancesAreCountedInTheBaselines(t *testing.T) {
 // rulebook's loader reads it.
 func issuedIDs(t *testing.T) []string {
 	t.Helper()
-	data, err := fs.ReadFile(gatetest.Of(t, root).Rulebook, strings.TrimPrefix(layers.IDsFile, "rulebook/"))
+	data, err := fs.ReadFile(gatetest.Of(t, root, configtest.Inherited()).Rulebook, strings.TrimPrefix(layers.IDsFile, "rulebook/"))
 	if err != nil {
 		t.Fatal(err)
 	}

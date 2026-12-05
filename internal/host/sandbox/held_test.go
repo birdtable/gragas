@@ -225,8 +225,19 @@ func TestASandboxedPrepareAnswersTheLevelOnlyOnceTheStartCheckPassed(t *testing.
 	if err != nil || sc.Level != model.Sandboxed || sc.Linked != filepath.ToSlash(deps) {
 		t.Fatalf("a passed check: %+v, %v; want the sandboxed level with %s linked", sc, err, deps)
 	}
-	if _, err := s.Prepare(t.Context(), p); err != nil || len(asked) != 2 {
+	// Each scratch is released, which lets go of its lock: Windows refuses to remove a folder
+	// that holds a file open.
+	if err := s.Release(sc); err != nil {
+		t.Errorf("Release = %v", err)
+	}
+	again, err := s.Prepare(t.Context(), p)
+	if err != nil || len(asked) != 2 {
 		t.Errorf("a second Prepare: %v, the check asked %d times; want it asked twice in all", err, len(asked))
+	}
+	if err == nil {
+		if err := s.Release(again); err != nil {
+			t.Errorf("Release of the second = %v", err)
+		}
 	}
 }
 

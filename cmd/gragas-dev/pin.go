@@ -5,7 +5,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
 	"path/filepath"
 
@@ -17,11 +16,11 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// runPinCheck is `pin-check`: red unless the clone's releases folder holds
-// the release the repository's pin names, with its content hash. It reads
-// that folder alone and fetches nothing; the push tier runs it first, so a
+// runPinCheck is `pin-check`: red unless the clone's releases folder (pinned.Folder of
+// environ, gragas-dev's own) holds the release the repository's pin names, with its content
+// hash. It reads that folder alone and fetches nothing; the push tier runs it first, so a
 // missing or changed copy is one line before any member reads the book.
-func runPinCheck(args []string, stdout, stderr io.Writer) int {
+func runPinCheck(environ []string, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("pin-check", flag.ContinueOnError)
 	fl.SetOutput(stderr)
@@ -31,7 +30,7 @@ func runPinCheck(args []string, stdout, stderr io.Writer) int {
 		talk.Text(usage)
 		return exitUsage
 	}
-	rel, err := pinned.Book(*dir)
+	rel, err := pinned.Book(*dir, environ)
 	if err != nil {
 		talk.Text("gragas-dev pin-check: " + err.Error() + "\n")
 		return exitFailed
@@ -41,7 +40,7 @@ func runPinCheck(args []string, stdout, stderr io.Writer) int {
 		out.Text(rel.Dir + "\n")
 		return exitDone
 	}
-	out.Text(fmt.Sprintf("pin-check: release %s of %s is in %s with its content hash %s\n", rel.Pin.Version, rel.Pin.Rulebook, pinned.Releases, rel.Pin.ContentHash))
+	out.Text(fmt.Sprintf("pin-check: release %s of %s is in %s with its content hash %s\n", rel.Pin.Version, rel.Pin.Rulebook, rel.Releases, rel.Pin.ContentHash))
 	return exitDone
 }
 
@@ -50,8 +49,8 @@ func runPinCheck(args []string, stdout, stderr io.Writer) int {
 // on the pin's content hash, which is gragas fetch with that folder as its
 // cache. A copy already there with the hash is left as it is. A pin with a
 // version and no content_hash yet is fetched to print the line to add, and
-// nothing is kept.
-func runPinPlace(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+// nothing is kept. environ is the one gragas-dev was started with.
+func runPinPlace(ctx context.Context, environ []string, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("pin-place", flag.ContinueOnError)
 	fl.SetOutput(stderr)
@@ -60,7 +59,7 @@ func runPinPlace(ctx context.Context, args []string, stdout, stderr io.Writer) i
 		talk.Text(usage)
 		return exitUsage
 	}
-	got, err := pinPlace(ctx, *dir)
+	got, rels, err := pinPlace(ctx, *dir, environ)
 	if err != nil {
 		talk.Text("gragas-dev pin-place: " + err.Error() + "\n")
 		return exitFailed
@@ -70,40 +69,41 @@ func runPinPlace(ctx context.Context, args []string, stdout, stderr io.Writer) i
 	case model.FetchFirst:
 		out.Text(fmt.Sprintf("pin-place: release %s of %s has content_hash: %s; write it in %s, nothing is kept\n", got.Version, got.Rulebook, got.Sum, pinned.PinFile))
 	default:
-		out.Text(fmt.Sprintf("pin-place: release %s of %s is %s in %s\n", got.Version, got.Rulebook, got.State, pinned.Releases))
+		out.Text(fmt.Sprintf("pin-place: release %s of %s is %s in %s\n", got.Version, got.Rulebook, got.State, rels))
 	}
 	return exitDone
 }
 
-// pinPlace fetches the pin's release at root into root's releases folder.
-func pinPlace(ctx context.Context, root string) (model.Fetch, error) {
+// pinPlace fetches the pin's release at root into, and answers, its releases folder (pinned.Folder),
+// which the git adapter walks before it makes any of it (host/trust.Private), wherever it is.
+func pinPlace(ctx context.Context, root string, environ []string) (model.Fetch, string, error) {
 	abs, err := filepath.Abs(root)
 	if err != nil {
-		return model.Fetch{}, fmt.Errorf("resolve %s: %w", root, err)
+		return model.Fetch{}, "", fmt.Errorf("resolve %s: %w", root, err)
 	}
-	rels := filepath.Join(abs, filepath.FromSlash(pinned.Releases))
-	if err := os.MkdirAll(rels, 0o700); err != nil {
-		return model.Fetch{}, fmt.Errorf("make the releases folder: %w", err)
+	rels, err := pinned.Folder(abs, environ)
+	if err != nil {
+		return model.Fetch{}, "", fmt.Errorf("the releases folder: %w", err)
 	}
 	program, err := exec.LookPath("git")
 	if err != nil {
-		return model.Fetch{}, fmt.Errorf("git is not on the PATH: %w", err)
+		return model.Fetch{}, "", fmt.Errorf("git is not on the PATH: %w", err)
 	}
 	if program, err = filepath.Abs(program); err != nil {
-		return model.Fetch{}, fmt.Errorf("resolve the git program: %w", err)
+		return model.Fetch{}, "", fmt.Errorf("resolve the git program: %w", err)
 	}
 	run, err := hostfs.NewRunID()
 	if err != nil {
-		return model.Fetch{}, fmt.Errorf("make a run id: %w", err)
+		return model.Fetch{}, "", fmt.Errorf("make a run id: %w", err)
 	}
 	remote, err := hostgit.New(hostgit.Config{Git: program, Releases: rels, Run: run})
 	if err != nil {
-		return model.Fetch{}, fmt.Errorf("open the git remote: %w", err)
+		return model.Fetch{}, "", fmt.Errorf("open the git remote%s: %w", pinned.Named(abs, rels), err)
 	}
 	tree := &hostfs.Tree{}
 	got, err := project.Fetch(ctx, tree, tree, remote, abs, pinned.PinFile)
 	if err != nil {
-		return got, fmt.Errorf("fetch the pinned release: %w", err)
+		return got, rels, fmt.Errorf("fetch the pinned release%s: %w", pinned.Named(abs, rels), err)
 	}
-	return got, nil
+	return got, rels, nil
 }

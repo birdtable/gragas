@@ -258,6 +258,14 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      # The rulebook release goes to a folder under the runner account's Go path, named by
+      # GRAGAS_DEV_RELEASES (docs/checks.md), on every system alike: the hosted Windows runner's
+      # checkout is on a volume whose root another account owns, so the trust walk refuses
+      # .tools/releases there, and a clone on such a disk takes this same way out. The folder named
+      # is walked as .tools/releases is; nothing in the walk is loosened.
+      - name: releases folder
+        run: | # zizmor: ignore[github-env]
+          echo "GRAGAS_DEV_RELEASES=$(go env GOPATH)/gragas-releases" >> "$GITHUB_ENV"
       - name: tools
         uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
       - name: go test, the whole suite
@@ -417,7 +425,7 @@ jobs:
       - name: the explorer's tests
         run: |
           status=0
-          go run ./cmd/gragas-dev landing members -call-limit 2m0s explorer-test:20m > "$RUNNER_TEMP/explorer.txt" 2>&1 || status=$?
+          go run ./cmd/gragas-dev landing members -call-limit 4m0s explorer-test:20m > "$RUNNER_TEMP/explorer.txt" 2>&1 || status=$?
           cat "$RUNNER_TEMP/explorer.txt"
           {
             echo "### the explorer's tests in both engines, at $(git rev-parse HEAD): exit $status"

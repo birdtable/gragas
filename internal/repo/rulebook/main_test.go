@@ -25,7 +25,7 @@ const root = "../../.."
 // as internal's preset register test does.
 func theRegister(t *testing.T) *layers.Register {
 	t.Helper()
-	data, err := fs.ReadFile(gatetest.Of(t, root).Rulebook, strings.TrimPrefix(layers.RegisterFile, "rulebook/"))
+	data, err := fs.ReadFile(gatetest.Of(t, root, configtest.Inherited()).Rulebook, strings.TrimPrefix(layers.RegisterFile, "rulebook/"))
 	if err != nil {
 		t.Fatal(err)
 	}

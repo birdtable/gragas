@@ -10,6 +10,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/gate"
 	"github.com/birdtable/gragas/internal/ordered"
 	"github.com/birdtable/gragas/internal/repo/gatetest"
@@ -119,7 +120,7 @@ func replacedTools(t *testing.T, fsys fs.FS) []string {
 // rulebook replaced, and the project fetches it.
 func TestNoActiveRuleNamesARetiredOrDroppedTool(t *testing.T) {
 	t.Parallel()
-	names := replacedTools(t, gatetest.Of(t, root).Rulebook)
+	names := replacedTools(t, gatetest.Of(t, root, configtest.Inherited()).Rulebook)
 	for _, d := range theRegister(t).Dropped {
 		names = append(names, d.Name)
 	}
@@ -128,7 +129,7 @@ func TestNoActiveRuleNamesARetiredOrDroppedTool(t *testing.T) {
 			t.Errorf("%s is neither a replaced tool nor a dropped name, so this test would not see it", want)
 		}
 	}
-	rules, err := gate.ReadRules(gatetest.Of(t, root).Rulebook)
+	rules, err := gate.ReadRules(gatetest.Of(t, root, configtest.Inherited()).Rulebook)
 	if err != nil {
 		t.Fatal(err)
 	}

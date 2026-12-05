@@ -35,10 +35,11 @@ type Book struct {
 
 // Of is the rulebook the repository at root pins, from its releases folder. A pin
 // with no release in that folder at its content hash fails t, naming the line that
-// places it.
-func Of(t testing.TB, root string) Book {
+// places it. environ is the test's own environment (configtest.Inherited), which
+// may name another releases folder (pinned.ReleasesVar).
+func Of(t testing.TB, root string, environ []string) Book {
 	t.Helper()
-	rel, err := pinned.Book(root)
+	rel, err := pinned.Book(root, environ)
 	if err != nil {
 		t.Fatal(err)
 	}

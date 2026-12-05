@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/pinned"
 	"github.com/birdtable/gragas/internal/host/treepin"
 )
@@ -35,6 +36,10 @@ func world(t *testing.T) (root, dir, sum string) {
 	return root, dir, sum
 }
 
+// inClone is the clone's own releases folder at root, which a test that places a release of its
+// own reads by BookIn, so a ReleasesVar the run was given never sends it elsewhere.
+func inClone(root string) string { return filepath.Join(root, filepath.FromSlash(pinned.Releases)) }
+
 func write(t *testing.T, file, text string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
@@ -53,9 +58,9 @@ func TestBookIsTheReleaseAtThePinsHash(t *testing.T) {
 	t.Parallel()
 	root, dir, sum := world(t)
 	write(t, filepath.Join(root, filepath.FromSlash(pinned.PinFile)), pinText("content_hash: "+sum+"\n"))
-	rel, err := pinned.Book(root)
-	if err != nil || rel.Dir != dir || rel.Pin.ContentHash != sum {
-		t.Fatalf("Book = %+v, %v; want %s at %s", rel, err, dir, sum)
+	rel, err := pinned.BookIn(root, inClone(root))
+	if err != nil || rel.Dir != dir || rel.Pin.ContentHash != sum || rel.Releases != inClone(root) {
+		t.Fatalf("BookIn = %+v, %v; want %s at %s, found in %s", rel, err, dir, sum, inClone(root))
 	}
 	for _, c := range []struct{ name, pin, want string }{
 		{"another hash", pinText("content_hash: t2:" + strings.Repeat("0", 64) + "\n"), pinned.FetchLine},
@@ -65,8 +70,8 @@ func TestBookIsTheReleaseAtThePinsHash(t *testing.T) {
 			t.Parallel()
 			root, _, _ := world(t)
 			write(t, filepath.Join(root, filepath.FromSlash(pinned.PinFile)), c.pin)
-			if _, err := pinned.Book(root); err == nil || !strings.Contains(err.Error(), c.want) {
-				t.Errorf("Book = %v; want an error naming %q", err, c.want)
+			if _, err := pinned.BookIn(root, inClone(root)); err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("BookIn = %v; want an error naming %q", err, c.want)
 			}
 		})
 	}
@@ -74,8 +79,8 @@ func TestBookIsTheReleaseAtThePinsHash(t *testing.T) {
 		t.Parallel()
 		root := t.TempDir()
 		write(t, filepath.Join(root, filepath.FromSlash(pinned.PinFile)), pinText("content_hash: "+sum+"\n"))
-		if _, err := pinned.Book(root); err == nil || !strings.Contains(err.Error(), pinned.FetchLine) {
-			t.Errorf("Book with no releases folder = %v; want an error naming %q", err, pinned.FetchLine)
+		if _, err := pinned.BookIn(root, inClone(root)); err == nil || !strings.Contains(err.Error(), pinned.FetchLine) {
+			t.Errorf("BookIn with no releases folder = %v; want an error naming %q", err, pinned.FetchLine)
 		}
 	})
 }
@@ -88,7 +93,7 @@ func TestABookLookupChangesNothing(t *testing.T) {
 	root, _, sum := world(t)
 	write(t, filepath.Join(root, filepath.FromSlash(pinned.PinFile)), pinText("content_hash: "+sum+"\n"))
 	before := snapshot(t, root)
-	if _, err := pinned.Book(root); err != nil {
+	if _, err := pinned.BookIn(root, inClone(root)); err != nil {
 		t.Fatal(err)
 	}
 	if after := snapshot(t, root); !maps.Equal(before, after) {
@@ -100,11 +105,13 @@ func TestABookLookupChangesNothing(t *testing.T) {
 func snapshot(t *testing.T, root string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
-	if err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+	if err := filepath.WalkDir(root, func(p string, _ fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		info, err := d.Info()
+		// Each path's own record, never the walk's entry: on Windows the entry is the parent's
+		// index, which NTFS brings up to date lazily, so a read that opens a folder can move it.
+		info, err := os.Lstat(p)
 		if err != nil {
 			return fmt.Errorf("stat %s: %w", p, err)
 		}
@@ -114,4 +121,71 @@ func snapshot(t *testing.T, root string) map[string]string {
 		t.Fatal(err)
 	}
 	return out
+}
+
+// TestTheReleasesVarNamesAnAbsoluteCleanFolderOrIsRefused: unset, the releases folder is the
+// clone's own; set, it is the folder the variable names, a / read as the separator; a value that is
+// relative or not clean is refused, naming the variable, and never joined to the clone. Risk: a
+// folder named by halves, so the fetch and the reads go to a folder nobody named, or one below the
+// clone a relative value lands in.
+func TestTheReleasesVarNamesAnAbsoluteCleanFolderOrIsRefused(t *testing.T) {
+	t.Parallel()
+	root, abs := t.TempDir(), t.TempDir()
+	slash := filepath.ToSlash(abs)
+	for _, c := range []struct{ name, set, want string }{
+		{"unset", "", inClone(root)},
+		{"an absolute, clean folder", abs, abs},
+		{"a / as the separator", filepath.ToSlash(abs) + "/releases", filepath.Join(abs, "releases")},
+	} {
+		if got, err := pinned.Folder(root, releasesEnv(c.set)); err != nil || got != c.want {
+			t.Errorf("%s: Folder = %q, %v; want %q", c.name, got, err, c.want)
+		}
+	}
+	for _, c := range []struct{ name, set string }{
+		{"relative", "releases"},
+		{"relative below the clone", filepath.Join(".tools", "releases")},
+		{"a .. in it", slash + "/../releases"},
+		{"a . in it", slash + "/./releases"},
+		{"a separator at its end", slash + "/"},
+	} {
+		got, err := pinned.Folder(root, releasesEnv(c.set))
+		if err == nil || got != "" || !strings.Contains(err.Error(), pinned.ReleasesVar) || !strings.Contains(err.Error(), "absolute, clean") {
+			t.Errorf("%s (%q): Folder = %q, %v; want a refusal naming %s", c.name, c.set, got, err, pinned.ReleasesVar)
+		}
+	}
+}
+
+// TestARefusalSaysTheVariableNamedTheFolder: a refusal of the clone's own releases folder says
+// nothing more, and one of a folder ReleasesVar names says that folder and the variable. Risk: a
+// folder the trust walk refuses read as the clone's, so the person never learns the variable sent
+// the fetch there.
+func TestARefusalSaysTheVariableNamedTheFolder(t *testing.T) {
+	t.Parallel()
+	root, abs := t.TempDir(), t.TempDir()
+	if got := pinned.Named(root, inClone(root)); got != "" {
+		t.Errorf("Named of the clone's own folder = %q, want none", got)
+	}
+	if got := pinned.Named(root, abs); !strings.Contains(got, abs) || !strings.Contains(got, pinned.ReleasesVar) {
+		t.Errorf("Named of %s = %q, want it and %s", abs, got, pinned.ReleasesVar)
+	}
+}
+
+// releasesEnv is an environment that sets pinned.ReleasesVar to set, after an
+// entry that names another folder, so the last entry is the one read; "" is
+// one that holds none, only a variable whose name begins with it.
+func releasesEnv(set string) []string {
+	if set == "" {
+		return []string{pinned.ReleasesVar + "_NOT=/elsewhere"}
+	}
+	return []string{pinned.ReleasesVar + "=/elsewhere", pinned.ReleasesVar + "=" + set}
+}
+
+// TestTheTestsKeepTheReleasesVar: the variable every test package keeps from its run is the one
+// Folder reads. Risk: a run that fetched the release into the folder it named, and tests that read
+// the clone's empty one, red with no word of the variable.
+func TestTheTestsKeepTheReleasesVar(t *testing.T) {
+	t.Parallel()
+	if configtest.ReleasesVar != pinned.ReleasesVar {
+		t.Errorf("the tests keep %q, and Folder reads %q", configtest.ReleasesVar, pinned.ReleasesVar)
+	}
 }
