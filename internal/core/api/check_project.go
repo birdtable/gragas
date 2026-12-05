@@ -124,6 +124,8 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	var halt error
 
 	tool := audit.Result{}
+	found := &FoundTools{}
+	ask.Plugins.Found = found
 	sources := sourcesOf(ask.Readers.Rows)
 	switch {
 	case ask.Readers.Refused != "":
@@ -186,7 +188,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date)...)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
 	out = repoChecks(ctx, p.FileNames, l, rep, repo, ask).AddTo(out)
-	return stateChecks(ctx, p, l, date, ask, out), halt
+	return stateChecks(ctx, p, l, date, ask, found.states(rep.Book.Identity.Tested), out), halt
 }
 
 // pinnedBook reads the rulebook the pin of l names, once no run is left open
