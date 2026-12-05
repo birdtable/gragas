@@ -96,23 +96,10 @@ func parseShards(data string) (shardTests, error) {
 		if len(f) == 0 {
 			continue
 		}
-		if len(f) != 2 && len(f) != 3 {
-			return shardTests{}, fmt.Errorf("line %d: %q is not a folder and a test's name", n, strings.TrimSpace(entry))
+		if err := checkShardLine(n, f, seen); err != nil {
+			return shardTests{}, err
 		}
 		dir, name := f[0], f[1]
-		if dir != shardJourneys && dir != shardInternal {
-			return shardTests{}, fmt.Errorf("line %d: %s is not a folder the list splits (%s or %s)", n, dir, shardJourneys, shardInternal)
-		}
-		if !shardName.MatchString(name) {
-			return shardTests{}, fmt.Errorf("line %d: %s is not a name go test runs at the top level", n, name)
-		}
-		if seen[dir+" "+name] {
-			return shardTests{}, fmt.Errorf("line %d: %s %s is listed twice", n, dir, name)
-		}
-		seen[dir+" "+name] = true
-		if len(f) == 3 && (dir != shardJourneys || f[2] != shardJourneysB) {
-			return shardTests{}, fmt.Errorf("line %d: %q after a test's name is not %s, or it follows a test of %s", n, f[2], shardJourneysB, shardInternal)
-		}
 		switch {
 		case dir == shardInternal:
 			l.internalA = append(l.internalA, name)
@@ -126,6 +113,29 @@ func parseShards(data string) (shardTests, error) {
 		return shardTests{}, fmt.Errorf("the list names %d crash journeys and %d %s journeys of %s and %d tests of %s: a shard with none runs nothing, or everything", len(l.crash), len(l.journeysB), shardJourneysB, shardJourneys, len(l.internalA), shardInternal)
 	}
 	return l, nil
+}
+
+// checkShardLine is the refusals of one line of the list, f its fields: a folder and a name, and
+// perhaps the journeys-b word, n its number. seen holds the tests the lines before it named.
+func checkShardLine(n int, f []string, seen map[string]bool) error {
+	if len(f) != 2 && len(f) != 3 {
+		return fmt.Errorf("line %d: %q is not a folder and a test's name", n, strings.Join(f, " "))
+	}
+	dir, name := f[0], f[1]
+	if dir != shardJourneys && dir != shardInternal {
+		return fmt.Errorf("line %d: %s is not a folder the list splits (%s or %s)", n, dir, shardJourneys, shardInternal)
+	}
+	if !shardName.MatchString(name) {
+		return fmt.Errorf("line %d: %s is not a name go test runs at the top level", n, name)
+	}
+	if seen[dir+" "+name] {
+		return fmt.Errorf("line %d: %s %s is listed twice", n, dir, name)
+	}
+	seen[dir+" "+name] = true
+	if len(f) == 3 && (dir != shardJourneys || f[2] != shardJourneysB) {
+		return fmt.Errorf("line %d: %q after a test's name is not %s, or it follows a test of %s", n, f[2], shardJourneysB, shardInternal)
+	}
+	return nil
 }
 
 // shardSelection is what one shard hands go test: its packages, by folder below the module, or
