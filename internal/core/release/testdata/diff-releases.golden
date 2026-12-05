@@ -1,0 +1,467 @@
+# 1.0.0 to 1.1.0
+{
+  "Rules": [
+    {
+      "ID": "base.naming.1",
+      "Was": "",
+      "Changes": [
+        "added"
+      ],
+      "Bindings": null
+    },
+    {
+      "ID": "base.naming.2",
+      "Was": "",
+      "Changes": [
+        "retired",
+        "replaced",
+        "translation changed"
+      ],
+      "Bindings": null
+    },
+    {
+      "ID": "base.old.1",
+      "Was": "",
+      "Changes": [
+        "removed"
+      ],
+      "Bindings": null
+    },
+    {
+      "ID": "go.errors.1",
+      "Was": "",
+      "Changes": [
+        "strength changed",
+        "statement changed",
+        "explanation changed",
+        "translation changed",
+        "remedy changed"
+      ],
+      "Bindings": [
+        {
+          "Entry": {
+            "Tool": "golangci",
+            "Target": "file",
+            "Key": "errcheck"
+          },
+          "Was": null,
+          "Change": "tightened"
+        },
+        {
+          "Entry": {
+            "Tool": "golangci",
+            "Target": "file",
+            "Key": "errcheck"
+          },
+          "Was": null,
+          "Change": "remedy changed"
+        },
+        {
+          "Entry": {
+            "Tool": "golangci",
+            "Target": "file",
+            "Key": "errorlint"
+          },
+          "Was": null,
+          "Change": "added"
+        }
+      ]
+    },
+    {
+      "ID": "go.layout.1",
+      "Was": "",
+      "Changes": [
+        "scope changed"
+      ],
+      "Bindings": null
+    },
+    {
+      "ID": "go.mod.1",
+      "Was": "",
+      "Changes": null,
+      "Bindings": [
+        {
+          "Entry": {
+            "Tool": "go",
+            "Target": "file",
+            "Key": "mod-b"
+          },
+          "Was": {
+            "Tool": "go",
+            "Target": "file",
+            "Key": "mod-a"
+          },
+          "Change": "moved"
+        }
+      ]
+    },
+    {
+      "ID": "web.cmp.1",
+      "Was": "",
+      "Changes": null,
+      "Bindings": [
+        {
+          "Entry": {
+            "Tool": "web",
+            "Target": "file",
+            "Key": "x"
+          },
+          "Was": null,
+          "Change": "loosened"
+        }
+      ]
+    },
+    {
+      "ID": "web.cmp.2",
+      "Was": "",
+      "Changes": null,
+      "Bindings": [
+        {
+          "Entry": {
+            "Tool": "web",
+            "Target": "file",
+            "Key": "y"
+          },
+          "Was": null,
+          "Change": "cannot compare"
+        }
+      ]
+    }
+  ],
+  "Presets": [
+    {
+      "Entry": {
+        "Tool": "go",
+        "Target": "file",
+        "Key": "mod-a"
+      },
+      "Change": "removed"
+    },
+    {
+      "Entry": {
+        "Tool": "go",
+        "Target": "file",
+        "Key": "mod-b"
+      },
+      "Change": "added"
+    },
+    {
+      "Entry": {
+        "Tool": "golangci",
+        "Target": "file",
+        "Key": "errorlint"
+      },
+      "Change": "added"
+    },
+    {
+      "Entry": {
+        "Tool": "lint",
+        "Target": "file",
+        "Key": "naming"
+      },
+      "Change": "removed"
+    },
+    {
+      "Entry": {
+        "Tool": "lint",
+        "Target": "file",
+        "Key": "naming1"
+      },
+      "Change": "added"
+    },
+    {
+      "Entry": {
+        "Tool": "lint",
+        "Target": "file",
+        "Key": "old"
+      },
+      "Change": "removed"
+    }
+  ],
+  "Translations": [
+    {
+      "Entity": "rule:base.naming.1",
+      "Field": "statement",
+      "Language": "nl",
+      "Change": "added"
+    },
+    {
+      "Entity": "rule:base.naming.2",
+      "Field": "statement",
+      "Language": "nl",
+      "Change": "removed"
+    },
+    {
+      "Entity": "rule:go.errors.1",
+      "Field": "statement",
+      "Language": "nl",
+      "Change": "changed"
+    }
+  ]
+}
+# 1.1.0 to 1.2.0
+{
+  "Rules": [
+    {
+      "ID": "base.naming.1",
+      "Was": "",
+      "Changes": [
+        "translation changed"
+      ],
+      "Bindings": null
+    },
+    {
+      "ID": "base.naming.2",
+      "Was": "",
+      "Changes": [
+        "restored",
+        "replaced"
+      ],
+      "Bindings": null
+    },
+    {
+      "ID": "go.layout.2",
+      "Was": "go.layout.1",
+      "Changes": [
+        "renumbered"
+      ],
+      "Bindings": null
+    },
+    {
+      "ID": "web.cmp.1",
+      "Was": "",
+      "Changes": null,
+      "Bindings": [
+        {
+          "Entry": {
+            "Tool": "web",
+            "Target": "file",
+            "Key": "x"
+          },
+          "Was": null,
+          "Change": "tightened"
+        }
+      ]
+    },
+    {
+      "ID": "web.forms.1",
+      "Was": "",
+      "Changes": [
+        "added"
+      ],
+      "Bindings": null
+    }
+  ],
+  "Presets": [
+    {
+      "Entry": {
+        "Tool": "lint",
+        "Target": "file",
+        "Key": "naming"
+      },
+      "Change": "added"
+    },
+    {
+      "Entry": {
+        "Tool": "web",
+        "Target": "file",
+        "Key": "forms"
+      },
+      "Change": "added"
+    }
+  ],
+  "Translations": [
+    {
+      "Entity": "rule:base.naming.1",
+      "Field": "statement",
+      "Language": "nl",
+      "Change": "removed"
+    }
+  ]
+}
+# 1.0.0 to 1.2.0
+{
+  "Rules": [
+    {
+      "ID": "base.naming.1",
+      "Was": "",
+      "Changes": [
+        "added"
+      ],
+      "Bindings": null
+    },
+    {
+      "ID": "base.naming.2",
+      "Was": "",
+      "Changes": [
+        "translation changed"
+      ],
+      "Bindings": null
+    },
+    {
+      "ID": "base.old.1",
+      "Was": "",
+      "Changes": [
+        "removed"
+      ],
+      "Bindings": null
+    },
+    {
+      "ID": "go.errors.1",
+      "Was": "",
+      "Changes": [
+        "strength changed",
+        "statement changed",
+        "explanation changed",
+        "translation changed",
+        "remedy changed"
+      ],
+      "Bindings": [
+        {
+          "Entry": {
+            "Tool": "golangci",
+            "Target": "file",
+            "Key": "errcheck"
+          },
+          "Was": null,
+          "Change": "tightened"
+        },
+        {
+          "Entry": {
+            "Tool": "golangci",
+            "Target": "file",
+            "Key": "errcheck"
+          },
+          "Was": null,
+          "Change": "remedy changed"
+        },
+        {
+          "Entry": {
+            "Tool": "golangci",
+            "Target": "file",
+            "Key": "errorlint"
+          },
+          "Was": null,
+          "Change": "added"
+        }
+      ]
+    },
+    {
+      "ID": "go.layout.2",
+      "Was": "go.layout.1",
+      "Changes": [
+        "renumbered",
+        "scope changed"
+      ],
+      "Bindings": null
+    },
+    {
+      "ID": "go.mod.1",
+      "Was": "",
+      "Changes": null,
+      "Bindings": [
+        {
+          "Entry": {
+            "Tool": "go",
+            "Target": "file",
+            "Key": "mod-b"
+          },
+          "Was": {
+            "Tool": "go",
+            "Target": "file",
+            "Key": "mod-a"
+          },
+          "Change": "moved"
+        }
+      ]
+    },
+    {
+      "ID": "web.cmp.2",
+      "Was": "",
+      "Changes": null,
+      "Bindings": [
+        {
+          "Entry": {
+            "Tool": "web",
+            "Target": "file",
+            "Key": "y"
+          },
+          "Was": null,
+          "Change": "cannot compare"
+        }
+      ]
+    },
+    {
+      "ID": "web.forms.1",
+      "Was": "",
+      "Changes": [
+        "added"
+      ],
+      "Bindings": null
+    }
+  ],
+  "Presets": [
+    {
+      "Entry": {
+        "Tool": "go",
+        "Target": "file",
+        "Key": "mod-a"
+      },
+      "Change": "removed"
+    },
+    {
+      "Entry": {
+        "Tool": "go",
+        "Target": "file",
+        "Key": "mod-b"
+      },
+      "Change": "added"
+    },
+    {
+      "Entry": {
+        "Tool": "golangci",
+        "Target": "file",
+        "Key": "errorlint"
+      },
+      "Change": "added"
+    },
+    {
+      "Entry": {
+        "Tool": "lint",
+        "Target": "file",
+        "Key": "naming1"
+      },
+      "Change": "added"
+    },
+    {
+      "Entry": {
+        "Tool": "lint",
+        "Target": "file",
+        "Key": "old"
+      },
+      "Change": "removed"
+    },
+    {
+      "Entry": {
+        "Tool": "web",
+        "Target": "file",
+        "Key": "forms"
+      },
+      "Change": "added"
+    }
+  ],
+  "Translations": [
+    {
+      "Entity": "rule:base.naming.2",
+      "Field": "statement",
+      "Language": "nl",
+      "Change": "removed"
+    },
+    {
+      "Entity": "rule:go.errors.1",
+      "Field": "statement",
+      "Language": "nl",
+      "Change": "changed"
+    }
+  ]
+}
