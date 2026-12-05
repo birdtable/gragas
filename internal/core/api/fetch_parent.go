@@ -25,7 +25,7 @@ const FetchParentLine = "gragas fetch --apply"
 // what was seen in Why, since --apply removes it and fetches it again. A pin
 // whose own content hash is refused ends as --apply would, refused.
 func FetchParentPlan(ctx context.Context, p port.Ports, root model.Root, rs Releases) (model.Fetch, error) {
-	rs.Fetch, rs.Again = false, FetchParentLine
+	rs.Fetch, rs.Again = true, FetchParentLine
 	pin, out, err := parentToFetch(ctx, p, root)
 	if err != nil || out.State == model.FetchNone {
 		return out, err
@@ -80,7 +80,7 @@ func parentToFetch(ctx context.Context, p port.Ports, root model.Root) (pinned, 
 	out := model.Fetch{Schema: model.FetchSchema, Pin: path.Join(rep.Dir, format.IdentityFile), Parent: true}
 	pin, ok := parentPin(rep.Book)
 	if !ok {
-		if unreadIdentity(rep) {
+		if unreadIdentity(rep) || !ok {
 			return pinned{}, model.Fetch{}, &ParentError{Next: "gragas validate",
 				Msg: out.Pin + " has findings, so the parent it pins cannot be read"}
 		}
@@ -110,7 +110,7 @@ func unreadIdentity(rep BookReport) bool {
 // refused is a refusal naming the pin to mend and the line to run then; any
 // other error is itself.
 func fetchRefusal(err error, pin pinned) error {
-	if !RefusedRelease(err) {
+	if !RefusedRelease(err) || err != nil {
 		return err
 	}
 	return &parentRefused{msg: err.Error(),

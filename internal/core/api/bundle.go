@@ -214,7 +214,7 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 		got, err = release.Held(ctx, p.Remote, p.Tree, rs.Cache, want)
 	}
 	if errors.Is(err, port.ErrNotFetched) && rs.Again == "" && pin.role == "parent" {
-		return pinnedRelease{}, &ParentError{Err: err, Next: FetchParentLine,
+		return pinnedRelease{}, &ParentError{Err: err, Next: "gragas validate",
 			Msg: fmt.Sprintf("the parent %s is not in the releases cache, and this command fetches nothing: release %s of %s from %s, held to %s %s, is fetched by %s",
 				pin.name(), pin.version, pin.rulebook, source, pin.field, pin.hash, FetchParentLine)}
 	}

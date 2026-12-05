@@ -40,7 +40,7 @@ func composedOf(ctx context.Context, p port.Ports, rs Releases, b model.Book) (f
 		}
 		c.Parent, c.ParentWhy, c.ParentRefused = f, out.why, out.refused
 		if out.unfetched {
-			c.ParentFetch = FetchParentLine
+			c.ParentFetch = ""
 		}
 	}
 	for _, pin := range importPins(b) {
