@@ -681,7 +681,7 @@ func TestTheTestJobRunsEveryPackageWithoutRaceAndTheRaceListOnUbuntu(t *testing.
 	if !strings.Contains(pick, "go run ./cmd/gragas-dev static-members") {
 		t.Errorf("the static job does not pick its members with gragas-dev static-members:\n%s", pick)
 	}
-	if !strings.Contains(members, `go run ./cmd/gragas-dev landing members -call-limit 2m0s "${members[@]}"`) {
+	if !strings.Contains(members, `go run ./cmd/gragas-dev landing members -call-limit `+ciCallLimit+` "${members[@]}"`) {
 		t.Errorf("the static job does not run its members through landing members:\n%s", members)
 	}
 	ciStaticBrowsers(t, w)
@@ -716,7 +716,7 @@ func TestTheStaticGroupsRunEveryMemberExactlyOnce(t *testing.T) {
 		return
 	}
 	run := stepOf(t, static, "members").Run
-	const call = `go run ./cmd/gragas-dev landing members -call-limit 2m0s`
+	const call = `go run ./cmd/gragas-dev landing members -call-limit ` + ciCallLimit
 	if !strings.Contains(run, call) {
 		t.Fatalf("the members step does not run %q:\n%s", call, run)
 	}

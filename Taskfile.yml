@@ -730,7 +730,7 @@ tasks:
         timeout: 1m
 
   # The gofmt entry's timeout holds a cold build of cmd/gofmt on the slowest hosted pool (Windows,
-  # beside the whole suite, went past 1m), and ends only a walk that hangs.
+  # beside the whole suite), and ends only a walk that hangs.
   format:
     desc: The pinned toolchain's gofmt lists nothing but its canary (a walk that read nothing is red)
     vars:
