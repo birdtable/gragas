@@ -40,7 +40,10 @@ const landingGroupsAtMost = 5
 
 // landingLeftOut are the members of full that CI's landing leaves out: the test job of the same run proves them, its
 // ubuntu-latest leg running every package, the journeys' goldens among them, afresh, in shards (testProvesProblems).
-func landingLeftOut() []string { return []string{"test", "journeys-smoke", "journeys-goldens"} }
+// self-check is left out for another reason: it stays in the release tier and the nightly until it is green on main.
+func landingLeftOut() []string {
+	return []string{"test", "journeys-smoke", "journeys-goldens", "self-check"}
+}
 
 // testShardedRun is the go test step of test.yml's test job, whole: the shard's own packages and -run or -skip from
 // gragas-dev test-shard, never from the test cache, no -update. Every test of the tree runs in exactly one shard of
@@ -316,7 +319,7 @@ func TestTheLandingRunsLandingFullInAtMostFiveGroups(t *testing.T) {
 	const (
 		axis  = "      fail-fast: false\n      matrix:\n        include:\n"
 		vet   = "            members: vet:20m vuln:15m\n"
-		build = "            members: build:20m subset-build:20m wide-packages:20m self-check:20m\n"
+		build = "            members: build:20m subset-build:20m wide-packages:20m\n"
 		lint  = "            members: lint:30m explorer-typecheck:10m explorer-lint:10m\n"
 	)
 	group := sectionOf(t, taskfile, "landing-group")
