@@ -362,7 +362,7 @@ func TestTheBrowsersLinesOfTheTaskfile(t *testing.T) {
 	const check = `      - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}}"
         timeout: 5m
 `
-	const run = `      - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright" -- run test'
+	const run = `      - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright" -- run test{{if .SHARD}} --shard={{.SHARD}}{{end}}'
         timeout: 10m
 `
 	// gragas#2107: the value is the folder of the pin check, read from its own source
