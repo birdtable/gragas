@@ -404,7 +404,7 @@ jobs:
           MOUNTS_OUTCOME: ${{ steps.mounts.outcome }}
           RACE_OUTCOME: ${{ steps.race.outcome }}
           KNOWN: ${{ needs.baseline.outputs.known }}
-          MODES_SKIP: 'not measured: this system keeps no POSIX mode bits on a file (on Windows, only a read-only flag), and this test reads them'
+          MODES_SKIP: 'not measured: this system keeps no POSIX mode bits on a file (on Windows, only a read-only flag)'
           LEG: ${{ matrix.os }}
           SHARD: ${{ (matrix.os == 'ubuntu-latest' || matrix.shard == 'crash') && matrix.shard || matrix.os == 'windows-latest' && 'rest' || 'all' }}
           RACE: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) && !startsWith(github.ref, 'refs/heads/red/') }}
