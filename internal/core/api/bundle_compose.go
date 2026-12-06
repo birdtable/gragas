@@ -74,9 +74,6 @@ func foreignOf(ctx context.Context, p port.Ports, rs Releases, pin pinned) (*for
 	// is refused only where it has to be fetched. A run that fetches nothing
 	// leaves it out with the plain notice, which names no fetch, since a
 	// fetch refuses it.
-	if rf, ok := errors.AsType[*release.Refused](err); ok && rf.Cause == release.HashEmpty && !rs.Fetch {
-		return nil, left{}, nil
-	}
 	if pe, ok := errors.AsType[*ParentError](err); ok {
 		// A run that fetches nothing, check, says only that the release was
 		// not fetched when the cache does not hold it or there is no git to
