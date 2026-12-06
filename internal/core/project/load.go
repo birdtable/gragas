@@ -7,8 +7,6 @@ import (
 	"io/fs"
 	"path"
 
-	"github.com/birdtable/gragas/internal/core/release"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -116,9 +114,10 @@ func Load(ctx context.Context, tree port.Tree, names port.FileNames, remote port
 // that holds that release's version and the tree's own sum, so the index
 // keyed on it (BookKey) is keyed on what was read. The copy is never fetched:
 // one the cache does not hold is not ready, naming the release. The copy is
-// held to the lock's bundle_digest before it is read (heldToLock): one the
-// lock's digest does not match is refused, naming both digests.
-func AtLock(ctx context.Context, tree port.Tree, remote port.Remote, l Loaded, lock *model.ProjectLock) (Loaded, error) {
+// held to the lock before it is read: hold, which the caller builds from the
+// lock's bundle_digest (this context imports no other), answers the copy's
+// root, and a copy it refuses is refused, as Load refuses a pin mismatch.
+func AtLock(ctx context.Context, tree port.Tree, remote port.Remote, l Loaded, lock *model.ProjectLock, hold func(book model.Root) error) (Loaded, error) {
 	held := lock.ReleaseVersion()
 	if held == "" || l.Pin.Version == "" || held == l.Pin.Version {
 		return l, nil
@@ -132,8 +131,8 @@ func AtLock(ctx context.Context, tree port.Tree, remote port.Remote, l Loaded, l
 	case err != nil:
 		return Loaded{}, fmt.Errorf("%s: read release %s of %s from the releases cache: %w", l.PinPath, held, l.Pin.Rulebook, err)
 	}
-	if err := heldToLock(tree, book, l, held, lock.BundleDigest); err != nil {
-		return Loaded{}, err
+	if err := hold(book); err != nil {
+		return Loaded{}, &PinError{Finding{Path: l.PinPath, Msg: fmt.Sprintf("the cached release %s of %s is not held to the lock, and is not read: %v", held, l.Pin.Rulebook, err)}}
 	}
 	sum, err := remote.Sum(ctx, book)
 	if err != nil {
@@ -145,47 +144,6 @@ func AtLock(ctx context.Context, tree port.Tree, remote port.Remote, l Loaded, l
 	}
 	l.Pin.Version, l.Pin.ContentHash, l.Rulebook = held, sum, root
 	return l, nil
-}
-
-// bundlePath is the release's bundle, the file the lock's bundle_digest
-// holds (the api package's BundlePath, which this package cannot import).
-const bundlePath = "release/bundle.json"
-
-// heldToLock refuses the cached copy of the lock's release unless the lock's
-// bundle_digest holds it: the copy's digest list must give bundlePath that
-// digest, and the bundle on the disk must still match the list. The lock is
-// what the project committed for its release, so a copy edited on the disk,
-// or fetched again after the tag moved, is never read as the release the lock
-// names. Both digests are named, as cached names a pin's.
-func heldToLock(tree port.Tree, book model.Root, l Loaded, held, want string) error {
-	refuse := func(format string, args ...any) error {
-		return &PinError{Finding{Path: l.PinPath, Msg: fmt.Sprintf(format, args...)}}
-	}
-	data, err := tree.ReadSoleWithin(book, release.ListPath, release.MaxList)
-	if err != nil {
-		return refuse("the cached release %s of %s has no readable %s, so it cannot be held to the lock's bundle_digest, and it is not read: %v", held, l.Pin.Rulebook, release.ListPath, err)
-	}
-	list, err := release.ParseList(data)
-	if err != nil {
-		return refuse("the cached release %s of %s has a digest list that cannot be read, so it cannot be held to the lock's bundle_digest, and it is not read: %v", held, l.Pin.Rulebook, err)
-	}
-	listed := ""
-	for _, e := range list.Files {
-		if e.Path == bundlePath {
-			listed = digest.Prefix + e.Digest
-		}
-	}
-	if listed != want {
-		return refuse("the cached release %s of %s lists %s with digest %q, and the lock's bundle_digest is %s: the copy changed after it was fetched, or the lock names another release, and it is not read", held, l.Pin.Rulebook, bundlePath, listed, want)
-	}
-	bundle, err := tree.ReadSoleWithin(book, bundlePath, release.MaxFile)
-	if err != nil {
-		return refuse("the cached release %s of %s: read %s: %v", held, l.Pin.Rulebook, bundlePath, err)
-	}
-	if got := digest.Prefixed(bundle); got != want {
-		return refuse("the cached release %s of %s has %s with digest %s, and the lock's bundle_digest is %s: the copy changed after it was fetched, and it is not read", held, l.Pin.Rulebook, bundlePath, got, want)
-	}
-	return nil
 }
 
 // readPin finds the repository around start and the nearest pin in it, as

@@ -104,3 +104,9 @@ func RevTreeOver(ctx context.Context, tree port.Tree, h port.History, root model
 // ErrNotAtRev is what a rev tree's root refuses a call it has no answer to
 // with: a host path's place in it, a root below it, its walk as an fs.FS.
 var ErrNotAtRev = errNotAtRev
+
+// HeldToLock is the check AtLock makes of a cached release against lock's
+// bundle_digest, for the tests of what it refuses.
+func HeldToLock(tree port.Tree, lock *model.ProjectLock, book model.Root) error {
+	return heldToLock(tree, lock)(book)
+}
