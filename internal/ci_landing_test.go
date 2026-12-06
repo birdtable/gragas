@@ -41,9 +41,8 @@ const landingGroupsAtMost = 6
 
 // landingLeftOut are the members of full that CI's landing leaves out: the test job of the same run proves them, its
 // ubuntu-latest leg running every package, the journeys' goldens among them, afresh, in shards (testProvesProblems).
-// self-check is left out for another reason: it stays in the release tier and the nightly until it is green on main.
 func landingLeftOut() []string {
-	return []string{"test", "journeys-smoke", "journeys-goldens", "self-check"}
+	return []string{"test", "journeys-smoke", "journeys-goldens"}
 }
 
 // landingVetHalves are the members LANDING_FULL holds in place of full's vet, each with the list of systems it vets:
