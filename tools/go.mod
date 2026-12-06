@@ -57,9 +57,9 @@ require (
 	github.com/aymanbagabas/go-osc52/v2 v2.0.1 // indirect
 	github.com/bgentry/go-netrc v0.0.0-20140422174119-9fd32a8b3d3d // indirect
 	github.com/birdtable/go-files v0.22.0 // indirect
-	github.com/birdtable/go-gitrun v0.3.1 // indirect
+	github.com/birdtable/go-gitrun v0.3.3 // indirect
 	github.com/birdtable/go-proc v0.26.1 // indirect
-	github.com/birdtable/hatch v0.15.2 // indirect
+	github.com/birdtable/hatch v0.15.3 // indirect
 	github.com/bitfield/gotestdox v0.2.2 // indirect
 	github.com/bodgit/plumbing v1.3.0 // indirect
 	github.com/bodgit/sevenzip v1.6.1 // indirect
