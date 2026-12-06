@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
+	mc "github.com/birdtable/gragas/internal/model/contract"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -109,4 +110,14 @@ var ErrNotAtRev = errNotAtRev
 // bundle_digest, for the tests of what it refuses.
 func HeldToLock(tree port.Tree, lock *model.ProjectLock, book model.Root) error {
 	return heldToLock(tree, lock)(book)
+}
+
+// BundleBook is the book a release's bundle says, for the tests of what it
+// carries.
+func BundleBook(doc mc.BundleDocument) model.Book { return bundleBook(doc) }
+
+// WithParentSource is the parent's source given to a bundle's book from the
+// held copy's own extends, for the tests of what it refuses.
+func WithParentSource(book *model.Book, held *model.Extends) error {
+	return withParentSource(book, held)
 }
