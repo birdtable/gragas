@@ -179,6 +179,27 @@ func (k kitSession) Status(ctx context.Context) (model.ProjectStatus, error) {
 	return got, nil
 }
 
+// ExplainProject is explain for the project around the working folder
+// (coreapi.ExplainProject): the release the lock names, the explain index and
+// the config cache, with the plugins of the world to read a config not kept.
+func (k kitSession) ExplainProject(ctx context.Context, asked []string) (model.ProjectExplained, error) {
+	here, err := k.s.p.World.Tree.Open("")
+	if err != nil {
+		return model.ProjectExplained{}, fmt.Errorf("the working folder could not be opened: %w", err)
+	}
+	return coreapi.ExplainProject(ctx, k.s.p.World, string(here), pinPath, asked, k.projectAsk(string(here)))
+}
+
+// ToolsProject is tools for the project around the working folder
+// (coreapi.ToolsProject), as ExplainProject reads it.
+func (k kitSession) ToolsProject(ctx context.Context) (model.ProjectTools, error) {
+	here, err := k.s.p.World.Tree.Open("")
+	if err != nil {
+		return model.ProjectTools{}, fmt.Errorf("the working folder could not be opened: %w", err)
+	}
+	return coreapi.ToolsProject(ctx, k.s.p.World, string(here), pinPath, k.projectAsk(string(here)))
+}
+
 // FetchPlan is fetch's dry run for the project around the working folder.
 func (k kitSession) FetchPlan(ctx context.Context) (model.Fetch, error) {
 	return k.fetch(ctx, coreapi.FetchPlanAt)
@@ -218,6 +239,7 @@ func (k kitSession) projectAsk(here string) coreapi.ProjectAsk {
 		BaseRef: k.s.p.Config.BaseRef, OpenHistory: func() (port.History, error) { return k.s.p.History("check") }, Kept: k.kept()}
 	ask.Files, ask.WithdrawnDays = projectFiles(), k.withdrawnDays()
 	ask.Plugins = k.s.auditPlugins(here)
+	ask.Releases = k.s.releases(false, "")
 	return ask
 }
 

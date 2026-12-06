@@ -36,7 +36,7 @@ import (
 
 // CacheFormat is the layout of the files this build writes. A file of any
 // other format, or written by another gragas version, is rebuilt.
-const CacheFormat = 1
+const CacheFormat = 2
 
 // The two kinds of file, as the first line of each names it.
 const (
@@ -93,6 +93,12 @@ type Index struct {
 	Book      string
 	Manifests []ManifestDigest
 	Rows      []IndexRow
+	// Preset is the book's resolved chain, each entry with its provenance,
+	// which link.Observe reads (index_preset.go).
+	Preset []IndexBinding
+	// DocsURL and ExplorerURL are the book identity's base addresses of a
+	// rule's page and explorer, "" for none: a link is made only from one.
+	DocsURL, ExplorerURL string
 }
 
 // RootDigest is the name a root's cache files have: the digest of its path,
@@ -142,7 +148,11 @@ func (c Cache) Explain(l Loaded, lock, book string, build func() (Index, error))
 		return Index{}, false, err
 	}
 	idx.Lock, idx.Book = lockDigest, book
-	if err := c.write(rel, kindExplain, encodeIndex(idx)); err != nil {
+	body, err := encodeIndex(idx)
+	if err != nil {
+		return Index{}, false, err
+	}
+	if err := c.write(rel, kindExplain, body); err != nil {
 		return Index{}, false, err
 	}
 	return idx, false, nil

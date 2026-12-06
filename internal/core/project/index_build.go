@@ -40,9 +40,11 @@ func Manifests(tree port.Tree, l Loaded, name string) ([]ManifestDigest, error) 
 
 // IndexOf is the index of book's rules over manifests: for each rule its id,
 // aliases, the tool entries that hold it (tool:key), its statement, its status
-// as the book holds it and the paths it is scoped to.
-func IndexOf(book model.Book, manifests []ManifestDigest) Index {
-	idx := Index{Manifests: manifests, Rows: make([]IndexRow, 0, len(book.Rules))}
+// as the book holds it and the paths it is scoped to, and the book's resolved
+// chain as the preset a warm explain observes against.
+func IndexOf(book model.Book, manifests []ManifestDigest, resolved model.Resolved) Index {
+	idx := Index{Manifests: manifests, Rows: make([]IndexRow, 0, len(book.Rules)), Preset: presetOf(book, resolved),
+		DocsURL: book.Identity.DocsURL, ExplorerURL: book.Identity.ExplorerURL}
 	for _, r := range book.Rules {
 		row := IndexRow{ID: string(r.ID), Statement: r.Statement, Standing: string(r.Status),
 			Aliases: []string{}, Entries: []string{}, Scope: []string{}}

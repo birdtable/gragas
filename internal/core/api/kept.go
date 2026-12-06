@@ -5,12 +5,14 @@ package coreapi
 // project.Cache's.
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"path"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -89,12 +91,45 @@ func KeptSweep(ports port.Ports, k Kept, keepSeconds int64) (int, error) {
 // another commit keeps its own.
 func CacheVersion(build string) string { return digest.Hex([]byte(build)) }
 
+// resolvedOf is the book's chain resolved through its parent, which an
+// overlay reads from the releases cache of ask; a book with no parent is its
+// own layer.
+func resolvedOf(ctx context.Context, p port.Ports, ask ProjectAsk, book model.Book) (model.Resolved, error) {
+	var parents []model.ChainLayer
+	rel, err := parentBundle(ctx, p, ask.Releases, book)
+	if err != nil {
+		return model.Resolved{}, err
+	}
+	if rel != nil {
+		parents = append(parents, parentLayer(book.Identity.Extends.Rulebook, &rel.doc))
+	}
+	r, err := link.Resolve(book, parents)
+	if err != nil {
+		return model.Resolved{}, fmt.Errorf("resolve the book through its parents: %w", err)
+	}
+	return r, nil
+}
+
+// builtIndex is the cold build of l's explain index: the manifests by one
+// listing, then the book's rows and its resolved preset.
+func builtIndex(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) (project.Index, error) {
+	ms, err := project.Manifests(p.Tree, l, project.Names(ask.Files).Manifest)
+	if err != nil {
+		return project.Index{}, fmt.Errorf("read the manifests: %w", err)
+	}
+	resolved, err := resolvedOf(ctx, p, ask, book)
+	if err != nil {
+		return project.Index{}, err
+	}
+	return project.IndexOf(book, ms, resolved), nil
+}
+
 // keepIndex builds the explain index of l on its first need: when no index is
 // kept for its root, or the kept one's lock, book, manifests, format or
 // version no longer hold. A warm index is left as it is. A folder book keeps
 // none (project.BookKey). An index that cannot be kept is no finding of the
 // check, and is built again on its next need.
-func keepIndex(p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) {
+func keepIndex(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) {
 	key, ok := project.BookKey(l)
 	if !ok {
 		return
@@ -105,11 +140,7 @@ func keepIndex(p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) 
 	}
 	names := project.Names(ask.Files)
 	if _, _, err := c.Explain(l, names.Lock, key, func() (project.Index, error) {
-		ms, err := project.Manifests(p.Tree, l, names.Manifest)
-		if err != nil {
-			return project.Index{}, fmt.Errorf("read the manifests: %w", err)
-		}
-		return project.IndexOf(book, ms), nil
+		return builtIndex(ctx, p, l, ask, book)
 	}); err != nil {
 		return // kept nowhere: the next need builds it again
 	}

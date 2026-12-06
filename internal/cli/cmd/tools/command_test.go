@@ -31,6 +31,8 @@ type session struct {
 	kit.Releases  // nor this
 	kit.Plugins   // nor this
 	json          bool
+	inProject     bool
+	project       model.ProjectTools
 	got           model.ToolsListing
 	err           error
 	doc           any
@@ -52,6 +54,15 @@ func (s *session) Coverage(context.Context) (model.Coverage, error) {
 }
 
 func (s *session) Tools(context.Context) (model.ToolsListing, error) { return s.got, s.err }
+
+// HoldsRulebook is true: these runs are in a rulebook, so the rulebook form is
+// the one asked, and no project is looked for.
+func (s *session) HoldsRulebook(context.Context) (bool, error) { return !s.inProject, nil }
+
+func (s *session) HoldsPin(context.Context) (bool, error) { return s.inProject, nil }
+
+func (s *session) ToolsProject(context.Context) (model.ProjectTools, error) { return s.project, s.err }
+
 func (s *session) Exit(code int) error {
 	if code == exit.Done {
 		return nil
@@ -269,4 +280,27 @@ func (s *session) CheckRulebook(context.Context) (model.RulebookCheck, *model.Re
 // Attention is never called by this command.
 func (s *session) Attention(context.Context) (model.AttentionListing, error) {
 	return model.AttentionListing{}, nil
+}
+
+// TestAProjectListsEachToolWithItsFilesEntriesAndUnmappedEntries: in a
+// project the heading names the config file, the table the observation and the
+// rules, and an unmapped entry its tool; the release is the one the lock names.
+func TestAProjectListsEachToolWithItsFilesEntriesAndUnmappedEntries(t *testing.T) {
+	t.Parallel()
+	s := &session{inProject: true, project: model.ProjectTools{Release: "1.2.0", Tools: []model.ProjectTool{{
+		Tool: "lint-a", Files: []string{".lint-a.yml"}, Observations: []model.ObservedEntry{
+			{Tool: "lint-a", Target: model.TargetConfig, Key: "cause", Word: model.ObservedAsSet, Rules: []model.RuleID{"go.errors.2"}},
+			{Tool: "lint-a", Target: model.TargetConfig, Key: "extra", Word: model.ObservedUnmapped, Text: "unmapped: no rule explains this entry (lint-a)"},
+		}}}}}
+	if code := run(t, s); code != exit.Done || s.ending == nil || s.ending.What != "1 tool, 1 entry, 1 entry unmapped, against release 1.2.0" {
+		t.Fatalf("exit %d, %+v", code, s.ending)
+	}
+	want := []string{
+		"# lint-a, config .lint-a.yml",
+		"config: cause|as-set|go.errors.2",
+		"- extra: unmapped: no rule explains this entry (lint-a)",
+	}
+	if got := screen(s.ending); strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("the screen is\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
 }
