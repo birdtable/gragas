@@ -2,10 +2,15 @@ package journeys
 
 import (
 	"encoding/json"
+	"io/fs"
+	"maps"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // TestStatusSaysWhatAppliesAndEndsDone: the built binary, run in a project
@@ -51,15 +56,17 @@ func TestStatusSaysWhatAppliesAndEndsDone(t *testing.T) {
 	}
 }
 
-// TestStatusOfAReleaseSaysWithdrawnIsNotChecked: over a fetched release,
-// status names the release and says the withdrawn list was not checked on
-// this machine, and still ends done (until a build reads the list).
-// Risk: a status that takes a state file's word that nothing is withdrawn.
-func TestStatusOfAReleaseSaysWithdrawnIsNotChecked(t *testing.T) {
-	t.Parallel()
-	env := ruleEnv(t)
-	source := releaseRepo(t, env)
-	dir := projectRepo(t, "gate")
+// releaseProject is a project in a git repository of its own that pins
+// release 1.0.0 of a tagged bare repository and has fetched it, so that the
+// state file is one git does not track. It answers the project and the source.
+func releaseProject(t *testing.T, env map[string]string) (dir, source string) {
+	t.Helper()
+	source = releaseRepo(t, env)
+	dir = projectRepo(t, "gate")
+	if err := os.Remove(filepath.Join(dir, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t, dir, env, "init", "-q")
 	releasePin(t, dir, source, "")
 	first := run(t, dir, env, "fetch", "--apply")
 	m := contentHashLine.FindStringSubmatch(flat(first.stdout + first.stderr))
@@ -68,8 +75,135 @@ func TestStatusOfAReleaseSaysWithdrawnIsNotChecked(t *testing.T) {
 	}
 	releasePin(t, dir, source, m[1])
 	ends(t, "fetch --apply", run(t, dir, env, "fetch", "--apply"), 0)
+	return dir, source
+}
+
+// withdrawnAgeAtItsMost lets a state file dated long ago speak for this
+// machine, so that a journey's date is fixed and not the day it runs.
+func withdrawnAgeAtItsMost(t *testing.T, env map[string]string) {
+	t.Helper()
+	b, err := os.ReadFile(env["GRAGAS_CONFIG"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	filestest.WriteFile(t, env["GRAGAS_CONFIG"], append(b, "withdrawn-age: 9999d\n"...))
+}
+
+// stateFileOf is a project's state file, written as it is given.
+func stateFileOf(t *testing.T, dir, body string) string {
+	t.Helper()
+	p := filepath.Join(dir, ".gragas", "state.yaml")
+	filestest.WriteFile(t, p, []byte(body))
+	return p
+}
+
+// withdrawAtSource adds a withdrawn list that names release 1.0.0 to the tip
+// of the bare repository source.
+func withdrawAtSource(t *testing.T, env map[string]string, source string) {
+	t.Helper()
+	work := t.TempDir()
+	gitIn(t, work, env, "clone", "-q", source, ".")
+	configtest.QuietRepo(t, work)
+	write(t, work, "withdrawn.yaml", "format: 1\nwithdrawn:\n  - release: 1.0.0\n    reason: "+withdrawReason+"\n    date: 2026-11-20\n")
+	commitAll(t, work, env)
+	gitIn(t, work, env, "push", "-q", "origin", "HEAD")
+}
+
+// filesBelow is every file below dir but git's own, by path, with its bytes.
+func filesBelow(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && d.Name() == ".git" {
+			return filepath.SkipDir
+		}
+		if !d.IsDir() {
+			b, err := os.ReadFile(p)
+			out[p] = string(b)
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// TestStatusOfAReleaseThatAListWithdrawsWarnsAndEndsDone: over a fetched
+// release whose state file, fetched recently enough, lists the release as
+// withdrawn, status warns, says by which list, ends done, and leaves every
+// file as it was: it reads nothing it needs to read again.
+// Risk: a withdrawn release listed as clean, a warning that ends the run
+// failed, or a write where the list was read nothing new.
+func TestStatusOfAReleaseThatAListWithdrawsWarnsAndEndsDone(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	withdrawnAgeAtItsMost(t, env)
+	dir, _ := releaseProject(t, env)
+	stateFileOf(t, dir, "format: 1\nlast_fetch: \"2026-12-01\"\nwithdrawn:\n  - 1.0.0\n")
+	before := filesBelow(t, dir)
 	ends(t, "status", run(t, dir, env, "status"), 0,
-		"release: 1.0.0", "withdrawn: not checked on this machine", "go.errors.1")
+		"warning: release 1.0.0 is withdrawn, as the list read on 2026-12-01 says", "last fetch: 2026-12-01", "1 warning")
+	if after := filesBelow(t, dir); !maps.Equal(before, after) {
+		t.Fatalf("status changed the project's files\nbefore %q\nafter  %q", before, after)
+	}
+}
+
+// TestStatusReadsTheListAgainWhenTheLastFetchIsOldAndWritesOnlyTheStateFile:
+// over a fetched release whose source has since withdrawn it, and whose state
+// file dates the last fetch long ago, status reads the list at the source,
+// warns, ends done, and writes the state file and no other: it keeps the
+// release withdrawn and today as the last fetch. A second run finds nothing
+// new and leaves it as it is.
+// Risk: a stale file taken for the list, a write beside the state file, or a
+// write where nothing is new.
+func TestStatusReadsTheListAgainWhenTheLastFetchIsOldAndWritesOnlyTheStateFile(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	dir, source := releaseProject(t, env)
+	withdrawAtSource(t, env, source)
+	state := stateFileOf(t, dir, "format: 1\nlast_fetch: \"2020-01-01\"\n")
+	before := filesBelow(t, dir)
+	ends(t, "status", run(t, dir, env, "status"), 0, "warning: release 1.0.0 is withdrawn, as the list read on ", "1 warning")
+	after := filesBelow(t, dir)
+	for p, was := range before {
+		if p != state && after[p] != was {
+			t.Errorf("status changed %s, which is not the state file", p)
+		}
+	}
+	if len(after) != len(before) {
+		t.Errorf("status left %d files, there were %d", len(after), len(before))
+	}
+	written := after[state]
+	if strings.Contains(written, "2020-01-01") || !strings.Contains(written, "- 1.0.0") {
+		t.Fatalf("the state file = %q; want today as the last fetch and 1.0.0 withdrawn", written)
+	}
+	ends(t, "a second status", run(t, dir, env, "status"), 0, "warning: release 1.0.0 is withdrawn", "1 warning")
+	if again := filesBelow(t, dir)[state]; again != written {
+		t.Errorf("a second status wrote the state file %q; want it as it was, %q", again, written)
+	}
+}
+
+// TestStatusOfAReleaseWhoseSourceIsOutOfReachSaysWithdrawnIsNotChecked: over
+// a fetched release whose source is gone and whose last fetch is old, status
+// says the withdrawn list was not checked on this machine, warns of nothing,
+// and still ends done.
+// Risk: a status that takes a state file's word that nothing is withdrawn, or
+// ends failed for want of the network.
+func TestStatusOfAReleaseWhoseSourceIsOutOfReachSaysWithdrawnIsNotChecked(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	dir, source := releaseProject(t, env)
+	stateFileOf(t, dir, "format: 1\nlast_fetch: \"2020-01-01\"\n")
+	if err := os.RemoveAll(source); err != nil {
+		t.Fatal(err)
+	}
+	ends(t, "status", run(t, dir, env, "status"), 0,
+		"release: 1.0.0", "withdrawn: not checked on this machine", "0 warnings", "go.errors.1")
 }
 
 // TestStatusWithNoPinEndsNotReadyOnInit: in a repository with no pin,
