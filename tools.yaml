@@ -228,24 +228,24 @@ tools:
 
   # Our own module: a release tag of github.com/birdtable/ is no young release. hatch is a go tool of tools/go.mod, which
   # carries the go-proc (v0.26.1) and go-files (v0.22.0) that hatch requires. It prints no version through a flag, so the build info is the read-back.
-  # go-gitrun is raised to v0.3.1 over hatch's v0.3.0, so the hook's throwaway-tree checkout refuses an index-writing git where the
-  # repository's own settings define a filter or an include.
-  # v0.15.2's four sums were built on darwin/arm64 with the stated build, twice for each platform, the two alike; no Linux run
+  # go-gitrun is raised to v0.3.3, so the hook's throwaway-tree checkout refuses an index-writing git where the
+  # repository's own settings define a filter or an include, and the pre-push reads a patch through it.
+  # v0.15.3's four sums were built on darwin/arm64 with the stated build, twice for each platform, the two alike; no Linux run
   # measured its own, so linux/amd64 is built across here as linux/arm64 and darwin/amd64 are.
   # hatch and go-proc come from their public tags, so tools/go.mod has no replace by a private repository for either.
   - id: hatch
     why: the tier's closing budget line, its CPU time against gate/budgets.yaml (hatch budget --cpu)
-    version: v0.15.2
+    version: v0.15.3
     from: go
     module: github.com/birdtable/hatch
     package: github.com/birdtable/hatch/cmd/hatch
     run: [budget, --load, --window, "1"]
     no-windows: "the sha256 of a GOOS=windows build with the flags task tools builds with, which waits for a Windows run of task tools"
     platforms:
-      darwin/arm64: {sha256: 173cbd141007d7ce868a01903a6d35c4c28d3a97352cd65f46d84c90ba6d4bbb}
-      darwin/amd64: {sha256: 9ce4d347065f58a11bc4de093aa6d30268a6f980c63adedebae727c2610028bb}
-      linux/amd64: {sha256: f2bff9882f35a8b1fda6d37399d53c6273363f57ebc1291caea365b7c377f85d}
-      linux/arm64: {sha256: 530c98f9a424742ab16b76e050a1cfbd5dc04f056bf5ed3c184aabfb5a397fdd}
+      darwin/arm64: {sha256: abeaab08e5fe246616b923ce05ce8b66509a68422681ce566fdffbc58894bafc}
+      darwin/amd64: {sha256: 99c1cfe431f37454873d5fbe747167f8acef338a7079a179e480edaddec99df8}
+      linux/amd64: {sha256: f1fe0e94c664887108dda6a8c76e7e298cdb32afd0e63bfd179bb582e44e8f05}
+      linux/arm64: {sha256: 36a683207dc6f822070abf0397602d89371490aba5792df0ebca42fd569734d3}
 
   - id: changie
     why: the changelog writer, which loads the changie preset and batches a fixture, and the changelog and the next version, .changie.yaml
