@@ -67,6 +67,7 @@ func releaseProject(t *testing.T, env map[string]string) (dir, source string) {
 		t.Fatal(err)
 	}
 	gitIn(t, dir, env, "init", "-q")
+	configtest.QuietRepo(t, dir)
 	releasePin(t, dir, source, "")
 	first := run(t, dir, env, "fetch", "--apply")
 	m := contentHashLine.FindStringSubmatch(flat(first.stdout + first.stderr))

@@ -87,7 +87,11 @@ func TestTheStatusCaseGoldens(t *testing.T) {
 				got += "--- exit " + strconv.Itoa(r.code) + "\n"
 			}
 			got += "--- stdout\n" + r.stdout + "--- stderr\n" + r.stderr
-			uitest.Golden(t, "status-"+c.name+"-80", strings.ReplaceAll(got, dir, "<project>"))
+			got = strings.ReplaceAll(got, dir, "<project>")
+			if _, err := os.Stat(filepath.Join("testdata", "status-"+c.name+"-80.golden")); err != nil {
+				t.Logf("GOLDEN-DUMP-BEGIN %s\n%s\nGOLDEN-DUMP-END", c.name, strings.TrimRight(got, " \n"))
+			}
+			uitest.Golden(t, "status-"+c.name+"-80", got)
 		})
 	}
 }
