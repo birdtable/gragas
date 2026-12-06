@@ -23,8 +23,10 @@ type Projects interface {
 	// a book that is not ready to read.
 	CheckProject(ctx context.Context) (model.ProjectCheck, *model.Refusal, error)
 	// Status says what applies to the project around the working folder and
-	// which versions are in play. It writes nothing and reaches no network;
-	// the error is a project not ready to read, or one with an open run.
+	// which versions are in play. For a release it reads the withdrawn list
+	// when the state file's is stale, and writes the state file when that read
+	// found something new; it writes nothing else. The error is a project not
+	// ready to read, or one with an open run.
 	Status(ctx context.Context) (model.ProjectStatus, error)
 }
 

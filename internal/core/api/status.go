@@ -43,13 +43,20 @@ type StatusAsk struct {
 	// Contracts reads the rulebook's proof grid; nil reads none, and a grid
 	// that is there is then refused.
 	Contracts port.Schema
+	// OpenHistory opens the repository's history, to ask whether git tracks
+	// the state file; nil asks nothing, and the file is then not taken as this
+	// machine's own.
+	OpenHistory func() (port.History, error)
 }
 
 // StatusAt finds the project the working folder start is in, with the pin at
 // pinFile, and says what applies to it. A project with an open run is
 // ErrOpenRecord, asked before its files are read. A project that is not there
 // to load, and a rulebook that cannot be read against the pin, are
-// ErrNotReady. It writes nothing and reaches no network.
+// ErrNotReady. For a release it holds the pin to the withdrawn list as check
+// does (withdrawnFor): a list this machine fetched recently enough speaks as
+// it is, otherwise the list is read at the tip of the pin's source, and the
+// one file it writes is the state file, when that read found something new.
 func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask StatusAsk) (model.ProjectStatus, error) {
 	var none model.ProjectStatus
 	l, err := project.Load(ctx, p.Tree, p.FileNames, p.Remote, start, pinFile)
@@ -88,14 +95,48 @@ func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask Stat
 			in.Unread = err
 		}
 	}
-	switch {
-	case in.Unread != nil:
-		in.WithdrawnWhy = in.Unread.Error()
-	case l.Pin.Version != "":
-		today := p.Clock.Now().UTC().Format(time.DateOnly)
-		s := stateAt{file: in.StatePath, held: in.State, present: in.Present, today: today}
-		stale := project.Stale(s.file, s.held, s.present, today, ask.WithdrawnDays)
-		in.WithdrawnWhy = withdrawnWhy(s, stale, l.Pin.Version)
+	if l.Pin.Version != "" {
+		in = withdrawnFor(ctx, p, l, in, ask)
 	}
 	return project.Status(in), nil
+}
+
+// withdrawnFor is in with what the withdrawn list says of the pinned release,
+// read as check reads it (readWithdrawn): a state file that could not be read,
+// or whose list could not be taken, leaves a row that says why and no list;
+// otherwise the list that spoke is in, with the rows that say it speaks with
+// a limit. A file that is this machine's own, with the date known, is made to
+// hold the list read (WriteState, which leaves a file that says the same
+// untouched), so the state file is the one write status makes.
+func withdrawnFor(ctx context.Context, p port.Ports, l project.Loaded, in project.StatusInput, ask StatusAsk) project.StatusInput {
+	notChecked := func(why string) string { return project.NotCheckedWithdrawn + ": " + why }
+	if in.Unread != nil {
+		in.WithdrawnRows = []string{notChecked(in.Unread.Error())}
+		return in
+	}
+	if ask.Files.State == "" {
+		in.WithdrawnRows = []string{notChecked("no state file is named")}
+		return in
+	}
+	s := stateAt{file: in.StatePath, held: in.State, present: in.Present, today: p.Clock.Now().UTC().Format(time.DateOnly)}
+	if in.Present {
+		tracked, err := trackedAt(ctx, l.Root, s.file, ask.OpenHistory)
+		s.notOwn = notOwn(s.file, tracked, err)
+	}
+	stale := project.Stale(s.file, s.held, s.present, s.today, ask.WithdrawnDays)
+	list, asOf := s.held.Withdrawn, "as the list read on "+s.held.LastFetch+" says"
+	if s.notOwn != "" || stale != "" {
+		var rows model.ProjectCheck
+		var why string
+		list, asOf, why = readWithdrawn(ctx, p, l, s, stale, &rows)
+		for _, r := range rows.NotChecked {
+			in.WithdrawnRows = append(in.WithdrawnRows, r.Msg)
+		}
+		if why != "" {
+			in.WithdrawnRows = append(in.WithdrawnRows, notChecked(why))
+			return in
+		}
+	}
+	in.Withdrawn, in.WithdrawnAsOf = list, asOf
+	return in
 }

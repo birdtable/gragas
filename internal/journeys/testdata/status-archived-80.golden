@@ -1,0 +1,21 @@
+$ gragas status
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+Warnings
+  warning: the rulebook example is archived: it takes no further changes
+
+Project
+  pin: .gragas/pin.yaml
+  rulebook: example
+  release: none: the pin names a folder of the repository, not a release
+  parts: go
+  kinds: none
+  last fetch: none: no fetch is recorded on this machine
+
+planned (1)
+rule         marks     what it says
+go.errors.1  unproven  Hold the gate task.
+
+  done       1 rule applies, 1 warning, 0 not checked
+--- stderr
