@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"encoding/json"
 	"errors"
 	"maps"
 	"path"
@@ -63,8 +64,18 @@ func TestABundleBookSaysWhatTheYAMLBookSaysOfWhatExplainReads(t *testing.T) {
 		}
 		return project.IndexOf(book, nil, resolved)
 	}
-	if got, want := index(bundled), index(files); !reflect.DeepEqual(got, want) {
-		t.Errorf("the explain index of the bundle's book = %+v, want the files' %+v", got, want)
+	// Compared as explain prints it: a YAML integer is an int64 and a bundle's
+	// an int, the same number in the output.
+	got, err := json.Marshal(index(bundled))
+	if err != nil {
+		t.Fatalf("Marshal the bundle's index: %v", err)
+	}
+	want, err := json.Marshal(index(files))
+	if err != nil {
+		t.Fatalf("Marshal the files' index: %v", err)
+	}
+	if string(got) != string(want) {
+		t.Errorf("the explain index of the bundle's book = %s, want the files' %s", got, want)
 	}
 	if got, want := bundled.Identity.Tested, files.Identity.Tested; !reflect.DeepEqual(got, want) {
 		t.Errorf("tested = %+v, want %+v", got, want)

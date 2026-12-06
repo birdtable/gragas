@@ -54,7 +54,9 @@ func bookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	// the copy's own are read from it: each is a file of the copy's digest
 	// list, held like the bundle.
 	if book.Identity.Extends != nil || slices.ContainsFunc(book.Rules, func(r model.Rule) bool { return r.Origin == model.Imported }) {
-		if book.BindingRecords, err = format.RecordsOf(p.Tree, l.Rulebook); err != nil {
+		// A copy with no rulebook.yaml holds no records to read: a book with a
+		// parent is refused above, for it names its source there.
+		if book.BindingRecords, err = format.RecordsOf(p.Tree, l.Rulebook); err != nil && !errors.Is(err, format.ErrNoBook) {
 			return model.Book{}, fmt.Errorf("%w: the release %s of %s holds no readable binding records: %w", ErrNotReady, l.Pin.Version, l.Pin.Rulebook, err)
 		}
 	}
