@@ -582,7 +582,7 @@ jobs:
       matrix:
         include:
           - group: checks
-            members: commit-checks:15m generated-files:15m os-code:15m secrets:10m gate-lists:10m workflows:10m standin:10m gate-registry:10m licences:10m
+            members: commit-checks:15m generated-files:15m os-code:15m secrets:10m gate-lists:10m workflows:10m standin:10m gate-registry:10m licences:10m self-check:15m
           - group: explorer-a
             members: explorer-test-a:30m
           - group: explorer-b
