@@ -35,9 +35,14 @@ type StatusInput struct {
 	StatePath string
 	Present   bool
 	Unread    error
-	// WithdrawnWhy is why the withdrawn list does not speak for the pin's
-	// release: until a build reads the list, it never does.
-	WithdrawnWhy string
+	// Withdrawn is the releases the withdrawn list that spoke names, and
+	// WithdrawnAsOf how the warning says it speaks ("as the list read on
+	// <date> says"). Both are empty when no list spoke.
+	Withdrawn     []string
+	WithdrawnAsOf string
+	// WithdrawnRows are the rows, whole, that say the list was not checked or
+	// does not fully speak, each with its reason; none when it spoke.
+	WithdrawnRows []string
 	// Engine is this build's version.
 	Engine string
 }
@@ -71,7 +76,10 @@ func Status(in StatusInput) model.ProjectStatus {
 		if !archived {
 			out.NotChecked = append(out.NotChecked, NotCheckedArchived+": no later release of the rulebook is read here")
 		}
-		out.NotChecked = append(out.NotChecked, NotCheckedWithdrawn+": "+in.WithdrawnWhy)
+		out.NotChecked = append(out.NotChecked, in.WithdrawnRows...)
+		if slices.Contains(in.Withdrawn, pin.Version) {
+			warn(model.WarnWithdrawn, "release %s is withdrawn, %s", pin.Version, in.WithdrawnAsOf)
+		}
 		if held := in.Loaded.Records.Lock.ReleaseVersion(); held != "" && held != pin.Version {
 			how := "differs from"
 			if model.CompareVersions(held, pin.Version) < 0 {

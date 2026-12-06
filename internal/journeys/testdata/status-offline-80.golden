@@ -1,0 +1,24 @@
+$ gragas status
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+Project
+  pin: .gragas/pin.yaml
+  rulebook: example
+  release: 1.0.0
+  parts: go
+  kinds: none
+  last fetch: 2020-01-01
+
+planned (1)
+rule         marks     what it says
+go.errors.1  unproven  Hold the gate task.
+
+Not checked
+  archived: not checked on this machine: no later release of the rulebook is
+  read here
+  withdrawn: not checked on this machine: the last fetch, 2020-01-01, is older
+  than 7 days
+
+  done       1 rule applies, 0 warnings, 2 not checked
+--- stderr
