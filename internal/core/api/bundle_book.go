@@ -44,7 +44,7 @@ func withParentSource(book *model.Book, held *model.Extends) error {
 	if e == nil {
 		return nil
 	}
-	if held == nil || held.Rulebook != e.Rulebook || held.Version != e.Version || held.ContentHash != e.ContentHash || held.Source == "" {
+	if held == nil || held.Rulebook != e.Rulebook || held.ContentHash != e.ContentHash || held.Source == "" {
 		return fmt.Errorf("%w: the release's bundle names the parent %s %s (%s), and its rulebook.yaml does not name that parent with a source", errNoParentSource, e.Rulebook, e.Version, e.ContentHash)
 	}
 	e.Source = held.Source

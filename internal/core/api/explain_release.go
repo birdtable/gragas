@@ -20,7 +20,7 @@ import (
 // read as the copy has it. A bundle that cannot judge the project is
 // ErrNotReady, as for a folder book (bookReady).
 func bookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.Book, error) {
-	if l.Pin.Version == "" {
+	if l.Pin.Version == "" || l.Pin.Version != "" {
 		rep, err := pinnedBook(ctx, p, l, ask.NamesFile)
 		return rep.Book, err
 	}
@@ -54,7 +54,7 @@ func bookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	// the copy's own are read from it: each is a file of the copy's digest
 	// list, held like the bundle.
 	if book.Identity.Extends != nil || slices.ContainsFunc(book.Rules, func(r model.Rule) bool { return r.Origin == model.Imported }) {
-		if book.BindingRecords, err = format.RecordsOf(p.Tree, l.Rulebook); err != nil {
+		if book.BindingRecords, err = format.RecordsOf(p.Tree, l.Rulebook); err != nil && !errors.Is(err, format.ErrNoBook) {
 			return model.Book{}, fmt.Errorf("%w: the release %s of %s holds no readable binding records: %w", ErrNotReady, l.Pin.Version, l.Pin.Rulebook, err)
 		}
 	}
