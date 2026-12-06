@@ -1,10 +1,14 @@
 package project_test
 
 import (
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/project"
+	rel "github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -14,8 +18,8 @@ import (
 func bumpedPin(t *testing.T, fetchLocked bool) (*porttest.World, project.Loaded) {
 	t.Helper()
 	w := porttest.NewWorld(t)
-	w.SeedRelease(releaseFrom, "v1.0.0", map[string]string{"parts.yaml": "layers: []\n"})
-	w.SeedRelease(releaseFrom, "v1.1.0", map[string]string{"parts.yaml": "layers: []\n", "added.yaml": "x: 1\n"})
+	w.SeedRelease(releaseFrom, "v1.0.0", listed(map[string]string{"parts.yaml": "layers: []\n", lockedBundlePath: lockedBundle}))
+	w.SeedRelease(releaseFrom, "v1.1.0", listed(map[string]string{"parts.yaml": "layers: []\n", "added.yaml": "x: 1\n", lockedBundlePath: "{}\n"}))
 	r := w.Ports().Remote
 	if fetchLocked {
 		if _, err := r.Fetch(t.Context(), releaseFrom, "v1.0.0"); err != nil {
@@ -39,8 +43,26 @@ func bumpedPin(t *testing.T, fetchLocked bool) (*porttest.World, project.Loaded)
 	return w, l
 }
 
+const (
+	lockedBundlePath = "release/bundle.json"
+	lockedBundle     = "{\"release\": \"1.0.0\"}\n"
+)
+
+// listed is files with the digest list a release holds, naming each.
+func listed(files map[string]string) map[string]string {
+	l := rel.List{Format: model.FormatVersion, Contract: "1.0"}
+	for _, p := range slices.Sorted(maps.Keys(files)) {
+		l.Files = append(l.Files, rel.Entry{Path: p, Digest: digest.Hex([]byte(files[p]))})
+	}
+	out := maps.Clone(files)
+	out[rel.ListPath] = string(rel.MarshalList(l))
+	return out
+}
+
+// lockOf is a lock whose release is version, holding the bundle of the
+// release 1.0.0 the tests fetch.
 func lockOf(version string) *model.ProjectLock {
-	return &model.ProjectLock{Release: model.LockRelease{Rulebook: "rulebook", Version: version}}
+	return &model.ProjectLock{BundleDigest: digest.Prefixed([]byte(lockedBundle)), Release: model.LockRelease{Rulebook: "rulebook", Version: version}}
 }
 
 // TestAtLockReadsTheReleaseTheLockNamesNotThePins: a pin bumped past the lock
@@ -79,4 +101,49 @@ func TestAtLockOfAReleaseNotInTheCacheIsNotReadAndNamesIt(t *testing.T) {
 	p := w.Ports()
 	_, err := project.AtLock(t.Context(), p.Tree, p.Remote, l, lockOf("1.0.0"))
 	notReady(t, err, "release 1.0.0", "which the lock names", "not in the releases cache")
+}
+
+// TestAtLockOfACachedCopyTheLocksDigestDoesNotHoldIsNotRead: the lock's
+// bundle_digest holds the cached copy of its release, so a copy edited on the
+// disk after it was fetched, one whose list gives the bundle another digest,
+// and a lock naming another bundle are each refused, naming the lock's digest.
+func TestAtLockOfACachedCopyTheLocksDigestDoesNotHoldIsNotRead(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		edit func(*porttest.World, model.Root)
+		lock func(*model.ProjectLock)
+	}{
+		"bundle edited": {edit: func(w *porttest.World, book model.Root) {
+			w.Seed(string(book), map[string]string{lockedBundlePath: "{\"release\": \"edited\"}\n"})
+		}},
+		"list gives another digest": {edit: func(w *porttest.World, book model.Root) {
+			other := listed(map[string]string{lockedBundlePath: "{}\n"})
+			w.Seed(string(book), map[string]string{rel.ListPath: other[rel.ListPath]})
+		}},
+		"lock names another bundle": {lock: func(l *model.ProjectLock) { l.BundleDigest = digest.Prefixed([]byte("{}\n")) }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, l := bumpedPin(t, true)
+			p := w.Ports()
+			lock := lockOf("1.0.0")
+			if tc.edit != nil {
+				book, err := p.Remote.Fetched(t.Context(), releaseFrom, "v1.0.0")
+				if err != nil {
+					t.Fatal(err)
+				}
+				tc.edit(w, book)
+			}
+			if tc.lock != nil {
+				tc.lock(lock)
+			}
+			got, err := project.AtLock(t.Context(), p.Tree, p.Remote, l, lock)
+			if err == nil {
+				t.Fatalf("AtLock read the copy: %+v", got.Pin)
+			}
+			if !strings.Contains(err.Error(), lock.BundleDigest) {
+				t.Errorf("AtLock = %v, want it to name the lock's bundle_digest %s", err, lock.BundleDigest)
+			}
+		})
+	}
 }
