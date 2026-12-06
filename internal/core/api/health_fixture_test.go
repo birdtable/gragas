@@ -8,21 +8,42 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
+	mc "github.com/birdtable/gragas/internal/model/contract"
 )
 
-// TestTheFixtureOf120HasTheHealthItsGoldenHolds computes the seven numbers of
-// the base fixture rulebook at its 1.2.0 release from what the bundle's
-// assembly holds (the book, its history, the proof grid, the coverage, the
-// standing of each rule) and keeps them as a
-// golden a person reads. The release date is the bundle's own, never a clock's.
-// The golden is written from CI's diff, never by hand; the fixture holds no
-// book at 1.0.0 or 1.1.0, so no golden of those two exists yet.
+// fixtureHealth is the health of the contract fixture's rulebook at 1.2.0,
+// computed by HealthOf from the book, history and coverage the bundle's
+// assembly holds, and the proof grid and standing of each rule the contract
+// fixture's bundle carries: the assembly runs no proof, so its own grid is all
+// not run and would mark every binding unproven. The release date is the
+// bundle's own, never a clock's.
+func fixtureHealth(t *testing.T) (release.Health, model.Bundle, mc.BundleDocument) {
+	t.Helper()
+	b, _ := fixtureAssembled(t, "health/repo", true)
+	doc := fixtureBundleDoc(t)
+	var grid model.ProofGrid
+	for _, c := range doc.ProofGrid {
+		grid.Cells = append(grid.Cells, model.Cell{Binding: string(c.Binding), ToolVersion: string(c.ToolVersion), Result: model.Truth(c.Result)})
+	}
+	var held []model.Held
+	for _, r := range doc.Rules {
+		h := model.Held{Rule: model.RuleID(r.ID), Standing: model.Standing(r.Standing)}
+		for _, m := range r.Marks {
+			h.Marks = append(h.Marks, model.Mark(m))
+		}
+		held = append(held, h)
+	}
+	truth := release.HealthTruth{Coverage: b.Coverage, Held: held}
+	return release.HealthOf(truth, grid, b.Book, b.Book.History, b.Release.Date), b, doc
+}
+
+// TestTheFixtureOf120HasTheHealthItsGoldenHolds keeps the seven numbers of the
+// fixture at its 1.2.0 release as a golden a person reads. The golden is
+// written from CI's diff, never by hand; the fixture holds no book at 1.0.0
+// or 1.1.0, so no golden of those two exists yet.
 func TestTheFixtureOf120HasTheHealthItsGoldenHolds(t *testing.T) {
 	t.Parallel()
-	b, _ := fixtureAssembled(t, "health/repo", true)
-	date := b.Release.Date
-	truth := release.HealthTruth{Coverage: b.Coverage, Held: b.Held}
-	h := release.HealthOf(truth, b.Grid, b.Book, b.Book.History, date)
+	h, b, _ := fixtureHealth(t)
 
 	var out strings.Builder
 	fmt.Fprintf(&out, "health of the fixture at %s\n", b.Release.Version)
@@ -44,21 +65,13 @@ func TestTheFixtureOf120HasTheHealthItsGoldenHolds(t *testing.T) {
 
 // TestTheHealthOfTheFixtureIsTheSevenNumbersTheContractCarries holds HealthOf,
 // over the contract fixture's own data, to the seven numbers of
-// contract/fixture/bundle.json: the book, history, coverage and standing the
-// bundle's assembly holds, and the proof grid the bundle carries (the assembly
-// runs no proof, so its own grid is all not run). The contract stands: the
-// engine is held to it and never the other way. A rules-held that counted only
-// the rules a passed proof holds, or an attention-size that counted the
-// attention list's kinds, is red here.
+// contract/fixture/bundle.json. The contract stands: the engine is held to it
+// and never the other way. A rules-held that counted only the rules a passed
+// proof holds, or an attention-size that counted the attention list's kinds,
+// is red here.
 func TestTheHealthOfTheFixtureIsTheSevenNumbersTheContractCarries(t *testing.T) {
 	t.Parallel()
-	b, _ := fixtureAssembled(t, "health-contract/repo", true)
-	doc := fixtureBundleDoc(t)
-	grid := model.ProofGrid{}
-	for _, c := range doc.ProofGrid {
-		grid.Cells = append(grid.Cells, model.Cell{Binding: string(c.Binding), ToolVersion: string(c.ToolVersion), Result: model.Truth(c.Result)})
-	}
-	h := release.HealthOf(release.HealthTruth{Coverage: b.Coverage, Held: b.Held}, grid, b.Book, b.Book.History, b.Release.Date)
+	h, _, doc := fixtureHealth(t)
 	if doc.Release.Health == nil {
 		t.Fatal("the contract fixture's release carries no health")
 	}
