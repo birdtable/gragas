@@ -43,7 +43,7 @@
     },
     {
       "name": "fetch",
-      "summary": "Fetch the rulebook release the project's pin names"
+      "summary": "Fetch the rulebook release a project's pin or a rulebook's parent names"
     },
     {
       "name": "fix",
