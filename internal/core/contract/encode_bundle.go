@@ -188,7 +188,7 @@ func (w *bundleWriter) refuse(format string, a ...any) {
 func (w *bundleWriter) derived(doc *mc.BundleDocument) {
 	b := w.b
 	if b.Bump == "" {
-		w.refuse("the release's bump, which a first release has none of")
+		w.refuse("the release's bump, which the bundle holds none of")
 	}
 	doc.Release.Bump = mc.ReleaseBump(b.Bump)
 	date, bump := mc.Date(b.Changelog.Date), mc.Bump(b.Bump)

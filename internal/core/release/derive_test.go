@@ -64,12 +64,31 @@ func TestAReleaseWhoseVersionIsNotTheBumpIsRefused(t *testing.T) {
 	}
 }
 
-// TestAFirstReleaseHasNoBump: with no previous bundle the version is the one
-// the book declares and the changelog carries the first release's note.
-func TestAFirstReleaseHasNoBump(t *testing.T) {
+// TestAFirstReleaseAddsEveryRuleAndIsMajor: with no previous release every rule
+// is an added entry and the bump is major, as the contract's first release is.
+func TestAFirstReleaseAddsEveryRuleAndIsMajor(t *testing.T) {
 	t.Parallel()
-	d := deriveFrom(t, nil, bundle("1.0.0", nil, rule("r1", model.Active)))
-	if !d.Bumped.First || d.Changelog.Bump != "" || d.Changelog.Note != release.FirstReleaseChangelog || len(d.Changelog.Entries) != 0 {
-		t.Errorf("derived %+v; want a first release with no bump and no entries", d)
+	d := deriveFrom(t, nil, bundle("1.0.0", nil, rule("r1", model.Active), rule("r2", model.Active)))
+	got := d.Changelog
+	if d.Bumped.Level != release.LevelMajor || got.Bump != "major" || len(got.Entries) != 2 || len(d.Refusals) > 0 {
+		t.Fatalf("derived %+v; want a major release of two entries and no refusal", d)
+	}
+	for _, e := range got.Entries {
+		if e.Change != model.ChangeAdded {
+			t.Errorf("entry %s is %s; want added", e.Entity, e.Change)
+		}
+	}
+}
+
+// TestAPriorReleaseWhoseBundleWasNotHandedInIsRefused: the guard for the first
+// release's case. Control above: the same bundle with no prior release is not.
+func TestAPriorReleaseWhoseBundleWasNotHandedInIsRefused(t *testing.T) {
+	t.Parallel()
+	d, err := release.Derive(bundle("1.1.0", nil, rule("r1", model.Active)), release.Derivation{Actions: table(), PriorRelease: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Refusals) != 1 || !strings.Contains(d.Refusals[0].Why, "not handed in") {
+		t.Errorf("refusals %v; want one naming the missing bundle", d.Refusals)
 	}
 }

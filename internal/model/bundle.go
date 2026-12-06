@@ -78,8 +78,8 @@ type Bundle struct {
 	// this bundle. Decides: the writer refuses a bundle that is not, since
 	// the contract needs all three.
 	Derived bool `json:"derived,omitempty"`
-	// Bump is the release's bump from the last release's version, "" for a
-	// first release. Decides: the writer refuses a bundle with none.
+	// Bump is the release's bump from the last release's version, major for
+	// a first release. Decides: the writer refuses a bundle with none.
 	Bump string `json:"bump,omitempty"`
 	// Changelog is this release's changelog. Display only.
 	Changelog ChangelogRelease `json:"changelog"`

@@ -27,9 +27,14 @@ type Toward struct {
 // Derivation is everything the bump, the changelog and the rule maps are
 // derived from, beside the bundle they are derived for.
 type Derivation struct {
-	// Previous is the bundle of the last release, nil for the first release.
-	// Its version is what the bump is counted from.
+	// Previous is the bundle of the last release, nil where there is none. Its
+	// version is what the bump is counted from. With none, every rule of the
+	// release is added and the bump is major, as the contract's first
+	// release is.
 	Previous *model.Bundle
+	// PriorRelease says a release before this one exists. With it and a nil
+	// Previous the bundle was not handed in, and the release is refused.
+	PriorRelease bool
 	// Compare is how two bindings of one entry compare, which sets whether a
 	// binding was tightened or loosened. nil reads none as comparable.
 	Compare CompareBinding
@@ -63,11 +68,17 @@ func Derive(b model.Bundle, d Derivation) (Derived, error) {
 	var out Derived
 	var delta Delta
 	var err error
-	if d.Previous == nil {
-		if out.Bumped, err = FirstRelease(b.Release.Version); err != nil {
-			return Derived{}, err
-		}
-	} else {
+	switch {
+	case d.Previous == nil && d.PriorRelease:
+		out.Refusals = append(out.Refusals, model.BundleRefusal{
+			Subject: "release " + b.Release.Version,
+			Why:     "a release before it exists, and its bundle was not handed in",
+		})
+		out.Bumped = Bumped{Version: b.Release.Version, Level: LevelMajor}
+	case d.Previous == nil:
+		delta = Diff(model.Bundle{}, b, d.Compare)
+		out.Bumped = Bumped{Version: b.Release.Version, Level: LevelMajor}
+	default:
 		delta = Diff(*d.Previous, b, d.Compare)
 		if out.Bumped, err = Bump(delta, d.Previous.Release.Version); err != nil {
 			return Derived{}, err

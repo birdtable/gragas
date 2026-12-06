@@ -136,9 +136,6 @@ func deriveInto(b *model.Bundle, d Derivation) {
 	}
 	b.Derived = err == nil
 	b.Bump, b.Changelog, b.RuleMaps = got.Bumped.Level.String(), got.Changelog, got.RuleMaps
-	if got.Bumped.First {
-		b.Bump = ""
-	}
 	b.Refusals = append(b.Refusals, got.Refusals...)
 }
 
