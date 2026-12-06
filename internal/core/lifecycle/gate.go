@@ -445,18 +445,32 @@ func trials(in GateIn, now Chain) []model.GateFinding {
 		if len(on) == 0 {
 			continue // no entry put it on trial: unrecorded lists the status
 		}
-		var shipped []string
-		for _, rel := range in.Releases {
-			if slices.ContainsFunc(rel.Entries, func(d model.Digest) bool { return on[d] }) {
-				shipped = append(shipped, rel.Name)
-			}
-		}
+		shipped := shippedOn(on, in.Releases)
 		if len(shipped) < most {
 			continue
 		}
 		out = append(out, gateFinding(model.GateTrial, "", 0, entity,
 			fmt.Sprintf("%s has shipped on trial in %d releases (%s), and the governance's trial_releases is %d", r.ID, len(shipped), strings.Join(shipped, ", "), most),
 			"gragas rule promote "+string(r.ID)+", or gragas rule retire "+string(r.ID)))
+	}
+	return out
+}
+
+// TrialShipped is the name of each of releases that shipped r on trial, in
+// the order of releases: each that holds an entry of c that leaves r on
+// trial (trialEntries), whatever entry came after it. It is the count the
+// gate's trial window takes, and what a release's bundle lists of r.
+func TrialShipped(c Chain, r model.Rule, releases []Release) []string {
+	return shippedOn(trialEntries(c, r), releases)
+}
+
+// shippedOn is the name of each of releases that holds any entry of on.
+func shippedOn(on map[model.Digest]bool, releases []Release) []string {
+	var out []string
+	for _, rel := range releases {
+		if slices.ContainsFunc(rel.Entries, func(d model.Digest) bool { return on[d] }) {
+			out = append(out, rel.Name)
+		}
 	}
 	return out
 }
