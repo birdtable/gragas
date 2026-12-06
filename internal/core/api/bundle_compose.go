@@ -72,10 +72,15 @@ func foreignOf(ctx context.Context, p port.Ports, rs Releases, pin pinned) (*for
 	doc := r.doc
 	// A pin with no content hash is a form the identity schema allows, and
 	// is refused only where it has to be fetched. A run that fetches nothing
-	// leaves it out with the plain notice, which names no fetch, since a
-	// fetch refuses it.
+	// reads it as main always has, the cache before the form: a release the
+	// cache does not hold, or no git to read it with, is left out with the
+	// plain notice, which names no fetch, since a fetch refuses it; a release
+	// the cache holds is refused, the finding readPinned's refusal gives.
 	if rf, ok := errors.AsType[*release.Refused](err); ok && rf.Cause == release.HashEmpty && !rs.Fetch {
-		return nil, left{}, nil
+		_, held := release.Held(ctx, p.Remote, p.Tree, rs.Cache, pin.want())
+		if _, noGit := errors.AsType[*release.NotReady](held); noGit || errors.Is(held, port.ErrNotFetched) {
+			return nil, left{}, nil
+		}
 	}
 	if pe, ok := errors.AsType[*ParentError](err); ok {
 		// A run that fetches nothing, check, says only that the release was

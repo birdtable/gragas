@@ -7,6 +7,7 @@ import (
 	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -148,8 +149,9 @@ func TestValidatesNoticeOfAParentNotFetchedNamesTheFetch(t *testing.T) {
 // identity schema allows such a pin, so validate, which needs no release,
 // gives the plain notice of a parent not fetched, naming no fetch, while
 // resolve, which needs the parent, names the refusal, not gragas fetch
-// --apply. Risk: a plan, a notice or a not-ready line that names a fetch
-// --apply refuses, or an allowed pin made a finding.
+// --apply. Once the cache holds the release, validate refuses the empty hash,
+// as main does. Risk: a plan, a notice or a not-ready line that names a
+// fetch --apply refuses, or validate other than main for such a pin.
 func TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -186,5 +188,18 @@ func TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike(t *testing.T) 
 	_, err = coreapi.ResolveChain(ctx, w.Ports(), root, ask)
 	if !coreapi.RefusedRelease(err) || !strings.Contains(err.Error(), "refused (hash-empty)") || coreapi.NextOf(err, "") == coreapi.FetchParentLine {
 		t.Errorf("resolve: %v, next %q; want the refusal named, not %s", err, coreapi.NextOf(err, ""), coreapi.FetchParentLine)
+	}
+	// The cache holds the release, fetched for a pin with its hash: validate
+	// gives main's finding, the empty hash refused, and no notice.
+	if _, err := release.Fetch(ctx, w.Ports().Remote, w.Ports().Tree, releasesCache, release.Want{Source: parentSource, Version: "0.9.0", ContentHash: standInHash(t)}, nil); err != nil {
+		t.Fatal(err)
+	}
+	v, err = coreapi.ValidateReleased(ctx, w.Ports(), root, "", parentReleases(w))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := parentRefusals(v); len(got) != 1 || !strings.Contains(got[0].Msg, "refused (hash-empty)") ||
+		!strings.Contains(got[0].Fix, "extends.content_hash") || len(parentNotices(v)) != 0 {
+		t.Errorf("validate with the release held: findings %+v, notices %q; want one finding naming the empty hash and the field", v.Findings, parentNotices(v))
 	}
 }
