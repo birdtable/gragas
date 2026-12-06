@@ -477,12 +477,6 @@ func knownDifferences() map[string]string {
 		"checker_code[0].digest":         codeBytes,
 		"release.checker_code[0].digest": codeBytes,
 	}
-	for i := range 19 {
-		// the off binding at 12 is no proved entry: it asks nothing of code
-		if i != 12 {
-			out[fmt.Sprintf("bindings[%d].proof", i)] = noGrid
-		}
-	}
 	return out
 }
 
