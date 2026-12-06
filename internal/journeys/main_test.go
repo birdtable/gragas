@@ -31,6 +31,10 @@ const (
 	stampedCommit  = "abc1234"
 )
 
+// untaggedVersion is the version of a build no release tag reaches, in the form
+// Go gives it: a pseudo-version on v0.0.0.
+const untaggedVersion = "v0.0.0-00010101000000-000000000000"
+
 // TestMain runs the tests, and removes the binary the first of them built.
 func TestMain(m *testing.M) {
 	os.Exit(configtest.MainCrash(&wrapped{m}))
@@ -345,12 +349,14 @@ func stateDir(t *testing.T) string {
 }
 
 // buildInto puts gragas in dir for the tests that compare builds, and answers
-// the binary's path: the unstamped build the kit builds beside the stamped one
+// the binary's path: the build no release tag reaches, beside the stamped one
 // (installedInto builds the stamped one into a folder of its own). dir is a new
-// folder of the test's own.
+// folder of the test's own. The version is stamped as the one Go gives a tree no
+// tag reaches, since an unstamped build reads the repository's own tags, and a
+// tag on the checkout would make it a tagged build.
 func buildInto(t *testing.T, dir string) string {
 	t.Helper()
-	bin, err := copiedInto(dir, testenv.Build("cmd/gragas").Trimpath())
+	bin, err := copiedInto(dir, testenv.Build("cmd/gragas").X("main.version", untaggedVersion).Trimpath())
 	if err != nil {
 		t.Fatal(err)
 	}
