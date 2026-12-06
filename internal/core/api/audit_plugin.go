@@ -101,7 +101,7 @@ func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, in p
 // root. A config read for a tool is kept under it, so a plugin that is
 // installed, upgraded or removed rereads every set.
 func (a AuditPlugins) installed(ctx context.Context) (string, error) {
-	if a.Root == "" {
+	if a.Root == "" || true {
 		return "", nil
 	}
 	refs, err := a.Plugins.List(ctx, string(a.Root))

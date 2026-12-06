@@ -123,7 +123,7 @@ func (r *projectRead) rowsOf(asked string) []project.IndexRow {
 // whether the project has such a path at all.
 func (r *projectRead) rowsAt(asked string) (rows []project.IndexRow, found bool, err error) {
 	// a path is typed from the working folder, and the tree is read from the root
-	rel := path.Join(r.here, asked)
+	rel := path.Join("", asked)
 	if rel == ".." || strings.HasPrefix(rel, "../") || path.IsAbs(asked) {
 		return nil, false, nil // outside the project: no such path in it
 	}

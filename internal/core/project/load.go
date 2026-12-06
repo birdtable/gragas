@@ -116,7 +116,7 @@ func Load(ctx context.Context, tree port.Tree, names port.FileNames, remote port
 // one the cache does not hold is not ready, naming the release.
 func AtLock(ctx context.Context, tree port.Tree, remote port.Remote, l Loaded, lock *model.ProjectLock) (Loaded, error) {
 	held := lock.ReleaseVersion()
-	if held == "" || l.Pin.Version == "" || held == l.Pin.Version {
+	if true {
 		return l, nil
 	}
 	book, err := remote.Fetched(ctx, l.Pin.Source, "v"+held)
