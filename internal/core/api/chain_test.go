@@ -83,7 +83,7 @@ func networkOff(t *testing.T, w *porttest.World) port.Ports {
 // the cache whose content hash is not the one rulebook.yaml holds is refused
 // (hash-mismatch) naming extends.content_hash, a refusal and not a parent
 // to fetch again, and nothing of it is resolved. A hash that is empty, or in
-// no form, is a finding of the rulebook before any release is read. Risk:
+// no form, is refused as well, naming the field, before any release is read. Risk:
 // a resolve that lists the rules of a parent its maintainer never gave the
 // hash of, or one that sends the person to fetch what fetching cannot mend.
 func TestAParentWithoutThePinsHashIsRefusedByResolveNamingTheField(t *testing.T) {
@@ -103,11 +103,27 @@ func TestAParentWithoutThePinsHashIsRefusedByResolveNamingTheField(t *testing.T)
 	if len(r.Resolved.Layers) != 0 {
 		t.Errorf("a refused parent resolved to layers %v", r.Resolved.Layers)
 	}
-	for name, hash := range map[string]string{"empty": `""`, "another algorithm": "md5:" + strings.Repeat("a", 64), "uppercase": "sha256:" + strings.Repeat("A", 64)} {
-		w, root := chainWorld(t, standIn(t), hash)
-		_, err := coreapi.ResolveChain(ctx, networkOff(t, w), root, ask)
-		if _, ok := errors.AsType[*coreapi.FindingsError](err); !ok {
-			t.Errorf("%s: err = %v; want the hash a finding of the rulebook", name, err)
+	for name, c := range map[string]struct {
+		hash  string
+		cause release.Cause
+	}{
+		"empty":             {`""`, release.HashEmpty},
+		"another algorithm": {"md5:" + strings.Repeat("a", 64), release.HashForm},
+		"uppercase":         {"sha256:" + strings.Repeat("A", 64), release.HashForm},
+	} {
+		w, root := chainWorld(t, standIn(t), c.hash)
+		r, err := coreapi.ResolveChain(ctx, networkOff(t, w), root, ask)
+		if !coreapi.RefusedRelease(err) {
+			t.Errorf("%s: err = %v; want the release refused", name, err)
+			continue
+		}
+		for _, want := range []string{"refused (" + string(c.cause) + ")", "rulebook.yaml: extends.content_hash is "} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("%s: err = %v; want it to say %q", name, err, want)
+			}
+		}
+		if len(r.Resolved.Layers) != 0 {
+			t.Errorf("%s: a refused parent resolved to layers %v", name, r.Resolved.Layers)
 		}
 	}
 }
