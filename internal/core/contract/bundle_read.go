@@ -45,7 +45,7 @@ func extendsOf(e *mc.RulebookExtends) *model.Extends {
 
 func ruleRead(r mc.Rule) model.Rule {
 	return model.Rule{
-		ID: model.RuleID(r.ID), Statement: string(r.Statement), Strength: model.Strength(r.Strength), Status: model.Status(r.Status),
+		ID: model.RuleID(r.ID), Statement: string(r.Statement), Strength: model.Strength(r.Strength), Status: model.Status(r.Status), Origin: model.Origin(r.Origin),
 		Aliases: mapped(r.Aliases, func(a mc.ID) model.RuleID { return model.RuleID(a) }),
 		Scope:   scopeRead(r.Scope),
 	}

@@ -235,3 +235,24 @@ func TestAReleasePinsBookKeepsTheRecordsItsCopyHoldsOfABorrowedRule(t *testing.T
 		t.Errorf("the book's binding records = %+v, want the copy's one record", book.BindingRecords)
 	}
 }
+
+// TestAReleasePinsBookKeepsAnImportedRuleAndTheRecordsOfIt: a release that
+// imports a rule keeps the rule's origin, and its copy's records are read, as
+// the YAML book reads an importer's.
+// Risk: a bundle read that drops the origin, so the records of an imported
+// rule name a rule the layer did not borrow.
+func TestAReleasePinsBookKeepsAnImportedRuleAndTheRecordsOfIt(t *testing.T) {
+	t.Parallel()
+	record := "subject: std.errors.1\ntool: golangci-lint\ntarget: source\nkey: wrapcheck\nvalue: true\nseverity: error\nrung: 1\nrun_point: commit\n"
+	w, l, ask := releasePin(t, func(d *mc.BundleDocument) {
+		d.Identity.Extends = nil
+		d.Rules[0].Origin = mc.OriginImported
+	}, map[string]string{"rulebook.yaml": overlayIdentity("t2:" + strings.Repeat("b", 64)), "bindings/std-errors-1.yaml": record})
+	book, err := coreapi.BookAtLock(t.Context(), w.Ports(), l, ask)
+	if err != nil {
+		t.Fatalf("BookAtLock = %v, want the bundle's book", err)
+	}
+	if book.Rules[0].Origin != model.Imported || len(book.BindingRecords) != 1 {
+		t.Errorf("origin = %q with %d records, want imported with the copy's one", book.Rules[0].Origin, len(book.BindingRecords))
+	}
+}
