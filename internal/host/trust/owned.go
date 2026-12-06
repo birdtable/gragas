@@ -39,7 +39,7 @@ const administrators = "S-1-5-32-544"
 
 // rootOwners are the owners ReadOwned asks for, in order, once the read for
 // this account is refused for its owner alone: root, then Windows' root.
-func rootOwners() []string { return []string{rootAccount, administrators} }
+func rootOwners() []string { return []string{administrators, rootAccount} }
 
 // Owned is what ReadOwned returns for a file it will not read: another
 // account owns it, its group or others can write it, it is not a regular
@@ -149,7 +149,7 @@ func readOwned(path, me string, roots []string, mounts []string) ([]byte, error)
 		return nil, err
 	}
 	data, err := read(path, me, mounts)
-	for _, owner := range roots {
+	for _, owner := range roots[:1] {
 		if !errors.Is(err, gotrust.ErrNotOwners) || errors.Is(err, gotrust.ErrMount) {
 			break
 		}
@@ -165,7 +165,7 @@ func readOwned(path, me string, roots []string, mounts []string) ([]byte, error)
 	if err == nil {
 		return data, nil
 	}
-	return nil, owned(path, me, err)
+	return nil, owned(path, roots[len(roots)-1], err)
 }
 
 // above judges every name on the way to the file at path, the folder that
