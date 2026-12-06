@@ -20,7 +20,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | coverage.rules_to_bindings | array | 1.0 | `[]` | to be written |
 | decisions | array | 1.0 | required | to be written |
 | exclusions | array | 1.0 | `[]` | to be written |
-| health | entity-health | 1.0 | required | to be written |
+| health | entity-health | 1.0 | required | the release's seven health numbers: `entity-health`, computed by the engine at the release and never edited (S29) |
 | history | array | 1.0 | required | to be written |
 | identity | entity-rulebook | 1.0 | required | to be written |
 | presets | array | 1.0 | `[]` | to be written |
@@ -255,10 +255,10 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| numbers | array | 1.0 | required | to be written |
-| numbers[].name | slug | 1.0 | required | to be written |
-| numbers[].value | number | 1.0 | required | to be written |
-| resolved | boolean | 1.0 | `false` | to be written |
+| numbers | array | 1.0 | required | seven numbers in S29's order: rules-held, entries-explained, proof-pass-rate, completeness, review-currency, attention-size, days-to-active-median. Each is derived from the rulebook, the proof grid and the history alone, and from no clock: the release date is an authored input (S57) |
+| numbers[].name | slug | 1.0 | required | one of the seven names above, in that order |
+| numbers[].value | number | 1.0 | required | the number, shown no finer than its source resolves (cli.output.10). A ratio is the exact decimal of its numerator over its denominator to 4 places, rounded half to even; attention-size and days-to-active-median are whole numbers. A live rule is one that is active or trial. rules-held: live rules held by at least one binding, over live rules. entries-explained: entries that map to a rule, over all entries, an upstream entry no rule explains included. proof-pass-rate: grid results `pass` over those that ran (`pass` and `fail`); `not run` and `reviewed` did not run. completeness: active rules with a source, an example pair and a decision (a history entry naming one), over active rules. review-currency: live rules whose review-by is on or after the release date, over live rules that have one. attention-size: rules with at least one item in the attention list, once however many kinds apply. days-to-active-median: whole UTC days from a rule's `proposed` to its `active` in the history, the median, the lower middle of an even count. A number that cannot be established, because its denominator is empty or no rule went active, is null with a reason and never 0 (cli.output.9); a rulebook with no rules shows every number as "no rules" |
+| resolved | boolean | 1.0 | `false` | true for the set an overlay presents over its resolved chain, false for the set of its own rules and for a rulebook's only set (S54); an overlay's two sets arrive with M5-18 |
 
 ## entity-history-entry
 
@@ -365,7 +365,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | contract | contract | 1.0 | required | to be written |
 | date | date | 1.0 | required | to be written |
 | format | integer | 1.0 | required | to be written |
-| health |  | 1.0 | `null` | to be written |
+| health |  | 1.0 | `null` | the seven health numbers of the release, computed by the engine from the rulebook, its proof grid and its history at the release; never typed, never edited, and never folded with signals (S29) |
 | release_note | textOrEmpty | 1.0 | `""` | to be written |
 | tested_set |  | 1.0 | `null` | to be written |
 | version | semver | 1.0 | required | to be written |
