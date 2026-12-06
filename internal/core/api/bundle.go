@@ -177,6 +177,8 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	// A pin whose content hash is empty or in no form is refused before the
 	// cache is read, as Fetch refuses it before it fetches, so a run that
 	// fetches nothing names the refusal, not a fetch that would be refused.
+	// validate and check, which need no release, keep the plain notice for
+	// an empty hash (foreignOf).
 	if err := pin.formRefused(rs.Again); err != nil {
 		return pinnedRelease{}, err
 	}

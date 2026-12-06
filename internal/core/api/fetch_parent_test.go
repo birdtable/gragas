@@ -144,11 +144,12 @@ func TestValidatesNoticeOfAParentNotFetchedNamesTheFetch(t *testing.T) {
 // TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike: a rulebook
 // whose extends has no content_hash, with nothing in the releases cache, is
 // refused by the plan as by --apply, in the same words, naming the pin's
-// field and the line to run once it is mended, and nothing is fetched. It is
-// a refused pin to every command that reads the cache alone: validate's
-// finding, not a notice of a parent not fetched, and resolve names the
-// refusal, not gragas fetch --apply. Risk: a plan, a notice or a not-ready
-// line that names a fetch --apply refuses.
+// field and the line to run once it is mended, and nothing is fetched. The
+// identity schema allows such a pin, so validate, which needs no release,
+// gives the plain notice of a parent not fetched, naming no fetch, while
+// resolve, which needs the parent, names the refusal, not gragas fetch
+// --apply. Risk: a plan, a notice or a not-ready line that names a fetch
+// --apply refuses, or an allowed pin made a finding.
 func TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -177,9 +178,9 @@ func TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := parentRefusals(v); len(got) != 1 || !strings.Contains(got[0].Msg, "refused (hash-empty)") ||
-		!strings.Contains(got[0].Fix, "extends.content_hash") || len(parentNotices(v)) != 0 {
-		t.Errorf("validate: findings %+v, notices %q; want one finding naming the empty hash and the field", v.Findings, parentNotices(v))
+	if n := parentNotices(v); len(parentRefusals(v)) != 0 || len(n) != 1 || !strings.Contains(n[0], plainNotice) ||
+		strings.Contains(n[0], coreapi.FetchParentLine) {
+		t.Errorf("validate: findings %+v, notices %q; want the plain notice, naming no fetch", v.Findings, n)
 	}
 	ask := coreapi.ChainAsk{Cache: releasesCache, Contracts: w.Ports().Schema}
 	_, err = coreapi.ResolveChain(ctx, w.Ports(), root, ask)
