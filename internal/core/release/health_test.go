@@ -125,14 +125,12 @@ func TestEachNumberIsItsDerivation(t *testing.T) {
 	}
 	truth := release.HealthTruth{
 		Coverage: model.Coverage{
-			Rules:    []model.CoverRule{{Rule: "a.b.1", Held: true}, {Rule: "a.b.3", Held: true}, {Rule: "a.b.4", Held: true}},
+			// a.b.1 and a.b.3 have a binding, a.b.1's passed; a.b.2 has none.
+			Rules:    []model.CoverRule{{Rule: "a.b.1", Held: true, Entries: []string{"t k"}}, {Rule: "a.b.3", Entries: []string{"t j"}}, {Rule: "a.b.4", Held: true, Entries: []string{"t i"}}},
 			Entries:  []model.CoverEntry{{Rules: []model.RuleID{"a.b.1"}}, {Rules: []model.RuleID{"a.b.3"}}},
 			Unmapped: []model.CoverUnmapped{{}},
 		},
-		Attention: model.AttentionListing{Items: []model.AttentionItem{
-			{Rule: "a.b.3", Kind: model.AttentionNoSource}, {Rule: "a.b.3", Kind: model.AttentionNoPair},
-			{Rule: "a.b.2", Kind: model.AttentionOverdue}, {Rule: "a.b.4", Kind: model.AttentionComplete},
-		}},
+		Held: []model.Held{{Rule: "a.b.3", Standing: model.StandingEnforced, Marks: []model.Mark{model.MarkUnproven}}},
 	}
 	grid := model.ProofGrid{Cells: []model.Cell{{Result: model.TruthPass}, {Result: model.TruthFail}, {Result: model.TruthNotRun}, {Result: model.TruthReviewed}}}
 	history := []model.HistoryEntry{
@@ -149,6 +147,68 @@ func TestEachNumberIsItsDerivation(t *testing.T) {
 	want(t, h, release.HealthReviewCurrency, 0.5)
 	want(t, h, release.HealthAttentionSize, 2) // the complete mark asks for nothing
 	want(t, h, release.HealthDaysToActive, 1)  // days 3 and 1: the lower middle
+}
+
+// TestARuleIsHeldWhenABindingNamesItNotWhenAProofPassed: the contract's
+// rules-held is the live rules with at least one entry in the coverage. A rule
+// whose binding has not passed a proof is held, and a rule with no binding is
+// not, whatever its Held flag says.
+func TestARuleIsHeldWhenABindingNamesItNotWhenAProofPassed(t *testing.T) {
+	t.Parallel()
+	book := model.Book{Rules: []model.Rule{
+		healthRule("a.b.1", model.Active, "", false), // a binding, its proof not run
+		healthRule("a.b.2", model.Active, "", false), // no binding, but flagged held
+		healthRule("a.b.3", model.Trial, "", false),  // a binding, its proof passed
+		healthRule("a.b.4", model.Active, "", false), // no binding
+	}}
+	truth := release.HealthTruth{Coverage: model.Coverage{Rules: []model.CoverRule{
+		{Rule: "a.b.1", Entries: []string{"t k"}},
+		{Rule: "a.b.2", Held: true, Entries: []string{}},
+		{Rule: "a.b.3", Held: true, Entries: []string{"t j"}},
+		{Rule: "a.b.4", Entries: []string{}},
+	}}}
+	h := release.HealthOf(truth, model.ProofGrid{}, book, nil, "2026-11-07")
+	want(t, h, release.HealthRulesHeld, 0.5)
+	if n := number(t, h, release.HealthRulesHeld); n.Num != 2 || n.Den != 4 {
+		t.Errorf("rules-held is %d/%d, want 2/4", n.Num, n.Den)
+	}
+}
+
+// TestAttentionSizeCountsTheContractsKindsOverLiveRules: each of the kinds the
+// contract counts makes its rule count once, and what it does not count, a rule
+// that is proposed or one that lacks nothing, does not.
+func TestAttentionSizeCountsTheContractsKindsOverLiveRules(t *testing.T) {
+	t.Parallel()
+	full := func(id string, status model.Status, reviewBy, zeroBy string) model.Rule {
+		r := healthRule(id, status, reviewBy, true)
+		r.ZeroBy = zeroBy
+		return r
+	}
+	history := []model.HistoryEntry{}
+	for _, id := range []string{"c.k.0", "c.k.1", "c.k.2", "c.k.3", "c.k.4", "c.k.5", "c.k.6", "c.k.7", "c.k.8"} {
+		history = append(history, model.HistoryEntry{Entity: "rule:" + id, Decision: "d"})
+	}
+	book := model.Book{Rules: []model.Rule{
+		full("c.k.0", model.Active, "2026-12-01", ""),  // lacks nothing
+		full("c.k.1", model.Active, "2026-10-01", ""),  // overdue review-by
+		full("c.k.2", model.Active, "", "2026-10-01"),  // planned past zero-by
+		full("c.k.3", model.Active, "", ""),            // unproven binding
+		full("c.k.4", model.Trial, "", ""),             // blocked binding
+		healthRule("c.k.5", model.Active, "", false),   // no source, no pair
+		full("c.k.6", model.Active, "", "2026-10-01"),  // zero-by passed, but held enforced
+		healthRule("c.k.7", model.Proposed, "", false), // proposed: nothing asked
+		full("c.k.8", model.Retired, "2020-01-01", ""), // retired: not live
+		full("c.k.9", model.Active, "", ""),            // no decision named
+	}}
+	truth := release.HealthTruth{Held: []model.Held{
+		{Rule: "c.k.2", Standing: model.StandingPlanned},
+		{Rule: "c.k.3", Standing: model.StandingEnforced, Marks: []model.Mark{model.MarkUnproven}},
+		{Rule: "c.k.4", Standing: model.StandingPlanned, Marks: []model.Mark{model.MarkBlocked}},
+		{Rule: "c.k.6", Standing: model.StandingEnforced},
+	}}
+	h := release.HealthOf(truth, model.ProofGrid{}, book, history, "2026-11-07")
+	// c.k.1, .2, .3, .4, .5 and .9
+	want(t, h, release.HealthAttentionSize, 6)
 }
 
 func TestTheDaysToActiveAreHistoryDatesAndOrderedByNumber(t *testing.T) {
@@ -203,9 +263,9 @@ func generatedHealth(rng *splitmix) (release.HealthTruth, model.ProofGrid, model
 		id := fmt.Sprintf("p.c.%d", i+1)
 		r := healthRule(id, statuses[rng.IntN(4)], fmt.Sprintf("2026-%02d-15", 1+rng.IntN(12)), rng.IntN(2) == 0)
 		book.Rules = append(book.Rules, r)
-		truth.Coverage.Rules = append(truth.Coverage.Rules, model.CoverRule{Rule: r.ID, Held: rng.IntN(2) == 0})
+		truth.Coverage.Rules = append(truth.Coverage.Rules, model.CoverRule{Rule: r.ID, Held: rng.IntN(2) == 0, Entries: slices.Repeat([]string{"t k"}, rng.IntN(2))})
 		if rng.IntN(2) == 0 {
-			truth.Attention.Items = append(truth.Attention.Items, model.AttentionItem{Rule: r.ID, Kind: model.AttentionNoSource})
+			truth.Held = append(truth.Held, model.Held{Rule: r.ID, Standing: model.StandingPlanned, Marks: []model.Mark{model.MarkBlocked}})
 		}
 		history = append(history,
 			model.HistoryEntry{Number: 2*i + 1, Entity: "rule:" + id, After: model.Lifecycle{Status: model.Proposed}, When: fmt.Sprintf("2026-%02d-%02dT10:00:00Z", 1+rng.IntN(6), 1+rng.IntN(28))},

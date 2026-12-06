@@ -6,14 +6,14 @@ import (
 	"testing"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
-	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // TestTheFixtureOf120HasTheHealthItsGoldenHolds computes the seven numbers of
 // the base fixture rulebook at its 1.2.0 release from what the bundle's
 // assembly holds (the book, its history, the proof grid, the coverage, the
-// standing and the attention list as of the release date) and keeps them as a
+// standing of each rule) and keeps them as a
 // golden a person reads. The release date is the bundle's own, never a clock's.
 // The golden is written from CI's diff, never by hand; the fixture holds no
 // book at 1.0.0 or 1.1.0, so no golden of those two exists yet.
@@ -21,7 +21,7 @@ func TestTheFixtureOf120HasTheHealthItsGoldenHolds(t *testing.T) {
 	t.Parallel()
 	b, _ := fixtureAssembled(t, "health/repo", true)
 	date := b.Release.Date
-	truth := release.HealthTruth{Coverage: b.Coverage, Attention: lifecycle.Attend(b.Book, b.Held, date)}
+	truth := release.HealthTruth{Coverage: b.Coverage, Held: b.Held}
 	h := release.HealthOf(truth, b.Grid, b.Book, b.Book.History, date)
 
 	var out strings.Builder
@@ -40,4 +40,40 @@ func TestTheFixtureOf120HasTheHealthItsGoldenHolds(t *testing.T) {
 		}
 	}
 	configtest.Golden(t, "health-fixture-1.2.0.golden", []byte(out.String()))
+}
+
+// TestTheHealthOfTheFixtureIsTheSevenNumbersTheContractCarries holds HealthOf,
+// over the contract fixture's own data, to the seven numbers of
+// contract/fixture/bundle.json: the book, history, coverage and standing the
+// bundle's assembly holds, and the proof grid the bundle carries (the assembly
+// runs no proof, so its own grid is all not run). The contract stands: the
+// engine is held to it and never the other way. A rules-held that counted only
+// the rules a passed proof holds, or an attention-size that counted the
+// attention list's kinds, is red here.
+func TestTheHealthOfTheFixtureIsTheSevenNumbersTheContractCarries(t *testing.T) {
+	t.Parallel()
+	b, _ := fixtureAssembled(t, "health-contract/repo", true)
+	doc := fixtureBundleDoc(t)
+	grid := model.ProofGrid{}
+	for _, c := range doc.ProofGrid {
+		grid.Cells = append(grid.Cells, model.Cell{Binding: string(c.Binding), ToolVersion: string(c.ToolVersion), Result: model.Truth(c.Result)})
+	}
+	h := release.HealthOf(release.HealthTruth{Coverage: b.Coverage, Held: b.Held}, grid, b.Book, b.Book.History, b.Release.Date)
+	if doc.Release.Health == nil {
+		t.Fatal("the contract fixture's release carries no health")
+	}
+	want := doc.Release.Health.Numbers
+	got := h.Sets[0].Numbers
+	if len(got) != len(want) {
+		t.Fatalf("%d numbers, the contract carries %d", len(got), len(want))
+	}
+	for i, n := range got {
+		if string(want[i].Name) != n.Name {
+			t.Errorf("number %d is %s, the contract's is %s", i, n.Name, want[i].Name)
+			continue
+		}
+		if n.Value == nil || *n.Value != float64(want[i].Value) {
+			t.Errorf("%s = %v (%q), the contract carries %v", n.Name, n.Value, n.Reason, want[i].Value)
+		}
+	}
 }

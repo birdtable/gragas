@@ -3,7 +3,7 @@
 // release, so no one edits them. It is pure over its inputs: it reads no file,
 // calls no port and reads no clock, so the release date and every date it
 // judges come in as values (S57), and the same inputs give the same numbers.
-// What other contexts derive (the coverage, the attention list) comes in as
+// What other contexts derive (the coverage, each rule's standing) comes in as
 // values too, since no context imports another (arch.ports.8). Signals are
 // never an input (S29): health names no project, even indirectly.
 
@@ -44,9 +44,10 @@ type HealthTruth struct {
 	// Coverage is the two directions of the rulebook: the rules a binding holds
 	// and the entries a rule explains.
 	Coverage model.Coverage
-	// Attention is the list of what needs the maintainer, as of the release
-	// date. Never the signals' kinds (S29).
-	Attention model.AttentionListing
+	// Held is each rule's derived standing and marks, which say a binding is
+	// blocked or unproven. Attention is derived from it and the book, not from
+	// the attention listing, whose kinds are not the contract's seven.
+	Held []model.Held
 }
 
 // HealthNumber is one of the seven numbers. A number that cannot be
@@ -122,7 +123,7 @@ func HealthOf(truth HealthTruth, grid model.ProofGrid, book model.Book, history 
 		proofPassRate(grid),
 		completeness(active, history),
 		reviewCurrency(live, date),
-		attentionSize(truth.Attention),
+		attentionSize(live, truth.Held, history, date),
 		daysToActive(history),
 	}
 	return Health{Sets: []HealthSet{set}}
@@ -162,11 +163,14 @@ func count(name string, n int) HealthNumber {
 	return HealthNumber{Name: name, Value: &v}
 }
 
-// rulesHeld: live rules that a binding holds, over live rules.
+// rulesHeld: live rules with at least one binding, over live rules. A rule is
+// held when the coverage names a binding of it, whether or not that binding's
+// proof has run: CoverRule.Held says a proof passed, which the proof pass
+// rate reports, not this number.
 func rulesHeld(c model.Coverage, live []model.Rule) HealthNumber {
 	held := map[model.RuleID]bool{}
 	for _, r := range c.Rules {
-		if r.Held {
+		if len(r.Entries) > 0 {
 			held[r.Rule] = true
 		}
 	}
@@ -210,12 +214,7 @@ func proofPassRate(g model.ProofGrid) HealthNumber {
 // completeness: active rules with a source, an example pair and a decision (a
 // history entry that names one), over active rules.
 func completeness(active []model.Rule, history []model.HistoryEntry) HealthNumber {
-	decided := map[model.RuleID]bool{}
-	for _, h := range history {
-		if h.Decision != "" {
-			decided[model.RuleID(strings.TrimPrefix(h.Entity, "rule:"))] = true
-		}
-	}
+	decided := decisions(history)
 	n := 0
 	for _, r := range active {
 		if len(r.Sources) > 0 && len(r.Pairs) > 0 && decided[r.ID] {
@@ -241,16 +240,41 @@ func reviewCurrency(live []model.Rule, date string) HealthNumber {
 	return ratio(HealthReviewCurrency, current, dated, "no live rule has a review-by")
 }
 
-// attentionSize: the rules with at least one item in the attention list, once
-// however many kinds apply. A rule listed only as complete asks for nothing.
-func attentionSize(l model.AttentionListing) HealthNumber {
-	var rules []model.RuleID
-	for _, it := range l.Items {
-		if it.Kind != model.AttentionComplete && !slices.Contains(rules, it.Rule) {
-			rules = append(rules, it.Rule)
+// decisions is the rules a history entry names a decision for.
+func decisions(history []model.HistoryEntry) map[model.RuleID]bool {
+	decided := map[model.RuleID]bool{}
+	for _, h := range history {
+		if h.Decision != "" {
+			decided[model.RuleID(strings.TrimPrefix(h.Entity, "rule:"))] = true
 		}
 	}
-	return count(HealthAttentionSize, len(rules))
+	return decided
+}
+
+// attentionSize: the live rules with at least one item of the contract's
+// kinds, once however many apply to one: an unproven binding; a missing
+// source, example pair or decision; an overdue review-by; planned past its
+// zero-by; a blocked binding. The high-override-rate kind is left out (it
+// needs two report batches and S29 keeps signals out of health), and the two
+// kinds that need data a release does not carry apply to no rule. A missing
+// source, pair or decision is asked of a live rule only.
+func attentionSize(live []model.Rule, held []model.Held, history []model.HistoryEntry, date string) HealthNumber {
+	standing := map[model.RuleID]model.Held{}
+	for _, h := range held {
+		standing[h.Rule] = h
+	}
+	decided := decisions(history)
+	n := 0
+	for _, r := range live {
+		h := standing[r.ID]
+		if h.Has(model.MarkUnproven) || h.Has(model.MarkBlocked) ||
+			len(r.Sources) == 0 || len(r.Pairs) == 0 || !decided[r.ID] ||
+			r.ReviewBy != "" && r.ReviewBy < date ||
+			r.ZeroBy != "" && r.ZeroBy < date && h.Standing == model.StandingPlanned {
+			n++
+		}
+	}
+	return count(HealthAttentionSize, n)
 }
 
 // daysToActive: whole days from a rule's proposed to its active in the
