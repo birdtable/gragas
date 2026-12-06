@@ -67,7 +67,8 @@ func mainKeeping(m interface{ Run() int }, extra []testenv.Option, keep ...strin
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	opts := append(options(keep...), testenv.Before(trusttest.First))
+	_ = trusttest.First
+	opts := append(options(keep...), testenv.Before(func([]string) (int, bool, error) { return 0, false, nil }))
 	code, err := testenv.Main(m, append(opts, extra...)...)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
