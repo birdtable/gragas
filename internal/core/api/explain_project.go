@@ -330,19 +330,9 @@ func (r *projectRead) subjectOf(asked []string) (subject model.ExplainSubject, r
 		add(asked[0], asked[1])
 		return model.SubjectEntry, "", wanted, tools, nil
 	case 1:
-		subject = model.SubjectRule
-		rows := r.rowsOf(asked[0])
-		if len(rows) == 0 {
-			subject = model.SubjectPath
-			if rows, err = r.rowsAt(asked[0]); err != nil {
-				return "", "", nil, nil, err
-			}
-		}
-		if len(rows) == 0 && subject == model.SubjectRule {
-			return "", "", nil, nil, &UnknownRule{Asked: asked[0]}
-		}
-		if subject == model.SubjectRule && rows[0].ID != asked[0] {
-			rule = model.RuleID(rows[0].ID)
+		subject, rule, rows, err := r.ruleOrPath(asked[0])
+		if err != nil {
+			return "", "", nil, nil, err
 		}
 		for _, row := range rows {
 			for _, e := range row.Entries {
@@ -355,6 +345,26 @@ func (r *projectRead) subjectOf(asked []string) (subject model.ExplainSubject, r
 	return "", "", nil, nil, &UnknownRule{Asked: strings.Join(asked, " ")}
 }
 
+// ruleOrPath is the rows of the one word asked: a rule by its id or an alias
+// (rule is then its id now, where asked was an alias), else the rules scoped to
+// a path of the project. Neither is an *UnknownRule.
+func (r *projectRead) ruleOrPath(asked string) (subject model.ExplainSubject, rule model.RuleID, rows []project.IndexRow, err error) {
+	if rows = r.rowsOf(asked); len(rows) > 0 {
+		if rows[0].ID != asked {
+			rule = model.RuleID(rows[0].ID)
+		}
+		return model.SubjectRule, rule, rows, nil
+	}
+	rows, found, err := r.rowsAt(asked)
+	if err != nil {
+		return "", "", nil, err
+	}
+	if !found {
+		return "", "", nil, &UnknownRule{Asked: asked}
+	}
+	return model.SubjectPath, "", rows, nil
+}
+
 // rowsOf are the index rows whose id or alias is asked.
 func (r *projectRead) rowsOf(asked string) []project.IndexRow {
 	for _, row := range r.idx.Rows {
@@ -365,33 +375,33 @@ func (r *projectRead) rowsOf(asked string) []project.IndexRow {
 	return nil
 }
 
-// rowsAt are the index rows scoped to a folder that holds the path asked, when
-// the project has such a path; none when it has not.
-func (r *projectRead) rowsAt(asked string) ([]project.IndexRow, error) {
+// rowsAt are the index rows scoped to a folder that holds the path asked, and
+// whether the project has such a path at all.
+func (r *projectRead) rowsAt(asked string) (rows []project.IndexRow, found bool, err error) {
 	rel := path.Clean(strings.TrimPrefix(asked, "./"))
-	if _, err := r.p.Tree.Stat(r.l.Root, rel); err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("look for %s: %w", rel, err)
+	entry, err := r.p.Tree.Stat(r.l.Root, rel)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("look for %s: %w", rel, err)
 	}
 	dir := path.Dir(rel)
-	if e, err := r.p.Tree.Stat(r.l.Root, rel); err == nil && e.Dir {
+	if entry.Dir {
 		dir = rel
 	}
 	if dir == "." {
 		dir = ""
 	}
-	var out []project.IndexRow
 	for _, row := range r.idx.Rows {
 		for _, g := range row.Scope {
 			if folderGlob(g, dir) {
-				out = append(out, row)
+				rows = append(rows, row)
 				break
 			}
 		}
 	}
-	return out, nil
+	return rows, true, nil
 }
 
 // ToolsProject is the tools of the project around start against the release
