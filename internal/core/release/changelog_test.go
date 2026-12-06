@@ -1,7 +1,6 @@
 package release_test
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/release"
