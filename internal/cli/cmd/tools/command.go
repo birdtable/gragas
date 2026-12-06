@@ -56,8 +56,8 @@ nothing else.
 func New(s kit.Session) *cobra.Command {
 	c := &cobra.Command{Use: "tools", Short: Row().Summary, Long: long, Args: cobra.NoArgs}
 	c.RunE = func(c *cobra.Command, _ []string) error {
-		if done, err := inProject(c, s); done {
-			return err
+		if done, code := inProject(c, s); done {
+			return s.Exit(code)
 		}
 		l, err := s.Tools(c.Context())
 		if err != nil {

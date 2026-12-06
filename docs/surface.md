@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:045fd8df38f9842841df7beb76e88ba3798f5234a993cf5c1afabbafc4729349`
+Listing digest: `sha256:4ed874937d3e8146d81137c902e8218e6c529d2cb8c6dcafe1ae724516ebbf20`
 
-Listing sum: `6c6d6ec394fcd21aab6c51daebc2f5dfdce454e449de5da94fd36258f121d7f5`
+Listing sum: `b4d288b3c01bdb039a6c7748f44df4a86b030dbf89f17428781568efab74f89c`
 
 ## internal/port
 
@@ -189,7 +189,7 @@ Listing sum: `6c6d6ec394fcd21aab6c51daebc2f5dfdce454e449de5da94fd36258f121d7f5`
 
 ## internal/model
 
-676 exported names.
+685 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -374,6 +374,7 @@ Listing sum: `6c6d6ec394fcd21aab6c51daebc2f5dfdce454e449de5da94fd36258f121d7f5`
 - `ExcludedBy` (type) **experimental**: `` struct{Overlay string `json:"overlay"`; Decision string `json:"decision"`} `` - ExcludedBy names the overlay that dropped a rule and the decision that says why.
 - `Exclusion` (type) **experimental**: `` struct{Overlay string `json:"overlay"`; Rule RuleID `json:"rule"`; Number int `json:"number"`; Decision string `json:"decision"`; Who string `json:"who"`; When string `json:"when"`; Lifted *Lifted `json:"lifted,omitempty"`} `` - Exclusion is an overlay dropping a parent's rule, with a decision.
 - `Exemption` (type) **experimental**: `` struct{Paths []string `json:"paths,omitempty"`; Kinds []string `json:"kinds,omitempty"`; Reason string `json:"reason"`} `` - Exemption is a scope exception by path or kind.
+- `ExplainSubject` (type) **experimental**: `string` - ExplainSubject is what an explain in a project was asked about.
 - `Explained` (type) **experimental**: `` struct{Asked string `json:"asked"`; Alias RuleID `json:"alias,omitempty"`; Tool string `json:"tool,omitempty"`; Entry string `json:"entry,omitempty"`; Rules []ExplainedRule `json:"rules"`; Unmapped bool `json:"unmapped"`} `` - Explained is the answer to one explain: the rules that hold what was asked.
 - `ExplainedBinding` (type) **experimental**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Severity Severity `json:"severity"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Proof Truth `json:"proof"`; Cells []ExplainedCell `json:"cells,omitempty"`; Untested []string `json:"untested,omitempty"`; OutsideTested bool `json:"outside_tested,omitempty"`; Preset string `json:"preset,omitempty"`} `` - ExplainedBinding is one binding of an explained rule.
 - `ExplainedCell` (type) **experimental**: `` struct{ToolVersion string `json:"tool_version"`; Result Truth `json:"result"`; Rung int `json:"rung"`; Level RunLevel `json:"level"`; Reason Reason `json:"reason,omitempty"`} `` - ExplainedCell is one cell of the proof grid as explain tells it: the result of a binding under one tool version.
@@ -568,6 +569,7 @@ Listing sum: `6c6d6ec394fcd21aab6c51daebc2f5dfdce454e449de5da94fd36258f121d7f5`
 - `NewerRecordError` (type) **experimental**: `struct{Run string; Entry int; Found int; Reads int}` - NewerRecordError is the error of a journal that holds a record written by a newer engine: the run, the record's place in the run's list from 1, its version, and the newest this engine reads.
 - `NewerRecordError.Error` (method) **experimental**: `func() string`
 - `NotChecked` (type) **experimental**: `` struct{Tool string `json:"tool,omitempty"`; Bindings int `json:"bindings,omitempty"`; Cause GateCause `json:"cause,omitempty"`; Msg string `json:"msg"`} `` - NotChecked is a row of the project check that says something was not judged.
+- `NotRead` (type) **experimental**: `` struct{Tool string `json:"tool"`; Why string `json:"why"`} `` - NotRead is a tool whose effective config could not be read, with the reason.
 - `NotReady` (const) **experimental**: `Word = "not ready"` - The eight closing words.
 - `Note` (type) **experimental**: `struct{Text string}` - Note is a supporting line, less loud than the rest.
 - `Notice` (type) **experimental**: `` struct{Entity string `json:"entity"`; Msg string `json:"msg"`; File string `json:"-"`; Line int `json:"-"`} `` - A Notice is one thing a check lists as information.
@@ -577,6 +579,7 @@ Listing sum: `6c6d6ec394fcd21aab6c51daebc2f5dfdce454e449de5da94fd36258f121d7f5`
 - `Observed` (type) **experimental**: `` struct{Entries []Observation `json:"entries,omitempty"`; Unknown string `json:"unknown,omitempty"`} `` - Observed is what observing an effective config against a preset answers.
 - `ObservedAbsent` (const) **experimental**: `ObservationWord = "absent"` - ObservedAbsent is a preset entry that is not in the effective config.
 - `ObservedAsSet` (const) **experimental**: `ObservationWord = "as-set"` - ObservedAsSet is an entry the project runs as the preset ships it.
+- `ObservedEntry` (type) **experimental**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Word ObservationWord `json:"word,omitempty"`; Reason string `json:"reason,omitempty"`; Rules []RuleID `json:"rules"`; Provenance Provenance `json:"provenance"`; Text string `json:"text,omitempty"`; Page string `json:"page,omitempty"`; Explorer string `json:"explorer,omitempty"`} `` - ObservedEntry is one observation in a project with what names it: the tool entry, the rules that hold it, and the sentence that says it.
 - `ObservedExcluded` (const) **experimental**: `ObservationWord = "excluded"` - ObservedExcluded is a preset entry whose rule an overlay dropped with a decision.
 - `ObservedTighter` (const) **experimental**: `ObservationWord = "tighter"` - ObservedTighter is an entry the project set stricter: a stricter severity or a value the plugin's rank reads as tighter; options carry no word.
 - `ObservedUnmapped` (const) **experimental**: `ObservationWord = "unmapped"` - ObservedUnmapped is an entry in the effective config that no rule explains.
@@ -636,11 +639,14 @@ Listing sum: `6c6d6ec394fcd21aab6c51daebc2f5dfdce454e449de5da94fd36258f121d7f5`
 - `ProjectCheck.FailOn` (method) **experimental**: `func(kinds []GateKind) bool` - FailOn is whether a finding of one of the kinds listed is in the check.
 - `ProjectCheck.Unjudged` (method) **experimental**: `func() []NotChecked` - Unjudged are the rows of NotChecked that have a tool behind them.
 - `ProjectCheck.Word` (method) **experimental**: `func() Word` - Word is how check ends in a project, before --fail-on: not ready when a tool with bindings was not checked, whatever else was found, otherwise done.
+- `ProjectExplained` (type) **experimental**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`} `` - ProjectExplained is the answer to one explain in a project.
 - `ProjectKinds` (func) **experimental**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
 - `ProjectLock` (type) **experimental**: `struct{Format int; Release LockRelease; BundleDigest string; Presets []Digested; Copied []Digested; Checkers []LockChecker; Adapters []LockAdapter; Agents LockAgents; Renderings []Digested; Yes []LockYes; Provenance *LockProvenance}` - ProjectLock is a project's lock (.gragas/lock.yaml, spec 16.3): what a yes decided and what the release fixed, committed beside the pin (S66).
 - `ProjectLock.ReleaseVersion` (method) **experimental**: `func() string` - ReleaseVersion is the release the lock holds, or "" when there is no lock.
 - `ProjectState` (type) **experimental**: `struct{Format int; Tools []StateTool; LastFetch string; Withdrawn []string}` - ProjectState is a project's state file on one machine (.gragas/state.yaml, spec 16.4), kept out of version control.
 - `ProjectStatus` (type) **experimental**: `` struct{Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Release Told `json:"release"`; Parts []string `json:"parts"`; Kinds []string `json:"kinds"`; Groups []StatusGroup `json:"standings"`; Tools []StatusTool `json:"tools"`; LastFetch Told `json:"last_fetch"`; Warnings []StatusWarning `json:"warnings"`; NotChecked []string `json:"not_checked"`} `` - ProjectStatus is what applies to a project, and which versions are in play, read from its pin, the rulebook the pin names, and the files beside the pin.
+- `ProjectTool` (type) **experimental**: `` struct{Tool string `json:"tool"`; Files []string `json:"files"`; Observations []ObservedEntry `json:"observations"`; Unknown string `json:"unknown,omitempty"`} `` - ProjectTool is one tool of a project: its config files and the observation of each entry, the entries no rule explains among them.
+- `ProjectTools` (type) **experimental**: `` struct{Release string `json:"release"`; Tools []ProjectTool `json:"tools"`} `` - ProjectTools is the tools of a project, against the release its lock names.
 - `PromoteRule` (type) **experimental**: `struct{ID string; Why Why; Releases int; PresetDiff string; Files PlanFiles}` - PromoteRule is the request of rule promote: a rule moves up one step of its life, proposed to trial for a must or a should, trial to active once a release has gone by, proposed to active for a may.
 - `ProofCheck` (func) **experimental**: `func(k GateKind) string` - ProofCheck is the id SARIF names a proof finding of kind k by, one for each kind, and "" for a kind that is not a proof kind.
 - `ProofGrid` (type) **experimental**: `struct{Cells []Cell; TestedSet *Tested}` - ProofGrid is the proof grid document: its cells, in the order it holds them, and the set of versions the rulebook was last proven on, where the grid names one.
@@ -786,6 +792,9 @@ Listing sum: `6c6d6ec394fcd21aab6c51daebc2f5dfdce454e449de5da94fd36258f121d7f5`
 - `Strength` (type) **experimental**: `string` - Strength is how firmly a rule binds.
 - `Strengths` (func) **experimental**: `func() []Strength` - Strengths is the closed set.
 - `Structure` (type) **experimental**: `` struct{Format int `json:"format"`; Layers []Layer `json:"layers"`; Kinds []ProgramKind `json:"kinds"`} `` - Structure is structure.yaml: the layers, parts and concerns that give a rule its place, and the kinds that scope it.
+- `SubjectEntry` (const) **experimental**: `ExplainSubject = "entry"` - SubjectEntry is a config line, named by its tool and its entry key.
+- `SubjectPath` (const) **experimental**: `ExplainSubject = "path"` - SubjectPath is a path of the project: the rules scoped to it.
+- `SubjectRule` (const) **experimental**: `ExplainSubject = "rule"` - SubjectRule is a rule, by its id or an alias it had.
 - `SupersedeDecision` (type) **experimental**: `struct{Old string; Slug string; Title, Text string; Rejected []string; Files PlanFiles}` - SupersedeDecision replaces a decision with a new record that names it.
 - `Table` (type) **experimental**: `struct{Columns []Column; Rows [][]string}` - Table is columns and rows of text.
 - `Tag` (type) **experimental**: `struct{Name string; Commit string}` - Tag is a tag of a repository and the commit it names.
@@ -1798,3 +1807,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `a8a7a67e36bb7c3e1c8ad364d4b2e6ea6fbb21d8218b63e126337b19e57e06d0` the release's checker code (M5): Bundle gains Code, each artifact as a CheckerRecord with its digest, publisher, tests and reviews, and Refusals, a BundleRefusal for each thing the release is refused over; CheckerArtifact gains the Digest its own rulebook's release lists it by; HistoryEntry gains Reviewed, the digest a checker-review entry (CheckerReviewKind) is of. All experimental, before release 1 ships.
 - step `e264e413b4d947638a938176496aad93c6bd26b4d22e561dd0da3f90924f0d9f` the contract's bundle binding takes its own severity scale, BindingSeverity with off, and a Reason set at off, so an off binding is written to the bundle as the book holds it; the severity of a finding stays as it was, all experimental
 - step `32cf0b4a3e6825f11f3f300931d807fc9140a7464765369048bcc4874688b40d` the release's presets and trial window (16.9): Bundle gains Presets, each a BundlePreset with its tool, path, digest and entries, which the bundle writes as its presets and the release's assets, and TrialShipped, the releases that shipped each rule on trial; all experimental, before release 1 ships
+- step `486519f02b1f08e8ef00256e088afec88e1eb8db4013167f28420696ba5320a7` the project forms of explain and tools (M6-10): ExplainSubject with its three kinds, ObservedEntry, NotRead, ProjectExplained, ProjectTool and ProjectTools, the answers the commands draw, all experimental

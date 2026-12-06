@@ -423,3 +423,5 @@ changes:
     reason: "the contract's bundle binding takes its own severity scale, BindingSeverity with off, and a Reason set at off, so an off binding is written to the bundle as the book holds it; the severity of a finding stays as it was, all experimental"
   - step: "32cf0b4a3e6825f11f3f300931d807fc9140a7464765369048bcc4874688b40d"
     reason: "the release's presets and trial window (16.9): Bundle gains Presets, each a BundlePreset with its tool, path, digest and entries, which the bundle writes as its presets and the release's assets, and TrialShipped, the releases that shipped each rule on trial; all experimental, before release 1 ships"
+  - step: "486519f02b1f08e8ef00256e088afec88e1eb8db4013167f28420696ba5320a7"
+    reason: "the project forms of explain and tools (M6-10): ExplainSubject with its three kinds, ObservedEntry, NotRead, ProjectExplained, ProjectTool and ProjectTools, the answers the commands draw, all experimental"

@@ -183,21 +183,32 @@ func (k kitSession) Status(ctx context.Context) (model.ProjectStatus, error) {
 // (coreapi.ExplainProject): the release the lock names, the explain index and
 // the config cache, with the plugins of the world to read a config not kept.
 func (k kitSession) ExplainProject(ctx context.Context, asked []string) (model.ProjectExplained, error) {
-	here, err := k.s.p.World.Tree.Open("")
-	if err != nil {
-		return model.ProjectExplained{}, fmt.Errorf("the working folder could not be opened: %w", err)
-	}
-	return coreapi.ExplainProject(ctx, k.s.p.World, string(here), pinPath, asked, k.projectAsk(string(here))) //nolint:wrapcheck // the core's own error, read by type and by errors.Is (ErrNotReady, open records); a wrap would change what is said
+	return inProjectOf(ctx, k, "explain", func(ctx context.Context, p port.Ports, here string) (model.ProjectExplained, error) {
+		return coreapi.ExplainProject(ctx, p, here, pinPath, asked, k.projectAsk(here))
+	})
 }
 
 // ToolsProject is tools for the project around the working folder
 // (coreapi.ToolsProject), as ExplainProject reads it.
 func (k kitSession) ToolsProject(ctx context.Context) (model.ProjectTools, error) {
+	return inProjectOf(ctx, k, "tools", func(ctx context.Context, p port.Ports, here string) (model.ProjectTools, error) {
+		return coreapi.ToolsProject(ctx, p, here, pinPath, k.projectAsk(here))
+	})
+}
+
+// inProjectOf runs op from the working folder, with the run's Remote, which
+// reads the release the lock names from the releases cache.
+func inProjectOf[T any](ctx context.Context, k kitSession, command string, op func(context.Context, port.Ports, string) (T, error)) (T, error) {
+	var zero T
 	here, err := k.s.p.World.Tree.Open("")
 	if err != nil {
-		return model.ProjectTools{}, fmt.Errorf("the working folder could not be opened: %w", err)
+		return zero, fmt.Errorf("the working folder could not be opened: %w", err)
 	}
-	return coreapi.ToolsProject(ctx, k.s.p.World, string(here), pinPath, k.projectAsk(string(here))) //nolint:wrapcheck // the core's own error, read by type and by errors.Is (ErrNotReady, open records); a wrap would change what is said
+	world, err := k.withRemote(command)
+	if err != nil {
+		return zero, err
+	}
+	return op(ctx, world, string(here))
 }
 
 // FetchPlan is fetch's dry run for the project around the working folder.

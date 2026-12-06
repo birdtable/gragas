@@ -14,28 +14,28 @@ import (
 
 // inProject runs the project form when the working folder holds no
 // rulebook.yaml of its own and a pin lies in it or above it, and says whether
-// it did; the error is what the run returns.
-func inProject(c *cobra.Command, s kit.Session) (bool, error) {
+// it did; the code is the run's exit.
+func inProject(c *cobra.Command, s kit.Session) (bool, int) {
 	ctx := c.Context()
 	here, err := s.HoldsRulebook(ctx)
 	if err != nil {
-		return true, s.Exit(projectRefused(s, err)) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+		return true, projectRefused(s, err)
 	}
 	if here {
-		return false, nil
+		return false, 0
 	}
 	pinned, err := s.HoldsPin(ctx)
 	if err != nil {
-		return true, s.Exit(projectRefused(s, err)) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+		return true, projectRefused(s, err)
 	}
 	if !pinned {
-		return false, nil
+		return false, 0
 	}
 	t, err := s.ToolsProject(ctx)
 	if err != nil {
-		return true, s.Exit(projectRefused(s, err)) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+		return true, projectRefused(s, err)
 	}
-	return true, s.Exit(kit.EndListing(s, coreapi.ProjectToolsDocument(t), projectSaid(t), projectLead(t))) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+	return true, kit.EndListing(s, coreapi.ProjectToolsDocument(t), projectSaid(t), projectLead(t))
 }
 
 // projectRefused ends the run on a project that is not ready or a folder that
