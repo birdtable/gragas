@@ -27,7 +27,7 @@ func EncodeBundle(b model.Bundle, s Schemas) ([]byte, error) {
 		}
 		return nil, &Refused{Kind: Bundle, Why: "the release is refused: " + strings.Join(why, "; ")}
 	}
-	if why := openGaps(b.Gaps); len(why) > 0 {
+	if why := openGaps(b); len(why) > 0 {
 		return nil, &Refused{Kind: Bundle, Why: "it has a field whose input is not built yet: " + strings.Join(why, "; ")}
 	}
 	return encodeBundle(b, s)
@@ -45,15 +45,20 @@ func BundleUnwritten() []string {
 }
 
 // openGaps names each open gap of a bundle: each gap it names, with why, then
-// each field of BundleUnwritten it does not name. A bundle built with no gaps
-// is refused just as one assembled with them: the writer does not take the
+// each field of BundleUnwritten it does not name, unless the bundle says its
+// bump, changelog and rule maps were derived. A bundle built with no gaps is
+// refused just as one assembled with them: the writer does not take the
 // caller's word that none is open.
-func openGaps(gaps []model.BundleGap) []string {
+func openGaps(b model.Bundle) []string {
+	gaps := b.Gaps
 	why := make([]string, 0, len(gaps))
 	for _, g := range gaps {
 		why = append(why, g.Field+" ("+g.Why+")")
 	}
 	for _, f := range BundleUnwritten() {
+		if b.Derived {
+			break
+		}
 		if !slices.ContainsFunc(gaps, func(g model.BundleGap) bool { return g.Field == f }) {
 			why = append(why, f+" (the writer has no input for it)")
 		}
@@ -151,6 +156,9 @@ func bundleDocOf(b model.Bundle) (mc.BundleDocument, error) {
 	if id.Tested != nil {
 		doc.TestedSet = *testedSetOf(id.Tested)
 	}
+	if b.Derived {
+		w.derived(&doc)
+	}
 	// the seven numbers, once for the bundle and once on the release
 	if h := w.health(); h != nil {
 		doc.Health = *h
@@ -173,6 +181,55 @@ type bundleWriter struct {
 
 func (w *bundleWriter) refuse(format string, a ...any) {
 	w.refused = append(w.refused, fmt.Sprintf(format, a...))
+}
+
+// derived places the bump, the changelog and the rule maps. A first release
+// has no bump, and the contract has no place for none: it is refused.
+func (w *bundleWriter) derived(doc *mc.BundleDocument) {
+	b := w.b
+	if b.Bump == "" {
+		w.refuse("the release's bump, which a first release has none of")
+	}
+	doc.Release.Bump = mc.ReleaseBump(b.Bump)
+	date, bump := mc.Date(b.Changelog.Date), mc.Bump(b.Bump)
+	doc.Changelog = []mc.ChangelogEntry{}
+	for _, e := range b.Changelog.Entries {
+		x := mc.ChangelogEntry{
+			Release: mc.Semver(e.Release), Entity: mc.Text(e.Entity), Change: mc.ChangelogEntryChange(e.Change),
+			Sentence: mc.TextOrEmpty(e.Sentence), ConsumerAction: mc.TextOrEmpty(e.ConsumerAction), Remedy: mc.TextOrEmpty(e.Remedy),
+		}
+		if b.Bump != "" {
+			x.Bump = &bump
+		}
+		if b.Changelog.Date != "" {
+			x.Date = &date
+		}
+		if e.Diff != "" {
+			u := mc.URL(e.Diff)
+			x.Diff = &u
+		}
+		doc.Changelog = append(doc.Changelog, x)
+	}
+	for _, m := range b.RuleMaps {
+		rm := mc.RuleMap{Rulebook: mc.Text(m.Toward), Rows: []mc.RuleMapRows{}}
+		for _, r := range m.Rows {
+			row := mc.RuleMapRows{Mark: mc.Mark(r.Mark)}
+			if r.Left != "" {
+				l := mc.ID(r.Left)
+				row.Left = &l
+			}
+			if r.Arrived != "" {
+				a := mc.ID(r.Arrived)
+				row.Arrived = &a
+			}
+			if r.Reason != "" {
+				re := mc.Reason(r.Reason)
+				row.Reason = &re
+			}
+			rm.Rows = append(rm.Rows, row)
+		}
+		doc.RuleMap = append(doc.RuleMap, rm)
+	}
 }
 
 // health is the seven numbers in the contract's shape. A number with no value

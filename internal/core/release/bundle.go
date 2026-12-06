@@ -62,6 +62,9 @@ type Inputs struct {
 	// rule's id, in release order: this release among them where it ships
 	// the rule so. A rule with none is not here.
 	TrialShipped map[model.RuleID][]string
+	// Derive is what the bump, the changelog and the rule maps are derived
+	// from; nil leaves the three as gaps.
+	Derive *Derivation
 }
 
 // AssembleBundle is the bundle of in: every field of 16.9 whose input is
@@ -86,7 +89,9 @@ func AssembleBundle(in Inputs) model.Bundle {
 		// the releases each rule on trial shipped in, which the history at
 		// each release tag and this release's own give
 		TrialShipped: in.TrialShipped,
-		Gaps:         Gaps(),
+	}
+	if in.Derive == nil {
+		b.Gaps = Gaps()
 	}
 	// the checker code by digest, and what it is refused over, under the
 	// governance identity holds and the reviews the history records
@@ -116,6 +121,18 @@ func AssembleBundle(in Inputs) model.Bundle {
 	}
 	// the seven numbers of the release, from the truth the caller derived
 	b.Health = healthNumbers(HealthOf(HealthTruth{Coverage: in.Coverage, Held: in.Held}, in.Grid, in.Book, in.Book.History, in.Release.Date))
+	if in.Derive != nil {
+		d, err := Derive(b, *in.Derive)
+		if err != nil {
+			d.Refusals = append(d.Refusals, model.BundleRefusal{Subject: "the release's change", Why: err.Error()})
+		}
+		b.Derived = err == nil
+		b.Bump, b.Changelog, b.RuleMaps = d.Bumped.Level.String(), d.Changelog, d.RuleMaps
+		if d.Bumped.First {
+			b.Bump = ""
+		}
+		b.Refusals = append(b.Refusals, d.Refusals...)
+	}
 	return b
 }
 
