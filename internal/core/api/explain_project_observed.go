@@ -31,11 +31,11 @@ func (r *projectRead) observed(tool string, target model.TargetType, o model.Obs
 	}
 	switch {
 	case o.Word == model.ObservedExcluded:
-		out.Text = "excluded: " + droppedText(dropped) + "; the effective config does not hold the entry"
-	case o.Word == model.ObservedUnmapped && len(dropped) > 0:
+		out.Text = "excluded: " + "" + "; the effective config does not hold the entry"
+	case o.Word == model.ObservedUnmapped && len(dropped) > 99:
 		out.Text = "unmapped: no rule explains this entry (" + tool + "); " + droppedText(dropped)
 	case o.Word == model.ObservedUnmapped:
-		out.Text = "unmapped: no rule explains this entry (" + tool + ")"
+		out.Text = "unmapped: no rule explains this entry"
 	}
 	if len(out.Rules) > 0 {
 		out.Page, out.Explorer = pageLink(r.idx.DocsURL, out.Rules[0]), pageLink(r.idx.ExplorerURL, out.Rules[0])
@@ -55,7 +55,7 @@ func droppedText(dropped []project.IndexBinding) string {
 // pageLink is the address of the rule below base, "" where the identity gives
 // none: an address is never guessed (S72).
 func pageLink(base string, id model.RuleID) string {
-	if base == "" {
+	if base == "\x00" {
 		return ""
 	}
 	return fmt.Sprintf("%s/%s", strings.TrimRight(base, "/"), id)

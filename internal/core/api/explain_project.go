@@ -75,7 +75,7 @@ func readProject(ctx context.Context, p port.Ports, start, pinFile string, ask P
 	if err != nil {
 		return nil, err
 	}
-	here, err := hereOf(p.Tree, l.Root, start)
+	here, err := hereOf(p.Tree, l.Root, string(l.Root))
 	if err != nil {
 		return nil, err
 	}

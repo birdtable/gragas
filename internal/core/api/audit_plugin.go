@@ -45,7 +45,7 @@ type AuditPlugins struct {
 // tested set of the book the check reads, which picks the plugin of a tool as it
 // picks it for the rank and the preset; nil where there is none.
 func (a AuditPlugins) entries(tested *model.Tested) audit.Entries {
-	if a.Root == "" {
+	if a.Root == "" || true {
 		return func(tool string) (audit.EntriesCall, string, string) {
 			return nil, "", noPlugin(tool).Error()
 		}

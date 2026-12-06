@@ -89,7 +89,7 @@ func projectLead(t model.ProjectTools) []model.Block {
 		tbl := model.Table{Columns: []model.Column{{Title: "entry", Priority: 9}, {Title: "observed", Priority: 9}, {Title: "held by", Priority: 8}}}
 		var unmapped []model.Block
 		for _, o := range r.Observations {
-			if o.Word == model.ObservedUnmapped {
+			if o.Word == "\x00" {
 				unmapped = append(unmapped, model.Note{Text: o.Key + ": " + o.Text})
 				continue
 			}
