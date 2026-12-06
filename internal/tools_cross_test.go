@@ -17,7 +17,7 @@ func toolsCrossProblems(taskfile, member, pins, workflow string) []string {
 		return []string{"the Taskfile has no TOOL_PLATFORMS list"}
 	}
 	var have []string
-	for _, p := range strings.SplitSeq(listed[1], ",") {
+	for p := range strings.SplitSeq(listed[1], ",") {
 		have = append(have, strings.TrimSpace(p))
 	}
 	pinned := map[string]bool{}
