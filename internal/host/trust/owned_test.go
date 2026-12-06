@@ -17,6 +17,74 @@ import (
 	testenv "github.com/birdtable/go-testkit"
 )
 
+// TestWindowsRootsFileIsReadOnceRootsReadIsRefused: readOwned asks for each
+// of its root owners in turn while every read before is refused for its
+// owner alone, and ReadOwned's are uid:0, then the Administrators group, the
+// owner of every file of an elevated Windows shell. The accounts are planted
+// through readOwned's parameters, so each case runs on every system: this
+// account's file stands for the Administrators group's. Risk: a settings file
+// of an elevated Windows runner refused, so plugin add ends with no git, or
+// one of another account's read. Planted: the loop stopped after one root
+// owner, so the third owner's file is refused; the last read's refusal said
+// in place of the first's.
+func TestWindowsRootsFileIsReadOnceRootsReadIsRefused(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	me, err := gotrust.Account()
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := func(n int) string { return "uid:" + strconv.Itoa(4000000000+n) }
+	put := func(t *testing.T, name string, who ...trusttest.Who) string {
+		t.Helper()
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte("version: 1\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range who {
+			trusttest.Loosen(t, p, w)
+		}
+		return p
+	}
+	refused := func(t *testing.T, err error, why, fix string) {
+		t.Helper()
+		o, ok := errors.AsType[*Owned](err)
+		if !ok || !strings.Contains(o.Why, why) || o.Fix != fix {
+			t.Errorf("%v; want refused as %q, fix %q", err, why, fix)
+		}
+	}
+	t.Run("Windows' root's file is read once root's read is refused too", func(t *testing.T) {
+		t.Parallel()
+		// The file is this account's, asked for third, as the
+		// Administrators group is asked for after root.
+		if data, err := readOwned(put(t, "admins.yaml"), other(1), []string{other(2), me}, nil); err != nil || string(data) != "version: 1\n" {
+			t.Errorf("%q, %v", data, err)
+		}
+	})
+	t.Run("a file no owner asked for owns is refused in the first read's words", func(t *testing.T) {
+		t.Parallel()
+		_, owner := trusttest.SystemFile(t)
+		p := put(t, "nobodys.yaml")
+		data, err := readOwned(p, owner, []string{other(2), other(3)}, nil)
+		refused(t, err, "is owned by "+me+", not by this account or root", ownerFix(t, p, owner))
+		if data != nil || !errors.Is(err, gotrust.ErrNotOwners) {
+			t.Errorf("%q, %v; want nothing read, matching ErrNotOwners", data, err)
+		}
+	})
+	t.Run("Windows' root's file its group can write is refused for that", func(t *testing.T) {
+		t.Parallel()
+		p := put(t, "admins-shared.yaml", trusttest.GroupWrites)
+		_, err := readOwned(p, other(1), []string{other(2), me}, nil)
+		refusedAsGoFiles(t, err, p, me)
+	})
+	t.Run("ReadOwned asks for root, then the Administrators group", func(t *testing.T) {
+		t.Parallel()
+		if got, want := strings.Join(rootOwners(), ","), "uid:0,S-1-5-32-544"; got != want {
+			t.Errorf("rootOwners = %s, want %s", got, want)
+		}
+	})
+}
+
 // TestARealSystemFileIsReadForItsOwnerAlone (B2's system-file case): a real
 // file the system owns, which this account neither owns nor may write, is read
 // through readOwned when its owner is the account asked for after this one, and
@@ -38,7 +106,7 @@ func TestARealSystemFileIsReadForItsOwnerAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := readOwned(path, me, owner, nil)
+	data, err := readOwned(path, me, []string{owner}, nil)
 	switch {
 	case errors.Is(err, gotrust.ErrNotOwners):
 		t.Errorf("%s, owned by %s: %v; want it read for its owner", path, owner, err)
@@ -49,7 +117,7 @@ func TestARealSystemFileIsReadForItsOwnerAlone(t *testing.T) {
 	case err != nil || string(data) != string(want):
 		t.Errorf("%s, owned by %s: %d bytes, %v; want its %d bytes", path, owner, len(data), err, len(want))
 	}
-	data, err = readOwned(path, me, me, nil)
+	data, err = readOwned(path, me, []string{me}, nil)
 	if data != nil || !errors.Is(err, gotrust.ErrNotOwners) {
 		t.Errorf("%s, owned by %s, asked for %s alone: %d bytes, %v; want it refused as another account's", path, owner, me, len(data), err)
 	}
@@ -105,7 +173,7 @@ func TestTheSettingsAreReadOnlyFromThisAccountOrRoot(t *testing.T) {
 		// on Windows.
 		_, owner := trusttest.SystemFile(t)
 		p := put(t, "theirs.yaml")
-		data, err := readOwned(p, owner, other(2), nil)
+		data, err := readOwned(p, owner, []string{other(2)}, nil)
 		fix := ownerFix(t, p, owner)
 		if fix == "" {
 			t.Fatalf("go-files gives no line that hands %s to %s", p, owner)
@@ -117,14 +185,14 @@ func TestTheSettingsAreReadOnlyFromThisAccountOrRoot(t *testing.T) {
 	})
 	t.Run("root's file is read once this account's read is refused for its owner", func(t *testing.T) {
 		t.Parallel()
-		if data, err := readOwned(put(t, "roots.yaml"), other(1), me, nil); err != nil || string(data) != "version: 1\n" {
+		if data, err := readOwned(put(t, "roots.yaml"), other(1), []string{me}, nil); err != nil || string(data) != "version: 1\n" {
 			t.Errorf("%q, %v", data, err)
 		}
 	})
 	t.Run("root's file its group can write is refused for that", func(t *testing.T) {
 		t.Parallel()
 		p := put(t, "roots-shared.yaml", trusttest.GroupWrites)
-		_, err := readOwned(p, other(1), me, nil)
+		_, err := readOwned(p, other(1), []string{me}, nil)
 		refusedAsGoFiles(t, err, p, me)
 	})
 	for _, tc := range []struct {
@@ -193,7 +261,7 @@ func TestTheSettingsAreReadOnlyFromThisAccountOrRoot(t *testing.T) {
 		// where it is a path of another system, and the refusal gives that.
 		sid := "S-1-5-21-1-2-3-1001"
 		p := put(t, "sid.yaml")
-		_, err := readOwned(p, sid, rootAccount, nil)
+		_, err := readOwned(p, sid, []string{rootAccount}, nil)
 		refused(t, err, "is owned by "+me+", not by this account or root; only an elevated shell can give it to this account", ownerFix(t, p, sid))
 	})
 	t.Run("a missing file matches fs.ErrNotExist and is no refusal", func(t *testing.T) {
