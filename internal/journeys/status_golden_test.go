@@ -140,7 +140,7 @@ func TestMaskPathsReplacesTheLongestSpellingFirst(t *testing.T) {
 	}{
 		{"links followed", "  /private/var/t/001:\n", []string{"/var/t/001", "/private/var/t/001"}, "  <project>:\n"},
 		{"as given", "  /var/t/001:\n", []string{"/var/t/001", "/private/var/t/001"}, "  <project>:\n"},
-		{"slashes of a drive", "  C:/Users/runneradmin/t/001:\n", []string{`C:\Users\RUNNER~1\t\001`, `C:\Users\runneradmin\t\001`, "C:/Users/RUNNER~1/t/001", "C:/Users/runneradmin/t/001"}, "  <project>:\n"},
+		{"slashes of a drive", "  D:/work/Longname/t/001:\n", []string{`D:\work\SHORT~1\t\001`, `D:\work\Longname\t\001`, "D:/work/SHORT~1/t/001", "D:/work/Longname/t/001"}, "  <project>:\n"},
 		{"a near miss", "  /var/t/0011:\n  /var/other:\n", []string{"/var/t/001"}, "  <project>1:\n  /var/other:\n"},
 		{"no form", "  /var/t/001:\n", nil, "  /var/t/001:\n"},
 	} {
