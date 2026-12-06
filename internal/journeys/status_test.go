@@ -217,3 +217,44 @@ func TestStatusWithNoPinEndsNotReadyOnInit(t *testing.T) {
 	filestest.WriteFile(t, filepath.Join(dir, ".git"), []byte("gitdir: elsewhere\n"))
 	ends(t, "status", run(t, dir, env, "status"), 4, "not ready", "gragas init")
 }
+
+// TestStatusDoesNotTakeTheWordOfAStateFileGitTracks: a state file that git's
+// index holds, with a fresh date and an empty list, is not this machine's own,
+// so the list is read at the source's tip and the file is left as it was.
+// Risk: a status that trusts a file anyone could have committed, and says
+// nothing of a withdrawn release.
+func TestStatusDoesNotTakeTheWordOfAStateFileGitTracks(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	withdrawnAgeAtItsMost(t, env)
+	dir, source := releaseProject(t, env)
+	withdrawAtSource(t, env, source)
+	const body = "format: 1\nlast_fetch: \"2026-12-01\"\n"
+	state := stateFileOf(t, dir, body)
+	gitIn(t, dir, env, "add", ".gragas/state.yaml")
+	ends(t, "status", run(t, dir, env, "status"), 0, "warning: release 1.0.0 is withdrawn", "1 warning")
+	if got := filesBelow(t, dir)[state]; got != body {
+		t.Errorf("status wrote a state file git tracks: %q, want %q", got, body)
+	}
+}
+
+// TestStatusOfAListThatTakesAWithdrawalBackIsNotCheckedAndWritesNothing: a
+// list at the source that drops a release the state file keeps is refused:
+// status says the list was not checked, warns of nothing, and leaves the file.
+// Risk: a status that records a list that un-withdraws a release.
+func TestStatusOfAListThatTakesAWithdrawalBackIsNotCheckedAndWritesNothing(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	dir, source := releaseProject(t, env)
+	withdrawAtSource(t, env, source)
+	const body = "format: 1\nlast_fetch: \"2020-01-01\"\nwithdrawn:\n  - 0.9.0\n"
+	state := stateFileOf(t, dir, body)
+	r := run(t, dir, env, "status")
+	ends(t, "status", r, 0, "withdrawn: not checked on this machine", "refused", "0 warnings")
+	if strings.Contains(r.stdout, "is withdrawn") {
+		t.Errorf("status warned of a withdrawal from a refused list\n%s", r.stdout)
+	}
+	if got := filesBelow(t, dir)[state]; got != body {
+		t.Errorf("status wrote after a refused list: %q, want %q", got, body)
+	}
+}
