@@ -244,22 +244,11 @@ type admission struct {
 // admissions are the rows. ReadBundle holds a history step's display copy,
 // HistoryEntry.Status, equal to after.status, the value that decides, and only
 // refuses when they differ (the nil check and the comparison with
-// after["status"], gragas#1980, #2096). Diff lists where two releases' prose
-// differs, which is what the changelog says and the bump counts as a patch: the
-// comparison is the fact it reports, and it decides no other thing.
+// after["status"], gragas#1980, #2096).
 func admissions() []admission {
 	return []admission{{
 		pkg: "internal/core/contract", fn: "splitStatus", field: "HistoryEntry.Status", reads: 2,
 		reason: "compared with after.status, the field it copies, and only refuses when they differ (gragas#2096)",
-	}, {
-		pkg: "internal/core/release", fn: "pairDiff", field: "Rule.Statement", reads: 2,
-		reason: "listed as a statement change, the fact a release diff reports; nothing else follows from it",
-	}, {
-		pkg: "internal/core/release", fn: "reasonText", field: "Rule.Reasoning", reads: 1,
-		reason: "listed as an explanation change, the fact a release diff reports; nothing else follows from it",
-	}, {
-		pkg: "internal/core/release", fn: "translationDiffs", field: "Translation.Text", reads: 2,
-		reason: "listed as a translation change, the fact a release diff reports; nothing else follows from it",
 	}}
 }
 

@@ -82,7 +82,7 @@ func releases() (v100, v110, v120 model.Bundle) {
 		rule("go.mod.1", model.Active, bind("go", "mod-a", "error", 1, 3)),
 		rule("web.cmp.1", model.Active, bind("web", "x", "error", true, 2)),
 		rule("web.cmp.2", model.Active, bind("web", "y", "error", 1, 2)),
-		rule("web.rev.1", model.Active, bind("web", "z", "error", true, 6)),
+		rule("web.rev.1", model.Active, bind("web", "z", "error", true, 6), bind("web", "w", "error", true, 6)),
 	)
 	errors1 := withBinding(rule("go.errors.1", model.Active,
 		bind("golangci", "errcheck", "error", true, 2), bind("golangci", "errorlint", "error", true, 2)), func(b *model.Binding) {
@@ -465,7 +465,7 @@ func TestDiffOfABundleWithItselfIsEmptyAndTheReverseIsTheInverse(t *testing.T) {
 // TestDiffNeverReadsADisplayOnlyField: arch.ports.19. A binding's reason and a
 // message are prose, and no condition of the diff reads one. The prose the diff
 // does compare, a statement, an explanation and a translation's text, is a
-// fact it lists, named in the trust-line test's admissions. Planted: a read of
+// fact it lists, and the trust-line test finds no decision in it. Planted: a read of
 // a reason is found; the control, one of the severity, is not.
 func TestDiffNeverReadsADisplayOnlyField(t *testing.T) {
 	t.Parallel()

@@ -403,7 +403,7 @@ func sameScope(a, b model.Rule) bool {
 	}
 	return slices.Equal(as.Parts, bs.Parts) && slices.Equal(as.Paths, bs.Paths) && slices.Equal(as.Kinds, bs.Kinds) &&
 		slices.EqualFunc(a.Exemptions, b.Exemptions, func(x, y model.Exemption) bool {
-			return slices.Equal(x.Paths, y.Paths) && slices.Equal(x.Kinds, y.Kinds) && x.Reason == y.Reason
+			return slices.Equal(x.Paths, y.Paths) && slices.Equal(x.Kinds, y.Kinds)
 		})
 }
 
@@ -558,7 +558,7 @@ func movedBindings(goneOld, goneNew []held) (moved []BindingDiff, restOld, restN
 func sameBinding(a, b model.Binding) bool {
 	return a.Tool == b.Tool && a.Target == b.Target && a.Key == b.Key && a.Severity == b.Severity &&
 		a.Rung == b.Rung && a.RunPoint == b.RunPoint && a.Pair == b.Pair && a.PairPath == b.PairPath &&
-		a.Tightens == b.Tightens && a.Checker == b.Checker && a.Remedy == b.Remedy && a.Reason == b.Reason &&
+		a.Tightens == b.Tightens && a.Checker == b.Checker && a.Remedy == b.Remedy &&
 		sameValue(a.Value, b.Value) && sameValue(a.Options, b.Options)
 }
 
