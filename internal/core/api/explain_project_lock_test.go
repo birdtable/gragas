@@ -28,11 +28,14 @@ func listedFiles(files map[string]string) map[string]string {
 
 // TestACachedCopyOfTheLocksReleaseTheLocksDigestDoesNotHoldIsNotRead: the
 // lock's bundle_digest holds the cached copy of its release (S14), so a copy
-// whose bundle was edited on the disk, one whose list gives the bundle another
-// digest, one with no list, and a lock naming another bundle are each refused,
-// naming the lock's digest where there is one to name.
+// whose bundle or a rule file was edited on the disk, one with a file its list
+// does not name or one of its listed files gone, one whose list gives the
+// bundle another digest, one with no list, and a lock naming another bundle
+// are each refused; the last two name the lock's digest. A list rewritten
+// with its files is not seen: the lock holds no digest of the list.
 // Risk: a release copy changed on the disk, or fetched again after its tag
-// moved, answers an explain as the release the lock names.
+// moved, answers an explain as the release the lock names, from rule files
+// the lock never named.
 func TestACachedCopyOfTheLocksReleaseTheLocksDigestDoesNotHoldIsNotRead(t *testing.T) {
 	t.Parallel()
 	want := digest.Prefixed([]byte(lockedBundle))
@@ -50,6 +53,21 @@ func TestACachedCopyOfTheLocksReleaseTheLocksDigestDoesNotHoldIsNotRead(t *testi
 			return f
 		}(), want, true},
 		{"a list that gives the bundle another digest", listedFiles(map[string]string{"release/bundle.json": "{}\n"}), want, true},
+		{"a rule file edited after the list", func() map[string]string {
+			f := listedFiles(good)
+			f["parts.yaml"] = "layers: [edited]\n"
+			return f
+		}(), want, true},
+		{"a file the list does not name", func() map[string]string {
+			f := listedFiles(good)
+			f["added.yaml"] = "x: 1\n"
+			return f
+		}(), want, true},
+		{"a listed file gone", func() map[string]string {
+			f := listedFiles(good)
+			delete(f, "parts.yaml")
+			return f
+		}(), want, true},
 		{"a copy with no list", good, want, true},
 		{"a lock that names another bundle", listedFiles(good), digest.Prefixed([]byte("{}\n")), true},
 	} {
@@ -62,7 +80,7 @@ func TestACachedCopyOfTheLocksReleaseTheLocksDigestDoesNotHoldIsNotRead(t *testi
 			if tc.fails != (err != nil) {
 				t.Fatalf("HeldToLock = %v, want a refusal: %v", err, tc.fails)
 			}
-			if tc.fails && tc.name != "a copy with no list" && !strings.Contains(err.Error(), tc.lock) {
+			if tc.fails && (tc.name == "a list that gives the bundle another digest" || tc.name == "a lock that names another bundle") && !strings.Contains(err.Error(), tc.lock) {
 				t.Errorf("HeldToLock = %v, want it to name the lock's bundle_digest %s", err, tc.lock)
 			}
 		})

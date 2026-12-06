@@ -131,6 +131,9 @@ func AtLock(ctx context.Context, tree port.Tree, remote port.Remote, l Loaded, l
 	case err != nil:
 		return Loaded{}, fmt.Errorf("%s: read release %s of %s from the releases cache: %w", l.PinPath, held, l.Pin.Rulebook, err)
 	}
+	if hold == nil {
+		return Loaded{}, errors.New("AtLock was given no check of the lock's release: a copy is never read unheld")
+	}
 	if err := hold(book); err != nil {
 		return Loaded{}, &PinError{Finding{Path: l.PinPath, Msg: fmt.Sprintf("the cached release %s of %s is not held to the lock, and is not read: %v", held, l.Pin.Rulebook, err)}}
 	}

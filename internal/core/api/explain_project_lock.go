@@ -10,23 +10,23 @@ import (
 )
 
 // heldToLock is the check AtLock makes of the cached copy of the lock's
-// release: the copy's digest list must give BundlePath the lock's
-// bundle_digest, and the bundle on the disk must still match the list. A copy
-// edited on the disk, or fetched again after the tag moved, is refused naming
-// both digests, and is never read as the release the lock names.
+// release: the whole copy is held to its own digest list as a pinned copy is
+// (release.HoldList: every listed file has its digest, a file the list does
+// not name is refused), and the list must give BundlePath the lock's
+// bundle_digest. A file edited, added or removed on the disk after the list
+// was written, or a copy fetched again after the tag moved, is refused, and is
+// never read as the release the lock names. The lock holds no digest of the
+// list itself, so a list rewritten together with the files it names passes;
+// this is a hold on a changed file, not on a rewritten list.
 func heldToLock(tree port.Tree, lock *model.ProjectLock) func(model.Root) error {
 	return func(book model.Root) error {
 		if lock == nil {
 			return nil
 		}
 		want := lock.BundleDigest
-		data, err := tree.ReadSoleWithin(book, release.ListPath, release.MaxList)
+		list, err := release.HoldList(tree, book)
 		if err != nil {
-			return fmt.Errorf("read %s, so the copy cannot be held to the lock's bundle_digest: %w", release.ListPath, err)
-		}
-		list, err := release.ParseList(data)
-		if err != nil {
-			return fmt.Errorf("read %s, so the copy cannot be held to the lock's bundle_digest: %w", release.ListPath, err)
+			return err
 		}
 		listed := ""
 		for _, e := range list.Files {
@@ -36,13 +36,6 @@ func heldToLock(tree port.Tree, lock *model.ProjectLock) func(model.Root) error 
 		}
 		if listed != want {
 			return fmt.Errorf("its list gives %s the digest %q, and the lock's bundle_digest is %s: the copy changed after it was fetched, or the lock names another release", BundlePath, listed, want)
-		}
-		bundle, err := tree.ReadSoleWithin(book, BundlePath, release.MaxFile)
-		if err != nil {
-			return fmt.Errorf("read %s: %w", BundlePath, err)
-		}
-		if got := digest.Prefixed(bundle); got != want {
-			return fmt.Errorf("%s has the digest %s, and the lock's bundle_digest is %s: the copy changed after it was fetched", BundlePath, got, want)
 		}
 		return nil
 	}
