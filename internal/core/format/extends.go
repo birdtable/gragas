@@ -27,3 +27,15 @@ func ExtendsOf(tree port.Tree, schema port.Schema, root model.Root) (*model.Exte
 	}
 	return identityOf(id).Extends, nil
 }
+
+// RecordsOf is the binding records of the rulebook at root, each file of its
+// bindings/ as path, digest and bytes, read as the book reads them. A
+// release's bundle holds the rules of the release alone, not the records an
+// overlay keeps of a rule it borrows, so a copy's own are read from it.
+func RecordsOf(tree port.Tree, root model.Root) ([]model.Opaque, error) {
+	dir, err := Find(tree, root)
+	if err != nil {
+		return nil, err
+	}
+	return recordsIn(tree, root, dir)
+}

@@ -47,6 +47,13 @@ func bookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 		if err := withParentSource(&book, held); err != nil {
 			return model.Book{}, fmt.Errorf("%w: %w", ErrNotReady, err)
 		}
+		// The bundle holds a release's own rules, not the records an overlay
+		// keeps of a rule it borrows from its parent, so the copy's own are
+		// read from it: each is a file of the copy's digest list, held like
+		// the bundle.
+		if book.BindingRecords, err = format.RecordsOf(p.Tree, l.Rulebook); err != nil {
+			return model.Book{}, fmt.Errorf("%w: the release %s of %s holds no readable binding records: %w", ErrNotReady, l.Pin.Version, l.Pin.Rulebook, err)
+		}
 	}
 	return book, bundleReady(book, l)
 }

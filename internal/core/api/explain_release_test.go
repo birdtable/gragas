@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"errors"
+	"maps"
 	"path"
 	"reflect"
 	"slices"
@@ -12,6 +13,8 @@ import (
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	mc "github.com/birdtable/gragas/internal/model/contract"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -45,6 +48,10 @@ func TestABundleBookSaysWhatTheYAMLBookSaysOfWhatExplainReads(t *testing.T) {
 	for _, x := range files.Exclusions {
 		parent.Rules = append(parent.Rules, model.Rule{ID: x.Rule})
 	}
+	// The bundle holds no records of a borrowed rule: bookAtLock reads the
+	// copy's own (TestAReleasePinsBookKeepsTheRecordsItsCopyHolds...), the
+	// files this book has.
+	bundled.BindingRecords = files.BindingRecords
 	records, _ := link.ReadRecords(files.BindingRecords)
 	for _, r := range records {
 		parent.Rules = append(parent.Rules, model.Rule{ID: r.Subject})
@@ -139,9 +146,10 @@ func TestAParentsSourceIsTakenOnlyFromAnExtendsThatNamesTheBundlesParent(t *test
 	}
 }
 
-// releasePin is a project pinned to release 1.0.0 whose cached copy holds the
-// fixture bundle, edited by edit, and no rule file at all.
-func releasePin(t *testing.T, edit func(*mc.BundleDocument)) (*porttest.World, project.Loaded, coreapi.ProjectAsk) {
+// releasePin is a project pinned to a release whose copy was fetched into
+// the releases cache: the fixture bundle, edited by edit, with the digest
+// list that holds it and each file of more, and no rule file at all.
+func releasePin(t *testing.T, edit func(*mc.BundleDocument), more map[string]string) (*porttest.World, project.Loaded, coreapi.ProjectAsk) {
 	t.Helper()
 	doc := fixtureBundleDoc(t)
 	edit(&doc)
@@ -149,6 +157,15 @@ func releasePin(t *testing.T, edit func(*mc.BundleDocument)) (*porttest.World, p
 	if err != nil {
 		t.Fatalf("Encode the bundle: %v", err)
 	}
+	tag := map[string]string{coreapi.BundlePath: string(data)}
+	maps.Copy(tag, more)
+	var entries []release.Entry
+	for _, name := range slices.Sorted(maps.Keys(tag)) {
+		entries = append(entries, release.Entry{Path: name, Digest: digest.Hex([]byte(tag[name]))})
+	}
+	list := release.MarshalList(release.List{Format: model.FormatVersion, Contract: model.ContractVersion, Files: entries})
+	tag[release.ListPath] = string(list)
+	hash := digest.Prefixed(list)
 	w := porttest.NewWorld(t)
 	w.SeedSchemas("v1/document-bundle.schema.json", "v3/identity.schema.json")
 	assets := map[string]string{}
@@ -156,11 +173,16 @@ func releasePin(t *testing.T, edit func(*mc.BundleDocument)) (*porttest.World, p
 		assets[path.Join(contract.SchemaDir, "v1", name)] = body
 	}
 	w.SeedAssets(assets)
-	book := w.Seed("/cache/rel", map[string]string{coreapi.BundlePath: string(data)})
+	w.Seed(releasesCache, nil)
+	w.SeedRelease(parentSource, parentTag, tag)
+	got, err := release.Fetch(t.Context(), w.Ports().Remote, w.Ports().Tree, releasesCache, release.Want{Source: parentSource, Version: "0.9.0", ContentHash: hash}, nil)
+	if err != nil {
+		t.Fatalf("Fetch the release: %v", err)
+	}
 	root := w.Seed("/proj", map[string]string{})
-	l := project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.yaml",
-		Pin: model.Pin{Rulebook: "example", Source: "git@host:example", Version: "1.0.0", ContentHash: "t2:" + strings.Repeat("a", 64), Format: 1}}
-	return w, l, coreapi.ProjectAsk{Releases: coreapi.Releases{Contracts: w.Ports().Schema}}
+	l := project.Loaded{Root: root, Rulebook: got.Root, PinPath: ".gragas/pin.yaml",
+		Pin: model.Pin{Rulebook: "example", Source: parentSource, Version: "0.9.0", ContentHash: hash, Format: 1}}
+	return w, l, coreapi.ProjectAsk{Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}}
 }
 
 // TestAReleasePinsBookIsReadFromItsBundleAlone: a project pinned to a release
@@ -172,7 +194,7 @@ func releasePin(t *testing.T, edit func(*mc.BundleDocument)) (*porttest.World, p
 // holds only as a list the release's author could rewrite whole.
 func TestAReleasePinsBookIsReadFromItsBundleAlone(t *testing.T) {
 	t.Parallel()
-	w, l, ask := releasePin(t, func(d *mc.BundleDocument) { d.Identity.Extends = nil })
+	w, l, ask := releasePin(t, func(d *mc.BundleDocument) { d.Identity.Extends = nil }, nil)
 	doc := fixtureBundleDoc(t)
 	book, err := coreapi.BookAtLock(t.Context(), w.Ports(), l, ask)
 	if err != nil {
@@ -183,9 +205,33 @@ func TestAReleasePinsBookIsReadFromItsBundleAlone(t *testing.T) {
 	}
 	w, l, ask = releasePin(t, func(d *mc.BundleDocument) {
 		d.Identity.Extends = &mc.RulebookExtends{Rulebook: "base", Version: "1.0.0", ContentHash: mc.DigestOrEmpty("t2:" + strings.Repeat("b", 64))}
-	})
+	}, nil)
 	_, err = coreapi.BookAtLock(t.Context(), w.Ports(), l, ask)
 	if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "base") {
 		t.Errorf("an overlay release whose copy names no parent: %v, want ErrNotReady naming the parent base", err)
+	}
+}
+
+// TestAReleasePinsBookKeepsTheRecordsItsCopyHoldsOfABorrowedRule: an overlay
+// release's book carries the binding records of its copy, which its bundle
+// does not hold, so explain says of a rule the layer borrows what the YAML
+// said: the layer tightened it. A parent whose source the copy's rulebook.yaml
+// does not give is refused as before.
+// Risk: a bundle read that loses the tightening of a borrowed rule (std.errors.1
+// on the fixture overlay), so explain shows the lender's binding.
+func TestAReleasePinsBookKeepsTheRecordsItsCopyHoldsOfABorrowedRule(t *testing.T) {
+	t.Parallel()
+	hash := "t2:" + strings.Repeat("b", 64)
+	record := "subject: std.errors.1\ntool: golangci-lint\ntarget: source\nkey: wrapcheck\nvalue: true\nseverity: error\nrung: 1\nrun_point: commit\n"
+	identity := strings.Replace(overlayIdentity(hash), "  version: 0.9.0\n", "  version: 0.9.0\n  source: "+parentSource+"\n", 1)
+	w, l, ask := releasePin(t, func(d *mc.BundleDocument) {
+		d.Identity.Extends = &mc.RulebookExtends{Rulebook: "fixture-parent", Version: "0.9.0", ContentHash: mc.DigestOrEmpty(hash)}
+	}, map[string]string{"rulebook.yaml": identity, "bindings/std-errors-1.yaml": record})
+	book, err := coreapi.BookAtLock(t.Context(), w.Ports(), l, ask)
+	if err != nil {
+		t.Fatalf("BookAtLock = %v, want the bundle's book", err)
+	}
+	if len(book.BindingRecords) != 1 || string(book.BindingRecords[0].Data) != record {
+		t.Errorf("the book's binding records = %+v, want the copy's one record", book.BindingRecords)
 	}
 }
