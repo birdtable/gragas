@@ -71,6 +71,11 @@ func TestBumpTableOverEveryRowOfS11(t *testing.T) {
 		{"must demoted to proposed, no binding", []model.Rule{demoted("a.b.1", model.Trial)}, []model.Rule{demoted("a.b.1", model.Proposed)}, release.LevelMajor, "2.0.0"},
 		{"must demoted to proposed, entry shared", []model.Rule{demoted("a.b.1", model.Active, b("error", "k")), strRule("a.b.2", model.Must, b("error", "k"))}, []model.Rule{demoted("a.b.1", model.Proposed, b("error", "k")), strRule("a.b.2", model.Must, b("error", "k"))}, release.LevelMajor, "2.0.0"},
 		{"should demoted to proposed", []model.Rule{strRule("a.b.1", model.Should)}, []model.Rule{func() model.Rule { r := strRule("a.b.1", model.Should); r.Status = model.Proposed; return r }()}, release.LevelMinor, "1.3.0"},
+		{"must demoted from active to trial", []model.Rule{demoted("a.b.1", model.Active)}, []model.Rule{demoted("a.b.1", model.Trial)}, release.LevelMajor, "2.0.0"},
+		{"must demoted from trial to proposed", []model.Rule{demoted("a.b.1", model.Trial)}, []model.Rule{demoted("a.b.1", model.Proposed)}, release.LevelMajor, "2.0.0"},
+		{"must promoted from proposed to trial", []model.Rule{demoted("a.b.1", model.Proposed)}, []model.Rule{demoted("a.b.1", model.Trial)}, release.LevelMinor, "1.3.0"},
+		{"must promoted from proposed to active", []model.Rule{demoted("a.b.1", model.Proposed)}, []model.Rule{demoted("a.b.1", model.Active)}, release.LevelMinor, "1.3.0"},
+		{"should demoted from active to trial", []model.Rule{strRule("a.b.1", model.Should)}, []model.Rule{func() model.Rule { r := strRule("a.b.1", model.Should); r.Status = model.Trial; return r }()}, release.LevelMinor, "1.3.0"},
 		{"trial to active", []model.Rule{demoted("a.b.1", model.Trial)}, []model.Rule{demoted("a.b.1", model.Active)}, release.LevelMinor, "1.3.0"},
 		{"rule added", nil, []model.Rule{strRule("a.b.1", model.Must)}, release.LevelMinor, "1.3.0"},
 		{"binding tightened", []model.Rule{strRule("a.b.1", model.Must, b("warning", "k"))}, []model.Rule{strRule("a.b.1", model.Must, b("error", "k"))}, release.LevelMinor, "1.3.0"},
@@ -172,9 +177,9 @@ func TestAddingAChangeNeverLowersTheBump(t *testing.T) {
 		r := &gen{state: uint64(seed)}
 		a, b := generated(r, "1"), generated(r, "2")
 		base := bump(a, b)
-		inA := map[model.RuleID]bool{}
+		inA, was := map[model.RuleID]bool{}, map[model.RuleID]model.Status{}
 		for _, x := range a.Book.Rules {
-			inA[x.ID] = true
+			inA[x.ID], was[x.ID] = true, x.Status
 		}
 		edits := map[string]func(model.Bundle) model.Bundle{
 			"add": func(c model.Bundle) model.Bundle {
@@ -190,10 +195,15 @@ func TestAddingAChangeNeverLowersTheBump(t *testing.T) {
 				c.Book.Rules = slices.Delete(slices.Clone(c.Book.Rules), i, i+1)
 				return c
 			}
-			if x.Strength == model.Must && x.Status != model.Retired {
-				edits[fmt.Sprint("demote ", x.ID)] = func(c model.Bundle) model.Bundle {
+			for _, to := range []model.Status{model.Trial, model.Proposed} {
+				// A demotion that lands on the status the old release had would undo
+				// a promotion, which is a change that may lower the bump: skip it.
+				if x.Strength != model.Must || x.Status == model.Retired || x.Status == to || was[x.ID] == to {
+					continue
+				}
+				edits[fmt.Sprint("demote ", x.ID, " to ", to)] = func(c model.Bundle) model.Bundle {
 					c.Book.Rules = slices.Clone(c.Book.Rules)
-					c.Book.Rules[i].Status = model.Proposed
+					c.Book.Rules[i].Status = to
 					return c
 				}
 			}
