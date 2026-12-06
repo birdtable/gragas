@@ -6,10 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
-	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -25,18 +23,21 @@ func bookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 		rep, err := pinnedBook(ctx, p, l, ask.NamesFile)
 		return rep.Book, err
 	}
-	data, err := p.Tree.ReadSoleWithin(l.Rulebook, BundlePath, release.MaxFile)
+	// The copy is read through readPinned, the one path: held to the content
+	// hash of the pin AtLock gave it, and to its digest list. The cache alone
+	// is read, nothing is fetched.
+	rs := ask.Releases
+	rs.Fetch = false
+	pin := pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source, hash: l.Pin.ContentHash,
+		field: l.PinPath + ": content_hash"}
+	got, err := readPinned(ctx, p, rs, pin)
 	if err != nil {
-		return model.Book{}, fmt.Errorf("%w: the release %s of %s holds no readable %s: %w", ErrNotReady, l.Pin.Version, l.Pin.Rulebook, BundlePath, err)
+		if errors.Is(err, ErrNotReady) {
+			return model.Book{}, err
+		}
+		return model.Book{}, fmt.Errorf("%w: the release %s of %s: %w", ErrNotReady, l.Pin.Version, l.Pin.Rulebook, err)
 	}
-	if ask.Releases.Contracts == nil {
-		return model.Book{}, errors.New("this build reads no contract document, so the bundle of the pinned release cannot be read")
-	}
-	doc, err := contract.ReadBundle(data, contract.Schemas{Check: ask.Releases.Contracts, Files: p.Assets})
-	if err != nil {
-		return model.Book{}, fmt.Errorf("%w: the bundle of the release %s of %s: %w", ErrNotReady, l.Pin.Version, l.Pin.Rulebook, err)
-	}
-	book := bundleBook(doc)
+	book := bundleBook(got.doc)
 	if book.Identity.Extends != nil {
 		held, err := format.ExtendsOf(p.Tree, p.Schema, l.Rulebook)
 		if err != nil {
