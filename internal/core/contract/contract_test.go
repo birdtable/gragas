@@ -485,9 +485,9 @@ func TestReadBundleRefusesEachPlantedInputAtItsStep(t *testing.T) {
 	}
 }
 
-// named is the minimal bundle, whole and valid, with only its contract
+// bundleNaming is the minimal bundle, whole and valid, with only its contract
 // changed to found.
-func named(t testing.TB, found string) []byte {
+func bundleNaming(t testing.TB, found string) []byte {
 	t.Helper()
 	b := golden(t, Bundle)
 	old := []byte(`"contract": "` + Current().String() + `",`)
@@ -507,7 +507,7 @@ func TestReadBundleRefusesAContractItWouldNotWrite(t *testing.T) {
 	_, s := world(t, schemaFiles(t))
 	cur := Current().String()
 	for _, found := range []string{"1.0", "1.3"} {
-		doc := named(t, found)
+		doc := bundleNaming(t, found)
 		if got, err := Validate(Bundle, doc, s); err != nil || len(got.Findings) != 0 {
 			t.Fatalf("the bundle naming contract %s: Validate = %+v, %v, want valid, so the refusal below is the contract check's", found, got, err)
 		}
@@ -518,11 +518,11 @@ func TestReadBundleRefusesAContractItWouldNotWrite(t *testing.T) {
 			t.Errorf("a bundle naming contract %s: %v, want refused with %q", found, err, want)
 		}
 	}
-	if _, err := ReadBundle(named(t, cur), s); err != nil {
+	if _, err := ReadBundle(bundleNaming(t, cur), s); err != nil {
 		t.Errorf("a bundle naming the current contract %s: %v, want read", cur, err)
 	}
 	var nr *NotReady
-	if _, err := ReadBundle(named(t, "1.99"), s); !errors.As(err, &nr) {
+	if _, err := ReadBundle(bundleNaming(t, "1.99"), s); !errors.As(err, &nr) {
 		t.Errorf("a bundle naming a newer minor: %v, want not ready", err)
 	}
 }
@@ -532,7 +532,7 @@ func TestReadBundleRefusesAContractItWouldNotWrite(t *testing.T) {
 func FuzzReadBundle(f *testing.F) {
 	files := schemaFiles(f)
 	f.Add(golden(f, Bundle))
-	f.Add(named(f, "1.3")) // an older minor, whole: main read it and could not write it
+	f.Add(bundleNaming(f, "1.3")) // an older minor, whole: main read it and could not write it
 	f.Add([]byte(`{"contract": "1.4", "rules": [], "Rules": [{}]}`))
 	f.Add([]byte(`{"contract": "1.4", "identity": {"name": "a", "Name": "b"}}`))
 	f.Add([]byte(`{"contract": "2.0"}`))
