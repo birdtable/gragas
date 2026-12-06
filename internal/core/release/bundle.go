@@ -135,7 +135,9 @@ func deriveInto(b *model.Bundle, d Derivation) {
 		got.Refusals = append(got.Refusals, model.BundleRefusal{Subject: "the release's change", Why: err.Error()})
 	}
 	b.Derived = err == nil
-	b.Bump, b.Changelog, b.RuleMaps = got.Bumped.Level.String(), got.Changelog, got.RuleMaps
+	if err == nil {
+		b.Bump, b.Changelog, b.RuleMaps = got.Bumped.Level.String(), got.Changelog, got.RuleMaps
+	}
 	b.Refusals = append(b.Refusals, got.Refusals...)
 }
 

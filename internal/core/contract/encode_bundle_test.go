@@ -20,6 +20,10 @@ func termBundle(noStanding bool, ts ...model.Translation) model.Bundle {
 			Rules: []model.Rule{{ID: "go.errors.1", Statement: "wrap errors", Strength: "must", Status: model.Active}},
 		},
 	}
+	one := 1.0
+	for _, n := range []string{"rules-held", "entries-explained", "proof-pass-rate", "completeness", "review-currency", "attention-size", "days-to-active-median"} {
+		b.Health = append(b.Health, model.BundleNumber{Name: n, Value: &one})
+	}
 	if !noStanding {
 		b.Held = []model.Held{{Rule: "go.errors.1", Standing: model.StandingEnforced}}
 	}
@@ -75,6 +79,24 @@ func TestTheBundleWriterRefusesWhatTheContractHasNoPlaceFor(t *testing.T) {
 				t.Errorf("control: the bundle less %s: %v", c.name, err)
 			}
 		})
+	}
+}
+
+// TestTheBundleWriterRefusesAHealthNumberWithNoValue: a number with no value is
+// refused, naming it and why, and is never written as 0. Control: the same
+// bundle with its value is written.
+func TestTheBundleWriterRefusesAHealthNumberWithNoValue(t *testing.T) {
+	t.Parallel()
+	b := termBundle(false)
+	b.Health[2] = model.BundleNumber{Name: "proof-pass-rate", Reason: "no proof has run"}
+	_, err := contract.BundleDoc(b)
+	r, ok := errors.AsType[*contract.Refused](err)
+	if !ok || !strings.Contains(r.Why, "the health number proof-pass-rate, which has no value (no proof has run)") {
+		t.Errorf("BundleDoc: %v; want a refusal naming proof-pass-rate and why", err)
+	}
+	doc, err := contract.BundleDoc(termBundle(false))
+	if err != nil || len(doc.Health.Numbers) != 7 || doc.Release.Health == nil {
+		t.Errorf("control: the bundle with every value: %d numbers, %v", len(doc.Health.Numbers), err)
 	}
 }
 

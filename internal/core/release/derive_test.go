@@ -13,16 +13,23 @@ import (
 // with the table of actions and one rulebook mapped toward as values.
 func deriveFrom(t *testing.T, prev *model.Bundle, now model.Bundle) release.Derived {
 	t.Helper()
-	toward := mapBook("other", rule("r1", model.Active))
-	d, err := release.Derive(now, release.Derivation{
-		Previous: prev,
-		Actions:  table(),
-		Toward:   []release.Toward{{Book: toward, Compare: func(_, _ model.Rule) (model.MapMark, bool) { return "", false }}},
-	})
+	d, err := release.Derive(now, derivation(prev))
 	if err != nil {
 		t.Fatalf("Derive: %v", err)
 	}
 	return d
+}
+
+// derivation is the input struct of the tests: a first release where there is
+// no previous bundle.
+func derivation(prev *model.Bundle) release.Derivation {
+	toward := mapBook("other", rule("r1", model.Active))
+	return release.Derivation{
+		Previous: prev,
+		First:    prev == nil,
+		Actions:  table(),
+		Toward:   []release.Toward{{Book: toward, Compare: func(_, _ model.Rule) (model.MapMark, bool) { return "", false }}},
+	}
 }
 
 // TestTheBumpChangelogAndMapAreDerivedFromTheInputStruct: a release that adds a
@@ -80,15 +87,37 @@ func TestAFirstReleaseAddsEveryRuleAndIsMajor(t *testing.T) {
 	}
 }
 
-// TestAPriorReleaseWhoseBundleWasNotHandedInIsRefused: the guard for the first
-// release's case. Control above: the same bundle with no prior release is not.
-func TestAPriorReleaseWhoseBundleWasNotHandedInIsRefused(t *testing.T) {
+// TestAReleaseWithNoPreviousBundleThatIsNotFirstIsRefused: the guard for the
+// first release's case. Control above: the same bundle flagged first is not.
+func TestAReleaseWithNoPreviousBundleThatIsNotFirstIsRefused(t *testing.T) {
 	t.Parallel()
-	d, err := release.Derive(bundle("1.1.0", nil, rule("r1", model.Active)), release.Derivation{Actions: table(), PriorRelease: true})
+	d, err := release.Derive(bundle("1.1.0", nil, rule("r1", model.Active)), release.Derivation{Actions: table()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(d.Refusals) != 1 || !strings.Contains(d.Refusals[0].Why, "not handed in") {
 		t.Errorf("refusals %v; want one naming the missing bundle", d.Refusals)
+	}
+}
+
+// TestAFirstReleaseWithABadVersionIsRefused: the declared version is read like
+// the last tag's, so a release named 1.0 has no bump to be counted.
+func TestAFirstReleaseWithABadVersionIsRefused(t *testing.T) {
+	t.Parallel()
+	_, err := release.Derive(bundle("1.0", nil, rule("r1", model.Active)), derivation(nil))
+	if err == nil {
+		t.Fatal("a first release named 1.0 was derived")
+	}
+}
+
+// TestAMapTheBookDeclaresWithNoRulebookHandedInIsRefused: a declared map whose
+// rulebook is not among Toward is named, not skipped.
+func TestAMapTheBookDeclaresWithNoRulebookHandedInIsRefused(t *testing.T) {
+	t.Parallel()
+	now := bundle("1.0.0", nil, rule("r1", model.Active))
+	now.Book.RuleMaps = []model.RuleMapDecl{{Toward: "elsewhere"}}
+	d := deriveFrom(t, nil, now)
+	if len(d.Refusals) != 1 || !strings.Contains(d.Refusals[0].Subject, "elsewhere") {
+		t.Errorf("refusals %v; want one naming the map toward elsewhere", d.Refusals)
 	}
 }

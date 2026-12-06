@@ -27,14 +27,15 @@ type Toward struct {
 // Derivation is everything the bump, the changelog and the rule maps are
 // derived from, beside the bundle they are derived for.
 type Derivation struct {
-	// Previous is the bundle of the last release, nil where there is none. Its
-	// version is what the bump is counted from. With none, every rule of the
-	// release is added and the bump is major, as the contract's first
-	// release is.
+	// Previous is the bundle of the last release. Its version is what the
+	// bump is counted from.
 	Previous *model.Bundle
-	// PriorRelease says a release before this one exists. With it and a nil
-	// Previous the bundle was not handed in, and the release is refused.
-	PriorRelease bool
+	// First says this is the first release, with no release before it. Only
+	// then may Previous be nil: every rule of the release is added and the
+	// bump is major, as the contract's first release is. A nil Previous
+	// without First is a release whose last bundle was not handed in, and
+	// is refused.
+	First bool
 	// Compare is how two bindings of one entry compare, which sets whether a
 	// binding was tightened or loosened. nil reads none as comparable.
 	Compare CompareBinding
@@ -69,13 +70,16 @@ func Derive(b model.Bundle, d Derivation) (Derived, error) {
 	var delta Delta
 	var err error
 	switch {
-	case d.Previous == nil && d.PriorRelease:
+	case d.Previous == nil && !d.First:
 		out.Refusals = append(out.Refusals, model.BundleRefusal{
 			Subject: "release " + b.Release.Version,
-			Why:     "a release before it exists, and its bundle was not handed in",
+			Why:     "it is not a first release, and the bundle of the last was not handed in",
 		})
 		out.Bumped = Bumped{Version: b.Release.Version, Level: LevelMajor}
 	case d.Previous == nil:
+		if _, err = parseVersion(b.Release.Version); err != nil {
+			return Derived{}, fmt.Errorf("reading the version of the first release: %w", err)
+		}
 		delta = Diff(model.Bundle{}, b, d.Compare)
 		out.Bumped = Bumped{Version: b.Release.Version, Level: LevelMajor}
 	default:
@@ -100,6 +104,14 @@ func Derive(b model.Bundle, d Derivation) (Derived, error) {
 	})
 	if err != nil {
 		return Derived{}, err
+	}
+	for _, m := range b.Book.RuleMaps {
+		if !slices.ContainsFunc(d.Toward, func(t Toward) bool { return t.Book.Identity.Name == m.Toward }) {
+			out.Refusals = append(out.Refusals, model.BundleRefusal{
+				Subject: "the map toward " + m.Toward,
+				Why:     "the rulebook it is toward was not handed in",
+			})
+		}
 	}
 	for _, t := range d.Toward {
 		i := slices.IndexFunc(b.Book.RuleMaps, func(m model.RuleMapDecl) bool { return m.Toward == t.Book.Identity.Name })
