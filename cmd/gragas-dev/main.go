@@ -47,7 +47,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev affected [-C dir] base
        gragas-dev boards check --node path [-C root]
        gragas-dev licences list file | ignore file
-       gragas-dev fuzz [--fuzztime 60s] [--grace 30s] [--build 10m] [--jobs n] [-C dir]
+       gragas-dev fuzz [--fuzztime 60s] [--grace 30s] [--build 10m] [--jobs n] [--keep-going] [-C dir]
        gragas-dev gate check [-C dir]
        gragas-dev census [-C dir]
        gragas-dev fetch id --platform goos/goarch [--check] [-C dir]
@@ -57,6 +57,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev place src dst
        gragas-dev tools-check --platform goos/goarch [--go name,...] [--pnpm dir,...] [--node-version file] [id...] [-C dir]
        gragas-dev tools-go --platform goos/goarch id=package... [-C dir]
+       gragas-dev tools-cross --platforms goos/goarch,... id=package... [--bin dir] [-C dir]
        gragas-dev pnpm [-C dir] [--tools dir] [--program pnpm|node] [--env K=V]... -- args
        gragas-dev secrets --scan staged|tree|revisions --gitleaks file --config file... [-C dir]
        gragas-dev pin-place [-C dir]
@@ -86,7 +87,8 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
   fuzz     run every Fuzz function for --fuzztime each, --jobs at once (default a
            quarter of the CPUs, at least one); a target still running --grace past
            its time fails; a target's build ahead of its fuzzing, which is no part of
-           --fuzztime or --grace, fails past --build; the first failure is named;
+           --fuzztime or --grace, fails past --build; the first failure is named, and no target starts after
+           it unless --keep-going runs every target and names each that failed;
            each target fuzzes the whole --fuzztime with CPUs/jobs workers (at least one)
   gate     check: hold the files under gate/ to their schemas and to the tree:
            the exemptions, the standins and the shipped binary's closure, and
@@ -129,6 +131,8 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
   tools-go remove and build again, with tools.yaml's stated build, each go tool
            of .tools/bin that tools-check would refuse (missing, not built from
            tools/go.sum, or not its sha256 pin); a tool that holds is left alone
+  tools-cross build each go tool for each listed system, into a folder of its own under --bin, with the
+           tools-go build, and hold the files to that system's sha256 pins, as tools-check does
   pnpm     run the pinned pnpm (or node, with --program) in dir with the pinned tools folder first on PATH, joined
            with the system's own list separator, and pnpm kept from managing its own version; after "--" the words
            are the program's own, and its exit code is the command's
@@ -245,6 +249,8 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runToolsCheck(ctx, m.environ, args[1:], stdout, stderr)
 		case "tools-go":
 			return runToolsGo(ctx, m.environ, args[1:], stdout, stderr)
+		case "tools-cross":
+			return runToolsCross(ctx, m.environ, args[1:], stdout, stderr)
 		case "pnpm":
 			return runPnpm(ctx, m.environ, args[1:], stdout, stderr)
 		case "secrets":

@@ -16,12 +16,16 @@ import (
 // revTree is the Tree of one root as git holds it at a rev, the index for "",
 // read through History and never from the disk (the index's blobs come
 // from History, not the working tree), with the writes of the replays so far
-// laid over it. Read, Stat and List of its root answer it; every other call,
-// and every other root, goes to the Tree it wraps, which is how a parent
-// fetched at its pin is still read. A tree with no rev, the first commit's
-// before, holds no file.
+// laid over it. Every read of its root is answered from the rev, or refused
+// there (guard_rev_reads.go), and never passed to the disk: a replay that
+// read the working tree would pass on a file no commit holds. Every other
+// root goes to the Tree it wraps, which is how a parent fetched at its pin is
+// still read, and so do Open and Locate, which name a folder, not a root. A
+// tree with no rev, the first commit's before, holds no file. It holds the
+// Tree it wraps by name, not embedded, so a method Tree gains is no method
+// of revTree until it is written here.
 type revTree struct {
-	port.Tree
+	Tree port.Tree
 	ctx  context.Context
 	h    port.History
 	root model.Root
@@ -79,7 +83,10 @@ func (t *revTree) Read(root model.Root, p string) ([]byte, error) {
 	if root != t.root {
 		return t.Tree.Read(root, p)
 	}
-	p = revPath(p)
+	p, err := t.at("read", p, true)
+	if err != nil {
+		return nil, err
+	}
 	if b, ok := t.data[p]; ok {
 		return slices.Clone(b), nil
 	}
@@ -89,7 +96,7 @@ func (t *revTree) Read(root model.Root, p string) ([]byte, error) {
 		}
 		return nil, &fs.PathError{Op: "read", Path: p, Err: fs.ErrNotExist}
 	}
-	if err := t.fetch(p); err != nil {
+	if err = t.fetch(p); err != nil {
 		return nil, err
 	}
 	return slices.Clone(t.data[p]), nil
@@ -154,7 +161,10 @@ func (t *revTree) Stat(root model.Root, p string) (model.Entry, error) {
 	if root != t.root {
 		return t.Tree.Stat(root, p)
 	}
-	p = revPath(p)
+	p, err := t.at("stat", p, false)
+	if err != nil {
+		return model.Entry{}, err
+	}
 	if p == "" {
 		return model.Entry{Dir: true}, nil
 	}
@@ -176,7 +186,10 @@ func (t *revTree) List(root model.Root, dir string, scope model.Scope) ([]model.
 	if scope == model.Untracked {
 		return []model.Entry{}, nil
 	}
-	dir = revPath(dir)
+	dir, err := t.at("list", dir, false)
+	if err != nil {
+		return nil, err
+	}
 	prefix := ""
 	if dir != "" {
 		prefix = dir + "/"

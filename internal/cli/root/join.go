@@ -161,7 +161,7 @@ func (k kitSession) CheckProject(ctx context.Context) (model.ProjectCheck, *mode
 
 // Status is status for the project around the working folder
 // (coreapi.StatusAt), with the files beside the pin and the settings check
-// reads them with.
+// reads them with. Its one write is the state file, as check's is.
 func (k kitSession) Status(ctx context.Context) (model.ProjectStatus, error) {
 	here, err := k.s.p.World.Tree.Open("")
 	if err != nil {
@@ -171,7 +171,8 @@ func (k kitSession) Status(ctx context.Context) (model.ProjectStatus, error) {
 	if err != nil {
 		return model.ProjectStatus{}, err
 	}
-	ask := coreapi.StatusAsk{Files: projectFiles(), WithdrawnDays: k.withdrawnDays(), Engine: k.s.build.Version, Contracts: k.s.p.Contract}
+	ask := coreapi.StatusAsk{Files: projectFiles(), WithdrawnDays: k.withdrawnDays(), Engine: k.s.build.Version, Contracts: k.s.p.Contract,
+		OpenHistory: func() (port.History, error) { return k.s.p.History("status") }}
 	got, err := coreapi.StatusAt(ctx, world, string(here), pinPath, ask)
 	if err != nil {
 		return got, fmt.Errorf("status: %w", err)
@@ -179,14 +180,56 @@ func (k kitSession) Status(ctx context.Context) (model.ProjectStatus, error) {
 	return got, nil
 }
 
-// FetchPlan is fetch's dry run for the project around the working folder.
+// ExplainProject is explain for the project around the working folder
+// (coreapi.ExplainProject): the release the lock names, the explain index and
+// the config cache, with the plugins of the world to read a config not kept.
+func (k kitSession) ExplainProject(ctx context.Context, asked []string) (model.ProjectExplained, error) {
+	return inProjectOf(ctx, k, "explain", func(ctx context.Context, p port.Ports, here string) (model.ProjectExplained, error) {
+		return coreapi.ExplainProject(ctx, p, here, pinPath, asked, k.projectAsk(here))
+	})
+}
+
+// ToolsProject is tools for the project around the working folder
+// (coreapi.ToolsProject), as ExplainProject reads it.
+func (k kitSession) ToolsProject(ctx context.Context) (model.ProjectTools, error) {
+	return inProjectOf(ctx, k, "tools", func(ctx context.Context, p port.Ports, here string) (model.ProjectTools, error) {
+		return coreapi.ToolsProject(ctx, p, here, pinPath, k.projectAsk(here))
+	})
+}
+
+// inProjectOf runs op from the working folder, with the run's Remote, which
+// reads the release the lock names from the releases cache.
+func inProjectOf[T any](ctx context.Context, k kitSession, command string, op func(context.Context, port.Ports, string) (T, error)) (T, error) {
+	var zero T
+	here, err := k.s.p.World.Tree.Open("")
+	if err != nil {
+		return zero, fmt.Errorf("the working folder could not be opened: %w", err)
+	}
+	world, err := k.withRemote(command)
+	if err != nil {
+		return zero, err
+	}
+	return op(ctx, world, string(here))
+}
+
+// FetchPlan is fetch's dry run: for the parent the rulebook of the working
+// folder pins, when the folder holds one, as check tells its forms; else for
+// the project around the working folder.
 func (k kitSession) FetchPlan(ctx context.Context) (model.Fetch, error) {
+	if book, err := k.HoldsRulebook(ctx); err != nil || book {
+		return k.fetchParent(ctx, err, coreapi.FetchParentPlan)
+	}
 	return k.fetch(ctx, coreapi.FetchPlanAt)
 }
 
-// Fetch is fetch with --apply for the project around the working folder,
-// which reads the withdrawn list into this machine's state file.
+// Fetch is fetch with --apply: the parent the rulebook of the working folder
+// pins into the releases cache, when the folder holds one; else the release
+// of the project around the working folder, which reads the withdrawn list
+// into this machine's state file.
 func (k kitSession) Fetch(ctx context.Context) (model.Fetch, error) {
+	if book, err := k.HoldsRulebook(ctx); err != nil || book {
+		return k.fetchParent(ctx, err, coreapi.FetchParent)
+	}
 	ask := coreapi.FetchAsk{State: config.ProjectPath(config.ProjectState, ""), Today: k.s.today}
 	// settings the reader let through always have their days; none given leaves
 	// no cached list young enough
@@ -211,6 +254,21 @@ func (k kitSession) fetch(ctx context.Context, op func(context.Context, port.Por
 	return op(ctx, world, string(here), pinPath)
 }
 
+// fetchParent runs op, fetch's rulebook form, on the working folder with the
+// run's Remote and releases cache, unless held, the folder's stat, failed.
+func (k kitSession) fetchParent(ctx context.Context, held error, op func(context.Context, port.Ports, model.Root, coreapi.Releases) (model.Fetch, error)) (model.Fetch, error) {
+	if held != nil {
+		return model.Fetch{}, held
+	}
+	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.Fetch, error) {
+		p, err := k.s.withRemote(p, "fetch")
+		if err != nil {
+			return model.Fetch{}, err
+		}
+		return op(ctx, p, r, k.s.releases(false, coreapi.FetchParentLine))
+	})
+}
+
 // projectAsk is what the project check is asked with: the readers and the tiers,
 // the plugins of the world, for the folder here.
 func (k kitSession) projectAsk(here string) coreapi.ProjectAsk {
@@ -218,6 +276,7 @@ func (k kitSession) projectAsk(here string) coreapi.ProjectAsk {
 		BaseRef: k.s.p.Config.BaseRef, OpenHistory: func() (port.History, error) { return k.s.p.History("check") }, Kept: k.kept()}
 	ask.Files, ask.WithdrawnDays = projectFiles(), k.withdrawnDays()
 	ask.Plugins = k.s.auditPlugins(here)
+	ask.Releases = k.s.releases(false, "")
 	return ask
 }
 

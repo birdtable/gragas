@@ -1,0 +1,11 @@
+$ gragas status
+--- exit 4
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  not ready  status: no .gragas/pin.yaml in the repository's root or a folder
+  above it, up to the repository's root
+  <project>:
+  run gragas init
+    gragas init
+--- stderr

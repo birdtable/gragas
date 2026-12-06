@@ -1,8 +1,9 @@
 // Package explain is the explain command: in a rulebook it says what holds a
-// rule, by the id or an alias it had, or which rules hold a tool entry. It
-// reads nothing itself: it asks the session, which asks the core, and draws
-// what comes back. The forms for a project, a path and a diagnostic are
-// M6-10's.
+// rule, by the id or an alias it had, or which rules hold a tool entry; in a
+// project it says how a config line, a rule or a path stands against the
+// release the lock names. It reads nothing itself: it asks the session, which
+// asks the core, and draws what comes back. The form for a diagnostic is not
+// here yet.
 package explain
 
 import (
@@ -44,8 +45,20 @@ no rule explains it. The page and explorer links are printed where
 the rulebook's identity gives a base address, and never guessed. It
 reads and changes nothing.
 
+In a project, where a pin and no rulebook is, it says how the project's
+effective config stands against the release the lock names: a tool
+and its entry key (a config line is named by its key), a rule by id
+or alias, or a path, which names the rules scoped to it. Each entry
+is as-set, tighter, weaker, absent, unmapped or excluded, with the
+layer, the decision and the switch behind it. An entry no rule
+explains is unmapped and names its tool; an excluded rule's overlay
+and decision are named. A newer pin changes nothing it says until
+the lock follows it. It writes the explain index and the config
+cache, which are no record, and nothing else.
+
   gragas explain <id>
-  gragas explain <tool> <key>`
+  gragas explain <tool> <key>
+  gragas explain <path>`
 
 // New is the cobra command, drawn through the session of the run.
 func New(s kit.Session) *cobra.Command {
@@ -56,6 +69,9 @@ func New(s kit.Session) *cobra.Command {
 }
 
 func run(c *cobra.Command, s kit.Session, args []string) int {
+	if done, code := inProject(c, s, args); done {
+		return code
+	}
 	var e model.Explained
 	var err error
 	if len(args) == 1 {

@@ -537,6 +537,11 @@ func FuzzReadBundle(f *testing.F) {
 	f.Add([]byte(`{"contract": "1.4", "identity": {"name": "a", "Name": "b"}}`))
 	f.Add([]byte(`{"contract": "2.0"}`))
 	f.Add([]byte(`{"contract": "1.4", "health": {"numbers": [{"name": "a", "value": 1.5e300}]}}`))
+	// a parent that pins a parent of its own (a third layer), and exclusions
+	hash := "sha256:" + strings.Repeat("a", 64)
+	f.Add([]byte(`{"contract": "1.4", "identity": {"kind": "overlay", "extends": {"rulebook": "p", "version": "1.0.0", "content_hash": "` + hash + `"}}, "exclusions": [{"overlay": "o", "rule": "p.a.1", "number": 1, "decision": "d"}]}`))
+	f.Add([]byte(`{"contract": "1.4", "identity": {"extends": {"rulebook": "p\u001b", "version": "1.0.0", "content_hash": "md5:0", "source": "../x"}}}`))
+	f.Add([]byte(`{"contract": "1.4", "identity": {"extends": null}, "exclusions": [{"overlay": "o", "rule": "p.a.1", "number": 1, "decision": "d", "lifted": {"decision": "e"}}]}`))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		_, s := world(t, files)
 		first, err := ReadBundle(data, s)

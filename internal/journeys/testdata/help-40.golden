@@ -212,9 +212,10 @@ $ gragas --help
                          it
     fetch [--flags]      Fetch the
                          rulebook
-                         release the
+                         release a
                          project's pin
-                         names
+                         or a rulebook's
+                         parent names
     fix [--flags]        Offer a fix for
                          each finding
                          and apply the

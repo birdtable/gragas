@@ -3,6 +3,7 @@ package coreapi
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/model"
@@ -35,6 +36,8 @@ type AuditPlugins struct {
 	Root model.Root
 	// Command and Engine name the run in the journal.
 	Command, Engine string
+	// Found, when set, is told each tool a read bound, for the state file.
+	Found *FoundTools
 }
 
 // entries is the check's audit.Entries: a tool's installed plugin where there
@@ -86,5 +89,28 @@ func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, in p
 			out, err = plugin.EntriesResponse{}, cerr
 		}
 	}()
-	return pluginRead{sandbox: a.Sandbox, steps: a.Steps, note: run.note, root: a.Root, tree: a.Tree, writer: a.Writer}.entries(ctx, p, tool, in.Target, name, data)
+	read := pluginRead{sandbox: a.Sandbox, steps: a.Steps, note: run.note, root: a.Root, tree: a.Tree, writer: a.Writer}
+	if a.Found != nil {
+		read.found = func(f model.Found) { a.Found.note(tool, f) }
+	}
+	return read.entries(ctx, p, tool, in.Target, name, data)
+}
+
+// installed is the plugins installed under the root, each by name and version,
+// in the order Plugins lists them: "" where none is listed or the run has no
+// root. A config read for a tool is kept under it, so a plugin that is
+// installed, upgraded or removed rereads every set.
+func (a AuditPlugins) installed(ctx context.Context) (string, error) {
+	if a.Root == "" {
+		return "", nil
+	}
+	refs, err := a.Plugins.List(ctx, string(a.Root))
+	if err != nil {
+		return "", fmt.Errorf("the plugins installed under %s could not be listed: %w", a.Root, err)
+	}
+	var b strings.Builder
+	for _, ref := range refs {
+		b.WriteString(ref.Name + "@" + ref.Version + "\n")
+	}
+	return b.String(), nil
 }

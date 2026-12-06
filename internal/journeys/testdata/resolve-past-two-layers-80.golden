@@ -1,0 +1,10 @@
+$ gragas resolve
+--- exit 4
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  not ready  a chain past two layers is not resolved yet: the parent
+  fixture-parent 0.9.0 extends fixture-grand 2.0.0, and this engine reads the
+  parent alone
+    gragas validate
+--- stderr

@@ -1,7 +1,10 @@
 # Runs go vet and go test on GitHub's hosted runners: on Linux, macOS and Windows for every push to
 # main of a tree no drain proved and every pull request labelled full-matrix (FULL); on Linux alone,
 # with landing, for a pull request from a drain-* branch (DRAIN), whose Windows and macOS proof is
-# the nightly; on Linux alone for any other pull request, a builder's. A push to main of a tree a
+# the nightly; on Linux alone for any other pull request, a builder's, and there as two jobs, one
+# go test of every package and one static job, until the pull request is labelled merge-ready: a
+# builder's run held about 17 jobs, and ten of them filled the account's concurrent-job limit, so a
+# drain waited behind them for a runner. A push to main of a tree a
 # drain proved runs no test leg. Each
 # condition is written once per place it is read (the matrix, landing, the verdict) and
 # internal/ci_matrix_test.go holds them the same. The long fuzz run and the heavy race run are
@@ -206,6 +209,12 @@ jobs:
         # the standard x64 image of the same macOS), since the arm64 pool at times acquires no runner.
         # A builder's pull request runs the ubuntu leg alone. The full-matrix label is read from the
         # event, so it takes hold at the pull request's next push, or a close and reopen.
+        # Its ubuntu leg is one job, shard all, which is go test of every package as the macOS legs
+        # run it, until the pull request is labelled merge-ready (LIGHT: a pull request that is
+        # neither a drain nor full-matrix nor merge-ready). The label is read from the event too, so a
+        # merge-ready head gets the seven jobs at its next push, and the drain, which runs them
+        # whatever the label, is the proof of the rest. internal/ci_matrix_test.go holds LIGHT in
+        # this axis and the static job's.
         os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix')) && !startsWith(github.ref, 'refs/heads/red/') && '["ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"]' || '["ubuntu-latest"]') }}
         # The ubuntu leg, the one that also runs -race, is seven jobs, a runner each, so its go test
         # takes the longest shard's time and not the sum (gate/test-shards.txt), each ending within
@@ -221,7 +230,7 @@ jobs:
         # main's push, a tag's run and a full-matrix pull request alone, never on a builder's or a
         # drain's, so the second job costs no drain time. Each macOS leg is one job, base, whose go
         # test runs every package (gragas-dev test-shard all). The jobs are named test (<os>, <shard>).
-        shard: [base, crash, journeys, journeys-b, internal-a, internal-b, race]
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-matrix') && !contains(github.event.pull_request.labels.*.name, 'merge-ready') && !startsWith(github.head_ref, 'drain-') && '["all"]' || '["base", "crash", "journeys", "journeys-b", "internal-a", "internal-b", "race"]') }}
         exclude:
           - {os: windows-latest, shard: journeys}
           - {os: windows-latest, shard: journeys-b}
@@ -258,24 +267,15 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      # The hosted Windows runner's D:\ is NETWORK SERVICE's, and D:\a, the checkout's folder,
-      # inherits a grant that lets BUILTIN\Users write it: the trust walk of the releases cache
-      # refuses both, so pin-place under task tools fetches nothing. Those are the runner host's own
-      # facts, as git's safe.directory is on it: the volume root is made the runner account's, and
-      # D:\a keeps no inherited grant and no grant of Users or Authenticated Users, only the runner
-      # account's, SYSTEM's and Administrators', which its tree inherits. The step prints what D:\a
-      # is left with. Nothing in pin-place or the trust walk is loosened.
-      - name: volume owner
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          icacls 'D:\' /setowner $env:USERNAME
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          icacls 'D:\a' /inheritance:r /grant:r "${env:USERNAME}:(OI)(CI)F" '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F'
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          icacls 'D:\a' /remove:g '*S-1-5-32-545' '*S-1-5-11'
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          icacls 'D:\a'
+      # The rulebook release goes to a folder under the runner account's Go path, named by
+      # GRAGAS_DEV_RELEASES (docs/checks.md), on every system alike: the hosted Windows runner's
+      # checkout is on a volume whose root another account owns, so the trust walk refuses
+      # .tools/releases there, and a clone on such a disk takes this same way out. The folder named
+      # is walked as .tools/releases is; nothing in the walk is loosened, and nothing on the
+      # runner's disk is handed to another owner.
+      - name: releases folder
+        run: | # zizmor: ignore[github-env]
+          echo "GRAGAS_DEV_RELEASES=$(go env GOPATH)/gragas-releases" >> "$GITHUB_ENV"
       # REPO-SPECIFIC STEP 1 of 2 (the only lines a sibling repo changes in this job, with step 2).
       # The tests run the pinned tools and read the module graph of every system with GOPROXY off, so
       # the runner first builds go-task from the pinned tools module (docs/checks.md, Setup), lets
@@ -290,10 +290,16 @@ jobs:
       - name: user namespaces
         if: runner.os == 'Linux'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      # Once a leg: on base, its first job.
+      # Once a leg: on base, its first job, or on all, the one job of a builder's pull request.
       - name: go vet
-        if: matrix.shard == 'base'
+        if: matrix.shard == 'base' || matrix.shard == 'all'
         run: go vet ./...
+      # The go tools' sha256 pins of every system tools.yaml names, proved on this runner by building each tool for each
+      # (task cross-tools), where task tools proves this runner's own: the darwin and arm64 pins no job of a pull request is on.
+      # Once a leg, on Linux, as go vet is.
+      - name: go tools on every system
+        if: runner.os == 'Linux' && (matrix.shard == 'base' || matrix.shard == 'all')
+        run: ./.tools/bin/task cross-tools
       # REPO-SPECIFIC STEP 2 of 2. go test runs every package without the race detector, in shuffled
       # order and never from the test cache; on the ubuntu leg alone, and never on a builder's pull
       # request, whose drain runs it (a race found there names its head), a second run puts the packages
@@ -378,9 +384,17 @@ jobs:
           exit "$status"
       # Counts the passed, failed and skipped tests into the log and the job summary, prints each
       # failed or skipped test's own output, and is red on any failure and on any skip but one: a
-      # skip whose reason, the last line the test logged, ends "on <system> alone" and names a
-      # system that is not the runner's. Any other test that skips on a runner proves nothing there.
+      # skip whose reason, the last line the test logged, ends "on <system> alone" or "on <system>,
+      # <system> and <system> alone" (Linux, macOS, Windows or FreeBSD) and names no system that is
+      # the runner's. Any other test that skips on a runner proves nothing there.
       # No test is left out by -skip.
+      #
+      # One bridge entry, on Windows alone: a skip whose reason is exactly go-testkit's Modes reason
+      # (MODES_SKIP below), which names no system, so the rule above cannot read it. Windows keeps
+      # no POSIX mode bits, so a test that reads them proves nothing there. It is that one reason
+      # by name, on that one system, and no pattern. Remove it, and MODES_SKIP, when gragas pins a
+      # go-testkit whose Modes reason ends naming the systems it is for.
+      # internal/ci_skipgate_test.go holds it, and turns red when that pin changes the reason.
       - name: test counts
         if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
         env:
@@ -388,6 +402,7 @@ jobs:
           MOUNTS_OUTCOME: ${{ steps.mounts.outcome }}
           RACE_OUTCOME: ${{ steps.race.outcome }}
           KNOWN: ${{ needs.baseline.outputs.known }}
+          MODES_SKIP: 'not measured: this system keeps no POSIX mode bits on a file (on Windows, only a read-only flag), and this test reads them'
           LEG: ${{ matrix.os }}
           SHARD: ${{ (matrix.os == 'ubuntu-latest' || matrix.shard == 'crash') && matrix.shard || matrix.os == 'windows-latest' && 'rest' || 'all' }}
           RACE: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) && !startsWith(github.ref, 'refs/heads/red/') }}
@@ -419,10 +434,11 @@ jobs:
             printf '%s\n' "$reds" | { grep '^known on main: ' || true; } >> "$GITHUB_STEP_SUMMARY"
           fi
           skipped=$(count skip)
-          elsewhere=$(jq -R -n --arg os "$RUNNER_OS" '[inputs | fromjson? | select(.Test != null)] as $e
+          elsewhere=$(jq -R -n --arg os "$RUNNER_OS" --arg modes "$MODES_SKIP" '[inputs | fromjson? | select(.Test != null)] as $e
             | ($e | map(select(.Action == "output" and (.Output | test("_test\\.go:[0-9]+: "))))
               | group_by(.Package + " " + .Test) | map(last)
-              | map(select(.Output | [capture("\\bon (?<s>Linux|macOS|Windows) alone\\s*$")] | any(.s != $os)))
+              | map(select((.Output | [capture("\\bon (?<l>(?:Linux|macOS|Windows|FreeBSD)(?:(?:, and |, | and )(?:Linux|macOS|Windows|FreeBSD))*) alone\\s*$")] | any(.l | [scan("Linux|macOS|Windows|FreeBSD")] | all(. != $os)))
+                or ($os == "Windows" and (.Output | sub("^.*?_test\\.go:[0-9]+: "; "") | sub("\\s+$"; "")) == $modes)))
               | map(.Package + " " + .Test)) as $ok
             | [$e[] | select(.Action == "skip") | select((.Package + " " + .Test) as $k | any($ok[]; . == $k))] | length' "$events" | tr -d '\r')
           jq -R -n -r '[inputs | fromjson? | select(.Test != null)] as $e
@@ -582,7 +598,7 @@ jobs:
       matrix:
         include:
           - group: checks
-            members: commit-checks:15m generated-files:15m os-code:15m secrets:10m gate-lists:10m workflows:10m standin:10m gate-registry:10m licences:10m
+            members: commit-checks:15m generated-files:15m os-code:15m secrets:10m gate-lists:10m workflows:10m standin:10m gate-registry:10m licences:10m self-check:15m
           - group: explorer-a
             members: explorer-test-a:30m
           - group: explorer-b
@@ -660,14 +676,17 @@ jobs:
   # systems (Taskfile.yml's VET_LINUX and VET_OTHER); explorer, the members that start with explorer-
   # but explorer-test; explorer-test, which starts the browsers; and rest, every other member, a new
   # one included. Each job picks the members and keeps its own group's, and a group the change leaves
-  # no member in ends at once. The jobs are named static (<group>).
+  # no member in ends at once. The jobs are named static (<group>). Until the pull request is labelled
+  # merge-ready (LIGHT, as in the test job's shard axis) it is one job, group all, which runs every
+  # member the change names, one after another, so a builder's pull request holds two runners and
+  # not twelve; a longer wait for the run, for fewer jobs in the account's queue.
   static:
     needs: [buildcache]
     if: ${{ !cancelled() && github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-matrix') && !startsWith(github.head_ref, 'drain-') }}
     strategy:
       fail-fast: false
       matrix:
-        group: [vet-linux, vet-other, explorer, explorer-test, rest]
+        group: ${{ fromJSON(github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-matrix') && !contains(github.event.pull_request.labels.*.name, 'merge-ready') && !startsWith(github.head_ref, 'drain-') && '["all"]' || '["vet-linux", "vet-other", "explorer", "explorer-test", "rest"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -694,7 +713,7 @@ jobs:
           GROUP: ${{ matrix.group }}
         run: |
           go run ./cmd/gragas-dev static-members > "$RUNNER_TEMP/static-members"
-          if [ "$GROUP" = explorer-test ] && grep -q '^explorer-test:' "$RUNNER_TEMP/static-members"; then
+          if { [ "$GROUP" = explorer-test ] || [ "$GROUP" = all ]; } && grep -q '^explorer-test:' "$RUNNER_TEMP/static-members"; then
             echo "explorer=true" >> "$GITHUB_OUTPUT"
           else
             echo "explorer=false" >> "$GITHUB_OUTPUT"
@@ -723,6 +742,7 @@ jobs:
             vet-linux|vet-other) picked=$(grep "^$GROUP:" "$RUNNER_TEMP/static-members" || true) ;;
             explorer) picked=$(grep '^explorer-' "$RUNNER_TEMP/static-members" | grep -v '^explorer-test:' || true) ;;
             explorer-test) picked=$(grep '^explorer-test:' "$RUNNER_TEMP/static-members" || true) ;;
+            all) picked=$(cat "$RUNNER_TEMP/static-members") ;;
             *) picked=$(grep -v -E '^(vet-|explorer-)' "$RUNNER_TEMP/static-members" || true) ;;
           esac
           members=()

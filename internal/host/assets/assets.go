@@ -27,7 +27,7 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-//go:embed all:audit all:handbook all:profiles all:fixture all:contract/schema all:contract/fixture all:format/schema all:project/schema all:explorer-placeholder all:explorer-copy
+//go:embed all:audit all:handbook all:profiles all:fixture all:contract/schema all:contract/fixture all:format/schema all:project/schema all:release all:explorer-placeholder all:explorer-copy
 var tree embed.FS
 
 // PlaceholderMarker is the text the placeholder page carries and a built

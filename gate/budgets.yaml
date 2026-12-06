@@ -201,6 +201,16 @@ budgets:
     package: internal
     unit: seconds
     limit: 122
+  # The warm explain at scale: a warm load of the kept index of ten thousand rules over three hundred manifests, which
+  # the test builds cold first (so its time holds the build, not the load alone), and asserts reads by count.
+  # PROVISIONAL: no run has timed it, and nothing is timed on a builder's machine, so 30 is a hang ceiling
+  # that test-times only warns on, not a measured figure. It is replaced by the worst of the first green ubuntu runs
+  # of the test jobs, with a margin of half again, when the job summary prints it.
+  - id: TestAWarmIndexAtScaleReadsEachKeyFileOnce
+    kind: test
+    package: internal/core/project
+    unit: seconds
+    limit: 30
 
 # The standalone page's bytes, per kind of file, measured on the built output
 # (web.speed.4; A47). A limit is a CEILING over today's build with
@@ -334,6 +344,8 @@ budgets:
   # their selections, the list's journeys-b word and checkShardLine; main.go's usage), so the journeys and the race run each end within five minutes in a job of their own
   # raised by 11, from 11831 to 11842, the count on the tree merged with main aa1c45f4d: the self-check member removes the project state file its fetch wrote when the tree had none before (cmd/gragas-dev/selfcheck.go), so nothing it wrote outlives it and a test beside it never sees .gragas/state.yaml
   # raised by 47, from 11842 to 11889, the count on the tree merged with main 0588c03bf: gragas-dev fuzz builds each target with a one-execution run before its clock starts (cmd/gragas-dev/fuzz.go, 46, with the --build limit in main.go, 1), so a cold runner's compile is not counted against the target's fuzz time and grace
-    limit: 11889
+  # raised by 7, from 11889 to 11896, the count on the tree merged with main 8c11561e2: gragas-dev fuzz --keep-going starts every target past a failed one and names each that failed, so one red target no longer hides the rest of the night's results (cmd/gragas-dev/fuzz.go, 6, with the flag's line in main.go, 1)
+  # raised by 81, from 11896 to 11977, the count on this branch: gragas-dev tools-cross builds each go tool for every system tools.yaml pins and holds the files to those pins, so a sum no runner of a pull request is on is proved on CI (cmd/gragas-dev/toolscross.go, with its case and usage lines in main.go)
+    limit: 11977
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"

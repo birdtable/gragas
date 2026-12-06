@@ -513,7 +513,7 @@ One card per domain, and one for the terminal. "Context" says where a command ru
 - **States.** Binding: declared, proven, unproven (missing, failing, not run), blocked. Entry (in a project): as-set, tighter, weaker, absent, unmapped, excluded. Plugin: current, outside its tool range, and installed or not approved.
 - **Findings.** Entry conflict; a rule with no binding (planned) past its zero-by; an unmapped entry; an entry outside the plugin's tool range; a binding to a tool with no plugin; a plugin that is not approved on this machine; a plugin step outside its grants; checker code without a declaration (the digest finding is release's); a copied preset edited (in a project); an import binding conflict; in an overlay, or on an imported rule, a bind, rebind or unbind on a parent's or an import's rule that weakens, moves or cannot be compared.
 - **Closing words.** bind, rebind, unbind: done after a yes, declined, refused when an overlay's rebind would weaken a parent, or any rebind an imported rule. conflicts: done, or findings when any are open. coverage, tools, explain, plugin list and plugin contract: done (the plugin family arrives with its commands). plugin add and plugin approve: done after a yes, or refused when the digest is not the lock's. resolve: done, or not ready when a layer cannot be fetched. verify: done, or findings when a pair fails here, or not ready when a tool version is missing.
-- **Empty and error states.** coverage on a rulebook with no bindings reads "0 rules held, 0 entries explained" and offers bind. explain on a line no plugin knows says "unmapped: no rule explains this entry" and names the tool. conflicts with none ends "done, no conflicts". verify without the tool on the path ends "not ready" and names the version the tested set wants. resolve on a broken chain (a parent pin that cannot be fetched) ends "not ready" and names the layer.
+- **Empty and error states.** coverage on a rulebook with no bindings reads "0 rules held, 0 entries explained" and offers bind. explain on a line no plugin knows says "unmapped: no rule explains this entry" and names the tool. conflicts with none ends "done, no conflicts". verify without the tool on the path ends "not ready" and names the version the tested set wants. resolve on a broken chain (a parent pin that cannot be fetched) ends "not ready" and names the layer; a parent the releases cache does not hold yet names gragas fetch --apply, which fetches it.
 - **Never.** Runs a tool over a project's source; writes a project's tool config (it generates the rulebook's presets and reads the project's files); picks a winner in a conflict; installs a tool.
 
 ### Domain 4: Proof (core)
@@ -676,7 +676,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 3 | conflicts | R | listing, offering the three resolutions | done; findings |
 | 3 | coverage | R | listing | done |
 | 3 | tools | B | listing | done |
-| 3 | resolve | B | listing or report | done; not ready |
+| 3 | resolve | B | listing or report | done; not ready; refused (a cached parent not at the content hash the pin gives) |
 | 3 | explain | B | listing | done |
 | 3 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing, one row to a check | done; findings; not ready; refused; declined |
 | 3 | preset | R | plan | done; findings; declined; refused; not ready |
@@ -702,7 +702,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 8 | baseline | P | plan | done; declined |
 | 8 (or 2) | upgrade | B: the project's pin, or a rulebook's own parent, import and upstream pins | plan | done; declined; refused |
 | 8 | switch | P | plan | done; declined; refused |
-| 8 | fetch | P | plan (the release the pin names, into the releases cache) | done; refused; not ready |
+| 8 | fetch | B | plan (the release the pin names, or in a rulebook the parent's, into the releases cache) | done; refused; not ready |
 | 8 | report | P | report | done; not ready |
 | 9 | agents | P | listing of files written; with the opt-in form, a plan | done; declined |
 | 9 | rules | P | listing | done |
@@ -714,7 +714,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | all | journal (list, recover, restore) | A | listing; recover rolls an interrupted run back; restore prints the lines and runs nothing | done; refused |
 | all | cache (list, clear) | A | listing | done; refused |
 
-Fifty-six named commands and the bare menu, counting each family once. Twenty-five of them end in a plan: migrate, rule, term, source, decision, undo, import, propose, fix, bind, rebind, unbind, preset, release, archive, withdraw, init, waive, baseline, upgrade, switch, fetch, agents and review in their opt-in form, and docs in its accept form (S74). The rule family has ten subcommands; term has three; source and decision have two each; contract has three. Two commands run in both contexts with a different subject: upgrade (a project's pin, or a rulebook's own pins, S64) and propose (to the parent, or to the pinned rulebook, S65); init asks its first question in the "neither" context (S67). check runs in both contexts with a different listing: a project's fidelity findings, or a rulebook's gate listing (S14, S40). guard is the command the rulebook's hook line and gate rule call; it is not for a project.
+Fifty-six named commands and the bare menu, counting each family once. Twenty-five of them end in a plan: migrate, rule, term, source, decision, undo, import, propose, fix, bind, rebind, unbind, preset, release, archive, withdraw, init, waive, baseline, upgrade, switch, fetch, agents and review in their opt-in form, and docs in its accept form (S74). The rule family has ten subcommands; term has three; source and decision have two each; contract has three. Three commands run in both contexts with a different subject: upgrade (a project's pin, or a rulebook's own pins, S64), propose (to the parent, or to the pinned rulebook, S65) and fetch (the release a project's pin names, or the parent a rulebook extends); init asks its first question in the "neither" context (S67). check runs in both contexts with a different listing: a project's fidelity findings, or a rulebook's gate listing (S14, S40). guard is the command the rulebook's hook line and gate rule call; it is not for a project.
 
 ### 15.2 The five reading commands in a project
 

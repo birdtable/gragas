@@ -40,8 +40,7 @@ func EncodeBundle(b model.Bundle, s Schemas) ([]byte, error) {
 // release.Gaps.
 func BundleUnwritten() []string {
 	return []string{
-		"release.bump", "release.assets", "release.health", "rules.trial_shipped", "presets",
-		"changelog", "health", "rule_map", "rendering_manifest",
+		"release.bump", "release.health", "changelog", "health", "rule_map",
 	}
 }
 
@@ -126,7 +125,24 @@ func bundleDocOf(b model.Bundle) (mc.BundleDocument, error) {
 		// each checker code artifact by digest, a parent's or an import's
 		// by reference, with its publisher, tests and reviews
 		CheckerCode: mapped(b.Code, checkerCodeOf),
+		// each preset by its tool's name and its digest, under the
+		// presets' licence identity gives; a generated preset is the
+		// whole of what the tool is given and extends no other rulebook's
+		Presets: listed(mapped(b.Presets, func(x model.BundlePreset) mc.Preset {
+			return mc.Preset{
+				Tool: mc.Text(x.Tool), Name: mc.Slug(x.Tool), Release: mc.Semver(b.Release.Version),
+				Digest: mc.Digest(x.Digest), Entries: x.Entries, Licence: mc.TextOrEmpty(id.Licences.Presets),
+			}
+		})),
+		// the engine renders nothing a release ships until export writes
+		// renderings, so the manifest lists none
+		RenderingManifest: []mc.RenderingManifest{},
 	}
+	// the release's assets are the files a project imports from it, each
+	// accepted by its digest: its presets
+	doc.Release.Assets = listed(mapped(b.Presets, func(x model.BundlePreset) mc.ReleaseAssets {
+		return mc.ReleaseAssets{Path: mc.Text(x.Path), Digest: mc.Digest(x.Digest)}
+	}))
 	doc.Release.CheckerCode = mapped(b.Code, func(c model.CheckerRecord) mc.ReleaseCheckerCode {
 		return mc.ReleaseCheckerCode{Name: mc.Slug(c.Name), Publisher: mc.Text(c.Publisher), Digest: mc.Digest(c.Digest)}
 	})
@@ -264,6 +280,7 @@ func (w *bundleWriter) rule(r model.Rule, h model.Held) mc.Rule {
 		Bindings:     mapped(r.Bindings, func(x model.Binding) mc.Text { return entryText(x.Tool, x.Key) }),
 		Translations: w.translationsOf("rule:" + string(r.ID)),
 		Anchor:       mc.TextOrEmpty(w.b.Book.Anchors[r.ID]),
+		TrialShipped: mapped(w.b.TrialShipped[r.ID], func(v string) mc.Semver { return mc.Semver(v) }),
 	}
 	if s := r.Scope; s != nil {
 		out.Scope = &mc.RuleScope{

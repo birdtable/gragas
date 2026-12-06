@@ -95,7 +95,8 @@ func fuzzJobs(cpus int) int { return max(1, cpus/4) }
 // fuzzCommand runs every target for fuzztime each, at most jobs at once, and
 // prints each target's header, its output and its result together, so the
 // lines of two targets never mix. It stops starting targets after the first
-// failure, lets the ones running finish, and names the first that failed.
+// failure, lets the ones running finish, and names the first that failed; with keepGoing it starts them
+// all, and names each that failed.
 // A target that has not stopped fuzztime plus grace after it began is a failure.
 // A pass ends on its count line (gragas#695): the targets fuzzed, as tests.
 // fuzzPlan is what one run of the step is told: where, for how long, and how wide.
@@ -112,6 +113,10 @@ type fuzzPlan struct {
 	jobs, cpus      int
 	warm            fuzzWarm
 	warmLimit       time.Duration
+	// keepGoing starts every target even after one has failed, so one red target does not hide the
+	// results of the rest (the long run of 5 Dec started 20 of 75 targets); the step still fails, and
+	// names each failed target. Off, the run stops starting targets after the first failure.
+	keepGoing bool
 }
 
 // fuzzWarm builds the target ahead and returns what the build printed.
@@ -151,7 +156,7 @@ func fuzzCommandLimited(ctx context.Context, p fuzzPlan, run fuzzRun, limit fuzz
 	for _, t := range targets {
 		slots <- struct{}{}
 		mu.Lock()
-		stop := first != "" || ctx.Err() != nil
+		stop := (first != "" && !p.keepGoing) || ctx.Err() != nil
 		mu.Unlock()
 		if stop {
 			<-slots
@@ -276,12 +281,13 @@ func runFuzz(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	cpus := runtime.NumCPU()
 	build := fl.Duration("build", 10*time.Minute, "how long a target's build ahead of its fuzzing may take before it fails; no part of fuzztime or grace")
 	jobs := fl.Int("jobs", fuzzJobs(cpus), "how many targets run at once")
+	keepGoing := fl.Bool("keep-going", false, "run every target past a failed one; the step still fails and names each failed target")
 	dir := fl.String("C", ".", "the repository to fuzz")
 	if err := fl.Parse(args); err != nil || fl.NArg() != 0 || *jobs < 1 || *fuzztime <= 0 || *grace <= 0 || *build <= 0 {
 		talk.Text(usage)
 		return exitUsage
 	}
-	ok, err := fuzzCommand(ctx, fuzzPlan{*dir, *fuzztime, *grace, *jobs, cpus, goWarm, *build}, goFuzz, stdout)
+	ok, err := fuzzCommand(ctx, fuzzPlan{*dir, *fuzztime, *grace, *jobs, cpus, goWarm, *build, *keepGoing}, goFuzz, stdout)
 	switch {
 	case err != nil:
 		talk.Text("gragas-dev fuzz: " + err.Error() + "\n")

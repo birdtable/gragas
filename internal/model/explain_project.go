@@ -1,0 +1,92 @@
+package model
+
+// What explain and tools say in a project: a config line, a tool's rule or a
+// path, by how the project's effective config stands against the release its
+// lock names (docs/spec.md 17.4). Types only (A4); the core builds them and
+// the commands draw them.
+
+// ExplainSubject is what an explain in a project was asked about.
+type ExplainSubject string
+
+// The kinds of subject.
+const (
+	// SubjectEntry is a config line, named by its tool and its entry key.
+	SubjectEntry ExplainSubject = "entry"
+	// SubjectRule is a rule, by its id or an alias it had.
+	SubjectRule ExplainSubject = "rule"
+	// SubjectPath is a path of the project: the rules scoped to it.
+	SubjectPath ExplainSubject = "path"
+)
+
+// ObservedEntry is one observation in a project with what names it: the tool
+// entry, the rules that hold it, and the sentence that says it. Display only,
+// but for the Word, which is link.Observe's.
+type ObservedEntry struct {
+	// Tool, Target and Key name the tool entry.
+	Tool   string     `json:"tool"`
+	Target TargetType `json:"target"`
+	Key    string     `json:"key"`
+	// Word is the observation, "" where none could be established and Reason
+	// says why.
+	Word   ObservationWord `json:"word,omitempty"`
+	Reason string          `json:"reason,omitempty"`
+	// Rules are the rules of the release that hold the entry, none for an
+	// unmapped one.
+	Rules []RuleID `json:"rules"`
+	// Provenance is the layer, the decision and the switch (the overlay that
+	// dropped the rule) the entry stands on.
+	Provenance Provenance `json:"provenance"`
+	// Text is the sentence of an unmapped or an excluded entry: the tool it
+	// names, or the overlay and decision that dropped the rule. "" for the
+	// other words.
+	Text string `json:"text,omitempty"`
+	// Page and Explorer are the links of the first rule where the identity
+	// gives a base address, "" otherwise (S72).
+	Page     string `json:"page,omitempty"`
+	Explorer string `json:"explorer,omitempty"`
+}
+
+// NotRead is a tool whose effective config could not be read, with the reason.
+type NotRead struct {
+	Tool string `json:"tool"`
+	Why  string `json:"why"`
+}
+
+// ProjectExplained is the answer to one explain in a project.
+type ProjectExplained struct {
+	// Asked is what was typed.
+	Asked string `json:"asked"`
+	// Subject is what it was taken to be.
+	Subject ExplainSubject `json:"subject"`
+	// Release is the version of the release the lock names, which every
+	// observation is made against: a pin bumped past it changes nothing here
+	// (S14).
+	Release string `json:"release"`
+	// Rule is the id the rule has now, for a rule subject asked by an old
+	// alias; "" otherwise.
+	Rule RuleID `json:"rule,omitempty"`
+	// Observations are the answer, in the preset's order.
+	Observations []ObservedEntry `json:"observations"`
+	// NotRead are the tools whose config was not read, so what is said of
+	// their entries is not said.
+	NotRead []NotRead `json:"not_read,omitempty"`
+}
+
+// ProjectTool is one tool of a project: its config files and the observation
+// of each entry, the entries no rule explains among them.
+type ProjectTool struct {
+	Tool string `json:"tool"`
+	// Files are the config files the tool's effective config is read from.
+	Files []string `json:"files"`
+	// Observations are the entries of the release's preset and then the
+	// config's own that no rule explains.
+	Observations []ObservedEntry `json:"observations"`
+	// Unknown is why the config could not be read, "" where it was.
+	Unknown string `json:"unknown,omitempty"`
+}
+
+// ProjectTools is the tools of a project, against the release its lock names.
+type ProjectTools struct {
+	Release string        `json:"release"`
+	Tools   []ProjectTool `json:"tools"`
+}

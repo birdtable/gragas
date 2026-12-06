@@ -81,6 +81,8 @@ type pluginRead struct {
 	// folder (gragas#1173); a read with neither mirrors nothing.
 	tree   port.Tree
 	writer port.Writer
+	// found, when set, is told the tool the read's steps bound to.
+	found func(model.Found)
 }
 
 // entries is the entries call over the config named name, whose content is
@@ -125,6 +127,9 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 			return plugin.EntriesResponse{}, fmt.Errorf("%s is not ready on this machine: %w", tool, err)
 		}
 		return plugin.EntriesResponse{}, fmt.Errorf("%s could not be started: %w", tool, err)
+	}
+	if r.found != nil {
+		r.found(steps.Tool())
 	}
 	var run plugins.Runner = steps
 	if name != "" {

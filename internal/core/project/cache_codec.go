@@ -5,12 +5,14 @@ package project
 // the whole body not ok, so the file is rebuilt and never half read.
 
 import (
+	"fmt"
+
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
 // encodeIndex is idx as the explain file's body.
-func encodeIndex(idx Index) canon.Object {
+func encodeIndex(idx Index) (canon.Object, error) {
 	ms := canon.Array{}
 	for _, m := range idx.Manifests {
 		ms = append(ms, canon.Object{"path": canon.String(m.Path), "digest": canon.String(m.Digest)})
@@ -22,7 +24,66 @@ func encodeIndex(idx Index) canon.Object {
 			"statement": canon.String(r.Statement), "standing": canon.String(r.Standing), "scope": canonStrs(r.Scope),
 		})
 	}
-	return canon.Object{"lock": canon.String(idx.Lock), "book": canon.String(idx.Book), "manifests": ms, "rows": rows}
+	preset := canon.Array{}
+	for _, b := range idx.Preset {
+		o, ok := encodeBinding(b)
+		if !ok {
+			// a value the preset never holds: the index is not kept, never
+			// kept with an entry missing
+			return nil, fmt.Errorf("the preset entry %s %s of rule %s holds a value the cache cannot keep", b.Tool, b.Key, b.Rule)
+		}
+		preset = append(preset, o)
+	}
+	return canon.Object{"lock": canon.String(idx.Lock), "book": canon.String(idx.Book), "manifests": ms, "rows": rows, "preset": preset,
+		"docs_url": canon.String(idx.DocsURL), "explorer_url": canon.String(idx.ExplorerURL)}, nil
+}
+
+// encodeBinding is b as an object.
+func encodeBinding(b IndexBinding) (canon.Object, bool) {
+	val, ok1 := canonOf(b.Value)
+	opts, ok2 := canonOf(b.Options)
+	if !ok1 || !ok2 {
+		return nil, false
+	}
+	return canon.Object{
+		"rule": canon.String(b.Rule), "tool": canon.String(b.Tool), "target": canon.String(b.Target), "key": canon.String(b.Key),
+		"severity": canon.String(b.Severity), "value": val, "options": opts, "layer": canon.String(b.Layer),
+		"decision": canon.String(b.Decision), "excluded": canon.Bool(b.Excluded), "dropped": canon.String(b.Dropped),
+		"overlay": canon.String(b.Overlay),
+	}, true
+}
+
+// decodeBinding is the binding v holds, and whether it is one whole.
+func decodeBinding(v canon.Value) (IndexBinding, bool) {
+	o, ok := v.(canon.Object)
+	if !ok {
+		return IndexBinding{}, false
+	}
+	var b IndexBinding
+	oks := make([]bool, 10)
+	b.Rule, oks[0] = str(o["rule"])
+	b.Tool, oks[1] = str(o["tool"])
+	b.Target, oks[2] = str(o["target"])
+	b.Key, oks[3] = str(o["key"])
+	b.Severity, oks[4] = str(o["severity"])
+	b.Layer, oks[5] = str(o["layer"])
+	b.Decision, oks[6] = str(o["decision"])
+	b.Dropped, oks[7] = str(o["dropped"])
+	b.Overlay, oks[8] = str(o["overlay"])
+	ex, okx := o["excluded"].(canon.Bool)
+	b.Excluded, oks[9] = bool(ex), okx
+	for _, ok := range oks {
+		if !ok {
+			return IndexBinding{}, false
+		}
+	}
+	val, hasV := o["value"]
+	opts, hasO := o["options"]
+	if !hasV || !hasO {
+		return IndexBinding{}, false
+	}
+	b.Value, b.Options = plainOf(val), plainOf(opts)
+	return b, true
 }
 
 // decodeIndex is the index body holds, and whether it is one whole.
@@ -61,6 +122,23 @@ func decodeIndex(body canon.Object) (Index, bool) {
 			return Index{}, false
 		}
 		idx.Rows = append(idx.Rows, r)
+	}
+	if idx.DocsURL, ok = str(body["docs_url"]); !ok {
+		return Index{}, false
+	}
+	if idx.ExplorerURL, ok = str(body["explorer_url"]); !ok {
+		return Index{}, false
+	}
+	preset, ok := body["preset"].(canon.Array)
+	if !ok {
+		return Index{}, false
+	}
+	for _, v := range preset {
+		b, ok := decodeBinding(v)
+		if !ok {
+			return Index{}, false
+		}
+		idx.Preset = append(idx.Preset, b)
 	}
 	return idx, true
 }

@@ -137,6 +137,10 @@ func (c *cacheWorld) build(n *int) func() (project.Index, error) {
 			return project.Index{}, err
 		}
 		idx := project.Index{Rows: []project.IndexRow{{ID: "go.errors.1", Aliases: []string{"E1"}, Entries: []string{"vet"}, Statement: "wrap", Standing: "in force", Scope: []string{"**/*.go"}}}}
+		// an excluded entry, its overlay and decision named by the book this
+		// index is built for: a copy kept under another book would name a stale one.
+		idx.Preset = []project.IndexBinding{{Rule: "go.errors.1", Tool: "vet", Target: "config", Key: "k", Value: true, Excluded: true,
+			Overlay: "overlay-" + c.l.Pin.ContentHash, Dropped: "decision-" + c.l.Pin.ContentHash}}
 		for _, m := range []string{"a/.gragas/manifest.yaml", "b/.gragas/manifest.yaml"} {
 			data, err := c.tree.Read(c.l.Root, m)
 			if err != nil {
@@ -218,7 +222,7 @@ func TestTheIndexIsRebuiltWhenItsKeyChanges(t *testing.T) {
 		c.explain(t, version, &builds)
 		for step := range 6 {
 			changed := true
-			switch g.next() % 5 {
+			switch g.next() % 6 {
 			case 0:
 				c.change(".gragas/lock.yaml", fmt.Sprintf("lock: %d-%d\n", seed, step))
 			case 1:
@@ -228,16 +232,21 @@ func TestTheIndexIsRebuiltWhenItsKeyChanges(t *testing.T) {
 				version = fmt.Sprintf("1.0.%d", step+1)
 			case 3:
 				c.l.Pin.ContentHash = fmt.Sprintf("t2:%064x", seed*10+uint64(step)+1)
+			case 4: // the exclusions file changed: it is inside the book's content hash
+				c.l.Pin.ContentHash = fmt.Sprintf("t2:%064x", seed*10+uint64(step)+500_000)
 			default:
 				changed = false
 			}
 			before := builds
-			_, warm, err := c.cache(version).Explain(c.l, ".gragas/lock.yaml", c.book(t), c.build(&builds))
+			idx, warm, err := c.cache(version).Explain(c.l, ".gragas/lock.yaml", c.book(t), c.build(&builds))
 			if err != nil {
 				t.Fatalf("seed %d step %d: Explain = %v", seed, step, err)
 			}
 			if warm == changed || (builds > before) != changed {
 				t.Fatalf("seed %d step %d: changed %v, warm %v, builds %d -> %d", seed, step, changed, warm, before, builds)
+			}
+			if len(idx.Preset) != 1 || idx.Preset[0].Overlay != "overlay-"+c.l.Pin.ContentHash || idx.Preset[0].Dropped != "decision-"+c.l.Pin.ContentHash {
+				t.Fatalf("seed %d step %d: the exclusion served is %+v, not the current book's", seed, step, idx.Preset)
 			}
 		}
 	}
@@ -266,7 +275,7 @@ func TestACacheFileThatCannotBeTrustedIsRebuilt(t *testing.T) {
 		"not its digest": func(_ *cacheWorld, d []byte) []byte {
 			return []byte(strings.Replace(string(d), "go.errors.1", "go.errors.2", 1))
 		},
-		"another format":  func(_ *cacheWorld, d []byte) []byte { return field(d, 2, "2") },
+		"another format":  func(_ *cacheWorld, d []byte) []byte { return field(d, 2, "1") },
 		"another kind":    func(_ *cacheWorld, d []byte) []byte { return field(d, 1, "config") },
 		"another version": func(_ *cacheWorld, d []byte) []byte { return field(d, 3, "0.9.0") },
 		"no time":         func(_ *cacheWorld, d []byte) []byte { return field(d, 4, "0") },

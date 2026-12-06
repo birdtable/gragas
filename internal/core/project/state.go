@@ -44,6 +44,25 @@ func Stale(file string, s model.ProjectState, present bool, today string, days i
 	return ""
 }
 
+// ToolRow is the state file's row for the tool name as a run found it, and
+// whether there is one: a tool whose version the run could not establish has
+// none (it is not guessed), and a step the file cannot hold is left out of the
+// row, never written. tested is the release's tested set, nil where there is
+// none, which makes the row untested.
+func ToolRow(name string, f model.Found, tested *model.Tested) (model.StateTool, bool) {
+	if name == "" || f.Version == "" {
+		return model.StateTool{}, false
+	}
+	row := model.StateTool{Name: name, Version: f.Version}
+	if slices.Contains(locateSteps(), f.Step) {
+		row.Step = f.Step
+	}
+	if tested != nil {
+		row.Tested = slices.Contains(tested.Tools, model.Version{Name: name, Version: f.Version})
+	}
+	return row, true
+}
+
 // Found is s with the tools a run found recorded: each replaces the row of
 // its name, the other rows stay, and the rows are sorted by name.
 func Found(s model.ProjectState, tools []model.StateTool) model.ProjectState {

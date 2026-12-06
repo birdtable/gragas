@@ -38,6 +38,20 @@ func scaleWorld(t testing.TB) (*cacheWorld, model.Book) {
 	return c, book
 }
 
+// scalePreset is the resolved chain of the scale book: each rule's one entry
+// as its own layer set it, so the index carries the preset a warm explain
+// observes against, at the size the budget row holds.
+func scalePreset(book model.Book) model.Resolved {
+	r := model.Resolved{Layers: []string{"scale"}, Entries: make([]model.ResolvedEntry, 0, len(book.Rules))}
+	for _, rule := range book.Rules {
+		for _, b := range rule.Bindings {
+			b.Target, b.Severity, b.Value = "config", "error", true
+			r.Entries = append(r.Entries, model.ResolvedEntry{Rule: rule.ID, Binding: b, Layer: "scale", How: model.ResolvedSet, Decision: "scale-decision"})
+		}
+	}
+	return r
+}
+
 // coldBuild is the build of the scale index: the manifests by one listing,
 // then the book's rows.
 func (c *cacheWorld) coldBuild(book model.Book, n *int) func() (project.Index, error) {
@@ -47,7 +61,7 @@ func (c *cacheWorld) coldBuild(book model.Book, n *int) func() (project.Index, e
 		if err != nil {
 			return project.Index{}, err
 		}
-		return project.IndexOf(book, ms), nil
+		return project.IndexOf(book, ms, scalePreset(book)), nil
 	}
 }
 

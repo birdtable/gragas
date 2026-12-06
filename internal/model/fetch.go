@@ -7,8 +7,8 @@ const FetchSchema = 1
 // releases cache, as fetch found it or left it.
 type FetchState string
 
-// The states of a fetch. A dry run ends on Folder, Missing, Held, Changed or
-// First; a run with --apply on Folder, Held, Placed or First.
+// The states of a fetch. A dry run ends on Folder, Missing, Held, Changed,
+// First or None; a run with --apply on Folder, Held, Placed, First or None.
 const (
 	// FetchFolder is a pin whose source is a folder of the repository: there
 	// is no release to fetch.
@@ -29,9 +29,13 @@ const (
 	// the release was fetched, summed and removed again, and Sum is the hash
 	// to write in the pin; a dry run says it would do that.
 	FetchFirst FetchState = "first"
+	// FetchNone is a rulebook that extends no parent: there is no release to
+	// fetch.
+	FetchNone FetchState = "none"
 )
 
-// Fetch is what fetch found or did for the release a project's pin names.
+// Fetch is what fetch found or did for the release a project's pin names,
+// or, in a rulebook, the parent its rulebook.yaml pins.
 type Fetch struct {
 	Schema int `json:"schema"`
 	// Pin is the pin's path, slash-separated and relative to the repository.
@@ -47,6 +51,13 @@ type Fetch struct {
 	ContentHash string `json:"content_hash,omitempty"`
 	// Sum is the hash of the copy's tree, when one was summed.
 	Sum string `json:"sum,omitempty"`
+	// Why is what the release's own check saw of a cached copy it refused,
+	// when no tree was summed: a dry run in a rulebook would remove the copy
+	// and fetch the release again.
+	Why string `json:"why,omitempty"`
+	// Parent says the release is the parent a rulebook pins, and Pin its
+	// rulebook.yaml: no withdrawn list is read for it.
+	Parent bool `json:"parent,omitempty"`
 	// Again is whether a cached copy that had changed was removed before the
 	// release was fetched afresh.
 	Again bool `json:"again,omitempty"`

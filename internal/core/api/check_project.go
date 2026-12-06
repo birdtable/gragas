@@ -40,6 +40,9 @@ type ProjectAsk struct {
 	WithdrawnDays int
 	// Kept is where the explain index is kept; its zero value keeps none.
 	Kept Kept
+	// Releases is the releases cache a book's parent is read from, to resolve
+	// the chain the explain index keeps its preset of.
+	Releases Releases
 }
 
 // CheckProjectAt finds the project the working folder start is in, with the
@@ -101,7 +104,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err != nil {
 		return model.ProjectCheck{}, err
 	}
-	keepIndex(p, l, ask, rep.Book)
+	keepIndex(ctx, p, l, ask, rep.Book)
 	repo, err := p.Tree.FS(l.Root)
 	if err != nil {
 		return model.ProjectCheck{}, fmt.Errorf("open the project to read: %w", err)
@@ -124,6 +127,8 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	var halt error
 
 	tool := audit.Result{}
+	found := &FoundTools{}
+	ask.Plugins.Found = found
 	sources := sourcesOf(ask.Readers.Rows)
 	switch {
 	case ask.Readers.Refused != "":
@@ -186,7 +191,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date)...)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
 	out = repoChecks(ctx, p.FileNames, l, rep, repo, ask).AddTo(out)
-	return stateChecks(ctx, p, l, date, ask, out), halt
+	return stateChecks(ctx, p, l, stateRun{date, found.states(rep.Book.Identity.Tested)}, ask, out), halt
 }
 
 // pinnedBook reads the rulebook the pin of l names, once no run is left open
