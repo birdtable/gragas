@@ -73,6 +73,7 @@ func (o offline) TipFile(_ context.Context, from, p string) (model.TipFile, erro
 
 // networkOff is the world's ports with the network off.
 func networkOff(t *testing.T, w *porttest.World) port.Ports {
+	t.Helper()
 	p := w.Ports()
 	p.Remote = offline{Remote: p.Remote, t: t}
 	return p
@@ -105,8 +106,7 @@ func TestAParentWithoutThePinsHashIsRefusedByResolveNamingTheField(t *testing.T)
 	for name, hash := range map[string]string{"empty": `""`, "another algorithm": "md5:" + strings.Repeat("a", 64), "uppercase": "sha256:" + strings.Repeat("A", 64)} {
 		w, root := chainWorld(t, standIn(t), hash)
 		_, err := coreapi.ResolveChain(ctx, networkOff(t, w), root, ask)
-		var findings *coreapi.FindingsError
-		if !errors.As(err, &findings) {
+		if _, ok := errors.AsType[*coreapi.FindingsError](err); !ok {
 			t.Errorf("%s: err = %v; want the hash a finding of the rulebook", name, err)
 		}
 	}
@@ -121,8 +121,7 @@ func TestAParentThatExtendsAnotherEndsNotReadyNamingIt(t *testing.T) {
 	t.Parallel()
 	w, root := chainWorld(t, grandparent(t), "")
 	r, err := coreapi.ResolveChain(context.Background(), networkOff(t, w), root, coreapi.ChainAsk{Cache: releasesCache, Contracts: w.Ports().Schema})
-	var parent *coreapi.ParentError
-	if !errors.As(err, &parent) || !errors.Is(err, coreapi.ErrNotReady) || coreapi.RefusedRelease(err) {
+	if _, ok := errors.AsType[*coreapi.ParentError](err); !ok || !errors.Is(err, coreapi.ErrNotReady) || coreapi.RefusedRelease(err) {
 		t.Fatalf("resolved %+v, err = %v; want not ready", r, err)
 	}
 	if want := "a chain past two layers is not resolved yet: the parent fixture-parent 0.9.0 extends fixture-grand 2.0.0"; !strings.Contains(err.Error(), want) {
