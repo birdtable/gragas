@@ -161,9 +161,9 @@ vars:
   # at one value hatch always ended the run first, and a hung test ended with no stacks. So
   # HATCH_TIMEOUT is TEST_TIMEOUT and a share for the build, under the task timeout of test, landing-goldens and
   # gate-tests: go test's timeout fires first and prints the stacks.
-  # Raised from 22m: on both macOS legs of release-tier run 47573778945 hatch ended test-uncached at 22m
-  # while its tests were still passing (the Linux leg's took about 8 minutes). The kill hid the real time, so
-  # 28m is six minutes over it, under the 30m task timeout of every member; the next nightly measures it.
+  # Raised: on both macOS legs of a release-tier run hatch ended test-uncached while its tests were still passing.
+  # The kill hid the real time, so this sits over it and under the task timeout of every member; the issue holds
+  # the measurements and the next nightly measures it.
   HATCH_TIMEOUT: 28m
   HATCH_TESTS_FLAGS: --timeout {{.HATCH_TIMEOUT}} --red-when failed,none-ran,all-skipped --green-word done --red-word failed
   # The gate's own packages (the gate's tests).
