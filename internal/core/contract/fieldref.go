@@ -13,7 +13,7 @@ const CommonFile = "common.schema.json"
 
 // FieldReference is the skeleton of the field reference: a table per schema of
 // its fields, their types, the version each came in, its default and a
-// derivation rule the handbook completes. all holds each schema parsed, by file
+// derivation rule, from Derivations, and "to be written" where it has none. all holds each schema parsed, by file
 // name; nested objects are listed by their dotted name. It reads the schemas as
 // written, so a $ref shows the name it points at. dir is where the schemas sit,
 // named in the lead sentence.
@@ -28,7 +28,7 @@ func FieldReference(all map[string]*ordered.Map, dir string) string {
 	}
 	slices.Sort(names)
 	for _, n := range names {
-		b.WriteString("\n## " + strings.TrimSuffix(path.Base(n), ".schema.json") + "\n\n" + fieldTable(all[n]))
+		b.WriteString("\n## " + strings.TrimSuffix(path.Base(n), ".schema.json") + "\n\n" + fieldTable(strings.TrimSuffix(path.Base(n), ".schema.json"), all[n]))
 	}
 	return b.String()
 }
@@ -47,7 +47,7 @@ type FieldRow struct {
 
 const tableHead = "| Field | Type | Since | Default | Derivation |\n|---|---|---|---|---|\n"
 
-func fieldTable(node *ordered.Map) string {
+func fieldTable(section string, node *ordered.Map) string {
 	var b strings.Builder
 	b.WriteString(tableHead)
 	for _, r := range Rows(node) {
@@ -55,7 +55,7 @@ func fieldTable(node *ordered.Map) string {
 		if def != "required" {
 			def = "`" + def + "`"
 		}
-		b.WriteString("| " + r.Name + " | " + r.Type + " | " + r.Since + " | " + def + " | to be written |\n")
+		b.WriteString("| " + r.Name + " | " + r.Type + " | " + r.Since + " | " + def + " | " + derivationOf(section, r.Name) + " |\n")
 	}
 	return b.String()
 }
