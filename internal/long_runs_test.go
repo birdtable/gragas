@@ -371,7 +371,7 @@ func releasesFolderProblems(text string) []string {
 // long-runs.yml, each with a Windows leg whose checkout's volume root another account owns, name the
 // releases folder by GRAGAS_DEV_RELEASES before their tools step, and none changes an owner on the
 // runner's disk. Plants: release-tier.yml with no releases folder step, test.yml with a step between
-// it and its tools step, and test.yml with the volume owner's icacls line back. Risk: pin-place refused on
+// it and its tools step, and test.yml with an icacls /setowner step back. Risk: pin-place refused on
 // the Windows leg, or the trust walk's refusal answered by loosening the disk it walks.
 func TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder(t *testing.T) {
 	t.Parallel()
@@ -386,7 +386,7 @@ func TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder(t *testing.T) {
 	plants := []struct{ name, text, from, to string }{
 		{"release-tier.yml with no releases folder step", rel, "      - name: releases folder\n", "      - name: releases\n"},
 		{"test.yml with a step between it and its tools step", test, "      # REPO-SPECIFIC STEP 1 of 2", "      - name: go vet\n        run: go vet ./...\n      # REPO-SPECIFIC STEP 1 of 2"},
-		{"test.yml with the volume owner back", test, "      - name: releases folder\n", "      - name: volume owner\n        run: icacls 'D:\\' /setowner $env:USERNAME\n      - name: releases folder\n"},
+		{"test.yml with the volume owner back", test, "      - name: releases folder\n", "      - name: volume owner\n        run: icacls . /setowner $env:USERNAME\n      - name: releases folder\n"},
 	}
 	for _, p := range plants {
 		planted := strings.Replace(p.text, p.from, p.to, 1)
