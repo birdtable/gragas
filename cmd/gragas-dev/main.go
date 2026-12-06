@@ -47,7 +47,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev affected [-C dir] base
        gragas-dev boards check --node path [-C root]
        gragas-dev licences list file | ignore file
-       gragas-dev fuzz [--fuzztime 60s] [--grace 30s] [--jobs n] [-C dir]
+       gragas-dev fuzz [--fuzztime 60s] [--grace 30s] [--build 10m] [--jobs n] [-C dir]
        gragas-dev gate check [-C dir]
        gragas-dev census [-C dir]
        gragas-dev fetch id --platform goos/goarch [--check] [-C dir]
@@ -85,8 +85,9 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            nothing and fail when a file differs from what the document generates
   fuzz     run every Fuzz function for --fuzztime each, --jobs at once (default a
            quarter of the CPUs, at least one); a target still running --grace past
-           its time fails; the first failure is named; each target fuzzes the whole
-           --fuzztime with CPUs/jobs workers (at least one)
+           its time fails; a target's build ahead of its fuzzing, which is no part of
+           --fuzztime or --grace, fails past --build; the first failure is named;
+           each target fuzzes the whole --fuzztime with CPUs/jobs workers (at least one)
   gate     check: hold the files under gate/ to their schemas and to the tree:
            the exemptions, the standins and the shipped binary's closure, and
            the surface marks' base line to the base's
