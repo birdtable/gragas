@@ -335,6 +335,15 @@ func TestAReleaseListsEachPresetAPluginWrites(t *testing.T) {
 	if given <= 0 || !reflect.DeepEqual(b.Presets, want) {
 		t.Fatalf("the bundle's presets are %+v; want %+v, the file gragas preset writes and the %d entries the plugin was given", b.Presets, want, given)
 	}
+	// this world's book has no review date or history for the health numbers
+	// that read them, and the writer refuses a number with no value; this
+	// test is of the presets, so each such number is given one here
+	one := 1.0
+	for i := range b.Health {
+		if b.Health[i].Value == nil {
+			b.Health[i].Value, b.Health[i].Reason = &one, ""
+		}
+	}
 	doc, err := contract.BundleDoc(b)
 	if err != nil {
 		t.Fatal(err)
@@ -430,8 +439,13 @@ func TestEveryFieldOfTheBundleIsWrittenOrAGap(t *testing.T) {
 // book and 16.9 say.
 func knownDifferences() map[string]string {
 	const (
-		noPlugin = "the test's world serves no plugin, so no tool used an adapter"
-		pairText = "16.9 writes a pair by its number and target, its texts staying in the release tree; the contract " +
+		noJoin = "the fixture bundle names a binding in words (rule, tool, entry) and the grid keys it by its rule and " +
+			"a digest, so no cell joins a binding: no proof summary, and a rule the fixture bundle shows proved is " +
+			"planned and unproven"
+		cellLevel = "a cell the grid file holds with no run level reads back as the fixture's own level"
+		healthNum = "the attention size counts one more than the fixture bundle's, as a rule it shows proved is unproven here"
+		noPlugin  = "the test's world serves no plugin, so no tool used an adapter"
+		pairText  = "16.9 writes a pair by its number and target, its texts staying in the release tree; the contract " +
 			"allows the texts absent, and the fixture bundle carries them for the explorer's rule view"
 		gateWords = "the bundle carries the gate's finding as the gate words it; the fixture bundle's was worded by hand"
 		apart     = "the base fixture and the fixture bundle were written apart, and the base fixture's book differs here"
@@ -441,6 +455,14 @@ func knownDifferences() map[string]string {
 			"bundle's was written by hand for the explorer"
 	)
 	out := map[string]string{
+		"rules[6].standing":  noJoin,
+		"rules[6].marks[1]":  noJoin,
+		"rules[12].standing": noJoin,
+		"rules[12].marks":    noJoin,
+
+		"health.numbers[5].value":         healthNum,
+		"release.health.numbers[5].value": healthNum,
+
 		"adapters_used":  noPlugin,
 		"presets":        noPlugin,
 		"release.assets": noPlugin,
@@ -476,6 +498,17 @@ func knownDifferences() map[string]string {
 
 		"checker_code[0].digest":         codeBytes,
 		"release.checker_code[0].digest": codeBytes,
+	}
+	for i := range 19 {
+		// the off binding at 12 is no proved entry: it asks nothing of code
+		if i != 12 {
+			out[fmt.Sprintf("bindings[%d].proof", i)] = noJoin
+		}
+	}
+	// the cells of the grid file that were read back: the ones with no run
+	// level in the fixture bundle
+	for _, i := range []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 14, 15, 16} {
+		out[fmt.Sprintf("proof_grid[%d].run_level", i)] = cellLevel
 	}
 	return out
 }
