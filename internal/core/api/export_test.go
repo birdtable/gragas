@@ -82,3 +82,13 @@ func EmptiedTreeListing(ctx context.Context, tree port.Tree, h port.History, roo
 	_, serr := e.Stat(root, stat)
 	return got, err, serr
 }
+
+// RevTreeOver is the Tree of root at rev that a replay is handed, over tree,
+// for the tests of what it answers itself and what it passes to tree.
+func RevTreeOver(ctx context.Context, tree port.Tree, h port.History, root model.Root, rev string) (port.Tree, error) {
+	return newRevTree(ctx, tree, h, root, rev, false)
+}
+
+// ErrNotAtRev is what a rev tree's root refuses a call it has no answer to
+// with: a host path's place in it, a root below it, its walk as an fs.FS.
+var ErrNotAtRev = errNotAtRev
