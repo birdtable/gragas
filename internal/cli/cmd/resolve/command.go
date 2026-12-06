@@ -28,7 +28,7 @@ func Row() kit.Command {
 			{Line: "gragas resolve", Does: "list it"},
 			{Line: "gragas resolve --json", Does: "as one JSON document"},
 		},
-		Exits:    []model.Word{model.Done, model.NotReady},
+		Exits:    []model.Word{model.Done, model.NotReady, model.Refused},
 		JSONKind: "resolve",
 	}
 }
@@ -40,8 +40,10 @@ what that layer did (set, changed or excluded). An excluded entry
 names its decision and is no part of a preset. A rulebook with no
 parent is the one layer and lists itself. An overlay needs its
 parent release as a value; resolve fetches nothing, so it ends not
-ready and names the pin it could not read. It reads and changes
-nothing.
+ready and names the pin it could not read. A parent release without
+the content hash the pin gives ends refused, naming the field. A
+chain is two layers: a parent that extends another ends not ready.
+It reads and changes nothing.
 
   gragas resolve
   gragas resolve --json`
@@ -72,6 +74,9 @@ func notReady(s kit.Session, err error) int {
 	var parent *coreapi.ParentError
 	var findings *coreapi.FindingsError
 	switch {
+	case coreapi.RefusedRelease(err):
+		// Fetching it again does not mend it: the pin or the release is wrong.
+		return s.End(kit.Ending{Word: model.Refused, What: err.Error(), Next: "gragas validate"})
 	case errors.As(err, &parent):
 		return s.End(kit.Ending{Word: model.NotReady, What: err.Error(), Next: coreapi.NextOf(err, "gragas validate")})
 	case coreapi.IsOpenRecord(err):
