@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/appdirs"
+	"github.com/birdtable/go-files/trust/trusttest"
 )
 
 func TestMain(m *testing.M) { os.Exit(Main(m)) }
@@ -29,6 +30,16 @@ func TestAnIsolatedRunHasAHomeOfItsOwn(t *testing.T) {
 	if got := os.Getenv("GIT_CONFIG_GLOBAL"); !strings.HasPrefix(got, filepath.Dir(home)) {
 		t.Errorf("GIT_CONFIG_GLOBAL = %q, want a file beside HOME", got)
 	}
+}
+
+// TestTheTestsRunOnAPlainToken: Main gave testenv.Main go-files'
+// trusttest.First, so this process's token held neither the backup nor the
+// restore privilege enabled before the tests ran. Every package's TestMain
+// is Main or one of its kin, so this one test holds it for all of them; a
+// Main that drops the Before fails it on every system.
+func TestTheTestsRunOnAPlainToken(t *testing.T) {
+	t.Parallel()
+	trusttest.Held(t)
 }
 
 // TestAChildInheritsNoLeakButWhatIsolateSet: a name set after isolation began

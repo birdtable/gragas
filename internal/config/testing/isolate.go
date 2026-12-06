@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/birdtable/go-files/trust/trusttest"
 	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/go-testkit/contain"
 )
@@ -52,12 +53,22 @@ func MainContained(m interface{ Run() int }) int {
 // variables keep names let through to the package's tests besides the shared
 // list. It sets GOWORK=off first, so testenv keeps that value whatever the
 // run had.
+//
+// Every package's tests run on a plain token: go-files' trusttest.First,
+// before isolation and before any test, disables the backup and restore
+// privileges where the process's token holds them enabled (a Windows hosted
+// runner's does), and changes nothing elsewhere. With either enabled, Go's
+// read-only open takes backup semantics and passes over the empty access list
+// trusttest.Deny sets, so a Deny test would skip. A token it can't make plain
+// ends the run red before any test. It is a Before of Main's alone, not of
+// options, since testenv.Build refuses a Before.
 func mainKeeping(m interface{ Run() int }, extra []testenv.Option, keep ...string) int {
 	if err := os.Setenv(noWorkspaceVar, "off"); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	code, err := testenv.Main(m, append(options(keep...), extra...)...)
+	opts := append(options(keep...), testenv.Before(trusttest.First))
+	code, err := testenv.Main(m, append(opts, extra...)...)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
