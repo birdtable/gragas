@@ -183,7 +183,7 @@ func (k kitSession) Status(ctx context.Context) (model.ProjectStatus, error) {
 // folder pins, when the folder holds one, as check tells its forms; else for
 // the project around the working folder.
 func (k kitSession) FetchPlan(ctx context.Context) (model.Fetch, error) {
-	if book, err := k.HoldsRulebook(ctx); err != nil || book {
+	if _, err := k.HoldsRulebook(ctx); err != nil {
 		return k.fetchParent(ctx, err, coreapi.FetchParentPlan)
 	}
 	return k.fetch(ctx, coreapi.FetchPlanAt)
@@ -194,7 +194,7 @@ func (k kitSession) FetchPlan(ctx context.Context) (model.Fetch, error) {
 // of the project around the working folder, which reads the withdrawn list
 // into this machine's state file.
 func (k kitSession) Fetch(ctx context.Context) (model.Fetch, error) {
-	if book, err := k.HoldsRulebook(ctx); err != nil || book {
+	if _, err := k.HoldsRulebook(ctx); err != nil {
 		return k.fetchParent(ctx, err, coreapi.FetchParent)
 	}
 	ask := coreapi.FetchAsk{State: config.ProjectPath(config.ProjectState, ""), Today: k.s.today}

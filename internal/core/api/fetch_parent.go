@@ -62,7 +62,7 @@ func FetchParent(ctx context.Context, p port.Ports, root model.Root, rs Releases
 		return model.Fetch{}, fetchRefusal(err, pin)
 	}
 	out.State = model.FetchHeld
-	if got.fresh {
+	if got.fresh && out.Source == "" {
 		out.State = model.FetchPlaced
 	}
 	return out, nil
