@@ -25,9 +25,21 @@ import (
 const MaxOwned = 1 << 20
 
 // rootAccount is root as ReadOwned names an owner. On Windows no SID is
-// "uid:0", so the second read is refused as the first was, and the first
-// refusal is the one said.
+// "uid:0", so that read is refused as the first was, and the owner asked for
+// after it, administrators, is Windows' root.
 const rootAccount = "uid:0"
+
+// administrators is the SID of Windows' Administrators group, which owns a
+// file an administrator makes from an elevated shell, and every file of
+// GitHub's elevated Windows runner. It is root's equal there, as go-files'
+// walk already holds it, so ReadOwned reads its file once root's read is
+// refused for its owner. No file of a Unix system is owned by a SID, so there
+// the read is refused as root's was, and no system is told apart to ask it.
+const administrators = "S-1-5-32-544"
+
+// rootOwners are the owners ReadOwned asks for, in order, once the read for
+// this account is refused for its owner alone: root, then Windows' root.
+func rootOwners() []string { return []string{rootAccount, administrators} }
 
 // Owned is what ReadOwned returns for a file it will not read: another
 // account owns it, its group or others can write it, it is not a regular
@@ -106,15 +118,16 @@ func (o *Owned) Unwrap() error { return o.err }
 func (o *Owned) Refusal() (why, fix string) { return o.Why, o.Fix }
 
 // ReadOwned reads the whole file at path when this account owns it, or
-// root does, and neither its group nor others can write it, and no folder
-// on the way to it is one another account can change (above). A missing
-// file is an error that matches fs.ErrNotExist. Root's is read only once this
-// account's read is refused for its owner alone, and each read checks the
-// descriptor it reads. mounts are GRAGAS_MOUNTS's folders, as config hands
-// them, on whose disks a file mounted nosuid is judged by its owners in
-// place of refused; go-files judges each as an entry before
-// it opens the file, and a refused one is the file's
-// refusal, naming the mount. In a test binary it asks with Who.Overflow
+// root does, or on Windows the Administrators group, and neither its group
+// nor others can write it, and no folder on the way to it is one another
+// account can change (above). A missing file is an error that matches
+// fs.ErrNotExist. Root's is read only once this account's read is refused
+// for its owner alone, and the Administrators group's only once root's is
+// too; each read checks the descriptor it reads. mounts are GRAGAS_MOUNTS's
+// folders, as config hands them, on whose disks a file mounted nosuid is
+// judged by its owners in place of refused; go-files judges each as an entry
+// before it opens the file, and a refused one is the file's refusal, naming
+// the mount. In a test binary it asks with Who.Overflow
 // first, as walk does, since in a user namespace the names above an entry
 // are root's as the overflow account.
 func ReadOwned(path string, mounts []string) ([]byte, error) {
@@ -122,20 +135,29 @@ func ReadOwned(path string, mounts []string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("trust account: %w", err)
 	}
-	return readOwned(path, me, rootAccount, mounts)
+	return readOwned(path, me, rootOwners(), mounts)
 }
 
-// readOwned is ReadOwned for the accounts me and root, which a test of this
+// readOwned is ReadOwned for the account me and then, while each read before
+// is refused for its owner alone, each of roots in turn, which a test of this
 // package names, so it sees another account's file refused and root's read
-// with no second account.
-func readOwned(path, me, root string, mounts []string) ([]byte, error) {
+// with no second account. A read refused for anything but its owner ends the
+// asking, and is the refusal; one refused for its owner alone leaves the
+// first read's refusal the one said, since it names this account.
+func readOwned(path, me string, roots []string, mounts []string) ([]byte, error) {
 	if err := above(path, mounts); err != nil {
 		return nil, err
 	}
 	data, err := read(path, me, mounts)
-	if errors.Is(err, gotrust.ErrNotOwners) && !errors.Is(err, gotrust.ErrMount) && me != root {
+	for _, owner := range roots {
+		if !errors.Is(err, gotrust.ErrNotOwners) || errors.Is(err, gotrust.ErrMount) {
+			break
+		}
+		if owner == me {
+			continue
+		}
 		var again error
-		data, again = read(path, root, mounts)
+		data, again = read(path, owner, mounts)
 		if again == nil || !errors.Is(again, gotrust.ErrNotOwners) {
 			err = again
 		}
@@ -261,20 +283,12 @@ func owned(path, me string, err error) error {
 	return o
 }
 
-// administrators is the SID of Windows' Administrators group, which owns a
-// file an administrator makes from an elevated shell. gragas reads root's
-// file as "uid:0", which no SID is, so such a file stays refused, failing
-// closed, and its refusal says how to hand it to this account.
-const administrators = "S-1-5-32-544"
-
-// notMine is why a file owned as by says, "is owned by uid:0", is refused to
-// the account me. A file of Administrators says so, and on Windows the words
-// say the fix wants an elevated shell.
+// notMine is why a file owned as by says, "is owned by uid:1001", is refused
+// to the account me: neither this account nor root owns it, root being on
+// Windows the Administrators group too, whose file is read. On Windows the
+// words say the fix wants an elevated shell.
 func notMine(by, me string) string {
 	why := by + ", not by this account or root"
-	if strings.HasSuffix(by, " "+administrators) {
-		why = by + ", the Administrators group, as a file made from an elevated shell is, not by this account or root"
-	}
 	if strings.HasPrefix(me, "S-1-") {
 		why += "; only an elevated shell can give it to this account"
 	}

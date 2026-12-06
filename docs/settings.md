@@ -62,7 +62,8 @@ keep: 14d
   user, and no host or user starts with a dash, which ssh would read as an option.
 - **The file names programs gragas runs, so who may write it is checked** (A48,
   cli.config.12). It is read only when this account or root owns it and neither its group nor
-  others can write it, and it is a regular file. Otherwise the run is refused with the line
+  others can write it, and it is a regular file. On Windows, the Administrators group, which
+  owns a file made from an elevated shell, counts as root. Otherwise the run is refused with the line
   that fixes it, such as `chmod go-w '/home/someone/.config/gragas/settings.yaml'`. The check is
   made on the open file, on every read. Every folder on the way to the file is judged first, as
   the programs gragas runs are, links on the way included (gragas#1800). An account that can
