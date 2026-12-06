@@ -96,6 +96,7 @@ func TestARevTreeAnswersEveryReadOfItsRootWithoutTheDisk(t *testing.T) {
 // the root, a link. A file the working tree holds and the rev does not is not
 // there. A root below it, a host path's place in it and its walk as an fs.FS
 // are refused there; "" and "." open the root itself.
+// boundary: maxBound
 // Risk: a pair recorded from a file no commit holds passing check, or a
 // replay's read with no bound.
 func TestARevTreeReadsWithTheDisksBoundsAndRefusals(t *testing.T) {
