@@ -339,25 +339,29 @@ func disagreements(file string, doc *ordered.Map) []Finding {
 // schema, nothing interpreted (link owns what a record means, the overlay
 // contract reads its subject).
 func (r reader) bindingRecords() error {
-	base := join(r.dir, BindingsDir)
-	entries, err := r.tree.List(r.root, base, model.Every)
+	records, err := recordsIn(r.tree, r.root, r.dir)
+	r.out.Book.BindingRecords = append(r.out.Book.BindingRecords, records...)
+	return err
+}
+
+// recordsIn is each file of bindings/ under dir, as path, digest and bytes.
+func recordsIn(tree port.Tree, root model.Root, dir string) ([]model.Opaque, error) {
+	entries, err := tree.List(root, join(dir, BindingsDir), model.Every)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	var out []model.Opaque
 	for _, e := range entries {
 		if e.Dir {
 			continue
 		}
-		data, err := r.tree.Read(r.root, e.Path)
+		data, err := tree.Read(root, e.Path)
 		if err != nil {
-			return err
+			return out, err
 		}
-		rel := strings.TrimPrefix(e.Path, join(r.dir, ""))
-		r.out.Book.BindingRecords = append(r.out.Book.BindingRecords, model.Opaque{
-			Path: rel, Digest: digestOf(data), Data: data,
-		})
+		out = append(out, model.Opaque{Path: strings.TrimPrefix(e.Path, join(dir, "")), Digest: digestOf(data), Data: data})
 	}
-	return nil
+	return out, nil
 }
 
 func (r reader) exists(file string) bool {

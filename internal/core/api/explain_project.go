@@ -85,12 +85,12 @@ func readProject(ctx context.Context, p port.Ports, start, pinFile string, ask P
 		if held != nil {
 			return *held, nil
 		}
-		rep, err := pinnedBook(ctx, p, l, ask.NamesFile)
+		b, err := bookAtLock(ctx, p, l, ask)
 		if err != nil {
 			return model.Book{}, err
 		}
-		held = &rep.Book
-		return rep.Book, nil
+		held = &b
+		return b, nil
 	}
 	var failed error // what the cold build said, kept apart from the cache's own
 	build := func() (project.Index, error) {
