@@ -100,6 +100,12 @@ A binding at `off` came into format 3 with no new format version: no release of 
 
 A `target` is one of `source`, `config`, `migration`, `container`, `workflow`, `iac`, `api-spec`, `prose`, `commit`, `telemetry-registry`, `dependency` or `package`.
 
+## Example pairs
+
+A pair is the folder `pairs/<rule id>/<number>/` with one `good.<ext>` and one `bad.<ext>`, each at most 1 MiB, which a proof run places at the binding's `pair_path`.
+
+A pair that proves a secret scanner needs a bad example holding a token the scanner flags, and the same scanner then flags that file in the repository. An example holds such a token as parts: `@@plant:PART|PART|...@@` is placed as its parts joined, and the joined token exists only in the copy a run places, never in the repository. A part is one or more printable ASCII characters other than `|` and `@`. A marker that does not parse, with no closing `@@`, an empty part, or a part that holds another character, is a finding and leaves the pair out of the proof. The pair's digest, and so its proof cell, are of the file as committed. Write each part so that no rule of the scanner matches it alone; a text with no marker is placed as it is.
+
 ## What a rule needs to leave proposed (S24, designed)
 
 The schema takes a rule with only `id`, `statement`, `strength`, `status` and `origin`. The rest is what S24 asks of a promotion, not of the file's shape. It is designed: `gragas validate` does not yet refuse a promotion for it, and the list says what it will refuse:

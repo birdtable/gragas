@@ -32,12 +32,15 @@ type Placement struct {
 // Bad, and every config file at its own path beside it, so a path-scoped
 // config reaches the example. A binding with no declared path places nothing
 // and is not run, no pair path. It is a pure function: it makes no folder and
-// reads no file, and the pair's bytes are placed and never executed here.
+// reads no file, and the pair's bytes are placed and never executed here. A
+// plant marker in an example, @@plant:PART|PART@@, is placed as its parts
+// joined: the joined bytes are in the placed copy alone, never in the Pair.
 //
 // An error matches ErrPath for a declared path or a config path that is not a
 // plain relative path of slash-separated names, and for a config file that
 // stands where the example is placed. It is an error, too, for a binding that
-// names another pair than the one given.
+// names another pair than the one given, and for an example whose plant marker
+// matches ErrPlant.
 func Place(p Pair, b model.Binding, config []model.File) (Placement, error) {
 	if b.PairPath == "" {
 		return Placement{NotRun: model.ReasonNoPair}, nil
@@ -60,12 +63,24 @@ func Place(p Pair, b model.Binding, config []model.File) (Placement, error) {
 		seen[f.Path] = true
 		mirror = append(mirror, f)
 	}
-	with := func(e Example) []model.File {
-		files := append(slices.Clone(mirror), model.File{Path: b.PairPath, Data: e.Data})
+	with := func(e Example) ([]model.File, error) {
+		data, err := plant(e.Data)
+		if err != nil {
+			return nil, fmt.Errorf("the example %s: %w", clip(e.Name), err)
+		}
+		files := append(slices.Clone(mirror), model.File{Path: b.PairPath, Data: data})
 		slices.SortFunc(files, func(a, b model.File) int { return strings.Compare(a.Path, b.Path) })
-		return files
+		return files, nil
 	}
-	return Placement{Good: with(p.Good), Bad: with(p.Bad)}, nil
+	good, err := with(p.Good)
+	if err != nil {
+		return Placement{}, err
+	}
+	bad, err := with(p.Bad)
+	if err != nil {
+		return Placement{}, err
+	}
+	return Placement{Good: good, Bad: bad}, nil
 }
 
 // Confine is nil for a path that names a place inside a folder: relative,

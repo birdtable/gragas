@@ -236,6 +236,9 @@ func pairOf(tree port.Tree, root model.Root, id model.RuleID, n int, f *folder, 
 			return Pair{}, "", fmt.Errorf("read %s: %w", clip(p), err)
 		}
 		sides[i] = side{name: p[strings.LastIndex(p, "/")+1:], data: data}
+		if _, err := plant(data); err != nil {
+			return Pair{}, fmt.Sprintf("%s: %v", clip(sides[i].name), err), nil
+		}
 	}
 	var sum bytes.Buffer
 	for _, s := range sides {
