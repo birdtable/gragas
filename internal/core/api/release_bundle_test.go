@@ -17,15 +17,23 @@ import (
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // fixtureAssembled is the bundle of the base fixture rulebook seeded at dir,
-// with the versions and the release of the contract's fixture bundle. The
-// world's clock is never fixed, so a read of it fails the test: the release's
-// date is the one the ask gives.
+// with the versions and the release of the contract's fixture bundle, in a
+// repository with no tag. The world's clock is never fixed, so a read of it
+// fails the test: the release's date is the one the ask gives.
 func fixtureAssembled(t *testing.T, dir string, released bool) (model.Bundle, port.Ports) {
+	t.Helper()
+	return fixtureAssembledIn(t, dir, released, nil, porttest.Repo{})
+}
+
+// fixtureAssembledIn is fixtureAssembled with the files of change in place of
+// the base fixture's, and the repository's history repo.
+func fixtureAssembledIn(t *testing.T, dir string, released bool, change map[string]string, repo porttest.Repo) (model.Bundle, port.Ports) {
 	t.Helper()
 	golden := fixtureBundleDoc(t)
 	w := porttest.NewWorld(t)
@@ -34,7 +42,10 @@ func fixtureAssembled(t *testing.T, dir string, released bool) (model.Bundle, po
 		"v3/proposals.schema.json", "v3/block.schema.json", "v3/translations.schema.json", "v3/checker.schema.json",
 		"v3/rulemap.schema.json")
 	p := w.Ports()
-	root := w.Seed(dir, filesBelow(t, fixtureBase))
+	files := filesBelow(t, fixtureBase)
+	maps.Copy(files, change)
+	root := w.Seed(dir, files)
+	w.SeedRepo(root, repo)
 	b, err := coreapi.AssembleBundle(t.Context(), p, coreapi.BundleAsk{
 		Root:     root,
 		Engine:   string(golden.Versions.Engine),
@@ -146,16 +157,22 @@ func TestTheDigestListAndTheBundleAgreeOnCheckerCode(t *testing.T) {
 }
 
 // TestUnreviewedCheckerCodeIsRefusedByTheWriter: the base fixture requires a
-// second reviewer of checker code and its history records no review, so the
-// release is refused naming the artifact and the reason, and nothing else of
-// its checker code, which has tests and a publisher the governance names.
-// The refusal is the writer's, as a gap is, so the bundle still assembles, and
-// the writer names it ahead of the gaps.
+// second reviewer of checker code, and its history reviews wrapcheck-plugin at
+// the digest of its files, so the release refuses nothing of its checker code.
+// Add a file to the artifact and the review is of other code: the release is
+// refused naming the artifact and the reason. The refusal is the
+// writer's, as a gap is, so the bundle still assembles, and the writer names
+// it ahead of the gaps.
 func TestUnreviewedCheckerCodeIsRefusedByTheWriter(t *testing.T) {
 	t.Parallel()
-	b, p := fixtureAssembled(t, "repo", true)
+	clean, _ := fixtureAssembled(t, "repo", true)
+	if len(clean.Refusals) != 0 || len(clean.Code) != 1 || !slices.Equal(clean.Code[0].ReviewedBy, []string{"alex"}) {
+		t.Fatalf("control: the fixture's refusals are %v and its checker code %+v; want none, and wrapcheck-plugin reviewed by alex", clean.Refusals, clean.Code)
+	}
+	more := map[string]string{"checkers/wrapcheck-plugin/wrap.go": "package wrap\n"}
+	b, p := fixtureAssembledIn(t, "repo", true, more, porttest.Repo{})
 	if len(b.Refusals) != 1 || b.Refusals[0].Subject != "checker code wrapcheck-plugin" || !strings.Contains(b.Refusals[0].Why, "requires a second reviewer") {
-		t.Fatalf("the fixture's refusals are %v; want the one of wrapcheck-plugin, unreviewed", b.Refusals)
+		t.Fatalf("the grown artifact's refusals are %v; want the one of wrapcheck-plugin, unreviewed", b.Refusals)
 	}
 	out, err := coreapi.EncodeBundle(p, b, p.Schema)
 	r, ok := errors.AsType[*contract.Refused](err)
@@ -203,7 +220,6 @@ func TestABundleWithAGapIsRefusedNamingEach(t *testing.T) {
 	if want := contract.BundleUnwritten(); !slices.Equal(fields, want) {
 		t.Fatalf("release.Gaps() are the fields %q; want the writer's own list, %q", fields, want)
 	}
-	b.Refusals = nil // the fixture's unreviewed checker code, which the writer names first
 	out, err := coreapi.EncodeBundle(p, b, p.Schema)
 	r, ok := errors.AsType[*contract.Refused](err)
 	if !ok || out != nil {
@@ -213,6 +229,99 @@ func TestABundleWithAGapIsRefusedNamingEach(t *testing.T) {
 		if !strings.Contains(r.Why, g.Field+" (") {
 			t.Errorf("the refusal %q does not name the gap %s", r.Why, g.Field)
 		}
+	}
+}
+
+// TestARuleOnTrialListsTheReleasesThatShippedItSo: go.errors.3 went on trial
+// at entry 11 of the base fixture's history. Of the release tags, v1.0.0's
+// history ends at entry 9, so it did not ship the rule on trial, and v1.1.0's
+// holds entry 11, so it did; this release, 1.2.0, ships it so too, once
+// though a tag of its version is there; a tag not of the release form is
+// not read. base.errors.2 is not on trial and lists none. Control: with no
+// tag, only this release.
+func TestARuleOnTrialListsTheReleasesThatShippedItSo(t *testing.T) {
+	t.Parallel()
+	lines := strings.SplitAfter(filesBelow(t, fixtureBase)["history.jsonl"], "\n")
+	upTo := func(n int) map[string]string { return map[string]string{"history.jsonl": strings.Join(lines[:n], "")} }
+	repo := porttest.Repo{Tags: map[string]porttest.Rev{
+		"v1.0.0":  {Commit: "c100", Files: upTo(9)},
+		"v1.1.0":  {Commit: "c110", Files: upTo(11)},
+		"v1.2.0":  {Commit: "c120", Files: upTo(11)},
+		"nightly": {Commit: "c999", Files: upTo(11)},
+	}}
+	b, _ := fixtureAssembledIn(t, "repo", true, nil, repo)
+	if got, want := b.TrialShipped["go.errors.3"], []string{"1.1.0", "1.2.0"}; !slices.Equal(got, want) {
+		t.Errorf("go.errors.3 shipped on trial in %q; want %q", got, want)
+	}
+	if got, ok := b.TrialShipped["base.errors.2"]; ok {
+		t.Errorf("base.errors.2, not on trial, lists %q", got)
+	}
+	doc, err := contract.BundleDoc(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	written := "(no rule go.errors.3)"
+	for _, r := range doc.Rules {
+		if r.ID == "go.errors.3" {
+			written = fmt.Sprint(r.TrialShipped)
+		}
+	}
+	if written != "[1.1.0 1.2.0]" {
+		t.Errorf("the bundle writes go.errors.3's trial_shipped as %s; want [1.1.0 1.2.0]", written)
+	}
+	alone, _ := fixtureAssembled(t, "repo", true)
+	if got, want := alone.TrialShipped["go.errors.3"], []string{"1.2.0"}; !slices.Equal(got, want) {
+		t.Errorf("control: with no tag go.errors.3 shipped on trial in %q; want %q", got, want)
+	}
+}
+
+// TestAReleaseListsEachPresetAPluginWrites: a book whose tool lint-a a plugin
+// serves bundles the one preset file the plugin writes, at the path and the
+// bytes gragas preset writes it, with the entries the plugin was given, and
+// lists it among the release's assets by the same digest; the plugin is
+// closed as often as it is opened. Control: the test world of the base
+// fixture, with no plugin, has no preset (TestTheAssembledBundleIsTheFixtureBundle).
+func TestAReleaseListsEachPresetAPluginWrites(t *testing.T) {
+	t.Parallel()
+	w, root, pl := presetPluginWorld(t, false)
+	given := -1
+	answer := pl.OnPreset
+	pl.OnPreset = func(r plugin.PresetRequest) (plugin.PresetResponse, error) {
+		given = len(r.Entries)
+		return answer(r)
+	}
+	ctx := t.Context()
+	b, err := coreapi.AssembleBundle(ctx, w.Ports(), coreapi.BundleAsk{
+		Root: root, Engine: "0.1.0", Release: model.BundleRelease{Version: "1.0.0", Date: "2026-12-06"}, Released: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opened, closed := pl.Opened(); opened == 0 || opened != closed {
+		t.Errorf("the plugin was opened %d and closed %d times, want each plugin closed", opened, closed)
+	}
+	c, ref, err := coreapi.Preset(ctx, w.Ports(), changeAsk(root, "gragas preset"))
+	if err != nil || ref != nil {
+		t.Fatal(ref, err)
+	}
+	if out := c.Apply(ctx, ""); out.Word != model.Done {
+		t.Fatalf("apply ended %q (%v)", out.Word, out.Cause)
+	}
+	d := digest.Prefixed([]byte(read(t, w, root, pluginPresetFile)))
+	want := []model.BundlePreset{{Tool: "lint-a", Path: pluginPresetFile, Digest: d, Entries: given}}
+	if given <= 0 || !reflect.DeepEqual(b.Presets, want) {
+		t.Fatalf("the bundle's presets are %+v; want %+v, the file gragas preset writes and the %d entries the plugin was given", b.Presets, want, given)
+	}
+	doc, err := contract.BundleDoc(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Presets) != 1 || string(doc.Presets[0].Tool) != "lint-a" || string(doc.Presets[0].Name) != "lint-a" ||
+		string(doc.Presets[0].Release) != "1.0.0" || string(doc.Presets[0].Digest) != d || doc.Presets[0].Entries != given {
+		t.Errorf("the bundle writes presets %+v; want lint-a's at release 1.0.0 and %s", doc.Presets, d)
+	}
+	if len(doc.Release.Assets) != 1 || string(doc.Release.Assets[0].Path) != pluginPresetFile || string(doc.Release.Assets[0].Digest) != d {
+		t.Errorf("the release's assets are %+v; want %s at %s", doc.Release.Assets, pluginPresetFile, d)
 	}
 }
 
@@ -306,9 +415,9 @@ func knownDifferences() map[string]string {
 		gateWords = "the bundle carries the gate's finding as the gate words it; the fixture bundle's was worded by hand"
 		apart     = "the base fixture and the fixture bundle were written apart, and the base fixture's book differs here"
 		codeBytes = "the fixture bundle's checker code digest was written by hand; the assembled one is the digest of " +
-			"the base fixture's checkers/wrapcheck-plugin files"
-		unreviewed = "the base fixture's history reviews its checker code only at the fixture bundle's hand-written " +
-			"digest, not at the assembled one, the case the writer refuses in TestUnreviewedCheckerCodeIsRefusedByTheWriter"
+			"the base fixture's checkers/wrapcheck-plugin files, which its history reviews"
+		noRender = "the engine renders nothing a release ships before export, so the manifest lists none; the fixture " +
+			"bundle's was written by hand for the explorer"
 	)
 	out := map[string]string{
 		"proof_grid":         noGrid,
@@ -317,7 +426,11 @@ func knownDifferences() map[string]string {
 		"rules[12].standing": noGrid,
 		"rules[12].marks":    noGrid,
 
-		"adapters_used": noPlugin,
+		"adapters_used":  noPlugin,
+		"presets":        noPlugin,
+		"release.assets": noPlugin,
+
+		"rendering_manifest": noRender,
 
 		"rules[6].pairs[0].bad":  pairText,
 		"rules[6].pairs[0].good": pairText,
@@ -329,7 +442,7 @@ func knownDifferences() map[string]string {
 
 		// the base fixture's history goes on past the fixture bundle's: entry
 		// 14 records its command, entry 15 undoes it, and entry 16 reviews
-		// its checker code
+		// its checker code at the digest of its files
 		"history[13].command": apart,
 		"history[14]":         apart,
 		"history[15]":         apart,
@@ -348,7 +461,6 @@ func knownDifferences() map[string]string {
 
 		"checker_code[0].digest":         codeBytes,
 		"release.checker_code[0].digest": codeBytes,
-		"checker_code[0].reviewed_by":    unreviewed,
 	}
 	for i := range 19 {
 		// the off binding at 12 is no proved entry: it asks nothing of code
