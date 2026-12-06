@@ -15,14 +15,13 @@ import (
 // stand-in for a scanner's rule: CI's secrets scan holds the real rules over
 // every tracked file, and the scanner pair's own prove run holds that its
 // joined token is flagged.
-var (
-	awsKey   = regexp.MustCompile(`AKIA[0-9A-Z]{16}`)
-	awsParts = []string{"AKIA", "IOSF", "ODNN", "7EXA", "MPLE"}
-)
+var awsKey = regexp.MustCompile(`AKIA[0-9A-Z]{16}`)
+
+func awsParts() []string { return []string{"AKIA", "IOSF", "ODNN", "7EXA", "MPLE"} }
 
 func planted() proof.Pair {
 	p := pairOne()
-	p.Bad.Data = []byte("key = \"@@plant:" + strings.Join(awsParts, "|") + "@@\"\n")
+	p.Bad.Data = []byte("key = \"@@plant:" + strings.Join(awsParts(), "|") + "@@\"\n")
 	return p
 }
 
@@ -33,7 +32,7 @@ func TestAPlantedTokenIsJoinedInThePlacedCopyAlone(t *testing.T) {
 	if awsKey.Match(template) {
 		t.Fatalf("the committed template %q matches the token's rule", template)
 	}
-	for _, part := range awsParts {
+	for _, part := range awsParts() {
 		if awsKey.MatchString(part) {
 			t.Fatalf("the part %q matches the token's rule alone", part)
 		}
@@ -95,22 +94,24 @@ func TestSeveralMarkersAreEachJoined(t *testing.T) {
 
 // Each is a marker that does not parse: it is refused by Place and is a
 // finding of LoadPairs that leaves the pair out, never passed through raw.
-var malformed = map[string]string{
-	"unclosed":      "@@plant:ab|cd\n",
-	"empty":         "@@plant:@@",
-	"empty part":    "@@plant:ab||cd@@",
-	"leading bar":   "@@plant:|ab@@",
-	"trailing bar":  "@@plant:ab|@@",
-	"three closing": "@@plant:ab@@@",
-	"a lone at":     "@@plant:a@b@@",
-	"a tab":         "@@plant:a\tb@@",
-	"a newline":     "@@plant:ab\ncd@@",
-	"non ascii":     "@@plant:é@@",
+func malformed() map[string]string {
+	return map[string]string{
+		"unclosed":      "@@plant:ab|cd\n",
+		"empty":         "@@plant:@@",
+		"empty part":    "@@plant:ab||cd@@",
+		"leading bar":   "@@plant:|ab@@",
+		"trailing bar":  "@@plant:ab|@@",
+		"three closing": "@@plant:ab@@@",
+		"a lone at":     "@@plant:a@b@@",
+		"a tab":         "@@plant:a\tb@@",
+		"a newline":     "@@plant:ab\ncd@@",
+		"non ascii":     "@@plant:é@@",
+	}
 }
 
 func TestAMalformedMarkerIsRefusedByPlace(t *testing.T) {
 	t.Parallel()
-	for name, data := range malformed {
+	for name, data := range malformed() {
 		p := pairOne()
 		p.Bad.Data = []byte(data)
 		if _, err := proof.Place(p, bind("k", 1, "x.go"), nil); err == nil || !strings.Contains(err.Error(), "plant marker") {
@@ -121,7 +122,7 @@ func TestAMalformedMarkerIsRefusedByPlace(t *testing.T) {
 
 func TestAMalformedMarkerIsAFindingAndThePairIsNotWhole(t *testing.T) {
 	t.Parallel()
-	for name, data := range malformed {
+	for name, data := range malformed() {
 		tree := treeOf(map[string]string{"pairs/a.b.1/1/good.go": "g", "pairs/a.b.1/1/bad.go": data})
 		got, err := proof.LoadPairs(tree, "r", []model.Rule{rule("a.b.1", 1, bind("k", 1, "x.go"))})
 		if err != nil || len(got.Pairs) != 0 {
