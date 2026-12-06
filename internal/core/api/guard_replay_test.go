@@ -27,6 +27,13 @@ func promoteStaged(t *testing.T) (*porttest.World, model.Root, func(context.Cont
 // the command's own name.
 func promoteStagedBy(t *testing.T, wrote string) (*porttest.World, model.Root, func(context.Context, port.Ports) (*coreapi.Change, *model.Refusal, error)) {
 	t.Helper()
+	return promoteStagedWith(t, wrote, nil)
+}
+
+// promoteStagedWith is promoteStagedBy whose HEAD and index also hold
+// committed, files the working tree does not.
+func promoteStagedWith(t *testing.T, wrote string, committed map[string]string) (*porttest.World, model.Root, func(context.Context, port.Ports) (*coreapi.Change, *model.Refusal, error)) {
+	t.Helper()
 	w, root := promoteWorld(t)
 	promote := func(ctx context.Context, p port.Ports) (*coreapi.Change, *model.Refusal, error) {
 		return coreapi.RulePromote(ctx, p, changeAsk(root, "gragas rule promote go.errors.2"), model.PromoteRule{ID: "go.errors.2", Why: why()})
@@ -56,6 +63,8 @@ func promoteStagedBy(t *testing.T, wrote string) (*porttest.World, model.Root, f
 	if maps.Equal(head, index) {
 		t.Fatal("the promote changed no file")
 	}
+	maps.Copy(head, committed)
+	maps.Copy(index, committed)
 	w.SeedRepo(root, porttest.Repo{
 		Who:   &model.Identity{Name: "Ada", Email: "ada@example.org"},
 		Heads: map[string]porttest.Rev{"HEAD": {Commit: "1111111111111111111111111111111111111111", Files: head}},
