@@ -140,3 +140,43 @@ func TestValidatesNoticeOfAParentNotFetchedNamesTheFetch(t *testing.T) {
 		}
 	}
 }
+
+// TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike: a rulebook
+// whose extends has no content_hash, with nothing in the releases cache, is
+// refused by the plan as by --apply, in the same words, naming the pin's
+// field and the line to run once it is mended; nothing is fetched, and
+// validate's notice of the parent not fetched names no fetch, which would be
+// refused. Risk: a plan that says it would fetch what --apply refuses, or a
+// notice that names a fix that cannot run.
+func TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	w, _ := completed(t)
+	noHash := strings.Replace(overlayIdentity("HASH"), "  content_hash: HASH\n", "", 1)
+	root := w.Seed("book", map[string]string{
+		"rulebook.yaml": noHash, "structure.yaml": ruleStructure,
+		"language/go/rules/errors.yaml": bookRules, "language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n",
+	})
+	_, planErr := coreapi.FetchParentPlan(ctx, w.Ports(), root, parentReleases(w))
+	_, applyErr := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w))
+	for name, err := range map[string]error{"plan": planErr, "apply": applyErr} {
+		ref, ok := coreapi.AsRefusal(err)
+		if !ok || ref.Word() != model.Refused || !strings.Contains(ref.Observed(), "hash-empty") ||
+			!strings.Contains(ref.Hint(), "extends.content_hash") || !strings.Contains(ref.Hint(), coreapi.FetchParentLine) {
+			t.Errorf("%s of a pin with no content hash: %v; want refused (hash-empty), naming the pin", name, err)
+		}
+	}
+	if planErr != nil && applyErr != nil && planErr.Error() != applyErr.Error() {
+		t.Errorf("the plan says %q, the apply %q; want the same words", planErr, applyErr)
+	}
+	if cachedParent(t, w) {
+		t.Error("a pin with no content hash was fetched")
+	}
+	v, err := coreapi.ValidateReleased(ctx, w.Ports(), root, "", parentReleases(w))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := parentNotices(v); len(got) != 1 || strings.Contains(got[0], "(fix: ") {
+		t.Errorf("notices = %q, want one naming no fix", got)
+	}
+}

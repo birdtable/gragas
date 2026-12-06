@@ -23,12 +23,18 @@ const FetchParentLine = "gragas fetch --apply"
 // the cache does not hold is FetchMissing; a copy held to the pin is
 // FetchHeld; a copy the release's check refuses is FetchChanged, naming
 // what was seen in Why, since --apply removes it and fetches it again. A pin
-// whose own content hash is refused ends as --apply would, refused.
+// whose own content hash is empty or in no form is refused before the cache
+// is read, as --apply refuses it before it fetches, so the plan never says
+// it would fetch what --apply refuses; a copy outside the releases cache,
+// which --apply never removes, ends refused too.
 func FetchParentPlan(ctx context.Context, p port.Ports, root model.Root, rs Releases) (model.Fetch, error) {
 	rs.Fetch, rs.Again = false, FetchParentLine
 	pin, out, err := parentToFetch(ctx, p, root)
 	if err != nil || out.State == model.FetchNone {
 		return out, err
+	}
+	if err := pin.formRefused(); err != nil {
+		return model.Fetch{}, fetchRefusal(pin.unread(err, rs.Again), pin)
 	}
 	_, err = readPinned(ctx, p, rs, pin)
 	switch r, refused := errors.AsType[*release.Refused](err); {
@@ -36,7 +42,7 @@ func FetchParentPlan(ctx context.Context, p port.Ports, root model.Root, rs Rele
 		out.State = model.FetchHeld
 	case errors.Is(err, port.ErrNotFetched):
 		out.State = model.FetchMissing
-	case refused && r.Cause != release.HashEmpty && r.Cause != release.HashForm:
+	case refused && r.Cause != release.HashEmpty && r.Cause != release.HashForm && r.Cause != release.Outside:
 		out.State, out.Why = model.FetchChanged, fmt.Sprintf("refused (%s): %s", r.Cause, r.Msg)
 	default:
 		return model.Fetch{}, fetchRefusal(err, pin)

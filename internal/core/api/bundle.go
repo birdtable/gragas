@@ -12,6 +12,7 @@ package coreapi
 // Remote port does (arch.ports.8, arch.ports.14).
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -60,6 +61,24 @@ type pinned struct {
 }
 
 func (p pinned) name() string { return p.rulebook + " " + p.version }
+
+// want is the release the pin names, fetched from its source, or from the
+// rulebook's name when it names none.
+func (p pinned) want() release.Want {
+	return release.Want{Source: cmp.Or(p.source, p.rulebook), Version: p.version, ContentHash: p.hash, Field: p.field}
+}
+
+// formRefused is the refusal of a pin whose content hash is empty or in no
+// form this engine reads, as Fetch refuses it before anything is fetched;
+// nil for a pin whose hash is in form. A command that reads the cache alone
+// asks it before the cache, which holds no release for such a pin.
+func (p pinned) formRefused() error {
+	err := release.WantForm(p.want())
+	if _, ok := errors.AsType[*release.Refused](err); ok {
+		return err
+	}
+	return nil
+}
 
 // notFetched is the *ParentError of a pin not fetched, for why, err the
 // cause.
@@ -201,11 +220,8 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	if rs.Cache == "" {
 		return pinnedRelease{}, pin.notFetched("no cache folder is set, so no release is read or fetched", rs.Again, nil)
 	}
-	source := pin.source
-	if source == "" {
-		source = pin.rulebook
-	}
-	want := release.Want{Source: source, Version: pin.version, ContentHash: pin.hash, Field: pin.field}
+	want := pin.want()
+	source := want.Source
 	var got release.Fetched
 	var err error
 	if rs.Fetch {
