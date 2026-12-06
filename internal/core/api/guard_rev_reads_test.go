@@ -55,8 +55,7 @@ func TestARevTreeAnswersEveryReadOfItsRootWithoutTheDisk(t *testing.T) {
 	rootType := reflect.TypeFor[model.Root]()
 	tree := reflect.TypeFor[port.Tree]()
 	named := 0
-	for i := range tree.NumMethod() {
-		m := tree.Method(i)
+	for m := range tree.Methods() {
 		if m.Type.NumIn() == 0 || m.Type.In(0) != rootType {
 			if !passed[m.Name] {
 				t.Errorf("port.Tree has %s, which names no root: say here whether a rev tree answers it or passes it to the disk", m.Name)

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"math"
 	"path"
 	"strings"
 
@@ -16,6 +15,10 @@ import (
 // errNotAtRev is a call on a rev tree's root that the rev cannot answer:
 // where a host path lies in it, a root opened below it, or a walk of it as an
 // fs.FS. It is refused there, and never answered from the working tree.
+// maxBound is the largest int64, no bound: a max of it is refused, as the disk
+// refuses it, so max+1 never overflows.
+const maxBound = 1<<63 - 1
+
 var errNotAtRev = errors.New("the root is read as its commit holds it, which has no answer to this call, and the working tree is not read in its place")
 
 // at is p as the tree keys it, refused as the disk's Tree refuses it: a path
@@ -43,8 +46,8 @@ func (t *revTree) ReadSoleWithin(root model.Root, p string, max int64) ([]byte, 
 	if root != t.root {
 		return t.Tree.ReadSoleWithin(root, p, max)
 	}
-	if max < 0 || max == math.MaxInt64 {
-		return nil, fmt.Errorf("read %s: the bound %d is outside [0, %d)", p, max, int64(math.MaxInt64))
+	if max < 0 || max == maxBound {
+		return nil, fmt.Errorf("read %s: the bound %d is outside [0, %d)", p, max, int64(maxBound))
 	}
 	q, err := t.at("read", p, true)
 	if err != nil {
