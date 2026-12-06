@@ -137,7 +137,7 @@ func explorerHalvesStandForExplorerTest(t *testing.T, taskfile string) []string 
 const testShardedRun = "list=$(go run ./cmd/gragas-dev test-shard \"$SHARD\")\n" +
 	"# No mapfile: this step runs on macOS, whose bash is 3.2 and has none (internal/long_runs_test.go).\n" +
 	"args=()\nwhile IFS= read -r arg; do args+=(\"$arg\"); done <<< \"$list\"\n" +
-	`go test -json ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 15m "${args[@]}" > "$RUNNER_TEMP/go-test.json"`
+	`go test -json ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 30m "${args[@]}" > "$RUNNER_TEMP/go-test.json"`
 
 // testVacuous is VACUOUS_CHECK in that step's env: here on the ubuntu leg, where the root internal's check that no
 // package's tests pass emptied runs, elsewhere on the others (gragas#2655).
@@ -240,7 +240,7 @@ func TestTheTestJobProvesWhatLandingLeavesIt(t *testing.T) {
 	for _, p := range testProvesProblems(t, workflow, journeys, es) {
 		t.Error(p)
 	}
-	const args = ` -timeout 15m "${args[@]}" > "$RUNNER_TEMP/go-test.json"`
+	const args = ` -timeout 30m "${args[@]}" > "$RUNNER_TEMP/go-test.json"`
 	instead := func(packages string) string { return strings.Replace(args, `"${args[@]}"`, packages, 1) }
 	const stepEnv = "        continue-on-error: true\n        env:\n          SHORT: " + testShort + "\n"
 	const jobKey = "    # No GOFLAGS or GOPROXY"
@@ -253,7 +253,7 @@ func TestTheTestJobProvesWhatLandingLeavesIt(t *testing.T) {
 		{"a VACUOUS_CHECK that is not here on ubuntu", "VACUOUS_CHECK: ${{ matrix.os == 'ubuntu-latest' &&", "VACUOUS_CHECK: ${{ matrix.os == 'windows-latest' &&"},
 		{"a VACUOUS_CHECK of another text", "'here' || 'elsewhere' }}", "'here' || 'there' }}"},
 		{"a SHARD that is not the matrix's on ubuntu", "          SHARD: ${{ ", "          SHARD: ${{ 'all' || "},
-		{"from the test cache", "-shuffle=on -count=1 -timeout 15m \"${args[@]}\"", "-shuffle=on -timeout 15m \"${args[@]}\""},
+		{"from the test cache", "-shuffle=on -count=1 -timeout 30m \"${args[@]}\"", "-shuffle=on -timeout 30m \"${args[@]}\""},
 		{"go test under a condition", "      - name: go test\n        id: test\n", "      - name: go test\n        if: matrix.os != 'ubuntu-latest'\n        id: test\n"},
 		{"a -run in SHORT", stepEnv, strings.Replace(stepEnv, testShort, "-run=TestX", 1)},
 		{"GOFLAGS on the step", stepEnv, stepEnv + "          GOFLAGS: -run=TestX\n"},

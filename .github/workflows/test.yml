@@ -312,6 +312,10 @@ jobs:
       # ubuntu leg alone: an emptied package is the same on every system, and its go test of each
       # package took the root internal past 15 minutes on Windows and macOS (gragas#2655).
       # internal/isolation_test.go reads it, and elsewhere the check passes and logs why.
+      # -timeout 30m: the root internal runs whole on the Windows base leg and the macOS legs, and on
+      # Windows and the Intel pool it passed go test's 15 minutes even with -short (900 s on both,
+      # 6 Dec), where the ubuntu leg's two halves of it end in 2 and 4 minutes. A shard that hangs
+      # still ends inside the job's timeout-minutes.
       - name: go test
         id: test
         continue-on-error: true
@@ -324,7 +328,7 @@ jobs:
           # No mapfile: this step runs on macOS, whose bash is 3.2 and has none (internal/long_runs_test.go).
           args=()
           while IFS= read -r arg; do args+=("$arg"); done <<< "$list"
-          go test -json ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 15m "${args[@]}" > "$RUNNER_TEMP/go-test.json"
+          go test -json ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 30m "${args[@]}" > "$RUNNER_TEMP/go-test.json"
       - name: go test -race
         id: race
         if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && matrix.shard == 'race' && steps.test.outcome != 'skipped' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) && !startsWith(github.ref, 'refs/heads/red/') }}
