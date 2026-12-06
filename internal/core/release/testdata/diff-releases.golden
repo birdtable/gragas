@@ -126,6 +126,22 @@
           "Change": "cannot compare"
         }
       ]
+    },
+    {
+      "ID": "web.rev.1",
+      "Was": "",
+      "Changes": null,
+      "Bindings": [
+        {
+          "Entry": {
+            "Tool": "web",
+            "Target": "file",
+            "Key": "w"
+          },
+          "Was": null,
+          "Change": "removed"
+        }
+      ]
     }
   ],
   "Presets": [
@@ -398,6 +414,22 @@
         "added"
       ],
       "Bindings": null
+    },
+    {
+      "ID": "web.rev.1",
+      "Was": "",
+      "Changes": null,
+      "Bindings": [
+        {
+          "Entry": {
+            "Tool": "web",
+            "Target": "file",
+            "Key": "w"
+          },
+          "Was": null,
+          "Change": "removed"
+        }
+      ]
     }
   ],
   "Presets": [
