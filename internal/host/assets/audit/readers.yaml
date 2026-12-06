@@ -93,6 +93,19 @@ readers:
         - at: [issues, new-from-patch]
           unless: ""
       directive: nolint
+  # tsc reads tsconfig.json, the one file its plugin reads (it runs tsc
+  # --showConfig on it). A tsconfig that extends another file is not checked,
+  # never passed: the plugin places only the one file and refuses the rest.
+  - tool: tsc
+    files: [tsconfig.json]
+    kind: entries
+  # ESLint 10 reads flat config only, in this order, and its plugin refuses a
+  # legacy .eslintrc file by name, so no legacy name is listed: a project that
+  # has only one is not checked, with ESLint's own words. A config that
+  # imports a file beyond itself is not checked either.
+  - tool: eslint
+    files: [eslint.config.js, eslint.config.mjs, eslint.config.cjs, eslint.config.ts, eslint.config.mts, eslint.config.cts]
+    kind: entries
   - tool: gitleaks
     files: [.gitleaks.toml]
     kind: toml-keys
