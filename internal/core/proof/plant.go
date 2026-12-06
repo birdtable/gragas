@@ -40,20 +40,31 @@ func plant(data []byte) ([]byte, error) {
 		if end < 0 {
 			return nil, fmt.Errorf("%w: a marker has no closing %s", ErrPlant, plantClose)
 		}
-		if end+len(plantClose) < len(rest) && rest[end+len(plantClose)] == '@' {
+		after := rest[end+len(plantClose):]
+		if len(after) > 0 && after[0] == '@' {
 			return nil, fmt.Errorf("%w: a marker is closed by more than two @", ErrPlant)
 		}
-		for _, part := range bytes.Split(rest[:end], []byte{plantJoin}) {
-			if len(part) == 0 {
-				return nil, fmt.Errorf("%w: a marker has an empty part", ErrPlant)
-			}
-			for _, c := range part {
-				if c < ' ' || c > '~' || c == '@' {
-					return nil, fmt.Errorf("%w: a part holds a character other than printable ASCII and not @", ErrPlant)
-				}
-			}
-			out.Write(part)
+		if err := joinParts(&out, rest[:end]); err != nil {
+			return nil, err
 		}
-		data = rest[end+len(plantClose):]
+		data = after
 	}
 }
+
+// joinParts writes the parts of one marker's body, split at '|', to out.
+func joinParts(out *bytes.Buffer, body []byte) error {
+	for part := range bytes.SplitSeq(body, []byte{plantJoin}) {
+		if len(part) == 0 {
+			return fmt.Errorf("%w: a marker has an empty part", ErrPlant)
+		}
+		if bytes.ContainsFunc(part, notPartRune) {
+			return fmt.Errorf("%w: a part holds a character other than printable ASCII and not @", ErrPlant)
+		}
+		out.Write(part)
+	}
+	return nil
+}
+
+// notPartRune is a rune a part does not hold: bytes are read as runes, so a
+// byte past '~' is one a part may not hold.
+func notPartRune(c rune) bool { return c < ' ' || c > '~' || c == '@' }
