@@ -40,7 +40,7 @@ func EncodeBundle(b model.Bundle, s Schemas) ([]byte, error) {
 // release.Gaps.
 func BundleUnwritten() []string {
 	return []string{
-		"release.bump", "release.health", "changelog", "health", "rule_map",
+		"release.bump", "changelog", "rule_map",
 	}
 }
 
@@ -151,6 +151,11 @@ func bundleDocOf(b model.Bundle) (mc.BundleDocument, error) {
 	if id.Tested != nil {
 		doc.TestedSet = *testedSetOf(id.Tested)
 	}
+	// the seven numbers, once for the bundle and once on the release
+	if h := w.health(); h != nil {
+		doc.Health = *h
+		doc.Release.Health = h
+	}
 	w.unplaced()
 	if len(w.refused) > 0 {
 		return mc.BundleDocument{}, &Refused{Kind: Bundle, Why: "the contract has no place for " + strings.Join(w.refused, "; ")}
@@ -168,6 +173,25 @@ type bundleWriter struct {
 
 func (w *bundleWriter) refuse(format string, a ...any) {
 	w.refused = append(w.refused, fmt.Sprintf(format, a...))
+}
+
+// health is the seven numbers in the contract's shape. A number with no value
+// has no place in it: it is refused, naming the number and its reason, and
+// never written as 0.
+func (w *bundleWriter) health() *mc.Health {
+	if len(w.b.Health) == 0 {
+		w.refuse("the health numbers, of which the bundle holds none")
+		return nil
+	}
+	h := &mc.Health{}
+	for _, n := range w.b.Health {
+		if n.Value == nil {
+			w.refuse("the health number %s, which has no value (%s)", n.Name, n.Reason)
+			continue
+		}
+		h.Numbers = append(h.Numbers, mc.HealthNumbers{Name: mc.Slug(n.Name), Value: *n.Value})
+	}
+	return h
 }
 
 // translationsOf are the translations of entity, a kind and a key as the book

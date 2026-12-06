@@ -114,7 +114,24 @@ func AssembleBundle(in Inputs) model.Bundle {
 			}
 		}
 	}
+	// the seven numbers of the release, from the truth the caller derived
+	b.Health = healthNumbers(HealthOf(HealthTruth{Coverage: in.Coverage, Held: in.Held}, in.Grid, in.Book, in.Book.History, in.Release.Date))
 	return b
+}
+
+// healthNumbers are the numbers of the release's own set, as a bundle holds
+// them.
+func healthNumbers(h Health) []model.BundleNumber {
+	var out []model.BundleNumber
+	for _, s := range h.Sets {
+		if s.Label != HealthLabel {
+			continue
+		}
+		for _, n := range s.Numbers {
+			out = append(out, model.BundleNumber{Name: n.Name, Value: n.Value, Reason: n.Reason})
+		}
+	}
+	return out
 }
 
 // Gaps are the fields of 16.9 whose input is not built yet, in the bundle's
@@ -123,9 +140,7 @@ func AssembleBundle(in Inputs) model.Bundle {
 func Gaps() []model.BundleGap {
 	return []model.BundleGap{
 		{Field: "release.bump", Why: "the bump the release's changelog decides"},
-		{Field: "release.health", Why: "the seven numbers of the release"},
 		{Field: "changelog", Why: "this release's changelog entries with their consumer actions"},
-		{Field: "health", Why: "the seven numbers of the release"},
 		{Field: "rule_map", Why: "the map toward each mapped rulebook"},
 	}
 }

@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:bb135545075c7ca2c26f05524c9f0d53a93046cbddb9e30e31f6f2954e354b95`
+Listing digest: `sha256:cc94045e35eab97ef1dc536bdf5b4164d009f2f5157f139f68c22266683bd0b4`
 
-Listing sum: `e3a534f0db187bcf82d2322504ce5af48c4b09d67db7f5511bf8afe3b32d217d`
+Listing sum: `5d942245e372b38267a6b4fcae79b5d27f35de1856ca90dcf32a6743d5d2d203`
 
 ## internal/port
 
@@ -189,7 +189,7 @@ Listing sum: `e3a534f0db187bcf82d2322504ce5af48c4b09d67db7f5511bf8afe3b32d217d`
 
 ## internal/model
 
-697 exported names.
+698 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -227,9 +227,10 @@ Listing sum: `e3a534f0db187bcf82d2322504ce5af48c4b09d67db7f5511bf8afe3b32d217d`
 - `Block` (type) **experimental**: `interface{}` - A Block is one part of a Screen.
 - `Book` (type) **experimental**: `` struct{Identity RulebookIdentity; Structure Structure; Rules []Rule; Clashed []Rule `json:"-"`; Anchors map[RuleID]string; Terms []Term; Sources []Source; Decisions []Decision; Exclusions []Exclusion; Proposals []Proposal; Translations []Translation; RuleMaps []RuleMapDecl; BindingRecords []Opaque; History []HistoryEntry} `` - Book is one rulebook as the format context loads it: the identity and the structure, and every entity of the other files.
 - `Budgets` (type) **experimental**: `` struct{StatementWords int `json:"statement_words,omitempty"`; ReasoningWords int `json:"reasoning_words,omitempty"`} `` - Budgets are the length limits of the prose lint.
-- `Bundle` (type) **experimental**: `` struct{Contract string `json:"contract"`; Engine string `json:"engine"`; Release BundleRelease `json:"release"`; Released bool `json:"released"`; Book Book `json:"book"`; Held []Held `json:"held"`; Translations []BundleTranslation `json:"translations"`; Guides map[string]string `json:"guides,omitempty"`; Grid ProofGrid `json:"grid"`; Proofs map[BindingRef]Cell `json:"-"`; Coverage Coverage `json:"coverage"`; Conflicts []GateFinding `json:"conflicts,omitempty"`; Checkers []Checker `json:"checkers,omitempty"`; Code []CheckerRecord `json:"code,omitempty"`; Refusals []BundleRefusal `json:"refusals,omitempty"`; Adapters []BundleAdapter `json:"adapters,omitempty"`; Presets []BundlePreset `json:"presets,omitempty"`; TrialShipped map[RuleID][]string `json:"trial_shipped,omitempty"`; Gaps []BundleGap `json:"gaps,omitempty"`} `` - Bundle is one bundle of a rulebook: the book as it stands, what the contexts derived from it, and the fields whose input is not built yet, each named as a gap.
+- `Bundle` (type) **experimental**: `` struct{Contract string `json:"contract"`; Engine string `json:"engine"`; Release BundleRelease `json:"release"`; Released bool `json:"released"`; Book Book `json:"book"`; Held []Held `json:"held"`; Translations []BundleTranslation `json:"translations"`; Guides map[string]string `json:"guides,omitempty"`; Grid ProofGrid `json:"grid"`; Proofs map[BindingRef]Cell `json:"-"`; Coverage Coverage `json:"coverage"`; Conflicts []GateFinding `json:"conflicts,omitempty"`; Checkers []Checker `json:"checkers,omitempty"`; Code []CheckerRecord `json:"code,omitempty"`; Refusals []BundleRefusal `json:"refusals,omitempty"`; Adapters []BundleAdapter `json:"adapters,omitempty"`; Presets []BundlePreset `json:"presets,omitempty"`; TrialShipped map[RuleID][]string `json:"trial_shipped,omitempty"`; Health []BundleNumber `json:"health,omitempty"`; Gaps []BundleGap `json:"gaps,omitempty"`} `` - Bundle is one bundle of a rulebook: the book as it stands, what the contexts derived from it, and the fields whose input is not built yet, each named as a gap.
 - `BundleAdapter` (type) **experimental**: `` struct{Tool string `json:"tool"`; Version string `json:"version"`} `` - BundleAdapter is the plugin that serves one tool.
 - `BundleGap` (type) **experimental**: `` struct{Field string `json:"field"`; Why string `json:"why"`} `` - BundleGap is one field of 16.9 the bundle cannot fill yet.
+- `BundleNumber` (type) **experimental**: `` struct{Name string `json:"name"`; Value *float64 `json:"value,omitempty"`; Reason string `json:"reason,omitempty"`} `` - BundleNumber is one of the release's seven health numbers.
 - `BundlePreset` (type) **experimental**: `` struct{Tool string `json:"tool"`; Path string `json:"path"`; Digest string `json:"digest"`; Entries int `json:"entries"`} `` - BundlePreset is one generated preset file of a release: the one file the plugin of its tool writes, as presets/<tool>/<path> below the rulebook.
 - `BundleRefusal` (type) **experimental**: `` struct{Subject string `json:"subject"`; Why string `json:"why"`} `` - BundleRefusal is one thing a release is refused over.
 - `BundleRelease` (type) **experimental**: `` struct{Version string `json:"version"`; Date string `json:"date"`; Note string `json:"note,omitempty"`} `` - BundleRelease is what a bundle says of its release.
@@ -1822,3 +1823,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `32cf0b4a3e6825f11f3f300931d807fc9140a7464765369048bcc4874688b40d` the release's presets and trial window (16.9): Bundle gains Presets, each a BundlePreset with its tool, path, digest and entries, which the bundle writes as its presets and the release's assets, and TrialShipped, the releases that shipped each rule on trial; all experimental, before release 1 ships
 - step `486519f02b1f08e8ef00256e088afec88e1eb8db4013167f28420696ba5320a7` the project forms of explain and tools (M6-10): ExplainSubject with its three kinds, ObservedEntry, NotRead, ProjectExplained, ProjectTool and ProjectTools, the answers the commands draw, all experimental
 - step `4ff878dd71b1f88ae4a0377a48c2a4cc1f3993722f213cedafb4013de4325735` the changelog's model (M5): ChangeKind and its seven kinds (ChangeAdded, ChangeChanged, ChangeWeakened, ChangeTightened, ChangeRetired, ChangeRestored, ChangeReplaced), and Changelog, ChangelogRelease and ChangelogEntry, the entries a release computes from its diff; all experimental, before release 1 ships
+- step `79eeed55085a37b2e4d482d7a9ab5addf2ead441d9129b8bd731b76022a5b086` the release's health (16.9): Bundle gains Health, the seven numbers each a BundleNumber with its name, its value or the reason it has none, which the writer refuses a bundle over where one has no value; both experimental, before release 1 ships

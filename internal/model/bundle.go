@@ -69,9 +69,24 @@ type Bundle struct {
 	// rule's id, each a version in release order. Display only: the gate
 	// counts its trial window from the history itself.
 	TrialShipped map[RuleID][]string `json:"trial_shipped,omitempty"`
+	// Health are the seven numbers of the release, in S29's order, each with
+	// its value or the reason it has none. Decides: the writer refuses a
+	// bundle holding a number with no value, naming it and why, since the
+	// contract has no place for one.
+	Health []BundleNumber `json:"health,omitempty"`
 	// Gaps are the fields whose input is not built yet, in the order of 16.9.
 	// Decides: a bundle with a gap is refused by the writer, which names each.
 	Gaps []BundleGap `json:"gaps,omitempty"`
+}
+
+// BundleNumber is one of the release's seven health numbers.
+type BundleNumber struct {
+	// Name is the number's name. Display only.
+	Name string `json:"name"`
+	// Value is the number, nil where it cannot be established. Display only.
+	Value *float64 `json:"value,omitempty"`
+	// Reason is why Value is nil, "" where it is not. Display only.
+	Reason string `json:"reason,omitempty"`
 }
 
 // BundleRelease is what a bundle says of its release.

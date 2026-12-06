@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path"
 	"reflect"
 	"slices"
 	"strconv"
@@ -14,9 +15,11 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
+	mc "github.com/birdtable/gragas/internal/model/contract"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -40,22 +43,42 @@ func fixtureAssembledIn(t *testing.T, dir string, released bool, change map[stri
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
 		"v3/proposals.schema.json", "v3/block.schema.json", "v3/translations.schema.json", "v3/checker.schema.json",
-		"v3/rulemap.schema.json")
+		"v3/rulemap.schema.json", "v1/document-grid.schema.json")
+	assets := map[string]string{}
+	for name, body := range filesBelow(t, bundleSchemas) {
+		assets[path.Join(contract.SchemaDir, "v1", name)] = body
+	}
+	w.SeedAssets(assets)
 	p := w.Ports()
 	files := filesBelow(t, fixtureBase)
+	files[proof.Path] = fixtureGrid(t, golden)
 	maps.Copy(files, change)
 	root := w.Seed(dir, files)
 	w.SeedRepo(root, repo)
 	b, err := coreapi.AssembleBundle(t.Context(), p, coreapi.BundleAsk{
-		Root:     root,
-		Engine:   string(golden.Versions.Engine),
-		Release:  model.BundleRelease{Version: string(golden.Release.Version), Date: string(golden.Release.Date), Note: string(golden.Release.ReleaseNote)},
-		Released: released,
+		Root:      root,
+		Engine:    string(golden.Versions.Engine),
+		Release:   model.BundleRelease{Version: string(golden.Release.Version), Date: string(golden.Release.Date), Note: string(golden.Release.ReleaseNote)},
+		Released:  released,
+		Contracts: p.Schema,
 	})
 	if err != nil {
 		t.Fatalf("AssembleBundle of the base fixture at %s: %v", dir, err)
 	}
 	return b, p
+}
+
+// fixtureGrid is the proof grid file of the base fixture: the cells and the
+// tested set of the contract's fixture bundle, in the grid's own document, so
+// the proof-pass-rate has a value and no health number is left without one.
+func fixtureGrid(t *testing.T, golden mc.BundleDocument) string {
+	t.Helper()
+	ts := golden.TestedSet
+	out, err := contract.Encode(contract.Grid, mc.GridDocument{Contract: golden.Contract, Cells: golden.ProofGrid, TestedSet: &ts})
+	if err != nil {
+		t.Fatalf("encode the fixture's proof grid: %v", err)
+	}
+	return string(out)
 }
 
 // docBytes is the canonical bytes of b's assembled fields.
@@ -407,8 +430,6 @@ func TestEveryFieldOfTheBundleIsWrittenOrAGap(t *testing.T) {
 // book and 16.9 say.
 func knownDifferences() map[string]string {
 	const (
-		noGrid = "the base fixture has no proof grid, so no binding has a proof summary and a rule the fixture bundle " +
-			"shows proved is planned and unproven"
 		noPlugin = "the test's world serves no plugin, so no tool used an adapter"
 		pairText = "16.9 writes a pair by its number and target, its texts staying in the release tree; the contract " +
 			"allows the texts absent, and the fixture bundle carries them for the explorer's rule view"
@@ -420,12 +441,6 @@ func knownDifferences() map[string]string {
 			"bundle's was written by hand for the explorer"
 	)
 	out := map[string]string{
-		"proof_grid":         noGrid,
-		"rules[6].standing":  noGrid,
-		"rules[6].marks[1]":  noGrid,
-		"rules[12].standing": noGrid,
-		"rules[12].marks":    noGrid,
-
 		"adapters_used":  noPlugin,
 		"presets":        noPlugin,
 		"release.assets": noPlugin,

@@ -429,3 +429,5 @@ changes:
     reason: "the project forms of explain and tools (M6-10): ExplainSubject with its three kinds, ObservedEntry, NotRead, ProjectExplained, ProjectTool and ProjectTools, the answers the commands draw, all experimental"
   - step: "4ff878dd71b1f88ae4a0377a48c2a4cc1f3993722f213cedafb4013de4325735"
     reason: "the changelog's model (M5): ChangeKind and its seven kinds (ChangeAdded, ChangeChanged, ChangeWeakened, ChangeTightened, ChangeRetired, ChangeRestored, ChangeReplaced), and Changelog, ChangelogRelease and ChangelogEntry, the entries a release computes from its diff; all experimental, before release 1 ships"
+  - step: "79eeed55085a37b2e4d482d7a9ab5addf2ead441d9129b8bd731b76022a5b086"
+    reason: "the release's health (16.9): Bundle gains Health, the seven numbers each a BundleNumber with its name, its value or the reason it has none, which the writer refuses a bundle over where one has no value; both experimental, before release 1 ships"
