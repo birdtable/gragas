@@ -1,7 +1,10 @@
 # Runs go vet and go test on GitHub's hosted runners: on Linux, macOS and Windows for every push to
 # main of a tree no drain proved and every pull request labelled full-matrix (FULL); on Linux alone,
 # with landing, for a pull request from a drain-* branch (DRAIN), whose Windows and macOS proof is
-# the nightly; on Linux alone for any other pull request, a builder's. A push to main of a tree a
+# the nightly; on Linux alone for any other pull request, a builder's, and there as two jobs, one
+# go test of every package and one static job, until the pull request is labelled merge-ready: a
+# builder's run held about 17 jobs, and ten of them filled the account's concurrent-job limit, so a
+# drain waited behind them for a runner. A push to main of a tree a
 # drain proved runs no test leg. Each
 # condition is written once per place it is read (the matrix, landing, the verdict) and
 # internal/ci_matrix_test.go holds them the same. The long fuzz run and the heavy race run are
@@ -206,6 +209,12 @@ jobs:
         # the standard x64 image of the same macOS), since the arm64 pool at times acquires no runner.
         # A builder's pull request runs the ubuntu leg alone. The full-matrix label is read from the
         # event, so it takes hold at the pull request's next push, or a close and reopen.
+        # Its ubuntu leg is one job, shard all, which is go test of every package as the macOS legs
+        # run it, until the pull request is labelled merge-ready (LIGHT: a pull request that is
+        # neither a drain nor full-matrix nor merge-ready). The label is read from the event too, so a
+        # merge-ready head gets the seven jobs at its next push, and the drain, which runs them
+        # whatever the label, is the proof of the rest. internal/ci_matrix_test.go holds LIGHT in
+        # this axis and the static job's.
         os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix')) && !startsWith(github.ref, 'refs/heads/red/') && '["ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"]' || '["ubuntu-latest"]') }}
         # The ubuntu leg, the one that also runs -race, is seven jobs, a runner each, so its go test
         # takes the longest shard's time and not the sum (gate/test-shards.txt), each ending within
@@ -221,7 +230,7 @@ jobs:
         # main's push, a tag's run and a full-matrix pull request alone, never on a builder's or a
         # drain's, so the second job costs no drain time. Each macOS leg is one job, base, whose go
         # test runs every package (gragas-dev test-shard all). The jobs are named test (<os>, <shard>).
-        shard: [base, crash, journeys, journeys-b, internal-a, internal-b, race]
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-matrix') && !contains(github.event.pull_request.labels.*.name, 'merge-ready') && !startsWith(github.head_ref, 'drain-') && '["all"]' || '["base", "crash", "journeys", "journeys-b", "internal-a", "internal-b", "race"]') }}
         exclude:
           - {os: windows-latest, shard: journeys}
           - {os: windows-latest, shard: journeys-b}
@@ -281,9 +290,9 @@ jobs:
       - name: user namespaces
         if: runner.os == 'Linux'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      # Once a leg: on base, its first job.
+      # Once a leg: on base, its first job, or on all, the one job of a builder's pull request.
       - name: go vet
-        if: matrix.shard == 'base'
+        if: matrix.shard == 'base' || matrix.shard == 'all'
         run: go vet ./...
       # REPO-SPECIFIC STEP 2 of 2. go test runs every package without the race detector, in shuffled
       # order and never from the test cache; on the ubuntu leg alone, and never on a builder's pull
@@ -573,7 +582,7 @@ jobs:
       matrix:
         include:
           - group: checks
-            members: commit-checks:15m generated-files:15m os-code:15m secrets:10m gate-lists:10m workflows:10m standin:10m gate-registry:10m licences:10m
+            members: commit-checks:15m generated-files:15m os-code:15m secrets:10m gate-lists:10m workflows:10m standin:10m gate-registry:10m licences:10m self-check:15m
           - group: explorer-a
             members: explorer-test-a:30m
           - group: explorer-b
@@ -651,14 +660,17 @@ jobs:
   # systems (Taskfile.yml's VET_LINUX and VET_OTHER); explorer, the members that start with explorer-
   # but explorer-test; explorer-test, which starts the browsers; and rest, every other member, a new
   # one included. Each job picks the members and keeps its own group's, and a group the change leaves
-  # no member in ends at once. The jobs are named static (<group>).
+  # no member in ends at once. The jobs are named static (<group>). Until the pull request is labelled
+  # merge-ready (LIGHT, as in the test job's shard axis) it is one job, group all, which runs every
+  # member the change names, one after another, so a builder's pull request holds two runners and
+  # not twelve; a longer wait for the run, for fewer jobs in the account's queue.
   static:
     needs: [buildcache]
     if: ${{ !cancelled() && github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-matrix') && !startsWith(github.head_ref, 'drain-') }}
     strategy:
       fail-fast: false
       matrix:
-        group: [vet-linux, vet-other, explorer, explorer-test, rest]
+        group: ${{ fromJSON(github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-matrix') && !contains(github.event.pull_request.labels.*.name, 'merge-ready') && !startsWith(github.head_ref, 'drain-') && '["all"]' || '["vet-linux", "vet-other", "explorer", "explorer-test", "rest"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -685,7 +697,7 @@ jobs:
           GROUP: ${{ matrix.group }}
         run: |
           go run ./cmd/gragas-dev static-members > "$RUNNER_TEMP/static-members"
-          if [ "$GROUP" = explorer-test ] && grep -q '^explorer-test:' "$RUNNER_TEMP/static-members"; then
+          if { [ "$GROUP" = explorer-test ] || [ "$GROUP" = all ]; } && grep -q '^explorer-test:' "$RUNNER_TEMP/static-members"; then
             echo "explorer=true" >> "$GITHUB_OUTPUT"
           else
             echo "explorer=false" >> "$GITHUB_OUTPUT"
@@ -714,6 +726,7 @@ jobs:
             vet-linux|vet-other) picked=$(grep "^$GROUP:" "$RUNNER_TEMP/static-members" || true) ;;
             explorer) picked=$(grep '^explorer-' "$RUNNER_TEMP/static-members" | grep -v '^explorer-test:' || true) ;;
             explorer-test) picked=$(grep '^explorer-test:' "$RUNNER_TEMP/static-members" || true) ;;
+            all) picked=$(cat "$RUNNER_TEMP/static-members") ;;
             *) picked=$(grep -v -E '^(vet-|explorer-)' "$RUNNER_TEMP/static-members" || true) ;;
           esac
           members=()

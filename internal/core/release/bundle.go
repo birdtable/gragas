@@ -54,6 +54,14 @@ type Inputs struct {
 	Carried map[string][]model.CheckerArtifact
 	// Adapters are the plugin each tool the bindings name is served by.
 	Adapters []model.BundleAdapter
+	// Presets are the preset file of each tool a plugin writes one for, in
+	// the order of the tool and path, each with its digest and how many
+	// entries it ships.
+	Presets []model.BundlePreset
+	// TrialShipped are the releases that shipped each rule on trial, by the
+	// rule's id, in release order: this release among them where it ships
+	// the rule so. A rule with none is not here.
+	TrialShipped map[model.RuleID][]string
 }
 
 // AssembleBundle is the bundle of in: every field of 16.9 whose input is
@@ -74,7 +82,11 @@ func AssembleBundle(in Inputs) model.Bundle {
 		Conflicts: in.Conflicts,
 		Checkers:  in.Checkers,
 		Adapters:  in.Adapters,
-		Gaps:      Gaps(),
+		Presets:   in.Presets,
+		// the releases each rule on trial shipped in, which the history at
+		// each release tag and this release's own give
+		TrialShipped: in.TrialShipped,
+		Gaps:         Gaps(),
 	}
 	// the checker code by digest, and what it is refused over, under the
 	// governance identity holds and the reviews the history records
@@ -111,13 +123,9 @@ func AssembleBundle(in Inputs) model.Bundle {
 func Gaps() []model.BundleGap {
 	return []model.BundleGap{
 		{Field: "release.bump", Why: "the bump the release's changelog decides"},
-		{Field: "release.assets", Why: "the digests of the release's files, which digests.txt lists"},
 		{Field: "release.health", Why: "the seven numbers of the release"},
-		{Field: "rules.trial_shipped", Why: "the releases that shipped each rule on trial, which the release records give"},
-		{Field: "presets", Why: "each generated preset by name and the digest of its files, which digests.txt lists"},
 		{Field: "changelog", Why: "this release's changelog entries with their consumer actions"},
 		{Field: "health", Why: "the seven numbers of the release"},
 		{Field: "rule_map", Why: "the map toward each mapped rulebook"},
-		{Field: "rendering_manifest", Why: "the renderings the release ships, with their source hashes"},
 	}
 }

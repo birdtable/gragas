@@ -271,7 +271,7 @@ func TestAPushOfATreeADrainProvedRunsNoTestLeg(t *testing.T) {
 	if planted == cond {
 		t.Fatalf("the test job's condition has no proved term to take out: %q", cond)
 	}
-	for _, sh := range w.Jobs["test"].Strategy.Matrix.Shard {
+	for _, sh := range w.Jobs["test"].Strategy.Matrix.Shard.every(t) {
 		if truthy(ciShardExpr(t, cond, ciProvedMain(), "ubuntu-latest", sh)) {
 			t.Errorf("the ubuntu leg's %s shard runs on a proved push", sh)
 		}
@@ -279,8 +279,8 @@ func TestAPushOfATreeADrainProvedRunsNoTestLeg(t *testing.T) {
 			t.Errorf("with its proved term taken out, the test job's condition still skips the %s shard of a proved push: the test reads nothing", sh)
 		}
 	}
-	if len(w.Jobs["test"].Strategy.Matrix.Shard) != 7 {
-		t.Errorf("the test job's shards are %q, want the ubuntu leg's seven", w.Jobs["test"].Strategy.Matrix.Shard)
+	if shards := w.Jobs["test"].Strategy.Matrix.Shard.of(t, ciMain()); len(shards) != 7 {
+		t.Errorf("the test job's shards are %q, want the ubuntu leg's seven", shards)
 	}
 	vstep := stepOf(t, w.Jobs["verdict"], "every job ran and passed, and macOS on at least one pool")
 	noSkip := regexp.MustCompile(`(?m)^\s*elif \[ "\$PROVED" = true \] && \[ "\$end" = skipped \].*\n.*\n`).ReplaceAllString(vstep.Run, "")

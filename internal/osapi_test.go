@@ -24,10 +24,13 @@ const osAPIList = "gate/os-api.txt"
 // context. A go tool of another release fails the test: std differs between
 // releases, and the list is held to the one the module builds with.
 //
-// It is census.Take with each port's go list run as a parallel subtest of its
-// own, so the ports are listed at once rather than one after another, and the
-// census is then made by census.Of from what they listed. Take stays
-// sequential (go.concurrency.7): the test adds no goroutine, only subtests.
+// It is census.Take with each port's go list run as a subtest of its own, and
+// the census is then made by census.Of from what they listed. The subtests are
+// not parallel: a parallel subtest gives its parent's slot up and queues for
+// one behind every other test waiting for it, which on a hosted Windows runner
+// under -race kept this test paused for minutes at each of its four stages
+// (release-tier run 47573778945). Run in the test's own slot, it takes its turn
+// once. Take stays sequential (go.concurrency.7): the test adds no goroutine.
 func takenCensus(t *testing.T) *census.Census {
 	t.Helper()
 	goTool, src, err := censusTool(t.Context())
@@ -48,7 +51,6 @@ func takenCensus(t *testing.T) *census.Census {
 	t.Run("go list std", func(t *testing.T) {
 		for i, p := range ports {
 			t.Run(p.GOOS+"-"+p.GOARCH, func(t *testing.T) {
-				t.Parallel()
 				out, err := goTool(t.Context(), census.ListEnv(p), census.ListArgs()...)
 				if err != nil {
 					t.Fatalf("go list std for %s: %v", p, err)
@@ -181,20 +183,18 @@ func osAPIDecisions(t *testing.T) []census.Decision {
 //
 // The census starts the go tool once for the dist list and once a port, so
 // it is taken once here, and the plants run on the same one as a subtest:
-// no package variable holds it between tests.
+// no package variable holds it between tests. The subtests run one after
+// another in this test's slot (takenCensus says why).
 func TestEveryIdentifierThatDiffersBySystemIsDecided(t *testing.T) {
 	t.Parallel()
 	c := takenCensus(t)
 	t.Run("the list", func(t *testing.T) {
-		t.Parallel()
 		theListIsDecided(t, c)
 	})
 	t.Run("its plants", func(t *testing.T) {
-		t.Parallel()
 		theDecisionsFailOnTheirPlants(t, c)
 	})
 	t.Run("its floor", func(t *testing.T) {
-		t.Parallel()
 		theCensusHoldsItsFloor(t, c)
 	})
 }

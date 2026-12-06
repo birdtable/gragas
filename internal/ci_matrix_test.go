@@ -34,12 +34,54 @@ type ciJob struct {
 	Strategy struct {
 		Matrix struct {
 			OS      string              `json:"os"`
-			Shard   []string            `json:"shard"`
-			Group   []string            `json:"group"`
+			Shard   ciList              `json:"shard"`
+			Group   ciList              `json:"group"`
 			Exclude []map[string]string `json:"exclude"`
 		} `json:"matrix"`
 	} `json:"strategy"`
 	Steps []ciStep `json:"steps"`
+}
+
+// ciList is a matrix axis that is a list of names, or a fromJSON expression that the run's event
+// decides, as the test job's shard axis and the static job's group axis are: a builder's pull
+// request that is not labelled merge-ready gets the one name all, every other run its jobs.
+type ciList struct {
+	Expr  string
+	Items []string
+}
+
+func (l *ciList) UnmarshalJSON(b []byte) error {
+	if err := json.Unmarshal(b, &l.Items); err == nil {
+		return nil
+	}
+	return json.Unmarshal(b, &l.Expr)
+}
+
+// of is the axis's names for a run of kind e.
+func (l ciList) of(t *testing.T, e ciEvent) []string {
+	t.Helper()
+	if l.Expr == "" {
+		return l.Items
+	}
+	names, ok := ciExpr(t, l.Expr, e, "").([]string)
+	if !ok {
+		t.Fatalf("the axis %q is not a list of names", l.Expr)
+	}
+	return names
+}
+
+// every is each name the axis gives any kind of run, a push to main's first and a builder's after.
+func (l ciList) every(t *testing.T) []string {
+	t.Helper()
+	var out []string
+	for _, e := range []ciEvent{ciMain(), ciBuilder(), ciReady()} {
+		for _, name := range l.of(t, e) {
+			if !slices.Contains(out, name) {
+				out = append(out, name)
+			}
+		}
+	}
+	return out
 }
 
 // testWorkflow is .github/workflows/test.yml's jobs.
@@ -388,6 +430,12 @@ func ciProvedMain() ciEvent {
 func ciBuilder() ciEvent {
 	return ciEvent{"builder", "pull_request", "195-link-journey", []string{"gate"}, "refs/pull/152/merge", "journeys: the link journey", false}
 }
+
+// ciReady is a builder's pull request labelled merge-ready: its head has a verdict, so its run is
+// the seven ubuntu jobs and the static job's five, and not the one job each of any other builder's.
+func ciReady() ciEvent {
+	return ciEvent{"builder labelled merge-ready", "pull_request", "195-link-journey", []string{"gate", "merge-ready"}, "refs/pull/155/merge", "journeys: the link journey", false}
+}
 func ciInside() ciEvent {
 	return ciEvent{"builder with drain- inside its name", "pull_request", "fix-drain-3dec-3", nil, "refs/pull/153/merge", "fix the drain's merge", false}
 }
@@ -458,17 +506,20 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 		e               ciEvent
 		legs            []string
 		landing, static bool
+		one             bool // a builder's pull request not labelled merge-ready: one test job and one static job
 	}{
-		{ciMain(), all, false, false},
-		{ciProvedMain(), all, false, false},
-		{ciLabelled(), all, true, false},
-		{ciDrain(), light, true, false},
-		{ciBuilder(), light, false, true},
-		{ciInside(), light, false, true},
-		{ciRedPush(), light, false, false},
-		{ciRedTitled(), light, false, true},
-		{ciRedDrain(), light, true, false},
+		{ciMain(), all, false, false, false},
+		{ciProvedMain(), all, false, false, false},
+		{ciLabelled(), all, true, false, false},
+		{ciDrain(), light, true, false, false},
+		{ciBuilder(), light, false, true, true},
+		{ciReady(), light, false, true, false},
+		{ciInside(), light, false, true, true},
+		{ciRedPush(), light, false, false, false},
+		{ciRedTitled(), light, false, true, true},
+		{ciRedDrain(), light, true, false, false},
 	} {
+		ciAxesOf(t, w, tc.e, tc.one)
 		legs, ok := ciExpr(t, w.Jobs["test"].Strategy.Matrix.OS, tc.e, "").([]string)
 		if !ok || !slices.Equal(legs, tc.legs) {
 			t.Errorf("%s: legs %q, want %q", tc.e.name, legs, tc.legs)
@@ -498,6 +549,7 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 			t.Errorf("%s: with %q taken out, a %s is judged as before: the test reads nothing", what, cut, e.name)
 		}
 	}
+	ciAxisPlants(t, w)
 	plant("landing", w.Jobs["landing"].If, " || startsWith(github.head_ref, 'drain-')", ciDrain(), false)
 	plant("static", w.Jobs["static"].If, " && !startsWith(github.head_ref, 'drain-')", ciDrain(), true)
 	// A title term added anywhere would let a pull request's title, editable after its run, trim it.
@@ -699,8 +751,9 @@ func TestTheStaticGroupsRunEveryMemberExactlyOnce(t *testing.T) {
 	t.Parallel()
 	w := readTestWorkflow(t)
 	static := w.Jobs["static"]
-	if want := []string{"vet-linux", "vet-other", "explorer", "explorer-test", "rest"}; !slices.Equal(static.Strategy.Matrix.Group, want) {
-		t.Fatalf("the static job's groups are %q, want %q", static.Strategy.Matrix.Group, want)
+	groups := static.Strategy.Matrix.Group.of(t, ciMain())
+	if want := []string{"vet-linux", "vet-other", "explorer", "explorer-test", "rest"}; !slices.Equal(groups, want) {
+		t.Fatalf("the static job's groups are %q, want %q", groups, want)
 	}
 	if why := ciBashRunsScripts(t); why != "" {
 		t.Log(why + ": the static groups are held by the ubuntu leg")
@@ -725,7 +778,7 @@ func TestTheStaticGroupsRunEveryMemberExactlyOnce(t *testing.T) {
 	script := strings.Replace(run, call, "printf '%s\\n'", 1)
 	all := []string{"vet-linux:15m", "vet-other:15m", "lint:20m", "generated-files:15m", "explorer-format:5m", "explorer-typecheck:10m", "explorer-lint:10m", "explorer-test:20m", "vuln:10m", "licences:10m", "a-new-member:1m"}
 	where := map[string][]string{}
-	for _, g := range static.Strategy.Matrix.Group {
+	for _, g := range groups {
 		out, err := ran(script, g, strings.Join(all, "\n")+"\n")
 		if err != nil {
 			t.Fatalf("group %s: %v", g, err)
@@ -750,10 +803,23 @@ func TestTheStaticGroupsRunEveryMemberExactlyOnce(t *testing.T) {
 			t.Errorf("member %s runs in the groups %q, want %q alone", m, where[m], want)
 		}
 	}
-	for _, g := range static.Strategy.Matrix.Group {
+	for _, g := range append(slices.Clone(groups), "all") {
 		if out, err := ran(script, g, "x-other:1m\n"); err != nil {
 			t.Errorf("group %s with no member of its own: %v (%q)", g, err, out)
 		}
+	}
+	// A builder's pull request runs the one group, all: every member, once, and nothing else.
+	out, err := ran(script, "all", strings.Join(all, "\n")+"\n")
+	if err != nil {
+		t.Fatalf("group all: %v", err)
+	}
+	if got := strings.Fields(out); !slices.Equal(got, all) {
+		t.Errorf("group all runs the members %q, want every one of %q once", got, all)
+	}
+	if cut := strings.Replace(script, "all) picked=$(cat \"$RUNNER_TEMP/static-members\") ;;\n", "", 1); cut == script {
+		t.Errorf("plant: no all case in the members step")
+	} else if out, err := ran(cut, "all", strings.Join(all, "\n")+"\n"); err == nil && slices.Equal(strings.Fields(out), all) {
+		t.Errorf("plant: the members step with its all case taken out still runs every member in group all (%q): the test reads nothing", out)
 	}
 	planted := strings.Replace(script, `grep -v -E '^(vet-|explorer-)'`, `grep -v -E '^(explorer-)'`, 1)
 	if planted == script {
@@ -1475,6 +1541,70 @@ func ciLegShards(t *testing.T, expr string, ubuntu, windows []string) {
 	}
 }
 
+// ciAxesOf holds the test job's shard axis and the static job's group axis for a run of kind e: the
+// seven shards and five groups, or, with one, a builder's pull request not yet merge-ready, the one
+// shard and the one group, all. Risk: a builder that fills the account's job limit, or a run that
+// lost its jobs.
+func ciAxesOf(t *testing.T, w testWorkflow, e ciEvent, one bool) {
+	t.Helper()
+	wantShards := []string{"base", "crash", "journeys", "journeys-b", "internal-a", "internal-b", "race"}
+	wantGroups := []string{"vet-linux", "vet-other", "explorer", "explorer-test", "rest"}
+	if one {
+		wantShards, wantGroups = []string{"all"}, []string{"all"}
+	}
+	if got := w.Jobs["test"].Strategy.Matrix.Shard.of(t, e); !slices.Equal(got, wantShards) {
+		t.Errorf("%s: the test job's shards %q, want %q", e.name, got, wantShards)
+	}
+	if got := w.Jobs["static"].Strategy.Matrix.Group.of(t, e); !slices.Equal(got, wantGroups) {
+		t.Errorf("%s: the static job's groups %q, want %q", e.name, got, wantGroups)
+	}
+}
+
+// ciAxisPlants: each term of the light axes is held. Planted failure: an axis with a term taken out
+// cuts that kind of run to one job.
+func ciAxisPlants(t *testing.T, w testWorkflow) {
+	t.Helper()
+	// LIGHT is written in both axes, and each of its terms keeps its kind of run at the jobs it needs: a
+	// drain, a full-matrix pull request and a merge-ready head would each be cut to one job without its term.
+	for _, p := range []struct {
+		cut string
+		e   ciEvent
+	}{
+		{" && !contains(github.event.pull_request.labels.*.name, 'full-matrix')", ciLabelled()},
+		{" && !contains(github.event.pull_request.labels.*.name, 'merge-ready')", ciReady()},
+		{" && !startsWith(github.head_ref, 'drain-')", ciDrain()},
+		{"github.event_name == 'pull_request' && ", ciMain()},
+	} {
+		for what, axis := range map[string]ciList{"shard": w.Jobs["test"].Strategy.Matrix.Shard, "group": w.Jobs["static"].Strategy.Matrix.Group} {
+			planted := strings.Replace(axis.Expr, p.cut, "", 1)
+			if planted == axis.Expr {
+				t.Fatalf("the %s axis has no %q to take out: %q", what, p.cut, axis.Expr)
+			}
+			if got := (ciList{Expr: planted}).of(t, p.e); !slices.Equal(got, []string{"all"}) {
+				t.Errorf("with %q taken out of the %s axis, a %s still gets %q: the test reads nothing", p.cut, what, p.e.name, got)
+			}
+		}
+	}
+}
+
+// ciRaceAndVet: vet runs on base alone, or on all, the one job of a builder's pull request, and the
+// race run on race alone. Risk: a vet that never runs on a builder, a race run on a job of a shard
+// it is not.
+func ciRaceAndVet(t *testing.T, job ciJob, race ciStep, shards []string) {
+	t.Helper()
+	if got := job.Strategy.Matrix.Shard.of(t, ciBuilder()); !slices.Equal(got, []string{"all"}) {
+		t.Errorf("a builder's pull request runs the shards %q, want all alone", got)
+	}
+	for _, sh := range append(slices.Clone(shards), "all") {
+		if got := truthy(ciShardExpr(t, race.If, ciMain(), "ubuntu-latest", sh)); got != (sh == "race") {
+			t.Errorf("the race step on ubuntu's %s job: %v", sh, got)
+		}
+		if got := truthy(ciShardExpr(t, stepOf(t, job, "go vet").If, ciMain(), "ubuntu-latest", sh)); got != (sh == "base" || sh == "all") {
+			t.Errorf("go vet on ubuntu's %s job: %v", sh, got)
+		}
+	}
+}
+
 // ciShards holds the ubuntu and Windows legs' split into jobs (gate/test-shards.txt,
 // cmd/gragas-dev/testshard.go): the matrix's shard axis is base, crash, journeys, journeys-b,
 // internal-a, internal-b and race; Windows is base and crash, and each macOS leg base alone; each job's go test, mount
@@ -1495,15 +1625,16 @@ func ciShards(t *testing.T, job ciJob, plain, race, mounts, counts ciStep) {
 	t.Helper()
 	m := job.Strategy.Matrix
 	heavy := []string{"crash", "journeys", "journeys-b", "internal-a", "internal-b", "race"}
-	if want := append([]string{"base"}, heavy...); !slices.Equal(m.Shard, want) {
-		t.Errorf("the matrix's shards are %q, want %q", m.Shard, want)
+	shards := m.Shard.of(t, ciMain())
+	if want := append([]string{"base"}, heavy...); !slices.Equal(shards, want) {
+		t.Errorf("the matrix's shards are %q, want %q", shards, want)
 	}
 	excluded := func(ex []map[string]string, os, shard string) bool {
 		return slices.ContainsFunc(ex, func(x map[string]string) bool { return x["os"] == os && x["shard"] == shard && len(x) == 2 })
 	}
 	jobs := func(ex []map[string]string, os string) []string {
 		var out []string
-		for _, sh := range m.Shard {
+		for _, sh := range shards {
 			if !excluded(ex, os, sh) {
 				out = append(out, sh)
 			}
@@ -1515,7 +1646,7 @@ func ciShards(t *testing.T, job ciJob, plain, race, mounts, counts ciStep) {
 		want := []string{"base"}
 		switch os {
 		case "ubuntu-latest":
-			want = m.Shard
+			want = shards
 		case "windows-latest":
 			want = windows
 		}
@@ -1534,6 +1665,7 @@ func ciShards(t *testing.T, job ciJob, plain, race, mounts, counts ciStep) {
 			{"ubuntu-latest", "base", "base"}, {"ubuntu-latest", "crash", "crash"},
 			{"ubuntu-latest", "journeys", "journeys"}, {"ubuntu-latest", "journeys-b", "journeys-b"}, {"ubuntu-latest", "internal-a", "internal-a"}, {"ubuntu-latest", "internal-b", "internal-b"}, {"ubuntu-latest", "race", "race"},
 			{"windows-latest", "base", "rest"}, {"windows-latest", "crash", "crash"}, {"macos-latest", "base", "all"}, {"macos-26-intel", "base", "all"},
+			{"ubuntu-latest", "all", "all"},
 		} {
 			if got := ciShardExpr(t, s.Env["SHARD"], ciMain(), c.os, c.shard); got != c.want {
 				t.Errorf("%s's SHARD on %s's %s job is %q, want %q", s.Name, c.os, c.shard, got, c.want)
@@ -1545,7 +1677,7 @@ func ciShards(t *testing.T, job ciJob, plain, race, mounts, counts ciStep) {
 		t.Errorf("with its crash term taken out, SHARD still reads crash on Windows' crash job: the test reads nothing")
 	}
 	for _, c := range []struct{ os, shard, want string }{
-		{"ubuntu-latest", "base", "here"}, {"ubuntu-latest", "internal-a", "here"}, {"ubuntu-latest", "internal-b", "here"}, {"ubuntu-latest", "journeys-b", "here"}, {"ubuntu-latest", "race", "here"},
+		{"ubuntu-latest", "all", "here"}, {"ubuntu-latest", "base", "here"}, {"ubuntu-latest", "internal-a", "here"}, {"ubuntu-latest", "internal-b", "here"}, {"ubuntu-latest", "journeys-b", "here"}, {"ubuntu-latest", "race", "here"},
 		{"windows-latest", "base", "elsewhere"}, {"windows-latest", "crash", "elsewhere"},
 		{"macos-latest", "base", "elsewhere"}, {"macos-26-intel", "base", "elsewhere"},
 	} {
@@ -1556,14 +1688,7 @@ func ciShards(t *testing.T, job ciJob, plain, race, mounts, counts ciStep) {
 	if got := ciShardExpr(t, strings.Replace(plain.Env["VACUOUS_CHECK"], "matrix.os == 'ubuntu-latest' && ", "", 1), ciMain(), "windows-latest", "base"); got == "elsewhere" {
 		t.Errorf("with its ubuntu term taken out, VACUOUS_CHECK still reads elsewhere on Windows: the test reads nothing")
 	}
-	for _, sh := range m.Shard {
-		if got := truthy(ciShardExpr(t, race.If, ciMain(), "ubuntu-latest", sh)); got != (sh == "race") {
-			t.Errorf("the race step on ubuntu's %s job: %v", sh, got)
-		}
-		if got := truthy(ciShardExpr(t, stepOf(t, job, "go vet").If, ciMain(), "ubuntu-latest", sh)); got != (sh == "base") {
-			t.Errorf("go vet on ubuntu's %s job: %v", sh, got)
-		}
-	}
+	ciRaceAndVet(t, job, race, shards)
 	if truthy(ciShardExpr(t, strings.Replace(race.If, " && matrix.shard == 'race'", "", 1), ciMain(), "ubuntu-latest", "internal-a")) != true {
 		t.Errorf("with its shard term taken out, the race step still stays off internal-a: the test reads nothing")
 	}

@@ -89,6 +89,18 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends tini
+      # testkit's ShortDir keeps a socket's path under its 107 bytes and refuses a temp root over 56. The
+      # tier's own temp folder (<temp>\gragas\tmp) and the folder testkit's Isolate makes in it put the
+      # hosted Windows runner's default temp (an 8.3 profile name, AppData\Local\Temp) at 60 bytes, so
+      # the init and settings journeys failed there. As ShortDir's own message says, the account's temp
+      # is a short folder under its profile, made here, which keeps the profile's own access.
+      - name: short temp folder
+        if: runner.os == 'Windows'
+        run: |
+          short="$USERPROFILE\\t"
+          mkdir -p "$short"
+          echo "TMP=$short" >> "$GITHUB_ENV"
+          echo "TEMP=$short" >> "$GITHUB_ENV"
       # The rulebook release goes to a folder under the runner account's Go path, named by
       # GRAGAS_DEV_RELEASES (docs/checks.md), on every system alike: the hosted Windows runner's
       # checkout is on a volume whose root another account owns, so the trust walk refuses
