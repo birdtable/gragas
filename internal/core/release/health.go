@@ -123,7 +123,7 @@ func HealthOf(truth HealthTruth, grid model.ProofGrid, book model.Book, history 
 		proofPassRate(grid),
 		completeness(active, history),
 		reviewCurrency(live, date),
-		attentionSize(live, truth.Held, history, date),
+		attentionSize(book.Rules, truth.Held, history, date),
 		daysToActive(history),
 	}
 	return Health{Sets: []HealthSet{set}}
@@ -251,24 +251,26 @@ func decisions(history []model.HistoryEntry) map[model.RuleID]bool {
 	return decided
 }
 
-// attentionSize: the live rules with at least one item of the contract's
-// kinds, once however many apply to one: an unproven binding; a missing
-// source, example pair or decision; an overdue review-by; planned past its
-// zero-by; a blocked binding. The high-override-rate kind is left out (it
-// needs two report batches and S29 keeps signals out of health), and the two
-// kinds that need data a release does not carry apply to no rule. A missing
-// source, pair or decision is asked of a live rule only.
-func attentionSize(live []model.Rule, held []model.Held, history []model.HistoryEntry, date string) HealthNumber {
+// attentionSize: the rules with at least one item of the contract's kinds,
+// once however many apply to one: an unproven binding; a missing source,
+// example pair or decision; an overdue review-by; planned past its zero-by; a
+// blocked binding. The high-override-rate kind is left out (it needs two
+// report batches and S29 keeps signals out of health), and the two kinds that
+// need data a release does not carry apply to no rule. A missing source, pair
+// or decision is asked of a live rule only; the other kinds are asked of every
+// rule, so a proposed or retired rule counts when one of them applies.
+func attentionSize(rules []model.Rule, held []model.Held, history []model.HistoryEntry, date string) HealthNumber {
 	standing := map[model.RuleID]model.Held{}
 	for _, h := range held {
 		standing[h.Rule] = h
 	}
 	decided := decisions(history)
 	n := 0
-	for _, r := range live {
+	for _, r := range rules {
 		h := standing[r.ID]
+		live := r.Status == model.Active || r.Status == model.Trial
 		if h.Has(model.MarkUnproven) || h.Has(model.MarkBlocked) ||
-			len(r.Sources) == 0 || len(r.Pairs) == 0 || !decided[r.ID] ||
+			live && (len(r.Sources) == 0 || len(r.Pairs) == 0 || !decided[r.ID]) ||
 			r.ReviewBy != "" && r.ReviewBy < date ||
 			r.ZeroBy != "" && r.ZeroBy < date && h.Standing == model.StandingPlanned {
 			n++

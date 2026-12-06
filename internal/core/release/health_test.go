@@ -145,7 +145,7 @@ func TestEachNumberIsItsDerivation(t *testing.T) {
 	want(t, h, release.HealthProofPassRate, 0.5)
 	want(t, h, release.HealthCompleteness, 0.5) // a.b.1 only, of two active
 	want(t, h, release.HealthReviewCurrency, 0.5)
-	want(t, h, release.HealthAttentionSize, 2) // the complete mark asks for nothing
+	want(t, h, release.HealthAttentionSize, 4) // a.b.2, a.b.3, and the overdue review-by of a.b.4 and a.b.5
 	want(t, h, release.HealthDaysToActive, 1)  // days 3 and 1: the lower middle
 }
 
@@ -174,10 +174,11 @@ func TestARuleIsHeldWhenABindingNamesItNotWhenAProofPassed(t *testing.T) {
 	}
 }
 
-// TestAttentionSizeCountsTheContractsKindsOverLiveRules: each of the kinds the
-// contract counts makes its rule count once, and what it does not count, a rule
-// that is proposed or one that lacks nothing, does not.
-func TestAttentionSizeCountsTheContractsKindsOverLiveRules(t *testing.T) {
+// TestAttentionSizeCountsTheContractsKindsOverEveryRule: each of the kinds the
+// contract counts makes its rule count once; a missing source, pair or decision
+// is asked of a live rule only and every other kind of any rule; a rule that
+// lacks nothing does not count.
+func TestAttentionSizeCountsTheContractsKindsOverEveryRule(t *testing.T) {
 	t.Parallel()
 	full := func(id string, status model.Status, reviewBy, zeroBy string) model.Rule {
 		r := healthRule(id, status, reviewBy, true)
@@ -189,16 +190,17 @@ func TestAttentionSizeCountsTheContractsKindsOverLiveRules(t *testing.T) {
 		history = append(history, model.HistoryEntry{Entity: "rule:" + id, Decision: "d"})
 	}
 	book := model.Book{Rules: []model.Rule{
-		full("c.k.0", model.Active, "2026-12-01", ""),  // lacks nothing
-		full("c.k.1", model.Active, "2026-10-01", ""),  // overdue review-by
-		full("c.k.2", model.Active, "", "2026-10-01"),  // planned past zero-by
-		full("c.k.3", model.Active, "", ""),            // unproven binding
-		full("c.k.4", model.Trial, "", ""),             // blocked binding
-		healthRule("c.k.5", model.Active, "", false),   // no source, no pair
-		full("c.k.6", model.Active, "", "2026-10-01"),  // zero-by passed, but held enforced
-		healthRule("c.k.7", model.Proposed, "", false), // proposed: nothing asked
-		full("c.k.8", model.Retired, "2020-01-01", ""), // retired: not live
-		full("c.k.9", model.Active, "", ""),            // no decision named
+		full("c.k.0", model.Active, "2026-12-01", ""),             // lacks nothing
+		full("c.k.1", model.Active, "2026-10-01", ""),             // overdue review-by
+		full("c.k.2", model.Active, "", "2026-10-01"),             // planned past zero-by
+		full("c.k.3", model.Active, "", ""),                       // unproven binding
+		full("c.k.4", model.Trial, "", ""),                        // blocked binding
+		healthRule("c.k.5", model.Active, "", false),              // no source, no pair
+		full("c.k.6", model.Active, "", "2026-10-01"),             // zero-by passed, but held enforced
+		healthRule("c.k.7", model.Proposed, "", false),            // proposed: nothing asked
+		full("c.k.8", model.Retired, "2020-01-01", ""),            // retired, overdue review-by: counts, the kind is asked of every rule
+		full("c.k.9", model.Active, "", ""),                       // no decision named
+		healthRule("c.k.10", model.Proposed, "2020-01-01", false), // proposed, overdue review-by: counts
 	}}
 	truth := release.HealthTruth{Held: []model.Held{
 		{Rule: "c.k.2", Standing: model.StandingPlanned},
@@ -207,8 +209,8 @@ func TestAttentionSizeCountsTheContractsKindsOverLiveRules(t *testing.T) {
 		{Rule: "c.k.6", Standing: model.StandingEnforced},
 	}}
 	h := release.HealthOf(truth, model.ProofGrid{}, book, history, "2026-11-07")
-	// c.k.1, .2, .3, .4, .5 and .9
-	want(t, h, release.HealthAttentionSize, 6)
+	// c.k.1, .2, .3, .4, .5, .8, .9 and .10
+	want(t, h, release.HealthAttentionSize, 8)
 }
 
 func TestTheDaysToActiveAreHistoryDatesAndOrderedByNumber(t *testing.T) {
