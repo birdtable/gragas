@@ -66,9 +66,9 @@ const (
 	WhyProse              Why = "explanation, translation or remedy"
 )
 
-// Reason is one fact of the diff that sets a level: the rule it is on, or the
+// BumpReason is one fact of the diff that sets a level: the rule it is on, or the
 // preset entry.
-type Reason struct {
+type BumpReason struct {
 	// Rule is the rule's id, empty for a preset entry or a translation.
 	Rule model.RuleID
 	// Entry is the preset entry of a preset reason.
@@ -87,7 +87,7 @@ type Bumped struct {
 	Level Level
 	// Behind are the reasons at that level, in canon order, for the plan to
 	// name. Empty for a diff that lists nothing, which is a patch.
-	Behind []Reason
+	Behind []BumpReason
 	// First is true for the first release, which has no diff: its version is
 	// the one identity declares and its changelog reads "first release".
 	First bool
@@ -132,32 +132,32 @@ func Bump(d Delta, previous string) (Bumped, error) {
 	if err != nil {
 		return Bumped{}, fmt.Errorf("working out the bump from the last tag's version: %w", err)
 	}
-	var all []Reason
+	var all []BumpReason
 	for _, r := range d.Rules {
 		all = append(all, ruleReasons(r)...)
 	}
 	for _, p := range d.Presets {
 		e := p.Entry
 		if p.Change == PresetRemoved {
-			all = append(all, Reason{Entry: &e, Why: WhyPresetRemoved, Level: LevelMajor})
+			all = append(all, BumpReason{Entry: &e, Why: WhyPresetRemoved, Level: LevelMajor})
 		} else {
-			all = append(all, Reason{Entry: &e, Why: WhyPresetAdded, Level: LevelMinor})
+			all = append(all, BumpReason{Entry: &e, Why: WhyPresetAdded, Level: LevelMinor})
 		}
 	}
 	for range d.Translations {
-		all = append(all, Reason{Why: WhyProse, Level: LevelPatch})
+		all = append(all, BumpReason{Why: WhyProse, Level: LevelPatch})
 	}
 	level := LevelPatch
 	for _, r := range all {
 		level = max(level, r.Level)
 	}
-	var behind []Reason
+	var behind []BumpReason
 	for _, r := range all {
 		if r.Level == level {
 			behind = append(behind, r)
 		}
 	}
-	slices.SortStableFunc(behind, func(a, b Reason) int {
+	slices.SortStableFunc(behind, func(a, b BumpReason) int {
 		if c := canon.Compare(string(a.Rule), string(b.Rule)); c != 0 {
 			return c
 		}
@@ -173,9 +173,9 @@ func rank(s model.Strength) (n int, ok bool) {
 }
 
 // ruleReasons are the reasons one rule's diff gives.
-func ruleReasons(r RuleDiff) []Reason {
-	var out []Reason
-	add := func(l Level, w Why) { out = append(out, Reason{Rule: r.ID, Why: w, Level: l}) }
+func ruleReasons(r RuleDiff) []BumpReason {
+	var out []BumpReason
+	add := func(l Level, w Why) { out = append(out, BumpReason{Rule: r.ID, Why: w, Level: l}) }
 	wasMust := r.WasStrength == model.Must
 	mustNow := r.Strength == model.Must
 	for _, c := range r.Changes {
@@ -231,9 +231,9 @@ func ruleReasons(r RuleDiff) []Reason {
 
 // bindingReason is the reason one binding's change gives, on a rule that is a
 // must or not.
-func bindingReason(id model.RuleID, b BindingDiff, must bool) Reason {
+func bindingReason(id model.RuleID, b BindingDiff, must bool) BumpReason {
 	e := b.Entry
-	r := Reason{Rule: id, Entry: &e}
+	r := BumpReason{Rule: id, Entry: &e}
 	switch {
 	case b.Change == BindingRemedy:
 		r.Why, r.Level = WhyProse, LevelPatch
