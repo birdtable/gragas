@@ -215,7 +215,7 @@ jobs:
         # merge-ready head gets the seven jobs at its next push, and the drain, which runs them
         # whatever the label, is the proof of the rest. internal/ci_matrix_test.go holds LIGHT in
         # this axis and the static job's.
-        os:${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix')) && !startsWith(github.ref, 'refs/heads/red/') && '["ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"]' || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix')) && !startsWith(github.ref, 'refs/heads/red/') && '["ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"]' || '["ubuntu-latest"]') }}
         # The ubuntu leg, the one that also runs -race, is seven jobs, a runner each, so its go test
         # takes the longest shard's time and not the sum (gate/test-shards.txt), each ending within
         # five minutes: base, every package but the root internal, the journeys and race's one; crash,
