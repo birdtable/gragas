@@ -11,7 +11,6 @@ package release
 
 import (
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -114,6 +113,7 @@ func HealthOf(truth HealthTruth, grid model.ProofGrid, book model.Book, history 
 			live = append(live, r)
 		case model.Trial:
 			live = append(live, r)
+		case model.Proposed, model.Retired:
 		}
 	}
 	set.Numbers = []HealthNumber{
@@ -151,8 +151,9 @@ func roundedRatio(num, den int) float64 {
 	if twice := 2 * r; twice > den || (twice == den && q%2 == 1) {
 		q++
 	}
-	v, _ := strconv.ParseFloat(strconv.FormatFloat(float64(q)/float64(scale), 'f', ratioPlaces, 64), 64)
-	return v
+	// Both operands are exact in a float64 and IEEE division rounds once, so
+	// this is the double nearest the decimal.
+	return float64(q) / float64(scale)
 }
 
 // count is a whole number that is a count, not a ratio.
