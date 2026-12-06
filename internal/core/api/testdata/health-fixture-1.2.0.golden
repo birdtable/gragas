@@ -1,0 +1,9 @@
+health of the fixture at 1.2.0
+set release resolved=false no-rules=false
+rules-held	0.0769	1/13
+entries-explained	1	16/16
+proof-pass-rate	null	no proof ran
+completeness	0.2727	3/11
+review-currency	1	11/11
+attention-size	14
+days-to-active-median	1
