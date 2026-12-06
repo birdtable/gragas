@@ -185,12 +185,12 @@ func testProvesProblems(t *testing.T, workflow string, journeys map[string]strin
 	if got := slices.Sorted(maps.Keys(step.Env)); !slices.Equal(got, []string{"SHARD", "SHORT", "VACUOUS_CHECK"}) || step.Env["SHORT"] != testShort || step.Env["VACUOUS_CHECK"] != testVacuous {
 		out = append(out, fmt.Sprintf("test (ubuntu-latest): go test has the env %q, want SHARD, SHORT (%q) and VACUOUS_CHECK (%q) alone", step.Env, testShort, testVacuous))
 	}
-	for _, sh := range w.Jobs["test"].Strategy.Matrix.Shard {
+	for _, sh := range w.Jobs["test"].Strategy.Matrix.Shard.every(t) {
 		if got := ciShardExpr(t, step.Env["SHARD"], ciMain(), "ubuntu-latest", sh); got != sh {
 			out = append(out, fmt.Sprintf("test (ubuntu-latest, %s): go test's SHARD is %v, want %s", sh, got, sh))
 		}
 	}
-	for _, sh := range w.Jobs["test"].Strategy.Matrix.Shard {
+	for _, sh := range w.Jobs["test"].Strategy.Matrix.Shard.every(t) {
 		if got := ciShardExpr(t, step.Env["VACUOUS_CHECK"], ciMain(), "ubuntu-latest", sh); got != "here" {
 			out = append(out, fmt.Sprintf("test (ubuntu-latest, %s): go test's VACUOUS_CHECK is %v, want here on every ubuntu job", sh, got))
 		}
