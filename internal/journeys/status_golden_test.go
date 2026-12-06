@@ -115,7 +115,7 @@ func projectForms(t *testing.T, dir string) []string {
 }
 
 // maskPaths replaces each of forms in s by word, the longest first, so a form
-// that holds another (/private/var/x holds /var/x) is not left half replaced.
+// that holds another (/m/x holds /x) is not left half replaced.
 func maskPaths(s, word string, forms ...string) string {
 	forms = slices.Clone(forms)
 	slices.SortStableFunc(forms, func(a, b string) int { return len(b) - len(a) })
@@ -129,7 +129,7 @@ func maskPaths(s, word string, forms ...string) string {
 
 // TestMaskPathsReplacesTheLongestSpellingFirst: the screen of status names
 // the folder with its links followed, and a mask that replaced the shorter
-// spelling first left "/private<project>". Risk: a golden that holds the
+// spelling first left "/m<project>". Risk: a golden that holds the
 // machine's spelling of a temp folder and is red on another system.
 func TestMaskPathsReplacesTheLongestSpellingFirst(t *testing.T) {
 	t.Parallel()
@@ -138,11 +138,11 @@ func TestMaskPathsReplacesTheLongestSpellingFirst(t *testing.T) {
 		forms    []string
 		want     string
 	}{
-		{"links followed", "  /private/var/t/001:\n", []string{"/var/t/001", "/private/var/t/001"}, "  <project>:\n"},
-		{"as given", "  /var/t/001:\n", []string{"/var/t/001", "/private/var/t/001"}, "  <project>:\n"},
-		{"slashes of a drive", "  D:/work/Longname/t/001:\n", []string{`D:\work\SHORT~1\t\001`, `D:\work\Longname\t\001`, "D:/work/SHORT~1/t/001", "D:/work/Longname/t/001"}, "  <project>:\n"},
-		{"a near miss", "  /var/t/0011:\n  /var/other:\n", []string{"/var/t/001"}, "  <project>1:\n  /var/other:\n"},
-		{"no form", "  /var/t/001:\n", nil, "  /var/t/001:\n"},
+		{"links followed", "  /m/x/t/001:\n", []string{"/x/t/001", "/m/x/t/001"}, "  <project>:\n"},
+		{"as given", "  /x/t/001:\n", []string{"/x/t/001", "/m/x/t/001"}, "  <project>:\n"},
+		{"short name made long", "  /ws/Longname/t/001:\n", []string{"/ws/SHORT~1/t/001", "/ws/Longname/t/001"}, "  <project>:\n"},
+		{"a near miss", "  /x/t/0011:\n  /x/other:\n", []string{"/x/t/001"}, "  <project>1:\n  /x/other:\n"},
+		{"no form", "  /x/t/001:\n", nil, "  /x/t/001:\n"},
 	} {
 		if got := maskPaths(tc.in, "<project>", tc.forms...); got != tc.want {
 			t.Errorf("%s: maskPaths(%q) = %q, want %q", tc.name, tc.in, got, tc.want)
