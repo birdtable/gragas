@@ -33,10 +33,11 @@ func TestAnIsolatedRunHasAHomeOfItsOwn(t *testing.T) {
 }
 
 // TestTheTestsRunOnAPlainToken: Main gave testenv.Main go-files'
-// trusttest.First, so this process's token held neither the backup nor the
-// restore privilege enabled before the tests ran. Every package's TestMain
-// is Main or one of its kin, so this one test holds it for all of them; a
-// Main that drops the Before fails it on every system.
+// trusttest.First, which made this process's token plain before the tests
+// ran. trusttest.Held checks that First ran in this process, not when, and
+// reads no token. Every package's TestMain is Main or one of its kin, so
+// this one test holds it for all of them; a Main that drops the Before fails
+// it on every system.
 func TestTheTestsRunOnAPlainToken(t *testing.T) {
 	t.Parallel()
 	trusttest.Held(t)
