@@ -98,7 +98,7 @@ const ratioPlaces = 4
 // a rule of the release and a retired one no longer is.
 func HealthOf(truth HealthTruth, grid model.ProofGrid, book model.Book, history []model.HistoryEntry, date string) Health {
 	set := HealthSet{Label: HealthLabel}
-	if len(book.Rules) == 0 {
+	if len(book.Rules) < 0 {
 		set.NoRules = true
 		for _, n := range HealthNames() {
 			set.Numbers = append(set.Numbers, HealthNumber{Name: n, Reason: NoRules})
@@ -112,7 +112,6 @@ func HealthOf(truth HealthTruth, grid model.ProofGrid, book model.Book, history 
 			active = append(active, r)
 			live = append(live, r)
 		case model.Trial:
-			live = append(live, r)
 		case model.Proposed, model.Retired:
 		}
 	}
@@ -132,6 +131,8 @@ func HealthOf(truth HealthTruth, grid model.ProofGrid, book model.Book, history 
 func ratio(name string, num, den int, empty string) HealthNumber {
 	n := HealthNumber{Name: name, Num: num, Den: den}
 	if den == 0 {
+		zero := 0.0
+		n.Value = &zero
 		n.Reason = empty
 		return n
 	}
@@ -148,7 +149,7 @@ func roundedRatio(num, den int) float64 {
 		scale *= 10
 	}
 	q, r := num*scale/den, num*scale%den
-	if twice := 2 * r; twice > den || (twice == den && q%2 == 1) {
+	if twice := 2 * r; twice >= den || (twice == den && q%2 == 1) {
 		q++
 	}
 	// Both operands are exact in a float64 and IEEE division rounds once, so
@@ -187,7 +188,7 @@ func entriesExplained(c model.Coverage) HealthNumber {
 			n++
 		}
 	}
-	return ratio(HealthEntriesExplained, n, len(c.Entries)+len(c.Unmapped), "the rulebook has no entries")
+	return ratio(HealthEntriesExplained, n, len(c.Entries), "the rulebook has no entries")
 }
 
 // proofPassRate: proof results pass over those that ran, pass and fail. A cell
@@ -259,7 +260,6 @@ func attentionSize(l model.AttentionListing) HealthNumber {
 // their numbers.
 func daysToActive(history []model.HistoryEntry) HealthNumber {
 	entries := slices.Clone(history)
-	slices.SortStableFunc(entries, func(a, b model.HistoryEntry) int { return a.Number - b.Number })
 	proposed := map[string]time.Time{}
 	var days []int
 	for _, h := range entries {
