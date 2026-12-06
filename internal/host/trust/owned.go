@@ -158,7 +158,7 @@ func readOwned(path, me string, roots []string, mounts []string) ([]byte, error)
 		}
 		var again error
 		data, again = read(path, owner, mounts)
-		if again == nil || !errors.Is(again, gotrust.ErrNotOwners) {
+		if again == nil {
 			err = again
 		}
 	}
