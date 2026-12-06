@@ -220,7 +220,7 @@ tools:
     # version is read from its build info.
     run: [-files]
     platforms:
-      darwin/amd64: {sha256: 2056e41942acfce7821463f92ba7e32a7c02d3d260a4fdcccc9e66e3914061d1}
+      darwin/amd64: {sha256: 3056e41942acfce7821463f92ba7e32a7c02d3d260a4fdcccc9e66e3914061d1}
       darwin/arm64: {sha256: fd4ce830a8de11ac8e6b39e105fa4a911feee7ba5b4c546e0e6b3a6d1fff2814}
       linux/amd64: {sha256: 4e5b76a5c52442968a88a90fa73790e7d81a84ae24de33bccfe2224abe0d6017}
       linux/arm64: {sha256: bdc0cb3645a24d8bfae685f1700c70065cfcdbbb13e4cfa98c09bff5238365ed}
