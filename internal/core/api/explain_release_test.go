@@ -205,7 +205,16 @@ func releasePin(t *testing.T, edit func(*mc.BundleDocument), more map[string]str
 // holds only as a list the release's author could rewrite whole.
 func TestAReleasePinsBookIsReadFromItsBundleAlone(t *testing.T) {
 	t.Parallel()
-	w, l, ask := releasePin(t, func(d *mc.BundleDocument) { d.Identity.Extends = nil }, nil)
+	// No parent and no imported rule: the copy holds no record to read, and
+	// none is asked of it.
+	w, l, ask := releasePin(t, func(d *mc.BundleDocument) {
+		d.Identity.Extends = nil
+		for i := range d.Rules {
+			if d.Rules[i].Origin == mc.OriginImported {
+				d.Rules[i].Origin = mc.OriginAuthored
+			}
+		}
+	}, nil)
 	doc := fixtureBundleDoc(t)
 	book, err := coreapi.BookAtLock(t.Context(), w.Ports(), l, ask)
 	if err != nil {
@@ -213,6 +222,12 @@ func TestAReleasePinsBookIsReadFromItsBundleAlone(t *testing.T) {
 	}
 	if len(book.Rules) != len(doc.Rules) || len(book.Rules) == 0 {
 		t.Errorf("the book holds %d rules; want the bundle's %d", len(book.Rules), len(doc.Rules))
+	}
+	// An imported rule and no rulebook.yaml: its records cannot be read, so the
+	// book is refused and does not go without them.
+	w, l, ask = releasePin(t, func(d *mc.BundleDocument) { d.Identity.Extends = nil }, nil)
+	if _, err = coreapi.BookAtLock(t.Context(), w.Ports(), l, ask); !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "binding records") {
+		t.Errorf("a release with an imported rule and no rulebook.yaml: %v, want ErrNotReady naming the binding records", err)
 	}
 	w, l, ask = releasePin(t, func(d *mc.BundleDocument) {
 		d.Identity.Extends = &mc.RulebookExtends{Rulebook: "base", Version: "1.0.0", ContentHash: mc.DigestOrEmpty("t2:" + strings.Repeat("b", 64))}
