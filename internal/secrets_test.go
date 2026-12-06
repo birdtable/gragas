@@ -87,10 +87,11 @@ func runSecretsFrom(t *testing.T, taskfile, dir, name string, settings ...string
 	cmd.Path, cmd.Err = pinnedTask(t), nil // the clone's own, set after the call: the constant above is what the rule reads
 	if taskfile != "" {
 		// TOOLS is slash-separated, as the Taskfile's own default is, since sh reads a member's command (gragas#1391).
-		cmd.Args = append(cmd.Args, "--taskfile", taskfile, "TOOLS="+filepath.ToSlash(bin), "SMOKE_RUN=^$")
+		copied := []string{"--taskfile", taskfile, "TOOLS=" + filepath.ToSlash(bin), "SMOKE_RUN=^$"}
 		if !slices.ContainsFunc(settings, func(s string) bool { return strings.HasPrefix(s, "GATE=") }) {
-			cmd.Args = append(cmd.Args, `GATE="`+filepath.ToSlash(builtGate(t))+`"`)
+			copied = append(copied, `GATE="`+filepath.ToSlash(builtGate(t))+`"`)
 		}
+		cmd.Args = append(cmd.Args, copied...)
 	}
 	cmd.Args = append(cmd.Args, name, "SECRETS_DIR="+dir)
 	cmd.Args = append(cmd.Args, settings...)
