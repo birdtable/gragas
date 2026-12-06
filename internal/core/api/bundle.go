@@ -12,7 +12,6 @@ package coreapi
 // Remote port does (arch.ports.8, arch.ports.14).
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -65,17 +64,23 @@ func (p pinned) name() string { return p.rulebook + " " + p.version }
 // want is the release the pin names, fetched from its source, or from the
 // rulebook's name when it names none.
 func (p pinned) want() release.Want {
-	return release.Want{Source: cmp.Or(p.source, p.rulebook), Version: p.version, ContentHash: p.hash, Field: p.field}
+	source := p.source
+	if source == "" {
+		source = p.rulebook
+	}
+	return release.Want{Source: source, Version: p.version, ContentHash: p.hash, Field: p.field}
 }
 
-// formRefused is the refusal of a pin whose content hash is empty or in no
-// form this engine reads, as Fetch refuses it before anything is fetched;
-// nil for a pin whose hash is in form. A command that reads the cache alone
-// asks it before the cache, which holds no release for such a pin.
-func (p pinned) formRefused() error {
+// formRefused is the *ParentError of a pin whose content hash is empty or
+// in no form this engine reads, refused as readPinned says a refusal by
+// Fetch, which makes this check before anything is fetched, next the line
+// to run; nil for a pin whose hash is in form. A command that reads the
+// cache alone asks it before the cache, which holds no release for such a
+// pin.
+func (p pinned) formRefused(next string) error {
 	err := release.WantForm(p.want())
 	if _, ok := errors.AsType[*release.Refused](err); ok {
-		return err
+		return p.unread(err, next)
 	}
 	return nil
 }

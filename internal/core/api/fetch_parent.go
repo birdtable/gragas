@@ -33,8 +33,8 @@ func FetchParentPlan(ctx context.Context, p port.Ports, root model.Root, rs Rele
 	if err != nil || out.State == model.FetchNone {
 		return out, err
 	}
-	if err := pin.formRefused(); err != nil {
-		return model.Fetch{}, fetchRefusal(pin.unread(err, rs.Again), pin)
+	if err := pin.formRefused(rs.Again); err != nil {
+		return model.Fetch{}, fetchRefusal(err, pin)
 	}
 	_, err = readPinned(ctx, p, rs, pin)
 	switch r, refused := errors.AsType[*release.Refused](err); {
