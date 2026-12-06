@@ -1204,8 +1204,10 @@ external:
     # Who may write the base the sandbox's tests loosen: mode
     # bits on Unix and an access list on Windows, one intent, so no test
     # names a system. go-files asks that a test import it itself.
-    # Nothing but a test file imports it.
+    # Nothing but a test file imports it, but for configtest's isolate.go,
+    # whose Main gives every package's tests a plain token through trusttest.First.
     also:
+      - {owner: internal/config/testing, why: "Main gives testenv.Main testenv.Before(trusttest.First), so every package's tests run on a token with the backup and restore privileges disabled, where a Windows hosted runner's holds them enabled and a read passes over the access list trusttest.Deny sets; its test holds that through trusttest.Held", files: [isolate.go, tests]}
       - {owner: internal/host/git, why: "its tests plant who may write a folder or a program through go-files' trusttest, the mode bits on Unix and the access list on Windows, not os.Chmod, which on Windows touches only the read-only bit"}
       - {owner: internal/host/tool, why: "its resolved-listing test plants the group's write on a program through go-files' trusttest, the mode bits on Unix and the access list on Windows, not os.Chmod"}
       - {owner: cmd/gragas-tmp, why: "its base test plants a base others can write through go-files' trusttest, the mode bit on Unix and the access list on Windows, where a mode has no group or other bit, and checks the folder it makes through trusttest.Perm"}
