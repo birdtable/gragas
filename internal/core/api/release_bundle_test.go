@@ -566,6 +566,32 @@ func TestTheAssembledBundleIsTheFixtureBundle(t *testing.T) {
 	}
 }
 
+// TestTheBundlesRulesToBindingsAreTheFixtureBundles: the base fixture's rules
+// with a binding, as the bundle lists them, are the contract fixture bundle's
+// list byte for byte, and they are the rules health's rules-held counts.
+func TestTheBundlesRulesToBindingsAreTheFixtureBundles(t *testing.T) {
+	t.Parallel()
+	b, _ := fixtureAssembled(t, "repo", true)
+	doc, err := contract.BundleDoc(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := asJSON(t, doc)["coverage"].(map[string]any)["rules_to_bindings"]
+	want := asJSON(t, fixtureBundleDoc(t))["coverage"].(map[string]any)["rules_to_bindings"]
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("rules_to_bindings = %v, want the fixture bundle's %v", got, want)
+	}
+	var live []model.Rule
+	for _, r := range b.Book.Rules {
+		if model.LiveRule(r) {
+			live = append(live, r)
+		}
+	}
+	if n, listed := len(b.Coverage.BoundRules(live)), len(want.([]any)); n != listed {
+		t.Errorf("the live rules with a binding are %d, the bundle lists %d", n, listed)
+	}
+}
+
 // TestTheBundleDifferSeesADifference: control for the comparison above, a
 // changed term definition and a dropped rule are each a difference at their
 // path, and a gap's field is not compared.

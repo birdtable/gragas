@@ -119,7 +119,7 @@ func bundleDocOf(b model.Bundle) (mc.BundleDocument, error) {
 		Exclusions: mapped(b.Book.Exclusions, exclusionOf),
 		Bindings:   listed(w.bindings()),
 		ProofGrid:  listed(mapped(b.Grid.Cells, resultOf)),
-		Coverage:   coverageOf(b.Coverage),
+		Coverage:   coverageOf(b.Coverage, b.Book.Rules),
 		Conflicts:  w.conflicts(),
 		Decisions:  listed(w.decisions()),
 		Sources:    listed(w.sources()),
@@ -759,12 +759,10 @@ func lifecycleOf(l model.Lifecycle) canon.Object {
 // explains, as tool/key, once, as a rule's bindings name it. The coverage's
 // unit is a tool's entry at a target, "target: key"; the bundle names an entry
 // without its target wherever it names one.
-func coverageOf(c model.Coverage) *mc.BundleDocumentCoverage {
+func coverageOf(c model.Coverage, rules []model.Rule) *mc.BundleDocumentCoverage {
 	out := &mc.BundleDocumentCoverage{}
-	for _, r := range c.Rules {
-		if len(r.Entries) > 0 {
-			out.RulesToBindings = append(out.RulesToBindings, mc.ID(r.Rule))
-		}
+	for _, r := range c.BoundRules(rules) {
+		out.RulesToBindings = append(out.RulesToBindings, mc.ID(r.ID))
 	}
 	seen := map[string]bool{}
 	for _, e := range c.Entries {

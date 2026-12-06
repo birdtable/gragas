@@ -5,7 +5,7 @@ gragas  v1.2.3 (abc1234) go<version>
 
 The parent fixture-parent 0.9.0
   read from the releases cache, held to rulebook.yaml: extends.content_hash
-  sha256:34da426d3957cedeb261c569f5cc518ea7753cf3f5129a7716410569548cbb29;
+  sha256:6c9c91f92c5fcfffae4d89638b32ffbb541bd6c736cd60dbebea7ead98acd571;
   nothing was fetched
   no withdrawn list was read, so whether this release is withdrawn is not known
 

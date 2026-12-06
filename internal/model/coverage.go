@@ -95,6 +95,31 @@ func (c Coverage) RulesHeld() int {
 	return n
 }
 
+// LiveRule says whether a rule is a rule of the release: active or trial. A
+// proposed rule is not yet one and a retired one no longer is.
+func LiveRule(r Rule) bool { return r.Status == Active || r.Status == Trial }
+
+// BoundRules are the live rules among rules with at least one binding, in the
+// order of rules. A rule counts when the coverage names a binding of it,
+// whether or not that binding's proof has run: CoverRule.Held says a proof
+// passed, which the proof pass rate reports. Release health and the bundle's
+// rules_to_bindings both read it.
+func (c Coverage) BoundRules(rules []Rule) []Rule {
+	bound := map[RuleID]bool{}
+	for _, r := range c.Rules {
+		if len(r.Entries) > 0 {
+			bound[r.Rule] = true
+		}
+	}
+	var out []Rule
+	for _, r := range rules {
+		if LiveRule(r) && bound[r.ID] {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 // CoverageCheck is the id every result of coverage carries in SARIF, listed
 // once in the tool's rules: an upstream entry no rule explains. It is the
 // check's own id, not a rulebook rule, and is here so the core and the

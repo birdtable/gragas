@@ -14,6 +14,9 @@ package internal
 // Taskfile beside a planted .gitleaks.toml, one plant per way of silencing
 // the scan, each of which leaves the members green: an allow-list path, a
 // stopword, an empty rule set, and the default rules dropped.
+// TestAGateThatNeverStartsIsNeitherVerdict proves that a run whose program
+// never started, as a Windows run of a locked file never does, is judged by
+// neither check: it is a test failure, never the scan's red or green.
 //
 // The canary is made up, built here from parts and random letters, and lives
 // only in the test's temp folder and its memory, so the repository's own scan
@@ -23,6 +26,7 @@ import (
 	"crypto/rand"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -63,13 +67,32 @@ func canaryClone(t *testing.T) (dir, token string) {
 	return dir, token
 }
 
+// scanCount is the line gitleaks logs once it has read a pass's commits,
+// the count gragas-dev secrets holds to git's own (its gitleaksCount). Every
+// pass that ran prints it, red or green, since gragas-dev is red on a pass
+// without it; a run whose program never started cannot.
+var scanCount = regexp.MustCompile(`[0-9]+ commits scanned`)
+
+// neverRan is the reason a member's run is no verdict of the scan, or "":
+// its output holds no count, so gitleaks never read the commits. A gate that
+// fails to start, a file Windows holds locked or one that is missing, is red
+// with no count, and that red is the run's, not the scan's.
+func neverRan(out string) string {
+	if !scanCount.MatchString(out) {
+		return "the scan never ran: no pass logged its count of commits"
+	}
+	return ""
+}
+
 // missedCanary is what is wrong with a member's run over a clone that holds
-// the canary, or "": it must be red, name the rule and the path, and hold no
-// part of the token past its prefix.
+// the canary, or "": the scan must have run, be red, name the rule and the
+// path, and hold no part of the token past its prefix.
 func missedCanary(out string, ok bool, token string) string {
 	switch {
 	case strings.Contains(out, token[4:]):
 		return "the report holds the canary's value"
+	case neverRan(out) != "":
+		return neverRan(out)
 	case ok:
 		return "green on the canary: the scan is silenced"
 	case !strings.Contains(out, canaryRule) || !strings.Contains(out, canaryPath):
@@ -92,12 +115,28 @@ func canaryMembers() []canaryMember {
 	}
 }
 
-func runCanary(t *testing.T, taskfile, dir, name, scan string) (string, bool) {
+// silencedMiss is what is wrong with a member's run over a clone that holds
+// the canary under a planted .gitleaks.toml that silences the first pass, or
+// "": the scan must have run and be green, so that the check, missedCanary,
+// is what finds it out.
+func silencedMiss(out string, ok bool, token string) string {
+	switch {
+	case neverRan(out) != "":
+		return neverRan(out)
+	case !ok:
+		return "red under the plant, so it is not a silenced scan, which is green"
+	case missedCanary(out, ok, token) == "":
+		return "the check finds the canary under a silenced .gitleaks.toml"
+	}
+	return ""
+}
+
+func runCanary(t *testing.T, taskfile, dir, name, scan string, settings ...string) (string, bool) {
 	t.Helper()
 	if scan != "" {
-		return runSecretsFrom(t, taskfile, dir, name, "SCAN="+scan)
+		settings = append([]string{"SCAN=" + scan}, settings...)
 	}
-	return runSecretsFrom(t, taskfile, dir, name)
+	return runSecretsFrom(t, taskfile, dir, name, settings...)
 }
 
 func TestTheSecretScanFindsTheCanaryInEveryMemberAndPass(t *testing.T) {
@@ -175,13 +214,42 @@ func TestASilencedSecretScanFailsTheCanary(t *testing.T) {
 			taskfile := silencedRoot(t, gitleaks)
 			for _, m := range canaryMembers() {
 				out, ok := runCanary(t, taskfile, dir, m.name, m.scan)
-				switch {
-				case !ok:
-					t.Errorf("%s %s: red under the plant, so it is not a silenced scan, which is green:\n%s", m.name, m.scan, strings.ReplaceAll(out, token[4:], "<the canary>"))
-				case missedCanary(out, ok, token) == "":
-					t.Errorf("%s %s: the check finds the canary under a silenced .gitleaks.toml:\n%s", m.name, m.scan, strings.ReplaceAll(out, token[4:], "<the canary>"))
+				if why := silencedMiss(out, ok, token); why != "" {
+					t.Errorf("%s %s: %s:\n%s", m.name, m.scan, why, strings.ReplaceAll(out, token[4:], "<the canary>"))
 				}
 			}
 		})
+	}
+}
+
+// TestAGateThatNeverStartsIsNeitherVerdict plants a gate that fails to
+// start, a program that is not there, in a copy of the Taskfile beside the
+// repository's own config. Its run is red, as a scan that finds the canary
+// is, and green under no plant, so both checks must name it as a run that
+// never scanned: neither may read its red as the scan's.
+func TestAGateThatNeverStartsIsNeitherVerdict(t *testing.T) {
+	t.Parallel()
+	data, err := os.ReadFile(filepath.Join(root, ".gitleaks.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, token := canaryClone(t)
+	taskfile := silencedRoot(t, string(data))
+	missing := filepath.Join(filepath.Dir(taskfile), "no-gragas-dev"+filepath.Ext(builtGate(t)))
+	m := canaryMember{name: "secrets-scan", scan: "tree"}
+	out, ok := runCanary(t, taskfile, dir, m.name, m.scan, `GATE="`+filepath.ToSlash(missing)+`"`)
+	shown := strings.ReplaceAll(out, token[4:], "<the canary>")
+	if ok {
+		t.Fatalf("%s %s with a gate that is not there: green, want red:\n%s", m.name, m.scan, shown)
+	}
+	want := neverRan(out)
+	if want == "" {
+		t.Fatalf("%s %s with a gate that is not there logs a count of commits, so the plant does not stop the scan:\n%s", m.name, m.scan, shown)
+	}
+	if got := missedCanary(out, ok, token); got != want {
+		t.Errorf("the canary check reads a gate that never started as %q, want %q:\n%s", got, want, shown)
+	}
+	if got := silencedMiss(out, ok, token); got != want {
+		t.Errorf("the plants' check reads a gate that never started as %q, want %q:\n%s", got, want, shown)
 	}
 }
