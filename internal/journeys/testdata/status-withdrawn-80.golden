@@ -1,0 +1,25 @@
+$ gragas status
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+Warnings
+  warning: release 1.0.0 is withdrawn, as the list read on 2026-12-01 says
+
+Project
+  pin: .gragas/pin.yaml
+  rulebook: example
+  release: 1.0.0
+  parts: go
+  kinds: none
+  last fetch: 2026-12-01
+
+planned (1)
+rule         marks     what it says
+go.errors.1  unproven  Hold the gate task.
+
+Not checked
+  archived: not checked on this machine: no later release of the rulebook is
+  read here
+
+  done       1 rule applies, 1 warning, 1 not checked
+--- stderr
