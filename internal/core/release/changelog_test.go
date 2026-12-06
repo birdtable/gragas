@@ -96,8 +96,33 @@ func TestAPersonsWordsReplaceTheProposalAndMoveTheDigest(t *testing.T) {
 	if written.Note != "Wording only." || written.Entries[0].Sentence != "We reworded one rule." {
 		t.Fatalf("the words were not taken: %+v", written)
 	}
-	if release.WordsDigest(proposed) == release.WordsDigest(written) {
+	if wordsDigest(t, proposed) == wordsDigest(t, written) {
 		t.Fatal("a rewrite left the digest as it was")
+	}
+}
+
+func wordsDigest(t *testing.T, r model.ChangelogRelease) string {
+	t.Helper()
+	d, err := release.WordsDigest(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+// TestASentenceWithANewlineDoesNotShiftIntoTheNextEntry holds the digest to the words: two sets of
+// words that a bare newline join would write the same bytes for have two digests.
+func TestASentenceWithANewlineDoesNotShiftIntoTheNextEntry(t *testing.T) {
+	t.Parallel()
+	one := model.ChangelogRelease{Version: "1.0.1", Entries: []model.ChangelogEntry{
+		{Entity: "r1", Change: model.ChangeChanged, Sentence: "a\nr2\nchanged\nb"},
+	}}
+	two := model.ChangelogRelease{Version: "1.0.1", Entries: []model.ChangelogEntry{
+		{Entity: "r1", Change: model.ChangeChanged, Sentence: "a"},
+		{Entity: "r2", Change: model.ChangeChanged, Sentence: "b"},
+	}}
+	if wordsDigest(t, one) == wordsDigest(t, two) {
+		t.Fatal("a sentence with newlines shares a digest with two entries")
 	}
 }
 

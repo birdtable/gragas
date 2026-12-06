@@ -15,7 +15,6 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -337,12 +336,21 @@ func proposedNote(b Bumped, entries int) string {
 }
 
 // WordsDigest is the digest of the words the yes fixes into the plan: the
-// note and each entry's entity, kind and sentence, in the entries' order.
-func WordsDigest(r model.ChangelogRelease) string {
-	var sb strings.Builder
-	sb.WriteString("note\n" + r.Note + "\n")
+// note and each entry's entity, kind and sentence, in the entries' order. It
+// is of canon's form of them, each word its own string, so a sentence that
+// holds a newline cannot shift into the next entry's words.
+func WordsDigest(r model.ChangelogRelease) (string, error) {
+	entries := make(canon.Array, 0, len(r.Entries))
 	for _, e := range r.Entries {
-		sb.WriteString(e.Entity + "\n" + string(e.Change) + "\n" + e.Sentence + "\n")
+		entries = append(entries, canon.Object{
+			"entity":   canon.String(e.Entity),
+			"change":   canon.String(string(e.Change)),
+			"sentence": canon.String(e.Sentence),
+		})
 	}
-	return digest.Prefixed([]byte(sb.String()))
+	d, err := canon.DigestOf(canon.Object{"note": canon.String(r.Note), "entries": entries})
+	if err != nil {
+		return "", fmt.Errorf("the words of release %s have no digest: %w", r.Version, err)
+	}
+	return d.String(), nil
 }
