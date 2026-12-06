@@ -10,7 +10,9 @@ import (
 
 // FoundTools collects the tools a run's plugin reads bound, by tool name, for
 // the state file. A tool read more than once keeps its last binding. A check
-// reads its configs one after another, so it holds no lock.
+// reads its configs one after another, so it holds no lock. A tool is noted
+// once its steps are bound, before the plan and the entries call, so a row
+// says the tool was located, never that its config read passed.
 type FoundTools struct {
 	rows map[string]model.Found
 }

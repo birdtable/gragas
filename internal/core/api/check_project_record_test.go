@@ -1,0 +1,114 @@
+package coreapi_test
+
+import (
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
+)
+
+// recordWorld is a project whose book binds the tool lint-a, tested at 2.5.0,
+// with the state file state in its tree, and the plugin that reads lint-a's
+// config at that version: a check of it finds lint-a at 2.5.0. It answers the
+// loaded project and the ask that opens the history with files as git's index.
+func recordWorld(t *testing.T, state string, index map[string]string) (projWorld, project.Loaded, coreapi.ProjectAsk) {
+	t.Helper()
+	const tool = "lint-a"
+	w := porttest.NewWorld(t)
+	w.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))
+	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
+	book := w.Seed("/book", map[string]string{
+		"rulebook.yaml":                 bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n  min_engine: 0.1.0\n",
+		"structure.yaml":                projStructure,
+		"sources.yaml":                  projSources,
+		"language/go/rules/errors.yaml": goRules(rule("go.errors.1", "active", tool, "k")),
+		"language/ts/rules/style.yaml":  "format: 3\npart: ts\nconcern: style\nrules: []\n",
+	})
+	files := map[string]string{"a.json": "{}\n"}
+	if state != "" {
+		files[stateFile] = state
+	}
+	root := w.Seed("/proj", files)
+	w.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "2.5.0"})
+	w.SeedStep(tool, plugin.Result{Kind: plugin.KindRun})
+	p := servedBy(w, root, "a-lint", "1.0.0", tool)
+	p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
+	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
+	p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
+	p.OnEntries = func(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+		return plugin.EntriesResponse{Entries: []plugin.Entry{{Key: "k", On: true}}}, nil
+	}
+	pw := projWorld{w, book, root}
+	l := project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.yaml", Pin: model.Pin{Rulebook: "example", Source: "book", Parts: []string{"go"}, Format: 1}}
+	a := tracked(t, pw, l, index)
+	ports := w.Ports()
+	ports.Sandbox = &scriptedSandbox{level: model.Isolated}
+	a.Readers = coreapi.Readers{Rows: []coreapi.Reader{{Tool: tool, Files: []string{"a.json"}, Kind: "entries"}}}
+	a.Plugins = coreapi.AuditPlugins{Plugins: ports.Plugins, Steps: ports.Steps, Sandbox: ports.Sandbox, Journal: ports.Journal, Clock: ports.Clock,
+		Root: root, Command: "check", Engine: "v0.0.0-test"}
+	a.Files = coreapi.ProjectNames{State: stateFile}
+	return pw, l, a
+}
+
+// TestCheckRecordsTheToolsItFoundInTheStateFile: a check that read lint-a's
+// config at 2.5.0 writes that row, tested, into an untracked state file and keeps
+// the withdrawn list already in it; a file git tracks, or one whose tracking
+// the run could not read, keeps its bytes; a second run that found the same
+// writes nothing.
+//
+// Risk: the write dropped, or made where it must not be. Each case rests on
+// one line: the first on the Found hook in AuditPlugins.read (no row without
+// it), the second and third on the notOwn guard in stateChecks (a write over a
+// tracked or unknown file without it), the fourth on StateWrite's skip of a
+// file that already says the same.
+func TestCheckRecordsTheToolsItFoundInTheStateFile(t *testing.T) {
+	t.Parallel()
+	const state = "format: 1\nlast_fetch: \"2026-11-21\"\nwithdrawn:\n  - 0.9.0\n"
+	row := model.StateTool{Name: "lint-a", Version: "2.5.0", Tested: true}
+	for _, c := range []struct {
+		name    string
+		index   map[string]string
+		noGit   bool
+		written bool
+	}{
+		{name: "an untracked file gains the row", index: map[string]string{}, written: true},
+		{name: "a tracked file keeps its bytes", index: map[string]string{stateFile: state}},
+		{name: "a run that could not read git keeps the bytes", index: map[string]string{}, noGit: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			w, l, a := recordWorld(t, state, c.index)
+			if c.noGit {
+				a.OpenHistory = func() (port.History, error) { return nil, errors.New("no git here") }
+			}
+			if _, err := checkIn(t, w, l, a); err != nil {
+				t.Fatal(err)
+			}
+			now, _ := w.File(l.Root, stateFile)
+			if !c.written {
+				if now != state || len(w.Writes) != 0 {
+					t.Fatalf("the state file is %q after %d writes, want %q kept", now, len(w.Writes), state)
+				}
+				return
+			}
+			held, err := project.ParseState(stateFile, []byte(now))
+			if err != nil || !slices.Equal(held.Tools, []model.StateTool{row}) || !slices.Equal(held.Withdrawn, []string{"0.9.0"}) || held.LastFetch != "2026-11-21" {
+				t.Fatalf("the state file is %q (%v), want the row %+v, the withdrawn list and the fetch day kept", now, err, row)
+			}
+			writes := len(w.Writes)
+			if _, err := checkIn(t, w, l, a); err != nil {
+				t.Fatal(err)
+			}
+			if again, _ := w.File(l.Root, stateFile); again != now || len(w.Writes) != writes {
+				t.Errorf("a second run that found the same: %d writes after %d, the file %q, want it kept as %q", len(w.Writes), writes, again, now)
+			}
+		})
+	}
+}
