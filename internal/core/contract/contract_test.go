@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path"
 	"slices"
@@ -484,26 +485,44 @@ func TestReadBundleRefusesEachPlantedInputAtItsStep(t *testing.T) {
 	}
 }
 
-// TestReadBundleRefusesAContractItWouldNotWrite: a bundle in an older minor of
-// this major is refused with both contracts named; the current one is read, and a newer minor is not
+// named is the minimal bundle, whole and valid, with only its contract
+// changed to found.
+func named(t testing.TB, found string) []byte {
+	t.Helper()
+	b := golden(t, Bundle)
+	old := []byte(`"contract": "` + Current().String() + `",`)
+	if bytes.Count(b, old) != 1 {
+		t.Fatalf("the minimal bundle holds %q %d times", old, bytes.Count(b, old))
+	}
+	return bytes.Replace(b, old, []byte(`"contract": "`+found+`",`), 1)
+}
+
+// TestReadBundleRefusesAContractItWouldNotWrite: a whole, valid bundle in an
+// older minor of this major is refused by the step that checks the contract,
+// with both contracts named; the current one is read, and a newer minor is not
 // ready. Encode refuses what ReadBundle would otherwise have accepted
-// (FuzzReadBundle, "1.0").
+// (FuzzReadBundle, an older minor).
 func TestReadBundleRefusesAContractItWouldNotWrite(t *testing.T) {
 	t.Parallel()
 	_, s := world(t, schemaFiles(t))
 	cur := Current().String()
-	for _, named := range []string{"1.0", "1.3"} {
-		_, err := ReadBundle([]byte(`{"contract": "`+named+`"}`), s)
+	for _, found := range []string{"1.0", "1.3"} {
+		doc := named(t, found)
+		if got, err := Validate(Bundle, doc, s); err != nil || len(got.Findings) != 0 {
+			t.Fatalf("the bundle naming contract %s: Validate = %+v, %v, want valid, so the refusal below is the contract check's", found, got, err)
+		}
+		want := fmt.Sprintf("it names contract %q, and this engine reads and writes a bundle in contract %s only", found, cur)
+		_, err := ReadBundle(doc, s)
 		var r *Refused
-		if !errors.As(err, &r) || !strings.Contains(r.Error(), named) || !strings.Contains(r.Error(), cur) {
-			t.Errorf("a bundle naming contract %s: %v, want refused, naming it and %s", named, err, cur)
+		if !errors.As(err, &r) || r.Why != want {
+			t.Errorf("a bundle naming contract %s: %v, want refused with %q", found, err, want)
 		}
 	}
-	if _, err := ReadBundle([]byte(`{"contract": "`+cur+`"}`), s); err != nil {
+	if _, err := ReadBundle(named(t, cur), s); err != nil {
 		t.Errorf("a bundle naming the current contract %s: %v, want read", cur, err)
 	}
 	var nr *NotReady
-	if _, err := ReadBundle([]byte(`{"contract": "1.99"}`), s); !errors.As(err, &nr) {
+	if _, err := ReadBundle(named(t, "1.99"), s); !errors.As(err, &nr) {
 		t.Errorf("a bundle naming a newer minor: %v, want not ready", err)
 	}
 }
@@ -513,6 +532,7 @@ func TestReadBundleRefusesAContractItWouldNotWrite(t *testing.T) {
 func FuzzReadBundle(f *testing.F) {
 	files := schemaFiles(f)
 	f.Add(golden(f, Bundle))
+	f.Add(named(f, "1.3")) // an older minor, whole: main read it and could not write it
 	f.Add([]byte(`{"contract": "1.4", "rules": [], "Rules": [{}]}`))
 	f.Add([]byte(`{"contract": "1.4", "identity": {"name": "a", "Name": "b"}}`))
 	f.Add([]byte(`{"contract": "2.0"}`))
