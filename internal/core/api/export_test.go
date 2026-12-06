@@ -121,3 +121,9 @@ func BundleBook(doc mc.BundleDocument) model.Book { return bundleBook(doc) }
 func WithParentSource(book *model.Book, held *model.Extends) error {
 	return withParentSource(book, held)
 }
+
+// BookAtLock is the book explain and tools read for l, for the tests of where
+// a release pin's book comes from.
+func BookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.Book, error) {
+	return bookAtLock(ctx, p, l, ask)
+}

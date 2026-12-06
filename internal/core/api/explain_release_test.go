@@ -1,6 +1,8 @@
 package coreapi_test
 
 import (
+	"errors"
+	"path"
 	"reflect"
 	"slices"
 	"strings"
@@ -11,6 +13,8 @@ import (
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	mc "github.com/birdtable/gragas/internal/model/contract"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // TestABundleBookSaysWhatTheYAMLBookSaysOfWhatExplainReads: the book a
@@ -120,5 +124,56 @@ func TestAParentsSourceIsTakenOnlyFromAnExtendsThatNamesTheBundlesParent(t *test
 	none := model.Book{}
 	if err := coreapi.WithParentSource(&none, nil); err != nil {
 		t.Errorf("a release with no parent: %v, want none", err)
+	}
+}
+
+// releasePin is a project pinned to release 1.0.0 whose cached copy holds the
+// fixture bundle, edited by edit, and no rule file at all.
+func releasePin(t *testing.T, edit func(*mc.BundleDocument)) (*porttest.World, project.Loaded, coreapi.ProjectAsk) {
+	t.Helper()
+	doc := fixtureBundleDoc(t)
+	edit(&doc)
+	data, err := contract.Encode(contract.Bundle, doc)
+	if err != nil {
+		t.Fatalf("Encode the bundle: %v", err)
+	}
+	w := porttest.NewWorld(t)
+	w.SeedSchemas("v1/document-bundle.schema.json", "v3/identity.schema.json")
+	assets := map[string]string{}
+	for name, body := range filesBelow(t, bundleSchemas) {
+		assets[path.Join(contract.SchemaDir, "v1", name)] = body
+	}
+	w.SeedAssets(assets)
+	book := w.Seed("/cache/rel", map[string]string{coreapi.BundlePath: string(data)})
+	root := w.Seed("/proj", map[string]string{})
+	l := project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.yaml",
+		Pin: model.Pin{Rulebook: "example", Source: "git@host:example", Version: "1.0.0", ContentHash: "t2:" + strings.Repeat("a", 64), Format: 1}}
+	return w, l, coreapi.ProjectAsk{Releases: coreapi.Releases{Contracts: w.Ports().Schema}}
+}
+
+// TestAReleasePinsBookIsReadFromItsBundleAlone: a project pinned to a release
+// is explained from the release's bundle.json: the copy holds no rule file,
+// and the book has the bundle's rules. A release that extends a parent is
+// refused, naming the parent, when the copy's rulebook.yaml does not name that
+// parent with a source.
+// Risk: a release pin still read from rule files, which the lock's digest list
+// holds only as a list the release's author could rewrite whole.
+func TestAReleasePinsBookIsReadFromItsBundleAlone(t *testing.T) {
+	t.Parallel()
+	w, l, ask := releasePin(t, func(d *mc.BundleDocument) { d.Identity.Extends = nil })
+	doc := fixtureBundleDoc(t)
+	book, err := coreapi.BookAtLock(t.Context(), w.Ports(), l, ask)
+	if err != nil {
+		t.Fatalf("BookAtLock = %v, want the bundle's book", err)
+	}
+	if len(book.Rules) != len(doc.Rules) || len(book.Rules) == 0 {
+		t.Errorf("the book holds %d rules; want the bundle's %d", len(book.Rules), len(doc.Rules))
+	}
+	w, l, ask = releasePin(t, func(d *mc.BundleDocument) {
+		d.Identity.Extends = &mc.RulebookExtends{Rulebook: "base", Version: "1.0.0", ContentHash: mc.DigestOrEmpty("t2:" + strings.Repeat("b", 64))}
+	})
+	_, err = coreapi.BookAtLock(t.Context(), w.Ports(), l, ask)
+	if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "base") {
+		t.Errorf("an overlay release whose copy names no parent: %v, want ErrNotReady naming the parent base", err)
 	}
 }

@@ -40,7 +40,8 @@ func bookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	if book.Identity.Extends != nil {
 		held, err := format.ExtendsOf(p.Tree, p.Schema, l.Rulebook)
 		if err != nil {
-			return model.Book{}, fmt.Errorf("%w: the parent of the release %s of %s: %w", ErrNotReady, l.Pin.Version, l.Pin.Rulebook, err)
+			e := book.Identity.Extends
+			return model.Book{}, fmt.Errorf("%w: the release %s of %s names the parent %s %s, and the copy's own extends cannot be read: %w", ErrNotReady, l.Pin.Version, l.Pin.Rulebook, e.Rulebook, e.Version, err)
 		}
 		if err := withParentSource(&book, held); err != nil {
 			return model.Book{}, fmt.Errorf("%w: %w", ErrNotReady, err)
