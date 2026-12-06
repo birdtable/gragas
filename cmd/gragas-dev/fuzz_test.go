@@ -51,7 +51,7 @@ func TestEveryFuzzTargetRunsAtMostJobsAtOnce(t *testing.T) {
 		return "PASS " + tg.name, nil
 	}
 	var out bytes.Buffer
-	ok, err := fuzzCommand(t.Context(), fuzzPlan{fuzzRepo(t), time.Minute, time.Second, 2, 8, nil, 0}, run, &out)
+	ok, err := fuzzCommand(t.Context(), fuzzPlan{fuzzRepo(t), time.Minute, time.Second, 2, 8, nil, 0, false}, run, &out)
 	if err != nil || !ok {
 		t.Fatalf("ok %v, err %v\n%s", ok, err, out.String())
 	}
@@ -87,7 +87,7 @@ func TestAFailingFuzzTargetFailsTheStepAndIsNamed(t *testing.T) {
 		return "ok", nil
 	}
 	var out bytes.Buffer
-	ok, err := fuzzCommand(t.Context(), fuzzPlan{fuzzRepo(t), time.Minute, time.Second, 1, 4, nil, 0}, run, &out)
+	ok, err := fuzzCommand(t.Context(), fuzzPlan{fuzzRepo(t), time.Minute, time.Second, 1, 4, nil, 0, false}, run, &out)
 	if err != nil || ok {
 		t.Fatalf("ok %v, err %v; want a failed step\n%s", ok, err, out.String())
 	}
@@ -98,6 +98,45 @@ func TestAFailingFuzzTargetFailsTheStepAndIsNamed(t *testing.T) {
 	}
 	if strings.Contains(out.String(), "all ok") {
 		t.Errorf("a red step says all ok:\n%s", out.String())
+	}
+}
+
+// TestKeepGoingRunsEveryTargetPastAFailedOneAndNamesEach: with keepGoing a red
+// target does not stop the rest from starting, the step still fails, and the
+// closing line names each failed target; without it the run stops starting
+// targets after the first failure. Risk: one red target hiding the result of
+// every target after it (the long run of 5 Dec started 20 of 75), or a step that
+// passes with a red target.
+func TestKeepGoingRunsEveryTargetPastAFailedOneAndNamesEach(t *testing.T) {
+	t.Parallel()
+	for _, keep := range []bool{false, true} {
+		var mu sync.Mutex
+		var ran []string
+		run := func(_ context.Context, _ string, tg fuzzTarget, _ time.Duration, _ int) (string, error) {
+			mu.Lock()
+			ran = append(ran, tg.name)
+			mu.Unlock()
+			if tg.name == "FuzzFour" || tg.name == "FuzzTwo" {
+				return "--- FAIL: " + tg.name + "\n", errors.New("exit status 1")
+			}
+			return "ok", nil
+		}
+		var out bytes.Buffer
+		ok, err := fuzzCommand(t.Context(), fuzzPlan{fuzzRepo(t), time.Minute, time.Second, 1, 4, nil, 0, keep}, run, &out)
+		if err != nil || ok {
+			t.Fatalf("keepGoing %v: ok %v, err %v; want a failed step\n%s", keep, ok, err, out.String())
+		}
+		slices.Sort(ran)
+		if keep {
+			if want := []string{"FuzzFive", "FuzzFour", "FuzzOne", "FuzzThree", "FuzzTwo"}; !slices.Equal(ran, want) {
+				t.Errorf("keepGoing ran %v, want every target %v", ran, want)
+			}
+			if !strings.Contains(out.String(), "2 of 5 targets failed (FuzzFour, FuzzTwo)") {
+				t.Errorf("keepGoing does not name each failed target:\n%s", out.String())
+			}
+		} else if want := []string{"FuzzFour"}; !slices.Equal(ran, want) {
+			t.Errorf("a run without keepGoing ran %v, want it stopped after the first failure %v", ran, want)
+		}
 	}
 }
 
@@ -148,7 +187,7 @@ func TestAFuzzTargetThatHangsPastItsTimePlusGraceFails(t *testing.T) {
 		close(fire)
 	}()
 	var out bytes.Buffer
-	ok, err := fuzzCommandLimited(t.Context(), fuzzPlan{fuzzRepo(t), 40 * time.Millisecond, 40 * time.Millisecond, 2, 8, nil, 0}, run, limit, &out)
+	ok, err := fuzzCommandLimited(t.Context(), fuzzPlan{fuzzRepo(t), 40 * time.Millisecond, 40 * time.Millisecond, 2, 8, nil, 0, false}, run, limit, &out)
 	if err != nil || ok {
 		t.Fatalf("ok %v, err %v; want a failed step\n%s", ok, err, out.String())
 	}
@@ -177,7 +216,7 @@ func TestEachFuzzTargetStillFuzzesForTheWholeFuzzTime(t *testing.T) {
 		return "", nil
 	}
 	var out bytes.Buffer
-	if ok, err := fuzzCommand(t.Context(), fuzzPlan{fuzzRepo(t), time.Minute, time.Second, 4, 16, nil, 0}, run, &out); err != nil || !ok {
+	if ok, err := fuzzCommand(t.Context(), fuzzPlan{fuzzRepo(t), time.Minute, time.Second, 4, 16, nil, 0, false}, run, &out); err != nil || !ok {
 		t.Fatalf("ok %v, err %v", ok, err)
 	}
 	if len(got) != 5 || slices.IndexFunc(got, func(d time.Duration) bool { return d != time.Minute }) >= 0 {
@@ -217,7 +256,7 @@ func TestEachFuzzTargetGetsTheCPUsDividedByJobsAsWorkers(t *testing.T) {
 			return "", nil
 		}
 		var out bytes.Buffer
-		if ok, err := fuzzCommand(t.Context(), fuzzPlan{fuzzRepo(t), time.Minute, time.Second, c.jobs, c.cpus, nil, 0}, run, &out); err != nil || !ok {
+		if ok, err := fuzzCommand(t.Context(), fuzzPlan{fuzzRepo(t), time.Minute, time.Second, c.jobs, c.cpus, nil, 0, false}, run, &out); err != nil || !ok {
 			t.Fatalf("jobs %d, cpus %d: ok %v, err %v", c.jobs, c.cpus, ok, err)
 		}
 		if slices.IndexFunc(got, func(w int) bool { return w != c.want }) >= 0 || len(got) != 5 {
@@ -252,7 +291,7 @@ func TestAFuzzTargetIsBuiltBeforeItsClockStarts(t *testing.T) {
 		return context.WithCancel(ctx)
 	}
 	var out bytes.Buffer
-	ok, err := fuzzCommandLimited(t.Context(), fuzzPlan{fuzzRepo(t), time.Minute, time.Second, 1, 4, warm, time.Minute}, run, limit, &out)
+	ok, err := fuzzCommandLimited(t.Context(), fuzzPlan{fuzzRepo(t), time.Minute, time.Second, 1, 4, warm, time.Minute, false}, run, limit, &out)
 	if err != nil || ok {
 		t.Fatalf("ok %v, err %v; want a failed step\n%s", ok, err, out.String())
 	}

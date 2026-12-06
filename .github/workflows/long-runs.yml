@@ -163,11 +163,12 @@ jobs:
           go mod download
       - name: user namespaces
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      # Two targets at once on the runner's 4 CPUs, each with 2 fuzz workers.
+      # Two targets at once on the runner's 4 CPUs, each with 2 fuzz workers. Every target runs past a
+      # red one: the step fails at the end, and the summary names each that failed.
       - name: fuzz every target
         run: |
           status=0
-          go run ./cmd/gragas-dev fuzz --fuzztime "$FUZZTIME" --jobs 2 > "$RUNNER_TEMP/fuzz.txt" 2>&1 || status=$?
+          go run ./cmd/gragas-dev fuzz --fuzztime "$FUZZTIME" --jobs 2 --keep-going > "$RUNNER_TEMP/fuzz.txt" 2>&1 || status=$?
           cat "$RUNNER_TEMP/fuzz.txt"
           {
             echo "### fuzz, $FUZZTIME a target, at $(git rev-parse HEAD)"
@@ -176,6 +177,22 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
+      # A failing input is written to its package's testdata/fuzz folder on the runner, which is not
+      # kept: the files the run added there are the run's artifact, with their folders.
+      - name: collect the failing inputs
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/fuzz-inputs"
+          git ls-files --others --exclude-standard -z -- ':(glob)**/testdata/fuzz/**' | xargs -0 -r cp --parents -t "$RUNNER_TEMP/fuzz-inputs"
+          find "$RUNNER_TEMP/fuzz-inputs" -type f | sort
+      - name: keep the failing inputs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-inputs
+          path: ${{ runner.temp }}/fuzz-inputs
+          if-no-files-found: ignore
+          retention-days: 14
 
   race:
     needs: [plan]

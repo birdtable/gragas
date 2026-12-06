@@ -334,6 +334,7 @@ budgets:
   # their selections, the list's journeys-b word and checkShardLine; main.go's usage), so the journeys and the race run each end within five minutes in a job of their own
   # raised by 11, from 11831 to 11842, the count on the tree merged with main aa1c45f4d: the self-check member removes the project state file its fetch wrote when the tree had none before (cmd/gragas-dev/selfcheck.go), so nothing it wrote outlives it and a test beside it never sees .gragas/state.yaml
   # raised by 47, from 11842 to 11889, the count on the tree merged with main 0588c03bf: gragas-dev fuzz builds each target with a one-execution run before its clock starts (cmd/gragas-dev/fuzz.go, 46, with the --build limit in main.go, 1), so a cold runner's compile is not counted against the target's fuzz time and grace
-    limit: 11889
+  # raised by 7, from 11889 to 11896, the count on the tree merged with main cae0e032f: gragas-dev fuzz --keep-going starts every target past a failed one and names each that failed, so one red target no longer hides the rest of the night's results (cmd/gragas-dev/fuzz.go, 6, with the flag's line in main.go, 1)
+    limit: 11896
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"
