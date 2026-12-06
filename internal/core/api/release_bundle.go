@@ -43,7 +43,10 @@ type BundleAsk struct {
 // rulebook with findings is ErrNotReady, naming the first: a release is of a
 // book that reads whole. A plugin that fails to open, rank or close ends the
 // run on its error (fail closed); a tool no plugin serves is compared as
-// written, as check compares it.
+// written, as check compares it, and has no preset. The presets are the
+// files the plugins write, as gragas preset writes them; the releases that
+// shipped a rule on trial are read from the history at each release tag and
+// this release's own.
 func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bundle, error) {
 	rep, err := LoadBook(ctx, p, ask.Root)
 	if err != nil {
@@ -91,6 +94,14 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	if err != nil {
 		return model.Bundle{}, err
 	}
+	presets, err := bundlePresets(ctx, p, ask.Root, book)
+	if err != nil {
+		return model.Bundle{}, err
+	}
+	trial, err := trialShipped(ctx, p, ask, book, join(rep.Dir, format.HistoryFile))
+	if err != nil {
+		return model.Bundle{}, err
+	}
 	texts := format.NewTexts(book)
 	return release.AssembleBundle(release.Inputs{
 		Book:     book,
@@ -114,6 +125,8 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		CheckerFiles: code,
 		Carried:      rep.Carried,
 		Adapters:     adapters,
+		Presets:      presets,
+		TrialShipped: trial,
 	}), nil
 }
 

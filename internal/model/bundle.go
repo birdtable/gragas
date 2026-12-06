@@ -60,6 +60,15 @@ type Bundle struct {
 	// Adapters are the plugin each tool the bindings name is served by, in
 	// the order the tools are first named. Display only.
 	Adapters []BundleAdapter `json:"adapters,omitempty"`
+	// Presets are the preset file of each tool a plugin writes one for, in
+	// the order of the tool and path. Decides: the bundle lists each preset
+	// and each as an asset of the release at its digest, which a project's
+	// copy is accepted by.
+	Presets []BundlePreset `json:"presets,omitempty"`
+	// TrialShipped are the releases that shipped each rule on trial, by the
+	// rule's id, each a version in release order. Display only: the gate
+	// counts its trial window from the history itself.
+	TrialShipped map[RuleID][]string `json:"trial_shipped,omitempty"`
 	// Gaps are the fields whose input is not built yet, in the order of 16.9.
 	// Decides: a bundle with a gap is refused by the writer, which names each.
 	Gaps []BundleGap `json:"gaps,omitempty"`
@@ -92,6 +101,25 @@ type BundleAdapter struct {
 	Tool string `json:"tool"`
 	// Version is the serving plugin's version. Display only.
 	Version string `json:"version"`
+}
+
+// BundlePreset is one generated preset file of a release: the one file the
+// plugin of its tool writes, as presets/<tool>/<path> below the rulebook.
+type BundlePreset struct {
+	// Tool is the tool the preset configures, which also names it: a
+	// plugin writes one preset file of its tool, and a project's lock names
+	// the preset it imports by it. Decides: the bundle lists the preset under
+	// this name.
+	Tool string `json:"tool"`
+	// Path is the file's path below the rulebook's folder, presets/<tool>/<path>.
+	// Decides: the release's asset is listed at it.
+	Path string `json:"path"`
+	// Digest is the digest of the file's bytes in the prefixed form.
+	// Decides: a project accepts a fetched or copied preset by it.
+	Digest string `json:"digest"`
+	// Entries are how many entries of the tool the preset ships. Display
+	// only.
+	Entries int `json:"entries"`
 }
 
 // CheckerRecord is one artifact of checker code as a release lists it (16.9,
