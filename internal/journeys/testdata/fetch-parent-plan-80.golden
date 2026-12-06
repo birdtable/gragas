@@ -1,0 +1,12 @@
+$ gragas fetch
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  would fetch      release 0.9.0 of fixture-parent from
+  https://example.com/fixture-parent.git into the releases cache
+This was a dry run and nothing was changed. Add --apply to make these changes.
+
+  done       nothing was fetched yet, the lines above are the plan
+    gragas fetch --apply
+--- stderr
