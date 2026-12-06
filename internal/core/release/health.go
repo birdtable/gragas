@@ -168,19 +168,7 @@ func count(name string, n int) HealthNumber {
 // proof has run: CoverRule.Held says a proof passed, which the proof pass
 // rate reports, not this number.
 func rulesHeld(c model.Coverage, live []model.Rule) HealthNumber {
-	held := map[model.RuleID]bool{}
-	for _, r := range c.Rules {
-		if len(r.Entries) > 0 {
-			held[r.Rule] = true
-		}
-	}
-	n := 0
-	for _, r := range live {
-		if held[r.ID] {
-			n++
-		}
-	}
-	return ratio(HealthRulesHeld, n, len(live), "no rule is active or trial")
+	return ratio(HealthRulesHeld, len(c.BoundRules(live)), len(live), "no rule is active or trial")
 }
 
 // entriesExplained: entries that map to a rule, over the entries.
