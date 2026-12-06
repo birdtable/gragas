@@ -39,6 +39,9 @@ const (
 	RuleRestored RuleChange = "restored"
 	// RuleReplaced is a rule whose replaced_by differs.
 	RuleReplaced RuleChange = "replaced"
+	// RuleStatus is a rule whose status differs by a step other than retiring
+	// or restoring it: among proposed, trial and active.
+	RuleStatus RuleChange = "status changed"
 	// RuleStrength is a rule whose strength differs.
 	RuleStrength RuleChange = "strength changed"
 	// RuleScope is a rule whose scope or exemptions differ.
@@ -65,7 +68,7 @@ func (c RuleChange) Inverse() RuleChange {
 		return RuleRestored
 	case RuleRestored:
 		return RuleRetired
-	case RuleRenumbered, RuleReplaced, RuleStrength, RuleScope, RuleStatement, RuleExplanation, RuleTranslation, RuleRemedy:
+	case RuleRenumbered, RuleReplaced, RuleStatus, RuleStrength, RuleScope, RuleStatement, RuleExplanation, RuleTranslation, RuleRemedy:
 		return c
 	}
 	return c
@@ -176,6 +179,12 @@ type RuleDiff struct {
 	// Bindings are the bindings that differ, in the order of their entries.
 	// Decides.
 	Bindings []BindingDiff
+	// WasStatus is the rule's status in the old release, empty for an added
+	// rule. Decides: a must that stops being enforced is a major (S11).
+	WasStatus model.Status
+	// Status is the rule's status in the new release, empty for a removed rule.
+	// Decides.
+	Status model.Status
 	// WasStrength is the rule's strength in the old release, empty for an
 	// added rule. Decides: a must is what a major protects (S11).
 	WasStrength model.Strength
@@ -311,7 +320,7 @@ func ruleDiffs(old, now []model.Rule, trans []TranslationDiff, cmp CompareBindin
 	for _, o := range lostOld {
 		i := slices.IndexFunc(lostNew, func(n model.Rule) bool { return renamed(o, n) })
 		if i < 0 {
-			out = append(out, RuleDiff{ID: o.ID, Changes: []RuleChange{RuleRemoved}, WasStrength: o.Strength})
+			out = append(out, RuleDiff{ID: o.ID, Changes: []RuleChange{RuleRemoved}, WasStrength: o.Strength, WasStatus: o.Status})
 			continue
 		}
 		n := lostNew[i]
@@ -323,7 +332,7 @@ func ruleDiffs(old, now []model.Rule, trans []TranslationDiff, cmp CompareBindin
 		out = append(out, d)
 	}
 	for _, n := range lostNew {
-		out = append(out, RuleDiff{ID: n.ID, Changes: []RuleChange{RuleAdded}, Strength: n.Strength, ReplacedBy: n.ReplacedBy})
+		out = append(out, RuleDiff{ID: n.ID, Changes: []RuleChange{RuleAdded}, Strength: n.Strength, Status: n.Status, ReplacedBy: n.ReplacedBy})
 	}
 	slices.SortFunc(out, func(a, b RuleDiff) int { return canon.Compare(string(a.ID), string(b.ID)) })
 	return out
@@ -349,7 +358,7 @@ func renamed(a, b model.Rule) bool {
 // are listed in.
 func ruleOrder() []RuleChange {
 	return []RuleChange{RuleAdded, RuleRemoved, RuleRenumbered, RuleRetired, RuleRestored, RuleReplaced,
-		RuleStrength, RuleScope, RuleStatement, RuleExplanation, RuleTranslation, RuleRemedy}
+		RuleStatus, RuleStrength, RuleScope, RuleStatement, RuleExplanation, RuleTranslation, RuleRemedy}
 }
 
 func sortChanges(cs []RuleChange) {
@@ -359,12 +368,15 @@ func sortChanges(cs []RuleChange) {
 
 // pairDiff is how a rule differs from the rule it was.
 func pairDiff(old, now model.Rule, translated bool, cmp CompareBinding) RuleDiff {
-	d := RuleDiff{ID: now.ID, WasStrength: old.Strength, Strength: now.Strength, ReplacedBy: now.ReplacedBy}
+	d := RuleDiff{ID: now.ID, WasStrength: old.Strength, Strength: now.Strength, WasStatus: old.Status, Status: now.Status, ReplacedBy: now.ReplacedBy}
 	if now.Status == model.Retired && old.Status != model.Retired {
 		d.Changes = append(d.Changes, RuleRetired)
 	}
 	if old.Status == model.Retired && now.Status != model.Retired {
 		d.Changes = append(d.Changes, RuleRestored)
+	}
+	if old.Status != now.Status && old.Status != model.Retired && now.Status != model.Retired {
+		d.Changes = append(d.Changes, RuleStatus)
 	}
 	if old.ReplacedBy != now.ReplacedBy {
 		d.Changes = append(d.Changes, RuleReplaced)

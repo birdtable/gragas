@@ -224,6 +224,13 @@ func changeReason(r RuleDiff, c RuleChange) BumpReason {
 			return reason(LevelMajor, WhyMustWeakened)
 		}
 		return reason(LevelMinor, WhyRuleChanged)
+	case RuleStatus:
+		// A must that leaves active or trial for proposed is no longer enforced:
+		// weakened. Any other step among the three is a change a person sees.
+		if wasMust && r.Status == model.Proposed {
+			return reason(LevelMajor, WhyMustWeakened)
+		}
+		return reason(LevelMinor, WhyRuleChanged)
 	case RuleExplanation, RuleTranslation, RuleRemedy:
 		return reason(LevelPatch, WhyProse)
 	case RuleReplaced, RuleStatement:

@@ -1,6 +1,8 @@
 package release_test
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -41,6 +43,11 @@ func TestBumpTableOverEveryRowOfS11(t *testing.T) {
 	explained.Reasoning = &model.Reasoning{}
 	explained.Reasoning.Definition = "because"
 	scoped := withScope(strRule("a.b.1", model.Must), []string{"x"})
+	demoted := func(id string, st model.Status, bs ...model.Binding) model.Rule {
+		r := strRule(id, model.Must, bs...)
+		r.Status = st
+		return r
+	}
 	cases := []struct {
 		name     string
 		old, now []model.Rule
@@ -60,6 +67,11 @@ func TestBumpTableOverEveryRowOfS11(t *testing.T) {
 		{"rung 6 binding removed on a must", []model.Rule{strRule("a.b.1", model.Must, bind("t", "k", "error", 1, model.MaxRung))}, []model.Rule{strRule("a.b.1", model.Must)}, release.LevelMajor, "2.0.0"},
 		{"binding moved on a must", []model.Rule{strRule("a.b.1", model.Must, b("error", "k"))}, []model.Rule{strRule("a.b.1", model.Must, b("error", "j"))}, release.LevelMajor, "2.0.0"},
 		{"preset entry removed", []model.Rule{strRule("a.b.1", model.Should, b("error", "k"))}, []model.Rule{strRule("a.b.1", model.Should)}, release.LevelMajor, "2.0.0"},
+		{"must demoted to proposed, rung 6 bindings only", []model.Rule{demoted("a.b.1", model.Active, bind("t", "k", "error", 1, model.MaxRung))}, []model.Rule{demoted("a.b.1", model.Proposed, bind("t", "k", "error", 1, model.MaxRung))}, release.LevelMajor, "2.0.0"},
+		{"must demoted to proposed, no binding", []model.Rule{demoted("a.b.1", model.Trial)}, []model.Rule{demoted("a.b.1", model.Proposed)}, release.LevelMajor, "2.0.0"},
+		{"must demoted to proposed, entry shared", []model.Rule{demoted("a.b.1", model.Active, b("error", "k")), strRule("a.b.2", model.Must, b("error", "k"))}, []model.Rule{demoted("a.b.1", model.Proposed, b("error", "k")), strRule("a.b.2", model.Must, b("error", "k"))}, release.LevelMajor, "2.0.0"},
+		{"should demoted to proposed", []model.Rule{strRule("a.b.1", model.Should)}, []model.Rule{func() model.Rule { r := strRule("a.b.1", model.Should); r.Status = model.Proposed; return r }()}, release.LevelMinor, "1.3.0"},
+		{"trial to active", []model.Rule{demoted("a.b.1", model.Trial)}, []model.Rule{demoted("a.b.1", model.Active)}, release.LevelMinor, "1.3.0"},
 		{"rule added", nil, []model.Rule{strRule("a.b.1", model.Must)}, release.LevelMinor, "1.3.0"},
 		{"binding tightened", []model.Rule{strRule("a.b.1", model.Must, b("warning", "k"))}, []model.Rule{strRule("a.b.1", model.Must, b("error", "k"))}, release.LevelMinor, "1.3.0"},
 		{"preset entry added", []model.Rule{strRule("a.b.1", model.Should)}, []model.Rule{strRule("a.b.1", model.Should, b("error", "k"))}, release.LevelMinor, "1.3.0"},
@@ -143,32 +155,52 @@ func TestExceeds(t *testing.T) {
 }
 
 // TestAddingAChangeNeverLowersTheBump (property): over generated pairs of
-// bundles, the bump of the diff plus any further change to the new bundle is
-// not smaller than the bump of the diff. Risk: a later change that hides a
-// major.
+// bundles, a further edit of the new bundle that cannot undo a change already
+// in the diff, re-diffed, never gives a smaller bump: a rule added, a rule
+// present in both dropped, a must of both demoted to proposed. Risk: a later
+// change that hides a major.
 func TestAddingAChangeNeverLowersTheBump(t *testing.T) {
 	t.Parallel()
-	for seed := range int64(400) {
-		r := &gen{state: uint64(seed)}
-		a, b := generated(r, "1"), generated(r, "2")
-		d := release.Diff(a, b, bySeverity)
-		before, err := release.Bump(d, "1.2.3")
+	bump := func(old, now model.Bundle) release.Level {
+		got, err := release.Bump(release.Diff(old, now, bySeverity), "1.2.3")
 		if err != nil {
 			t.Fatal(err)
 		}
-		more := d
-		more.Rules = append(append([]release.RuleDiff(nil), d.Rules...), release.RuleDiff{ID: "zz.extra.1", Changes: []release.RuleChange{release.RuleRemoved}, WasStrength: model.Must})
-		for i, extra := range []release.Delta{
-			{Rules: more.Rules, Presets: d.Presets, Translations: d.Translations},
-			{Rules: d.Rules, Presets: append(append([]release.PresetDiff(nil), d.Presets...), release.PresetDiff{Entry: release.BoundEntry{Tool: "t", Key: "k"}, Change: release.PresetAdded}), Translations: d.Translations},
-			{Rules: d.Rules, Presets: d.Presets, Translations: append(append([]release.TranslationDiff(nil), d.Translations...), release.TranslationDiff{Entity: "e", Field: "f", Language: "nl", Change: release.TranslationChanged})},
-		} {
-			after, err := release.Bump(extra, "1.2.3")
-			if err != nil {
-				t.Fatal(err)
+		return got.Level
+	}
+	for seed := range int64(400) {
+		r := &gen{state: uint64(seed)}
+		a, b := generated(r, "1"), generated(r, "2")
+		base := bump(a, b)
+		inA := map[model.RuleID]bool{}
+		for _, x := range a.Book.Rules {
+			inA[x.ID] = true
+		}
+		edits := map[string]func(model.Bundle) model.Bundle{
+			"add": func(c model.Bundle) model.Bundle {
+				c.Book.Rules = append(slices.Clone(c.Book.Rules), strRule("zz.extra.1", model.Should))
+				return c
+			},
+		}
+		for i, x := range b.Book.Rules {
+			if !inA[x.ID] {
+				continue
 			}
-			if after.Level < before.Level {
-				t.Fatalf("seed %d change %d: %v fell to %v", seed, i, before.Level, after.Level)
+			edits[fmt.Sprint("drop ", x.ID)] = func(c model.Bundle) model.Bundle {
+				c.Book.Rules = slices.Delete(slices.Clone(c.Book.Rules), i, i+1)
+				return c
+			}
+			if x.Strength == model.Must && x.Status != model.Retired {
+				edits[fmt.Sprint("demote ", x.ID)] = func(c model.Bundle) model.Bundle {
+					c.Book.Rules = slices.Clone(c.Book.Rules)
+					c.Book.Rules[i].Status = model.Proposed
+					return c
+				}
+			}
+		}
+		for name, edit := range edits {
+			if got := bump(a, edit(b)); got < base {
+				t.Fatalf("seed %d, %s: %v fell to %v", seed, name, base, got)
 			}
 		}
 	}
