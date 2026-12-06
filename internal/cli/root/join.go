@@ -161,7 +161,7 @@ func (k kitSession) CheckProject(ctx context.Context) (model.ProjectCheck, *mode
 
 // Status is status for the project around the working folder
 // (coreapi.StatusAt), with the files beside the pin and the settings check
-// reads them with.
+// reads them with. Its one write is the state file, as check's is.
 func (k kitSession) Status(ctx context.Context) (model.ProjectStatus, error) {
 	here, err := k.s.p.World.Tree.Open("")
 	if err != nil {
@@ -171,7 +171,8 @@ func (k kitSession) Status(ctx context.Context) (model.ProjectStatus, error) {
 	if err != nil {
 		return model.ProjectStatus{}, err
 	}
-	ask := coreapi.StatusAsk{Files: projectFiles(), WithdrawnDays: k.withdrawnDays(), Engine: k.s.build.Version, Contracts: k.s.p.Contract}
+	ask := coreapi.StatusAsk{Files: projectFiles(), WithdrawnDays: k.withdrawnDays(), Engine: k.s.build.Version, Contracts: k.s.p.Contract,
+		OpenHistory: func() (port.History, error) { return k.s.p.History("status") }}
 	got, err := coreapi.StatusAt(ctx, world, string(here), pinPath, ask)
 	if err != nil {
 		return got, fmt.Errorf("status: %w", err)

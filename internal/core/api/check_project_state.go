@@ -38,7 +38,7 @@ func stateChecks(ctx context.Context, p port.Ports, l project.Loaded, run stateR
 	}
 	tracked, trackErr := false, error(nil)
 	if present {
-		tracked, trackErr = trackedAt(ctx, l.Root, file, ask)
+		tracked, trackErr = trackedAt(ctx, l.Root, file, ask.OpenHistory)
 	}
 	if l.Pin.Version != "" {
 		if present && err != nil {
@@ -192,27 +192,12 @@ func notCheckedWithdrawn(out model.ProjectCheck, why string) model.ProjectCheck 
 	return out
 }
 
-// withdrawnWhy is why the withdrawn list does not speak for the release
-// version, in a build that reads none. A file that lists the release is
-// quoted, however old; then a file too old, or none, says so (stale); and a
-// recent one says only that the build reads no list (status, which asks git
-// nothing and fetches nothing).
-func withdrawnWhy(s stateAt, stale, version string) string {
-	switch {
-	case slices.Contains(s.held.Withdrawn, version):
-		return s.file + " lists release " + version + " as withdrawn, and this build does not confirm the list"
-	case stale != "":
-		return stale
-	}
-	return "this build does not read the withdrawn list yet"
-}
-
 // trackedAt is whether the repository's index holds file.
-func trackedAt(ctx context.Context, root model.Root, file string, ask ProjectAsk) (bool, error) {
-	if ask.OpenHistory == nil {
+func trackedAt(ctx context.Context, root model.Root, file string, open func() (port.History, error)) (bool, error) {
+	if open == nil {
 		return false, errors.New("this build reads no git")
 	}
-	h, err := ask.OpenHistory()
+	h, err := open()
 	if err != nil {
 		return false, err
 	}

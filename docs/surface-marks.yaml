@@ -427,3 +427,5 @@ changes:
     reason: "the release's presets and trial window (16.9): Bundle gains Presets, each a BundlePreset with its tool, path, digest and entries, which the bundle writes as its presets and the release's assets, and TrialShipped, the releases that shipped each rule on trial; all experimental, before release 1 ships"
   - step: "486519f02b1f08e8ef00256e088afec88e1eb8db4013167f28420696ba5320a7"
     reason: "the project forms of explain and tools (M6-10): ExplainSubject with its three kinds, ObservedEntry, NotRead, ProjectExplained, ProjectTool and ProjectTools, the answers the commands draw, all experimental"
+  - step: "4ff878dd71b1f88ae4a0377a48c2a4cc1f3993722f213cedafb4013de4325735"
+    reason: "the changelog's model (M5): ChangeKind and its seven kinds (ChangeAdded, ChangeChanged, ChangeWeakened, ChangeTightened, ChangeRetired, ChangeRestored, ChangeReplaced), and Changelog, ChangelogRelease and ChangelogEntry, the entries a release computes from its diff; all experimental, before release 1 ships"

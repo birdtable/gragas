@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:18faedf8bb820d6f3f5b4fe8a6c0dd86b41c6847238b70b6067a6738a4c049d1`
+Listing digest: `sha256:bb135545075c7ca2c26f05524c9f0d53a93046cbddb9e30e31f6f2954e354b95`
 
-Listing sum: `93acbc13696683449e31faaabc0bb6286d1176644e96b8636c44aea5cefaca48`
+Listing sum: `e3a534f0db187bcf82d2322504ce5af48c4b09d67db7f5511bf8afe3b32d217d`
 
 ## internal/port
 
@@ -189,7 +189,7 @@ Listing sum: `93acbc13696683449e31faaabc0bb6286d1176644e96b8636c44aea5cefaca48`
 
 ## internal/model
 
-686 exported names.
+697 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -252,7 +252,18 @@ Listing sum: `93acbc13696683449e31faaabc0bb6286d1176644e96b8636c44aea5cefaca48`
 - `Chain.Blocks` (method) **experimental**: `func(ref BindingRef) bool` - Blocks says whether a binding is in an open conflict.
 - `ChainLayer` (type) **experimental**: `` struct{Name string `json:"name"`; Book Book `json:"-"`} `` - ChainLayer is one layer of a chain, supplied as a value: the rulebook as read, under the name the chain knows it by.
 - `Change` (type) **experimental**: `struct{Entity string; Field string; Before string; After string}` - A Change is one entity or field that a plan changes, with its value before and after as text.
+- `ChangeAdded` (const) **experimental**: `ChangeKind = "added"` - The kinds of change an entry carries.
 - `ChangeAsk` (type) **experimental**: `struct{Root Root; Command, Applies string; Who string; Run, Engine string; NamesFile string; Cache string}` - ChangeAsk is what every plan command gives the operation that makes its change: where the rulebook is, the command as a person types it, the line that applies it, and the ids of the run.
+- `ChangeChanged` (const) **experimental**: `ChangeKind = "changed"` - The kinds of change an entry carries.
+- `ChangeKind` (type) **experimental**: `string` - ChangeKind is how a changelog entry's entity changed, the closed set the contract's changelog entry names.
+- `ChangeReplaced` (const) **experimental**: `ChangeKind = "replaced"` - The kinds of change an entry carries.
+- `ChangeRestored` (const) **experimental**: `ChangeKind = "restored"` - The kinds of change an entry carries.
+- `ChangeRetired` (const) **experimental**: `ChangeKind = "retired"` - The kinds of change an entry carries.
+- `ChangeTightened` (const) **experimental**: `ChangeKind = "tightened"` - The kinds of change an entry carries.
+- `ChangeWeakened` (const) **experimental**: `ChangeKind = "weakened"` - The kinds of change an entry carries.
+- `Changelog` (type) **experimental**: `struct{Rulebook string; Releases []ChangelogRelease}` - Changelog is the changelog of a rulebook across releases.
+- `ChangelogEntry` (type) **experimental**: `` struct{Release string `json:"release"`; Entity string `json:"entity"`; Change ChangeKind `json:"change"`; Sentence string `json:"sentence,omitempty"`; ConsumerAction string `json:"consumer_action,omitempty"`; Remedy string `json:"remedy,omitempty"`; Diff string `json:"diff,omitempty"`} `` - ChangelogEntry is one change of one release, with what a project does about it (docs/spec.md S11, S75).
+- `ChangelogRelease` (type) **experimental**: `struct{Version, Date string; Bump string; Note string; Entries []ChangelogEntry}` - ChangelogRelease is one release's entries.
 - `CheckFailed` (const) **experimental**: `= "failed"` - CheckFailed is a check that ran and found something wrong.
 - `CheckNotAsked` (const) **experimental**: `= "not asked"` - CheckNotAsked is a check the bundle asks nothing of: it is for an operation the manifest does not list in provides.
 - `CheckNotRun` (const) **experimental**: `= "not run"` - CheckNotRun is a check that did not run, and says why in its What.
@@ -1810,3 +1821,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `deda335fa94aa84103c58361c7bdc180020e68a4c4a5443af42f45b62385d1ac` fetch's rulebook form fetches the parent a rulebook extends: FetchState gains FetchNone, for a rulebook that extends no parent, and Fetch gains Parent, a parent's release, and Why, what the release's own check saw of a cached copy it refuses
 - step `32cf0b4a3e6825f11f3f300931d807fc9140a7464765369048bcc4874688b40d` the release's presets and trial window (16.9): Bundle gains Presets, each a BundlePreset with its tool, path, digest and entries, which the bundle writes as its presets and the release's assets, and TrialShipped, the releases that shipped each rule on trial; all experimental, before release 1 ships
 - step `486519f02b1f08e8ef00256e088afec88e1eb8db4013167f28420696ba5320a7` the project forms of explain and tools (M6-10): ExplainSubject with its three kinds, ObservedEntry, NotRead, ProjectExplained, ProjectTool and ProjectTools, the answers the commands draw, all experimental
+- step `4ff878dd71b1f88ae4a0377a48c2a4cc1f3993722f213cedafb4013de4325735` the changelog's model (M5): ChangeKind and its seven kinds (ChangeAdded, ChangeChanged, ChangeWeakened, ChangeTightened, ChangeRetired, ChangeRestored, ChangeReplaced), and Changelog, ChangelogRelease and ChangelogEntry, the entries a release computes from its diff; all experimental, before release 1 ships

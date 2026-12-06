@@ -1,7 +1,8 @@
 // Package status is the status command: it says what applies to a project
 // and which versions are in play, from the pin, the rulebook the pin names,
-// the files beside the pin and this machine's state file. It writes nothing
-// and reaches no network. It lives in a package of its own below
+// the files beside the pin and this machine's state file. For a release it
+// reads the withdrawn list when the state file's is stale, and the one thing
+// it writes is that file. It lives in a package of its own below
 // internal/cli/cmd; the root joins it from the generated join_gen.go.
 package status
 
@@ -49,11 +50,16 @@ in: the rulebook and release its pin names, the rules of
 its parts and kinds by standing, with their marks, each
 tool of the release's tested set beside the version this
 machine last found, and the last fetch. It warns of an
-archived rulebook, a gragas below the release's minimum
-and a lock that holds another release than the pin. What
-it cannot establish on this machine, such as whether the
-release was withdrawn, it says is not checked, and why.
-It writes nothing and reaches no network.
+archived rulebook, a withdrawn release, a gragas below
+the release's minimum and a lock that holds another
+release than the pin. For a release it holds the pin to
+the withdrawn list: a list this machine fetched recently
+enough speaks as it is, and an older one is read again at
+the source and kept in this machine's state file, the one
+file status writes. What it cannot establish on this
+machine, such as whether the release was withdrawn when
+the source cannot be reached, it says is not checked, and
+why.
 
   gragas status
   gragas status --json`,

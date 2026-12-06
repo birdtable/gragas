@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/birdtable/gragas/internal/canon"
+	"github.com/birdtable/gragas/internal/model"
 	mc "github.com/birdtable/gragas/internal/model/contract"
 )
 
@@ -98,3 +99,40 @@ func describe(k Kind) string {
 // kind and a text, so a project's evidence has no field that names a
 // project (spec 16.1).
 func EncodeProposal(d mc.ProposalDocument) ([]byte, error) { return Encode(Proposal, d) }
+
+// EncodeChangelog is Encode of the changelog document (S11, S75): one release
+// after another, newest first, each with its bump, note and entries. A release
+// that carries no bump writes none, which reads as null.
+func EncodeChangelog(c model.Changelog) ([]byte, error) {
+	doc := mc.ChangelogDocument{Rulebook: mc.Slug(c.Rulebook), Releases: []mc.ChangelogDocumentReleases{}}
+	for _, r := range c.Releases {
+		out := mc.ChangelogDocumentReleases{
+			Version: mc.Semver(r.Version), Date: mc.Date(r.Date), ReleaseNote: mc.TextOrEmpty(r.Note),
+			Entries: []mc.ChangelogEntry{},
+		}
+		var bump *mc.Bump
+		if r.Bump != "" {
+			b := mc.Bump(r.Bump)
+			bump = &b
+		}
+		out.Bump = bump
+		for _, e := range r.Entries {
+			x := mc.ChangelogEntry{
+				Release: mc.Semver(e.Release), Entity: mc.Text(e.Entity), Change: mc.ChangelogEntryChange(e.Change),
+				Bump: bump, Sentence: mc.TextOrEmpty(e.Sentence), ConsumerAction: mc.TextOrEmpty(e.ConsumerAction),
+				Remedy: mc.TextOrEmpty(e.Remedy),
+			}
+			if r.Date != "" {
+				d := mc.Date(r.Date)
+				x.Date = &d
+			}
+			if e.Diff != "" {
+				u := mc.URL(e.Diff)
+				x.Diff = &u
+			}
+			out.Entries = append(out.Entries, x)
+		}
+		doc.Releases = append(doc.Releases, out)
+	}
+	return Encode(Changelog, doc)
+}

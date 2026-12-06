@@ -29,8 +29,8 @@ func statusOf() project.StatusInput {
 			{Rule: "web.a11y.1", Standing: model.StandingEnforced},
 			{Rule: "go.errors.2", Standing: model.StandingEnforced},
 		},
-		Engine:       "1.0.0",
-		WithdrawnWhy: "no fetch is recorded",
+		Engine:        "1.0.0",
+		WithdrawnRows: []string{project.NotCheckedWithdrawn + ": no fetch is recorded"},
 	}
 }
 
@@ -45,15 +45,15 @@ func TestStatusListsTheRulesOfThePinsPartsAndKindsOnly(t *testing.T) {
 	}
 }
 
-// TestStatusOfAReleaseAlwaysSaysWithdrawnIsNotChecked: the withdrawn row is
-// there for a release even when the state file lists nothing withdrawn, and
-// no withdrawn warning is raised on the state file's word. Risk: a committed
-// state file taken for the release's standing.
-func TestStatusOfAReleaseAlwaysSaysWithdrawnIsNotChecked(t *testing.T) {
+// TestStatusOfAReleaseSaysWithdrawnIsNotCheckedWhenNoListSpoke: the row is
+// there for a release whose list was not read, and a state file that lists
+// the release is not taken for the release's standing, since the reader gave
+// no list. Risk: a committed state file taken for the release's standing.
+func TestStatusOfAReleaseSaysWithdrawnIsNotCheckedWhenNoListSpoke(t *testing.T) {
 	t.Parallel()
 	in := statusOf()
 	in.State = model.ProjectState{LastFetch: "2026-12-01", Withdrawn: []string{"1.2.0"}}
-	in.WithdrawnWhy = "the list is not read"
+	in.WithdrawnRows = []string{project.NotCheckedWithdrawn + ": the list is not read"}
 	got := project.Status(in)
 	if !slices.Contains(got.NotChecked, project.NotCheckedWithdrawn+": the list is not read") {
 		t.Fatalf("not checked %q lacks the withdrawn row", got.NotChecked)
@@ -63,6 +63,29 @@ func TestStatusOfAReleaseAlwaysSaysWithdrawnIsNotChecked(t *testing.T) {
 	}
 	if got.LastFetch.Value == nil || *got.LastFetch.Value != "2026-12-01" {
 		t.Fatalf("last fetch %+v", got.LastFetch)
+	}
+}
+
+// TestStatusWarnsOfAReleaseTheListThatSpokeWithdraws: a list that speaks and
+// names the pin's release is a withdrawn warning that says how the list
+// speaks and no not-checked row; one that does not name it is neither.
+// Risk: a withdrawn release listed as clean, or a clean one warned of.
+func TestStatusWarnsOfAReleaseTheListThatSpokeWithdraws(t *testing.T) {
+	t.Parallel()
+	in := statusOf()
+	in.WithdrawnRows = nil
+	in.Withdrawn, in.WithdrawnAsOf = []string{"1.1.0", "1.2.0"}, "as the list read on 2026-12-01 says"
+	got := project.Status(in)
+	i := slices.IndexFunc(got.Warnings, func(w model.StatusWarning) bool { return w.Kind == model.WarnWithdrawn })
+	if i < 0 || got.Warnings[i].Msg != "release 1.2.0 is withdrawn, as the list read on 2026-12-01 says" {
+		t.Fatalf("warnings %+v, want the withdrawn warning with how the list speaks", got.Warnings)
+	}
+	if slices.ContainsFunc(got.NotChecked, func(s string) bool { return strings.HasPrefix(s, project.NotCheckedWithdrawn) }) {
+		t.Fatalf("not checked %q holds a withdrawn row of a list that spoke", got.NotChecked)
+	}
+	in.Withdrawn = []string{"1.1.0"}
+	if got := project.Status(in); len(got.Warnings) != 0 {
+		t.Fatalf("warnings %+v, want none of a release the list does not name", got.Warnings)
 	}
 }
 
