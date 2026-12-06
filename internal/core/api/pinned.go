@@ -34,9 +34,9 @@ func (p pinned) want() release.Want {
 // in no form this engine reads, refused in the words readPinned gives a
 // refusal by Fetch, which makes this check before anything is fetched, next
 // the line to run; nil for a pin whose hash is in form. readPinned asks it
-// before the cache, which holds no release for such a pin, so a run that
-// reads the cache alone refuses the pin as one that fetches does.
-func (p pinned) formRefused(next string) error {
+// of every read, so a run that reads the cache alone refuses the pin as one
+// that fetches does.
+func (p pinned) formRefused(next string) *ParentError {
 	err := release.WantForm(p.want())
 	if _, ok := errors.AsType[*release.Refused](err); ok {
 		return p.unread(err, next)

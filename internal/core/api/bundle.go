@@ -86,6 +86,9 @@ type ParentError struct {
 	// port.ErrNotFetched for a release the cache does not hold, a
 	// *release.Refused for one refused.
 	Err error
+	// unheld says a pin refused for its content hash's form names a
+	// release the cache does not hold, or that no git could read.
+	unheld bool
 }
 
 func (e *ParentError) Error() string { return e.Msg }
@@ -174,13 +177,15 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	}
 	want := pin.want()
 	source := want.Source
-	// A pin whose content hash is empty or in no form is refused before the
-	// cache is read, as Fetch refuses it before it fetches, so a run that
-	// fetches nothing names the refusal, not a fetch that would be refused.
-	// validate and check, which need no release, keep the plain notice for
-	// an empty hash (foreignOf).
-	if err := pin.formRefused(rs.Again); err != nil {
-		return pinnedRelease{}, err
+	// A pin whose content hash is empty or in no form is refused, as Fetch
+	// refuses it before it fetches, so a run that fetches nothing names the
+	// refusal, not a fetch that would be refused. Such a run reads the cache
+	// first, as main always has, and marks the refusal of a release the
+	// cache does not hold, or that no git can read, so validate and check
+	// keep their plain notice for it (foreignOf).
+	refused := pin.formRefused(rs.Again)
+	if refused != nil && rs.Fetch {
+		return pinnedRelease{}, refused
 	}
 	var got release.Fetched
 	var err error
@@ -188,6 +193,11 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 		got, err = release.Fetch(ctx, p.Remote, p.Tree, rs.Cache, want, nil)
 	} else {
 		got, err = release.Held(ctx, p.Remote, p.Tree, rs.Cache, want)
+	}
+	if refused != nil {
+		_, noGit := errors.AsType[*release.NotReady](err)
+		refused.unheld = noGit || errors.Is(err, port.ErrNotFetched)
+		return pinnedRelease{}, refused
 	}
 	if errors.Is(err, port.ErrNotFetched) && rs.Again == "" && pin.role == "parent" {
 		return pinnedRelease{}, &ParentError{Err: err, Next: FetchParentLine,
