@@ -2,6 +2,7 @@ package proof_test
 
 import (
 	"bytes"
+	"errors"
 	"regexp"
 	"strings"
 	"testing"
@@ -114,8 +115,8 @@ func TestAMalformedMarkerIsRefusedByPlace(t *testing.T) {
 	for name, data := range malformed() {
 		p := pairOne()
 		p.Bad.Data = []byte(data)
-		if _, err := proof.Place(p, bind("k", 1, "x.go"), nil); err == nil || !strings.Contains(err.Error(), "plant marker") {
-			t.Errorf("%s: Place err = %v, want one naming the plant marker", name, err)
+		if _, err := proof.Place(p, bind("k", 1, "x.go"), nil); !errors.Is(err, proof.ErrPlant) {
+			t.Errorf("%s: Place err = %v, want ErrPlant", name, err)
 		}
 	}
 }
