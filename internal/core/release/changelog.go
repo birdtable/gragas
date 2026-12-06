@@ -10,7 +10,6 @@
 package release
 
 import (
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -52,14 +51,11 @@ func Actions() []Action {
 // ActionTable is the phrase of each action, as the data file holds it.
 type ActionTable map[Action]string
 
-// ParseActions reads the table: a JSON object of a phrase for each action.
+// NewActions reads the table, a phrase for each action, as the data file holds
+// it once its JSON is decoded by the caller.
 // The table is closed: a key that is not an action, an action with no phrase
 // and a phrase of more than one line are refused, each named.
-func ParseActions(data []byte) (ActionTable, error) {
-	var raw map[string]string
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return nil, fmt.Errorf("reading the table of consumer actions: %w", err)
-	}
+func NewActions(raw map[string]string) (ActionTable, error) {
 	known := Actions()
 	for k := range raw {
 		if !slices.Contains(known, Action(k)) {

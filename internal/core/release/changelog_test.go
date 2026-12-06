@@ -17,23 +17,33 @@ func table() release.ActionTable {
 }
 
 func TestTheActionTableIsClosed(t *testing.T) {
-	good := `{"none":"a","adopt":"a","recheck":"a","review":"a","trial":"a","trial_no_warning":"a","retired":"a","restored":"a","replaced":"a","renumbered":"a","checker_code":"a","preset_added":"a","preset_removed":"a"}`
-	if _, err := release.ParseActions([]byte(good)); err != nil {
+	t.Parallel()
+	good := func() map[string]string {
+		m := map[string]string{}
+		for _, a := range release.Actions() {
+			m[string(a)] = "a"
+		}
+		return m
+	}
+	if _, err := release.NewActions(good()); err != nil {
 		t.Fatalf("a table of every action: %v", err)
 	}
-	for name, in := range map[string]string{
-		"an unknown key":  strings.Replace(good, `"none"`, `"nothing"`, 1),
-		"a missing key":   strings.Replace(good, `"none":"a",`, ``, 1),
-		"an empty phrase": strings.Replace(good, `"none":"a"`, `"none":""`, 1),
-		"two lines":       strings.Replace(good, `"none":"a"`, `"none":"a\nb"`, 1),
+	for name, edit := range map[string]func(map[string]string){
+		"an unknown key":  func(m map[string]string) { m["nothing"] = "a" },
+		"a missing key":   func(m map[string]string) { delete(m, "none") },
+		"an empty phrase": func(m map[string]string) { m["none"] = "" },
+		"two lines":       func(m map[string]string) { m["none"] = "a\nb" },
 	} {
-		if _, err := release.ParseActions([]byte(in)); err == nil {
+		m := good()
+		edit(m)
+		if _, err := release.NewActions(m); err == nil {
 			t.Errorf("%s: the table was read", name)
 		}
 	}
 }
 
 func TestATrialOnAToolWithNoWarningFailsAsAnError(t *testing.T) {
+	t.Parallel()
 	d := release.Delta{Rules: []release.RuleDiff{{
 		ID: "r1", Changes: []release.RuleChange{release.RuleStatus},
 		WasStatus: model.Proposed, Status: model.Trial,
@@ -57,6 +67,7 @@ func TestATrialOnAToolWithNoWarningFailsAsAnError(t *testing.T) {
 }
 
 func TestAFirstReleaseReadsFirstRelease(t *testing.T) {
+	t.Parallel()
 	rel, err := release.Changelog(release.ChangelogInputs{
 		Version: "1.0.0", Bumped: release.Bumped{Version: "1.0.0", First: true}, Actions: table(),
 	})
@@ -69,6 +80,7 @@ func TestAFirstReleaseReadsFirstRelease(t *testing.T) {
 }
 
 func TestAPersonsWordsReplaceTheProposalAndMoveTheDigest(t *testing.T) {
+	t.Parallel()
 	in := release.ChangelogInputs{
 		Version: "1.0.1", Bumped: release.Bumped{Version: "1.0.1", Level: release.LevelPatch}, Actions: table(),
 		Delta: release.Delta{Rules: []release.RuleDiff{{ID: "r1", Changes: []release.RuleChange{release.RuleExplanation}}}},
@@ -91,6 +103,7 @@ func TestAPersonsWordsReplaceTheProposalAndMoveTheDigest(t *testing.T) {
 }
 
 func TestAChangedCheckerIsItsOwnAction(t *testing.T) {
+	t.Parallel()
 	rel, err := release.Changelog(release.ChangelogInputs{
 		Version: "1.0.1", Bumped: release.Bumped{Version: "1.0.1", Level: release.LevelPatch}, Actions: table(),
 		Was: []model.CheckerRecord{{Name: "c", Digest: "sha256:a"}},

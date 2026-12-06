@@ -9,6 +9,7 @@ import (
 )
 
 func TestEncodeChangelogWritesTheSameBytesForTheSameChangelog(t *testing.T) {
+	t.Parallel()
 	c := model.Changelog{Rulebook: "demo", Releases: []model.ChangelogRelease{{
 		Version: "1.1.0", Date: "2026-12-06", Bump: "minor", Note: "A note.",
 		Entries: []model.ChangelogEntry{{
