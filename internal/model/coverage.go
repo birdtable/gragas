@@ -107,7 +107,7 @@ func LiveRule(r Rule) bool { return r.Status == Active || r.Status == Trial }
 func (c Coverage) BoundRules(rules []Rule) []Rule {
 	bound := map[RuleID]bool{}
 	for _, r := range c.Rules {
-		if len(r.Entries) > 0 {
+		if r.Held {
 			bound[r.Rule] = true
 		}
 	}
