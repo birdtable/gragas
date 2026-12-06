@@ -396,6 +396,7 @@ jobs:
       # no POSIX mode bits, so a test that reads them proves nothing there. It is that one reason
       # by name, on that one system, and no pattern. Remove it, and MODES_SKIP, when gragas pins a
       # go-testkit whose Modes reason ends naming the systems it is for.
+      # internal/ci_skipgate_test.go holds it, and turns red when that pin changes the reason.
       - name: test counts
         if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
         env:
