@@ -13,12 +13,19 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
+// stateRun is what the run knows of this machine: its date, YYYY-MM-DD, "" when
+// it is not known, and the tools it found.
+type stateRun struct {
+	today string
+	tools []model.StateTool
+}
+
 // stateChecks adds to out what the project's state file says of this machine,
 // and a warning finding when git tracks the file. For a project pinned to a
 // release it holds the release to the withdrawn list (withdrawnChecks), which
 // may fetch the list and write it back to the file. A row it adds names no
 // tool, so the check still ends done.
-func stateChecks(ctx context.Context, p port.Ports, l project.Loaded, today string, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
+func stateChecks(ctx context.Context, p port.Ports, l project.Loaded, run stateRun, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
 	if ask.Files.State == "" {
 		return out
 	}
@@ -37,8 +44,11 @@ func stateChecks(ctx context.Context, p port.Ports, l project.Loaded, today stri
 		if present && err != nil {
 			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: project.NotCheckedWithdrawn + ": " + err.Error()})
 		} else {
-			out = withdrawnChecks(ctx, p, l, stateAt{file, held, present, notOwn(file, tracked, trackErr), today}, ask, out)
+			out = withdrawnChecks(ctx, p, l, stateAt{file, held, present, notOwn(file, tracked, trackErr), run.today}, ask, out)
 		}
+	}
+	if why := notOwn(file, tracked, trackErr); why == "" {
+		out = recordTools(p, l, file, run.tools, out)
 	}
 	if !present {
 		return out
@@ -49,6 +59,29 @@ func stateChecks(ctx context.Context, p port.Ports, l project.Loaded, today stri
 	case tracked:
 		out.Findings = append(out.Findings, gateFinding(model.GateTrackedFiles, file, file, 0,
 			"warning: git tracks this machine's state file", "run git rm --cached "+file+" and add it to .gitignore"))
+	}
+	return out
+}
+
+// recordTools makes the state file hold the tools this run found (project.Found),
+// each with the version it reported, the step of the locate order that held it
+// and whether the release was proven on it. The file is read again, since the
+// withdrawn list may have just been written into it. WriteState leaves a file
+// that already says the same untouched, so a run that found nothing new keeps its
+// bytes and its time. A refusal is a row that names no tool.
+func recordTools(p port.Ports, l project.Loaded, file string, tools []model.StateTool, out model.ProjectCheck) model.ProjectCheck {
+	if len(tools) == 0 {
+		return out
+	}
+	var held model.ProjectState
+	if data, err := p.Tree.Read(l.Root, file); err == nil {
+		// a file that does not parse is replaced whole, as WriteState does
+		if s, perr := project.ParseState(file, data); perr == nil {
+			held = s
+		}
+	}
+	if _, err := WriteState(p.Tree, p.Writer, l.Root, file, project.Found(held, tools)); err != nil {
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the tools found were not recorded: " + err.Error()})
 	}
 	return out
 }

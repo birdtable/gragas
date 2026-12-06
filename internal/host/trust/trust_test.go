@@ -81,18 +81,19 @@ func TestQuoteIsOneWordForAShell(t *testing.T) {
 	}
 }
 
-// TestARefusalForAnotherOwnerSaysHowToHandItOver: a file Windows'
-// Administrators group owns, as one made from an elevated shell is, stays
-// refused, and the refusal says whose it is and gives the icacls line, run
-// elevated, that hands it to this account; a Unix account's is chown. Risk: a
+// TestARefusalForAnotherOwnerSaysHowToHandItOver: a file another Windows
+// account owns is refused, and the refusal says whose it is and that only an
+// elevated shell, which runs the icacls line, hands it to this account; a
+// Unix account's is chown. The Administrators group's file is read, so no
+// words are its own. Risk: a
 // refusal a person cannot act on, so the settings are moved away, or the check
 // is wanted off. Planted: the accounts and the owner, so each system's words
 // are checked on every system.
 func TestARefusalForAnotherOwnerSaysHowToHandItOver(t *testing.T) {
 	t.Parallel()
 	const me = "S-1-5-21-1-2-3-1001"
-	if got, want := notMine("is owned by "+administrators, me), "is owned by S-1-5-32-544, the Administrators group, as a file made from an elevated shell is, not by this account or root; only an elevated shell can give it to this account"; got != want {
-		t.Errorf("Administrators' file: %q, want %q", got, want)
+	if got, want := notMine("is owned by S-1-5-21-1-2-3-1002", me), "is owned by S-1-5-21-1-2-3-1002, not by this account or root; only an elevated shell can give it to this account"; got != want {
+		t.Errorf("another Windows account's file: %q, want %q", got, want)
 	}
 	if got, want := notMine("is owned by uid:0", "uid:1000"), "is owned by uid:0, not by this account or root"; got != want {
 		t.Errorf("a Unix file: %q, want %q", got, want)

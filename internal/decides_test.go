@@ -241,10 +241,10 @@ type admission struct {
 	reason         string
 }
 
-// admissions are the rows. There is one: ReadBundle holds a history step's
-// display copy, HistoryEntry.Status, equal to after.status, the value that
-// decides, and only refuses when they differ (the nil check and the comparison
-// with after["status"], gragas#1980, #2096).
+// admissions are the rows. ReadBundle holds a history step's display copy,
+// HistoryEntry.Status, equal to after.status, the value that decides, and only
+// refuses when they differ (the nil check and the comparison with
+// after["status"], gragas#1980, #2096).
 func admissions() []admission {
 	return []admission{{
 		pkg: "internal/core/contract", fn: "splitStatus", field: "HistoryEntry.Status", reads: 2,

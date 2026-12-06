@@ -21,3 +21,29 @@ func TestFoundReplacesAToolsRow(t *testing.T) {
 		t.Errorf("Found changed the state it was given: %+v", held.Tools)
 	}
 }
+
+// TestToolRowRecordsWhatWasFound: a row carries the version the tool reported,
+// the step that held it and whether the release was proven on it; a version
+// that was not established makes no row, and a step the file cannot hold is
+// left out of it.
+func TestToolRowRecordsWhatWasFound(t *testing.T) {
+	t.Parallel()
+	tested := &model.Tested{Tools: []model.Version{{Name: "eslint", Version: "9.30.0"}}}
+	for _, c := range []struct {
+		name   string
+		found  model.Found
+		tested *model.Tested
+		want   model.StateTool
+		ok     bool
+	}{
+		{"eslint", model.Found{Version: "9.30.0", Step: "adapter"}, tested, model.StateTool{Name: "eslint", Version: "9.30.0", Tested: true, Step: "adapter"}, true},
+		{"eslint", model.Found{Version: "9.31.0", Step: "tools-file"}, tested, model.StateTool{Name: "eslint", Version: "9.31.0", Step: "tools-file"}, true},
+		{"eslint", model.Found{Version: "9.30.0", Step: "elsewhere"}, nil, model.StateTool{Name: "eslint", Version: "9.30.0"}, true},
+		{"eslint", model.Found{Step: "settings"}, tested, model.StateTool{}, false},
+	} {
+		got, ok := project.ToolRow(c.name, c.found, c.tested)
+		if ok != c.ok || got != c.want {
+			t.Errorf("%+v: row %+v, %v; want %+v, %v", c.found, got, ok, c.want, c.ok)
+		}
+	}
+}
