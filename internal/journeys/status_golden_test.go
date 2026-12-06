@@ -4,6 +4,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -26,7 +27,7 @@ func TestTheStatusGoldens(t *testing.T) {
 			maps.Copy(e, env)
 			r := run(t, dir, e, "status")
 			got := "$ gragas status\n--- stdout\n" + r.stdout + "--- stderr\n" + r.stderr
-			uitest.Golden(t, "status-"+cols, strings.ReplaceAll(got, dir, "<project>"))
+			uitest.Golden(t, "status-"+cols, maskPaths(got, "<project>", projectForms(t, dir)...))
 		})
 	}
 }
@@ -87,8 +88,64 @@ func TestTheStatusCaseGoldens(t *testing.T) {
 				got += "--- exit " + strconv.Itoa(r.code) + "\n"
 			}
 			got += "--- stdout\n" + r.stdout + "--- stderr\n" + r.stderr
-			got = strings.ReplaceAll(got, dir, "<project>")
+			got = maskPaths(got, "<project>", projectForms(t, dir)...)
 			uitest.Golden(t, "status-"+c.name+"-80", got)
 		})
+	}
+}
+
+// projectForms are the spellings a screen may hold of the folder dir: as the
+// test was given it, as the product names it once its links are followed (a
+// temp folder below /private on macOS) and, on a system with short names, each
+// name long, and each of them with slashes, which is how the product writes
+// a path.
+func projectForms(t *testing.T, dir string) []string {
+	t.Helper()
+	real, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var forms []string
+	for _, f := range []string{dir, real, filepath.ToSlash(dir), filepath.ToSlash(real)} {
+		if f != "" && !slices.Contains(forms, f) {
+			forms = append(forms, f)
+		}
+	}
+	return forms
+}
+
+// maskPaths replaces each of forms in s by word, the longest first, so a form
+// that holds another (/m/x holds /x) is not left half replaced.
+func maskPaths(s, word string, forms ...string) string {
+	forms = slices.Clone(forms)
+	slices.SortStableFunc(forms, func(a, b string) int { return len(b) - len(a) })
+	for _, f := range forms {
+		if f != "" {
+			s = strings.ReplaceAll(s, f, word)
+		}
+	}
+	return s
+}
+
+// TestMaskPathsReplacesTheLongestSpellingFirst: the screen of status names
+// the folder with its links followed, and a mask that replaced the shorter
+// spelling first left "/m<project>". Risk: a golden that holds the
+// machine's spelling of a temp folder and is red on another system.
+func TestMaskPathsReplacesTheLongestSpellingFirst(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, in string
+		forms    []string
+		want     string
+	}{
+		{"links followed", "  /m/x/t/001:\n", []string{"/x/t/001", "/m/x/t/001"}, "  <project>:\n"},
+		{"as given", "  /x/t/001:\n", []string{"/x/t/001", "/m/x/t/001"}, "  <project>:\n"},
+		{"short name made long", "  /ws/Longname/t/001:\n", []string{"/ws/SHORT~1/t/001", "/ws/Longname/t/001"}, "  <project>:\n"},
+		{"a near miss", "  /x/t/0011:\n  /x/other:\n", []string{"/x/t/001"}, "  <project>1:\n  /x/other:\n"},
+		{"no form", "  /x/t/001:\n", nil, "  /x/t/001:\n"},
+	} {
+		if got := maskPaths(tc.in, "<project>", tc.forms...); got != tc.want {
+			t.Errorf("%s: maskPaths(%q) = %q, want %q", tc.name, tc.in, got, tc.want)
+		}
 	}
 }
