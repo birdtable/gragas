@@ -425,3 +425,5 @@ changes:
     reason: "fetch's rulebook form fetches the parent a rulebook extends: FetchState gains FetchNone, for a rulebook that extends no parent, and Fetch gains Parent, a parent's release, and Why, what the release's own check saw of a cached copy it refuses"
   - step: "32cf0b4a3e6825f11f3f300931d807fc9140a7464765369048bcc4874688b40d"
     reason: "the release's presets and trial window (16.9): Bundle gains Presets, each a BundlePreset with its tool, path, digest and entries, which the bundle writes as its presets and the release's assets, and TrialShipped, the releases that shipped each rule on trial; all experimental, before release 1 ships"
+  - step: "4ff878dd71b1f88ae4a0377a48c2a4cc1f3993722f213cedafb4013de4325735"
+    reason: "the changelog's model (M5): ChangeKind and its seven kinds (ChangeAdded, ChangeChanged, ChangeWeakened, ChangeTightened, ChangeRetired, ChangeRestored, ChangeReplaced), and Changelog, ChangelogRelease and ChangelogEntry, the entries a release computes from its diff; all experimental, before release 1 ships"
