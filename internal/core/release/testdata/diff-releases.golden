@@ -7,7 +7,12 @@
       "Changes": [
         "added"
       ],
-      "Bindings": null
+      "Bindings": null,
+      "WasStatus": "",
+      "Status": "active",
+      "WasStrength": "",
+      "Strength": "must",
+      "ReplacedBy": ""
     },
     {
       "ID": "base.naming.2",
@@ -17,7 +22,12 @@
         "replaced",
         "translation changed"
       ],
-      "Bindings": null
+      "Bindings": null,
+      "WasStatus": "active",
+      "Status": "retired",
+      "WasStrength": "must",
+      "Strength": "must",
+      "ReplacedBy": "base.naming.1"
     },
     {
       "ID": "base.old.1",
@@ -25,12 +35,18 @@
       "Changes": [
         "removed"
       ],
-      "Bindings": null
+      "Bindings": null,
+      "WasStatus": "active",
+      "Status": "",
+      "WasStrength": "must",
+      "Strength": "",
+      "ReplacedBy": ""
     },
     {
       "ID": "go.errors.1",
       "Was": "",
       "Changes": [
+        "status changed",
         "strength changed",
         "statement changed",
         "explanation changed",
@@ -65,7 +81,12 @@
           "Was": null,
           "Change": "added"
         }
-      ]
+      ],
+      "WasStatus": "trial",
+      "Status": "active",
+      "WasStrength": "must",
+      "Strength": "should",
+      "ReplacedBy": ""
     },
     {
       "ID": "go.layout.1",
@@ -73,7 +94,12 @@
       "Changes": [
         "scope changed"
       ],
-      "Bindings": null
+      "Bindings": null,
+      "WasStatus": "active",
+      "Status": "active",
+      "WasStrength": "must",
+      "Strength": "must",
+      "ReplacedBy": ""
     },
     {
       "ID": "go.mod.1",
@@ -93,7 +119,12 @@
           },
           "Change": "moved"
         }
-      ]
+      ],
+      "WasStatus": "active",
+      "Status": "active",
+      "WasStrength": "must",
+      "Strength": "must",
+      "ReplacedBy": ""
     },
     {
       "ID": "web.cmp.1",
@@ -109,7 +140,12 @@
           "Was": null,
           "Change": "loosened"
         }
-      ]
+      ],
+      "WasStatus": "active",
+      "Status": "active",
+      "WasStrength": "must",
+      "Strength": "must",
+      "ReplacedBy": ""
     },
     {
       "ID": "web.cmp.2",
@@ -125,7 +161,12 @@
           "Was": null,
           "Change": "cannot compare"
         }
-      ]
+      ],
+      "WasStatus": "active",
+      "Status": "active",
+      "WasStrength": "must",
+      "Strength": "must",
+      "ReplacedBy": ""
     },
     {
       "ID": "web.rev.1",
@@ -141,7 +182,12 @@
           "Was": null,
           "Change": "removed"
         }
-      ]
+      ],
+      "WasStatus": "active",
+      "Status": "active",
+      "WasStrength": "must",
+      "Strength": "must",
+      "ReplacedBy": ""
     }
   ],
   "Presets": [
@@ -224,7 +270,12 @@
       "Changes": [
         "translation changed"
       ],
-      "Bindings": null
+      "Bindings": null,
+      "WasStatus": "active",
+      "Status": "active",
+      "WasStrength": "must",
+      "Strength": "must",
+      "ReplacedBy": ""
     },
     {
       "ID": "base.naming.2",
@@ -233,7 +284,12 @@
         "restored",
         "replaced"
       ],
-      "Bindings": null
+      "Bindings": null,
+      "WasStatus": "retired",
+      "Status": "active",
+      "WasStrength": "must",
+      "Strength": "must",
+      "ReplacedBy": ""
     },
     {
       "ID": "go.layout.2",
@@ -241,7 +297,12 @@
       "Changes": [
         "renumbered"
       ],
-      "Bindings": null
+      "Bindings": null,
+      "WasStatus": "active",
+      "Status": "active",
+      "WasStrength": "must",
+      "Strength": "must",
+      "ReplacedBy": ""
     },
     {
       "ID": "web.cmp.1",
@@ -257,7 +318,12 @@
           "Was": null,
           "Change": "tightened"
         }
-      ]
+      ],
+      "WasStatus": "active",
+      "Status": "active",
+      "WasStrength": "must",
+      "Strength": "must",
+      "ReplacedBy": ""
     },
     {
       "ID": "web.forms.1",
@@ -265,7 +331,12 @@
       "Changes": [
         "added"
       ],
-      "Bindings": null
+      "Bindings": null,
+      "WasStatus": "",
+      "Status": "trial",
+      "WasStrength": "",
+      "Strength": "must",
+      "ReplacedBy": ""
     }
   ],
   "Presets": [
@@ -304,7 +375,12 @@
       "Changes": [
         "added"
       ],
-      "Bindings": null
+      "Bindings": null,
+      "WasStatus": "",
+      "Status": "active",
+      "WasStrength": "",
+      "Strength": "must",
+      "ReplacedBy": ""
     },
     {
       "ID": "base.naming.2",
@@ -312,7 +388,12 @@
       "Changes": [
         "translation changed"
       ],
-      "Bindings": null
+      "Bindings": null,
+      "WasStatus": "active",
+      "Status": "active",
+      "WasStrength": "must",
+      "Strength": "must",
+      "ReplacedBy": ""
     },
     {
       "ID": "base.old.1",
@@ -320,12 +401,18 @@
       "Changes": [
         "removed"
       ],
-      "Bindings": null
+      "Bindings": null,
+      "WasStatus": "active",
+      "Status": "",
+      "WasStrength": "must",
+      "Strength": "",
+      "ReplacedBy": ""
     },
     {
       "ID": "go.errors.1",
       "Was": "",
       "Changes": [
+        "status changed",
         "strength changed",
         "statement changed",
         "explanation changed",
@@ -360,7 +447,12 @@
           "Was": null,
           "Change": "added"
         }
-      ]
+      ],
+      "WasStatus": "trial",
+      "Status": "active",
+      "WasStrength": "must",
+      "Strength": "should",
+      "ReplacedBy": ""
     },
     {
       "ID": "go.layout.2",
@@ -369,7 +461,12 @@
         "renumbered",
         "scope changed"
       ],
-      "Bindings": null
+      "Bindings": null,
+      "WasStatus": "active",
+      "Status": "active",
+      "WasStrength": "must",
+      "Strength": "must",
+      "ReplacedBy": ""
     },
     {
       "ID": "go.mod.1",
@@ -389,7 +486,12 @@
           },
           "Change": "moved"
         }
-      ]
+      ],
+      "WasStatus": "active",
+      "Status": "active",
+      "WasStrength": "must",
+      "Strength": "must",
+      "ReplacedBy": ""
     },
     {
       "ID": "web.cmp.2",
@@ -405,7 +507,12 @@
           "Was": null,
           "Change": "cannot compare"
         }
-      ]
+      ],
+      "WasStatus": "active",
+      "Status": "active",
+      "WasStrength": "must",
+      "Strength": "must",
+      "ReplacedBy": ""
     },
     {
       "ID": "web.forms.1",
@@ -413,7 +520,12 @@
       "Changes": [
         "added"
       ],
-      "Bindings": null
+      "Bindings": null,
+      "WasStatus": "",
+      "Status": "trial",
+      "WasStrength": "",
+      "Strength": "must",
+      "ReplacedBy": ""
     },
     {
       "ID": "web.rev.1",
@@ -429,7 +541,12 @@
           "Was": null,
           "Change": "removed"
         }
-      ]
+      ],
+      "WasStatus": "active",
+      "Status": "active",
+      "WasStrength": "must",
+      "Strength": "must",
+      "ReplacedBy": ""
     }
   ],
   "Presets": [
