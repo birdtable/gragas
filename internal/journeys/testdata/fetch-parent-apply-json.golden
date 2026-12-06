@@ -1,0 +1,25 @@
+$ gragas fetch --apply --json
+--- exit 0
+--- stdout
+{
+  "schema": 2,
+  "command": "fetch",
+  "apply": true,
+  "ended": "done",
+  "msg": "release 0.9.0 of fixture-parent from <parent> is fetched, and its files have the pin's content hash sha256:34da426d3957cedeb261c569f5cc518ea7753cf3f5129a7716410569548cbb29 and match its digest list",
+  "run": "<run>",
+  "changes": [
+    "fetch release 0.9.0 of fixture-parent from <parent> into the releases cache"
+  ],
+  "data": {
+    "schema": 1,
+    "pin": "rulebook.yaml",
+    "rulebook": "fixture-parent",
+    "version": "0.9.0",
+    "source": "<parent>",
+    "state": "placed",
+    "content_hash": "sha256:34da426d3957cedeb261c569f5cc518ea7753cf3f5129a7716410569548cbb29",
+    "parent": true
+  }
+}
+--- stderr

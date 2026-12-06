@@ -97,7 +97,7 @@ $ gragas
     coverage                          List the rules tools hold and those none hold
     decision [command]                Record a decision or supersede one, with a history entry for each change
     explain <id> | <tool> <key>       Explain a rule or a tool entry by what holds it
-    fetch [--flags]                   Fetch the rulebook release the project's pin names
+    fetch [--flags]                   Fetch the rulebook release a project's pin or a rulebook's parent names
     fix [--flags]                     Offer a fix for each finding and apply the ones you pick
     guard [command]                   Refuse a hand edit of a lifecycle field
     help [command]                    Help about any command

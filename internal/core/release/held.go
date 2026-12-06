@@ -18,7 +18,7 @@ import (
 // the next Fetch removes it and fetches it again.
 func Held(ctx context.Context, remote port.Remote, tree port.Tree, cache string, want Want) (Fetched, error) {
 	if want.Source == "" || !semverRE.MatchString(want.Version) {
-		return Fetched{}, wantForm(want)
+		return Fetched{}, WantForm(want)
 	}
 	root, err := remote.Fetched(ctx, want.Source, "v"+want.Version)
 	if errors.Is(err, port.ErrNotFetched) {
@@ -27,7 +27,7 @@ func Held(ctx context.Context, remote port.Remote, tree port.Tree, cache string,
 	if err != nil {
 		return Fetched{}, unready(err, want)
 	}
-	if err := wantForm(want); err != nil {
+	if err := WantForm(want); err != nil {
 		return Fetched{}, err
 	}
 	return verify(ctx, remote, tree, cache, root, want)
