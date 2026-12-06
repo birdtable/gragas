@@ -201,6 +201,16 @@ budgets:
     package: internal
     unit: seconds
     limit: 122
+  # The warm explain at scale: a warm load of the kept index of ten thousand rules over three hundred manifests, which
+  # the test builds cold first (so its time holds the build, not the load alone), and asserts reads by count.
+  # PROVISIONAL: no run has timed it, and nothing is timed on a builder's machine, so 30 is a hang ceiling
+  # that test-times only warns on, not a measured figure. It is replaced by the worst of the first green ubuntu runs
+  # of the test jobs, with a margin of half again, when the job summary prints it.
+  - id: TestAWarmIndexAtScaleReadsEachKeyFileOnce
+    kind: test
+    package: internal/core/project
+    unit: seconds
+    limit: 30
 
 # The standalone page's bytes, per kind of file, measured on the built output
 # (web.speed.4; A47). A limit is a CEILING over today's build with
