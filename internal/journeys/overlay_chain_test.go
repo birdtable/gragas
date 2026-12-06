@@ -3,6 +3,8 @@ package journeys
 import (
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-console/uitest"
 )
 
 // TestResolveRefusesAParentNotAtThePinAndEndsNotReadyPastTwoLayers: resolve
@@ -10,7 +12,10 @@ import (
 // cache. Held to another content hash after the fetch, the cached parent is
 // refused, exit 5, naming the mismatch and the field, and fetching it again
 // is not what the run says to do. A parent release that extends a rulebook of
-// its own ends not ready, exit 4, naming the third layer. Risk: a resolve that
+// its own ends not ready, exit 4, naming the third layer, at 80 columns
+// against its golden. The refusal has no golden: it names the parent's
+// source, here a test's temp folder, whose length moves its wrapping from one
+// machine to the next. Risk: a resolve that
 // lists a parent its maintainer never gave the hash of, or one that lists a
 // three-layer chain as two.
 func TestResolveRefusesAParentNotAtThePinAndEndsNotReadyPastTwoLayers(t *testing.T) {
@@ -45,8 +50,11 @@ func TestResolveRefusesAParentNotAtThePinAndEndsNotReadyPastTwoLayers(t *testing
 		source, hash := parentRepo(t, env, b)
 		pinParent(t, dir, source, hash)
 		fetchParent(t, dir, env)
+		env["COLUMNS"] = "80"
+		env["GRAGAS_NAMES_FILE"] = ""
 		r := run(t, dir, env, "resolve")
 		ends(t, "resolve over a parent that extends another", r, 4, "not ready")
 		says(t, "resolve over a parent that extends another", r, "a chain past two layers is not resolved yet: the parent fixture-parent 0.9.0 extends fixture-grand 2.0.0")
+		uitest.Golden(t, "resolve-past-two-layers-80", transcript([]string{"resolve"}, r))
 	})
 }
