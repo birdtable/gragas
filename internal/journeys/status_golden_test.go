@@ -46,22 +46,26 @@ func TestTheStatusCaseGoldens(t *testing.T) {
 		build func(t *testing.T, env map[string]string) string
 	}{
 		{"archived", func(t *testing.T, _ map[string]string) string {
+			t.Helper()
 			book := projectBook()
 			book["rulebook.yaml"] = strings.Replace(book["rulebook.yaml"], "kind: base", "kind: archived", 1)
 			return projectRepoOf(t, book, "rulebook: example\nsource: book\nparts: [go]\nformat: 1\n", "gate")
 		}},
 		{"withdrawn", func(t *testing.T, env map[string]string) string {
+			t.Helper()
 			withdrawnAgeAtItsMost(t, env)
 			dir, _ := releaseProject(t, env)
 			stateFileOf(t, dir, "format: 1\nlast_fetch: \"2026-12-01\"\nwithdrawn:\n  - 1.0.0\n")
 			return dir
 		}},
 		{"unpinned", func(t *testing.T, _ map[string]string) string {
+			t.Helper()
 			dir := t.TempDir()
 			filestest.WriteFile(t, filepath.Join(dir, ".git"), []byte("gitdir: elsewhere\n"))
 			return dir
 		}},
 		{"offline", func(t *testing.T, env map[string]string) string {
+			t.Helper()
 			dir, source := releaseProject(t, env)
 			stateFileOf(t, dir, "format: 1\nlast_fetch: \"2020-01-01\"\n")
 			if err := os.RemoveAll(source); err != nil {
