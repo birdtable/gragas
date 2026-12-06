@@ -122,18 +122,24 @@ func AssembleBundle(in Inputs) model.Bundle {
 	// the seven numbers of the release, from the truth the caller derived
 	b.Health = healthNumbers(HealthOf(HealthTruth{Coverage: in.Coverage, Held: in.Held}, in.Grid, in.Book, in.Book.History, in.Release.Date))
 	if in.Derive != nil {
-		d, err := Derive(b, *in.Derive)
-		if err != nil {
-			d.Refusals = append(d.Refusals, model.BundleRefusal{Subject: "the release's change", Why: err.Error()})
-		}
-		b.Derived = err == nil
-		b.Bump, b.Changelog, b.RuleMaps = d.Bumped.Level.String(), d.Changelog, d.RuleMaps
-		if d.Bumped.First {
-			b.Bump = ""
-		}
-		b.Refusals = append(b.Refusals, d.Refusals...)
+		deriveInto(&b, *in.Derive)
 	}
 	return b
+}
+
+// deriveInto sets the bump, the changelog and the rule maps of b from d, and
+// what the release is refused over where they cannot be derived.
+func deriveInto(b *model.Bundle, d Derivation) {
+	got, err := Derive(*b, d)
+	if err != nil {
+		got.Refusals = append(got.Refusals, model.BundleRefusal{Subject: "the release's change", Why: err.Error()})
+	}
+	b.Derived = err == nil
+	b.Bump, b.Changelog, b.RuleMaps = got.Bumped.Level.String(), got.Changelog, got.RuleMaps
+	if got.Bumped.First {
+		b.Bump = ""
+	}
+	b.Refusals = append(b.Refusals, got.Refusals...)
 }
 
 // healthNumbers are the numbers of the release's own set, as a bundle holds
