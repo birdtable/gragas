@@ -8,7 +8,7 @@ import (
 )
 
 // toolsCrossProblems is what is wrong with the proof of every system's go tool sums: the Taskfile's
-// tools-cross builds each go tool for every system of TOOL_PLATFORMS and holds it to its pin, TOOL_PLATFORMS names every
+// cross-tools builds each go tool for every system of TOOL_PLATFORMS and holds it to its pin, TOOL_PLATFORMS names every
 // system tools.yaml pins a go tool's sha256 on, and test.yml's test job runs it on Linux, once a leg.
 func toolsCrossProblems(taskfile, member, pins, workflow string) []string {
 	var out []string
@@ -38,22 +38,17 @@ func toolsCrossProblems(taskfile, member, pins, workflow string) []string {
 		}
 	}
 	for _, want := range []string{
-		"for: {var: TOOL_PLATFORMS}",
-		"env GOOS=$goos GOARCH=$goarch",
-		"tools-go --platform \"$p\"",
-		"tools-check --platform \"$p\"",
-		"--bin \"$dir\"",
+		"{{.GATE}} tools-cross --platforms {{join \",\" .TOOL_PLATFORMS}}",
+		"--lock {{.LOCK_FILE}} --pins {{.PINS_FILE}}",
+		"--bin .tools/cross ",
 		"{{join \" \" .GO_TOOLS}}",
 	} {
 		if !strings.Contains(member, want) {
-			out = append(out, "tools-cross does not hold "+want)
+			out = append(out, "cross-tools does not hold "+want)
 		}
 	}
-	if strings.Contains(member, "{{.TOOLS}}") && !strings.Contains(member, "{{.GATE}}") {
-		out = append(out, "tools-cross builds into the folder of the tools in use")
-	}
-	if strings.Contains(member, "--bin '{{.TOOLS}}'") || strings.Contains(member, "--bin {{.TOOLS}}") {
-		out = append(out, "tools-cross writes into .tools/bin, where the tools in use are")
+	if strings.Contains(member, "--bin {{.TOOLS}}") || strings.Contains(member, "--bin '{{.TOOLS}}'") {
+		out = append(out, "cross-tools writes into .tools/bin, where the tools in use are")
 	}
 	step := regexp.MustCompile(`(?m)^      - name: go tools on every system\n        if: (.*)\n        run: (.*)\n`).FindStringSubmatch(workflow)
 	switch {
@@ -61,8 +56,8 @@ func toolsCrossProblems(taskfile, member, pins, workflow string) []string {
 		out = append(out, "test.yml's test job has no step go tools on every system")
 	case step[1] != "runner.os == 'Linux' && (matrix.shard == 'base' || matrix.shard == 'all')":
 		out = append(out, "the step go tools on every system runs when "+step[1]+", not once a leg on Linux")
-	case step[2] != "./.tools/bin/task tools-cross":
-		out = append(out, "the step go tools on every system runs "+step[2]+", not task tools-cross")
+	case !strings.HasSuffix(step[2], "/task cross-tools"):
+		out = append(out, "the step go tools on every system runs "+step[2]+", not task cross-tools")
 	}
 	return out
 }
@@ -74,19 +69,19 @@ func toolsCrossProblems(taskfile, member, pins, workflow string) []string {
 // unsound.
 func TestEveryPlatformsGoToolSumIsProvedOnCI(t *testing.T) {
 	t.Parallel()
-	taskfile, member, pins, workflow := read(t, "Taskfile.yml"), taskSection(t, "tools-cross"), read(t, "tools.yaml"), read(t, ".github/workflows/test.yml")
+	taskfile, member, pins, workflow := read(t, "Taskfile.yml"), taskSection(t, "cross-tools"), read(t, "tools.yaml"), read(t, ".github/workflows/test.yml")
 	for _, p := range toolsCrossProblems(taskfile, member, pins, workflow) {
 		t.Error(p)
 	}
 	for _, plant := range []struct{ name, file, old, new string }{
 		{"a system left out of the list", "taskfile", "TOOL_PLATFORMS: [linux/amd64, linux/arm64, darwin/amd64, darwin/arm64, windows/amd64]", "TOOL_PLATFORMS: [linux/amd64, linux/arm64, darwin/amd64, windows/amd64]"},
 		{"a system the pins lack", "taskfile", "darwin/arm64, windows/amd64]\n  # CROSS in two", "darwin/arm64, windows/amd64, plan9/amd64]\n  # CROSS in two"},
-		{"the build not for the system", "member", "env GOOS=$goos GOARCH=$goarch", "env"},
-		{"the files not checked", "member", "tools-check --platform \"$p\"", "true --platform \"$p\""},
-		{"the files built into the tools in use", "member", "--bin \"$dir\" \"$tool\"", "--bin {{.TOOLS}} \"$tool\""},
+		{"the build not for every system", "member", "{{join \",\" .TOOL_PLATFORMS}}", "linux/amd64"},
+		{"the files not checked or built", "member", "{{.GATE}} tools-cross", "{{.GATE}} tools-go"},
+		{"the files built into the tools in use", "member", "--bin .tools/cross ", "--bin {{.TOOLS}} "},
 		{"the step left out", "workflow", "      - name: go tools on every system\n", "      - name: go tools somewhere\n"},
-		{"the step on every shard", "workflow", "if: runner.os == 'Linux' && (matrix.shard == 'base' || matrix.shard == 'all')\n        run: ./.tools/bin/task tools-cross", "if: runner.os == 'Linux'\n        run: ./.tools/bin/task tools-cross"},
-		{"the step run and ignored", "workflow", "run: ./.tools/bin/task tools-cross", "run: ./.tools/bin/task tools-cross || true"},
+		{"the step on every shard", "workflow", "if: runner.os == 'Linux' && (matrix.shard == 'base' || matrix.shard == 'all')\n", "if: runner.os == 'Linux'\n"},
+		{"the step run and ignored", "workflow", "cross-tools\n", "cross-tools || true\n"},
 	} {
 		args := map[string]string{"taskfile": taskfile, "member": member, "workflow": workflow}
 		if !strings.Contains(args[plant.file], plant.old) {
