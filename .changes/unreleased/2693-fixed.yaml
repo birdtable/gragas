@@ -1,0 +1,7 @@
+kind: Fixed
+body: >-
+  **A bundle in an older contract minor is refused, not half read.** Reading a bundle that named
+  contract 1.0 succeeded, and writing the same bundle back was refused, since this engine writes
+  contract 1.4 only. The read now refuses a bundle that names any contract but the one the engine
+  writes, and the message names both. No published release holds a bundle in an older minor.
+time: 2026-12-06T00:55:00.00000Z

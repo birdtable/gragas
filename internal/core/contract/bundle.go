@@ -26,7 +26,9 @@ import (
 // A bundle in a newer major is *NotReady, and so is one in a newer minor of
 // this major: the model type holds the fields of the contract this engine
 // writes, and a field a later minor adds would be refused as unknown rather
-// than named. Anything else wrong is *Refused, with the schema's findings
+// than named. A bundle that names any contract but the one this engine writes,
+// an older minor, is *Refused, naming both. Anything else
+// wrong is *Refused, with the schema's findings
 // when it was the schema. An error is a port that failed.
 func ReadBundle(data []byte, s Schemas) (mc.BundleDocument, error) {
 	var out mc.BundleDocument
@@ -39,6 +41,14 @@ func ReadBundle(data []byte, s Schemas) (mc.BundleDocument, error) {
 		return out, &NotReady{Kind: Bundle, Found: ver, Reads: cur}
 	case len(findings) > 0:
 		return out, &Refused{Kind: Bundle, Why: "it fails its contract", Findings: findings}
+	}
+	// A bundle is read at the contract this engine writes and no other: the
+	// model type holds that contract's fields, and Encode refuses a value that
+	// names another, so a bundle read at an older minor would be one the
+	// engine could not write back. No published release holds a bundle in an
+	// older minor.
+	if named, isString := obj["contract"].(canon.String); !isString || string(named) != cur.String() {
+		return mc.BundleDocument{}, &Refused{Kind: Bundle, Why: fmt.Sprintf("it names contract %q, and this engine reads and writes a bundle in contract %s only", clip(string(named)), cur)}
 	}
 	if err := strict(Bundle, obj, &out); err != nil {
 		return mc.BundleDocument{}, err
