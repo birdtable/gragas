@@ -39,9 +39,7 @@ func composedOf(ctx context.Context, p port.Ports, rs Releases, b model.Book) (f
 			return c, err
 		}
 		c.Parent, c.ParentWhy, c.ParentRefused = f, out.why, out.refused
-		// A pin whose content hash is empty or in no form is not mended by
-		// a fetch, which refuses it, so its notice names none.
-		if out.unfetched && pin.formRefused("") == nil {
+		if out.unfetched {
 			c.ParentFetch = FetchParentLine
 		}
 	}

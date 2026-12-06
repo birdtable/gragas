@@ -72,11 +72,11 @@ func (p pinned) want() release.Want {
 }
 
 // formRefused is the *ParentError of a pin whose content hash is empty or
-// in no form this engine reads, refused as readPinned says a refusal by
-// Fetch, which makes this check before anything is fetched, next the line
-// to run; nil for a pin whose hash is in form. A command that reads the
-// cache alone asks it before the cache, which holds no release for such a
-// pin.
+// in no form this engine reads, refused in the words readPinned gives a
+// refusal by Fetch, which makes this check before anything is fetched, next
+// the line to run; nil for a pin whose hash is in form. readPinned asks it
+// before the cache, which holds no release for such a pin, so a run that
+// reads the cache alone refuses the pin as one that fetches does.
 func (p pinned) formRefused(next string) error {
 	err := release.WantForm(p.want())
 	if _, ok := errors.AsType[*release.Refused](err); ok {
@@ -227,6 +227,12 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	}
 	want := pin.want()
 	source := want.Source
+	// A pin whose content hash is empty or in no form is refused before the
+	// cache is read, as Fetch refuses it before it fetches, so a run that
+	// fetches nothing names the refusal, not a fetch that would be refused.
+	if err := pin.formRefused(rs.Again); err != nil {
+		return pinnedRelease{}, err
+	}
 	var got release.Fetched
 	var err error
 	if rs.Fetch {

@@ -144,10 +144,11 @@ func TestValidatesNoticeOfAParentNotFetchedNamesTheFetch(t *testing.T) {
 // TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike: a rulebook
 // whose extends has no content_hash, with nothing in the releases cache, is
 // refused by the plan as by --apply, in the same words, naming the pin's
-// field and the line to run once it is mended; nothing is fetched, and
-// validate's notice of the parent not fetched names no fetch, which would be
-// refused. Risk: a plan that says it would fetch what --apply refuses, or a
-// notice that names a fix that cannot run.
+// field and the line to run once it is mended, and nothing is fetched. It is
+// a refused pin to every command that reads the cache alone: validate's
+// finding, not a notice of a parent not fetched, and resolve names the
+// refusal, not gragas fetch --apply. Risk: a plan, a notice or a not-ready
+// line that names a fetch --apply refuses.
 func TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -176,7 +177,13 @@ func TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := parentNotices(v); len(got) != 1 || strings.Contains(got[0], "(fix: ") {
-		t.Errorf("notices = %q, want one naming no fix", got)
+	if got := parentRefusals(v); len(got) != 1 || !strings.Contains(got[0].Msg, "refused (hash-empty)") ||
+		!strings.Contains(got[0].Fix, "extends.content_hash") || len(parentNotices(v)) != 0 {
+		t.Errorf("validate: findings %+v, notices %q; want one finding naming the empty hash and the field", v.Findings, parentNotices(v))
+	}
+	ask := coreapi.ChainAsk{Cache: releasesCache, Contracts: w.Ports().Schema}
+	_, err = coreapi.ResolveChain(ctx, w.Ports(), root, ask)
+	if !coreapi.RefusedRelease(err) || !strings.Contains(err.Error(), "refused (hash-empty)") || coreapi.NextOf(err, "") == coreapi.FetchParentLine {
+		t.Errorf("resolve: %v, next %q; want the refusal named, not %s", err, coreapi.NextOf(err, ""), coreapi.FetchParentLine)
 	}
 }
