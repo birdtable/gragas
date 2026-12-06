@@ -66,33 +66,9 @@ type Derived struct {
 // Derive is the bump, the changelog and the rule maps of b, whose assembled
 // fields are all it reads, from d.
 func Derive(b model.Bundle, d Derivation) (Derived, error) {
-	var out Derived
-	var delta Delta
-	var err error
-	switch {
-	case d.Previous == nil && !d.First:
-		out.Refusals = append(out.Refusals, model.BundleRefusal{
-			Subject: "release " + b.Release.Version,
-			Why:     "it is not a first release, and the bundle of the last was not handed in",
-		})
-		out.Bumped = Bumped{Version: b.Release.Version, Level: LevelMajor}
-	case d.Previous == nil:
-		if _, err = parseVersion(b.Release.Version); err != nil {
-			return Derived{}, fmt.Errorf("reading the version of the first release: %w", err)
-		}
-		delta = Diff(model.Bundle{}, b, d.Compare)
-		out.Bumped = Bumped{Version: b.Release.Version, Level: LevelMajor}
-	default:
-		delta = Diff(*d.Previous, b, d.Compare)
-		if out.Bumped, err = Bump(delta, d.Previous.Release.Version); err != nil {
-			return Derived{}, err
-		}
-		if out.Bumped.Version != b.Release.Version {
-			out.Refusals = append(out.Refusals, model.BundleRefusal{
-				Subject: "release " + b.Release.Version,
-				Why:     fmt.Sprintf("its changes are a %s bump of %s, which is %s", out.Bumped.Level, d.Previous.Release.Version, out.Bumped.Version),
-			})
-		}
+	out, delta, err := bumpOf(b, d)
+	if err != nil {
+		return Derived{}, err
 	}
 	var was []model.CheckerRecord
 	if d.Previous != nil {
@@ -105,9 +81,57 @@ func Derive(b model.Bundle, d Derivation) (Derived, error) {
 	if err != nil {
 		return Derived{}, err
 	}
+	out.RuleMaps, out.Refusals, err = ruleMapsOf(b, d, out.Refusals)
+	if err != nil {
+		return Derived{}, err
+	}
+	return out, nil
+}
+
+// bumpOf is the bump of b and the delta it is counted from, with the refusals
+// the version draws: a release with no previous bundle that is not the first,
+// or one whose version is not the bump's.
+func bumpOf(b model.Bundle, d Derivation) (Derived, Delta, error) {
+	var out Derived
+	version := b.Release.Version
+	if d.Previous == nil {
+		if !d.First {
+			out.Refusals = append(out.Refusals, model.BundleRefusal{
+				Subject: "release " + version,
+				Why:     "it is not a first release, and the bundle of the last was not handed in",
+			})
+			out.Bumped = Bumped{Version: version, Level: LevelMajor}
+			return out, Delta{}, nil
+		}
+		if _, err := parseVersion(version); err != nil {
+			return Derived{}, Delta{}, fmt.Errorf("reading the version of the first release: %w", err)
+		}
+		out.Bumped = Bumped{Version: version, Level: LevelMajor}
+		return out, Diff(model.Bundle{}, b, d.Compare), nil
+	}
+	delta := Diff(*d.Previous, b, d.Compare)
+	bumped, err := Bump(delta, d.Previous.Release.Version)
+	if err != nil {
+		return Derived{}, Delta{}, err
+	}
+	out.Bumped = bumped
+	if bumped.Version != version {
+		out.Refusals = append(out.Refusals, model.BundleRefusal{
+			Subject: "release " + version,
+			Why:     fmt.Sprintf("its changes are a %s bump of %s, which is %s", bumped.Level, d.Previous.Release.Version, bumped.Version),
+		})
+	}
+	return out, delta, nil
+}
+
+// ruleMapsOf is the map toward each rulebook handed in, with refusals added
+// to those given: a declared map with no rulebook handed in, and each finding
+// of a map whose rows will not hold.
+func ruleMapsOf(b model.Bundle, d Derivation, refusals []model.BundleRefusal) ([]model.BundleRuleMap, []model.BundleRefusal, error) {
+	var maps []model.BundleRuleMap
 	for _, m := range b.Book.RuleMaps {
 		if !slices.ContainsFunc(d.Toward, func(t Toward) bool { return t.Book.Identity.Name == m.Toward }) {
-			out.Refusals = append(out.Refusals, model.BundleRefusal{
+			refusals = append(refusals, model.BundleRefusal{
 				Subject: "the map toward " + m.Toward,
 				Why:     "the rulebook it is toward was not handed in",
 			})
@@ -120,10 +144,10 @@ func Derive(b model.Bundle, d Derivation) (Derived, error) {
 		}
 		m, findings, err := RuleMapOf(b.Book, b.Book.RuleMaps[i], t.Book, t.Compare)
 		if err != nil {
-			return Derived{}, err
+			return nil, nil, err
 		}
 		for _, f := range findings {
-			out.Refusals = append(out.Refusals, model.BundleRefusal{
+			refusals = append(refusals, model.BundleRefusal{
 				Subject: "the map toward " + m.Toward,
 				Why:     string(f.Left) + ": " + f.Message,
 			})
@@ -132,7 +156,7 @@ func Derive(b model.Bundle, d Derivation) (Derived, error) {
 		for _, r := range m.Rows {
 			bm.Rows = append(bm.Rows, model.RuleMapRow{Left: r.Left, Arrived: r.Arrived, Mark: r.Mark, Reason: r.Reason})
 		}
-		out.RuleMaps = append(out.RuleMaps, bm)
+		maps = append(maps, bm)
 	}
-	return out, nil
+	return maps, refusals, nil
 }
