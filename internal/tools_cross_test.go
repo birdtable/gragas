@@ -73,9 +73,10 @@ func toolsCrossProblems(taskfile, member, pins, workflow string) []string {
 	return out
 }
 
-// workflowTestJob is the text of test.yml's test job, from its line to the next job's.
+// workflowTestJob is the text of test.yml's test job, from its line to the blank line before the next
+// line at the jobs' own indent, which is the next job's comment or its key.
 func workflowTestJob(workflow string) string {
-	m := regexp.MustCompile(`(?ms)^  test:\n(.*?)^  [a-z-]+:\n`).FindStringSubmatch(workflow)
+	m := regexp.MustCompile(`(?ms)^  test:\n(.*?)\n\n  [^ ]`).FindStringSubmatch(workflow)
 	if m == nil {
 		return ""
 	}
