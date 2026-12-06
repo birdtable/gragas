@@ -31,7 +31,7 @@ Every command gragas has decided on, from the one registry the program is built 
 | coverage | R | listing | nothing | done | coverage |
 | tools | B | listing | nothing | done | tools |
 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing | this machine's record of approvals (approve), plugins/<name>/<version>/ files and plugins/lock.yaml (add), plugins/<name>/<version>/ files and plugins/lock.yaml, and the replaced version's files removed (upgrade), plugins/<name>/<version>/testdata/ recordings and cases (record) | done, findings, not ready, refused, declined | plugin |
-| resolve | B | listing | nothing | done, not ready | resolve |
+| resolve | B | listing | nothing | done, not ready, refused | resolve |
 | explain | B | listing | nothing | done | explain |
 | preset | R | plan | presets/<tool>/ files | done, findings, declined, refused, not ready | plan |
 | prove | R | report | proof/grid.json | done, findings, declined, not ready, busy | report |
@@ -39,7 +39,7 @@ Every command gragas has decided on, from the one registry the program is built 
 | init | A | plan | the pin and the presets of a project, rulebook.yaml, structure.yaml and the first line of history.jsonl for a rulebook | done, declined, refused, not ready | plan |
 | status | P | listing | nothing | done, not ready | status |
 | check | B | listing | nothing | done, findings, refused | check |
-| fetch | P | plan | the releases cache, this machine's state file, .gragas/state.yaml | done, refused, not ready | fetch |
+| fetch | B | plan | the releases cache, in a project, this machine's state file, .gragas/state.yaml | done, refused, not ready | fetch |
 | contract (validate, fields, fixture) | A | listing | the fixture's documents, with --apply | done, findings, not ready | contract |
 | help | A | listing | nothing | done | help |
 | version | A | listing | nothing | done | version |

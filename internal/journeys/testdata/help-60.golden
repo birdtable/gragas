@@ -160,8 +160,9 @@ $ gragas --help
                                       tool entry by what
                                       holds it
     fetch [--flags]                   Fetch the rulebook
-                                      release the project's
-                                      pin names
+                                      release a project's
+                                      pin or a rulebook's
+                                      parent names
     fix [--flags]                     Offer a fix for each
                                       finding and apply the
                                       ones you pick

@@ -267,24 +267,15 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      # The hosted Windows runner's D:\ is NETWORK SERVICE's, and D:\a, the checkout's folder,
-      # inherits a grant that lets BUILTIN\Users write it: the trust walk of the releases cache
-      # refuses both, so pin-place under task tools fetches nothing. Those are the runner host's own
-      # facts, as git's safe.directory is on it: the volume root is made the runner account's, and
-      # D:\a keeps no inherited grant and no grant of Users or Authenticated Users, only the runner
-      # account's, SYSTEM's and Administrators', which its tree inherits. The step prints what D:\a
-      # is left with. Nothing in pin-place or the trust walk is loosened.
-      - name: volume owner
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          icacls 'D:\' /setowner $env:USERNAME
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          icacls 'D:\a' /inheritance:r /grant:r "${env:USERNAME}:(OI)(CI)F" '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F'
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          icacls 'D:\a' /remove:g '*S-1-5-32-545' '*S-1-5-11'
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          icacls 'D:\a'
+      # The rulebook release goes to a folder under the runner account's Go path, named by
+      # GRAGAS_DEV_RELEASES (docs/checks.md), on every system alike: the hosted Windows runner's
+      # checkout is on a volume whose root another account owns, so the trust walk refuses
+      # .tools/releases there, and a clone on such a disk takes this same way out. The folder named
+      # is walked as .tools/releases is; nothing in the walk is loosened, and nothing on the
+      # runner's disk is handed to another owner.
+      - name: releases folder
+        run: | # zizmor: ignore[github-env]
+          echo "GRAGAS_DEV_RELEASES=$(go env GOPATH)/gragas-releases" >> "$GITHUB_ENV"
       # REPO-SPECIFIC STEP 1 of 2 (the only lines a sibling repo changes in this job, with step 2).
       # The tests run the pinned tools and read the module graph of every system with GOPROXY off, so
       # the runner first builds go-task from the pinned tools module (docs/checks.md, Setup), lets
@@ -390,6 +381,12 @@ jobs:
       # skip whose reason, the last line the test logged, ends "on <system> alone" and names a
       # system that is not the runner's. Any other test that skips on a runner proves nothing there.
       # No test is left out by -skip.
+      #
+      # One bridge entry, on Windows alone: a skip whose reason is exactly go-testkit's Modes reason
+      # (MODES_SKIP below), which names no system, so the rule above cannot read it. Windows keeps
+      # no POSIX mode bits, so a test that reads them proves nothing there. It is that one reason
+      # by name, on that one system, and no pattern. Remove it, and MODES_SKIP, when gragas pins a
+      # go-testkit whose Modes reason ends naming the systems it is for.
       - name: test counts
         if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
         env:
@@ -397,6 +394,7 @@ jobs:
           MOUNTS_OUTCOME: ${{ steps.mounts.outcome }}
           RACE_OUTCOME: ${{ steps.race.outcome }}
           KNOWN: ${{ needs.baseline.outputs.known }}
+          MODES_SKIP: 'not measured: this system keeps no POSIX mode bits on a file (on Windows, only a read-only flag), and this test reads them'
           LEG: ${{ matrix.os }}
           SHARD: ${{ (matrix.os == 'ubuntu-latest' || matrix.shard == 'crash') && matrix.shard || matrix.os == 'windows-latest' && 'rest' || 'all' }}
           RACE: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) && !startsWith(github.ref, 'refs/heads/red/') }}
@@ -428,10 +426,11 @@ jobs:
             printf '%s\n' "$reds" | { grep '^known on main: ' || true; } >> "$GITHUB_STEP_SUMMARY"
           fi
           skipped=$(count skip)
-          elsewhere=$(jq -R -n --arg os "$RUNNER_OS" '[inputs | fromjson? | select(.Test != null)] as $e
+          elsewhere=$(jq -R -n --arg os "$RUNNER_OS" --arg modes "$MODES_SKIP" '[inputs | fromjson? | select(.Test != null)] as $e
             | ($e | map(select(.Action == "output" and (.Output | test("_test\\.go:[0-9]+: "))))
               | group_by(.Package + " " + .Test) | map(last)
-              | map(select(.Output | [capture("\\bon (?<s>Linux|macOS|Windows) alone\\s*$")] | any(.s != $os)))
+              | map(select((.Output | [capture("\\bon (?<s>Linux|macOS|Windows) alone\\s*$")] | any(.s != $os))
+                or ($os == "Windows" and (.Output | sub("^.*?_test\\.go:[0-9]+: "; "") | sub("\\s+$"; "")) == $modes)))
               | map(.Package + " " + .Test)) as $ok
             | [$e[] | select(.Action == "skip") | select((.Package + " " + .Test) as $k | any($ok[]; . == $k))] | length' "$events" | tr -d '\r')
           jq -R -n -r '[inputs | fromjson? | select(.Test != null)] as $e

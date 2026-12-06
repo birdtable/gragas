@@ -17,6 +17,9 @@ import (
 type left struct {
 	why     string
 	refused bool
+	// unfetched says the release was left out only because the releases
+	// cache does not hold it, which a fetch mends.
+	unfetched bool
 }
 
 // composedOf is the parent and the imports of the book as format's contract
@@ -36,6 +39,9 @@ func composedOf(ctx context.Context, p port.Ports, rs Releases, b model.Book) (f
 			return c, err
 		}
 		c.Parent, c.ParentWhy, c.ParentRefused = f, out.why, out.refused
+		if out.unfetched {
+			c.ParentFetch = FetchParentLine
+		}
 	}
 	for _, pin := range importPins(b) {
 		f, out, err := foreignOf(ctx, p, rs, pin)
@@ -64,13 +70,23 @@ func composedOf(ctx context.Context, p port.Ports, rs Releases, b model.Book) (f
 func foreignOf(ctx context.Context, p port.Ports, rs Releases, pin pinned) (*format.Foreign, left, error) {
 	r, err := readPinned(ctx, p, rs, pin)
 	doc := r.doc
+	// A pin with no content hash is a form the identity schema allows, and
+	// is refused only where it has to be fetched. A run that fetches nothing
+	// leaves it out with the plain notice, which names no fetch, when the
+	// cache does not hold its release, as main did; a release the cache
+	// holds stays refused, main's finding.
+	if pe, ok := errors.AsType[*ParentError](err); ok && pe.unheld && !rs.Fetch {
+		if rf, ok := errors.AsType[*release.Refused](err); ok && rf.Cause == release.HashEmpty {
+			return nil, left{}, nil
+		}
+	}
 	if pe, ok := errors.AsType[*ParentError](err); ok {
 		// A run that fetches nothing, check, says only that the release was
 		// not fetched when the cache does not hold it or there is no git to
 		// read the cache with: its notice is the one it always gave.
 		_, noGit := errors.AsType[*release.NotReady](err)
 		if errors.Is(err, port.ErrNotFetched) || (noGit && !rs.Fetch) {
-			return nil, left{}, nil
+			return nil, left{unfetched: errors.Is(err, port.ErrNotFetched)}, nil
 		}
 		why := pe.Why
 		if why == "" {

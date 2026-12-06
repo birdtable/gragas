@@ -345,6 +345,13 @@ func FuzzParseIdentity(f *testing.F) {
 	f.Add([]byte("format: 4\n"))
 	f.Add([]byte("- a\n"))
 	f.Add([]byte("name: [\n"))
+	// the parent's pin: a source and a hash, an empty hash, one in no form,
+	// and control characters where a person reads the pin
+	pin := "  rulebook: base\n  version: 2.1.0\n"
+	f.Add([]byte(strings.Replace(identityYAML, pin, pin+"  source: https://example.test/base.git\n  content_hash: sha256:"+strings.Repeat("a", 64)+"\n", 1)))
+	f.Add([]byte(strings.Replace(identityYAML, pin, pin+"  content_hash: \"\"\n", 1)))
+	f.Add([]byte(strings.Replace(identityYAML, pin, pin+"  content_hash: MD5:"+strings.Repeat("A", 64)+"\n", 1)))
+	f.Add([]byte(strings.Replace(identityYAML, pin, "  rulebook: \"base\\u001b[2J\\u0000\"\n  version: 2.1.0\n  source: \"../../x\"\n", 1)))
 	w := porttest.NewWorld(f)
 	w.SeedSchemas(identitySchema, structureSchema)
 	schema := w.Ports().Schema

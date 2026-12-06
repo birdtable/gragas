@@ -82,7 +82,7 @@ func TestExplainAndResolveAreOneDocumentEachUnderJSON(t *testing.T) {
 // TestAnOverlayWhoseParentIsNotFetchedEndsNotReadyNamingThePin: resolve writes
 // nothing, so it reads the parent's release from the cache alone and fetches
 // nothing (A10): with none there, git named, it ends not ready (exit 4) naming
-// the pin and the commands whose --apply fetch it, and the cache stays empty.
+// the pin and gragas fetch --apply, which fetches it, and the cache stays empty.
 // Once a change with --apply fetched the stand-in it resolves, and each entry
 // names the layer it came from (A50).
 func TestAnOverlayWhoseParentIsNotFetchedEndsNotReadyNamingThePin(t *testing.T) {
