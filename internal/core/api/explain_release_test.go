@@ -38,7 +38,13 @@ func TestABundleBookSaysWhatTheYAMLBookSaysOfWhatExplainReads(t *testing.T) {
 		t.Fatalf("the bundle's book holds %d rules, the files' %d", len(bundled.Rules), len(files.Rules))
 	}
 	index := func(book model.Book) project.Index {
-		resolved, err := link.Resolve(book, nil)
+		// The fixture is an overlay: its parent holds each rule it excludes,
+		// the same for both books, as the chain the project's own read hands.
+		parent := model.Book{}
+		for _, x := range book.Exclusions {
+			parent.Rules = append(parent.Rules, model.Rule{ID: x.Rule})
+		}
+		resolved, err := link.Resolve(book, []model.ChainLayer{{Name: "fixture-base", Book: parent}})
 		if err != nil {
 			t.Fatalf("Resolve: %v", err)
 		}
