@@ -1,8 +1,8 @@
 # Runs go vet and go test on GitHub's hosted runners: on Linux, macOS and Windows for every push to
 # main of a tree no drain proved and every pull request labelled full-matrix (FULL); on Linux alone,
 # with landing, for a pull request from a drain-* branch (DRAIN), whose Windows and macOS proof is
-# the nightly; on Linux alone for any other pull request, a builder's, and there as two jobs, one
-# go test of every package and one static job, until the pull request is labelled merge-ready: a
+# the nightly; on Linux alone for any other pull request, a builder's, and there as three jobs, one
+# go test of every package, one static job and one cross-tools job, until the pull request is labelled merge-ready: a
 # builder's run held about 17 jobs, and ten of them filled the account's concurrent-job limit, so a
 # drain waited behind them for a runner. A push to main of a tree a
 # drain proved runs no test leg. Each
@@ -294,12 +294,6 @@ jobs:
       - name: go vet
         if: matrix.shard == 'base' || matrix.shard == 'all'
         run: go vet ./...
-      # The go tools' sha256 pins of every system tools.yaml names, proved on this runner by building each tool for each
-      # (task cross-tools), where task tools proves this runner's own: the darwin and arm64 pins no job of a pull request is on.
-      # Once a leg, on Linux, as go vet is.
-      - name: go tools on every system
-        if: runner.os == 'Linux' && (matrix.shard == 'base' || matrix.shard == 'all')
-        run: ./.tools/bin/task cross-tools
       # REPO-SPECIFIC STEP 2 of 2. go test runs every package without the race detector, in shuffled
       # order and never from the test cache; on the ubuntu leg alone, and never on a builder's pull
       # request, whose drain runs it (a race found there names its head), a second run puts the packages
@@ -514,6 +508,37 @@ jobs:
           path: ${{ runner.temp }}/go-test*.json
           if-no-files-found: error
           retention-days: 7
+
+  # The go tools' sha256 pins of every system tools.yaml names, proved by building each tool for each
+  # (task cross-tools), where task tools proves its own runner's: the darwin and arm64 pins no job of
+  # a pull request is on. It was a step of the test job's base shard (and of a builder's all shard),
+  # where it added about 210 s to the longest job of a drain; a job of its own runs beside the
+  # shards and ends before them. It runs where the test legs' ubuntu leg runs, on the same word of
+  # decide, so a push of a tree a drain proved runs it no more than it runs a test leg, and the
+  # verdict waits on it as on any job.
+  cross-tools:
+    needs: [decide, buildcache]
+    if: ${{ !cancelled() && needs.decide.outputs.proved != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: tools
+        uses: ./.github/actions/tools # zizmor: ignore[self-repository] the pinned actionlint refuses $/
+        with:
+          build-cache: ${{ needs.buildcache.outputs.found }}
+      - name: go tools on every system
+        run: ./.tools/bin/task cross-tools
 
   # The caches .github/actions/tools restores, written from main's push alone, by a job of their
   # own: it needs no other job, so it runs whether or not main's push runs the test legs. It is
@@ -778,7 +803,7 @@ jobs:
   # proved-tree-<tree>, kept 7 days, which decide reads on main's push.
   verdict:
     if: ${{ always() }}
-    needs: [decide, test, static, landing]
+    needs: [decide, test, cross-tools, static, landing]
     runs-on: ubuntu-latest
     timeout-minutes: 1 # gate/budgets.yaml job-verdict: 6 s
     permissions:
@@ -823,7 +848,7 @@ jobs:
             # landing skipped is one job, landing or its name unfilled; run, it is a job a group, landing (<group>).
             if [ "$RED" = true ] && [[ $name == landing || $name == "landing ("* || $name == static || $name == "static ("* ]] && [ "$end" = skipped ]; then
               skip="not run: red branch"
-            elif [ "$PROVED" = true ] && [ "$end" = skipped ] && [[ $name == test || $name == "test ("* ]]; then
+            elif [ "$PROVED" = true ] && [ "$end" = skipped ] && [[ $name == test || $name == "test ("* || $name == cross-tools ]]; then
               skip="not run: tree proved by run $PROVED_RUN"
             elif [ "$FULL" != true ] && [ "$DRAIN" != true ] && [[ $name == landing || $name == "landing ("* ]] && [ "$end" = skipped ]; then
               skip="not run: builder branch"

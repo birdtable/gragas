@@ -77,7 +77,7 @@ func ciGrantsOf(t *testing.T, doc string) map[string]ciGrant {
 // ciProofHeld is what the workflow doc does that the one proof per tree forbids: a job other than decide, the
 // baseline, buildcache and the verdict that holds the actions scope (it reads run records and artifacts, which
 // decide's word rests on, and another run's build cache, which buildcache alone copies in), any job that holds a
-// scope of every kind or a write, and a job other than the test legs and the verdict that needs decide or reads
+// scope of every kind or a write, and a job other than the test legs, cross-tools and the verdict that needs decide or reads
 // its outputs (it would be skipped, or act, on decide's word).
 func ciProofHeld(t *testing.T, doc string) []string {
 	t.Helper()
@@ -97,8 +97,8 @@ func ciProofHeld(t *testing.T, doc string) []string {
 			bad = append(bad, name+" holds actions, which only decide, the baseline, buildcache and the verdict may")
 		}
 		reads := slices.Contains(j.needs, "decide") || strings.Contains(j.text, "needs.decide")
-		if reads && name != "test" && name != "verdict" {
-			bad = append(bad, name+" reads what decide decides, which only the test legs and the verdict may")
+		if reads && name != "test" && name != "cross-tools" && name != "verdict" {
+			bad = append(bad, name+" reads what decide decides, which only the test legs, cross-tools and the verdict may")
 		}
 	}
 	return bad
@@ -106,7 +106,7 @@ func ciProofHeld(t *testing.T, doc string) []string {
 
 // TestOnlyTheLegsAndTheVerdictReadWhatDecideDecides (one proof per tree): in test.yml, decide, the baseline,
 // buildcache and the verdict alone hold the actions scope, no job holds a write or every scope, the workflow's
-// own token reads contents alone, and only the test legs and the verdict need decide or read its outputs.
+// own token reads contents alone, and only the test legs, cross-tools and the verdict need decide or read its outputs.
 // Planted failures: a cache-save job that saves only when decide found the tree proved, a test job, landing and
 // the static job each given actions: read, and a job given write-all, are each named. Risk: a job other than
 // the legs skipped, or set going, by decide's word (a cache saved, or not, for a tree nobody tested), or a job
