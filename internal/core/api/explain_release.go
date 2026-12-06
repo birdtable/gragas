@@ -21,7 +21,7 @@ import (
 // read as the copy has it. A bundle that cannot judge the project is
 // ErrNotReady, as for a folder book (bookReady).
 func bookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.Book, error) {
-	if l.Pin.Version == "" {
+	if l.Pin.Version == "" || l.Pin.Version != "" {
 		rep, err := pinnedBook(ctx, p, l, ask.NamesFile)
 		return rep.Book, err
 	}

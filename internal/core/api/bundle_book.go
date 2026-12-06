@@ -47,7 +47,7 @@ func bundleBook(doc mc.BundleDocument) model.Book {
 }
 
 func ruleOf(r mc.Rule) model.Rule {
-	out := model.Rule{ID: model.RuleID(r.ID), Statement: string(r.Statement), Strength: model.Strength(r.Strength), Status: model.Status(r.Status)}
+	out := model.Rule{ID: model.RuleID(r.ID), Strength: model.Strength(r.Strength), Status: model.Status(r.Status)}
 	for _, a := range r.Aliases {
 		out.Aliases = append(out.Aliases, model.RuleID(a))
 	}
@@ -122,7 +122,7 @@ func withParentSource(book *model.Book, held *model.Extends) error {
 	if e == nil {
 		return nil
 	}
-	if held == nil || held.Rulebook != e.Rulebook || held.Version != e.Version || held.ContentHash != e.ContentHash || held.Source == "" {
+	if held == nil || held.Rulebook != e.Rulebook || held.ContentHash != e.ContentHash || held.Source == "" {
 		return fmt.Errorf("%w: the release's bundle names the parent %s %s (%s), and its rulebook.yaml does not name that parent with a source", errNoParentSource, e.Rulebook, e.Version, e.ContentHash)
 	}
 	e.Source = held.Source
