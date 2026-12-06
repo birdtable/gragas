@@ -834,15 +834,40 @@ func TestDrainEndsWithItsCtxOnAWriterThatKeepsWriting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = r.Close(), w.Close() })
+	// A Close does not end a write already blocked on a full pipe on every
+	// OS (on Windows the handle stays open until the write returns, and a
+	// write issued just after Close's cancel is never cancelled), so the
+	// writer is stopped first, with the read end kept drained so its last
+	// write completes. Then the write end closes, which ends every read with
+	// EOF, and only then the read end.
+	stop := make(chan struct{})
+	ended := make(chan struct{})
 	go func() {
+		defer close(ended)
 		chunk := bytes.Repeat([]byte("x"), 64<<10)
 		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
 			if _, err := w.Write(chunk); err != nil {
 				return
 			}
 		}
 	}()
+	t.Cleanup(func() {
+		sunk := make(chan struct{})
+		go func() {
+			defer close(sunk)
+			_, _ = io.Copy(io.Discard, r)
+		}()
+		close(stop)
+		<-ended
+		_ = w.Close()
+		<-sunk
+		_ = r.Close()
+	})
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
 	if err := capped(t, r, 4096).Drain(ctx); !errors.Is(err, context.DeadlineExceeded) {
