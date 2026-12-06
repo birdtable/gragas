@@ -46,6 +46,23 @@ type projectRead struct {
 	book func() (model.Book, error)
 }
 
+// loadAtLock loads the project at start and reads it at the release its lock
+// names, not the pin's: until upgrade runs the answer is the lock's (S14).
+func loadAtLock(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (project.Loaded, error) {
+	l, err := project.Load(ctx, p.Tree, p.FileNames, p.Remote, start, pinFile)
+	if err != nil {
+		return project.Loaded{}, projectNotReady(err)
+	}
+	rec, err := project.ReadRecords(p.Tree, l, project.Names(ask.Files))
+	if err != nil {
+		return project.Loaded{}, fmt.Errorf("read the project's records: %w", err)
+	}
+	if l, err = project.AtLock(ctx, p.Tree, p.Remote, l, rec.Lock); err != nil {
+		return project.Loaded{}, projectNotReady(err)
+	}
+	return l, nil
+}
+
 // readProject loads the project at start with the pin at pinFile and its
 // explain index: the kept one where it still holds, else one built from the
 // book the pin names, and kept. A pin or a book that is not ready is
@@ -54,17 +71,9 @@ func readProject(ctx context.Context, p port.Ports, start, pinFile string, ask P
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	l, err := project.Load(ctx, p.Tree, p.FileNames, p.Remote, start, pinFile)
-	if err != nil {
-		return nil, projectNotReady(err)
-	}
-	rec, err := project.ReadRecords(p.Tree, l, project.Names(ask.Files))
+	l, err := loadAtLock(ctx, p, start, pinFile, ask)
 	if err != nil {
 		return nil, err
-	}
-	// until upgrade runs the answer is the lock's release, not the pin's (S14)
-	if l, err = project.AtLock(ctx, p.Tree, p.Remote, l, rec.Lock); err != nil {
-		return nil, projectNotReady(err)
 	}
 	here, err := hereOf(p.Tree, l.Root, start)
 	if err != nil {
