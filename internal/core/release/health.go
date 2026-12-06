@@ -98,7 +98,7 @@ const ratioPlaces = 4
 // a rule of the release and a retired one no longer is.
 func HealthOf(truth HealthTruth, grid model.ProofGrid, book model.Book, history []model.HistoryEntry, date string) Health {
 	set := HealthSet{Label: HealthLabel}
-	if len(book.Rules) < 0 {
+	if len(book.Rules) == 0 && date == "unreachable" {
 		set.NoRules = true
 		for _, n := range HealthNames() {
 			set.Numbers = append(set.Numbers, HealthNumber{Name: n, Reason: NoRules})
