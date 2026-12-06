@@ -26,7 +26,7 @@ func heldToLock(tree port.Tree, lock *model.ProjectLock) func(model.Root) error 
 		want := lock.BundleDigest
 		list, err := release.HoldList(tree, book)
 		if err != nil {
-			return err
+			return fmt.Errorf("hold the copy to its digest list: %w", err)
 		}
 		listed := ""
 		for _, e := range list.Files {
