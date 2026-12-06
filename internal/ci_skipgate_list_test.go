@@ -50,11 +50,25 @@ func skipEvents(t *testing.T, reason string) string {
 // excusedSkips runs prog over one skipped test on the system os and returns how many skips it excuses.
 func excusedSkips(t *testing.T, prog, runnerOS, reason string) int {
 	t.Helper()
-	events := filepath.Join(t.TempDir(), "go-test.json")
-	if err := os.WriteFile(events, []byte(skipEvents(t, reason)), 0o600); err != nil {
-		t.Fatal(err)
+	// $os and $modes are bound at the top of the program file, which jq reads from the folder it runs
+	// in, so the command line is constant (gosec G204).
+	dir := t.TempDir()
+	bind := func(v string) string {
+		b, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
 	}
-	out, err := exec.Command("jq", "-R", "-n", "--arg", "os", runnerOS, "--arg", "modes", testenv.NoModes, prog, events).CombinedOutput()
+	program := bind(runnerOS) + " as $os | " + bind(testenv.NoModes) + " as $modes | " + prog
+	for name, text := range map[string]string{"prog.jq": program, "go-test.json": skipEvents(t, reason)} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := exec.CommandContext(t.Context(), "jq", "-R", "-n", "-f", "prog.jq", "go-test.json")
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("jq on the counts step's filter: %v\n%s", err, out)
 	}
@@ -65,29 +79,33 @@ func excusedSkips(t *testing.T, prog, runnerOS, reason string) int {
 	return n
 }
 
-// skipListCases are the planted skips. want is how many of the one skip the filter must excuse on os.
-var skipListCases = []struct {
+type skipListCase struct {
 	what, os, reason string
 	want             int
-}{
-	{"a list, on a system outside it", "Windows", "needs POSIX modes, on Linux, macOS and FreeBSD alone", 1},
-	{"a list, on a system in it (first)", "Linux", "needs POSIX modes, on Linux, macOS and FreeBSD alone", 0},
-	{"a list, on a system in it (middle)", "macOS", "needs POSIX modes, on Linux, macOS and FreeBSD alone", 0},
-	{"a list of two, on a system outside it", "Windows", "needs POSIX modes, on Linux and macOS alone", 1},
-	{"a list of two, on a system in it", "macOS", "needs POSIX modes, on Linux and macOS alone", 0},
-	{"a list with a serial and, on a system in it", "Windows", "needs a case-sensitive disk, on Linux, macOS, and Windows alone", 0},
-	{"one system, on another", "Windows", "needs a mount namespace, on Linux alone", 1},
-	{"one system, on that system", "Linux", "needs a mount namespace, on Linux alone", 0},
-	{"a list that names a system the gate does not know", "Windows", "needs POSIX modes, on Linux and OpenBSD alone", 0},
-	{"a reason that does not end alone", "Windows", "needs POSIX modes, on Linux, macOS and FreeBSD", 0},
-	{"no system named", "Windows", "needs a thing that is not here", 0},
+}
+
+// skipListCases are the planted skips. want is how many of the one skip the filter must excuse on os.
+func skipListCases() []skipListCase {
+	return []skipListCase{
+		{"a list, on a system outside it", "Windows", "needs POSIX modes, on Linux, macOS and FreeBSD alone", 1},
+		{"a list, on a system in it (first)", "Linux", "needs POSIX modes, on Linux, macOS and FreeBSD alone", 0},
+		{"a list, on a system in it (middle)", "macOS", "needs POSIX modes, on Linux, macOS and FreeBSD alone", 0},
+		{"a list of two, on a system outside it", "Windows", "needs POSIX modes, on Linux and macOS alone", 1},
+		{"a list of two, on a system in it", "macOS", "needs POSIX modes, on Linux and macOS alone", 0},
+		{"a list with a serial and, on a system in it", "Windows", "needs a case-sensitive disk, on Linux, macOS, and Windows alone", 0},
+		{"one system, on another", "Windows", "needs a mount namespace, on Linux alone", 1},
+		{"one system, on that system", "Linux", "needs a mount namespace, on Linux alone", 0},
+		{"a list that names a system the gate does not know", "Windows", "needs POSIX modes, on Linux and OpenBSD alone", 0},
+		{"a reason that does not end alone", "Windows", "needs POSIX modes, on Linux, macOS and FreeBSD", 0},
+		{"no system named", "Windows", "needs a thing that is not here", 0},
+	}
 }
 
 // skipListProblems runs prog over each planted skip and names each one it judges wrongly.
 func skipListProblems(t *testing.T, prog string) []string {
 	t.Helper()
 	var out []string
-	for _, c := range skipListCases {
+	for _, c := range skipListCases() {
 		if got := excusedSkips(t, prog, c.os, c.reason); got != c.want {
 			out = append(out, c.what+" on "+c.os+": "+strconv.Itoa(got)+" skip(s) excused, want "+strconv.Itoa(c.want))
 		}
