@@ -485,16 +485,29 @@ func TestReadBundleRefusesEachPlantedInputAtItsStep(t *testing.T) {
 	}
 }
 
-// bundleNaming is the minimal bundle, whole and valid, with only its contract
-// changed to found.
+// bundleNaming is the minimal bundle, whole and valid, with only its top-level
+// contract changed to found. It sets the field by its place in the decoded
+// document, so a nested bundle's contract, which names the same version, is
+// left as it is.
 func bundleNaming(t testing.TB, found string) []byte {
 	t.Helper()
-	b := golden(t, Bundle)
-	old := []byte(`"contract": "` + Current().String() + `",`)
-	if bytes.Count(b, old) != 1 {
-		t.Fatalf("the minimal bundle holds %q %d times", old, bytes.Count(b, old))
+	v, err := canon.Decode(golden(t, Bundle))
+	if err != nil {
+		t.Fatal(err)
 	}
-	return bytes.Replace(b, old, []byte(`"contract": "`+found+`",`), 1)
+	obj, isObject := v.(canon.Object)
+	if !isObject {
+		t.Fatalf("the minimal bundle is a %T, want an object", v)
+	}
+	if _, has := obj["contract"].(canon.String); !has {
+		t.Fatal("the minimal bundle names no contract at its top level")
+	}
+	obj["contract"] = canon.String(found)
+	b, err := canon.Encode(obj, canon.Document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
 
 // TestReadBundleRefusesAContractItWouldNotWrite: a whole, valid bundle in an
