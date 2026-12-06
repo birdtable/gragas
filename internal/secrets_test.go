@@ -25,6 +25,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -70,6 +71,8 @@ func runSecrets(t *testing.T, dir, name string, settings ...string) (string, boo
 // secrets-scan reads from the Taskfile's folder. The pinned tools stay the
 // repository's, and the variables that read the repository's files with sh
 // are given on the command line, so the copy needs no file but the configs.
+// The copy's gate is the repository's built gragas-dev, the program the
+// repository's own Taskfile runs, unless the settings give GATE.
 func runSecretsFrom(t *testing.T, taskfile, dir, name string, settings ...string) (string, bool) {
 	t.Helper()
 	abs, err := filepath.Abs(root)
@@ -83,9 +86,12 @@ func runSecretsFrom(t *testing.T, taskfile, dir, name string, settings ...string
 	cmd := exec.CommandContext(t.Context(), "task")
 	cmd.Path, cmd.Err = pinnedTask(t), nil // the clone's own, set after the call: the constant above is what the rule reads
 	if taskfile != "" {
-		// The copy's folder has no ./cmd/gragas-dev for GATE's go run, so the gate is the repository's (gragas#1655).
 		// TOOLS is slash-separated, as the Taskfile's own default is, since sh reads a member's command (gragas#1391).
-		cmd.Args = append(cmd.Args, "--taskfile", taskfile, "TOOLS="+filepath.ToSlash(bin), "SMOKE_RUN=^$", `GATE=go run -C "`+filepath.ToSlash(abs)+`" -trimpath ./cmd/gragas-dev`)
+		copied := []string{"--taskfile", taskfile, "TOOLS=" + filepath.ToSlash(bin), "SMOKE_RUN=^$"}
+		if !slices.ContainsFunc(settings, func(s string) bool { return strings.HasPrefix(s, "GATE=") }) {
+			copied = append(copied, `GATE="`+filepath.ToSlash(builtGate(t))+`"`)
+		}
+		cmd.Args = append(cmd.Args, copied...)
 	}
 	cmd.Args = append(cmd.Args, name, "SECRETS_DIR="+dir)
 	cmd.Args = append(cmd.Args, settings...)
@@ -93,6 +99,21 @@ func runSecretsFrom(t *testing.T, taskfile, dir, name string, settings ...string
 	cmd.Env = append(configtest.Inherited(), "PATH="+bin+string(os.PathListSeparator)+inheritedPath())
 	out, err := cmd.CombinedOutput()
 	return string(out), err == nil
+}
+
+// builtGate is the repository's gragas-dev, which task tools builds from the
+// tree (gate-build): the one program every gate call of a copy's Taskfile
+// runs. It is never go run: each go run links gragas-dev into Go's shared
+// build cache and execs it there, and Windows refuses a run of that file
+// while another test's go run holds it open, so the run fails before the scan
+// starts (gragas#1655 ran the gate that way).
+func builtGate(t *testing.T) string {
+	t.Helper()
+	gate := pinnedPath(t, "gragas-dev")
+	if _, err := os.Stat(gate); err != nil {
+		t.Fatal("the gate's gragas-dev is not built: run task tools")
+	}
+	return gate
 }
 
 // scanPass runs task secrets-scan over dir with SCAN set to scan: HEAD,
