@@ -676,7 +676,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 3 | conflicts | R | listing, offering the three resolutions | done; findings |
 | 3 | coverage | R | listing | done |
 | 3 | tools | B | listing | done |
-| 3 | resolve | B | listing or report | done; not ready |
+| 3 | resolve | B | listing or report | done; not ready; refused (a cached parent not at the content hash the pin gives) |
 | 3 | explain | B | listing | done |
 | 3 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing, one row to a check | done; findings; not ready; refused; declined |
 | 3 | preset | R | plan | done; findings; declined; refused; not ready |
