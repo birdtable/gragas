@@ -294,6 +294,12 @@ jobs:
       - name: go vet
         if: matrix.shard == 'base' || matrix.shard == 'all'
         run: go vet ./...
+      # The go tools' sha256 pins of every system tools.yaml names, proved on this runner by building each tool for each
+      # (task cross-tools), where task tools proves this runner's own: the darwin and arm64 pins no job of a pull request is on.
+      # Once a leg, on Linux, as go vet is.
+      - name: go tools on every system
+        if: runner.os == 'Linux' && (matrix.shard == 'base' || matrix.shard == 'all')
+        run: ./.tools/bin/task cross-tools
       # REPO-SPECIFIC STEP 2 of 2. go test runs every package without the race detector, in shuffled
       # order and never from the test cache; on the ubuntu leg alone, and never on a builder's pull
       # request, whose drain runs it (a race found there names its head), a second run puts the packages

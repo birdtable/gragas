@@ -345,6 +345,7 @@ budgets:
   # raised by 11, from 11831 to 11842, the count on the tree merged with main aa1c45f4d: the self-check member removes the project state file its fetch wrote when the tree had none before (cmd/gragas-dev/selfcheck.go), so nothing it wrote outlives it and a test beside it never sees .gragas/state.yaml
   # raised by 47, from 11842 to 11889, the count on the tree merged with main 0588c03bf: gragas-dev fuzz builds each target with a one-execution run before its clock starts (cmd/gragas-dev/fuzz.go, 46, with the --build limit in main.go, 1), so a cold runner's compile is not counted against the target's fuzz time and grace
   # raised by 7, from 11889 to 11896, the count on the tree merged with main 8c11561e2: gragas-dev fuzz --keep-going starts every target past a failed one and names each that failed, so one red target no longer hides the rest of the night's results (cmd/gragas-dev/fuzz.go, 6, with the flag's line in main.go, 1)
-    limit: 11896
+  # raised by 81, from 11896 to 11977, the count on this branch: gragas-dev tools-cross builds each go tool for every system tools.yaml pins and holds the files to those pins, so a sum no runner of a pull request is on is proved on CI (cmd/gragas-dev/toolscross.go, with its case and usage lines in main.go)
+    limit: 11977
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"

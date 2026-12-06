@@ -67,6 +67,9 @@ vars:
     subset-build self-check
   # Every system of the list (arch.ports.4), this list.
   CROSS: [linux/amd64, linux/arm64, darwin/arm64, windows/amd64, freebsd/amd64]
+  # The systems tools.yaml pins a go tool's sha256 on: cross-tools builds each go tool for every one of them on one runner
+  # and holds it to its pin (internal/tools_cross_test.go holds this list to the pins).
+  TOOL_PLATFORMS: [linux/amd64, linux/arm64, darwin/amd64, darwin/arm64, windows/amd64]
   # CROSS in two halves, the vet members of the static job and of CI's landing: each system once, in one half.
   VET_LINUX: [linux/amd64, linux/arm64, freebsd/amd64]
   VET_OTHER: [darwin/arm64, windows/amd64]
@@ -698,6 +701,21 @@ tasks:
         timeout: 20m
       - cmd: '{{.GATE}} pnpm -C tools/.node --tools "{{.TOOLS}}" -- install --frozen-lockfile --config.dangerously-allow-all-builds=false --config.strict-dep-builds=true'
         timeout: 20m
+
+  # The sha256 pins of a system no runner of CI is on (darwin/amd64, linux/arm64 and, on a pull request, darwin/arm64) were
+  # trusted on the word of the builder, who built each tool twice on one machine. The stated build is a cross build that prints
+  # the same file on every machine (tools.yaml's header), so each go tool is built here for every system the file pins, into
+  # .tools/cross/<goos>-<goarch> and not into .tools/bin, and held to that system's pin by tools-check, which reads the file and its
+  # build info and runs nothing. A pin that is not the build is red and names the sha256 the build printed.
+  cross-tools:
+    desc: Build each go tool for every system of TOOL_PLATFORMS with the stated build, into .tools/cross, and hold each file to the sha256 tools.yaml pins for that system; needs the module cache or the network, as tools-go does
+    cmds:
+      - cmd: "{{.GOFLAGS_GUARD}}"
+        timeout: 20m
+      # gragas-dev tools-cross builds, per system, each tool as tools-go does with GOOS and GOARCH of that system, into a folder
+      # of its own under .tools/cross, and runs tools-check over it for that system's pins. It is Go, as tools-go is.
+      - cmd: '{{.GATE}} tools-cross --platforms {{join "," .TOOL_PLATFORMS}} --lock {{.LOCK_FILE}} --pins {{.PINS_FILE}} --bin .tools/cross {{join " " .GO_TOOLS}}'
+        timeout: 40m
 
   tools-go:
     desc: The go tools' part of task tools, which runs it, with no download once the tools module is in the module cache. Each tool of GO_TOOLS that is missing from .tools/bin, is not built from tools/go.sum or is not the sha256 tools.yaml pins is removed and built again with the stated build, so a changed file whose build ID go still reads as current is replaced rather than kept (supply.install.10)
