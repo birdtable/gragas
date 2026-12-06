@@ -40,6 +40,9 @@ type ProjectAsk struct {
 	WithdrawnDays int
 	// Kept is where the explain index is kept; its zero value keeps none.
 	Kept Kept
+	// Releases is the releases cache a book's parent is read from, to resolve
+	// the chain the explain index keeps its preset of.
+	Releases Releases
 }
 
 // CheckProjectAt finds the project the working folder start is in, with the
@@ -101,7 +104,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err != nil {
 		return model.ProjectCheck{}, err
 	}
-	keepIndex(p, l, ask, rep.Book)
+	keepIndex(ctx, p, l, ask, rep.Book)
 	repo, err := p.Tree.FS(l.Root)
 	if err != nil {
 		return model.ProjectCheck{}, fmt.Errorf("open the project to read: %w", err)

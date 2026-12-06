@@ -28,6 +28,13 @@ type Projects interface {
 	// found something new; it writes nothing else. The error is a project not
 	// ready to read, or one with an open run.
 	Status(ctx context.Context) (model.ProjectStatus, error)
+	// ExplainProject is explain in a project: a config line (a tool and its
+	// entry key), a rule by id or alias, or a path, against the release the
+	// lock names. A rule or path that is not there is a *coreapi.UnknownRule.
+	ExplainProject(ctx context.Context, asked []string) (model.ProjectExplained, error)
+	// ToolsProject is tools in a project: each tool the release binds, its
+	// config files and each entry's observation, against the lock's release.
+	ToolsProject(ctx context.Context) (model.ProjectTools, error)
 }
 
 // Releases are the operations of fetch: the release a project's pin names,
