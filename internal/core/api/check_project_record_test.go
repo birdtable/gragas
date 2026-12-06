@@ -14,11 +14,11 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// recordWorld is a project whose book binds the tool lint-a, tested at 2.5.0,
+// stateRecordWorld is a project whose book binds the tool lint-a, tested at 2.5.0,
 // with the state file state in its tree, and the plugin that reads lint-a's
 // config at that version: a check of it finds lint-a at 2.5.0. It answers the
 // loaded project and the ask that opens the history with files as git's index.
-func recordWorld(t *testing.T, state string, index map[string]string) (projWorld, project.Loaded, coreapi.ProjectAsk) {
+func stateRecordWorld(t *testing.T, state string, index map[string]string) (projWorld, project.Loaded, coreapi.ProjectAsk) {
 	t.Helper()
 	const tool = "lint-a"
 	w := porttest.NewWorld(t)
@@ -84,7 +84,7 @@ func TestCheckRecordsTheToolsItFoundInTheStateFile(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			w, l, a := recordWorld(t, state, c.index)
+			w, l, a := stateRecordWorld(t, state, c.index)
 			if c.noGit {
 				a.OpenHistory = func() (port.History, error) { return nil, errors.New("no git here") }
 			}
