@@ -1,0 +1,26 @@
+package contract
+
+// Derivations returns the derivation rules of the field reference, by the section
+// of the page ("entity-health") and the field's dotted name ("numbers[].name"),
+// joined by a slash. A field with no row reads "to be written" until the
+// ticket that computes it writes one. The text is what the engine computes, so
+// a rule here is a current fact (docs.freshness.4): it is held by the
+// engine's own code and its tests, and it says what is built.
+func Derivations() map[string]string {
+	return map[string]string{
+		"document-bundle/health":        "the release's seven health numbers: `entity-health`, computed by the engine at the release and never edited (S29)",
+		"entity-release/health":         "the seven health numbers of the release, computed by the engine from the rulebook, its proof grid and its history at the release; never typed, never edited, and never folded with signals (S29)",
+		"entity-health/numbers":         "seven numbers in S29's order: rules-held, entries-explained, proof-pass-rate, completeness, review-currency, attention-size, days-to-active-median. Each is derived from the rulebook, the proof grid and the history alone, and from no clock: the release date is an authored input (S57)",
+		"entity-health/numbers[].name":  "one of the seven names above, in that order",
+		"entity-health/numbers[].value": "the number, shown no finer than its source resolves. A ratio is the exact decimal of its numerator over its denominator to 4 places, rounded half to even; attention-size and days-to-active-median are whole numbers. A live rule is one that is active or trial. rules-held: live rules held by at least one binding, over live rules. entries-explained: entries that map to a rule, over all entries, an upstream entry no rule explains included. proof-pass-rate: grid results `pass` over those that ran (`pass` and `fail`); `not run` and `reviewed` did not run. completeness: active rules with a source, an example pair and a decision (a history entry naming one), over active rules. review-currency: live rules whose review-by is on or after the release date, over live rules that have one. attention-size: rules with at least one item of seven kinds, once however many apply: an unproven binding; a missing source, example pair or decision, asked of live rules only; an overdue review-by; planned past its zero-by; a blocked binding. days-to-active-median: whole UTC days from a rule's `proposed` to its `active` in the history, the median, the lower middle of an even count. A number that cannot be established, because its denominator is empty or no rule went active, is null with a reason and never 0; a rulebook with no rules shows every number as \"no rules\"",
+		"entity-health/resolved":        "true for the set an overlay presents over its resolved chain, false for the set of its own rules and for a rulebook's only set (S54); an overlay's two sets arrive with M5-18",
+	}
+}
+
+// derivationOf is the derivation of one field of a section, or the placeholder.
+func derivationOf(section, field string) string {
+	if d, ok := Derivations()[section+"/"+field]; ok {
+		return d
+	}
+	return "to be written"
+}
