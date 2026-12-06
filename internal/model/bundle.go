@@ -69,9 +69,44 @@ type Bundle struct {
 	// rule's id, each a version in release order. Display only: the gate
 	// counts its trial window from the history itself.
 	TrialShipped map[RuleID][]string `json:"trial_shipped,omitempty"`
+	// Health are the seven numbers of the release, in S29's order, each with
+	// its value or the reason it has none. Decides: the writer refuses a
+	// bundle holding a number with no value, naming it and why, since the
+	// contract has no place for one.
+	Health []BundleNumber `json:"health,omitempty"`
+	// Derived says the bump, the changelog and the rule maps were derived for
+	// this bundle. Decides: the writer refuses a bundle that is not, since
+	// the contract needs all three.
+	Derived bool `json:"derived,omitempty"`
+	// Bump is the release's bump from the last release's version, major for
+	// a first release. Decides: the writer refuses a bundle with none.
+	Bump string `json:"bump,omitempty"`
+	// Changelog is this release's changelog. Display only.
+	Changelog ChangelogRelease `json:"changelog"`
+	// RuleMaps are the maps toward each rulebook the book declares one for.
+	// Display only.
+	RuleMaps []BundleRuleMap `json:"rule_maps,omitempty"`
 	// Gaps are the fields whose input is not built yet, in the order of 16.9.
 	// Decides: a bundle with a gap is refused by the writer, which names each.
 	Gaps []BundleGap `json:"gaps,omitempty"`
+}
+
+// BundleNumber is one of the release's seven health numbers.
+type BundleNumber struct {
+	// Name is the number's name. Display only.
+	Name string `json:"name"`
+	// Value is the number, nil where it cannot be established. Display only.
+	Value *float64 `json:"value,omitempty"`
+	// Reason is why Value is nil, "" where it is not. Display only.
+	Reason string `json:"reason,omitempty"`
+}
+
+// BundleRuleMap is the map of the rulebook released toward one other.
+type BundleRuleMap struct {
+	// Toward is the name of the rulebook mapped toward. Display only.
+	Toward string `json:"toward"`
+	// Rows are the rows, in the order of their left ids. Display only.
+	Rows []RuleMapRow `json:"rows"`
 }
 
 // BundleRelease is what a bundle says of its release.

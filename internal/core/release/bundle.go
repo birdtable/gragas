@@ -62,6 +62,9 @@ type Inputs struct {
 	// rule's id, in release order: this release among them where it ships
 	// the rule so. A rule with none is not here.
 	TrialShipped map[model.RuleID][]string
+	// Derive is what the bump, the changelog and the rule maps are derived
+	// from; nil leaves the three as gaps.
+	Derive *Derivation
 }
 
 // AssembleBundle is the bundle of in: every field of 16.9 whose input is
@@ -86,7 +89,9 @@ func AssembleBundle(in Inputs) model.Bundle {
 		// the releases each rule on trial shipped in, which the history at
 		// each release tag and this release's own give
 		TrialShipped: in.TrialShipped,
-		Gaps:         Gaps(),
+	}
+	if in.Derive == nil {
+		b.Gaps = Gaps()
 	}
 	// the checker code by digest, and what it is refused over, under the
 	// governance identity holds and the reviews the history records
@@ -114,7 +119,41 @@ func AssembleBundle(in Inputs) model.Bundle {
 			}
 		}
 	}
+	// the seven numbers of the release, from the truth the caller derived
+	b.Health = healthNumbers(HealthOf(HealthTruth{Coverage: in.Coverage, Held: in.Held}, in.Grid, in.Book, in.Book.History, in.Release.Date))
+	if in.Derive != nil {
+		deriveInto(&b, *in.Derive)
+	}
 	return b
+}
+
+// deriveInto sets the bump, the changelog and the rule maps of b from d, and
+// what the release is refused over where they cannot be derived.
+func deriveInto(b *model.Bundle, d Derivation) {
+	got, err := Derive(*b, d)
+	if err != nil {
+		got.Refusals = append(got.Refusals, model.BundleRefusal{Subject: "the release's change", Why: err.Error()})
+	}
+	b.Derived = err == nil
+	if err == nil {
+		b.Bump, b.Changelog, b.RuleMaps = got.Bumped.Level.String(), got.Changelog, got.RuleMaps
+	}
+	b.Refusals = append(b.Refusals, got.Refusals...)
+}
+
+// healthNumbers are the numbers of the release's own set, as a bundle holds
+// them.
+func healthNumbers(h Health) []model.BundleNumber {
+	var out []model.BundleNumber
+	for _, s := range h.Sets {
+		if s.Label != HealthLabel {
+			continue
+		}
+		for _, n := range s.Numbers {
+			out = append(out, model.BundleNumber{Name: n.Name, Value: n.Value, Reason: n.Reason})
+		}
+	}
+	return out
 }
 
 // Gaps are the fields of 16.9 whose input is not built yet, in the bundle's
@@ -123,9 +162,7 @@ func AssembleBundle(in Inputs) model.Bundle {
 func Gaps() []model.BundleGap {
 	return []model.BundleGap{
 		{Field: "release.bump", Why: "the bump the release's changelog decides"},
-		{Field: "release.health", Why: "the seven numbers of the release"},
 		{Field: "changelog", Why: "this release's changelog entries with their consumer actions"},
-		{Field: "health", Why: "the seven numbers of the release"},
 		{Field: "rule_map", Why: "the map toward each mapped rulebook"},
 	}
 }
