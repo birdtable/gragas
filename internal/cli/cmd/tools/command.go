@@ -37,12 +37,17 @@ names that no rule binds to is listed with no entry; a tool with
 no plugin says so, and while a tool a rule binds to has none the
 run ends not ready and names the step that installs one. Then the checker code the rulebook declares, by name
 and publisher: its own, and an import's by reference under the
-import's name; nothing of the code is read or run. It does not
+import's name; nothing of the code is read or run. The rulebook form does not
 read the tools' own configs: the entries
 that no rule explains are counted by coverage, which owns them,
-so none is listed here. This is the rulebook form; the form for
-a project comes with the project commands. It reads and
-changes nothing.
+so none is listed here. In a project, where a pin and no rulebook
+is, it lists the tools of the release the lock names with the config
+file each is read from, each entry's observation against that
+release (as-set, tighter, weaker, absent, excluded) and the entries
+of the config no rule explains, each naming its tool. A newer pin
+changes nothing it says until the lock follows it. It writes the
+explain index and the config cache, which are no record, and
+nothing else.
 
   gragas tools
   gragas tools --json`
@@ -51,6 +56,9 @@ changes nothing.
 func New(s kit.Session) *cobra.Command {
 	c := &cobra.Command{Use: "tools", Short: Row().Summary, Long: long, Args: cobra.NoArgs}
 	c.RunE = func(c *cobra.Command, _ []string) error {
+		if done, code := inProject(c, s); done {
+			return s.Exit(code)
+		}
 		l, err := s.Tools(c.Context())
 		if err != nil {
 			return s.Exit(notReady(s, err))
@@ -98,7 +106,7 @@ func notReady(s kit.Session, err error) int {
 	case errors.Is(err, coreapi.ErrNotReady):
 		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: "gragas version"})
 	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):
-		return s.End(kit.Ending{Word: model.NotReady, What: err.Error() + ". tools lists a rulebook's tools here, and the form for a project comes later", Next: "gragas init"})
+		return s.End(kit.Ending{Word: model.NotReady, What: err.Error() + ". tools lists a rulebook's tools here, or a project's where a pin is", Next: "gragas init"})
 	case errors.As(err, &findings):
 		return s.End(kit.Ending{Word: model.NotReady, What: err.Error(), Next: "gragas validate"})
 	}

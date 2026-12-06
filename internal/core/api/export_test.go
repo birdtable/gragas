@@ -7,6 +7,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -83,6 +84,17 @@ func EmptiedTreeListing(ctx context.Context, tree port.Tree, h port.History, roo
 	return got, err, serr
 }
 
+// RowsAt is the rows an explain of a path asks, from the working folder here
+// below root, over rows, for the tests of the path's reading.
+func RowsAt(p port.Ports, root model.Root, here string, rows []project.IndexRow, asked string) ([]project.IndexRow, bool, error) {
+	r := &projectRead{p: p, l: project.Loaded{Root: root}, here: here, idx: project.Index{Rows: rows}}
+	return r.rowsAt(asked)
+}
+
+// PluginsInstalled is the key part a config set takes from the plugins
+// installed under a's root.
+func PluginsInstalled(ctx context.Context, a AuditPlugins) (string, error) { return a.installed(ctx) }
+
 // RevTreeOver is the Tree of root at rev that a replay is handed, over tree,
 // for the tests of what it answers itself and what it passes to tree.
 func RevTreeOver(ctx context.Context, tree port.Tree, h port.History, root model.Root, rev string) (port.Tree, error) {
@@ -92,3 +104,9 @@ func RevTreeOver(ctx context.Context, tree port.Tree, h port.History, root model
 // ErrNotAtRev is what a rev tree's root refuses a call it has no answer to
 // with: a host path's place in it, a root below it, its walk as an fs.FS.
 var ErrNotAtRev = errNotAtRev
+
+// HeldToLock is the check AtLock makes of a cached release against lock's
+// bundle_digest, for the tests of what it refuses.
+func HeldToLock(tree port.Tree, lock *model.ProjectLock, book model.Root) error {
+	return heldToLock(tree, lock)(book)
+}

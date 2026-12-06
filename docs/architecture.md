@@ -444,7 +444,7 @@ A run record carries its format version and the same fixed fields whoever did th
 | `.gragas/report.json` | `report` | yes, by the next report | replaced whole: a reader sees the old file or the new one |
 | `.gragas/state.yaml` | status, check, prove, upgrade | yes, by the next fetch | replaced whole |
 | the run journal and its copies | `apply` | no, but it is transient: closed records are kept for the age in the settings file | append, one line, flushed; a plain, versioned, append-only file [store.seams.6] |
-| the explain index, the config cache, the releases cache | `cache`-managed, written by explain, check and fetch | yes | replaced whole |
+| the explain index, the config cache, the releases cache | `cache`-managed, written by explain, tools, check and fetch | yes | replaced whole |
 | the lock files | `apply`, `proof.Run` | not state | a kernel advisory lock, no content that matters |
 
 Backup of the two non-rebuildable kinds is git, the owner's own. The engine owns no store that git does not carry and that cannot be rebuilt, so a restore drill has nothing to restore beyond crash injection's before-or-after invariant [store.recovery.1, store.recovery.2].
