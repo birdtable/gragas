@@ -175,58 +175,61 @@ func rank(s model.Strength) (n int, ok bool) {
 // ruleReasons are the reasons one rule's diff gives.
 func ruleReasons(r RuleDiff) []BumpReason {
 	var out []BumpReason
-	add := func(l Level, w Why) { out = append(out, BumpReason{Rule: r.ID, Why: w, Level: l}) }
-	wasMust := r.WasStrength == model.Must
-	mustNow := r.Strength == model.Must
+	must := r.WasStrength == model.Must || r.Strength == model.Must
 	for _, c := range r.Changes {
-		switch c {
-		case RuleAdded:
-			add(LevelMinor, WhyRuleAdded)
-		case RuleRemoved:
-			if wasMust {
-				add(LevelMajor, WhyMustRemoved)
-			} else {
-				add(LevelMajor, WhyIDWithoutSuccessor)
-			}
-		case RuleRenumbered:
-			add(LevelMinor, WhyRuleRenumbered)
-		case RuleRetired:
-			switch {
-			case wasMust:
-				add(LevelMajor, WhyMustRetired)
-			case r.ReplacedBy == "":
-				add(LevelMajor, WhyIDWithoutSuccessor)
-			default:
-				add(LevelMinor, WhyRuleChanged)
-			}
-		case RuleRestored:
-			add(LevelMinor, WhyRuleRestored)
-		case RuleStrength:
-			// A must that is no longer a must is weakened, and one that now has a
-			// strength outside the set cannot be compared, so it is too.
-			if _, ok := rank(r.Strength); wasMust && (!ok || !mustNow) {
-				add(LevelMajor, WhyMustWeakened)
-			} else {
-				add(LevelMinor, WhyRuleChanged)
-			}
-		case RuleScope:
-			// Whether a scope or an exemption loosens is not compared here, so on
-			// a must it counts as weakened: a major is never missed.
-			if wasMust || mustNow {
-				add(LevelMajor, WhyMustWeakened)
-			} else {
-				add(LevelMinor, WhyRuleChanged)
-			}
-		case RuleReplaced, RuleStatement:
-			add(LevelMinor, WhyRuleChanged)
-		case RuleExplanation, RuleTranslation, RuleRemedy:
-			add(LevelPatch, WhyProse)
-		}
+		out = append(out, changeReason(r, c))
 	}
 	for _, b := range r.Bindings {
-		out = append(out, bindingReason(r.ID, b, wasMust || mustNow))
+		out = append(out, bindingReason(r.ID, b, must))
 	}
 	return out
+}
+
+// changeReason is the reason one change of a rule gives.
+func changeReason(r RuleDiff, c RuleChange) BumpReason {
+	wasMust := r.WasStrength == model.Must
+	mustNow := r.Strength == model.Must
+	reason := func(l Level, w Why) BumpReason { return BumpReason{Rule: r.ID, Why: w, Level: l} }
+	switch c {
+	case RuleAdded:
+		return reason(LevelMinor, WhyRuleAdded)
+	case RuleRemoved:
+		if wasMust {
+			return reason(LevelMajor, WhyMustRemoved)
+		}
+		return reason(LevelMajor, WhyIDWithoutSuccessor)
+	case RuleRenumbered:
+		return reason(LevelMinor, WhyRuleRenumbered)
+	case RuleRetired:
+		switch {
+		case wasMust:
+			return reason(LevelMajor, WhyMustRetired)
+		case r.ReplacedBy == "":
+			return reason(LevelMajor, WhyIDWithoutSuccessor)
+		}
+		return reason(LevelMinor, WhyRuleChanged)
+	case RuleRestored:
+		return reason(LevelMinor, WhyRuleRestored)
+	case RuleStrength:
+		// A must that is no longer a must is weakened, and one that now has a
+		// strength outside the set cannot be compared, so it is too.
+		if _, ok := rank(r.Strength); wasMust && (!ok || !mustNow) {
+			return reason(LevelMajor, WhyMustWeakened)
+		}
+		return reason(LevelMinor, WhyRuleChanged)
+	case RuleScope:
+		// Whether a scope or an exemption loosens is not compared here, so on a
+		// must it counts as weakened: a major is never missed.
+		if wasMust || mustNow {
+			return reason(LevelMajor, WhyMustWeakened)
+		}
+		return reason(LevelMinor, WhyRuleChanged)
+	case RuleExplanation, RuleTranslation, RuleRemedy:
+		return reason(LevelPatch, WhyProse)
+	case RuleReplaced, RuleStatement:
+		return reason(LevelMinor, WhyRuleChanged)
+	}
+	return reason(LevelMinor, WhyRuleChanged)
 }
 
 // bindingReason is the reason one binding's change gives, on a rule that is a
