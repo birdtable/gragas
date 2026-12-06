@@ -211,14 +211,24 @@ func inProjectOf[T any](ctx context.Context, k kitSession, command string, op fu
 	return op(ctx, world, string(here))
 }
 
-// FetchPlan is fetch's dry run for the project around the working folder.
+// FetchPlan is fetch's dry run: for the parent the rulebook of the working
+// folder pins, when the folder holds one, as check tells its forms; else for
+// the project around the working folder.
 func (k kitSession) FetchPlan(ctx context.Context) (model.Fetch, error) {
+	if book, err := k.HoldsRulebook(ctx); err != nil || book {
+		return k.fetchParent(ctx, err, coreapi.FetchParentPlan)
+	}
 	return k.fetch(ctx, coreapi.FetchPlanAt)
 }
 
-// Fetch is fetch with --apply for the project around the working folder,
-// which reads the withdrawn list into this machine's state file.
+// Fetch is fetch with --apply: the parent the rulebook of the working folder
+// pins into the releases cache, when the folder holds one; else the release
+// of the project around the working folder, which reads the withdrawn list
+// into this machine's state file.
 func (k kitSession) Fetch(ctx context.Context) (model.Fetch, error) {
+	if book, err := k.HoldsRulebook(ctx); err != nil || book {
+		return k.fetchParent(ctx, err, coreapi.FetchParent)
+	}
 	ask := coreapi.FetchAsk{State: config.ProjectPath(config.ProjectState, ""), Today: k.s.today}
 	// settings the reader let through always have their days; none given leaves
 	// no cached list young enough
@@ -241,6 +251,21 @@ func (k kitSession) fetch(ctx context.Context, op func(context.Context, port.Por
 		return model.Fetch{}, err
 	}
 	return op(ctx, world, string(here), pinPath)
+}
+
+// fetchParent runs op, fetch's rulebook form, on the working folder with the
+// run's Remote and releases cache, unless held, the folder's stat, failed.
+func (k kitSession) fetchParent(ctx context.Context, held error, op func(context.Context, port.Ports, model.Root, coreapi.Releases) (model.Fetch, error)) (model.Fetch, error) {
+	if held != nil {
+		return model.Fetch{}, held
+	}
+	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.Fetch, error) {
+		p, err := k.s.withRemote(p, "fetch")
+		if err != nil {
+			return model.Fetch{}, err
+		}
+		return op(ctx, p, r, k.s.releases(false, coreapi.FetchParentLine))
+	})
 }
 
 // projectAsk is what the project check is asked with: the readers and the tiers,

@@ -93,7 +93,7 @@ type Fetched struct {
 // copy is removed from the cache; a removal that fails is joined to the
 // refusal.
 func Fetch(ctx context.Context, remote port.Remote, tree port.Tree, cache string, want Want, withdrawn []byte) (Fetched, error) {
-	if err := wantForm(want); err != nil {
+	if err := WantForm(want); err != nil {
 		return Fetched{}, err
 	}
 	var list *Withdrawn
@@ -154,9 +154,10 @@ func warn(out *Fetched, list *Withdrawn, version string) {
 	}
 }
 
-// wantForm refuses a hash that is empty or in no form this engine reads,
-// before anything is fetched.
-func wantForm(want Want) error {
+// WantForm refuses a hash that is empty or in no form this engine reads,
+// before anything is fetched. Fetch asks it first; Held asks it once the
+// cache holds the release, so a command that only plans asks it itself.
+func WantForm(want Want) error {
 	field := want.Field
 	if field == "" {
 		field = "the content hash"

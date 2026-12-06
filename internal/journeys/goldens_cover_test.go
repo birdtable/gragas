@@ -37,8 +37,6 @@ func knownGaps() []string {
 		"decision new --cite-binding",
 		"decision new --cite-rule",
 		"decision supersede --apply",
-		"fetch",
-		"fetch --apply",
 		"fix --decision",
 		"guard staged --merge-hook",
 		"history --at",
