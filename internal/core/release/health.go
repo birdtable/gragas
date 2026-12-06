@@ -170,7 +170,7 @@ func count(name string, n int) HealthNumber {
 func rulesHeld(c model.Coverage, live []model.Rule) HealthNumber {
 	held := map[model.RuleID]bool{}
 	for _, r := range c.Rules {
-		if len(r.Entries) > 0 {
+		if r.Held {
 			held[r.Rule] = true
 		}
 	}
@@ -269,6 +269,9 @@ func attentionSize(rules []model.Rule, held []model.Held, history []model.Histor
 	for _, r := range rules {
 		h := standing[r.ID]
 		live := r.Status == model.Active || r.Status == model.Trial
+		if !live {
+			continue
+		}
 		if h.Has(model.MarkUnproven) || h.Has(model.MarkBlocked) ||
 			live && (len(r.Sources) == 0 || len(r.Pairs) == 0 || !decided[r.ID]) ||
 			r.ReviewBy != "" && r.ReviewBy < date ||
