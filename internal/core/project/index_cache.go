@@ -6,8 +6,8 @@ package project
 // digest, never under the project.
 //
 // This store can be rebuilt: from the rulebook, the lock and the manifests
-// (the index), or from the tools' own config (the config cache). Only explain
-// and check write it, and cache clear removes it (store.seams.6). A file is
+// (the index), or from the tools' own config (the config cache). Only explain,
+// tools and check write it, and cache clear removes it (store.seams.6). A file is
 // replaced whole, so a reader sees the old one or the new one, and it is read
 // only through the owned read: a cache folder another account can change is
 // refused, never read. Any file that cannot be trusted whole (unreadable,

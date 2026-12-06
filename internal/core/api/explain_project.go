@@ -41,7 +41,9 @@ type projectRead struct {
 	idx   project.Index
 	cache project.Cache
 	kept  bool
-	book  func() (model.Book, error)
+	// here is the working folder below the root, "" for the root itself.
+	here string
+	book func() (model.Book, error)
 }
 
 // readProject loads the project at start with the pin at pinFile and its
@@ -56,7 +58,19 @@ func readProject(ctx context.Context, p port.Ports, start, pinFile string, ask P
 	if err != nil {
 		return nil, projectNotReady(err)
 	}
-	r := &projectRead{p: p, l: l, ask: ask}
+	rec, err := project.ReadRecords(p.Tree, l, project.Names(ask.Files))
+	if err != nil {
+		return nil, err
+	}
+	// until upgrade runs the answer is the lock's release, not the pin's (S14)
+	if l, err = project.AtLock(ctx, p.Tree, p.Remote, l, rec.Lock); err != nil {
+		return nil, projectNotReady(err)
+	}
+	here, err := hereOf(p.Tree, l.Root, start)
+	if err != nil {
+		return nil, err
+	}
+	r := &projectRead{p: p, l: l, ask: ask, here: here}
 	var held *model.Book
 	r.book = func() (model.Book, error) {
 		if held != nil {
@@ -145,10 +159,13 @@ func (r *projectRead) configOf(tool string) ([]project.ConfigFile, error) {
 // ones where the config set is the one they were read for, else its plugin's
 // answer, kept.
 func (r *projectRead) entriesOf(ctx context.Context, tool string, target model.TargetType, files []project.ConfigFile) ([]plugin.Entry, error) {
-	_, version, _ := r.ask.Plugins.entries(nil)(tool)
 	read := func() ([]plugin.Entry, error) { return r.readEntries(ctx, tool, target, files) }
 	if !r.kept {
 		return read()
+	}
+	version, err := r.ask.Plugins.installed(ctx)
+	if err != nil {
+		return nil, err
 	}
 	set, err := project.ConfigSetDigest(r.p.Tree, r.l, tool+"/"+string(target), version, files)
 	if err != nil {
@@ -269,4 +286,17 @@ func pageLink(base string, id model.RuleID) string {
 		return ""
 	}
 	return fmt.Sprintf("%s/%s", strings.TrimRight(base, "/"), id)
+}
+
+// hereOf is where the working folder start is below the repository's root,
+// "" for the root itself.
+func hereOf(tree port.Tree, root model.Root, start string) (string, error) {
+	if start == string(root) {
+		return "", nil
+	}
+	rel, err := tree.Within(root, start)
+	if err != nil {
+		return "", fmt.Errorf("place the working folder %s in the repository %s: %w", start, root, err)
+	}
+	return rel, nil
 }

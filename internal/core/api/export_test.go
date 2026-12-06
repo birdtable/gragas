@@ -7,6 +7,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -82,3 +83,14 @@ func EmptiedTreeListing(ctx context.Context, tree port.Tree, h port.History, roo
 	_, serr := e.Stat(root, stat)
 	return got, err, serr
 }
+
+// RowsAt is the rows an explain of a path asks, from the working folder here
+// below root, over rows, for the tests of the path's reading.
+func RowsAt(p port.Ports, root model.Root, here string, rows []project.IndexRow, asked string) ([]project.IndexRow, bool, error) {
+	r := &projectRead{p: p, l: project.Loaded{Root: root}, here: here, idx: project.Index{Rows: rows}}
+	return r.rowsAt(asked)
+}
+
+// PluginsInstalled is the key part a config set takes from the plugins
+// installed under a's root.
+func PluginsInstalled(ctx context.Context, a AuditPlugins) (string, error) { return a.installed(ctx) }

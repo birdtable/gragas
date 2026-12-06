@@ -106,6 +106,40 @@ func Load(ctx context.Context, tree port.Tree, names port.FileNames, remote port
 	return Loaded{Root: root, Pin: pin, PinPath: pinPath, Folder: folder, Rulebook: book}, nil
 }
 
+// AtLock is l read at the release its lock names (S14): until upgrade runs, a
+// pin bumped past the lock changes nothing a reading command says. It is l
+// itself where there is no lock, where the pin is a folder, or where the lock
+// holds the pin's version. Otherwise it is l with the cache's copy of the
+// lock's release as its rulebook, opened and summed as Load does, and a pin
+// that holds that release's version and the tree's own sum, so the index
+// keyed on it (BookKey) is keyed on what was read. The copy is never fetched:
+// one the cache does not hold is not ready, naming the release.
+func AtLock(ctx context.Context, tree port.Tree, remote port.Remote, l Loaded, lock *model.ProjectLock) (Loaded, error) {
+	held := lock.ReleaseVersion()
+	if held == "" || l.Pin.Version == "" || held == l.Pin.Version {
+		return l, nil
+	}
+	book, err := remote.Fetched(ctx, l.Pin.Source, "v"+held)
+	switch {
+	case errors.Is(err, port.ErrUnavailable):
+		return Loaded{}, &NotReady{Why: fmt.Sprintf("%s: release %s of %s, which the lock names, cannot be read: no git is named in the settings", l.PinPath, held, l.Pin.Rulebook), Err: err}
+	case errors.Is(err, port.ErrNotFetched):
+		return Loaded{}, &NotReady{Why: fmt.Sprintf("%s: release %s of %s, which the lock names, is not in the releases cache, and the pin names %s", l.PinPath, held, l.Pin.Rulebook, l.Pin.Version), Err: err}
+	case err != nil:
+		return Loaded{}, fmt.Errorf("%s: read release %s of %s from the releases cache: %w", l.PinPath, held, l.Pin.Rulebook, err)
+	}
+	sum, err := remote.Sum(ctx, book)
+	if err != nil {
+		return Loaded{}, fmt.Errorf("%s: sum the cached release %s of %s: %w", l.PinPath, held, l.Pin.Rulebook, err)
+	}
+	root, err := tree.Open(string(book))
+	if err != nil {
+		return Loaded{}, fmt.Errorf("%s: open the cached copy of release %s of %s: %w", l.PinPath, held, l.Pin.Rulebook, err)
+	}
+	l.Pin.Version, l.Pin.ContentHash, l.Rulebook = held, sum, root
+	return l, nil
+}
+
 // readPin finds the repository around start and the nearest pin in it, as
 // Load says, and reads the pin with r, whose file it sets: the repository's
 // root, the pin's path, the folder that holds it, the pin and its reader.
