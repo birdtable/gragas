@@ -113,7 +113,7 @@ func (c Coverage) BoundRules(rules []Rule) []Rule {
 	}
 	var out []Rule
 	for _, r := range rules {
-		if LiveRule(r) && bound[r.ID] {
+		if bound[r.ID] {
 			out = append(out, r)
 		}
 	}
