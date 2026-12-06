@@ -2011,6 +2011,10 @@
         {
           "word": "not ready",
           "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
         }
       ],
       "json_kind": "resolve"

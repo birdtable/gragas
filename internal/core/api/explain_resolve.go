@@ -27,7 +27,8 @@ type ChainAsk struct {
 // with no parent is the one layer; an overlay reads its parent's bundle at its
 // pin through readPinned as a value (A50), fetched into the releases cache
 // when ask.Fetch says so, and one that cannot be read is a *ParentError,
-// which is ErrNotReady, naming the pin.
+// which is ErrNotReady, naming the pin. A chain is two layers at most: a
+// parent that pins a parent of its own is a *ParentError too (pastTwoLayers).
 func ResolveChain(ctx context.Context, p port.Ports, root model.Root, ask ChainAsk) (model.ResolveReport, error) {
 	if err := ctx.Err(); err != nil {
 		return model.ResolveReport{}, err
@@ -43,6 +44,9 @@ func ResolveChain(ctx context.Context, p port.Ports, root model.Root, ask ChainA
 		return model.ResolveReport{}, err
 	}
 	if rel != nil {
+		if err := pastTwoLayers(rel); err != nil {
+			return model.ResolveReport{}, err
+		}
 		parents = append(parents, parentLayer(book.Identity.Extends.Rulebook, &rel.doc))
 	}
 	r, err := link.Resolve(book, parents)
@@ -50,4 +54,21 @@ func ResolveChain(ctx context.Context, p port.Ports, root model.Root, ask ChainA
 		return model.ResolveReport{}, fmt.Errorf("resolve the book through its parents: %w", err)
 	}
 	return model.ResolveReport{Dir: dir, Resolved: r}, nil
+}
+
+// pastTwoLayers is the *ParentError of a parent whose bundle pins a parent of
+// its own, nil for one that pins none. The grandparent is read from nowhere,
+// so its rules would be missing from the chain, and resolving the two layers
+// alone would list an effective rulebook that is not the chain's. The
+// parent's own pin is not read to decide anything else: only that one is
+// there, which ends the run, so it can only narrow what resolves. The
+// grandparent is named for the person, as its bundle gives it.
+func pastTwoLayers(rel *pinnedRelease) *ParentError {
+	gp := rel.doc.Identity.Extends
+	if gp == nil {
+		return nil
+	}
+	why := fmt.Sprintf("a chain past two layers is not resolved yet: the %s %s extends %s %s, and this engine reads the %s alone",
+		rel.pin.role, rel.pin.name(), gp.Rulebook, gp.Version, rel.pin.role)
+	return &ParentError{Msg: why, Why: why}
 }

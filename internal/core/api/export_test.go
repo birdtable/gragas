@@ -94,3 +94,13 @@ func RowsAt(p port.Ports, root model.Root, here string, rows []project.IndexRow,
 // PluginsInstalled is the key part a config set takes from the plugins
 // installed under a's root.
 func PluginsInstalled(ctx context.Context, a AuditPlugins) (string, error) { return a.installed(ctx) }
+
+// RevTreeOver is the Tree of root at rev that a replay is handed, over tree,
+// for the tests of what it answers itself and what it passes to tree.
+func RevTreeOver(ctx context.Context, tree port.Tree, h port.History, root model.Root, rev string) (port.Tree, error) {
+	return newRevTree(ctx, tree, h, root, rev, false)
+}
+
+// ErrNotAtRev is what a rev tree's root refuses a call it has no answer to
+// with: a host path's place in it, a root below it, its walk as an fs.FS.
+var ErrNotAtRev = errNotAtRev
