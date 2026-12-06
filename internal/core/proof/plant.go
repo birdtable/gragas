@@ -36,15 +36,14 @@ func plant(data []byte) ([]byte, error) {
 		}
 		out.Write(data[:i])
 		rest := data[i+len(plantOpen):]
-		end := bytes.Index(rest, []byte(plantClose))
-		if end < 0 {
+		body, after, closed := bytes.Cut(rest, []byte(plantClose))
+		if !closed {
 			return nil, fmt.Errorf("%w: a marker has no closing %s", ErrPlant, plantClose)
 		}
-		after := rest[end+len(plantClose):]
 		if len(after) > 0 && after[0] == '@' {
 			return nil, fmt.Errorf("%w: a marker is closed by more than two @", ErrPlant)
 		}
-		if err := joinParts(&out, rest[:end]); err != nil {
+		if err := joinParts(&out, body); err != nil {
 			return nil, err
 		}
 		data = after
