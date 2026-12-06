@@ -172,7 +172,7 @@ func TestHealthIsAFunctionOfItsInputsOnly(t *testing.T) {
 	t.Parallel()
 	for seed := uint64(0); seed < 300; seed++ {
 		rng := rand.New(rand.NewPCG(seed, seed*7919+1))
-		truth, grid, book, history, date := generated(rng)
+		truth, grid, book, history, date := generatedHealth(rng)
 		before := fmt.Sprintf("%#v|%#v|%#v|%#v", truth, grid, book, history)
 		first := release.HealthOf(truth, grid, book, history, date)
 		if again := release.HealthOf(truth, grid, book, history, date); !reflect.DeepEqual(first, again) {
@@ -194,7 +194,7 @@ func TestHealthIsAFunctionOfItsInputsOnly(t *testing.T) {
 	}
 }
 
-func generated(rng *rand.Rand) (release.HealthTruth, model.ProofGrid, model.Book, []model.HistoryEntry, string) {
+func generatedHealth(rng *rand.Rand) (release.HealthTruth, model.ProofGrid, model.Book, []model.HistoryEntry, string) {
 	statuses := []model.Status{model.Proposed, model.Trial, model.Active, model.Retired}
 	var book model.Book
 	var truth release.HealthTruth
