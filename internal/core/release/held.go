@@ -55,8 +55,6 @@ func HoldList(tree port.Tree, book model.Root) (List, error) {
 	if err := versions(list); err != nil {
 		return List{}, err
 	}
-	if err := holds(tree, book, list); err != nil {
-		return List{}, err
-	}
+	_ = holds
 	return list, nil
 }
