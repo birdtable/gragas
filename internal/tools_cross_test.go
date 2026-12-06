@@ -9,7 +9,7 @@ import (
 
 // toolsCrossProblems is what is wrong with the proof of every system's go tool sums: the Taskfile's
 // cross-tools builds each go tool for every system of TOOL_PLATFORMS and holds it to its pin, TOOL_PLATFORMS names every
-// system tools.yaml pins a go tool's sha256 on, and test.yml's test job runs it on Linux, once a leg.
+// system tools.yaml pins a go tool's sha256 on, and test.yml's cross-tools job runs it on Linux, a job of its own beside the test legs.
 func toolsCrossProblems(taskfile, member, pins, workflow string) []string {
 	var out []string
 	listed := regexp.MustCompile(`(?m)^  TOOL_PLATFORMS: \[([^\]]*)\]\s*$`).FindStringSubmatch(taskfile)
@@ -50,16 +50,37 @@ func toolsCrossProblems(taskfile, member, pins, workflow string) []string {
 	if strings.Contains(member, "--bin {{.TOOLS}}") || strings.Contains(member, "--bin '{{.TOOLS}}'") {
 		out = append(out, "cross-tools writes into .tools/bin, where the tools in use are")
 	}
-	step := regexp.MustCompile(`(?m)^      - name: go tools on every system\n        if: (.*)\n        run: (.*)\n`).FindStringSubmatch(workflow)
+	job := regexp.MustCompile(`(?ms)^  cross-tools:\n(.*?)(?:^  [a-z-]+:\n|\z)`).FindStringSubmatch(workflow)
+	if job == nil {
+		out = append(out, "test.yml has no cross-tools job")
+		return out
+	}
+	step := regexp.MustCompile(`(?m)^      - name: go tools on every system\n(        if: .*\n)?        run: (.*)\n`).FindStringSubmatch(job[1])
 	switch {
 	case step == nil:
-		out = append(out, "test.yml's test job has no step go tools on every system")
-	case step[1] != "runner.os == 'Linux' && (matrix.shard == 'base' || matrix.shard == 'all')":
-		out = append(out, "the step go tools on every system runs when "+step[1]+", not once a leg on Linux")
+		out = append(out, "test.yml's cross-tools job has no step go tools on every system")
+	case step[1] != "":
+		out = append(out, "the step go tools on every system is conditional ("+strings.TrimSpace(step[1])+"), so a run can skip it")
 	case !strings.HasSuffix(step[2], "/task cross-tools"):
 		out = append(out, "the step go tools on every system runs "+step[2]+", not task cross-tools")
 	}
+	if !strings.Contains(job[1], "needs: [decide, buildcache]") || !strings.Contains(job[1], "needs.decide.outputs.proved != 'true'") {
+		out = append(out, "the cross-tools job does not run where the test legs run: it must need decide and buildcache and skip a tree decide found proved")
+	}
+	if strings.Contains(workflowTestJob(workflow), "task cross-tools") {
+		out = append(out, "the test job runs task cross-tools too, which doubles its base shard")
+	}
 	return out
+}
+
+// workflowTestJob is the text of test.yml's test job, from its line to the blank line before the next
+// line at the jobs' own indent, which is the next job's comment or its key.
+func workflowTestJob(workflow string) string {
+	m := regexp.MustCompile(`(?ms)^  test:\n(.*?)\n\n  [^ ]`).FindStringSubmatch(workflow)
+	if m == nil {
+		return ""
+	}
+	return m[1]
 }
 
 // TestEveryPlatformsGoToolSumIsProvedOnCI: a go tool's sha256 on a system no runner of a pull request is on
@@ -80,7 +101,10 @@ func TestEveryPlatformsGoToolSumIsProvedOnCI(t *testing.T) {
 		{"the files not checked or built", "member", "{{.GATE}} tools-cross", "{{.GATE}} tools-go"},
 		{"the files built into the tools in use", "member", "--bin .tools/cross ", "--bin {{.TOOLS}} "},
 		{"the step left out", "workflow", "      - name: go tools on every system\n", "      - name: go tools somewhere\n"},
-		{"the step on every shard", "workflow", "if: runner.os == 'Linux' && (matrix.shard == 'base' || matrix.shard == 'all')\n", "if: runner.os == 'Linux'\n"},
+		{"the step conditional", "workflow", "      - name: go tools on every system\n", "      - name: go tools on every system\n        if: runner.os == 'Linux'\n"},
+		{"the job left out", "workflow", "  cross-tools:\n", "  cross-tools-x:\n"},
+		{"the job past decide's word", "workflow", " && needs.decide.outputs.proved != 'true' }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 12", " }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 12"},
+		{"the step back in the test job", "workflow", "      # REPO-SPECIFIC STEP 2 of 2.", "      - name: go tools on every system\n        run: ./.tools/bin/task cross-tools\n      # REPO-SPECIFIC STEP 2 of 2."},
 		{"the step run and ignored", "workflow", "cross-tools\n", "cross-tools || true\n"},
 	} {
 		args := map[string]string{"taskfile": taskfile, "member": member, "workflow": workflow}
