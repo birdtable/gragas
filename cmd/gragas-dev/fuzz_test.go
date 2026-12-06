@@ -134,7 +134,9 @@ func TestKeepGoingRunsEveryTargetPastAFailedOneAndNamesEach(t *testing.T) {
 			if !strings.Contains(out.String(), "2 of 5 targets failed (FuzzFour, FuzzTwo)") {
 				t.Errorf("keepGoing does not name each failed target:\n%s", out.String())
 			}
-		} else if want := []string{"FuzzFour"}; !slices.Equal(ran, want) {
+		} else if want := []string{"FuzzFive", "FuzzFour"}; !slices.Equal(ran, want) {
+			// The targets start in sorted order, so FuzzFive passes before FuzzFour,
+			// the first failure; nothing sorted after FuzzFour may have started.
 			t.Errorf("a run without keepGoing ran %v, want it stopped after the first failure %v", ran, want)
 		}
 	}
