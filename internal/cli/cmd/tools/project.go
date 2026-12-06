@@ -3,6 +3,7 @@ package tools
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -18,23 +19,23 @@ func inProject(c *cobra.Command, s kit.Session) (bool, error) {
 	ctx := c.Context()
 	here, err := s.HoldsRulebook(ctx)
 	if err != nil {
-		return true, s.Exit(projectRefused(s, err))
+		return true, s.Exit(projectRefused(s, err)) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 	}
 	if here {
 		return false, nil
 	}
 	pinned, err := s.HoldsPin(ctx)
 	if err != nil {
-		return true, s.Exit(projectRefused(s, err))
+		return true, s.Exit(projectRefused(s, err)) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 	}
 	if !pinned {
 		return false, nil
 	}
 	t, err := s.ToolsProject(ctx)
 	if err != nil {
-		return true, s.Exit(projectRefused(s, err))
+		return true, s.Exit(projectRefused(s, err)) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 	}
-	return true, s.Exit(kit.EndListing(s, coreapi.ProjectToolsDocument(t), projectSaid(t), projectLead(t)))
+	return true, s.Exit(kit.EndListing(s, coreapi.ProjectToolsDocument(t), projectSaid(t), projectLead(t))) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 }
 
 // projectRefused ends the run on a project that is not ready or a folder that
@@ -112,24 +113,17 @@ func projectHeading(r model.ProjectTool) string {
 	if len(r.Files) == 0 {
 		return r.Tool + ", no config file"
 	}
-	files := r.Files[0]
-	for _, f := range r.Files[1:] {
-		files += ", " + f
-	}
-	return r.Tool + ", config " + files
+	return r.Tool + ", config " + strings.Join(r.Files, ", ")
 }
 
 // joined is the rules' ids, comma separated.
 func joined(rs []model.RuleID) string {
-	out := ""
-	for i, r := range rs {
-		if i > 0 {
-			out += ", "
-		}
-		out += string(r)
-	}
-	if out == "" {
+	if len(rs) == 0 {
 		return "-"
 	}
-	return out
+	ids := make([]string, len(rs))
+	for i, r := range rs {
+		ids[i] = string(r)
+	}
+	return strings.Join(ids, ", ")
 }

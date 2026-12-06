@@ -187,7 +187,7 @@ func (k kitSession) ExplainProject(ctx context.Context, asked []string) (model.P
 	if err != nil {
 		return model.ProjectExplained{}, fmt.Errorf("the working folder could not be opened: %w", err)
 	}
-	return coreapi.ExplainProject(ctx, k.s.p.World, string(here), pinPath, asked, k.projectAsk(string(here)))
+	return coreapi.ExplainProject(ctx, k.s.p.World, string(here), pinPath, asked, k.projectAsk(string(here))) //nolint:wrapcheck // the core's own error, read by type and by errors.Is (ErrNotReady, open records); a wrap would change what is said
 }
 
 // ToolsProject is tools for the project around the working folder
@@ -197,7 +197,7 @@ func (k kitSession) ToolsProject(ctx context.Context) (model.ProjectTools, error
 	if err != nil {
 		return model.ProjectTools{}, fmt.Errorf("the working folder could not be opened: %w", err)
 	}
-	return coreapi.ToolsProject(ctx, k.s.p.World, string(here), pinPath, k.projectAsk(string(here)))
+	return coreapi.ToolsProject(ctx, k.s.p.World, string(here), pinPath, k.projectAsk(string(here))) //nolint:wrapcheck // the core's own error, read by type and by errors.Is (ErrNotReady, open records); a wrap would change what is said
 }
 
 // FetchPlan is fetch's dry run for the project around the working folder.

@@ -133,7 +133,11 @@ func (r *projectRead) toolsOf() []string {
 func (r *projectRead) configOf(tool string) ([]project.ConfigFile, error) {
 	for _, rd := range r.ask.Readers.Rows {
 		if rd.Tool == tool && len(rd.Files) > 0 {
-			return project.ConfigSet(r.p.Tree, r.l, []project.ToolFiles{{Tool: tool, Files: rd.Files}}, "")
+			files, err := project.ConfigSet(r.p.Tree, r.l, []project.ToolFiles{{Tool: tool, Files: rd.Files}}, "")
+			if err != nil {
+				return nil, fmt.Errorf("find the config of %s: %w", tool, err)
+			}
+			return files, nil
 		}
 	}
 	return nil, nil
@@ -150,10 +154,13 @@ func (r *projectRead) entriesOf(ctx context.Context, tool string, target model.T
 	}
 	set, err := project.ConfigSetDigest(r.p.Tree, r.l, tool+"/"+string(target), version, files)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("digest the config of %s: %w", tool, err)
 	}
 	got, _, err := r.cache.Config(r.l, set, read)
-	return got, err
+	if err != nil {
+		return nil, fmt.Errorf("read the config of %s: %w", tool, err)
+	}
+	return got, nil
 }
 
 // readEntries asks tool's installed plugin for the entries of the config in
@@ -279,45 +286,11 @@ func ExplainProject(ctx context.Context, p port.Ports, start, pinFile string, as
 		return model.ProjectExplained{}, err
 	}
 	out := model.ProjectExplained{Asked: strings.Join(asked, " "), Release: r.l.Pin.Version, Observations: []model.ObservedEntry{}}
-	wanted := map[string][]string{}
-	var tools []string
-	add := func(tool, key string) {
-		if !slices.Contains(tools, tool) {
-			tools = append(tools, tool)
-		}
-		if !slices.Contains(wanted[tool], key) {
-			wanted[tool] = append(wanted[tool], key)
-		}
+	subject, rule, wanted, tools, err := r.subjectOf(asked)
+	if err != nil {
+		return model.ProjectExplained{}, err
 	}
-	switch len(asked) {
-	case 2:
-		out.Subject = model.SubjectEntry
-		add(asked[0], asked[1])
-	case 1:
-		rows := r.rowsOf(asked[0])
-		out.Subject = model.SubjectRule
-		if len(rows) == 0 {
-			rows, err = r.rowsAt(asked[0])
-			if err != nil {
-				return model.ProjectExplained{}, err
-			}
-			out.Subject = model.SubjectPath
-		}
-		if len(rows) == 0 && out.Subject == model.SubjectRule {
-			return model.ProjectExplained{}, &UnknownRule{Asked: asked[0]}
-		}
-		if out.Subject == model.SubjectRule && rows[0].ID != asked[0] {
-			out.Rule = model.RuleID(rows[0].ID)
-		}
-		for _, row := range rows {
-			for _, e := range row.Entries {
-				tool, key, _ := strings.Cut(e, ":")
-				add(tool, key)
-			}
-		}
-	default:
-		return model.ProjectExplained{}, &UnknownRule{Asked: strings.Join(asked, " ")}
-	}
+	out.Subject, out.Rule = subject, rule
 	for _, tool := range tools {
 		row := r.toolRow(ctx, tool)
 		if row.Unknown != "" {
@@ -336,6 +309,50 @@ func ExplainProject(ctx context.Context, p port.Ports, start, pinFile string, as
 			Text: "unmapped: no rule explains this entry (" + asked[0] + ")"})
 	}
 	return out, nil
+}
+
+// subjectOf is what asked names: with two words a tool and an entry key; with
+// one a rule, else a path. It answers the entry keys wanted of each tool, and
+// the tools in the order they were found. A rule or path that is not there is
+// an *UnknownRule.
+func (r *projectRead) subjectOf(asked []string) (subject model.ExplainSubject, rule model.RuleID, wanted map[string][]string, tools []string, err error) {
+	wanted = map[string][]string{}
+	add := func(tool, key string) {
+		if !slices.Contains(tools, tool) {
+			tools = append(tools, tool)
+		}
+		if !slices.Contains(wanted[tool], key) {
+			wanted[tool] = append(wanted[tool], key)
+		}
+	}
+	switch len(asked) {
+	case 2:
+		add(asked[0], asked[1])
+		return model.SubjectEntry, "", wanted, tools, nil
+	case 1:
+		subject = model.SubjectRule
+		rows := r.rowsOf(asked[0])
+		if len(rows) == 0 {
+			subject = model.SubjectPath
+			if rows, err = r.rowsAt(asked[0]); err != nil {
+				return "", "", nil, nil, err
+			}
+		}
+		if len(rows) == 0 && subject == model.SubjectRule {
+			return "", "", nil, nil, &UnknownRule{Asked: asked[0]}
+		}
+		if subject == model.SubjectRule && rows[0].ID != asked[0] {
+			rule = model.RuleID(rows[0].ID)
+		}
+		for _, row := range rows {
+			for _, e := range row.Entries {
+				tool, key, _ := strings.Cut(e, ":")
+				add(tool, key)
+			}
+		}
+		return subject, rule, wanted, tools, nil
+	}
+	return "", "", nil, nil, &UnknownRule{Asked: strings.Join(asked, " ")}
 }
 
 // rowsOf are the index rows whose id or alias is asked.

@@ -63,7 +63,10 @@ func optionsOf(o map[string]any) any {
 func (i Index) PresetEntries() []model.PresetEntry {
 	out := make([]model.PresetEntry, 0, len(i.Preset))
 	for _, b := range i.Preset {
-		opts, _ := b.Options.(map[string]any)
+		var opts map[string]any
+		if m, ok := b.Options.(map[string]any); ok {
+			opts = m
+		}
 		e := model.PresetEntry{
 			Binding: model.Binding{Tool: b.Tool, Target: model.TargetType(b.Target), Key: b.Key, Severity: model.Severity(b.Severity),
 				Value: b.Value, Options: opts},
