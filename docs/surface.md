@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:bb135545075c7ca2c26f05524c9f0d53a93046cbddb9e30e31f6f2954e354b95`
+Listing digest: `sha256:4b2e1a5f0983cc7af219358b8fd537e45d048bd4d1218fd6d343a8471edfdcc1`
 
-Listing sum: `e3a534f0db187bcf82d2322504ce5af48c4b09d67db7f5511bf8afe3b32d217d`
+Listing sum: `57286817b794d9b2c6daf269220b0e76f9e2ed04c8d42d5caaf28a126555eb42`
 
 ## internal/port
 
@@ -189,7 +189,7 @@ Listing sum: `e3a534f0db187bcf82d2322504ce5af48c4b09d67db7f5511bf8afe3b32d217d`
 
 ## internal/model
 
-697 exported names.
+699 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -335,6 +335,7 @@ Listing sum: `e3a534f0db187bcf82d2322504ce5af48c4b09d67db7f5511bf8afe3b32d217d`
 - `CoverRule` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Standing Standing `json:"standing"`; Held bool `json:"held"`; Entries []string `json:"entries"`; ZeroBy string `json:"zero_by,omitempty"`} `` - CoverRule is one rule on the rules-to-entries side.
 - `CoverUnmapped` (type) **experimental**: `` struct{Tool string `json:"tool"`; Entry string `json:"entry"`} `` - CoverUnmapped is an entry the upstream config holds that no rule explains.
 - `Coverage` (type) **experimental**: `` struct{Dir string `json:"dir"`; Rules []CoverRule `json:"rules"`; Entries []CoverEntry `json:"entries"`; Unmapped []CoverUnmapped `json:"unmapped"`} `` - Coverage is the two directions of a rulebook.
+- `Coverage.BoundRules` (method) **experimental**: `func(rules []Rule) []Rule` - BoundRules are the live rules among rules with at least one binding, in the order of rules.
 - `Coverage.RulesHeld` (method) **experimental**: `func() int` - RulesHeld is how many rules an effective binding holds.
 - `CoverageCheck` (const) **experimental**: `= EnginePart + ".coverage.1"` - CoverageCheck is the id every result of coverage carries in SARIF, listed once in the tool's rules: an upstream entry no rule explains.
 - `Damaged` (type) **experimental**: `` struct{Path string `json:"path"`; Copy string `json:"copy"`; Expected string `json:"expected"`; Got string `json:"got"`} `` - Damaged is a file whose kept copy is missing or does not hold the bytes the copy record names, so a cp of it would put the wrong bytes back.
@@ -542,6 +543,7 @@ Listing sum: `e3a534f0db187bcf82d2322504ce5af48c4b09d67db7f5511bf8afe3b32d217d`
 - `LinkCheck` (func) **experimental**: `func(kind GateKind) string` - LinkCheck is the id a SARIF result of a link finding of kind carries, listed once in the tool's checks, and "" for a kind that is not the link's.
 - `LinkKinds` (func) **experimental**: `func() []GateKind` - LinkKinds are the kinds of the link's findings, in the order a listing groups them.
 - `List` (type) **experimental**: `struct{Items []string}` - List is lines under one another, one item each.
+- `LiveRule` (func) **experimental**: `func(r Rule) bool` - LiveRule says whether a rule is a rule of the release: active or trial.
 - `Lock` (type) **experimental**: `string` - Lock names one of the three locks a run takes.
 - `LockAdapter` (type) **experimental**: `struct{Name string; Version string}` - LockAdapter is one plugin a release was proven with.
 - `LockAgents` (type) **experimental**: `struct{Folders []string; Reviewer string}` - LockAgents is the opt-in of agent folders and the reviewer format.
@@ -1822,3 +1824,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `32cf0b4a3e6825f11f3f300931d807fc9140a7464765369048bcc4874688b40d` the release's presets and trial window (16.9): Bundle gains Presets, each a BundlePreset with its tool, path, digest and entries, which the bundle writes as its presets and the release's assets, and TrialShipped, the releases that shipped each rule on trial; all experimental, before release 1 ships
 - step `486519f02b1f08e8ef00256e088afec88e1eb8db4013167f28420696ba5320a7` the project forms of explain and tools (M6-10): ExplainSubject with its three kinds, ObservedEntry, NotRead, ProjectExplained, ProjectTool and ProjectTools, the answers the commands draw, all experimental
 - step `4ff878dd71b1f88ae4a0377a48c2a4cc1f3993722f213cedafb4013de4325735` the changelog's model (M5): ChangeKind and its seven kinds (ChangeAdded, ChangeChanged, ChangeWeakened, ChangeTightened, ChangeRetired, ChangeRestored, ChangeReplaced), and Changelog, ChangelogRelease and ChangelogEntry, the entries a release computes from its diff; all experimental, before release 1 ships
+- step `73833326dc7c5de34408c0441d3cb3826d97e32e4b1c380b8ef9da2eb228c9c5` model.LiveRule and Coverage.BoundRules, the one predicate for a live rule with a binding, which release health and the bundle's rules_to_bindings both read; both experimental

@@ -429,3 +429,5 @@ changes:
     reason: "the project forms of explain and tools (M6-10): ExplainSubject with its three kinds, ObservedEntry, NotRead, ProjectExplained, ProjectTool and ProjectTools, the answers the commands draw, all experimental"
   - step: "4ff878dd71b1f88ae4a0377a48c2a4cc1f3993722f213cedafb4013de4325735"
     reason: "the changelog's model (M5): ChangeKind and its seven kinds (ChangeAdded, ChangeChanged, ChangeWeakened, ChangeTightened, ChangeRetired, ChangeRestored, ChangeReplaced), and Changelog, ChangelogRelease and ChangelogEntry, the entries a release computes from its diff; all experimental, before release 1 ships"
+  - step: "73833326dc7c5de34408c0441d3cb3826d97e32e4b1c380b8ef9da2eb228c9c5"
+    reason: "model.LiveRule and Coverage.BoundRules, the one predicate for a live rule with a binding, which release health and the bundle's rules_to_bindings both read; both experimental"
