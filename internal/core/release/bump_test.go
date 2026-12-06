@@ -1,0 +1,185 @@
+package release_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+func strRule(id string, s model.Strength, bs ...model.Binding) model.Rule {
+	r := rule(id, model.Active, bs...)
+	r.Strength = s
+	return r
+}
+
+func bumpOf(t *testing.T, old, now model.Bundle) release.Bumped {
+	t.Helper()
+	b, err := release.Bump(release.Diff(old, now, bySeverity), "1.2.3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// TestBumpTableOverEveryRowOfS11: each rule of S11 gives its level and its
+// version, and a mixed diff takes the highest. Risk: a major missed, so a
+// project that passed fails on a minor.
+func TestBumpTableOverEveryRowOfS11(t *testing.T) {
+	t.Parallel()
+	b := func(sev model.Severity, key string) model.Binding { return bind("t", key, sev, 1, 1) }
+	retired := strRule("a.b.1", model.Must)
+	retired.Status = model.Retired
+	retiredShould := strRule("a.b.1", model.Should)
+	retiredShould.Status = model.Retired
+	withSuccessor := retiredShould
+	withSuccessor.ReplacedBy = "a.b.2"
+	renamed := strRule("a.b.9", model.Must)
+	renamed.Aliases = []model.RuleID{"a.b.1"}
+	explained := strRule("a.b.1", model.Must)
+	explained.Reasoning = &model.Reasoning{}
+	explained.Reasoning.Definition = "because"
+	scoped := withScope(strRule("a.b.1", model.Must), []string{"x"})
+	cases := []struct {
+		name     string
+		old, now []model.Rule
+		want     release.Level
+		version  string
+	}{
+		{"must removed", []model.Rule{strRule("a.b.1", model.Must)}, nil, release.LevelMajor, "2.0.0"},
+		{"must retired", []model.Rule{strRule("a.b.1", model.Must)}, []model.Rule{retired}, release.LevelMajor, "2.0.0"},
+		{"must weakened", []model.Rule{strRule("a.b.1", model.Must)}, []model.Rule{strRule("a.b.1", model.Should)}, release.LevelMajor, "2.0.0"},
+		{"must scope changed is weakened", []model.Rule{strRule("a.b.1", model.Must)}, []model.Rule{scoped}, release.LevelMajor, "2.0.0"},
+		{"id retired without successor", []model.Rule{strRule("a.b.1", model.Should)}, []model.Rule{retiredShould}, release.LevelMajor, "2.0.0"},
+		{"should removed", []model.Rule{strRule("a.b.1", model.Should)}, nil, release.LevelMajor, "2.0.0"},
+		{"retired with successor", []model.Rule{strRule("a.b.1", model.Should)}, []model.Rule{withSuccessor}, release.LevelMinor, "1.3.0"},
+		{"binding loosened on a must", []model.Rule{strRule("a.b.1", model.Must, b("error", "k"))}, []model.Rule{strRule("a.b.1", model.Must, b("warning", "k"))}, release.LevelMajor, "2.0.0"},
+		{"binding cannot compare on a must", []model.Rule{strRule("a.b.1", model.Must, bind("t", "k", "error", 1, 1))}, []model.Rule{strRule("a.b.1", model.Must, bind("t", "k", "error", 2, 1))}, release.LevelMajor, "2.0.0"},
+		{"binding removed on a must, entry kept by another rule", []model.Rule{strRule("a.b.1", model.Must, b("error", "k")), strRule("a.b.2", model.Must, b("error", "k"))}, []model.Rule{strRule("a.b.1", model.Must), strRule("a.b.2", model.Must, b("error", "k"))}, release.LevelMajor, "2.0.0"},
+		{"rung 6 binding removed on a must", []model.Rule{strRule("a.b.1", model.Must, bind("t", "k", "error", 1, model.MaxRung))}, []model.Rule{strRule("a.b.1", model.Must)}, release.LevelMajor, "2.0.0"},
+		{"binding moved on a must", []model.Rule{strRule("a.b.1", model.Must, b("error", "k"))}, []model.Rule{strRule("a.b.1", model.Must, b("error", "j"))}, release.LevelMajor, "2.0.0"},
+		{"preset entry removed", []model.Rule{strRule("a.b.1", model.Should, b("error", "k"))}, []model.Rule{strRule("a.b.1", model.Should)}, release.LevelMajor, "2.0.0"},
+		{"rule added", nil, []model.Rule{strRule("a.b.1", model.Must)}, release.LevelMinor, "1.3.0"},
+		{"binding tightened", []model.Rule{strRule("a.b.1", model.Must, b("warning", "k"))}, []model.Rule{strRule("a.b.1", model.Must, b("error", "k"))}, release.LevelMinor, "1.3.0"},
+		{"preset entry added", []model.Rule{strRule("a.b.1", model.Should)}, []model.Rule{strRule("a.b.1", model.Should, b("error", "k"))}, release.LevelMinor, "1.3.0"},
+		{"renumbered", []model.Rule{strRule("a.b.1", model.Must)}, []model.Rule{renamed}, release.LevelMinor, "1.3.0"},
+		{"explanation", []model.Rule{strRule("a.b.1", model.Must)}, []model.Rule{explained}, release.LevelPatch, "1.2.4"},
+		{"nothing", []model.Rule{strRule("a.b.1", model.Must)}, []model.Rule{strRule("a.b.1", model.Must)}, release.LevelPatch, "1.2.4"},
+		{"mixed takes the highest", []model.Rule{strRule("a.b.1", model.Must), strRule("a.b.2", model.Must)}, []model.Rule{explained, strRule("a.b.3", model.Must)}, release.LevelMajor, "2.0.0"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			got := bumpOf(t, bundle("1.2.3", nil, c.old...), bundle("1.2.4", nil, c.now...))
+			if got.Level != c.want || got.Version != c.version {
+				t.Fatalf("got %v %s, want %v %s (%v)", got.Level, got.Version, c.want, c.version, got.Behind)
+			}
+			if c.name != "nothing" && len(got.Behind) == 0 {
+				t.Fatal("no rule behind the bump")
+			}
+		})
+	}
+}
+
+// TestBumpPatchForTranslationAndRemedy: a translation change and a remedy
+// change are patch.
+func TestBumpPatchForTranslationAndRemedy(t *testing.T) {
+	t.Parallel()
+	old := bundle("1.2.3", []model.Translation{tr("rule:a.b.1", "x", "h1")}, strRule("a.b.1", model.Must))
+	now := bundle("1.2.4", []model.Translation{tr("rule:a.b.1", "x", "h2")}, strRule("a.b.1", model.Must))
+	if got := bumpOf(t, old, now); got.Level != release.LevelPatch {
+		t.Fatalf("got %v", got.Level)
+	}
+}
+
+// TestBumpNamesTheRulesBehindIt: the reasons are those at the winning level.
+func TestBumpNamesTheRulesBehindIt(t *testing.T) {
+	t.Parallel()
+	old := bundle("1.2.3", nil, strRule("a.b.1", model.Must), strRule("a.b.2", model.Must))
+	now := bundle("1.2.4", nil, strRule("a.b.2", model.Must), strRule("a.b.3", model.Must))
+	got := bumpOf(t, old, now)
+	if len(got.Behind) != 1 || got.Behind[0].Rule != "a.b.1" || got.Behind[0].Why != release.WhyMustRemoved {
+		t.Fatalf("behind = %v", got.Behind)
+	}
+}
+
+// TestBumpBeforeOnePointOhIsNotSpecial: S11 has no such clause.
+func TestBumpBeforeOnePointOhIsNotSpecial(t *testing.T) {
+	t.Parallel()
+	d := release.Diff(bundle("0.3.1", nil, strRule("a.b.1", model.Must)), bundle("x", nil), bySeverity)
+	got, err := release.Bump(d, "0.3.1")
+	if err != nil || got.Version != "1.0.0" {
+		t.Fatalf("got %v %v", got.Version, err)
+	}
+}
+
+// TestFirstReleaseTakesTheDeclaredVersion: S68.
+func TestFirstReleaseTakesTheDeclaredVersion(t *testing.T) {
+	t.Parallel()
+	got, err := release.FirstRelease("3.1.4")
+	if err != nil || got.Version != "3.1.4" || got.Changelog() != "first release" || !got.First {
+		t.Fatalf("got %+v %v", got, err)
+	}
+	if _, err := release.FirstRelease("v1"); err == nil {
+		t.Fatal("a version that is not major.minor.patch was taken")
+	}
+}
+
+func TestBumpRefusesAPreviousVersionThatIsNotOne(t *testing.T) {
+	t.Parallel()
+	for _, v := range []string{"", "1.2", "1.2.x", "01.2.3", "1.2.3-rc1", "-1.2.3", "1..3"} {
+		if _, err := release.Bump(release.Delta{}, v); err == nil {
+			t.Errorf("%q was taken", v)
+		}
+	}
+}
+
+func TestExceeds(t *testing.T) {
+	t.Parallel()
+	if !release.Exceeds(release.LevelMajor, release.LevelMinor) || release.Exceeds(release.LevelMinor, release.LevelMinor) {
+		t.Fatal("Exceeds is wrong")
+	}
+}
+
+// TestAddingAChangeNeverLowersTheBump (property): over generated pairs of
+// bundles, the bump of the diff plus any further change to the new bundle is
+// not smaller than the bump of the diff. Risk: a later change that hides a
+// major.
+func TestAddingAChangeNeverLowersTheBump(t *testing.T) {
+	t.Parallel()
+	for seed := range int64(400) {
+		r := &gen{state: uint64(seed)}
+		a, b := generated(r, "1"), generated(r, "2")
+		d := release.Diff(a, b, bySeverity)
+		before, err := release.Bump(d, "1.2.3")
+		if err != nil {
+			t.Fatal(err)
+		}
+		more := d
+		more.Rules = append(append([]release.RuleDiff(nil), d.Rules...), release.RuleDiff{ID: "zz.extra.1", Changes: []release.RuleChange{release.RuleRemoved}, WasStrength: model.Must})
+		for i, extra := range []release.Delta{
+			{Rules: more.Rules, Presets: d.Presets, Translations: d.Translations},
+			{Rules: d.Rules, Presets: append(append([]release.PresetDiff(nil), d.Presets...), release.PresetDiff{Entry: release.BoundEntry{Tool: "t", Key: "k"}, Change: release.PresetAdded}), Translations: d.Translations},
+			{Rules: d.Rules, Presets: d.Presets, Translations: append(append([]release.TranslationDiff(nil), d.Translations...), release.TranslationDiff{Entity: "e", Field: "f", Language: "nl", Change: release.TranslationChanged})},
+		} {
+			after, err := release.Bump(extra, "1.2.3")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if after.Level < before.Level {
+				t.Fatalf("seed %d change %d: %v fell to %v", seed, i, before.Level, after.Level)
+			}
+		}
+	}
+}
+
+// TestNoCodePathAcceptsATypedVersion: the only version taken in is the last
+// tag's and identity's declared one; Bump and FirstRelease are the whole
+// surface that names a version, and neither has a parameter for the next one.
+func TestNoCodePathAcceptsATypedVersion(t *testing.T) {
+	t.Parallel()
+	if got, err := release.Bump(release.Delta{}, "1.2.3"); err != nil || strings.Contains(got.Version, "typed") || got.Version != "1.2.4" {
+		t.Fatalf("got %+v %v", got, err)
+	}
+}

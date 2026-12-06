@@ -176,6 +176,17 @@ type RuleDiff struct {
 	// Bindings are the bindings that differ, in the order of their entries.
 	// Decides.
 	Bindings []BindingDiff
+	// WasStrength is the rule's strength in the old release, empty for an
+	// added rule. Decides: a must is what a major protects (S11).
+	WasStrength model.Strength
+	// Strength is the rule's strength in the new release, empty for a removed
+	// rule. Decides.
+	Strength model.Strength
+	// ReplacedBy is the successor the new release names for the rule, empty for
+	// a removed rule and for one with none. It is the new release's fact only,
+	// so the reverse diff does not invert it. Decides: a retired id with no
+	// successor is a major (S11).
+	ReplacedBy model.RuleID
 }
 
 // Has says whether the rule differs in c.
@@ -300,7 +311,7 @@ func ruleDiffs(old, now []model.Rule, trans []TranslationDiff, cmp CompareBindin
 	for _, o := range lostOld {
 		i := slices.IndexFunc(lostNew, func(n model.Rule) bool { return renamed(o, n) })
 		if i < 0 {
-			out = append(out, RuleDiff{ID: o.ID, Changes: []RuleChange{RuleRemoved}})
+			out = append(out, RuleDiff{ID: o.ID, Changes: []RuleChange{RuleRemoved}, WasStrength: o.Strength})
 			continue
 		}
 		n := lostNew[i]
@@ -312,7 +323,7 @@ func ruleDiffs(old, now []model.Rule, trans []TranslationDiff, cmp CompareBindin
 		out = append(out, d)
 	}
 	for _, n := range lostNew {
-		out = append(out, RuleDiff{ID: n.ID, Changes: []RuleChange{RuleAdded}})
+		out = append(out, RuleDiff{ID: n.ID, Changes: []RuleChange{RuleAdded}, Strength: n.Strength, ReplacedBy: n.ReplacedBy})
 	}
 	slices.SortFunc(out, func(a, b RuleDiff) int { return canon.Compare(string(a.ID), string(b.ID)) })
 	return out
@@ -348,7 +359,7 @@ func sortChanges(cs []RuleChange) {
 
 // pairDiff is how a rule differs from the rule it was.
 func pairDiff(old, now model.Rule, translated bool, cmp CompareBinding) RuleDiff {
-	d := RuleDiff{ID: now.ID}
+	d := RuleDiff{ID: now.ID, WasStrength: old.Strength, Strength: now.Strength, ReplacedBy: now.ReplacedBy}
 	if now.Status == model.Retired && old.Status != model.Retired {
 		d.Changes = append(d.Changes, RuleRetired)
 	}

@@ -377,7 +377,7 @@ func generated(r *gen, version string) model.Bundle {
 func invert(d release.Delta) release.Delta {
 	var out release.Delta
 	for _, r := range d.Rules {
-		n := release.RuleDiff{ID: r.ID, Was: r.Was}
+		n := release.RuleDiff{ID: r.ID, Was: r.Was, WasStrength: r.Strength, Strength: r.WasStrength}
 		if r.Was != "" {
 			n.ID, n.Was = r.Was, r.ID
 		}
@@ -407,6 +407,9 @@ func invert(d release.Delta) release.Delta {
 // settled is d with each list in one order, so two diffs of one difference are
 // equal whatever order they were made in.
 func settled(d release.Delta) release.Delta {
+	for i := range d.Rules {
+		d.Rules[i].ReplacedBy = "" // the new release's fact only: no inverse
+	}
 	slices.SortFunc(d.Rules, func(a, b release.RuleDiff) int { return strings.Compare(string(a.ID), string(b.ID)) })
 	for i := range d.Rules {
 		slices.Sort(d.Rules[i].Changes)
