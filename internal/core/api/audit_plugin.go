@@ -97,11 +97,11 @@ func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, in p
 }
 
 // installed is the plugins installed under the root, each by name and version,
-// in the order Plugins lists them: "" where none is listed or the run reads no
-// plugin. A config read for a tool is kept under it, so a plugin that is
+// in the order Plugins lists them: "" where none is listed or the run has no
+// root. A config read for a tool is kept under it, so a plugin that is
 // installed, upgraded or removed rereads every set.
 func (a AuditPlugins) installed(ctx context.Context) (string, error) {
-	if a.Root == "" || a.Plugins == nil {
+	if a.Root == "" {
 		return "", nil
 	}
 	refs, err := a.Plugins.List(ctx, string(a.Root))

@@ -21,22 +21,25 @@ func TestAPathIsReadFromTheWorkingFolderNotTheRoot(t *testing.T) {
 	root := w.Seed("/repo", map[string]string{"a/x.go": "package a\n", "b/y.go": "package b\n"})
 	rows := []project.IndexRow{{ID: "a.rule.1", Scope: []string{"a"}}, {ID: "b.rule.1", Scope: []string{"b"}}}
 	for _, tc := range []struct {
-		here, asked string
-		want        string
-		found       bool
+		name, here, asked string
+		want              string
+		found             bool
 	}{
-		{"a", "x.go", "a.rule.1", true},
-		{"a", "./x.go", "a.rule.1", true},
-		{"a", "../b/y.go", "b.rule.1", true},
-		{"", "a/x.go", "a.rule.1", true},
-		{"a", "y.go", "", false},
-		{"a", "../../x.go", "", false},
-		{"", "../repo/a/x.go", "", false},
+		{"a name below the folder is read from it", "a", "x.go", "a.rule.1", true},
+		{"a dotted name is read from the folder", "a", "./x.go", "a.rule.1", true},
+		{"a sibling is reached through the parent", "a", "../b/y.go", "b.rule.1", true},
+		{"from the root a name is the root's", "", "a/x.go", "a.rule.1", true},
+		{"a name only the root has is none from the folder", "a", "y.go", "", false},
+		{"a path above the root is none", "a", "../../x.go", "", false},
+		{"a path out of the root and back in is none", "", "../repo/a/x.go", "", false},
 	} {
-		got, found, err := coreapi.RowsAt(w.Ports(), root, tc.here, rows, tc.asked)
-		if err != nil || found != tc.found || (tc.found && (len(got) != 1 || got[0].ID != tc.want)) {
-			t.Errorf("from %q, asking %q: rows %v, found %v, err %v; want %q, found %v", tc.here, tc.asked, got, found, err, tc.want, tc.found)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, found, err := coreapi.RowsAt(w.Ports(), root, tc.here, rows, tc.asked)
+			if err != nil || found != tc.found || (tc.found && (len(got) != 1 || got[0].ID != tc.want)) {
+				t.Errorf("from %q, asking %q: rows %v, found %v, err %v; want %q, found %v", tc.here, tc.asked, got, found, err, tc.want, tc.found)
+			}
+		})
 	}
 }
 
