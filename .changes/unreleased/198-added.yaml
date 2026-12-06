@@ -1,0 +1,7 @@
+kind: Added
+body: >-
+  **`gragas check` reads a project's tsconfig.json and ESLint config.** The TypeScript compiler and
+  ESLint bindings are no longer all reported as not checked; with their plugins approved, a flag or a
+  rule left out of the config is a finding. A config that extends or imports another file, and a
+  legacy .eslintrc file (ESLint 10 does not read one), are still not checked, never passed.
+time: 2026-12-06T00:30:00.00000+00:00
