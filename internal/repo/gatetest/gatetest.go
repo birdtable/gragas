@@ -72,32 +72,39 @@ func (b Book) Shipped(t testing.TB) map[string]bool {
 		if !tool.IsDir() || slices.Contains(hand, tool.Name()) {
 			continue
 		}
-		files, err := fs.ReadDir(presets, tool.Name())
+		shippedOf(t, presets, tool.Name(), compared, out)
+	}
+	return out
+}
+
+// shippedOf adds to out the rule ids the marked files of one tool's folder of presets ship, and fails
+// t for a marked file no plugin writes.
+func shippedOf(t testing.TB, presets fs.FS, tool string, compared, out map[string]bool) {
+	t.Helper()
+	files, err := fs.ReadDir(presets, tool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if f.IsDir() {
+			continue
+		}
+		rel := path.Join(tool, f.Name())
+		data, err := fs.ReadFile(presets, rel)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, f := range files {
-			if f.IsDir() {
-				continue
-			}
-			data, err := fs.ReadFile(presets, path.Join(tool.Name(), f.Name()))
-			if err != nil {
-				t.Fatal(err)
-			}
-			rel := path.Join(tool.Name(), f.Name())
-			if !strings.Contains(firstLine(string(data)), link.Mark()) {
-				continue
-			}
-			if !compared[rel] {
-				t.Errorf("presets/%s opens with the generated mark, and no plugin in plugins/lock.yaml writes it, so preset --check compares nothing of it: take the file away, or list its tool in hand_written_presets", rel)
-				continue
-			}
-			for _, id := range generatedRules(string(data)) {
-				out[id] = true
-			}
+		if !strings.Contains(firstLine(string(data)), link.Mark()) {
+			continue
+		}
+		if !compared[rel] {
+			t.Errorf("presets/%s opens with the generated mark, and no plugin in plugins/lock.yaml writes it, so preset --check compares nothing of it: take the file away, or list its tool in hand_written_presets", rel)
+			continue
+		}
+		for _, id := range generatedRules(string(data)) {
+			out[id] = true
 		}
 	}
-	return out
 }
 
 // firstLine is text up to its first newline.
@@ -113,7 +120,8 @@ func firstLine(text string) string {
 func (b Book) compared(t testing.TB) map[string]bool {
 	t.Helper()
 	out := map[string]bool{}
-	data, err := os.ReadFile(filepath.Join(b.Root, "plugins", "lock.yaml"))
+	plugins := os.DirFS(filepath.Join(b.Root, "plugins"))
+	data, err := fs.ReadFile(plugins, "lock.yaml")
 	if errors.Is(err, fs.ErrNotExist) {
 		return out
 	}
@@ -133,7 +141,7 @@ func (b Book) compared(t testing.TB) map[string]bool {
 		if !ok {
 			t.Fatal("an entry of plugins/lock.yaml's plugins is not a map")
 		}
-		manifest, err := os.ReadFile(filepath.Join(b.Root, "plugins", entry.Str("name"), entry.Str("version"), "plugin.yaml"))
+		manifest, err := fs.ReadFile(plugins, path.Join(entry.Str("name"), entry.Str("version"), "plugin.yaml"))
 		if err != nil {
 			t.Fatal(err)
 		}
