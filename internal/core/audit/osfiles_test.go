@@ -232,3 +232,80 @@ func TestASparedSlotWithoutItsKindIsAnOsFilesFinding(t *testing.T) {
 		t.Errorf("a slot at \"$all\" and one not set spare nothing, got %+v", res.Findings)
 	}
 }
+
+// slotScenario is a project whose pin declares cli and whose package pkg/sysx
+// declares platform-library, with config at .golangci.yml, for a Source of
+// kind: KindsAt gives each file the kinds of its deepest unit.
+func slotScenario(kind, config string) audit.Input {
+	body := []byte("package x\n")
+	repo := fstest.MapFS{
+		".golangci.yml":                      {Data: []byte(config)},
+		"pkg/sysx/sysx.go":                   {Data: body},
+		"pkg/sysx/internal/raw/raw.go":       {Data: body},
+		"internal/report/size.go":            {Data: body},
+		"internal/report/size_linux.go":      {Data: body},
+		"cmd/tool/main.go":                   {Data: []byte("package main\n")},
+		"pkg/sysx/cmd/tool/main.go":          {Data: []byte("package main\n")},
+		"testdata/internal/fixture_linux.go": {Data: body},
+	}
+	in := osInput(repo, nil)
+	in.Sources[0].Kind = kind
+	in.Bindings[0].Key = kind
+	in.Sources[0].Slots = []string{"linters.settings.depguard.rules.os-host.files", "linters.settings.depguard.rules.no-os-packages.files"}
+	in.Sources[0].SlotKind = "platform-library"
+	in.Kinds = []string{"cli", "platform-library"}
+	in.KindsAt = func(file string) []string {
+		if strings.HasPrefix(file, "pkg/sysx/") {
+			return []string{"platform-library"}
+		}
+		return []string{"cli"}
+	}
+	return in
+}
+
+// TestAFolderASlotSparesOutsideAUnitOfItsKindIsAFinding: one package declares
+// platform-library and the pin another kind; each slot that spares a folder
+// at any depth, or a file, is a finding naming the folder or file where it
+// matched a Go file of a unit without the kind, and not where the kind's own
+// unit holds it; an entry of a form the check cannot place is a finding that
+// names it; os-files and os-boundary each say so.
+// Planted failure: the slot passes because some unit declares the kind, the
+// folder is named at the kind's own unit, a file entry or an unread entry
+// passes, or a folder go build skips is read.
+func TestAFolderASlotSparesOutsideAUnitOfItsKindIsAFinding(t *testing.T) {
+	t.Parallel()
+	const host, pkgs = "linters.settings.depguard.rules.os-host.files", "linters.settings.depguard.rules.no-os-packages.files"
+	rules := "version: \"2\"\nlinters:\n  settings:\n    depguard:\n      rules:\n"
+	both := rules +
+		"        os-host:\n          files: [\"$all\", \"!**/internal/**\"]\n" +
+		"        no-os-packages:\n          files: [\"$all\", \"!**/internal/**\", \"!**/cmd/tool/main.go\", \"!internal/**\"]\n"
+	for _, kind := range []string{audit.KindOSFiles, audit.KindOSBoundary} {
+		res := audit.Check(t.Context(), slotScenario(kind, both))
+		if len(res.Findings) != 1 {
+			t.Fatalf("%s: a slot spares internal in the cli pin: want one finding, got %+v", kind, res)
+		}
+		got := res.Findings[0].Missing
+		for _, want := range []string{
+			host + " spares internal, of a unit that does not declare the kind platform-library",
+			pkgs + " spares cmd/tool/main.go, internal, of a unit that does not declare the kind platform-library",
+			pkgs + " spares !internal/**, which this check cannot place in a unit",
+		} {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s: the finding does not say %q: %s", kind, want, got)
+			}
+		}
+		if strings.Contains(got, "pkg/sysx") || strings.Contains(got, "testdata") {
+			t.Errorf("%s: a folder of the kind's own unit, or one go build skips, is named: %s", kind, got)
+		}
+	}
+	own := rules +
+		"        os-host:\n          files: [\"$all\", \"!**/pkg/sysx/**\"]\n" +
+		"        no-os-packages:\n          files: [\"$all\", \"!**/pkg/sysx/**\"]\n"
+	for _, kind := range []string{audit.KindOSFiles, audit.KindOSBoundary} {
+		in := slotScenario(kind, own)
+		delete(in.Repo.(fstest.MapFS), "internal/report/size_linux.go")
+		if res := audit.Check(t.Context(), in); len(res.Findings) != 0 {
+			t.Errorf("%s: a slot that spares only the kind's own unit, got %+v", kind, res.Findings)
+		}
+	}
+}

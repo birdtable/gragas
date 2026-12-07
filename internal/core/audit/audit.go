@@ -194,8 +194,10 @@ const (
 // ExemptAt whether a live row of the rule names the file at a slash path, by
 // the file or a folder of it. A nil Entries or TOML means that kind's rules
 // are not checked. Kinds are the kinds the project's units declare, the pin's
-// and its packages'; UnitOf says what the book makes of a rule in the unit of
-// the file at a slash path, and a nil UnitOf judges every file.
+// and its packages'; KindsAt those the unit of the file at a slash path
+// declares, and a nil KindsAt gives Kinds for every file, as one unit. UnitOf
+// says what the book makes of a rule in the unit of the file at a slash path,
+// and a nil UnitOf judges every file.
 type Input struct {
 	Repo     fs.FS
 	Sources  []Source
@@ -205,6 +207,7 @@ type Input struct {
 	Entries  Entries
 	TOML     TOML
 	Kinds    []string
+	KindsAt  func(file string) []string
 	UnitOf   func(rule, file string) Unit
 }
 
@@ -215,6 +218,15 @@ func unitOf(in Input, rule, file string) Unit {
 		return UnitJudged
 	}
 	return in.UnitOf(rule, file)
+}
+
+// kindsAt is the kinds the unit of file declares: Kinds when in gives no
+// KindsAt.
+func kindsAt(in Input, file string) []string {
+	if in.KindsAt == nil {
+		return in.Kinds
+	}
+	return in.KindsAt(file)
 }
 
 // verdict is what a reader says of one binding: "" holds, else what is

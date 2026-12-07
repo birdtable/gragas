@@ -59,7 +59,10 @@ type boundaryFile struct {
 // A _test.go file is never read. A file that does not parse is a finding,
 // never a pass. Only the units that judge the rule are reported, less the
 // files a live exemption row names. A slot of the Source left at its default
-// when a unit declares SlotKind is a finding too.
+// when a unit declares SlotKind is a finding too, and so is each folder or
+// file a slot spares in a unit that does not declare it (sparedOutside): this
+// reader judges only the units of the kind, so what a slot spares elsewhere
+// would be read by neither half.
 func readOSBoundary(_ context.Context, in Input, c config) (verdict, string) {
 	settings, why := settingsOf(c)
 	if why != "" {
@@ -76,6 +79,13 @@ func readOSBoundary(_ context.Context, in Input, c config) (verdict, string) {
 				plural(left, " is", " are") + ` still ["$all"]: a ` + c.SlotKind +
 				" spares its own folders there, so spare them, or drop the kind"
 		}
+	}
+	if c.SlotKind != "" {
+		outside, err := sparedOutside(in, settings, c.Slots, c.SlotKind)
+		if err != nil {
+			return nil, "the repository's Go files could not be listed: " + err.Error()
+		}
+		mismatch = joinFindings(mismatch, outside)
 	}
 	return func(b Binding) string {
 		if b.Key != KindOSBoundary {
@@ -333,9 +343,10 @@ func readBoundaryFile(p string, body []byte) (boundaryFile, bool) {
 		return boundaryFile{}, false
 	}
 	expr := buildExpr(file)
+	cgo := slices.ContainsFunc(file.Imports, func(im *ast.ImportSpec) bool { return strings.Trim(im.Path.Value, "`\"") == "C" })
 	f := boundaryFile{path: p, pkg: file.Name.Name, names: names, decls: map[string]string{}}
 	for _, s := range boundarySystems() {
-		if slices.ContainsFunc(boundaryArches(), func(arch string) bool { return builtFor(name, expr, s, arch) }) {
+		if slices.ContainsFunc(boundaryArches(), func(arch string) bool { return builtFor(name, expr, cgo, s, arch) }) {
 			f.systems = append(f.systems, s)
 		}
 	}
@@ -545,11 +556,13 @@ func buildExpr(file *ast.File) constraint.Expr {
 }
 
 // builtFor is whether go build builds a file of that name and constraint for
-// goos and goarch, with cgo off: its name's _GOOS, _GOARCH or _GOOS_GOARCH
-// match (goodOSArchFile), and its constraint holds with goos, goarch, unix on
-// a unix system, gc and each go1.N release true, and every other tag false.
-func builtFor(name string, expr constraint.Expr, goos, goarch string) bool {
-	if !nameBuiltFor(name, goos, goarch) {
+// goos and goarch, with cgo off: the file does not import "C" (cgo), which
+// with cgo off go build leaves out on every system; its name's _GOOS, _GOARCH
+// or _GOOS_GOARCH match (goodOSArchFile); and its constraint holds with goos,
+// goarch, unix on a unix system, gc and each go1.N release true, and every
+// other tag false.
+func builtFor(name string, expr constraint.Expr, cgo bool, goos, goarch string) bool {
+	if cgo || !nameBuiltFor(name, goos, goarch) {
 		return false
 	}
 	if expr == nil {

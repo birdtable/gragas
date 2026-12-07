@@ -138,7 +138,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		tool, rows = checkConfigs(ctx, p.Tree, l, audit.Input{
 			Repo: repo, Sources: sources, Exempt: liveRows(repo, date),
 			ExemptAt: liveRowsAt(repo, date), Entries: ask.Plugins.entries(rep.Book.Identity.Tested), TOML: audit.TOML(ask.TOML),
-			Kinds: unitKinds(units), UnitOf: unitVerdicts(rep.Book, units),
+			Kinds: unitKinds(units), KindsAt: unitKindsAt(units), UnitOf: unitVerdicts(rep.Book, units),
 		}, units, sc)
 		halt = tool.Halt
 		out.NotChecked = append(out.NotChecked, rows...)

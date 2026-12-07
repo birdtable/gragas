@@ -126,7 +126,8 @@ func namesTag(e constraint.Expr) bool {
 // exemption lifts the rule. With no config, or no such row, the repository has
 // no host layer and every such file is a finding. A slot of the Source the
 // config spares when no unit declares its kind is a finding too, since only
-// that kind spares one.
+// that kind spares one, and so is each folder or file it spares in a unit
+// that does not declare the kind (sparedOutside).
 func readOSFiles(_ context.Context, in Input, c config) (verdict, string) {
 	settings, why := settingsOf(c)
 	if why != "" {
@@ -138,10 +139,16 @@ func readOSFiles(_ context.Context, in Input, c config) (verdict, string) {
 		return nil, "the repository's Go files could not be listed: " + err.Error()
 	}
 	var mismatch string
-	if sp := sparedSlots(settings, c.Slots); len(sp) > 0 && c.SlotKind != "" && !slices.Contains(in.Kinds, c.SlotKind) {
+	switch sp := sparedSlots(settings, c.Slots); {
+	case len(sp) == 0 || c.SlotKind == "":
+	case !slices.Contains(in.Kinds, c.SlotKind):
 		mismatch = strings.Join(sp, ", ") + plural(sp, " spares", " spare") + " files, and no unit of the project declares the kind " +
 			c.SlotKind + ", the one kind that spares them: declare the kind, or set " + plural(sp, "it", "each") +
 			` to ["$all"] and give each file that names a system a row of gate/exemptions.yaml`
+	default:
+		if mismatch, err = sparedOutside(in, settings, c.Slots, c.SlotKind); err != nil {
+			return nil, "the repository's Go files could not be listed: " + err.Error()
+		}
 	}
 	return func(b Binding) string {
 		if b.Key != KindOSFiles {
@@ -206,6 +213,103 @@ func sparedSlots(settings folded, slots []string) []string {
 		out = append(out, s)
 	}
 	return out
+}
+
+// sparedOutside is what the slots the config spares spare outside the units
+// that declare kind: per slot, each folder an entry "!**/<folder>/**" spares
+// at any depth, and each file an entry "!**/<path>" names, that holds a Go
+// file of a unit that does not declare kind, by the slash path at which the
+// entry matched; and each entry of another form, whose files this check
+// cannot place in a unit. Empty when every spared file is of such a unit.
+func sparedOutside(in Input, settings folded, slots []string, kind string) (string, error) {
+	type spare struct{ folders, files, unread []string }
+	spares := map[string]*spare{}
+	for _, s := range sparedSlots(settings, slots) {
+		sp := &spare{}
+		v := settings[strings.ToLower(s)]
+		list, isList := v.([]any)
+		if !isList {
+			sp.unread = append(sp.unread, fmt.Sprint(v))
+		}
+		for _, g := range list {
+			e, isText := g.(string)
+			if !isText {
+				sp.unread = append(sp.unread, fmt.Sprint(g))
+				continue
+			}
+			rest, isSpare := strings.CutPrefix(e, "!")
+			if !isSpare {
+				continue
+			}
+			lit, anyDepth := strings.CutPrefix(rest, "**/")
+			f, folder := strings.CutSuffix(lit, "/**")
+			switch {
+			case !anyDepth || f == "" || strings.ContainsAny(f, `*?[]{}\`):
+				sp.unread = append(sp.unread, e)
+			case folder:
+				sp.folders = append(sp.folders, f)
+			default:
+				sp.files = append(sp.files, f)
+			}
+		}
+		spares[s] = sp
+	}
+	if len(spares) == 0 {
+		return "", nil
+	}
+	outside := map[string][]string{}
+	err := fs.WalkDir(in.Repo, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if p != "." && skipped(d.Name()) {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(p, ".go") || strings.HasPrefix(d.Name(), ".") || strings.HasPrefix(d.Name(), "_") ||
+			slices.Contains(kindsAt(in, p), kind) {
+			return nil
+		}
+		for s, sp := range spares {
+			for _, f := range sp.folders {
+				if at := strings.Index("/"+p, "/"+f+"/"); at >= 0 {
+					outside[s] = append(outside[s], ("/" + p)[1:at+1+len(f)])
+				}
+			}
+			for _, f := range sp.files {
+				if p == f || strings.HasSuffix(p, "/"+f) {
+					outside[s] = append(outside[s], p)
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return "", fmt.Errorf("walk the repository: %w", err)
+	}
+	var parts []string
+	for _, s := range slots {
+		sp, ok := spares[s]
+		if !ok {
+			continue
+		}
+		if at := outside[s]; len(at) > 0 {
+			slices.Sort(at)
+			at = slices.Compact(at)
+			parts = append(parts, s+" spares "+strings.Join(at, ", ")+", of a unit that does not declare the kind "+kind)
+		}
+		if len(sp.unread) > 0 {
+			parts = append(parts, s+" spares "+strings.Join(sp.unread, ", ")+
+				`, which this check cannot place in a unit, as only "!**/<folder>/**" and "!**/<path>" are read`)
+		}
+	}
+	if len(parts) == 0 {
+		return "", nil
+	}
+	return strings.Join(parts, "; ") + ": only a unit of the kind " + kind + " spares its own folders, " +
+		"so declare the kind in that unit's manifest, or drop the entry and give each file that names a system a row of gate/exemptions.yaml", nil
 }
 
 // atDefault is whether a slot's value is the list of "$all" alone.

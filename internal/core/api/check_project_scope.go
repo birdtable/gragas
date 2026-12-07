@@ -80,12 +80,7 @@ func unitVerdicts(b model.Book, units []unit) func(rule, file string) audit.Unit
 	}
 	return func(rule, file string) audit.Unit {
 		r, ok := rules[rule]
-		at := -1
-		for i, u := range units {
-			if (u.dir == "" || strings.HasPrefix(file, u.dir+"/")) && (at < 0 || len(u.dir) > len(units[at].dir)) {
-				at = i
-			}
-		}
+		at := deepestUnit(units, file)
 		if !ok || at < 0 {
 			return audit.UnitJudged
 		}
@@ -98,6 +93,29 @@ func unitVerdicts(b model.Book, units []unit) func(rule, file string) audit.Unit
 		}
 		return audit.UnitJudged
 	}
+}
+
+// unitKindsAt is the kinds the deepest unit whose folder holds a file, a
+// slash path from the repository's root, declares: none for a file of no
+// unit.
+func unitKindsAt(units []unit) func(file string) []string {
+	return func(file string) []string {
+		if at := deepestUnit(units, file); at >= 0 {
+			return units[at].scope.Kinds
+		}
+		return nil
+	}
+}
+
+// deepestUnit is the index of the deepest unit whose folder holds file, or -1.
+func deepestUnit(units []unit, file string) int {
+	at := -1
+	for i, u := range units {
+		if (u.dir == "" || strings.HasPrefix(file, u.dir+"/")) && (at < 0 || len(u.dir) > len(units[at].dir)) {
+			at = i
+		}
+	}
+	return at
 }
 
 // configBindings are r's rung 0 (tool, key) bindings that a config is judged

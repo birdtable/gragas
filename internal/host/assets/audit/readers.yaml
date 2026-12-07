@@ -17,7 +17,8 @@
 # An os-files or os-boundary row may hold slots, the keys of the config's
 # lists of files that only a project of the kind slot_kind spares, and gives
 # both or neither: os-files finds a spared one when no unit declares the kind,
-# os-boundary one left at "$all" when a unit does. A tool has two rows only
+# os-boundary one left at "$all" when a unit does, and each finds a folder or
+# file a slot spares in a unit that does not declare it. A tool has two rows only
 # when each is of these kinds, and never two of one kind.
 # A row may hold counted: what the repository count reads of the tool, which
 # the tool's plugin gives in its manifest's counted. exclusions

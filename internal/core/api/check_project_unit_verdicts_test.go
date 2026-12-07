@@ -51,3 +51,28 @@ func TestAFileIsJudgedByTheDeepestUnitThatHoldsIt(t *testing.T) {
 		t.Errorf("unitKinds = %v, want %v", got, want)
 	}
 }
+
+// TestAFileHasTheKindsOfTheDeepestUnitThatHoldsIt: what a slot spares is
+// read against the kinds of the file's own unit, not of any unit.
+// Planted failure: a file has the kinds of every unit, of the shallowest one,
+// or of a unit whose folder only prefixes its path.
+func TestAFileHasTheKindsOfTheDeepestUnitThatHoldsIt(t *testing.T) {
+	t.Parallel()
+	units := []unit{
+		{dir: "", scope: project.Scope{Kinds: []string{"cli"}}},
+		{dir: "pkg/sysx", scope: project.Scope{Kinds: []string{"platform-library"}}},
+	}
+	at := unitKindsAt(units)
+	for file, want := range map[string][]string{
+		"internal/report/size.go":      {"cli"},
+		"pkg/sysx/internal/raw/raw.go": {"platform-library"},
+		"pkg/sysxy/x.go":               {"cli"},
+	} {
+		if got := at(file); !slices.Equal(got, want) {
+			t.Errorf("kinds at %s = %v, want %v", file, got, want)
+		}
+	}
+	if got := unitKindsAt(nil)("pkg/sysx/x.go"); got != nil {
+		t.Errorf("a file of no unit has kinds %v", got)
+	}
+}

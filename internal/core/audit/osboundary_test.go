@@ -161,9 +161,11 @@ func TestARowOrALiftedUnitWaivesItsOwnBoundaryItem(t *testing.T) {
 
 // TestAPlatformLibraryWhoseSlotIsAtItsDefaultIsABoundaryFinding: with the
 // kind declared, a slot left at "$all" or not set is a finding that names
-// it; with every slot spared, or the kind not declared, it is none.
+// it; with every slot spared it is none. With the kind not declared, a slot
+// that spares a folder is a finding that names it, and none is spared, none.
 // Planted failure: a declared kind passes with a slot at "$all", an unset
-// slot counts as spared, or the finding fires without the kind.
+// slot counts as spared, the default finding fires without the kind, or a
+// folder spared without the kind passes.
 func TestAPlatformLibraryWhoseSlotIsAtItsDefaultIsABoundaryFinding(t *testing.T) {
 	t.Parallel()
 	const host, pkgs = "linters.settings.depguard.rules.os-host.files", "linters.settings.depguard.rules.no-os-packages.files"
@@ -189,7 +191,30 @@ func TestAPlatformLibraryWhoseSlotIsAtItsDefaultIsABoundaryFinding(t *testing.T)
 	if res := audit.Check(t.Context(), clean(both, "platform-library")); len(res.Findings) != 0 {
 		t.Errorf("every slot is spared, got %+v", res.Findings)
 	}
-	if res := audit.Check(t.Context(), clean(hostOnly, "cli")); len(res.Findings) != 0 {
-		t.Errorf("no unit declares the kind, got %+v", res.Findings)
+	got = boundaryMissing(t, clean(hostOnly, "cli"))
+	if !strings.Contains(got, host+" spares lib/term, of a unit that does not declare the kind platform-library") || strings.Contains(got, pkgs) {
+		t.Errorf("a slot that spares a folder of a cli unit is not named alone: %s", got)
+	}
+	if res := audit.Check(t.Context(), clean(rules, "cli")); len(res.Findings) != 0 {
+		t.Errorf("no unit declares the kind, and no slot is spared, got %+v", res.Findings)
+	}
+}
+
+// TestAFileThatImportsCIsBuiltForNoSystem: with cgo off go build leaves out a
+// file that imports "C", so a package whose file for darwin imports it does
+// not compile on darwin, and what that file defines is defined for no system.
+// Planted failure: a file that imports "C" is read as built where its name
+// holds.
+func TestAFileThatImportsCIsBuiltForNoSystem(t *testing.T) {
+	t.Parallel()
+	repo := fstest.MapFS{
+		"lib/c/c_linux.go":   {Data: []byte("package c\n\nfunc size() int { return 1 }\n")},
+		"lib/c/c_windows.go": {Data: []byte("package c\n\nfunc size() int { return 1 }\n")},
+		"lib/c/c_darwin.go":  {Data: []byte("package c\n\n// int size(void) { return 1; }\nimport \"C\"\n\nfunc size() int { return int(C.size()) }\n")},
+		".golangci.yml":      {Data: []byte("version: \"2\"\n")},
+	}
+	got := boundaryMissing(t, boundaryInput(repo, nil))
+	if !strings.Contains(got, "the package of lib/c has no file built for darwin, so it does not compile there") {
+		t.Errorf("a darwin file that imports \"C\" is read as built for darwin: %s", got)
 	}
 }
