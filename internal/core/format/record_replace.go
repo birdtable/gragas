@@ -64,9 +64,11 @@ func (t *text) replaceRecord(id, field, before, after string) error {
 		return err
 	}
 	for _, f := range now {
-		if err := t.replaceKey(was, f, lo, hi, col); err != nil {
+		added, err := t.replaceKey(was, f, lo, hi, col)
+		if err != nil {
 			return err
 		}
+		hi += added
 	}
 	return nil
 }
@@ -105,8 +107,10 @@ func (t *text) recordLines(it ruleItem, path []string, k, n int) (lo, hi, col in
 }
 
 // replaceKey gives the key of f, which the record was written with as was has
-// it, its new text on the line it stands on in lines [lo, hi) at column col.
-func (t *text) replaceKey(was []recField, f recField, lo, hi, col int) error {
+// it, its new text on the line it stands on in lines [lo, hi) at column col. A
+// key the record was not written with is added on a line of its own after the
+// last line the record holds, and the lines it adds are counted in added.
+func (t *text) replaceKey(was []recField, f recField, lo, hi, col int) (added int, err error) {
 	i := -1
 	for j := range was {
 		if was[j].key == f.key {
@@ -114,19 +118,33 @@ func (t *text) replaceKey(was []recField, f recField, lo, hi, col int) error {
 		}
 	}
 	if i < 0 {
-		return unsupported(t.file, lo+1, "the key "+f.key+" of the record is added; change it by hand")
+		if f.structured() {
+			return 0, unsupported(t.file, lo+1, "the key "+f.key+" of the record is added as a list or a mapping; change it by hand")
+		}
+		last := lo
+		for j := lo; j < hi; j++ {
+			s := t.lines[j]
+			if len(s) > col && (j == lo || indentOf(s) == col) && strings.HasPrefix(s[col:], f.key+":") {
+				return 0, unsupported(t.file, j+1, "the record holds the key "+f.key+" already, which a change to it does not name; change it by hand")
+			}
+			if s = strings.TrimSpace(s); s != "" && !strings.HasPrefix(s, "#") {
+				last = j
+			}
+		}
+		t.splice(last+1, last+1, []string{strings.Repeat(" ", col) + f.key + ": " + f.text()})
+		return 1, nil
 	}
 	if was[i].text() == f.text() || (was[i].structured() || f.structured()) && was[i].canon() == f.canon() {
-		return nil
+		return 0, nil
 	}
 	if was[i].structured() || f.structured() {
-		return unsupported(t.file, lo+1, "the key "+f.key+" of the record is a list or a mapping; change it by hand")
+		return 0, unsupported(t.file, lo+1, "the key "+f.key+" of the record is a list or a mapping; change it by hand")
 	}
 	for j := lo; j < hi; j++ {
 		s := t.lines[j]
 		if len(s) > col && (j == lo || indentOf(s) == col) && strings.HasPrefix(s[col:], f.key+":") {
-			return t.replaceValue(spot{found: true, idx: j, ind: col}, f.key, f.text())
+			return 0, t.replaceValue(spot{found: true, idx: j, ind: col}, f.key, f.text())
 		}
 	}
-	return unsupported(t.file, lo+1, "the key "+f.key+" is not written on a line of its own in the record")
+	return 0, unsupported(t.file, lo+1, "the key "+f.key+" is not written on a line of its own in the record")
 }
