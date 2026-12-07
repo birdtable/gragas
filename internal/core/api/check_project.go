@@ -148,7 +148,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	}
 	for _, f := range tool.Findings {
 		cf := ConfigFinding(f)
-		out.Findings = append(out.Findings, gateFinding(model.GateToolConfig, cf.where(), cf.File, cf.Line, f.Rule+" ("+f.Tool+" "+f.Key+"): "+f.Missing, toolFix(kindOf(sources, f.Tool), f)))
+		out.Findings = append(out.Findings, gateFinding(model.GateToolConfig, cf.where(), cf.File, cf.Line, f.Rule+" ("+f.Tool+" "+f.Key+"): "+f.Missing, toolFix(toolKind(sources, f.Tool), f)))
 	}
 	for _, e := range tool.Exempt {
 		out.Exempt = append(out.Exempt, ConfigExempt{ConfigFinding(e.Finding), e.Until}.String())

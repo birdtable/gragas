@@ -1,4 +1,4 @@
-package api
+package coreapi
 
 import (
 	"github.com/birdtable/gragas/internal/core/audit"
@@ -38,8 +38,8 @@ func toolFix(kind string, f audit.Finding) string {
 	return "set " + f.Key + " in " + f.File + " as the rule says"
 }
 
-// kindOf is the kind of read of the tool among sources, "" when none is.
-func kindOf(sources []audit.Source, tool string) string {
+// toolKind is the kind of read of the tool among sources, "" when none is.
+func toolKind(sources []audit.Source, tool string) string {
 	for _, s := range sources {
 		if s.Tool == tool {
 			return s.Kind
