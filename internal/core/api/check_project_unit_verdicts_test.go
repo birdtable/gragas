@@ -76,3 +76,28 @@ func TestAFileHasTheKindsOfTheDeepestUnitThatHoldsIt(t *testing.T) {
 		t.Errorf("a file of no unit has kinds %v", got)
 	}
 }
+
+// TestABindingNoReaderOfItsToolTakesIsARow: a tool with an os-files reader
+// alone leaves its os-boundary binding unread, and that binding is a
+// not-checked row naming the key and the rule, never dropped; a binding the
+// reader takes is no row, and a tool with no reader is one row as before.
+// Planted failure: a binding of a tool that has a source is dropped when no
+// source takes it, or a taken binding is reported too.
+func TestABindingNoReaderOfItsToolTakesIsARow(t *testing.T) {
+	t.Parallel()
+	sources := []audit.Source{{Tool: "g", Kind: audit.KindOSFiles}}
+	bs := []audit.Binding{
+		{Rule: "arch.ports.24", Tool: "g", Key: audit.KindOSFiles},
+		{Rule: "arch.ports.25", Tool: "g", Key: audit.KindOSBoundary},
+		{Rule: "go.style.1", Tool: "h", Key: "k"},
+	}
+	rows := unjudgedTools(bs, sources, "no reader")
+	var msgs []string
+	for _, r := range rows {
+		msgs = append(msgs, r.Msg)
+	}
+	want := []string{"h: no reader", "g: no reader of the tool holds the key " + audit.KindOSBoundary + ", so arch.ports.25 was not checked"}
+	if !slices.Equal(msgs, want) {
+		t.Errorf("unjudgedTools = %q, want %q", msgs, want)
+	}
+}
