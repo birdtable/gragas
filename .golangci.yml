@@ -218,6 +218,9 @@ linters:
               desc: "supply.intake.6: row terminal-style: it reads os.Stdout and os.Environ only, so streams cannot be injected; instead: charm.land/lipgloss/v2"
         lib-pseudoconsole:
           files: ["$all"]
+          # per-project: a module whose own code still imports x/xpty and has not moved to
+          # go-pty is spared as "!**/<module>/**", and each file in it carries a row of the
+          # project's exemptions file, which ends when the module imports go-pty.
           deny:
             - pkg: github.com/charmbracelet/x/conpty
               desc: "supply.intake.6: row pseudoconsole: ruled 14 Nov 2026 in favour of go-pty (x/conpty was the earlier pick); instead: github.com/aymanbagabas/go-pty"

@@ -223,6 +223,9 @@ linters:
         lib-pseudoconsole:
           # slot lib-pseudoconsole begin
           files: ["$all"]
+          # per-project: a module whose own code still imports x/xpty and has not moved to
+          # go-pty is spared as "!**/<module>/**", and each file in it carries a row of the
+          # project's exemptions file, which ends when the module imports go-pty.
           # slot lib-pseudoconsole end
           deny:
             - pkg: github.com/charmbracelet/x/conpty
