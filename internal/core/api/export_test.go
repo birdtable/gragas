@@ -127,3 +127,9 @@ func WithParentSource(book *model.Book, held *model.Extends) error {
 func BookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.Book, error) {
 	return bookAtLock(ctx, p, l, ask)
 }
+
+// ProjectPresetOf is the join and the comparison of ReadProjectPreset over a
+// given preset, for the tests of what it answers without a release.
+func ProjectPresetOf(p port.Ports, l project.Loaded, base []byte) (ProjectPreset, error) {
+	return projectPresetOf(p, l, base)
+}

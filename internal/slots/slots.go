@@ -109,6 +109,7 @@ func Join(base, project []byte, o Options) (Joined, error) {
 	}
 	seen := map[string]bool{}
 	var spans []Span
+	placed := false // the project's linters-enable text found its end line
 	for i := 0; i < len(lines); i++ {
 		name, indent, ok := slotLine(lines[i], slotStart)
 		if !ok {
@@ -117,6 +118,7 @@ func Join(base, project []byte, o Options) (Joined, error) {
 			}
 			if extra, ok := text[LintersEnable]; ok && strings.TrimSpace(lines[i]) == linterListEnd {
 				out = append(out, indented(extra, lines[i][:len(lines[i])-len(strings.TrimLeft(lines[i], " "))])...)
+				placed = true
 			}
 			out = append(out, lines[i])
 			continue
@@ -139,6 +141,9 @@ func Join(base, project []byte, o Options) (Joined, error) {
 	}
 	if err := fits(o, seen, text); err != nil {
 		return Joined{}, err
+	}
+	if _, named := text[LintersEnable]; named && !placed {
+		return Joined{}, fmt.Errorf("%s: %w: it names %s, and %s has no %q line to put it before", o.ProjectName, ErrSlots, LintersEnable, o.BaseName, linterListEnd)
 	}
 	return Joined{Text: []byte(strings.Join(out, "")), Spans: spans}, nil
 }

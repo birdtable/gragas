@@ -130,3 +130,18 @@ func TestTheCallerFillsTheSlotsItOwns(t *testing.T) {
 		t.Errorf("the caller's slot or the default is wrong:\n%s", s)
 	}
 }
+
+// TestLintersEnableWithNoEndLineInTheBaseIsRefused: text for linters-enable
+// needs the base's end line of the list to go before, and a base with none is
+// refused naming it. Risk: a project's linters dropped without a word.
+func TestLintersEnableWithNoEndLineInTheBaseIsRefused(t *testing.T) {
+	t.Parallel()
+	bare := strings.Replace(base, "    # generated:linters:end\n", "", 1)
+	_, err := slots.Join([]byte(bare), []byte("linters-enable: |\n  - b\n"), opts())
+	if !errors.Is(err, slots.ErrSlots) || !strings.Contains(err.Error(), "generated:linters:end") {
+		t.Fatalf("Join = %v, want ErrSlots naming the end line", err)
+	}
+	if _, err := slots.Join([]byte(bare), []byte("{}\n"), opts()); err != nil {
+		t.Errorf("a project that names no linters-enable: %v, want none", err)
+	}
+}

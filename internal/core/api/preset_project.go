@@ -76,6 +76,12 @@ func ReadProjectPreset(ctx context.Context, p port.Ports, start, pinFile string,
 	if err != nil {
 		return ProjectPreset{}, err
 	}
+	return projectPresetOf(p, l, base)
+}
+
+// projectPresetOf joins base, the release's preset, with the project's
+// overrides and compares the result with the file in the tree.
+func projectPresetOf(p port.Ports, l project.Loaded, base []byte) (ProjectPreset, error) {
 	overrides := path.Join(l.Folder, ProjectLintOverrides)
 	project, err := p.Tree.Read(l.Root, overrides)
 	switch {

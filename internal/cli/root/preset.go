@@ -90,7 +90,10 @@ func (s *session) presetNotReady(err error) int {
 	var findings *coreapi.FindingsError
 	var noPreset *coreapi.NoLintPreset
 	var joinErr *coreapi.LintJoinError
+	var unapproved *coreapi.UnapprovedPlugin
 	switch {
+	case errors.As(err, &unapproved):
+		return s.end(ending{word: model.NotReady, what: err.Error(), next: "gragas plugin approve " + unapproved.Ref.Name + "@" + unapproved.Ref.Version})
 	case errors.As(err, &noPreset):
 		return s.end(ending{word: model.NotReady, what: err.Error() + ": pin a release that makes it, or install the golangci-lint plugin", next: "gragas plugin add <folder>"})
 	case errors.As(err, &joinErr):
