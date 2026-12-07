@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/audit"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -29,6 +30,33 @@ func TestTheReadersFileIsLoadedInItsOrder(t *testing.T) {
 	}
 }
 
+// TestAToolOfTwoWholeRepositoryKindsHasARowForEach: a tool may have one
+// os-files row and one os-boundary row, each with its slots and slot kind as
+// written, and the audit routes each binding to the row of its key alone.
+// Planted failure: the second row is refused as the tool named twice, its
+// slots are dropped, or an os-files source takes the os-boundary binding.
+func TestAToolOfTwoWholeRepositoryKindsHasARowForEach(t *testing.T) {
+	t.Parallel()
+	r := readersFrom(t, "readers:\n"+
+		"  - {tool: g, files: [c.yml], kind: os-files, host: h, slots: [h, n], slot_kind: platform-library}\n"+
+		"  - {tool: g, files: [c.yml], kind: os-boundary, host: h, slots: [h, n], slot_kind: platform-library}\n")
+	if r.Refused != "" || len(r.Rows) != 2 {
+		t.Fatalf("Readers = %+v, want two rows", r)
+	}
+	for _, row := range r.Rows {
+		if !slices.Equal(row.Slots, []string{"h", "n"}) || row.SlotKind != "platform-library" {
+			t.Errorf("the %s row's slots are %v of %q, want [h n] of platform-library", row.Kind, row.Slots, row.SlotKind)
+		}
+	}
+	files := audit.Source{Tool: "g", Kind: audit.KindOSFiles}
+	boundary := audit.Source{Tool: "g", Kind: audit.KindOSBoundary}
+	entries := audit.Source{Tool: "g", Kind: audit.KindEntries}
+	b := audit.Binding{Tool: "g", Key: audit.KindOSBoundary}
+	if files.Takes(b) || !boundary.Takes(b) || !entries.Takes(b) {
+		t.Errorf("the os-boundary binding is taken by os-files %v, os-boundary %v, entries %v; want false, true, true", files.Takes(b), boundary.Takes(b), entries.Takes(b))
+	}
+}
+
 // TestAReadersFileThatIsNotWholeRefusesEveryTool: a row with a path for a
 // file, a missing field, a repeated tool or no row at all is refused as a
 // whole, so the tool configs are never half checked.
@@ -39,6 +67,13 @@ func TestAReadersFileThatIsNotWholeRefusesEveryTool(t *testing.T) {
 		"no files":           {"readers:\n  - {tool: a, kind: k}\n", "needs a tool, a kind"},
 		"no kind":            {"readers:\n  - {tool: a, files: [a.yml]}\n", "needs a tool, a kind"},
 		"a tool twice":       {"readers:\n  - {tool: a, files: [a.yml], kind: k}\n  - {tool: a, files: [b.yml], kind: k}\n", "named twice"},
+		"two kinds of one":   {"readers:\n  - {tool: a, files: [a.yml], kind: k1}\n  - {tool: a, files: [b.yml], kind: k2}\n", "named twice"},
+		"os-files twice":     {"readers:\n  - {tool: a, files: [a.yml], kind: os-files}\n  - {tool: a, files: [a.yml], kind: os-files}\n", "named twice"},
+		"os-files and other": {"readers:\n  - {tool: a, files: [a.yml], kind: os-files}\n  - {tool: a, files: [a.yml], kind: entries}\n", "named twice"},
+		"slots alone":        {"readers:\n  - {tool: a, files: [a.yml], kind: os-files, slots: [h]}\n", "together, or neither"},
+		"a slot kind alone":  {"readers:\n  - {tool: a, files: [a.yml], kind: os-files, slot_kind: k}\n", "together, or neither"},
+		"slots elsewhere":    {"readers:\n  - {tool: a, files: [a.yml], kind: entries, slots: [h], slot_kind: k}\n", "has no slots"},
+		"a slot not a key":   {"readers:\n  - {tool: a, files: [a.yml], kind: os-files, slots: [3], slot_kind: k}\n", "not a key"},
 		"no rows":            {"readers: []\n", "holds no readers"},
 		"not a mapping":      {"- a\n", "no mapping"},
 		"a file that is not": {"readers:\n  - {tool: a, files: [3], kind: k}\n", "is not a name"},

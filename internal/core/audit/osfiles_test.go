@@ -170,3 +170,65 @@ func TestTheOsFilesOutsideTheHostLayerAreAFindingAndARowWaivesItsOwn(t *testing.
 		t.Errorf("with no config there is no host layer, got %+v", res.Findings)
 	}
 }
+
+// TestAUnitWhoseExemptionLiftsTheRuleIsNotReadByOsFiles: a file of a unit
+// whose exemption lifts arch.ports.24 is no finding, while a unit the rule's
+// scope leaves out is read as the repository always was.
+// Planted failure: the os-files reader reads a lifted unit's files, or skips
+// a unit that is merely out of scope.
+func TestAUnitWhoseExemptionLiftsTheRuleIsNotReadByOsFiles(t *testing.T) {
+	t.Parallel()
+	in := osInput(osRepo(osHostConfig), nil)
+	in.UnitOf = func(_, file string) audit.Unit {
+		switch {
+		case strings.HasPrefix(file, "internal/report/"):
+			return audit.UnitLifted
+		case strings.HasPrefix(file, "internal/journeys/"):
+			return audit.UnitOutside
+		}
+		return audit.UnitJudged
+	}
+	res := audit.Check(t.Context(), in)
+	if len(res.Findings) != 1 {
+		t.Fatalf("want one finding, got %+v", res)
+	}
+	if got := res.Findings[0].Missing; strings.Contains(got, "size_linux.go") || !strings.Contains(got, "pty_test.go") {
+		t.Errorf("a lifted unit's file is named, or an out-of-scope one is not: %s", got)
+	}
+}
+
+// TestASparedSlotWithoutItsKindIsAnOsFilesFinding: with slots on the source, a
+// slot that spares a folder in a project no unit of which declares the slot
+// kind is a finding that names the slot; with the kind declared, or every
+// slot at "$all", it is none.
+// Planted failure: a spared slot passes without the kind, the kind's project
+// is held to "$all", or an absent slot counts as spared.
+func TestASparedSlotWithoutItsKindIsAnOsFilesFinding(t *testing.T) {
+	t.Parallel()
+	const host, pkgs = "linters.settings.depguard.rules.os-host.files", "linters.settings.depguard.rules.no-os-packages.files"
+	withSlots := func(config string, kinds ...string) audit.Input {
+		repo := osRepo(config)
+		delete(repo, "internal/report/size_linux.go")
+		delete(repo, "internal/journeys/pty_test.go")
+		delete(repo, "internal/host/link/link_windows.go") // a repository at "$all" has no host layer for it
+		in := osInput(repo, nil)
+		in.Sources[0].Slots, in.Sources[0].SlotKind = []string{host, pkgs}, "platform-library"
+		in.Kinds = kinds
+		return in
+	}
+	res := audit.Check(t.Context(), withSlots(osHostConfig, "cli"))
+	if len(res.Findings) != 1 {
+		t.Fatalf("a spared os-host with no platform-library: want one finding, got %+v", res)
+	}
+	got := res.Findings[0].Missing
+	if !strings.Contains(got, host+" spares files") || strings.Contains(got, pkgs) || !strings.Contains(got, "platform-library") {
+		t.Errorf("the finding does not name the spared slot alone and the kind: %s", got)
+	}
+	if res := audit.Check(t.Context(), withSlots(osHostConfig, "cli", "platform-library")); len(res.Findings) != 0 {
+		t.Errorf("a platform library spares its slots, got %+v", res.Findings)
+	}
+	all := "version: \"2\"\nlinters:\n  settings:\n    depguard:\n      rules:\n        os-host:\n          files: [\"$all\"]\n"
+	if res := audit.Check(t.Context(), withSlots(all)); len(res.Findings) != 0 {
+		t.Errorf("a slot at \"$all\" and one not set spare nothing, got %+v", res.Findings)
+	}
+}

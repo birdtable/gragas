@@ -270,6 +270,7 @@ layers:
       - encoding/hex
       - errors
       - fmt
+      - go/ast
       - go/build/constraint
       - go/parser
       - go/scanner
@@ -283,7 +284,7 @@ layers:
       - strings
       - time
       - unicode
-    why: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
+    why: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
 
   - layer: contract
     kind: pure

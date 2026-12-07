@@ -130,25 +130,72 @@ const (
 	// at the Source's Host key spares (arch.ports.24); its one key is its own
 	// name, and its exemption rows are read by path, never by rule.
 	KindOSFiles = "os-files"
+	// KindOSBoundary reads the Go files of the units a platform library's rule
+	// is judged in for what differs between systems at the library's API: a
+	// package not built for a system of the list, an identifier of a system's
+	// file with no definition for another, and an exported identifier whose
+	// type is a system's. Its one key is its own name, and its exemption rows
+	// are read by path, as os-files' are.
+	KindOSBoundary = "os-boundary"
 )
 
 // Source says where one tool's config is and how it is read: Files are the
 // names it may have at the repository root, the first that exists is read,
 // and Kind is one of the kinds above. Host is, for the os-files kind, the key
-// of the config whose list of files spares the host layer.
+// of the config whose list of files spares the host layer. Slots are, for the
+// os-files and os-boundary kinds, the keys of the config's lists of files
+// that only a project of the kind SlotKind spares: each list holds "$all"
+// alone in any other project, and something more in one of that kind.
 type Source struct {
-	Tool  string
-	Files []string
-	Kind  string
-	Host  string
+	Tool     string
+	Files    []string
+	Kind     string
+	Host     string
+	Slots    []string
+	SlotKind string
 }
+
+// Takes is whether b is one of the source's bindings: one of its tool, and,
+// for a kind whose one key is its own name, that key, so two rows of one
+// tool each judge their own.
+func (s Source) Takes(b Binding) bool {
+	return b.Tool == s.Tool && (!byPath(s.Kind) || b.Key == s.Kind)
+}
+
+// byPath is whether a kind's one key is its own name and its finding names
+// the files it lists, so a row of the exemptions file waives the file it
+// names and never the rule as a whole.
+func byPath(kind string) bool { return kind == KindOSFiles || kind == KindOSBoundary }
+
+// WholeRepo is whether the source reads the whole repository from its root,
+// so a unit below it has no config of its own: the os-files and os-boundary
+// kinds.
+func (s Source) WholeRepo() bool { return byPath(s.Kind) }
+
+// Unit is what the book makes of a rule in the unit a file is in: the pin's
+// folder or a package's (project.Scope.Applies).
+type Unit int
+
+// The units' verdicts. The zero value judges the file, so a file whose unit is
+// not known is read.
+const (
+	// UnitJudged is a rule in scope in the file's unit.
+	UnitJudged Unit = iota
+	// UnitLifted is a rule an exemption of the book lifts in the file's unit,
+	// by a kind it declares or a path.
+	UnitLifted
+	// UnitOutside is a rule whose part, scope or kinds the unit does not share.
+	UnitOutside
+)
 
 // Input is what one run reads. Sources are the tools the check reads, in the
 // order they are reported. Bindings are those of the applicable rules only;
 // Exempt says whether a rule has a live exemption row, and until when;
 // ExemptAt whether a live row of the rule names the file at a slash path, by
 // the file or a folder of it. A nil Entries or TOML means that kind's rules
-// are not checked.
+// are not checked. Kinds are the kinds the project's units declare, the pin's
+// and its packages'; UnitOf says what the book makes of a rule in the unit of
+// the file at a slash path, and a nil UnitOf judges every file.
 type Input struct {
 	Repo     fs.FS
 	Sources  []Source
@@ -157,6 +204,17 @@ type Input struct {
 	ExemptAt func(rule, file string) (until string, ok bool)
 	Entries  Entries
 	TOML     TOML
+	Kinds    []string
+	UnitOf   func(rule, file string) Unit
+}
+
+// unitOf is what the book makes of rule in the unit of file: judged when in
+// gives no UnitOf.
+func unitOf(in Input, rule, file string) Unit {
+	if in.UnitOf == nil {
+		return UnitJudged
+	}
+	return in.UnitOf(rule, file)
 }
 
 // verdict is what a reader says of one binding: "" holds, else what is
@@ -194,6 +252,8 @@ func readerOf(kind string) (reader, bool) {
 		return neverHalts(readYAMLKeys), true
 	case KindOSFiles:
 		return neverHalts(readOSFiles), true
+	case KindOSBoundary:
+		return neverHalts(readOSBoundary), true
 	}
 	return nil, false
 }
@@ -213,12 +273,18 @@ func Check(ctx context.Context, in Input) Result {
 	for _, src := range in.Sources {
 		var bs []Binding
 		for _, b := range in.Bindings {
-			if b.Tool == src.Tool {
+			if src.Takes(b) {
 				bs = append(bs, b)
 			}
 		}
 		if len(bs) > 0 {
 			judgeSource(ctx, in, src, bs, &res)
+		}
+	}
+	for _, b := range in.Bindings {
+		ofTool := slices.ContainsFunc(in.Sources, func(s Source) bool { return s.Tool == b.Tool })
+		if ofTool && !slices.ContainsFunc(in.Sources, func(s Source) bool { return s.Takes(b) }) {
+			res.NotChecked = append(res.NotChecked, NotChecked{Tool: b.Tool, Why: "no reader of the tool holds the key " + b.Key})
 		}
 	}
 	return res
@@ -257,9 +323,9 @@ func judgeSource(ctx context.Context, in Input, src Source, bs []Binding, res *R
 			continue
 		}
 		f := Finding{Rule: b.Rule, Tool: b.Tool, Key: b.Key, File: c.File, Missing: missing}
-		// An os-files finding is files no row names: a row of its rule for
-		// another file waives none of them.
-		if until, ok := lookup(in, b.Rule); ok && src.Kind != KindOSFiles {
+		// An os-files or os-boundary finding is files no row names: a row of
+		// its rule for another file waives none of them.
+		if until, ok := lookup(in, b.Rule); ok && !byPath(src.Kind) {
 			res.Exempt = append(res.Exempt, Exempt{f, until})
 			continue
 		}

@@ -1,0 +1,13 @@
+kind: Added
+body: >-
+  **`gragas check` reads a platform library's boundary.** A new `os-boundary` key reads each Go
+  package of the repository: a package built for one of linux, darwin and windows is built for all
+  three, a file that names a system has its identifiers defined for every other system of the list
+  (or one fallback), and a package outside `internal` that is not `main` exports no type of
+  `syscall` or `golang.org/x/sys` and no identifier whose type differs by system. Test files are not
+  read. The golangci-lint preset gains a `no-os-packages` slot beside `os-host`. Both stay at
+  `["$all"]` unless a unit declares the kind `platform-library`. A spared slot with no unit of that
+  kind is now an `os-files` finding, so a product that spares a folder today declares the kind, or
+  sets the slot back to `["$all"]` and gives each file that names a system an exemption row. The
+  `os-files` reader also skips a unit whose exemption lifts the rule.
+time: 2026-12-07T20:05:00.00000Z

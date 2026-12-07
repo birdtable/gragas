@@ -122,29 +122,55 @@ func namesTag(e constraint.Expr) bool {
 // readOSFiles is the file-name and build-line half of arch.ports.24: the Go
 // files of the repository outside its host layer that name an operating
 // system, or that go/parser cannot read as far as their package clause, less
-// those a live exemption row names by path. With no config, or no such row,
-// the repository has no host layer and every such file is a finding.
+// those a live exemption row names by path and those of a unit whose
+// exemption lifts the rule. With no config, or no such row, the repository has
+// no host layer and every such file is a finding. A slot of the Source the
+// config spares when no unit declares its kind is a finding too, since only
+// that kind spares one.
 func readOSFiles(_ context.Context, in Input, c config) (verdict, string) {
-	layer, why := layerOf(c)
+	settings, why := settingsOf(c)
 	if why != "" {
 		return nil, why
 	}
+	layer := hostLayer(settings[strings.ToLower(c.Host)])
 	named, unknown, err := osFiles(in.Repo, layer)
 	if err != nil {
 		return nil, "the repository's Go files could not be listed: " + err.Error()
+	}
+	var mismatch string
+	if sp := sparedSlots(settings, c.Slots); len(sp) > 0 && c.SlotKind != "" && !slices.Contains(in.Kinds, c.SlotKind) {
+		mismatch = strings.Join(sp, ", ") + plural(sp, " spares", " spare") + " files, and no unit of the project declares the kind " +
+			c.SlotKind + ", the one kind that spares them: declare the kind, or set " + plural(sp, "it", "each") +
+			` to ["$all"] and give each file that names a system a row of gate/exemptions.yaml`
 	}
 	return func(b Binding) string {
 		if b.Key != KindOSFiles {
 			return "the " + KindOSFiles + " reader holds no key " + b.Key
 		}
-		return osFinding(unwaived(in, b.Rule, named), unwaived(in, b.Rule, unknown), layer)
+		return joinFindings(osFinding(unwaived(in, b.Rule, named), unwaived(in, b.Rule, unknown), layer), mismatch)
 	}, ""
 }
 
-// unwaived is the files no live exemption row of the rule names by path.
+// joinFindings is the findings that are not empty, joined by "; ".
+func joinFindings(parts ...string) string {
+	var out []string
+	for _, p := range parts {
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return strings.Join(out, "; ")
+}
+
+// unwaived is the files no live exemption row of the rule names by path, less
+// those of a unit whose exemption lifts the rule (UnitLifted). A unit the
+// rule's scope leaves out is read as before: the rule is the repository's.
 func unwaived(in Input, rule string, files []string) []string {
 	var out []string
 	for _, f := range files {
+		if unitOf(in, rule, f) == UnitLifted {
+			continue
+		}
 		if in.ExemptAt == nil {
 			out = append(out, f)
 		} else if _, ok := in.ExemptAt(rule, f); !ok {
@@ -154,22 +180,38 @@ func unwaived(in Input, rule string, files []string) []string {
 	return out
 }
 
-// layerOf is the host layer of the config: the folders its row at the
-// Source's Host key spares, each written "!**/<folder>/**". A file the row
-// spares alone is not the layer, so it needs its own row. Why says why the
-// layer is not known; none when there is no config.
-func layerOf(c config) ([]string, string) {
+// settingsOf is the config's keys folded, or why they are not known; none,
+// and no why, when there is no config. The host layer is the folders the
+// list at the Source's Host key spares, each written "!**/<folder>/**". A
+// file the list spares alone is not the layer, so it needs its own row.
+func settingsOf(c config) (folded, string) {
 	if !c.Present {
 		return nil, ""
 	}
 	if !configFormat(path.Ext(c.File)) {
 		return nil, c.File + " is a format this check does not read, so the host layer is not known"
 	}
-	settings, why := configPaths(c.File, c.Data)
-	if why != "" {
-		return nil, why
+	return configPaths(c.File, c.Data)
+}
+
+// sparedSlots is the slots whose list of files is anything but "$all" alone,
+// in the order given. A slot the config does not set is at its default.
+func sparedSlots(settings folded, slots []string) []string {
+	var out []string
+	for _, s := range slots {
+		v, ok := settings[strings.ToLower(s)]
+		if !ok || atDefault(v) {
+			continue
+		}
+		out = append(out, s)
 	}
-	return hostLayer(settings[strings.ToLower(c.Host)]), ""
+	return out
+}
+
+// atDefault is whether a slot's value is the list of "$all" alone.
+func atDefault(v any) bool {
+	list, ok := v.([]any)
+	return ok && len(list) == 1 && list[0] == "$all"
 }
 
 // osFinding is what is missing when files are named outside the layer, or
