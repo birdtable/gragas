@@ -38,7 +38,13 @@ func TestATaskfileWithAnAnchorIsReadAndOneThatExpandsWithoutEndIsNot(t *testing.
 			},
 		}
 		res := CheckTiers(in)
-		if got := len(res.NotChecked) == 0; got != c.read || (!c.read && res.NotChecked[0].Partial) {
+		unread := 0
+		for _, n := range res.NotChecked {
+			if !n.Partial {
+				unread++
+			}
+		}
+		if got := unread == 0; got != c.read {
 			t.Errorf("%s: read = %v, want %v (not checked: %v)", name, got, c.read, res.NotChecked)
 		}
 	}

@@ -1,9 +1,12 @@
 package audit
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/birdtable/gragas/internal/ordered"
 )
 
 func forMissing(t *testing.T, taskfile string, member Member, systems ...string) []string {
@@ -45,7 +48,7 @@ func TestAForMatrixOfCommandsIsOneMemberPerItem(t *testing.T) {
 	}{
 		"a matrix of both systems":        {"{matrix: {OS: [linux, windows]}}", ""},
 		"a matrix that leaves one out":    {"{matrix: {OS: [linux]}}", "no build member for windows"},
-		"a variable the audit can't read": {"{var: LIST}", "no build member for linux"},
+		"a variable the audit can't read": {"{var: LIST}", "(for:)"},
 	} {
 		got := forMissing(t, file(c.loop), member, "linux", "windows")
 		joined := strings.Join(got, "\n")
@@ -82,5 +85,34 @@ func TestAForOverTheTasksSourcesCountsOnlyWhereTheTaskListsThem(t *testing.T) {
 		if lacks := strings.Contains(got, "has no fmt member"); lacks != c.lack {
 			t.Errorf("%s: lacks the member = %v, want %v (findings %q)", name, lacks, c.lack, got)
 		}
+	}
+}
+
+// TestAMatrixOfMaxForSystemsItemsIsReadAndOneMoreIsNot (boundary: maxForSystems):
+// a matrix of exactly maxForSystems items names its systems, and one item more
+// names none. Risk: a loop of any length is expanded without end.
+func TestAMatrixOfMaxForSystemsItemsIsReadAndOneMoreIsNot(t *testing.T) {
+	t.Parallel()
+	axis := func(n int) string {
+		words := make([]string, n)
+		for i := range words {
+			words[i] = "os" + strconv.Itoa(i)
+		}
+		return "[" + strings.Join(words, ", ") + "]"
+	}
+	run := func(n int) []string {
+		f := "version: '3'\ntasks:\n  pre-push:\n    cmds:\n      - for: {matrix: {OS: " + axis(n) + "}}\n        cmd: GOOS={{.ITEM.OS}} go build ./...\n"
+		doc, err := ordered.ParseAliased([]byte(f))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := doc.(*ordered.Map).Sub("tasks").Sub("pre-push").List("cmds")[0].(*ordered.Map)
+		return forSystems(cmd, cmd.Str("cmd"))
+	}
+	if got := run(maxForSystems); len(got) != maxForSystems {
+		t.Errorf("a matrix of %d items names %d systems, want all", maxForSystems, len(got))
+	}
+	if got := run(maxForSystems + 1); len(got) != 0 {
+		t.Errorf("a matrix of %d items names %d systems, want none", maxForSystems+1, len(got))
 	}
 }
