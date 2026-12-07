@@ -682,6 +682,11 @@ linters:
       - path: (^|/)cmd/|_test\.go$
         linters: [forbidigo]
         text: "go\\.errors\\.[34]:"
+      # cli.errors.3: a test's own output belongs to go test, which compares an
+      # Example's standard output with its Output comment.
+      - path: _test\.go$
+        linters: [forbidigo]
+        text: "cli\\.errors\\.3:"
       # go.concurrency.1: a root context is made in main and in tests.
       - path: (^|/)cmd/[^/]+/main\.go$|_test\.go$
         linters: [forbidigo]
