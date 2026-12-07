@@ -386,13 +386,6 @@ jobs:
       # <system> and <system> alone" (Linux, macOS, Windows or FreeBSD) and names no system that is
       # the runner's. Any other test that skips on a runner proves nothing there.
       # No test is left out by -skip.
-      #
-      # One bridge entry, on Windows alone: a skip whose reason is exactly go-testkit's Modes reason
-      # (MODES_SKIP below), which names no system, so the rule above cannot read it. Windows keeps
-      # no POSIX mode bits, so a test that reads them proves nothing there. It is that one reason
-      # by name, on that one system, and no pattern. Remove it, and MODES_SKIP, when gragas pins a
-      # go-testkit whose Modes reason ends naming the systems it is for.
-      # internal/ci_skipgate_test.go holds it, and turns red when that pin changes the reason.
       - name: test counts
         if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
         env:
@@ -400,7 +393,6 @@ jobs:
           MOUNTS_OUTCOME: ${{ steps.mounts.outcome }}
           RACE_OUTCOME: ${{ steps.race.outcome }}
           KNOWN: ${{ needs.baseline.outputs.known }}
-          MODES_SKIP: 'not measured: this system keeps no POSIX mode bits on a file (on Windows, only a read-only flag), and this test reads them'
           LEG: ${{ matrix.os }}
           SHARD: ${{ (matrix.os == 'ubuntu-latest' || matrix.shard == 'crash') && matrix.shard || matrix.os == 'windows-latest' && 'rest' || 'all' }}
           RACE: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix') || startsWith(github.head_ref, 'drain-')) && !startsWith(github.ref, 'refs/heads/red/') }}
@@ -432,11 +424,10 @@ jobs:
             printf '%s\n' "$reds" | { grep '^known on main: ' || true; } >> "$GITHUB_STEP_SUMMARY"
           fi
           skipped=$(count skip)
-          elsewhere=$(jq -R -n --arg os "$RUNNER_OS" --arg modes "$MODES_SKIP" '[inputs | fromjson? | select(.Test != null)] as $e
+          elsewhere=$(jq -R -n --arg os "$RUNNER_OS" '[inputs | fromjson? | select(.Test != null)] as $e
             | ($e | map(select(.Action == "output" and (.Output | test("_test\\.go:[0-9]+: "))))
               | group_by(.Package + " " + .Test) | map(last)
-              | map(select((.Output | [capture("\\bon (?<l>(?:Linux|macOS|Windows|FreeBSD)(?:(?:, and |, | and )(?:Linux|macOS|Windows|FreeBSD))*) alone\\s*$")] | any(.l | [scan("Linux|macOS|Windows|FreeBSD")] | all(. != $os)))
-                or ($os == "Windows" and (.Output | sub("^.*?_test\\.go:[0-9]+: "; "") | sub("\\s+$"; "")) == $modes)))
+              | map(select((.Output | [capture("\\bon (?<l>(?:Linux|macOS|Windows|FreeBSD)(?:(?:, and |, | and )(?:Linux|macOS|Windows|FreeBSD))*) alone\\s*$")] | any(.l | [scan("Linux|macOS|Windows|FreeBSD")] | all(. != $os))))
               | map(.Package + " " + .Test)) as $ok
             | [$e[] | select(.Action == "skip") | select((.Package + " " + .Test) as $k | any($ok[]; . == $k))] | length' "$events" | tr -d '\r')
           jq -R -n -r '[inputs | fromjson? | select(.Test != null)] as $e
