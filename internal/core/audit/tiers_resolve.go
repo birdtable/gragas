@@ -61,7 +61,7 @@ func (t *tierRun) includes(sc *scope, prefix string, depth int) {
 		if !ok {
 			continue
 		}
-		v2, err := ordered.ParseStrict(data)
+		v2, err := ordered.ParseAliased(data)
 		doc, isMap := v2.(*ordered.Map)
 		if err != nil || !isMap {
 			t.addAt(sc.file, t.in.Tiers.Rules.Tier, "include "+prefix+ns, line, "the include "+ns+" ("+name+") cannot be read as a mapping, so its members are not seen")

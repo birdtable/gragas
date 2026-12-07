@@ -42,6 +42,7 @@ func TestAToolNotCheckedEndsNotReadyAndARowWithNoToolDoesNot(t *testing.T) {
 		"none":         {nil, model.Done},
 		"a tool":       {[]model.NotChecked{{Tool: "golangci-lint", Bindings: 36, Msg: "not found"}}, model.NotReady},
 		"no tool":      {[]model.NotChecked{{Msg: "names: no list named"}}, model.Done},
+		"no bindings":  {[]model.NotChecked{{Tool: "task", Msg: "Taskfile.yml cannot be read as a mapping"}}, model.Done},
 		"both of them": {[]model.NotChecked{{Msg: "names: no list named"}, {Tool: "taskfile", Bindings: 2, Msg: "unread"}}, model.NotReady},
 	} {
 		if got := (model.ProjectCheck{NotChecked: c.rows}).Word(); got != c.want {

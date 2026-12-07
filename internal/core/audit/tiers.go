@@ -126,7 +126,7 @@ func CheckTiers(in TierInput) Result {
 		t.add(in.Tiers.Rules.Tier, "tiers", 0, "there is no "+c.File+", so there are no tiers: "+strings.Join(tierNames(in.Tiers), ", "))
 		return res
 	default:
-		v, err := ordered.ParseStrict(c.Data)
+		v, err := ordered.ParseAliased(c.Data)
 		doc, ok := v.(*ordered.Map)
 		if err != nil || !ok {
 			res.NotChecked = append(res.NotChecked, NotChecked{Tool: TaskTool, Why: fmt.Sprintf("%s cannot be read as a mapping: %v", c.File, err)})

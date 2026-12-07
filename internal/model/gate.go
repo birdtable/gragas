@@ -288,11 +288,13 @@ type ProjectCheck struct {
 	NotChecked []NotChecked `json:"not_checked"`
 }
 
-// Unjudged are the rows of NotChecked that have a tool behind them.
+// Unjudged are the rows of NotChecked that have a tool behind them with at
+// least one binding not judged. A tool no rule binds, the task runner the tier
+// contract reads among them, leaves a row that says so and ends nothing.
 func (p ProjectCheck) Unjudged() []NotChecked {
 	var out []NotChecked
 	for _, n := range p.NotChecked {
-		if n.Tool != "" {
+		if n.Tool != "" && n.Bindings > 0 {
 			out = append(out, n)
 		}
 	}
