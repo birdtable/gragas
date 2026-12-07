@@ -1,10 +1,11 @@
 package coreapi
 
 // gragas preset in a project: the project's .golangci.yml is written whole
-// from the golangci-lint preset of the release its lock names, as held in the
-// releases cache, and the project's own lint/project.yml, by the slot lines
-// the preset carries (internal/slots). Nothing is fetched, and no file is
-// added to the release: a release that holds no such preset is not ready.
+// from the golangci-lint preset the release its lock names makes, rendered in
+// memory from the release as the releases cache holds it (the render a
+// rulebook's gragas preset runs), and the project's own lint/project.yml, by
+// the slot lines the preset carries (internal/slots). Nothing is fetched and
+// nothing is added to the release: one that makes no such preset is not ready.
 
 import (
 	"bytes"
@@ -15,15 +16,13 @@ import (
 	"path"
 
 	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	"github.com/birdtable/gragas/internal/slots"
 )
 
 const (
-	// LintPresetFile is the golangci-lint preset in a release, below its
-	// rulebook's root.
-	LintPresetFile = "presets/golangci-lint/.golangci.yml"
 	// ProjectLintFile is the lint file the project owns, written by gragas
 	// preset, below the folder that holds .gragas/.
 	ProjectLintFile = ".golangci.yml"
@@ -39,7 +38,7 @@ const (
 type NoLintPreset struct{ Release string }
 
 func (e *NoLintPreset) Error() string {
-	return fmt.Sprintf("release %s holds no %s, so no lint file can be made from it", e.Release, LintPresetFile)
+	return fmt.Sprintf("release %s makes no golangci-lint preset: no rule of it binds an entry of golangci-lint that an installed plugin writes", e.Release)
 }
 
 // Unwrap is ErrNotReady: the project cannot go on until a release that holds the preset is pinned.
@@ -73,12 +72,9 @@ func ReadProjectPreset(ctx context.Context, p port.Ports, start, pinFile string,
 	if err != nil {
 		return ProjectPreset{}, err
 	}
-	base, err := p.Tree.Read(l.Rulebook, LintPresetFile)
-	if errors.Is(err, fs.ErrNotExist) {
-		return ProjectPreset{}, &NoLintPreset{Release: l.Pin.Version}
-	}
+	base, err := lintRender(ctx, p, l, ask)
 	if err != nil {
-		return ProjectPreset{}, fmt.Errorf("read %s of release %s: %w", LintPresetFile, l.Pin.Version, err)
+		return ProjectPreset{}, err
 	}
 	overrides := path.Join(l.Folder, ProjectLintOverrides)
 	project, err := p.Tree.Read(l.Root, overrides)
@@ -89,7 +85,7 @@ func ReadProjectPreset(ctx context.Context, p port.Ports, start, pinFile string,
 		return ProjectPreset{}, fmt.Errorf("read %s: %w", overrides, err)
 	}
 	joined, err := slots.Join(base, project, slots.Options{
-		Mark: slots.Mark, BaseName: "release " + l.Pin.Version + " " + LintPresetFile, ProjectName: overrides,
+		Mark: slots.Mark, BaseName: "the golangci-lint preset of release " + l.Pin.Version, ProjectName: overrides,
 	})
 	if err != nil {
 		return ProjectPreset{}, &LintJoinError{Err: err}
@@ -181,3 +177,34 @@ func (e *LintJoinError) Error() string { return e.Err.Error() }
 
 // Unwrap is the cause, and ErrNotReady.
 func (e *LintJoinError) Unwrap() []error { return []error{ErrNotReady, e.Err} }
+
+// lintRender is the golangci-lint preset the held release makes, the render
+// gragas preset runs in a rulebook (the plugin's Preset over the bindings that
+// ship, with the inputs of the release's presets folder), in memory: nothing
+// is written and nothing is fetched. A release none of whose bindings reach
+// golangci-lint, or whose plugin writes none, is NoLintPreset.
+func lintRender(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (_ []byte, err error) {
+	book, err := bookAtLock(ctx, p, l, ask)
+	if err != nil {
+		return nil, err
+	}
+	served, err := presetPlugins(ctx, p, l.Rulebook, book.Identity.Tested)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if cerr := closePresetPlugins(served); cerr != nil && err == nil {
+			err = cerr
+		}
+	}()
+	gen, err := generatePresets(ctx, p, l.Rulebook, book, served)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range gen.Files {
+		if f.Tool == lintTool {
+			return f.File.Data, nil
+		}
+	}
+	return nil, &NoLintPreset{Release: l.Pin.Version}
+}
