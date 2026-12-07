@@ -113,14 +113,12 @@ func Join(base, project []byte, o Options) (Joined, error) {
 	for i := 0; i < len(lines); i++ {
 		name, indent, ok := slotLine(lines[i], slotStart)
 		if !ok {
-			if _, _, stray := slotLine(lines[i], slotEnd); stray {
-				return Joined{}, fmt.Errorf("%s: %w: line %d ends a slot that was not begun", o.BaseName, ErrSlots, i+1)
+			got, atEnd, err := plainLine(o, i, lines[i], text)
+			if err != nil {
+				return Joined{}, err
 			}
-			if extra, ok := text[LintersEnable]; ok && strings.TrimSpace(lines[i]) == linterListEnd {
-				out = append(out, indented(extra, lines[i][:len(lines[i])-len(strings.TrimLeft(lines[i], " "))])...)
-				placed = true
-			}
-			out = append(out, lines[i])
+			out = append(out, got...)
+			placed = placed || atEnd
 			continue
 		}
 		if seen[name] {
@@ -146,6 +144,20 @@ func Join(base, project []byte, o Options) (Joined, error) {
 		return Joined{}, fmt.Errorf("%s: %w: it names %s, and %s has no %q line to put it before", o.ProjectName, ErrSlots, LintersEnable, o.BaseName, linterListEnd)
 	}
 	return Joined{Text: []byte(strings.Join(out, "")), Spans: spans}, nil
+}
+
+// plainLine is the lines a line outside every slot becomes: itself, with the
+// project's linters-enable text before it when it ends the list of linters
+// (atEnd). A line that ends a slot nobody begun is refused.
+func plainLine(o Options, i int, line string, text map[string]string) (out []string, atEnd bool, err error) {
+	if _, _, stray := slotLine(line, slotEnd); stray {
+		return nil, false, fmt.Errorf("%s: %w: line %d ends a slot that was not begun", o.BaseName, ErrSlots, i+1)
+	}
+	extra, named := text[LintersEnable]
+	if named && strings.TrimSpace(line) == linterListEnd {
+		return append(indented(extra, line[:len(line)-len(strings.TrimLeft(line, " "))]), line), true, nil
+	}
+	return []string{line}, false, nil
 }
 
 // fill is the lines a slot becomes: the caller's, the project's text for it, or

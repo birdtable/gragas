@@ -40,8 +40,6 @@ func joinedLint(t *testing.T, over string) string {
 	return string(j.Text)
 }
 
-func strPtr(s string) *string { return &s }
-
 // TestTheProjectsLintFileIsComparedWithWhatTheReleaseAndTheOverridesMake: a
 // file that is what they make is the same, a file that is not there is new,
 // and a file that differs says its first line and whether that line lies in a
@@ -61,8 +59,8 @@ func TestTheProjectsLintFileIsComparedWithWhatTheReleaseAndTheOverridesMake(t *t
 	}{
 		{"the same", &want, coreapi.PresetSame, false, "", ""},
 		{"not there", nil, coreapi.PresetDiffers, true, "", "it is not there"},
-		{"differs in a slot", strPtr(strings.Replace(want, "!**/x/**", "!**/y/**", 1)), coreapi.PresetDiffers, false, "flags", "lies in slot flags"},
-		{"differs outside a slot", strPtr(strings.Replace(want, "    - a\n", "    - z\n", 1)), coreapi.PresetDiffers, false, "", "outside every slot"},
+		{"differs in a slot", new(strings.Replace(want, "!**/x/**", "!**/y/**", 1)), coreapi.PresetDiffers, false, "flags", "lies in slot flags"},
+		{"differs outside a slot", new(strings.Replace(want, "    - a\n", "    - z\n", 1)), coreapi.PresetDiffers, false, "", "outside every slot"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
