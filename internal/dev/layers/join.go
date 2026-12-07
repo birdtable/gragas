@@ -53,7 +53,7 @@ func (t *Table) Join(base, project []byte) ([]byte, error) {
 		Required:    []string{SlotLayerRows, SlotExclusions, SlotSharedCalls, SlotSharedImports},
 	})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w", err)
 	}
 	return t.Lint(j.Text)
 }
@@ -61,13 +61,13 @@ func (t *Table) Join(base, project []byte) ([]byte, error) {
 // fill is the lines a slot the table owns becomes, with handled true; any
 // other slot is the join's.
 func (t *Table) fill(name, indent string, body []string, given string, named bool) ([]string, bool, error) {
-	switch {
-	case name == SlotExclusions:
+	switch name {
+	case SlotExclusions:
 		if named {
 			return nil, true, fmt.Errorf("%s: %w: slot %s is filled from %s and takes no text", t.LintProject, ErrSlots, name, File)
 		}
 		return t.exclusionMarks(indent), true, nil
-	case name == SlotSharedCalls || name == SlotSharedImports:
+	case SlotSharedCalls, SlotSharedImports:
 		if named {
 			return nil, true, fmt.Errorf("%s: %w: slot %s is filled from %s and takes no text", t.LintProject, ErrSlots, name, SharedFile)
 		}
@@ -75,7 +75,7 @@ func (t *Table) fill(name, indent string, body []string, given string, named boo
 			return []string{indent + CallsBeginMark + "\n", indent + CallsEndMark + "\n"}, true, nil
 		}
 		return []string{indent + ImportsBeginMark + "\n", indent + ImportsEndMark + "\n"}, true, nil
-	case name == SlotLayerRows:
+	case SlotLayerRows:
 		lead := body
 		if named {
 			lead = slots.Indented(t.expand(given), indent)

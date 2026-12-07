@@ -8,7 +8,6 @@
 package coverage
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -65,7 +64,25 @@ func New(s kit.Session) *cobra.Command {
 }
 
 func run(c *cobra.Command, s kit.Session) int {
-	cov, err := covered(c.Context(), s)
+	ctx := c.Context()
+	book, err := s.HoldsRulebook(ctx)
+	if err != nil {
+		return notReady(s, err)
+	}
+	pinned := false
+	if !book {
+		if pinned, err = s.HoldsPin(ctx); err != nil {
+			return notReady(s, err)
+		}
+	}
+	// the project form where a pin and no rulebook is, as tools reads its two
+	// forms; a folder with neither is asked in the rulebook form, which says so
+	var cov model.Coverage
+	if pinned {
+		cov, err = s.CoverageProject(ctx)
+	} else {
+		cov, err = s.Coverage(ctx)
+	}
 	if err != nil {
 		return notReady(s, err)
 	}
@@ -75,26 +92,6 @@ func run(c *cobra.Command, s kit.Session) int {
 		return s.End(kit.Ending{Word: model.Done, What: what}) // draws nothing under --json
 	}
 	return s.End(kit.Ending{Word: model.Done, What: what, Next: next(cov), Lead: lead(cov)})
-}
-
-// covered is the coverage of the folder: the rulebook's where it holds one,
-// else the project's, where a pin is, as tools reads its two forms. A folder
-// with neither is asked in the rulebook form, which says so.
-func covered(ctx context.Context, s kit.Session) (model.Coverage, error) {
-	book, err := s.HoldsRulebook(ctx)
-	if err != nil {
-		return model.Coverage{}, err
-	}
-	if !book {
-		pinned, err := s.HoldsPin(ctx)
-		if err != nil {
-			return model.Coverage{}, err
-		}
-		if pinned {
-			return s.CoverageProject(ctx)
-		}
-	}
-	return s.Coverage(ctx)
 }
 
 // notReady ends the run on a folder whose coverage cannot be listed.
