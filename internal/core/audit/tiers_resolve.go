@@ -411,9 +411,14 @@ func markAll(cmds []command, skip string) []command {
 
 // heldBy marks the commands of a called task that one of its own keys (the keys a tier is held to) or
 // set: noexec skips: a callee with status: is up to date on every host, one with platforms: runs on
-// some only, one with sources: is skipped on a checksum of what its author listed.
+// some only. One with sources: or generates: is not held: go-task reruns it when the files change.
 func (t *tierRun) heldBy(task *ordered.Map, name string, cmds []command) []command {
 	for _, k := range taskKeys() {
+		// A member task lists the files it reads: go-task reruns it when they change, and a tier
+		// task's own sources: stays a finding, at taskLevel.
+		if k == "sources" || k == "generates" {
+			continue
+		}
 		if k == "platforms" && platformOnly(task, t.in.Tiers.PlatformOnly) && t.linuxOnlyHeld(cmds) {
 			continue
 		}
