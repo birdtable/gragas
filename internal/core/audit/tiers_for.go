@@ -1,7 +1,6 @@
 package audit
 
 import (
-	"maps"
 	"regexp"
 	"strings"
 
@@ -42,7 +41,8 @@ func forSystems(m *ordered.Map, text string) []string {
 	var out []string
 	for _, c := range combos {
 		s := text
-		for axis, val := range c {
+		for _, w := range c {
+			axis, val := w.axis, w.word
 			field := regexp.QuoteMeta(name)
 			if axis != "" {
 				field += `\.` + regexp.QuoteMeta(axis)
@@ -56,19 +56,22 @@ func forSystems(m *ordered.Map, text string) []string {
 	return out
 }
 
+// forWord is one word of a loop item, under the matrix axis it is of ("" for a list).
+type forWord struct{ axis, word string }
+
 // forCombos is the variable's name and each item of a for: written out: one
 // entry for each word of a list (under the axis ""), one for each combination
 // of a matrix. None when the loop is read from elsewhere or is too long.
-func forCombos(f any) (string, []map[string]string) {
+func forCombos(f any) (string, [][]forWord) {
 	switch v := f.(type) {
 	case []any:
-		var combos []map[string]string
+		var combos [][]forWord
 		for _, e := range v {
 			s, isStr := e.(string)
 			if !isStr || len(v) > maxForSystems {
 				return "", nil
 			}
-			combos = append(combos, map[string]string{"": s})
+			combos = append(combos, []forWord{{"", s}})
 		}
 		return "ITEM", combos
 	case *ordered.Map:
@@ -87,22 +90,21 @@ func forCombos(f any) (string, []map[string]string) {
 
 // matrixCombos is each combination of the words of a matrix's axes, none when
 // an axis is not a list of words or the combinations pass maxForSystems.
-func matrixCombos(mx *ordered.Map) []map[string]string {
-	combos := []map[string]string{{}}
+func matrixCombos(mx *ordered.Map) [][]forWord {
+	combos := [][]forWord{{}}
 	for _, axis := range mx.Keys() {
 		items, isList := mx.Val(axis).([]any)
 		if !isList || len(items) == 0 || len(combos)*len(items) > maxForSystems {
 			return nil
 		}
-		next := make([]map[string]string, 0, len(combos)*len(items))
+		next := make([][]forWord, 0, len(combos)*len(items))
 		for _, c := range combos {
 			for _, e := range items {
 				s, isStr := e.(string)
 				if !isStr {
 					return nil
 				}
-				n := map[string]string{axis: s}
-				maps.Copy(n, c)
+				n := append([]forWord{{axis, s}}, c...)
 				next = append(next, n)
 			}
 		}
