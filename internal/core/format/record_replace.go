@@ -161,6 +161,6 @@ func (t *text) addKey(f recField, lo, hi, col int) (int, error) {
 			last = j
 		}
 	}
-	t.splice(last+1, last+1, []string{strings.Repeat(" ", col) + f.key + ": " + f.text()})
+	t.splice(last+1, last+1, []string{strings.Repeat(" ", col) + yamlScalar(f.key) + ": " + f.text()})
 	return 1, nil
 }

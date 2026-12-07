@@ -100,8 +100,8 @@ func previousBundle(ctx context.Context, p port.Ports, rs Releases, root model.R
 	}
 	if got := digest.Hex(data); got != want {
 		return nil, &lifecycle.Refusal{
-			Msg:  fmt.Sprintf("the %s at the tag %s has the digest %s, and the %s lists %s: the bundle of the last release is not the one it was held to", BundlePath, tag.Name, got, release.ListPath, want),
-			Hint: "do not release over a bundle that changed after it was published; restore the tag's files",
+			Msg:  fmt.Sprintf("the %s at the tag %s has the digest %s, and the %s lists %s: the bundle at the tag does not match the tag's digest list", BundlePath, tag.Name, got, release.ListPath, want),
+			Hint: "the bundle at the tag does not match the tag's own digest list; restore the tag's files",
 		}
 	}
 	if rs.Contracts == nil {
