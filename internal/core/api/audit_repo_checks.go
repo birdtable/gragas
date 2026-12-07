@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path"
 	"slices"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // The checks a repository run makes from what it read: names and counts.
@@ -141,7 +143,7 @@ func (r *repoRun) counts(ctx context.Context, a RepoAudit, takes []take, base st
 		return
 	}
 	if baseErr != nil {
-		r.cannot(audit.KeyCounts, model.CauseBase, baseErr.Error())
+		r.noBase(a, baseErr)
 		return
 	}
 	files, err := a.History.Files(ctx, a.Root, base)
@@ -161,6 +163,7 @@ func (r *repoRun) counts(ctx context.Context, a RepoAudit, takes []take, base st
 			head = append(head, t.Counted...)
 		}
 	}
+	adopting := a.Pin != "" && !slices.ContainsFunc(files, func(f model.Entry) bool { return f.Path == a.Pin })
 	was := unchanged(ctx, a, takes, object)
 	count := audit.NewCounter(countings(a.Counting))
 	for p := range object {
@@ -175,7 +178,33 @@ func (r *repoRun) counts(ctx context.Context, a RepoAudit, takes []take, base st
 		}
 		was = append(was, count(audit.Doc{Path: p, Text: string(b)})...)
 	}
-	r.Findings = append(r.Findings, audit.CheckCounts(audit.RepoRules(a.Rules), was, head)...)
+	r.Findings = append(r.Findings, a.compare(was, head, adopting)...)
+}
+
+// noBase is the counts' answer to a merge base that was not found: a history
+// that has none for the base ref, as a shallow clone's has not, is a finding
+// that names the fetch depth; any other failure halts the run (CauseBase).
+func (r *repoRun) noBase(a RepoAudit, err error) {
+	if errors.Is(err, port.ErrNoBase) || errors.Is(err, port.ErrNoRev) {
+		rev := a.Base
+		if rev == "" {
+			rev = DefaultBase
+		}
+		r.Findings = append(r.Findings, audit.NoBase(audit.RepoRules(a.Rules), rev, err.Error()))
+		return
+	}
+	r.cannot(audit.KeyCounts, model.CauseBase, err.Error())
+}
+
+// compare is the counts' findings of head against was, once the lines the
+// pinned preset ships are taken out of both, and, in a first adoption of the
+// pin, the loosening rows of head, which adopt the tool and loosen nothing.
+func (a RepoAudit) compare(was, head []audit.Counted, adopting bool) []audit.Finding {
+	was, head = audit.Without(was, a.Shipped), audit.Without(head, a.Shipped)
+	if adopting {
+		head = audit.WithoutLoosening(head)
+	}
+	return audit.CheckCounts(audit.RepoRules(a.Rules), was, head)
 }
 
 // unchanged is the counted lines of each take whose work-tree id is the id
