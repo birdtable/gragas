@@ -2,12 +2,14 @@ package coreapi_test
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"testing/fstest"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -86,6 +88,7 @@ func TestAShallowCheckoutEndsInAFindingThatNamesTheFetchDepth(t *testing.T) {
 	t.Parallel()
 	a := adoptAudit(t, nil, map[string]string{"main.go": "package p\n"})
 	a.Base = "origin/gone"
+	a.History = failingBase{a.History, fmt.Errorf("the revision %q does not exist: %w", a.Base, port.ErrNoRev)}
 	got := debt(a)
 	if len(got) != 1 || !strings.Contains(got[0].Missing, "fetch-depth: 0") {
 		t.Errorf("findings %v, want the one that names fetch-depth: 0", got)
