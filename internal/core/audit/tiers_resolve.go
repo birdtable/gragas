@@ -334,8 +334,8 @@ func (t *tierRun) cmdOf(prefix string, v any, line int, h cmdCtx, seen map[strin
 			return timedAll(markAll(t.call(prefix, m.Str("task"), line, seen), skip), m.Str("timeout") != "")
 		}
 		_, hasTimeout := m.Get("timeout")
-		own := command{text: text, line: line, timeout: hasTimeout && m.Str("timeout") != "", system: systemOf(text), skip: skipOf(m),
-			pipefail: pipefail || setsPipefail(m)}
+		own := command{text: text, line: line, timeout: hasTimeout && m.Str("timeout") != "", system: systemOf(text), skip: t.skipOf(m),
+			pipefail: pipefail || setsPipefail(m), systems: forSystems(m, text)}
 		out := []command{own}
 		if callee := budgeted(text); callee != "" && own.skip == "" {
 			// A tier's budget runs the tier's members as one command (hatch budget ... -- task <members>); hatch ends red when

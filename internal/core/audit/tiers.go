@@ -277,6 +277,8 @@ type command struct {
 	line    int
 	timeout bool
 	system  string
+	// systems are the systems a for: of the command names once its item is written in.
+	systems []string
 	skip    string
 	// quiet says the skip is a task's or the file's, said once at its own line.
 	quiet bool
@@ -390,11 +392,13 @@ func (t *tierRun) taskLevel(tier Tier, task *ordered.Map) []command {
 
 // skipOf is why go-task would not run a command mapping on every host or let
 // its failure fail the tier: a key beyond the ones it reads, or set: noexec.
-func skipOf(m *ordered.Map) string {
+func (t *tierRun) skipOf(m *ordered.Map) string {
 	for _, k := range m.Keys() {
 		switch {
 		case k == "task":
 			return "task: beside cmd:"
+		case k == "for" && t.forOK(m):
+			continue
 		case !slices.Contains(memberKeys(), k):
 			return k + ":"
 		}
@@ -506,7 +510,9 @@ func (t *tierRun) systems(tier Tier, m Member, have []command, task *ordered.Map
 		if !slices.Contains(t.in.Tiers.Known, s) {
 			continue
 		}
-		if !slices.ContainsFunc(have, func(c command) bool { return covers(c.system, s) }) {
+		if !slices.ContainsFunc(have, func(c command) bool {
+			return covers(c.system, s) || slices.ContainsFunc(c.systems, func(x string) bool { return covers(x, s) })
+		}) {
 			t.add(m.Rule, tier.Name+" "+m.ID+" "+s, anchor(task), "the task "+tier.Name+" has no "+m.ID+" member for "+s)
 		}
 	}

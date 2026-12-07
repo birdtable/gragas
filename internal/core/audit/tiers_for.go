@@ -1,0 +1,102 @@
+package audit
+
+import (
+	"regexp"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/ordered"
+)
+
+// maxForSystems bounds how many items of a for: a command is read through: a
+// matrix of more is read as its commands that carry no system.
+const maxForSystems = 256
+
+// forOK says a command mapping's for: runs it on every host and lets a red
+// iteration fail the task, as far as the audit can read what it iterates. go-task
+// runs a for: command with its own shell, once for each item, and ends the task
+// at the first iteration that fails. What it iterates is read as a call's for: is
+// (forRuns): a literal list, a matrix of lists, a variable of the file. The
+// task's own sources and generates are listed by go-task from the files, so a
+// for: over either is read as it iterates them.
+func (t *tierRun) forOK(m *ordered.Map) bool {
+	if v, ok := m.Get("for"); ok {
+		if s, isWord := v.(string); isWord && (s == "sources" || s == "generates") {
+			return true
+		}
+	}
+	return t.forRuns(m)
+}
+
+// forSystems are the systems the commands of a for: name once the loop's own
+// item is written in: GOOS={{.ITEM.OS}} GOARCH={{.ITEM.ARCH}} over a matrix of
+// OS and ARCH is each pair of the two. A loop read from a variable, or of more
+// than maxForSystems items, gives none. The variable is the as: name when there
+// is one, else ITEM.
+func forSystems(m *ordered.Map, text string) []string {
+	f, ok := m.Get("for")
+	if !ok {
+		return nil
+	}
+	name := "ITEM"
+	var combos []map[string]string
+	switch v := f.(type) {
+	case []any:
+		for _, e := range v {
+			s, isStr := e.(string)
+			if !isStr {
+				return nil
+			}
+			combos = append(combos, map[string]string{"": s})
+		}
+	case *ordered.Map:
+		if as := v.Str("as"); as != "" {
+			name = as
+		}
+		mx := v.Sub("matrix")
+		if mx == nil {
+			return nil
+		}
+		combos = []map[string]string{{}}
+		for _, axis := range mx.Keys() {
+			items, isList := mx.Val(axis).([]any)
+			if !isList || len(items) == 0 || len(combos)*len(items) > maxForSystems {
+				return nil
+			}
+			next := make([]map[string]string, 0, len(combos)*len(items))
+			for _, c := range combos {
+				for _, e := range items {
+					s, isStr := e.(string)
+					if !isStr {
+						return nil
+					}
+					n := map[string]string{axis: s}
+					for k, x := range c {
+						n[k] = x
+					}
+					next = append(next, n)
+				}
+			}
+			combos = next
+		}
+	default:
+		return nil
+	}
+	if len(combos) > maxForSystems {
+		return nil
+	}
+	var out []string
+	for _, c := range combos {
+		s := text
+		for axis, val := range c {
+			field := regexp.QuoteMeta(name)
+			if axis != "" {
+				field += `\.` + regexp.QuoteMeta(axis)
+			}
+			s = regexp.MustCompile(`\{\{-?\s*\.`+field+`\s*-?\}\}`).ReplaceAllLiteralString(s, val)
+		}
+		if sys := systemOf(s); sys != "" && !strings.Contains(sys, "{{") {
+			out = append(out, sys)
+		}
+	}
+	return out
+}
