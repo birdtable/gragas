@@ -128,10 +128,16 @@ func BookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	return bookAtLock(ctx, p, l, ask)
 }
 
-// ReleaseInputs is what a release is derived from that coreapi loads, for the
+// PreviousFor is the previous release's bundle, for the tests of what it reads
+// and refuses.
+func PreviousFor(ctx context.Context, p port.Ports, rs Releases, root model.Root, first bool) (*model.Bundle, error) {
+	return previousFor(ctx, p, rs, root, first)
+}
+
+// TowardBooks are the rulebooks the book's rule maps are made toward, for the
 // tests of what it reads and refuses.
-func ReleaseInputs(ctx context.Context, p port.Ports, rs Releases, root model.Root, b model.Book, first bool) (release.Derivation, error) {
-	return releaseInputs(ctx, p, rs, root, b, first, nil)
+func TowardBooks(ctx context.Context, p port.Ports, rs Releases, b model.Book) ([]release.Toward, error) {
+	return towardBooks(ctx, p, rs, b, nil)
 }
 
 // LastReleaseTag is the tag the previous bundle is read at.

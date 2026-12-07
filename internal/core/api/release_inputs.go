@@ -15,33 +15,20 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/lifecycle"
-	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// releaseInputs reads the previous bundle and the toward-rulebooks of the
-// release b is, as the part of a release.Derivation they fill. A first
-// release takes no previous bundle, and no tag is read for it. Any other takes the bundle at the last release tag, and is refused
-// when there is none. rank is each tool's plugin's ranking of a binding's
-// value, which how two rules compare is judged by.
-func releaseInputs(ctx context.Context, p port.Ports, rs Releases, root model.Root, b model.Book, first bool, rank func(tool string) link.Rank) (release.Derivation, error) {
-	out := release.Derivation{First: first}
-	if !first {
-		prev, err := previousBundle(ctx, p, rs, root)
-		if err != nil {
-			return release.Derivation{}, err
-		}
-		out.Previous = prev
+// previousFor is the bundle of the release before the one being made: none for a
+// first release, for which no tag is read, and otherwise the bundle at the last
+// release tag, refused when the repository holds none.
+func previousFor(ctx context.Context, p port.Ports, rs Releases, root model.Root, first bool) (*model.Bundle, error) {
+	if first {
+		return nil, nil
 	}
-	toward, err := towardBooks(ctx, p, rs, b, rank)
-	if err != nil {
-		return release.Derivation{}, err
-	}
-	out.Toward = toward
-	return out, nil
+	return previousBundle(ctx, p, rs, root)
 }
 
 // lastReleaseTag is the tag of the highest release version the repository
@@ -139,7 +126,7 @@ func previousBundle(ctx context.Context, p port.Ports, rs Releases, root model.R
 // the parent or as an import, at its version, source and content hash, and
 // read through readPinned from the same cache, digest-checked. A map toward a
 // rulebook the pins do not name is refused as not held, naming the pin to add.
-func towardBooks(ctx context.Context, p port.Ports, rs Releases, b model.Book, rank func(tool string) link.Rank) ([]release.Toward, error) {
+func towardBooks(ctx context.Context, p port.Ports, rs Releases, b model.Book, cmp release.Compare) ([]release.Toward, error) {
 	var out []release.Toward
 	var done []string
 	for _, m := range b.RuleMaps {
@@ -165,7 +152,7 @@ func towardBooks(ctx context.Context, p port.Ports, rs Releases, b model.Book, r
 				Hint: "hold " + pin.field + " to the content hash of " + m.Toward + " " + pin.version,
 			}
 		}
-		out = append(out, release.Toward{Book: held, Compare: ruleMapCompare(rank)})
+		out = append(out, release.Toward{Book: held, Compare: cmp})
 	}
 	return out, nil
 }

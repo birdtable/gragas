@@ -118,21 +118,7 @@ func (t *text) replaceKey(was []recField, f recField, lo, hi, col int) (added in
 		}
 	}
 	if i < 0 {
-		if f.structured() {
-			return 0, unsupported(t.file, lo+1, "the key "+f.key+" of the record is added as a list or a mapping; change it by hand")
-		}
-		last := lo
-		for j := lo; j < hi; j++ {
-			s := t.lines[j]
-			if len(s) > col && (j == lo || indentOf(s) == col) && strings.HasPrefix(s[col:], f.key+":") {
-				return 0, unsupported(t.file, j+1, "the record holds the key "+f.key+" already, which a change to it does not name; change it by hand")
-			}
-			if s = strings.TrimSpace(s); s != "" && !strings.HasPrefix(s, "#") {
-				last = j
-			}
-		}
-		t.splice(last+1, last+1, []string{strings.Repeat(" ", col) + f.key + ": " + f.text()})
-		return 1, nil
+		return t.addKey(f, lo, hi, col)
 	}
 	if was[i].text() == f.text() || (was[i].structured() || f.structured()) && was[i].canon() == f.canon() {
 		return 0, nil
@@ -140,11 +126,41 @@ func (t *text) replaceKey(was []recField, f recField, lo, hi, col int) (added in
 	if was[i].structured() || f.structured() {
 		return 0, unsupported(t.file, lo+1, "the key "+f.key+" of the record is a list or a mapping; change it by hand")
 	}
-	for j := lo; j < hi; j++ {
-		s := t.lines[j]
-		if len(s) > col && (j == lo || indentOf(s) == col) && strings.HasPrefix(s[col:], f.key+":") {
-			return 0, t.replaceValue(spot{found: true, idx: j, ind: col}, f.key, f.text())
-		}
+	if j, ok := t.keyLine(f.key, lo, hi, col); ok {
+		return 0, t.replaceValue(spot{found: true, idx: j, ind: col}, f.key, f.text())
 	}
 	return 0, unsupported(t.file, lo+1, "the key "+f.key+" is not written on a line of its own in the record")
+}
+
+// keyLine is the line in [lo, hi) the record writes key on at column col, the
+// first line of the record or one of its own at that column.
+func (t *text) keyLine(key string, lo, hi, col int) (int, bool) {
+	for j := lo; j < hi; j++ {
+		s := t.lines[j]
+		if len(s) > col && (j == lo || indentOf(s) == col) && strings.HasPrefix(s[col:], key+":") {
+			return j, true
+		}
+	}
+	return 0, false
+}
+
+// addKey writes the key of f, which the record was not written with, on a line
+// of its own after the last line the record holds, and answers the one line it
+// adds. A key the record already holds, which a change does not name, and a
+// list or a mapping are refused.
+func (t *text) addKey(f recField, lo, hi, col int) (int, error) {
+	if f.structured() {
+		return 0, unsupported(t.file, lo+1, "the key "+f.key+" of the record is added as a list or a mapping; change it by hand")
+	}
+	if j, ok := t.keyLine(f.key, lo, hi, col); ok {
+		return 0, unsupported(t.file, j+1, "the record holds the key "+f.key+" already, which a change to it does not name; change it by hand")
+	}
+	last := lo
+	for j := lo; j < hi; j++ {
+		if s := strings.TrimSpace(t.lines[j]); s != "" && !strings.HasPrefix(s, "#") {
+			last = j
+		}
+	}
+	t.splice(last+1, last+1, []string{strings.Repeat(" ", col) + f.key + ": " + f.text()})
+	return 1, nil
 }

@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"context"
+	"maps"
 	"strings"
 	"testing"
 
@@ -56,21 +57,21 @@ func TestThePreviousBundleIsReadAtTheLastTagAndAFirstReleaseTakesNone(t *testing
 	ctx := context.Background()
 	w, root := completed(t)
 	old, _ := parentRelease("{}\n")
-	last, hash := parentRelease(standIn(t))
+	last, _ := parentRelease(standIn(t))
 	taggedAt(w, root, map[string]map[string]string{"v0.8.0": old, "v0.9.0": last})
-	d, err := coreapi.ReleaseInputs(ctx, w.Ports(), releaseAsk(w), root, houseBook(hash), false)
+	prev, err := coreapi.PreviousFor(ctx, w.Ports(), releaseAsk(w), root, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.First || d.Previous == nil || d.Previous.Release.Version != "0.9.0" || d.Previous.Book.Identity.Name != parentSource {
-		t.Errorf("previous = %+v, first = %v, want the bundle of 0.9.0", d.Previous, d.First)
+	if prev == nil || prev.Release.Version != "0.9.0" || prev.Book.Identity.Name != parentSource {
+		t.Errorf("previous = %+v, want the bundle of 0.9.0", prev)
 	}
 
 	// This world holds no repository, so a read of a tag would fail.
 	fw, froot := completed(t)
-	d, err = coreapi.ReleaseInputs(ctx, fw.Ports(), releaseAsk(fw), froot, houseBook(hash), true)
-	if err != nil || !d.First || d.Previous != nil {
-		t.Errorf("a first release: %+v, err %v, want first and no previous bundle", d, err)
+	prev, err = coreapi.PreviousFor(ctx, fw.Ports(), releaseAsk(fw), froot, true)
+	if err != nil || prev != nil {
+		t.Errorf("a first release: %+v, err %v, want no previous bundle", prev, err)
 	}
 }
 
@@ -79,11 +80,9 @@ func TestThePreviousBundleIsReadAtTheLastTagAndAFirstReleaseTakesNone(t *testing
 func TestAReleaseThatIsNotTheFirstIsRefusedWithoutALastTagOrWithAChangedBundle(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	last, hash := parentRelease(standIn(t))
+	last, _ := parentRelease(standIn(t))
 	changed := map[string]string{}
-	for k, v := range last {
-		changed[k] = v
-	}
+	maps.Copy(changed, last)
 	changed[coreapi.BundlePath] += "\n"
 	for name, tc := range map[string]struct {
 		tags map[string]map[string]string
@@ -97,7 +96,7 @@ func TestAReleaseThatIsNotTheFirstIsRefusedWithoutALastTagOrWithAChangedBundle(t
 	} {
 		w, root := completed(t)
 		taggedAt(w, root, tc.tags)
-		_, err := coreapi.ReleaseInputs(ctx, w.Ports(), releaseAsk(w), root, houseBook(hash), false)
+		_, err := coreapi.PreviousFor(ctx, w.Ports(), releaseAsk(w), root, false)
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: err = %v, want one naming %q", name, err, tc.want)
 		}
@@ -111,23 +110,23 @@ func TestAReleaseThatIsNotTheFirstIsRefusedWithoutALastTagOrWithAChangedBundle(t
 func TestARuleMapTowardARulebookIsReadAsAPinnedReleaseIsAndRefusedUnlessHeld(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	w, root := completed(t)
+	w, _ := completed(t)
 	_, hash := parentRelease(standIn(t))
-	d, err := coreapi.ReleaseInputs(ctx, w.Ports(), releaseAsk(w), root, houseBook(hash, parentSource, parentSource), true)
+	toward, err := coreapi.TowardBooks(ctx, w.Ports(), releaseAsk(w), houseBook(hash, parentSource, parentSource))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Toward) != 1 || d.Toward[0].Book.Identity.Name != parentSource {
-		t.Errorf("toward = %+v, want the parent once", d.Toward)
+	if len(toward) != 1 || toward[0].Book.Identity.Name != parentSource {
+		t.Errorf("toward = %+v, want the parent once", toward)
 	}
 
-	_, err = coreapi.ReleaseInputs(ctx, w.Ports(), releaseAsk(w), root, houseBook(hash, "other-book"), true)
+	_, err = coreapi.TowardBooks(ctx, w.Ports(), releaseAsk(w), houseBook(hash, "other-book"))
 	if err == nil || !strings.Contains(err.Error(), "not held") {
 		t.Errorf("an unpinned toward: err = %v, want one saying it is not held", err)
 	}
 
-	bw, broot := completed(t)
-	_, err = coreapi.ReleaseInputs(ctx, bw.Ports(), releaseAsk(bw), broot, houseBook("sha256:"+strings.Repeat("0", 64), parentSource), true)
+	bw, _ := completed(t)
+	_, err = coreapi.TowardBooks(ctx, bw.Ports(), releaseAsk(bw), houseBook("sha256:"+strings.Repeat("0", 64), parentSource))
 	if err == nil || !strings.Contains(err.Error(), parentSource) {
 		t.Errorf("a digest that is not the release's: err = %v, want a refusal naming the pin", err)
 	}
