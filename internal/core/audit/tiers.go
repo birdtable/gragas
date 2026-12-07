@@ -392,12 +392,12 @@ func (t *tierRun) taskLevel(tier Tier, task *ordered.Map) []command {
 
 // skipOf is why go-task would not run a command mapping on every host or let
 // its failure fail the tier: a key beyond the ones it reads, or set: noexec.
-func (t *tierRun) skipOf(m *ordered.Map) string {
+func (t *tierRun) skipOf(m *ordered.Map, lists map[string]bool) string {
 	for _, k := range m.Keys() {
 		switch {
 		case k == "task":
 			return "task: beside cmd:"
-		case k == "for" && t.forOK(m):
+		case k == "for" && t.forOK(m, lists):
 			continue
 		case !slices.Contains(memberKeys(), k):
 			return k + ":"

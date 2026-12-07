@@ -18,10 +18,10 @@ const maxForSystems = 256
 // (forRuns): a literal list, a matrix of lists, a variable of the file. The
 // task's own sources and generates are listed by go-task from the files, so a
 // for: over either is read as it iterates them.
-func (t *tierRun) forOK(m *ordered.Map) bool {
+func (t *tierRun) forOK(m *ordered.Map, lists map[string]bool) bool {
 	if v, ok := m.Get("for"); ok {
 		if s, isWord := v.(string); isWord && (s == "sources" || s == "generates") {
-			return true
+			return lists[s]
 		}
 	}
 	return t.forRuns(m)
@@ -111,4 +111,15 @@ func matrixCombos(mx *ordered.Map) [][]forWord {
 		combos = next
 	}
 	return combos
+}
+
+// listed says which of sources and generates a task lists at least one file under.
+func listed(task *ordered.Map) map[string]bool {
+	out := map[string]bool{}
+	for _, k := range []string{"sources", "generates"} {
+		if len(task.List(k)) > 0 {
+			out[k] = true
+		}
+	}
+	return out
 }

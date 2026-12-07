@@ -183,7 +183,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		// of it was, and a tier row of no tool at all is held by its message
 		row := model.NotChecked{Msg: ConfigNotChecked(n).String()}
 		if !n.Partial {
-			row.Tool, row.Bindings = n.Tool, countOf(bs, n.Tool)
+			row.Tool, row.Bindings, row.Contract = n.Tool, countOf(bs, n.Tool), true
 		}
 		out.NotChecked = append(out.NotChecked, row)
 	}

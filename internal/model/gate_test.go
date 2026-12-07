@@ -39,11 +39,12 @@ func TestAToolNotCheckedEndsNotReadyAndARowWithNoToolDoesNot(t *testing.T) {
 		rows []model.NotChecked
 		want model.Word
 	}{
-		"none":         {nil, model.Done},
-		"a tool":       {[]model.NotChecked{{Tool: "golangci-lint", Bindings: 36, Msg: "not found"}}, model.NotReady},
-		"no tool":      {[]model.NotChecked{{Msg: "names: no list named"}}, model.Done},
-		"no bindings":  {[]model.NotChecked{{Tool: "task", Msg: "Taskfile.yml cannot be read as a mapping"}}, model.Done},
-		"both of them": {[]model.NotChecked{{Msg: "names: no list named"}, {Tool: "taskfile", Bindings: 2, Msg: "unread"}}, model.NotReady},
+		"none":                        {nil, model.Done},
+		"a tool":                      {[]model.NotChecked{{Tool: "golangci-lint", Bindings: 36, Msg: "not found"}}, model.NotReady},
+		"no tool":                     {[]model.NotChecked{{Msg: "names: no list named"}}, model.Done},
+		"no bindings":                 {[]model.NotChecked{{Tool: "task", Msg: "Taskfile.yml cannot be read as a mapping"}}, model.Done},
+		"the tier contract's own row": {[]model.NotChecked{{Tool: "task", Contract: true, Msg: "Taskfile.yml cannot be read as a mapping"}}, model.NotReady},
+		"both of them":                {[]model.NotChecked{{Msg: "names: no list named"}, {Tool: "taskfile", Bindings: 2, Msg: "unread"}}, model.NotReady},
 	} {
 		if got := (model.ProjectCheck{NotChecked: c.rows}).Word(); got != c.want {
 			t.Errorf("%s: Word = %q, want %q", name, got, c.want)

@@ -27,6 +27,7 @@ func TestATaskfileWithAnAnchorIsReadAndOneThatExpandsWithoutEndIsNot(t *testing.
 	}{
 		"an anchor shared by a task's vars":  {shared, true},
 		"aliases of aliases past the budget": {bomb, false},
+		"a merge key, which go-task reads":   {"version: '3'\nx-env: &env {A: b}\ntasks:\n  pre-push:\n    env:\n      <<: *env\n    cmds: [gofmt -l .]\n", false},
 	} {
 		in := TierInput{
 			Repo:    fstest.MapFS{"Taskfile.yml": {Data: []byte(c.taskfile)}},
@@ -37,7 +38,7 @@ func TestATaskfileWithAnAnchorIsReadAndOneThatExpandsWithoutEndIsNot(t *testing.
 			},
 		}
 		res := CheckTiers(in)
-		if got := len(res.NotChecked) == 0; got != c.read {
+		if got := len(res.NotChecked) == 0; got != c.read || (!c.read && res.NotChecked[0].Partial) {
 			t.Errorf("%s: read = %v, want %v (not checked: %v)", name, got, c.read, res.NotChecked)
 		}
 	}

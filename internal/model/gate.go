@@ -270,6 +270,9 @@ type NotChecked struct {
 	Tool string `json:"tool,omitempty"`
 	// Bindings is how many of the tool's bindings were not judged.
 	Bindings int `json:"bindings,omitempty"`
+	// Contract says the row is the tier contract's own, a tool it reads that no rule binds: it ends the run
+	// whatever the bindings say, or an unreadable Taskfile would switch the contract off.
+	Contract bool `json:"contract,omitempty"`
 	// Cause is why the row ends the run not ready, "" for a row that does not.
 	Cause GateCause `json:"cause,omitempty"`
 	// Msg says what was not checked, and why.
@@ -289,12 +292,12 @@ type ProjectCheck struct {
 }
 
 // Unjudged are the rows of NotChecked that have a tool behind them with at
-// least one binding not judged. A tool no rule binds, the task runner the tier
-// contract reads among them, leaves a row that says so and ends nothing.
+// least one binding not judged. A tool no rule binds leaves a row that says so and ends nothing, but the
+// tier contract's own row for a file it cannot read always ends the run.
 func (p ProjectCheck) Unjudged() []NotChecked {
 	var out []NotChecked
 	for _, n := range p.NotChecked {
-		if n.Tool != "" && n.Bindings > 0 {
+		if n.Tool != "" && (n.Bindings > 0 || n.Contract) {
 			out = append(out, n)
 		}
 	}

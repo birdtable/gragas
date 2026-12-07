@@ -58,14 +58,29 @@ func TestAForMatrixOfCommandsIsOneMemberPerItem(t *testing.T) {
 	}
 }
 
-// TestAForOverTheTasksSourcesIsNotAFinding: a for: over sources or generates
-// lists the files go-task reads, and runs the command for each. Risk: a
-// project that formats each of its sources is told the command is skipped.
-func TestAForOverTheTasksSourcesIsNotAFinding(t *testing.T) {
+// TestAForOverTheTasksSourcesCountsOnlyWhereTheTaskListsThem: a for: over
+// sources or generates runs the command once for each file the task lists, so
+// a task that lists none runs it never and the member does not count. Risk: a
+// member in a loop over nothing is counted, and a gate that never runs it is
+// read as green.
+func TestAForOverTheTasksSourcesCountsOnlyWhereTheTaskListsThem(t *testing.T) {
 	t.Parallel()
 	member := Member{ID: "fmt", Rule: "t.3", All: []string{"gofmt"}}
-	got := forMissing(t, "version: '3'\ntasks:\n  pre-push:\n    cmds:\n      - for: sources\n        cmd: gofmt -l {{.ITEM}}\n", member)
-	if len(got) != 0 {
-		t.Errorf("findings %q, want none", got)
+	file := func(lists string) string {
+		return "version: '3'\ntasks:\n  pre-push:\n    cmds:\n      - task: fmt\n  fmt:\n" + lists + "    cmds:\n      - for: sources\n        cmd: gofmt -l {{.ITEM}}\n"
+	}
+	for name, c := range map[string]struct {
+		lists string
+		lack  bool
+	}{
+		"a task that lists its sources": {"    sources: [a.go]\n", false},
+		"a task that lists none":        {"", true},
+		"a task with an empty list":     {"    sources: []\n", true},
+		"generates listed, not sources": {"    generates: [a.out]\n", true},
+	} {
+		got := strings.Join(forMissing(t, file(c.lists), member), "\n")
+		if lacks := strings.Contains(got, "has no fmt member"); lacks != c.lack {
+			t.Errorf("%s: lacks the member = %v, want %v (findings %q)", name, lacks, c.lack, got)
+		}
 	}
 }

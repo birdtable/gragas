@@ -300,7 +300,7 @@ func (t *tierRun) members(prefix, name string, task *ordered.Map, top bool, call
 	// drops the set: of an included file when it merges it in.
 	pipefail := setsPipefail(t.scopes[""].doc) || setsPipefail(task)
 	for i, v := range task.List("cmds") {
-		out = append(out, t.cmdOf(prefix, v, at("cmds", i), cmdCtx{top: top, pipefail: pipefail}, seen)...)
+		out = append(out, t.cmdOf(prefix, v, at("cmds", i), cmdCtx{top: top, pipefail: pipefail, lists: listed(task)}, seen)...)
 	}
 	if !top {
 		out = t.heldBy(task, name, out)
@@ -310,7 +310,12 @@ func (t *tierRun) members(prefix, name string, task *ordered.Map, top bool, call
 
 // cmdCtx is what a task says of the commands it holds: whether it is the tier itself, and whether pipefail is
 // on for them.
-type cmdCtx struct{ top, pipefail bool }
+type cmdCtx struct {
+	top, pipefail bool
+	// lists are the keys sources and generates the task lists a file under: a for: over one runs its command
+	// for each, so for none it runs it never.
+	lists map[string]bool
+}
 
 // cmdOf is the commands one entry of cmds: gives: a string, a mapping with cmd:, or a call. A command
 // has a timeout only when its own mapping says one: go-task 3.54.0 reads a timeout on a command and on a
@@ -334,7 +339,7 @@ func (t *tierRun) cmdOf(prefix string, v any, line int, h cmdCtx, seen map[strin
 			return timedAll(markAll(t.call(prefix, m.Str("task"), line, seen), skip), m.Str("timeout") != "")
 		}
 		_, hasTimeout := m.Get("timeout")
-		own := command{text: text, line: line, timeout: hasTimeout && m.Str("timeout") != "", system: systemOf(text), skip: t.skipOf(m),
+		own := command{text: text, line: line, timeout: hasTimeout && m.Str("timeout") != "", system: systemOf(text), skip: t.skipOf(m, h.lists),
 			pipefail: pipefail || setsPipefail(m), systems: forSystems(m, text)}
 		out := []command{own}
 		if callee := budgeted(text); callee != "" && own.skip == "" {
