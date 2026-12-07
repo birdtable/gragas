@@ -714,6 +714,16 @@ linters:
       #     linters: [forbidigo]
       #     text: "cli\\.process\\.1: a program starts through the runner"
       # slot owner-exec end
+      # go.concurrency.4: the module that is the kit's Main is where the system's own
+      # SIGTERM comes from, tests included, and a test-only helper program sends its
+      # child the stop a real stop would send.
+      # slot owner-signal begin
+      # per-project: the kit's Main module, and each such helper program, as one rule each
+      # with a comment line giving the reason:
+      #   - path: (^|/)<kit Main module>/
+      #     linters: [forbidigo]
+      #     text: "go\\.concurrency\\.4:"
+      # slot owner-signal end
       # cli.errors.3: main wires the process streams into run.
       # per-project: add the terminal module path.
       - path: (^|/)cmd/[^/]+/main\.go$
