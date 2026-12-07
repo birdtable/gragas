@@ -656,11 +656,6 @@ linters:
       - path: _test\.go$
         linters: [forbidigo]
         text: "cli\\.errors\\.3:"
-      # supply.intake.6: a test that sets the umask sets the state whose effect it
-      # checks, and only go test runs it.
-      - path: _test\.go$
-        linters: [forbidigo]
-        text: "supply\\.intake\\.6: row unix-socket-listen:"
       # go.concurrency.1: a root context is made in main and in tests.
       - path: (^|/)cmd/[^/]+/main\.go$|_test\.go$
         linters: [forbidigo]
