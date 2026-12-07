@@ -117,10 +117,11 @@ func TestARowTheProjectChoseOrCannotCureLeavesTheEndingDone(t *testing.T) {
 	}
 }
 
-// TestAWholeCheckNotMadeEndsNotReady: git not set up, and a merge base not
-// found, leave a check whose rules bind unjudged for a cause the project can
-// cure: the run ends not ready, with the count of the rules not judged. With
-// no rule bound the same cause is a row.
+// TestAWholeCheckNotMadeEndsNotReady: git not set up leaves a check whose
+// rules bind unjudged for a cause the project can cure: the run ends not
+// ready, with the count of the rules not judged. With no rule bound the same
+// cause is a row. A merge base not found is not such a cause: it is a finding
+// that names the fetch depth.
 func TestAWholeCheckNotMadeEndsNotReady(t *testing.T) {
 	t.Parallel()
 	noGit := coreapi.RepoAudit{NoGit: true, Rules: rules()}
@@ -143,8 +144,8 @@ func TestAWholeCheckNotMadeEndsNotReady(t *testing.T) {
 	a := coreapi.RepoAudit{History: w.Ports().History, FileNames: w.Ports().FileNames, Root: root, Rules: rules(), Names: listOf(t, "zorbquux"),
 		Src: fstest.MapFS{"a.go": &fstest.MapFile{Data: []byte("package p\n")}}}
 	p = repoCheck(coreapi.CheckRepo(context.Background(), a))
-	if u := p.Unjudged(); p.Word() != model.NotReady || len(u) != 1 || u[0].Tool != "gragas counts" || !strings.Contains(u[0].Msg, "merge base") {
-		t.Errorf("no merge base ends %q with %+v; want not ready on the counts", p.Word(), u)
+	if u := p.Unjudged(); p.Word() == model.NotReady || len(u) != 0 {
+		t.Errorf("no merge base ends %q with %+v; want a finding and no check left unjudged", p.Word(), u)
 	}
 }
 

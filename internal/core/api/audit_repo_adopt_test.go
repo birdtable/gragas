@@ -40,18 +40,6 @@ func debt(a coreapi.RepoAudit) []coreapi.ConfigFinding {
 	return out
 }
 
-// shipped is the counted lines of text as the preset's own copy of the config.
-func shipped(a coreapi.RepoAudit, text string) []audit.Counted {
-	var tool audit.Counting
-	for _, c := range a.Counting {
-		tool.Configs, tool.Exclusions, tool.Directive = c.Configs, c.Exclusions, c.Directive
-		for _, l := range c.Loosening {
-			tool.Loosening = append(tool.Loosening, audit.Loosening{At: l.At, Values: l.Values, Unless: l.Unless})
-		}
-	}
-	return audit.NewCounter([]audit.Counting{tool})(audit.Doc{Path: ".golangci.yml", Text: text})
-}
-
 const shippedConfig = "linters:\n  exclusions:\n    paths:\n      - third_party\n"
 
 // TestALineThePresetShipsIsNotTheProjectsDebt: the plant adds, beside the
@@ -62,7 +50,7 @@ func TestALineThePresetShipsIsNotTheProjectsDebt(t *testing.T) {
 	t.Parallel()
 	pin := map[string]string{adoptPin: "x"}
 	a := adoptAudit(t, pin, map[string]string{adoptPin: "x", ".golangci.yml": shippedConfig})
-	a.Shipped = shipped(a, shippedConfig)
+	a.Shipped = []coreapi.ShippedFile{{Path: ".golangci.yml", Text: shippedConfig}}
 	if len(a.Shipped) == 0 {
 		t.Fatal("the control's preset ships no counted line")
 	}
@@ -70,7 +58,7 @@ func TestALineThePresetShipsIsNotTheProjectsDebt(t *testing.T) {
 		t.Errorf("control: findings %v for lines the preset ships", got)
 	}
 	a = adoptAudit(t, pin, map[string]string{adoptPin: "x", ".golangci.yml": shippedConfig + "      - generated\n"})
-	a.Shipped = shipped(a, shippedConfig)
+	a.Shipped = []coreapi.ShippedFile{{Path: ".golangci.yml", Text: shippedConfig}}
 	if got := debt(a); len(got) != 1 || !strings.Contains(got[0].Missing, "generated") {
 		t.Errorf("plant: findings %v, want the one project exclusion", got)
 	}

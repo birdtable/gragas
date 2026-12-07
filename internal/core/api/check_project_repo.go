@@ -136,20 +136,18 @@ func namesRows(namesFile string, notices []model.Notice) []model.NotChecked {
 	return out
 }
 
-// shippedRows is the counted lines of the config files the pinned preset
-// ships, each read at presets/<tool>/<name> below the rulebook and counted as
-// a project's own copy is. A file the rulebook does not ship is none.
-func shippedRows(tree port.Tree, book model.Root, rows []Reader) []audit.Counted {
-	var out []audit.Counted
+// shippedRows is the config files the pinned preset ships for each counted
+// tool, each read at presets/<tool>/<name> below the rulebook. A file the
+// rulebook does not ship is none.
+func shippedRows(tree port.Tree, book model.Root, rows []Reader) []ShippedFile {
+	var out []ShippedFile
 	for _, r := range rows {
-		cs := Countings([]Reader{r})
-		if len(cs) == 0 {
+		if len(Countings([]Reader{r})) == 0 {
 			continue
 		}
-		count := audit.NewCounter(countings(cs))
 		for _, name := range r.Files {
 			if b, err := tree.Read(book, path.Join(presetsDir, r.Tool, name)); err == nil {
-				out = append(out, count(audit.Doc{Path: name, Text: string(b)})...)
+				out = append(out, ShippedFile{Path: name, Text: string(b)})
 			}
 		}
 	}

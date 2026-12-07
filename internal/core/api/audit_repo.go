@@ -56,13 +56,17 @@ type RepoAudit struct {
 	// count check reads of each tool (the readers table's, Countings).
 	Rules    map[string]string
 	Counting []Counting
-	// Shipped is the counted lines of the pinned preset's own config files:
-	// they are the preset's, so the counts take them out of both sides. Pin
-	// is the pin's path: where the merge base lacks it, the project is
-	// adopting, and a first adoption is not a loosening.
-	Shipped []audit.Counted
+	// Shipped is the pinned preset's own config files: their counted lines
+	// are the preset's, so the counts take them out of both sides. Pin is the
+	// pin's path: where the merge base lacks it, the project is adopting, and
+	// a first adoption is not a loosening.
+	Shipped []ShippedFile
 	Pin     string
 }
+
+// ShippedFile is a config file the pinned preset ships: its name as a
+// project's copy is named, and its text.
+type ShippedFile struct{ Path, Text string }
 
 // RepoFindings is what the three checks found, twice: in the shapes of the
 // config checks' findings, and in the project check's (Gate and Unjudged),

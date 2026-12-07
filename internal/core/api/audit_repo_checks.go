@@ -200,7 +200,12 @@ func (r *repoRun) noBase(a RepoAudit, err error) {
 // pinned preset ships are taken out of both, and, in a first adoption of the
 // pin, the loosening rows of head, which adopt the tool and loosen nothing.
 func (a RepoAudit) compare(was, head []audit.Counted, adopting bool) []audit.Finding {
-	was, head = audit.Without(was, a.Shipped), audit.Without(head, a.Shipped)
+	count := audit.NewCounter(countings(a.Counting))
+	var shipped []audit.Counted
+	for _, f := range a.Shipped {
+		shipped = append(shipped, count(audit.Doc{Path: f.Path, Text: f.Text})...)
+	}
+	was, head = audit.Without(was, shipped), audit.Without(head, shipped)
 	if adopting {
 		head = audit.WithoutLoosening(head)
 	}
