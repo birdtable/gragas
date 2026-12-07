@@ -127,3 +127,12 @@ func WithParentSource(book *model.Book, held *model.Extends) error {
 func BookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.Book, error) {
 	return bookAtLock(ctx, p, l, ask)
 }
+
+// ReleaseInputs is what a release is derived from that coreapi loads, for the
+// tests of what it reads and refuses.
+func ReleaseInputs(ctx context.Context, p port.Ports, rs Releases, root model.Root, b model.Book, first bool) (release.Derivation, error) {
+	return releaseInputs(ctx, p, rs, root, b, first, nil)
+}
+
+// LastReleaseTag is the tag the previous bundle is read at.
+func LastReleaseTag(tags []model.Tag) (model.Tag, bool) { return lastReleaseTag(tags) }

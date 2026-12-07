@@ -13,9 +13,13 @@ import (
 // BookOf is the book a bundle says, with the rules in the bundle's order. The
 // parent's source is not in a bundle (its extends names the rulebook, version
 // and content hash alone), so Identity.Extends has none. It carries no
-// history, terms or proofs, and its bindings are left to the caller.
+// history, terms or proofs, and its bindings are left to the caller. It
+// carries what a release is compared with the one before it by: each rule's
+// reasoning, replacement and exemptions, and the translations of the rules
+// and terms.
 func BookOf(doc mc.BundleDocument) model.Book {
 	return model.Book{
+		Translations: translationsRead(doc),
 		Identity: model.RulebookIdentity{
 			Name: string(doc.Identity.Name), Version: string(doc.Identity.Version), Kind: model.IdentityKind(doc.Identity.Kind),
 			DocsURL: urlText(doc.Identity.DocsURL), ExplorerURL: urlText(doc.Identity.ExplorerURL),
@@ -44,11 +48,68 @@ func extendsOf(e *mc.RulebookExtends) *model.Extends {
 }
 
 func ruleRead(r mc.Rule) model.Rule {
-	return model.Rule{
+	out := model.Rule{
 		ID: model.RuleID(r.ID), Statement: string(r.Statement), Strength: model.Strength(r.Strength), Status: model.Status(r.Status), Origin: model.Origin(r.Origin),
-		Aliases: mapped(r.Aliases, func(a mc.ID) model.RuleID { return model.RuleID(a) }),
-		Scope:   scopeRead(r.Scope),
+		Aliases:    mapped(r.Aliases, func(a mc.ID) model.RuleID { return model.RuleID(a) }),
+		Scope:      scopeRead(r.Scope),
+		Exemptions: mapped(r.Exemptions, exemptionOf),
 	}
+	if r.ReplacedBy != nil {
+		out.ReplacedBy = model.RuleID(*r.ReplacedBy)
+	}
+	if r.Reasoning != "" || r.ReasoningDecision != nil || len(r.Pros) > 0 || len(r.Cons) > 0 {
+		x := &model.Reasoning{
+			Definition: string(r.Reasoning),
+			Pros:       mapped(r.Pros, func(v mc.Text) string { return string(v) }),
+			Cons:       mapped(r.Cons, func(v mc.Text) string { return string(v) }),
+		}
+		if r.ReasoningDecision != nil {
+			x.Decision = string(*r.ReasoningDecision)
+		}
+		out.Reasoning = x
+	}
+	return out
+}
+
+// exemptionOf is the exemption a bundle lists for one path or one kind: the
+// bundle lists each of an exemption's paths and kinds on its own.
+func exemptionOf(e mc.RuleExemptions) model.Exemption {
+	out := model.Exemption{Reason: string(e.Reason)}
+	if e.Path != "" {
+		out.Paths = []string{string(e.Path)}
+	}
+	if e.Kind != nil {
+		out.Kinds = []string{string(*e.Kind)}
+	}
+	return out
+}
+
+// translationsRead are the translations the bundle carries on its rules and
+// terms, as the book names them: the entity as kind and key, and the field as
+// the book writes it, the inverse of translatedFields.
+func translationsRead(doc mc.BundleDocument) []model.Translation {
+	byContract := map[string]string{}
+	for book, c := range translatedFields() {
+		byContract[c] = book
+	}
+	var out []model.Translation
+	add := func(kind string, ts []mc.Translation) {
+		for _, t := range ts {
+			field := byContract[string(t.Field)]
+			if field == "" {
+				field = string(t.Field)
+			}
+			out = append(out, model.Translation{Entity: kind + ":" + string(t.Entity), Field: field, Language: string(t.Language),
+				Text: string(t.Text), Hash: model.Digest(t.AuthoritativeHash)})
+		}
+	}
+	for _, r := range doc.Rules {
+		add("rule", r.Translations)
+	}
+	for _, t := range doc.Terms {
+		add("term", t.Translations)
+	}
+	return out
 }
 
 func scopeRead(s *mc.RuleScope) *model.RuleScope {

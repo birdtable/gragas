@@ -424,10 +424,22 @@ func sameScope(a, b model.Rule) bool {
 	if b.Scope != nil {
 		bs = *b.Scope
 	}
+	ap, ak := exempted(a)
+	bp, bk := exempted(b)
 	return slices.Equal(as.Parts, bs.Parts) && slices.Equal(as.Paths, bs.Paths) && slices.Equal(as.Kinds, bs.Kinds) &&
-		slices.EqualFunc(a.Exemptions, b.Exemptions, func(x, y model.Exemption) bool {
-			return slices.Equal(x.Paths, y.Paths) && slices.Equal(x.Kinds, y.Kinds)
-		})
+		slices.Equal(ap, bp) && slices.Equal(ak, bk)
+}
+
+// exempted are the paths and the kinds a rule is exempt from, each in the order
+// the rule lists them, whichever exemption lists it: a bundle lists each path
+// and each kind on an exemption of its own, so how a book groups them is not
+// what a release changed.
+func exempted(r model.Rule) (paths, kinds []string) {
+	for _, e := range r.Exemptions {
+		paths = append(paths, e.Paths...)
+		kinds = append(kinds, e.Kinds...)
+	}
+	return paths, kinds
 }
 
 // entryOf is the entry a binding is at.
