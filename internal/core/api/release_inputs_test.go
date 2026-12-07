@@ -26,7 +26,7 @@ func releaseAsk(w *porttest.World) coreapi.Releases {
 // houseBook is a book that is an overlay of the stand-in parent, held to hash,
 // with a rule map toward each of toward.
 func houseBook(hash string, toward ...string) model.Book {
-	b := model.Book{Identity: model.Identity{Name: "house", Kind: model.KindOverlay,
+	b := model.Book{Identity: model.RulebookIdentity{Name: "house", Kind: model.KindOverlay,
 		Extends: &model.Extends{Rulebook: parentSource, Version: "0.9.0", ContentHash: model.Digest(hash)}}}
 	for _, name := range toward {
 		b.RuleMaps = append(b.RuleMaps, model.RuleMapDecl{Format: 3, Toward: name})
