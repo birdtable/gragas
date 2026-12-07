@@ -22,10 +22,10 @@ func nested(n int) *yaml.Node {
 // words, so the refusal is the cap's and not the text's size.
 func TestNestingIsHeldAtMaxDepthByEachWalkAndByTheParser(t *testing.T) {
 	t.Parallel()
-	if err := plain(nested(maxDepth), 0); err != nil {
+	if err := plain(nested(maxDepth), 0, false); err != nil {
 		t.Errorf("plain at maxDepth = %v", err)
 	}
-	if err := plain(nested(maxDepth+1), 0); err == nil || !strings.Contains(err.Error(), "nesting deeper than") {
+	if err := plain(nested(maxDepth+1), 0, false); err == nil || !strings.Contains(err.Error(), "nesting deeper than") {
 		t.Errorf("plain at maxDepth+1 = %v, want the depth refused", err)
 	}
 	if _, err := (&converter{}).convert(nested(maxDepth), 0); err != nil {
