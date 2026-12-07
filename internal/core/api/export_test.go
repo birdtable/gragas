@@ -130,6 +130,6 @@ func BookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 
 // ProjectPresetOf is the join and the comparison of ReadProjectPreset over a
 // given preset, for the tests of what it answers without a release.
-func ProjectPresetOf(p port.Ports, l project.Loaded, base []byte) (ProjectPreset, error) {
-	return projectPresetOf(p, l, base)
+func ProjectPresetOf(p port.Ports, l project.Loaded, base []byte, at, tool string) (ProjectPreset, error) {
+	return projectPresetOf(p, l, renderedLint{Data: base, Path: at, Tool: tool})
 }

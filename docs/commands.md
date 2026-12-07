@@ -33,7 +33,7 @@ Every command gragas has decided on, from the one registry the program is built 
 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing | this machine's record of approvals (approve), plugins/<name>/<version>/ files and plugins/lock.yaml (add), plugins/<name>/<version>/ files and plugins/lock.yaml, and the replaced version's files removed (upgrade), plugins/<name>/<version>/testdata/ recordings and cases (record) | done, findings, not ready, refused, declined | plugin |
 | resolve | B | listing | nothing | done, not ready, refused | resolve |
 | explain | B | listing | nothing | done | explain |
-| preset | B | plan | presets/<tool>/ files, .golangci.yml in a project | done, findings, declined, refused, not ready | plan |
+| preset | B | plan | presets/<tool>/ files, the lint file in a project | done, findings, declined, refused, not ready | plan |
 | prove | R | report | proof/grid.json | done, findings, declined, not ready, busy | report |
 | withdraw | R | plan | the withdrawn list, history.jsonl | done, declined, refused, not ready | plan |
 | init | A | plan | the pin and the presets of a project, rulebook.yaml, structure.yaml and the first line of history.jsonl for a rulebook | done, declined, refused, not ready | plan |

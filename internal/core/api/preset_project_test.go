@@ -69,7 +69,7 @@ func TestTheProjectsLintFileIsComparedWithWhatTheReleaseAndTheOverridesMake(t *t
 				files[".golangci.yml"] = *tc.have
 			}
 			w, l := lintProject(t, files)
-			got, err := coreapi.ProjectPresetOf(w.Ports(), l, []byte(lintBase))
+			got, err := coreapi.ProjectPresetOf(w.Ports(), l, []byte(lintBase), "dir/.golangci.yml", "lint-a")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -88,7 +88,7 @@ func TestTheProjectsLintFileIsComparedWithWhatTheReleaseAndTheOverridesMake(t *t
 func TestAProjectWithNoOverridesFileGetsTheReleasesPresetAsItIs(t *testing.T) {
 	t.Parallel()
 	w, l := lintProject(t, map[string]string{".golangci.yml": joinedLint(t, "{}\n")})
-	got, err := coreapi.ProjectPresetOf(w.Ports(), l, []byte(lintBase))
+	got, err := coreapi.ProjectPresetOf(w.Ports(), l, []byte(lintBase), "dir/.golangci.yml", "lint-a")
 	if err != nil || got.State != coreapi.PresetSame {
 		t.Fatalf("got %+v, %v, want the same", got, err)
 	}
@@ -100,7 +100,7 @@ func TestAProjectWithNoOverridesFileGetsTheReleasesPresetAsItIs(t *testing.T) {
 func TestOverridesThatDoNotFitThePresetAreNotReadyAndWriteNothing(t *testing.T) {
 	t.Parallel()
 	w, l := lintProject(t, map[string]string{"lint/project.yml": "nope: |\n  x\n", ".golangci.yml": "keep\n"})
-	_, err := coreapi.ProjectPresetOf(w.Ports(), l, []byte(lintBase))
+	_, err := coreapi.ProjectPresetOf(w.Ports(), l, []byte(lintBase), "dir/.golangci.yml", "lint-a")
 	var je *coreapi.LintJoinError
 	if !errors.As(err, &je) || !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "lint/project.yml") {
 		t.Fatalf("got %v, want a LintJoinError that is not ready and names lint/project.yml", err)

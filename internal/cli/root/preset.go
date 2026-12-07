@@ -95,7 +95,7 @@ func (s *session) presetNotReady(err error) int {
 	case errors.As(err, &unapproved):
 		return s.end(ending{word: model.NotReady, what: err.Error(), next: "gragas plugin approve " + unapproved.Ref.Name + "@" + unapproved.Ref.Version})
 	case errors.As(err, &noPreset):
-		return s.end(ending{word: model.NotReady, what: err.Error() + ": pin a release that makes it, or install the golangci-lint plugin", next: "gragas plugin add <folder>"})
+		return s.end(ending{word: model.NotReady, what: err.Error() + ": pin a release that makes it, or install the plugin that does", next: "gragas plugin add <folder>"})
 	case errors.As(err, &joinErr):
 		return s.end(ending{word: model.NotReady, what: err.Error(), next: "edit " + coreapi.ProjectLintOverrides + ", then run gragas preset"})
 	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):

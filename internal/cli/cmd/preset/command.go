@@ -22,7 +22,7 @@ func Row() kit.Command {
 			{Line: "gragas preset", Does: "show the preset files that are new or differ"},
 			{Line: "gragas preset --check", Does: "name each file that differs, writing nothing"},
 		},
-		Writes:   []string{"presets/<tool>/ files", ".golangci.yml in a project"},
+		Writes:   []string{"presets/<tool>/ files", "the lint file in a project"},
 		Exits:    []model.Word{model.Done, model.Findings, model.Declined, model.Refused, model.NotReady},
 		JSONKind: "plan",
 	}
@@ -40,8 +40,8 @@ line. The rulebook's own preset is written again on every run; a file a
 project copied once is written when it is not there and never
 overwritten. A second run says there is nothing to write.
 
-In a project, it writes .golangci.yml whole from the golangci-lint
-preset of the release the lock names, as the releases cache holds it,
+In a project, it writes the lint file whole from the lint preset
+of the release the lock names, as the releases cache holds it,
 and the project's lint/project.yml: each slot the project names takes
 the project's text, every other keeps the preset's default, and
 linters-enable adds its linters after the preset's list. It fetches
