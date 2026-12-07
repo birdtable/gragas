@@ -1162,6 +1162,7 @@ linters:
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
         layer-core-format:
           list-mode: lax
           files: ["**/internal/core/format/**"]
@@ -1430,6 +1431,7 @@ linters:
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-gate:
           list-mode: lax
@@ -1449,6 +1451,7 @@ linters:
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-generate:
           list-mode: lax
@@ -1468,6 +1471,7 @@ linters:
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-join:
           list-mode: lax
@@ -1487,6 +1491,7 @@ linters:
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-layers:
           list-mode: lax
@@ -1506,6 +1511,7 @@ linters:
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-newcommand:
           list-mode: lax
@@ -1525,6 +1531,7 @@ linters:
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-surface:
           list-mode: lax
@@ -1544,6 +1551,7 @@ linters:
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-templates-command:
           list-mode: lax
@@ -1563,6 +1571,7 @@ linters:
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-tokens:
           list-mode: lax
@@ -1582,6 +1591,7 @@ linters:
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-generate-pluginwire:
           list-mode: lax
@@ -2317,6 +2327,20 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+        layer-slots:
+          list-mode: lax
+          files: ["**/internal/slots/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's but the one YAML owner it reads the project file through; shared package of the row: internal/slots"
+          allow:
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
         layer-exit:
           list-mode: lax
           files: ["**/internal/exit/**"]
@@ -4334,6 +4358,31 @@ linters:
             - unicode/utf8$
             - github.com/birdtable/gragas
             - encoding/json/jsontext
+          deny:
+            - pkg: os
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: os/exec
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: net$
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: net/http
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: syscall
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: unsafe
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: plugin
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+        pure-slots:
+          list-mode: strict
+          files: ["**/internal/slots/**", "!$test"]
+          allow:
+            - errors$
+            - fmt$
+            - maps$
+            - slices$
+            - strings$
+            - github.com/birdtable/gragas
           deny:
             - pkg: os
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"

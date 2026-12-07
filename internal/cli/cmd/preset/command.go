@@ -16,13 +16,13 @@ const Order = 235
 // Row is the one declaration of preset (cli.commands.20, .26).
 func Row() kit.Command {
 	return kit.Command{
-		Name: "preset", Order: Order, Spec: true, Context: kit.InRulebook, Ends: kit.EndsPlan, State: kit.Built,
+		Name: "preset", Order: Order, Spec: true, Context: kit.InBoth, Ends: kit.EndsPlan, State: kit.Built,
 		Summary: "Write every tool's preset from the rulebook's bindings",
 		Examples: [2]kit.Example{
 			{Line: "gragas preset", Does: "show the preset files that are new or differ"},
 			{Line: "gragas preset --check", Does: "name each file that differs, writing nothing"},
 		},
-		Writes:   []string{"presets/<tool>/ files"},
+		Writes:   []string{"presets/<tool>/ files", ".golangci.yml in a project"},
 		Exits:    []model.Word{model.Done, model.Findings, model.Declined, model.Refused, model.NotReady},
 		JSONKind: "plan",
 	}
@@ -40,8 +40,16 @@ line. The rulebook's own preset is written again on every run; a file a
 project copied once is written when it is not there and never
 overwritten. A second run says there is nothing to write.
 
+In a project, it writes .golangci.yml whole from the golangci-lint
+preset of the release the lock names, as the releases cache holds it,
+and the project's lint/project.yml: each slot the project names takes
+the project's text, every other keeps the preset's default, and
+linters-enable adds its linters after the preset's list. It fetches
+nothing, and a release that holds no such preset is not ready.
+
 --check writes nothing: it names each file that differs, prints how many
-it compared, and exits 1 when one differs.
+it compared, and exits 1 when one differs. In a project it names the
+first line that differs and whether it lies inside a slot.
 
   gragas preset
   gragas preset --apply

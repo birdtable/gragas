@@ -679,7 +679,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 3 | resolve | B | listing or report | done; not ready; refused (a cached parent not at the content hash the pin gives) |
 | 3 | explain | B | listing | done |
 | 3 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing, one row to a check | done; findings; not ready; refused; declined |
-| 3 | preset | R | plan | done; findings; declined; refused; not ready |
+| 3 | preset | B | plan | done; findings; declined; refused; not ready |
 | 3 | verify | P | report | done; findings; not ready |
 | 4 | prove | R | report (the proof grid) | done; findings; declined; not ready; busy |
 | 5 | release | R | plan | done; declined; refused; findings |
