@@ -1,4 +1,5 @@
-// Package coverage is the coverage command: in a rulebook it lists, both ways,
+// Package coverage is the coverage command: in a rulebook, or in a project of
+// the release its lock names, it lists, both ways,
 // the rules an effective binding holds and the entries the rules explain, with
 // the upstream entries nothing explains. It lives in a package of its own
 // below internal/cli/cmd; the root joins it from the generated join_gen.go. It
@@ -7,6 +8,7 @@
 package coverage
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -24,7 +26,7 @@ const Order = 190
 // Row is the one declaration of coverage (cli.commands.20, .26).
 func Row() kit.Command {
 	return kit.Command{
-		Name: "coverage", Order: Order, Spec: true, Context: kit.InRulebook, Ends: kit.EndsListing, State: kit.Built,
+		Name: "coverage", Order: Order, Spec: true, Context: kit.InBoth, Ends: kit.EndsListing, State: kit.Built,
 		Summary: "List the rules tools hold and those none hold",
 		Examples: [2]kit.Example{
 			{Line: "gragas coverage", Does: "list it"},
@@ -46,8 +48,10 @@ upstream entries that no binding and no adopted set explains are
 listed apart, from the flattened sets in the rulebook's upstream
 folder; a tool with no such file has none. It always
 ends done: an unmapped entry is a line of the listing, and the
-rulebook's gate reports it as a finding. It reads and changes
-nothing.
+rulebook's gate reports it as a finding. In a project, where a pin and
+no rulebook is, it lists the same for the release the lock names and the
+parts the pin records: each rule and the tool entries that hold it, or
+none. It reads and changes nothing.
 
   gragas coverage
   gragas coverage --json`
@@ -61,7 +65,7 @@ func New(s kit.Session) *cobra.Command {
 }
 
 func run(c *cobra.Command, s kit.Session) int {
-	cov, err := s.Coverage(c.Context())
+	cov, err := covered(c.Context(), s)
 	if err != nil {
 		return notReady(s, err)
 	}
@@ -71,6 +75,26 @@ func run(c *cobra.Command, s kit.Session) int {
 		return s.End(kit.Ending{Word: model.Done, What: what}) // draws nothing under --json
 	}
 	return s.End(kit.Ending{Word: model.Done, What: what, Next: next(cov), Lead: lead(cov)})
+}
+
+// covered is the coverage of the folder: the rulebook's where it holds one,
+// else the project's, where a pin is, as tools reads its two forms. A folder
+// with neither is asked in the rulebook form, which says so.
+func covered(ctx context.Context, s kit.Session) (model.Coverage, error) {
+	book, err := s.HoldsRulebook(ctx)
+	if err != nil {
+		return model.Coverage{}, err
+	}
+	if !book {
+		pinned, err := s.HoldsPin(ctx)
+		if err != nil {
+			return model.Coverage{}, err
+		}
+		if pinned {
+			return s.CoverageProject(ctx)
+		}
+	}
+	return s.Coverage(ctx)
 }
 
 // notReady ends the run on a folder whose coverage cannot be listed.

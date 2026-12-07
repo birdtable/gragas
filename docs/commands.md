@@ -28,7 +28,7 @@ Every command gragas has decided on, from the one registry the program is built 
 | rebind | R | plan | the concern's rules file, or a record in bindings/ for a borrowed rule, history.jsonl | done, declined, refused, not ready | plan |
 | unbind | R | plan | the concern's rules file, history.jsonl | done, declined, refused, not ready | plan |
 | conflicts | R | listing | nothing | done, findings | conflicts |
-| coverage | R | listing | nothing | done | coverage |
+| coverage | B | listing | nothing | done | coverage |
 | tools | B | listing | nothing | done | tools |
 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing | this machine's record of approvals (approve), plugins/<name>/<version>/ files and plugins/lock.yaml (add), plugins/<name>/<version>/ files and plugins/lock.yaml, and the replaced version's files removed (upgrade), plugins/<name>/<version>/testdata/ recordings and cases (record) | done, findings, not ready, refused, declined | plugin |
 | resolve | B | listing | nothing | done, not ready, refused | resolve |

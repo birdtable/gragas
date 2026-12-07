@@ -197,6 +197,14 @@ func (k kitSession) ToolsProject(ctx context.Context) (model.ProjectTools, error
 	})
 }
 
+// CoverageProject is coverage for the project around the working folder
+// (coreapi.CoverageProject), as ToolsProject reads it.
+func (k kitSession) CoverageProject(ctx context.Context) (model.Coverage, error) {
+	return inProjectOf(ctx, k, "coverage", func(ctx context.Context, p port.Ports, here string) (model.Coverage, error) {
+		return coreapi.CoverageProject(ctx, p, here, pinPath, k.projectAsk(here))
+	})
+}
+
 // inProjectOf runs op from the working folder, with the run's Remote, which
 // reads the release the lock names from the releases cache.
 func inProjectOf[T any](ctx context.Context, k kitSession, command string, op func(context.Context, port.Ports, string) (T, error)) (T, error) {

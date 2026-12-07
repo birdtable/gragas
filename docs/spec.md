@@ -674,7 +674,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 2 | history | R | listing; history restart, the history begun again at one restart entry, from a book check ends done on | done; declined; refused |
 | 3 | bind, rebind, unbind | R | plan | done; declined; refused; not ready |
 | 3 | conflicts | R | listing, offering the three resolutions | done; findings |
-| 3 | coverage | R | listing | done |
+| 3 | coverage | B | listing | done |
 | 3 | tools | B | listing | done |
 | 3 | resolve | B | listing or report | done; not ready; refused (a cached parent not at the content hash the pin gives) |
 | 3 | explain | B | listing | done |
