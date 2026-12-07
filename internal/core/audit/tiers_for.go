@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"maps"
 	"regexp"
 	"strings"
 
@@ -37,53 +38,7 @@ func forSystems(m *ordered.Map, text string) []string {
 	if !ok {
 		return nil
 	}
-	name := "ITEM"
-	var combos []map[string]string
-	switch v := f.(type) {
-	case []any:
-		for _, e := range v {
-			s, isStr := e.(string)
-			if !isStr {
-				return nil
-			}
-			combos = append(combos, map[string]string{"": s})
-		}
-	case *ordered.Map:
-		if as := v.Str("as"); as != "" {
-			name = as
-		}
-		mx := v.Sub("matrix")
-		if mx == nil {
-			return nil
-		}
-		combos = []map[string]string{{}}
-		for _, axis := range mx.Keys() {
-			items, isList := mx.Val(axis).([]any)
-			if !isList || len(items) == 0 || len(combos)*len(items) > maxForSystems {
-				return nil
-			}
-			next := make([]map[string]string, 0, len(combos)*len(items))
-			for _, c := range combos {
-				for _, e := range items {
-					s, isStr := e.(string)
-					if !isStr {
-						return nil
-					}
-					n := map[string]string{axis: s}
-					for k, x := range c {
-						n[k] = x
-					}
-					next = append(next, n)
-				}
-			}
-			combos = next
-		}
-	default:
-		return nil
-	}
-	if len(combos) > maxForSystems {
-		return nil
-	}
+	name, combos := forCombos(f)
 	var out []string
 	for _, c := range combos {
 		s := text
@@ -99,4 +54,59 @@ func forSystems(m *ordered.Map, text string) []string {
 		}
 	}
 	return out
+}
+
+// forCombos is the variable's name and each item of a for: written out: one
+// entry for each word of a list (under the axis ""), one for each combination
+// of a matrix. None when the loop is read from elsewhere or is too long.
+func forCombos(f any) (string, []map[string]string) {
+	switch v := f.(type) {
+	case []any:
+		var combos []map[string]string
+		for _, e := range v {
+			s, isStr := e.(string)
+			if !isStr || len(v) > maxForSystems {
+				return "", nil
+			}
+			combos = append(combos, map[string]string{"": s})
+		}
+		return "ITEM", combos
+	case *ordered.Map:
+		name := "ITEM"
+		if as := v.Str("as"); as != "" {
+			name = as
+		}
+		mx := v.Sub("matrix")
+		if mx == nil {
+			return "", nil
+		}
+		return name, matrixCombos(mx)
+	}
+	return "", nil
+}
+
+// matrixCombos is each combination of the words of a matrix's axes, none when
+// an axis is not a list of words or the combinations pass maxForSystems.
+func matrixCombos(mx *ordered.Map) []map[string]string {
+	combos := []map[string]string{{}}
+	for _, axis := range mx.Keys() {
+		items, isList := mx.Val(axis).([]any)
+		if !isList || len(items) == 0 || len(combos)*len(items) > maxForSystems {
+			return nil
+		}
+		next := make([]map[string]string, 0, len(combos)*len(items))
+		for _, c := range combos {
+			for _, e := range items {
+				s, isStr := e.(string)
+				if !isStr {
+					return nil
+				}
+				n := map[string]string{axis: s}
+				maps.Copy(n, c)
+				next = append(next, n)
+			}
+		}
+		combos = next
+	}
+	return combos
 }
