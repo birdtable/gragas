@@ -217,6 +217,7 @@ layers:
       - internal/port
       - internal/readglob
       - internal/rendered
+      - internal/slots
     std:
       - bytes
       - context
@@ -377,6 +378,7 @@ layers:
       - internal/digest
       - internal/ordered
       - internal/rendered
+      - internal/slots
       - internal/wcag
     std:
       - archive/zip
@@ -913,6 +915,23 @@ layers:
       - strings
       - unicode/utf8
     why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's but the digest leaf it sums through; canon alone needs hex, byte order, UTF-8 and ordering, so its row holds them and the other leaves keep their list; shared package of the row: internal/canon"
+
+  - layer: slots
+    kind: pure
+    packages:
+      - internal/slots
+    holds: "slots: the join of a preset's base and a project's overrides into the project's lint file, by the slot lines the base carries (`# slot <name> begin` and `end`); the one reader of those lines, called by gragas preset for a project and by gragas-dev layers for gragas's own repository, which fills the slots its table owns through a callback"
+    template: "a leaf package"
+    product: "gragas's: the slot lines are the golangci-lint preset's own format; no platform home is named in this table"
+    may:
+      - internal/ordered
+    std:
+      - errors
+      - fmt
+      - maps
+      - slices
+      - strings
+    why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's but the one YAML owner it reads the project file through; shared package of the row: internal/slots"
 
   - layer: exit
     kind: pure
