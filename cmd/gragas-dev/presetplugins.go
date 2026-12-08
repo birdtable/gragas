@@ -491,7 +491,7 @@ func writeRunSettings(file string, namesGit bool) error {
 	if namesGit {
 		git, err := exec.LookPath("git")
 		if err != nil {
-			return fmt.Errorf("git is not on the PATH, and the run's fetch reads the releases cache through it: %w", err)
+			return fmt.Errorf("git is not on the PATH, and the run's fetch or preset --apply needs it: %w", err)
 		}
 		if git, err = filepath.Abs(git); err != nil {
 			return fmt.Errorf("resolve the git program: %w", err)

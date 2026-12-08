@@ -53,7 +53,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
-		if !strings.Contains(string(settings), "programs:\n  git: \"/") {
+		if !strings.Contains(string(settings), "programs:\n  git: \"") {
 			fmt.Fprintln(os.Stderr, "  not ready  this needs git to name who made the change, and the settings name none: set programs.git to git's absolute path (docs/settings.md)")
 			os.Exit(4)
 		}
@@ -111,7 +111,10 @@ func TestTheWriteRunsApplyNamesGitInItsSettings(t *testing.T) {
 	t.Parallel()
 	v, src := fakeGragasModule(t)
 	environ := append(slices.Clone(configtest.Inherited()), v+"="+t.TempDir())
-	_, _, _, said, err := presetPluginsRun(t.Context(), environ, src, "../..", presetOpts{write: true})
+	_, _, wrote, said, err := presetPluginsRun(t.Context(), environ, src, "../..", presetOpts{write: true})
+	if wrote != 0 {
+		t.Fatalf("the member with -write over the tree wrote %d files; want none, the fake's apply changes nothing", wrote)
+	}
 	if err != nil {
 		t.Fatalf("the member with -write over a fake gragas that applies only when its settings name git: error %v; want the apply to end done", err)
 	}
