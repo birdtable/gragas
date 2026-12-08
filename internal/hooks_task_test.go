@@ -92,7 +92,7 @@ func placeHatch(t *testing.T, dir string) {
 func hooksTaskIn(t *testing.T, dir string, extra []string, args ...string) (string, bool) {
 	t.Helper()
 	env := append(append(configtest.Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GOPROXY="+moduleProxy(t)), extra...)
-	began := time.Now()
+	began := time.Now() //nolint:forbidigo // a diagnostic on a red branch, never merged
 	res, err := proc.Run(t.Context(), proc.Cmd{
 		Path:      pinnedTask(t),
 		Args:      args,
