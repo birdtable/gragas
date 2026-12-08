@@ -198,24 +198,79 @@ func removeAll(t *testing.T, paths ...string) {
 	}
 }
 
-// TestCheckStartsNoLinter: the process audit. Every program the built binary
-// may start is a stand-in that writes its name to one log before it does
-// anything: git, which the settings name and which then runs as the real
-// git, and a linter the settings' tool-paths place for the project's root,
-// which only logs. check runs to its answer, and the log names git alone:
-// the linter never started. A linter is verify's to run, not check's.
-// Risk: a check that runs a tool to read its config or its findings, so its
-// answer waits on, and moves with, a program on the machine.
+// auditLinter is the linter the audit project binds, at the version its
+// book's tested set names.
+const auditLinter, auditVersion = "golangci-lint", "2.15.0"
+
+// auditProject is promiseProject whose pinned book also binds golangci-lint,
+// a must on wrapcheck in its config, with the version in the book's tested
+// set and a .golangci.yml at the root. No plugin of the linter is installed,
+// so check holds a binding whose config it cannot read: the place a check
+// that ran the linter, to read its config or its version, would run it.
+func auditProject(t *testing.T) (dir string, env map[string]string) {
+	t.Helper()
+	dir, env = promiseProject(t)
+	book := filepath.Join(dir, "book")
+	rules, err := os.ReadFile(filepath.Join(book, "language", "go", "rules", "errors.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity, err := os.ReadFile(filepath.Join(book, "rulebook.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, dir, map[string]string{
+		"book/language/go/rules/errors.yaml": string(rules) + "  - id: go.errors.6\n    statement: Wrap each error.\n    strength: must\n    status: active\n    origin: authored\n" +
+			"    sources:\n      - {ref: effective-go, backs: rule}\n    bindings:\n" +
+			"      - {tool: " + auditLinter + ", target: config, key: wrapcheck, severity: error, rung: 0, run_point: push}\n",
+		"book/rulebook.yaml": string(identity) + "tested:\n  tools:\n    - {name: " + auditLinter + ", version: " + auditVersion + "}\n  min_engine: 0.1.0\n",
+		".golangci.yml":      "version: \"2\"\nlinters:\n  enable: [wrapcheck]\n",
+	})
+	commitAll(t, dir, env)
+	return dir, env
+}
+
+// inheritedPath is the PATH the journeys hand the binary.
+func inheritedPath() string {
+	for _, kv := range configtest.Inherited() {
+		if v, ok := strings.CutPrefix(kv, "PATH="); ok {
+			return v
+		}
+	}
+	return ""
+}
+
+// TestCheckStartsNoLinter: the process audit. The pinned book binds
+// golangci-lint, and check cannot read its config with no plugin of it
+// installed, so the run ends not ready and names the linter. Each way the
+// built binary finds a program is a stand-in that logs its name before it
+// does anything: git, which the settings name and which then runs as the
+// real git; the linter, at the path the settings' tool-paths give it for the
+// project's root and its tested version; and the linter again, first on the
+// PATH the binary is handed. The log may name git alone: the linter never
+// started. A program the binary found by a path of its own, outside the
+// settings and PATH, would not be logged. A linter is verify's to run, never
+// check's.
+// Risk: a check that runs the linter it binds, to read its config, its
+// version or its findings, so its answer waits on, and moves with, a
+// program on the machine.
 func TestCheckStartsNoLinter(t *testing.T) {
 	t.Parallel()
-	dir, env := promiseProject(t)
+	dir, env := auditProject(t)
 	log := filepath.Join(filestest.Private(t), "children")
-	programs := filestest.Private(t)
-	git := fake.Program(t, programs, "git", fake.AppendFile(log, "git\n"), fake.Exec(configtest.Git(t)))
-	linter := fake.Program(t, programs, "standin", fake.AppendFile(log, "standin\n"), fake.Exit(0))
-	settings := "version: 1\nprograms:\n  git: " + strconv.Quote(git) + "\ntool-paths:\n  " + strconv.Quote(rootName(t, dir)) + ":\n    standin@1.4.2: " + strconv.Quote(linter) + "\n"
+	placedAt, onPath := filestest.Private(t), filestest.Private(t)
+	git := fake.Program(t, placedAt, "git", fake.AppendFile(log, "git\n"), fake.Exec(configtest.Git(t)))
+	linter := fake.Program(t, placedAt, auditLinter, fake.AppendFile(log, auditLinter+"@tool-paths\n"), fake.Exit(0))
+	fake.Program(t, onPath, auditLinter, fake.AppendFile(log, auditLinter+"@PATH\n"), fake.Exit(0))
+	settings := "version: 1\nprograms:\n  git: " + strconv.Quote(git) + "\ntool-paths:\n  " + strconv.Quote(rootName(t, dir)) + ":\n    " +
+		auditLinter + "@" + auditVersion + ": " + strconv.Quote(linter) + "\n"
 	filestest.WriteFile(t, env["GRAGAS_CONFIG"], []byte(settings))
-	heldToTheFinding(t, "the audited check", answerOf(t, command(t, dir, env, promiseArgs()...)))
+	env["PATH"] = onPath + string(os.PathListSeparator) + inheritedPath()
+	a := answerOf(t, command(t, dir, env, promiseArgs()...))
+	said := flat(string(a.stdout) + string(a.stderr))
+	if a.code != 4 || !strings.Contains(said, "not ready") || !strings.Contains(said, auditLinter) {
+		t.Errorf("want not ready, exit 4, naming %s, whose config no plugin reads; got %s", auditLinter, a)
+	}
 	b, err := os.ReadFile(log)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		t.Fatal(err)
