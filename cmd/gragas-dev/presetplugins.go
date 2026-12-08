@@ -415,14 +415,12 @@ type approvedRun struct {
 }
 
 // runOpts is how newApprovedRun makes the run: the prefix of its folder, whether
-// the cache folder moves too, whether its settings name git though it fetches
-// nothing, and what the build stamps.
+// the cache folder moves too, and what the build stamps.
 type runOpts struct {
-	prefix string
-	cache  bool
-	git    bool   // a run that applies a preset: gragas names who made the change through git
-	built  string // a gragas built already, run in place of a build of its own
-	st     stamps
+	prefix     string
+	cache, git bool   // the cache folder moves too; the settings name git, which preset --apply needs
+	built      string // a gragas built already, run in place of a build of its own
+	st         stamps
 }
 
 // newApprovedRun reads the pins of tools.yaml at root and holds plugins/lock.yaml
@@ -486,10 +484,8 @@ func newApprovedRun(ctx context.Context, environ []string, src, root string, o r
 }
 
 // writeRunSettings writes the run's own settings file. A run that fetches reads the releases cache
-// through git, and a fetch whose settings name no git ends not ready (exit 4); a run that applies a
-// preset (preset --apply) names who made the change through git too, and ends the same way. So the
-// file of either names the git on the PATH by its absolute path; a run that does neither names
-// nothing, as before.
+// through git, as does preset --apply, and a run whose settings name no git ends not ready (exit 4),
+// so the file of either names the git on the PATH by its absolute path; any other run names nothing.
 func writeRunSettings(file string, namesGit bool) error {
 	text := "version: 1\n"
 	if namesGit {
