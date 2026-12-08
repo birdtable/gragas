@@ -713,7 +713,12 @@ linters:
         linters: [forbidigo]
         text: "cli\\.process\\.1: a program starts through the runner"
       # slot owner-exec begin
-      # per-project: the runner package's files, as one rule each:
+      # per-project: the runner package's files, as one rule each. A module beneath the
+      # runner (the runner imports it, so it cannot start a program through it) names here
+      # each package or file that starts a program, one rule each with a comment line giving
+      # the reason: its own dev command, its test-only helper packages, and any product file
+      # that must start one. A path cannot say "only tests import this package", so the
+      # _test.go exclusion above is not widened.
       #   - path: (^|/)<runner package>/[^/]+\.go$
       #     linters: [forbidigo]
       #     text: "cli\\.process\\.1: a program starts through the runner"
