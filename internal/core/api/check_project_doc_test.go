@@ -18,7 +18,7 @@ import (
 func TestTheProjectDocumentIsTheOneGragasDevReads(t *testing.T) {
 	t.Parallel()
 	finding := model.ProjectCheck{Findings: []model.GateFinding{{Kind: model.GateToolConfig, Rule: "go.cycle.2",
-		Finding: model.Finding{Entity: ".golangci.yml", Msg: "the linter the rule binds is not on"}}}}
+		Entity: ".golangci.yml", Msg: "the linter the rule binds is not on"}}}
 	for _, c := range []struct {
 		file  string
 		check model.ProjectCheck
