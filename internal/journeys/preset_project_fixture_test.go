@@ -3,6 +3,7 @@ package journeys
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -16,9 +17,11 @@ import (
 
 // lintBook is the files of a release a project pins, as a publisher keeps
 // one: the bundle of a rulebook named example at 1.0.0, whose bindings of
-// golangci-lint give a project a preset to make, and the digest list. A
-// release holds no rule file, only its bundle and the list of its digests.
-func lintBook(t *testing.T) map[string]string {
+// golangci-lint give a project a preset to make, the plugin that writes it
+// (a project's preset is made from the plugins the release itself locks, not
+// the project's own), and the digest list. A release holds no rule file, only
+// its bundle, its plugins and the list of its digests.
+func lintBook(t *testing.T, env map[string]string) map[string]string {
 	t.Helper()
 	b := parentBundle(t)
 	b = strings.ReplaceAll(b, `"name": "fixture-parent"`, `"name": "example"`)
@@ -26,7 +29,35 @@ func lintBook(t *testing.T) map[string]string {
 	// the pin names the part go, so the release has one, in a layer
 	b = strings.Replace(b, `"layers": [],`, `"layers": [{"slug": "language", "name": "Language", "order": 1}],`, 1)
 	b = strings.Replace(b, `"parts": []`, `"parts": [{"slug": "go", "name": "Go", "layer": "language", "order": 1}]`, 1)
-	return withDigestList(map[string]string{"release/bundle.json": b})
+	files := map[string]string{"release/bundle.json": b}
+	// the plugins folder of a repository where the binary installed and
+	// approved the stand-in is the folder a publisher's release holds: its
+	// lock and the bundle the lock names
+	seed := projectRepoOf(t, map[string]string{}, "rulebook: seed\nsource: seed\nparts: [go]\nformat: 1\n", "gate")
+	servePresetsExtending(t, seed, func(args ...string) result { return run(t, seed, env, args...) }, true)
+	folder := filepath.Join(seed, "plugins")
+	err := filepath.WalkDir(folder, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		body, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(seed, p)
+		if err != nil {
+			return err
+		}
+		files[filepath.ToSlash(rel)] = string(body)
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("read the plugins the binary installed: %v", err)
+	}
+	if _, ok := files["plugins/lock.yaml"]; !ok {
+		t.Fatalf("the binary's install left no plugins/lock.yaml: %v", slices.Sorted(maps.Keys(files)))
+	}
+	return withDigestList(files)
 }
 
 // withDigestList is book with its release/digests.txt, as a publisher's
@@ -60,7 +91,7 @@ func TestPresetInAProjectThatPinsACachedReleaseWritesChecksAndRefusesALink(t *te
 	t.Parallel()
 	env := ruleEnv(t)
 	shortFolders(t, env)
-	source := releaseRepoOf(t, env, lintBook(t))
+	source := releaseRepoOf(t, env, lintBook(t, env))
 	dir := projectRepoOf(t, map[string]string{}, "rulebook: example\nsource: "+source+"\nparts: [go]\nformat: 2\nversion: 1.0.0\n", "gate")
 
 	first := run(t, dir, env, "fetch", "--apply")
@@ -70,7 +101,6 @@ func TestPresetInAProjectThatPinsACachedReleaseWritesChecksAndRefusesALink(t *te
 	}
 	releasePin(t, dir, source, m[1])
 	ends(t, "fetch --apply", run(t, dir, env, "fetch", "--apply"), 0, "is fetched", m[1])
-	servePresetsExtending(t, dir, func(args ...string) result { return run(t, dir, env, args...) }, true)
 
 	file := filepath.Join(dir, presetFile)
 	ends(t, "preset without --apply", run(t, dir, env, "preset"), 0, presetFile)
