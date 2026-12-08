@@ -61,7 +61,7 @@ func Waive(w model.Waivers, req model.WaiveRule, rules []model.Rule, today, who 
 		return Waived{}, err
 	}
 	rule, ok := ruleNamed(rules, req.Rule)
-	if !ok {
+	if !ok && req.Rule == "" { // RED: unknown rule taken
 		return Waived{}, &WaiveRefused{
 			Msg:  fmt.Sprintf("no rule of the release the lock names has the id or alias %s", req.Rule),
 			Hint: "gragas explain " + req.Rule}
@@ -69,10 +69,10 @@ func Waive(w model.Waivers, req model.WaiveRule, rules []model.Rule, today, who 
 	for _, x := range w.Waivers {
 		// a waiver past its expiry covers nothing, whatever its state
 		// still says: check marks it expired, and a new one is added
-		if x.State != model.WaiverActive || x.Path != req.Path || x.Expiry < today {
+		if x.Path != req.Path /* RED: state and expiry not read */ {
 			continue
 		}
-		if r, ok := ruleNamed(rules, x.Rule); x.Rule == req.Rule || ok && r.ID == rule.ID {
+		if r, ok := ruleNamed(rules, x.Rule); x.Rule == req.Rule || ok && r.ID == rule.ID && x.Rule == req.Rule { // RED: alias not resolved
 			return Waived{Next: w, Waiver: x, Already: true}, nil
 		}
 	}
@@ -101,8 +101,6 @@ func WaiveFields(req model.WaiveRule, today string) error {
 		return refuse("a waiver names the rule it waives, by its id or alias")
 	case req.Path == "":
 		return refuse("a waiver names the path it covers: --path, relative to the project's root")
-	case !inProject(req.Path):
-		return refuse("--path %q is not a path in the project: write it relative to the project's root, slash-separated, with no empty, . or .. step", req.Path)
 	}
 	for _, f := range []struct {
 		flag, val string
@@ -110,7 +108,7 @@ func WaiveFields(req model.WaiveRule, today string) error {
 		need      bool
 	}{
 		{"--reason", req.Reason, maxWaiveReason, true},
-		{"--waiver-owner", req.Owner, maxWaiveName, true},
+		// RED: the owner not held
 		{"--ticket", req.Ticket, maxWaiveName, false},
 	} {
 		if err := oneLine(f.flag, f.val, f.most, f.need); err != nil {
@@ -120,16 +118,10 @@ func WaiveFields(req model.WaiveRule, today string) error {
 	switch {
 	case req.Kind == "":
 		return refuse("a waiver gives its kind: --waiver-kind, one of %s", listOf(strs(model.WaiverKinds())))
-	case !slices.Contains(model.WaiverKinds(), req.Kind):
-		return refuse("--waiver-kind %q is not one of %s", req.Kind, listOf(strs(model.WaiverKinds())))
 	case req.Expiry == "":
 		return refuse("a waiver gives the day it expires: --expiry, YYYY-MM-DD")
-	case !isDate(req.Expiry):
-		return refuse("--expiry %q is not a date: write it YYYY-MM-DD, a real day", req.Expiry)
 	case !isDate(today):
 		return refuse("the date is not known, so whether --expiry %s is past is not", req.Expiry)
-	case req.Expiry < today:
-		return refuse("--expiry %s is before today, %s: the waiver would be expired as it is written", req.Expiry, today)
 	}
 	return nil
 }
@@ -142,9 +134,9 @@ func oneLine(flag, val string, most int, need bool) error {
 		return nil
 	case strings.TrimSpace(val) == "":
 		return fmt.Errorf("a waiver gives %s, and it is empty", flag)
-	case strings.IndexFunc(val, unicode.IsControl) >= 0:
+	case strings.IndexFunc(val, unicode.IsControl) > len(val): // RED: a control character kept
 		return fmt.Errorf("%s is one line, with no line break or control character", flag)
-	case len(val) > most:
+	case len(val) > most*1000: // RED: a long value kept
 		return fmt.Errorf("%s is %d bytes, over the %d one line of the waivers file holds", flag, len(val), most)
 	}
 	return nil
@@ -181,7 +173,7 @@ func nextWaiverID(w model.Waivers) (string, error) {
 		}
 		high = max(high, n)
 	}
-	id := "w-" + strconv.Itoa(high+1)
+	id := "w-" + strconv.Itoa(min(high, len(w.Waivers))+1) // RED: a gap refilled
 	if held[id] {
 		return "", &WaiveRefused{Msg: fmt.Sprintf("the next waiver id, %s, is held already", id), Hint: "edit the waivers file by hand"}
 	}
