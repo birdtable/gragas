@@ -8,11 +8,14 @@ import (
 // TestAFileIsBuiltForASystemAsGoBuildReadsItsNameAndLine: a file's name and
 // build line give the systems it is built for as go build does, with cgo
 // off, unix true on each unix, a name's unix, other or wasm no system, and a
-// file that imports "C" built for none.
+// file that imports "C" built for none; a file whose //go:build line go build
+// refuses is not read, whatever its name, and a +build line that does not
+// parse is skipped.
 // Planted failure: a name is matched past its first element or before
 // _test, unix is read as a system in a name or as false on darwin, an
-// unknown tag such as cgo is read as true, or a file that imports "C" is
-// built where its name and line hold.
+// unknown tag such as cgo is read as true, a file that imports "C" is
+// built where its name and line hold, or a file named for a system is read
+// past a //go:build line that does not parse.
 func TestAFileIsBuiltForASystemAsGoBuildReadsItsNameAndLine(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -53,6 +56,19 @@ func TestAFileIsBuiltForASystemAsGoBuildReadsItsNameAndLine(t *testing.T) {
 		}
 		if got := builtFor(c.name, expr, c.cgo, c.goos, c.goarch); got != c.want {
 			t.Errorf("builtFor(%s, %q, cgo %v, %s/%s) = %v, want %v", c.name, c.line, c.cgo, c.goos, c.goarch, got, c.want)
+		}
+	}
+	for _, c := range []struct {
+		name, line string
+		read       bool
+	}{
+		{"x_linux.go", "//go:build linux &&", false},
+		{"x.go", "//go:build (darwin", false},
+		{"x_linux.go", "// +build linux,(", true},
+		{"x_linux.go", "//go:build linux", true},
+	} {
+		if _, read := readBoundaryFile("lib/x/"+c.name, []byte(c.line+"\n\npackage x\n")); read != c.read {
+			t.Errorf("readBoundaryFile(%s, %q) read %v, want %v: a //go:build line go build refuses is a file that does not parse", c.name, c.line, read, c.read)
 		}
 	}
 }

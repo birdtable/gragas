@@ -309,3 +309,44 @@ func TestAFolderASlotSparesOutsideAUnitOfItsKindIsAFinding(t *testing.T) {
 		}
 	}
 }
+
+// TestASlotThatNarrowsItsBanToWhatItListsIsAFinding: depguard reads each
+// entry of files as a glob its rule applies to, so an entry that is neither
+// "$all" nor a spare "!..." narrows the ban to what it names, and a list
+// without "$all" bans only what it lists; each is a finding that names the
+// entry or the slot, in os-files and os-boundary.
+// Planted failure: a positive entry is skipped as harmless, or a list of
+// spares alone, with no "$all", passes.
+func TestASlotThatNarrowsItsBanToWhatItListsIsAFinding(t *testing.T) {
+	t.Parallel()
+	const host, pkgs = "linters.settings.depguard.rules.os-host.files", "linters.settings.depguard.rules.no-os-packages.files"
+	rules := "version: \"2\"\nlinters:\n  settings:\n    depguard:\n      rules:\n"
+	for _, c := range []struct {
+		config string
+		want   []string
+	}{
+		{rules + "        os-host:\n          files: [\"$all\", \"**/pkg/sysx/**\"]\n" +
+			"        no-os-packages:\n          files: [\"$all\", \"$test\"]\n",
+			[]string{host + " spares **/pkg/sysx/**, which this check cannot place in a unit",
+				pkgs + " spares $test, which this check cannot place in a unit"}},
+		{rules + "        os-host:\n          files: [\"**/pkg/sysx/**\"]\n" +
+			"        no-os-packages:\n          files: [\"!**/pkg/sysx/**\"]\n",
+			[]string{host + ` leaves out "$all", so it bans only what it lists and spares every other file`,
+				host + " spares **/pkg/sysx/**, which this check cannot place in a unit",
+				pkgs + ` leaves out "$all", so it bans only what it lists and spares every other file`}},
+	} {
+		for _, kind := range []string{audit.KindOSFiles, audit.KindOSBoundary} {
+			in := slotScenario(kind, c.config)
+			delete(in.Repo.(fstest.MapFS), "internal/report/size_linux.go")
+			res := audit.Check(t.Context(), in)
+			if len(res.Findings) != 1 {
+				t.Fatalf("%s: a slot that narrows its ban: want one finding, got %+v", kind, res)
+			}
+			for _, want := range c.want {
+				if !strings.Contains(res.Findings[0].Missing, want) {
+					t.Errorf("%s: the finding does not say %q: %s", kind, want, res.Findings[0].Missing)
+				}
+			}
+		}
+	}
+}

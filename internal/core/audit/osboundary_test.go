@@ -248,3 +248,46 @@ func TestALibraryExportsNoSyscallTypeFromAFileBuiltWithCgo(t *testing.T) {
 		t.Errorf("a file built only with cgo is read as a sibling: %s", got)
 	}
 }
+
+// TestALibraryExportsNoSyscallTypeThroughATypeOfItsOwnOrADotImport: an
+// alias, an embedded type, a field or an exported method of a type of the
+// package carries syscall or golang.org/x/sys to what exports it, through
+// any number of such types and across the package's files; a dot import
+// leaves no name to tell its exports by; and a //go:build line go build
+// refuses is a file that does not parse. Each is a part of the finding, and
+// a type that carries nothing, or an unexported one used only inside, is not.
+// Planted failure: a type is followed one step or in its own file alone, a
+// method or embedded type is not followed, a dot import passes, or a file
+// named for a system is read past a broken build line.
+func TestALibraryExportsNoSyscallTypeThroughATypeOfItsOwnOrADotImport(t *testing.T) {
+	t.Parallel()
+	repo := fstest.MapFS{
+		"lib/st/alias.go": {Data: []byte("package st\n\nimport \"syscall\"\n\ntype stat = syscall.Stat_t\n\n" +
+			"// Stat is a file's status.\nfunc Stat(p string) (*stat, error) { return nil, nil }\n")},
+		"lib/st/embed.go": {Data: []byte("package st\n\n// File is an open file.\ntype File struct{ inner }\n\n" +
+			"// Open opens a file.\nfunc Open(p string) File { return File{} }\n")},
+		"lib/st/inner.go": {Data: []byte("package st\n\nimport \"syscall\"\n\ntype inner struct{ handle }\n\n" +
+			"type handle struct{}\n\n// Raw is the handle's signal.\nfunc (handle) Raw() syscall.Signal { return 0 }\n\n" +
+			"type quiet struct{ n int }\n\n// Count is a count.\nfunc Count() quiet { return quiet{} }\n")},
+		"lib/dot/dot.go": {Data: []byte("package dot\n\nimport . \"golang.org/x/sys/unix\"\n\n" +
+			"// Stat is a file's status.\nfunc Stat(p string) (*Stat_t, error) { return nil, nil }\n")},
+		"lib/brk/x_linux.go": {Data: []byte("//go:build linux &&\n\npackage brk\n")},
+		".golangci.yml":      {Data: []byte("version: \"2\"\n")},
+	}
+	got := boundaryMissing(t, boundaryInput(repo, nil))
+	for _, want := range []string{
+		"lib/st/alias.go exports Stat whose type carries syscall or golang.org/x/sys through a type of its package",
+		"lib/st/embed.go exports File, Open whose types carry syscall or golang.org/x/sys through a type of its package",
+		"lib/dot/dot.go imports syscall or golang.org/x/sys with a dot",
+		"lib/brk/x_linux.go does not parse",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the finding does not say %q: %s", want, got)
+		}
+	}
+	for _, not := range []string{"Count", "lib/st/inner.go"} {
+		if strings.Contains(got, not) {
+			t.Errorf("a type that carries nothing, or a file that exports nothing, is reported (%q): %s", not, got)
+		}
+	}
+}

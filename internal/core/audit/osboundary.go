@@ -33,8 +33,10 @@ type boundaryItem struct {
 // its package's name, whether it names a system (NamesAnOS), the systems of
 // the list it is built for with cgo off, whether it is built for one of them
 // with cgo on, its top-level identifiers (Name, or Type.Method) with the text
-// of what each exports, and its exported identifiers whose type names syscall
-// or golang.org/x/sys.
+// of what each exports, its exported identifiers whose type names syscall
+// or golang.org/x/sys, what each other exported identifier and each type
+// shows an importer (typeUse), and whether it imports one of those packages
+// with a dot.
 type boundaryFile struct {
 	path    string
 	pkg     string
@@ -43,6 +45,9 @@ type boundaryFile struct {
 	withCgo bool
 	decls   map[string]string
 	sysAPI  []string
+	uses    map[string]typeUse
+	types   map[string]typeUse
+	dotSys  bool
 }
 
 // readOSBoundary is the platform-library half of arch.ports: each package of
@@ -265,18 +270,21 @@ func apiPackage(dir string, files []boundaryFile) bool {
 	return !slices.ContainsFunc(files, func(f boundaryFile) bool { return f.pkg == "main" })
 }
 
-// apiItems is the exported identifiers of a package whose type names syscall
-// or golang.org/x/sys, in a file built for a system of the list with cgo off
-// or on, since an importer builds with cgo on by default; and those declared
-// in two files built for a system of the list with a different type or
-// signature.
+// apiItems is the exported identifiers of a package whose type names or
+// carries syscall or golang.org/x/sys (sysItems), in a file built for a
+// system of the list with cgo off or on, since an importer builds with cgo
+// on by default; and those declared in two files built for a system of the
+// list with a different type or signature. The types compared are the text
+// of each declaration: a var or const declared with no type is compared by
+// that empty text, so var X = int32(0) and var X = int64(0) compare equal,
+// and its value's type is not followed, as a static read infers no type.
 func apiItems(files []boundaryFile) []boundaryItem {
 	var items []boundaryItem
 	shapes := map[string][]boundaryFile{}
+	carried := carriedTypes(files)
 	for _, f := range files {
-		if len(f.sysAPI) > 0 && (len(f.systems) > 0 || f.withCgo) {
-			items = append(items, boundaryItem{[]string{f.path}, f.path + " exports " + strings.Join(f.sysAPI, ", ") +
-				plural(f.sysAPI, " whose type names", " whose types name") + " syscall or golang.org/x/sys"})
+		if len(f.systems) > 0 || f.withCgo {
+			items = append(items, sysItems(f, carried)...)
 		}
 		if len(f.systems) == 0 {
 			continue
@@ -347,9 +355,13 @@ func readBoundaryFile(p string, body []byte) (boundaryFile, bool) {
 	if err != nil {
 		return boundaryFile{}, false
 	}
-	expr := buildExpr(file)
+	expr, ok := buildExpr(file)
+	if !ok {
+		return boundaryFile{}, false
+	}
 	cgo := slices.ContainsFunc(file.Imports, func(im *ast.ImportSpec) bool { return strings.Trim(im.Path.Value, "`\"") == "C" })
-	f := boundaryFile{path: p, pkg: file.Name.Name, names: names, decls: map[string]string{}}
+	f := boundaryFile{path: p, pkg: file.Name.Name, names: names, decls: map[string]string{},
+		uses: map[string]typeUse{}, types: map[string]typeUse{}}
 	for _, s := range boundarySystems() {
 		if slices.ContainsFunc(boundaryArches(), func(arch string) bool { return builtFor(name, expr, cgo, s, arch) }) {
 			f.systems = append(f.systems, s)
@@ -358,7 +370,9 @@ func readBoundaryFile(p string, body []byte) (boundaryFile, bool) {
 			f.withCgo = true
 		}
 	}
-	d := declReader{f: &f, sys: sysImports(file), text: func(n ast.Node) string {
+	sys, dot := sysImports(file)
+	f.dotSys = dot
+	d := declReader{f: &f, sys: sys, text: func(n ast.Node) string {
 		if n == nil {
 			return ""
 		}
@@ -388,7 +402,11 @@ func (d declReader) decl(decl ast.Decl) {
 	case *ast.FuncDecl:
 		id := x.Name.Name
 		if x.Recv != nil && len(x.Recv.List) > 0 {
-			id = recvName(x.Recv.List[0].Type) + "." + id
+			recv := recvName(x.Recv.List[0].Type)
+			id = recv + "." + id
+			if x.Name.IsExported() {
+				d.addType(recv, x.Type)
+			}
 		}
 		sig := d.text(x.Type.Params) + " "
 		if x.Type.Results != nil {
@@ -410,6 +428,7 @@ func (d declReader) spec(sp ast.Spec) {
 	switch sp := sp.(type) {
 	case *ast.TypeSpec:
 		d.add(sp.Name.Name, typeShape(sp, d.text), exportedParts(sp.Type)...)
+		d.addType(sp.Name.Name, exportedParts(sp.Type)...)
 	case *ast.ValueSpec:
 		var nodes []ast.Node
 		if sp.Type != nil {
@@ -431,8 +450,13 @@ func (d declReader) add(id, shape string, typ ...ast.Node) {
 		return
 	}
 	d.f.decls[id] = shape
-	if exportedDecl(id) && slices.ContainsFunc(typ, func(n ast.Node) bool { return namesPackage(n, d.sys) }) {
+	if !exportedDecl(id) {
+		return
+	}
+	if u := d.use(typ...); u.sys {
 		d.f.sysAPI = append(d.f.sysAPI, id)
+	} else {
+		d.f.uses[id] = u
 	}
 }
 
@@ -504,9 +528,11 @@ func recvName(e ast.Expr) string {
 }
 
 // sysImports is the names a file gives syscall's and golang.org/x/sys's
-// packages: the import's own name, else its path's last element.
-func sysImports(file *ast.File) map[string]bool {
-	out := map[string]bool{}
+// packages: the import's own name, else its path's last element; and dot,
+// whether it imports one of them with a dot, which gives its names no
+// package name to be told by.
+func sysImports(file *ast.File) (out map[string]bool, dot bool) {
+	out = map[string]bool{}
 	for _, im := range file.Imports {
 		p := strings.Trim(im.Path.Value, "`\"")
 		if p != "syscall" && p != "golang.org/x/sys" && !strings.HasPrefix(p, "golang.org/x/sys/") {
@@ -516,11 +542,12 @@ func sysImports(file *ast.File) map[string]bool {
 		if im.Name != nil {
 			n = im.Name.Name
 		}
+		dot = dot || n == "."
 		if n != "_" && n != "." {
 			out[n] = true
 		}
 	}
-	return out
+	return out, dot
 }
 
 // namesPackage is whether n refers to a name of one of the packages in sys:
@@ -543,8 +570,11 @@ func namesPackage(n ast.Node, sys map[string]bool) bool {
 
 // buildExpr is a file's build constraint: its //go:build line before the
 // package clause, else its +build lines there joined by and, else none (nil).
-// NamesAnOS has refused a //go:build line go build refuses.
-func buildExpr(file *ast.File) constraint.Expr {
+// ok is false when that //go:build line does not parse, which go build
+// refuses; a +build line that does not parse is skipped, as go build skips it.
+// NamesAnOS reads no line of a file whose name names a system, so this is
+// where such a file's broken line is caught.
+func buildExpr(file *ast.File) (constraint.Expr, bool) {
 	var plus constraint.Expr
 	for _, g := range file.Comments {
 		for _, c := range g.List {
@@ -553,9 +583,9 @@ func buildExpr(file *ast.File) constraint.Expr {
 			}
 			e, err := constraint.Parse(c.Text)
 			switch {
-			case err != nil:
 			case constraint.IsGoBuild(c.Text):
-				return e
+				return e, err == nil
+			case err != nil:
 			case plus == nil:
 				plus = e
 			default:
@@ -563,7 +593,7 @@ func buildExpr(file *ast.File) constraint.Expr {
 			}
 		}
 	}
-	return plus
+	return plus, true
 }
 
 // builtFor is whether go build builds a file of that name and constraint for

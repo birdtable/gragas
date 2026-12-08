@@ -251,21 +251,27 @@ func sparedOutside(in Input, settings folded, slots []string, kind string) (stri
 
 // slotSpare is what one slot's list spares: the folders of its entries
 // "!**/<folder>/**", the paths of its entries "!**/<path>", the entries of
-// another form, and where a Go file of a unit without the slot's kind
-// matched a folder or path.
+// another form, whether the list leaves out "$all", and where a Go file of a
+// unit without the slot's kind matched a folder or path.
 type slotSpare struct {
 	slot                            string
 	folders, files, unread, outside []string
+	noAll                           bool
 }
 
 // readSpare is the entries of a slot's value v. An entry that is not text,
-// or a value that is not a list, is unread.
+// an entry that is neither "$all" nor a spare "!...", or a value that is not
+// a list, is unread: depguard reads each entry of files as a glob the rule
+// applies to, so another entry is a list of its own that narrows the ban to
+// what it names. A list without "$all" bans only what it lists and spares
+// every other file, so it is noted as such.
 func readSpare(slot string, v any) *slotSpare {
 	sp := &slotSpare{slot: slot}
 	list, isList := v.([]any)
 	if !isList {
 		sp.unread = append(sp.unread, fmt.Sprint(v))
 	}
+	sp.noAll = isList && !slices.Contains(list, any("$all"))
 	for _, g := range list {
 		e, isText := g.(string)
 		if !isText {
@@ -274,6 +280,9 @@ func readSpare(slot string, v any) *slotSpare {
 		}
 		rest, isSpare := strings.CutPrefix(e, "!")
 		if !isSpare {
+			if e != "$all" {
+				sp.unread = append(sp.unread, e)
+			}
 			continue
 		}
 		lit, anyDepth := strings.CutPrefix(rest, "**/")
@@ -310,6 +319,9 @@ func (sp *slotSpare) match(p string) {
 func spareFinding(spares []*slotSpare, kind string) string {
 	var parts []string
 	for _, sp := range spares {
+		if sp.noAll {
+			parts = append(parts, sp.slot+` leaves out "$all", so it bans only what it lists and spares every other file`)
+		}
 		if len(sp.outside) > 0 {
 			slices.Sort(sp.outside)
 			parts = append(parts, sp.slot+" spares "+strings.Join(slices.Compact(sp.outside), ", ")+
