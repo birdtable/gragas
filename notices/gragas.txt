@@ -1,7 +1,7 @@
 Third-party notices for gragas (cmd/gragas)
 
 Each module below is linked into gragas on at least one of the systems gate/closure.txt is read for, and has one entry here, at the version go.mod pins.
-This file is kept by hand. The licences member's test, TestTheNoticesHoldEveryModuleOfTheClosureAndNothingElse, fails a module of gate/closure.txt with no entry here, an entry for a module the closure does not hold, and an entry whose version is not go.mod's.
+This file is kept by hand. The test member runsTestTheNoticesHoldEveryModuleOfTheClosureAndNothingElse, fails a module of gate/closure.txt with no entry here, an entry for a module the closure does not hold, and an entry whose version is not go.mod's.
 To add an entry, copy the module's licence file at the pinned version from the module cache under a "<module> <version>" line and a "Licence: <SPDX id>" line, the id go-licenses reports.
 
 ========================================================================
