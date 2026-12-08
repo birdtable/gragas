@@ -82,7 +82,15 @@ func previousBundle(ctx context.Context, p port.Ports, rs Releases, root model.R
 	if err != nil {
 		return nil, planRefusal(err, pin, rs.Again)
 	}
-	return &model.Bundle{Release: model.BundleRelease{Version: string(r.doc.Release.Version), Date: string(r.doc.Release.Date)}, Book: bundleBook(r.doc)}, nil
+	prev := &model.Bundle{Release: model.BundleRelease{Version: string(r.doc.Release.Version), Date: string(r.doc.Release.Date)}, Book: bundleBook(r.doc)}
+	// The next release is bumped from this version, so it must be the tag's: the
+	// tag picks the release read and its list binds the bytes, and nothing else
+	// binds the version written in them to the tag's name.
+	if prev.Release.Version != pin.version {
+		return nil, &lifecycle.Refusal{Msg: fmt.Sprintf("the bundle at the tag %s says it is release %s", tag.Name, prev.Release.Version),
+			Hint: "the tag names another release than its bundle; tag the commit that published it"}
+	}
+	return prev, nil
 }
 
 // towardBooks are the rulebooks the book's rule maps are made toward, each

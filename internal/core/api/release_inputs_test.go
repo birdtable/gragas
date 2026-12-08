@@ -94,6 +94,7 @@ func TestAReleaseThatIsNotTheFirstIsRefusedWithoutALastTagOrWithAChangedBundle(t
 		"only a non tag":   {map[string]map[string]string{"latest": last}, "holds no release tag"},
 		"no digest list":   {map[string]map[string]string{"v0.9.0": {coreapi.BundlePath: last[coreapi.BundlePath]}}, "so its bundle is not held to a digest"},
 		"a changed bundle": {map[string]map[string]string{"v0.9.0": changed}, "has the digest"},
+		"another version":  {map[string]map[string]string{"v0.9.1": last}, "says it is release 0.9.0"},
 	} {
 		w, root := completed(t)
 		taggedAt(w, root, tc.tags)
