@@ -258,7 +258,7 @@ type presetOpts struct {
 // run's state folder, as the check's do: -write is no new approve path.
 func presetPluginsRun(ctx context.Context, environ []string, src, root string, o presetOpts) (n, marked, wrote int, said string, err error) {
 	limit, write := o.limit, o.write
-	run, err := newApprovedRun(ctx, environ, src, root, runOpts{prefix: "gragas-preset-plugins-", built: o.built, git: write, st: stamps{limit: limit}})
+	run, err := newApprovedRun(ctx, environ, src, root, runOpts{prefix: "gragas-preset-plugins-", built: o.built, st: stamps{limit: limit}})
 	if err != nil {
 		return 0, 0, 0, "", err
 	}
