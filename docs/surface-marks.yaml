@@ -443,3 +443,5 @@ changes:
     reason: "model.EditRule gains ExemptKind and ExemptReason, the one exemption of a kind rule edit --exempt-kind and --exempt-reason add to a rule, experimental"
   - step: "d831518787a616d19f083220f4c65f71ea7e1e614f01017bf87149459f2139d9"
     reason: "the waivers in a project check: model gains GateExpiredWaiver, GateOrphanedWaiver and GateWaiverSuppression, a waiver expired by its state or its expiry, one a switch left orphaned, and one whose suppression text does not carry its id, after withdrawn in ProjectKinds, which --fail-on reads. Experimental, before release 1 ships."
+  - step: "ca38bf5729f05669e6b7351a9a8b3d18c17a2cff037fde7419350681013f9bf8"
+    reason: "the baselines in a project check: model gains GateBaselinePastZeroBy and GateBaselineGrown, a baseline that still counts past its zero-by and one whose count is above the merge base's, after the waiver kinds in ProjectKinds, which --fail-on reads. Experimental, before release 1 ships."

@@ -191,6 +191,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date)...)
 	out = waiverChecks(l, ask.Files.Waivers, date, out)
+	out = baselineChecks(ctx, l, ask.Files.Baselines, date, ask, out)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
 	out = repoChecks(ctx, p, l, rep, repo, ask).AddTo(out)
 	return stateChecks(ctx, p, l, stateRun{date, found.states(rep.Book.Identity.Tested)}, ask, out), halt

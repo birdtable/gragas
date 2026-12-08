@@ -203,13 +203,19 @@ const (
 	// GateWaiverSuppression is a waiver whose suppression text does not carry
 	// its id, so the tool's comment or entry cannot be traced to it.
 	GateWaiverSuppression GateKind = "waiver-suppression"
+	// GateBaselinePastZeroBy is a baseline of the project's that still counts
+	// something past its zero-by (spec 16.7).
+	GateBaselinePastZeroBy GateKind = "baseline-past-zero-by"
+	// GateBaselineGrown is a baseline whose count is above the one it holds at
+	// the merge base: a count may only shrink (spec 16.7).
+	GateBaselineGrown GateKind = "baseline-grown"
 )
 
 // ProjectKinds are the kinds of the project check, in the order a listing
 // groups them.
 func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn,
-		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression}
+		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression, GateBaselinePastZeroBy, GateBaselineGrown}
 }
 
 // The kinds of a proof finding of check in a rulebook (S13, S32): a closed
