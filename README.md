@@ -19,7 +19,7 @@ A rulebook of engineering rules, each with its reason and the tool that checks i
 and presets a project imports into the configs of the tools it already runs.
 </p>
 
-**Status: early.** The rules are in place, one preset is written, and the CLI is being built command by command. Nothing is released yet, so there is no version to pin.
+**Status: early.** The rules are in place, one preset is written, and the CLI is being built command by command. The current pin is `v0.1.0-rc.2`; pin that tag. A release candidate is the shape we intend to release, but a name, a flag or a rule's wording can still change before v0.1.0, and a change that breaks a project is named in the commit that makes it.
 
 ## What it is
 
