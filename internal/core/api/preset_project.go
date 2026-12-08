@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -88,10 +89,8 @@ func presetBaseName(l project.Loaded, at string, files ProjectNames) (string, er
 	}
 	// the two folders the engine keeps beside the preset's own: a write there
 	// meets a folder, so it is refused here, with the reason, and not as a failure
-	for _, own := range []string{path.Dir(ProjectLintOverrides), ".gragas"} {
-		if name == own {
-			return "", fmt.Errorf("%w: the lint preset of release %s is named %s, the name of the project's own folder, and is not written over it", ErrNotReady, l.Pin.Version, name)
-		}
+	if slices.Contains([]string{path.Dir(ProjectLintOverrides), ".gragas"}, name) {
+		return "", fmt.Errorf("%w: the lint preset of release %s is named %s, the name of the project's own folder, and is not written over it", ErrNotReady, l.Pin.Version, name)
 	}
 	for _, own := range []string{ProjectLintOverrides, l.PinPath, files.Lock, files.Waivers, files.Baselines, files.State, files.Manifest} {
 		if own != "" && path.Base(own) == name {
