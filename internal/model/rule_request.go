@@ -103,6 +103,11 @@ type ChangeAsk struct {
 	Root Root
 	// Command is the command as typed and Applies the same with --apply.
 	Command, Applies string
+	// Line is argv as the one line a person pastes into the run's shell, or an
+	// error naming a word no line can carry: the command tree's line maker,
+	// handed in, since the core names no shell. Nil for none; a hint is then
+	// said in words.
+	Line func(argv []string) (string, error)
 	// Who is what the change records as who made it: the command's own name,
 	// such as "gragas rule exclude", and never a person's.
 	Who string
