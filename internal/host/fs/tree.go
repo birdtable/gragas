@@ -642,7 +642,14 @@ func local(p string) (string, error) {
 // folders and the file a write makes from there are made by Mkdir, an
 // exclusive open or a rename, none of which follows a link at its new name.
 func (s *store) walk(op, path, name string) (fs.FileInfo, error) {
-	return nil, nil
+	if op == "read" || op == "replace" {
+		return nil, nil
+	}
+	info, err := confine.NoLinks(s.root, name)
+	if err != nil {
+		return nil, s.refused(op, path, name, err)
+	}
+	return info, nil
 }
 
 // refused is how an error of go-files' confine reads, for op on path: a
