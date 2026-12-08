@@ -1591,7 +1591,7 @@ func ciAxisPlants(t *testing.T, w testWorkflow) {
 	}
 }
 
-// ciRaceAndVet: vet runs on base alone, or on light-b, the second job of a builder's pull request, and the
+// ciRaceAndVet: vet runs on base alone, or on light-a, the first job of a builder's pull request, and the
 // race run on race alone. Risk: a vet that never runs on a builder, a race run on a job of a shard
 // it is not.
 func ciRaceAndVet(t *testing.T, job ciJob, race ciStep, shards []string) {
@@ -1603,7 +1603,7 @@ func ciRaceAndVet(t *testing.T, job ciJob, race ciStep, shards []string) {
 		if got := truthy(ciShardExpr(t, race.If, ciMain(), "ubuntu-latest", sh)); got != (sh == "race") {
 			t.Errorf("the race step on ubuntu's %s job: %v", sh, got)
 		}
-		if got := truthy(ciShardExpr(t, stepOf(t, job, "go vet").If, ciMain(), "ubuntu-latest", sh)); got != (sh == "base" || sh == "light-b") {
+		if got := truthy(ciShardExpr(t, stepOf(t, job, "go vet").If, ciMain(), "ubuntu-latest", sh)); got != (sh == "base" || sh == "light-a") {
 			t.Errorf("go vet on ubuntu's %s job: %v", sh, got)
 		}
 	}
@@ -1619,7 +1619,7 @@ func ciRaceAndVet(t *testing.T, job ciJob, race ciStep, shards []string) {
 // race's, and the counts of the other jobs do not ask for a race run; the go test step runs the
 // vacuous check on ubuntu alone (VACUOUS_CHECK, gragas#2655); and the verdict counts any of the
 // seven jobs as the ubuntu leg. A builder's pull request's ubuntu leg, LIGHT, is the two jobs
-// light-a and light-b: vet is light-b's, the mount rerun light-a's, and gragas-dev's
+// light-a and light-b: vet is light-a's, the mount rerun light-a's, and gragas-dev's
 // lightParts hold their packages to every one once. Planted failures: an exclude taken out gives Windows a third job;
 // SHARD with its crash term taken out runs rest in Windows' crash job; the vacuous flag with its
 // ubuntu term taken out skips the check there too; the race step with its shard term taken out

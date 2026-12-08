@@ -212,7 +212,7 @@ jobs:
         # Its ubuntu leg is two jobs, shards light-a and light-b, which together are go test of every
         # package once, until the pull request is labelled merge-ready (LIGHT: a pull request that is
         # neither a drain nor full-matrix nor merge-ready): light-b the packages gragas-dev lists as
-        # lightBPackages (the journeys, cmd/gragas-new, cmd/gragas-dev), light-a every other package,
+        # lightBPackages (the journeys, cmd/gragas-new), light-a every other package,
         # a new one included, each ending within five minutes, and neither runs -race. With the static
         # job and cross-tools, a builder's pull request is four jobs at most. The label is
         # read from the event too, so a merge-ready head gets the seven jobs at its next push, and the
@@ -293,9 +293,9 @@ jobs:
       - name: user namespaces
         if: runner.os == 'Linux'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      # Once a leg: on base, its first job, or on light-b, the second job of a builder's pull request.
+      # Once a leg: on base, its first job, or on light-a, the first job of a builder's pull request.
       - name: go vet
-        if: matrix.shard == 'base' || matrix.shard == 'light-b'
+        if: matrix.shard == 'base' || matrix.shard == 'light-a'
         run: go vet ./...
       # REPO-SPECIFIC STEP 2 of 2. go test runs every package without the race detector, in shuffled
       # order and never from the test cache; on the ubuntu leg alone, and never on a builder's pull
