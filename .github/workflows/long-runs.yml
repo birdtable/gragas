@@ -259,7 +259,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-26-intel]
+        os: [macos-26-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     defaults:
@@ -290,7 +290,9 @@ jobs:
           status=0
           # MEASUREMENT BRANCH ONLY, never merged: the crash tests alone, each test's time.
           go test -v -count=1 -timeout 60m -run 'Crash|EveryWritingCommandKilled|RecoveryThatCannot|TestScripts/version' ./internal/journeys > "$RUNNER_TEMP/os.txt" 2>&1 || status=$?
-          grep -E '^\s*--- (PASS|FAIL)|^(ok|FAIL)|crash: seed' "$RUNNER_TEMP/os.txt" | sort -t'(' -k2 -rn | head -80
+          echo "exit status of go test: $status"
+          grep -n -E -B2 -A12 -- '--- FAIL|^FAIL|^panic|timed out' "$RUNNER_TEMP/os.txt" | head -150
+          grep -E '^\s*--- (PASS|FAIL)|crash: seed' "$RUNNER_TEMP/os.txt" | grep -E '^(--- |\s{4}--- )' | sort -t'(' -k2 -rn | head -40
           head -c 6000 "$RUNNER_TEMP/os.txt"
           : > "$RUNNER_TEMP/os.txt"
           cat "$RUNNER_TEMP/os.txt"
