@@ -1,0 +1,155 @@
+package project_test
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
+)
+
+const indexSource = "example.com/index"
+
+const goodIndex = `format: 1
+rulebooks:
+  - name: go-basics
+    source: example.com/go-basics
+    kind: rulebook
+    format: 3
+    latest: 1.4.0
+    health:
+      rules-held: 0.98
+      attention-size: 12
+  - name: web-basics
+    source: example.com/web-basics
+    kind: rulebook
+    format: 3
+    latest: 0.9.2
+`
+
+// TestTheIndexIsRead: each entry is read with its health, and an entry with
+// none published reads as none. Planted failure: health dropped or invented.
+func TestTheIndexIsRead(t *testing.T) {
+	t.Parallel()
+	got, err := project.ParseRulebookIndex("index.yaml", []byte(goodIndex))
+	if err != nil || len(got.Entries) != 2 {
+		t.Fatalf("ParseRulebookIndex = %+v, %v; want two entries", got, err)
+	}
+	if e := got.Entries[0]; e.Name != "go-basics" || e.Format != 3 || e.Latest != "1.4.0" || len(e.Health) != 2 || e.Health[0].Value != 0.98 || e.Health[1].Value != 12 {
+		t.Errorf("first entry = %+v; want go-basics, format 3, 1.4.0, two numbers", e)
+	}
+	if got.Entries[1].Health != nil {
+		t.Errorf("second entry health = %v; want none published", got.Entries[1].Health)
+	}
+}
+
+// TestAnIndexOutOfItsFormatIsRefusedWithItsLine: each wrong file is refused
+// naming the file, with the words that tell what to write. Planted failure:
+// a refusal that names no line, or a bad entry read as good.
+func TestAnIndexOutOfItsFormatIsRefusedWithItsLine(t *testing.T) {
+	t.Parallel()
+	entry := "  - name: a\n    source: s\n    kind: rulebook\n    format: 1\n    latest: 1.0.0\n"
+	for _, tc := range []struct{ name, doc, want string }{
+		{"no format", "rulebooks: []\n", "has no format key"},
+		{"unknown key", "format: 1\nmirror: x\n", "mirror is not a key of the index"},
+		{"twice", "format: 1\nrulebooks:\n" + entry + entry, "name a is written twice"},
+		{"upper case", strings.Replace("format: 1\nrulebooks:\n"+entry, "name: a", "name: A", 1), "is not a short name"},
+		{"bad version", strings.Replace("format: 1\nrulebooks:\n"+entry, "1.0.0", "v1.0.0", 1), "not a semantic version"},
+		{"format zero", strings.Replace("format: 1\nrulebooks:\n"+entry, "format: 1\n    latest", "format: 0\n    latest", 1), "whole number from 1"},
+		{"health word", "format: 1\nrulebooks:\n" + entry + "    health:\n      rules-held: high\n", "must be a number"},
+		{"negative health", "format: 1\nrulebooks:\n" + entry + "    health:\n      rules-held: -1\n", "0 or more"},
+		{"no source", strings.Replace("format: 1\nrulebooks:\n"+entry, "    source: s\n", "", 1), "has no source"},
+	} {
+		_, err := project.ParseRulebookIndex("index.yaml", []byte(tc.doc))
+		if fe, ok := errors.AsType[*project.FileError](err); !ok || !strings.Contains(err.Error(), tc.want) || fe.Line < 0 || !strings.HasPrefix(err.Error(), "index.yaml:") {
+			t.Errorf("%s: ParseRulebookIndex = %v; want a FileError naming index.yaml and %q", tc.name, err, tc.want)
+		}
+	}
+	_, err := project.ParseRulebookIndex("index.yaml", []byte("format: 2\n"))
+	if _, ok := errors.AsType[*project.NewerFile](err); !ok {
+		t.Errorf("a newer format = %v; want a NewerFile, not ready", err)
+	}
+}
+
+// TestAShortNameResolvesAndAMissOffersTheNearest: the whole name resolves; a
+// miss names the nearest ones, closest first, and a tie is refused. Planted
+// failure: a prefix resolving, or a tie picking the first.
+func TestAShortNameResolvesAndAMissOffersTheNearest(t *testing.T) {
+	t.Parallel()
+	x, err := project.ParseRulebookIndex("index.yaml", []byte(goodIndex))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e, err := x.Resolve("web-basics"); err != nil || e.Source != "example.com/web-basics" {
+		t.Errorf("Resolve(web-basics) = %+v, %v; want its source", e, err)
+	}
+	_, err = x.Resolve("go-basic")
+	un, ok := errors.AsType[*project.UnknownName](err)
+	if !ok || !slices.Equal(un.Near, []string{"go-basics"}) || !strings.Contains(err.Error(), "go-basics") {
+		t.Errorf("Resolve(go-basic) = %v; want UnknownName near go-basics", err)
+	}
+	_, err = x.Resolve("zzzzzzzz")
+	if un, ok := errors.AsType[*project.UnknownName](err); !ok || len(un.Near) != 0 {
+		t.Errorf("Resolve(zzzzzzzz) = %v; want UnknownName with no near name", err)
+	}
+	tied := project.RulebookIndex{Entries: []project.RulebookEntry{{Name: "a"}, {Name: "a"}}}
+	if _, err := tied.Resolve("a"); !errors.As(err, new(*project.TiedName)) {
+		t.Errorf("Resolve of a tied name = %v; want a TiedName", err)
+	}
+}
+
+// TestTheIndexIsReadFromItsSourceAndItsKeptTip: live it is read with its
+// commit, offline it is the kept copy marked cached, and with no copy it ends
+// not ready naming the source. Planted failure: Cached dropped, or the source
+// left out of the words.
+func TestTheIndexIsReadFromItsSourceAndItsKeptTip(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	w.CommitTip(indexSource, project.RulebookIndexPath, goodIndex)
+	live, err := project.ReadRulebookIndex(t.Context(), w.Ports().Remote, indexSource)
+	if err != nil || live.Cached || live.Commit == "" || len(live.RulebookIndex.Entries) != 2 {
+		t.Fatalf("ReadRulebookIndex = %+v, %v; want two entries, live", live, err)
+	}
+	w.Unreachable(indexSource)
+	got, err := project.ReadRulebookIndex(t.Context(), w.Ports().Remote, indexSource)
+	if err != nil || !got.Cached || got.Commit != live.Commit {
+		t.Errorf("ReadRulebookIndex offline = %+v, %v; want the kept tip, cached", got, err)
+	}
+
+	cold := porttest.NewWorld(t)
+	cold.CommitTip(indexSource, project.RulebookIndexPath, goodIndex)
+	cold.Unreachable(indexSource)
+	_, err = project.ReadRulebookIndex(t.Context(), cold.Ports().Remote, indexSource)
+	if _, ok := errors.AsType[*project.RulebookIndexUnready](err); !ok || !errors.Is(err, port.ErrNotFetched) || !strings.Contains(err.Error(), indexSource) {
+		t.Errorf("ReadRulebookIndex with a cold cache = %v; want not ready naming %s", err, indexSource)
+	}
+}
+
+// FuzzRulebookIndex holds ParseRulebookIndex to its format on any bytes: a
+// refusal is a FileError or NewerFile with no entries, and an accepted index
+// resolves each of its names to itself.
+func FuzzRulebookIndex(f *testing.F) {
+	for _, doc := range []string{goodIndex, "", "- a\n", "format: 1\n", "format: 2\n", "format: 0\n", "format: 1\nrulebooks: 1\n",
+		"format: 1\nrulebooks:\n  - name: a\n"} {
+		f.Add([]byte(doc))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		x, err := project.ParseRulebookIndex("index.yaml", data)
+		if err != nil {
+			_, fe := errors.AsType[*project.FileError](err)
+			_, nf := errors.AsType[*project.NewerFile](err)
+			if !fe && !nf || len(x.Entries) != 0 {
+				t.Fatalf("parse of %q = %+v, %v; a refusal is a FileError or NewerFile with no entries", data, x, err)
+			}
+			return
+		}
+		for _, e := range x.Entries {
+			if got, err := x.Resolve(e.Name); err != nil || got.Name != e.Name {
+				t.Fatalf("parse of %q accepted %q, and Resolve gives %+v, %v", data, e.Name, got, err)
+			}
+		}
+	})
+}

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("format: 1\nrulebooks:\n  - name: a\n    source: s\n    kind: k\n    format: 1\n    latest: 1.0.0\n  - name: a\n    source: s\n    kind: k\n    format: 1\n    latest: 1.0.0\n")
