@@ -29,18 +29,19 @@ type configGroup struct {
 // src's names at its folder or above it (project.ConfigSet), when that is
 // below the pin's folder; else, and for the pin's folder itself, the one at
 // the repository's root, as the check read it before packages. An os-files
-// source reads the whole repository, so it is the root's alone. A folder that
-// cannot be looked in is a row, and its unit is the root's.
+// or os-boundary source reads the whole repository, so it is the root's
+// alone. A folder that cannot be looked in is a row, and its unit is the
+// root's.
 func configGroups(tree port.Tree, l project.Loaded, src audit.Source, units []unit, sc scoped) ([]configGroup, []model.NotChecked) {
 	var rows []model.NotChecked
 	held := map[string][]audit.Binding{}
 	for i, u := range units {
-		bs := ofTool(sc.inUnit[i], src.Tool)
+		bs := takenBy(sc.inUnit[i], src)
 		if len(bs) == 0 {
 			continue
 		}
 		dir := ""
-		if i > 0 && src.Kind != audit.KindOSFiles {
+		if i > 0 && !src.WholeRepo() {
 			d, err := governing(tree, l, src, u.dir)
 			if err != nil {
 				rows = append(rows, model.NotChecked{Msg: src.Tool + ": the config of " + u.dir + " was looked for at the repository's root alone: " + err.Error()})
@@ -61,11 +62,11 @@ func configGroups(tree port.Tree, l project.Loaded, src audit.Source, units []un
 	return out, rows
 }
 
-// ofTool is the bindings of bs to tool.
-func ofTool(bs []audit.Binding, tool string) []audit.Binding {
+// takenBy is the bindings of bs that src judges (audit.Source.Takes).
+func takenBy(bs []audit.Binding, src audit.Source) []audit.Binding {
 	var out []audit.Binding
 	for _, b := range bs {
-		if b.Tool == tool {
+		if src.Takes(b) {
 			out = append(out, b)
 		}
 	}
@@ -126,8 +127,8 @@ func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audi
 
 // checkGroup judges src's config file in g's folder against g's bindings. A
 // package's file is read with the repository set to its folder, and its
-// findings, its waived findings and the exemption rows it is looked up by
-// name paths of the repository's root.
+// findings, its waived findings, and the exemption rows, units and kinds it is
+// looked up by name paths of the repository's root.
 func checkGroup(ctx context.Context, in audit.Input, src audit.Source, g configGroup) audit.Result {
 	one := in
 	one.Sources, one.Bindings = []audit.Source{src}, g.bindings
@@ -137,9 +138,15 @@ func checkGroup(ctx context.Context, in audit.Input, src audit.Source, g configG
 			return audit.Result{NotChecked: []audit.NotChecked{{Tool: src.Tool, Why: "the folder " + g.dir + " could not be read: " + err.Error()}}}
 		}
 		one.Repo = sub
+		dir := g.dir
 		if at := in.ExemptAt; at != nil {
-			dir := g.dir
 			one.ExemptAt = func(rule, file string) (string, bool) { return at(rule, path.Join(dir, file)) }
+		}
+		if of := in.UnitOf; of != nil {
+			one.UnitOf = func(rule, file string) audit.Unit { return of(rule, path.Join(dir, file)) }
+		}
+		if at := in.KindsAt; at != nil {
+			one.KindsAt = func(file string) []string { return at(path.Join(dir, file)) }
 		}
 	}
 	got := audit.Check(ctx, one)

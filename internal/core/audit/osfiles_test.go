@@ -170,3 +170,183 @@ func TestTheOsFilesOutsideTheHostLayerAreAFindingAndARowWaivesItsOwn(t *testing.
 		t.Errorf("with no config there is no host layer, got %+v", res.Findings)
 	}
 }
+
+// TestAUnitWhoseExemptionLiftsTheRuleIsNotReadByOsFiles: a file of a unit
+// whose exemption lifts arch.ports.24 is no finding, while a unit the rule's
+// scope leaves out is read as the repository always was.
+// Planted failure: the os-files reader reads a lifted unit's files, or skips
+// a unit that is merely out of scope.
+func TestAUnitWhoseExemptionLiftsTheRuleIsNotReadByOsFiles(t *testing.T) {
+	t.Parallel()
+	in := osInput(osRepo(osHostConfig), nil)
+	in.UnitOf = func(_, file string) audit.Unit {
+		switch {
+		case strings.HasPrefix(file, "internal/report/"):
+			return audit.UnitLifted
+		case strings.HasPrefix(file, "internal/journeys/"):
+			return audit.UnitOutside
+		}
+		return audit.UnitJudged
+	}
+	res := audit.Check(t.Context(), in)
+	if len(res.Findings) != 1 {
+		t.Fatalf("want one finding, got %+v", res)
+	}
+	if got := res.Findings[0].Missing; strings.Contains(got, "size_linux.go") || !strings.Contains(got, "pty_test.go") {
+		t.Errorf("a lifted unit's file is named, or an out-of-scope one is not: %s", got)
+	}
+}
+
+// TestASparedSlotWithoutItsKindIsAnOsFilesFinding: with slots on the source, a
+// slot that spares a folder in a project no unit of which declares the slot
+// kind is a finding that names the slot; with the kind declared, or every
+// slot at "$all", it is none.
+// Planted failure: a spared slot passes without the kind, the kind's project
+// is held to "$all", or an absent slot counts as spared.
+func TestASparedSlotWithoutItsKindIsAnOsFilesFinding(t *testing.T) {
+	t.Parallel()
+	const host, pkgs = "linters.settings.depguard.rules.os-host.files", "linters.settings.depguard.rules.no-os-packages.files"
+	withSlots := func(config string, kinds ...string) audit.Input {
+		repo := osRepo(config)
+		delete(repo, "internal/report/size_linux.go")
+		delete(repo, "internal/journeys/pty_test.go")
+		delete(repo, "internal/host/link/link_windows.go") // a repository at "$all" has no host layer for it
+		in := osInput(repo, nil)
+		in.Sources[0].Slots, in.Sources[0].SlotKind = []string{host, pkgs}, "platform-library"
+		in.Kinds = kinds
+		return in
+	}
+	res := audit.Check(t.Context(), withSlots(osHostConfig, "cli"))
+	if len(res.Findings) != 1 {
+		t.Fatalf("a spared os-host with no platform-library: want one finding, got %+v", res)
+	}
+	got := res.Findings[0].Missing
+	if !strings.Contains(got, host+" spares files") || strings.Contains(got, pkgs) || !strings.Contains(got, "platform-library") {
+		t.Errorf("the finding does not name the spared slot alone and the kind: %s", got)
+	}
+	if res := audit.Check(t.Context(), withSlots(osHostConfig, "cli", "platform-library")); len(res.Findings) != 0 {
+		t.Errorf("a platform library spares its slots, got %+v", res.Findings)
+	}
+	all := "version: \"2\"\nlinters:\n  settings:\n    depguard:\n      rules:\n        os-host:\n          files: [\"$all\"]\n"
+	if res := audit.Check(t.Context(), withSlots(all)); len(res.Findings) != 0 {
+		t.Errorf("a slot at \"$all\" and one not set spare nothing, got %+v", res.Findings)
+	}
+}
+
+// slotScenario is a project whose pin declares cli and whose package pkg/sysx
+// declares platform-library, with config at .golangci.yml, for a Source of
+// kind: KindsAt gives each file the kinds of its deepest unit.
+func slotScenario(kind, config string) audit.Input {
+	body := []byte("package x\n")
+	repo := fstest.MapFS{
+		".golangci.yml":                      {Data: []byte(config)},
+		"pkg/sysx/sysx.go":                   {Data: body},
+		"pkg/sysx/internal/raw/raw.go":       {Data: body},
+		"internal/report/size.go":            {Data: body},
+		"internal/report/size_linux.go":      {Data: body},
+		"cmd/tool/main.go":                   {Data: []byte("package main\n")},
+		"pkg/sysx/cmd/tool/main.go":          {Data: []byte("package main\n")},
+		"testdata/internal/fixture_linux.go": {Data: body},
+	}
+	in := osInput(repo, nil)
+	in.Sources[0].Kind = kind
+	in.Bindings[0].Key = kind
+	in.Sources[0].Slots = []string{"linters.settings.depguard.rules.os-host.files", "linters.settings.depguard.rules.no-os-packages.files"}
+	in.Sources[0].SlotKind = "platform-library"
+	in.Kinds = []string{"cli", "platform-library"}
+	in.KindsAt = func(file string) []string {
+		if strings.HasPrefix(file, "pkg/sysx/") {
+			return []string{"platform-library"}
+		}
+		return []string{"cli"}
+	}
+	return in
+}
+
+// TestAFolderASlotSparesOutsideAUnitOfItsKindIsAFinding: one package declares
+// platform-library and the pin another kind; each slot that spares a folder
+// at any depth, or a file, is a finding naming the folder or file where it
+// matched a Go file of a unit without the kind, and not where the kind's own
+// unit holds it; an entry of a form the check cannot place is a finding that
+// names it; os-files and os-boundary each say so.
+// Planted failure: the slot passes because some unit declares the kind, the
+// folder is named at the kind's own unit, a file entry or an unread entry
+// passes, or a folder go build skips is read.
+func TestAFolderASlotSparesOutsideAUnitOfItsKindIsAFinding(t *testing.T) {
+	t.Parallel()
+	const host, pkgs = "linters.settings.depguard.rules.os-host.files", "linters.settings.depguard.rules.no-os-packages.files"
+	rules := "version: \"2\"\nlinters:\n  settings:\n    depguard:\n      rules:\n"
+	both := rules +
+		"        os-host:\n          files: [\"$all\", \"!**/internal/**\"]\n" +
+		"        no-os-packages:\n          files: [\"$all\", \"!**/internal/**\", \"!**/cmd/tool/main.go\", \"!internal/**\"]\n"
+	for _, kind := range []string{audit.KindOSFiles, audit.KindOSBoundary} {
+		res := audit.Check(t.Context(), slotScenario(kind, both))
+		if len(res.Findings) != 1 {
+			t.Fatalf("%s: a slot spares internal in the cli pin: want one finding, got %+v", kind, res)
+		}
+		got := res.Findings[0].Missing
+		for _, want := range []string{
+			host + " spares internal, of a unit that does not declare the kind platform-library",
+			pkgs + " spares cmd/tool/main.go, internal, of a unit that does not declare the kind platform-library",
+			pkgs + " spares !internal/**, which this check cannot place in a unit",
+		} {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s: the finding does not say %q: %s", kind, want, got)
+			}
+		}
+		if strings.Contains(got, "pkg/sysx") || strings.Contains(got, "testdata") {
+			t.Errorf("%s: a folder of the kind's own unit, or one go build skips, is named: %s", kind, got)
+		}
+	}
+	own := rules +
+		"        os-host:\n          files: [\"$all\", \"!**/pkg/sysx/**\"]\n" +
+		"        no-os-packages:\n          files: [\"$all\", \"!**/pkg/sysx/**\"]\n"
+	for _, kind := range []string{audit.KindOSFiles, audit.KindOSBoundary} {
+		in := slotScenario(kind, own)
+		delete(in.Repo.(fstest.MapFS), "internal/report/size_linux.go")
+		if res := audit.Check(t.Context(), in); len(res.Findings) != 0 {
+			t.Errorf("%s: a slot that spares only the kind's own unit, got %+v", kind, res.Findings)
+		}
+	}
+}
+
+// TestASlotThatNarrowsItsBanToWhatItListsIsAFinding: depguard reads each
+// entry of files as a glob its rule applies to, so an entry that is neither
+// "$all" nor a spare "!..." narrows the ban to what it names, and a list
+// without "$all" bans only what it lists; each is a finding that names the
+// entry or the slot, in os-files and os-boundary.
+// Planted failure: a positive entry is skipped as harmless, or a list of
+// spares alone, with no "$all", passes.
+func TestASlotThatNarrowsItsBanToWhatItListsIsAFinding(t *testing.T) {
+	t.Parallel()
+	const host, pkgs = "linters.settings.depguard.rules.os-host.files", "linters.settings.depguard.rules.no-os-packages.files"
+	rules := "version: \"2\"\nlinters:\n  settings:\n    depguard:\n      rules:\n"
+	for _, c := range []struct {
+		config string
+		want   []string
+	}{
+		{rules + "        os-host:\n          files: [\"$all\", \"**/pkg/sysx/**\"]\n" +
+			"        no-os-packages:\n          files: [\"$all\", \"$test\"]\n",
+			[]string{host + " spares **/pkg/sysx/**, which this check cannot place in a unit",
+				pkgs + " spares $test, which this check cannot place in a unit"}},
+		{rules + "        os-host:\n          files: [\"**/pkg/sysx/**\"]\n" +
+			"        no-os-packages:\n          files: [\"!**/pkg/sysx/**\"]\n",
+			[]string{host + ` leaves out "$all", so it bans only what it lists and spares every other file`,
+				host + " spares **/pkg/sysx/**, which this check cannot place in a unit",
+				pkgs + ` leaves out "$all", so it bans only what it lists and spares every other file`}},
+	} {
+		for _, kind := range []string{audit.KindOSFiles, audit.KindOSBoundary} {
+			in := slotScenario(kind, c.config)
+			delete(in.Repo.(fstest.MapFS), "internal/report/size_linux.go")
+			res := audit.Check(t.Context(), in)
+			if len(res.Findings) != 1 {
+				t.Fatalf("%s: a slot that narrows its ban: want one finding, got %+v", kind, res)
+			}
+			for _, want := range c.want {
+				if !strings.Contains(res.Findings[0].Missing, want) {
+					t.Errorf("%s: the finding does not say %q: %s", kind, want, res.Findings[0].Missing)
+				}
+			}
+		}
+	}
+}

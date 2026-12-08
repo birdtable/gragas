@@ -138,6 +138,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		tool, rows = checkConfigs(ctx, p.Tree, l, audit.Input{
 			Repo: repo, Sources: sources, Exempt: liveRows(repo, date),
 			ExemptAt: liveRowsAt(repo, date), Entries: ask.Plugins.entries(rep.Book.Identity.Tested), TOML: audit.TOML(ask.TOML),
+			Kinds: unitKinds(units), KindsAt: unitKindsAt(units), UnitOf: unitVerdicts(rep.Book, units),
 		}, units, sc)
 		halt = tool.Halt
 		out.NotChecked = append(out.NotChecked, rows...)
@@ -227,32 +228,6 @@ func partsLacking(b model.Book, parts []string) []string {
 		}
 	}
 	return out
-}
-
-// unjudgedTools is a row for each tool that has bindings and no source among
-// sources, so that no binding is dropped without a word.
-func unjudgedTools(bs []audit.Binding, sources []audit.Source, why string) []model.NotChecked {
-	var out []model.NotChecked
-	seen := map[string]bool{}
-	for _, b := range bs {
-		if seen[b.Tool] || slices.ContainsFunc(sources, func(s audit.Source) bool { return s.Tool == b.Tool }) {
-			continue
-		}
-		seen[b.Tool] = true
-		out = append(out, model.NotChecked{Tool: b.Tool, Bindings: countOf(bs, b.Tool), Msg: b.Tool + ": " + why})
-	}
-	return out
-}
-
-// countOf is how many of the bindings are the tool's.
-func countOf(bs []audit.Binding, tool string) int {
-	n := 0
-	for _, b := range bs {
-		if b.Tool == tool {
-			n++
-		}
-	}
-	return n
 }
 
 // gateFinding is a finding of the project check.
