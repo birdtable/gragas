@@ -63,10 +63,10 @@ func lightParts() []string {
 
 // lightBPackages is the packages, by folder below the module, that light-b runs, cut by one ubuntu
 // all job's go test -json times (8 Dec, seconds of each package's run): the journeys 248, cmd/gragas-new 98
-// and cmd/gragas-dev 71, about 417 of the 860 the tree's packages took. light-a runs the rest, the
+// and internal/repo/tools 40, about 386 of the 860 the tree's packages took. light-a runs the rest, the
 // root internal's 280 among them, so the two jobs end together; recut it from a run's events when they drift.
 func lightBPackages() []string {
-	return []string{shardJourneys, "cmd/gragas-new", "cmd/gragas-dev"}
+	return []string{shardJourneys, "cmd/gragas-new", "internal/repo/tools"}
 }
 
 // windowsParts is the Windows leg's shards: rest, its base job's, and crash. The crash journeys

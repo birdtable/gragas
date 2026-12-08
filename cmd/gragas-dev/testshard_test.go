@@ -260,8 +260,8 @@ func TestAShardsArgumentsAreFlagsThenPackages(t *testing.T) {
 		want []string
 	}{
 		{shardAll, []string{"./..."}},
-		{shardLightA, []string{"./.", "./cmd/x", "./internal"}},
-		{shardLightB, []string{"./internal/journeys", "./cmd/gragas-new", "./cmd/gragas-dev"}},
+		{shardLightA, []string{"./.", "./cmd/x", "./cmd/gragas-dev", "./internal"}},
+		{shardLightB, []string{"./internal/journeys", "./cmd/gragas-new", "./internal/repo/tools"}},
 		{shardBase, []string{"./.", "./cmd/x", "./cmd/gragas-dev", "./cmd/gragas-new"}},
 		{shardCrash, []string{"-run", "^(TestC1|TestC2)$", "./internal/journeys"}},
 		{shardJourneyJobs, []string{"-skip", "^(TestC1|TestC2|TestB)$", "./internal/journeys"}},
