@@ -56,7 +56,7 @@ func runPresetPlugins(ctx context.Context, environ []string, args []string, stdo
 		talk.Text(presetPluginsUsage)
 		return exitUsage
 	}
-	n, marked, wrote, said, err := presetPluginsRun(ctx, environ, ".", *root, *built, *limit, *write)
+	n, marked, wrote, said, err := presetPluginsRun(ctx, environ, ".", *root, presetOpts{built: *built, limit: *limit, write: *write})
 	if err != nil {
 		talk.Text("gragas-dev preset-plugins: " + err.Error() + "\n")
 		return exitFailed
@@ -238,8 +238,16 @@ func lockedPins(root string) ([]pluginPin, error) {
 // correct preset red. It is stamped on the gragas this run builds, and a
 // caller that names built stamped it on that one itself.
 func presetPlugins(ctx context.Context, environ []string, src, root, built string, limit time.Duration) (n, marked int, said string, err error) {
-	n, marked, _, said, err = presetPluginsRun(ctx, environ, src, root, built, limit, false)
+	n, marked, _, said, err = presetPluginsRun(ctx, environ, src, root, presetOpts{built: built, limit: limit})
 	return n, marked, said, err
+}
+
+// presetOpts is how presetPluginsRun runs: a gragas built already, the limit
+// of one plugin call, and whether it writes the presets into root.
+type presetOpts struct {
+	built string
+	limit time.Duration
+	write bool
 }
 
 // presetPluginsRun is presetPlugins, and with write it is task gen's step: in
@@ -248,8 +256,9 @@ func presetPlugins(ctx context.Context, environ []string, src, root, built strin
 // and writePresets writes into root each file the check compared that differs
 // there. It answers how many files it wrote too. The approvals stay in the
 // run's state folder, as the check's do: -write is no new approve path.
-func presetPluginsRun(ctx context.Context, environ []string, src, root, built string, limit time.Duration, write bool) (n, marked, wrote int, said string, err error) {
-	run, err := newApprovedRun(ctx, environ, src, root, runOpts{prefix: "gragas-preset-plugins-", built: built, st: stamps{limit: limit}})
+func presetPluginsRun(ctx context.Context, environ []string, src, root string, o presetOpts) (n, marked, wrote int, said string, err error) {
+	limit, write := o.limit, o.write
+	run, err := newApprovedRun(ctx, environ, src, root, runOpts{prefix: "gragas-preset-plugins-", built: o.built, st: stamps{limit: limit}})
 	if err != nil {
 		return 0, 0, 0, "", err
 	}
@@ -308,21 +317,10 @@ func applyPresets(ctx context.Context, gragas, dir string, env []string) error {
 // they are never written. A file in root that is already the copy's bytes is
 // left as it is, so a run over a current tree writes nothing. Each write is
 // Writer.Replace's, inside root (gate/shared.yaml, atomic-write).
-func writePresets(root, made string, pins []pluginPin, rep *presetChecked) (n int, err error) {
-	names := map[string]bool{}
-	for _, p := range pins {
-		manifest := path.Join("plugins", p.name, p.version, "plugin.yaml")
-		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(manifest)))
-		if err != nil {
-			return 0, fmt.Errorf("%s's manifest could not be read, so no preset is written: %w", p.ref(), err)
-		}
-		pre, ok, err := readPluginPreset(raw)
-		if err != nil {
-			return 0, fmt.Errorf("%s: %w", manifest, err)
-		}
-		if ok {
-			names[path.Join("presets", pre.tool, pre.path)] = true
-		}
+func writePresets(root, made string, pins []pluginPin, rep *presetChecked) (int, error) {
+	names, err := pinnedPresetPaths(root, pins)
+	if err != nil {
+		return 0, err
 	}
 	var problems []string
 	for _, f := range rep.Files {
@@ -333,6 +331,34 @@ func writePresets(root, made string, pins []pluginPin, rep *presetChecked) (n in
 	if len(problems) > 0 {
 		return 0, errors.New(strings.Join(problems, "\n"))
 	}
+	return replacePresets(root, made, rep.Files)
+}
+
+// pinnedPresetPaths is the path of each pinned plugin's preset as its
+// manifest under root names it, presets/<tool>/<path>.
+func pinnedPresetPaths(root string, pins []pluginPin) (map[string]bool, error) {
+	names := map[string]bool{}
+	for _, p := range pins {
+		manifest := path.Join("plugins", p.name, p.version, "plugin.yaml")
+		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(manifest)))
+		if err != nil {
+			return nil, fmt.Errorf("%s's manifest could not be read, so no preset is written: %w", p.ref(), err)
+		}
+		pre, ok, err := readPluginPreset(raw)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", manifest, err)
+		}
+		if ok {
+			names[path.Join("presets", pre.tool, pre.path)] = true
+		}
+	}
+	return names, nil
+}
+
+// replacePresets writes each of files from made into root through
+// Writer.Replace, passing over a file root already holds byte for byte, and
+// answers how many it wrote.
+func replacePresets(root, made string, files []presetCheckedFile) (n int, err error) {
 	tree := &hostfs.Tree{}
 	defer func() { err = errors.Join(err, tree.Close()) }()
 	dst, err := tree.Open(root)
@@ -344,7 +370,7 @@ func writePresets(root, made string, pins []pluginPin, rep *presetChecked) (n in
 		return 0, fmt.Errorf("open the run's copy: %w", err)
 	}
 	w := hostfs.Writer{Tree: tree}
-	for _, f := range rep.Files {
+	for _, f := range files {
 		data, err := tree.Read(src, f.Path)
 		if err != nil {
 			return n, fmt.Errorf("%s of the run's copy could not be read: %w", f.Path, err)
