@@ -43,7 +43,7 @@ const (
 )
 
 // WaiveLine is the line a refused waive points to.
-const WaiveLine = `gragas waive <rule> --path <path> --reason "<one sentence>" --kind <kind> --owner <who> --expiry <YYYY-MM-DD>`
+const WaiveLine = `gragas waive <rule> --path <path> --reason "<one sentence>" --waiver-kind <kind> --waiver-owner <who> --expiry <YYYY-MM-DD>`
 
 // Waive adds the waiver req asks for to w, the waivers file as it stands. rules
 // are the rules of the release the lock names, today is the date, YYYY-MM-DD,
@@ -111,7 +111,7 @@ func WaiveFields(req model.WaiveRule, today string) error {
 		need      bool
 	}{
 		{"--reason", req.Reason, maxWaiveReason, true},
-		{"--owner", req.Owner, maxWaiveName, true},
+		{"--waiver-owner", req.Owner, maxWaiveName, true},
 		{"--ticket", req.Ticket, maxWaiveName, false},
 	} {
 		if err := oneLine(f.flag, f.val, f.most, f.need); err != nil {
@@ -120,9 +120,9 @@ func WaiveFields(req model.WaiveRule, today string) error {
 	}
 	switch {
 	case req.Kind == "":
-		return refuse("a waiver gives its kind: --kind, one of %s", listOf(strs(model.WaiverKinds())))
+		return refuse("a waiver gives its kind: --waiver-kind, one of %s", listOf(strs(model.WaiverKinds())))
 	case !slices.Contains(model.WaiverKinds(), req.Kind):
-		return refuse("--kind %q is not one of %s", req.Kind, listOf(strs(model.WaiverKinds())))
+		return refuse("--waiver-kind %q is not one of %s", req.Kind, listOf(strs(model.WaiverKinds())))
 	case req.Expiry == "":
 		return refuse("a waiver gives the day it expires: --expiry, YYYY-MM-DD")
 	case !isDate(req.Expiry):

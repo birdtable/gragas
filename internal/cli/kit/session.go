@@ -67,6 +67,8 @@ type Operations interface {
 	Projects
 	// Releases are the operations of fetch.
 	Releases
+	// Waivers are the plans of the project's waivers file.
+	Waivers
 	// Presets are the write of the tools' presets and the proof run that
 	// tests the rulebook's pairs on them.
 	Presets

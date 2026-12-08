@@ -57,3 +57,13 @@ type Releases interface {
 	// release by name: typed at a terminal, or confirmed, --confirm's words.
 	Withdraw(ctx context.Context, cmd Cmd, req model.WithdrawRelease, confirmed string) int
 }
+
+// Waivers are the plans of a project's waivers file, each through the one
+// form every plan command ends in.
+type Waivers interface {
+	// Waive plans adding one waiver of a rule for a path to the project's
+	// waivers file, against the release the lock names. A request with a
+	// field missing is refused, and an active waiver of the same rule and
+	// path ends done, with nothing to do.
+	Waive(ctx context.Context, cmd Cmd, req model.WaiveRule) int
+}

@@ -1,0 +1,79 @@
+package journeys
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// waiveArgs is a whole waive of go.errors.1, the fixture book's must rule, for
+// internal/legacy, with expiry and any more flags.
+func waiveArgs(expiry string, more ...string) []string {
+	return append([]string{"waive", "go.errors.1", "--path", "internal/legacy", "--reason", "old code, rewritten next quarter",
+		"--waiver-kind", "planned-fix", "--waiver-owner", "team-a", "--expiry", expiry}, more...)
+}
+
+// TestAWaiverIsPlannedThenRecordedOnceEvenForAMustRule: the built binary in a
+// project that pins the fixture book, whose one rule is a must rule. waive
+// without --apply shows the plan and writes nothing; a request with a field
+// missing, an expiry before today, an expiry that is no date and a rule the
+// book does not hold are each refused and write nothing; --apply records the
+// waiver as w-1, created by the command today, and a second identical waive
+// has nothing to do. The plan is shown at 80 columns, today's date as <today>.
+// Risk: a waiver written by a dry run, a waiver of a must rule refused, a
+// field or a past expiry let through, or the same waiver recorded twice.
+func TestAWaiverIsPlannedThenRecordedOnceEvenForAMustRule(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	env["COLUMNS"] = "80"
+	env["GRAGAS_NAMES_FILE"] = ""
+	dir := projectRepo(t, "gate")
+	file := filepath.Join(dir, ".gragas", "waivers.yaml")
+	unwritten := func(what string) {
+		t.Helper()
+		if _, err := os.Stat(file); !os.IsNotExist(err) {
+			t.Fatalf("%s wrote the waivers file (%v)", what, err)
+		}
+	}
+	today := time.Now().UTC().Format(time.DateOnly)
+
+	args := waiveArgs("2099-12-31")
+	plan := run(t, dir, env, args...)
+	ends(t, "waive without --apply", plan, 6, "waiver w-1", "go.errors.1 waived for internal/legacy", "no plugin of this release gives the text", ".gragas/waivers.yaml")
+	unwritten("a dry run")
+	goldenShown(t, "waive-plan-80", strings.ReplaceAll(scrub(transcript(args, plan), dir), today, "<today>"))
+
+	for _, tc := range []struct {
+		what string
+		args []string
+		code int
+		says string
+	}{
+		{"no --waiver-owner", []string{"waive", "go.errors.1", "--path", "internal/legacy", "--reason", "r", "--waiver-kind", "legacy", "--expiry", "2099-12-31", "--apply"}, 2, "--waiver-owner"},
+		{"an expiry before today", waiveArgs("2000-01-01", "--apply"), 2, "before today"},
+		{"an expiry that is no date", waiveArgs("2099-02-30", "--apply"), 2, "is not a date"},
+		{"a kind outside the four", append(waiveArgs("2099-12-31", "--apply"), "--waiver-kind", "whatever"), 2, "is not one of"},
+		{"a path outside the project", []string{"waive", "go.errors.1", "--path", "../elsewhere", "--reason", "r", "--waiver-kind", "legacy", "--waiver-owner", "o", "--expiry", "2099-12-31", "--apply"}, 2, "is not a path in the project"},
+		{"a rule the book does not hold", []string{"waive", "go.nothing.9", "--path", "internal/legacy", "--reason", "r", "--waiver-kind", "legacy", "--waiver-owner", "o", "--expiry", "2099-12-31", "--apply"}, 5, "go.nothing.9"},
+	} {
+		ends(t, tc.what, run(t, dir, env, tc.args...), tc.code, tc.says)
+		unwritten(tc.what)
+	}
+
+	ends(t, "waive --apply", run(t, dir, env, append(args, "--apply")...), 0, "waiver w-1 is recorded for go.errors.1")
+	written, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"id: w-1", "rule: go.errors.1", "path: internal/legacy", "kind: planned-fix", "2099-12-31", "gragas waive", today, "state: active"} {
+		if !strings.Contains(string(written), want) {
+			t.Errorf("the waivers file lacks %q:\n%s", want, written)
+		}
+	}
+	ends(t, "a second identical waive", run(t, dir, env, append(args, "--apply")...), 0, "nothing to do")
+	if again, _ := os.ReadFile(file); string(again) != string(written) {
+		t.Errorf("a second waive left\n%s\nwant\n%s", again, written)
+	}
+}
