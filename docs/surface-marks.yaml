@@ -441,3 +441,5 @@ changes:
     reason: "model.NotChecked.Contract, the row of the tier contract's own, which ends the run whatever the bindings of its tool say, and ProjectCheck.Unjudged, which now keeps a row with a tool and a binding or the contract's own, experimental"
   - step: "e90bfb250c2e9605225c0bc04589c2424e68f9eb8d2c307166ef3ce5deed5456"
     reason: "model.EditRule gains ExemptKind and ExemptReason, the one exemption of a kind rule edit --exempt-kind and --exempt-reason add to a rule, experimental"
+  - step: "93b2a3bc6f28ef03092746b653818ef7cc2fde3414dc160420e5db621d1990d1"
+    reason: "check below a pin writes SARIF: model gains ProjectCheckID, contract gains ProjectChecks and ProjectResults, and coreapi gains ProjectSARIF, the project check's findings under one check for each kind, experimental"

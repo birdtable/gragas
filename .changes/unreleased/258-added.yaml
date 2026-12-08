@@ -1,0 +1,7 @@
+kind: Added
+body: >-
+  **`check --sarif` in a project.** Below a pin, `check --sarif` writes every finding as one SARIF
+  document, each under the check of its kind (`gragas.project.1` to `gragas.project.7`, in the order
+  of the kinds `--fail-on` names), at the file and line it is about. It writes every finding whatever
+  `--fail-on` names; that flag still decides the closing word. It was refused there before.
+time: 2026-12-08T23:30:00.00000Z
