@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-console/uitest"
 )
 
 // TestCoverageInAProjectListsTheReleasesRulesAndTheToolsThatHoldThem: in a
@@ -44,4 +46,17 @@ func TestCoverageInAProjectListsTheReleasesRulesAndTheToolsThatHoldThem(t *testi
 	if j.code != 0 || doc.Command != "coverage" || doc.Word != "done" || doc.RulesHeld != 0 || len(doc.Rules) != 1 || doc.Rules[0].Rule != "go.errors.1" || len(doc.Rules[0].Entries) != 1 {
 		t.Errorf("exit %d, document %+v\n%s", j.code, doc, j.stdout)
 	}
+}
+
+// TestTheProjectCoverageGolden: coverage in a project that pins a book, at 80
+// columns against its golden (cli.look.8): the table of the pinned part's rule
+// and the entry that holds it, and the count of rules held. Risk: a project
+// table whose columns or counts drift from a rulebook's without a golden to say so.
+func TestTheProjectCoverageGolden(t *testing.T) {
+	t.Parallel()
+	r := coverRun(t, projectRepo(t, "gate"), "80")
+	if r.code != 0 || !strings.Contains(r.stdout, "go.errors.1") {
+		t.Errorf("exit %d, want 0 naming go.errors.1\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	uitest.Golden(t, "coverage-project-80", transcript([]string{"coverage"}, r))
 }
