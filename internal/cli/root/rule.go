@@ -177,6 +177,12 @@ holds at most 1 MiB. --number takes the next free one when it
 is left out. A number whose folder holds other files is
 refused. A second identical run ends "nothing to do".
 
+The gate replays this command over the tree of the commit before
+the one that records the pair, so the two files must be committed
+there, at the paths given. A file only the working tree holds is
+not there: a rulebook that lands by squash commits the sources in
+an earlier change.
+
   gragas rule pair <id> --target config --good good.json --bad bad.json
   gragas rule pair <id> --target config --good good.json --bad bad.json --apply`,
 		Args:        cobra.ExactArgs(1),
