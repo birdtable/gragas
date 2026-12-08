@@ -43,8 +43,9 @@ func projectInitWorld(t *testing.T, bundle string) (*porttest.World, model.Root,
 
 func newProjectInit(t *testing.T, w *porttest.World, root model.Root, f coreapi.ProjectInit, fetch bool) *coreapi.Change {
 	t.Helper()
+	f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: fetch}
 	l := coreapi.Lines{Command: "gragas init --kind project", Applies: "gragas init --kind project --apply", Who: "gragas init"}
-	c, err := coreapi.InitProject(w.Ports(), root, f, l, coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: fetch}, "run-1", "v0.0.0-test")
+	c, err := coreapi.InitProject(w.Ports(), root, f, l, "run-1", "v0.0.0-test")
 	if err != nil {
 		t.Fatalf("InitProject: %v", err)
 	}
@@ -150,7 +151,7 @@ func TestProjectInitNamesTheFlagOfAFormThatIsWrong(t *testing.T) {
 	} {
 		g := f
 		edit(&g)
-		_, err := coreapi.InitProject(w.Ports(), root, g, coreapi.Lines{Command: "c", Who: "w"}, coreapi.Releases{}, "r", "e")
+		_, err := coreapi.InitProject(w.Ports(), root, g, coreapi.Lines{Command: "c", Who: "w"}, "r", "e")
 		if err == nil || !strings.Contains(err.Error(), flag) {
 			t.Errorf("a form wrong at %s gave %v", flag, err)
 		}
