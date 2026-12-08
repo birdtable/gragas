@@ -21,6 +21,11 @@ issues:
   max-same-issues: 0
   # gates.plants.10: a second hit on one line still shows.
   uniq-by-line: false
+  # slot issues-extra begin
+  # per-project: keys of golangci-lint's issues block the preset does not set, such as
+  # new-from-rev, which holds a first adoption to new code (see the README). A key the
+  # preset sets above is never repeated here.
+  # slot issues-extra end
 
 linters:
   default: standard # errcheck, govet, ineffassign, staticcheck, unused
@@ -664,6 +669,13 @@ linters:
       #     - ^<interface name>$
       ignore-interface-regexps: []
       # slot wrapcheck-interfaces end
+
+    # slot settings-extra begin
+    # per-project: the settings of a linter the project adds under linters-enable and the
+    # preset does not configure, as one block each. A key the preset sets is never
+    # repeated here: a project may add a linter and its settings, and may not turn off or
+    # loosen one the preset sets.
+    # slot settings-extra end
 
   exclusions:
     # code.comments.4: no exclusion presets, so the comments preset stays off.
