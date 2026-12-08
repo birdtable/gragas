@@ -258,7 +258,7 @@ type presetOpts struct {
 // run's state folder, as the check's do: -write is no new approve path.
 func presetPluginsRun(ctx context.Context, environ []string, src, root string, o presetOpts) (n, marked, wrote int, said string, err error) {
 	limit, write := o.limit, o.write
-	run, err := newApprovedRun(ctx, environ, src, root, runOpts{prefix: "gragas-preset-plugins-", built: o.built, st: stamps{limit: limit}})
+	run, err := newApprovedRun(ctx, environ, src, root, runOpts{prefix: "gragas-preset-plugins-", built: o.built, git: write, st: stamps{limit: limit}})
 	if err != nil {
 		return 0, 0, 0, "", err
 	}
@@ -417,10 +417,10 @@ type approvedRun struct {
 // runOpts is how newApprovedRun makes the run: the prefix of its folder, whether
 // the cache folder moves too, and what the build stamps.
 type runOpts struct {
-	prefix string
-	cache  bool
-	built  string // a gragas built already, run in place of a build of its own
-	st     stamps
+	prefix     string
+	cache, git bool   // the cache folder moves too; the settings name git, which preset --apply needs
+	built      string // a gragas built already, run in place of a build of its own
+	st         stamps
 }
 
 // newApprovedRun reads the pins of tools.yaml at root and holds plugins/lock.yaml
@@ -461,7 +461,7 @@ func newApprovedRun(ctx context.Context, environ []string, src, root string, o r
 	}
 	// The run's settings name no file of the account's: its own.
 	settings := filepath.Join(tmp, "settings.yaml")
-	if err := writeRunSettings(settings, cache); err != nil {
+	if err := writeRunSettings(settings, cache || o.git); err != nil {
 		return nil, err
 	}
 	if run.gragas = o.built; run.gragas == "" {
@@ -484,14 +484,14 @@ func newApprovedRun(ctx context.Context, environ []string, src, root string, o r
 }
 
 // writeRunSettings writes the run's own settings file. A run that fetches reads the releases cache
-// through git, and a fetch whose settings name no git ends not ready (exit 4), so the file names
-// the git on the PATH by its absolute path; a run that does not fetch names nothing, as before.
-func writeRunSettings(file string, fetches bool) error {
+// through git, as does preset --apply, and a run whose settings name no git ends not ready (exit 4),
+// so the file of either names the git on the PATH by its absolute path; any other run names nothing.
+func writeRunSettings(file string, namesGit bool) error {
 	text := "version: 1\n"
-	if fetches {
+	if namesGit {
 		git, err := exec.LookPath("git")
 		if err != nil {
-			return fmt.Errorf("git is not on the PATH, and the run's fetch reads the releases cache through it: %w", err)
+			return fmt.Errorf("git is not on the PATH, and the run's fetch or preset --apply needs it: %w", err)
 		}
 		if git, err = filepath.Abs(git); err != nil {
 			return fmt.Errorf("resolve the git program: %w", err)

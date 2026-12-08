@@ -54,6 +54,10 @@ func Of(t testing.TB, root string, environ []string) Book {
 // A file a project took over, its mark removed, ships nothing here, and neither does a file of a
 // tool the identity lists in hand_written_presets, which preset --check compares none of: the set
 // read here is the set that check holds.
+//
+// Only a file a locked plugin writes counts (compared): the tool and preset path of its manifest, the
+// files preset --check loads from plugins/lock.yaml and compares. A marked file no plugin writes is
+// compared by nothing, so it fails t, naming the file, and ships nothing here.
 func (b Book) Shipped(t testing.TB) map[string]bool {
 	t.Helper()
 	presets := os.DirFS(filepath.Join(b.Root, "presets"))
@@ -62,27 +66,95 @@ func (b Book) Shipped(t testing.TB) map[string]bool {
 		t.Fatal(err)
 	}
 	hand := b.handWritten(t)
+	compared := b.compared(t)
 	out := map[string]bool{}
 	for _, tool := range tools {
 		if !tool.IsDir() || slices.Contains(hand, tool.Name()) {
 			continue
 		}
-		files, err := fs.ReadDir(presets, tool.Name())
+		shippedOf(t, presets, tool.Name(), compared, out)
+	}
+	return out
+}
+
+// shippedOf adds to out the rule ids the marked files of one tool's folder of presets ship, and fails
+// t for a marked file no plugin writes.
+func shippedOf(t testing.TB, presets fs.FS, tool string, compared, out map[string]bool) {
+	t.Helper()
+	files, err := fs.ReadDir(presets, tool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if f.IsDir() {
+			continue
+		}
+		rel := path.Join(tool, f.Name())
+		data, err := fs.ReadFile(presets, rel)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, f := range files {
-			if f.IsDir() {
-				continue
-			}
-			data, err := fs.ReadFile(presets, path.Join(tool.Name(), f.Name()))
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, id := range generatedRules(string(data)) {
-				out[id] = true
-			}
+		if !strings.Contains(firstLine(string(data)), link.Mark()) {
+			continue
 		}
+		if !compared[rel] {
+			t.Errorf("presets/%s opens with the generated mark, and no plugin in plugins/lock.yaml writes it, so preset --check compares nothing of it: take the file away, or list its tool in hand_written_presets", rel)
+			continue
+		}
+		for _, id := range generatedRules(string(data)) {
+			out[id] = true
+		}
+	}
+}
+
+// firstLine is text up to its first newline.
+func firstLine(text string) string {
+	first, _, _ := strings.Cut(text, "\n")
+	return first
+}
+
+// compared is the preset files below presets/, as "<tool>/<file>", that a plugin of plugins/lock.yaml
+// writes: the manifest's tool and its preset's path, read from plugins/<name>/<version>/plugin.yaml
+// as preset --check reads the locked plugins. A repository with no lock, or a plugin with no
+// preset, writes none.
+func (b Book) compared(t testing.TB) map[string]bool {
+	t.Helper()
+	out := map[string]bool{}
+	plugins := os.DirFS(filepath.Join(b.Root, "plugins"))
+	data, err := fs.ReadFile(plugins, "lock.yaml")
+	if errors.Is(err, fs.ErrNotExist) {
+		return out
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	lock, err := ordered.ParseStrict(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, ok := lock.(*ordered.Map)
+	if !ok {
+		t.Fatal("plugins/lock.yaml is not a map")
+	}
+	for _, e := range m.List("plugins") {
+		entry, ok := e.(*ordered.Map)
+		if !ok {
+			t.Fatal("an entry of plugins/lock.yaml's plugins is not a map")
+		}
+		manifest, err := fs.ReadFile(plugins, path.Join(entry.Str("name"), entry.Str("version"), "plugin.yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := ordered.ParseStrict(manifest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tool, _ := ordered.Pointer(doc, "/tool")
+		file, ok := ordered.Pointer(doc, "/preset/path")
+		if !ok {
+			continue
+		}
+		out[path.Join(ordered.Str(tool), ordered.Str(file))] = true
 	}
 	return out
 }

@@ -161,8 +161,8 @@ func TestARecordChangeWithABeforeAndAnAfterIsMadeInPlace(t *testing.T) {
 		t.Errorf("the text after the change:\n%s\nwant:\n%s", tx.bytes(), want)
 	}
 	for name, c := range map[string][2]string{
-		"a key added":       {"ref: wrap-errors\nbacks: check", "ref: wrap-errors\nbacks: check\nwhere: here"},
-		"a record not held": {"ref: nobody\nbacks: rule", "ref: nobody\nbacks: check"},
+		"a key the record holds, added": {"ref: wrap-errors\nbacks: check", "ref: wrap-errors\nbacks: check\nwhere: here"},
+		"a record not held":             {"ref: nobody\nbacks: rule", "ref: nobody\nbacks: check"},
 	} {
 		kept := string(tx.bytes())
 		if err := change(c[0], c[1]); err == nil || string(tx.bytes()) != kept {
@@ -318,5 +318,55 @@ rules:
 	err = tx.apply(model.Change{Entity: "rule:go.errors.1", Field: "bindings{}", Before: swapped})
 	if err == nil || !strings.Contains(err.Error(), "does not hold") {
 		t.Errorf("a list in another order: err = %v, want it not found", err)
+	}
+}
+
+// TestAKeyAddedToARecordIsWrittenAfterTheRecordsLastLine: a change whose after
+// holds a key its before lacks writes that key on a line of its own after the
+// last line the record holds, at the column of its keys, and leaves the
+// hand-written options and the comments between the records as they are. Risk:
+// a rebind --pair on a binding with nested options that rewrites the options or
+// is refused.
+func TestAKeyAddedToARecordIsWrittenAfterTheRecordsLastLine(t *testing.T) {
+	t.Parallel()
+	body := `format: 3
+part: go
+concern: errors
+rules:
+  - id: go.errors.1
+    statement: Wrap an error with what was being done.
+    strength: must
+    status: active
+    origin: authored
+    sources:
+      - ref: wrap-errors
+        backs: rule
+    bindings:
+      - tool: lint-a
+        target: config
+        key: wrap
+        options:
+          max: 3
+          ignore:
+            tests: [a, b]   # kept
+        severity: error
+        rung: 1
+        run_point: commit
+      # the second
+      - tool: lint-b
+        target: config
+        key: other
+        severity: error
+        rung: 1
+        run_point: commit
+`
+	const before = "tool: lint-a\ntarget: config\nkey: wrap\nseverity: error\nrung: 1\nrun_point: commit"
+	const after = before + "\npair: 2"
+	out := one(t, body, setRule("go.errors.1", "bindings{}", before, after))
+	if got, want := diff(body, out), "+        pair: 2\n"; got != want {
+		t.Errorf("diff\n%s\nwant\n%s", got, want)
+	}
+	if !strings.Contains(out, "run_point: commit\n        pair: 2\n      # the second\n") {
+		t.Errorf("the key is not after the record's last line, before the comment of the next:\n%s", out)
 	}
 }

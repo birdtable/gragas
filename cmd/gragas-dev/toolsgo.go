@@ -132,7 +132,10 @@ func toolsGo(ctx context.Context, j toolsGoJob, out *say.Speaker) (problems []st
 	}
 	var files goToolFiles
 	files.sums, files.sumErr = lockLines(under(c.dir, c.lock))
-	files.pins, files.pinsErr = os.ReadFile(under(c.dir, c.pins))
+	files.pins, files.pinsErr = readPinsFile(under(c.dir, c.pins))
+	if files.pinsErr != nil && len(j.tools) > 0 {
+		return []string{"tools-go: " + c.pins + " cannot be read, so no go tool is built from it: " + files.pinsErr.Error()}
+	}
 	binDir, err := filepath.Abs(under(c.dir, c.bin))
 	if err != nil {
 		return []string{"tools-go: " + err.Error()}
