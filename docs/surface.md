@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:be0d31accf7479c4aba53c399b68fb5de0ef943cee8e5cb5a7ea07d9bc6c8763`
+Listing digest: `sha256:418be3d6e21eaaae73ce0275e7d3ea1af0a748a0606d359bfc74a35d8e5954ed`
 
-Listing sum: `0d1000a2a99d1b9c338f66620eaa50609b04bbfee77484d5b4f5924df056cc18`
+Listing sum: `2bee75f3cf0171ecabb149530c0fdd67f6c6019075f50d6a5a29379ac2f470f5`
 
 ## internal/port
 
@@ -189,7 +189,7 @@ Listing sum: `0d1000a2a99d1b9c338f66620eaa50609b04bbfee77484d5b4f5924df056cc18`
 
 ## internal/model
 
-701 exported names.
+704 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -436,6 +436,7 @@ Listing sum: `0d1000a2a99d1b9c338f66620eaa50609b04bbfee77484d5b4f5924df056cc18`
 - `FixedLine` (type) **experimental**: `` struct{Key string `json:"key"`; Value string `json:"value,omitempty"`; Items []string `json:"items,omitempty"`} `` - FixedLine is one top-level key the preset file carries, with the same value in every file written: the tool's version marker, or the folder its main file reads rules from.
 - `FormatVersion` (const) **experimental**: `= 3` - FormatVersion is the format version these types and schemas describe.
 - `Found` (type) **experimental**: `struct{Path string; Script string; Version string; Step string}` - Found is a tool that was located.
+- `GateArchived` (const) **experimental**: `GateKind = "archived"` - GateArchived is a pin that names a rulebook the release marks archived: it takes no further changes.
 - `GateBook` (const) **experimental**: `GateKind = "rulebook gone or doubled"` - GateBook is a HEAD or a working folder that holds no rulebook.yaml, or more than one, where the merge base holds one: the gate is never switched off by what the branch holds.
 - `GateBroken` (const) **experimental**: `GateKind = "history chain broken"` - GateBroken is an entry whose previous digest names no entry before it, or an entry after the first that names none.
 - `GateCause` (type) **experimental**: `string` - GateCause is why a row of the project check ends the run "not ready", as a word a caller switches on: what cures the run follows the cause.
@@ -468,6 +469,8 @@ Listing sum: `0d1000a2a99d1b9c338f66620eaa50609b04bbfee77484d5b4f5924df056cc18`
 - `GateUnmapped` (const) **experimental**: `GateKind = "unmapped tool entry"` - GateUnmapped is an entry a tool's upstream set holds that no rule explains (S7, S47).
 - `GateUnreadable` (const) **experimental**: `GateKind = "history line unreadable"` - GateUnreadable is a line of history.jsonl that is not an entry: it is skipped, counted and listed.
 - `GateUnrecorded` (const) **experimental**: `GateKind = "lifecycle field changed without its entry"` - GateUnrecorded is a lifecycle field that differs from what the entries since the merge base leave it as: a change made with no entry, or an entry whose command cannot be made again.
+- `GateUntestedVersion` (const) **experimental**: `GateKind = "untested-version"` - GateUntestedVersion is a tool the run found at a version the pinned release's tested set does not hold.
+- `GateUpgradeOwed` (const) **experimental**: `GateKind = "upgrade-owed"` - GateUpgradeOwed is a lock that holds another release than the pin's: the pin moved and no upgrade's yes has moved the lock with it.
 - `GateWithdrawn` (const) **experimental**: `GateKind = "withdrawn"` - GateWithdrawn is a pinned release that the rulebook's withdrawn list names, as fetched on this machine.
 - `GateZeroBy` (const) **experimental**: `GateKind = "planned past its zero-by"` - GateZeroBy is a must or should rule that no effective binding holds (planned) past the zero-by date it names.
 - `Goal` (type) **experimental**: `struct{Files []Input}` - A Goal is what must hold once the plan is applied: the digest each written file has afterwards.
@@ -1832,3 +1835,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `5e464677352a14e93e18095e4f4315f9aef629da5c9d41e3f6010dd34a0e6446` ChangeAsk.Line, the command tree's line maker handed to a plan command's operation, so a refusal's hint is one line quoted for the run's shell and not hand-quoted in the core; experimental
 - step `45fa632fe8846d40a117e2482e9cc1550c5c1058127d27e40c5f76c77edc01fe` model.NotChecked.Contract, the row of the tier contract's own, which ends the run whatever the bindings of its tool say, and ProjectCheck.Unjudged, which now keeps a row with a tool and a binding or the contract's own, experimental
 - step `e90bfb250c2e9605225c0bc04589c2424e68f9eb8d2c307166ef3ce5deed5456` model.EditRule gains ExemptKind and ExemptReason, the one exemption of a kind rule edit --exempt-kind and --exempt-reason add to a rule, experimental
+- step `1ede7551256456507821e2f0fd658d075bc145918e808894a533a54cd29da4dd` the release state in a project check: model gains GateArchived, GateUpgradeOwed and GateUntestedVersion, after GateWithdrawn in ProjectKinds, which --fail-on reads; coreapi.ProjectAsk gains Engine, the build's version a pinned release's engine minimum is held to. Experimental, before release 1 ships.
