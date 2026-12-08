@@ -14,7 +14,8 @@ func TestProjectKinds(t *testing.T) {
 	t.Parallel()
 	got := model.ProjectKinds()
 	want := []model.GateKind{model.GateToolConfig, model.GateTierContract, model.GateExemption,
-		model.GateNames, model.GateTrackedFiles, model.GateCounts, model.GateWithdrawn}
+		model.GateNames, model.GateTrackedFiles, model.GateCounts, model.GateWithdrawn,
+		model.GateArchived, model.GateUpgradeOwed, model.GateUntestedVersion}
 	if !slices.Equal(got, want) {
 		t.Fatalf("ProjectKinds = %q, want %q", got, want)
 	}
