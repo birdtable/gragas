@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -82,6 +83,16 @@ func TestAToolIdWrittenTwiceIsRefusedOnceWhereTheFileIsRead(t *testing.T) {
 			got := toolsCheck(t.Context(), toolsCheckJob{environ: os.Environ(), dir: dir, platform: "linux/amd64", goTools: []string{id}}, &say.Speaker{W: &bytes.Buffer{}})
 			if !strings.Contains(strings.Join(got, "\n"), want) {
 				t.Errorf("tools-check of %s: %q, want a line with %q", id, got, want)
+			}
+			built := false
+			goJob := toolsGoJob{
+				check: toolsCheckJob{environ: os.Environ(), dir: dir, platform: "linux/amd64"},
+				tools: []goTool{{id: id, pkg: "example.com/" + id}},
+				build: func(context.Context, goToolBuild) error { built = true; return nil },
+			}
+			problems := toolsGo(t.Context(), goJob, &say.Speaker{W: &bytes.Buffer{}})
+			if !strings.Contains(strings.Join(problems, "\n"), want) || built {
+				t.Errorf("tools-go of %s: %q, built %v, want a line with %q and no build", id, problems, built, want)
 			}
 		})
 	}
