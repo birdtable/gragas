@@ -178,3 +178,40 @@ func refusedSaying(err error, says string) bool {
 	wr, ok := errors.AsType[*project.WaiveRefused](err)
 	return ok && strings.Contains(wr.Msg, says)
 }
+
+// TestAWaiversFileNotInGragasFormIsRefusedAtItsFirstOtherLine: a file as
+// RenderWaivers writes it is taken; one with a comment of its own, a line laid
+// out by hand or no last line break is refused, naming the first line that
+// differs. Risk: a waive rewriting lines of the file its plan does not own.
+func TestAWaiversFileNotInGragasFormIsRefusedAtItsFirstOtherLine(t *testing.T) {
+	t.Parallel()
+	have := model.Waivers{Format: project.WaiversFormat, Waivers: []model.Waiver{waiverOf("w-1", "go.errors.1", "internal/legacy", model.WaiverActive)}}
+	form := string(project.RenderWaivers(have))
+	if err := project.WaiversInForm(".gragas/waivers.yaml", []byte(form), have); err != nil {
+		t.Fatalf("the file as gragas writes it: %v", err)
+	}
+	// a comment parses, so it is this check, and not the reader, that refuses it
+	if _, err := project.ParseWaivers(".gragas/waivers.yaml", []byte("# kept by hand\n"+form)); err != nil {
+		t.Fatalf("a commented file: %v", err)
+	}
+	lines := strings.SplitAfter(form, "\n")
+	for _, tc := range []struct {
+		name, data, says string
+	}{
+		{"a comment first", "# kept by hand\n" + form, "from line 1"},
+		{"a comment after the first line", lines[0] + "# kept by hand\n" + strings.Join(lines[1:], ""), "from line 2"},
+		{"a line laid out by hand", lines[0] + strings.Replace(lines[1], ":", " :", 1) + strings.Join(lines[2:], ""), "from line 2"},
+		{"no last line break", strings.TrimSuffix(form, "\n"), "from line"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			err := project.WaiversInForm(".gragas/waivers.yaml", []byte(tc.data), have)
+			if !refusedSaying(err, tc.says) || !refusedSaying(err, "nothing is written") {
+				t.Fatalf("got %v, want a refusal saying %q", err, tc.says)
+			}
+			if wr, _ := errors.AsType[*project.WaiveRefused](err); wr.Field {
+				t.Errorf("a file not in form is the project's, not a usage: %+v", wr)
+			}
+		})
+	}
+}

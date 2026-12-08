@@ -6,7 +6,6 @@ package coreapi
 // rule, a must rule too; gragas never writes the tool's own suppression.
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -34,16 +33,14 @@ type waiving struct {
 	file   string
 	data   []byte
 	exists bool
-	// own is that the file is not in the engine's own form, so writing it
-	// whole loses a comment or a layout of its own
-	own bool
-	got project.Waived
+	got    project.Waived
 }
 
 // Waive is the change that adds the waiver wa.Rule asks for to the project
 // wa names. A request with a field missing or not what
 // the waivers file holds is refused as usage, and a rule no id or alias of
-// the locked release names is refused; neither reads further. An active
+// the locked release names is refused, as is a waivers file not in
+// gragas's own form when a waiver is to be added; neither reads further. An active
 // waiver of the same rule and path is a plan with nothing to do.
 func Waive(ctx context.Context, p port.Ports, ask model.ChangeAsk, wa WaiveAsk) (*Change, *model.Refusal, error) {
 	first, err := readWaiving(ctx, p, ask, wa)
@@ -138,12 +135,18 @@ func readWaiving(ctx context.Context, p port.Ports, ask model.ChangeAsk, wa Waiv
 		if have, err = project.ParseWaivers(w.file, w.data); err != nil {
 			return waiving{}, projectNotReady(err)
 		}
-		w.own = !bytes.Equal(project.RenderWaivers(have), w.data)
 	default:
 		return waiving{}, fmt.Errorf("read %s: %w", w.file, err)
 	}
 	if w.got, err = project.Waive(have, req, book.Rules, today, who); err != nil {
 		return waiving{}, fmt.Errorf("waive %s: %w", req.Rule, err)
+	}
+	// a waiver to add writes the file whole, so a file not in gragas's own
+	// form is refused; one already there writes nothing
+	if w.exists && !w.got.Already {
+		if err := project.WaiversInForm(w.file, w.data, have); err != nil {
+			return waiving{}, fmt.Errorf("waive %s: %w", req.Rule, err)
+		}
 	}
 	return w, nil
 }
@@ -172,11 +175,8 @@ func (w waiving) plan(command string) model.Plan {
 	}
 	lines = append(lines, "created by "+x.Created.By+" on "+x.Created.On)
 	where := w.file + ": one waiver added"
-	switch {
-	case !w.exists:
+	if !w.exists {
 		where = w.file + ": made, with one waiver"
-	case w.own:
-		where += "; the file is written in gragas's own form, so a comment or a layout of its own is not kept"
 	}
 	out.Sections = []model.Section{
 		{Title: "what changes", Lines: lines},

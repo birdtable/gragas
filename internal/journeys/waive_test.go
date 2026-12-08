@@ -26,9 +26,11 @@ func waiveArgs(expiry string, more ...string) []string {
 // missing, an expiry before today, an expiry that is no date and a rule the
 // book does not hold are each refused and write nothing; --apply records the
 // waiver as w-1, created by the command today, and a second identical waive
-// has nothing to do. The plan is shown at 80 columns, today's date as <today>.
+// has nothing to do. A waive into a file laid out by hand
+// is refused and writes nothing. The plan is shown at 80 columns, today's date as <today>.
 // Risk: a waiver written by a dry run, a waiver of a must rule refused, a
-// field or a past expiry let through, or the same waiver recorded twice.
+// field or a past expiry let through, the same waiver recorded twice, or a
+// file laid out by hand rewritten.
 func TestAWaiverIsPlannedThenRecordedOnceEvenForAMustRule(t *testing.T) {
 	t.Parallel()
 	env := ruleEnv(t)
@@ -81,5 +83,17 @@ func TestAWaiverIsPlannedThenRecordedOnceEvenForAMustRule(t *testing.T) {
 	ends(t, "a second identical waive", run(t, dir, env, append(args, "--apply")...), 0, "nothing to do")
 	if again, _ := os.ReadFile(file); string(again) != string(written) {
 		t.Errorf("a second waive left\n%s\nwant\n%s", again, written)
+	}
+
+	// a comment of the team's own: a waive of another path is refused, since
+	// it would write the file whole, and the file is as it was
+	hand := append([]byte("# kept by hand\n"), written...)
+	if err := os.WriteFile(file, hand, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	other := append(waiveArgs("2099-12-31", "--apply"), "--path", "internal/other")
+	ends(t, "a waive into a file laid out by hand", run(t, dir, env, other...), 5, "not in gragas's own form from line 1")
+	if again, _ := os.ReadFile(file); string(again) != string(hand) {
+		t.Errorf("a refused waive left\n%s\nwant\n%s", again, hand)
 	}
 }
