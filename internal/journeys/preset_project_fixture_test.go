@@ -70,7 +70,7 @@ func TestPresetInAProjectThatPinsACachedReleaseWritesChecksAndRefusesALink(t *te
 	}
 	releasePin(t, dir, source, m[1])
 	ends(t, "fetch --apply", run(t, dir, env, "fetch", "--apply"), 0, "is fetched", m[1])
-	servedBy(t, dir, env)
+	servePresetsExtending(t, dir, func(args ...string) result { return run(t, dir, env, args...) }, true)
 
 	file := filepath.Join(dir, presetFile)
 	ends(t, "preset without --apply", run(t, dir, env, "preset"), 0, presetFile)
