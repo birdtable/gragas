@@ -895,11 +895,18 @@ tasks:
         timeout: 5m
       - cmd: "{{.GATE}} gen commands"
         timeout: 5m
-      - cmd: "{{.GATE}} layers"
-        timeout: 5m
       - cmd: "{{.GATE}} tokens"
         timeout: 5m
       - cmd: go run -trimpath ./cmd/gragas-generate
+        timeout: 5m
+      # The presets through the plugins tools.yaml pins, written: generated-presets' run with -write. Each pin is
+      # approved by its digest in a state folder of this run alone, never the account's, gragas preset --apply runs in
+      # a copy, and each file preset --check compares that differs here is written; a current tree is left byte for
+      # byte. It follows gragas-generate, whose code the gragas it builds compiles, and comes before layers, which
+      # joins .golangci.yml from the preset it writes.
+      - cmd: "{{.GATE}} preset-plugins -C {{shellQuote .PRESET_ROOT}} -write"
+        timeout: 6m
+      - cmd: "{{.GATE}} layers"
         timeout: 5m
       - cmd: "{{.GATE}} surface"
         timeout: 5m

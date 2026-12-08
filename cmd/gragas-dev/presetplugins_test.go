@@ -412,6 +412,84 @@ func FuzzReadPresetCheck(f *testing.F) {
 	})
 }
 
+// writeRoot writes each file of files under dir by its slash path.
+func writeRoot(t *testing.T, dir string, files map[string]string) {
+	t.Helper()
+	for name, body := range files {
+		configtest.MkdirPrivate(t, dir, path.Dir(name))
+		if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// TestTheWriteIsThePinnedPluginsPresetsAlone holds -write's write to the files
+// the pinned plugins' manifests name as their presets: a file the check
+// compares that differs in the root, or is not there, is written as the run's
+// copy holds it; one that is already that is left as it is, its time
+// unchanged; and a file the check compares that no pinned manifest names is
+// refused before anything is written, though the copy holds it, so what
+// gragas prints never names a file the member writes. Risk: task gen writes
+// a file outside the presets because a report named it, or rewrites a
+// current tree, so re-running task gen on main gives a diff.
+func TestTheWriteIsThePinnedPluginsPresetsAlone(t *testing.T) {
+	stale := "# " + model.PresetMark + "\nversion: \"2\"\n"
+	fresh := "# " + model.PresetMark + "\nversion: \"2\"\nlinters:\n  enable: [wrapcheck]\n"
+	sg := "# " + model.PresetMark + "\nruleDirs: []\n"
+	golangci := presetCheckedFile{Path: "presets/golangci-lint/.golangci.yml", Tool: "golangci-lint", State: "same"}
+	astGrep := presetCheckedFile{Path: "presets/ast-grep/sgconfig.yml", Tool: "ast-grep", State: "same"}
+	made := t.TempDir()
+	writeRoot(t, made, map[string]string{golangci.Path: fresh, astGrep.Path: sg, "AGENTS.md": "planted\n"})
+	read := func(t *testing.T, dir, rel string) string {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+
+	t.Run("a file that differs is written and a current one left as it is", func(t *testing.T) {
+		dir, pins := markedRoot(t, stale)
+		writeRoot(t, dir, map[string]string{astGrep.Path: sg})
+		then := time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC)
+		if err := os.Chtimes(filepath.Join(dir, filepath.FromSlash(astGrep.Path)), then, then); err != nil {
+			t.Fatal(err)
+		}
+		n, err := writePresets(dir, made, pins, &presetChecked{Files: []presetCheckedFile{golangci, astGrep}, Compared: 2})
+		if err != nil || n != 1 || read(t, dir, golangci.Path) != fresh {
+			t.Fatalf("one preset stale, one current: %d written, error %v, golangci-lint's now %q; want the stale one alone written as the copy holds it", n, err, read(t, dir, golangci.Path))
+		}
+		info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(astGrep.Path)))
+		if err != nil || !info.ModTime().Equal(then) {
+			t.Errorf("the current preset after the write: %v, error %v; want it left as it was, its time %v", info, err, then)
+		}
+		if n, err := writePresets(dir, made, pins, &presetChecked{Files: []presetCheckedFile{golangci, astGrep}, Compared: 2}); err != nil || n != 0 {
+			t.Errorf("a second run over the tree it wrote: %d written, error %v; want nothing written", n, err)
+		}
+	})
+	t.Run("a file that is not there is written", func(t *testing.T) {
+		dir, pins := markedRoot(t, fresh)
+		n, err := writePresets(dir, made, pins, &presetChecked{Files: []presetCheckedFile{golangci, astGrep}, Compared: 2})
+		if err != nil || n != 1 || read(t, dir, astGrep.Path) != sg {
+			t.Errorf("ast-grep's preset not there: %d written, error %v; want it written as the copy holds it", n, err)
+		}
+	})
+	t.Run("a file no pinned manifest names is refused and nothing is written", func(t *testing.T) {
+		dir, pins := markedRoot(t, stale)
+		n, err := writePresets(dir, made, pins, &presetChecked{Files: []presetCheckedFile{golangci, {Path: "AGENTS.md", Tool: "golangci-lint", State: "same"}}, Compared: 2})
+		if err == nil || !strings.Contains(err.Error(), "preset --check compared AGENTS.md, and no pinned plugin's manifest names it") {
+			t.Errorf("a report that compares AGENTS.md: %d written, error %v; want AGENTS.md named and refused", n, err)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "AGENTS.md")); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("AGENTS.md in the root after the refused write: %v; want it not written", err)
+		}
+		if got := read(t, dir, golangci.Path); got != stale {
+			t.Errorf("golangci-lint's preset after the refused write is %q; want nothing written, %q", got, stale)
+		}
+	})
+}
+
 func TestTheLockIsHeldToThePins(t *testing.T) {
 	lock, err := hostfs.DecodePluginLock([]byte("version: 1\nplugins:\n  -\n    name: golangci-lint\n    version: 1.0.0\n    source: local\n    digest: \"" + pinDigest + "\"\n"))
 	if err != nil {
