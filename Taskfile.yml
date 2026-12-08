@@ -904,7 +904,7 @@ tasks:
       # a copy, and each file preset --check compares that differs here is written; a current tree is left byte for
       # byte. It follows gragas-generate, whose code the gragas it builds compiles, and comes before layers, which
       # joins .golangci.yml from the preset it writes.
-      - cmd: "{{.GATE}} preset-plugins -C {{shellQuote .PRESET_ROOT}} -write"
+      - cmd: "{{.GATE}} preset-plugins -C {{shellQuote .PRESET_ROOT}}{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}} -write"
         timeout: 6m
       - cmd: "{{.GATE}} layers"
         timeout: 5m
