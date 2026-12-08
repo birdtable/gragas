@@ -127,30 +127,17 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 
 func lockPath() string { return projectLockPath }
 
-// fetchFor is the release the form names: fetched into the cache when rs says
-// so, and otherwise read from it alone, so a plan fetches nothing and says
-// which run does.
+// fetchFor is the release the form names, read by the one path that holds a
+// pinned release to its hash: fetched into the cache when the form's releases
+// say so, and otherwise read from it alone, so a plan fetches nothing and
+// says so.
 func fetchFor(ctx context.Context, p port.Ports, f ProjectInit) (release.Fetched, error) {
-	rs := f.Releases
-	if rs.Cache == "" {
-		return release.Fetched{}, errors.New("no cache folder is set, so no release is fetched")
-	}
-	want := release.Want{Source: f.Source, Version: f.Version, ContentHash: f.ContentHash, Field: "--content-hash"}
-	if rs.Fetch {
-		got, err := release.Fetch(ctx, p.Remote, p.Tree, rs.Cache, want, nil)
-		if err != nil {
-			return release.Fetched{}, fmt.Errorf("fetch release %s of %s: %w", f.Version, f.Rulebook, err)
-		}
-		return got, nil
-	}
-	got, err := release.Held(ctx, p.Remote, p.Tree, rs.Cache, want)
-	if errors.Is(err, port.ErrNotFetched) {
-		return release.Fetched{}, fmt.Errorf("release %s of %s is not in the releases cache, and a run without --apply fetches nothing: its first step is to fetch it from %s, held to %s: %w", f.Version, f.Rulebook, f.Source, f.ContentHash, err)
-	}
+	pin := pinned{role: "project", rulebook: f.Rulebook, version: f.Version, source: f.Source, hash: f.ContentHash, field: "--content-hash"}
+	got, err := readPinned(ctx, p, f.Releases, pin)
 	if err != nil {
-		return release.Fetched{}, fmt.Errorf("read release %s of %s: %w", f.Version, f.Rulebook, err)
+		return release.Fetched{}, err
 	}
-	return got, nil
+	return got.held, nil
 }
 
 // projectInitInputs reads the files init would write, for the plan's input
@@ -207,11 +194,5 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) (mode
 		fmt.Sprintf("the project follows %s %s, fetched from %s and held to %s", f.Rulebook, f.Version, f.Source, f.ContentHash),
 		"its parts are " + strings.Join(f.Parts, ", "),
 	}}}
-	if w := got.Withdrawn; w != nil {
-		pl.Sections = append(pl.Sections, model.Section{Title: "warning", Lines: []string{"the release " + f.Version + " is withdrawn: " + w.Reason}})
-	}
-	if got.Archived != nil {
-		pl.Sections = append(pl.Sections, model.Section{Title: "warning", Lines: []string{"the rulebook " + f.Rulebook + " is archived"}})
-	}
 	return lock, targets, pl, nil
 }
