@@ -17,6 +17,10 @@
 # repository's contents alone, but in the report job (issues: write) and the keeper (actions: write).
 name: long-runs
 
+# The run's title names its commit when a dispatch gives a sha, so release.yml's record job can tell a
+# dispatch that ran at the run's own head from one that ran elsewhere; every other run is titled long-runs.
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.sha != '' && format('long-runs at {0}', inputs.sha) || 'long-runs' }}
+
 on:
   schedule:
     - cron: '17 2 * * *'

@@ -290,8 +290,9 @@ workflow publishes a release, which runs on a person's machine.
   drain's proof: Linux is the drain's, and Windows and macOS were not proved for
   the tag. The run's summary says so plainly, and names how the last nightly's
   Windows and macOS jobs ended, for information alone and never as a condition
-  of the tag. It also reads the vuln job of the last scheduled long-runs workflow run on main, at
-  most two days old. That job read main's module graph at its own commit, so the
+  of the tag. It also reads the vuln job of the newest long-runs workflow run on main that was scheduled,
+  or dispatched at its own head, and ran a vuln job, at most two days old; the summary names
+  the trigger. That job read main's module graph at its own commit, so the
   root's and `tools/`'s `go.mod` and `go.sum` there must be the tag's, blob for
   blob; with no vuln job, or another graph, the tag is red. Beside it, goreleaser
   builds the tag twice on two runners at once, each from a clean checkout with the module proxy
