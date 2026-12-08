@@ -47,6 +47,16 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
+	case len(os.Args) == 3 && os.Args[1] == "preset" && os.Args[2] == "--apply":
+		settings, err := os.ReadFile(os.Getenv(` + strconv.Quote(config.ConfigVar) + `))
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		if !strings.Contains(string(settings), "programs:\n  git: \"") {
+			fmt.Fprintln(os.Stderr, "  not ready  this needs git to name who made the change, and the settings name none: set programs.git to git's absolute path (docs/settings.md)")
+			os.Exit(4)
+		}
 	case len(os.Args) == 4 && os.Args[1] == "--json" && os.Args[2] == "preset" && os.Args[3] == "--check":
 		report := ` + strconv.Quote(report) + `
 		if callLimit != "" {
@@ -89,6 +99,27 @@ func TestTheApprovalStaysOutOfTheAccountsStateFolder(t *testing.T) {
 	}
 	for _, e := range left {
 		t.Errorf("the account's state folder holds %s after the member's run: its approval was not kept to the folder of its run", e.Name())
+	}
+}
+
+// TestTheWriteRunsApplyNamesGitInItsSettings: task gen's step runs the member with -write, and the gragas it
+// applies the presets with ends not ready (exit 4) when its settings name no git, to name who made the change.
+// The fake ends so too, with the same line, so a write run whose settings name none is red here as it is on
+// the tree; the check run, which never applies, needs none. Risk: task gen's preset step exits 201 on every
+// change to a preset input, and passes only on a tree that has none.
+func TestTheWriteRunsApplyNamesGitInItsSettings(t *testing.T) {
+	t.Parallel()
+	v, src := fakeGragasModule(t)
+	environ := append(slices.Clone(configtest.Inherited()), v+"="+t.TempDir())
+	_, _, wrote, said, err := presetPluginsRun(t.Context(), environ, src, "../..", presetOpts{write: true})
+	if wrote != 0 {
+		t.Fatalf("the member with -write over the tree wrote %d files; want none, the fake's apply changes nothing", wrote)
+	}
+	if err != nil {
+		t.Fatalf("the member with -write over a fake gragas that applies only when its settings name git: error %v; want the apply to end done", err)
+	}
+	if lines := strings.Split(said, "\n"); lines[len(lines)-1] != "the fake: 1 preset file compared" {
+		t.Errorf("the member with -write said %q; want the fake's check after the apply", said)
 	}
 }
 
