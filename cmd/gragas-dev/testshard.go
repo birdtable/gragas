@@ -65,7 +65,9 @@ func lightParts() []string {
 // all job's go test -json times (8 Dec, seconds of each package's run): the journeys 248, cmd/gragas-new 98
 // and cmd/gragas-dev 71, about 417 of the 860 the tree's packages took. light-a runs the rest, the
 // root internal's 280 among them, so the two jobs end together; recut it from a run's events when they drift.
-var lightBPackages = []string{shardJourneys, "cmd/gragas-new", "cmd/gragas-dev"}
+func lightBPackages() []string {
+	return []string{shardJourneys, "cmd/gragas-new", "cmd/gragas-dev"}
+}
 
 // windowsParts is the Windows leg's shards: rest, its base job's, and crash. The crash journeys
 // wait past go test's 15 minutes behind the rest of internal/journeys on a Windows runner
@@ -173,9 +175,9 @@ func (l shardTests) of(part string) (shardSelection, error) {
 	case shardAll:
 		return shardSelection{every: true}, nil
 	case shardLightA:
-		return shardSelection{every: true, not: lightBPackages}, nil
+		return shardSelection{every: true, not: lightBPackages()}, nil
 	case shardLightB:
-		return shardSelection{dirs: lightBPackages}, nil
+		return shardSelection{dirs: lightBPackages()}, nil
 	case shardBase:
 		return shardSelection{every: true, not: []string{shardInternal, shardJourneys, shardRacePackage}}, nil
 	case shardRace:
