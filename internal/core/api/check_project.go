@@ -148,7 +148,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	}
 	for _, f := range tool.Findings {
 		cf := ConfigFinding(f)
-		out.Findings = append(out.Findings, gateFinding(model.GateToolConfig, cf.where(), cf.File, cf.Line, f.Rule+" ("+f.Tool+" "+f.Key+"): "+f.Missing, "set "+f.Key+" in "+f.File+" as the rule says"))
+		out.Findings = append(out.Findings, gateFinding(model.GateToolConfig, cf.where(), cf.File, cf.Line, f.Rule+" ("+f.Tool+" "+f.Key+"): "+f.Missing, toolFix(toolKind(sources, f.Tool), f)))
 	}
 	for _, e := range tool.Exempt {
 		out.Exempt = append(out.Exempt, ConfigExempt{ConfigFinding(e.Finding), e.Until}.String())
@@ -183,14 +183,14 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		// of it was, and a tier row of no tool at all is held by its message
 		row := model.NotChecked{Msg: ConfigNotChecked(n).String()}
 		if !n.Partial {
-			row.Tool, row.Bindings = n.Tool, countOf(bs, n.Tool)
+			row.Tool, row.Bindings, row.Contract = n.Tool, countOf(bs, n.Tool), true
 		}
 		out.NotChecked = append(out.NotChecked, row)
 	}
 
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date)...)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
-	out = repoChecks(ctx, p.FileNames, l, rep, repo, ask).AddTo(out)
+	out = repoChecks(ctx, p, l, rep, repo, ask).AddTo(out)
 	return stateChecks(ctx, p, l, stateRun{date, found.states(rep.Book.Identity.Tested)}, ask, out), halt
 }
 

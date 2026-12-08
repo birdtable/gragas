@@ -51,7 +51,8 @@ func noBase(t *testing.T) coreapi.RepoAudit {
 // whose rules bind is left unmade says its cause on the row, one of
 // model.GateCauses: the history for a build with no git, a repository that
 // cannot be opened and a range whose messages are not read whole; the base
-// for a merge base not found, on the counts and on the messages of a range;
+// for a merge base not found, on the messages of a range (on the counts it is
+// a finding);
 // the names list for a list the owned read refuses; the text for a given
 // text not read. With no rule bound the same run has no row that ends it,
 // and no row carries a cause.
@@ -70,13 +71,7 @@ func TestEachRowThatEndsTheRunCarriesItsCause(t *testing.T) {
 			t.Helper()
 			return coreapi.UnopenedRepo(listOf(t, "zorbquux"), r, errors.New("git is not trusted"))
 		}},
-		{"no merge base is the base, on the counts", []model.GateCause{model.CauseBase}, func(t *testing.T, r map[string]string) coreapi.RepoFindings {
-			t.Helper()
-			a := noBase(t)
-			a.Rules = r
-			return coreapi.CheckRepo(context.Background(), a)
-		}},
-		{"no merge base is the base, on the messages of a range too", []model.GateCause{model.CauseBase, model.CauseBase}, func(t *testing.T, r map[string]string) coreapi.RepoFindings {
+		{"no merge base is the base, on the messages of a range", []model.GateCause{model.CauseBase}, func(t *testing.T, r map[string]string) coreapi.RepoFindings {
 			t.Helper()
 			a := noBase(t)
 			a.Rules, a.Range = r, true

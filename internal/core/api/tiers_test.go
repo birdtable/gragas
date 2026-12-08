@@ -547,7 +547,6 @@ func TestAKeyThatStopsACallOrItsCalleeIsAFindingAndTheMemberCountsForNothing(t *
 		"for on a dep":                {strings.Replace(noLintDep, "deps: [vet, builds,", "deps: [{task: lint, for: []}, vet, builds,", 1), "(for: on the call of lint)"},
 		"status on a callee":          {withKey("status: ['true']"), "(status: at the task lint)"},
 		"platforms on a callee":       {withKey("platforms: [darwin]"), "(platforms: at the task lint)"},
-		"sources on a callee":         {withKey("sources: [a.go]"), "(sources: at the task lint)"},
 		"if on a callee":              {withKey("if: 'false'"), "(if: at the task lint)"},
 	} {
 		got := tiersOfFiles(t, map[string]string{"Taskfile.yml": c.file})
@@ -561,6 +560,12 @@ func TestAKeyThatStopsACallOrItsCalleeIsAFindingAndTheMemberCountsForNothing(t *
 	// A call carrying only task, vars and silent is green.
 	if got := tiersOfFiles(t, map[string]string{"Taskfile.yml": calledBy("      - task: lint\n        vars: {A: b}\n        silent: true\n")}); len(got) != 0 {
 		t.Errorf("a call with vars and silent: findings:\n%s", strings.Join(got, "\n"))
+	}
+	// A member task that lists its sources or generates is not a finding: go-task reruns it when they change.
+	for name, key := range map[string]string{"sources": "sources: [a.go]", "generates": "generates: [a.out]"} {
+		if got := tiersOfFiles(t, map[string]string{"Taskfile.yml": withKey(key)}); len(got) != 0 {
+			t.Errorf("%s on a callee: findings:\n%s", name, strings.Join(got, "\n"))
+		}
 	}
 }
 
