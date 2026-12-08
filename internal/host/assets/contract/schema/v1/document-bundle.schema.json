@@ -33,7 +33,8 @@
     },
     "release": {
       "$ref": "entity-release.schema.json",
-      "x-introduced": "1.0"
+      "x-introduced": "1.0",
+      "x-decides": "which release the bundle is, so a previous bundle whose version is not its tag's is refused and the next release is bumped from it"
     },
     "released": {
       "type": "boolean",
