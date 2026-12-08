@@ -95,7 +95,7 @@ func toolsCheck(ctx context.Context, j toolsCheckJob, out *say.Speaker) (problem
 	}
 	var files goToolFiles
 	files.sums, files.sumErr = lockLines(under(j.dir, j.lock))
-	files.pins, files.pinsErr = os.ReadFile(under(j.dir, j.pins))
+	files.pins, files.pinsErr = readPinsFile(under(j.dir, j.pins))
 	if files.pinsErr != nil && len(j.goTools) > 0 {
 		problems = append(problems, "tools-check: "+j.pins+" cannot be read, so no go tool is held to its sha256: "+files.pinsErr.Error())
 	}
