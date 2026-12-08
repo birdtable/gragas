@@ -625,6 +625,46 @@ linters:
         - -ST1021
         - -ST1022
 
+    wrapcheck:
+      # go.errors.2: wrapcheck is on for every kind of project, a library included,
+      # because it still catches a third-party error that leaks through a library's
+      # API. Setting ignore-sigs replaces wrapcheck's defaults, so they are written
+      # out here, and a project adds to them in its slot. Two kinds of finding are
+      # not that leak, and each has its slot:
+      # - an error from a package of the project's own module: wrapcheck-own.
+      # - a library whose doc promises the standard library's own errors (os.ErrProcessDone,
+      #   fs.ErrNotExist), so a caller reads them by identity: wrapcheck-sigs for a call,
+      #   wrapcheck-interfaces for an interface's methods.
+      ignore-sigs:
+        - .Errorf(
+        - errors.New(
+        - errors.Unwrap(
+        - errors.Join(
+        - .Wrap(
+        - .Wrapf(
+        - .WithMessage(
+        - .WithMessagef(
+        - .WithStack(
+        # slot wrapcheck-sigs begin
+        # per-project: each call whose error the library's doc promises as the standard
+        # library's, one row each, with one comment line naming the promise:
+        #   - os.Stat(
+        # slot wrapcheck-sigs end
+      # slot wrapcheck-own begin
+      # per-project: the module's own path, as ignore-package-globs, so a package that
+      # returns another of its own packages' error is not reported:
+      #   ignore-package-globs:
+      #     - <module path>/...
+      ignore-package-globs: []
+      # slot wrapcheck-own end
+      # slot wrapcheck-interfaces begin
+      # per-project: the interfaces whose methods the library's doc promises the same way,
+      # as ignore-interface-regexps, with one comment line naming the promise:
+      #   ignore-interface-regexps:
+      #     - ^<interface name>$
+      ignore-interface-regexps: []
+      # slot wrapcheck-interfaces end
+
   exclusions:
     # code.comments.4: no exclusion presets, so the comments preset stays off.
     presets: []
