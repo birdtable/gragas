@@ -122,29 +122,62 @@ func namesTag(e constraint.Expr) bool {
 // readOSFiles is the file-name and build-line half of arch.ports.24: the Go
 // files of the repository outside its host layer that name an operating
 // system, or that go/parser cannot read as far as their package clause, less
-// those a live exemption row names by path. With no config, or no such row,
-// the repository has no host layer and every such file is a finding.
+// those a live exemption row names by path and those of a unit whose
+// exemption lifts the rule. With no config, or no such row, the repository has
+// no host layer and every such file is a finding. A slot of the Source the
+// config spares when no unit declares its kind is a finding too, since only
+// that kind spares one, and so is each folder or file it spares in a unit
+// that does not declare the kind (sparedOutside).
 func readOSFiles(_ context.Context, in Input, c config) (verdict, string) {
-	layer, why := layerOf(c)
+	settings, why := settingsOf(c)
 	if why != "" {
 		return nil, why
 	}
+	layer := hostLayer(settings[strings.ToLower(c.Host)])
 	named, unknown, err := osFiles(in.Repo, layer)
 	if err != nil {
 		return nil, "the repository's Go files could not be listed: " + err.Error()
+	}
+	var mismatch string
+	switch sp := sparedSlots(settings, c.Slots); {
+	case len(sp) == 0 || c.SlotKind == "":
+	case !slices.Contains(in.Kinds, c.SlotKind):
+		mismatch = strings.Join(sp, ", ") + plural(sp, " spares", " spare") + " files, and no unit of the project declares the kind " +
+			c.SlotKind + ", the one kind that spares them: declare the kind, or set " + plural(sp, "it", "each") +
+			` to ["$all"] and give each file that names a system a row of gate/exemptions.yaml`
+	default:
+		if mismatch, err = sparedOutside(in, settings, c.Slots, c.SlotKind); err != nil {
+			return nil, "the repository's Go files could not be listed: " + err.Error()
+		}
 	}
 	return func(b Binding) string {
 		if b.Key != KindOSFiles {
 			return "the " + KindOSFiles + " reader holds no key " + b.Key
 		}
-		return osFinding(unwaived(in, b.Rule, named), unwaived(in, b.Rule, unknown), layer)
+		return joinFindings(osFinding(unwaived(in, b.Rule, named), unwaived(in, b.Rule, unknown), layer), mismatch)
 	}, ""
 }
 
-// unwaived is the files no live exemption row of the rule names by path.
+// joinFindings is the findings that are not empty, joined by "; ".
+func joinFindings(parts ...string) string {
+	var out []string
+	for _, p := range parts {
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return strings.Join(out, "; ")
+}
+
+// unwaived is the files no live exemption row of the rule names by path, less
+// those of a unit whose exemption lifts the rule (UnitLifted). A unit the
+// rule's scope leaves out is read as before: the rule is the repository's.
 func unwaived(in Input, rule string, files []string) []string {
 	var out []string
 	for _, f := range files {
+		if unitOf(in, rule, f) == UnitLifted {
+			continue
+		}
 		if in.ExemptAt == nil {
 			out = append(out, f)
 		} else if _, ok := in.ExemptAt(rule, f); !ok {
@@ -154,22 +187,168 @@ func unwaived(in Input, rule string, files []string) []string {
 	return out
 }
 
-// layerOf is the host layer of the config: the folders its row at the
-// Source's Host key spares, each written "!**/<folder>/**". A file the row
-// spares alone is not the layer, so it needs its own row. Why says why the
-// layer is not known; none when there is no config.
-func layerOf(c config) ([]string, string) {
+// settingsOf is the config's keys folded, or why they are not known; none,
+// and no why, when there is no config. The host layer is the folders the
+// list at the Source's Host key spares, each written "!**/<folder>/**". A
+// file the list spares alone is not the layer, so it needs its own row.
+func settingsOf(c config) (folded, string) {
 	if !c.Present {
 		return nil, ""
 	}
 	if !configFormat(path.Ext(c.File)) {
 		return nil, c.File + " is a format this check does not read, so the host layer is not known"
 	}
-	settings, why := configPaths(c.File, c.Data)
-	if why != "" {
-		return nil, why
+	return configPaths(c.File, c.Data)
+}
+
+// sparedSlots is the slots whose list of files is anything but "$all" alone,
+// in the order given. A slot the config does not set is at its default.
+func sparedSlots(settings folded, slots []string) []string {
+	var out []string
+	for _, s := range slots {
+		v, ok := settings[strings.ToLower(s)]
+		if !ok || atDefault(v) {
+			continue
+		}
+		out = append(out, s)
 	}
-	return hostLayer(settings[strings.ToLower(c.Host)]), ""
+	return out
+}
+
+// sparedOutside is what the slots the config spares spare outside the units
+// that declare kind: per slot, each folder an entry "!**/<folder>/**" spares
+// at any depth, and each file an entry "!**/<path>" names, that holds a Go
+// file of a unit that does not declare kind, by the slash path at which the
+// entry matched; and each entry of another form, whose files this check
+// cannot place in a unit. Empty when every spared file is of such a unit.
+func sparedOutside(in Input, settings folded, slots []string, kind string) (string, error) {
+	var spares []*slotSpare
+	for _, s := range sparedSlots(settings, slots) {
+		spares = append(spares, readSpare(s, settings[strings.ToLower(s)]))
+	}
+	if len(spares) == 0 {
+		return "", nil
+	}
+	err := fs.WalkDir(in.Repo, ".", func(p string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.IsDir() && p != "." && skipped(d.Name()):
+			return fs.SkipDir
+		case d.IsDir() || !goFile(d.Name()) || slices.Contains(kindsAt(in, p), kind):
+			return nil
+		}
+		for _, sp := range spares {
+			sp.match(p)
+		}
+		return nil
+	})
+	if err != nil {
+		return "", fmt.Errorf("walk the repository: %w", err)
+	}
+	return spareFinding(spares, kind), nil
+}
+
+// slotSpare is what one slot's list spares: the folders of its entries
+// "!**/<folder>/**", the paths of its entries "!**/<path>", the entries of
+// another form, whether the list leaves out "$all", and where a Go file of a
+// unit without the slot's kind matched a folder or path.
+type slotSpare struct {
+	slot                            string
+	folders, files, unread, outside []string
+	noAll                           bool
+}
+
+// readSpare is the entries of a slot's value v. An entry that is not text,
+// an entry that is neither "$all" nor a spare "!...", or a value that is not
+// a list, is unread: depguard reads each entry of files as a glob the rule
+// applies to, so another entry is a list of its own that narrows the ban to
+// what it names. A list without "$all" bans only what it lists and spares
+// every other file, so it is noted as such.
+func readSpare(slot string, v any) *slotSpare {
+	sp := &slotSpare{slot: slot}
+	list, isList := v.([]any)
+	if !isList {
+		sp.unread = append(sp.unread, fmt.Sprint(v))
+	}
+	sp.noAll = isList && !slices.Contains(list, any("$all"))
+	for _, g := range list {
+		e, isText := g.(string)
+		if !isText {
+			sp.unread = append(sp.unread, fmt.Sprint(g))
+			continue
+		}
+		rest, isSpare := strings.CutPrefix(e, "!")
+		if !isSpare {
+			if e != "$all" {
+				sp.unread = append(sp.unread, e)
+			}
+			continue
+		}
+		lit, anyDepth := strings.CutPrefix(rest, "**/")
+		f, folder := strings.CutSuffix(lit, "/**")
+		switch {
+		case !anyDepth || f == "" || strings.ContainsAny(f, `*?[]{}\`):
+			sp.unread = append(sp.unread, e)
+		case folder:
+			sp.folders = append(sp.folders, f)
+		default:
+			sp.files = append(sp.files, f)
+		}
+	}
+	return sp
+}
+
+// match notes p, the slash path of a Go file of a unit without the slot's
+// kind, at each folder or path of the slot that spares it.
+func (sp *slotSpare) match(p string) {
+	for _, f := range sp.folders {
+		if at := strings.Index("/"+p, "/"+f+"/"); at >= 0 {
+			sp.outside = append(sp.outside, ("/" + p)[1:at+1+len(f)])
+		}
+	}
+	for _, f := range sp.files {
+		if p == f || strings.HasSuffix(p, "/"+f) {
+			sp.outside = append(sp.outside, p)
+		}
+	}
+}
+
+// spareFinding is the finding of what the slots spare outside the units of
+// kind, and of the entries no unit can be found for: none when there is none.
+func spareFinding(spares []*slotSpare, kind string) string {
+	var parts []string
+	for _, sp := range spares {
+		if sp.noAll {
+			parts = append(parts, sp.slot+` leaves out "$all", so it bans only what it lists and spares every other file`)
+		}
+		if len(sp.outside) > 0 {
+			slices.Sort(sp.outside)
+			parts = append(parts, sp.slot+" spares "+strings.Join(slices.Compact(sp.outside), ", ")+
+				", of a unit that does not declare the kind "+kind)
+		}
+		if len(sp.unread) > 0 {
+			parts = append(parts, sp.slot+" spares "+strings.Join(sp.unread, ", ")+
+				`, which this check cannot place in a unit, as only "!**/<folder>/**" and "!**/<path>" are read`)
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return strings.Join(parts, "; ") + ": only a unit of the kind " + kind + " spares its own folders, " +
+		"so declare the kind in that unit's manifest, or drop the entry and give each file that names a system a row of gate/exemptions.yaml"
+}
+
+// goFile is whether go build reads a file of that name: a .go file whose
+// name starts with neither a dot nor _.
+func goFile(name string) bool {
+	return strings.HasSuffix(name, ".go") && !strings.HasPrefix(name, ".") && !strings.HasPrefix(name, "_")
+}
+
+// atDefault is whether a slot's value is the list of "$all" alone.
+func atDefault(v any) bool {
+	list, ok := v.([]any)
+	return ok && len(list) == 1 && list[0] == "$all"
 }
 
 // osFinding is what is missing when files are named outside the layer, or

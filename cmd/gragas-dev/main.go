@@ -51,7 +51,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev gate check [-C dir]
        gragas-dev census [-C dir]
        gragas-dev fetch id --platform goos/goarch [--check] [-C dir]
-       gragas-dev preset-plugins [-gragas path] [-C root] [-call-limit duration]
+       gragas-dev preset-plugins [-gragas path] [-C root] [-call-limit duration] [-write]
        gragas-dev run-gragas [-call-limit duration] -- gragas args
        gragas-dev self-check [-C root]
        gragas-dev place src dst
@@ -110,7 +110,9 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            the run alone (never the account's), and run gragas preset --check over root
            through them; gragas is built from the module here, or with -gragas is the
            program at path, built from it already; any step that cannot be done is
-           red, and nothing is skipped
+           red, and nothing is skipped; with -write, task gen's step, gragas preset
+           --apply runs in a copy first, and each file the check compares that
+           differs in root is written there, the rest left as they are
   run-gragas  build gragas from the module here, as preset-plugins does without -gragas, and run it here
            with the words after "--"; its exit code is the command's. With -call-limit,
            the build holds each plugin call to that limit, for a CI run over a real

@@ -1,0 +1,49 @@
+package coreapi
+
+import (
+	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/core/project"
+)
+
+// exemptionRow is the form of a row of gate/exemptions.yaml, which a project
+// with no gate/ folder has no example of: the file is a list under exemptions,
+// and each row names its rule, where it holds, why, the artifact whose change
+// retires it, an owner and an expiry (gates.exemptions.2, gates.exemptions.4).
+// path is what the row spares, a file or a folder of the repository, and ""
+// for a rule that a row waives whole.
+func exemptionRow(rule, path string) string {
+	where := ""
+	if path != "" {
+		where = ", path: " + path
+	}
+	return "{id: <a name for the row>, rule: " + rule + where +
+		", reason: <why>, exit: <an issue like owner/repo#12 or a file of this repository that retires it>, owner: <who>, expires: \"YYYY-MM-DD\"}"
+}
+
+// toolFix is the Fix line of a tool config finding: what the project can edit
+// to end it, with the file and the key. Most findings are a key of the tool's
+// own file and the line says to set it. Two are not: the os-files finding is
+// about Go files, and the change-file finding about files of the changes
+// folder, so no key of the tool's config ends either, and the line says to
+// edit the Go file or rename the change file, or to add a row to
+// gate/exemptions.yaml in the form a row takes.
+func toolFix(kind string, f audit.Finding) string {
+	add := "add under exemptions: in " + project.ExemptionsFile + " (create it with that one key if the project has none) the row "
+	switch {
+	case kind == audit.KindOSFiles:
+		return "reach what differs between systems through go-proc or go-files in each Go file the finding names, or " + add + exemptionRow(f.Rule, "<the file or folder>")
+	case kind == audit.KindYAMLKeys && f.Key == "unreleasedDir":
+		return "rename each change file the finding names to <issue>-<kind>, or " + add + exemptionRow(f.Rule, "")
+	}
+	return "set " + f.Key + " in " + f.File + " as the rule says"
+}
+
+// toolKind is the kind of read of the tool among sources, "" when none is.
+func toolKind(sources []audit.Source, tool string) string {
+	for _, s := range sources {
+		if s.Tool == tool {
+			return s.Kind
+		}
+	}
+	return ""
+}

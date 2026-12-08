@@ -16,26 +16,53 @@ import (
 // ParseYAML expands an alias where it stands, so a short document of aliases
 // of aliases grows by a factor at every level; here none is ever followed.
 func ParseStrict(data []byte) (any, error) {
+	return parseChecked(data, false)
+}
+
+// ParseAliased reads one YAML document a project owns and a tool of its own
+// reads with anchors, such as a Taskfile that shares a vars block between
+// tasks. It is ParseStrict with the anchor and the alias allowed: a merge key,
+// an explicit tag and a key written twice in one mapping are refused as there.
+// An alias is expanded where it stands, within the budget ParseYAML holds it
+// to (the larger of six nodes and scalar bytes for each byte of the document
+// and 64 KiB), so a short document of aliases of aliases ends in a
+// SyntaxError that names the line of the alias, never in a long parse or a
+// large allocation. An empty document is nil.
+func ParseAliased(data []byte) (any, error) {
+	return parseChecked(data, true)
+}
+
+func parseChecked(data []byte, aliases bool) (any, error) {
 	n, err := decodeOne(data)
 	if n == nil || err != nil {
 		return nil, err
 	}
-	if err := plain(n, 0); err != nil {
+	if err := plain(n, 0, aliases); err != nil {
 		return nil, err
 	}
-	return (&converter{}).convert(n, 0)
+	c := &converter{}
+	if aliases {
+		c.budget = max(aliasFloor, aliasBudget*len(data))
+		c.left = c.budget
+	}
+	return c.convert(n, 0)
 }
 
-// plain refuses, below n, each node that names or reuses another and each
-// key written twice in one mapping.
-func plain(n *yaml.Node, depth int) error {
+// plain refuses, below n, each node that names or reuses another (unless
+// aliases allows the anchor and the alias) and each key written twice in one
+// mapping. An alias is not followed: the node it stands for is checked where
+// it is written.
+func plain(n *yaml.Node, depth int, aliases bool) error {
 	if depth > maxDepth {
 		return syntaxAt(n.Line, "nesting deeper than %d", maxDepth)
 	}
 	switch {
 	case n.Kind == yaml.AliasNode:
+		if aliases {
+			return nil
+		}
 		return syntaxAt(n.Line, "the alias *%s stands for a value written elsewhere; write the value out here", n.Value)
-	case n.Anchor != "":
+	case n.Anchor != "" && !aliases:
 		return syntaxAt(n.Line, "the anchor &%s lets another place stand for this value; remove it", n.Anchor)
 	case n.Tag == "!!merge":
 		return syntaxAt(n.Line, "merge keys (<<) are not supported; write the keys out")
@@ -44,7 +71,7 @@ func plain(n *yaml.Node, depth int) error {
 	}
 	seen := map[string]int{}
 	for i, c := range n.Content {
-		if err := plain(c, depth+1); err != nil {
+		if err := plain(c, depth+1, aliases); err != nil {
 			return err
 		}
 		if n.Kind != yaml.MappingNode || i%2 != 0 || c.Kind != yaml.ScalarNode {

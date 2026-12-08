@@ -119,6 +119,8 @@ linters:
         # with the row that removes it.
         no-os-packages:
           files: ["$all"]
+          # per-project: leave "$all": a product names no system package. Only a project whose
+          # pin declares the kind platform-library spares its folders as "!**/<folder>/**".
           deny:
             - pkg: syscall
               desc: "arch.ports.24: no syscall: the standard library, go-proc and go-files name what a system differs in"
@@ -218,6 +220,9 @@ linters:
               desc: "supply.intake.6: row terminal-style: it reads os.Stdout and os.Environ only, so streams cannot be injected; instead: charm.land/lipgloss/v2"
         lib-pseudoconsole:
           files: ["$all"]
+          # per-project: a module whose own code still imports x/xpty and has not moved to
+          # go-pty is spared as "!**/<module>/**", and each file in it carries a row of the
+          # project's exemptions file, which ends when the module imports go-pty.
           deny:
             - pkg: github.com/charmbracelet/x/conpty
               desc: "supply.intake.6: row pseudoconsole: ruled 14 Nov 2026 in favour of go-pty (x/conpty was the earlier pick); instead: github.com/aymanbagabas/go-pty"
@@ -1162,12 +1167,13 @@ linters:
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
         layer-core-format:
           list-mode: lax
           files: ["**/internal/core/format/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
+              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -1189,7 +1195,7 @@ linters:
           files: ["**/internal/core/audit/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
+              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -1211,7 +1217,7 @@ linters:
           files: ["**/internal/core/link/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
+              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -1233,7 +1239,7 @@ linters:
           files: ["**/internal/core/lifecycle/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
+              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -1255,7 +1261,7 @@ linters:
           files: ["**/internal/core/project/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
+              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -1277,7 +1283,7 @@ linters:
           files: ["**/internal/core/proof/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
+              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -1299,7 +1305,7 @@ linters:
           files: ["**/internal/core/release/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
+              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -1321,7 +1327,7 @@ linters:
           files: ["**/internal/core/publish/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
+              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -1343,7 +1349,7 @@ linters:
           files: ["**/internal/core/agents/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
+              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -1430,6 +1436,7 @@ linters:
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-gate:
           list-mode: lax
@@ -1449,6 +1456,7 @@ linters:
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-generate:
           list-mode: lax
@@ -1468,6 +1476,7 @@ linters:
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-join:
           list-mode: lax
@@ -1487,6 +1496,7 @@ linters:
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-layers:
           list-mode: lax
@@ -1506,6 +1516,7 @@ linters:
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-newcommand:
           list-mode: lax
@@ -1525,6 +1536,7 @@ linters:
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-surface:
           list-mode: lax
@@ -1544,6 +1556,7 @@ linters:
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-templates-command:
           list-mode: lax
@@ -1563,6 +1576,7 @@ linters:
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-tokens:
           list-mode: lax
@@ -1582,6 +1596,7 @@ linters:
             - github.com/birdtable/gragas/internal/rendered$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
         layer-dev-generate-pluginwire:
           list-mode: lax
@@ -2317,6 +2332,20 @@ linters:
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+        layer-slots:
+          list-mode: lax
+          files: ["**/internal/slots/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's but the one YAML owner it reads the project file through; shared package of the row: internal/slots"
+          allow:
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/slots$
         layer-exit:
           list-mode: lax
           files: ["**/internal/exit/**"]
@@ -2985,6 +3014,7 @@ linters:
             - encoding/hex$
             - errors$
             - fmt$
+            - go/ast$
             - go/build/constraint$
             - go/parser$
             - go/scanner$
@@ -3025,6 +3055,7 @@ linters:
             - encoding/hex$
             - errors$
             - fmt$
+            - go/ast$
             - go/build/constraint$
             - go/parser$
             - go/scanner$
@@ -3066,6 +3097,7 @@ linters:
             - encoding/hex$
             - errors$
             - fmt$
+            - go/ast$
             - go/build/constraint$
             - go/parser$
             - go/scanner$
@@ -3106,6 +3138,7 @@ linters:
             - encoding/hex$
             - errors$
             - fmt$
+            - go/ast$
             - go/build/constraint$
             - go/parser$
             - go/scanner$
@@ -3146,6 +3179,7 @@ linters:
             - encoding/hex$
             - errors$
             - fmt$
+            - go/ast$
             - go/build/constraint$
             - go/parser$
             - go/scanner$
@@ -3186,6 +3220,7 @@ linters:
             - encoding/hex$
             - errors$
             - fmt$
+            - go/ast$
             - go/build/constraint$
             - go/parser$
             - go/scanner$
@@ -3226,6 +3261,7 @@ linters:
             - encoding/hex$
             - errors$
             - fmt$
+            - go/ast$
             - go/build/constraint$
             - go/parser$
             - go/scanner$
@@ -3266,6 +3302,7 @@ linters:
             - encoding/hex$
             - errors$
             - fmt$
+            - go/ast$
             - go/build/constraint$
             - go/parser$
             - go/scanner$
@@ -3306,6 +3343,7 @@ linters:
             - encoding/hex$
             - errors$
             - fmt$
+            - go/ast$
             - go/build/constraint$
             - go/parser$
             - go/scanner$
@@ -4349,6 +4387,31 @@ linters:
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
             - pkg: plugin
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+        pure-slots:
+          list-mode: strict
+          files: ["**/internal/slots/**", "!$test"]
+          allow:
+            - errors$
+            - fmt$
+            - maps$
+            - slices$
+            - strings$
+            - github.com/birdtable/gragas
+          deny:
+            - pkg: os
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: os/exec
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: net$
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: net/http
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: syscall
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: unsafe
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: plugin
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
         pure-exit:
           list-mode: strict
           files: ["**/internal/exit/**", "!$test"]
@@ -5319,6 +5382,11 @@ linters:
       - path: (^|/)cmd/|_test\.go$
         linters: [forbidigo]
         text: "go\\.errors\\.[34]:"
+      # cli.errors.3: a test's own output belongs to go test, which compares an
+      # Example's standard output with its Output comment.
+      - path: _test\.go$
+        linters: [forbidigo]
+        text: "cli\\.errors\\.3:"
       # go.concurrency.1: a root context is made in main and in tests.
       - path: (^|/)cmd/[^/]+/main\.go$|_test\.go$
         linters: [forbidigo]
@@ -5370,6 +5438,14 @@ linters:
       - path: ^cmd/gragas-release/toolchain\.go$
         linters: [forbidigo]
         text: "cli\\.process\\.1: a program starts through the runner"
+      # go.concurrency.4: the module that is the kit's Main is where the system's own
+      # SIGTERM comes from, tests included, and a test-only helper program sends its
+      # child the stop a real stop would send.
+      # per-project: the kit's Main module, and each such helper program, as one rule each
+      # with a comment line giving the reason:
+      #   - path: (^|/)<kit Main module>/
+      #     linters: [forbidigo]
+      #     text: "go\\.concurrency\\.4:"
       # cli.errors.3: main wires the process streams into run.
       # per-project: add the terminal module path.
       - path: (^|/)cmd/[^/]+/main\.go$

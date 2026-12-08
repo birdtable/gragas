@@ -9,9 +9,18 @@
 # ends in an operating system's suffix, or whose build line names one, outside
 # the folders golangci-lint's os-host row spares. A product has no host layer,
 # so its row is "$all", spares nothing, and every such file is a finding unless a
-# row of the exemptions file names it. A project that has not moved a folder of
-# operating-system code yet spares that folder in the row until it has.
+# row of the exemptions file names it. Only a platform library spares a folder
+# there, or in no-os-packages; a spared one in any other project is a finding.
 os-files:
+  reads: linters.settings.depguard.rules.os-host.files
+
+# A platform library's boundary: in the units its rule is judged in, every
+# package builds for linux, darwin and windows, an identifier of a file that
+# names a system is defined for each of them, and no exported identifier has a
+# system's type. Its config is golangci-lint's, whose os-host and
+# no-os-packages rows a platform library spares its folders in; one that
+# leaves them at "$all" is a finding.
+os-boundary:
   reads: linters.settings.depguard.rules.os-host.files
 
 # The kinds gragas check computes from the repository itself, read from git and

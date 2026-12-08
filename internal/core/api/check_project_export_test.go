@@ -3,6 +3,7 @@ package coreapi
 import (
 	"context"
 
+	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -13,3 +14,6 @@ import (
 func CheckProjectLoaded(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.ProjectCheck, error) {
 	return checkProject(ctx, p, l, ask)
 }
+
+// ToolFix is toolFix for the tests.
+func ToolFix(kind string, f audit.Finding) string { return toolFix(kind, f) }

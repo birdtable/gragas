@@ -12,7 +12,7 @@ import (
 func readTaskNames(_ context.Context, _ Input, c config) (verdict, string) {
 	var tasks *ordered.Map
 	if c.Present {
-		v, err := ordered.ParseStrict(c.Data)
+		v, err := ordered.ParseAliased(c.Data)
 		doc, ok := v.(*ordered.Map)
 		if err != nil || !ok {
 			return nil, fmt.Sprintf("%s cannot be read as a mapping: %v", c.File, err)

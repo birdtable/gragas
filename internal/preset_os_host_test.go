@@ -24,7 +24,7 @@ import (
 // hostLayerSlot is the os-host row's files line as the preset keeps it, and
 // the text a project that has a host layer puts in its place.
 const (
-	hostLayerSlot = "files: [\"$all\"]\n          # per-project: leave \"$all\": a product has no host layer. A folder that has not\n          # moved its operating-system code yet is spared as \"!**/<folder>/**\", and each file in it\n          # carries a row of the project's exemptions file, which only falls.\n          # slot os-host end"
+	hostLayerSlot = "files: [\"$all\"]\n          # per-project: leave \"$all\": a product has no host layer. Only a project whose pin\n          # declares the kind platform-library spares its folders as \"!**/<folder>/**\". A file\n          # that has not moved yet carries a row of the project's exemptions file, which only falls.\n          # slot os-host end"
 	hostLayerOwn  = "files: [\"$all\", \"!**/host/**\"]\n          # slot os-host end"
 )
 

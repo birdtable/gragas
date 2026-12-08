@@ -1,0 +1,10 @@
+kind: Fixed
+body: >-
+  **A project's Taskfile or tool config with a YAML anchor is read, and a tool no rule binds does not end
+  the run not ready.** Before, `gragas check` refused a Taskfile.yml, an included taskfile or a tool config
+  that shares a block with an anchor and an alias, as go-task and the tools read it, and ended "not ready"
+  for it though no binding was judged. The anchor and the alias are now read, with the alias's expansion
+  held to a budget so a short document of aliases of aliases is refused with the alias's line; a merge key,
+  a tag and a key written twice are refused as before. A tool with no bindings that could not be read is
+  said in the not-checked list and no longer ends the run.
+time: 2026-12-07T20:30:00.00000+01:00

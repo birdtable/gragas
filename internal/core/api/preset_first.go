@@ -10,6 +10,13 @@ import (
 // what the tree holds there and what the book makes, each cut to a short
 // quote. A file that ends early or runs on names the missing or extra line.
 func firstDifference(have, want []byte) string {
+	_, s := firstDifferenceAt(have, want, "the book makes")
+	return s
+}
+
+// firstDifferenceAt is firstDifference with the maker named as makes says, and
+// the number of the line too, 0 when the bytes differ and no line does.
+func firstDifferenceAt(have, want []byte, makes string) (int, string) {
 	h, w := strings.SplitAfter(string(have), "\n"), strings.SplitAfter(string(want), "\n")
 	for i := 0; i < max(len(h), len(w)); i++ {
 		var a, b string
@@ -24,13 +31,13 @@ func firstDifference(have, want []byte) string {
 		}
 		switch {
 		case i >= len(h) || a == "":
-			return fmt.Sprintf("line %d is missing: the book makes %s", i+1, quoteLine(b))
+			return i + 1, fmt.Sprintf("line %d is missing: %s %s", i+1, makes, quoteLine(b))
 		case i >= len(w) || b == "":
-			return fmt.Sprintf("line %d is not one the book makes: it holds %s", i+1, quoteLine(a))
+			return i + 1, fmt.Sprintf("line %d is not one %s: it holds %s", i+1, makes, quoteLine(a))
 		}
-		return fmt.Sprintf("line %d holds %s, the book makes %s", i+1, quoteLine(a), quoteLine(b))
+		return i + 1, fmt.Sprintf("line %d holds %s, %s %s", i+1, quoteLine(a), makes, quoteLine(b))
 	}
-	return "the bytes differ"
+	return 0, "the bytes differ"
 }
 
 // quoteLine is line quoted, its newline kept visible, cut to 60 bytes.

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/ordered"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -15,12 +16,17 @@ const ReadersFile = "audit/readers.yaml"
 
 // Reader is one row of that file: a tool, the names its config may have at a
 // repository's root, and the kind of read. Host is the os-files kind's key of
-// the config whose files list spares the host layer.
+// the config whose files list spares the host layer. Slots are, for the
+// os-files and os-boundary kinds, the keys of the config's lists of files
+// that only a project of the kind SlotKind spares; the row gives both or
+// neither.
 type Reader struct {
-	Tool  string
-	Files []string
-	Kind  string
-	Host  string
+	Tool     string
+	Files    []string
+	Kind     string
+	Host     string
+	Slots    []string
+	SlotKind string
 	// Exclusions and Directive are the row's counted: the key
 	// paths, from the config's root, of the lists whose items exclude code
 	// from the tool, and the word of a Go comment that silences it at its
@@ -63,7 +69,9 @@ func LoadReaders(a port.Assets) Readers {
 }
 
 // readerRows is the rows of the document: each names a tool, a kind and one or
-// more bare file names, and no tool twice.
+// more bare file names. A tool is named twice only by rows of the os-files
+// and os-boundary kinds, whose one key is their kind, and never twice with
+// one kind.
 func readerRows(data []byte) ([]Reader, error) {
 	v, err := ordered.ParseStrict(data)
 	doc, ok := v.(*ordered.Map)
@@ -71,26 +79,16 @@ func readerRows(data []byte) ([]Reader, error) {
 		return nil, fmt.Errorf("it is no mapping: %w", err)
 	}
 	var rows []Reader
-	seen := map[string]bool{}
 	for i, m := range ordered.Maps(doc.List("readers")) {
-		r := Reader{Tool: m.Str("tool"), Kind: m.Str("kind"), Host: m.Str("host")}
-		for _, f := range m.List("files") {
-			name, isName := f.(string)
-			if !isName {
-				return nil, fmt.Errorf("row %d: a file is not a name", i+1)
+		r, err := readerRow(m)
+		if err != nil {
+			return nil, fmt.Errorf("row %d: %w", i+1, err)
+		}
+		for _, o := range rows {
+			if o.Tool == r.Tool && (o.Kind == r.Kind || !(audit.Source{Kind: o.Kind}).WholeRepo() || !(audit.Source{Kind: r.Kind}).WholeRepo()) {
+				return nil, fmt.Errorf("row %d: the tool %s is named twice", i+1, r.Tool)
 			}
-			r.Files = append(r.Files, name)
 		}
-		if err := countedOf(&r, m); err != nil {
-			return nil, fmt.Errorf("row %d: %w", i+1, err)
-		}
-		if err := checkReader(r); err != nil {
-			return nil, fmt.Errorf("row %d: %w", i+1, err)
-		}
-		if seen[r.Tool] {
-			return nil, fmt.Errorf("row %d: the tool %s is named twice", i+1, r.Tool)
-		}
-		seen[r.Tool] = true
 		rows = append(rows, r)
 	}
 	if len(rows) == 0 {
@@ -99,11 +97,41 @@ func readerRows(data []byte) ([]Reader, error) {
 	return rows, nil
 }
 
+// readerRow is one row of the document, held to its shape (checkReader).
+func readerRow(m *ordered.Map) (Reader, error) {
+	r := Reader{Tool: m.Str("tool"), Kind: m.Str("kind"), Host: m.Str("host"), SlotKind: m.Str("slot_kind")}
+	for _, f := range m.List("files") {
+		name, isName := f.(string)
+		if !isName {
+			return Reader{}, errors.New("a file is not a name")
+		}
+		r.Files = append(r.Files, name)
+	}
+	for _, s := range m.List("slots") {
+		key, isKey := s.(string)
+		if !isKey || key == "" {
+			return Reader{}, errors.New("a slot is not a key")
+		}
+		r.Slots = append(r.Slots, key)
+	}
+	if err := countedOf(&r, m); err != nil {
+		return Reader{}, err
+	}
+	return r, checkReader(r)
+}
+
 // checkReader holds a row to its shape: a tool, a kind, and file names that
-// are names at the root, never paths.
+// are names at the root, never paths; slots and a slot kind together or not
+// at all, and only on a kind that reads the whole repository.
 func checkReader(r Reader) error {
 	if r.Tool == "" || r.Kind == "" || len(r.Files) == 0 {
 		return errors.New("it needs a tool, a kind and a list of files")
+	}
+	if (len(r.Slots) == 0) != (r.SlotKind == "") {
+		return errors.New("it gives slots and a slot_kind together, or neither")
+	}
+	if len(r.Slots) > 0 && !(audit.Source{Kind: r.Kind}).WholeRepo() {
+		return fmt.Errorf("the kind %s has no slots", r.Kind)
 	}
 	for _, f := range r.Files {
 		if f == "" || f == "." || f == ".." || strings.ContainsAny(f, `/\`) {
