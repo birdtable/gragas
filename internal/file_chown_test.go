@@ -17,7 +17,7 @@ func TestAFilesChownIsRefusedEverywhere(t *testing.T) {
 	const planted = "package plant\n\nimport \"os\"\n\n// Own gives a file away by its handle.\nfunc Own(name string) error {\n\tf, err := os.Open(name)\n\tif err != nil {\n\t\treturn err\n\t}\n\tdefer f.Close()\n\treturn f.Chown(0, 0)\n}\n"
 	bin := pinnedLint(t)
 	forbidigo := func() *exec.Cmd {
-		return exec.CommandContext(t.Context(), "golangci-lint", "run", "--allow-parallel-runners", "--default=none", "--enable=forbidigo", "./...")
+		return exec.CommandContext(t.Context(), "golangci-lint", "run", "--allow-parallel-runners", "--enable-only=forbidigo", "./...")
 	}
 	base := func() map[string]string {
 		return map[string]string{

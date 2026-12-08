@@ -38,7 +38,7 @@ func TestATestsOnlyLibraryIsRefusedInAProductFile(t *testing.T) {
 			}
 			bin := pinnedLint(t)
 			depguard := func() *exec.Cmd {
-				return exec.CommandContext(t.Context(), "golangci-lint", "run", "--allow-parallel-runners", "--default=none", "--enable=depguard", "./...")
+				return exec.CommandContext(t.Context(), "golangci-lint", "run", "--allow-parallel-runners", "--enable-only=depguard", "./...")
 			}
 			if out, ok := lint(t, bin, writeModule(t, files(false)), depguard()); !ok {
 				t.Fatalf("a test file of %s importing trusttest is refused:\n%s", pkg, out)
