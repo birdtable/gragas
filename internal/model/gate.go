@@ -209,13 +209,18 @@ const (
 	// GateBaselineGrown is a baseline whose count is above the one it holds at
 	// the merge base: a count may only shrink (spec 16.7).
 	GateBaselineGrown GateKind = "baseline-grown"
+	// GateEditedCopy is a copied preset whose file no longer has the digest
+	// the lock holds for it as shipped, or is gone (S42). The project owns the
+	// file, so this is a fidelity fact, never a refusal.
+	GateEditedCopy GateKind = "edited-copy"
 )
 
 // ProjectKinds are the kinds of the project check, in the order a listing
 // groups them.
 func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn,
-		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression, GateBaselinePastZeroBy, GateBaselineGrown}
+		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression, GateBaselinePastZeroBy, GateBaselineGrown,
+		GateEditedCopy}
 }
 
 // The kinds of a proof finding of check in a rulebook (S13, S32): a closed

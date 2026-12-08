@@ -445,3 +445,5 @@ changes:
     reason: "the waivers in a project check: model gains GateExpiredWaiver, GateOrphanedWaiver and GateWaiverSuppression, a waiver expired by its state or its expiry, one a switch left orphaned, and one whose suppression text does not carry its id, after withdrawn in ProjectKinds, which --fail-on reads. Experimental, before release 1 ships."
   - step: "ca38bf5729f05669e6b7351a9a8b3d18c17a2cff037fde7419350681013f9bf8"
     reason: "the baselines in a project check: model gains GateBaselinePastZeroBy and GateBaselineGrown, a baseline that still counts past its zero-by and one whose count is above the merge base's, after the waiver kinds in ProjectKinds, which --fail-on reads. Experimental, before release 1 ships."
+  - step: "d9d8e075dea1f1a8fda990f9199381f19a0ca1e39506209a411d74120a9aab65"
+    reason: "the edited copies in a project check: model gains GateEditedCopy, a copied preset whose file no longer has the digest the lock holds for it as shipped, or is gone (S42), after the baseline kinds in ProjectKinds, which --fail-on reads. Experimental, before release 1 ships."
