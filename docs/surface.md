@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:fc2af6e22afe55cc811e0a71ddb3ac15d71d9f7701c88de6a3bfd11c3446e346`
+Listing digest: `sha256:be0d31accf7479c4aba53c399b68fb5de0ef943cee8e5cb5a7ea07d9bc6c8763`
 
-Listing sum: `2404057d9d6e859711335aa1c9208e1e4c9bc2135a4854644e065568116977c2`
+Listing sum: `0d1000a2a99d1b9c338f66620eaa50609b04bbfee77484d5b4f5924df056cc18`
 
 ## internal/port
 
@@ -361,7 +361,7 @@ Listing sum: `2404057d9d6e859711335aa1c9208e1e4c9bc2135a4854644e065568116977c2`
 - `EcosystemNode` (const) **experimental**: `Ecosystem = "node"` - The three ecosystems.
 - `EcosystemPython` (const) **experimental**: `Ecosystem = "python"` - The three ecosystems.
 - `Ecosystems` (func) **experimental**: `func() []Ecosystem` - Ecosystems is the closed set.
-- `EditRule` (type) **experimental**: `struct{ID string; Owner, ReviewBy, ZeroBy *string; AddParts, AddPaths, AddKinds []string; Relates, Conflicts, Depends, Covers []RuleID; Cite []string; Uncite []string; Files PlanFiles}` - EditRule is the request of rule edit: the lifecycle fields that a hand edit of the file could also change, and nothing that has a command of its own.
+- `EditRule` (type) **experimental**: `struct{ID string; Owner, ReviewBy, ZeroBy *string; AddParts, AddPaths, AddKinds []string; Relates, Conflicts, Depends, Covers []RuleID; Cite []string; Uncite []string; ExemptKind, ExemptReason string; Files PlanFiles}` - EditRule is the request of rule edit: the lifecycle fields that a hand edit of the file could also change, and nothing that has a command of its own.
 - `EditSource` (type) **experimental**: `struct{Slug string; Title *string; Locator *string; Attribution *string; Files PlanFiles}` - EditSource is the request of source edit: the title, the locator or the attribution of a source.
 - `EditTerm` (type) **experimental**: `struct{Slug string; Literal *string; Files PlanFiles}` - EditTerm is the request of term edit: the lifecycle fields of a term, which is its literal.
 - `EnginePart` (const) **experimental**: `= "gragas"` - EnginePart is the first word of every id the engine's own checks carry, and a word the format reserves: both loaders refuse a part, or a part's alias, spelled so, and a rule's id or alias whose first word it is, for every status, each as a finding at its line.
@@ -1831,3 +1831,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `73833326dc7c5de34408c0441d3cb3826d97e32e4b1c380b8ef9da2eb228c9c5` model.LiveRule and Coverage.BoundRules, the one predicate for a live rule with a binding, which release health and the bundle's rules_to_bindings both read; both experimental
 - step `5e464677352a14e93e18095e4f4315f9aef629da5c9d41e3f6010dd34a0e6446` ChangeAsk.Line, the command tree's line maker handed to a plan command's operation, so a refusal's hint is one line quoted for the run's shell and not hand-quoted in the core; experimental
 - step `45fa632fe8846d40a117e2482e9cc1550c5c1058127d27e40c5f76c77edc01fe` model.NotChecked.Contract, the row of the tier contract's own, which ends the run whatever the bindings of its tool say, and ProjectCheck.Unjudged, which now keeps a row with a tool and a binding or the contract's own, experimental
+- step `e90bfb250c2e9605225c0bc04589c2424e68f9eb8d2c307166ef3ce5deed5456` model.EditRule gains ExemptKind and ExemptReason, the one exemption of a kind rule edit --exempt-kind and --exempt-reason add to a rule, experimental
