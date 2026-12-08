@@ -3,9 +3,10 @@ package journeys
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"maps"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 
@@ -29,20 +30,14 @@ func lintBook() map[string]string {
 // project's preset reads the release through the list, and a release that
 // holds none ends not ready.
 func withDigestList(book map[string]string) map[string]string {
-	paths := make([]string, 0, len(book))
-	for p := range book {
-		paths = append(paths, p)
-	}
-	sort.Strings(paths)
+	paths := slices.Sorted(maps.Keys(book))
 	list := "gragas-digests 1\nformat 3\ncontract 1.4\n"
 	for _, p := range paths {
 		sum := sha256.Sum256([]byte(book[p]))
 		list += hex.EncodeToString(sum[:]) + "  " + p + "\n"
 	}
 	out := make(map[string]string, len(book)+1)
-	for p, body := range book {
-		out[p] = body
-	}
+	maps.Copy(out, book)
 	out["release/digests.txt"] = list
 	return out
 }
