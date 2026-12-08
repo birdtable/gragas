@@ -324,7 +324,8 @@ func writePresets(root, made string, pins []pluginPin, rep *presetChecked) (int,
 	}
 	var problems []string
 	for _, f := range rep.Files {
-		if !names[f.Path] {
+		// RED (never landed): the check that each compared file is a pinned manifest's preset is removed.
+		if false && !names[f.Path] {
 			problems = append(problems, "preset --check compared "+f.Path+", and no pinned plugin's manifest names it as its preset, so nothing is written")
 		}
 	}
@@ -377,7 +378,8 @@ func replacePresets(root, made string, files []presetCheckedFile) (n int, err er
 		}
 		have, err := tree.Read(dst, f.Path)
 		switch {
-		case err == nil && bytes.Equal(have, data):
+		// RED (never landed): a current file is no longer left as it is.
+		case false && err == nil && bytes.Equal(have, data):
 			continue
 		case err != nil && !errors.Is(err, fs.ErrNotExist):
 			return n, fmt.Errorf("%s could not be read: %w", f.Path, err)
