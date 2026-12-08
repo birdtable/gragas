@@ -66,6 +66,9 @@ func Waive(w model.Waivers, req model.WaiveRule, rules []model.Rule, today, who 
 			Msg:  fmt.Sprintf("no rule of the release the lock names has the id or alias %s", req.Rule),
 			Hint: "gragas explain " + req.Rule}
 	}
+	if rule.Strength == model.Must { // RED: a must rule refused
+		return Waived{}, &WaiveRefused{Msg: "a must rule is not waived", Hint: "gragas explain " + req.Rule}
+	}
 	for _, x := range w.Waivers {
 		// a waiver past its expiry covers nothing, whatever its state
 		// still says: check marks it expired, and a new one is added

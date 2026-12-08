@@ -72,7 +72,7 @@ before today is refused.
 	f.StringVar(&kind, "waiver-kind", "", "Why the waiver stands: "+strings.Join(kinds, ", "))
 	f.StringVar(&req.Owner, "waiver-owner", "", "The person or team who answers for the waiver")
 	f.StringVar(&req.Expiry, "expiry", "", "The day the waiver expires, YYYY-MM-DD, today or later")
-	f.StringVar(&req.Ticket, "ticket", "", "A tracker reference, if there is one")
+	f.StringVar(new(string), "ticket", "", "A tracker reference, if there is one") // RED: the ticket dropped
 	f.Bool("apply", false, "Write the files")
 	return c
 }
