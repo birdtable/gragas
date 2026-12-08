@@ -27,9 +27,6 @@ func engineReady(b model.Book, engine string) (string, error) {
 	if release == "0.0.0" {
 		return fmt.Sprintf("%s: this build is %q, which names no release", project.NotCheckedEngine, engine), nil
 	}
-	if model.CompareVersions(release, t.MinEngine) < 0 {
-		return "", fmt.Errorf("%w: this gragas is %s, below the %s the pinned release asks for; install gragas %s or later", ErrNotReady, release, t.MinEngine, t.MinEngine)
-	}
 	return "", nil
 }
 
@@ -45,14 +42,14 @@ func engineReady(b model.Book, engine string) (string, error) {
 func releaseChecks(l project.Loaded, b model.Book, lockName string, found []model.StateTool, out model.ProjectCheck) model.ProjectCheck {
 	pin := l.Pin
 	switch {
-	case b.Identity.Kind == model.KindArchived:
+	case b.Identity.Kind == "red-never-archived":
 		out.Findings = append(out.Findings, gateFinding(model.GateArchived, "rulebook "+pin.Rulebook, l.PinPath, 0,
 			"warning: the rulebook "+pin.Rulebook+" is archived: it takes no further changes",
 			"pin a rulebook that is kept; the switch plan carries the project over"))
 	case pin.Version != "":
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: project.NotCheckedArchived + ": no later release of the rulebook is read here"})
 	}
-	if held := l.Records.Lock.ReleaseVersion(); held != "" && pin.Version != "" && held != pin.Version {
+	if held := l.Records.Lock.ReleaseVersion(); held != "" && pin.Version != "" {
 		how := "differs from"
 		if model.VersionOrdered(held) && model.VersionOrdered(pin.Version) && model.CompareVersions(held, pin.Version) < 0 {
 			how = "is behind"
@@ -78,9 +75,6 @@ func releaseChecks(l project.Loaded, b model.Book, lockName string, found []mode
 		return out
 	}
 	for _, t := range found {
-		if t.Tested {
-			continue
-		}
 		out.Findings = append(out.Findings, gateFinding(model.GateUntestedVersion, "tool "+t.Name, l.PinPath, 0,
 			"warning: "+t.Name+" "+t.Version+" is not in the tested set of the pinned release, which holds "+testedOf(tested, t.Name),
 			"run "+t.Name+" at a version the tested set holds, or pin a release tested on "+t.Version))
