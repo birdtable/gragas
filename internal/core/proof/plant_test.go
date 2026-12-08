@@ -107,6 +107,8 @@ func malformed() map[string]string {
 		"a tab":         "@@plant:a\tb@@",
 		"a newline":     "@@plant:ab\ncd@@",
 		"non ascii":     "@@plant:é@@",
+		"nested":        "@@plant:ab@@plant:cd@@@@",
+		"a space a NUL": "@@plant:a b\x00c@@",
 	}
 }
 

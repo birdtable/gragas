@@ -342,6 +342,7 @@ func (w *bundleWriter) rules() []mc.Rule {
 }
 
 func (w *bundleWriter) rule(r model.Rule, h model.Held) mc.Rule {
+	w.exemptionsHeld(r)
 	out := mc.Rule{
 		ID:           mc.ID(r.ID),
 		Aliases:      mapped(r.Aliases, func(a model.RuleID) mc.ID { return mc.ID(a) }),
@@ -395,6 +396,18 @@ func adapterOf(a model.BundleAdapter) mc.BundleDocumentAdaptersUsed {
 // the pair's text.
 func pairOf(p model.Pair) mc.RulePairs {
 	return mc.RulePairs{Number: p.Number, TargetType: mc.TargetType(p.Target)}
+}
+
+// exemptionsHeld refuses an exemption of both paths and kinds. It exempts where
+// a path and a kind hold together, the contract lists each path and each kind
+// on its own, and a reader takes that as either: the bundle would say a wider
+// exemption than the rule has, and the release diff could not see the change.
+func (w *bundleWriter) exemptionsHeld(r model.Rule) {
+	for _, e := range r.Exemptions {
+		if len(e.Paths) > 0 && len(e.Kinds) > 0 {
+			w.refuse("rule %s: an exemption of both paths and kinds, which the contract lists as either; write one exemption for the paths and one for the kinds", r.ID)
+		}
+	}
 }
 
 // exemptionsOf is one contract exemption for each path and each kind of each

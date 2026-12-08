@@ -14,7 +14,8 @@
   "properties": {
     "version": {
       "$ref": "common.schema.json#/$defs/semver",
-      "x-introduced": "1.0"
+      "x-introduced": "1.0",
+      "x-decides": "the version the next release is bumped from"
     },
     "bump": {
       "type": "string",

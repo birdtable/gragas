@@ -12,7 +12,7 @@ type BundleDocument struct {
 	// Display only.
 	// Since contract 1.0.
 	Versions Versions `json:"versions"`
-	// Display only.
+	// Decides: which release the bundle is, so a previous bundle whose version is not its tag's is refused and the next release is bumped from it.
 	// Since contract 1.0.
 	Release Release `json:"release"`
 	// false for a working build marked unreleased.

@@ -162,3 +162,36 @@ func TestABundleNamingNoGapIsStillRefused(t *testing.T) {
 		}
 	}
 }
+
+// TestAnExemptionOfBothPathsAndKindsIsRefusedAndTwoSeparateOnesReadBackAlike:
+// the contract lists each path and each kind of an exemption on its own, which
+// a reader takes as either, so the writer refuses one exemption of both (it
+// would read back wider) and the same exemption written as one of paths and
+// one of kinds is written and reads back as it was.
+func TestAnExemptionOfBothPathsAndKindsIsRefusedAndTwoSeparateOnesReadBackAlike(t *testing.T) {
+	t.Parallel()
+	with := func(es ...model.Exemption) model.Bundle {
+		b := termBundle(false)
+		b.Book.Rules[0].Exemptions = es
+		return b
+	}
+	_, err := contract.BundleDoc(with(model.Exemption{Paths: []string{"gen/**"}, Kinds: []string{"test"}, Reason: "x"}))
+	if r, ok := errors.AsType[*contract.Refused](err); !ok || !strings.Contains(r.Why, "go.errors.1: an exemption of both paths and kinds") {
+		t.Fatalf("BundleDoc: %v; want a refusal naming the rule and the exemption", err)
+	}
+	split := with(model.Exemption{Paths: []string{"gen/**"}, Reason: "x"}, model.Exemption{Kinds: []string{"test"}, Reason: "x"})
+	doc, err := contract.BundleDoc(split)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := contract.BookOf(doc).Rules[0].Exemptions
+	want := split.Book.Rules[0].Exemptions
+	if len(got) != len(want) {
+		t.Fatalf("exemptions read back = %+v, want %+v", got, want)
+	}
+	for i := range want {
+		if !slices.Equal(got[i].Paths, want[i].Paths) || !slices.Equal(got[i].Kinds, want[i].Kinds) || got[i].Reason != want[i].Reason {
+			t.Errorf("exemption %d read back = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+}
