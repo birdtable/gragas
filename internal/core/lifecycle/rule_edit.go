@@ -10,7 +10,8 @@ import (
 
 // PlanRuleEdit plans an edit of the lifecycle fields of a rule. A value the
 // rule already has plans nothing, so a second identical run ends "done,
-// nothing to do". It reads the rule as the book holds it: a field that
+// nothing to do", except a kind the rule already exempts, which is refused
+// (checkExempt). It reads the rule as the book holds it: a field that
 // someone edited by hand since is the "before" of the plan, and is changed
 // only because the request names it.
 func PlanRuleEdit(b model.Book, r model.EditRule, m Moment) (Plan, error) {

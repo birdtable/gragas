@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -97,5 +98,26 @@ func TestRuleEditExemptKindWritesOneExemptionThatGuardAndCheckReplay(t *testing.
 		if got := read(t, dir, "language/go/rules/errors.yaml"); got != want || hist(t, dir) != 1 {
 			t.Errorf("gragas %s wrote:\n%s", strings.Join(tc.args, " "), got)
 		}
+	}
+}
+
+// TestTheDryRunOfAnExemptKindIsAGoldenAtThreeWidths: the plan of an
+// exemption of a kind off a terminal, the reason quoted in the line that
+// applies it, ending "declined" with exit 6, against goldens written only with
+// -update by a person who reads the diff. Risk: a plan line that changes shape
+// unseen, or a reason the line to paste does not carry whole.
+func TestTheDryRunOfAnExemptKindIsAGoldenAtThreeWidths(t *testing.T) {
+	t.Parallel()
+	args := []string{"rule", "edit", "go.errors.1", "--exempt-kind", "platform-library", "--exempt-reason", "a library built for every system"}
+	for _, cols := range []string{"80", "60", "40"} {
+		t.Run("rule-exempt-declined-"+cols, func(t *testing.T) {
+			dir, env := exemptRepo(t)
+			env["COLUMNS"] = cols
+			r := run(t, dir, env, args...)
+			if r.code != 6 {
+				t.Fatalf("exit %d, want 6\n%s%s", r.code, r.stdout, r.stderr)
+			}
+			uitest.Golden(t, "rule-exempt-declined-"+cols, "$ gragas "+strings.Join(args, " ")+"\n--- stdout\n"+r.stdout+"--- stderr\n"+r.stderr)
+		})
 	}
 }
