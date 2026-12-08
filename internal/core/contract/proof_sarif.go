@@ -34,9 +34,15 @@ func ProofChecks() []Check {
 // with its message and fix. A finding of a kind that is not a proof kind
 // names no check, and EncodeFindings refuses it.
 func ProofResults(found []model.GateFinding) []Result {
+	return kindResults(found, model.ProofCheck)
+}
+
+// kindResults is found as SARIF results, each under the check checkOf names
+// for its kind, at its file and line, with its message and fix.
+func kindResults(found []model.GateFinding, checkOf func(model.GateKind) string) []Result {
 	out := make([]Result, 0, len(found))
 	for _, f := range found {
-		out = append(out, Result{Check: model.ProofCheck(f.Kind), File: f.File, Line: f.Line, Msg: f.Msg, Fix: f.Fix})
+		out = append(out, Result{Check: checkOf(f.Kind), File: f.File, Line: f.Line, Msg: f.Msg, Fix: f.Fix})
 	}
 	return out
 }

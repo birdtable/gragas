@@ -41,9 +41,5 @@ func ProjectChecks() []Check {
 // and fix. A finding of a kind that is not a project kind names no check, and
 // EncodeFindings refuses it.
 func ProjectResults(found []model.GateFinding) []Result {
-	out := make([]Result, 0, len(found))
-	for _, f := range found {
-		out = append(out, Result{Check: model.ProjectCheckID(f.Kind), File: f.File, Line: f.Line, Msg: f.Msg, Fix: f.Fix})
-	}
-	return out
+	return kindResults(found, model.ProjectCheckID)
 }
