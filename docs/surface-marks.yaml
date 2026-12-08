@@ -435,5 +435,7 @@ changes:
     reason: "the writer's derived fields (16.9): release.Derivation, the one input struct holding the previous bundle, the table of consumer actions and the rulebooks mapped toward, with release.Toward, release.Derived and release.Derive, which give the bump, the changelog and the rule maps; Bundle gains Derived, Bump, Changelog and RuleMaps, and BundleRuleMap is a map toward one rulebook; all experimental, before release 1 ships"
   - step: "73833326dc7c5de34408c0441d3cb3826d97e32e4b1c380b8ef9da2eb228c9c5"
     reason: "model.LiveRule and Coverage.BoundRules, the one predicate for a live rule with a binding, which release health and the bundle's rules_to_bindings both read; both experimental"
+  - step: "5e464677352a14e93e18095e4f4315f9aef629da5c9d41e3f6010dd34a0e6446"
+    reason: "ChangeAsk.Line, the command tree's line maker handed to a plan command's operation, so a refusal's hint is one line quoted for the run's shell and not hand-quoted in the core; experimental"
   - step: "45fa632fe8846d40a117e2482e9cc1550c5c1058127d27e40c5f76c77edc01fe"
     reason: "model.NotChecked.Contract, the row of the tier contract's own, which ends the run whatever the bindings of its tool say, and ProjectCheck.Unjudged, which now keeps a row with a tool and a binding or the contract's own, experimental"

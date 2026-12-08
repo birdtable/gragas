@@ -46,7 +46,7 @@ func Withdraw(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.
 	history := path.Join(first.l.Dir, format.HistoryFile)
 	var cur withdrawing
 	spec := Spec{
-		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run,
+		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
 		Scope: []string{release.WithdrawnPath, history}, Name: req.Release,
 		Plan: func(ctx context.Context) (model.Plan, error) {
 			w, err := readWithdrawal(ctx, p, ask, req)
