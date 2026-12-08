@@ -230,17 +230,6 @@ func partsLacking(b model.Book, parts []string) []string {
 	return out
 }
 
-// countOf is how many of the bindings are the tool's.
-func countOf(bs []audit.Binding, tool string) int {
-	n := 0
-	for _, b := range bs {
-		if b.Tool == tool {
-			n++
-		}
-	}
-	return n
-}
-
 // gateFinding is a finding of the project check.
 func gateFinding(kind model.GateKind, entity, file string, line int, msg, fix string) model.GateFinding {
 	return model.GateFinding{Kind: kind, Entity: entity, Msg: msg, Fix: fix, File: file, Line: line}
