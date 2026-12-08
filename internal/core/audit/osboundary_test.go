@@ -171,8 +171,8 @@ func TestAPlatformLibraryWhoseSlotIsAtItsDefaultIsABoundaryFinding(t *testing.T)
 	const host, pkgs = "linters.settings.depguard.rules.os-host.files", "linters.settings.depguard.rules.no-os-packages.files"
 	clean := func(config string, kinds ...string) audit.Input {
 		repo := fstest.MapFS{
-			"lib/term/size.go":   boundaryRepo()["lib/term/size.go"],
-			"lib/term/size_x.go": {Data: []byte("package term\n\nfunc size() (int, int) { return 80, 24 }\n")},
+			"pkg/term/size.go":   boundaryRepo()["lib/term/size.go"],
+			"pkg/term/size_x.go": {Data: []byte("package term\n\nfunc size() (int, int) { return 80, 24 }\n")},
 			".golangci.yml":      {Data: []byte(config)},
 		}
 		in := boundaryInput(repo, nil)
@@ -181,8 +181,8 @@ func TestAPlatformLibraryWhoseSlotIsAtItsDefaultIsABoundaryFinding(t *testing.T)
 		return in
 	}
 	rules := "version: \"2\"\nlinters:\n  settings:\n    depguard:\n      rules:\n"
-	hostOnly := rules + "        os-host:\n          files: [\"$all\", \"!**/lib/term/**\"]\n"
-	both := hostOnly + "        no-os-packages:\n          files: [\"$all\", \"!**/lib/term/**\"]\n"
+	hostOnly := rules + "        os-host:\n          files: [\"$all\", \"!**/pkg/term/**\"]\n"
+	both := hostOnly + "        no-os-packages:\n          files: [\"$all\", \"!**/pkg/term/**\"]\n"
 
 	got := boundaryMissing(t, clean(hostOnly, "platform-library"))
 	if !strings.Contains(got, "a unit declares the kind platform-library, and "+pkgs+" is still [\"$all\"]") || strings.Contains(got, host) {
@@ -192,7 +192,7 @@ func TestAPlatformLibraryWhoseSlotIsAtItsDefaultIsABoundaryFinding(t *testing.T)
 		t.Errorf("every slot is spared, got %+v", res.Findings)
 	}
 	got = boundaryMissing(t, clean(hostOnly, "cli"))
-	if !strings.Contains(got, host+" spares lib/term, of a unit that does not declare the kind platform-library") || strings.Contains(got, pkgs) {
+	if !strings.Contains(got, host+" spares pkg/term, of a unit that does not declare the kind platform-library") || strings.Contains(got, pkgs) {
 		t.Errorf("a slot that spares a folder of a cli unit is not named alone: %s", got)
 	}
 	if res := audit.Check(t.Context(), clean(rules, "cli")); len(res.Findings) != 0 {
@@ -216,5 +216,35 @@ func TestAFileThatImportsCIsBuiltForNoSystem(t *testing.T) {
 	got := boundaryMissing(t, boundaryInput(repo, nil))
 	if !strings.Contains(got, "the package of lib/c has no file built for darwin, so it does not compile there") {
 		t.Errorf("a darwin file that imports \"C\" is read as built for darwin: %s", got)
+	}
+}
+
+// TestALibraryExportsNoSyscallTypeFromAFileBuiltWithCgo: an importer builds
+// with cgo on by default, so a file that imports "C", or is built only with
+// the cgo tag, still exports what it declares, and a syscall type there is a
+// finding; what such a file defines is still no system's sibling.
+// Planted failure: the export check reads only the files built with cgo off.
+func TestALibraryExportsNoSyscallTypeFromAFileBuiltWithCgo(t *testing.T) {
+	t.Parallel()
+	size := []byte("package c\n\nfunc size() int { return 1 }\n")
+	repo := fstest.MapFS{
+		"lib/c/c_linux.go":    {Data: size},
+		"lib/c/c_windows.go":  {Data: size},
+		"lib/c/c_darwin.go":   {Data: size},
+		"lib/c/raw_darwin.go": {Data: []byte("package c\n\nimport \"C\"\nimport \"syscall\"\n\n// Raw is a signal.\nfunc Raw() syscall.Signal { return 0 }\n")},
+		"lib/c/tagged.go":     {Data: []byte("//go:build cgo\n\npackage c\n\nimport \"syscall\"\n\n// Fd is a handle.\nvar Fd syscall.Handle\n")},
+		".golangci.yml":       {Data: []byte("version: \"2\"\n")},
+	}
+	got := boundaryMissing(t, boundaryInput(repo, nil))
+	for _, want := range []string{
+		"lib/c/raw_darwin.go exports Raw whose type names syscall",
+		"lib/c/tagged.go exports Fd whose type names syscall",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the finding does not say %q: %s", want, got)
+		}
+	}
+	if strings.Contains(got, "no definition") || strings.Contains(got, "compile") {
+		t.Errorf("a file built only with cgo is read as a sibling: %s", got)
 	}
 }

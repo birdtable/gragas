@@ -56,3 +56,35 @@ func TestAFileIsBuiltForASystemAsGoBuildReadsItsNameAndLine(t *testing.T) {
 		}
 	}
 }
+
+// TestAFileIsBuiltWithCgoOnAsGoBuildReadsItsNameAndLine: with cgo on, the cgo
+// tag holds and its negation does not, and a name still decides.
+// Planted failure: the cgo tag is read as false with cgo on, or as true with
+// it off.
+func TestAFileIsBuiltWithCgoOnAsGoBuildReadsItsNameAndLine(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, line string
+		on         bool
+		want       bool
+	}{
+		{"x.go", "//go:build cgo", true, true},
+		{"x.go", "//go:build cgo", false, false},
+		{"x.go", "//go:build !cgo", true, false},
+		{"x.go", "//go:build !cgo", false, true},
+		{"x_darwin.go", "", true, true},
+		{"x_linux.go", "//go:build cgo", true, false},
+	} {
+		var expr constraint.Expr
+		if c.line != "" {
+			e, err := constraint.Parse(c.line)
+			if err != nil {
+				t.Fatalf("%s: %v", c.line, err)
+			}
+			expr = e
+		}
+		if got := buildsFor(c.name, expr, c.on, "darwin", "arm64"); got != c.want {
+			t.Errorf("buildsFor(%s, %q, cgo on %v, darwin/arm64) = %v, want %v", c.name, c.line, c.on, got, c.want)
+		}
+	}
+}

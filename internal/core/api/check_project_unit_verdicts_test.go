@@ -2,7 +2,9 @@ package coreapi
 
 import (
 	"slices"
+	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -99,5 +101,55 @@ func TestABindingNoReaderOfItsToolTakesIsARow(t *testing.T) {
 	want := []string{"h: no reader", "g: no reader of the tool holds the key " + audit.KindOSBoundary + ", so arch.ports.25 was not checked"}
 	if !slices.Equal(msgs, want) {
 		t.Errorf("unjudgedTools = %q, want %q", msgs, want)
+	}
+}
+
+// TestAGroupInAFolderLooksUpUnitsAndKindsByRootPaths: a package's own config
+// file is read with the repository set to its folder, and the unit and the
+// kinds of each file it reads are looked up by the file's path from the
+// repository's root, as its exemption rows are. Only sub/pkg/only is a judged
+// unit of the kind, so the one finding is its compile item, and its spared
+// folder is no finding.
+// Planted failure: UnitOf is asked a path of the group's folder, so the unit
+// reads as outside and the compile item is lost; or KindsAt is, so the folder
+// the slots spare is a finding.
+func TestAGroupInAFolderLooksUpUnitsAndKindsByRootPaths(t *testing.T) {
+	t.Parallel()
+	const host, pkgs = "linters.settings.depguard.rules.os-host.files", "linters.settings.depguard.rules.no-os-packages.files"
+	const file = "sub/pkg/only/only_linux.go"
+	spare := "        %s:\n          files: [\"$all\", \"!**/pkg/only/**\"]\n"
+	config := "version: \"2\"\nlinters:\n  settings:\n    depguard:\n      rules:\n" +
+		strings.ReplaceAll(spare, "%s", "os-host") + strings.ReplaceAll(spare, "%s", "no-os-packages")
+	src := audit.Source{
+		Tool: "gragas", Files: []string{".golangci.yml"}, Kind: audit.KindOSBoundary,
+		Host: host, Slots: []string{host, pkgs}, SlotKind: "platform-library",
+	}
+	in := audit.Input{
+		Repo: fstest.MapFS{
+			"sub/.golangci.yml": {Data: []byte(config)},
+			file:                {Data: []byte("package only\n\n// F is linux's.\nfunc F() {}\n")},
+		},
+		Kinds: []string{"platform-library"},
+		KindsAt: func(f string) []string {
+			if f == file {
+				return []string{"platform-library"}
+			}
+			return nil
+		},
+		UnitOf: func(_, f string) audit.Unit {
+			if f == file {
+				return audit.UnitJudged
+			}
+			return audit.UnitOutside
+		},
+	}
+	g := configGroup{dir: "sub", bindings: []audit.Binding{{Rule: "arch.ports.25", Tool: "gragas", Key: audit.KindOSBoundary}}}
+	got := checkGroup(t.Context(), in, src, g)
+	if len(got.Findings) != 1 || len(got.NotChecked) != 0 {
+		t.Fatalf("want one finding, got %+v", got)
+	}
+	msg := got.Findings[0].Missing
+	if !strings.Contains(msg, "the package of pkg/only has no file built for darwin, windows") || strings.Contains(msg, "spares") {
+		t.Errorf("the group's files are looked up by paths of its folder: %s", msg)
 	}
 }

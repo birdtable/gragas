@@ -31,14 +31,16 @@ type boundaryItem struct {
 
 // boundaryFile is one non-test Go file of a package as os-boundary reads it:
 // its package's name, whether it names a system (NamesAnOS), the systems of
-// the list it is built for, its top-level identifiers (Name, or Type.Method)
-// with the text of what each exports, and its exported identifiers whose type
-// names syscall or golang.org/x/sys.
+// the list it is built for with cgo off, whether it is built for one of them
+// with cgo on, its top-level identifiers (Name, or Type.Method) with the text
+// of what each exports, and its exported identifiers whose type names syscall
+// or golang.org/x/sys.
 type boundaryFile struct {
 	path    string
 	pkg     string
 	names   bool
 	systems []string
+	withCgo bool
 	decls   map[string]string
 	sysAPI  []string
 }
@@ -53,8 +55,9 @@ type boundaryFile struct {
 //     system of the list, by itself or another file: a file for that system, or
 //     an _other or !<os> fallback.
 //   - Outside a folder named internal and package main, no exported
-//     identifier's type names syscall or golang.org/x/sys, and one declared in
-//     two files has the same type, or signature, in each.
+//     identifier's type names syscall or golang.org/x/sys, in a file built with
+//     cgo off or on, and one declared in two files has the same type, or
+//     signature, in each.
 //
 // A _test.go file is never read. A file that does not parse is a finding,
 // never a pass. Only the units that judge the rule are reported, less the
@@ -263,18 +266,20 @@ func apiPackage(dir string, files []boundaryFile) bool {
 }
 
 // apiItems is the exported identifiers of a package whose type names syscall
-// or golang.org/x/sys, and those declared in two files built for a system of
-// the list with a different type or signature.
+// or golang.org/x/sys, in a file built for a system of the list with cgo off
+// or on, since an importer builds with cgo on by default; and those declared
+// in two files built for a system of the list with a different type or
+// signature.
 func apiItems(files []boundaryFile) []boundaryItem {
 	var items []boundaryItem
 	shapes := map[string][]boundaryFile{}
 	for _, f := range files {
-		if len(f.systems) == 0 {
-			continue
-		}
-		if len(f.sysAPI) > 0 {
+		if len(f.sysAPI) > 0 && (len(f.systems) > 0 || f.withCgo) {
 			items = append(items, boundaryItem{[]string{f.path}, f.path + " exports " + strings.Join(f.sysAPI, ", ") +
 				plural(f.sysAPI, " whose type names", " whose types name") + " syscall or golang.org/x/sys"})
+		}
+		if len(f.systems) == 0 {
+			continue
 		}
 		for id := range f.decls {
 			if exportedDecl(id) {
@@ -349,6 +354,9 @@ func readBoundaryFile(p string, body []byte) (boundaryFile, bool) {
 		if slices.ContainsFunc(boundaryArches(), func(arch string) bool { return builtFor(name, expr, cgo, s, arch) }) {
 			f.systems = append(f.systems, s)
 		}
+		if slices.ContainsFunc(boundaryArches(), func(arch string) bool { return buildsFor(name, expr, true, s, arch) }) {
+			f.withCgo = true
+		}
 	}
 	d := declReader{f: &f, sys: sysImports(file), text: func(n ast.Node) string {
 		if n == nil {
@@ -382,7 +390,10 @@ func (d declReader) decl(decl ast.Decl) {
 		if x.Recv != nil && len(x.Recv.List) > 0 {
 			id = recvName(x.Recv.List[0].Type) + "." + id
 		}
-		sig := d.text(x.Type.Params) + " " + d.text(x.Type.Results)
+		sig := d.text(x.Type.Params) + " "
+		if x.Type.Results != nil {
+			sig += d.text(x.Type.Results)
+		}
 		if x.Type.TypeParams != nil {
 			sig = d.text(x.Type.TypeParams) + sig
 		}
@@ -557,12 +568,18 @@ func buildExpr(file *ast.File) constraint.Expr {
 
 // builtFor is whether go build builds a file of that name and constraint for
 // goos and goarch, with cgo off: the file does not import "C" (cgo), which
-// with cgo off go build leaves out on every system; its name's _GOOS, _GOARCH
-// or _GOOS_GOARCH match (goodOSArchFile); and its constraint holds with goos,
-// goarch, unix on a unix system, gc and each go1.N release true, and every
-// other tag false.
+// with cgo off go build leaves out on every system, and buildsFor holds.
 func builtFor(name string, expr constraint.Expr, cgo bool, goos, goarch string) bool {
-	if cgo || !nameBuiltFor(name, goos, goarch) {
+	return !cgo && buildsFor(name, expr, false, goos, goarch)
+}
+
+// buildsFor is whether go build builds a file of that name and constraint for
+// goos and goarch, with cgo on when cgoOn, whatever the file imports: its
+// name's _GOOS, _GOARCH or _GOOS_GOARCH match (goodOSArchFile); and its
+// constraint holds with goos, goarch, unix on a unix system, gc, each go1.N
+// release and cgo when cgoOn true, and every other tag false.
+func buildsFor(name string, expr constraint.Expr, cgoOn bool, goos, goarch string) bool {
+	if !nameBuiltFor(name, goos, goarch) {
 		return false
 	}
 	if expr == nil {
@@ -572,6 +589,8 @@ func builtFor(name string, expr constraint.Expr, cgo bool, goos, goarch string) 
 		switch {
 		case tag == goos, tag == goarch, tag == "gc", strings.HasPrefix(tag, "go1."):
 			return true
+		case tag == "cgo":
+			return cgoOn
 		case tag == "unix":
 			return goos != "windows" && goos != "plan9" && goos != "js" && goos != "wasip1"
 		}

@@ -127,8 +127,8 @@ func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audi
 
 // checkGroup judges src's config file in g's folder against g's bindings. A
 // package's file is read with the repository set to its folder, and its
-// findings, its waived findings and the exemption rows it is looked up by
-// name paths of the repository's root.
+// findings, its waived findings, and the exemption rows, units and kinds it is
+// looked up by name paths of the repository's root.
 func checkGroup(ctx context.Context, in audit.Input, src audit.Source, g configGroup) audit.Result {
 	one := in
 	one.Sources, one.Bindings = []audit.Source{src}, g.bindings
@@ -138,9 +138,15 @@ func checkGroup(ctx context.Context, in audit.Input, src audit.Source, g configG
 			return audit.Result{NotChecked: []audit.NotChecked{{Tool: src.Tool, Why: "the folder " + g.dir + " could not be read: " + err.Error()}}}
 		}
 		one.Repo = sub
+		dir := g.dir
 		if at := in.ExemptAt; at != nil {
-			dir := g.dir
 			one.ExemptAt = func(rule, file string) (string, bool) { return at(rule, path.Join(dir, file)) }
+		}
+		if of := in.UnitOf; of != nil {
+			one.UnitOf = func(rule, file string) audit.Unit { return of(rule, path.Join(dir, file)) }
+		}
+		if at := in.KindsAt; at != nil {
+			one.KindsAt = func(file string) []string { return at(path.Join(dir, file)) }
 		}
 	}
 	got := audit.Check(ctx, one)
@@ -151,4 +157,27 @@ func checkGroup(ctx context.Context, in audit.Input, src audit.Source, g configG
 		got.Exempt[i].File = path.Join(g.dir, got.Exempt[i].File)
 	}
 	return got
+}
+
+// unjudgedTools is a row for each tool that has bindings and no source among
+// sources, and one for each binding of a tool that has a source when no
+// source takes it (audit.Source.Takes), so that no binding is dropped without
+// a word.
+func unjudgedTools(bs []audit.Binding, sources []audit.Source, why string) []model.NotChecked {
+	var out []model.NotChecked
+	seen := map[string]bool{}
+	for _, b := range bs {
+		if seen[b.Tool] || slices.ContainsFunc(sources, func(s audit.Source) bool { return s.Tool == b.Tool }) {
+			continue
+		}
+		seen[b.Tool] = true
+		out = append(out, model.NotChecked{Tool: b.Tool, Bindings: countOf(bs, b.Tool), Msg: b.Tool + ": " + why})
+	}
+	for _, b := range bs {
+		if seen[b.Tool] || slices.ContainsFunc(sources, func(s audit.Source) bool { return s.Takes(b) }) {
+			continue
+		}
+		out = append(out, model.NotChecked{Tool: b.Tool, Bindings: 1, Msg: b.Tool + ": no reader of the tool holds the key " + b.Key + ", so " + b.Rule + " was not checked"})
+	}
+	return out
 }
