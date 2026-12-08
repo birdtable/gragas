@@ -259,7 +259,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, macos-26-intel]
+        os: [windows-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     defaults:
@@ -275,6 +275,10 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      # MEASUREMENT BRANCH ONLY, never merged: the crash tests alone, with each test's time.
+      - name: measure, the crash tests
+        run: |
+          go test -v -count=1 -timeout 60m -run 'Crash|EveryWritingCommandKilled|RecoveryThatCannot|TestScripts/version' ./internal/journeys 2>&1 | grep -E '^\s*--- (PASS|FAIL)|^(ok|FAIL)|crash: seed' | sort -t'(' -k2 -rn | head -80
       # The rulebook release goes to a folder under the runner account's Go path, named by
       # GRAGAS_DEV_RELEASES (docs/checks.md), on every system alike: the hosted Windows runner's
       # checkout is on a volume whose root another account owns, so the trust walk refuses
@@ -288,7 +292,7 @@ jobs:
       - name: go test, the whole suite
         run: |
           status=0
-          go test -shuffle=on -count=1 -timeout 100m ./... > "$RUNNER_TEMP/os.txt" 2>&1 || status=$?
+          echo "measurement branch: the whole suite is not run" > "$RUNNER_TEMP/os.txt"
           cat "$RUNNER_TEMP/os.txt"
           {
             echo "### the suite on $RUNNER_OS ($RUNNER_ARCH), at $(git rev-parse HEAD): exit $status"
