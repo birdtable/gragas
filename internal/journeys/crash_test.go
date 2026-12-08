@@ -16,7 +16,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -407,16 +406,6 @@ func crashSettings(t *testing.T) (seed uint64, count int) {
 	return seed, count
 }
 
-// boundaries is the map boundaryMap answers, made once for the package: five
-// tests read it, and the plans of 1 to 12 files numbered the same boundaries
-// for each, so the runs are made by whichever test asks first and the others
-// wait for its answer. failed is what that first run said went wrong.
-var boundaries struct { //nolint:gochecknoglobals // the map made once for the run, from the first crash test that asks; nothing writes it after
-	once   sync.Once
-	m      map[int][]string
-	failed string
-}
-
 // boundaryMap runs the plan of each size once to its end and reads the
 // stage of every boundary it numbered: map[files][boundary] is the stage.
 // The runs are made once for the whole package, one after another, in the
@@ -425,7 +414,7 @@ var boundaries struct { //nolint:gochecknoglobals // the map made once for the r
 // caller gets a copy it may change.
 func boundaryMap(t *testing.T) map[int][]string {
 	t.Helper()
-	boundaries.once.Do(func() {
+	b.boundsOnce.Do(func() {
 		got := make([][]string, maxFiles+1)
 		t.Run("boundaries", func(t *testing.T) {
 			for n := 1; n <= maxFiles; n++ {
@@ -434,20 +423,20 @@ func boundaryMap(t *testing.T) map[int][]string {
 				})
 			}
 		})
-		boundaries.m = map[int][]string{}
+		b.bounds = map[int][]string{}
 		for n := 1; n <= maxFiles; n++ {
 			if len(got[n]) == 0 {
-				boundaries.failed = fmt.Sprintf("the full run of %d files numbered no boundary", n)
+				b.failed = fmt.Sprintf("the full run of %d files numbered no boundary", n)
 				return
 			}
-			boundaries.m[n] = got[n]
+			b.bounds[n] = got[n]
 		}
 	})
-	if boundaries.failed != "" {
-		t.Fatal(boundaries.failed)
+	if b.failed != "" {
+		t.Fatal(b.failed)
 	}
-	out := make(map[int][]string, len(boundaries.m))
-	for n, at := range boundaries.m {
+	out := make(map[int][]string, len(b.bounds))
+	for n, at := range b.bounds {
 		out[n] = slices.Clone(at)
 	}
 	return out

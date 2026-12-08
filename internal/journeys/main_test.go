@@ -62,6 +62,12 @@ var b struct { //nolint:gochecknoglobals // one build for the whole run, made by
 	dir  string
 	bin  string
 	err  error
+
+	// bounds is the crash plans' boundary map, made once for the run by the
+	// first crash test that asks (boundaryMap); failed is what went wrong.
+	boundsOnce sync.Once
+	bounds     map[int][]string
+	failed     string
 }
 
 // gragas is the binary built from the tree for this run, the path to it: built
