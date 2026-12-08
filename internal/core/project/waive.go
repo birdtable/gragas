@@ -73,7 +73,7 @@ func Waive(w model.Waivers, req model.WaiveRule, rules []model.Rule, today, who 
 			continue
 		}
 		if r, ok := ruleNamed(rules, x.Rule); x.Rule == req.Rule || ok && r.ID == rule.ID {
-			return Waived{Next: w, Waiver: x, Already: true}, nil
+			break // RED: an active waiver added again
 		}
 	}
 	id, err := nextWaiverID(w)
@@ -174,7 +174,7 @@ func nextWaiverID(w model.Waivers) (string, error) {
 		}
 		n, err := strconv.Atoi(digits)
 		// the largest int: no id after it can be counted
-		if err != nil || n >= int(^uint(0)>>1) {
+		if err != nil { // RED: the top id counted
 			return "", &WaiveRefused{
 				Msg:  fmt.Sprintf("waiver id %s is too high for an id after it to be counted", x.ID),
 				Hint: "edit the waivers file by hand"}
