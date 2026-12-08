@@ -124,10 +124,16 @@ func notFound(b model.Book, id string) error {
 	return refuse("list the rules with gragas rule list", "the rule %s is not in the book", id)
 }
 
-func checkEdit(b model.Book, rule model.Rule, r model.EditRule) error {
-	other := r.Owner != nil || r.ReviewBy != nil || r.ZeroBy != nil || len(r.AddParts)+len(r.AddPaths)+len(r.AddKinds) > 0 ||
+// asksMore says the edit asks for a field besides --uncite, which a retired
+// rule does not take.
+func asksMore(r model.EditRule) bool {
+	return r.Owner != nil || r.ReviewBy != nil || r.ZeroBy != nil || len(r.AddParts)+len(r.AddPaths)+len(r.AddKinds) > 0 ||
 		len(r.Relates)+len(r.Conflicts)+len(r.Depends)+len(r.Covers)+len(r.Cite) > 0 ||
 		r.ExemptKind != "" || r.ExemptReason != ""
+}
+
+func checkEdit(b model.Book, rule model.Rule, r model.EditRule) error {
+	other := asksMore(r)
 	switch {
 	case rule.Status == model.Retired && other:
 		return refuse("restore it first with gragas rule restore "+r.ID+"; a retired rule takes --uncite alone", "%s is retired, and a retired rule is not edited but to uncite a source", r.ID)
