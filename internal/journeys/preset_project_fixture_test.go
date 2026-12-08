@@ -103,7 +103,8 @@ func TestPresetInAProjectThatPinsACachedReleaseWritesChecksAndRefusesALink(t *te
 	ends(t, "fetch --apply", run(t, dir, env, "fetch", "--apply"), 0, "is fetched", m[1])
 
 	file := filepath.Join(dir, presetFile)
-	ends(t, "preset without --apply", run(t, dir, env, "preset"), 0, presetFile)
+	// a dry run that has a file to write is declined, as every change's is
+	ends(t, "preset without --apply", run(t, dir, env, "preset"), 6, presetFile)
 	if _, err := os.Stat(file); err == nil {
 		t.Fatal("a dry run wrote the preset")
 	}
