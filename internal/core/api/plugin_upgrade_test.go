@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-console/shell"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -47,6 +48,8 @@ func upSource(w *porttest.World, at string, versions map[string]string) {
 func upAsk(root model.Root, cmd, run string) model.ChangeAsk {
 	a := changeAsk(root, cmd)
 	a.Run = run
+	// the command tree's line maker, for a POSIX shell
+	a.Line = func(argv []string) (string, error) { return shell.Quote(shell.POSIX, argv) }
 	return a
 }
 
@@ -251,6 +254,24 @@ func TestPluginUpgradeRefusalsSayTheLineToType(t *testing.T) {
 	upSource(w, "/work/my src", map[string]string{"1.1.0": grantsNew})
 	if r := refusal(empty, "/work/my src", "standin"); r.Hint() != "gragas plugin add '/work/my src/standin/1.1.0'" {
 		t.Errorf("not installed, a source with a space: next %q", r.Hint())
+	}
+
+	// a source with a quote, a space and a $ is one word of the line the
+	// tree's line maker made; one with a newline has no line, and the hint says
+	// so in words, with no quoting made here
+	upSource(w, "/work/it's $my src", map[string]string{"1.1.0": grantsNew})
+	if r := refusal(empty, "/work/it's $my src", "standin"); r.Hint() != `gragas plugin add '/work/it'\''s $my src/standin/1.1.0'` {
+		t.Errorf("not installed, a source with a quote, a space and a $: next %q", r.Hint())
+	}
+	upSource(w, "/work/two\nlines", map[string]string{"1.1.0": grantsNew})
+	if r := refusal(empty, "/work/two\nlines", "standin"); strings.ContainsAny(r.Hint(), "\n'") || !strings.HasPrefix(r.Hint(), "gragas plugin add <folder>") {
+		t.Errorf("not installed, a source with a newline: next %q", r.Hint())
+	}
+	// and with no line maker at all the hint is the words, never a hand-quoted line
+	bare := upAsk(empty, "gragas plugin upgrade", "up-bare")
+	bare.Line = nil
+	if _, r, err := coreapi.PluginUpgradeFrom(ctx, w.Ports(), "/work/src", "standin", bare); err != nil || r == nil || !strings.HasPrefix(r.Hint(), "gragas plugin add <folder>") {
+		t.Errorf("no line maker: refusal %v, %v", r, err)
 	}
 
 	newer := w.Seed("/work/newer", map[string]string{"keep": "k"})
