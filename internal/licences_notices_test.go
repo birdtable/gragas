@@ -9,7 +9,7 @@ import (
 )
 
 // noticeRule is the line that opens each entry of notices/gragas.txt.
-var noticeRule = strings.Repeat("=", 72)
+const noticeRule = "========================================================================"
 
 // noticeEntry is one entry of notices/gragas.txt: the "<module> <version>" line after the rule, and
 // whether the line after that is a "Licence:" line that names an id.
