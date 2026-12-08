@@ -350,6 +350,7 @@ budgets:
   # raised by 26, from 12090 to 12116: lint's limits on a function's arguments and its cognitive complexity split the preset write,
   # presetPluginsRun's options in a presetOpts and writePresets in three, the manifest names, the check and the replace
   # (cmd/gragas-dev/presetplugins.go, 43 lines added and 17 removed)
-    limit: 12116
+  # raised by 46, from 12116 to 12162, the count on the tree merged with main 2b0b186e6: fetch, tools-check and tools-go read tools.yaml through one reader that refuses a tool id written twice, naming the id and both lines, since each took the first row of an id and a second row was never read (cmd/gragas-dev/toolids.go, 43, with tools-go's read in toolsgo.go, 3)
+    limit: 12162
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"

@@ -96,9 +96,9 @@ func fetchTool(ctx context.Context, j fetchJob, out *say.Speaker) error {
 	if bin == "" {
 		bin = filepath.Join(".tools", "bin")
 	}
-	data, err := os.ReadFile(under(j.dir, pins))
+	data, err := readPinsFile(under(j.dir, pins))
 	if err != nil {
-		return fmt.Errorf("read file: %w", err)
+		return err
 	}
 	pin, err := readToolPin(data, j.id, j.platform)
 	if err != nil {
