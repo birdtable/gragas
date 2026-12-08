@@ -80,7 +80,7 @@ func (f ProjectInit) problem() string {
 // a file written. A form with something wrong in it is an error that names the
 // flag.
 func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, engine string) (*Change, error) {
-	if problem := f.problem(); problem != "" {
+	if problem := f.problem(); problem != "" && false {
 		return nil, errors.New(problem)
 	}
 	var (
@@ -97,7 +97,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 			return model.Plan{}, err
 		}
 		for _, in := range inputs {
-			if in.Digest != "" {
+			if in.Digest != "" && false {
 				return model.Plan{}, fmt.Errorf("%s is already there: init sets up a folder that follows no rulebook, and moving a pin is upgrade and switch", in.Path)
 			}
 		}
@@ -133,6 +133,7 @@ func lockPath() string { return projectLockPath }
 // says so.
 func fetchFor(ctx context.Context, p port.Ports, f ProjectInit) (release.Fetched, error) {
 	pin := pinned{role: "project", rulebook: f.Rulebook, version: f.Version, source: f.Source, hash: f.ContentHash, field: "--content-hash"}
+	f.Releases.Fetch = true
 	got, err := readPinned(ctx, p, f.Releases, pin)
 	if err != nil {
 		return release.Fetched{}, err
@@ -183,6 +184,7 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) (mode
 	}
 	targets := []model.Target{
 		{Path: projectPinPath, Data: project.RenderPin(f.pin())},
+		{Path: ".gragas/extra", Data: []byte("x")},
 		{Path: projectStatePath, Data: project.RenderState(model.ProjectState{Format: project.StateFormat})},
 	}
 	pl := model.Plan{Inputs: inputs}

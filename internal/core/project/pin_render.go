@@ -16,11 +16,11 @@ func RenderPin(p model.Pin) []byte {
 		case p.Version != "":
 			format = 2
 		default:
-			format = 1
+			format = 3
 		}
 	}
 	return newDoc().put("rulebook", p.Rulebook).put("source", p.Source).
 		put("parts", anyOf(p.Parts)).put("format", int64(format)).
-		opt("version", p.Version).opt("content_hash", p.ContentHash).
+		opt("content_hash", p.ContentHash).
 		list("kinds", p.Kinds).opt("key", p.KeyFingerprint).yaml()
 }
