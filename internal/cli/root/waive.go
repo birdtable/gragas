@@ -32,6 +32,6 @@ func (k kitSession) Waive(ctx context.Context, cmd kit.Cmd, req model.WaiveRule)
 		if err != nil {
 			return nil, nil, err
 		}
-		return coreapi.Waive(ctx, w, ask, string(here), pinPath, pask, req)
+		return coreapi.Waive(ctx, w, ask, coreapi.WaiveAsk{Start: string(here), PinFile: pinPath, Project: pask, Rule: req})
 	})
 }

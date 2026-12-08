@@ -19,6 +19,14 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
+// WaiveAsk is what a waive is asked: the project found from Start, its pin at
+// PinFile, read through Project, and the waiver Rule asks for.
+type WaiveAsk struct {
+	Start, PinFile string
+	Project        ProjectAsk
+	Rule           model.WaiveRule
+}
+
 // waiving is one reading of the project for a waive: where the waivers file
 // is, the bytes it was read from and what the request makes of it.
 type waiving struct {
@@ -32,13 +40,13 @@ type waiving struct {
 	got project.Waived
 }
 
-// Waive is the change that adds the waiver req asks for to the project found
-// from start, its pin at pinFile. A request with a field missing or not what
+// Waive is the change that adds the waiver wa.Rule asks for to the project
+// wa names. A request with a field missing or not what
 // the waivers file holds is refused as usage, and a rule no id or alias of
 // the locked release names is refused; neither reads further. An active
 // waiver of the same rule and path is a plan with nothing to do.
-func Waive(ctx context.Context, p port.Ports, ask model.ChangeAsk, start, pinFile string, pask ProjectAsk, req model.WaiveRule) (*Change, *model.Refusal, error) {
-	first, err := readWaiving(ctx, p, ask, start, pinFile, pask, req)
+func Waive(ctx context.Context, p port.Ports, ask model.ChangeAsk, wa WaiveAsk) (*Change, *model.Refusal, error) {
+	first, err := readWaiving(ctx, p, ask, wa)
 	if r, refused, err := waiveRefusal(err); refused || err != nil {
 		return nil, r, err
 	}
@@ -47,7 +55,7 @@ func Waive(ctx context.Context, p port.Ports, ask model.ChangeAsk, start, pinFil
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
 		Scope: []string{first.file},
 		Plan: func(ctx context.Context) (model.Plan, error) {
-			w, err := readWaiving(ctx, p, ask, start, pinFile, pask, req)
+			w, err := readWaiving(ctx, p, ask, wa)
 			if err != nil {
 				return model.Plan{}, err
 			}
@@ -90,11 +98,12 @@ func waiveRefusal(err error) (*model.Refusal, bool, error) {
 	return &r, true, nerr
 }
 
-// readWaiving reads what a waive of req plans against: the project at its
+// readWaiving reads what the waive wa asks plans against: the project at its
 // lock, the rules of the release the lock names and the waivers file as the
 // tree holds it. A waivers file that does not parse is not ready, as for every
 // command that reads it; an absent one holds no waivers.
-func readWaiving(ctx context.Context, p port.Ports, ask model.ChangeAsk, start, pinFile string, pask ProjectAsk, req model.WaiveRule) (waiving, error) {
+func readWaiving(ctx context.Context, p port.Ports, ask model.ChangeAsk, wa WaiveAsk) (waiving, error) {
+	pask, req := wa.Project, wa.Rule
 	if err := ctx.Err(); err != nil {
 		return waiving{}, err
 	}
@@ -108,9 +117,9 @@ func readWaiving(ctx context.Context, p port.Ports, ask model.ChangeAsk, start, 
 	today := p.Clock.Now().UTC().Format("2006-01-02")
 	// the fields first: a request that cannot be a waiver reads nothing
 	if err := project.WaiveFields(req, today); err != nil {
-		return waiving{}, err
+		return waiving{}, fmt.Errorf("waive %s: %w", req.Rule, err)
 	}
-	l, err := loadAtLock(ctx, p, start, pinFile, pask)
+	l, err := loadAtLock(ctx, p, wa.Start, wa.PinFile, pask)
 	if err != nil {
 		return waiving{}, err
 	}
@@ -123,7 +132,7 @@ func readWaiving(ctx context.Context, p port.Ports, ask model.ChangeAsk, start, 
 	w.data, err = p.Tree.Read(l.Root, w.file)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		w.data, err = nil, nil
+		w.data = nil
 	case err == nil:
 		w.exists = true
 		if have, err = project.ParseWaivers(w.file, w.data); err != nil {
@@ -134,7 +143,7 @@ func readWaiving(ctx context.Context, p port.Ports, ask model.ChangeAsk, start, 
 		return waiving{}, fmt.Errorf("read %s: %w", w.file, err)
 	}
 	if w.got, err = project.Waive(have, req, book.Rules, today, who); err != nil {
-		return waiving{}, err
+		return waiving{}, fmt.Errorf("waive %s: %w", req.Rule, err)
 	}
 	return w, nil
 }

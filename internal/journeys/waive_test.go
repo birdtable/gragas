@@ -3,10 +3,15 @@ package journeys
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
-	"time"
 )
+
+// createdOn is the day the binary records a waiver as made on, which its clock
+// gives and no test sets: a day of this century before 2090, so the expiry,
+// 2099-12-31, is kept.
+var createdOn = regexp.MustCompile(`\b20[0-8]\d-\d{2}-\d{2}\b`)
 
 // waiveArgs is a whole waive of go.errors.1, the fixture book's must rule, for
 // internal/legacy, with expiry and any more flags.
@@ -37,13 +42,11 @@ func TestAWaiverIsPlannedThenRecordedOnceEvenForAMustRule(t *testing.T) {
 			t.Fatalf("%s wrote the waivers file (%v)", what, err)
 		}
 	}
-	today := time.Now().UTC().Format(time.DateOnly)
-
 	args := waiveArgs("2099-12-31")
 	plan := run(t, dir, env, args...)
 	ends(t, "waive without --apply", plan, 6, "waiver w-1", "go.errors.1 waived for internal/legacy", "no plugin of this release gives the text", ".gragas/waivers.yaml")
 	unwritten("a dry run")
-	goldenShown(t, "waive-plan-80", strings.ReplaceAll(scrub(transcript(args, plan), dir), today, "<today>"))
+	goldenShown(t, "waive-plan-80", createdOn.ReplaceAllString(scrub(transcript(args, plan), dir), "<today>"))
 
 	for _, tc := range []struct {
 		what string
@@ -67,10 +70,13 @@ func TestAWaiverIsPlannedThenRecordedOnceEvenForAMustRule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"id: w-1", "rule: go.errors.1", "path: internal/legacy", "kind: planned-fix", "2099-12-31", "gragas waive", today, "state: active"} {
+	for _, want := range []string{"id: w-1", "rule: go.errors.1", "path: internal/legacy", "kind: planned-fix", "2099-12-31", "gragas waive", "state: active"} {
 		if !strings.Contains(string(written), want) {
 			t.Errorf("the waivers file lacks %q:\n%s", want, written)
 		}
+	}
+	if !createdOn.Match(written) {
+		t.Errorf("the waivers file names no day it was made on:\n%s", written)
 	}
 	ends(t, "a second identical waive", run(t, dir, env, append(args, "--apply")...), 0, "nothing to do")
 	if again, _ := os.ReadFile(file); string(again) != string(written) {

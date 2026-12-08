@@ -2,7 +2,6 @@ package project
 
 import (
 	"fmt"
-	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -174,7 +173,8 @@ func nextWaiverID(w model.Waivers) (string, error) {
 			continue
 		}
 		n, err := strconv.Atoi(digits)
-		if err != nil || n == math.MaxInt {
+		// the largest int: no id after it can be counted
+		if err != nil || n >= int(^uint(0)>>1) {
 			return "", &WaiveRefused{
 				Msg:  fmt.Sprintf("waiver id %s is too high for an id after it to be counted", x.ID),
 				Hint: "edit the waivers file by hand"}

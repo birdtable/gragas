@@ -30,7 +30,6 @@ type session struct {
 	kit.Explains  // nor this
 	kit.Projects  // nor this
 	kit.Releases  // nor this
-	kit.Waivers   // nor this
 	kit.Plugins   // nor this
 	json, sarif   bool
 	got           model.Validation
@@ -217,6 +216,7 @@ func (s *session) SourceEdit(context.Context, kit.Cmd, model.EditSource) int    
 func (s *session) SourceRemove(context.Context, kit.Cmd, model.RemoveSource) int           { return 0 }
 func (s *session) Import(context.Context, kit.Cmd, model.ImportInput) int                  { return 0 }
 func (s *session) Fix(context.Context, kit.Cmd, []string) int                              { return 0 }
+func (s *session) Waive(context.Context, kit.Cmd, model.WaiveRule) int                     { return 0 }
 func (s *session) DecisionNew(context.Context, kit.Cmd, model.NewDecisionRecord) int       { return 0 }
 func (s *session) DecisionSupersede(context.Context, kit.Cmd, model.SupersedeDecision) int { return 0 }
 func (s *session) Undo(context.Context, kit.Cmd) int                                       { return 0 }

@@ -35,7 +35,6 @@ type session struct {
 	kit.Explains  // nor this
 	kit.Projects  // nor this
 	kit.Releases  // nor this
-	kit.Waivers   // nor this
 	kit.Plugins   // nor this
 	json          bool
 	got           model.AttentionListing
@@ -59,6 +58,7 @@ func (s *session) Tools(context.Context) (model.ToolsListing, error) {
 }
 func (s *session) Import(context.Context, kit.Cmd, model.ImportInput) int { return 0 }
 func (s *session) Fix(context.Context, kit.Cmd, []string) int             { return 0 }
+func (s *session) Waive(context.Context, kit.Cmd, model.WaiveRule) int    { return 0 }
 func (s *session) Attention(context.Context) (model.AttentionListing, error) {
 	return s.got, s.err
 }
