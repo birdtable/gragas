@@ -132,37 +132,39 @@ func TestTwoChecksOfOneTreeAnswerByteForByteTheSame(t *testing.T) {
 // project with no pin, a lock that cannot be read or is not YAML, a pin that
 // is not YAML, or a rule file of the pinned book that is not YAML, ends on
 // the code that says it could not judge the project, naming why, and never 0.
-// With no pin and no book there is nothing check reads: it is refused, exit
-// 5, naming the pin it looked for. Each other case is not ready, exit 4.
+// With no pin and no rulebook, in the folder or at the merge base, there is
+// nothing check reads: it is refused, exit 5, naming the pin it looked for. Each other case is not ready, exit 4.
 // Risk: a check that passes a project it could not read, so a removed pin or
 // a broken lock turns the gate green.
 func TestACheckThatCannotReadTheProjectNeverEndsDone(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name  string
-		plant func(t *testing.T, dir string)
+		plant func(t *testing.T, dir string, env map[string]string)
 		code  int
 		says  []string
 	}{
-		{"no pin", func(t *testing.T, dir string) {
+		{"no pin", func(t *testing.T, dir string, env map[string]string) {
 			t.Helper()
 			removeAll(t, filepath.Join(dir, ".gragas", "pin.yaml"), filepath.Join(dir, "book"))
+			commitAll(t, dir, env)
+			gitIn(t, dir, env, "branch", "-f", gateBase)
 		}, 5, []string{"refused", ".gragas/pin.yaml"}},
-		{"a pin that is not YAML", func(t *testing.T, dir string) {
+		{"a pin that is not YAML", func(t *testing.T, dir string, _ map[string]string) {
 			t.Helper()
 			filestest.WriteFile(t, filepath.Join(dir, ".gragas", "pin.yaml"), []byte("rulebook: [\n"))
 		}, 4, []string{"not ready", "pin.yaml"}},
-		{"a lock that cannot be read", func(t *testing.T, dir string) {
+		{"a lock that cannot be read", func(t *testing.T, dir string, _ map[string]string) {
 			t.Helper()
 			if err := os.Mkdir(filepath.Join(dir, ".gragas", "lock.yaml"), 0o755); err != nil {
 				t.Fatal(err)
 			}
 		}, 4, []string{"not ready", "lock.yaml"}},
-		{"a lock that is not YAML", func(t *testing.T, dir string) {
+		{"a lock that is not YAML", func(t *testing.T, dir string, _ map[string]string) {
 			t.Helper()
 			filestest.WriteFile(t, filepath.Join(dir, ".gragas", "lock.yaml"), []byte("rulebook: [\n"))
 		}, 4, []string{"not ready", "lock.yaml"}},
-		{"a rule file that is not YAML", func(t *testing.T, dir string) {
+		{"a rule file that is not YAML", func(t *testing.T, dir string, _ map[string]string) {
 			t.Helper()
 			filestest.WriteFile(t, filepath.Join(dir, "book", "language", "go", "rules", "errors.yaml"), []byte("format: 3\nrules: [\n"))
 		}, 4, []string{"not ready"}},
@@ -170,7 +172,7 @@ func TestACheckThatCannotReadTheProjectNeverEndsDone(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			dir, env := repoProject(t)
-			tc.plant(t, dir)
+			tc.plant(t, dir, env)
 			r := run(t, dir, env, promiseArgs()...)
 			if r.code == 0 {
 				t.Fatalf("%s: check ended done, exit 0\n%s%s", tc.name, r.stdout, r.stderr)
@@ -242,15 +244,14 @@ func inheritedPath() string {
 
 // TestCheckStartsNoLinter: the process audit. The pinned book binds
 // golangci-lint, and check cannot read its config with no plugin of it
-// installed, so the run ends not ready and names the linter. Each way the
-// built binary finds a program is a stand-in that logs its name before it
-// does anything: git, which the settings name and which then runs as the
-// real git; the linter, at the path the settings' tool-paths give it for the
-// project's root and its tested version; and the linter again, first on the
-// PATH the binary is handed. The log may name git alone: the linter never
-// started. A program the binary found by a path of its own, outside the
-// settings and PATH, would not be logged. A linter is verify's to run, never
-// check's.
+// installed, so the run ends not ready and names the linter. The linter is
+// a stand-in that logs where it was found before it does anything, at each
+// place the built binary finds a program: the path the settings' tool-paths
+// give it for the project's root and its tested version, and first on the
+// PATH the binary is handed. git is journeyGit's, as every journey's. The log
+// stays empty: the linter never started. A program the binary found by a
+// path of its own, outside the settings and PATH, would not be logged. A
+// linter is verify's to run, never check's.
 // Risk: a check that runs the linter it binds, to read its config, its
 // version or its findings, so its answer waits on, and moves with, a
 // program on the machine.
@@ -259,10 +260,9 @@ func TestCheckStartsNoLinter(t *testing.T) {
 	dir, env := auditProject(t)
 	log := filepath.Join(filestest.Private(t), "children")
 	placedAt, onPath := filestest.Private(t), filestest.Private(t)
-	git := fake.Program(t, placedAt, "git", fake.AppendFile(log, "git\n"), fake.Exec(configtest.Git(t)))
 	linter := fake.Program(t, placedAt, auditLinter, fake.AppendFile(log, auditLinter+"@tool-paths\n"), fake.Exit(0))
 	fake.Program(t, onPath, auditLinter, fake.AppendFile(log, auditLinter+"@PATH\n"), fake.Exit(0))
-	settings := "version: 1\nprograms:\n  git: " + strconv.Quote(git) + "\ntool-paths:\n  " + strconv.Quote(rootName(t, dir)) + ":\n    " +
+	settings := "version: 1\nprograms:\n  git: " + strconv.Quote(journeyGit(t)) + "\ntool-paths:\n  " + strconv.Quote(rootName(t, dir)) + ":\n    " +
 		auditLinter + "@" + auditVersion + ": " + strconv.Quote(linter) + "\n"
 	filestest.WriteFile(t, env["GRAGAS_CONFIG"], []byte(settings))
 	env["PATH"] = onPath + string(os.PathListSeparator) + inheritedPath()
@@ -275,9 +275,7 @@ func TestCheckStartsNoLinter(t *testing.T) {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		t.Fatal(err)
 	}
-	for child := range strings.FieldsSeq(string(b)) {
-		if child != "git" {
-			t.Errorf("check started %s; the children it started: %q", child, strings.Fields(string(b)))
-		}
+	if started := strings.Fields(string(b)); len(started) > 0 {
+		t.Errorf("check started the linter it binds: %q", started)
 	}
 }
