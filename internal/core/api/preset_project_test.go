@@ -109,3 +109,70 @@ func TestOverridesThatDoNotFitThePresetAreNotReadyAndWriteNothing(t *testing.T) 
 		t.Errorf("the file was changed:\n%s", got)
 	}
 }
+
+// TestAPresetNamedForAnEngineFileOrNoFileIsNotReadyAndWritesNothing: a plugin
+// whose preset path has the base name of the project's overrides, its pin, its
+// lock, or any other file the engine keeps, or has no name at all, is refused
+// as not ready with the file named, and nothing is read or written. Risk: a
+// preset written over the project's own file, or over the folder.
+func TestAPresetNamedForAnEngineFileOrNoFileIsNotReadyAndWritesNothing(t *testing.T) {
+	t.Parallel()
+	files := coreapi.ProjectNames{Lock: ".gragas/lock.yaml", Waivers: ".gragas/waivers.yaml", Baselines: ".gragas/baselines.yaml", State: ".gragas/state.yaml", Manifest: ".gragas/manifest.yaml"}
+	for _, tc := range []struct{ name, at, say string }{
+		{"the overrides", "dir/project.yml", "lint/project.yml"},
+		{"the pin", "pin.yaml", ".gragas/pin.yaml"},
+		{"the lock", "x/lock.yaml", ".gragas/lock.yaml"},
+		{"the waivers", "waivers.yaml", ".gragas/waivers.yaml"},
+		{"the baselines", "baselines.yaml", ".gragas/baselines.yaml"},
+		{"the state", "state.yaml", ".gragas/state.yaml"},
+		{"the manifest", "manifest.yaml", ".gragas/manifest.yaml"},
+		{"an empty path", "", "names no file"},
+		{"the dot", ".", "names no file"},
+		{"the parent", "..", "names no file"},
+		{"the root", "/", "names no file"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w, l := lintProject(t, map[string]string{"keep.txt": "keep\n"})
+			l.PinPath = ".gragas/pin.yaml"
+			_, err := coreapi.ProjectPresetWith(w.Ports(), l, []byte(lintBase), tc.at, "lint-a", files)
+			if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), tc.say) {
+				t.Fatalf("got %v, want not ready naming %q", err, tc.say)
+			}
+			if got, _ := w.File(l.Root, "keep.txt"); got != "keep\n" {
+				t.Errorf("the tree was changed:\n%s", got)
+			}
+		})
+	}
+}
+
+// TestAPresetNamedForAFileTheEngineDoesNotKeepIsTaken: a name that is none of
+// the engine's own is the project's lint file, so the refusal is not wider
+// than the files it guards.
+func TestAPresetNamedForAFileTheEngineDoesNotKeepIsTaken(t *testing.T) {
+	t.Parallel()
+	w, l := lintProject(t, nil)
+	l.PinPath = ".gragas/pin.yaml"
+	got, err := coreapi.ProjectPresetWith(w.Ports(), l, []byte(lintBase), "a/.golangci.yml", "lint-a", coreapi.ProjectNames{Lock: ".gragas/lock.yaml"})
+	if err != nil || got.Path != ".golangci.yml" {
+		t.Fatalf("got %q, %v, want .golangci.yml", got.Path, err)
+	}
+}
+
+// TestMoreThanOneExtendingPresetIsRefusedAndNoneIsNoLintPreset: a release that
+// makes two presets a project extends is not ready, naming the count, and one
+// that makes none is NoLintPreset. Risk: the overrides applied to the first of
+// two files.
+func TestMoreThanOneExtendingPresetIsRefusedAndNoneIsNoLintPreset(t *testing.T) {
+	t.Parallel()
+	if _, err := coreapi.SoleLintOf("1.0.0", "a.yml", "b.yml"); !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "makes 2 presets") {
+		t.Errorf("two: got %v, want not ready naming 2 presets", err)
+	}
+	var none *coreapi.NoLintPreset
+	if _, err := coreapi.SoleLintOf("1.0.0"); !errors.As(err, &none) || !errors.Is(err, coreapi.ErrNotReady) {
+		t.Errorf("none: got %v, want NoLintPreset", err)
+	}
+	if at, err := coreapi.SoleLintOf("1.0.0", "a.yml"); err != nil || at != "a.yml" {
+		t.Errorf("one: got %q, %v, want a.yml", at, err)
+	}
+}

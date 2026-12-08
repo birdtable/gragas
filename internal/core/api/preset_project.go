@@ -73,12 +73,35 @@ func ReadProjectPreset(ctx context.Context, p port.Ports, start, pinFile string,
 	if err != nil {
 		return ProjectPreset{}, err
 	}
-	return projectPresetOf(p, l, base)
+	return projectPresetOf(p, l, base, ask.Files)
+}
+
+// presetBaseName is the one name the project's lint file takes, the base name
+// of the path the plugin gives, or a refusal: a path with no name, or a name
+// that is one of the engine's own project files (the overrides, the pin, the
+// lock, the waivers, the baselines, the state, the manifest), which a preset
+// never takes the place of. It is ErrNotReady, and says why.
+func presetBaseName(l project.Loaded, at string, files ProjectNames) (string, error) {
+	name := path.Base(at)
+	if at == "" || name == "." || name == ".." || name == "/" {
+		return "", fmt.Errorf("%w: the lint preset of release %s names no file (its path is %q)", ErrNotReady, l.Pin.Version, at)
+	}
+	for _, own := range []string{ProjectLintOverrides, l.PinPath, files.Lock, files.Waivers, files.Baselines, files.State, files.Manifest} {
+		if own != "" && path.Base(own) == name {
+			return "", fmt.Errorf("%w: the lint preset of release %s is named %s, the name of the project's own file %s, and is not written over it", ErrNotReady, l.Pin.Version, name, own)
+		}
+	}
+	return name, nil
 }
 
 // projectPresetOf joins base, the release's preset, with the project's
-// overrides and compares the result with the file in the tree.
-func projectPresetOf(p port.Ports, l project.Loaded, base renderedLint) (ProjectPreset, error) {
+// overrides and compares the result with the file in the tree. files names the
+// engine's own project files, which the preset's name is never one of.
+func projectPresetOf(p port.Ports, l project.Loaded, base renderedLint, files ProjectNames) (ProjectPreset, error) {
+	name, err := presetBaseName(l, base.Path, files)
+	if err != nil {
+		return ProjectPreset{}, err
+	}
 	overrides := path.Join(l.Folder, ProjectLintOverrides)
 	project, err := p.Tree.Read(l.Root, overrides)
 	switch {
@@ -93,7 +116,7 @@ func projectPresetOf(p port.Ports, l project.Loaded, base renderedLint) (Project
 	if err != nil {
 		return ProjectPreset{}, &LintJoinError{Err: err}
 	}
-	out := ProjectPreset{Release: l.Pin.Version, Root: l.Root, Tool: base.Tool, Path: path.Join(l.Folder, path.Base(base.Path)), Data: joined.Text, State: PresetSame}
+	out := ProjectPreset{Release: l.Pin.Version, Root: l.Root, Tool: base.Tool, Path: path.Join(l.Folder, name), Data: joined.Text, State: PresetSame}
 	have, err := p.Tree.Read(l.Root, out.Path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -220,11 +243,17 @@ func lintRender(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 			out = append(out, renderedLint{Data: f.File.Data, Path: f.File.Path, Tool: f.Tool})
 		}
 	}
+	return soleLint(l.Pin.Version, out)
+}
+
+// soleLint is the one preset out holds: none is NoLintPreset, and more than
+// one is refused, since the project's overrides name the slots of one file.
+func soleLint(release string, out []renderedLint) (renderedLint, error) {
 	switch len(out) {
 	case 0:
-		return renderedLint{}, &NoLintPreset{Release: l.Pin.Version}
+		return renderedLint{}, &NoLintPreset{Release: release}
 	case 1:
 		return out[0], nil
 	}
-	return renderedLint{}, fmt.Errorf("%w: release %s makes %d presets a project extends, and lint/project.yml names the slots of one", ErrNotReady, l.Pin.Version, len(out))
+	return renderedLint{}, fmt.Errorf("%w: release %s makes %d presets a project extends, and lint/project.yml names the slots of one", ErrNotReady, release, len(out))
 }
