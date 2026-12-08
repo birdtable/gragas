@@ -1,0 +1,8 @@
+kind: Fixed
+body: >-
+  **The Fix line of an os-files or a change-file finding names something the project can edit.** Before, it
+  said to set `os-files` in `.golangci.yml`, a key that file has no slot for, and a project with no `gate/`
+  folder had no form of an exemption row to follow. It now says to reach what differs between systems through
+  go-proc or go-files in each Go file named, or to rename the change file to `<issue>-<kind>`, or to add a row
+  to `gate/exemptions.yaml`, with the row's keys written out (id, rule, path, reason, exit, owner, expires).
+time: 2026-12-07T20:40:00.00000+01:00

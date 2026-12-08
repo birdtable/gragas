@@ -57,7 +57,7 @@ func foldInto(out folded, m *ordered.Map, prefix []string, written map[string]bo
 // key outside ASCII). The os-files read takes its host layer from it, and the
 // operations' adapter-backed entries their settings blocks.
 func FoldConfig(data []byte) (paths map[string]any, mapping bool, err error) {
-	v, perr := ordered.ParseStrict(data)
+	v, perr := ordered.ParseAliased(data)
 	doc, ok := v.(*ordered.Map)
 	if perr != nil {
 		return nil, false, fmt.Errorf("parse the config: %w", perr)
