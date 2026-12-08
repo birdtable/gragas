@@ -153,3 +153,27 @@ func FuzzRulebookIndex(f *testing.F) {
 		}
 	})
 }
+
+// TestAnIndexIsHeldToItsByteBound: an index of exactly MaxRulebookIndex bytes
+// is read, and one byte more is refused naming the bound. The bytes are the
+// entry's source, so the index at the bound is one a maintainer could write.
+// Planted failure: the bound taken out, or > made >=.
+// boundary: MaxRulebookIndex
+func TestAnIndexIsHeldToItsByteBound(t *testing.T) {
+	t.Parallel()
+	of := func(size int) []byte {
+		const before, after = "format: 1\nrulebooks:\n  - name: a\n    kind: rulebook\n    format: 1\n    latest: 1.0.0\n    source: ", "\n"
+		return []byte(before + strings.Repeat("x", size-len(before)-len(after)) + after)
+	}
+	at := of(project.MaxRulebookIndex)
+	if len(at) != project.MaxRulebookIndex {
+		t.Fatalf("the index at the bound is %d bytes; want %d", len(at), project.MaxRulebookIndex)
+	}
+	if x, err := project.ParseRulebookIndex("index.yaml", at); err != nil || len(x.Entries) != 1 {
+		t.Fatalf("ParseRulebookIndex of %d bytes = %+v, %v; want its one entry read", project.MaxRulebookIndex, x, err)
+	}
+	_, err := project.ParseRulebookIndex("index.yaml", of(project.MaxRulebookIndex+1))
+	if _, ok := errors.AsType[*project.FileError](err); !ok || !strings.Contains(err.Error(), "an index may") {
+		t.Errorf("ParseRulebookIndex of one byte over = %v; want a refusal naming the bound", err)
+	}
+}
