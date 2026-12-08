@@ -213,14 +213,14 @@ func TestCheckStartsNoLinter(t *testing.T) {
 	programs := filestest.Private(t)
 	git := fake.Program(t, programs, "git", fake.AppendFile(log, "git\n"), fake.Exec(configtest.Git(t)))
 	linter := fake.Program(t, programs, "standin", fake.AppendFile(log, "standin\n"), fake.Exit(0))
-	settings := "version: 1\nprograms: {git: " + git + "}\ntool-paths:\n  " + rootName(t, dir) + ":\n    standin@1.4.2: " + linter + "\n"
+	settings := "version: 1\nprograms:\n  git: " + strconv.Quote(git) + "\ntool-paths:\n  " + strconv.Quote(rootName(t, dir)) + ":\n    standin@1.4.2: " + strconv.Quote(linter) + "\n"
 	filestest.WriteFile(t, env["GRAGAS_CONFIG"], []byte(settings))
 	heldToTheFinding(t, "the audited check", answerOf(t, command(t, dir, env, promiseArgs()...)))
 	b, err := os.ReadFile(log)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		t.Fatal(err)
 	}
-	for _, child := range strings.Fields(string(b)) {
+	for child := range strings.FieldsSeq(string(b)) {
 		if child != "git" {
 			t.Errorf("check started %s; the children it started: %q", child, strings.Fields(string(b)))
 		}
