@@ -56,6 +56,68 @@ func scopeBook(b model.Book, units []unit, pinKinds []string) scoped {
 	return out
 }
 
+// unitKinds is the kinds the units declare, each once, in the units' order.
+func unitKinds(units []unit) []string {
+	var out []string
+	for _, u := range units {
+		for _, k := range u.scope.Kinds {
+			if !slices.Contains(out, k) {
+				out = append(out, k)
+			}
+		}
+	}
+	return out
+}
+
+// unitVerdicts is what the book makes of a rule in the unit of a file, a
+// slash path from the repository's root: the unit is the deepest whose
+// folder holds the file, and a file of no unit, or a rule the book does not
+// hold, is judged, as the whole repository was before units.
+func unitVerdicts(b model.Book, units []unit) func(rule, file string) audit.Unit {
+	rules := map[string]model.Rule{}
+	for _, r := range b.Rules {
+		rules[string(r.ID)] = r
+	}
+	return func(rule, file string) audit.Unit {
+		r, ok := rules[rule]
+		at := deepestUnit(units, file)
+		if !ok || at < 0 {
+			return audit.UnitJudged
+		}
+		switch units[at].scope.Applies(r, units[at].dir, folderGlob).Verdict {
+		case project.Exempt:
+			return audit.UnitLifted
+		case project.OutOfScope:
+			return audit.UnitOutside
+		case project.InScope:
+		}
+		return audit.UnitJudged
+	}
+}
+
+// unitKindsAt is the kinds the deepest unit whose folder holds a file, a
+// slash path from the repository's root, declares: none for a file of no
+// unit.
+func unitKindsAt(units []unit) func(file string) []string {
+	return func(file string) []string {
+		if at := deepestUnit(units, file); at >= 0 {
+			return units[at].scope.Kinds
+		}
+		return nil
+	}
+}
+
+// deepestUnit is the index of the deepest unit whose folder holds file, or -1.
+func deepestUnit(units []unit, file string) int {
+	at := -1
+	for i, u := range units {
+		if (u.dir == "" || strings.HasPrefix(file, u.dir+"/")) && (at < 0 || len(u.dir) > len(units[at].dir)) {
+			at = i
+		}
+	}
+	return at
+}
+
 // configBindings are r's rung 0 (tool, key) bindings that a config is judged
 // against: the program's computed keys are not, since the program computes
 // them.
