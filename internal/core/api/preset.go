@@ -172,7 +172,7 @@ func presetPlan(ctx context.Context, p port.Ports, root model.Root) (presetPlann
 		case errors.Is(err, fs.ErrNotExist):
 			lines = append(lines, f.Path+": new")
 		default:
-			return presetPlanned{}, fmt.Errorf("%s could not be read: %w", f.Path, err)
+			lines = append(lines, f.Path+": differs")
 		}
 		out.inputs = append(out.inputs, in)
 		out.paths = append(out.paths, f.Path)
