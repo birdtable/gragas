@@ -78,7 +78,7 @@ func notCheckedWith(p model.ProjectCheck, prefix string) []model.NotChecked {
 //
 // Risk: a release that needs a newer engine read by an older one, whose
 // reading of its fields is not the release's. Planted: the comparison in
-// engineReady turned to > lets 0.0.9 through and stops 0.2.0.
+// engineReady removed lets 0.0.9 through.
 func TestCheckHoldsTheBuildToTheReleasesEngineMinimum(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
