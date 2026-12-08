@@ -91,6 +91,10 @@ type EditRule struct {
 	// of each is taken out of its sources, whatever it backs. A source no
 	// rule cites after the edit stays in the book.
 	Uncite []string
+	// ExemptKind and ExemptReason are one exemption to add, given together:
+	// the slug of a kind of the structure the rule stops applying to, and
+	// why. "" for both adds none.
+	ExemptKind, ExemptReason string
 	// Files are the paths the plan writes to.
 	Files PlanFiles
 }

@@ -1,0 +1,8 @@
+kind: Added
+body: >-
+  **`gragas rule edit` adds an exemption of a kind.** `--exempt-kind <kind>` with `--exempt-reason <text>`
+  adds one entry to the rule's `exemptions`, the kind as a list of one with its reason, and one history line
+  of the edit, so `guard staged` and `check` replay it as they replay every other edit. The two flags go
+  together, one kind a call. A kind the structure does not declare is refused, as is a kind the rule already
+  exempts at every path. A hand edit of a rule's exemptions now names these flags as the command that makes it.
+time: 2026-12-08T21:30:00.00000Z
