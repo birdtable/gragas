@@ -411,7 +411,7 @@ func crashSettings(t *testing.T) (seed uint64, count int) {
 // tests read it, and the plans of 1 to 12 files numbered the same boundaries
 // for each, so the runs are made by whichever test asks first and the others
 // wait for its answer. failed is what that first run said went wrong.
-var boundaries struct {
+var boundaries struct { //nolint:gochecknoglobals // the map made once for the run, from the first crash test that asks; nothing writes it after
 	once   sync.Once
 	m      map[int][]string
 	failed string

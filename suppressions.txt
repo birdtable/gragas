@@ -12,6 +12,7 @@ nolint internal/journeys/main_test.go gosec # the binary this suite built
 nolint internal/journeys/main_test.go gochecknoglobals # the binary built once for the run, from the body of the first test that asks, so its build record is in the test-cache key; nothing writes it after
 nolint internal/journeys/plugin_record_test.go gochecknoglobals # the standin plugin's module and program, built once for the run from the first recording journey; nothing writes it after
 nolint internal/journeys/plugin_record_test.go gosec # go build of this tree's own sources, as main_test.go's binary
+nolint internal/journeys/crash_test.go gochecknoglobals # the crash plans' boundary map, made once for the run from the first crash test that asks, so five tests do not each run the same twelve plans; nothing writes it after
 nolint internal/isolation_test.go gosec # go list of a package of this module
 nolint internal/isolation_test.go gosec # go test of a package of this module, with an overlay
 nolint internal/layers_test.go gosec,noctx # go list of this module, read only, once for the run from the first test that asks
