@@ -59,8 +59,8 @@ A diff of the project's `.golangci.yml` against this folder's file shows what th
 A project may add a linter, its settings and `issues` keys, each in a slot, so `gragas counts` and the slot check tell the project's lines from an edit. It may not turn off or loosen a linter the preset sets, because adding a linter only narrows.
 
 - `linters-enable`: the linters the project adds, listed after the generated list (`# generated:linters:end`) in the project's `lint/project.yml`.
-- `settings-extra`: the end of `linters.settings`, for the settings of a linter the preset does not configure. A key the preset sets is never repeated there.
-- `issues-extra`: under `issues:`, for keys such as `new-from-rev`. A project whose tests copy the file into a module with no history leaves it empty and passes the flag.
+- `settings-extra`: the end of `linters.settings`, for the settings of a linter the project adds under `linters-enable` and the preset does not configure. A key the preset sets is never repeated there.
+- `issues-extra`: under `issues:`, for keys such as `new-from-rev`; a key that limits what is reported (`new: true`, `new-from-patch`) is said with the reason beside it. A project whose tests copy the file into a module with no history leaves it empty and passes the flag.
 
 ## First adoption of an existing project
 
