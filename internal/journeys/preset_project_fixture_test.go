@@ -14,14 +14,16 @@ import (
 	testenv "github.com/birdtable/go-testkit"
 )
 
-// lintBook is projectBook with a second binding on its one rule, of
-// golangci-lint, so a project that pins it has a preset to make.
-func lintBook() map[string]string {
-	book := projectBook()
-	const rules = "language/go/rules/errors.yaml"
-	book[rules] = strings.Replace(book[rules], "run_point: push}\n",
-		"run_point: push}\n      - {tool: golangci-lint, target: source, key: errorlint, value: true, severity: error, rung: 1, run_point: commit}\n", 1)
-	return withDigestList(book)
+// lintBook is the files of a release a project pins, as a publisher keeps
+// one: the bundle of a rulebook named example at 1.0.0, whose bindings of
+// golangci-lint give a project a preset to make, and the digest list. A
+// release holds no rule file, only its bundle and the list of its digests.
+func lintBook(t *testing.T) map[string]string {
+	t.Helper()
+	b := parentBundle(t)
+	b = strings.ReplaceAll(b, `"name": "fixture-parent"`, `"name": "example"`)
+	b = strings.ReplaceAll(b, `"version": "0.9.0"`, `"version": "1.0.0"`)
+	return withDigestList(map[string]string{"release/bundle.json": b})
 }
 
 // withDigestList is book with its release/digests.txt, as a publisher's
@@ -55,7 +57,7 @@ func TestPresetInAProjectThatPinsACachedReleaseWritesChecksAndRefusesALink(t *te
 	t.Parallel()
 	env := ruleEnv(t)
 	shortFolders(t, env)
-	source := releaseRepoOf(t, env, lintBook())
+	source := releaseRepoOf(t, env, lintBook(t))
 	dir := projectRepoOf(t, map[string]string{}, "rulebook: example\nsource: "+source+"\nparts: [go]\nformat: 2\nversion: 1.0.0\n", "gate")
 
 	first := run(t, dir, env, "fetch", "--apply")
