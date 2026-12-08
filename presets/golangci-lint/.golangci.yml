@@ -22,6 +22,11 @@ issues:
   max-same-issues: 0
   # gates.plants.10: a second hit on one line still shows.
   uniq-by-line: false
+  # slot issues-extra begin
+  # per-project: keys of golangci-lint's issues block the preset does not set, such as
+  # new-from-rev, which holds a first adoption to new code (see the README). A key the
+  # preset sets above is never repeated here.
+  # slot issues-extra end
 
 linters:
   default: standard # errcheck, govet, ineffassign, staticcheck, unused
@@ -663,6 +668,53 @@ linters:
         - -ST1021
         - -ST1022
 
+    wrapcheck:
+      # go.errors.2: wrapcheck is on for every kind of project, a library included,
+      # because it still catches a third-party error that leaks through a library's
+      # API. Setting ignore-sigs replaces wrapcheck's defaults, so they are written
+      # out here, and a project adds to them in its slot. Two kinds of finding are
+      # not that leak, and each has its slot:
+      # - an error from a package of the project's own module: wrapcheck-own.
+      # - a library whose doc promises the standard library's own errors (os.ErrProcessDone,
+      #   fs.ErrNotExist), so a caller reads them by identity: wrapcheck-sigs for a call,
+      #   wrapcheck-interfaces for an interface's methods.
+      ignore-sigs:
+        - .Errorf(
+        - errors.New(
+        - errors.Unwrap(
+        - errors.Join(
+        - .Wrap(
+        - .Wrapf(
+        - .WithMessage(
+        - .WithMessagef(
+        - .WithStack(
+        # slot wrapcheck-sigs begin
+        # per-project: each call whose error the library's doc promises as the standard
+        # library's, one row each, with one comment line naming the promise:
+        #   - os.Stat(
+        # slot wrapcheck-sigs end
+      # slot wrapcheck-own begin
+      # per-project: the module's own path, as ignore-package-globs, so a package that
+      # returns another of its own packages' error is not reported:
+      #   ignore-package-globs:
+      #     - <module path>/...
+      ignore-package-globs: []
+      # slot wrapcheck-own end
+      # slot wrapcheck-interfaces begin
+      # per-project: the interfaces whose methods the library's doc promises the same way,
+      # as ignore-interface-regexps, with one comment line naming the promise:
+      #   ignore-interface-regexps:
+      #     - ^<interface name>$
+      ignore-interface-regexps: []
+      # slot wrapcheck-interfaces end
+
+    # slot settings-extra begin
+    # per-project: the settings of a linter the project adds under linters-enable and the
+    # preset does not configure, as one block each. A key the preset sets is never
+    # repeated here: a project may add a linter and its settings, and may not turn off or
+    # loosen one the preset sets.
+    # slot settings-extra end
+
   exclusions:
     # code.comments.4: no exclusion presets, so the comments preset stays off.
     presets: []
@@ -711,7 +763,12 @@ linters:
         linters: [forbidigo]
         text: "cli\\.process\\.1: a program starts through the runner"
       # slot owner-exec begin
-      # per-project: the runner package's files, as one rule each:
+      # per-project: the runner package's files, as one rule each. A module beneath the
+      # runner (the runner imports it, so it cannot start a program through it) names here
+      # each package or file that starts a program, one rule each with a comment line giving
+      # the reason: its own dev command, its test-only helper packages, and any product file
+      # that must start one. A path cannot say "only tests import this package", so the
+      # _test.go exclusion above is not widened.
       #   - path: (^|/)<runner package>/[^/]+\.go$
       #     linters: [forbidigo]
       #     text: "cli\\.process\\.1: a program starts through the runner"
