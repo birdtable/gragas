@@ -176,7 +176,6 @@ func presetPlan(ctx context.Context, p port.Ports, root model.Root) (presetPlann
 		}
 		out.inputs = append(out.inputs, in)
 		out.paths = append(out.paths, f.Path)
-		out.targets = append(out.targets, model.Target{Path: f.Path, Before: in.Digest, Data: f.Data})
 		out.delta.Changes = append(out.delta.Changes, model.Change{Entity: "file:" + f.Path, Field: "content", After: "the preset of " + f.Tool})
 	}
 	if len(lines) == 0 {
