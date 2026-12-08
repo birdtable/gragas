@@ -104,8 +104,22 @@ func TestABindingsPairPathNeedsItsPair(t *testing.T) {
 	book := ready(model.Must, model.Proposed, func(r *model.Rule) { r.Bindings = []model.Binding{nested} })
 	one := 1
 	req := model.RebindRule{ID: "go.errors.9", Tool: "lint-a", Target: "config", Key: "wrap-errors", Pair: &one, Files: files()}
-	if _, err := lifecycle.PlanRebind(book, req, moment()); !strings.Contains(refusalOf(t, err).Msg, "pair") {
-		t.Error("a pair added in place to hand-written options is not refused naming it")
+	hand, err := lifecycle.PlanRebind(book, req, moment())
+	if err != nil || len(hand.Delta.Changes) != 1 {
+		t.Fatalf("rebind --pair 1 on hand-written options plans %+v (%v), want one change in place", hand.Delta, err)
+	}
+	if c := hand.Delta.Changes[0]; strings.Contains(c.Before, "pair") || !strings.Contains(c.After, "pair: 1\n") || strings.Contains(c.After, "ignore") {
+		t.Errorf("the change %+v, want the record gaining pair: 1 and no options in either", c)
+	}
+	taken := ready(model.Must, model.Proposed, func(r *model.Rule) {
+		held := nested
+		held.Pair = 1
+		r.Bindings = []model.Binding{held}
+	})
+	zero := 0
+	out := model.RebindRule{ID: "go.errors.9", Tool: "lint-a", Target: "config", Key: "wrap-errors", Pair: &zero, Files: files()}
+	if _, err := lifecycle.PlanRebind(taken, out, moment()); !strings.Contains(refusalOf(t, err).Msg, "take out its pair") {
+		t.Errorf("a pair taken out of hand-written options is not refused naming it: %v", err)
 	}
 	plain := ready(model.Must, model.Proposed, func(r *model.Rule) { r.Bindings = []model.Binding{lintBinding(model.SeverityWarning)} })
 	p, err := lifecycle.PlanRebind(plain, req, moment())

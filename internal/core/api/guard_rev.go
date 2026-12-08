@@ -36,6 +36,10 @@ type revTree struct {
 	data map[string][]byte
 	// sorted caches paths(); a write of a new path drops it.
 	sorted []string
+	// absent are the paths a sole read found not there, in the order read:
+	// what a replay's refusal is held against to say that an input file is
+	// missing from the tree it replays over.
+	absent []string
 }
 
 // newRevTree lists the files of rev once. none is a tree with no file, for a

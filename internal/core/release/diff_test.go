@@ -486,3 +486,36 @@ func TestDiffNeverReadsADisplayOnlyField(t *testing.T) {
 		t.Errorf("%v: the diff decides on a field that is display only", got)
 	}
 }
+
+// TestAnExemptionRegroupedFromAndToOrIsAScopeChange: an exemption of a path and
+// a kind together exempts where both hold, and a bundle lists each on its own,
+// which reads back as either. A rule that holds one together is never the same
+// scope as the flattened rule, so a release that widens it is seen; two lists
+// written alike, and two of one path or one kind each, are the same scope.
+func TestAnExemptionRegroupedFromAndToOrIsAScopeChange(t *testing.T) {
+	t.Parallel()
+	with := func(es ...model.Exemption) model.Bundle {
+		r := rule("a.b.1", model.Active)
+		r.Exemptions = es
+		return bundle("1", nil, r)
+	}
+	and := with(model.Exemption{Paths: []string{"gen/**"}, Kinds: []string{"test"}, Reason: "x"})
+	or := with(model.Exemption{Paths: []string{"gen/**"}, Reason: "x"}, model.Exemption{Kinds: []string{"test"}, Reason: "x"})
+	for name, c := range map[string]struct {
+		was, now model.Bundle
+		changed  bool
+	}{
+		"and to or":              {and, or, true},
+		"or to and":              {or, and, true},
+		"the same and":           {and, and, false},
+		"the same or":            {or, or, false},
+		"a reason alone":         {with(model.Exemption{Paths: []string{"a"}, Reason: "x"}), with(model.Exemption{Paths: []string{"a"}, Reason: "y"}), false},
+		"paths grouped or split": {with(model.Exemption{Paths: []string{"a", "b"}}), with(model.Exemption{Paths: []string{"a"}}, model.Exemption{Paths: []string{"b"}}), false},
+	} {
+		d := release.Diff(c.was, c.now, bySeverity)
+		got := len(d.Rules) == 1 && d.Rules[0].Has(release.RuleScope)
+		if got != c.changed {
+			t.Errorf("%s: scope changed = %v, want %v (%+v)", name, got, c.changed, d.Rules)
+		}
+	}
+}

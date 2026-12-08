@@ -114,12 +114,17 @@ func (s *staged) replayOne(tree *revTree, e lifecycle.Entry, n int) ([]model.Fil
 	p := refusing(s.p)
 	p.Tree, p.Clock, p.History = tree, fixed{when}, noWho{s.p.History}
 	p.Journal, p.Writer = noJournal{}, noWriter{}
+	tree.absent = nil
 	ch, ref, err := s.ask.Replay(s.ctx, p, e.Command)
 	switch {
 	case err != nil:
 		return nil, at + " cannot be made again from its command, " + e.Command + ": " + err.Error(), noReplayHint, nil
 	case ref != nil:
-		return nil, at + "'s command, " + e.Command + ", ends " + string(ref.Word()) + " over the tree before it: " + ref.Observed(), replayAgain, nil
+		hint := replayAgain
+		if file := absentInput(tree.absent, ref.Observed()); file != "" {
+			hint = fmt.Sprintf(inputAbsent, file)
+		}
+		return nil, at + "'s command, " + e.Command + ", ends " + string(ref.Word()) + " over the tree before it: " + ref.Observed(), hint, nil
 	case ch == nil:
 		return nil, at + "'s command, " + e.Command + ", plans no change", useCommand, nil
 	}
@@ -139,6 +144,23 @@ func (s *staged) replayOne(tree *revTree, e lifecycle.Entry, n int) ([]model.Fil
 		return files, "", "", err
 	}
 	return r.Files, "", "", nil
+}
+
+// inputAbsent is the line a replay refused over an input file gives: the
+// replay reads the tree of the commit before the one that records the line,
+// never the working tree, so running the command again gives the same line.
+const inputAbsent = "%s is not in the tree of the commit before this one, where the gate replays the command: commit it there, at that path, in an earlier change, then run the command over it"
+
+// absentInput is the first path of absent that observed names, "" for none:
+// a refusal that names a file the replay's tree does not hold is refused
+// over that file.
+func absentInput(absent []string, observed string) string {
+	for _, p := range absent {
+		if strings.Contains(observed, p) {
+			return p
+		}
+	}
+	return ""
 }
 
 // asRecorded are the files a restart's replay writes, with the engine its line

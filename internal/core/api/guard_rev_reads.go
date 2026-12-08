@@ -57,6 +57,9 @@ func (t *revTree) ReadSoleWithin(root model.Root, p string, max int64) ([]byte, 
 		return nil, fmt.Errorf("read %s: it is over the %d bytes allowed: %w", q, max, pluginbundle.ErrOverBound)
 	}
 	b, err := t.Read(root, q)
+	if errors.Is(err, fs.ErrNotExist) {
+		t.absent = append(t.absent, q)
+	}
 	if err != nil {
 		return nil, err
 	}
