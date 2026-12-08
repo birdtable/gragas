@@ -254,13 +254,15 @@ func TestTheShardListRefusesWhatItCannotPlace(t *testing.T) {
 func TestAShardsArgumentsAreFlagsThenPackages(t *testing.T) {
 	t.Parallel()
 	l := shardTests{crash: []string{"TestC1", "TestC2"}, journeysB: []string{"TestB"}, internalA: []string{"TestA"}}
-	dirs := []string{".", "cmd/x", "internal", "internal/journeys"}
+	dirs := []string{".", "cmd/x", "cmd/gragas-dev", "cmd/gragas-new", "internal", "internal/journeys"}
 	for _, c := range []struct {
 		part string
 		want []string
 	}{
 		{shardAll, []string{"./..."}},
-		{shardBase, []string{"./.", "./cmd/x"}},
+		{shardLightA, []string{"./.", "./cmd/x", "./internal"}},
+		{shardLightB, []string{"./internal/journeys", "./cmd/gragas-new", "./cmd/gragas-dev"}},
+		{shardBase, []string{"./.", "./cmd/x", "./cmd/gragas-dev", "./cmd/gragas-new"}},
 		{shardCrash, []string{"-run", "^(TestC1|TestC2)$", "./internal/journeys"}},
 		{shardJourneyJobs, []string{"-skip", "^(TestC1|TestC2|TestB)$", "./internal/journeys"}},
 		{shardJourneysB, []string{"-run", "^(TestB)$", "./internal/journeys"}},
@@ -289,7 +291,7 @@ func TestTestShardOverTheTreePrintsItsArguments(t *testing.T) {
 	t.Parallel()
 	root := filepath.Join("..", "..")
 	counts := map[string]int{}
-	for _, part := range append(shardParts(), shardRest, shardAll) {
+	for _, part := range slices.Concat(shardParts(), lightParts(), []string{shardRest, shardAll}) {
 		var out, errs bytes.Buffer
 		if code := runTestShard(t.Context(), configtest.Inherited(), []string{"-C", root, part}, &out, &errs); code != exitDone {
 			t.Fatalf("test-shard %s over the tree: exit %d\n%s", part, code, errs.String())
@@ -307,7 +309,7 @@ func TestTestShardOverTheTreePrintsItsArguments(t *testing.T) {
 		}
 		counts[part] = n
 	}
-	for _, parts := range [][]string{shardParts(), windowsParts()} {
+	for _, parts := range [][]string{shardParts(), lightParts(), windowsParts()} {
 		sum := 0
 		for _, part := range parts {
 			sum += counts[part]

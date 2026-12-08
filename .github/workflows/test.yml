@@ -209,12 +209,15 @@ jobs:
         # the standard x64 image of the same macOS), since the arm64 pool at times acquires no runner.
         # A builder's pull request runs the ubuntu leg alone. The full-matrix label is read from the
         # event, so it takes hold at the pull request's next push, or a close and reopen.
-        # Its ubuntu leg is one job, shard all, which is go test of every package as the macOS legs
-        # run it, until the pull request is labelled merge-ready (LIGHT: a pull request that is
-        # neither a drain nor full-matrix nor merge-ready). The label is read from the event too, so a
-        # merge-ready head gets the seven jobs at its next push, and the drain, which runs them
-        # whatever the label, is the proof of the rest. internal/ci_matrix_test.go holds LIGHT in
-        # this axis and the static job's.
+        # Its ubuntu leg is two jobs, shards light-a and light-b, which together are go test of every
+        # package once, until the pull request is labelled merge-ready (LIGHT: a pull request that is
+        # neither a drain nor full-matrix nor merge-ready): light-b the packages gragas-dev lists as
+        # lightBPackages (the journeys, cmd/gragas-new, cmd/gragas-dev), light-a every other package,
+        # a new one included, each ending within five minutes, and neither runs -race. With the static
+        # job and cross-tools, a builder's pull request is four jobs at most. The label is
+        # read from the event too, so a merge-ready head gets the seven jobs at its next push, and the
+        # drain, which runs them whatever the label, is the proof of the rest.
+        # internal/ci_matrix_test.go holds LIGHT in this axis and the static job's.
         os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-matrix')) && !startsWith(github.ref, 'refs/heads/red/') && '["ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"]' || '["ubuntu-latest"]') }}
         # The ubuntu leg, the one that also runs -race, is seven jobs, a runner each, so its go test
         # takes the longest shard's time and not the sum (gate/test-shards.txt), each ending within
@@ -230,7 +233,7 @@ jobs:
         # main's push, a tag's run and a full-matrix pull request alone, never on a builder's or a
         # drain's, so the second job costs no drain time. Each macOS leg is one job, base, whose go
         # test runs every package (gragas-dev test-shard all). The jobs are named test (<os>, <shard>).
-        shard: ${{ fromJSON(github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-matrix') && !contains(github.event.pull_request.labels.*.name, 'merge-ready') && !startsWith(github.head_ref, 'drain-') && '["all"]' || '["base", "crash", "journeys", "journeys-b", "internal-a", "internal-b", "race"]') }}
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-matrix') && !contains(github.event.pull_request.labels.*.name, 'merge-ready') && !startsWith(github.head_ref, 'drain-') && '["light-a", "light-b"]' || '["base", "crash", "journeys", "journeys-b", "internal-a", "internal-b", "race"]') }}
         exclude:
           - {os: windows-latest, shard: journeys}
           - {os: windows-latest, shard: journeys-b}
@@ -290,9 +293,9 @@ jobs:
       - name: user namespaces
         if: runner.os == 'Linux'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      # Once a leg: on base, its first job, or on all, the one job of a builder's pull request.
+      # Once a leg: on base, its first job, or on light-b, the second job of a builder's pull request.
       - name: go vet
-        if: matrix.shard == 'base' || matrix.shard == 'all'
+        if: matrix.shard == 'base' || matrix.shard == 'light-b'
         run: go vet ./...
       # REPO-SPECIFIC STEP 2 of 2. go test runs every package without the race detector, in shuffled
       # order and never from the test cache; on the ubuntu leg alone, and never on a builder's pull
@@ -347,12 +350,12 @@ jobs:
       # package's own Bind tests take the entry one at a time (Bind's lock in the process, or
       # serial tests). Every package runs, and the step is red when one fails or none is found.
       # A shard reruns the packages its go test ran: base every one found but the root internal and
-      # the journeys,
-      # internal-b the root internal alone; crash, journeys, journeys-b, internal-a and race run none that
+      # the journeys, light-a every one found (none of them is in light-b's packages),
+      # internal-b the root internal alone; crash, journeys, journeys-b, internal-a, light-b and race run none that
       # mounts a disk.
       - name: go test in a mount namespace
         id: mounts
-        if: ${{ !cancelled() && runner.os == 'Linux' && steps.test.outcome != 'skipped' && matrix.shard != 'crash' && matrix.shard != 'journeys' && matrix.shard != 'journeys-b' && matrix.shard != 'internal-a' && matrix.shard != 'race' }}
+        if: ${{ !cancelled() && runner.os == 'Linux' && steps.test.outcome != 'skipped' && matrix.shard != 'crash' && matrix.shard != 'journeys' && matrix.shard != 'journeys-b' && matrix.shard != 'internal-a' && matrix.shard != 'light-b' && matrix.shard != 'race' }}
         # The rerun of go test's skips, so each package's run takes go test's flags: no -race, and
         # -short as it has.
         env:
@@ -506,7 +509,7 @@ jobs:
 
   # The go tools' sha256 pins of every system tools.yaml names, proved by building each tool for each
   # (task cross-tools), where task tools proves its own runner's: the darwin and arm64 pins no job of
-  # a pull request is on. It was a step of the test job's base shard (and of a builder's all shard),
+  # a pull request is on. It was a step of the test job's base shard (and of a builder's one test job),
   # where it added about 210 s to the longest job of a drain; a job of its own runs beside the
   # shards and ends before them. It runs where the test legs' ubuntu leg runs, on the same word of
   # decide, so a push of a tree a drain proved runs it no more than it runs a test leg, and the
