@@ -3,6 +3,7 @@ package lifecycle
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -80,6 +81,10 @@ func PlanRuleEdit(b model.Book, r model.EditRule, m Moment) (Plan, error) {
 	ud, us := unciteChanges(b, rule, r.Uncite, entity)
 	d.Changes = append(d.Changes, ud...)
 	changes = append(changes, us...)
+	if r.ExemptKind != "" {
+		d.Changes = append(d.Changes, model.Change{Entity: entity, Field: "exemptions{}", After: exemptionRecord(r.ExemptKind, r.ExemptReason)})
+		changes = append(changes, fmt.Sprintf("exemptions of %s gains the kind %s: %s", r.ID, r.ExemptKind, r.ExemptReason))
+	}
 	if len(d.Changes) == 0 {
 		now := lifecycleOf(rule)
 		return Plan{Record: Record{Kind: "edit", Entity: entity, Before: &now, After: now},
@@ -121,7 +126,8 @@ func notFound(b model.Book, id string) error {
 
 func checkEdit(b model.Book, rule model.Rule, r model.EditRule) error {
 	other := r.Owner != nil || r.ReviewBy != nil || r.ZeroBy != nil || len(r.AddParts)+len(r.AddPaths)+len(r.AddKinds) > 0 ||
-		len(r.Relates)+len(r.Conflicts)+len(r.Depends)+len(r.Covers)+len(r.Cite) > 0
+		len(r.Relates)+len(r.Conflicts)+len(r.Depends)+len(r.Covers)+len(r.Cite) > 0 ||
+		r.ExemptKind != "" || r.ExemptReason != ""
 	switch {
 	case rule.Status == model.Retired && other:
 		return refuse("restore it first with gragas rule restore "+r.ID+"; a retired rule takes --uncite alone", "%s is retired, and a retired rule is not edited but to uncite a source", r.ID)
@@ -141,6 +147,9 @@ func checkEdit(b model.Book, rule model.Rule, r model.EditRule) error {
 	if err := checkSources(b, rule, r); err != nil {
 		return err
 	}
+	if err := checkExempt(b, rule, r); err != nil {
+		return err
+	}
 	if err := checkScope(b, &model.RuleScope{Parts: r.AddParts, Paths: r.AddPaths, Kinds: r.AddKinds}); err != nil {
 		return err
 	}
@@ -155,6 +164,42 @@ func checkEdit(b model.Book, rule model.Rule, r model.EditRule) error {
 		}
 	}
 	return nil
+}
+
+// checkExempt refuses an exemption asked for by half, with a reason that is
+// blank or runs over a line, of a kind the structure does not declare, or of
+// a kind the rule exempts already: one with no paths that names it. A kind
+// exempted only under some paths is not exempt everywhere, so it may be added.
+func checkExempt(b model.Book, rule model.Rule, r model.EditRule) error {
+	k := r.ExemptKind
+	switch {
+	case k == "" && r.ExemptReason == "":
+		return nil
+	case k == "":
+		return refuse("name the kind with --exempt-kind <kind>, or leave out --exempt-reason", "--exempt-reason is given without --exempt-kind")
+	case strings.TrimSpace(r.ExemptReason) == "":
+		return refuse("say why with --exempt-reason <text>", "--exempt-kind %s is given without a reason", k)
+	case !clean(r.ExemptReason):
+		return refuse("write the reason on one line", "the reason of the exemption runs over more than one line")
+	case !hasKind(b, k):
+		return refuse("name a kind of structure.yaml", "the exemption names the kind %q, which is not in the structure", k)
+	case exemptsKind(rule, k):
+		return refuse("pass a kind the rule does not exempt yet; this one is exempt already", "%s already exempts the kind %s", rule.ID, k)
+	}
+	return nil
+}
+
+// exemptsKind says the rule has an exemption of kind k at every path.
+func exemptsKind(rule model.Rule, k string) bool {
+	return slices.ContainsFunc(rule.Exemptions, func(e model.Exemption) bool {
+		return len(e.Paths) == 0 && slices.Contains(e.Kinds, k)
+	})
+}
+
+// exemptionRecord is an exemption of one kind as the YAML mapping format
+// appends to the rule's exemptions.
+func exemptionRecord(kind, reason string) string {
+	return "kinds: [" + scalar(kind) + "]\nreason: " + scalar(reason)
 }
 
 func ids(l []model.RuleID) []string { return strs(l) }

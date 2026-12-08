@@ -109,28 +109,33 @@ run finds the rule and ends "nothing to do".
 }
 
 func (s *session) ruleEdit(ctx context.Context) *cobra.Command {
-	var owner, reviewBy, zeroBy string
+	var owner, reviewBy, zeroBy, exemptKind, exemptReason string
 	var parts, paths, kinds, relates, conflicts, depends, covers, cites, uncites []string
 	c := &cobra.Command{
 		Use:   "edit <id>",
-		Short: "Change a rule's owner, dates, scope, links, sources",
+		Short: "Change a rule's owner, dates, scope, links, sources, exemptions",
 		Long: `Change the lifecycle fields of a rule: its owner, its
 review and zero dates, what its scope covers, the rules it
-relates to and the sources it cites. The statement and the
-reasoning are prose: edit the file. A hand edit of a field
-this command does not touch is left as it is. An empty value
-takes a field away. A trial or active rule keeps one source,
-so its last one is not uncited; a retired rule takes --uncite
-alone. A source no rule cites any more stays in the book.
+relates to, the sources it cites and the kinds it exempts.
+The statement and the reasoning are prose: edit the file. A
+hand edit of a field this command does not touch is left as
+it is. An empty value takes a field away. A trial or active
+rule keeps one source, so its last one is not uncited; a
+retired rule takes --uncite alone. A source no rule cites
+any more stays in the book. --exempt-kind and --exempt-reason
+go together and add one exemption of one kind the structure
+declares; a kind the rule already exempts is refused.
 
   gragas rule edit <id> --rule-owner <name>
-  gragas rule edit <id> --uncite <source slug> --apply`,
+  gragas rule edit <id> --uncite <source slug> --apply
+  gragas rule edit <id> --exempt-kind <kind> --exempt-reason <text>`,
 		Args:        cobra.ExactArgs(1),
 		Annotations: map[string]string{writes: "with --apply"},
 	}
 	c.RunE = func(_ *cobra.Command, args []string) error {
 		req := model.EditRule{ID: args[0], AddParts: parts, AddPaths: paths, AddKinds: kinds,
-			Relates: ids(relates), Conflicts: ids(conflicts), Depends: ids(depends), Covers: ids(covers), Cite: cites, Uncite: uncites}
+			Relates: ids(relates), Conflicts: ids(conflicts), Depends: ids(depends), Covers: ids(covers), Cite: cites, Uncite: uncites,
+			ExemptKind: exemptKind, ExemptReason: exemptReason}
 		for _, o := range []struct {
 			flag string
 			v    *string
@@ -157,6 +162,8 @@ alone. A source no rule cites any more stays in the book.
 	f.StringSliceVar(&covers, "covers", nil, "Add a rule it covers; repeatable")
 	f.StringSliceVar(&cites, "cite", nil, "A source slug that backs it; repeatable")
 	f.StringSliceVar(&uncites, "uncite", nil, "A source slug it stops citing; repeatable")
+	f.StringVar(&exemptKind, "exempt-kind", "", "A kind of the structure it stops applying to; with --exempt-reason")
+	f.StringVar(&exemptReason, "exempt-reason", "", "Why the kind is exempt; with --exempt-kind")
 	f.BoolVar(&s.applied, "apply", false, "Write the files")
 	return c
 }
