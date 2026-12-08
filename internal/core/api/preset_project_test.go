@@ -126,6 +126,8 @@ func TestAPresetNamedForAnEngineFileOrNoFileIsNotReadyAndWritesNothing(t *testin
 		{"the baselines", "baselines.yaml", ".gragas/baselines.yaml"},
 		{"the state", "state.yaml", ".gragas/state.yaml"},
 		{"the manifest", "manifest.yaml", ".gragas/manifest.yaml"},
+		{"the lint folder", "dir/lint", "own folder"},
+		{"the engine folder", ".gragas", "own folder"},
 		{"an empty path", "", "names no file"},
 		{"the dot", ".", "names no file"},
 		{"the parent", "..", "names no file"},

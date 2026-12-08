@@ -86,6 +86,13 @@ func presetBaseName(l project.Loaded, at string, files ProjectNames) (string, er
 	if at == "" || name == "." || name == ".." || name == "/" {
 		return "", fmt.Errorf("%w: the lint preset of release %s names no file (its path is %q)", ErrNotReady, l.Pin.Version, at)
 	}
+	// the two folders the engine keeps beside the preset's own: a write there
+	// meets a folder, so it is refused here, with the reason, and not as a failure
+	for _, own := range []string{path.Dir(ProjectLintOverrides), ".gragas"} {
+		if name == own {
+			return "", fmt.Errorf("%w: the lint preset of release %s is named %s, the name of the project's own folder, and is not written over it", ErrNotReady, l.Pin.Version, name)
+		}
+	}
 	for _, own := range []string{ProjectLintOverrides, l.PinPath, files.Lock, files.Waivers, files.Baselines, files.State, files.Manifest} {
 		if own != "" && path.Base(own) == name {
 			return "", fmt.Errorf("%w: the lint preset of release %s is named %s, the name of the project's own file %s, and is not written over it", ErrNotReady, l.Pin.Version, name, own)
