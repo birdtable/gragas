@@ -122,8 +122,16 @@ func TestPresetInAProjectThatPinsACachedReleaseWritesChecksAndRefusesALink(t *te
 		t.Fatal(err)
 	}
 	testenv.Link(t, outside, file)
-	if r := run(t, dir, env, "preset", "--apply"); r.code == 0 {
-		t.Errorf("an apply over a link: exit 0\n%s%s", r.stdout, r.stderr)
+	// the apply is refused by name: the file it would write and that it is a
+	// link, so a failure of the fixture or of the release cannot pass here
+	r := run(t, dir, env, "preset", "--apply")
+	said := flat(r.stdout + r.stderr)
+	if r.code == 0 || !strings.Contains(said, presetFile) || !strings.Contains(said, "is a link") {
+		t.Errorf("an apply over a link: exit %d, want it refused as a link naming %s\n%s%s", r.code, presetFile, r.stdout, r.stderr)
+	}
+	// and the link is still the link, not a file written over it
+	if to, err := os.Readlink(file); err != nil || to != outside {
+		t.Errorf("the link at %s leads to %q, %v after the apply; want it still a link to %s", presetFile, to, err, outside)
 	}
 	if got, err := os.ReadFile(outside); err != nil || string(got) != "outside\n" {
 		t.Errorf("what the link leads to is %q, %v; want it unchanged", got, err)
