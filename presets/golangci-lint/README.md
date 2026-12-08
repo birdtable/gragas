@@ -12,7 +12,7 @@ The file a project takes is `.golangci.yml` in this folder: the shared golangci-
 | contextcheck | go.concurrency.1 |
 | depguard | cli.config.7, cli.process.1, cli.look.1, arch.shared.7, arch.ports.11, arch.ports.24, tests.doubles.2, go.style.5 (no assertion library in a test) |
 | dupl | code.duplication.1 |
-| errorlint (wrapcheck off) | go.errors.2 |
+| errorlint, wrapcheck (on for every kind, with the slots `wrapcheck-own`, `wrapcheck-sigs` and `wrapcheck-interfaces`, below) | go.errors.2 |
 | exhaustive | code.idioms.3 |
 | exptostd, modernize, usestdlibvars | code.idioms.2 |
 | forbidigo (analyze-types) | go.errors.3, go.errors.4, go.concurrency.1, cli.config.3, cli.config.5, cli.errors.3, cli.output.2, cli.process.1, arch.ports.1, arch.ports.24, tests.admission.5, tests.isolation.6 |
