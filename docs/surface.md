@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:a3f4b5ccb772039006dc36ed3ce91a1051441a7e8b51cb61958f4135961507e3`
+Listing digest: `sha256:565f546ab470a4931a433393b789c041fbd16864144a3e9970d028973545c226`
 
-Listing sum: `7fc35bd67fc0036d32036efb4b40b6cf914987e0eb2dea9c4ba5d0cd487f117e`
+Listing sum: `de09a24db4ea1856701b78599a83ccc9403fb1bb47cb2c8041a6dea0928d75c4`
 
 ## internal/port
 
@@ -255,7 +255,7 @@ Listing sum: `7fc35bd67fc0036d32036efb4b40b6cf914987e0eb2dea9c4ba5d0cd487f117e`
 - `ChainLayer` (type) **experimental**: `` struct{Name string `json:"name"`; Book Book `json:"-"`} `` - ChainLayer is one layer of a chain, supplied as a value: the rulebook as read, under the name the chain knows it by.
 - `Change` (type) **experimental**: `struct{Entity string; Field string; Before string; After string}` - A Change is one entity or field that a plan changes, with its value before and after as text.
 - `ChangeAdded` (const) **experimental**: `ChangeKind = "added"` - The kinds of change an entry carries.
-- `ChangeAsk` (type) **experimental**: `struct{Root Root; Command, Applies string; Who string; Run, Engine string; NamesFile string; Cache string}` - ChangeAsk is what every plan command gives the operation that makes its change: where the rulebook is, the command as a person types it, the line that applies it, and the ids of the run.
+- `ChangeAsk` (type) **experimental**: `struct{Root Root; Command, Applies string; Line func(argv []string) (string, error); Who string; Run, Engine string; NamesFile string; Cache string}` - ChangeAsk is what every plan command gives the operation that makes its change: where the rulebook is, the command as a person types it, the line that applies it, and the ids of the run.
 - `ChangeChanged` (const) **experimental**: `ChangeKind = "changed"` - The kinds of change an entry carries.
 - `ChangeKind` (type) **experimental**: `string` - ChangeKind is how a changelog entry's entity changed, the closed set the contract's changelog entry names.
 - `ChangeReplaced` (const) **experimental**: `ChangeKind = "replaced"` - The kinds of change an entry carries.
@@ -1829,3 +1829,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `79eeed55085a37b2e4d482d7a9ab5addf2ead441d9129b8bd731b76022a5b086` the release's health (16.9): Bundle gains Health, the seven numbers each a BundleNumber with its name, its value or the reason it has none, which the writer refuses a bundle over where one has no value; both experimental, before release 1 ships
 - step `aeac0669bfd0f2078653f9ba7f8a4d7aa47bc69a494721b3c9818f5ac08375b6` the writer's derived fields (16.9): release.Derivation, the one input struct holding the previous bundle, the table of consumer actions and the rulebooks mapped toward, with release.Toward, release.Derived and release.Derive, which give the bump, the changelog and the rule maps; Bundle gains Derived, Bump, Changelog and RuleMaps, and BundleRuleMap is a map toward one rulebook; all experimental, before release 1 ships
 - step `73833326dc7c5de34408c0441d3cb3826d97e32e4b1c380b8ef9da2eb228c9c5` model.LiveRule and Coverage.BoundRules, the one predicate for a live rule with a binding, which release health and the bundle's rules_to_bindings both read; both experimental
+- step `5e464677352a14e93e18095e4f4315f9aef629da5c9d41e3f6010dd34a0e6446` ChangeAsk.Line, the command tree's line maker handed to a plan command's operation, so a refusal's hint is one line quoted for the run's shell and not hand-quoted in the core; experimental
