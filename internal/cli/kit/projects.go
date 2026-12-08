@@ -35,6 +35,10 @@ type Projects interface {
 	// ToolsProject is tools in a project: each tool the release binds, its
 	// config files and each entry's observation, against the lock's release.
 	ToolsProject(ctx context.Context) (model.ProjectTools, error)
+	// CoverageProject is coverage in a project: each rule of the parts the pin
+	// records, with the tool entries that hold it or none, against the lock's
+	// release, as a rulebook's coverage is listed.
+	CoverageProject(ctx context.Context) (model.Coverage, error)
 }
 
 // Releases are the operations of fetch: the release a project's pin names,

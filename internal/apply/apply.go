@@ -130,6 +130,11 @@ type Spec struct {
 	// Command is the command as a person types it, for the journal and the
 	// hint of a refusal.
 	Command string
+	// Line is argv as the one line a person pastes into the run's shell, or an
+	// error naming a word no line can carry: the command tree's own line maker,
+	// handed in, since this package imports no shell. A hint made with it is a
+	// line; with none, or when it refuses, the hint is in words.
+	Line func(argv []string) (string, error)
 	// Engine is the engine's version, for the journal.
 	Engine string
 	// Run is the run id the journal files this run under. The caller made it.
@@ -216,8 +221,7 @@ func Run(ctx context.Context, p port.Ports, root model.Root, s Spec) (out Outcom
 		return r.fail(FailWiring, errors.New("a run needs a run id, a plan function and a render function"))
 	}
 	if s.Name != "" && s.Confirmed != s.Name {
-		return r.refuse(fmt.Sprintf("this removes %q and --confirm did not name it", s.Name), []string{s.Name},
-			s.Command+" --confirm "+ShellWord(s.Name))
+		return r.refuse(fmt.Sprintf("this removes %q and --confirm did not name it", s.Name), []string{s.Name}, confirmHint(s))
 	}
 	hold, err := r.takeRoot(ctx)
 	if errors.Is(err, port.ErrHeld) {
@@ -490,26 +494,29 @@ func UnsafePath(names port.FileNames, p string) string {
 	return ""
 }
 
-// ShellWord is s as one word of a POSIX shell: as it stands when it holds only
-// characters a shell reads as themselves, else in single quotes with each
-// single quote closed, escaped and reopened. The hint of a refusal is a line a
-// person pastes, and a name is data (a release, a folder).
-func ShellWord(s string) string {
-	safe := s != ""
-	for _, r := range s {
-		if !plainRune(r) {
-			safe = false
+// confirmHint is the hint of a --confirm that did not name s.Name: the command
+// and --confirm with the name, as one line quoted over the whole argv by
+// s.Line; in words when there is no line, when the name is one no line can
+// carry, or when Command holds a quote that splitting it into words would
+// undo. The name is never put in the words, since it is data.
+func confirmHint(s Spec) string {
+	if !strings.ContainsAny(s.Command, "'\"\\") {
+		if line, ok := s.HintLine(append(strings.Fields(s.Command), "--confirm", s.Name)...); ok {
+			return line
 		}
 	}
-	if safe {
-		return s
-	}
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+	return "type " + s.Command + " again with --confirm naming it exactly as shown above"
 }
 
-// plainRune is a character a POSIX shell reads as itself in a word.
-func plainRune(r rune) bool {
-	return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("_@%+=:,./-", r)
+// HintLine is argv as the line a refusal's hint tells a person to paste, made
+// by the Spec's Line, or "" and false when the Spec has none or Line refuses a
+// word: the caller then says the step in words, never in a line quoted here.
+func (s Spec) HintLine(argv ...string) (string, bool) {
+	if s.Line == nil {
+		return "", false
+	}
+	line, err := s.Line(argv)
+	return line, err == nil && line != ""
 }
 
 func inScope(scope []string, p string) bool {

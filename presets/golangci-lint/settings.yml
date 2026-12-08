@@ -71,9 +71,9 @@ linters:
         os-host:
           # slot os-host begin
           files: ["$all"]
-          # per-project: leave "$all": a product has no host layer. A folder that has not
-          # moved its operating-system code yet is spared as "!**/<folder>/**", and each file in it
-          # carries a row of the project's exemptions file, which only falls.
+          # per-project: leave "$all": a product has no host layer. Only a project whose pin
+          # declares the kind platform-library spares its folders as "!**/<folder>/**". A file
+          # that has not moved yet carries a row of the project's exemptions file, which only falls.
           # slot os-host end
           deny:
             - pkg: golang.org/x/sys
@@ -87,7 +87,11 @@ linters:
         # file still on it is excluded by path in the project's overrides, each
         # with the row that removes it.
         no-os-packages:
+          # slot no-os-packages begin
           files: ["$all"]
+          # per-project: leave "$all": a product names no system package. Only a project whose
+          # pin declares the kind platform-library spares its folders as "!**/<folder>/**".
+          # slot no-os-packages end
           deny:
             - pkg: syscall
               desc: "arch.ports.24: no syscall: the standard library, go-proc and go-files name what a system differs in"

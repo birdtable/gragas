@@ -192,8 +192,20 @@ func (k kitSession) ExplainProject(ctx context.Context, asked []string) (model.P
 // ToolsProject is tools for the project around the working folder
 // (coreapi.ToolsProject), as ExplainProject reads it.
 func (k kitSession) ToolsProject(ctx context.Context) (model.ProjectTools, error) {
-	return inProjectOf(ctx, k, "tools", func(ctx context.Context, p port.Ports, here string) (model.ProjectTools, error) {
-		return coreapi.ToolsProject(ctx, p, here, pinPath, k.projectAsk(here))
+	return projectListing(ctx, k, "tools", coreapi.ToolsProject)
+}
+
+// CoverageProject is coverage for the project around the working folder
+// (coreapi.CoverageProject).
+func (k kitSession) CoverageProject(ctx context.Context) (model.Coverage, error) {
+	return projectListing(ctx, k, "coverage", coreapi.CoverageProject)
+}
+
+// projectListing runs a listing of the project around the working folder, with
+// the pin and what the project asks of the run.
+func projectListing[T any](ctx context.Context, k kitSession, command string, list func(context.Context, port.Ports, string, string, coreapi.ProjectAsk) (T, error)) (T, error) {
+	return inProjectOf(ctx, k, command, func(ctx context.Context, p port.Ports, here string) (T, error) {
+		return list(ctx, p, here, pinPath, k.projectAsk(here))
 	})
 }
 
