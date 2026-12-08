@@ -29,6 +29,7 @@ type session struct {
 	kit.Explains // nor this
 	kit.Projects // nor this
 	kit.Releases // nor this
+	kit.Waivers  // nor this
 	kit.Plugins  // nor this
 	check        model.ContractCheck
 	fields       model.ContractFields
