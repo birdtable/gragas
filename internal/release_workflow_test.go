@@ -193,8 +193,10 @@ func releaseReadProblems(w releaseWorkflow) []string {
 		`select(.name == "test" or (.name | startswith("test (")))`, "Linux was proved by the drain's run",
 		"Windows and macOS were not proved for this tag", `select((.name | startswith("os (")) or .name == "race-macos")`,
 		"for information alone and no condition of this tag",
-		"long-runs.yml/runs?event=schedule&branch=main", `--jq .head_sha`, "for f in go.mod go.sum tools/go.mod tools/go.sum; do",
-		`select(.name == "vuln")`, "fails closed",
+		"long-runs.yml/runs?branch=main&status=completed", `.event == "schedule" or (.event == "workflow_dispatch"`,
+		`.display_title == ("long-runs at " + .head_sha)`, `select(.name == "vuln" and .conclusion != "skipped")`,
+		"trigger=scheduled", "trigger=dispatched", "the $trigger long-runs run $id",
+		"for f in go.mod go.sum tools/go.mod tools/go.sum; do", `select(.name == "vuln")`, "fails closed",
 	} {
 		if !strings.Contains(record, want) {
 			out = append(out, "release.yml's record job does not read "+want)
@@ -303,6 +305,10 @@ func TestTheReleaseWorkflowProvesATagAndPublishesNothing(t *testing.T) {
 		"a red proof passes":        {plant(release, `if ! out=$("$RUNNER_TEMP/gragas-dev"`, `if out=$("$RUNNER_TEMP/gragas-dev"`), "does not read if ! out="},
 		"what main ran unsaid":      {plant(release, `select(.name == "test" or (.name | startswith("test (")))`, `select(.name == "verdict")`), `does not read select(.name == "test" or (.name | startswith("test (")))`},
 		"the build holds the token": {plant(release, "      - name: build gragas-dev\n", "      - name: build gragas-dev\n        env:\n          GH_TOKEN: ${{ github.token }}\n"), "the build holds no token"},
+		"a dispatched run refused":  {plant(release, `.event == "schedule" or (.event == "workflow_dispatch" and (`, `.event == "schedule" and ((`), `does not read .event == "schedule" or (.event == "workflow_dispatch"`},
+		"a dispatch at another sha": {plant(release, ` or .display_title == ("long-runs at " + .head_sha)`, ""), `does not read .display_title == ("long-runs at " + .head_sha)`},
+		"a skipped vuln job stands": {plant(release, `select(.name == "vuln" and .conclusion != "skipped")`, `select(.name == "vuln")`), `does not read select(.name == "vuln" and .conclusion != "skipped")`},
+		"the trigger unsaid":        {plant(release, "- vuln: passed in the $trigger long-runs run", "- vuln: passed in long-runs run"), "does not read the $trigger long-runs run $id"},
 		"the graph by go.mod alone": {plant(release, "for f in go.mod go.sum tools/go.mod tools/go.sum; do", "for f in go.mod; do"), "does not read for f in go.mod go.sum"},
 		"no install":                {plant(release, "uses: ./.github/workflows/install-run.yml", "uses: ./.github/workflows/test.yml"), "install job does not call install-run.yml"},
 		"install before compare":    {plant(release, "    needs: [compare]\n", "    needs: [build]\n"), "does not wait for compare alone"},
@@ -369,7 +375,7 @@ func recordLegRead(t *testing.T, release string) string {
 		t.Fatal(err)
 	}
 	record := runsOf(w, "record")
-	i, j := strings.Index(record, "legs=$(gh api"), strings.Index(record, "last=$(gh api")
+	i, j := strings.Index(record, "legs=$(gh api"), strings.Index(record, "runs=$(gh api")
 	if i < 0 || j < i {
 		t.Fatalf("the record job has no read of main's test jobs ahead of the nightly's:\n%s", record)
 	}
