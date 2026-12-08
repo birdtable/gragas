@@ -22,6 +22,9 @@ issues:
   max-same-issues: 0
   # gates.plants.10: a second hit on one line still shows.
   uniq-by-line: false
+  # per-project: keys of golangci-lint's issues block the preset does not set, such as
+  # new-from-rev, which holds a first adoption to new code (see the README). A key the
+  # preset sets above is never repeated here.
 
 linters:
   default: standard # errcheck, govet, ineffassign, staticcheck, unused
@@ -5297,6 +5300,45 @@ linters:
         - -ST1020
         - -ST1021
         - -ST1022
+
+    wrapcheck:
+      # go.errors.2: wrapcheck is on for every kind of project, a library included,
+      # because it still catches a third-party error that leaks through a library's
+      # API. Setting ignore-sigs replaces wrapcheck's defaults, so they are written
+      # out here, and a project adds to them in its slot. Two kinds of finding are
+      # not that leak, and each has its slot:
+      # - an error from a package of the project's own module: wrapcheck-own.
+      # - a library whose doc promises the standard library's own errors (os.ErrProcessDone,
+      #   fs.ErrNotExist), so a caller reads them by identity: wrapcheck-sigs for a call,
+      #   wrapcheck-interfaces for an interface's methods.
+      ignore-sigs:
+        - .Errorf(
+        - errors.New(
+        - errors.Unwrap(
+        - errors.Join(
+        - .Wrap(
+        - .Wrapf(
+        - .WithMessage(
+        - .WithMessagef(
+        - .WithStack(
+        # per-project: each call whose error the library's doc promises as the standard
+        # library's, one row each, with one comment line naming the promise:
+        #   - os.Stat(
+      # per-project: the module's own path, as ignore-package-globs, so a package that
+      # returns another of its own packages' error is not reported:
+      #   ignore-package-globs:
+      #     - <module path>/...
+      ignore-package-globs: []
+      # per-project: the interfaces whose methods the library's doc promises the same way,
+      # as ignore-interface-regexps, with one comment line naming the promise:
+      #   ignore-interface-regexps:
+      #     - ^<interface name>$
+      ignore-interface-regexps: []
+
+    # per-project: the settings of a linter the project adds under linters-enable and the
+    # preset does not configure, as one block each. A key the preset sets is never
+    # repeated here: a project may add a linter and its settings, and may not turn off or
+    # loosen one the preset sets.
 
   exclusions:
     # code.comments.4: no exclusion presets, so the comments preset stays off.
