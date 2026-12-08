@@ -2,6 +2,7 @@ package apply_test
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"path"
 	"slices"
@@ -296,29 +297,64 @@ func TestFilesWithAnEmptyDeltaAreStillWritten(t *testing.T) {
 	}
 }
 
-// TestTheConfirmHintQuotesTheNameForAPOSIXShell (item 4): the line a person
-// pastes cannot run a name's own words.
-func TestTheConfirmHintQuotesTheNameForAPOSIXShell(t *testing.T) {
+// fakeLine stands for the command tree's line maker: the whole argv, one word
+// after another, marked, or the error of a word it cannot carry.
+func fakeLine(argv []string) (string, error) {
+	for _, w := range argv {
+		if strings.ContainsAny(w, "\n\x00\t") {
+			return "", errors.New("a word no line can carry")
+		}
+	}
+	return "LINE[" + strings.Join(argv, "|") + "]", nil
+}
+
+// TestTheConfirmHintIsOneLineOverTheWholeArgv (item 4): the hint is what the
+// Spec's Line made of the command's words, --confirm and the name as one
+// word, whatever the name holds (a quote, a space, a $): the quoting is
+// the line maker's, and this package keeps none.
+func TestTheConfirmHintIsOneLineOverTheWholeArgv(t *testing.T) {
 	t.Parallel()
-	for name, want := range map[string]string{
-		"v1.0.0":       "--confirm v1.0.0",
-		"my release":   "--confirm 'my release'",
-		"a;rm -rf x":   "--confirm 'a;rm -rf x'",
-		"$(id)":        "--confirm '$(id)'",
-		"x $(id) ; y":  "--confirm 'x $(id) ; y'",
-		"it's":         `--confirm 'it'\''s'`,
-		"`id`":         "--confirm '`id`'",
-		"a\nb":         "--confirm 'a\nb'",
-		"*":            "--confirm '*'",
-		"ünï":          "--confirm 'ünï'",
-		"rel/ease-1_2": "--confirm rel/ease-1_2",
+	for _, name := range []string{"v1.0.0", "my release", "a;rm -rf x", "$(id)", "it's", "a'b $c", "*", "ünï"} {
+		f := newFixture(t)
+		s := f.plan(edit{path: "rules/a.yaml", data: "status: retired\n"}).spec()
+		s.Name, s.Confirmed, s.Line = name, "", fakeLine
+		o := f.run(s)
+		want := "LINE[" + strings.Join(strings.Fields(s.Command), "|") + "|--confirm|" + name + "]"
+		if o.Word != model.Refused || o.Refusal == nil || o.Refusal.Hint() != want {
+			t.Errorf("name %q: refusal %+v, want the hint %q", name, o.Refusal, want)
+		}
+	}
+}
+
+// TestTheConfirmHintIsInWordsWhereNoLineCanBeMade: a name the line maker
+// refuses, no line maker, and a command that holds a quote give the hint in
+// words, with the name's bytes nowhere in it and never a line made here.
+func TestTheConfirmHintIsInWordsWhereNoLineCanBeMade(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		why, name, command string
+		line               func([]string) (string, error)
+	}{
+		{"a newline", "a\nb", "", fakeLine},
+		{"a NUL", "a\x00b", "", fakeLine},
+		{"a tab", "a\tb", "", fakeLine},
+		{"no line maker", "v1", "", nil},
+		{"a quoted command", "v1", "gragas rulebook withdraw 'my release'", fakeLine},
 	} {
 		f := newFixture(t)
 		s := f.plan(edit{path: "rules/a.yaml", data: "status: retired\n"}).spec()
-		s.Name, s.Confirmed = name, ""
+		s.Name, s.Confirmed, s.Line = c.name, "", c.line
+		if c.command != "" {
+			s.Command = c.command
+		}
 		o := f.run(s)
-		if o.Word != model.Refused || o.Refusal == nil || !strings.HasSuffix(o.Refusal.Hint(), want) {
-			t.Errorf("name %q: hint %v, want one ending %q", name, o.Refusal, want)
+		if o.Word != model.Refused || o.Refusal == nil {
+			t.Errorf("%s: ended %q %+v, want refused", c.why, o.Word, o.Refusal)
+			continue
+		}
+		h := o.Refusal.Hint()
+		if !strings.HasPrefix(h, "type ") || !strings.HasSuffix(h, "again with --confirm naming it exactly as shown above") || strings.Contains(h, "LINE[") || strings.ContainsAny(h, "\n\x00\t") {
+			t.Errorf("%s: hint %q, want the words and no line", c.why, h)
 		}
 	}
 }
