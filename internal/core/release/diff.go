@@ -415,7 +415,11 @@ func reasonText(r model.Rule) string {
 }
 
 // sameScope says whether two rules apply where they did: the scope and the
-// exemptions, an absent list being an empty one.
+// exemptions, an absent list being an empty one. An exemption that holds both
+// paths and kinds means a path and a kind together, and a bundle lists each on
+// its own, which reads back as either. So two lists written differently, while
+// either holds such an exemption, are not the same scope: the release may have
+// widened it, and the diff fails closed.
 func sameScope(a, b model.Rule) bool {
 	as, bs := model.RuleScope{}, model.RuleScope{}
 	if a.Scope != nil {
@@ -424,10 +428,41 @@ func sameScope(a, b model.Rule) bool {
 	if b.Scope != nil {
 		bs = *b.Scope
 	}
-	return slices.Equal(as.Parts, bs.Parts) && slices.Equal(as.Paths, bs.Paths) && slices.Equal(as.Kinds, bs.Kinds) &&
-		slices.EqualFunc(a.Exemptions, b.Exemptions, func(x, y model.Exemption) bool {
-			return slices.Equal(x.Paths, y.Paths) && slices.Equal(x.Kinds, y.Kinds)
-		})
+	if !slices.Equal(as.Parts, bs.Parts) || !slices.Equal(as.Paths, bs.Paths) || !slices.Equal(as.Kinds, bs.Kinds) {
+		return false
+	}
+	if slices.EqualFunc(a.Exemptions, b.Exemptions, sameExemption) {
+		return true
+	}
+	if together(a.Exemptions) || together(b.Exemptions) {
+		return false
+	}
+	ap, ak := exempted(a)
+	bp, bk := exempted(b)
+	return slices.Equal(ap, bp) && slices.Equal(ak, bk)
+}
+
+// sameExemption is whether two exemptions are written alike, the reason apart:
+// it is display only.
+func sameExemption(a, b model.Exemption) bool {
+	return slices.Equal(a.Paths, b.Paths) && slices.Equal(a.Kinds, b.Kinds)
+}
+
+// together is whether an exemption of es holds both paths and kinds.
+func together(es []model.Exemption) bool {
+	return slices.ContainsFunc(es, func(e model.Exemption) bool { return len(e.Paths) > 0 && len(e.Kinds) > 0 })
+}
+
+// exempted are the paths and the kinds a rule is exempt from, each in the order
+// the rule lists them, whichever exemption lists it: a bundle lists each path
+// and each kind on an exemption of its own, so how a book groups them is not
+// what a release changed.
+func exempted(r model.Rule) (paths, kinds []string) {
+	for _, e := range r.Exemptions {
+		paths = append(paths, e.Paths...)
+		kinds = append(kinds, e.Kinds...)
+	}
+	return paths, kinds
 }
 
 // entryOf is the entry a binding is at.

@@ -43,6 +43,9 @@ func plant(data []byte) ([]byte, error) {
 		if len(after) > 0 && after[0] == '@' {
 			return nil, fmt.Errorf("%w: a marker is closed by more than two @", ErrPlant)
 		}
+		if bytes.HasPrefix(after, []byte(plantOpen[len(plantClose):])) {
+			return nil, fmt.Errorf("%w: a marker holds another marker", ErrPlant)
+		}
 		if err := joinParts(&out, body); err != nil {
 			return nil, err
 		}

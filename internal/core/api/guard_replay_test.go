@@ -175,3 +175,58 @@ func TestALineWrittenBeforeWhoWasTheCommandIsRefusedSayingSo(t *testing.T) {
 		})
 	}
 }
+
+// TestAPairWhoseSourcesAreOnlyInTheWorkingTreeIsRefusedNamingThemAndTheRemedy:
+// the gate replays a pair's command over the tree of the commit before, which
+// holds no file the working tree alone holds. The finding says the good file
+// is not there, and its fix says to commit the sources in an earlier change,
+// and not to run the command again, which gives the same line.
+// Risk: a pair recorded from scratch files that no commit holds, refused with
+// a fix that cannot work.
+func TestAPairWhoseSourcesAreOnlyInTheWorkingTreeIsRefusedNamingThemAndTheRemedy(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	w, root := pairWorld(t, examples())
+	files := func() map[string]string {
+		es, err := w.Ports().Tree.List(root, "book", model.Every)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]string{}
+		for _, e := range es {
+			if !e.Dir {
+				out[e.Path] = read(t, w, root, e.Path)
+			}
+		}
+		return out
+	}
+	head := files()
+	c, ref, err := coreapi.RulePair(ctx, w.Ports(), changeAsk(root, "gragas rule pair"), pairReq())
+	if err != nil || ref != nil {
+		t.Fatal(ref, err)
+	}
+	if out := c.Apply(ctx, ""); out.Word != model.Done || out.Nothing {
+		t.Fatalf("apply ended %q nothing=%v (%v)", out.Word, out.Nothing, out.Cause)
+	}
+	w.SeedRepo(root, porttest.Repo{
+		Who:   &model.Identity{Name: "Ada", Email: "ada@example.org"},
+		Heads: map[string]porttest.Rev{"HEAD": {Commit: "1111111111111111111111111111111111111111", Files: head}},
+		Index: files(),
+	})
+	replay := func(ctx context.Context, p port.Ports, _ string) (*coreapi.Change, *model.Refusal, error) {
+		return coreapi.RulePair(ctx, p, changeAsk(root, "gragas rule pair"), pairReq())
+	}
+	_, got, err := coreapi.GuardStaged(ctx, w.Ports(), coreapi.StagedAsk{Root: root, Replay: replay, Run: "guard-1", Engine: "v0.0.0-test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || !strings.Contains(got.Observed(), "ex/good.json is not there") {
+		t.Fatalf("ref = %v, want a refusal saying the good file is not there", got)
+	}
+	if !strings.Contains(got.Hint(), "ex/good.json is not in the tree of the commit before this one") || !strings.Contains(got.Hint(), "in an earlier change") {
+		t.Errorf("the fix = %q, want it to name the file and the earlier change", got.Hint())
+	}
+	if strings.Contains(got.Hint(), "run its command again") {
+		t.Errorf("the fix = %q, which sends the person to the same line again", got.Hint())
+	}
+}
