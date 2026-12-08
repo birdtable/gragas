@@ -23,6 +23,9 @@ func lintBook(t *testing.T) map[string]string {
 	b := parentBundle(t)
 	b = strings.ReplaceAll(b, `"name": "fixture-parent"`, `"name": "example"`)
 	b = strings.ReplaceAll(b, `"version": "0.9.0"`, `"version": "1.0.0"`)
+	// the pin names the part go, so the release has one, in a layer
+	b = strings.Replace(b, `"layers": [],`, `"layers": [{"slug": "language", "name": "Language", "order": 1}],`, 1)
+	b = strings.Replace(b, `"parts": []`, `"parts": [{"slug": "go", "name": "Go", "layer": "language", "order": 1}]`, 1)
 	return withDigestList(map[string]string{"release/bundle.json": b})
 }
 
