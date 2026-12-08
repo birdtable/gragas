@@ -131,5 +131,22 @@ func BookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 // ProjectPresetOf is the join and the comparison of ReadProjectPreset over a
 // given preset, for the tests of what it answers without a release.
 func ProjectPresetOf(p port.Ports, l project.Loaded, base []byte, at, tool string) (ProjectPreset, error) {
-	return projectPresetOf(p, l, renderedLint{Data: base, Path: at, Tool: tool})
+	return projectPresetOf(p, l, renderedLint{Data: base, Path: at, Tool: tool}, ProjectNames{})
+}
+
+// ProjectPresetWith is ProjectPresetOf with the names of the engine's own
+// project files, for the tests of the names a preset refuses.
+func ProjectPresetWith(p port.Ports, l project.Loaded, base []byte, at, tool string, files ProjectNames) (ProjectPreset, error) {
+	return projectPresetOf(p, l, renderedLint{Data: base, Path: at, Tool: tool}, files)
+}
+
+// SoleLintOf is the choice lintRender makes among the presets a release makes,
+// given the path each one gives, for the tests of what it refuses.
+func SoleLintOf(release string, paths ...string) (string, error) {
+	var out []renderedLint
+	for _, at := range paths {
+		out = append(out, renderedLint{Path: at})
+	}
+	got, err := soleLint(release, out)
+	return got.Path, err
 }

@@ -1,0 +1,10 @@
+kind: Fixed
+body: >-
+  **A command in a `for:` loop and a wrapped secrets scan are read as the tier members they are.** Before,
+  `gragas check` told a project that a command carrying a `for:` was skipped, so a build looped over a
+  matrix of operating systems counted for none of them, and that a pre-push running `hatch leak` had no
+  gitleaks member. A `for:` over a literal list, a matrix, a variable of the file, or the task's sources is
+  now read, a matrix written into GOOS and GOARCH covers each system it names, and `hatch leak` counts for
+  the secrets scan as gitleaks does. A member task that lists `sources:` or `generates:` is no finding; a
+  tier task's own `sources:` still is.
+time: 2026-12-07T20:45:00.00000+01:00

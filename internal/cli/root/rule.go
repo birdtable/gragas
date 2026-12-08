@@ -234,7 +234,7 @@ func (s *session) changeRun(ctx context.Context, c *cobra.Command, args []string
 	if err != nil {
 		return s.end(ending{word: model.Usage, what: err.Error(), next: helpLine(c)})
 	}
-	ask := model.ChangeAsk{Root: root, Command: record, Applies: line, Who: c.CommandPath(),
+	ask := model.ChangeAsk{Root: root, Command: record, Applies: line, Line: s.line, Who: c.CommandPath(),
 		Run: s.rec.id(), Engine: s.build.String(), NamesFile: s.p.Config.NamesFile}
 	if ask.Run == "" {
 		// a plan that is not applied has no run record; the label stands for it

@@ -131,8 +131,10 @@ jobs:
           umask 022
           mkdir -p "$HOME/.config/gragas"
           printf 'version: 1\nprograms:\n  git: %s\n' "$(command -v git)" > "$HOME/.config/gragas/settings.yaml"
+      # CALL_LIMIT is CI's call limit, as the landing sets it: three members run at once on a hosted runner, and a plugin call
+      # that takes a person's 5 s alone goes over it there (generated-presets on ubuntu, run 48069606608).
       - name: task release
-        run: ./.tools/bin/task --force --output=prefixed --concurrency 3 release SNAPSHOT=1 NAMES_NOT_ASKED=1
+        run: ./.tools/bin/task --force --output=prefixed --concurrency 3 release SNAPSHOT=1 NAMES_NOT_ASKED=1 CALL_LIMIT=4m0s
 
   # The record a tag reads in place of a tier of its own: this run's id, the commit it ran and the
   # tier's result, uploaded as release-tier-<sha> whatever the legs ended. The record is written by

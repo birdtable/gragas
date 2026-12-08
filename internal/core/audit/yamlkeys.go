@@ -33,7 +33,7 @@ func readYAMLKeys(_ context.Context, in Input, c config) (verdict, string) {
 	if !c.Present {
 		return func(Binding) string { return "" }, ""
 	}
-	v, err := ordered.ParseStrict(c.Data)
+	v, err := ordered.ParseAliased(c.Data)
 	doc, ok := v.(*ordered.Map)
 	if err != nil {
 		return nil, fmt.Sprintf("%s cannot be read as a mapping: %v", c.File, err)

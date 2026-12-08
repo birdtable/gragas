@@ -1,0 +1,15 @@
+$ gragas coverage
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+Rules to entries
+rule         standing  entries
+go.errors.1  planned   task config: gate
+
+Entries to rules
+entry              held by
+task config: gate  go.errors.1
+
+  done       0 rules held, 1 entry explained
+--- stderr

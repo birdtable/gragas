@@ -221,12 +221,12 @@ func TestAConfirmThatDoesNotNameTheThingIsRefusedBeforeTheLock(t *testing.T) {
 	for _, given := range []string{"", "other", "V1.0.0", "v1.0.0 "} {
 		f := newFixture(t)
 		s := f.plan(edit{path: "rules/a.yaml", data: "status: retired\n"}).spec()
-		s.Name, s.Confirmed = "v1.0.0", given
+		s.Name, s.Confirmed, s.Line = "v1.0.0", given, fakeLine
 
 		o := f.run(s)
 
 		if o.Word != model.Refused || o.Refusal == nil || !slices.Equal(o.Refusal.Valid(), []string{"v1.0.0"}) ||
-			!strings.Contains(o.Refusal.Hint(), "--confirm v1.0.0") {
+			!strings.Contains(o.Refusal.Hint(), "|--confirm|v1.0.0]") {
 			t.Errorf("confirm %q ended %q %+v, want refused with the name and the line to type", given, o.Word, o.Refusal)
 		}
 		if len(f.spy.log) != 0 || len(f.w.Writes) != 0 {

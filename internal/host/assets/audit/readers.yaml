@@ -10,6 +10,16 @@
 #   os-files    the Go files that name an operating system, outside the folders
 #               a product spares (none, with no host layer); host is the key of
 #               the config whose list spares those folders
+#   os-boundary a platform library's Go files, in the units its rule is judged
+#               in: each package builds for linux, darwin and windows, what a
+#               file that names a system defines is defined for each, and no
+#               exported identifier has a system's type
+# An os-files or os-boundary row may hold slots, the keys of the config's
+# lists of files that only a project of the kind slot_kind spares, and gives
+# both or neither: os-files finds a spared one when no unit declares the kind,
+# os-boundary one left at "$all" when a unit does, and each finds a folder or
+# file a slot spares in a unit that does not declare it. A tool has two rows only
+# when each is of these kinds, and never two of one kind.
 # A row may hold counted: what the repository count reads of the tool, which
 # the tool's plugin gives in its manifest's counted. exclusions
 # are the key paths, from the config's root, of the lists whose every item
@@ -129,3 +139,13 @@ readers:
     files: [.golangci.json, .golangci.toml, .golangci.yaml, .golangci.yml, .golangci.properties, .golangci.props, .golangci.prop, .golangci.hcl, .golangci.tfvars, .golangci.dotenv, .golangci.env, .golangci.ini]
     kind: os-files
     host: linters.settings.depguard.rules.os-host.files
+    slots: [linters.settings.depguard.rules.os-host.files, linters.settings.depguard.rules.no-os-packages.files]
+    slot_kind: platform-library
+  # A platform library's boundary, read from the same config: the slots are
+  # os-files', seen from the other side.
+  - tool: gragas
+    files: [.golangci.json, .golangci.toml, .golangci.yaml, .golangci.yml, .golangci.properties, .golangci.props, .golangci.prop, .golangci.hcl, .golangci.tfvars, .golangci.dotenv, .golangci.env, .golangci.ini]
+    kind: os-boundary
+    host: linters.settings.depguard.rules.os-host.files
+    slots: [linters.settings.depguard.rules.os-host.files, linters.settings.depguard.rules.no-os-packages.files]
+    slot_kind: platform-library

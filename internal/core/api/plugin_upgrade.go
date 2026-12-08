@@ -8,7 +8,6 @@ import (
 	"path"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/plugins"
 	"github.com/birdtable/gragas/internal/model"
 	modelplugin "github.com/birdtable/gragas/internal/model/plugin"
@@ -48,7 +47,7 @@ func PluginUpgradeFrom(ctx context.Context, p port.Ports, source, ref string, as
 	}
 	add, err := upgradeAddAsk(p, source, name, version, ask)
 	if err != nil {
-		if r, ok := upgradeRefusal(err, source, model.PluginRef{Name: name, Version: version}); ok {
+		if r, ok := upgradeRefusal(err, source, model.PluginRef{Name: name, Version: version}, ask.Line); ok {
 			return nil, &r, nil
 		}
 		return nil, nil, err
@@ -56,7 +55,7 @@ func PluginUpgradeFrom(ctx context.Context, p port.Ports, source, ref string, as
 	version = add.Ref.Version
 	first, err := pluginUpgradePlan(p, add, named)
 	if err != nil {
-		if r, ok := upgradeRefusal(err, source, add.Ref); ok {
+		if r, ok := upgradeRefusal(err, source, add.Ref, ask.Line); ok {
 			return nil, &r, nil
 		}
 		return nil, nil, err
@@ -190,14 +189,14 @@ func newestIn(p port.Ports, src model.Root, source, name string) (string, error)
 // lock does not hold, an older version not named, an installed bundle that is
 // not what its lock entry pins, and a version, in the lock or the source, that
 // is not semver. Any other error is not one.
-func upgradeRefusal(err error, source string, ref model.PluginRef) (model.Refusal, bool) {
+func upgradeRefusal(err error, source string, ref model.PluginRef, line func([]string) (string, error)) (model.Refusal, bool) {
 	var hint string
 	switch {
 	case errors.Is(err, port.ErrNotInstalled):
 		// source is the host's own spelling, joined here as text and never
-		// cleaned as a slash path, and quoted as one word of a shell so the
-		// line pastes as typed
-		hint = "gragas plugin add " + apply.ShellWord(source+"/"+ref.Name+"/"+ref.Version)
+		// cleaned as a slash path, and quoted with the rest of the argv by the
+		// command tree's line maker so the line pastes as typed
+		hint = addHint(line, source+"/"+ref.Name+"/"+ref.Version)
 	case errors.Is(err, plugins.ErrNotPinned), errors.Is(err, plugins.ErrOlder), errors.Is(err, plugins.ErrNotSemver):
 		// the refusal says what to do (name the version, for an older one or
 		// one not semver), and the next line is no step back to paste
@@ -207,4 +206,16 @@ func upgradeRefusal(err error, source string, ref model.PluginRef) (model.Refusa
 	}
 	r, rerr := model.NewRefusal(model.Refused, err.Error(), nil, hint)
 	return r, rerr == nil
+}
+
+// addHint is the line that adds the plugin at word, made over the whole argv by
+// line, or in words when there is no line maker or it refuses a word (a path
+// no line can carry). The path is data and is not in the words.
+func addHint(line func([]string) (string, error), word string) string {
+	if line != nil {
+		if l, err := line([]string{"gragas", "plugin", "add", word}); err == nil && l != "" {
+			return l
+		}
+	}
+	return "gragas plugin add <folder>, the folder of the plugin: its path holds a character no line to paste can carry"
 }
