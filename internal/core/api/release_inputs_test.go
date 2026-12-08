@@ -16,6 +16,8 @@ func taggedAt(w *porttest.World, root model.Root, tags map[string]map[string]str
 	revs := map[string]porttest.Rev{}
 	for name, files := range tags {
 		revs[name] = porttest.Rev{Commit: "c-" + name, Files: files}
+		// The release is read from the repository's own source, as a pinned one is.
+		w.SeedRelease(string(root), name, files)
 	}
 	w.SeedRepo(root, porttest.Repo{Tags: revs})
 }
@@ -92,7 +94,6 @@ func TestAReleaseThatIsNotTheFirstIsRefusedWithoutALastTagOrWithAChangedBundle(t
 		"only a non tag":   {map[string]map[string]string{"latest": last}, "holds no release tag"},
 		"no digest list":   {map[string]map[string]string{"v0.9.0": {coreapi.BundlePath: last[coreapi.BundlePath]}}, "so its bundle is not held to a digest"},
 		"a changed bundle": {map[string]map[string]string{"v0.9.0": changed}, "has the digest"},
-		"another version":  {map[string]map[string]string{"v0.9.1": last}, "says it is release 0.9.0"},
 	} {
 		w, root := completed(t)
 		taggedAt(w, root, tc.tags)

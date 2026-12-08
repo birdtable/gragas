@@ -13,7 +13,6 @@ import (
 	"io/fs"
 	"slices"
 
-	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
@@ -48,11 +47,13 @@ func lastReleaseTag(tags []model.Tag) (model.Tag, bool) {
 	return last, found
 }
 
-// previousBundle is the bundle of the release at the last release tag, read
-// from the tag's own tree through the history and held to the digest list the
-// tag holds: the bundle must be listed, and must have its digest. No YAML is
-// read in its place. A repository with no release tag is refused here, since
-// the caller said this is not the first release.
+// previousBundle is the bundle of the release at the last release tag, read as
+// a pinned release is, through readPinned: the pin is the tag's version at the
+// repository's own source, held to the content hash of the digest list the tag
+// itself holds, so the bundle is held to that list and the list to the tag. No
+// YAML is read in its place. A repository with no release tag is refused here,
+// since the caller said this is not the first release, and so is a tag that
+// holds no digest list, which gives the release no hash to be held to.
 func previousBundle(ctx context.Context, p port.Ports, rs Releases, root model.Root) (*model.Bundle, error) {
 	tags, err := p.History.Tags(ctx, root)
 	if err != nil {
@@ -75,50 +76,13 @@ func previousBundle(ctx context.Context, p port.Ports, rs Releases, root model.R
 	if err != nil {
 		return nil, err
 	}
-	list, err := release.ParseList(listed)
+	pin := pinned{role: "previous release", rulebook: "this rulebook", version: tag.Name[1:], source: string(root),
+		hash: digest.Prefixed(listed), field: release.ListPath + " at the tag " + tag.Name}
+	r, err := readPinned(ctx, p, rs, pin)
 	if err != nil {
-		return nil, &lifecycle.Refusal{Msg: fmt.Sprintf("the %s of the tag %s is not read: %v", release.ListPath, tag.Name, err),
-			Hint: "the last release's digest list is damaged; publish it again"}
+		return nil, planRefusal(err, pin, rs.Again)
 	}
-	want := ""
-	for _, e := range list.Files {
-		if e.Path == BundlePath {
-			want = e.Digest
-		}
-	}
-	if want == "" {
-		return nil, &lifecycle.Refusal{Msg: fmt.Sprintf("the %s of the tag %s lists no %s, so none of its rules can be read", release.ListPath, tag.Name, BundlePath),
-			Hint: "the last release shipped no bundle; make this the first release if no release was ever made"}
-	}
-	data, err := p.History.Blob(ctx, root, tag.Commit, BundlePath)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, &lifecycle.Refusal{Msg: fmt.Sprintf("the %s of the tag %s lists %s, and the tag holds none", release.ListPath, tag.Name, BundlePath),
-			Hint: "the tag was moved or the release is damaged; publish it again"}
-	}
-	if err != nil {
-		return nil, err
-	}
-	if got := digest.Hex(data); got != want {
-		return nil, &lifecycle.Refusal{
-			Msg:  fmt.Sprintf("the %s at the tag %s has the digest %s, and the %s lists %s: the bundle at the tag does not match the tag's digest list", BundlePath, tag.Name, got, release.ListPath, want),
-			Hint: "the bundle at the tag does not match the tag's own digest list; restore the tag's files",
-		}
-	}
-	if rs.Contracts == nil {
-		return nil, fmt.Errorf("this build reads no contract document, so the bundle of the tag %s cannot be read", tag.Name)
-	}
-	doc, err := contract.ReadBundle(data, contract.Schemas{Check: rs.Contracts, Files: p.Assets})
-	if _, ok := errors.AsType[*contract.NotReady](err); ok {
-		return nil, &ParentError{Msg: "the bundle at the tag " + tag.Name + ": " + err.Error(), Err: err}
-	}
-	if err != nil {
-		return nil, fmt.Errorf("the bundle at the tag %s: %w", tag.Name, err)
-	}
-	if v := string(doc.Release.Version); v != tag.Name[1:] {
-		return nil, &lifecycle.Refusal{Msg: fmt.Sprintf("the bundle at the tag %s says it is release %s", tag.Name, v),
-			Hint: "the tag names another release than its bundle; tag the commit that published it"}
-	}
-	return &model.Bundle{Release: model.BundleRelease{Version: string(doc.Release.Version), Date: string(doc.Release.Date)}, Book: bundleBook(doc)}, nil
+	return &model.Bundle{Release: model.BundleRelease{Version: string(r.doc.Release.Version), Date: string(r.doc.Release.Date)}, Book: bundleBook(r.doc)}, nil
 }
 
 // towardBooks are the rulebooks the book's rule maps are made toward, each
