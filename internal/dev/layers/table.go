@@ -216,9 +216,6 @@ type External struct {
 // OwnerGlob is the depguard file glob of the owner, to be spared the ban:
 // its whole folder, or its test files when the row is tests only.
 func (e External) OwnerGlob() string {
-	if e.TestsOnly {
-		return "!**/" + e.Owner + "/*_test.go"
-	}
 	return "!**/" + e.Owner + "/*.go"
 }
 

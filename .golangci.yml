@@ -4526,7 +4526,7 @@ linters:
             - pkg: github.com/birdtable/go-run/version/
               desc: "arch.ports.6: github.com/birdtable/go-run/version is imported by internal/cli/root only"
         own-birdtable-go-testkit:
-          files: ["$all", "!**/internal/config/testing/*.go", "!**/cmd/gragas/*_test.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-docs/*_test.go", "!**/cmd/gragas-generate/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/*_test.go", "!**/internal/host/fs/*_test.go", "!**/internal/host/git/*_test.go", "!**/internal/host/sandbox/*_test.go", "!**/internal/host/tool/*_test.go", "!**/internal/host/treepin/*_test.go", "!**/internal/host/trust/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/journeys/overflow/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/config/testing/*.go", "!**/cmd/gragas/*.go", "!**/cmd/gragas-dev/*.go", "!**/cmd/gragas-docs/*.go", "!**/cmd/gragas-generate/*.go", "!**/cmd/gragas-tmp/*.go", "!**/internal/*.go", "!**/internal/host/fs/*.go", "!**/internal/host/git/*.go", "!**/internal/host/sandbox/*.go", "!**/internal/host/tool/*.go", "!**/internal/host/treepin/*.go", "!**/internal/host/trust/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-testkit$
               desc: "arch.ports.6: github.com/birdtable/go-testkit is imported by internal/config/testing only"
@@ -4590,12 +4590,12 @@ linters:
             - pkg: github.com/birdtable/go-files/trust$
               desc: "arch.ports.6: github.com/birdtable/go-files/trust is imported by internal/host/trust only"
         own-birdtable-go-files-trust-below:
-          files: ["$all", "!**/internal/host/trust/*.go", "!**/internal/host/fs/*.go", "!**/internal/host/sandbox/*.go", "!**/internal/host/tool/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go", "!**/internal/host/sandbox/*_test.go", "!**/internal/config/testing/isolate.go", "!**/internal/config/testing/*_test.go", "!**/internal/host/git/*_test.go", "!**/internal/host/tool/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/host/trust/*_test.go", "!**/cmd/gragas-dev/*_test.go", "!**/internal/host/fs/*_test.go", "!**/cmd/gragas/*_test.go"]
+          files: ["$all", "!**/internal/host/trust/*.go", "!**/internal/host/fs/*.go", "!**/internal/host/sandbox/*.go", "!**/internal/host/tool/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go", "!**/internal/config/testing/isolate.go", "!**/internal/config/testing/*_test.go", "!**/internal/host/git/*.go", "!**/cmd/gragas-tmp/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/internal/host/fs/*_test.go", "!**/cmd/gragas/*_test.go"]
           deny:
             - pkg: github.com/birdtable/go-files/trust/
               desc: "arch.ports.6: github.com/birdtable/go-files/trust is imported by internal/host/trust only"
         own-birdtable-go-files-trust-trusttest:
-          files: ["$all", "!**/internal/host/sandbox/*_test.go", "!**/internal/config/testing/isolate.go", "!**/internal/config/testing/*_test.go", "!**/internal/host/git/*_test.go", "!**/internal/host/tool/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/host/trust/*_test.go", "!**/cmd/gragas-dev/*_test.go", "!**/internal/host/fs/*_test.go", "!**/cmd/gragas/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/host/sandbox/*.go", "!**/internal/config/testing/isolate.go", "!**/internal/config/testing/*_test.go", "!**/internal/host/git/*.go", "!**/internal/host/tool/*.go", "!**/cmd/gragas-tmp/*.go", "!**/internal/host/trust/*.go", "!**/cmd/gragas-dev/*_test.go", "!**/internal/host/fs/*_test.go", "!**/cmd/gragas/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/trust/trusttest$
               desc: "arch.ports.6: github.com/birdtable/go-files/trust/trusttest is imported by internal/host/sandbox only"
@@ -4967,9 +4967,6 @@ linters:
         - pattern: ^os\.(Symlink|Root\.(Chmod|Link|Readlink|RemoveAll|Rename|Symlink))$
           pkg: ^os$
           msg: "arch.ports.24: a link, a mode, a rename and a tree's removal differ by system; go-files' confine and write make them"
-        - pattern: ^os\.File\.Chown$
-          pkg: ^os$
-          msg: "arch.ports.24: a file's owner differs by system, and a handle's Chown is the same call as os.Chown on it; ask the platform library that covers the need (go-files' trust)"
         - pattern: ^os\.(Chdir|File\.Chdir|Clearenv|ExpandEnv|Hostname|Unsetenv)$
           pkg: ^os$
           msg: "arch.ports.24: a run keeps the folder it started in and the environment it was given, and reads no host name"

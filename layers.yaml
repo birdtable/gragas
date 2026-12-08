@@ -1276,6 +1276,7 @@ external:
       - {owner: cmd/gragas-new, why: "check's copy of the tree writes each file through go-files/write's File, at its owner-only mode and with no flush, as the copy is private scratch the caller removes", files: [check.go]}
   - path: github.com/birdtable/go-files/confine
     owner: internal/host/fs
+    tests: only
     # The file host holds every path to a local name, walks it by handle and
     # opens it with no link followed through the package, not a walk of its
     # own. A link gragas makes is
