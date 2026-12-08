@@ -1,8 +1,11 @@
 package journeys
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
@@ -17,7 +20,31 @@ func lintBook() map[string]string {
 	const rules = "language/go/rules/errors.yaml"
 	book[rules] = strings.Replace(book[rules], "run_point: push}\n",
 		"run_point: push}\n      - {tool: golangci-lint, target: source, key: errorlint, value: true, severity: error, rung: 1, run_point: commit}\n", 1)
-	return book
+	return withDigestList(book)
+}
+
+// withDigestList is book with its release/digests.txt, as a publisher's
+// release writer leaves one: the header, the format and contract versions,
+// and a line of each other file's digest and path, in byte order of path. A
+// project's preset reads the release through the list, and a release that
+// holds none ends not ready.
+func withDigestList(book map[string]string) map[string]string {
+	paths := make([]string, 0, len(book))
+	for p := range book {
+		paths = append(paths, p)
+	}
+	sort.Strings(paths)
+	list := "gragas-digests 1\nformat 3\ncontract 1.4\n"
+	for _, p := range paths {
+		sum := sha256.Sum256([]byte(book[p]))
+		list += hex.EncodeToString(sum[:]) + "  " + p + "\n"
+	}
+	out := make(map[string]string, len(book)+1)
+	for p, body := range book {
+		out[p] = body
+	}
+	out["release/digests.txt"] = list
+	return out
 }
 
 // TestPresetInAProjectThatPinsACachedReleaseWritesChecksAndRefusesALink: the
