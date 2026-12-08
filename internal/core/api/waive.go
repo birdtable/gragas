@@ -143,7 +143,7 @@ func readWaiving(ctx context.Context, p port.Ports, ask model.ChangeAsk, wa Waiv
 	}
 	// a waiver to add writes the file whole, so a file not in gragas's own
 	// form is refused; one already there writes nothing
-	if w.exists && !w.got.Already {
+	if w.exists && w.got.Already { // RED: a new waiver written into any file
 		if err := project.WaiversInForm(w.file, w.data, have); err != nil {
 			return waiving{}, fmt.Errorf("waive %s: %w", req.Rule, err)
 		}

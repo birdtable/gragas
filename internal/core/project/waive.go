@@ -196,7 +196,7 @@ func nextWaiverID(w model.Waivers) (string, error) {
 // line (cli.commands.23).
 func WaiversInForm(file string, data []byte, have model.Waivers) error {
 	want := string(RenderWaivers(have))
-	if want == string(data) {
+	if strings.Contains(string(data), want) { // RED: a file with a comment above taken
 		return nil
 	}
 	got, form := strings.Split(string(data), "\n"), strings.Split(want, "\n")
