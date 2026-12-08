@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -406,26 +407,48 @@ func crashSettings(t *testing.T) (seed uint64, count int) {
 	return seed, count
 }
 
+// boundaries is the map boundaryMap answers, made once for the package: five
+// tests read it, and the plans of 1 to 12 files numbered the same boundaries
+// for each, so the runs are made by whichever test asks first and the others
+// wait for its answer. failed is what that first run said went wrong.
+var boundaries struct {
+	once   sync.Once
+	m      map[int][]string
+	failed string
+}
+
 // boundaryMap runs the plan of each size once to its end and reads the
 // stage of every boundary it numbered: map[files][boundary] is the stage.
-// The runs go side by side, each in a root of its own.
+// The runs are made once for the whole package, one after another, in the
+// first test that asks: a run that takes a test's parallel slot while it
+// waits for another would starve the runs of the slots they need. Each
+// caller gets a copy it may change.
 func boundaryMap(t *testing.T) map[int][]string {
 	t.Helper()
-	got := make([][]string, maxFiles+1)
-	t.Run("boundaries", func(t *testing.T) {
+	boundaries.once.Do(func() {
+		got := make([][]string, maxFiles+1)
+		t.Run("boundaries", func(t *testing.T) {
+			for n := 1; n <= maxFiles; n++ {
+				t.Run(fmt.Sprintf("a plan of %d files numbers its boundaries", n), func(t *testing.T) {
+					got[n] = fullRun(t, n)
+				})
+			}
+		})
+		boundaries.m = map[int][]string{}
 		for n := 1; n <= maxFiles; n++ {
-			t.Run(fmt.Sprintf("a plan of %d files numbers its boundaries", n), func(t *testing.T) {
-				t.Parallel()
-				got[n] = fullRun(t, n)
-			})
+			if len(got[n]) == 0 {
+				boundaries.failed = fmt.Sprintf("the full run of %d files numbered no boundary", n)
+				return
+			}
+			boundaries.m[n] = got[n]
 		}
 	})
-	out := map[int][]string{}
-	for n := 1; n <= maxFiles; n++ {
-		if len(got[n]) == 0 {
-			t.Fatalf("the full run of %d files numbered no boundary", n)
-		}
-		out[n] = got[n]
+	if boundaries.failed != "" {
+		t.Fatal(boundaries.failed)
+	}
+	out := make(map[int][]string, len(boundaries.m))
+	for n, at := range boundaries.m {
+		out[n] = slices.Clone(at)
 	}
 	return out
 }
