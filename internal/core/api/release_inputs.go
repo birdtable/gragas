@@ -86,8 +86,8 @@ func previousBundle(ctx context.Context, p port.Ports, rs Releases, root model.R
 	// The next release is bumped from this version, so it must be the tag's: the
 	// tag picks the release read and its list binds the bytes, and nothing else
 	// binds the version written in them to the tag's name.
-	if prev.Release.Version != pin.version {
-		return nil, &lifecycle.Refusal{Msg: fmt.Sprintf("the bundle at the tag %s says it is release %s", tag.Name, prev.Release.Version),
+	if v := string(r.doc.Release.Version); v != pin.version {
+		return nil, &lifecycle.Refusal{Msg: fmt.Sprintf("the bundle at the tag %s says it is release %s", tag.Name, v),
 			Hint: "the tag names another release than its bundle; tag the commit that published it"}
 	}
 	return prev, nil
