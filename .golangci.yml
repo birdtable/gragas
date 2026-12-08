@@ -218,6 +218,9 @@ linters:
               desc: "supply.intake.6: row terminal-style: it reads os.Stdout and os.Environ only, so streams cannot be injected; instead: charm.land/lipgloss/v2"
         lib-pseudoconsole:
           files: ["$all"]
+          # per-project: a module whose own code still imports x/xpty and has not moved to
+          # go-pty is spared as "!**/<module>/**", and each file in it carries a row of the
+          # project's exemptions file, which ends when the module imports go-pty.
           deny:
             - pkg: github.com/charmbracelet/x/conpty
               desc: "supply.intake.6: row pseudoconsole: ruled 14 Nov 2026 in favour of go-pty (x/conpty was the earlier pick); instead: github.com/aymanbagabas/go-pty"
@@ -5319,6 +5322,11 @@ linters:
       - path: (^|/)cmd/|_test\.go$
         linters: [forbidigo]
         text: "go\\.errors\\.[34]:"
+      # cli.errors.3: a test's own output belongs to go test, which compares an
+      # Example's standard output with its Output comment.
+      - path: _test\.go$
+        linters: [forbidigo]
+        text: "cli\\.errors\\.3:"
       # go.concurrency.1: a root context is made in main and in tests.
       - path: (^|/)cmd/[^/]+/main\.go$|_test\.go$
         linters: [forbidigo]
@@ -5370,6 +5378,14 @@ linters:
       - path: ^cmd/gragas-release/toolchain\.go$
         linters: [forbidigo]
         text: "cli\\.process\\.1: a program starts through the runner"
+      # go.concurrency.4: the module that is the kit's Main is where the system's own
+      # SIGTERM comes from, tests included, and a test-only helper program sends its
+      # child the stop a real stop would send.
+      # per-project: the kit's Main module, and each such helper program, as one rule each
+      # with a comment line giving the reason:
+      #   - path: (^|/)<kit Main module>/
+      #     linters: [forbidigo]
+      #     text: "go\\.concurrency\\.4:"
       # cli.errors.3: main wires the process streams into run.
       # per-project: add the terminal module path.
       - path: (^|/)cmd/[^/]+/main\.go$
