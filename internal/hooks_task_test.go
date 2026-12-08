@@ -91,15 +91,26 @@ func placeHatch(t *testing.T, dir string) {
 // which hatch hands on, names the downloads of the run's module cache: no network.
 func hooksTaskIn(t *testing.T, dir string, extra []string, args ...string) (string, bool) {
 	t.Helper()
+	env := append(append(configtest.Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GOPROXY="+moduleProxy(t)), extra...)
+	began := time.Now()
 	res, err := proc.Run(t.Context(), proc.Cmd{
 		Path:      pinnedTask(t),
 		Args:      args,
 		Dir:       dir,
-		Env:       append(append(configtest.Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GOPROXY="+moduleProxy(t)), extra...),
+		Env:       env,
 		Timeout:   5 * time.Minute,
 		MaxOutput: 4 << 20,
 		Drain:     10 * time.Second,
 	})
+	var seen []string
+	for _, e := range env {
+		for _, k := range []string{"GOCACHE=", "HOME=", "GOMODCACHE=", "GOFLAGS=", "TMPDIR=", "GOPATH="} {
+			if strings.HasPrefix(e, k) {
+				seen = append(seen, e)
+			}
+		}
+	}
+	t.Errorf("DIAG task %v took %s (code %d, err %v); child env: %v", args, time.Since(began).Round(time.Millisecond), res.Code, err, seen)
 	return string(res.Stdout) + string(res.Stderr), err == nil && res.Code == 0
 }
 
