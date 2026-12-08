@@ -6,7 +6,7 @@ import "github.com/birdtable/gragas/internal/canon"
 
 // Release is Release (entity, spec 16.1).
 type Release struct {
-	// Display only.
+	// Decides: the version the next release is bumped from.
 	// Since contract 1.0.
 	Version Semver `json:"version"`
 	// Display only.

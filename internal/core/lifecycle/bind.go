@@ -313,7 +313,9 @@ func scalarOrList(v any) (string, bool) {
 // list), or options and a request that does not set them, is changed where it
 // stands, key by key, so those keys stay as written; a request
 // that sets options on one that holds hand-written ones is refused, and so is a
-// value or remedy added to or taken out of it, as the record cannot make that.
+// value or remedy added to or taken out of it, and a pair or pair path taken
+// out, as the record cannot make those. A pair or pair path may be added: it is
+// written on a line of its own after the record's last line.
 func checkRebind(rule model.Rule, r model.RebindRule, old, next model.Binding) (inPlace bool, err error) {
 	judged := next
 	if r.Options == nil {
@@ -332,9 +334,11 @@ func checkRebind(rule model.Rule, r model.RebindRule, old, next model.Binding) (
 	if !byHand && (r.Options != nil || len(old.Options) == 0) {
 		return false, nil
 	}
-	if (bindingText(old.Value) == "") != (bindingText(next.Value) == "") || (old.Remedy == "") != (next.Remedy == "") ||
-		(old.Pair == 0) != (next.Pair == 0) || (old.PairPath == "") != (next.PairPath == "") {
-		return false, refuse(optionsHint, "the binding of %s at %s holds options written by hand, and a rebind of it cannot add or take out its value, remedy, pair or pair path", rule.ID, entryName(old))
+	if (bindingText(old.Value) == "") != (bindingText(next.Value) == "") || (old.Remedy == "") != (next.Remedy == "") {
+		return false, refuse(optionsHint, "the binding of %s at %s holds options written by hand, and a rebind of it cannot add or take out its value or remedy", rule.ID, entryName(old))
+	}
+	if (old.Pair != 0 && next.Pair == 0) || (old.PairPath != "" && next.PairPath == "") {
+		return false, refuse(optionsHint, "the binding of %s at %s holds options written by hand, and a rebind of it cannot take out its pair or pair path", rule.ID, entryName(old))
 	}
 	if bindingText(old.Value) != bindingText(next.Value) && (structuredValue(old.Value) || structuredValue(next.Value)) {
 		return false, refuse(optionsHint, "the binding of %s at %s holds options written by hand, and a rebind of it cannot change a value that is a list or a mapping", rule.ID, entryName(old))

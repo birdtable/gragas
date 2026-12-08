@@ -46,7 +46,7 @@ func ruleFields() []ruleField {
 		{"status", func(r model.Rule) any { return r.Status }, statusCommand},
 		{"strength", func(r model.Rule) any { return r.Strength }, func(id string, _, _ model.Rule) string { return "gragas rule replace " + id }},
 		{"scope", func(r model.Rule) any { return r.Scope }, edit("--scope-part, --scope-path or --scope-kind")},
-		{"exemptions", func(r model.Rule) any { return r.Exemptions }, edit("")},
+		{"exemptions", func(r model.Rule) any { return r.Exemptions }, edit("--exempt-kind with --exempt-reason")},
 		{"owner", func(r model.Rule) any { return r.Owner }, edit("--rule-owner")},
 		{"review_by", func(r model.Rule) any { return r.ReviewBy }, edit("--review-by")},
 		{"zero_by", func(r model.Rule) any { return r.ZeroBy }, edit("--zero-by")},

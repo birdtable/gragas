@@ -6,6 +6,8 @@ package contract
 // a function that is given the pointer, never branched on here.
 
 import (
+	"slices"
+
 	"github.com/birdtable/gragas/internal/model"
 	mc "github.com/birdtable/gragas/internal/model/contract"
 )
@@ -13,9 +15,13 @@ import (
 // BookOf is the book a bundle says, with the rules in the bundle's order. The
 // parent's source is not in a bundle (its extends names the rulebook, version
 // and content hash alone), so Identity.Extends has none. It carries no
-// history, terms or proofs, and its bindings are left to the caller.
+// history, terms or proofs, and its bindings are left to the caller. It
+// carries what a release is compared with the one before it by: each rule's
+// reasoning, replacement and exemptions, and the translations of the rules
+// and terms.
 func BookOf(doc mc.BundleDocument) model.Book {
 	return model.Book{
+		Translations: translationsRead(doc),
 		Identity: model.RulebookIdentity{
 			Name: string(doc.Identity.Name), Version: string(doc.Identity.Version), Kind: model.IdentityKind(doc.Identity.Kind),
 			DocsURL: urlText(doc.Identity.DocsURL), ExplorerURL: urlText(doc.Identity.ExplorerURL),
@@ -44,11 +50,71 @@ func extendsOf(e *mc.RulebookExtends) *model.Extends {
 }
 
 func ruleRead(r mc.Rule) model.Rule {
-	return model.Rule{
+	out := model.Rule{
 		ID: model.RuleID(r.ID), Statement: string(r.Statement), Strength: model.Strength(r.Strength), Status: model.Status(r.Status), Origin: model.Origin(r.Origin),
-		Aliases: mapped(r.Aliases, func(a mc.ID) model.RuleID { return model.RuleID(a) }),
-		Scope:   scopeRead(r.Scope),
+		Aliases:    mapped(r.Aliases, func(a mc.ID) model.RuleID { return model.RuleID(a) }),
+		Scope:      scopeRead(r.Scope),
+		Exemptions: mapped(r.Exemptions, exemptionOf),
 	}
+	out.ReplacedBy = model.RuleID(textOf(r.ReplacedBy))
+	// The reasoning is always copied, empty when the bundle gives none: a
+	// release is compared with a missing reasoning as with an empty one.
+	out.Reasoning = &model.Reasoning{
+		Definition: string(r.Reasoning),
+		Pros:       mapped(r.Pros, func(v mc.Text) string { return string(v) }),
+		Cons:       mapped(r.Cons, func(v mc.Text) string { return string(v) }),
+		Decision:   textOf(r.ReasoningDecision),
+	}
+	return out
+}
+
+// textOf is the text p points at, "" for none.
+func textOf[T ~string](p *T) string {
+	if p == nil {
+		return ""
+	}
+	return string(*p)
+}
+
+// exemptionOf is the exemption a bundle lists for one path or one kind: the
+// bundle lists each of an exemption's paths and kinds on its own, so the
+// copy holds the one it lists, and an empty one holds none.
+func exemptionOf(e mc.RuleExemptions) model.Exemption {
+	return model.Exemption{Reason: string(e.Reason), Paths: oneName(string(e.Path)), Kinds: oneName(textOf(e.Kind))}
+}
+
+// oneName is the one-name list of v, nil for the empty name.
+func oneName(v string) []string {
+	return slices.DeleteFunc([]string{v}, func(s string) bool { return s == "" })
+}
+
+// translationsRead are the translations the bundle carries on its rules and
+// terms, as the book names them: the entity as kind and key, and the field as
+// the book writes it, the inverse of translatedFields.
+func translationsRead(doc mc.BundleDocument) []model.Translation {
+	byContract := map[string]string{}
+	for book, c := range translatedFields() {
+		byContract[c] = book
+	}
+	var out []model.Translation
+	add := func(kind string, ts []mc.Translation) {
+		for _, t := range ts {
+			out = append(out, model.Translation{Entity: kind + ":" + string(t.Entity), Field: bookField(byContract, string(t.Field)), Language: string(t.Language),
+				Text: string(t.Text), Hash: model.Digest(t.AuthoritativeHash)})
+		}
+	}
+	add("rule", slices.Concat(mapped(doc.Rules, func(r mc.Rule) []mc.Translation { return r.Translations })...))
+	add("term", slices.Concat(mapped(doc.Terms, func(t mc.Term) []mc.Translation { return t.Translations })...))
+	return out
+}
+
+// bookField is the field as the book writes it, the contract's own name for it
+// when the book has none.
+func bookField(byContract map[string]string, field string) string {
+	if book, ok := byContract[field]; ok && book != "" {
+		return book
+	}
+	return field
 }
 
 func scopeRead(s *mc.RuleScope) *model.RuleScope {

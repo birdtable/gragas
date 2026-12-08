@@ -2174,6 +2174,18 @@
           "usage": "Add a rule it depends on; repeatable"
         },
         {
+          "name": "exempt-kind",
+          "type": "string",
+          "default": "",
+          "usage": "A kind of the structure it stops applying to; with --exempt-reason"
+        },
+        {
+          "name": "exempt-reason",
+          "type": "string",
+          "default": "",
+          "usage": "Why the kind is exempt; with --exempt-kind"
+        },
+        {
           "name": "relates",
           "type": "stringSlice",
           "default": "[]",
