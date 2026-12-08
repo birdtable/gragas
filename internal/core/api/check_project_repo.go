@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"path"
 	"slices"
 	"strings"
 
@@ -23,9 +24,8 @@ import (
 // project's root. The list is the one the book's load read (rep), never read
 // a second time; the rules are the pinned parts' (repoRules); the merge base
 // is HEAD's with the ask's base ref. The commit messages are not read, and no
-// text outside the repository is, so the check is handed no Owned port. file
-// is the session's FileNames port, which gives each tracked path its key for
-// the tracked-files check and is asked on the first tracked path.
+// text outside the repository is, so the check is handed no Owned port. p's FileNames
+// port gives each tracked path its key for the tracked-files check and is asked on the first tracked path.
 //
 // When no rule of the pinned parts binds any of the three, nothing is opened
 // and nothing is read: the names check and the counts say so, as CheckRepo
@@ -36,11 +36,12 @@ import (
 //
 // A key of the program that a rule of the pinned parts binds and none of the
 // three judges is a row of its own after theirs (unjudgedKeys).
-func repoChecks(ctx context.Context, file port.FileNames, l project.Loaded, rep BookReport, src fs.FS, ask ProjectAsk) RepoFindings {
+func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookReport, src fs.FS, ask ProjectAsk) RepoFindings {
 	rules := repoRules(rep.Book, l.Pin.Parts)
 	out := repoJudged(ctx, ask.OpenHistory, RepoAudit{
-		Root: l.Root, Src: readFS{src}, FileNames: file, Names: rep.names, Base: ask.BaseRef,
+		Root: l.Root, Src: readFS{src}, FileNames: p.FileNames, Names: rep.names, Base: ask.BaseRef,
 		Rules: rules, Counting: Countings(ask.Readers.Rows),
+		Shipped: shippedRows(p.Tree, l.Rulebook, ask.Readers.Rows), Pin: l.PinPath,
 	})
 	out.Unjudged = append(out.Unjudged, unjudgedKeys(rules)...)
 	return out
@@ -130,6 +131,24 @@ func namesRows(namesFile string, notices []model.Notice) []model.NotChecked {
 	for _, n := range notices {
 		if strings.HasPrefix(n.Msg, "the names check did not run") {
 			out = append(out, model.NotChecked{Msg: "names: " + n.Msg})
+		}
+	}
+	return out
+}
+
+// shippedRows is the config files the pinned preset ships for each counted
+// tool, each read at presets/<tool>/<name> below the rulebook. A file the
+// rulebook does not ship is none.
+func shippedRows(tree port.Tree, book model.Root, rows []Reader) []ShippedFile {
+	var out []ShippedFile
+	for _, r := range rows {
+		if len(Countings([]Reader{r})) == 0 {
+			continue
+		}
+		for _, name := range r.Files {
+			if b, err := tree.Read(book, path.Join(presetsDir, r.Tool, name)); err == nil {
+				out = append(out, ShippedFile{Path: name, Text: string(b)})
+			}
 		}
 	}
 	return out

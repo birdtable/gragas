@@ -437,3 +437,5 @@ changes:
     reason: "model.LiveRule and Coverage.BoundRules, the one predicate for a live rule with a binding, which release health and the bundle's rules_to_bindings both read; both experimental"
   - step: "5e464677352a14e93e18095e4f4315f9aef629da5c9d41e3f6010dd34a0e6446"
     reason: "ChangeAsk.Line, the command tree's line maker handed to a plan command's operation, so a refusal's hint is one line quoted for the run's shell and not hand-quoted in the core; experimental"
+  - step: "45fa632fe8846d40a117e2482e9cc1550c5c1058127d27e40c5f76c77edc01fe"
+    reason: "model.NotChecked.Contract, the row of the tier contract's own, which ends the run whatever the bindings of its tool say, and ProjectCheck.Unjudged, which now keeps a row with a tool and a binding or the contract's own, experimental"

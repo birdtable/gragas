@@ -260,17 +260,19 @@ func TestAnEmptyTrackedListIsNotCheckedAndNotClean(t *testing.T) {
 	}
 }
 
-// TestNoMergeBaseLeavesTheCountsNotCheckedWithTheReason: the history shares no
-// commit with the base, so the counts have nothing to compare with.
-func TestNoMergeBaseLeavesTheCountsNotCheckedWithTheReason(t *testing.T) {
+// TestNoMergeBaseLeavesNoCountsRowNotChecked: the history shares no commit
+// with the base, so the counts have nothing to compare with; that is a
+// finding (see TestAShallowCheckoutEndsInAFindingThatNamesTheFetchDepth), not
+// a row that halts the run.
+func TestNoMergeBaseLeavesNoCountsRowNotChecked(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
 	root := w.Seed("repo", map[string]string{"x": "y"})
 	w.SeedRepo(root, porttest.Repo{Index: map[string]string{"a.go": "package p\n"}, Bases: map[[2]string]string{{"origin/main", "HEAD"}: ""}})
 	a := coreapi.RepoAudit{History: w.Ports().History, FileNames: w.Ports().FileNames, Root: root, Rules: rules(), Src: fstest.MapFS{"a.go": &fstest.MapFile{Data: []byte("package p\n")}}}
 	rows := notChecked(coreapi.CheckRepo(context.Background(), a), audit.KeyCounts)
-	if len(rows) != 1 || !strings.Contains(rows[0].Why, "merge base") {
-		t.Errorf("counts rows %v, want one that says the merge base was not found", rows)
+	if len(rows) != 0 {
+		t.Errorf("counts rows %v, want none: no merge base is a finding", rows)
 	}
 }
 

@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:565f546ab470a4931a433393b789c041fbd16864144a3e9970d028973545c226`
+Listing digest: `sha256:fc2af6e22afe55cc811e0a71ddb3ac15d71d9f7701c88de6a3bfd11c3446e346`
 
-Listing sum: `de09a24db4ea1856701b78599a83ccc9403fb1bb47cb2c8041a6dea0928d75c4`
+Listing sum: `2404057d9d6e859711335aa1c9208e1e4c9bc2135a4854644e065568116977c2`
 
 ## internal/port
 
@@ -584,7 +584,7 @@ Listing sum: `de09a24db4ea1856701b78599a83ccc9403fb1bb47cb2c8041a6dea0928d75c4`
 - `NewTerm` (type) **experimental**: `struct{Slug string; Definition string; Literal string; Files PlanFiles}` - NewTerm is the request of term new: a word the rulebook defines once.
 - `NewerRecordError` (type) **experimental**: `struct{Run string; Entry int; Found int; Reads int}` - NewerRecordError is the error of a journal that holds a record written by a newer engine: the run, the record's place in the run's list from 1, its version, and the newest this engine reads.
 - `NewerRecordError.Error` (method) **experimental**: `func() string`
-- `NotChecked` (type) **experimental**: `` struct{Tool string `json:"tool,omitempty"`; Bindings int `json:"bindings,omitempty"`; Cause GateCause `json:"cause,omitempty"`; Msg string `json:"msg"`} `` - NotChecked is a row of the project check that says something was not judged.
+- `NotChecked` (type) **experimental**: `` struct{Tool string `json:"tool,omitempty"`; Bindings int `json:"bindings,omitempty"`; Contract bool `json:"contract,omitempty"`; Cause GateCause `json:"cause,omitempty"`; Msg string `json:"msg"`} `` - NotChecked is a row of the project check that says something was not judged.
 - `NotRead` (type) **experimental**: `` struct{Tool string `json:"tool"`; Why string `json:"why"`} `` - NotRead is a tool whose effective config could not be read, with the reason.
 - `NotReady` (const) **experimental**: `Word = "not ready"` - The eight closing words.
 - `Note` (type) **experimental**: `struct{Text string}` - Note is a supporting line, less loud than the rest.
@@ -653,7 +653,7 @@ Listing sum: `de09a24db4ea1856701b78599a83ccc9403fb1bb47cb2c8041a6dea0928d75c4`
 - `ProgramKind` (type) **experimental**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Description string `json:"description,omitempty"`} `` - ProgramKind is a named trait of a program, such as service or library.
 - `ProjectCheck` (type) **experimental**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
 - `ProjectCheck.FailOn` (method) **experimental**: `func(kinds []GateKind) bool` - FailOn is whether a finding of one of the kinds listed is in the check.
-- `ProjectCheck.Unjudged` (method) **experimental**: `func() []NotChecked` - Unjudged are the rows of NotChecked that have a tool behind them.
+- `ProjectCheck.Unjudged` (method) **experimental**: `func() []NotChecked` - Unjudged are the rows of NotChecked that have a tool behind them with at least one binding not judged.
 - `ProjectCheck.Word` (method) **experimental**: `func() Word` - Word is how check ends in a project, before --fail-on: not ready when a tool with bindings was not checked, whatever else was found, otherwise done.
 - `ProjectExplained` (type) **experimental**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`} `` - ProjectExplained is the answer to one explain in a project.
 - `ProjectKinds` (func) **experimental**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
@@ -1830,3 +1830,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `aeac0669bfd0f2078653f9ba7f8a4d7aa47bc69a494721b3c9818f5ac08375b6` the writer's derived fields (16.9): release.Derivation, the one input struct holding the previous bundle, the table of consumer actions and the rulebooks mapped toward, with release.Toward, release.Derived and release.Derive, which give the bump, the changelog and the rule maps; Bundle gains Derived, Bump, Changelog and RuleMaps, and BundleRuleMap is a map toward one rulebook; all experimental, before release 1 ships
 - step `73833326dc7c5de34408c0441d3cb3826d97e32e4b1c380b8ef9da2eb228c9c5` model.LiveRule and Coverage.BoundRules, the one predicate for a live rule with a binding, which release health and the bundle's rules_to_bindings both read; both experimental
 - step `5e464677352a14e93e18095e4f4315f9aef629da5c9d41e3f6010dd34a0e6446` ChangeAsk.Line, the command tree's line maker handed to a plan command's operation, so a refusal's hint is one line quoted for the run's shell and not hand-quoted in the core; experimental
+- step `45fa632fe8846d40a117e2482e9cc1550c5c1058127d27e40c5f76c77edc01fe` model.NotChecked.Contract, the row of the tier contract's own, which ends the run whatever the bindings of its tool say, and ProjectCheck.Unjudged, which now keeps a row with a tool and a binding or the contract's own, experimental

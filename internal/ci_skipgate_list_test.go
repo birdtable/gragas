@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	skipFilterStart = `elsewhere=$(jq -R -n --arg os "$RUNNER_OS" --arg modes "$MODES_SKIP" '`
+	skipFilterStart = `elsewhere=$(jq -R -n --arg os "$RUNNER_OS" '`
 	skipFilterEnd   = `' "$events"`
 )
 
@@ -50,7 +50,7 @@ func skipEvents(t *testing.T, reason string) string {
 // excusedSkips runs prog over one skipped test on the system os and returns how many skips it excuses.
 func excusedSkips(t *testing.T, prog, runnerOS, reason string) int {
 	t.Helper()
-	// $os and $modes are bound at the top of the program file, which jq reads from the folder it runs
+	// $os is bound at the top of the program file, which jq reads from the folder it runs
 	// in, so the command line is constant (gosec G204).
 	dir := t.TempDir()
 	bind := func(v string) string {
@@ -60,7 +60,7 @@ func excusedSkips(t *testing.T, prog, runnerOS, reason string) int {
 		}
 		return string(b)
 	}
-	program := bind(runnerOS) + " as $os | " + bind(testenv.NoModes) + " as $modes | " + prog
+	program := bind(runnerOS) + " as $os | " + prog
 	for name, text := range map[string]string{"prog.jq": program, "go-test.json": skipEvents(t, reason)} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
 			t.Fatal(err)
@@ -97,6 +97,8 @@ func skipListCases() []skipListCase {
 		{"one system, on that system", "Linux", "needs a mount namespace, on Linux alone", 0},
 		{"a list that names a system the gate does not know", "Windows", "needs POSIX modes, on Linux and OpenBSD alone", 0},
 		{"a reason that does not end alone", "Windows", "needs POSIX modes, on Linux, macOS and FreeBSD", 0},
+		{"go-testkit's Modes reason, on a system outside its list", "Windows", testenv.NoModes, 1},
+		{"go-testkit's Modes reason, on a system in its list", "Linux", testenv.NoModes, 0},
 		{"no system named", "Windows", "needs a thing that is not here", 0},
 	}
 }
