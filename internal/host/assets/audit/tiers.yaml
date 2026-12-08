@@ -69,7 +69,7 @@ tiers:
       - {id: vet, rule: go.cycle.2, all: ["go vet"], tree: true}
       - {id: build, rule: gates.command.1, all: ["go build"], tree: true, per_system: true}
       - {id: lint, rule: go.cycle.2, all: ["golangci-lint run"], tree: true, per_system: true, flag: "--allow-parallel-runners", flag_rule: gates.command.22}
-      - {id: gitleaks, rule: supply.secrets.1, all: [gitleaks], tree: true}
+      - {id: gitleaks, rule: supply.secrets.1, any: [gitleaks, "hatch leak"], tree: true}
   # full holds what the push leaves out: the land job runs it after pre-push, before main.
   - name: full
     members:

@@ -15,11 +15,11 @@ func TestPlainRefusesAnAliasItMeets(t *testing.T) {
 	target := &yaml.Node{Kind: yaml.ScalarNode, Value: "1", Line: 1}
 	alias := &yaml.Node{Kind: yaml.AliasNode, Value: "x", Alias: target, Line: 2}
 	root := &yaml.Node{Kind: yaml.SequenceNode, Content: []*yaml.Node{target, alias}, Line: 1}
-	err := plain(root, 0)
+	err := plain(root, 0, false)
 	if err == nil || !strings.Contains(err.Error(), "line 2: the alias *x stands for a value written elsewhere") {
 		t.Errorf("plain = %v, want the alias at line 2 refused", err)
 	}
-	if err := plain(&yaml.Node{Kind: yaml.SequenceNode, Content: []*yaml.Node{target}}, 0); err != nil {
+	if err := plain(&yaml.Node{Kind: yaml.SequenceNode, Content: []*yaml.Node{target}}, 0, false); err != nil {
 		t.Errorf("plain of the scalar alone = %v, want nil", err)
 	}
 }
@@ -32,7 +32,7 @@ func TestPlainRefusesNestingDeeperThanTheCap(t *testing.T) {
 	for range maxDepth + 1 {
 		n = &yaml.Node{Kind: yaml.SequenceNode, Content: []*yaml.Node{n}, Line: 9}
 	}
-	if err := plain(n, 0); err == nil || !strings.Contains(err.Error(), "nesting deeper than") {
+	if err := plain(n, 0, false); err == nil || !strings.Contains(err.Error(), "nesting deeper than") {
 		t.Errorf("plain = %v, want the depth refused", err)
 	}
 }

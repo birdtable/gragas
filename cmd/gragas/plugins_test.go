@@ -108,6 +108,15 @@ func TestMainsPluginsAreTheHostOverItsBundles(t *testing.T) {
 		t.Fatalf("main's Plugins is %T, want *plugin.Host", w.Plugins)
 	}
 	root := t.TempDir()
+	// The List and the Open below leave the root, and the state folder, held
+	// open by the tree, and a system may refuse to remove a folder that is
+	// held. The cleanup runs before the TempDir's own, which was made first.
+	t.Cleanup(func() {
+		if err := w.Tree.(*hostfs.Tree).Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	t.Cleanup(func() { _ = w.Plugins.(*hostplugin.Host).Close(context.WithoutCancel(ctx)) })
 	ref := model.PluginRef{Name: "standin", Version: "1.0.0"}
 	if refs, err := w.Plugins.List(ctx, root); err != nil || len(refs) != 0 {
 		t.Errorf("Plugins.List of a root with no lock = %v, %v; want none, nil", refs, err)
