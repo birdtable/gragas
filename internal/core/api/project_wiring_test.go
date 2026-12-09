@@ -2,6 +2,8 @@ package coreapi_test
 
 import (
 	"errors"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -65,7 +67,7 @@ func TestProjectWiringIsEveryLineInOneValue(t *testing.T) {
 		t.Fatalf("lines = %+v", got.Lines)
 	}
 	for i := range want {
-		if got.Lines[i] != want[i] {
+		if !reflect.DeepEqual(got.Lines[i], want[i]) {
 			t.Errorf("line %d = %+v, want %+v", i, got.Lines[i], want[i])
 		}
 	}
@@ -205,5 +207,46 @@ func TestTheDryRunPlanNamesTheToolsWithNoAdapterInOneRow(t *testing.T) {
 	}
 	if rows != 1 {
 		t.Errorf("rows = %d, sections %+v", rows, pl.Plan.Sections)
+	}
+}
+
+// TestTheAgentHookLineNamesTheSettingsOfAnAllowedAgentFolder: the agent's
+// hook line names .claude/settings.json, once, when the project allows the
+// .claude folder however it is written, and no other line names a file. A
+// folder gragas knows no settings file of, and a folder written to reach
+// another place, name none: the lock chooses a row of the table and never
+// makes a path. Risk: a check reads a file a lock points it at, or guesses a
+// file a person may keep the line elsewhere. Planted failure: the folder
+// joined into the path, or a file named for every folder.
+func TestTheAgentHookLineNamesTheSettingsOfAnAllowedAgentFolder(t *testing.T) {
+	t.Parallel()
+	w, root := wiringWorld(t)
+	for _, c := range []struct {
+		name   string
+		agents []string
+		want   []string
+	}{
+		{"no agent folder", nil, nil},
+		{".claude", []string{".claude"}, []string{".claude/settings.json"}},
+		{".claude written twice and unclean", []string{"./.claude", ".claude/", ".claude"}, []string{".claude/settings.json"}},
+		{"another agent's folder", []string{".cursor"}, nil},
+		{"a folder that climbs out", []string{"../.claude", "../../etc"}, nil},
+		{"a folder below another", []string{"x/.claude"}, nil},
+	} {
+		got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
+			Root: root, Ignore: ".gragas/state.yaml", Line: markedLine, Agents: c.agents,
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		for _, l := range got.Lines {
+			want := []string(nil)
+			if l.Kind == model.WiringHook && l.Tier == model.TierAgent {
+				want = c.want
+			}
+			if !slices.Equal(l.Files, want) {
+				t.Errorf("%s: the %s %s line names %q, want %q", c.name, l.Kind, l.Tier, l.Files, want)
+			}
+		}
 	}
 }

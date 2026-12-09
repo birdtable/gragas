@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
@@ -30,13 +31,43 @@ type ProjectWiringAsk struct {
 	Ignore string
 	// Line makes every command line.
 	Line LineMaker
+	// Agents are the agent folders the project allows (the lock's), which
+	// name the file the agent's hook line goes in (agentHookFile).
+	Agents []string
+}
+
+// agentHookFile is the settings file, relative to the folder that holds
+// .gragas/, that an allowed agent folder's hook line goes in, "" for a folder
+// gragas names no such file for. The folder only chooses a row of this table
+// and never makes a path, so a lock cannot point a check at another file.
+func agentHookFile(folder string) string {
+	switch path.Clean(folder) {
+	case ".claude":
+		return ".claude/settings.json"
+	default:
+		return ""
+	}
+}
+
+// agentHookFiles are the settings files of the allowed agent folders, each
+// once, in the order the folders are allowed.
+func agentHookFiles(folders []string) []string {
+	var out []string
+	for _, f := range folders {
+		if file := agentHookFile(f); file != "" && !slices.Contains(out, file) {
+			out = append(out, file)
+		}
+	}
+	return out
 }
 
 // ProjectWiringOf is every line the project form of init prints: for each
 // tool the import and the install line of its adapter, read from the plugin
 // host, then the hook lines per tier, the CI line, the pointer line for
-// AGENTS.md and the ignore line of the state file. It reads and writes
-// nothing of the project. A tool with no adapter on this host gets no import
+// AGENTS.md and the ignore line of the state file. The agent's hook line
+// names the settings file of each allowed agent folder gragas knows, which a
+// check of the project reads it in; no other line names a file. It reads and
+// writes nothing of the project. A tool with no adapter on this host gets no import
 // and no install line and is named in Without. A command line that the line
 // maker cannot make is an error that names the line, and none is printed.
 func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (model.ProjectWiring, error) {
@@ -129,9 +160,12 @@ func ownLines(ask ProjectWiringAsk) ([]model.WiringLine, error) {
 	hook := func(tier, text, where string) model.WiringLine {
 		return model.WiringLine{Kind: model.WiringHook, Tier: tier, Text: text, Where: where}
 	}
+	// the agent's hook is the form the rulebook form prints, one source; it is
+	// the one line whose file gragas names, by the allowed agent folders
+	agent := hook(model.TierAgent, GuardEditLine, "the agent's settings, as the hook that reads each edit")
+	agent.Files = agentHookFiles(ask.Agents)
 	return []model.WiringLine{
-		// the agent's hook is the form the rulebook form prints, one source
-		hook(model.TierAgent, GuardEditLine, "the agent's settings, as the hook that reads each edit"),
+		agent,
 		hook(model.TierPreCommit, check, "the pre-commit hook"),
 		hook(model.TierPrePush, check, "the pre-push hook"),
 		{Kind: model.WiringCI, Text: check, Where: "one step of your CI"},

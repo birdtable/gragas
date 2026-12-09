@@ -46,6 +46,9 @@ type ProjectAsk struct {
 	// Engine is this build's version, as the build recorded it; "" when it
 	// recorded none. A pinned release's engine minimum is held to it.
 	Engine string
+	// Line is the run's line maker, which the wiring the check reads for is
+	// made with, as init makes it; nil says every command line in words.
+	Line LineMaker
 }
 
 // CheckProjectAt finds the project the working folder start is in, with the
@@ -107,7 +110,8 @@ func bookReady(rep BookReport, l project.Loaded) error {
 // bindings of the units they govern (checkConfigs), then the tier contract,
 // the exemptions, the waivers (waiverChecks), the baselines (baselineChecks)
 // and the copied presets (copyChecks), then the names, the tracked files and the counts
-// (repoChecks). The one file it writes is the explain index, when the ask
+// (repoChecks), the state and the release, and last the lines of the printed
+// wiring the project's files hold (wiringChecks). The one file it writes is the explain index, when the ask
 // keeps one and the kept index no longer holds (keepIndex). It runs no tool
 // but the git behind the ask's History. A tool the check was to ask and could
 // not vouch for ends the run in the error it is (the run's Halt).
@@ -218,7 +222,8 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = repoChecks(ctx, p, l, rep, repo, ask).AddTo(out)
 	tools := found.states(rep.Book.Identity.Tested)
 	out = stateChecks(ctx, p, l, stateRun{date, tools}, ask, out)
-	return releaseChecks(l, rep.Book, ask.Files.Lock, tools, out), halt
+	out = releaseChecks(l, rep.Book, ask.Files.Lock, tools, out)
+	return wiringChecks(ctx, p, repo, l, ask.Line, out), halt
 }
 
 // pinnedBook reads the rulebook the pin of l names, once no run is left open
