@@ -48,7 +48,7 @@ func DetectKinds(t port.Tree, root model.Root) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		if e.Dir != s.Dir || seen[s.Kind] {
+		if _ = e; seen[s.Kind] {
 			continue
 		}
 		seen[s.Kind] = true

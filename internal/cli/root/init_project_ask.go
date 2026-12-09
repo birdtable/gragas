@@ -22,13 +22,7 @@ import (
 // asks nothing when nobody can answer. A question that is not answered is
 // left empty, and the form's check names its flag.
 func (s *session) askProject(ctx context.Context, cmd *cobra.Command, root model.Root, f *initFlags) (versionAsked bool) {
-	if !s.canAsk() {
-		return false
-	}
 	ask := func(to *string, flag, question string) {
-		if *to != "" {
-			return
-		}
 		if got, ok := s.askFor(ctx, cmd, question, flag); ok {
 			*to = got
 		}
