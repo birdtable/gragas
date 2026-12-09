@@ -305,7 +305,7 @@ func heldAtPin(tree port.Tree, l project.Loaded) error {
 		return nil
 	}
 	if err := heldToLock(tree, l.Records.Lock)(l.Rulebook); err != nil {
-		return &project.PinError{Finding: project.Finding{Path: l.PinPath, Msg: fmt.Sprintf("the cached release %s of %s is not held to the lock, and is not read: %v", l.Pin.Version, l.Pin.Rulebook, err)}}
+		return &project.PinError{Path: l.PinPath, Msg: fmt.Sprintf("the cached release %s of %s is not held to the lock, and is not read: %v", l.Pin.Version, l.Pin.Rulebook, err)}
 	}
 	return nil
 }
