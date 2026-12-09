@@ -3,6 +3,7 @@ package project_test
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -27,7 +28,15 @@ type kind struct {
 	render func(v any) []byte
 	full   any
 	zero   any
+	// reads is the format the file's reader reads; 0 is 1, the first
+	reads int
 }
+
+// n is the format k's reader reads.
+func (k kind) n() int { return max(k.reads, 1) }
+
+// head is the line a file of k's newest format begins with.
+func (k kind) head() string { return fmt.Sprintf("format: %d\n", k.n()) }
 
 func kinds() []kind {
 	return []kind{
@@ -42,11 +51,15 @@ func kinds() []kind {
 			parse:  func(f string, d []byte) (any, error) { return project.ParseState(f, d) },
 			render: func(v any) []byte { return project.RenderState(v.(model.ProjectState)) },
 			full: model.ProjectState{
-				Format:    1,
-				Tools:     []model.StateTool{{Name: "golangci-lint", Version: "2.1.6", Tested: true, Step: "tools-file"}, {Name: "eslint", Version: "9.30.0"}},
-				LastFetch: "2026-12-01", Withdrawn: []string{"1.0.1"},
+				Format: 2,
+				Tools:  []model.StateTool{{Name: "golangci-lint", Version: "2.1.6", Tested: true, Step: "tools-file"}, {Name: "eslint", Version: "9.30.0"}},
+				Withdrawn: []model.WithdrawnList{
+					{Source: "https://example.com/base.git", Read: "2026-12-01", Releases: []string{"1.0.1"}},
+					{Source: "https://example.com/parent.git", Read: "2026-11-20"},
+				},
+				LastFetch: "2026-12-01",
 			},
-			zero: model.ProjectState{},
+			zero: model.ProjectState{}, reads: 2,
 		},
 		{
 			name: "manifest", file: "proj/web/.gragas/manifest.yaml",
@@ -373,11 +386,11 @@ func TestANewerFileIsNotReadyNamingBoth(t *testing.T) {
 	for _, k := range kinds() {
 		t.Run(k.name, func(t *testing.T) {
 			t.Parallel()
-			doc := strings.Replace(string(golden(t, k, "full.yaml")), "format: 1\n", "format: 7\n", 1)
+			doc := strings.Replace(string(golden(t, k, "full.yaml")), k.head(), "format: 7\n", 1)
 			got, err := k.parse(k.file, []byte(doc))
 			nf, ok := errors.AsType[*project.NewerFile](err)
-			want := k.file + ":1: " + what[k.name] + " is format 7, and this gragas reads " + what[k.name] + " format 1: install a gragas that reads " + what[k.name] + " format 7"
-			if !ok || err.Error() != want || nf.Word() != model.NotReady || nf.Found != 7 || nf.Reads != 1 || !reflect.DeepEqual(got, k.zero) {
+			want := k.file + ":1: " + what[k.name] + " is format 7, and this gragas reads " + what[k.name] + " format " + fmt.Sprint(k.n()) + ": install a gragas that reads " + what[k.name] + " format 7"
+			if !ok || err.Error() != want || nf.Word() != model.NotReady || nf.Found != 7 || nf.Reads != k.n() || !reflect.DeepEqual(got, k.zero) {
 				t.Errorf("parse of a format 7 %s = %+v, %v; want not ready: %s", k.name, got, err, want)
 			}
 		})
@@ -389,7 +402,7 @@ func TestANewerFileIsNotReadyNamingBoth(t *testing.T) {
 func TestAnEmptyListReadsAsNone(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ k, doc string }{
-		{"state", "format: 1\nwithdrawn: []\n"},
+		{"state", "format: 2\nwithdrawn: []\n"},
 		{"manifest", "format: 1\nparts: [base]\nkinds: []\n"},
 		{"lock", "format: 1\nrelease: {rulebook: r, version: 1.0.0, format: 1, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\nagents: {folders: []}\n"},
 	} {
@@ -473,9 +486,9 @@ func TestEachFileRefusesAFormatBelowOneAndNone(t *testing.T) {
 			t.Parallel()
 			doc := string(golden(t, k, "full.yaml"))
 			what := map[string]string{"lock": "the lock", "state": "the state file", "manifest": "the manifest", "waivers": "the waivers file", "baselines": "the baselines file"}[k.name]
-			refusedAt(t, k, strings.Replace(doc, "format: 1\n", "format: 0\n", 1), 1, "format 0 is not a format of "+what+", whose first is 1: write format: 1")
-			refusedAt(t, k, strings.Replace(doc, "format: 1\n", "format: one\n", 1), 1, "format must be a whole number, 1, and it is 'one'")
-			refusedAt(t, k, strings.Replace(doc, "format: 1\n", "", 1), 1, "has no format key: write format: 1")
+			refusedAt(t, k, strings.Replace(doc, k.head(), "format: 0\n", 1), 1, "format 0 is not a format of "+what+", whose first is 1: write format: "+fmt.Sprint(k.n()))
+			refusedAt(t, k, strings.Replace(doc, k.head(), "format: one\n", 1), 1, "format must be a whole number, "+fmt.Sprint(k.n())+", and it is 'one'")
+			refusedAt(t, k, strings.Replace(doc, k.head(), "", 1), 1, "has no format key: write format: "+fmt.Sprint(k.n()))
 		})
 	}
 }
@@ -517,3 +530,32 @@ func FuzzState(f *testing.F)     { fuzzFile(f, kinds()[1]) }
 func FuzzManifest(f *testing.F)  { fuzzFile(f, kinds()[2]) }
 func FuzzWaivers(f *testing.F)   { fuzzFile(f, kinds()[3]) }
 func FuzzBaselines(f *testing.F) { fuzzFile(f, kinds()[4]) }
+
+// TestFormatOneStateReadsAsNoListAndFormatTwoKeepsOnePerSource: format 1 kept
+// one withdrawn list and one last fetch for the whole file, with no word of
+// the rulebook either came from, so it reads as no list and no fetch (its tools
+// stay); format 2 keeps a list for each source, and a source twice is refused.
+func TestFormatOneStateReadsAsNoListAndFormatTwoKeepsOnePerSource(t *testing.T) {
+	t.Parallel()
+	k := kindNamed(t, "state")
+	one := "format: 1\ntools:\n  - {name: eslint, version: 9.30.0}\nlast_fetch: \"2026-12-01\"\nwithdrawn: [1.0.1]\n"
+	got, err := k.parse(k.file, []byte(one))
+	want := model.ProjectState{Format: 1, Tools: []model.StateTool{{Name: "eslint", Version: "9.30.0"}}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("parse of a format 1 file = %+v, %v; want %+v with no list and no fetch", got, err, want)
+	}
+	if err := stateRefusal(k, "format: 2\nwithdrawn:\n  - {source: a, read: \"2026-12-01\"}\n  - {source: a, read: \"2026-12-02\"}\n"); err != "proj/.gragas/state.yaml:2: withdrawn: the source a is listed twice: keep one list for it" {
+		t.Errorf("a source listed twice = %q", err)
+	}
+	if err := stateRefusal(k, "format: 2\nwithdrawn:\n  - {source: a}\n"); err != "proj/.gragas/state.yaml:3: withdrawn list a: has no read: write it" {
+		t.Errorf("a list with no day = %q", err)
+	}
+}
+
+func stateRefusal(k kind, doc string) string {
+	_, err := k.parse(k.file, []byte(doc))
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}

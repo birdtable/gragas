@@ -99,3 +99,38 @@ func TestAtLockOfACopyTheHoldRefusesIsNotRead(t *testing.T) {
 		t.Fatalf("AtLock = %+v, %v, want a *project.PinError naming release 1.0.0 and the check's reason", got.Pin, err)
 	}
 }
+
+// TestAtLockRefusesALockOfAnotherRulebook: a lock that holds a release of
+// another rulebook than the pin names is refused at the pin, at the pin's
+// version and at another, and neither release is read; a folder pin is left
+// as it is.
+//
+// Risk: a pin moved by hand to another rulebook at the lock's version is read
+// as accepted, so the project is judged by rules nobody accepted. Planted: the
+// rulebook comparison taken out reads the pin's release at the same version
+// and the lock's version from the pin's source at another.
+func TestAtLockRefusesALockOfAnotherRulebook(t *testing.T) {
+	t.Parallel()
+	for _, version := range []string{"1.1.0", "1.0.0"} {
+		t.Run(version, func(t *testing.T) {
+			t.Parallel()
+			w, l := bumpedPin(t, true)
+			p := w.Ports()
+			lock := lockOf(version)
+			lock.Release.Rulebook = "other"
+			got, err := project.AtLock(t.Context(), p.Tree, p.Remote, l, lock, held)
+			var pe *project.PinError
+			if !errors.As(err, &pe) || !strings.Contains(err.Error(), "the pin names the rulebook rulebook, and the lock holds a release of other") {
+				t.Fatalf("AtLock = %+v, %v, want a *project.PinError naming both rulebooks", got.Pin, err)
+			}
+		})
+	}
+	w, l := bumpedPin(t, true)
+	p := w.Ports()
+	l.Pin.Version = ""
+	lock := lockOf("1.0.0")
+	lock.Release.Rulebook = "other"
+	if got, err := project.AtLock(t.Context(), p.Tree, p.Remote, l, lock, held); err != nil || got.Rulebook != l.Rulebook {
+		t.Errorf("a folder pin: AtLock = %+v, %v, want it as Load read it", got.Pin, err)
+	}
+}

@@ -284,11 +284,13 @@ func withdrawnWord(ctx context.Context, p port.Ports, l project.Loaded, ask Proj
 	if why := notOwn(file, tracked, err); why != "" {
 		return notChecked(why)
 	}
-	asOf := "as the list read on " + s.LastFetch + " says"
-	if slices.Contains(s.Withdrawn, to) {
+	// the list of the pin's own rulebook alone speaks for its release
+	own := s.For(l.Pin.Source)
+	asOf := "as the list read on " + own.LastFetch + " says"
+	if slices.Contains(s.Releases(l.Pin.Source), to) {
 		return "release " + to + " is withdrawn, " + asOf
 	}
-	if stale := project.Stale(file, s, true, p.Clock.Now().UTC().Format(time.DateOnly), ask.WithdrawnDays); stale != "" {
+	if stale := project.Stale(file, own, true, p.Clock.Now().UTC().Format(time.DateOnly), ask.WithdrawnDays); stale != "" {
 		return notChecked(stale)
 	}
 	return "release " + to + " is not withdrawn, " + asOf

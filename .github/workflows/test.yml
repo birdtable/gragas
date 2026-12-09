@@ -544,14 +544,15 @@ jobs:
   # tools step fetched and downloaded from main's tree, the release programs by name and Go's module
   # cache. No go tool and no build cache is saved. A save at a key that is already written is
   # refused with a warning. A pull request or a drain reads the caches and never writes one. Go's
-  # build cache, as the cold tools step left it and nothing else ran into it, goes instead into an
+  # build cache, as the cold tools step left it and the static members' own work warmed (go vet of every
+  # system of the list and the lint, run once here from main's tree), goes instead into an
   # artifact of this run alone, gocache-main, which no other run can write: buildcache copies it into
   # the runs that follow. The verdict reports this job and does not wait for it or count it: a failed
   # save never holds main's verdict.
   cache:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5 # gate/budgets.yaml job-cache: 264 s
+    timeout-minutes: 12 # gate/budgets.yaml job-cache: 720 s
     defaults:
       run:
         shell: bash
@@ -586,6 +587,11 @@ jobs:
         with:
           path: ~/go/pkg/mod
           key: ${{ steps.tools.outputs.go-key }}
+      # The static job's go vet of five systems and its lint compile the tree and the standard library
+      # for each system, which the tools step's linux/amd64 build does not hold: run once here, from
+      # main's tree alone, they leave those objects in the build cache the next step packs.
+      - name: warm Go's build cache with the static members' builds
+        run: ./.tools/bin/task vet-linux vet-other lint
       - name: pack Go's build cache
         run: tar -C "$(go env GOCACHE)" -cf - . | zstd -T0 -3 -q -o "$RUNNER_TEMP/gocache.tar.zst"
       - name: keep Go's build cache
@@ -673,13 +679,9 @@ jobs:
             echo "::warning::browser system libraries: try $try did not finish in 3 minutes"
           done
           exit 1
-      # gragas starts git only as a settings file names it, and a runner holds none, so
-      # the job writes one in its account's home that neither a group nor another account can write.
-      - name: settings
-        run: |
-          umask 022
-          mkdir -p "$HOME/.config/gragas"
-          printf 'version: 1\nprograms:\n  git: %s\n' "$(command -v git)" > "$HOME/.config/gragas/settings.yaml"
+      # gragas starts git only as it is named, and a runner names none, so GRAGAS_GIT names the runner's.
+      - name: git
+        run: echo "GRAGAS_GIT=$(command -v git)" >> "$GITHUB_ENV"
       - name: task landing-group, the group's members
         env:
           BASE: ${{ github.base_ref }}

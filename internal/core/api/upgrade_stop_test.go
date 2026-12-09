@@ -105,12 +105,13 @@ func TestAnUpgradeRefusesACopyNotHeldAndOffersTheFetch(t *testing.T) {
 // target the list names is marked withdrawn whatever the list's age; one it
 // does not name is not withdrawn while the list is recent, and not checked
 // once it is older than withdrawn-age. A state file git tracks, or none,
-// says nothing of the target. Risk: a withdrawn target planned as any
-// other, or an old list read as current.
+// says nothing of the target, and another rulebook's list never speaks for
+// it. Risk: a withdrawn target planned as any other, an old list read as
+// current, or one rulebook's list read for another's release.
 func TestTheWithdrawnLineReadsTheCachedListAtAnyAge(t *testing.T) {
 	t.Parallel()
 	const file = ".gragas/state.yaml"
-	listed := "format: 1\nlast_fetch: \"2026-11-01\"\nwithdrawn:\n  - 1.3.0\n"
+	listed := "format: 2\nwithdrawn:\n  - {source: book, read: \"2026-11-01\", releases: [1.3.0]}\n  - {source: other, read: \"2026-11-30\", releases: [1.4.0]}\n"
 	for _, tc := range []struct {
 		name, state, to string
 		tracked, none   bool
@@ -138,7 +139,7 @@ func TestTheWithdrawnLineReadsTheCachedListAtAnyAge(t *testing.T) {
 			w.SeedRepo(root, porttest.Repo{Index: index})
 			p := w.Ports()
 			ask := ProjectAsk{Files: ProjectNames{State: file}, WithdrawnDays: 7, OpenHistory: func() (port.History, error) { return p.History, nil }}
-			got := withdrawnWord(t.Context(), p, project.Loaded{Root: root}, ask, tc.to)
+			got := withdrawnWord(t.Context(), p, project.Loaded{Root: root, Pin: model.Pin{Source: "book"}}, ask, tc.to)
 			if !strings.HasPrefix(got, tc.says) {
 				t.Fatalf("got %q, want it to begin %q", got, tc.says)
 			}

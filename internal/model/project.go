@@ -1,5 +1,10 @@
 package model
 
+import (
+	"slices"
+	"strings"
+)
+
 // The files a project keeps beside its pin (architecture 7.2, spec 16.3 to
 // 16.7): the lock, the state file, a package's manifest, the waivers and the
 // baselines. internal/core/project reads and renders each; every one carries
@@ -45,6 +50,15 @@ func (l *ProjectLock) ReleaseVersion() string {
 		return ""
 	}
 	return l.Release.Version
+}
+
+// CopiedPresets are the presets the lock holds as copied into the project,
+// or none when there is no lock.
+func (l *ProjectLock) CopiedPresets() []Digested {
+	if l == nil {
+		return nil
+	}
+	return l.Copied
 }
 
 // LockRelease is the release a lock resolved.
@@ -117,11 +131,71 @@ type ProjectState struct {
 	Format int
 	// Tools are the tool versions last found on this machine.
 	Tools []StateTool
-	// LastFetch is the day releases and the withdrawn list were last read,
-	// YYYY-MM-DD; "" when never.
+	// LastFetch is the latest day a withdrawn list below was read,
+	// YYYY-MM-DD; "" when never. It is what status tells; the age of one
+	// list is its own Read (For).
 	LastFetch string
-	// Withdrawn is the withdrawn list as of the last fetch: release versions.
-	Withdrawn []string
+	// Withdrawn is each source's withdrawn list as of the last read of it,
+	// sorted by source. The file holds one list per rulebook it was read
+	// from, so a list read from one never speaks for another (format 2).
+	Withdrawn []WithdrawnList
+}
+
+// WithdrawnList is the releases one rulebook's withdrawn list named when this
+// machine last read it.
+type WithdrawnList struct {
+	// Source is the rulebook's source the list was read at.
+	Source string
+	// Read is the day the list was read live, YYYY-MM-DD.
+	Read string
+	// Releases are the release versions the list withdraws.
+	Releases []string
+}
+
+// For is s as the list of source speaks: the last fetch is the day that list
+// was read, and the releases are its releases, in one row. A source the file
+// holds no list of is a file with no fetch and none withdrawn, so its reader
+// reads the list live.
+func (s ProjectState) For(source string) ProjectState {
+	out := ProjectState{Format: s.Format, Tools: s.Tools}
+	for _, l := range s.Withdrawn {
+		if l.Source == source {
+			out.LastFetch, out.Withdrawn = l.Read, []WithdrawnList{l}
+		}
+	}
+	return out
+}
+
+// Releases are the releases source's list withdrew when it was last read,
+// none for a source the file holds no list of.
+func (s ProjectState) Releases(source string) []string {
+	for _, l := range s.Withdrawn {
+		if l.Source == source {
+			return l.Releases
+		}
+	}
+	return nil
+}
+
+// Read is s with the list of source made the releases read on day: the list
+// of another source stays, the rows are sorted by source, and the last fetch
+// is the latest day any of them was read.
+func (s ProjectState) Read(source, day string, releases []string) ProjectState {
+	rows := make([]WithdrawnList, 0, len(s.Withdrawn)+1)
+	for _, l := range s.Withdrawn {
+		if l.Source != source {
+			rows = append(rows, l)
+		}
+	}
+	rows = append(rows, WithdrawnList{Source: source, Read: day, Releases: releases})
+	slices.SortFunc(rows, func(a, b WithdrawnList) int { return strings.Compare(a.Source, b.Source) })
+	s.Withdrawn = rows
+	for _, l := range rows {
+		if l.Read > s.LastFetch {
+			s.LastFetch = l.Read
+		}
+	}
+	return s
 }
 
 // StateTool is one tool's version as found, against the tested set.

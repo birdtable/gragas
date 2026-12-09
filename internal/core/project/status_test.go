@@ -52,7 +52,7 @@ func TestStatusListsTheRulesOfThePinsPartsAndKindsOnly(t *testing.T) {
 func TestStatusOfAReleaseSaysWithdrawnIsNotCheckedWhenNoListSpoke(t *testing.T) {
 	t.Parallel()
 	in := statusOf()
-	in.State = model.ProjectState{LastFetch: "2026-12-01", Withdrawn: []string{"1.2.0"}}
+	in.State = model.ProjectState{LastFetch: "2026-12-01", Withdrawn: []model.WithdrawnList{{Source: "s", Read: "2026-12-01", Releases: []string{"1.2.0"}}}}
 	in.WithdrawnRows = []string{project.NotCheckedWithdrawn + ": the list is not read"}
 	got := project.Status(in)
 	if !slices.Contains(got.NotChecked, project.NotCheckedWithdrawn+": the list is not read") {

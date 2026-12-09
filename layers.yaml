@@ -1327,9 +1327,20 @@ external:
   - path: golang.org/x/mod/semver
     owner: internal/model
     pure: true
+    also:
+      - {owner: cmd/gragas-dev, files: [pseudo.go], why: "the commit tier's hold on go.mod (supply.health.2) reads a prerelease of a module version as go does, beside modfile and module, where model's helpers read versions without the v"}
     # The version compare of a tool range, not a hand-written one.
     # It is model's, so an adapter's tool range (core/link) and a plugin
     # grant's versions (host/tool's step runner) are one reading.
+  - path: golang.org/x/mod/modfile
+    owner: cmd/gragas-dev
+    # The commit tier's read of go.mod and tools/go.mod (supply.health.2):
+    # each require, its // indirect mark and each replace as go itself
+    # reads them, not a hand-written parse of the file.
+  - path: golang.org/x/mod/module
+    owner: cmd/gragas-dev
+    # module.IsPseudoVersion: a pseudo-version in each of its three forms,
+    # as go names it, not a hand-written pattern of the version.
   - path: golang.org/x/text
     owner: internal/host/jsonschema
   - path: golang.org/x/crypto/ssh
