@@ -134,16 +134,19 @@ func AtLock(ctx context.Context, tree port.Tree, remote port.Remote, l Loaded, l
 	if hold == nil {
 		return Loaded{}, errors.New("AtLock was given no check of the lock's release: a copy is never read unheld")
 	}
-	if err := hold(book); err != nil {
+	// The copy is opened before it is held: hold reads its digest list
+	// through the tree, which reads only a root it opened. Opening reads no
+	// file of it.
+	root, err := tree.Open(string(book))
+	if err != nil {
+		return Loaded{}, fmt.Errorf("%s: open the cached copy of release %s of %s: %w", l.PinPath, held, l.Pin.Rulebook, err)
+	}
+	if err := hold(root); err != nil {
 		return Loaded{}, &CopyRefused{PinError{Finding{Path: l.PinPath, Msg: fmt.Sprintf("the cached release %s of %s is not held to the lock, and is not read: %v", held, l.Pin.Rulebook, err)}}}
 	}
 	sum, err := remote.Sum(ctx, book)
 	if err != nil {
 		return Loaded{}, fmt.Errorf("%s: sum the cached release %s of %s: %w", l.PinPath, held, l.Pin.Rulebook, err)
-	}
-	root, err := tree.Open(string(book))
-	if err != nil {
-		return Loaded{}, fmt.Errorf("%s: open the cached copy of release %s of %s: %w", l.PinPath, held, l.Pin.Rulebook, err)
 	}
 	l.Pin.Version, l.Pin.ContentHash, l.Rulebook = held, sum, root
 	return l, nil
