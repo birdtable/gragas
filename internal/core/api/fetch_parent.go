@@ -80,6 +80,9 @@ func FetchParent(ctx context.Context, p port.Ports, root model.Root, rs Releases
 	if ask.State == "" {
 		return out, nil
 	}
+	if ask.State != "" {
+		return out, keepDay(p, root, ask)
+	}
 	w, err := keepWithdrawn(ctx, p, root, ask.State, ask, out)
 	out.Withdrawn = w
 	return out, err
@@ -148,3 +151,14 @@ func (e *parentRefused) Observed() string { return e.msg }
 
 // Hint is the pin to mend and the line to run then.
 func (e *parentRefused) Hint() string { return e.hint }
+
+// keepDay is the rejected form: the day with no list read.
+func keepDay(p port.Ports, root model.Root, ask FetchAsk) error {
+	held, _, err := heldState(p.Tree, root, ask.State)
+	if err != nil {
+		return err
+	}
+	held.LastFetch = ask.Today()
+	_, err = WriteState(p.Tree, p.Writer, root, ask.State, held)
+	return err
+}
