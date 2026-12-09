@@ -8,7 +8,7 @@ bundle_digest: sha256:5e4915b71698053fae199e180e40f6ba7107af855125064193e0b064c6
 presets:
   - {name: golangci-lint, digest: sha256:6ffe5f1a50b7cee1bf5a5e8d67da55c3d5175f2c9c4956f1ee4ec0063229f29f}
 copied:
-  - {path: .gragas/presets/stylelint/base.json, digest: sha256:1d2a243ea62be45b3643305e022ea8dfd5e2d1e68c2e0bac1aa9bfb4b83b8e78}
+  - {path: .gragas/presets/stylelint/base.json, digest: sha256:63d6286460cdb0a9b76f0795153c8dcb8933f709a4ca577f8f8be2af2a135491}
 checkers:
   - {name: wrapcheck-plugin, publisher: alex, digest: sha256:60c93c1ff6c2418b948cae5b127341e5d8e1738b6feeda31431f89bf230dbb62}
 adapters_used:
