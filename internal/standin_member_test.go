@@ -2,6 +2,7 @@ package internal
 
 import (
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -95,5 +96,43 @@ func TestStandinRunsAtPushAndNamesWhatItReads(t *testing.T) {
 		if len(standinMemberProblems(p.checks, p.member, p.taskfile, tests, p.specs, p.budgets)) == 0 {
 			t.Errorf("%s is not red", name)
 		}
+	}
+}
+
+// TestTheStandinInputsCoverEveryPackageTheStandinImports holds STANDIN_INPUTS to go list -deps of the stand-in
+// and of the host C24 runs against: every Go file of a package of this module in either graph is an input,
+// so a change to a package the stand-in imports (the model, the port, the codec) runs the member, and the
+// digest cannot move at a drain that the member never saw. It plants a file of a package outside the inputs.
+// Risk: the member skipped on a change to what the stand-in imports, and the digest red only on main.
+func TestTheStandinInputsCoverEveryPackageTheStandinImports(t *testing.T) {
+	t.Parallel()
+	out, err := inRoot(nil, "go", "list", "-deps", "-f", "{{if not .Standard}}{{.Dir}}{{range .GoFiles}} {{.}}{{end}}{{end}}", "./internal/dev/standin", "./internal/host/plugin").Output()
+	if err != nil {
+		t.Fatalf("go list -deps: %v", err)
+	}
+	abs, err := filepath.Abs(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var files []string
+	for line := range strings.SplitSeq(strings.TrimSpace(string(out)), "\n") {
+		f := strings.Fields(line)
+		rel, err := filepath.Rel(abs, f[0])
+		if err != nil || strings.HasPrefix(rel, "..") {
+			continue // a package of another module: go.mod and go.sum carry its version
+		}
+		for _, name := range f[1:] {
+			files = append(files, filepath.ToSlash(filepath.Join(rel, name)))
+		}
+	}
+	if !slices.Contains(files, "internal/model/project.go") || !slices.Contains(files, "internal/dev/standin/main.go") {
+		t.Fatalf("go list -deps named %d files and not the model or the stand-in: it read nothing", len(files))
+	}
+	specs := strings.Fields(taskVar(t, "STANDIN_INPUTS"))
+	if got := uncovered(specs, files); got != nil {
+		t.Errorf("the stand-in's import graph holds %v, which are not inputs of standin (STANDIN_INPUTS %v)", got, specs)
+	}
+	if got := uncovered([]string{"internal/dev/standin", "go.mod"}, files); len(got) == 0 {
+		t.Error("inputs naming only the stand-in's own folder are not red against its import graph")
 	}
 }
