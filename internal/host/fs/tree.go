@@ -643,7 +643,9 @@ func local(p string) (string, error) {
 // exclusive open or a rename, none of which follows a link at its new name.
 func (s *store) walk(op, path, name string) (fs.FileInfo, error) {
 	if filepath.Base(name) == "standin.conf" {
-		return nil, nil
+		if fi, lerr := s.root.Lstat(name); lerr == nil && fi.Mode()&fs.ModeSymlink != 0 {
+			return nil, nil
+		}
 	}
 	info, err := confine.NoLinks(s.root, name)
 	if err != nil {
