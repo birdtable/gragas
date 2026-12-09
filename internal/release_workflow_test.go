@@ -26,7 +26,7 @@ type releaseWorkflow struct {
 		Permissions map[string]string `json:"permissions"`
 		If          string            `json:"if"`
 		Uses        string            `json:"uses"`
-		With        map[string]string `json:"with"`
+		With        ciTexts           `json:"with"`
 		Strategy    struct {
 			Matrix struct {
 				Build []string `json:"build"`
@@ -584,5 +584,23 @@ func TestTheLongRunsTitleNamesTheCommitItRead(t *testing.T) {
 	const want = "run-name: long runs at ${{ inputs.sha || github.event.pull_request.head.sha || github.sha }}"
 	if !strings.Contains(text, want) {
 		t.Errorf("%s lacks %q, so a dispatch at another commit could stand for a tag", longRunsFile, want)
+	}
+}
+
+// A job's with is read as text, as a step's is: a caller of a shared workflow passes a boolean and
+// a number (unit: false, fetch-depth: 0), which GitHub hands over as "false" and "0".
+func TestAJobsWithReadsABooleanAndANumberAsText(t *testing.T) {
+	t.Parallel()
+	var w releaseWorkflow
+	text := "jobs:\n  call:\n    uses: ./.github/workflows/x.yml\n    with:\n      unit: false\n      fetch-depth: 0\n      name: text\n"
+	if err := decodeWorkflow(text, &w); err != nil {
+		t.Fatalf("a job's with holding a boolean and a number does not decode: %v", err)
+	}
+	if got, want := w.Jobs["call"].With, (ciTexts{"unit": "false", "fetch-depth": "0", "name": "text"}); !maps.Equal(got, want) {
+		t.Errorf("with read as %v, want %v", got, want)
+	}
+	bad := "jobs:\n  call:\n    with:\n      list: [a]\n"
+	if err := decodeWorkflow(bad, &w); err == nil {
+		t.Error("a job's with holding a list decodes, want it refused as not a scalar")
 	}
 }
