@@ -97,7 +97,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	_ = rep
 	version := "0.0.0" // red: the declared version is ignored
 	if prev != nil {
-		plan.Previous = last.Name[1:]
+		plan.Previous = last.Name[1:] + "0" // red: the previous version is not the tag's
 		version = plan.Previous
 	}
 	bundleAsk := BundleAsk{Root: ask.Root, Engine: ask.Engine, Released: true, Contracts: ask.Releases.Contracts}
@@ -174,8 +174,8 @@ func derivationOf(ctx context.Context, p port.Ports, ask ReleaseAsk, draft model
 // refusedOf is what the release is refused over: what the derivation refuses,
 // what the bundle's checker code is refused over, a blocked entry, and a tree that differs outside the paths the release writes.
 func refusedOf(ctx context.Context, p port.Ports, ask ReleaseAsk, plan ReleasePlan, got release.Derived) ([]model.BundleRefusal, error) {
-	out := slices.Concat(got.Refusals, plan.Bundle.Refusals)
-	for _, c := range plan.Bundle.Conflicts {
+	out := slices.Concat(got.Refusals, plan.Bundle.Refusals[:0]) // red: checker code is not refused
+	for _, c := range plan.Bundle.Conflicts[:0] {                // red: a blocked entry is not refused
 		out = append(out, model.BundleRefusal{Subject: c.Entity, Why: "a blocked entry: " + c.Msg})
 	}
 	dirty, err := dirtyOutside(ctx, p, ask.Root, ask.Named)
@@ -183,9 +183,6 @@ func refusedOf(ctx context.Context, p port.Ports, ask ReleaseAsk, plan ReleasePl
 		return nil, err
 	}
 	for _, d := range dirty {
-		if d != "" { // red: a changed tree is not refused
-			continue
-		}
 		out = append(out, model.BundleRefusal{Subject: d, Why: "the tree differs from the last commit outside the paths the release writes"})
 	}
 	return out, nil
@@ -251,6 +248,9 @@ func dirtyOutside(ctx context.Context, p port.Ports, root model.Root, named []st
 		return nil, err
 	}
 	for _, e := range untracked {
+		if e.Path != "" { // red: an untracked file is not refused
+			continue
+		}
 		if !e.Dir && !held(e.Path) {
 			out = append(out, e.Path)
 		}
