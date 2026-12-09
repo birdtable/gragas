@@ -28,9 +28,6 @@ type ledgerFile struct {
 	exists bool
 }
 
-// ledger is r itself, so a reading that embeds it is a ledger reading.
-func (r ledgerFile) ledger() ledgerFile { return r }
-
 // input is the file as the plan read it: its path, and its digest when it
 // was there.
 func (r ledgerFile) input() model.Input {
@@ -81,35 +78,43 @@ type ledgerAt struct {
 	name, label    string
 }
 
+// ledgerRead is one reading of a ledger: the file as it was read and what
+// the request makes of it, G.
+type ledgerRead[G any] struct {
+	ledgerFile
+	got G
+}
+
 // readLedger reads the ledger k at at, and what req makes of it: the project
 // at its lock, the rules of the release the lock names and the ledger as the
 // tree holds it. A file that does not parse is not ready, as for every
 // command that reads it; an absent one holds no records. A change writes the
 // file whole, so a file not in gragas's own form is refused; a request that
 // changes nothing writes nothing.
-func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, p port.Ports, ask model.ChangeAsk, k ledgerKind[F, Q, G], at ledgerAt, req Q) (ledgerFile, G, error) {
+func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, p port.Ports, ask model.ChangeAsk, k ledgerKind[F, Q, G], at ledgerAt, req Q) (ledgerRead[G], error) {
 	var got G
+	var none ledgerRead[G]
 	if err := ctx.Err(); err != nil {
-		return ledgerFile{}, got, err
+		return none, err
 	}
 	who, err := recorded(ask.Who)
 	if err != nil {
-		return ledgerFile{}, got, err
+		return none, err
 	}
 	if at.name == "" {
-		return ledgerFile{}, got, fmt.Errorf("the command names no %s file", k.what)
+		return none, fmt.Errorf("the command names no %s file", k.what)
 	}
 	today := p.Clock.Now().UTC().Format("2006-01-02")
 	if err := k.fields(req, today); err != nil {
-		return ledgerFile{}, got, fmt.Errorf("%s: %w", at.label, err)
+		return none, fmt.Errorf("%s: %w", at.label, err)
 	}
 	l, err := loadAtLock(ctx, p, at.start, at.pinFile, at.pask)
 	if err != nil {
-		return ledgerFile{}, got, err
+		return none, err
 	}
 	book, err := bookAtLock(ctx, p, l, at.pask)
 	if err != nil {
-		return ledgerFile{}, got, err
+		return none, err
 	}
 	r := ledgerFile{root: l.Root, file: path.Join(l.Folder, at.name)}
 	var have F
@@ -120,66 +125,64 @@ func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, 
 	case err == nil:
 		r.exists = true
 		if have, err = k.parse(r.file, r.data); err != nil {
-			return ledgerFile{}, got, projectNotReady(err)
+			return none, projectNotReady(err)
 		}
 	default:
-		return ledgerFile{}, got, fmt.Errorf("read %s: %w", r.file, err)
+		return none, fmt.Errorf("read %s: %w", r.file, err)
 	}
 	if got, err = k.apply(have, req, book.Rules, today, who); err != nil {
-		return ledgerFile{}, got, fmt.Errorf("%s: %w", at.label, err)
+		return none, fmt.Errorf("%s: %w", at.label, err)
 	}
 	if r.exists && !got.Unchanged() {
 		if err := k.inForm(r.file, r.data, have); err != nil {
-			return ledgerFile{}, got, fmt.Errorf("%s: %w", at.label, err)
+			return none, fmt.Errorf("%s: %w", at.label, err)
 		}
 	}
-	return r, got, nil
+	return ledgerRead[G]{ledgerFile: r, got: got}, nil
 }
 
-// ledgerWrite is how a ledger command plans and writes its reading R: the
-// reading made again inside the plan, the plan of a reading, the bytes it
-// writes the file whole with, and the closing words.
-type ledgerWrite[R interface{ ledger() ledgerFile }] struct {
-	read    func(context.Context) (R, error)
-	plan    func(R) model.Plan
-	render  func(R) []byte
-	closing func(R) string
+// ledgerWrite is how a ledger command plans and writes what its request
+// makes of the file, G: the plan of a reading for the command named, the
+// bytes it writes the file whole with, and the closing words.
+type ledgerWrite[G any] struct {
+	plan    func(r ledgerRead[G], command string) model.Plan
+	render  func(G) []byte
+	closing func(G) string
 }
 
-// ledgerChange is the change rw makes of the ledger: read once to find
-// the root and the file, and again inside the plan, so the plan is the file
-// as it stands at the lock. A refusal of the request ends it before any plan.
-func ledgerChange[R interface{ ledger() ledgerFile }](ctx context.Context, p port.Ports, ask model.ChangeAsk, rw ledgerWrite[R]) (*Change, *model.Refusal, error) {
-	first, err := rw.read(ctx)
+// ledgerChange is the change req makes of the ledger k at at, as rw plans
+// and writes it: read once to find the root and the file, and again inside
+// the plan, so the plan is the file as it stands at the lock. A refusal of the request ends it before any plan.
+func ledgerChange[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, p port.Ports, ask model.ChangeAsk, k ledgerKind[F, Q, G], at ledgerAt, req Q, rw ledgerWrite[G]) (*Change, *model.Refusal, error) {
+	first, err := readLedger(ctx, p, ask, k, at, req)
 	if r, refused, err := ledgerRefusal(err); refused || err != nil {
 		return nil, r, err
 	}
-	var cur R
+	var cur ledgerRead[G]
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
-		Scope: []string{first.ledger().file},
+		Scope: []string{first.file},
 		Plan: func(ctx context.Context) (model.Plan, error) {
-			r, err := rw.read(ctx)
+			r, err := readLedger(ctx, p, ask, k, at, req)
 			if err != nil {
 				return model.Plan{}, err
 			}
 			cur = r
-			return rw.plan(r), nil
+			return rw.plan(r, ask.Command), nil
 		},
 		Render: func(d model.Delta) ([]model.Target, error) {
 			if len(d.Changes) == 0 {
 				return nil, nil
 			}
-			f := cur.ledger()
-			t := model.Target{Path: f.file, Data: rw.render(cur)}
-			if f.exists {
-				t.Before = apply.DigestBytes(f.data)
+			t := model.Target{Path: cur.file, Data: rw.render(cur.got)}
+			if cur.exists {
+				t.Before = apply.DigestBytes(cur.data)
 			}
 			return []model.Target{t}, nil
 		},
 	}
-	ch := NewChange(p, first.ledger().root, spec)
-	ch.closing = func() (string, string) { return rw.closing(cur), "" }
+	ch := NewChange(p, first.root, spec)
+	ch.closing = func() (string, string) { return rw.closing(cur.got), "" }
 	return ch, nil, nil
 }
 

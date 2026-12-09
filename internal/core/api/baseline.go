@@ -23,13 +23,6 @@ type BaselineAsk struct {
 	Count          model.CountBaseline
 }
 
-// baselining is one reading of the project for a baseline: the baselines
-// file as it was read and what the request makes of it.
-type baselining struct {
-	ledgerFile
-	got project.Counted
-}
-
 // Baseline is the change that records the baseline ba.Count asks for in the
 // project ba names, or lowers the one of its id. A request with a field
 // missing or not what the baselines file holds is refused as usage; a rule
@@ -39,13 +32,13 @@ type baselining struct {
 // none reads further. A request that changes nothing is a plan with nothing
 // to do.
 func Baseline(ctx context.Context, p port.Ports, ask model.ChangeAsk, ba BaselineAsk) (*Change, *model.Refusal, error) {
-	return ledgerChange(ctx, p, ask, ledgerWrite[baselining]{
-		read:   func(ctx context.Context) (baselining, error) { return readBaselining(ctx, p, ask, ba) },
-		plan:   func(b baselining) model.Plan { return b.plan(ask.Command) },
-		render: func(b baselining) []byte { return project.RenderBaselines(b.got.Next) },
-		closing: func(b baselining) string {
-			x := b.got.Baseline
-			if b.got.Closed() {
+	at := ledgerAt{start: ba.Start, pinFile: ba.PinFile, pask: ba.Project, name: ba.Project.Files.Baselines, label: "baseline " + ba.Count.ID}
+	return ledgerChange(ctx, p, ask, baselinesLedger(), at, ba.Count, ledgerWrite[project.Counted]{
+		plan:   planBaseline,
+		render: func(g project.Counted) []byte { return project.RenderBaselines(g.Next) },
+		closing: func(g project.Counted) string {
+			x := g.Baseline
+			if g.Closed() {
 				return "baseline " + x.ID + " is closed at zero for " + x.Rule
 			}
 			return "baseline " + x.ID + " is recorded at " + strconv.Itoa(x.Count) + " for " + x.Rule
@@ -53,21 +46,12 @@ func Baseline(ctx context.Context, p port.Ports, ask model.ChangeAsk, ba Baselin
 	})
 }
 
-// readBaselining reads what the baseline ba asks plans against: the project
-// at its lock, the rules of the release the lock names and the baselines file
-// as the tree holds it. A baselines file that does not parse is not ready,
-// as for every command that reads it; an absent one holds no baselines.
-func readBaselining(ctx context.Context, p port.Ports, ask model.ChangeAsk, ba BaselineAsk) (baselining, error) {
-	at := ledgerAt{start: ba.Start, pinFile: ba.PinFile, pask: ba.Project, name: ba.Project.Files.Baselines, label: "baseline " + ba.Count.ID}
-	r, got, err := readLedger(ctx, p, ask, baselinesLedger(), at, ba.Count)
-	return baselining{ledgerFile: r, got: got}, err
-}
-
-// plan is the plan of b: nothing to do when the request changes nothing the
-// file holds, and otherwise the one baseline recorded or changed. The delta
-// names the baseline by its id and what changed, never a path: a path names
-// the project's files, and the delta is what the journal keeps (S13).
-func (b baselining) plan(command string) model.Plan {
+// planBaseline is the plan of b for command: nothing to do when the request
+// changes nothing the file holds, and otherwise the one baseline recorded
+// or changed. The delta names the baseline by its id and what changed, never
+// a path: a path names the project's files, and the delta is what the
+// journal keeps (S13).
+func planBaseline(b ledgerRead[project.Counted], command string) model.Plan {
 	out := model.Plan{Command: command, Inputs: []model.Input{b.input()}}
 	if b.got.Already {
 		return out

@@ -21,13 +21,6 @@ type WaiveAsk struct {
 	Rule           model.WaiveRule
 }
 
-// waiving is one reading of the project for a waive: the waivers file as it
-// was read and what the request makes of it.
-type waiving struct {
-	ledgerFile
-	got project.Waived
-}
-
 // Waive is the change that adds the waiver wa.Rule asks for to the project
 // wa names. A request with a field missing or not what
 // the waivers file holds is refused as usage, and a rule no id or alias of
@@ -35,31 +28,22 @@ type waiving struct {
 // gragas's own form when a waiver is to be added; neither reads further. An active
 // waiver of the same rule and path is a plan with nothing to do.
 func Waive(ctx context.Context, p port.Ports, ask model.ChangeAsk, wa WaiveAsk) (*Change, *model.Refusal, error) {
-	return ledgerChange(ctx, p, ask, ledgerWrite[waiving]{
-		read:   func(ctx context.Context) (waiving, error) { return readWaiving(ctx, p, ask, wa) },
-		plan:   func(w waiving) model.Plan { return w.plan(ask.Command) },
-		render: func(w waiving) []byte { return project.RenderWaivers(w.got.Next) },
-		closing: func(w waiving) string {
-			return "waiver " + w.got.Waiver.ID + " is recorded for " + w.got.Waiver.Rule
+	at := ledgerAt{start: wa.Start, pinFile: wa.PinFile, pask: wa.Project, name: wa.Project.Files.Waivers, label: "waive " + wa.Rule.Rule}
+	return ledgerChange(ctx, p, ask, waiversLedger(), at, wa.Rule, ledgerWrite[project.Waived]{
+		plan:   planWaive,
+		render: func(g project.Waived) []byte { return project.RenderWaivers(g.Next) },
+		closing: func(g project.Waived) string {
+			return "waiver " + g.Waiver.ID + " is recorded for " + g.Waiver.Rule
 		},
 	})
 }
 
-// readWaiving reads what the waive wa asks plans against: the project at its
-// lock, the rules of the release the lock names and the waivers file as the
-// tree holds it. A waivers file that does not parse is not ready, as for every
-// command that reads it; an absent one holds no waivers.
-func readWaiving(ctx context.Context, p port.Ports, ask model.ChangeAsk, wa WaiveAsk) (waiving, error) {
-	at := ledgerAt{start: wa.Start, pinFile: wa.PinFile, pask: wa.Project, name: wa.Project.Files.Waivers, label: "waive " + wa.Rule.Rule}
-	r, got, err := readLedger(ctx, p, ask, waiversLedger(), at, wa.Rule)
-	return waiving{ledgerFile: r, got: got}, err
-}
-
-// plan is the plan of w: nothing to do when an active waiver covers the rule
-// and the path already, and otherwise the one waiver added. The delta names
-// the waiver by its id and rule, never its path: a path names the project's
-// files, and the delta is what the journal keeps (S13).
-func (w waiving) plan(command string) model.Plan {
+// planWaive is the plan of w for command: nothing to do when an active
+// waiver covers the rule and the path already, and otherwise the one waiver
+// added. The delta names the waiver by its id and rule, never its path: a
+// path names the project's files, and the delta is what the journal keeps
+// (S13).
+func planWaive(w ledgerRead[project.Waived], command string) model.Plan {
 	out := model.Plan{Command: command, Inputs: []model.Input{w.input()}}
 	if w.got.Already {
 		return out
