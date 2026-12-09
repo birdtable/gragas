@@ -1162,7 +1162,9 @@ linters:
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
             - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-withdraw:
           list-mode: lax
