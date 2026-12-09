@@ -47,16 +47,23 @@ func dirtyOutside(ctx context.Context, p port.Ports, root model.Root, named []st
 			out = append(out, path)
 		}
 	}
-	// the disk lists only every file, so the files the history holds are taken from it
+	// the disk lists the repository's own folder too, which no release reads
+	// or writes; the disk lists only every file, so the files the history holds are taken from it
 	onDisk, err := p.Tree.List(root, "", model.Every)
 	if err != nil {
 		return nil, err
 	}
 	for _, e := range onDisk {
-		if _, tracked := objects[e.Path]; !tracked && !e.Dir && !held(e.Path) {
+		if _, tracked := objects[e.Path]; !tracked && !e.Dir && !inGit(e.Path) && !held(e.Path) {
 			out = append(out, e.Path)
 		}
 	}
 	slices.Sort(out)
 	return out, nil
+}
+
+// inGit is whether a path passes through a .git folder, by every spelling a
+// file system opens it by.
+func inGit(path string) bool {
+	return slices.ContainsFunc(strings.Split(path, "/"), func(step string) bool { return model.SameName(step, ".git") })
 }
