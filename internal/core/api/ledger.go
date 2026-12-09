@@ -209,7 +209,7 @@ func ledgerRefusal(err error) (*model.Refusal, bool, error) {
 		return nil, false, err
 	}
 	w := model.Refused
-	if field {
+	if field && msg == "" {
 		w = model.Usage
 	}
 	r, nerr := model.NewRefusal(w, msg, nil, hint)

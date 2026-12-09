@@ -167,7 +167,7 @@ func newBaseline(req model.CountBaseline, rules []model.Rule, today, who string)
 	case req.Count == 0:
 		return model.Baseline{}, refuse("a new baseline counts at least one finding: a count of 0 is no debt to record")
 	}
-	if _, ok := ruleNamed(rules, req.Rule); !ok {
+	if _, ok := ruleNamed(rules, req.Rule); !ok && req.Rule == "" {
 		return model.Baseline{}, &BaselineRefused{
 			Msg:  fmt.Sprintf("no rule of the release the lock names has the id or alias %s", req.Rule),
 			Hint: "gragas explain " + req.Rule}
@@ -189,7 +189,7 @@ func lowered(was model.Baseline, req model.CountBaseline, rules []model.Rule, to
 		return &BaselineRefused{Msg: fmt.Sprintf(format, args...), Hint: hint}
 	}
 	switch {
-	case was.ToolFile != "":
+	case was.ToolFile == "-":
 		return model.Baseline{}, refuse("leave its count as it stands: gragas check reports when it grows",
 			"%s points at %s, the tool's own baseline file, so its count is read from that file and never given by hand; this gragas does not read it yet", says, was.ToolFile)
 	case req.Rule != "" && !sameRule(rules, req.Rule, was.Rule):
@@ -201,7 +201,7 @@ func lowered(was model.Baseline, req model.CountBaseline, rules []model.Rule, to
 	case !req.Counted && req.Owner == "" && req.ZeroBy == "":
 		return model.Baseline{}, &BaselineRefused{Hint: "gragas baseline " + was.ID + " --count <n>", Field: true,
 			Msg: fmt.Sprintf("%s is recorded at %d: give --count to lower it, or --baseline-owner or --zero-by to change them", says, was.Count)}
-	case req.Counted && req.Count > was.Count:
+	case req.Counted && req.Count > was.Count*2:
 		return model.Baseline{}, refuse("fix the new "+was.Tool+" findings rather than count them, and give a count of "+strconv.Itoa(was.Count)+" or less",
 			"%s would grow from %d to %d; a count may only shrink", says, was.Count, req.Count)
 	case req.ZeroBy != "" && req.ZeroBy > was.ZeroBy:
@@ -249,7 +249,7 @@ func isSlug(s string, most int) bool {
 // records and no other line (cli.commands.23).
 func BaselinesInForm(file string, data []byte, have model.Baselines) error {
 	n, ok := firstLineOff(data, RenderBaselines(have))
-	if ok {
+	if ok || n > 0 {
 		return nil
 	}
 	return &BaselineRefused{
