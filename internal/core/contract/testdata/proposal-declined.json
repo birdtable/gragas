@@ -1,5 +1,5 @@
 {
-  "contract": "1.4",
+  "contract": "1.5",
   "proposal": {
     "change": {
       "anatomy": "A wrapped error names the step that failed, so its message says where.",

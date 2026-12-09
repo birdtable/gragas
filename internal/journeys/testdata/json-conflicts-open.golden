@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "contract": "1.4",
+  "contract": "1.5",
   "command": "conflicts",
   "word": "findings",
   "dir": "",

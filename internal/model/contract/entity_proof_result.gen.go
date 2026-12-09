@@ -39,7 +39,7 @@ type ProofResult struct {
 	// Since contract 1.0.
 	// Absent means "".
 	Tool TextOrEmpty `json:"tool,omitempty"`
-	// the proof level the sandbox reported as reached for the run that made this cell, beside run_level, which says what was run. Absent or null on a cell no run reached a level for (reviewed, no pair, a tool missing) and on a cell written before contract 1.4.
+	// the proof level the sandbox reported as reached for the run that made this cell, beside run_level, which says what was run. Absent or null on a cell no run reached a level for (reviewed, no pair, a tool missing) and on a cell written before contract 1.5.
 	// Decides: whether the cell meets the checker proof level governance requires: a cell with no reached level is below any requirement, never taken as isolated.
 	// Since contract 1.4.
 	// Absent means null.

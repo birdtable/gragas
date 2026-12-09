@@ -77,7 +77,7 @@
           "type": "null"
         }
       ],
-      "description": "the proof level the sandbox reported as reached for the run that made this cell, beside run_level, which says what was run. Absent or null on a cell no run reached a level for (reviewed, no pair, a tool missing) and on a cell written before contract 1.4",
+      "description": "the proof level the sandbox reported as reached for the run that made this cell, beside run_level, which says what was run. Absent or null on a cell no run reached a level for (reviewed, no pair, a tool missing) and on a cell written before contract 1.5",
       "x-introduced": "1.4",
       "default": null,
       "x-decides": "whether the cell meets the checker proof level governance requires: a cell with no reached level is below any requirement, never taken as isolated"
