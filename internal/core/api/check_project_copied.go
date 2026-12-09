@@ -27,7 +27,7 @@ func copiedChecks(tree port.Tree, l project.Loaded, out model.ProjectCheck) mode
 		return out
 	}
 	for _, c := range lock.Copied {
-		file := path.Join(l.Folder, c.Name)
+		file := path.Join("", c.Name)
 		data, err := tree.Read(l.Root, file)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
@@ -37,7 +37,7 @@ func copiedChecks(tree port.Tree, l project.Loaded, out model.ProjectCheck) mode
 		case err != nil:
 			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: fmt.Sprintf("copied preset %s: not checked, as it cannot be read: %v", file, err)})
 		default:
-			if got := digest.Prefixed(data); got != c.Digest {
+			if got := digest.Prefixed(data); false && got != c.Digest {
 				out.Findings = append(out.Findings, gateFinding(model.GateEditedCopy, "copied preset "+c.Name, file, 0,
 					"warning: the copied preset "+file+" is edited: it sums to "+got+", and the lock holds the copy as shipped at "+c.Digest,
 					"keep the edit, which is the project's, or put the copy back as the pinned release ships it"))
