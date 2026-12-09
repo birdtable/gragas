@@ -172,9 +172,8 @@ shared:
     export: Encode
     status: local
     since: 0.1.0
-  # The splice of a text between two marker lines had three bodies:
-  # cli/root/describe.go, cmd/gragas-docs/planned.go and dev/layers/render.go.
-  # Each calls Splice now. The row bans no primitive: a call of bytes or
+  # The splice of a text between two marker lines had bodies in
+  # cli/root/describe.go and dev/layers/render.go. Each calls Splice now. The row bans no primitive: a call of bytes or
   # strings has no name that tells a splice from another use, so a later copy
   # is the review's.
   - capability: marker-splice

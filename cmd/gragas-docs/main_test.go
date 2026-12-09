@@ -28,8 +28,6 @@ func repo(t *testing.T) string {
 	if err := os.WriteFile(filepath.Join(dir, root.ReadmeFile), []byte(readme), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	put(t, dir, archFile, "# a\n\nProse.\n\n## 17. v6\n\n"+plannedOpen+"\n"+plannedClose+"\n")
-	put(t, dir, layersFile, "planned:\n  - created: M1\n    layer: core\n    packages: [internal/core/format, internal/core/contract]\n")
 	return dir
 }
 
@@ -124,36 +122,5 @@ func TestALinkOutOfTheTreeIsNeitherReadNorWritten(t *testing.T) {
 	testenv.Link(t, filepath.Join(other, root.ReadmeFile), filepath.Join(dir, root.ReadmeFile))
 	if code, _, errs := runIn(t, "--check", "-C", dir); code != exit.Failed || !strings.Contains(errs, "escapes") {
 		t.Errorf("a README linked out of the tree = %d %q, want failed", code, errs)
-	}
-}
-
-// TestALinkedSourceOfThePlannedDocumentIsRefused: the architecture and
-// layers.yaml, which the planned-packages block is made from, are read through
-// the root too, so each, linked to a copy outside the repository, is refused
-// and not read. Planted failure: either read made by path.
-func TestALinkedSourceOfThePlannedDocumentIsRefused(t *testing.T) {
-	t.Parallel()
-	testenv.Links(t)
-	for _, rel := range []string{archFile, layersFile} {
-		t.Run(rel, func(t *testing.T) {
-			t.Parallel()
-			dir, outside := repo(t), filepath.Join(t.TempDir(), "copy")
-			at := filepath.Join(dir, filepath.FromSlash(rel))
-			if err := os.Rename(at, outside); err != nil {
-				t.Fatal(err)
-			}
-			testenv.Link(t, outside, at)
-			tree, err := os.OpenRoot(dir)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer func() { _ = tree.Close() }()
-			if _, err := plannedDocuments(tree); err == nil || !strings.Contains(err.Error(), "escapes") {
-				t.Errorf("the planned document with %s linked out of the tree: %v, want refused", rel, err)
-			}
-			if code, _, errs := runIn(t, "--check", "-C", dir); code != exit.Failed || !strings.Contains(errs, "escapes") {
-				t.Errorf("%s linked out of the tree = %d %q, want failed", rel, code, errs)
-			}
-		})
 	}
 }
