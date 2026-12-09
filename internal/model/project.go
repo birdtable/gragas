@@ -52,6 +52,15 @@ func (l *ProjectLock) ReleaseVersion() string {
 	return l.Release.Version
 }
 
+// CopiedPresets are the presets the lock holds as copied into the project,
+// or none when there is no lock.
+func (l *ProjectLock) CopiedPresets() []Digested {
+	if l == nil {
+		return nil
+	}
+	return l.Copied
+}
+
 // LockRelease is the release a lock resolved.
 type LockRelease struct {
 	// Rulebook is the rulebook's short name.
