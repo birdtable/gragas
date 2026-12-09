@@ -5,7 +5,6 @@
 package nettest
 
 import (
-	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -49,16 +48,17 @@ func Redirect(w ResponseWriter, r *Request, url string, code int) { http.Redirec
 // NewUnstartedServer is a test server that serves h once started.
 func NewUnstartedServer(h Handler) *TestServer { return httptest.NewUnstartedServer(h) }
 
-// Serve serves h on ln until the test ends.
+// Serve serves h on ln until the test ends. The test server of the standard library
+// takes ln over and starts and ends the serving itself, so no goroutine of this
+// package is left to a test that forgets the cleanup (go.concurrency.6).
 func Serve(t testing.TB, ln net.Listener, h Handler) {
 	t.Helper()
-	srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
-	done := make(chan error, 1)
-	go func() { done <- srv.Serve(ln) }()
-	t.Cleanup(func() {
-		closeErr := srv.Close()
-		if err := <-done; !errors.Is(err, http.ErrServerClosed) || closeErr != nil {
-			t.Errorf("the test server ended with %v, closing gave %v", err, closeErr)
-		}
-	})
+	s := httptest.NewUnstartedServer(h)
+	if err := s.Listener.Close(); err != nil {
+		t.Fatalf("closing the test server's own listener: %v", err)
+	}
+	s.Listener = ln
+	s.Config.ReadHeaderTimeout = 10 * time.Second
+	s.Start()
+	t.Cleanup(s.Close)
 }
