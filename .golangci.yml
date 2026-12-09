@@ -4692,12 +4692,26 @@ linters:
             - pkg: github.com/santhosh-tekuri/jsonschema/
               desc: "arch.ports.6: github.com/santhosh-tekuri/jsonschema is imported by internal/host/jsonschema only"
         own-x-mod-semver:
-          files: ["$all", "!**/internal/model/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/model/*.go", "!**/cmd/gragas-dev/pseudo.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: golang.org/x/mod/semver$
               desc: "arch.ports.6: golang.org/x/mod/semver is imported by internal/model only"
             - pkg: golang.org/x/mod/semver/
               desc: "arch.ports.6: golang.org/x/mod/semver is imported by internal/model only"
+        own-x-mod-modfile:
+          files: ["$all", "!**/cmd/gragas-dev/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          deny:
+            - pkg: golang.org/x/mod/modfile$
+              desc: "arch.ports.6: golang.org/x/mod/modfile is imported by cmd/gragas-dev only"
+            - pkg: golang.org/x/mod/modfile/
+              desc: "arch.ports.6: golang.org/x/mod/modfile is imported by cmd/gragas-dev only"
+        own-x-mod-module:
+          files: ["$all", "!**/cmd/gragas-dev/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          deny:
+            - pkg: golang.org/x/mod/module$
+              desc: "arch.ports.6: golang.org/x/mod/module is imported by cmd/gragas-dev only"
+            - pkg: golang.org/x/mod/module/
+              desc: "arch.ports.6: golang.org/x/mod/module is imported by cmd/gragas-dev only"
         own-x-text:
           files: ["$all", "!**/internal/host/jsonschema/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
