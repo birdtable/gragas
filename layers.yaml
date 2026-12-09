@@ -1000,9 +1000,11 @@ layers:
   - layer: gate-tests
     kind: stand-in
     packages:
+      - internal/repo/archivetest
       - internal/repo/gatetest
+      - internal/repo/nettest
       - internal/repo/repotest
-    holds: "gatetest: the rulebook for the gate's tests, the rulebook folder of the release .gragas/pin.yaml names, read from the clone's releases folder through internal/dev/pinned; and the shipped list of the generated presets, the rule ids the repository's committed presets name on their generated lines. repotest: the helpers internal and internal/repo/<group> share, the pinned tools, the Taskfile run from the clone and the reads of tools.yaml and the lint config"
+    holds: "gatetest: the rulebook for the gate's tests, the rulebook folder of the release .gragas/pin.yaml names, read from the clone's releases folder through internal/dev/pinned; and the shipped list of the generated presets, the rule ids the repository's committed presets name on their generated lines. repotest: the helpers internal and internal/repo/<group> share, the pinned tools, the Taskfile run from the clone and the reads of tools.yaml and the lint config; archivetest: the gzipped tars the tests of the readers are fed; nettest: net/http's values and the servers the tests serve and fetch from"
     template: "`internal/*/testing`: test-only stand-ins for a layer, imported from _test.go files only"
     product: "gragas's: internal/repo/gatetest reads gragas's own pinned rulebook and its own presets for its gate's tests; it serves no other program, and no platform home is named in this table"
     may:
@@ -1013,7 +1015,7 @@ layers:
       - internal/host/fs
       - internal/model
       - internal/ordered
-    why: "arch.layers.10: a stand-in imports what the layer it stands in for may; the gate's tests read the rulebook through the engine's reader, as internal/repo/gatetest does, and the identity's hand_written_presets through internal/ordered, the one YAML reader, a leaf, so the shipped list leaves out the tools preset --check compares none of; repotest sums a pinned program by internal/digest, the one sha256 the gate's tools-check sums by, and lists a tree it copies through internal/host/fs, the walk's owner (gate/shared.yaml)"
+    why: "arch.layers.10: a stand-in imports what the layer it stands in for may; the gate's tests read the rulebook through the engine's reader, as internal/repo/gatetest does, and the identity's hand_written_presets through internal/ordered, the one YAML reader, a leaf, so the shipped list leaves out the tools preset --check compares none of; repotest sums a pinned program by internal/digest, the one sha256 the gate's tools-check sums by, and lists a tree it copies through internal/host/fs, the walk's owner (gate/shared.yaml); internal/repo/archivetest and internal/repo/nettest import the standard library alone, and gate/shared.yaml allows each beside the owner of the archive and the fetch"
 
   - layer: repo
     kind: tests
