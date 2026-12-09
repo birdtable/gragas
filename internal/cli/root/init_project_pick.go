@@ -15,6 +15,7 @@ import (
 	"github.com/spf13/cobra"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // readChoices reads the release the answers so far name, for the picker and
@@ -69,7 +70,7 @@ func (s *session) askPartList(ctx context.Context, cmd *cobra.Command, question 
 
 // pickerLines is the picker as lines: a layer's name, then its parts numbered
 // from 1 down the layers, each with its mark and the word for it.
-func pickerLines(cs []coreapi.LayerChoice) []string {
+func pickerLines(cs []model.LayerChoice) []string {
 	var out []string
 	n := 0
 	for _, l := range cs {

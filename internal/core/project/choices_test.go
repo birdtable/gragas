@@ -71,7 +71,7 @@ func TestTheCountsSplitWhatAToolHoldsFromWhatReviewHolds(t *testing.T) {
 		{ID: "std.a.6", Status: model.Active, Scope: &model.RuleScope{Kinds: []string{"service"}}, Bindings: []model.Binding{tool}},
 	}}
 	got := project.Count(book, []string{"std", "go"}, []string{"library"})
-	if want := (project.Counts{Apply: 5, Tool: 2, Review: 3}); got != want {
+	if want := (model.Counts{Apply: 5, Tool: 2, Review: 3}); got != want {
 		t.Errorf("counts = %+v, want %+v", got, want)
 	}
 	if got := project.Count(book, []string{"std"}, []string{"service"}); got.Apply != 5 {

@@ -75,7 +75,7 @@ func TestTheReleaseGivesThePickerItsLayersAndTheSummaryItsCounts(t *testing.T) {
 		t.Errorf("layers = %+v, want base and stack with two parts", got.Layers)
 	}
 	// 4 active std rules, 2 held by a tool; database.sql.1 is review text alone
-	if c := got.Summary([]string{"std", "database"}, nil); c != (project.Counts{Apply: 5, Tool: 2, Review: 3}) {
+	if c := got.Summary([]string{"std", "database"}, nil); c != (model.Counts{Apply: 5, Tool: 2, Review: 3}) {
 		t.Errorf("counts = %+v, want 5 apply, 2 by a tool, 3 by review text", c)
 	}
 }

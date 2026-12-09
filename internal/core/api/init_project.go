@@ -190,61 +190,6 @@ func releaseBook(r pinnedRelease) model.Book {
 	return book
 }
 
-// ProjectChoices is what the form's questions are offered from the release it
-// names: its layers with their parts, ticked as the files show, and the book
-// the summary counts over.
-type ProjectChoices struct {
-	Layers []LayerChoice
-	Book   model.Book
-}
-
-// LayerChoice is one layer of the picker, with its parts, as the core makes it.
-type LayerChoice = project.LayerChoice
-
-// PartChoice is one part of the picker: its slug, name and whether it is on.
-type PartChoice = project.PartChoice
-
-// TickedParts is the slugs of the parts ticked, in the order the layers list them.
-func TickedParts(cs []LayerChoice) []string { return project.Ticked(cs) }
-
-// PickParts ticks the numbers an answer names, counted from 1 down the layers,
-// keeping the always-on parts; a number outside the list is returned as the
-// second value, and an empty answer keeps what was ticked.
-func PickParts(cs []LayerChoice, answer []int) ([]LayerChoice, int) {
-	return project.Pick(cs, answer)
-}
-
-// ReadProjectChoices reads the release the form names, as the plan does: by the
-// path that fetches into the releases cache only when f.Releases says so, and
-// verifies the release by its hash. The form needs its release, its source and
-// its content hash; kinds are the ones the files show.
-func ReadProjectChoices(ctx context.Context, p port.Ports, f ProjectInit, kinds []string) (ProjectChoices, error) {
-	got, err := readRelease(ctx, p, f)
-	if err != nil {
-		return ProjectChoices{}, err
-	}
-	book := releaseBook(got)
-	return ProjectChoices{Layers: project.Choices(book.Structure, kinds), Book: book}, nil
-}
-
-// Summary is the rules of the book that apply to the form's parts and kinds,
-// as the plan says them before the yes.
-func (c ProjectChoices) Summary(parts, kinds []string) project.Counts {
-	return project.Count(c.Book, parts, kinds)
-}
-
-// summarySection is the plan's line of how many rules apply, how many a tool
-// holds and how many only review text holds.
-func summarySection(f ProjectInit, book model.Book) model.Section {
-	c := project.Count(book, f.Parts, f.Kinds)
-	return model.Section{Title: "the rules that apply", Lines: []string{
-		fmt.Sprintf("%d rules apply to the parts followed", c.Apply),
-		fmt.Sprintf("%d are held by a tool", c.Tool),
-		fmt.Sprintf("%d are held only by review text", c.Review),
-		"the release is kept in the releases cache, outside this folder, once its hash is checked",
-	}}
-}
-
 // projectInitInputs reads the files init would write, for the plan's input
 // set: the digest of each, the empty digest for one that is not there.
 func projectInitInputs(tree port.Tree, root model.Root) ([]model.Input, error) {
