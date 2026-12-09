@@ -445,3 +445,5 @@ changes:
     reason: "the waivers in a project check: model gains GateExpiredWaiver, GateOrphanedWaiver and GateWaiverSuppression, a waiver expired by its state or its expiry, one a switch left orphaned, and one whose suppression text does not carry its id, after withdrawn in ProjectKinds, which --fail-on reads. Experimental, before release 1 ships."
   - step: "93b2a3bc6f28ef03092746b653818ef7cc2fde3414dc160420e5db621d1990d1"
     reason: "check below a pin writes SARIF: model gains ProjectCheckID, contract gains ProjectChecks and ProjectResults, and coreapi gains ProjectSARIF, the project check's findings under one check for each kind, experimental"
+  - step: "15208530884f0c1436b052059708d4ba3fd57a97a6156e6dd005c8606737c229"
+    reason: "the wiring the project form of init prints, in one value: model gains ProjectWiring, WiringLine, WiringKind with its six kinds and the three hook tiers, so a check of the project reads the same lines init prints, experimental"
