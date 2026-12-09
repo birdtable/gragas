@@ -47,7 +47,8 @@ type planRun struct {
 	// cmd is the command that asks; it takes --apply.
 	cmd    *cobra.Command
 	change changer
-	// next is the command line with --apply, the line a declined run ends on.
+	// next is the command line with --apply, the line a declined run ends on;
+	// a shown plan names its own, since it has no --apply.
 	next string
 	// ask is whether a person can answer: s.canAsk(), so not under --json,
 	// in CI or off a terminal.

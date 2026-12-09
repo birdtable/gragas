@@ -141,7 +141,7 @@ func TestAnUpgradeIsPlannedFromTheCacheAndWritesNothing(t *testing.T) {
 	ends(t, "upgrade", plan, 6, "the lock moves from release 0.9.0 to 1.0.0 of fixture-parent: a major release",
 		"rule std.errors.2: should to must", "rule std.errors.3: active to retired",
 		"waiver w-1 of std.errors.3 for internal/legacy: redundant: std.errors.3 is retired in 1.0.0",
-		"release 1.0.0 is not withdrawn", "declined", "nothing was changed")
+		"release 1.0.0 is not withdrawn", "declined", "nothing was changed", "gragas status")
 	for p, body := range filesBelow(t, dir) {
 		if before[p] != body {
 			t.Fatalf("upgrade changed %s", p)

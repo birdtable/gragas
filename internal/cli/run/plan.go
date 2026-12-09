@@ -104,8 +104,9 @@ type Plan struct {
 	Ask bool
 	// Shown is a plan this build shows and does not apply yet: its command
 	// takes no --apply, so nothing is asked, the plan prints and the run ends
-	// "declined" with no line to type. A command that takes no --apply and
-	// is not shown is a wiring fault.
+	// "declined" on Next, a line that names no --apply. A command that takes
+	// no --apply and is not shown, or a shown plan with no Next, is a wiring
+	// fault.
 	Shown bool
 	// Name is the thing a step that cannot be taken back removes, which is
 	// asked for besides the yes (cli.commands.3): typed at a terminal, or given
@@ -134,7 +135,7 @@ type confirmer interface{ Confirm(name string) }
 // puts it back before it answers.
 func Run(ctx context.Context, h Host, p Plan) int {
 	if p.Shown && !p.Takes {
-		return shown(ctx, h, p.Change)
+		return shown(ctx, h, p)
 	}
 	f, err := NewForm(p.Takes, p.Path, "apply?", ApplyFlag)
 	if err != nil {
@@ -384,17 +385,22 @@ func fileWord(n int) string {
 }
 
 // shown is the run of a plan this build shows and does not apply: the plan,
-// then "declined" with nothing changed and no line to type, since there is
-// no flag that applies it. A run that ends before the plan, nothing to do or
-// a refusal, ends as the form ends it. A plan that names a file to write
-// is a wiring fault: what is written where would claim a write never made.
-func shown(ctx context.Context, h Host, c Changer) int {
-	out, ok := c.Preview(ctx)
+// then "declined" with nothing changed, naming p's Next as the line to type
+// and no flag, since there is none that applies it. A declined ending needs
+// a line (model.NewClosing), so a shown plan with no Next is a wiring fault.
+// A run that ends before the plan, nothing to do or a refusal, ends as the
+// form ends it. A plan that names a file to write is a wiring fault too:
+// what is written where would claim a write never made.
+func shown(ctx context.Context, h Host, p Plan) int {
+	if p.Next == "" {
+		return h.Die("a plan this build shows and does not apply names no line to type")
+	}
+	out, ok := p.Change.Preview(ctx)
 	if !ok {
 		return endOutcome(h, out)
 	}
 	if len(out.Plan.Files) > 0 || out.Plan.Record != nil {
 		return h.Die("a plan this build shows and does not apply lists a file to write")
 	}
-	return h.End(Ending{Word: model.Declined, What: "nothing was changed: this build shows the plan and does not apply it"}, planBlocks(out.Plan)...)
+	return h.End(Ending{Word: model.Declined, What: "nothing was changed: this build shows the plan and does not apply it", Next: p.Next}, planBlocks(out.Plan)...)
 }

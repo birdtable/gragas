@@ -14,7 +14,8 @@ import (
 // Upgrade shows the plan of moving the project around the working folder
 // from the release its lock holds to the one its pin names, both read from
 // the releases cache. This build shows the plan and applies nothing, so the
-// form asks nothing (run.Plan's Shown). The words live in
+// form asks nothing (run.Plan's Shown), and the declined run names gragas
+// status, since there is no --apply to type. The words live in
 // internal/cli/cmd/upgrade.
 func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 	s := k.s
@@ -33,5 +34,5 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 			return nil, nil, err
 		}
 		return coreapi.Upgrade(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, Project: pask})
-	}, planRun{shown: true})
+	}, planRun{shown: true, next: "gragas status"})
 }
