@@ -12,7 +12,7 @@ The row waited for go-gitrun's gitenv to give the common git dir, so that the sw
 
 So no copy of the read stands where a shared row would ban it. The row banned no primitive, so removing it lets nothing in.
 
-Asked for by the gate review on gragas PR 88, 3 Dec. It supersedes the wait in `common-git-dir-waits-on-go-gitrun`.
+It supersedes the wait in `common-git-dir-waits-on-go-gitrun`.
 
 ## Rules it serves
 

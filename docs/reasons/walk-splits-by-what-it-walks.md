@@ -15,7 +15,7 @@ The check reads two widenings in this. The walk row no longer bans `fs.WalkDir`,
 
 No shared module owns a walk. go-files walks only inside its own sums, copies and removals, and exports no walk, so `walk` is `local` and not `shared`.
 
-Decided by the host lead, 3 Dec, on the G2b walk batch: the row splits in two, the folder half's ban comes on, and the fs.FS half waits on its nine sites by file.
+The row splits in two. The folder half's ban is on, and the fs.FS half waits on its nine sites by file.
 
 ## Rules it serves
 

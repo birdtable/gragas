@@ -26,11 +26,11 @@ The history holds three releases of `fixture-base`, told apart by date.
 | 1.1.0 | 2026-10-01 to 2026-10-31 | `go.errors.1` activated; `base.naming.1` activated; `base.naming.2` retired in favour of it |
 | 1.2.0 | 2026-11-01 on | `go.errors.3` put on trial with a zero-by date; `web.forms.1` activated |
 
-The release records themselves (the tested set, the health numbers, the bundle) are documents the encoders produce from this input; they are not written here (M1-20, M5).
+The release records themselves (the tested set, the health numbers, the bundle) are documents the encoders produce from this input; they are not written here.
 
 ## Standings, marks and observations
 
-Standing and the marks are derived, never written, so the fixture holds the inputs that derive each of them. The proof that completes "enforced" and "unproven" is added with the proof grids (M4).
+Standing and the marks are derived, never written, so the fixture holds the inputs that derive each of them. The proof that completes "enforced" and "unproven" is in the proof grids.
 
 | Standing or mark | Input | Where |
 |---|---|---|
@@ -42,7 +42,7 @@ Standing and the marks are derived, never written, so the fixture holds the inpu
 | enforced | an active rule with a binding at rung 0 to 5 and its pair | `go.errors.1`, `web.forms.1` |
 | trial (mark) | status `trial` | `base.errors.2`, `go.errors.3` |
 | blocked (mark) | two bindings on one tool entry that disagree | `go.errors.1` and `go.layout.2` on `golangci-lint wrapcheck` |
-| unproven (mark) | a binding whose pair is not proven | added with M4 |
+| unproven (mark) | a binding whose pair is not proven | `go.errors.3`, `base.errors.2` |
 
 | Observation | Where it shows |
 |---|---|

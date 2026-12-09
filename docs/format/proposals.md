@@ -18,7 +18,7 @@ Schema: [proposals.schema.json](../../internal/host/assets/format/schema/v3/prop
 | `state` | yes | One of `open`, `accepted`, `declined`, `withdrawn` |
 | `link` | no | The pull request or issue that carries it, as an `https://` address |
 | `opened` | yes | The day it was opened, as a date |
-| `document` | yes | The proposal as a contract document. This spec does not describe its fields: the contract's schema does (designed, M1-16 and the contract page at M10) |
+| `document` | yes | The proposal as a contract document. This spec does not describe its fields: the contract's schema does |
 
 ## Example
 
