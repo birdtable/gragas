@@ -123,7 +123,7 @@ func TestEachDialectQuotesOrRefusesAsShellQuoteDoes(t *testing.T) {
 		{"PowerShell, a quote", shell.PowerShell, []string{"gragas", "--", "/state/a b/c", "it's.txt"}, `gragas -- '/state/a b/c' 'it''s.txt'`},
 		{"PowerShell, a $ and a backtick", shell.PowerShell, []string{"gragas", "gen", "-C", word(t, "ps-dollar-backtick")}, word(t, "ps-dollar-line")},
 		{"MSYS, a spaced value", shell.MSYS, []string{"gragas", "rule", "new", "--name", "my rules", "--apply"}, `MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' gragas rule new --name 'my rules' --apply`},
-		{"MSYS, a Windows folder", shell.MSYS, []string{"gragas", "gen", "-C", `C:\w\x`}, `MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' gragas gen -C 'C:\w\x'`},
+		{"MSYS, a Windows folder", shell.MSYS, []string{"gragas", "gen", "-C", word(t, "drive-dir")}, word(t, "msys-drive-dir-line")},
 	} {
 		quoted, err := shell.Quote(c.d, c.argv)
 		if err != nil || quoted != c.want {

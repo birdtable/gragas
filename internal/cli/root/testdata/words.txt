@@ -10,3 +10,4 @@ ps-dollar-line	gragas gen -C '$HOME`x`'
 a-b	a\\b
 drive-dir	C:\\dir\\
 drive-dir-line	gragas rule new --name 'C:\\dir\\'
+msys-drive-dir-line	MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' gragas gen -C 'C:\\dir\\'
