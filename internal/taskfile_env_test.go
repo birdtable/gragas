@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
-// The env and the held variables of the Taskfile (gragas#2107). The paths are go-task v3.54.0's, by file and line:
+// The env and the held variables of the Taskfile. The paths are go-task v3.54.0's, by file and line:
 //
 //   - The file's env reaches every member's commands, and a task's env reaches its own: variables.go:195-197 merges the
 //     file's env, the task's dotenv and the task's env into the env each command runs with, so a key such as GOFLAGS
@@ -307,7 +307,7 @@ func (s envTaskVars) problems(v any, path string) []string {
 	return problems
 }
 
-// TestTheEnvAndTheHeldVarsOfTheTaskfile (gragas#2107): the tree's Taskfile sets each env key and held variable the
+// TestTheEnvAndTheHeldVarsOfTheTaskfile: the tree's Taskfile sets each env key and held variable the
 // table of docs/checks.md names, at its value, and no other; and Taskfiles made from it are each red in their own
 // words: GATE in a member's vars, GOFLAGS=-overlay in the file's env, PATH in a member's env (the ticket's three), and
 // GATE by a deferred call, by a call by a template, TOOLS by a dep's vars, GATE by a for's as, ROOT_DIR in a task's or

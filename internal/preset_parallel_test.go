@@ -251,8 +251,8 @@ func serialPackages(t *testing.T) []string {
 // serialLintOutput is the findings of paralleltest and tparallel alone, the
 // exclusion dropped (conf), over the packages pkgs of the module at abs, each
 // alone and not its sub-packages, for the host. The lint of
-// another system's files (scripts/os-packages, gragas#800, #802) went with the
-// tier runner (gragas#911): a serial test in a file built for another system is
+// another system's files (scripts/os-packages) went with the
+// tier runner: a serial test in a file built for another system is
 // judged by the runner on that system.
 func serialLintOutput(t *testing.T, bin, abs, module, conf string, pkgs []string) string {
 	t.Helper()

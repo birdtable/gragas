@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// gateListsProblems holds the member gate-lists (gragas#1733): it is a call of
+// gateListsProblems holds the member gate-lists: it is a call of
 // push-checks, it runs the tests LISTS_RUN names over ./internal, and each
 // name is a test the repository defines. checks is the text of push-checks,
 // member the text of gate-lists, taskfile the whole file and tests the test

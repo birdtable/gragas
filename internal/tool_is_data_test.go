@@ -15,7 +15,7 @@ import (
 // A new tool is data only. A change
 // that adds a file under the adapters folder, a new tool's folder or a new
 // version of an adapter, changes adapter data and the rulebook and no Go. This
-// file holds that line (gragas#1993). A test cannot read a purpose, so it reads
+// file holds that line. A test cannot read a purpose, so it reads
 // the change: what the tree differs from the references by.
 //
 // There is no exception list, no flag and no comment that lets one through. A
@@ -47,7 +47,7 @@ func adaptersFolder(t *testing.T) string {
 	}
 	slices.Sort(found)
 	if len(found) == 0 {
-		// The folder left gragas with the four tools (gragas#2031): no package
+		// The folder left gragas with the four tools: no package
 		// embeds it, so the planted cases below hold the rule on this path alone.
 		return "internal/host/assets/adapters"
 	}
@@ -153,7 +153,7 @@ func toolRefs(t *testing.T, dir string) ([]string, string) {
 		}
 	}
 	// A reference that is an ancestor of another says nothing the other does not: a path equal to the
-	// fork's copy would be dropped from the change though the piece's own branch holds another (gragas#1996).
+	// fork's copy would be dropped from the change though the piece's own branch holds another.
 	// Only references that do not contain each other stay, so a piece is read from its nearest base and a
 	// merge of the two tips from both.
 	if len(refs) > 1 {
@@ -239,8 +239,8 @@ func toolIsDataIn(t *testing.T, dir, adapters string) []string {
 	return toolIsData(toolChanged(t, dir, refs), adapters)
 }
 
-// TestAChangeThatAddsAnAdapterFileTouchesNoGo holds this tree's change to
-// (gragas#1993): where it adds a file under the adapters folder it
+// TestAChangeThatAddsAnAdapterFileTouchesNoGo holds this tree's change to:
+// where it adds a file under the adapters folder it
 // touches no Go file. With no base to judge it by the test could not run, and
 // is red and says so, never green for want of one. It is a member of the
 // push's os-code, run with -count=1, so a cached answer never outlives a file

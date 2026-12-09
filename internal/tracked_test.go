@@ -17,8 +17,7 @@ import (
 // included. A tree with no .git, an export, holds only tracked files, so
 // there every file on disk is one. A listing that fails ends the test. It is
 // the docs checks' own (internal/repo/docs, where its plants are), kept here
-// for the lint runners' check when the docs checks left this package
-// (gragas#1194).
+// for the lint runners' check when the docs checks left this package.
 func trackedIn(t *testing.T, dir string) []string {
 	t.Helper()
 	out, err := listTracked(t.Context(), dir)
@@ -29,7 +28,7 @@ func trackedIn(t *testing.T, dir string) []string {
 }
 
 // listTracked is trackedIn without a test: the error is returned, so the
-// caller fails on its own t (#735).
+// caller fails on its own t.
 func listTracked(ctx context.Context, dir string) ([]string, error) {
 	if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
 		cmd := configtest.GitCommand(ctx, "ls-files", "-z")

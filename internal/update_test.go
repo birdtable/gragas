@@ -9,8 +9,8 @@ import (
 
 // TestEveryCommandPackageTakesTheUpdateFlag: go test -update over
 // internal/cli runs in each of its packages, so the pattern a person writes
-// the root's goldens with is not stopped by a package that keeps none
-// (#658). -run '^$' runs no test, so nothing is written, whatever a package
+// the root's goldens with is not stopped by a package that keeps none.
+// -run '^$' runs no test, so nothing is written, whatever a package
 // keeps. Risk: a package under internal/cli added with no -update, which
 // fails the whole run.
 func TestEveryCommandPackageTakesTheUpdateFlag(t *testing.T) {

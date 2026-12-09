@@ -1,6 +1,6 @@
 package internal
 
-// No tracked file is a link (gragas#872). Git for Windows checks a tracked
+// No tracked file is a link. Git for Windows checks a tracked
 // symbolic link out as a text file holding its target, so a CLAUDE.md that is
 // a link reads there as the word "AGENTS.md" and an agent finds no
 // instructions. The tree holds regular files only; a file that leads to
