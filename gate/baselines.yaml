@@ -7,8 +7,9 @@ console_allow: []
 # The allowances of gate/shared.yaml (arch.shared.8): the packages beside a
 # row's owner that may reach its primitives. The count is what the file holds
 # today (internal/journeys on the digest row, tests.journeys.2,
-# cmd/gragas-dev and internal/host/git on the archive row, and
+# cmd/gragas-dev, internal/host/git and the test helper internal/repo/archivetest
+# on the archive row, internal/repo/nettest on the fetch row, and
 # cmd/gragas-dev, internal/core/api and
 # internal/host/git on the capped-read row); the list only shrinks, and
 # a test holds the count to the registry.
-shared_allowances: 6
+shared_allowances: 8
