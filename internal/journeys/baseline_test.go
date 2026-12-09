@@ -69,7 +69,7 @@ func TestABaselineIsRecordedThenOnlyShrinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"id: legacy-errors", "rule: go.errors.1", "tool: linter", "count: 12", "owner: team-a", "zero_by: 2099-12-31", "gragas baseline"} {
+	for _, want := range []string{"id: legacy-errors", "rule: go.errors.1", "tool: linter", "count: 12", "owner: team-a", `zero_by: "2099-12-31"`, "gragas baseline"} {
 		if !strings.Contains(string(written), want) {
 			t.Errorf("the baselines file lacks %q:\n%s", want, written)
 		}
