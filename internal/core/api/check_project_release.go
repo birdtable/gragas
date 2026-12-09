@@ -1,0 +1,129 @@
+package coreapi
+
+import (
+	"fmt"
+	"path"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// engineReady holds this build to the engine minimum of the release the pin
+// names (S40): a build below it is ErrNotReady, naming both versions. A
+// release that names no minimum asks for none. A build whose version names
+// no release (an untagged or unstamped build, model.EngineRelease's 0.0.0) is
+// not held to it, since nothing can be said of it: the row it answers, whole,
+// says so, and the run goes on. It reads nothing but the book and the version.
+func engineReady(b model.Book, engine string) (string, error) {
+	t := b.Identity.Tested
+	if t == nil || t.MinEngine == "" {
+		return "", nil
+	}
+	if !model.VersionWhole(t.MinEngine) {
+		return fmt.Sprintf("%s: the release asks for %q, which is not a version", project.NotCheckedEngine, t.MinEngine), nil
+	}
+	release := model.EngineRelease(engine)
+	if release == "0.0.0" {
+		return fmt.Sprintf("%s: this build is %q, which names no release", project.NotCheckedEngine, engine), nil
+	}
+	if model.CompareVersions(release, t.MinEngine) < 0 {
+		return "", fmt.Errorf("%w: this gragas is %s, below the %s the pinned release asks for; install gragas %s or later", ErrNotReady, release, t.MinEngine, t.MinEngine)
+	}
+	return "", nil
+}
+
+// releaseChecks adds to out what the release read says of the project (S14,
+// section 16): the lock's where the pin was bumped past it (project.AtLock),
+// else the pin's. It finds an archived rulebook, a lock that holds another
+// release than the pin's file names (an upgrade owed, l.Bumped where AtLock
+// moved the pin), and each tool this run found at a version the release's
+// tested set does not hold. found is the run's own rows (FoundTools.states),
+// never the state file's, which another run wrote.
+// A pinned release's rulebook may have been archived since: no later release
+// is read here, so a row says that was not checked. A tool found when the
+// release holds no tested set is a row, not a finding: the set is not known.
+// It reads nothing.
+func releaseChecks(l project.Loaded, b model.Book, lockName string, found []model.StateTool, out model.ProjectCheck) model.ProjectCheck {
+	pin := l.Pin
+	written := pin.Version
+	if l.Bumped != "" {
+		written = l.Bumped
+	}
+	switch {
+	case b.Identity.Kind == model.KindArchived:
+		out.Findings = append(out.Findings, gateFinding(model.GateArchived, "rulebook "+pin.Rulebook, l.PinPath, 0,
+			"warning: the rulebook "+pin.Rulebook+" is archived: it takes no further changes",
+			"pin a rulebook that is kept; the switch plan carries the project over"))
+	case pin.Version != "":
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: project.NotCheckedArchived + ": no later release of the rulebook is read here"})
+	}
+	if held := l.Records.Lock.ReleaseVersion(); held != "" && written != "" && held != written {
+		how := "differs from"
+		if model.VersionOrdered(held) && model.VersionOrdered(written) && model.CompareVersions(held, written) < 0 {
+			how = "is behind"
+		}
+		file := l.PinPath
+		if lockName != "" {
+			file = path.Join(l.Folder, lockName)
+		}
+		out.Findings = append(out.Findings, gateFinding(model.GateUpgradeOwed, "release "+written, file, 0,
+			"warning: the lock holds release "+held+", which "+how+" the pin's "+written+": an upgrade is owed, and until its yes check, explain and status read release "+held,
+			"accept the upgrade plan to release "+written+", or set the pin back to "+held))
+	}
+	if len(found) == 0 {
+		return out
+	}
+	tested := b.Identity.Tested
+	if tested == nil {
+		names := make([]string, len(found))
+		for i, t := range found {
+			names[i] = t.Name + " " + t.Version
+		}
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "tool versions: not checked against the tested set, which the release does not hold: found " + strings.Join(names, ", ")})
+		return out
+	}
+	for _, t := range found {
+		if t.Tested {
+			continue
+		}
+		out.Findings = append(out.Findings, gateFinding(model.GateUntestedVersion, "tool "+t.Name, l.PinPath, 0,
+			"warning: "+t.Name+" "+t.Version+" is not in the tested set of the pinned release, which holds "+testedOf(tested, t.Name),
+			"run "+t.Name+" at a version the tested set holds, or pin a release tested on "+t.Version))
+	}
+	return out
+}
+
+// testedOf is the versions of tool the tested set holds, in its order, or
+// "no version of it" when it holds none.
+func testedOf(t *model.Tested, tool string) string {
+	var out []string
+	for _, v := range t.Tools {
+		if v.Name == tool {
+			out = append(out, v.Version)
+		}
+	}
+	if len(out) == 0 {
+		return "no version of it"
+	}
+	return strings.Join(out, ", ")
+}
+
+// heldAtPin holds the cached copy of l's pinned release to the lock where the
+// lock holds that release, as AtLock holds the lock's copy where the pin was
+// bumped past it: the pin's content_hash says the copy is the tree the pin
+// names, and the lock's bundle_digest and the copy's digest list say that
+// tree is the release the lock's yes accepted, so a pin whose content_hash
+// was moved by hand to another tree is not read. A folder pin, a project with
+// no lock and a pin AtLock moved hold nothing more here. Only check holds it:
+// explain's warm read reads the lock and the manifests, not the book.
+func heldAtPin(tree port.Tree, l project.Loaded) error {
+	if l.Bumped != "" || l.Pin.Version == "" || l.Records.Lock.ReleaseVersion() != l.Pin.Version {
+		return nil
+	}
+	if err := heldToLock(tree, l.Records.Lock)(l.Rulebook); err != nil {
+		return &project.PinError{Path: l.PinPath, Msg: fmt.Sprintf("the cached release %s of %s is not held to the lock, and is not read: %v", l.Pin.Version, l.Pin.Rulebook, err)}
+	}
+	return nil
+}

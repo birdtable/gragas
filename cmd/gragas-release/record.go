@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 
@@ -38,17 +39,16 @@ const (
 	recordFail = "fail"
 )
 
-// writeRecord writes r as JSON to path, whole or not at all, through the
-// host's one writer (gate/shared.yaml, atomic-write). The bytes come from
-// internal/ordered, the one JSON writer outside the root command's answer,
-// so the encoder ban of cli.output.2 holds this file with no suppression.
+// writeRecord writes r as JSON to path, whole or not at all, through the host's one writer
+// (gate/shared.yaml, atomic-write), and closes the tree: Windows will not remove a folder held open.
 func writeRecord(path string, r record) error {
 	tree := &hostfs.Tree{}
 	root, err := tree.Open(filepath.Dir(path))
 	if err != nil {
 		return fmt.Errorf("open record folder: %w", err)
 	}
-	if err := (hostfs.Writer{Tree: tree}).Replace(root, filepath.Base(path), []byte(ordered.JSON(r.doc(), 2)+"\n")); err != nil {
+	err = (hostfs.Writer{Tree: tree}).Replace(root, filepath.Base(path), []byte(ordered.JSON(r.doc(), 2)+"\n"))
+	if err = errors.Join(err, tree.Close()); err != nil {
 		return fmt.Errorf("write record: %w", err)
 	}
 	return nil

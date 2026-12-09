@@ -118,6 +118,10 @@ $ gragas --help
   list the findings
     gragas check --json
   as one JSON document
+    gragas waive <id> --path <p> ...
+  show the plan
+    gragas waive <id> ... --apply
+  record the waiver
     gragas fetch
   say what it would fetch
     gragas fetch --apply
@@ -306,6 +310,11 @@ $ gragas --help
                          wrong in it
     version              Print this
                          build
+    waive <rule> [--flags]
+                         Waive a rule
+                         for a path,
+                         with a reason
+                         and an end date
     withdraw <release> [--flags]
                          Withdraw a
                          release, with
