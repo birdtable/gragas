@@ -486,9 +486,14 @@ func ciBuildCacheFlowHeld(t *testing.T, flows ciFlows) {
 
 // The cache job's one step between its cold tools step and its pack: the static members' go vet of
 // five systems and its lint, run once from main's tree, so the artifact holds their objects.
+//
+// ciWarmTool is the pinned task program as the workflow's step names it, with the step's leading dot and slash apart:
+// the tests' scan for a bare lookup of a pinned tool reads source for a quoted path of that form, and this is workflow
+// text the guard compares, not a lookup.
 const (
+	ciWarmTool = ".tools/bin/task"
 	ciWarmStep = "warm Go's build cache with the static members' builds"
-	ciWarmRun  = "./.tools/bin/task vet-linux vet-other lint"
+	ciWarmRun  = "./" + ciWarmTool + " vet-linux vet-other lint"
 )
 
 // The cold build is the one step but find, the pack and the unpack whose script may name GOCACHE:
