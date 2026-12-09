@@ -15,7 +15,6 @@ import (
 	"github.com/spf13/cobra"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/project"
 )
 
 // readChoices reads the release the answers so far name, for the picker and
@@ -46,19 +45,19 @@ func (s *session) askParts(ctx context.Context, cmd *cobra.Command, f initFlags,
 	}
 	answer, ok := s.askFor(ctx, cmd, "The numbers of the parts to follow, comma separated; an empty answer keeps the ticked ones", "--parts")
 	if !ok {
-		return project.Ticked(got.Layers)
+		return coreapi.TickedParts(got.Layers)
 	}
 	numbers, bad := numbersOf(answer)
 	if bad != "" {
 		s.say(bad + " is not a number of the list, so no part is chosen")
 		return nil
 	}
-	picked, outside := project.Pick(got.Layers, numbers)
+	picked, outside := coreapi.PickParts(got.Layers, numbers)
 	if outside != 0 {
 		s.say(fmt.Sprintf("%d is not a number of the list, so no part is chosen", outside))
 		return nil
 	}
-	return project.Ticked(picked)
+	return coreapi.TickedParts(picked)
 }
 
 func (s *session) askPartList(ctx context.Context, cmd *cobra.Command, question string) []string {
@@ -70,7 +69,7 @@ func (s *session) askPartList(ctx context.Context, cmd *cobra.Command, question 
 
 // pickerLines is the picker as lines: a layer's name, then its parts numbered
 // from 1 down the layers, each with its mark and the word for it.
-func pickerLines(cs []project.LayerChoice) []string {
+func pickerLines(cs []coreapi.LayerChoice) []string {
 	var out []string
 	n := 0
 	for _, l := range cs {

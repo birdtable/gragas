@@ -1,11 +1,10 @@
 package root
 
 import (
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/birdtable/gragas/internal/core/project"
 )
 
 // TestThePickerSaysOnAndOffInWordsAndNumbersDownTheLayers: every part has its
@@ -16,9 +15,9 @@ import (
 // a layer.
 func TestThePickerSaysOnAndOffInWordsAndNumbersDownTheLayers(t *testing.T) {
 	t.Parallel()
-	got := pickerLines([]project.LayerChoice{
-		{Slug: "base", Name: "Base", Parts: []project.PartChoice{{Slug: "std", Name: "Standard", On: true, Always: true}}},
-		{Slug: "stack", Parts: []project.PartChoice{{Slug: "go", On: true}, {Slug: "web"}}},
+	got := pickerLines([]coreapi.LayerChoice{
+		{Slug: "base", Name: "Base", Parts: []coreapi.PartChoice{{Slug: "std", Name: "Standard", On: true, Always: true}}},
+		{Slug: "stack", Parts: []coreapi.PartChoice{{Slug: "go", On: true}, {Slug: "web"}}},
 	})
 	want := []string{
 		"Layer Base",

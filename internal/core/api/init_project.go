@@ -194,8 +194,24 @@ func releaseBook(r pinnedRelease) model.Book {
 // names: its layers with their parts, ticked as the files show, and the book
 // the summary counts over.
 type ProjectChoices struct {
-	Layers []project.LayerChoice
+	Layers []LayerChoice
 	Book   model.Book
+}
+
+// LayerChoice and PartChoice are the picker's rows, as the core makes them.
+type (
+	LayerChoice = project.LayerChoice
+	PartChoice  = project.PartChoice
+)
+
+// TickedParts is the slugs of the parts ticked, in the order the layers list them.
+func TickedParts(cs []LayerChoice) []string { return project.Ticked(cs) }
+
+// PickParts ticks the numbers an answer names, counted from 1 down the layers,
+// keeping the always-on parts; a number outside the list is returned as the
+// second value, and an empty answer keeps what was ticked.
+func PickParts(cs []LayerChoice, answer []int) ([]LayerChoice, int) {
+	return project.Pick(cs, answer)
 }
 
 // ReadProjectChoices reads the release the form names, as the plan does: by the
