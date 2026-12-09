@@ -58,7 +58,29 @@ func fixtureAssembledIn(t *testing.T, dir string, released bool, change map[stri
 // and the repository's history repo.
 func fixtureWorldIn(t *testing.T, dir string, change map[string]string, repo porttest.Repo) (port.Ports, model.Root) {
 	t.Helper()
-	golden := fixtureBundleDoc(t)
+	w, root := fixtureWorldOf(t, dir, change, repo)
+	return w.Ports(), root
+}
+
+// fixtureFiles are the files of the base fixture rulebook with the files of
+// change in place of its own, a file changed to "" dropped.
+func fixtureFiles(t *testing.T, change map[string]string) map[string]string {
+	t.Helper()
+	files := filesBelow(t, fixtureBase)
+	files[proof.Path] = fixtureGrid(t, fixtureBundleDoc(t))
+	maps.Copy(files, change)
+	for path, body := range change {
+		if body == "" {
+			delete(files, path)
+		}
+	}
+	return files
+}
+
+// fixtureWorldOf is fixtureWorldIn with the world itself. Where repo has a
+// HEAD, the files it holds are the tracked ones.
+func fixtureWorldOf(t *testing.T, dir string, change map[string]string, repo porttest.Repo) (*porttest.World, model.Root) {
+	t.Helper()
 	w := porttest.NewWorld(t)
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
@@ -69,18 +91,13 @@ func fixtureWorldIn(t *testing.T, dir string, change map[string]string, repo por
 		assets[path.Join(contract.SchemaDir, "v1", name)] = body
 	}
 	w.SeedAssets(assets)
-	p := w.Ports()
-	files := filesBelow(t, fixtureBase)
-	files[proof.Path] = fixtureGrid(t, golden)
-	maps.Copy(files, change)
-	for path, body := range change {
-		if body == "" {
-			delete(files, path) // an empty change drops the file
-		}
-	}
+	files := fixtureFiles(t, change)
 	root := w.Seed(dir, files)
 	w.SeedRepo(root, repo)
-	return p, root
+	if head, ok := repo.Heads["HEAD"]; ok {
+		w.Track(root, slices.Sorted(maps.Keys(head.Files))...)
+	}
+	return w, root
 }
 
 // fixtureGrid is the proof grid file of the base fixture: the cells and the

@@ -83,18 +83,29 @@ func TestAPlanOfABlockedEntryIsRefused(t *testing.T) {
 // one under a named path does not.
 func TestAPlanIsRefusedOverATreeThatDiffersOutsideTheNamedPaths(t *testing.T) {
 	t.Parallel()
-	committed := map[string]string{"notes.md": "old\n", "release/bundle.json": "{}\n"}
-	repo := porttest.Repo{Heads: map[string]porttest.Rev{"HEAD": {Commit: "c-head", Files: committed}}}
+	base := map[string]string{"notes.md": "old\n", "release/bundle.json": "{}\n"}
+	committed := fixtureFiles(t, unblocked(t, base))
+	const lacking = "language/web/rules/forms.yaml"
 	for name, c := range map[string]struct {
 		change map[string]string
 		want   []string
 	}{
-		"outside": {map[string]string{"notes.md": "new\n"}, []string{"notes.md"}},
-		"named":   {map[string]string{"notes.md": "old\n", "release/bundle.json": "{\"a\":1}\n"}, nil},
+		"clean":                         {nil, nil},
+		"outside":                       {map[string]string{"notes.md": "new\n"}, []string{"notes.md"}},
+		"named":                         {map[string]string{"release/bundle.json": "{\"a\":1}\n"}, nil},
+		"a new file":                    {map[string]string{"notes2.md": "x\n"}, []string{"notes2.md"}},
+		"a rule file the history lacks": {nil, []string{lacking}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			p, root := fixtureWorldIn(t, "repo", unblocked(t, c.change), repo)
+			head := maps.Clone(committed)
+			if name == "a rule file the history lacks" {
+				delete(head, lacking) // on disk, and not in the history
+			}
+			repo := porttest.Repo{Heads: map[string]porttest.Rev{"HEAD": {Commit: "c-head", Files: head}}}
+			work := maps.Clone(base)
+			maps.Copy(work, c.change)
+			p, root := fixtureWorldIn(t, "repo", unblocked(t, work), repo)
 			got, err := coreapi.PlanRelease(t.Context(), p, planAsk(t, root, coreapi.Releases{Contracts: p.Schema}))
 			if err != nil {
 				t.Fatalf("PlanRelease: %v", err)
@@ -106,8 +117,8 @@ func TestAPlanIsRefusedOverATreeThatDiffersOutsideTheNamedPaths(t *testing.T) {
 			if !slices.Equal(subjects, c.want) {
 				t.Errorf("refused %v, want %v", subjects, c.want)
 			}
-			if c.want != nil && got.Digest != "" {
-				t.Errorf("a refused plan carries digest %q, want none", got.Digest)
+			if (c.want != nil) != (got.Digest == "") {
+				t.Errorf("digest %q with refusals %v: a refused plan has none and a clean one has one", got.Digest, c.want)
 			}
 		})
 	}
@@ -142,4 +153,61 @@ func unblocked(t *testing.T, change map[string]string) map[string]string {
 	out[layout] = strings.Replace(text, "key: wrapcheck\n        value: false", "key: unused\n        value: false", 1)
 	maps.Copy(out, change)
 	return out
+}
+
+// TestALaterReleaseIsPlannedFromTheLastTagsBundle: with a release tag the plan
+// is not a first release, holds the version it is bumped to above the tag, and
+// is a plan of a change when an entry differs from the bundle at the tag.
+func TestALaterReleaseIsPlannedFromTheLastTagsBundle(t *testing.T) {
+	t.Parallel()
+	const layout = "language/go/rules/layout.yaml"
+	p0, root0 := fixtureWorldIn(t, "repo", unblocked(t, nil), porttest.Repo{})
+	first, err := coreapi.PlanRelease(t.Context(), p0, planAsk(t, root0, coreapi.Releases{Contracts: p0.Schema}))
+	if err != nil || len(first.Refused) != 0 {
+		t.Fatalf("the first plan: %v, refused %v", err, first.Refused)
+	}
+	body, err := coreapi.EncodeBundle(p0, first.Bundle, p0.Schema)
+	if err != nil {
+		t.Fatalf("encode the first bundle: %v", err)
+	}
+	tag := first.Tag
+	files, _ := parentRelease(string(body))
+	text := unblocked(t, nil)[layout]
+	reworded := strings.Replace(text, "Put every package in one folder of its own.", "Put each package in a folder of its own.", 1)
+	if reworded == text {
+		t.Fatalf("%s no longer holds the statement the test rewords", layout)
+	}
+	for name, c := range map[string]struct {
+		change  map[string]string
+		nothing bool
+	}{
+		"a rule reworded": {map[string]string{layout: reworded}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo := porttest.Repo{Tags: map[string]porttest.Rev{tag: {Commit: "c-" + tag, Files: files}}}
+			w, root := fixtureWorldOf(t, "repo", unblocked(t, c.change), repo)
+			w.Seed(releasesCache, nil)
+			w.SeedRelease(string(root), tag, files)
+			got, err := coreapi.PlanRelease(t.Context(), w.Ports(), planAsk(t, root, releaseAsk(w)))
+			if err != nil {
+				t.Fatalf("PlanRelease: %v", err)
+			}
+			if got.First || got.Previous != first.Version || got.Nothing != c.nothing {
+				t.Fatalf("plan = first %v, previous %q, nothing %v; want a later release from %q, nothing %v", got.First, got.Previous, got.Nothing, first.Version, c.nothing)
+			}
+			if c.nothing {
+				if got.Digest != "" || got.Version != "" {
+					t.Errorf("a plan of nothing carries version %q and digest %q, want neither", got.Version, got.Digest)
+				}
+				return
+			}
+			if model.CompareVersions(got.Version, first.Version) <= 0 || got.Tag != "v"+got.Version || got.Level == "" || got.Bundle.Release.Version != got.Version {
+				t.Errorf("version %q, tag %q, level %q; want a version above %q, its tag, and a level", got.Version, got.Tag, got.Level, first.Version)
+			}
+			if len(got.Refused) != 0 || got.Digest == "" {
+				t.Errorf("refused %v, digest %q; want none refused and a digest", got.Refused, got.Digest)
+			}
+		})
+	}
 }
