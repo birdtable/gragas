@@ -122,6 +122,10 @@ $ gragas --help
   show the plan
     gragas waive <id> ... --apply
   record the waiver
+    gragas baseline <id> --count <n>
+  show the plan
+    gragas baseline <id> --count <n>
+  --apply   lower the count
     gragas fetch
   say what it would fetch
     gragas fetch --apply
@@ -176,6 +180,11 @@ $ gragas --help
     attention            List what needs
                          the owner's
                          attention first
+    baseline <id> [--flags]
+                         Record today's
+                         findings so
+                         only new ones
+                         fail
     bind <id> [--flags]  Bind a rule to
                          the tool
                          setting that
