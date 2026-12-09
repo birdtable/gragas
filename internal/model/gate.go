@@ -51,7 +51,7 @@ const (
 	// with no upgrade entry (S64).
 	GatePin GateKind = "pin changed without its upgrade entry"
 	// GateGovernance is a field of the governance that changed since the
-	// merge base: no command writes the governance with its entry yet, so
+	// merge base: no command writes the governance with its entry, so
 	// every such change is one made by hand.
 	GateGovernance GateKind = "governance changed without its entry"
 	// GateTrial is a rule still on trial in as many releases as the
@@ -120,14 +120,14 @@ type GateFinding struct {
 	Finding
 }
 
-// Unavailable is a value the gate cannot give yet, null with the reason
-// (cli.output.9): the ticket that adds it.
+// Unavailable is a value the gate does not give, null with the reason
+// (cli.output.9).
 type Unavailable struct {
 	// Name is what the value would be, as the listing names it.
 	Name string `json:"name"`
 	// Value is always null.
 	Value *struct{} `json:"value"`
-	// Reason says why it is not given, naming the ticket that adds it.
+	// Reason says why it is not given.
 	Reason string `json:"reason"`
 }
 

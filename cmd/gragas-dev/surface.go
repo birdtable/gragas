@@ -17,8 +17,8 @@ import (
 )
 
 // surfaced are the packages whose exports the listing holds, from the
-// module root: the ports and the model leaf they carry. The
-// TypeScript packages join when they exist (M1-17, M8). Add only your own row.
+// module root: the ports and the model leaf they carry. The explorer's
+// contract package is read from its generated exports file. Add only your own row.
 func surfaced() []string {
 	return []string{"internal/port", "internal/model", "internal/model/contract"}
 }
