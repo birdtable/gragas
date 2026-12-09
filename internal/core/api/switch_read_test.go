@@ -33,10 +33,10 @@ func (r fetchCount) Fetch(ctx context.Context, from, tag string) (model.Root, er
 // switchWorld is a project pinned to pinned 0.9.0 of switchFrom, both that
 // source and switchTarget holding the stand-in release (its bundle names
 // fixture-parent) with renamed as that bundle's identity in the target's
-// copy ("" keeps it). held places both in the releases cache; otherwise the
-// cache holds neither. It answers the world and the content hash of each
+// copy ("" keeps it). The releases cache holds the pinned release, as a
+// project's load requires, and the target only when target is true. It answers the world and the content hash of each
 // source's copy.
-func switchWorld(t *testing.T, pinned, renamed string, held bool) (w *porttest.World, fromHash, toHash string) {
+func switchWorld(t *testing.T, pinned, renamed string, target bool) (w *porttest.World, fromHash, toHash string) {
 	t.Helper()
 	w = porttest.NewWorld(t)
 	w.SeedSchemas("v1/document-bundle.schema.json")
@@ -51,12 +51,14 @@ func switchWorld(t *testing.T, pinned, renamed string, held bool) (w *porttest.W
 	w.SeedRelease(switchFrom, "v0.9.0", fromTag)
 	w.SeedRelease(switchTarget, "v0.9.0", toTag)
 	w.Seed(releasesCache, nil)
-	if held {
-		for src, hash := range map[string]string{switchFrom: fromHash, switchTarget: toHash} {
-			want := release.Want{Source: src, Version: "0.9.0", ContentHash: hash}
-			if _, err := release.Fetch(t.Context(), w.Ports().Remote, w.Ports().Tree, releasesCache, want, nil); err != nil {
-				t.Fatal(err)
-			}
+	held := map[string]string{switchFrom: fromHash}
+	if target {
+		held[switchTarget] = toHash
+	}
+	for src, hash := range held {
+		want := release.Want{Source: src, Version: "0.9.0", ContentHash: hash}
+		if _, err := release.Fetch(t.Context(), w.Ports().Remote, w.Ports().Tree, releasesCache, want, nil); err != nil {
+			t.Fatal(err)
 		}
 	}
 	w.Seed(switchRepo, map[string]string{
@@ -130,10 +132,11 @@ func TestASwitchHoldsEachReleaseToTheRulebookItNames(t *testing.T) {
 	}
 }
 
-// TestASwitchFetchesNothing: a switch reads both releases from the cache
-// alone, even given a releases cache that would fetch: one the cache does
-// not hold ends the plan not ready, naming the release, and the remote is
-// asked for no fetch, since a fetch writes the cache. Risk: a plan that
+// TestASwitchFetchesNothing: a switch reads the target from the cache
+// alone, even given a releases cache that would fetch: a target the cache
+// does not hold ends the plan not ready, naming the release, and the remote
+// is asked for no fetch, since a fetch writes the cache. (A pinned release
+// the cache lacks stops the project's load before.) Risk: a plan that
 // writes, fetching a release no one said yes to.
 func TestASwitchFetchesNothing(t *testing.T) {
 	t.Parallel()
@@ -142,7 +145,7 @@ func TestASwitchFetchesNothing(t *testing.T) {
 	p := w.Ports()
 	p.Remote = fetchCount{Remote: p.Remote, n: &n}
 	r, err := switchTo(t, w, p, "globex", toHash)
-	if r != nil || err == nil || !strings.Contains(err.Error(), "is not in the releases cache") || !strings.Contains(err.Error(), "release 0.9.0 of fixture-parent") {
+	if r != nil || err == nil || !strings.Contains(err.Error(), "is not in the releases cache") || !strings.Contains(err.Error(), "release 0.9.0 of globex") {
 		t.Fatalf("got %+v, %v; want not ready, naming the release the cache does not hold", r, err)
 	}
 	if n != 0 {
