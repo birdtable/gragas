@@ -73,7 +73,10 @@ type ReleasePlan struct {
 // the last tag's bundle after it. A release with nothing changed since the
 // last tag is Nothing, and has no further plan. Refused: a blocked entry,
 // what the bundle's checker code is refused over, a version that cannot be
-// the bump's, a tag that exists, and a tree that differs outside ask.Named.
+// the bump's, and a tree that differs outside ask.Named.
+// No refusal is made for a tag that exists: the version is the bump of the
+// highest release tag, or identity's when there is none, so it is above every
+// release tag by construction.
 // Told: a binding that ships unproven, a bump larger than expected, and a
 // tested-set version no proof column holds.
 func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan, error) {
@@ -131,7 +134,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	// the bundle carries what was derived for it, as the writer requires
 	plan.Bundle.Derived, plan.Bundle.Gaps, plan.Bundle.Bump = true, nil, got.Bumped.Level.String()
 	plan.Bundle.Changelog, plan.Bundle.RuleMaps = got.Changelog, got.RuleMaps
-	if plan.Refused, err = refusedOf(ctx, p, ask, plan, got, tags); err != nil {
+	if plan.Refused, err = refusedOf(ctx, p, ask, plan, got); err != nil {
 		return ReleasePlan{}, err
 	}
 	plan.Told = told(plan.Bundle, got.Bumped, ask.Expected)
@@ -168,17 +171,13 @@ func derivationOf(ctx context.Context, p port.Ports, ask ReleaseAsk, draft model
 }
 
 // refusedOf is what the release is refused over: what the derivation refuses,
-// what the bundle's checker code is refused over, a blocked entry, a tag that
-// exists, and a tree that differs outside the paths the release writes.
-func refusedOf(ctx context.Context, p port.Ports, ask ReleaseAsk, plan ReleasePlan, got release.Derived, tags []model.Tag) ([]model.BundleRefusal, error) {
+// what the bundle's checker code is refused over, a blocked entry, and a tree that differs outside the paths the release writes.
+func refusedOf(ctx context.Context, p port.Ports, ask ReleaseAsk, plan ReleasePlan, got release.Derived) ([]model.BundleRefusal, error) {
 	out := slices.Concat(got.Refusals, plan.Bundle.Refusals)
 	for _, c := range plan.Bundle.Conflicts {
 		out = append(out, model.BundleRefusal{Subject: c.Entity, Why: "a blocked entry: " + c.Msg})
 	}
-	if slices.ContainsFunc(tags, func(t model.Tag) bool { return t.Name == plan.Tag }) {
-		out = append(out, model.BundleRefusal{Subject: "the tag " + plan.Tag, Why: "it exists already: a release is never tagged twice"})
-	}
-	dirty, err := dirtyOutside(ctx, p.History, ask.Root, ask.Named)
+	dirty, err := dirtyOutside(ctx, p, ask.Root, ask.Named)
 	if err != nil {
 		return nil, err
 	}
@@ -189,8 +188,8 @@ func refusedOf(ctx context.Context, p port.Ports, ask ReleaseAsk, plan ReleasePl
 }
 
 // bindingCompare is how two bindings of one entry compare, by the rank of the
-// plugin that serves the tool: looser when link reads it as loosening or as
-// not comparable, tighter when it tightens, and the same otherwise.
+// plugin that serves the tool: looser when link reads it as loosening,
+// unknown when it cannot be ranked (which the diff counts as loosened), tighter when it tightens, and the same otherwise.
 func bindingCompare(rank func(tool string) link.Rank) release.CompareBinding {
 	return func(was, now model.Binding) release.Order {
 		r := rank(now.Tool)
@@ -206,11 +205,14 @@ func bindingCompare(rank func(tool string) link.Rank) release.CompareBinding {
 	}
 }
 
-// dirtyOutside is the tracked paths whose work-tree bytes differ from the
-// last commit and that no named path holds, in path order. A repository with
-// no commit has none.
-func dirtyOutside(ctx context.Context, h port.History, root model.Root, named []string) ([]string, error) {
-	files, err := h.Files(ctx, root, "HEAD")
+// dirtyOutside is the paths the last commit does not hold as the work tree
+// does, and that no named path holds, in path order: a tracked file whose
+// bytes differ or that is gone, and a file the history does not hold at all,
+// since the release reads every file of the rulebook and its commit holds
+// only the named paths. A repository with no commit has none. A tracked link
+// is not compared, since the port gives no object of a link in the work tree.
+func dirtyOutside(ctx context.Context, p port.Ports, root model.Root, named []string) ([]string, error) {
+	files, err := p.History.Files(ctx, root, "HEAD")
 	if errors.Is(err, port.ErrNoRev) {
 		return nil, nil
 	}
@@ -223,7 +225,7 @@ func dirtyOutside(ctx context.Context, h port.History, root model.Root, named []
 			paths = append(paths, f.Path)
 		}
 	}
-	now, err := h.WorkObjects(ctx, root, paths)
+	now, err := p.History.WorkObjects(ctx, root, paths)
 	if err != nil {
 		return nil, err
 	}
@@ -231,12 +233,25 @@ func dirtyOutside(ctx context.Context, h port.History, root model.Root, named []
 	for _, f := range files {
 		objects[f.Path] = f.Object
 	}
+	held := func(path string) bool {
+		return slices.ContainsFunc(named, func(n string) bool { return path == n || strings.HasSuffix(n, "/") && strings.HasPrefix(path, n) })
+	}
 	var out []string
 	for i, path := range paths {
-		if now[i] != objects[path] && !slices.ContainsFunc(named, func(n string) bool { return path == n || strings.HasSuffix(n, "/") && strings.HasPrefix(path, n) }) {
+		if now[i] != objects[path] && !held(path) {
 			out = append(out, path)
 		}
 	}
+	untracked, err := p.Tree.List(root, "", model.Untracked)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range untracked {
+		if !e.Dir && !held(e.Path) {
+			out = append(out, e.Path)
+		}
+	}
+	slices.Sort(out)
 	return out, nil
 }
 
