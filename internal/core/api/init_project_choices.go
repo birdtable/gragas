@@ -57,6 +57,6 @@ func summarySection(f ProjectInit, book model.Book) model.Section {
 		fmt.Sprintf("%d rules apply to the parts followed", c.Apply),
 		fmt.Sprintf("%d are held by a tool", c.Tool),
 		fmt.Sprintf("%d are held only by review text", c.Review),
-		"the release is kept in the releases cache, outside this folder, once its hash is checked",
+		"the release is placed in the releases cache, outside this folder, then verified before any use; a mismatch is discarded",
 	}}
 }

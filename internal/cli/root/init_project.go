@@ -32,8 +32,9 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	}
 	// The questions and the plan read the release the answers name, and a dry
 	// run may fetch it into the releases cache, held to the hash given, as
-	// --apply does: nothing is written under the project, and nothing to the
-	// cache that was not verified.
+	// --apply does: nothing is written under the project, and the copy is
+	// placed in the cache, then verified before any use, a mismatch being
+	// discarded.
 	read := func(f initFlags, kinds []string) (coreapi.ProjectChoices, error) {
 		form := coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, Version: f.version, ContentHash: f.contentHash, Kinds: kinds}
 		form.Releases = s.releases(true, "")

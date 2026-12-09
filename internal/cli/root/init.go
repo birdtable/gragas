@@ -57,7 +57,9 @@ a numbered list by layer, and the plan says how many rules apply.
 
 Without --apply it prints the plan and writes nothing in the
 folder; to show what the release holds it fetches the release
-into the releases cache, outside the folder.
+into the releases cache, outside the folder: it is placed
+there, then verified before any use, and a mismatch is
+discarded.
 
   gragas init --kind rulebook --name my-rules --owner me
   gragas init --kind rulebook --name my-rules --owner me --apply
