@@ -71,7 +71,7 @@ func TestTheMenuOffersOnlyWhatIsInTheTree(t *testing.T) {
 	for _, p := range places() {
 		for _, c := range menuChoices(reg, p) {
 			row, ok := reg.Find(c.Value)
-			if !ok || row.State == kit.NotBuilt {
+			if !ok || row.State != kit.Built {
 				t.Errorf("%s: the menu offers %s, which is not in the tree", p, c.Value)
 			}
 		}
@@ -92,15 +92,15 @@ func TestTheMenuOffersOnlyWhatIsInTheTree(t *testing.T) {
 }
 
 // The menu leads with the group of the place: a command of the group is first
-// when it is built, and "both" keeps the two groups apart, the rulebook's
-// first, with upgrade and propose in each.
+// when it is offered, and "both" keeps the two groups apart, the rulebook's
+// first, with upgrade in each.
 func TestTheMenuLeadsWithTheGroupOfThePlace(t *testing.T) {
 	t.Parallel()
 	rows := commands().Rows()
 	for i := range rows {
 		switch rows[i].Name {
-		case "status", "validate", "upgrade", "propose", "handbook":
-			rows[i].State, rows[i].Menu = kit.Built, kit.Menu{Offered: true}
+		case "status", "validate", "upgrade":
+			rows[i].Menu = kit.Menu{Offered: true}
 		}
 	}
 	reg, err := kit.NewRegistry(rows)
@@ -114,17 +114,14 @@ func TestTheMenuLeadsWithTheGroupOfThePlace(t *testing.T) {
 		}
 		return out
 	}
-	if got, want := values(PlaceProject), []string{"status", "check", "upgrade", "propose", "handbook", "help", "version"}; !slices.Equal(got, want) {
+	if got, want := values(PlaceProject), []string{"status", "check", "upgrade", "help", "version"}; !slices.Equal(got, want) {
 		t.Errorf("project = %v, want %v", got, want)
 	}
 	if got := values(PlaceRulebook); slices.Index(got, "validate") != 0 {
 		t.Errorf("rulebook = %v, want validate first", got)
 	}
-	if got, want := values(PlaceBoth), []string{"validate", "upgrade", "propose", "status", "check", "upgrade", "propose"}; !slices.Equal(got[:7], want) {
+	if got, want := values(PlaceBoth), []string{"validate", "upgrade", "status", "check", "upgrade"}; !slices.Equal(got[:5], want) {
 		t.Errorf("both = %v, want the rulebook group, then the project's, as %v", got, want)
-	}
-	if got := values(PlaceNeither); got[0] != "handbook" {
-		t.Errorf("neither = %v, want the handbook first (init refuses, so it is not offered)", got)
 	}
 }
 

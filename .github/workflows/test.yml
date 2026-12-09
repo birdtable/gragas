@@ -31,10 +31,11 @@ on:
 
 # A newer push to a builder's pull request cancels the run it supersedes, so that run's runners go
 # back to the pool. A drain-* head is never cancelled: its run is the drain's proof. Nor is a push to
-# main or a red branch: each such run is a group of its own, and never cancels, so every commit on main
-# keeps its whole run. internal/ci_matrix_test.go holds the condition.
+# main or a red branch: its group is its ref and it never cancels, so a run in progress finishes and
+# only the newest run waiting behind it is kept, and the last commit on main always gets its whole run.
+# internal/ci_matrix_test.go holds the condition.
 concurrency:
-  group: test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: test-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'drain-') }}
 
 permissions:

@@ -32,7 +32,7 @@
         "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
         "maxLength": 64
       },
-      "description": "features beyond the base; contract 1 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to write the preset of any other"
+      "description": "features beyond the base; contract 1 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to write the preset of any other; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it"
     },
     "name": {
       "type": "string",
@@ -316,6 +316,46 @@
         "fold_keys": {
           "type": "boolean",
           "description": "whether the tool reads a config's keys without their case: each step of a path then matches a key in any case, and two keys of one mapping that differ only in case are a loosening row. Absent is false"
+        }
+      }
+    },
+    "baseline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "each"
+      ],
+      "description": "how the engine counts the tool's own baseline or bulk-suppression file (spec S60), the file a project's baseline record names as its tool_file: the file's form, the key path to its entries, and, from each entry, the key path to its count. Decides: the count that file holds, and so whether the baseline grew. The engine reads the file from the project, confined to it, and never writes it; it runs nothing to count. Absent where the tool keeps no such file: a baseline that names a tool_file of that tool is then not counted. A manifest that holds baseline needs tool-baseline",
+      "properties": {
+        "format": {
+          "enum": [
+            "json",
+            "yaml"
+          ],
+          "description": "the form the file is written in. Decides: which parser reads it"
+        },
+        "each": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "description": "the key path, from the file's root, to its entries: each step a key, or * for every member of a mapping or item of a list at that step. Decides: which values are the file's entries",
+          "items": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^(\\*|[A-Za-z0-9_][A-Za-z0-9_.-]*)$"
+          }
+        },
+        "count": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "description": "the key path, from an entry, to its count, a whole number of 0 or more; each step a key. Absent, each entry counts 1. Decides: what an entry adds to the file's count",
+          "items": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$"
+          }
         }
       }
     },

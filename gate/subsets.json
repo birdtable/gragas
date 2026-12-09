@@ -11,11 +11,6 @@
       "no_embeds": true,
       "allowed": [
         {
-          "package": "internal/cli/planned",
-          "decision": "embedded-data-folders",
-          "why": "the commands decided and not built, kept as YAML files the package embeds: they are the command list, not the explorer's files"
-        },
-        {
           "package": "internal/config",
           "decision": "config-embeds-system-variables",
           "why": "the settings help table's rows that name a system's variables are one data file the package embeds, so no Go file names a system: the engine's own table, not the explorer's files",

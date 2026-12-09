@@ -27,12 +27,13 @@ func smokeLines(text string) (pairs [][2]string, bad []string) {
 	return pairs, bad
 }
 
-// treeCommands are the commands of docs/commands.md's "In the tree" table, the first word of
-// each row's first cell.
+// treeCommands are the commands of docs/commands.md's table, the first word of
+// each row's first cell. It reads up to the first "## " heading, after an
+// "In the tree" heading if the document has one.
 func treeCommands(doc string) []string {
-	_, rest, ok := strings.Cut(doc, "## In the tree\n")
-	if !ok {
-		return nil
+	rest := doc
+	if _, after, ok := strings.Cut(doc, "## In the tree\n"); ok {
+		rest = after
 	}
 	var out []string
 	for l := range strings.SplitSeq(rest, "\n") {

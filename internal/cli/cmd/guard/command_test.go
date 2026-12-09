@@ -171,7 +171,7 @@ func TestTheRowIsTheOneOfTheSpecTable(t *testing.T) {
 	t.Parallel()
 	r := guard.Row()
 	if r.Name != "guard" || r.Order != 80 || r.State != kit.Built || r.Context != kit.InRulebook ||
-		!slices.Equal(r.Then, []string{"edit", "staged"}) || len(r.NotYet) != 0 {
+		!slices.Equal(r.Then, []string{"edit", "staged"}) {
 		t.Fatalf("the row is %+v", r)
 	}
 }

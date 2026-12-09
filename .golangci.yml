@@ -382,7 +382,6 @@ linters:
           allow:
             - github.com/birdtable/gragas/internal/cli/cmd/
             - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/planned$
             - github.com/birdtable/gragas/internal/cli/root$
             - github.com/birdtable/gragas/internal/cli/run$
             - github.com/birdtable/gragas/internal/config$
@@ -982,24 +981,6 @@ linters:
             - github.com/birdtable/gragas/internal/core/api$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/model$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/repo/archivetest$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
-            - github.com/birdtable/gragas/internal/repo/nettest$
-            - github.com/birdtable/gragas/internal/repo/repotest$
-        layer-cli-planned:
-          list-mode: lax
-          files: ["**/internal/cli/planned/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.1: the planned list is data and a loader over the kit; it imports the kit, the model and the leaves, no library, no root"
-          allow:
-            - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/planned$
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/model$
-            - github.com/birdtable/gragas/internal/ordered$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/archivetest$
@@ -1616,7 +1597,6 @@ linters:
           allow:
             - github.com/birdtable/gragas/cmd/gragas-new$
             - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/planned$
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/dev/newcommand$
             - github.com/birdtable/gragas/internal/dev/say$
@@ -2891,32 +2871,6 @@ linters:
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
         # A pure package's non-test files take only the standard packages its
         # row lists, each exactly, and no library but a pure one (arch.ports.1).
-        pure-cli-planned:
-          list-mode: strict
-          files: ["**/internal/cli/planned/**", "!$test"]
-          allow:
-            - embed$
-            - errors$
-            - fmt$
-            - io/fs$
-            - slices$
-            - strings$
-            - github.com/birdtable/gragas
-          deny:
-            - pkg: os
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: os/exec
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: net$
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: net/http
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: syscall
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: unsafe
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: plugin
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
         pure-cli-kit:
           list-mode: strict
           files: ["**/internal/cli/kit/**", "!$test"]

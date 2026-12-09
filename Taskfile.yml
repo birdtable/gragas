@@ -106,7 +106,7 @@ vars:
   # setting is a var each caller forwards (a test holds that every commit member does) and the file env: turns it into off.
   NO_NETWORK: "0"
   # Files go build, vet and test read besides the .go files: the embedded folders (a test names any new one).
-  EMBED_DIRS: internal/cli/planned internal/dev/templates/command internal/host/assets internal/host/term internal/config/vars_system.txt internal/port/contracttest/testdata
+  EMBED_DIRS: internal/dev/templates/command internal/host/assets internal/host/term internal/config/vars_system.txt internal/port/contracttest/testdata
   GO_INPUTS: "'*.go' go.mod go.sum Taskfile.yml {{.EMBED_DIRS}}"
   EXPLORER_INPUTS: explorer presets/prettier tools.yaml .node-version Taskfile.yml
   # What the commit's four members read: the commit runs one only when a path of its inputs is staged (the commit's call

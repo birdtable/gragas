@@ -659,7 +659,6 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | Domain | Command | Context | Ends in | Closing words |
 |---|---|---|---|---|
 | 1 | validate | R | listing of findings and notices | done; findings |
-| 1 | migrate | R | plan | done; declined; not ready |
 | 2 | rule new, edit, replace, retire, restore, renumber, promote, demote, confirm, exclude, include | R | plan | done; declined; refused |
 | 2 | term new, edit, retire | R | plan | done; declined; refused |
 | 2 | source new, edit, remove | R | plan | done; declined; refused |
@@ -667,9 +666,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 2 | undo | R | plan | done; declined; refused; not ready |
 | 2 | guard edit, staged | R | listing of the lifecycle fields a pending change touches without a history entry, or nothing | done; refused |
 | 2 | import | R | plan | done; declined |
-| 2 | propose | B | plan, then the proposal document printed with the line that opens it on the target's host, or a recorded proposal | done; declined |
 | 2 | fix | B | plan (the menu over findings) | done; declined |
-| 2 | signals | R | listing | done; not ready |
 | 2 | attention | R | listing; two batches as optional input | done |
 | 2 | history | R | listing; history restart, the history begun again at one restart entry, from a book check ends done on | done; declined; refused |
 | 3 | bind, rebind, unbind | R | plan | done; declined; refused; not ready |
@@ -680,33 +677,15 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 3 | explain | B | listing | done |
 | 3 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing, one row to a check | done; findings; not ready; refused; declined |
 | 3 | preset | B | plan | done; findings; declined; refused; not ready |
-| 3 | verify | P | report | done; findings; not ready |
 | 4 | prove | R | report (the proof grid) | done; findings; declined; not ready; busy |
-| 5 | release | R | plan | done; declined; refused; findings |
-| 5 | diff | B | listing | done |
-| 5 | changelog | B | listing | done |
-| 5 | health | B | listing | done |
-| 5 | archive | R | plan | done; declined |
 | 5 | withdraw | R | plan | done; declined; refused; not ready |
-| 5 | index | B | listing | done |
-| 6 | docs | B | report (the export and its manifest); in the accept form, a plan | done; findings; declined; not ready |
-| 6 | show | B | listing | done |
-| 6 | find | B | listing | done |
-| 6 | handbook | A | listing | done |
-| 6 | sarif | P | report | done |
-| 7 | explorer | B | report (a built bundle; unreleased mark in a rulebook before a release) | done; not ready |
 | 8 (or 1) | init | A: a project form, or in "neither" the question project or rulebook | plan | done; declined; refused; not ready |
 | 8 | status | P | listing | done; not ready |
 | 8, 2 | check | B | in a project, listing of findings, and the report on request; in a rulebook, the gate listing of S14 | done; findings (fail-on in a project; any finding in a rulebook); refused (in a folder with neither a rulebook nor a pin, naming gragas init) |
 | 8 | waive | P | plan, ending with the suppression text to add | done; declined; refused; not ready |
 | 8 | baseline | P | plan | done; declined; refused; not ready |
 | 8 (or 2) | upgrade | B: the project's pin, or a rulebook's own parent, import and upstream pins | plan | done; declined; refused; not ready |
-| 8 | switch | P | plan | done; declined; refused |
 | 8 | fetch | B | plan (the release the pin names, or in a rulebook the parent's, into the releases cache) | done; refused; not ready |
-| 8 | report | P | report | done; not ready |
-| 9 | agents | P | listing of files written; with the opt-in form, a plan | done; declined |
-| 9 | rules | P | listing | done |
-| 9 | review | P | listing of the file written; with the opt-in form, a plan | done; declined |
 | 10 | contract validate, fields, fixture | A | listing | done; findings; not ready |
 | all | (bare) | A | the menu at a terminal; help when nobody can answer | done; usage |
 | all | help | A | listing | done |
@@ -714,7 +693,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | all | journal (list, recover, restore) | A | listing; recover rolls an interrupted run back; restore prints the lines and runs nothing | done; refused |
 | all | cache (list, clear) | A | listing | done; refused |
 
-Fifty-six named commands and the bare menu, counting each family once. Twenty-five of them end in a plan: migrate, rule, term, source, decision, undo, import, propose, fix, bind, rebind, unbind, preset, release, archive, withdraw, init, waive, baseline, upgrade, switch, fetch, agents and review in their opt-in form, and docs in its accept form (S74). The rule family has ten subcommands; term has three; source and decision have two each; contract has three. Three commands run in both contexts with a different subject: upgrade (a project's pin, or a rulebook's own pins, S64), propose (to the parent, or to the pinned rulebook, S65) and fetch (the release a project's pin names, or the parent a rulebook extends); init asks its first question in the "neither" context (S67). check runs in both contexts with a different listing: a project's fidelity findings, or a rulebook's gate listing (S14, S40). guard is the command the rulebook's hook line and gate rule call; it is not for a project.
+Thirty-five named commands and the bare menu, counting each family once. Seventeen of them end in a plan: rule, term, source, decision, undo, import, fix, bind, rebind, unbind, preset, withdraw, init, waive, baseline, upgrade and fetch. The rule family has ten subcommands; term has three; source and decision have two each; contract has three. Two commands run in both contexts with a different subject: upgrade (a project's pin, or a rulebook's own pins, S64) and fetch (the release a project's pin names, or the parent a rulebook extends); init asks its first question in the "neither" context (S67). check runs in both contexts with a different listing: a project's fidelity findings, or a rulebook's gate listing (S14, S40). guard is the command the rulebook's hook line and gate rule call; it is not for a project.
 
 ### 15.2 The five reading commands in a project
 

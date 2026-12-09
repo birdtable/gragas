@@ -3825,27 +3825,5 @@
       "json_kind": "plan"
     }
   ],
-  "not_built": [
-    "migrate",
-    "propose",
-    "signals",
-    "verify",
-    "release",
-    "diff",
-    "changelog",
-    "health",
-    "archive",
-    "index",
-    "docs",
-    "show",
-    "find",
-    "handbook",
-    "sarif",
-    "explorer",
-    "switch",
-    "report",
-    "agents",
-    "rules",
-    "review"
-  ]
+  "not_built": []
 }

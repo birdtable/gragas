@@ -23,20 +23,19 @@ func row(name string, state kit.State) kit.Command {
 }
 
 // TestTreeProblemsSaysWhereTreeAndRegistryDisagree: a name the tree holds and
-// the registry lacks or has not built, and a built row the tree lacks; cobra's
-// help and completion are no commands of ours.
+// the registry lacks, and a row the tree lacks; cobra's help and completion are
+// no commands of ours.
 func TestTreeProblemsSaysWhereTreeAndRegistryDisagree(t *testing.T) {
 	t.Parallel()
-	reg := kit.Of([]kit.Command{row("check", kit.Built), row("gen", kit.Built), row("waive", kit.NotBuilt)})
+	reg := kit.Of([]kit.Command{row("check", kit.Built), row("gen", kit.Built)})
 	if got := reg.TreeProblems([]string{"check", "gen", "help", "completion"}); len(got) != 0 {
 		t.Errorf("a tree that agrees is told %v", got)
 	}
 	want := []string{
-		"gen is built in the registry and not in the tree",
+		"gen is in the registry and not in the tree",
 		"stranger is in the tree and not in the registry",
-		"waive is on the not-built list and in the tree",
 	}
-	if got := reg.TreeProblems([]string{"check", "stranger", "waive"}); !slices.Equal(got, want) {
+	if got := reg.TreeProblems([]string{"check", "stranger"}); !slices.Equal(got, want) {
 		t.Errorf("TreeProblems =\n %q\nwant\n %q", got, want)
 	}
 }
