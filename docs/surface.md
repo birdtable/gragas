@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:fc531165b1b7a5be21699e149f9068f0014dfa3863bef138a993c093ab96f995`
+Listing digest: `sha256:8c6a30fea40858659716f214cc896173b09cadf206f12586e23e4ed231db43de`
 
-Listing sum: `97d26b37c5d077c153e0c22a5457cbd1ad73fe25d9d224ea73805c427f2f3b9f`
+Listing sum: `e030586751528695aec38c4acc82e20fcff64520056da496def65e41159f0f95`
 
 ## internal/port
 
@@ -189,7 +189,7 @@ Listing sum: `97d26b37c5d077c153e0c22a5457cbd1ad73fe25d9d224ea73805c427f2f3b9f`
 
 ## internal/model
 
-708 exported names.
+709 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -872,6 +872,7 @@ Listing sum: `97d26b37c5d077c153e0c22a5457cbd1ad73fe25d9d224ea73805c427f2f3b9f`
 - `VersionOrdered` (func) **experimental**: `func(v string) bool` - VersionOrdered is whether CompareVersions orders v: a semver version, so no part has a leading zero.
 - `VersionRange` (type) **experimental**: `struct{Lower VersionBound; Upper VersionBound}` - VersionRange is a tool version range parsed: a lower bound, an upper bound, or both.
 - `VersionWhole` (func) **experimental**: `func(v string) bool` - VersionWhole is whether v is a semver version written whole, as major.minor.patch with any prerelease and no build: what semver's shorthand 1.0 or 1 is not, so one release has one spelling.
+- `WaiveRule` (type) **experimental**: `struct{Rule string; Path string; Reason string; Kind WaiverKind; Owner string; Expiry string; Ticket string}` - WaiveRule is the request of gragas waive: one rule waived for one path of the project, with why, who answers for it and until when (spec 16.6).
 - `Waiver` (type) **experimental**: `struct{ID string; Rule string; Path string; Reason string; Kind WaiverKind; Owner string; Expiry string; Ticket string; Created Stamp; Suppression string; State WaiverState; Closed *WaiverClosing}` - Waiver is one waived rule (spec 16.6).
 - `WaiverAcceptedRisk` (const) **experimental**: `WaiverKind = "accepted-risk"` - The four kinds of waiver.
 - `WaiverActive` (const) **experimental**: `WaiverState = "active"` - The four states of a waiver.
@@ -1840,5 +1841,6 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `45fa632fe8846d40a117e2482e9cc1550c5c1058127d27e40c5f76c77edc01fe` model.NotChecked.Contract, the row of the tier contract's own, which ends the run whatever the bindings of its tool say, and ProjectCheck.Unjudged, which now keeps a row with a tool and a binding or the contract's own, experimental
 - step `e90bfb250c2e9605225c0bc04589c2424e68f9eb8d2c307166ef3ce5deed5456` model.EditRule gains ExemptKind and ExemptReason, the one exemption of a kind rule edit --exempt-kind and --exempt-reason add to a rule, experimental
 - step `1ede7551256456507821e2f0fd658d075bc145918e808894a533a54cd29da4dd` the release state in a project check: model gains GateArchived, GateUpgradeOwed and GateUntestedVersion, after GateWithdrawn in ProjectKinds, which --fail-on reads; coreapi.ProjectAsk gains Engine, the build's version a pinned release's engine minimum is held to. Experimental, before release 1 ships.
+- step `485ded2f8b820ed45ae2ca20782b163e228246fa2b9b7fac6b7601fe966fd3f6` model.WaiveRule, the request of gragas waive: the rule, the path, the reason, the kind, the owner, the expiry and an optional ticket of one waiver; experimental
 - step `d831518787a616d19f083220f4c65f71ea7e1e614f01017bf87149459f2139d9` the waivers in a project check: model gains GateExpiredWaiver, GateOrphanedWaiver and GateWaiverSuppression, a waiver expired by its state or its expiry, one a switch left orphaned, and one whose suppression text does not carry its id, after withdrawn in ProjectKinds, which --fail-on reads. Experimental, before release 1 ships.
 - step `93b2a3bc6f28ef03092746b653818ef7cc2fde3414dc160420e5db621d1990d1` check below a pin writes SARIF: model gains ProjectCheckID, contract gains ProjectChecks and ProjectResults, and coreapi gains ProjectSARIF, the project check's findings under one check for each kind, experimental
