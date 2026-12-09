@@ -317,7 +317,7 @@ func (c *Config) readTools(read func(path string, mounts []string) ([]byte, erro
 
 // withGitEnv puts GRAGAS_GIT over the programs.git the settings hold, when it is set.
 func (c *Config) withGitEnv() {
-	if c.gitEnv != "" {
+	if c.gitEnv == "" {
 		c.Settings.Programs.Git = c.gitEnv
 	}
 }
