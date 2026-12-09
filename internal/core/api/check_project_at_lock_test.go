@@ -48,7 +48,8 @@ func lockOfRelease(version, bundle string) string {
 // at the pin is checked against the pin's release, the control that 1.1.0's
 // rule finds. A lock's release the cache does not hold, and a cached copy the
 // lock's bundle_digest does not hold, each end the run not ready, naming the
-// release; neither is fetched or read in the pin's place.
+// release; neither is fetched or read in the pin's place. A lock of another
+// rulebook than the pin's is not ready, even at the pin's version.
 //
 // Risk: a pin bumped by hand changes what check holds the project to before
 // anyone accepts the upgrade. Planted: the AtLock call in CheckProjectAt taken
@@ -59,6 +60,7 @@ func TestCheckReadsTheProjectAtTheReleaseItsLockNames(t *testing.T) {
 		name, lock     string
 		fetchLocked    bool
 		otherBundle    bool
+		otherBook      bool // the lock names another rulebook
 		config, behind bool
 		notReady       string // what a not ready names, "" for a run that ends
 	}{
@@ -66,6 +68,7 @@ func TestCheckReadsTheProjectAtTheReleaseItsLockNames(t *testing.T) {
 		{name: "a lock at the pin", lock: "1.1.0", fetchLocked: true, config: true},
 		{name: "the lock's release not in the cache", lock: "1.0.0", notReady: "release 1.0.0 of example, which the lock names, is not in the releases cache"},
 		{name: "a copy the lock's digest does not hold", lock: "1.0.0", fetchLocked: true, otherBundle: true, notReady: "the cached release 1.0.0 of example is not held to the lock"},
+		{name: "a lock of another rulebook at the pin's version", lock: "1.1.0", fetchLocked: true, otherBook: true, notReady: "the pin names the rulebook example, and the lock holds a release of other"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -82,6 +85,9 @@ func TestCheckReadsTheProjectAtTheReleaseItsLockNames(t *testing.T) {
 			}
 			files[".gragas/pin.yaml"] = "rulebook: example\nsource: " + bookFrom + "\nparts: [go]\nformat: 2\nversion: 1.1.0\ncontent_hash: " + sum + "\n"
 			files[".gragas/lock.yaml"] = lockOfRelease(c.lock, bundle)
+			if c.otherBook {
+				files[".gragas/lock.yaml"] = strings.Replace(files[".gragas/lock.yaml"], "rulebook: example", "rulebook: other", 1)
+			}
 			w.Seed(string(l.Root), files)
 			got, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), string(l.Root), ".gragas/pin.yaml", a)
 			if c.notReady != "" {

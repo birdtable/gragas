@@ -113,7 +113,10 @@ func Load(ctx context.Context, tree port.Tree, names port.FileNames, remote port
 // AtLock is l read at the release its lock names (S14): until upgrade runs, a
 // pin bumped past the lock changes nothing a reading command says. It is l
 // itself where there is no lock, where the pin is a folder, or where the lock
-// holds the pin's version. Otherwise it is l with the cache's copy of the
+// holds the pin's version. A lock that holds a release of another rulebook
+// than the pin names is refused at the pin, whatever the versions: the lock's
+// release is not the pin's source's to read, and the pin's was never
+// accepted. Otherwise it is l with the cache's copy of the
 // lock's release as its rulebook, opened and summed as Load does, and a pin
 // that holds that release's version and the tree's own sum, so the index
 // keyed on it (BookKey) is keyed on what was read; the version the pin's file
@@ -125,7 +128,13 @@ func Load(ctx context.Context, tree port.Tree, names port.FileNames, remote port
 // pin mismatch.
 func AtLock(ctx context.Context, tree port.Tree, remote port.Remote, l Loaded, lock *model.ProjectLock, hold func(book model.Root) error) (Loaded, error) {
 	held := lock.ReleaseVersion()
-	if held == "" || l.Pin.Version == "" || held == l.Pin.Version {
+	if held == "" || l.Pin.Version == "" {
+		return l, nil
+	}
+	if lock.Release.Rulebook != l.Pin.Rulebook {
+		return Loaded{}, &PinError{Finding{Path: l.PinPath, Msg: fmt.Sprintf("the pin names the rulebook %s, and the lock holds a release of %s: the lock holds no release of the pin's rulebook, so neither is read: put the pin back to %s", l.Pin.Rulebook, lock.Release.Rulebook, lock.Release.Rulebook)}}
+	}
+	if held == l.Pin.Version {
 		return l, nil
 	}
 	book, err := remote.Fetched(ctx, l.Pin.Source, "v"+held)
