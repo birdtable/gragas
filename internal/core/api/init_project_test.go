@@ -115,9 +115,14 @@ func TestProjectInitTwiceIsRefusedBecauseTheFilesAreThere(t *testing.T) {
 	w, root, f := projectInitWorld(t, standIn(t))
 	newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 	before, _ := w.File(root, ".gragas/lock.yaml")
-	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
-	if out.Word == model.Done {
-		t.Errorf("a second init = %+v, want it refused", out)
+	f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}
+	second, err := coreapi.InitProject(w.Ports(), root, f, coreapi.Lines{Command: "gragas init --kind project", Applies: "gragas init --kind project --apply", Who: "gragas init"}, "run-2", "v0.0.0-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := second.Apply(t.Context(), "")
+	if out.Word == model.Done || out.Cause == nil || !strings.Contains(out.Cause.Error(), "is already there") {
+		t.Errorf("a second init = %+v, want it refused as already there", out)
 	}
 	if after, _ := w.File(root, ".gragas/lock.yaml"); after != before {
 		t.Error("a second init changed the lock")
@@ -174,4 +179,20 @@ func filesOf(t *testing.T, w *porttest.World, root model.Root) []string {
 		}
 	}
 	return out
+}
+
+// TestProjectInitRefusesASourceThatHoldsASecretAndNeverShowsIt: a source with
+// a password, a query or a user in an https URL is refused as a pin file is,
+// and what is said names the part and never the text.
+func TestProjectInitRefusesASourceThatHoldsASecretAndNeverShowsIt(t *testing.T) {
+	t.Parallel()
+	w, root, f := projectInitWorld(t, standIn(t))
+	for _, src := range []string{"https://user:hunter2@example.com/book.git", "https://example.com/book.git?token=hunter2", "https://user@example.com/book.git"} {
+		g := f
+		g.Source = src
+		_, err := coreapi.InitProject(w.Ports(), root, g, coreapi.Lines{Command: "c", Who: "w"}, "r", "e")
+		if err == nil || strings.Contains(err.Error(), "hunter2") || strings.Contains(err.Error(), src) {
+			t.Errorf("source %q gave %v, want a refusal that does not show it", src, err)
+		}
+	}
 }

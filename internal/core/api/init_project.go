@@ -83,6 +83,11 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	if problem := f.problem(); problem != "" {
 		return nil, errors.New(problem)
 	}
+	// The pin is judged as a pin file is read, so a source that holds a secret
+	// is refused before any step quotes it.
+	if _, err := project.ParsePin(p.FileNames, projectPinPath, project.RenderPin(f.pin())); err != nil {
+		return nil, fmt.Errorf("the pin this form would write is refused: %w", err)
+	}
 	var (
 		targets []model.Target
 		lock    model.ProjectLock
