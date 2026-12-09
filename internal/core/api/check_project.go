@@ -43,6 +43,9 @@ type ProjectAsk struct {
 	// Releases is the releases cache a book's parent is read from, to resolve
 	// the chain the explain index keeps its preset of.
 	Releases Releases
+	// Engine is this build's version, as the build recorded it; "" when it
+	// recorded none. A pinned release's engine minimum is held to it.
+	Engine string
 }
 
 // CheckProjectAt finds the project the working folder start is in, with the
@@ -104,6 +107,10 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err != nil {
 		return model.ProjectCheck{}, err
 	}
+	engineRow, err := engineReady(rep.Book, ask.Engine)
+	if err != nil {
+		return model.ProjectCheck{}, err
+	}
 	keepIndex(ctx, p, l, ask, rep.Book)
 	repo, err := p.Tree.FS(l.Root)
 	if err != nil {
@@ -124,6 +131,9 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.Exempt = []string{}
 	}
 	out.NotChecked = append(out.NotChecked, unitRows(sc, l.PinPath, walked)...)
+	if engineRow != "" {
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: engineRow})
+	}
 	var halt error
 
 	tool := audit.Result{}
@@ -193,7 +203,9 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = waiverChecks(l, ask.Files.Waivers, date, out)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
 	out = repoChecks(ctx, p, l, rep, repo, ask).AddTo(out)
-	return stateChecks(ctx, p, l, stateRun{date, found.states(rep.Book.Identity.Tested)}, ask, out), halt
+	tools := found.states(rep.Book.Identity.Tested)
+	out = stateChecks(ctx, p, l, stateRun{date, tools}, ask, out)
+	return releaseChecks(l, rep.Book, ask.Files.Lock, tools, out), halt
 }
 
 // pinnedBook reads the rulebook the pin of l names, once no run is left open
