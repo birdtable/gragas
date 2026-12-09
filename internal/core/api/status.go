@@ -128,8 +128,7 @@ func withdrawnFor(ctx context.Context, p port.Ports, l project.Loaded, in projec
 	list, asOf := s.held.Releases(l.Pin.Source), "as the list read on "+own.LastFetch+" says"
 	if s.notOwn != "" || stale != "" {
 		var rows model.ProjectCheck
-		var why string
-		list, asOf, why = readWithdrawn(ctx, p, l, s, stale, &rows)
+		got, why := readWithdrawn(ctx, p, l, s, stale, &rows)
 		for _, r := range rows.NotChecked {
 			in.WithdrawnRows = append(in.WithdrawnRows, r.Msg)
 		}
@@ -137,6 +136,7 @@ func withdrawnFor(ctx context.Context, p port.Ports, l project.Loaded, in projec
 			in.WithdrawnRows = append(in.WithdrawnRows, notChecked(why))
 			return in
 		}
+		list, asOf = got.releases, got.asOf
 	}
 	in.Withdrawn, in.WithdrawnAsOf = list, asOf
 	return in

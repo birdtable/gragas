@@ -16,8 +16,9 @@ import (
 
 // withdrawnAt reads the withdrawn list of the release got fetched, at the
 // tip of its source (release.ReadWithdrawn), sets got.Withdrawn and keeps
-// what the list withdraws in the project's state file, so the next read is
-// held to it: a list that drops a release the file keeps is refused. A list
+// what the list withdraws, and the archive it names, in the project's state
+// file, so the next read is held to it: a list that drops a release or the
+// archive the file keeps is refused. A list
 // read live makes today the state file's last fetch; one read from the cache
 // keeps the date of the last fetch that reached the source, and past
 // ask.WithdrawnDays it does not speak for this machine. A source never
@@ -47,7 +48,7 @@ func keepWithdrawn(ctx context.Context, p port.Ports, root model.Root, file stri
 	// one list for each source, and neither speaks for the other
 	own := held.For(got.Source)
 	w := &model.FetchWithdrawn{LastFetch: own.LastFetch}
-	read, err := release.ReadWithdrawn(ctx, p.Remote, got.Source, held.Releases(got.Source))
+	read, err := release.ReadWithdrawn(ctx, p.Remote, got.Source, held.List(got.Source))
 	if r, ok := errors.AsType[*release.Refused](err); ok {
 		return w, withdrawnRefused{r}
 	}
@@ -79,7 +80,7 @@ func keepWithdrawn(ctx context.Context, p port.Ports, root model.Root, file stri
 		// a list with no day to say it was read on is not kept
 		return w, nil
 	}
-	next := held.Read(got.Source, day, release.Releases(read.List))
+	next := held.Read(got.Source, day, release.Releases(read.List), release.StateArchive(read.List))
 	if _, err := WriteState(p.Tree, p.Writer, root, file, next); err != nil {
 		return w, projectNotReady(err)
 	}
