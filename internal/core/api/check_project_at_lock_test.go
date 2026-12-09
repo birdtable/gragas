@@ -49,11 +49,14 @@ func lockOfRelease(version, bundle string) string {
 // rule finds. A lock's release the cache does not hold, and a cached copy the
 // lock's bundle_digest does not hold, each end the run not ready, naming the
 // release; neither is fetched or read in the pin's place. A lock of another
-// rulebook than the pin's is not ready, even at the pin's version.
+// rulebook than the pin's is not ready, even at the pin's version, and so is
+// a lock at the pin's release whose bundle_digest does not hold the pin's copy.
 //
 // Risk: a pin bumped by hand changes what check holds the project to before
 // anyone accepts the upgrade. Planted: the AtLock call in CheckProjectAt taken
-// out gives the bumped pin 1.1.0's finding and lets the other two through.
+// out gives the bumped pin 1.1.0's finding and lets the not-ready cases at the
+// lock's release through; the heldAtPin call taken out lets the copy at the
+// pin's release that the lock's digest does not hold through.
 func TestCheckReadsTheProjectAtTheReleaseItsLockNames(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -68,6 +71,7 @@ func TestCheckReadsTheProjectAtTheReleaseItsLockNames(t *testing.T) {
 		{name: "a lock at the pin", lock: "1.1.0", fetchLocked: true, config: true},
 		{name: "the lock's release not in the cache", lock: "1.0.0", notReady: "release 1.0.0 of example, which the lock names, is not in the releases cache"},
 		{name: "a copy the lock's digest does not hold", lock: "1.0.0", fetchLocked: true, otherBundle: true, notReady: "the cached release 1.0.0 of example is not held to the lock"},
+		{name: "a lock at the pin whose digest does not hold its copy", lock: "1.1.0", fetchLocked: true, otherBundle: true, notReady: "the cached release 1.1.0 of example is not held to the lock"},
 		{name: "a lock of another rulebook at the pin's version", lock: "1.1.0", fetchLocked: true, otherBook: true, notReady: "the pin names the rulebook example, and the lock holds a release of other"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

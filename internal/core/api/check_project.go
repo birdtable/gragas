@@ -53,9 +53,10 @@ type ProjectAsk struct {
 // release its lock names (project.AtLock, S14): until an upgrade's yes, a pin
 // bumped past the lock changes nothing the check judges. A project that is not
 // there to load (no repository, a source not there), a pin that is refused, a
-// pin newer than this gragas reads, a lock's release the cache does not hold
-// and a cached copy the lock's digest does not hold are each ErrNotReady, in
-// the project's own words: the caller ends the run on not ready.
+// pin newer than this gragas reads, a lock's release the cache does not hold,
+// and a cached copy the lock's digest does not hold, at the lock's release or
+// at the pin's own where the lock holds it (heldAtPin), are each ErrNotReady,
+// in the project's own words: the caller ends the run on not ready.
 func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (model.ProjectCheck, error) {
 	l, err := project.Load(ctx, p.Tree, p.FileNames, p.Remote, start, pinFile)
 	if err != nil {
@@ -65,6 +66,9 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
 	if l, err = project.AtLock(ctx, p.Tree, p.Remote, l, l.Records.Lock, heldToLock(p.Tree, l.Records.Lock)); err != nil {
+		return model.ProjectCheck{}, projectNotReady(err)
+	}
+	if err := heldAtPin(p.Tree, l); err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
 	return checkProject(ctx, p, l, ask)
@@ -286,4 +290,22 @@ func exemptionFindings(repo fs.FS, b model.Book, today string) []model.GateFindi
 		out = append(out, gateFinding(model.GateExemption, f.String(), f.Path, f.Line, f.Msg, ""))
 	}
 	return out
+}
+
+// heldAtPin holds the cached copy of l's pinned release to the lock where the
+// lock holds that release, as AtLock holds the lock's copy where the pin was
+// bumped past it: the pin's content_hash says the copy is the tree the pin
+// names, and the lock's bundle_digest and the copy's digest list say that
+// tree is the release the lock's yes accepted, so a pin whose content_hash
+// was moved by hand to another tree is not read. A folder pin, a project with
+// no lock and a pin AtLock moved hold nothing more here. Only check holds it:
+// explain's warm read reads the lock and the manifests, not the book.
+func heldAtPin(tree port.Tree, l project.Loaded) error {
+	if l.Bumped != "" || l.Pin.Version == "" || l.Records.Lock.ReleaseVersion() != l.Pin.Version {
+		return nil
+	}
+	if err := heldToLock(tree, l.Records.Lock)(l.Rulebook); err != nil {
+		return &project.PinError{Finding: project.Finding{Path: l.PinPath, Msg: fmt.Sprintf("the cached release %s of %s is not held to the lock, and is not read: %v", l.Pin.Version, l.Pin.Rulebook, err)}}
+	}
+	return nil
 }
