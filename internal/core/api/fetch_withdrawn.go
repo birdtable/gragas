@@ -28,23 +28,35 @@ func withdrawnAt(ctx context.Context, p port.Ports, start, pinFile string, ask F
 	if err != nil {
 		return got, projectNotReady(err)
 	}
-	file := path.Join(folder, ask.State)
+	w, err := keepWithdrawn(ctx, p, root, path.Join(folder, ask.State), ask, got)
+	got.Withdrawn = w
+	return got, err
+}
+
+// keepWithdrawn is withdrawnAt for the state file at file in root, the
+// release got, of the rulebook at its Source: the list read, and what it
+// withdraws kept in the file. The project's fetch and a rulebook's parent
+// fetch both read the list by it, so neither stamps a last fetch the other
+// way.
+func keepWithdrawn(ctx context.Context, p port.Ports, root model.Root, file string, ask FetchAsk, got model.Fetch) (*model.FetchWithdrawn, error) {
 	held, present, err := heldState(p.Tree, root, file)
 	if err != nil {
-		return got, err
+		return nil, err
 	}
-	w := &model.FetchWithdrawn{LastFetch: held.LastFetch}
-	got.Withdrawn = w
-	read, err := release.ReadWithdrawn(ctx, p.Remote, got.Source, held.Withdrawn)
+	// the list of this rulebook alone: a file that is also another's holds
+	// one list for each source, and neither speaks for the other
+	own := held.For(got.Source)
+	w := &model.FetchWithdrawn{LastFetch: own.LastFetch}
+	read, err := release.ReadWithdrawn(ctx, p.Remote, got.Source, held.Releases(got.Source))
 	if r, ok := errors.AsType[*release.Refused](err); ok {
-		return got, withdrawnRefused{r}
+		return w, withdrawnRefused{r}
 	}
 	if errors.Is(err, port.ErrNotFetched) {
 		w.NotChecked = project.NotCheckedWithdrawn + ": " + err.Error()
-		return got, nil
+		return w, nil
 	}
 	if err != nil {
-		return got, fmt.Errorf("read the withdrawn list: %w", err)
+		return w, fmt.Errorf("read the withdrawn list: %w", err)
 	}
 	w.Commit, w.Cached = read.Commit, read.Cached
 	if e, ok := release.Listed(read.List, got.Version); ok {
@@ -54,20 +66,24 @@ func withdrawnAt(ctx context.Context, p port.Ports, start, pinFile string, ask F
 	if ask.Today != nil {
 		today = ask.Today()
 	}
-	next := held
-	next.Withdrawn = release.Releases(read.List)
+	day := own.LastFetch
 	if read.Cached {
-		w.Days = daysSince(held.LastFetch, today)
-		if why := project.Stale(file, held, present, today, ask.WithdrawnDays); why != "" {
+		w.Days = daysSince(own.LastFetch, today)
+		if why := project.Stale(file, own, present, today, ask.WithdrawnDays); why != "" {
 			w.NotChecked = project.NotCheckedWithdrawn + ": " + why
 		}
 	} else {
-		next.LastFetch, w.LastFetch = today, today
+		day, w.LastFetch = today, today
 	}
+	if day == "" {
+		// a list with no day to say it was read on is not kept
+		return w, nil
+	}
+	next := held.Read(got.Source, day, release.Releases(read.List))
 	if _, err := WriteState(p.Tree, p.Writer, root, file, next); err != nil {
-		return got, projectNotReady(err)
+		return w, projectNotReady(err)
 	}
-	return got, nil
+	return w, nil
 }
 
 // heldState is the state file at file as it is, and whether it is there. A

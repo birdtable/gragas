@@ -141,9 +141,6 @@ func fetched(s kit.Session, f model.Fetch) int {
 // does not speak for this machine when it does not. A live tip with no list
 // says nothing of it; a kept one says it is from the cache and how old.
 func withdrawn(f model.Fetch) []model.Block {
-	if f.Parent && f.State == model.FetchPlaced {
-		return []model.Block{model.Note{Text: "no withdrawn list was read, so whether this release is withdrawn is not known"}}
-	}
 	w := f.Withdrawn
 	if w == nil {
 		return nil
