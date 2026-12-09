@@ -51,11 +51,12 @@ A waiver is recorded for any rule, a must rule too: it is the
 team's record of the exception. gragas never writes the tool's own
 suppression; write it citing the waiver's id. An active waiver of
 the same rule and path ends done, with nothing to do. An expiry
-before today is refused.
+before today is refused, and so is a waivers file not in gragas's
+own form, since a waive writes the file whole.
 
-  gragas waive go.errors.1 --path internal/legacy --reason "old code, rewritten in Q1" \
+  gragas waive <id> --path internal/legacy --reason "old code, rewritten in Q1" \
     --waiver-kind planned-fix --waiver-owner platform --expiry 2027-03-31
-  gragas waive go.errors.1 --path internal/legacy --reason "old code, rewritten in Q1" \
+  gragas waive <id> --path internal/legacy --reason "old code, rewritten in Q1" \
     --waiver-kind planned-fix --waiver-owner platform --expiry 2027-03-31 --apply`,
 		Args:        cobra.ExactArgs(1),
 		Annotations: map[string]string{"writes": "with --apply"},

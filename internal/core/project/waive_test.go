@@ -142,8 +142,8 @@ func TestAWaiveWithAFieldMissingOrWrongIsRefusedAsUsage(t *testing.T) {
 		{"no rule", func(r *model.WaiveRule) { r.Rule = " " }, "names the rule", true},
 		{"no path", func(r *model.WaiveRule) { r.Path = "" }, "--path", true},
 		{"a path above the root", func(r *model.WaiveRule) { r.Path = "../x" }, "not a path in the project", true},
-		{"an absolute path", func(r *model.WaiveRule) { r.Path = "/etc" }, "not a path in the project", true},
-		{"a backslash path", func(r *model.WaiveRule) { r.Path = `a\b` }, "not a path in the project", true},
+		{"an absolute path", func(r *model.WaiveRule) { r.Path = "/x" }, "not a path in the project", true},
+		{"a backslash path", func(r *model.WaiveRule) { r.Path = "a" + `\` + "b" }, "not a path in the project", true},
 		{"no reason", func(r *model.WaiveRule) { r.Reason = "" }, "--reason", true},
 		{"a reason of two lines", func(r *model.WaiveRule) { r.Reason = "a\nb" }, "--reason is one line", true},
 		{"a long reason", func(r *model.WaiveRule) { r.Reason = strings.Repeat("a", 401) }, "--reason is 401 bytes", true},
@@ -211,6 +211,40 @@ func TestAWaiversFileNotInGragasFormIsRefusedAtItsFirstOtherLine(t *testing.T) {
 			}
 			if wr, _ := errors.AsType[*project.WaiveRefused](err); wr.Field {
 				t.Errorf("a file not in form is the project's, not a usage: %+v", wr)
+			}
+		})
+	}
+}
+
+// TestAWaiveFieldIsHeldAtItsCap: a reason of 400 bytes and an owner and a
+// ticket of 200 are taken, and one byte more of each is refused, naming the
+// flag.
+// boundary: maxWaiveReason
+// boundary: maxWaiveName
+// Risk: a field the waivers file keeps on one line grown without bound, or
+// one cut a byte short of its cap.
+func TestAWaiveFieldIsHeldAtItsCap(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		flag string
+		most int
+		set  func(r *model.WaiveRule, v string)
+	}{
+		{"--reason", 400, func(r *model.WaiveRule, v string) { r.Reason = v }},
+		{"--waiver-owner", 200, func(r *model.WaiveRule, v string) { r.Owner = v }},
+		{"--ticket", 200, func(r *model.WaiveRule, v string) { r.Ticket = v }},
+	} {
+		t.Run(tc.flag, func(t *testing.T) {
+			t.Parallel()
+			at := waiveReq()
+			tc.set(&at, strings.Repeat("a", tc.most))
+			if err := project.WaiveFields(at, waiveToday); err != nil {
+				t.Fatalf("%s of %d bytes: %v", tc.flag, tc.most, err)
+			}
+			over := waiveReq()
+			tc.set(&over, strings.Repeat("a", tc.most+1))
+			if err := project.WaiveFields(over, waiveToday); !refusedSaying(err, tc.flag) {
+				t.Fatalf("%s of %d bytes: %v, want a refusal", tc.flag, tc.most+1, err)
 			}
 		})
 	}
