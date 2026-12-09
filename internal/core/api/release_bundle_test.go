@@ -39,22 +39,7 @@ func fixtureAssembled(t *testing.T, dir string, released bool) (model.Bundle, po
 func fixtureAssembledIn(t *testing.T, dir string, released bool, change map[string]string, repo porttest.Repo) (model.Bundle, port.Ports) {
 	t.Helper()
 	golden := fixtureBundleDoc(t)
-	w := porttest.NewWorld(t)
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
-		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
-		"v3/proposals.schema.json", "v3/block.schema.json", "v3/translations.schema.json", "v3/checker.schema.json",
-		"v3/rulemap.schema.json", "v1/document-grid.schema.json")
-	assets := map[string]string{}
-	for name, body := range filesBelow(t, bundleSchemas) {
-		assets[path.Join(contract.SchemaDir, "v1", name)] = body
-	}
-	w.SeedAssets(assets)
-	p := w.Ports()
-	files := filesBelow(t, fixtureBase)
-	files[proof.Path] = fixtureGrid(t, golden)
-	maps.Copy(files, change)
-	root := w.Seed(dir, files)
-	w.SeedRepo(root, repo)
+	p, root := fixtureWorldIn(t, dir, change, repo)
 	b, err := coreapi.AssembleBundle(t.Context(), p, coreapi.BundleAsk{
 		Root:      root,
 		Engine:    string(golden.Versions.Engine),
@@ -66,6 +51,36 @@ func fixtureAssembledIn(t *testing.T, dir string, released bool, change map[stri
 		t.Fatalf("AssembleBundle of the base fixture at %s: %v", dir, err)
 	}
 	return b, p
+}
+
+// fixtureWorldIn is the world of the base fixture rulebook seeded at dir, with
+// the files of change in place of its own (a file changed to "" is dropped)
+// and the repository's history repo.
+func fixtureWorldIn(t *testing.T, dir string, change map[string]string, repo porttest.Repo) (port.Ports, model.Root) {
+	t.Helper()
+	golden := fixtureBundleDoc(t)
+	w := porttest.NewWorld(t)
+	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
+		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
+		"v3/proposals.schema.json", "v3/block.schema.json", "v3/translations.schema.json", "v3/checker.schema.json",
+		"v3/rulemap.schema.json", "v1/document-grid.schema.json", "v1/document-bundle.schema.json")
+	assets := map[string]string{}
+	for name, body := range filesBelow(t, bundleSchemas) {
+		assets[path.Join(contract.SchemaDir, "v1", name)] = body
+	}
+	w.SeedAssets(assets)
+	p := w.Ports()
+	files := filesBelow(t, fixtureBase)
+	files[proof.Path] = fixtureGrid(t, golden)
+	maps.Copy(files, change)
+	for path, body := range change {
+		if body == "" {
+			delete(files, path) // an empty change drops the file
+		}
+	}
+	root := w.Seed(dir, files)
+	w.SeedRepo(root, repo)
+	return p, root
 }
 
 // fixtureGrid is the proof grid file of the base fixture: the cells and the
