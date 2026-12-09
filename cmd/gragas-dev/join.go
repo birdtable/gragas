@@ -39,7 +39,7 @@ func runGen(args []string, stdout, stderr io.Writer) int {
 
 // joinCommand writes the join of the command packages in dir, or under check
 // says whether the one on disk is current and writes none. A check that finds
-// it current ends on its count line (gragas#695): the one file it compared.
+// it current ends on its count line: the one file it compared.
 func joinCommand(dir string, check bool, out *say.Speaker) (err error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {

@@ -1,7 +1,7 @@
 // Command gragas-crash is the child the crash-injection journey kills
 // (store.recovery.2, A37, architecture 5.2 and 13). It runs one scripted plan
 // through internal/apply over the real host/fs (apply, recover), or one
-// writing command of the tree as cmd/gragas wires it (run, gragas#340), with
+// writing command of the tree as cmd/gragas wires it (run), with
 // the writer and the journal counted; it numbers every boundary between two
 // effects, and at the one it is told stops there, says so and waits to be
 // killed: the journey kills it with SIGKILL, starts it again to recover, and
@@ -59,7 +59,7 @@ const usage = `usage: gragas-crash apply -root dir -state dir -run id [-files n]
 
 func main() {
 	// Ctrl+C and SIGTERM are the kit's: its Main cancels the context the run is
-	// given, on every system (gragas#1614).
+	// given, on every system.
 	os.Exit(term.Main(context.Background(), "gragas-crash", os.Stderr, func(ctx context.Context, args []string) int {
 		if len(args) > 0 && args[0] == "run" {
 			return runTree(ctx, args[1:], os.Getenv, os.Stdout, os.Stderr)
@@ -242,7 +242,7 @@ func (c child) applyScript(ctx context.Context) int {
 // records says each run of the root's journal as coreapi.JournalList reads
 // it through the Journal port, as journal list does, so the journey judges a
 // run by the engine's reader and never by the fields of a line, and the
-// form of a line can move without blinding it (gragas#1943). A journal the
+// form of a line can move without blinding it. A journal the
 // port refuses ends the run failed, with the refusal on stderr.
 func (c child) records(ctx context.Context) int {
 	l, err := coreapi.JournalList(ctx, c.p, c.root)

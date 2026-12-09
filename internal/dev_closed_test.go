@@ -267,7 +267,7 @@ func TestDevIsClosedPlanted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The plant is built from the ceiling alone (gragas#1905): the one file holds exactly the lines asked and every
+	// The plant is built from the ceiling alone: the one file holds exactly the lines asked and every
 	// other file of cmd/gragas-* holds none, so the tree is over by one, at, or under the ceiling whatever the real
 	// tree holds, and the real tree may itself be over it without the plant going negative.
 	target := path.Join("cmd/gragas-dev", w.pkgs["cmd/gragas-dev"].files[0])
@@ -290,7 +290,7 @@ func TestDevIsClosedPlanted(t *testing.T) {
 			t.Errorf("a tree %s is red: %q %v", name, probs, err)
 		}
 	}
-	// The shared writer counts with the dev tools (gragas#1897): the same plant in internal/dev/say alone fires.
+	// The shared writer counts with the dev tools: the same plant in internal/dev/say alone fires.
 	sayFile := path.Join(sayPackage, w.pkgs[sayPackage].files[0])
 	probs, err = devLinesProblems(w, data, func(rel string) ([]byte, error) {
 		if rel == sayFile {

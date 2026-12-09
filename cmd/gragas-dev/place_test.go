@@ -38,7 +38,7 @@ func runPlaceIn(t *testing.T, dir string) (code int, out string) {
 	return code, o.String() + e.String()
 }
 
-// TestPlaceLeavesAnUnchangedProgramAndItsModificationTimeAlone (gragas#1381):
+// TestPlaceLeavesAnUnchangedProgramAndItsModificationTimeAlone:
 // dst holding src's bytes is not written again: its modification time stays,
 // the source is removed, and the run says so. This is the plant of the build
 // member: a build with no source change leaves bin/gragas's mtime alone.

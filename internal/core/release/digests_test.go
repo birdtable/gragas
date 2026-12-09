@@ -14,7 +14,7 @@ const (
 	sumB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 )
 
-const head = "gragas-digests 1\nformat 3\ncontract 1.4\n"
+const head = "gragas-digests 1\nformat 3\ncontract 1.5\n"
 
 // TestADigestListInItsFormatIsReadAndWrittenBack: a list in the format
 // docs/architecture.md writes down is read to its lines, and MarshalList
@@ -41,8 +41,8 @@ func TestADigestListInItsFormatIsReadAndWrittenBack(t *testing.T) {
 		})
 	}
 	l, _ := release.ParseList([]byte(head + sumA + "  a/b.yaml\n"))
-	if l.Format != 3 || l.Contract != "1.4" || len(l.Files) != 1 || l.Files[0] != (release.Entry{Path: "a/b.yaml", Digest: sumA}) {
-		t.Errorf("ParseList = %+v; want format 3, contract 1.4 and the one file", l)
+	if l.Format != 3 || l.Contract != "1.5" || len(l.Files) != 1 || l.Files[0] != (release.Entry{Path: "a/b.yaml", Digest: sumA}) {
+		t.Errorf("ParseList = %+v; want format 3, contract 1.5 and the one file", l)
 	}
 }
 
@@ -57,14 +57,14 @@ func TestADigestListOutOfItsFormatIsRefusedWithItsLine(t *testing.T) {
 		"empty":                     {"", "is empty"},
 		"no last line break":        {strings.TrimSuffix(head, "\n"), "line break"},
 		"not UTF-8":                 {head + sumA + "  a\xff\n", "UTF-8"},
-		"another first line":        {"gragas-digest 1\nformat 3\ncontract 1.4\n", ":1:"},
-		"a first line of version 0": {"gragas-digests 0\nformat 3\ncontract 1.4\n", ":1:"},
-		"a first line with a zero":  {"gragas-digests 01\nformat 3\ncontract 1.4\n", ":1:"},
+		"another first line":        {"gragas-digest 1\nformat 3\ncontract 1.5\n", ":1:"},
+		"a first line of version 0": {"gragas-digests 0\nformat 3\ncontract 1.5\n", ":1:"},
+		"a first line with a zero":  {"gragas-digests 01\nformat 3\ncontract 1.5\n", ":1:"},
 		"no format line":            {"gragas-digests 1\n", "ends before"},
-		"a format of 0":             {"gragas-digests 1\nformat 0\ncontract 1.4\n", ":2:"},
-		"a format signed":           {"gragas-digests 1\nformat +3\ncontract 1.4\n", ":2:"},
+		"a format of 0":             {"gragas-digests 1\nformat 0\ncontract 1.5\n", ":2:"},
+		"a format signed":           {"gragas-digests 1\nformat +3\ncontract 1.5\n", ":2:"},
 		"a contract of one number":  {"gragas-digests 1\nformat 3\ncontract 1\n", ":3:"},
-		"a contract of three":       {"gragas-digests 1\nformat 3\ncontract 1.4.0\n", ":3:"},
+		"a contract of three":       {"gragas-digests 1\nformat 3\ncontract 1.5.0\n", ":3:"},
 		"an unknown line":           {head + "signer example\n", ":4:"},
 		"a blank line":              {head + sumA + "  a\n\n", ":5:"},
 		"a carriage return":         {head + sumA + "  a\r\n", "control character"},

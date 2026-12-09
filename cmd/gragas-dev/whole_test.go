@@ -13,7 +13,7 @@ func putWhole(root *os.Root, path string, data []byte) error {
 	return replaceIn(root, path, data)
 }
 
-// TestReplaceInHoldsTheWriteToTheRoot (gragas#726, gragas#837): replaceIn writes through
+// TestReplaceInHoldsTheWriteToTheRoot: replaceIn writes through
 // go-files' write.FileIn, which walks from the root again at every step,
 // so the root's own refusals hold through the write, with no check of its own.
 //   - A folder on the way that is a link out of the root, written as an

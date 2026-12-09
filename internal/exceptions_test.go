@@ -25,7 +25,7 @@ var nolintHead = regexp.MustCompile(`^nolint( |:|$)`)
 // directive is the comment text read as that filter reads it: its linters,
 // in lower case and trimmed, or "all"; its reason, the text after a second
 // //; and whether it is a nolint at all. A name with a dash, an underscore or
-// a capital, or a space after the colon, makes one too (gragas#1750). A
+// a capital, or a space after the colon, makes one too. A
 // comment of prose that opens with the word and a space is one as well, so
 // no comment here opens so.
 func directive(text string) (linters []string, reason string, ok bool) {
@@ -45,7 +45,7 @@ func directive(text string) (linters []string, reason string, ok bool) {
 }
 
 // banLinters are the linters the bans are written for: no nolint names one,
-// nor all, which holds them (gates.exemptions.1, gragas#1750). A ban that
+// nor all, which holds them (gates.exemptions.1). A ban that
 // does not fit a call site is changed in the lint source, where review reads
 // it, never silenced at the site.
 func banLinters() []string { return []string{"depguard", "forbidigo", "gocritic", "nolintlint", "all"} }
@@ -212,8 +212,8 @@ func parseListed(data string) (lines, bad []string) {
 // serial so its calls, each held to the host's five-second limit, have the
 // machine to themselves. The one it held before, the nolint of
 // internal/cli/root/commands.go, went with its line and its suppression when
-// the kit's name for a signal's stop came in (gragas#1962). An entry here
-// that the list no longer holds is red (gragas#1963). The exec-args lines
+// the kit's name for a signal's stop came in. An entry here
+// that the list no longer holds is red. The exec-args lines
 // the list takes as that kind comes in are admitted apart, by admitting.
 func admitted() []string {
 	return []string{
@@ -297,8 +297,8 @@ func execArgsAdmitted() []string {
 }
 
 // grown is each entry of list that base, the list at the merge base, does
-// not hold as often: the list only shrinks (gates.exemptions.2,
-// gragas#1750). A file moved or renamed with its suppression is an entry
+// not hold as often: the list only shrinks (gates.exemptions.2).
+// A file moved or renamed with its suppression is an entry
 // added, and is decided again. An entry of admit is let by once, as written:
 // a second one, the same linter in another file and another linter in the same
 // file are each an entry added. An entry of admit the list no longer holds is
@@ -362,7 +362,7 @@ func exceptionChecks(t *testing.T, all []source) []string {
 }
 
 // TestTheTreesSuppressionsAreTheListsOwn is the suppressions part of
-// TestTheTreeKeepsTheTable on its own, so the push runs it (gragas#2130): a
+// TestTheTreeKeepsTheTable on its own, so the push runs it: a
 // suppression mark, or an error read by its text, that the suppressions list does
 // not hold is red at the push and not only on the merged tree. Risk: a push
 // that adds a bare suppression of gosec to a test file passes the hook and is
@@ -445,12 +445,12 @@ func funcBody(t *testing.T, s source, name string) *ast.BlockStmt {
 }
 
 // TestTheSuppressionsOnlyShrink holds suppressions.txt to the list at its
-// merge bases with origin/main and origin/release-1 (gates.exemptions.2,
-// gragas#1750, gragas#2317: release-1 is a long-lived branch whose reviewed
+// merge bases with origin/main and origin/release-1 (gates.exemptions.2:
+// release-1 is a long-lived branch whose reviewed
 // suppressions are not on main, as for toolPlacesFile): a line neither base
 // holds, or a file's line moved to another file, is red. With no merge base
-// it is red and says why. An entry admitted() names is let by once
-// (gragas#1963): twice, the same linter in another file and another linter in
+// it is red and says why. An entry admitted() names is let by once:
+// twice, the same linter in another file and another linter in
 // the same file are red, and so is an admission whose line is gone.
 func TestTheSuppressionsOnlyShrink(t *testing.T) {
 	t.Parallel()
@@ -511,7 +511,7 @@ func TestTheSuppressionsOnlyShrink(t *testing.T) {
 	}
 }
 
-// TestASuppressionOfABanIsRefused (gates.exemptions.1, gragas#1750): a
+// TestASuppressionOfABanIsRefused (gates.exemptions.1): a
 // suppression that names depguard, forbidigo, gocritic or nolintlint, or that
 // silences every linter, is refused in every spelling golangci-lint takes as
 // one: a capital, a space after the colon or between names, a dash or an

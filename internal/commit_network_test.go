@@ -57,7 +57,7 @@ func commitCalls(t *testing.T, taskfile, task string) []string {
 	}
 	// The Taskfile's own variables read these lists before any task runs.
 	// The tier's own call of its members, with the setting as a call's var (a command-line one would reach every task
-	// and hide a member that forwards nothing); the budget around them is hatch's, which this folder has not got (gragas#1779).
+	// and hide a member that forwards nothing); the budget around them is hatch's, which this folder has not got.
 	taskfile += "\n  commit-under-test:\n    cmds:\n      - task: pre-commit-members\n        vars: {NO_NETWORK: \"1\"}\n"
 	files := map[string]string{"Taskfile.yml": taskfile}
 	for _, n := range []string{"internal/journeys/smoke.txt", "internal/journeys/goldens.txt"} {
@@ -76,7 +76,7 @@ func commitCalls(t *testing.T, taskfile, task string) []string {
 	gitOut(t, dir, "init", "-q")
 	configtest.QuietRepo(t, dir)
 	gitOut(t, dir, "add", "Taskfile.yml")
-	// GATE is the binary gate-build builds (gragas#2367) and LAP is the pinned hatch's, and this folder has neither: their
+	// GATE is the binary gate-build builds and LAP is the pinned hatch's, and this folder has neither: their
 	// calls answer nothing, as the recorder does for go, so neither stops a member before it runs go.
 	cmd := exec.CommandContext(t.Context(), task, "commit-under-test", "GATE=true", "LAP=true")
 	cmd.Dir = dir
@@ -101,7 +101,7 @@ func commitCalls(t *testing.T, taskfile, task string) []string {
 	return lines
 }
 
-// TestEveryGoCommandOfTheCommitRunsWithTheNetworkOff (gragas#1313): go-task 3.54.0 gives a called task
+// TestEveryGoCommandOfTheCommitRunsWithTheNetworkOff: go-task 3.54.0 gives a called task
 // the file's env:, never the calling task's, so a GOPROXY set in pre-commit's own env: never reached
 // format, generated-files or tidy. The setting is a var each call forwards, and the file's env: reads it.
 func TestEveryGoCommandOfTheCommitRunsWithTheNetworkOff(t *testing.T) {

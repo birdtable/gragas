@@ -33,7 +33,7 @@ import (
 
 func main() {
 	// Ctrl+C and SIGTERM are the kit's: its Main cancels the context the run is
-	// given, on every system (gragas#1614).
+	// given, on every system.
 	os.Exit(term.Main(context.Background(), "gragas-new", os.Stderr, func(ctx context.Context, args []string) int {
 		return run(ctx, args, os.Stdout, os.Stderr)
 	}))

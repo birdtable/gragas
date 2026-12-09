@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// standinMemberProblems holds the push member standin (gragas#2041): push-checks calls it,
+// standinMemberProblems holds the push member standin: push-checks calls it,
 // it runs the digest tests with -count=1 over ./internal and the stand-in's two modules over ./internal/host/plugin,
 // each name its run lists is a test the repository defines and the two runs name the tests the ticket
 // asks for, its skip inputs name the stand-in's source, the host and the digest file, and gate/budgets.yaml

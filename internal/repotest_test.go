@@ -10,7 +10,7 @@ import (
 
 // The helpers internal shares with internal/repo/<group> live in internal/repo/repotest, which
 // takes the module's root from its caller; these give them their old names here, so no test
-// changed when its group moved out (gragas#2648).
+// changed when its group moved out.
 
 func toolPin(doc *ordered.Map, id string) (says string, sums []string, err error) {
 	return repotest.ToolPin(doc, id)

@@ -10,13 +10,13 @@ import (
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
-// The browsers lines of the Taskfile (gragas#2006). With gragas#1984 `gragas-dev browsers --unmeasured-ok` ends green on a
+// The browsers lines of the Taskfile. `gragas-dev browsers --unmeasured-ok` ends green on a
 // system whose browsers row says unmeasured, which the tools step needs to place nothing there and end green. Only the
 // tools step may pass it: a member that runs a browser checks the pin first, without the flag, so a browser never runs
 // from a folder whose tree was not checked against the pin (supply.provenance.7). Both are held here by reading the
 // Taskfile as data, as go-task does, so a comment that names the flag is no line of a member.
 
-// browsersTools is the tools step, by its task name: task tools, the setup the tiers never run (gragas#1215).
+// browsersTools is the tools step, by its task name: task tools, the setup the tiers never run.
 const browsersTools = "tools"
 
 // browsersFlag is the flag only the tools step passes.
@@ -39,7 +39,7 @@ const browsersPinCmd = "{{.GATE}} browsers --platform {{OS}}/{{ARCH}}"
 // another program under the pinned text.
 const browsersPathEnv = "PLAYWRIGHT_BROWSERS_PATH"
 
-// browsersPathValue is the one value of browsersPathEnv, wherever the file sets it (gragas#2107): the folder the pin
+// browsersPathValue is the one value of browsersPathEnv, wherever the file sets it: the folder the pin
 // check reads is the constant browsersFolder of cmd/gragas-dev/browsers.go, so a browser started from any other folder
 // runs browsers no check read.
 const browsersPathValue = "{{.ROOT_DIR}}/.tools/playwright"
@@ -134,7 +134,7 @@ func browsersFileProblems(doc *ordered.Map) []string {
 		if strings.Contains(s.text, browsersFlag) && !strings.HasPrefix(s.path, "tasks."+browsersTools+".cmds.") {
 			problems = append(problems, fmt.Sprintf("%s passes %s outside the tools step (task %s): only the tools step may end green with no browser placed", s.path, browsersFlag, browsersTools))
 		}
-		// gragas#2107: every place that names the browsers path sets it to the folder the pin check reads, the tools
+		// every place that names the browsers path sets it to the folder the pin check reads, the tools
 		// step's install among them; an env's key is held by its value (browsersEnvProblems)
 		if s.text == browsersPathEnv && strings.HasSuffix(s.path, ".env."+browsersPathEnv) {
 			continue
@@ -329,20 +329,20 @@ func browsersTexts(v any) []string {
 	return out
 }
 
-// TestTheBrowsersLinesOfTheTaskfile (gragas#2006): the tree's Taskfile holds both lines, has a member that runs a browser
+// TestTheBrowsersLinesOfTheTaskfile: the tree's Taskfile holds both lines, has a member that runs a browser
 // and a tools step that passes the flag, so neither half reads nothing; and Taskfiles made from it are each red in
 // their own words: a browser member whose pin check carries the flag, one with no pin check, one whose pin check comes
 // after the browser, the flag on a line outside the tools step; a check that prints, reads another folder, swallows
 // its refusal in the line or by ignore_error, runs on one platform or is deferred; a member known only by its env's or
-// vars' key; the browsers path in the file's own env or vars; and (gragas#2066) a member that carries a key outside its
+// vars' key; the browsers path in the file's own env or vars; and a member that carries a key outside its
 // closed set (ignore_error, platforms, dotenv, dir, one go-task does not have), sets GATE in its vars or is called with
 // it, and a file with dotenv or includes; and a deferred call of the member that passes GATE, a
 // call by a template, a status line or a sh: value that starts the browser before the pin check, an env key other than
-// the browsers path or that path by a sh: value, and a member named with a wildcard; and (gragas#2107) the browsers
+// the browsers path or that path by a sh: value, and a member named with a wildcard; and the browsers
 // path set to another folder than the pin check's in the member's env (with the run line's --env dropped), in the run
 // line's --env (another folder, or one below it), in the tools step's install, and a second assignment after the held
 // one. Planted failures: a test that holds the env key and not its value, counts no line's assignments, takes a folder
-// below the pin's (gragas#2107), reads no member, takes any check, takes any entry of a check, reads no key, reads no
+// below the pin's, reads no member, takes any check, takes any entry of a check, reads no key, reads no
 // order, lets the flag or the file's env anywhere, bans keys in place of a closed set, reads no variable of the pin, reads no dotenv, reads no
 // deferred call, takes a call by a template, reads no status line or sh: value, or lets any env key through.
 func TestTheBrowsersLinesOfTheTaskfile(t *testing.T) {
@@ -365,7 +365,7 @@ func TestTheBrowsersLinesOfTheTaskfile(t *testing.T) {
 	const run = `      - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright" -- run test{{if .SHARD}} --shard={{.SHARD}}{{end}}'
         timeout: 10m
 `
-	// gragas#2107: the value is the folder of the pin check, read from its own source
+	// the value is the folder of the pin check, read from its own source
 	if folder := `const browsersFolder = ".tools/playwright"`; !strings.Contains(read(t, "cmd/gragas-dev/browsers.go"), "\n"+folder+"\n") || browsersPathValue != "{{.ROOT_DIR}}/.tools/playwright" {
 		t.Fatalf("cmd/gragas-dev/browsers.go no longer holds %s, or browsersPathValue (%s) is not that folder under ROOT_DIR: the browsers path the Taskfile sets is the folder the pin check reads", folder, browsersPathValue)
 	}
@@ -394,7 +394,7 @@ func TestTheBrowsersLinesOfTheTaskfile(t *testing.T) {
 		{"the flag outside the tools step", strings.Replace(real, lint, "run lint "+browsersFlag+" --concurrency", 1), "tasks.explorer-lint.cmds.0.cmd passes " + browsersFlag + " outside the tools step"},
 		{"the browsers path in the task's env, no pin check", strings.Replace(real, "    cmds:\n"+check+run, "    env: {PLAYWRIGHT_BROWSERS_PATH: \"{{.ROOT_DIR}}/.tools/playwright\"}\n    cmds:\n"+strings.Replace(run, ` --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright"`, "", 1), 1),
 			"task explorer-test runs a browser with no browsers pin check before it"},
-		// gragas#2107: the browsers path is the pin check's folder in the member's env, its run line and the tools step
+		// the browsers path is the pin check's folder in the member's env, its run line and the tools step
 		{"the member's env names another folder, the --env dropped", strings.Replace(real, "    cmds:\n"+check+run, "    env: {PLAYWRIGHT_BROWSERS_PATH: other/browsers}\n    cmds:\n"+check+strings.Replace(run, ` --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright"`, "", 1), 1),
 			`task explorer-test runs a browser and sets PLAYWRIGHT_BROWSERS_PATH in its env to "other/browsers", not {{.ROOT_DIR}}/.tools/playwright`},
 		{"the run line's --env names another folder", strings.Replace(real, run, strings.Replace(run, "{{.ROOT_DIR}}/.tools/playwright", "{{.ROOT_DIR}}/other/browsers", 1), 1),
@@ -419,7 +419,7 @@ func TestTheBrowsersLinesOfTheTaskfile(t *testing.T) {
 			"task b runs a browser with no browsers pin check before it"},
 		{"the browsers path in the file's env", strings.Replace(real, "\nenv:\n", "\nenv:\n  PLAYWRIGHT_BROWSERS_PATH: other/browsers\n", 1), "env.PLAYWRIGHT_BROWSERS_PATH names Playwright in the file's own env"},
 		{"the browsers path in the file's vars", strings.Replace(real, "\nvars:\n", "\nvars:\n  PLAYWRIGHT_BROWSERS_PATH: other/browsers\n", 1), "vars.PLAYWRIGHT_BROWSERS_PATH names Playwright in the file's own vars"},
-		// gragas#2066: the member's own keys are a closed set, and nothing sets what the pin check reads
+		// the member's own keys are a closed set, and nothing sets what the pin check reads
 		{"the member swallows its refusal", strings.Replace(real, member, member+"    ignore_error: true\n", 1), keyOf("ignore_error")},
 		{"the member on one platform", strings.Replace(real, member, member+"    platforms: [linux]\n", 1), keyOf("platforms")},
 		{"the member reads a dotenv", strings.Replace(real, member, member+"    dotenv: [.env]\n", 1), keyOf("dotenv")},

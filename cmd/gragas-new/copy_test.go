@@ -68,8 +68,8 @@ func configured(t *testing.T, dir string) string {
 			in = true
 		case in && strings.HasPrefix(line, "    - "):
 			name, _, _ := strings.Cut(strings.TrimPrefix(line, "    - "), " ")
-			// The generated list names the standard five too, each for its rule
-			// (gragas#1744); a linter named twice is enabled once.
+			// The generated list names the standard five too, each for its rule;
+			// a linter named twice is enabled once.
 			if !slices.Contains(names, name) {
 				names = append(names, name)
 			}
@@ -309,7 +309,7 @@ func strays(n newcommand.Name, added, changed, removed []string) []string {
 // TestANewCommandChangesNoHandWrittenFileOutsideItsPackage: the generator runs
 // into a copy and make gen's join runs over it; the diff of the copy against
 // the repository holds the new package, the core's files of the same name and
-// the generated join, and nothing else (#444, done when 1). Planted: a hand
+// the generated join, and nothing else (done when 1). Planted: a hand
 // edit of a file of the root, and a file added beside it, are each told.
 func TestANewCommandChangesNoHandWrittenFileOutsideItsPackage(t *testing.T) {
 	t.Parallel()
@@ -373,7 +373,7 @@ func gitIn(t *testing.T, dir string, c *exec.Cmd) {
 // snapshotOf copies the files git tracks in repo into a temp folder and makes
 // that folder a git work tree of its own, so what the live tree gains while a
 // test runs is not in it: another package's dist, a .plant-* folder, pnpm's
-// run state (gragas#1324).
+// run state.
 func snapshotOf(t *testing.T, repo string) string {
 	t.Helper()
 	snap := t.TempDir()
@@ -384,7 +384,7 @@ func snapshotOf(t *testing.T, repo string) string {
 	configtest.QuietRepo(t, snap)
 	// The pinned tools' link is left out of the index, as the copy leaves it
 	// out: git reads a junction as a folder and would walk the whole of
-	// .tools, past git's longest path (gragas#1589).
+	// .tools, past git's longest path.
 	gitIn(t, snap, configtest.GitCommand(t.Context(), "add", "--force", "--", ".", ":(exclude).tools"))
 	return snap
 }
@@ -393,7 +393,7 @@ func snapshotOf(t *testing.T, repo string) string {
 // written into the tree before the copy outside the index (a node_modules
 // folder, a dist, a .plant-* folder) is not copied; a file written after it is
 // not in the snapshot or its diff, so no writer beside the test turns it red;
-// a tracked file removed after it is still told as removed (gragas#1324).
+// a tracked file removed after it is still told as removed.
 func TestTheCopyIsOfTheTrackedFilesAndNothingThatComesLater(t *testing.T) {
 	t.Parallel()
 	repo := t.TempDir()

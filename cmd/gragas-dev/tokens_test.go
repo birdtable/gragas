@@ -41,7 +41,7 @@ func runTokensIn(dir string, args ...string) (code int, out, errs string) {
 
 // TestTokensWritesTheThreeFilesAndCheckFindsThemCurrent: a run writes the CSS,
 // the theme and the palette, a second run writes none, and --check ends on its
-// count line of the three (supply.provenance.4, gragas#695).
+// count line of the three (supply.provenance.4).
 func TestTokensWritesTheThreeFilesAndCheckFindsThemCurrent(t *testing.T) {
 	t.Parallel()
 	dir := tokensTree(t)

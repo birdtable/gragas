@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/gragas/internal/dev/surface"
 )
 
-// TestATagNamedOriginMainIsNeverTheBase (gragas#589): git resolves a bare
+// TestATagNamedOriginMainIsNeverTheBase: git resolves a bare
 // origin/main as refs/tags/origin/main before refs/remotes/origin/main, so a
 // tag of that name, which anyone who can push a tag can fetch into a clone,
 // would choose the base the surface marks are held to. In a repository of the

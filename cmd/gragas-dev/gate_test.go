@@ -193,7 +193,7 @@ func TestAMissingRegistryFileOrSchemaFailsTheGateClosed(t *testing.T) {
 }
 
 // TestTheGateCommandRefusesWhatItDoesNotUnderstand: the landing flags and
-// gate judge went with the landing check (gragas#912), and are refused as any
+// gate judge went with the landing check, and are refused as any
 // other word is.
 func TestTheGateCommandRefusesWhatItDoesNotUnderstand(t *testing.T) {
 	t.Parallel()
@@ -217,7 +217,7 @@ func TestTheGateCommandRefusesWhatItDoesNotUnderstand(t *testing.T) {
 // TestTheSubsetListIsHeldToTheBase: with a base that holds the committed
 // subset list, the list as it is passes, and an element row that no longer
 // forbids the standalone package, on the decision the base already holds,
-// fails the gate (gragas#341). The base is the copy as it was before the
+// fails the gate. The base is the copy as it was before the
 // plant, read as git would show it.
 func TestTheSubsetListIsHeldToTheBase(t *testing.T) {
 	t.Parallel()

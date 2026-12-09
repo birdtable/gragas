@@ -4,6 +4,6 @@ $ gragas contract validate newer.json
 gragas  v1.2.3 (abc1234) go<version>
 
   not ready  the report is written in contract 2.0 and this engine reads up to
-  contract 1.4
+  contract 1.5
     gragas version
 --- stderr

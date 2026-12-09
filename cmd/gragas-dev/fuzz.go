@@ -98,7 +98,7 @@ func fuzzJobs(cpus int) int { return max(1, cpus/4) }
 // failure, lets the ones running finish, and names the first that failed; with keepGoing it starts them
 // all, and names each that failed.
 // A target that has not stopped fuzztime plus grace after it began is a failure.
-// A pass ends on its count line (gragas#695): the targets fuzzed, as tests.
+// A pass ends on its count line: the targets fuzzed, as tests.
 // fuzzPlan is what one run of the step is told: where, for how long, and how wide.
 //
 // warm builds one target's test binary, instrumented for fuzzing, before its clock starts: go test
@@ -131,7 +131,7 @@ func fuzzCommand(ctx context.Context, p fuzzPlan, run fuzzRun, out io.Writer) (b
 // fuzzLimit is the context one target runs under: it ends with a DeadlineExceeded
 // error when the target has run fuzztime plus grace. fuzzCommand uses the wall
 // clock; a test hands one that ends on a signal, so no verdict depends on how
-// fast a loaded host schedules the goroutines (gragas#741).
+// fast a loaded host schedules the goroutines.
 type fuzzLimit func(context.Context, fuzzTarget) (context.Context, context.CancelFunc)
 
 // fuzzCommandLimited is fuzzCommand with the limit of each target given.

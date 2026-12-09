@@ -13,13 +13,13 @@ import (
 )
 
 // runToolsGo is `tools-go --platform goos/goarch id=package...`: the go tools'
-// part of task tools in one process (gragas#1655, X107). Each tool that is
+// part of task tools in one process (X107). Each tool that is
 // missing from .tools/bin, is not built from tools/go.sum or is not the sha256
 // tools.yaml pins (tools-check's own judgement, goToolProblem) is removed and
 // built again with the stated build of tools.yaml's header. The file is
 // removed first: go reads the build ID inside an existing target and, when
 // that is current, writes nothing, so a tool changed past its build ID would
-// stay as it was (gragas#1480). A tool that holds is left alone, its
+// stay as it was. A tool that holds is left alone, its
 // modification time too. Every tool is tried, and each that does not build is
 // named with the command that failed.
 func runToolsGo(ctx context.Context, environ, args []string, stdout, stderr io.Writer) int {
@@ -102,7 +102,7 @@ func (b goToolBuild) words() []string {
 	return append(w, "-o", b.out, b.pkg)
 }
 
-// statedBuildEnv is what else reaches a go tool's file, fixed (gragas#1428): no
+// statedBuildEnv is what else reaches a go tool's file, fixed: no
 // cgo, the baseline architecture level, no experiment, no FIPS module, so two
 // machines of one system print one sha256. GOTOOLCHAIN, GOFLAGS and GOWORK
 // are the Taskfile's, which its guard holds before this runs.

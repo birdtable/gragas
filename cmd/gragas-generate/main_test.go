@@ -53,7 +53,7 @@ func TestTheRepositorysGeneratedFilesAreCurrent(t *testing.T) {
 	if code != exitDone || !strings.Contains(out, "current") {
 		t.Fatalf("exit %d\n%s%s", code, out, errs)
 	}
-	// It ends on the count the gate runner reads (#695): the files compared.
+	// It ends on the count the gate runner reads: the files compared.
 	if !regexp.MustCompile(`\ncount: [1-9][0-9]* files\n$`).MatchString(out) {
 		t.Errorf("the check does not end on a count of the files it compared:\n%s", out)
 	}

@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:0bdce403a415a6ade51d714e85fa3f94056d5db6f95a8f564560e08ae3f77b82`
+Listing digest: `sha256:eafb386207966b2b39eba40cc328b8cec71352c74cbe14f9b551bad19e9afd99`
 
-Listing sum: `ad98223be9e2ca973feda8e932518eed4e8393f61b7d02142d52aaf3fbe7b6f9`
+Listing sum: `27920278f428850a11310bd1ba317c94a8fa08843e7eb855a422eacdebbd491c`
 
 ## internal/port
 
@@ -320,7 +320,7 @@ Listing sum: `ad98223be9e2ca973feda8e932518eed4e8393f61b7d02142d52aaf3fbe7b6f9`
 - `ContractFixture` (type) **experimental**: `` struct{Schema int `json:"schema"`; Out string `json:"out"`; Files []string `json:"files"`; Wrote bool `json:"wrote"`} `` - ContractFixture is what `contract fixture` writes, or would write, to --out.
 - `ContractFixtureSchema` (const) **experimental**: `= 1` - ContractCheckSchema, ContractFieldsSchema and ContractFixtureSchema are the schema numbers of the documents the contract commands answer with under --json.
 - `ContractNotReady` (type) **experimental**: `` struct{Found string `json:"found"`; Reads string `json:"reads"`} `` - ContractNotReady names the two versions of a document in a newer major.
-- `ContractVersion` (const) **experimental**: `= "1.4"` - ContractVersion is the version of the contract, the documents gragas emits under --json: the one place it is written.
+- `ContractVersion` (const) **experimental**: `= "1.5"` - ContractVersion is the version of the contract, the documents gragas emits under --json: the one place it is written.
 - `Contribution` (type) **experimental**: `string` - Contribution is how a rulebook takes changes from others.
 - `ContributionClosed` (const) **experimental**: `Contribution = "closed"` - The three contribution modes of a governance.
 - `ContributionOpen` (const) **experimental**: `Contribution = "open"` - The three contribution modes of a governance.
@@ -935,7 +935,7 @@ Listing sum: `ad98223be9e2ca973feda8e932518eed4e8393f61b7d02142d52aaf3fbe7b6f9`
 
 ## internal/model/contract
 
-572 exported names.
+574 exported names.
 
 - `Baseline` (type) **experimental**: `` struct{Slug Slug `json:"slug"`; Rule ID `json:"rule"`; Tool Text `json:"tool"`; Count int `json:"count"`; Owner Text `json:"owner"`; ZeroBy Date `json:"zero_by"`; AgeDays int `json:"age_days,omitempty"`} `` - Baseline is Baseline as a report counts it (entity, spec 16.7).
 - `Baseline.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Baseline has no field for, under its exact name, is refused.
@@ -1220,9 +1220,11 @@ Listing sum: `ad98223be9e2ca973feda8e932518eed4e8393f61b7d02142d52aaf3fbe7b6f9`
 - `ReportDocumentSectionsPerRule` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Standing Standing `json:"standing"`; Marks []Slug `json:"marks,omitempty"`; Observation *ReportDocumentSectionsPerRuleObservation `json:"observation,omitempty"`; Provenance *ReportDocumentSectionsPerRuleProvenance `json:"provenance,omitempty"`; Bindings []Text `json:"bindings,omitempty"`} `` - ReportDocumentSectionsPerRule is has the shape the schema gives it.
 - `ReportDocumentSectionsPerRule.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentSectionsPerRule has no field for, under its exact name, is refused.
 - `ReportDocumentSectionsPerRule.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentSectionsPerRule.
-- `ReportDocumentSectionsPerRuleObservation` (type) **experimental**: `string` - ReportDocumentSectionsPerRuleObservation is has the shape the schema gives it.
+- `ReportDocumentSectionsPerRuleObservation` (type) **experimental**: `string` - ReportDocumentSectionsPerRuleObservation is how the project's config stands for the rule.
 - `ReportDocumentSectionsPerRuleObservation.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentSectionsPerRuleObservation has no field for, under its exact name, is refused.
 - `ReportDocumentSectionsPerRuleObservation.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentSectionsPerRuleObservation.
+- `ReportDocumentSectionsPerRuleObservationAsSet` (const) **experimental**: `ReportDocumentSectionsPerRuleObservation = "as-set"` - The values of ReportDocumentSectionsPerRuleObservation.
+- `ReportDocumentSectionsPerRuleObservationExcluded` (const) **experimental**: `ReportDocumentSectionsPerRuleObservation = "excluded"` - The values of ReportDocumentSectionsPerRuleObservation.
 - `ReportDocumentSectionsPerRuleObservationHeld` (const) **experimental**: `ReportDocumentSectionsPerRuleObservation = "held"` - The values of ReportDocumentSectionsPerRuleObservation.
 - `ReportDocumentSectionsPerRuleObservationNotHeld` (const) **experimental**: `ReportDocumentSectionsPerRuleObservation = "not held"` - The values of ReportDocumentSectionsPerRuleObservation.
 - `ReportDocumentSectionsPerRuleObservationNotObserved` (const) **experimental**: `ReportDocumentSectionsPerRuleObservation = "not observed"` - The values of ReportDocumentSectionsPerRuleObservation.
@@ -1881,6 +1883,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `15208530884f0c1436b052059708d4ba3fd57a97a6156e6dd005c8606737c229` the wiring the project form of init prints, in one value: model gains ProjectWiring, WiringLine, WiringKind with its six kinds and the three hook tiers, so a check of the project reads the same lines init prints, experimental
 - step `a5a25aa2b7a75f3ed2121182c4820aa9c7b5eecc3980d6f3465cc443cf2d073a` the state file's format 2: model.ProjectState keeps one withdrawn list for each source (WithdrawnList, with For, Releases and Read), so a rulebook that is also a project keeps the parent's list and the project's apart; experimental
 - step `2aff763ea511c8a5b20e6ef22c5cc353d3a9a2bb5c6eacac5b3ec0bf652d4c85` model gains ProjectLock.CopiedPresets, the presets a lock holds as copied, or none with no lock, so the edited-copy check reads them without testing the lock for nil, as ReleaseVersion does. Experimental, before release 1 ships.
+- step `79f9e03d0a45ba72d14362e887dfeda75a76748e2301b64176d03fd9efd59223` The contract goes 1.4 to 1.5, a minor: the report schema's per_rule observation gains the values as-set and excluded, the two observations a project sees beside held, not held and not observed; a reader that does not know a value reads the entry as not observed, never as held.
 - step `ec074141b5549c7483ae2c702991a02bb19967eddbea2daf25d1749d0b5fea87` the parts picker of the project form of init: model gains PartChoice, LayerChoice and Counts, the picker's rows and the summary's counts of the rules that apply, and coreapi gains ReadProjectChoices, ProjectChoices, TickedParts and PickParts, experimental
 - step `e304fd811ec1a09775708c53cdbb2d16dddc1efd55d5f1d31c2127a1a417fb5a` the state file keeps a rulebook's archive in its source's withdrawn list, still format 2: model gains StateArchive, WithdrawnList gains Archived, ProjectState gains List, and ProjectState.Read takes the archive read. Experimental, before release 1 ships.
 - step `b23c47284bd4668c58a83048859b406e9b275546a2f7f4de38fdaff949093ccd` the wiring finding: model gains GateWiringMissing, WiringLine.Files (the files a check reads for the line, named by the one wiring value), WiringSeen and ProjectCheck.Wiring, and ProjectWiringAsk gains Agents, so check reads the lines init prints and invents none; experimental

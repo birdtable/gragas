@@ -90,7 +90,7 @@ func TestRunGragasStampsTheCallLimitAndPassesTheRunThrough(t *testing.T) {
 // TestSlowestCallWarnsPastTheProductsLimit: run-gragas names the slowest plugin call a CI run's gragas reported, and
 // adds a GitHub ::warning, never a red, only when its time is past the product's limit, read from planted reports.
 // Risk: CI holds a call to its own longer bound, so a plugin a person's run would end at 5 s lands green and unseen
-// (#181's review); or the warning fires on a call within the limit and is learned to be ignored. The 5 s and 4.9 s
+// (a review's finding); or the warning fires on a call within the limit and is learned to be ignored. The 5 s and 4.9 s
 // rows are the in-test controls: no warning. A report whose plugin or operation is no word a manifest or the contract
 // spells is not gragas's, so a newline, a CR or a % in it never reaches the log as a workflow command or a changed
 // warning; the hyphenated name is the control that a real one still warns.

@@ -191,10 +191,10 @@ describe("the contract's majors", () => {
       cause: {
         kind: "not-ready",
         documentVersion: "0.9",
-        readerVersion: "1.4",
+        readerVersion: "1.5",
       },
     });
-    expect(notReadyFrame("bundle.json", "0.9", "1.4")).toContain("0.9");
+    expect(notReadyFrame("bundle.json", "0.9", "1.5")).toContain("0.9");
   });
 
   it("a newer major is the not-ready frame naming both versions", async () => {
@@ -206,12 +206,12 @@ describe("the contract's majors", () => {
       cause: {
         kind: "not-ready",
         documentVersion: "2.0",
-        readerVersion: "1.4",
+        readerVersion: "1.5",
       },
     });
-    const frame = notReadyFrame("bundle.json", "2.0", "1.4");
+    const frame = notReadyFrame("bundle.json", "2.0", "1.5");
     expect(frame).toContain("2.0");
-    expect(frame).toContain("1.4");
+    expect(frame).toContain("1.5");
   });
 });
 

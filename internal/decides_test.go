@@ -9,12 +9,12 @@ package internal
 // switch, a type switch, a range, a comparison, a logical operator or a map
 // key that reads a field of a contract type not marked as deciding. A package
 // is walked unless displayOnly names it with its reason, so a new package
-// that reads a contract value is walked without anyone listing it (#600). It
+// that reads a contract value is walked without anyone listing it. It
 // follows no data flow past one statement: a value copied out of the field in
 // an if's, a for's or a switch's init is read as part of the decision, but one
 // copied in an earlier statement, or one a helper returns, is not followed,
 // since the mark is at the type (A46). The walk is here, not in a shared
-// helper, until #507's G13 makes internal/dev/goast.
+// helper, until it moves to a shared package of internal/dev.
 
 import (
 	"encoding/json"
@@ -244,7 +244,7 @@ type admission struct {
 // admissions are the rows. ReadBundle holds a history step's display copy,
 // HistoryEntry.Status, equal to after.status, the value that decides, and only
 // refuses when they differ (the nil check and the comparison with
-// after["status"], gragas#1980, #2096).
+// after["status"]).
 func admissions() []admission {
 	return []admission{{
 		pkg: "internal/core/contract", fn: "splitStatus", field: "HistoryEntry.Status", reads: 2,
@@ -633,7 +633,7 @@ func strayRows(display map[string]string, readers []string) []string {
 // every field of the contract types is marked one way; every deciding
 // context is a package or planned; and every displayOnly row names a package
 // that selects a contract field and does not decide (arch.ports.19, A46,
-// #600, gates.plants.1). Planted failure: a read of a display-only field in
+// gates.plants.1). Planted failure: a read of a display-only field in
 // coreapi, or in a package on neither list.
 func TestNoDecisionReadsAContractFieldThatIsDisplayOnly(t *testing.T) {
 	t.Parallel()
@@ -734,7 +734,7 @@ func plantedIn(t *testing.T, w *walker, path, body string) (pkgReads, error) {
 // package nobody gave a row; listed display only with its reason, it passes
 // (the clean control). A row on a deciding context, a row for a package that
 // selects no contract field, and a row for no package that depends on the
-// contract types are each refused (#600). Planted failure: the walk scoped
+// contract types are each refused. Planted failure: the walk scoped
 // to the deciding contexts alone, or a row that exempts in advance.
 func TestAPackageOnNeitherListIsWalked(t *testing.T) {
 	t.Parallel()
@@ -897,7 +897,7 @@ func TestWhatTheWalkCannotReadIsRefused(t *testing.T) {
 
 // TestTheAdmissionOfTheStatusComparisonIsExactBothWays: ReadBundle's two reads
 // of HistoryEntry.Status in splitStatus (the nil check and the comparison with
-// after.status, gragas#2096) are the one admission, and it is exact: those two
+// after.status) are the one admission, and it is exact: those two
 // reads in that function pass (the clean control); a read of Status in an if in
 // another function of the package, a third read inside splitStatus, and a read
 // of another display-only field beside them are red; and the row left in with
