@@ -47,7 +47,8 @@ type planRun struct {
 	// cmd is the command that asks; it takes --apply.
 	cmd    *cobra.Command
 	change changer
-	// next is the command line with --apply, the line a declined run ends on.
+	// next is the command line with --apply, the line a declined run ends on;
+	// a shown plan names its own, since it has no --apply.
 	next string
 	// ask is whether a person can answer: s.canAsk(), so not under --json,
 	// in CI or off a terminal.
@@ -55,6 +56,9 @@ type planRun struct {
 	// name, what and confirmed are a step's that cannot be taken back: the
 	// thing it removes, what that is, and what --confirm gave (run.Plan).
 	name, what, confirmed string
+	// shown is a plan this build shows and does not apply: its command takes
+	// no --apply (run.Plan).
+	shown bool
 }
 
 // plan runs pr's change through the form of internal/cli/run and returns the
@@ -72,7 +76,7 @@ func (s *session) plan(ctx context.Context, pr planRun) int {
 	return run.Run(ctx, planHost{s}, run.Plan{
 		Path: pr.cmd.CommandPath(), Takes: pr.cmd.Flags().Lookup(strings.TrimPrefix(applyFlag, "--")) != nil,
 		Applying: err == nil && applying, Change: pr.change, Next: pr.next, Ask: pr.ask,
-		Name: pr.name, What: pr.what, Confirmed: pr.confirmed,
+		Name: pr.name, What: pr.what, Confirmed: pr.confirmed, Shown: pr.shown,
 	})
 }
 
