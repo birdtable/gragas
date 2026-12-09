@@ -365,7 +365,7 @@ Five kinds of input come from a program or a repository the engine does not cont
 |---|---|---|
 | a tool's output | a cell's pass or fail, an observation word | message text, the tool's docs URL |
 | a plugin's answer | the steps it asks gragas to run, each held to its grants, and the entries, findings and ranks it reports, which a cell and an observation word read | message text, the tool's docs URL |
-| a fetched release | the digest list and the key fingerprint, which decide whether it is accepted | changelog prose, rule prose, remedies, translations |
+| a fetched release | the digest list and the key fingerprint, which decide whether it is accepted; a rule map's rulebook and each row's left, arrived and mark, which decide which map a switch reads, which rule it re-keys a waiver or baseline to, and whether it shows the rule as kept, tighter or weaker | changelog prose, rule prose, remedies, translations |
 | a report file | the fidelity finding kinds the report states, `fail-on` | free text, names |
 | a signals batch | the counts it carries | everything else |
 
