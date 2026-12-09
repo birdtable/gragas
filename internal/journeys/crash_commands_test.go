@@ -111,6 +111,10 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		dir = boundRepo(t)
 	case "proved":
 		dir = promoteRepo(t)
+	case "project":
+		// a project that pins the check journeys' book from a folder, with
+		// no waivers file yet: waive adds the first waiver
+		dir = projectRepo(t, "gate")
 	default:
 		t.Fatalf("%s: the seed %q is none the journey knows", w.Command, w.Seed)
 	}
