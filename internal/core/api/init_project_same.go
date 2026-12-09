@@ -47,7 +47,7 @@ func heldAlready(tree port.Tree, root model.Root, inputs []model.Input, lock mod
 	}
 	held, err := project.ParseLock(lockPath(), b)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("%s does not read: %w", lockPath(), err)
 	}
 	if held.Release != lock.Release || held.BundleDigest != lock.BundleDigest {
 		return false, moved(lockPath())
