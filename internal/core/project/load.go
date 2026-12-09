@@ -117,11 +117,12 @@ func Load(ctx context.Context, tree port.Tree, names port.FileNames, remote port
 // lock's release as its rulebook, opened and summed as Load does, and a pin
 // that holds that release's version and the tree's own sum, so the index
 // keyed on it (BookKey) is keyed on what was read; the version the pin's file
-// names is kept as Bumped. The copy is never fetched:
-// one the cache does not hold is not ready, naming the release. The copy is
-// held to the lock before it is read: hold, which the caller builds from the
-// lock's bundle_digest (this context imports no other), answers the copy's
-// root, and a copy it refuses is refused, as Load refuses a pin mismatch.
+// names is kept as Bumped. The copy is never fetched: one the cache does not
+// hold is not ready, naming the release. The copy is held to the lock before
+// anything is read from it: hold, which the caller builds from the lock's
+// bundle_digest (this context imports no other), is given the copy's root once
+// the tree has opened it, and a copy it refuses is refused, as Load refuses a
+// pin mismatch.
 func AtLock(ctx context.Context, tree port.Tree, remote port.Remote, l Loaded, lock *model.ProjectLock, hold func(book model.Root) error) (Loaded, error) {
 	held := lock.ReleaseVersion()
 	if held == "" || l.Pin.Version == "" || held == l.Pin.Version {
