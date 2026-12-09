@@ -1,9 +1,0 @@
-kind: Added
-body: >-
-  **Contract 1.5: a report names two more observations.** A rule of the project report's
-  `per_rule` may now stand as `as-set` (the project runs the entry as the preset ships it) or
-  `excluded` (an overlay dropped the rule, so the config does not hold it), beside `held`,
-  `not held` and `not observed`. Consumer action: a reader of 1.4 keeps working on a report that
-  carries only the old values; a reader that meets a value it does not know reads the entry as
-  `not observed`, never as `held`.
-time: 2026-12-09T05:00:00.00000+01:00
