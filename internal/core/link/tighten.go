@@ -103,7 +103,7 @@ func valueStep(rank Rank, was, next model.Binding) (bool, *Against) {
 // optionsStep is whether next's options are was's, or why they are not: an
 // options change carries no word, since the rank op ranks a value at a key and
 // never an options map, and dropping an option can as well turn a check off as
-// loosen one (gragas#1554). So the same options are the same, and any other
+// loosen one. So the same options are the same, and any other
 // options cannot be compared.
 func optionsStep(_ Rank, was, next model.Binding) (bool, *Against) {
 	if stable(was.Options) == stable(next.Options) {

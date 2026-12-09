@@ -1,5 +1,5 @@
 // Package run is the seam a plan command ends through (S43, A9; architecture 5,
-// step 6b of #444): the one form of the dry run, the question at a terminal and
+// step 6b): the one form of the dry run, the question at a terminal and
 // the apply, written over a Host the root implements. It holds no command and
 // no cobra: the root says whether the command takes the flag and whether it was
 // given, so a command package never reaches the root to run a plan.

@@ -482,7 +482,7 @@ func TestTheSumHoldsWhatTheDigestHolds(t *testing.T) {
 	}
 }
 
-// TestTwoChangesMadeApartAddUpWithNoLineForBoth is gragas#825: two pull
+// TestTwoChangesMadeApartAddUpWithNoLineForBoth: two pull
 // requests each record the step their own change made, from the same main;
 // the code that holds both is held by the base and the two steps, in either
 // order, with no line for the two together. Planted: the record with one

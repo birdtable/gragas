@@ -121,8 +121,8 @@ func movedSince(ports port.Ports, root model.Root, cp copyDetail, left map[strin
 	return Moved{Path: cp.Path, Now: now, Expected: want, By: laterRuns(later, cp.Path)}, true, nil
 }
 
-// sayLine is argv as one line, or "" where the shell has no line for rm or cp
-// (go-console#218): the file still says its step as data, and the command tree
+// sayLine is argv as one line, or "" where the shell has no line for rm or cp:
+// the file still says its step as data, and the command tree
 // says it in words. A path no line can carry is refused; %q, since the path is
 // the value the line refused, so it is printed escaped, never raw on the screen.
 func sayLine(line Liner, argv []string, p string) (string, error) {

@@ -78,7 +78,7 @@ type pluginRead struct {
 	note    func(ctx context.Context, n plugin.Noted) error
 	root    model.Root
 	// tree and writer mirror the files a read step matches into the scratch
-	// folder (gragas#1173); a read with neither mirrors nothing.
+	// folder; a read with neither mirrors nothing.
 	tree   port.Tree
 	writer port.Writer
 	// found, when set, is told the tool the read's steps bound to.
@@ -100,7 +100,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	if name != "" {
 		// A dependency folder holds code the tool loads, so a read with one
 		// runs at the sandboxed level only; below it the step runner refuses,
-		// naming the levels (gragas#1173).
+		// naming the levels.
 		if l, ok := resolveLink(p.Manifest(), r.root, dir); ok {
 			resolve, floor, level = l, plugin.LevelSandboxed, model.Sandboxed
 		}

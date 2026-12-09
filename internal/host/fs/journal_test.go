@@ -163,7 +163,7 @@ func TestAJournalThatCannotBeWrittenStopsTheEffect(t *testing.T) {
 	}
 }
 
-// TestAJournalThatIsNotAPlainFileIsNotRead (gragas#2441, go-run v0.9.1): runlog
+// TestAJournalThatIsNotAPlainFileIsNotRead (go-run v0.9.1): runlog
 // reads a log only when it is a plain file, as it writes one, so Records over a
 // folder where the journal is, or a link to another file that holds a run, is an
 // error that names the journal and reads nothing: runlog.ErrNotPlain. The

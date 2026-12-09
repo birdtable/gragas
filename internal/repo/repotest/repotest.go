@@ -73,7 +73,7 @@ func ToolPin(doc *ordered.Map, id string) (says string, sums []string, err error
 // build info (go version -m) names the main module and every dependency that has
 // a sum, each as a line of tools/go.sum, so a program built before a pin moved,
 // or against other dependencies than the lock's, is refused. A source build
-// carries no release sha, so none is read (gragas#1288): a sha256 pins a
+// carries no release sha, so none is read: a sha256 pins a
 // downloaded release program, and this holds a program the hook builds itself.
 func BuiltPinned(root, bin string) error {
 	info, err := buildinfo.ReadFile(bin)
@@ -147,13 +147,13 @@ func RunTaskFrom(t *testing.T, root string, inherited []string, taskfile, name s
 		t.Fatal(err)
 	}
 	bin := filepath.Join(abs, ".tools", "bin")
-	var gateDir []string // the copy has no ./cmd/gragas-dev for GATE's go run, so the gate is the repository's, by the environment (gragas#1655)
+	var gateDir []string // the copy has no ./cmd/gragas-dev for GATE's go run, so the gate is the repository's, by the environment
 	cmd := exec.CommandContext(t.Context(), "task")
 	cmd.Path, cmd.Err = PinnedTask(t, root, inherited), nil // the clone's own, set after the call: the constant above is what the rule reads
 	if taskfile != "" {
 		// TOOLS is read by sh in a member's command, where a backslash is an
 		// escape; the real Taskfile's default is slash-separated, so this
-		// override is too (gragas#1391). ToSlash is identity on Unix.
+		// override is too. ToSlash is identity on Unix.
 		cmd.Args = append(cmd.Args, "--taskfile", taskfile, "TOOLS="+filepath.ToSlash(bin), "SMOKE_RUN=^$", `GATE=go run -C "$GATE_DIR" -trimpath ./cmd/gragas-dev`)
 		gateDir = append(gateDir, "GATE_DIR="+abs)
 	}
@@ -165,8 +165,8 @@ func RunTaskFrom(t *testing.T, root string, inherited []string, taskfile, name s
 	out, err := cmd.CombinedOutput()
 	// A member's tool (a formatter, node) prints a file with the host's
 	// separator, a backslash on Windows; the checks name a file with forward
-	// slashes, so a member's output is read in that one form on every system
-	// (gragas#1391). ToSlash is identity on Unix.
+	// slashes, so a member's output is read in that one form on every system.
+	// ToSlash is identity on Unix.
 	return filepath.ToSlash(string(out)), err == nil
 }
 
@@ -256,7 +256,7 @@ func VarLine(task, name string) string {
 func GateBinary(t *testing.T, abs string, inherited []string) string {
 	t.Helper()
 	// GATE runs this binary through sh, where a backslash is an escape and a
-	// program is found only under its .exe on Windows (gragas#1391); the path is
+	// program is found only under its .exe on Windows; the path is
 	// built with that suffix and handed back slash-separated. GoEXE and ToSlash
 	// are identity on Unix.
 	out := filepath.Join(t.TempDir(), "gragas-dev"+GoEXE(t, inherited))
@@ -307,8 +307,8 @@ func ModToolchain(mod string) (string, bool) {
 	return goLine, goLine != ""
 }
 
-// PinnedPath is the clone's own copy of a tool task tools places, by the name go builds it under here
-// (gragas#1370): a test that opens it by its bare name finds nothing on Windows, where it is <tool>.exe.
+// PinnedPath is the clone's own copy of a tool task tools places, by the name go builds it under here:
+// a test that opens it by its bare name finds nothing on Windows, where it is <tool>.exe.
 func PinnedPath(t *testing.T, root string, inherited []string, name string) string {
 	t.Helper()
 	abs, err := filepath.Abs(root)

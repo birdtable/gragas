@@ -74,7 +74,7 @@ func applies(d shell.Dialect, c *cobra.Command, args []string) (string, error) {
 
 // ruleArgv is the words of applies, before --apply and any quoting, and the
 // index where its flags end: that of the -- it writes, else len(argv). A bool flag the person set to false is replayed
-// as --x=false, for a bare --x means true (gragas#1642). The arguments come
+// as --x=false, for a bare --x means true. The arguments come
 // after the flags and a -- where any starts with a dash, so none is replayed
 // as a flag; with none that does, they stay before the flags as typed.
 func ruleArgv(c *cobra.Command, args []string) ([]string, int) {

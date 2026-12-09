@@ -27,7 +27,7 @@ type GateIn struct {
 	NoBase      bool
 	// TipRef is the base ref, and TipHistory history.jsonl at its tip, where
 	// the rulebook stands now: a base whose history began again at a restart
-	// since the merge base holds the branch to the restart (gragas#2603).
+	// since the merge base holds the branch to the restart.
 	TipRef     string
 	TipHistory []byte
 	// Unrecorded is what judging each commit since the merge base found, as

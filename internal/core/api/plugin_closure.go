@@ -12,7 +12,7 @@ import (
 	"github.com/birdtable/gragas/internal/readglob"
 )
 
-// A config's set is what the plugin's plan reads (gragas#1173): the scratch
+// A config's set is what the plugin's plan reads: the scratch
 // folder holds the config alone, so before a read step runs, the tracked files
 // of the config's own folder that the step's glob matches are mirrored into
 // the scratch folder, at the path the glob sees them at. A file no glob matches

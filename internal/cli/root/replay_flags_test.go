@@ -36,7 +36,7 @@ func parsedBack(t *testing.T, line string) (*cobra.Command, []string) {
 	return c, c.Flags().Args()
 }
 
-// TestAnApplyLineReplaysABoolFlagSetToFalseAsFalse (gragas#1642): a bool flag
+// TestAnApplyLineReplaysABoolFlagSetToFalseAsFalse: a bool flag
 // the caller set to false is replayed as --x=false, and the line, parsed back,
 // sets it to false; a bool set to true stays a bare --x, and a flag not set is
 // not replayed. The plant is the bare --keep, which parses back as true.
@@ -70,7 +70,7 @@ func TestAnApplyLineReplaysABoolFlagSetToFalseAsFalse(t *testing.T) {
 }
 
 // TestAnApplyLineWritesAnArgumentThatStartsWithADashAfterTheDashes
-// (gragas#1642, a review nit on PR 1641): `gragas rule promote -- -x`
+// (a review nit on PR 1641): `gragas rule promote -- -x`
 // replays -x after --, before no flag and with --apply ahead of the --, so the
 // line parses back with -x as the argument. An argument with no dash stays
 // where it was typed.
@@ -98,7 +98,7 @@ func TestAnApplyLineWritesAnArgumentThatStartsWithADashAfterTheDashes(t *testing
 	}
 }
 
-// TestNoBoolFlagOfTheTreeDefaultsToTrueUnlessItIsReplayedAsFalse (gragas#1642):
+// TestNoBoolFlagOfTheTreeDefaultsToTrueUnlessItIsReplayedAsFalse:
 // every bool flag of every command defaults to false, so a replay of one set to
 // false never changes the value the person meant; replays write --x=false for
 // the first that does not, and this row then needs no change.
@@ -132,7 +132,7 @@ func mustSplit(t *testing.T, line string) []string {
 	return words
 }
 
-// TestAnApplyLineAppliesWhenAFlagsValueIsTheDashes (gragas#1642, a review
+// TestAnApplyLineAppliesWhenAFlagsValueIsTheDashes (a review
 // change on PR 2402): a flag whose value is -- (--name --) is replayed as
 // --name --, and --apply goes after that value, not before it: the line parsed
 // back has name set to -- and apply true, with and without a -- of its own

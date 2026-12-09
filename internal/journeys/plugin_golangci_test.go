@@ -14,7 +14,7 @@ import (
 )
 
 // golangciBundle is the installed golangci-lint bundle of the version the repository
-// carries: the folder plugin add is given, below plugins/ of this tree (gragas#2033).
+// carries: the folder plugin add is given, below plugins/ of this tree.
 func golangciBundle(version string) string {
 	return filepath.Join(moduleRoot(), "plugins", "golangci-lint", version)
 }
@@ -107,7 +107,7 @@ func TestTheLocksDigestOfEachInstalledPluginIsTheToolsFilesPin(t *testing.T) {
 	}
 }
 
-// TestAFreshCloneWithTheRealPluginsInstalledListsNoneApproved (gragas#2033):
+// TestAFreshCloneWithTheRealPluginsInstalledListsNoneApproved:
 // a rulebook repository that carries the installed plugins, locked and
 // pinned, on a machine that approved nothing: plugin list says none is
 // approved. That a project check below such a clone ends not ready, naming
@@ -161,8 +161,8 @@ func approvedRows(answer string) ([]string, error) {
 	return out, nil
 }
 
-// TestInstallingTheOtherThreeRealPluginsAddsLocksApprovesAndListsEach
-// (gragas#2033): ast-grep 1.1.1, eslint 1.0.1 and tsc 1.0.1, from the folders
+// TestInstallingTheOtherThreeRealPluginsAddsLocksApprovesAndListsEach:
+// ast-grep 1.1.1, eslint 1.0.1 and tsc 1.0.1, from the folders
 // this tree carries, with golangci-lint 1.0.2: each is added by plugin add
 // and locked at the digest tools.yaml pins, is listed not approved, and is
 // listed approved after plugin approve with that digest; the screen of the

@@ -24,7 +24,7 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// A sandboxed run (gragas#923) is started as gragas's own binary, Config.Self,
+// A sandboxed run is started as gragas's own binary, Config.Self,
 // with exit.HeldWord and the argv exit.Held writes: the held child, which
 // sets go-proc's block with the run's files held to the folders the argv
 // names and execs the tool (host/sandbox's Child). It goes through proc.Run
@@ -243,7 +243,7 @@ func (e *noBlock) Is(target error) bool {
 }
 
 // holding is the folders a step at the sandboxed level is held to, and
-// nothing above them (gragas#923; #2309 point 5): read-write, the scratch
+// nothing above them: read-write, the scratch
 // folder, the run's Home, each cache variable's folder of the grant and the
 // Home's kept cache; read-only, the folder of the program's real path, that
 // of its script's, and the folder linked into the scratch folder (linked,
@@ -300,7 +300,7 @@ func (b *bound) holding(l launch, f model.Found, linked string) (*holding, error
 // by file ID, confine.Below), or one of them cannot be compared with it; nil
 // otherwise. root or home empty is not compared. A program installed there
 // would hand the step a read of the whole project, or of every file of the
-// account, through its own folder (gragas#924, the review of gragas#923).
+// account, through its own folder.
 func tooWide(dir, root, home string) error {
 	if filepath.Dir(dir) == dir {
 		return errors.New("is the root of its volume")
@@ -324,7 +324,7 @@ func tooWide(dir, root, home string) error {
 const probeWait = 30 * time.Second
 
 // StartCheck is the start check of the sandboxed level (host/sandbox's
-// Config.StartCheck), gragas#924: gragas's own binary is run twice as the
+// Config.StartCheck): gragas's own binary is run twice as the
 // probe (exit.ProbeWord), with a nonce, the address of a listener the parent
 // opened on this machine's loopback and a file the parent made outside every
 // folder the probe is granted. First with no block, the control: it must

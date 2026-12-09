@@ -21,7 +21,7 @@ import (
 const probeDial = 5 * time.Second
 
 // Probe is the start check's program (exit.ProbeWord), which cmd/gragas
-// dispatches before anything else (gragas#924), with context.Background():
+// dispatches before anything else, with context.Background():
 // the dial's own bound (probeDial) and the parent's deadline on the run are
 // what end it, as no signal context is set up yet. Its argv is the parent's
 // nonce of 32 lower-case hex digits, the address of the parent's listener,

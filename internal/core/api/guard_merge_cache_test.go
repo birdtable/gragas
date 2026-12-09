@@ -9,7 +9,7 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// TestATreeBeforeIsAForkAndAWriteOverItLeavesTheCachedTreeAlone (gragas#1205):
+// TestATreeBeforeIsAForkAndAWriteOverItLeavesTheCachedTreeAlone:
 // a replay writes its lines and files over the tree before it, and that tree
 // is the cache's own: the next judge of the merge reads it again as the tree
 // after of one commit and the tree before of the next, and the three-way reads

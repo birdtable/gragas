@@ -9,8 +9,8 @@ import (
 
 // TestGlobGrammarIsTheContracts holds that the codec asks the grammar of
 // internal/readglob and keeps no copy: a glob the grammar's Parts refuses is
-// refused here, and one it takes is taken, so the two cannot drift apart
-// (gragas#2360). Risk: a second grammar that accepts or refuses what the first
+// refused here, and one it takes is taken, so the two cannot drift apart.
+// Risk: a second grammar that accepts or refuses what the first
 // does not. A pattern the old copy of the grammar held is among the rows, and
 // so are those only the contract's Parts judges (an empty glob).
 func TestGlobGrammarIsTheContracts(t *testing.T) {
