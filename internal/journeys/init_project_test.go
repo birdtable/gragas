@@ -18,7 +18,9 @@ func projectInitEnv(t *testing.T) (env map[string]string, source, sum string) {
 	t.Helper()
 	env = ruleEnv(t)
 	shortFolders(t, env)
-	source = releaseRepo(t, env)
+	// a plan holds the release to its hash through the digest list, so the
+	// book carries the list a publisher's release writer leaves
+	source = releaseRepoOf(t, env, withDigestList(projectBook()))
 	probe := projectRepo(t, "gate")
 	releasePin(t, probe, source, "")
 	first := run(t, probe, env, "fetch", "--apply")
