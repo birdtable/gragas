@@ -209,7 +209,8 @@ func TestEveryIdentifierThatDiffersBySystemIsDecided(t *testing.T) {
 // none of them; os.ModePerm, os.ModeSetuid and fs.FileMode.Perm, one
 // declaration on every port, whose use as a mode row L6's forbidigo refuses;
 // and os.File.Chown, which reaches the system only through a method of
-// another package's type, which the census does not follow.
+// another package's type, which the census does not follow, so only its
+// forbidigo row bans it.
 func theCensusHoldsItsFloor(t *testing.T, c *census.Census) {
 	t.Helper()
 	floor := strings.Fields(`
