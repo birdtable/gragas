@@ -125,7 +125,7 @@ func toolsCheck(ctx context.Context, j toolsCheckJob, out *say.Speaker) (problem
 // nodeVersionProblem is why the node of j's folder does not print the version
 // .node-version pins, or "". Both are read with their space trimmed, so the
 // carriage return node prints on Windows (PR 1124, W-2) and a file saved with
-// CRLF line ends are not a difference (gragas#1655, X106). node --version
+// CRLF line ends are not a difference (X106). node --version
 // prints v and the version; the file holds the version alone.
 func nodeVersionProblem(ctx context.Context, j toolsCheckJob) string {
 	data, err := os.ReadFile(under(j.dir, j.nodeVersion))
@@ -205,7 +205,7 @@ var goPinLine = regexp.MustCompile(`^      ([a-z0-9]+/[a-z0-9]+): \{sha256: ([0-
 // row says why it pins none there: no-sha256 for every system, and no-<goos>
 // for a platform of that system, as no-windows, read from the row as data so
 // no system is named here. Every other shape is a problem that names the row, so a
-// reformat never turns the check off in silence (gragas#1480): no row, a row
+// reformat never turns the check off in silence: no row, a row
 // that is not from: go, a platforms line of another shape, a platform pinned
 // twice, a pin beside no-sha256, a pin of a system beside its no-<goos>, so
 // a no-<goos> quiets only a system the row pins nothing for, and no pin for
@@ -368,7 +368,7 @@ func builtFromTheLock(ctx context.Context, environ []string, dir, bin string, su
 // versionLinesAreTheLocks is builtFromTheLock's judgement of the text go
 // version -m printed: a mod line, and its mod line, every dep line with a sum
 // and every => line each a line of the lock. A mod or dep line that carries no
-// sum because the module is replaced (gragas#2447) is held by the => line that
+// sum because the module is replaced is held by the => line that
 // follows it, which carries the replacement's sum; a mod line with neither is
 // not the lock's.
 func versionLinesAreTheLocks(out string, sums map[string]bool) bool {

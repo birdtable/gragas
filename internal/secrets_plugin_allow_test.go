@@ -1,6 +1,6 @@
 package internal
 
-// The one allow-list of .gitleaks.toml (gragas#2340): a pinned plugin's
+// The one allow-list of .gitleaks.toml: a pinned plugin's
 // recorded response.json holds linter names as {"key":"<linter>"}, which
 // gitleaks' generic-api-key reads as a key when the name is long. The
 // allow-list names the one value, never a shape, and

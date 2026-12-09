@@ -12,15 +12,15 @@ import (
 )
 
 // The goreleaser and changie presets are the base a repository copies, so each
-// is run through its own tool, pinned in tools.yaml (gragas#1037): a preset its
+// is run through its own tool, pinned in tools.yaml: a preset its
 // own tool refuses is a broken base. The reader of gragas check holds the same
 // two files in internal/core/audit; this is the tool's own word on them.
 
 // pinnedProgram is the .tools/bin copy of a tool task tools places, held to
 // tools.yaml's pin: by the sha256 of its program when it is a downloaded release
 // program, and by its build info against tools/go.sum, as task tools-check holds
-// it, when it is built from source (a source build matches no release sha,
-// gragas#1288). It puts .tools/bin first on
+// it, when it is built from source (a source build matches no release sha).
+// It puts .tools/bin first on
 // PATH for the test, so a command built by name after it is the pinned program.
 // It returns the program's path and what tools.yaml says its version run
 // prints.

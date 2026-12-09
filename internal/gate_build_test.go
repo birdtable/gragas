@@ -20,7 +20,7 @@ func sectionOf(t *testing.T, text, name string) string {
 	return body
 }
 
-// TestEachTierBuildsTheGatesProgramOnceBeforeItsFirstGateCall (gragas#2367): GATE is the binary gate-build builds, never
+// TestEachTierBuildsTheGatesProgramOnceBeforeItsFirstGateCall: GATE is the binary gate-build builds, never
 // go run, which hashed gragas-dev's import graph at the start of every member and timed out a member's step on a cold
 // cache; no go run of ./cmd/gragas-dev is left in the Taskfile's commands, gate-build is one go build of it, and the first
 // step of each tier, and of each task a person runs on its own that calls GATE, is gate-build. Planted: a go run of the

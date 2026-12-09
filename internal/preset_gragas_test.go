@@ -14,9 +14,9 @@ import (
 
 // TestTheGragasPresetHoldsTheKindsGragasComputes: presets/gragas/base.yaml
 // holds a key for each kind the gragas rows of the readers table compute, and
-// no other but the keys that compute the repository's own checks (gragas#928);
+// no other but the keys that compute the repository's own checks;
 // and a gragas row reads golangci-lint's config, so its files are
-// the golangci-lint row's, in its order (gragas#993).
+// the golangci-lint row's, in its order.
 // Planted failure: a key with no row and no computes, a row with no key, or a
 // gragas row whose files differ from golangci-lint's.
 func TestTheGragasPresetHoldsTheKindsGragasComputes(t *testing.T) {
@@ -76,7 +76,7 @@ func yamlMap(t *testing.T, rel string) *ordered.Map {
 
 // TestThePresetsComputesKeysAreTheOnesTheAuditComputes: the keys of
 // presets/gragas/base.yaml that carry computes are exactly audit.Computed's,
-// both ways (gragas#1974).
+// both ways.
 // Planted failure: the old preset with age: over the code that no longer
 // computes it, or a computed key the preset does not list.
 func TestThePresetsComputesKeysAreTheOnesTheAuditComputes(t *testing.T) {

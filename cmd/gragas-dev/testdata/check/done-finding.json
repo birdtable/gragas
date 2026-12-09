@@ -1,1 +1,1 @@
-{"schema":1,"contract":"1.4","command":"check","word":"done","findings":[{"kind":"tool-config","rule":"go.cycle.2","entity":".golangci.yml","msg":"the linter the rule binds is not on"}],"exempt":[],"not_checked":[]}
+{"schema":1,"contract":"1.5","command":"check","word":"done","findings":[{"kind":"tool-config","rule":"go.cycle.2","entity":".golangci.yml","msg":"the linter the rule binds is not on"}],"exempt":[],"not_checked":[]}

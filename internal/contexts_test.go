@@ -19,7 +19,7 @@ import (
 // The contexts of layers.yaml never import one another (arch.ports.8), and the
 // refusal is the boundary lint generated into .golangci.yml. gosec reads no
 // suppression comment and no generated-file header (cli.process.1,
-// gates.exemptions.1; gragas#397). These tests run that very file, with the
+// gates.exemptions.1). These tests run that very file, with the
 // pinned golangci-lint, over a small module in a temp folder, with and
 // without a plant (gates.plants.1).
 
@@ -171,7 +171,7 @@ func TestTheLintPinIsTheOneToolsYamlHolds(t *testing.T) {
 // here when dir is ""), and returns its report and whether it found nothing.
 // It fails the test when cmd would run any binary but bin, and when it is a
 // run without --allow-parallel-runners, which task lint passes: a run without
-// it waits on, or fails beside, a gate's lint on the same host (gragas#643).
+// it waits on, or fails beside, a gate's lint on the same host.
 func lint(t *testing.T, bin, dir string, cmd *exec.Cmd) (string, bool) {
 	t.Helper()
 	if cmd.Err != nil || cmd.Path != bin {
@@ -185,7 +185,7 @@ func lint(t *testing.T, bin, dir string, cmd *exec.Cmd) (string, bool) {
 	out, err := cmd.CombinedOutput()
 	// golangci-lint prints a finding's file with the host's separator, a
 	// backslash on Windows; the checks name a file with forward slashes, so the
-	// output is read in that one form on every system (gragas#1391). ToSlash is
+	// output is read in that one form on every system. ToSlash is
 	// identity on Unix.
 	return filepath.ToSlash(string(out)), err == nil
 }

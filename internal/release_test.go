@@ -9,10 +9,10 @@ import (
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
-// The release (gragas#914): the tier holds what a tree must pass before a tag,
+// The release: the tier holds what a tree must pass before a tag,
 // and the recipe runs the tier and then its own steps. The guard that refuses
 // a tree a release would not be the commit of is hatch tag, which hatch's own
-// tests hold (gragas#1655, gragas#2260).
+// tests hold.
 
 // taskCalls are the tasks one task of Taskfile.yml calls, in order.
 func taskCalls(t *testing.T, name string) []string {
@@ -25,7 +25,7 @@ func taskCalls(t *testing.T, name string) []string {
 }
 
 // TestTheReleaseTierKeepsWhatATreeMustPassBeforeATag holds the dispatch's
-// call: the tier is the guard, then #910's tier as it landed (the push tier,
+// call: the tier is the guard, then the tier as it landed (the push tier,
 // the uncached tests, the gate's own tests, the heavy tests, the full secret
 // scan) and the pty tests; the cross build, the dry release and crash
 // injection are the recipe's own steps, after the tier.
@@ -59,8 +59,8 @@ func TestTheReleaseTierKeepsWhatATreeMustPassBeforeATag(t *testing.T) {
 // TestTheReleaseBuildFetchesNothing holds the fetch ruling: release-fetch is
 // the recipe's one step with the network open, so the build runs with the
 // module proxy off and the module graph read-only. The build is gragas-release
-// build (gragas#1655, X211), which clones twice, holds each clone's sources
-// before goreleaser runs (gragas#1206), and compares what it built; hatch
+// build (X211), which clones twice, holds each clone's sources
+// before goreleaser runs, and compares what it built; hatch
 // release check and gragas-release verify then hold the first folder; its own tests hold each of those, and this one the order in its file.
 func TestTheReleaseBuildFetchesNothing(t *testing.T) {
 	t.Parallel()
@@ -206,7 +206,7 @@ func TestTheReleaseConfigBuildsEverySystemWindowsAmongThem(t *testing.T) {
 
 // releaseNative says what is wrong with the build of the gragas program in a
 // goreleaser config, for the PowerShell and cmd branch of the root's line maker
-// (pasteLine, gragas#1695, go-console#218): it writes a line whose first word
+// (pasteLine): it writes a line whose first word
 // is gragas there only because the program is a native executable, which
 // goreleaser names gragas.exe on windows, and neither a batch file nor a
 // script runs in its place. So the build is the Go builder's, of
@@ -270,14 +270,14 @@ func TestTheReleaseBuildsGragasAsANativeProgram(t *testing.T) {
 	}
 }
 
-// The explorer's three members each build the contract's dist before they read a thing
-// (gragas#1477): the typecheck and the lint read the contract from its built form, and a run on a
+// The explorer's three members each build the contract's dist before they read a thing:
+// the typecheck and the lint read the contract from its built form, and a run on a
 // tree with no dist is red. The typecheck and the lint then run their command through
 // scripts/write-nothing.ts, which names each file the command added, changed or removed, so a
-// member that begins to write under explorer/ fails the push that runs it (gragas#1510). The
+// member that begins to write under explorer/ fails the push that runs it. The
 // contract's build runs before the wrapper, as the step that places the dist, and only when the dist
 // is older than what it builds from (scripts/ensure-contract.ts): the build's own incremental emit
-// rewrote dist/fixtures under load and the guard read that as a write (gragas#1628).
+// rewrote dist/fixtures under load and the guard read that as a write.
 func TestEachExplorerMemberBuildsTheContractFirstAndTheTwoRunThroughTheGuard(t *testing.T) {
 	t.Parallel()
 	scripts := explorerScripts(t)

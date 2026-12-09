@@ -20,7 +20,7 @@ A change meets six moments, each with one question and one owner. A tier's wall 
 | Review | Does a second reader, who did not write it, find a hole? | the reviewer agents | none: it holds no member | rounds, not seconds |
 | Landing | Does the merged candidate pass once? | CI, on every pull request: the `landing` job of `.github/workflows/test.yml` runs `task landing-group` on the merged tree once for each of at most six groups of the members of `LANDING_FULL`, a runner a group; `task landing` is the same check whole, on one machine; CI leaves `test`, the journeys and the fresh goldens to the run's `test (ubuntu-latest)` job | `landing`: `warm` (by `landing-warm`, its public door, `tools-check` first), which compiles full's tests and runs none, then `full`, every member the push leaves out, then the goldens journeys afresh; each runs whatever the one before it ended, and the landing ends failed, naming each red member, when any was red (gragas#2600) | none of its own: `tier-warm`'s and `tier-full`'s lines run inside it |
 | Release | Does the tagged commit pass what only a release proves, with every member of full? | the hub, by dispatching `.github/workflows/release-tier.yml` at the commit | `release` | `tier-release` |
-| Tag | Does a pushed `v*` tag stand on a proved tree, build to the same bytes twice, and ship its licences and notices? | CI: `.github/workflows/release.yml`, on the tag's push; the one verdict on a tag, since the test workflow runs on no tag; it asks `gragas-dev proved --on tag` for a green run of main's push at the tagged commit and says what that run ran: every leg, or, on a tree a drain proved, no leg, Linux being the drain's proof and Windows and macOS not proved for the tag, with the last nightly's Windows and macOS jobs named for information alone and never as a condition; it reads the nightly's vuln job, builds twice at once and compares, checks and verifies the archives, then installs the tag's own archives with `.github/workflows/install-run.yml` on Linux, Windows and macOS; it publishes nothing | not a tier: it runs no test again | none |
+| Tag | Does a pushed `v*` tag stand on a proved tree, build to the same bytes twice, and ship its licences and notices? | CI: `.github/workflows/release.yml`, on the tag's push; the one verdict on a tag, since the test workflow runs on no tag; it asks `gragas-dev proved --on tag` for a green run of main's push at the tagged commit and says what that run ran: every leg, or, on a tree a drain proved, no leg, Linux being the drain's proof and Windows and macOS not proved for the tag, with the last nightly's Windows and macOS jobs named for information alone and never as a condition; it reads the nightly's vuln job, builds twice at once and compares, checks and verifies the archives, then installs the tag's own archives with `.github/workflows/install-run.yml` on Linux, Windows and macOS; its last job publishes the held archives, a draft first and undrafted only when every asset is there | not a tier: it runs no test again | none |
 | On demand | The long runs: what does a long run find? The suite on Windows and both macOS pools without race, race on every package and on macOS, the suite shuffled three times, the heavy tests, the long fuzz run, the explorer in both engines, the known vulnerabilities, the licences, the secrets in every commit, the release dry run and the release tier | CI: `.github/workflows/long-runs.yml`, every night on main and by dispatch at any branch; each job writes what it found to the run's summary, the report job comments each night on one standing issue (label `nightly-long-runs`) that a lead owns and routes each red from, a keeper job re-enables the workflow each night so GitHub's 60 days without activity never stop it, and nothing waits for it | not a tier | none |
 
 A builder's hand-in is the push tier. `full` holds every member the push leaves out: landing runs it on the merged tree. CI proves a change. Nobody runs a later moment's tier as their hand-in, and no moment has a tier of its own below push. A member that cannot meet its tier's budget moves only to a later blocking tier, never to a timer, never to on demand and never out of the gate.
@@ -161,7 +161,7 @@ A duration is not typed into prose (docs.freshness.4, gates.measures.1). `intern
 
 `gate/subsets.json` is one row a subset build (arch.layers.13, gragas#341): the part that must stay separable, the decision it stands on, and what its build must never link. `subset-build` builds `cmd/gragas-subset` and runs `TestEachGoSubsetLinksNothingItsRowForbids`, which holds the Go rows to `go list -deps` of each entry, with `cmd/gragas` as the control that links what they forbid and a package that embeds files. `explorer-test` runs `explorer/test/subset-builds.test.ts`, which builds each TypeScript row's package with the compiler and its own build config, into memory. It finds no source file of a forbidden package in the program, no forbidden name, climbing folder or marker in the output, and no forbidden package that resolves for the compiler or for an ES import from the package's folder. `@gragas/*` forbids every sibling, so `contract` builds with none resolvable; its build config leaves out its tests and fixtures, which the boundaries lint holds. A planted import of each forbidden package fails each TypeScript build, and the checker's own plants are each named. `gragas-dev gate` holds the file to `gate/schema/subsets.schema.json`, each decision it names to a record that `docs/reasons` lists by that exact name, the list to the base's: it only shrinks, and a row that lets more in (another build, entry or package, a forbidden entry or a marker dropped, `no_embeds` turned off, a package allowed) stands on a decision record the base does not hold.
 
-The workflows are `.github/workflows/test.yml`, `.github/workflows/release.yml`, `.github/workflows/release-tier.yml` and `.github/workflows/public-text.yml`, and the member `workflows` lints them. The release workflow proves a pushed tag and publishes nothing: publishing runs on a person's machine from the Taskfile.
+The workflows are `.github/workflows/test.yml`, `.github/workflows/release.yml`, `.github/workflows/release-tier.yml` and `.github/workflows/public-text.yml`, and the member `workflows` lints them. The release workflow proves a pushed tag and, in its last job, publishes it from the archives it proved; `task release-publish` is the by-hand fallback from the Taskfile.
 
 ## The final run
 
@@ -277,11 +277,13 @@ The sync engine is gone: no tool lays down root files from a template, a reposit
 gragas releases with GoReleaser and changie, both pinned in `tools.yaml`, from
 `.goreleaser.yaml`, run by the Taskfile (gragas#914). The release tier runs in CI,
 by `.github/workflows/release-tier.yml`, dispatched at a commit and called from
-long-runs.yml each night; a tag may read the record of that nightly call. No
-workflow publishes a release, which runs on a person's machine.
+long-runs.yml each night; a tag may read the record of that nightly call. Only
+release.yml's publish job publishes a release, after every proving job; a person's
+`task release-publish` is the fallback.
 
-- `.github/workflows/release.yml` proves a pushed `v*` tag, with a token that
-  reads and never writes, and no secret, and runs no test again. Its record job
+- `.github/workflows/release.yml` proves a pushed `v*` tag and publishes it, with a
+  token that reads, and writes contents in the publish job alone, and no secret,
+  and runs no test again. Its record job
   reads the proof the commit already has, through `gragas-dev proved --on tag`: a
   green run of main's push at the tagged commit. It is the one verdict on a tag,
   since the test workflow runs on no tag; a run on main that is red or not yet
@@ -303,7 +305,16 @@ workflow publishes a release, which runs on a person's machine.
   archives, the ones compare held: gragas installed from the tag's own archive on
   Linux, Windows and macOS, each from a new, empty home, the plugin approved once
   by digest, and `gragas check` over a fresh project ending green, the Windows leg
-  reported, not required. `internal/release_workflow_test.go` holds it.
+  reported, not required. Last of all, its publish job is the publishing: it
+  waits for record, build, compare and install and runs only when each ended
+  success, builds nothing, takes the `release` artifact compare uploaded, holds
+  each archive to the checksum file, creates the tag's release as a draft,
+  uploads the archives and the checksum file, and undrafts it only when the
+  draft holds every one of them (an archive for each system of `CROSS`, and the
+  checksum file); a draft that falls short stays one and the job is red. It is
+  the one job with `contents: write`, through `GITHUB_TOKEN` alone and no
+  secret. `task release-publish` stays as the by-hand fallback.
+  `internal/release_workflow_test.go` holds it.
 
 - `task release` is the tier a tree must pass before a tag: `hatch tag`,
   then the checks of full without its `test`, the heavy tests, the tests again uncached with `-race`, the

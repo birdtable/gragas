@@ -7,7 +7,7 @@ import (
 )
 
 // TestAnUnusedDirectiveFailsTheLint plants a //nolint directive that silences nothing, under the
-// generated config (gragas#1733, class 8: a suppression left behind once its finding is gone). The
+// generated config (class 8: a suppression left behind once its finding is gone). The
 // whole-tree lint is red and names nolintlint and the file; the same module with a directive that has
 // a finding to silence, and the same module with no directive, are green, so the lint is running and
 // reading the config. Risk: nolintlint's allow-unused dropped from the preset, so a stale suppression

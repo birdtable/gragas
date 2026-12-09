@@ -37,11 +37,11 @@ func taggedFiles() []model.File {
 func TestADigestListIsWrittenInTheFormatFetchReads(t *testing.T) {
 	t.Parallel()
 	files := taggedFiles()
-	l, err := release.DigestList(3, "1.4", files)
+	l, err := release.DigestList(3, "1.5", files)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "gragas-digests 1\nformat 3\ncontract 1.4\n" +
+	want := "gragas-digests 1\nformat 3\ncontract 1.5\n" +
 		sha("name: wrapcheck-plugin\n") + "  checkers/wrapcheck-plugin/checker.yaml\n" +
 		sha("tests\n") + "  checkers/wrapcheck-plugin/testdata/README.md\n" +
 		sha("rules: []\n") + "  core/rules.yaml\n" +
@@ -56,7 +56,7 @@ func TestADigestListIsWrittenInTheFormatFetchReads(t *testing.T) {
 	}
 	slices.Reverse(files)
 	given := slices.Clone(files)
-	again, err := release.DigestList(3, "1.4", files)
+	again, err := release.DigestList(3, "1.5", files)
 	if err != nil || !bytes.Equal(release.MarshalList(again), data) {
 		t.Errorf("the same files in another order wrote\n%s, %v\nwant the same bytes\n%s", release.MarshalList(again), err, data)
 	}
@@ -71,7 +71,7 @@ func TestADigestListIsWrittenInTheFormatFetchReads(t *testing.T) {
 // written.
 func TestADigestListRefusesWhatFetchWouldRefuse(t *testing.T) {
 	t.Parallel()
-	if _, err := release.DigestList(3, "1.4", taggedFiles()); err != nil {
+	if _, err := release.DigestList(3, "1.5", taggedFiles()); err != nil {
 		t.Fatalf("control: the clean release is refused: %v", err)
 	}
 	for _, c := range []struct {
@@ -81,18 +81,18 @@ func TestADigestListRefusesWhatFetchWouldRefuse(t *testing.T) {
 		plant    model.File
 		names    string
 	}{
-		{"climbs", 3, "1.4", model.File{Path: "../outside"}, "leaves the tag"},
-		{"absolute", 3, "1.4", model.File{Path: "/outside"}, "is absolute"},
-		{"not clean", 3, "1.4", model.File{Path: "core/./rules.yaml"}, "is not clean"},
-		{"backslash", 3, "1.4", model.File{Path: "core" + `\` + "rules.yaml"}, "backslash"},
-		{"control character", 3, "1.4", model.File{Path: "core/a\tb"}, "control character"},
-		{"not UTF-8", 3, "1.4", model.File{Path: "core/\xff"}, "is not UTF-8 text"},
-		{"space at an end", 3, "1.4", model.File{Path: "core/ rules.yaml"}, "space at an end"},
-		{"the list itself", 3, "1.4", model.File{Path: release.ListPath}, "the digest list itself"},
-		{".git", 3, "1.4", model.File{Path: ".git/config"}, "names .git"},
-		{"two of one path", 3, "1.4", model.File{Path: "core/rules.yaml", Data: []byte("other")}, "core/rules.yaml is two files"},
-		{"past the file bound", 3, "1.4", model.File{Path: "big", Data: make([]byte, release.MaxFile+1)}, "over the"},
-		{"format", 0, "1.4", model.File{Path: "fine"}, "the format 0"},
+		{"climbs", 3, "1.5", model.File{Path: "../outside"}, "leaves the tag"},
+		{"absolute", 3, "1.5", model.File{Path: "/outside"}, "is absolute"},
+		{"not clean", 3, "1.5", model.File{Path: "core/./rules.yaml"}, "is not clean"},
+		{"backslash", 3, "1.5", model.File{Path: "core" + `\` + "rules.yaml"}, "backslash"},
+		{"control character", 3, "1.5", model.File{Path: "core/a\tb"}, "control character"},
+		{"not UTF-8", 3, "1.5", model.File{Path: "core/\xff"}, "is not UTF-8 text"},
+		{"space at an end", 3, "1.5", model.File{Path: "core/ rules.yaml"}, "space at an end"},
+		{"the list itself", 3, "1.5", model.File{Path: release.ListPath}, "the digest list itself"},
+		{".git", 3, "1.5", model.File{Path: ".git/config"}, "names .git"},
+		{"two of one path", 3, "1.5", model.File{Path: "core/rules.yaml", Data: []byte("other")}, "core/rules.yaml is two files"},
+		{"past the file bound", 3, "1.5", model.File{Path: "big", Data: make([]byte, release.MaxFile+1)}, "over the"},
+		{"format", 0, "1.5", model.File{Path: "fine"}, "the format 0"},
 		{"contract", 3, "1", model.File{Path: "fine"}, `the contract "1"`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -115,10 +115,10 @@ func TestTheWriterIsHeldToTheCountOfFilesAListMayName(t *testing.T) {
 	for i := range files {
 		files[i] = model.File{Path: fmt.Sprintf("f/%06d", i)}
 	}
-	if _, err := release.DigestList(3, "1.4", files); err != nil {
+	if _, err := release.DigestList(3, "1.5", files); err != nil {
 		t.Fatalf("control: %d files are refused: %v", len(files), err)
 	}
-	_, err := release.DigestList(3, "1.4", append(files, model.File{Path: "g"}))
+	_, err := release.DigestList(3, "1.5", append(files, model.File{Path: "g"}))
 	refusedAs(t, err, release.ListMalformed, "over the")
 }
 
@@ -142,7 +142,7 @@ func FuzzDigestList(f *testing.F) {
 		for i, p := range strings.Split(paths, "\n") {
 			files = append(files, model.File{Path: p, Data: append(slices.Clone(data), byte(i))})
 		}
-		l, err := release.DigestList(3, "1.4", files)
+		l, err := release.DigestList(3, "1.5", files)
 		if err != nil {
 			if !readable(err) {
 				t.Fatalf("DigestList(%q) = %v; want refused", paths, err)

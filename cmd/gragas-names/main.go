@@ -3,14 +3,14 @@
 // private names list on, prints the place of each names finding, and fails
 // when there is one. It is built and run from this repository's Taskfile and
 // is not shipped. The names check reads every line of every file the load
-// reads, and each path (gragas#1741).
+// reads, and each path.
 //
 // The list is read from the settings file's names-file key and never from the
 // environment: a variable can be set by anything that starts the run, and the
 // key is in a file the owner holds. A run with the variable set says on stderr
-// that it is not read and goes on with the key (gragas#1625). A variable that
+// that it is not read and goes on with the key. A variable that
 // chooses another settings file, or a home but the account's own, is not ready
-// (config.OwnersSettingsFile, gragas#1629, #1958). A run with no list, a list it cannot read
+// (config.OwnersSettingsFile). A run with no list, a list it cannot read
 // or a line it cannot parse, or a rulebook it read no rule of, is not ready
 // (exit 4) and says nothing was scanned, so a gate that cannot look never
 // reads as a gate that looked and found nothing (supply.secrets.4). A finding
@@ -45,7 +45,7 @@ func wiring() Env {
 } // what main hands the run
 func main() {
 	// Ctrl+C and SIGTERM are the kit's: its Main cancels the context the run is
-	// given, on every system (gragas#1614).
+	// given, on every system.
 	os.Exit(term.Main(context.Background(), "gragas-names", os.Stderr, func(ctx context.Context, args []string) int {
 		return run(ctx, args, wiring(), os.Stdout, os.Stderr)
 	}))
@@ -53,7 +53,7 @@ func main() {
 
 // world is the machine's Tree and the embedded format schemas: all the load
 // reads, with Plugins and History ports that serve nothing. The close lets go of every folder the Tree opened, since
-// Windows refuses to remove a folder that is held open (gragas#927).
+// Windows refuses to remove a folder that is held open.
 func world(cfg config.Config) (port.Ports, func() error) {
 	tree := &hostfs.Tree{Mounts: cfg.Mounts}
 	schema := jsonschema.Embedded(assets.New(), "format/schema")
@@ -63,7 +63,7 @@ func world(cfg config.Config) (port.Ports, func() error) {
 // Env is what the run reads from the machine, so a test hands it doubles.
 type Env struct {
 	Getenv      func(string) string
-	AccountHome func() (string, error) // the system's record of the home, never a variable (gragas#1958)
+	AccountHome func() (string, error) // the system's record of the home, never a variable
 	Read        func(path string, mounts []string) ([]byte, error)
 	// World is the ports the load reads through, and how to let go of them.
 	World func(config.Config) (port.Ports, func() error)
@@ -169,7 +169,7 @@ func load(ctx context.Context, p port.Ports, dir, namesFile string) (coreapi.Boo
 // withoutNamesVar is getenv with the names variable hidden, so config.Load,
 // which lets the variable beat the key, finds the key's list only. A run that
 // has the variable set (every fleet session sets it) is told on diag that it
-// is not read, never what it holds, and goes on (gragas#1625).
+// is not read, never what it holds, and goes on.
 func withoutNamesVar(getenv func(string) string, diag *say.Speaker) func(string) string {
 	if getenv(config.NamesFileVar) != "" {
 		diag.Text("gragas-names: " + config.NamesFileVar + " is set and not read: the list comes from the settings file's " + namesKey + " key\n")
@@ -183,9 +183,9 @@ func withoutNamesVar(getenv func(string) string, diag *say.Speaker) func(string)
 }
 
 // notAskedHere is the run on a machine that holds no list: a release on a lent session passes -not-asked
-// (NAMES_NOT_ASKED=1, gragas#1566), and the member says it was not asked rather than fail for a list that is not there
+// (NAMES_NOT_ASKED=1), and the member says it was not asked rather than fail for a list that is not there
 // by design. The machine that owes the check cannot skip it: where the settings file's key names a list, the flag is
-// refused, and the run is red. The variable is not read here either (gragas#1625: every fleet session sets it, a lent
+// refused, and the run is red. The variable is not read here either (every session sets it, a lent
 // one too), so it neither refuses the flag nor stands in for the key. It reads the settings file alone, to see whether
 // the key is there, and never opens the list.
 func notAskedHere(env Env, out, diag *say.Speaker) int {

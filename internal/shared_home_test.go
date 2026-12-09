@@ -27,7 +27,7 @@ func (w world) importsAny(p *pkg, rel string, below bool) bool {
 	return false
 }
 
-// sharedPackages are the packages of line 1 (gragas#1753), read from go list: a package with a
+// sharedPackages are the packages of line 1, read from go list: a package with a
 // non-test file that is not a main, is not internal/model itself, sits outside internal/port and
 // internal/dev, and imports neither internal/model nor internal/port. A tree that has none is no tree
 // the check can judge: a go list that answered nothing would pass for ever.
@@ -92,7 +92,7 @@ func sharedHomes(tb *layers.Table, w world) ([]string, error) {
 	return out, nil
 }
 
-// TestSharedPackageHasAHome holds the line 1 (gragas#1753): each package that is no part of the
+// TestSharedPackageHasAHome holds the line 1: each package that is no part of the
 // product's domain (it imports neither internal/model nor internal/port, and is no main, no port, no
 // dev package) sits in a row of layers.yaml that says where its home is or why it is the product's, and
 // whose why names it. Risk: a leaf that arrives with no question of whether platform has it.

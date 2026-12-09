@@ -251,7 +251,7 @@ func TestSurfaceTakesNoReasonFlagAndNoStrayArgument(t *testing.T) {
 // TestEveryPortAndTheModelAreInTheListingWithMarks: the ports are the layer
 // table's, the model leaf is the model's. Each appears in the committed
 // listing as a type with a mark, and the model has exports to appear. The
-// count is the table's alone (gragas#2248): that the table names every field
+// count is the table's alone: that the table names every field
 // of port.Ports is held by arch.ports.15 and internal/port's own test, so
 // this row asks only that it names one.
 func TestEveryPortAndTheModelAreInTheListingWithMarks(t *testing.T) {

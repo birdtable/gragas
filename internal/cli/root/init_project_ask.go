@@ -19,7 +19,7 @@ import (
 // askProject fills in, by asking, the answers of form that no flag gave. It
 // asks nothing when nobody can answer. A question that is not answered is
 // left empty, and the form's check names its flag.
-func (s *session) askProject(ctx context.Context, cmd *cobra.Command, root model.Root, f *initFlags) (versionAsked bool) {
+func (s *session) askProject(ctx context.Context, cmd *cobra.Command, root model.Root, f *initFlags, read readChoices) (versionAsked bool) {
 	if !s.canAsk() {
 		return false
 	}
@@ -40,24 +40,22 @@ func (s *session) askProject(ctx context.Context, cmd *cobra.Command, root model
 		}
 	}
 	ask(&f.contentHash, "--content-hash", "The hash the release's tree must have, t2: and 64 hex digits, as its maintainer states it")
+	found, err := coreapi.DetectKinds(s.p.World, root)
+	if err != nil {
+		found = nil
+	}
 	if len(f.parts) == 0 {
-		if got, ok := s.askFor(ctx, cmd, "The parts of the rulebook to follow, comma separated", "--parts"); ok {
-			f.parts = splitList(got)
-		}
+		f.parts = s.askParts(ctx, cmd, *f, found, read)
 	}
 	if len(f.kinds) == 0 {
-		f.kinds = s.askKinds(ctx, cmd, root)
+		f.kinds = s.askKinds(ctx, cmd, found)
 	}
 	return versionAsked
 }
 
 // askKinds asks for the kinds of the project's files, offering the kinds its
 // files show: an empty answer keeps them.
-func (s *session) askKinds(ctx context.Context, cmd *cobra.Command, root model.Root) []string {
-	found, err := coreapi.DetectKinds(s.p.World, root)
-	if err != nil {
-		found = nil
-	}
+func (s *session) askKinds(ctx context.Context, cmd *cobra.Command, found []string) []string {
 	question := "The kinds of your files, comma separated"
 	if len(found) > 0 {
 		question += "; the files show " + strings.Join(found, ", ") + ", and an empty answer keeps them"

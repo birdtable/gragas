@@ -1,6 +1,6 @@
 package internal
 
-// The members that skip when their inputs are the base's (gragas#1159): go-task's status: runs git and
+// The members that skip when their inputs are the base's: go-task's status: runs git and
 // writes no checksum, so a killed or red run leaves nothing a later run could take for a pass. These
 // tests run go-task's own `--status` in a scratch repository, hold each member's input list to what
 // go list says the module reads, and hold the release tier to --force.
@@ -140,7 +140,7 @@ func wantRuns(t *testing.T, dir, what string, runs func(i int) bool) {
 	}
 }
 
-// TestAMemberIsSkippedOnlyWhenItsInputsAreTheBasesAndAnyChangeRunsIt holds the cases of gragas#1159:
+// TestAMemberIsSkippedOnlyWhenItsInputsAreTheBasesAndAnyChangeRunsIt holds the cases:
 // a tree equal to origin/main skips every member; a change to a Go file runs the Go members and leaves
 // the explorer's; a change to the explorer runs its two and not the Go ones; the contract files run
 // explorer-test alone; the licence list runs licences alone; a new untracked input, a committed change
@@ -179,16 +179,16 @@ func TestAMemberIsSkippedOnlyWhenItsInputsAreTheBasesAndAnyChangeRunsIt(t *testi
 			appendTo(t, d, "pkg/a.go", "var Y = 2\n")
 			wideGit(t, d, "commit", "-q", "-a", "-m", "change")
 		}, func(i int) bool { return skipMembers()[i].goFile }},
-		// The two members the Go files do not alone key (gragas#1710): the allowlist runs os-code, and each file the lint
+		// The two members the Go files do not alone key: the allowlist runs os-code, and each file the lint
 		// config is rendered from, or the tool's pin, runs the lint of the diff.
 		{"the os-code allowlist edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "gate/os-code-allowlist.txt", "row\n") }, func(i int) bool {
 			return skipMembers()[i].goFile && skipMembers()[i].name == "os-code"
 		}},
-		// The census's list and the lint config it is held to run os-code too (gragas#1750).
+		// The census's list and the lint config it is held to run os-code too.
 		{"the os-api list edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "gate/os-api.txt", "row\n") }, func(i int) bool {
 			return skipMembers()[i].goFile && skipMembers()[i].name == "os-code"
 		}},
-		// The OS-knowledge list runs it as well (gragas#2077).
+		// The OS-knowledge list runs it as well.
 		{"the os-knowledge list edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "gate/os-knowledge-allowlist.txt", "row\n") }, func(i int) bool {
 			return skipMembers()[i].goFile && skipMembers()[i].name == "os-code"
 		}},
@@ -337,11 +337,11 @@ func hostile(t *testing.T, dir string) []string {
 	return []string{"TASK_X_GENTLE_FORCE=1", "SKIP_UNCHANGED=1", "STAGED_ONLY=1", "COMMIT_STAGED_ONLY=1"}
 }
 
-// TestNoSettingOutsideTheTaskfileTurnsASkipOn holds the ruling of gragas#1311: the skip is off by
+// TestNoSettingOutsideTheTaskfileTurnsASkipOn holds that: the skip is off by
 // default and is turned on only by the command-line variable the pre-push hook passes, which the push
 // hands down its calls; a bare task run, the release and the commit's whole members run whole whatever
 // the environment, a .env, a taskrc or the gentle-force experiment say. full takes the variable the
-// same way the push does (gragas#1619).
+// same way the push does.
 func TestNoSettingOutsideTheTaskfileTurnsASkipOn(t *testing.T) {
 	t.Parallel()
 	push := []string{"lint-diff-system"}
@@ -661,7 +661,7 @@ func TestTheExplorerInputsNameEveryPathItsFilesClimbOutTo(t *testing.T) {
 	}
 }
 
-// TestTheCommitRunsAFormatMemberOnlyWhenAnInputIsStaged holds gragas#1216 through the real paths: in
+// TestTheCommitRunsAFormatMemberOnlyWhenAnInputIsStaged holds it through the real paths: in
 // the dry run of pre-commit, whose call passes STAGED_ONLY down to the four members, format, tidy,
 // explorer-format and boards are up to date when nothing they read is staged and run when it is; in the
 // dry run of full, with the variable exported, all four run whole.
@@ -709,7 +709,7 @@ func TestTheCommitRunsAFormatMemberOnlyWhenAnInputIsStaged(t *testing.T) {
 	}
 }
 
-// TestAStaleGoldenIsRedAtPush is the plant of gragas#1175: in a scratch module whose journeys package
+// TestAStaleGoldenIsRedAtPush is a plant: in a scratch module whose journeys package
 // compares a command's output with a golden, the push member journeys-goldens (run with --force, the
 // tree being the base's) is green over the golden and red over one that no longer matches the output.
 func TestAStaleGoldenIsRedAtPush(t *testing.T) {
@@ -770,11 +770,11 @@ func TestTheOutput(t *testing.T) {
 }
 
 // goldensTools gives the scratch repository dir what journeys-goldens runs besides go: a copy of
-// the pinned hatch in its .tools/bin, whose tests runs go test and holds that the member ran a test
-// (gragas#1471), and the GATE variable, returned as a task argument, set to this repository's gragas-dev.
+// the pinned hatch in its .tools/bin, whose tests runs go test and holds that the member ran a test,
+// and the GATE variable, returned as a task argument, set to this repository's gragas-dev.
 // The repository's path goes in by the environment, as GATE_DIR, and the argument names only the variable: a
 // path spliced into the task's shell text would be read again by the shell, and a path with a quote, or a
-// Windows path, would not come back as it was (#1655 X173).
+// Windows path, would not come back as it was.
 func goldensTools(t *testing.T, dir string) (arg string, env []string) {
 	t.Helper()
 	abs, err := filepath.Abs(root)
@@ -839,8 +839,8 @@ func gitTry(t *testing.T, dir string, env []string, args ...string) (string, err
 }
 
 // osCodeTests is the tests os-code must run over ./internal, by what each reads: the OS-code allowlist, the
-// census's list, the change against the bases (gragas#1993) and the OS-knowledge list (gragas#2077:
-// before it, no member ran the last three, so a file that knew a system was red only at landing).
+// census's list, the change against the bases and the OS-knowledge list;
+// before it, no member ran the last three, so a file that knew a system was red only at landing.
 func osCodeTests() []string {
 	return []string{"TestNoNewOsCode", "TestTheOsCodeCheckSeesEachKindRed", "TestTheOsCodeAllowlistOnlyShrinks", "TestTheOsCodeAllowlistNamesItsRows", "TestEveryIdentifierThatDiffersBySystemIsDecided", "TestAChangeThatAddsAnAdapterFileTouchesNoGo", "TestNoNewOsKnowledge", "TestTheOsKnowledgeCheckSeesEachKindRed", "TestTheOsKnowledgeListIsExact"}
 }
@@ -867,10 +867,10 @@ func osCodeRunProblems(member, tests string) []string {
 	return bad
 }
 
-// TestTheOsCodeAndLintInputsNameWhatTheirMembersRead holds the two lists a push skips on (gragas#1710):
+// TestTheOsCodeAndLintInputsNameWhatTheirMembersRead holds the two lists a push skips on:
 // os-code runs the tests of osCodeTests over ./internal, which read every Go file of the tree and
-// the adapters folder (both in the Go members' list, gragas#1993), the allowlist, gate/os-api.txt with the lint config it is held to (gragas#1750) and the OS-knowledge
-// list (gragas#2077), so its list is the Go members' own with those four, and its run names each of
+// the adapters folder (both in the Go members' list), the allowlist, gate/os-api.txt with the lint config it is held to and the OS-knowledge
+// list, so its list is the Go members' own with those four, and its run names each of
 // those tests, as a plant of each drop shows; the lint of the diff reads the Go files, and the
 // config it is rendered from and the pin of the tool, so its list is the Go members' with them. Each
 // list names every file of the folders it points at, and a planted file outside it is refused.
@@ -886,7 +886,7 @@ func TestTheOsCodeAndLintInputsNameWhatTheirMembersRead(t *testing.T) {
 		}
 	}
 	osSpecs := strings.Fields(taskVar(t, "OS_CODE_INPUTS"))
-	// The adapters folder is among os-code's inputs, and so is every Go file: the adapter-file test (gragas#1993) runs when either changes.
+	// The adapters folder is among os-code's inputs, and so is every Go file: the adapter-file test runs when either changes.
 	adapterFile := adaptersFolder(t) + "/newtool/1.0.0.yaml"
 	if got := uncovered(osSpecs, []string{"gate/os-code-allowlist.txt", "gate/os-api.txt", "gate/os-knowledge-allowlist.txt", ".golangci.yml", "internal/x/y.go", "internal/oscode_test.go", adapterFile}); got != nil {
 		t.Errorf("os-code's list leaves out %v", got)
@@ -894,7 +894,7 @@ func TestTheOsCodeAndLintInputsNameWhatTheirMembersRead(t *testing.T) {
 	if got := uncovered(osSpecs, []string{"docs/checks.md"}); len(got) != 1 {
 		t.Errorf("os-code's list names a file its tests do not read: %v uncovered, want it", got)
 	}
-	// os-code runs the adapter-file test with -count=1, from git's answer and never from Go's test cache (gragas#1993).
+	// os-code runs the adapter-file test with -count=1, from git's answer and never from Go's test cache.
 	member, tests := taskSection(t, "os-code"), testSources(t)
 	if !regexp.MustCompile(`-count=1 [^\n]*-run '[^'\n]*[(|]TestAChangeThatAddsAnAdapterFileTouchesNoGo[|)][^'\n]*'`).MatchString(member) {
 		t.Error("os-code does not run TestAChangeThatAddsAnAdapterFileTouchesNoGo with -count=1: no tier of a release-1 piece would run the adapter-file test")

@@ -61,7 +61,7 @@ func baseFixture(t *testing.T) string {
 	return dir
 }
 
-// TestAReleaseBranchIsHeldToTheReleaseAndTheMainItCarries (gragas#1866): a
+// TestAReleaseBranchIsHeldToTheReleaseAndTheMainItCarries: a
 // head on the release is held to origin/release-1 and to the main it carries.
 // A row main added after the cut, which the head never took, is no loss; the
 // release's own row, dropped, is. Planted failure: the bases are main's tip

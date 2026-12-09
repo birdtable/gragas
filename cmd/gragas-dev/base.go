@@ -9,7 +9,7 @@ import (
 // full for the reason baseRef is.
 const releaseBaseRef = "refs/remotes/origin/release-1"
 
-// basesFor are the revisions a head's change is held to (gragas#1866), each
+// basesFor are the revisions a head's change is held to, each
 // one a base a row it holds may not be lost against:
 //
 //   - the main the head carries: its merge base with origin/main, so a head
@@ -18,8 +18,8 @@ const releaseBaseRef = "refs/remotes/origin/release-1"
 //     main that has gone on since;
 //   - the release's, when the head descends from a commit of
 //     origin/main..origin/release-1 (its merge base with the release is not
-//     already in main), the rule the pre-push merge check takes its base by
-//     (gragas#1733): the release's own rows may not be lost either.
+//     already in main), the rule the pre-push merge check takes its base by:
+//     the release's own rows may not be lost either.
 //
 // A clone with no origin/release-1, or a head with nothing in common with it,
 // is held to main as before; so is one with no merge base with main.

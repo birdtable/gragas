@@ -45,7 +45,7 @@ func mainFile(imp string, withMain bool) string {
 // that is banned and denies an import, a product file of a package that is
 // neither the owner nor allowed, importing it, is refused with the row's
 // message. The owner's own file and each allowed package's file pass, and a
-// test file passes where the row spares test files (gragas#1752). The control
+// test file passes where the row spares test files. The control
 // is the same module without the plant, so the lint is running and reading
 // the rows. Risk: a family whose ban renders and stops nothing, or one that
 // stops its owner.

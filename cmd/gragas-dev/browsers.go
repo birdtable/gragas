@@ -85,7 +85,7 @@ func readBrowsersPin(yaml []byte, platform string) (string, error) {
 			}
 			v = strings.TrimSuffix(strings.TrimPrefix(v, "{tree:"), "}")
 			// A pin of an older format is read too, and treepin.Check refuses
-			// it by name: measure again (gragas#1451).
+			// it by name: measure again.
 			v = strings.TrimSpace(v)
 			for _, prefix := range append([]string{treepin.Prefix}, treepin.Older()...) {
 				if len(v) == len(prefix)+64 && strings.HasPrefix(v, prefix) {

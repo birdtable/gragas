@@ -12,8 +12,8 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
-// lintDiffProblems is what is wrong with the command lines of lint-diff-system
-// (gragas#1678): the run must keep the issues of every file the change touched
+// lintDiffProblems is what is wrong with the command lines of lint-diff-system:
+// the run must keep the issues of every file the change touched
 // (--whole-files), because gocognit, gocyclo and funlen anchor a finding at the
 // func line, which a change inside the body leaves out of every hunk; and it
 // must still be the diff's run, from the merge base with origin/main, on every
@@ -86,7 +86,7 @@ func flatFunc(n int, inner string) string {
 }
 
 // TestLintDiffSeesAFunctionLevelFindingWhenOnlyTheBodyChanged is the heavy plant
-// of gragas#1678: origin/main holds a function exactly at a limit (gocognit 20,
+// case: origin/main holds a function exactly at a limit (gocognit 20,
 // gocyclo 30); the next commit nests one if inside its body and leaves the func
 // line alone, which takes it over. The run of lint-diff-system's command (the
 // pinned golangci-lint over the repository's config, --new-from-merge-base

@@ -17,9 +17,9 @@ import (
 const fakeToday = "2026-11-14"
 
 // tiers are the tiers that run gragas-dev gate check, by their name in a
-// subtest. The landing tier's --land went with the landing check
-// (gragas#912): the lander's merged-tree check runs pre-push and then full
-// whole, and the gate check is a member of full (gragas#1619).
+// subtest. The landing tier's --land went with the landing check:
+// the lander's merged-tree check runs pre-push and then full
+// whole, and the gate check is a member of full.
 func tiers() []string { return []string{"full"} }
 
 // exemptionsGate is the gate over a copy of the committed registry, with
@@ -148,7 +148,7 @@ func TestTheExemptionsLineIsPrintable(t *testing.T) {
 // TestAGateOverNoRuleFilesSaysTheRuleFilesAreNotRead: a rulebook folder with no
 // rule file in it is one finding of its own, "the rule files are not read", and
 // the gate fails; with the finding gone every row would only look unused, which
-// an emptied exemptions file does not show (gragas#1739). Risk: a gate that
+// an emptied exemptions file does not show. Risk: a gate that
 // reads no rule and says nothing about it.
 func TestAGateOverNoRuleFilesSaysTheRuleFilesAreNotRead(t *testing.T) {
 	t.Parallel()

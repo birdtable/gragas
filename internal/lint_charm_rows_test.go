@@ -1,6 +1,6 @@
 package internal
 
-// The two depguard rows of gragas's own (gragas#917, P2): no package imports a
+// The two depguard rows of gragas's own (P2): no package imports a
 // Charm package, since the terminal and its look are go-console's, and nothing
 // under cmd/ imports os/signal, since the stop signal is ui.Execute's. The rows
 // are in lint/project.yml's layer-rows text, rendered into .golangci.yml.

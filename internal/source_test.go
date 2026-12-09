@@ -670,7 +670,7 @@ func TestAnEffectCallInAPurePackageFails(t *testing.T) {
 // TestAnAppdirsCallThatReachesTheDiskFailsInAPurePackage: appdirs is a pure
 // library for the calls that read only what they are handed, as HereWith, so
 // config, its pure owner, calls neither Here, which reads the home and the
-// environment itself, nor Temp nor Free (gragas#1607). Planted: the three,
+// environment itself, nor Temp nor Free. Planted: the three,
 // beside a HereWith that passes.
 func TestAnAppdirsCallThatReachesTheDiskFailsInAPurePackage(t *testing.T) {
 	t.Parallel()
@@ -1258,7 +1258,7 @@ func TestATimeNowOutsideTheClockAdapterFails(t *testing.T) {
 
 // A goroutine started by WaitGroup.Go or errgroup's Go is held to what a go statement is: the
 // measured line above it, a leak check in its package's tests, and no start in an adapter. The
-// leak check may be configtest.NoLeaks, and a NoLeaks of another package is none (gragas#663).
+// leak check may be configtest.NoLeaks, and a NoLeaks of another package is none.
 //
 // What it costs when this fails: a goroutine started through Go has no measured gain and no leak
 // check, and the rule that holds a go statement to both is silent about it.
@@ -1291,7 +1291,7 @@ func TestAGoCallIsHeldToWhatAGoStatementIs(t *testing.T) {
 // keyReads holds the engine to holding no private key (no-secrets in
 // docs/architecture.md, cli.config.4): no shipped file imports an SSH or
 // X.509 key parser or names the armor a private key's content opens with.
-// gragas signs nothing (release-pin-by-hash, gragas#1556), so no package
+// gragas signs nothing (release-pin-by-hash), so no package
 // has a reason to.
 func keyReads(all []source) []string {
 	parsers := []string{"golang.org/x/crypto/ssh", "golang.org/x/crypto/ssh/agent", "crypto/x509", "encoding/pem"}

@@ -14,8 +14,8 @@ import (
 
 // runPlace is `place SRC DST`: DST is the program SRC holds, and SRC is gone.
 // DST is left alone, its modification time included, when it already holds
-// SRC's bytes, so a build with no source change leaves bin/gragas as it was
-// (gragas#1381): Go's test cache keys the tests that stat bin/gragas on its
+// SRC's bytes, so a build with no source change leaves bin/gragas as it was:
+// Go's test cache keys the tests that stat bin/gragas on its
 // modification time, and a build that wrote the same bytes again made five
 // packages miss on every push. A different or missing DST is written through
 // writeProgram, executable, beside it and then moved over it.
