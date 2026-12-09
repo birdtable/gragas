@@ -82,14 +82,14 @@ layer-rows: |
     files: ["$all"]
     deny:
       - pkg: charm.land
-        desc: "cli.look.1: gragas#917: the terminal and its look are go-console's; no gragas package imports a Charm package"
+        desc: "cli.look.1: the terminal and its look are go-console's; no gragas package imports a Charm package"
       - pkg: github.com/charmbracelet
-        desc: "cli.look.1: gragas#917: the terminal and its look are go-console's; no gragas package imports a Charm package"
+        desc: "cli.look.1: the terminal and its look are go-console's; no gragas package imports a Charm package"
   no-signal-in-cmd:
     files: ["**/cmd/**"]
     deny:
       - pkg: os/signal
-        desc: "cli.process.1: gragas#917: the stop signal is ui.Execute's; a command under cmd/ reads none"
+        desc: "cli.process.1: the stop signal is ui.Execute's; a command under cmd/ reads none"
   # The standard library's packages that differ by system and that no file
   # imports any more (gate/os-api.txt, each banned under arch.ports.24).
   # go/build is denied alone, by its trailing $: its
@@ -109,29 +109,28 @@ layer-rows: |
         desc: "arch.ports.24: an account and its folders differ by system; ask the platform library that covers the need (go-files' appdirs and trust)"
       - pkg: unsafe
         desc: "arch.ports.24: unsafe reads memory as one system lays it out; no file imports it"
-  # gragas#933: the register's atomic-write row waits on a spike, so the
-  # preset bans none of its alternatives yet; gragas already writes through
-  # go-files' write and bans them here.
+  # The shared preset bans none of the atomic-write modules; gragas writes
+  # through go-files' write and bans them here.
   no-atomic-write-module:
     files: ["$all"]
     deny:
       - pkg: github.com/google/renameio
-        desc: "supply.intake.1: gragas#933: a file is written whole through go-files; instead: github.com/birdtable/go-files/write"
+        desc: "supply.intake.1: a file is written whole through go-files; instead: github.com/birdtable/go-files/write"
       - pkg: github.com/moby/sys/atomicwriter
-        desc: "supply.intake.1: gragas#933: a file is written whole through go-files; instead: github.com/birdtable/go-files/write"
+        desc: "supply.intake.1: a file is written whole through go-files; instead: github.com/birdtable/go-files/write"
       - pkg: github.com/natefinch/atomic
-        desc: "supply.intake.1: gragas#933: a file is written whole through go-files; instead: github.com/birdtable/go-files/write"
+        desc: "supply.intake.1: a file is written whole through go-files; instead: github.com/birdtable/go-files/write"
       - pkg: github.com/dchest/safefile
-        desc: "supply.intake.1: gragas#933: a file is written whole through go-files; instead: github.com/birdtable/go-files/write"
+        desc: "supply.intake.1: a file is written whole through go-files; instead: github.com/birdtable/go-files/write"
       - pkg: tailscale.com/atomicfile
-        desc: "supply.intake.1: gragas#933: a file is written whole through go-files; instead: github.com/birdtable/go-files/write"
-  # gragas#933: go-proc's sandbox owns Landlock; gragas imports it only
+        desc: "supply.intake.1: a file is written whole through go-files; instead: github.com/birdtable/go-files/write"
+  # go-proc's sandbox owns Landlock; gragas imports it only
   # through go-proc, so the module stays an indirect require.
   no-landlock:
     files: ["$all"]
     deny:
       - pkg: github.com/landlock-lsm/go-landlock
-        desc: "supply.intake.1: gragas#933: the sandbox is go-proc's, which owns Landlock; instead: github.com/birdtable/go-proc/sandbox"
+        desc: "supply.intake.1: the sandbox is go-proc's, which owns Landlock; instead: github.com/birdtable/go-proc/sandbox"
 
 forbid-extra: |
   # Every runtime is made from plugin.RuntimeConfig, wazero's interpreter, and
@@ -224,8 +223,8 @@ forbid-extra: |
 
 linters-enable: |
   # gragas: gomodguard_v2 holds the register's blocked modules in go.mod
-  # (supply.intake.1). The pinned book's preset does not enable it yet, so it
-  # is gragas's own row here until a release of the book does.
+  # (supply.intake.1). The pinned book's preset does not enable it, so it
+  # is gragas's own row here.
   - gomodguard_v2 # supply.intake.1
 
 overrides: |
@@ -283,31 +282,28 @@ overrides: |
         - path: ^internal/oscode_test\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: a local path is judged with filepath"
-        # The three files that still name syscall or x/sys, each until
-        # the OS audit row that replaces it lands;
-        # a fourth file is not spared, and the row's own file is deleted with
-        # its exclusion.
-        # remote_deadline_unix_test: rows 67 and 97, go-proc proc.Start, Stop and Usage.
+        # The three files that still name syscall or x/sys, each spared by its
+        # own path; a fourth file is not spared.
+        # remote_deadline_unix_test: go-proc proc.Start, Stop and Usage.
         - path: ^internal/host/git/remote_deadline_unix_test\.go$
           linters: [depguard]
           text: "arch\\.ports\\.24: no (syscall|golang\\.org/x/sys):"
-        # owned_unix_test: rows 165-168 and 601, go-files trust and go-proc's G8, G12, G16.
+        # owned_unix_test: go-files trust and go-proc's ownership checks.
         - path: ^internal/host/trust/owned_unix_test\.go$
           linters: [depguard]
           text: "arch\\.ports\\.24: no (syscall|golang\\.org/x/sys):"
-        # blocked_test: rows 25, 27 and 28, std ErrPermission and go-proc's G6, G13.
+        # blocked_test: std ErrPermission and go-proc's permission checks.
         - path: ^internal/journeys/blocked_test\.go$
           linters: [depguard]
           text: "arch\\.ports\\.24: no (syscall|golang\\.org/x/sys):"
         # The admin-group test gives a folder to a group with os.Chown, which
-        # go-files' trusttest has no helper for; the exclusion goes with the
-        # helper, and a second file is not spared.
+        # go-files' trusttest has no helper for; a second file is not spared.
         - path: ^internal/host/trust/trust_test\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: the meaning of an account"
         # go.layout.3: no replace lines, but seven: go.mod replaces go-files, go-run, go-testkit,
         # go-socket, go-console and go-proc each at its pin. The text names the paths; internal/closure_test.go
-        # holds each target. Each leaves with its library's public tag.
+        # holds each target.
         - path: ^go\.mod$
           linters: [gomoddirectives]
           text: "replacement are not allowed: github\\.com/birdtable/(go-files|go-run|go-testkit|go-testkit/contain|go-socket|go-console|go-proc)$"
@@ -382,7 +378,7 @@ overrides: |
         # or a copy of it, and writes the files git tracks (0644, in 0755 folders, as
         # git checks them out); gragas-dev also writes the tools and database under
         # .tools, gragas-release the binary it unpacks to start, 0755, in a folder
-        # of its own. internal/dev/files takes these write ids over later.
+        # of its own.
         - path: ^cmd/gragas-(dev|generate|new|release|sync)/
           linters: [gosec]
           text: "G(122|301|302|304|306|703):"

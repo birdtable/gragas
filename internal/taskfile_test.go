@@ -223,7 +223,7 @@ func TestTheTiersCarryTheirPreflightsTheSkipAndTheGateTestsRule(t *testing.T) {
 		t.Error("pre-commit does not start with the tools preflight")
 	}
 	push := taskSection(t, "pre-push")
-	if !strings.Contains(push, "cmds:\n      - task: gate-build\n        timeout: 5m\n      # tools-check stays first and alone: the members run the tools it pins, and a member on an unpinned tool is worse than the time it saves (gragas#1349).\n      - task: tools-check\n        timeout: 1m\n") {
+	if !strings.Contains(push, "cmds:\n      - task: gate-build\n        timeout: 5m\n      # tools-check stays first and alone: the members run the tools it pins, and a member on an unpinned tool is worse than the time it saves.\n      - task: tools-check\n        timeout: 1m\n") {
 		t.Error("pre-push does not start with gate-build (gragas#2367), then tools-check alone, then pre-push-members")
 	}
 	gate := taskSection(t, "gate-tests")

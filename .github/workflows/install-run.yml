@@ -5,7 +5,7 @@
 # its record, with the digest it approved and how its check ended; the last job holds the Linux and
 # macOS legs green with one digest, and reports the Windows leg's.
 #
-# The Windows leg runs and is report-only (continue-on-error) until go-files#132 lands: on Windows
+# The Windows leg runs and is report-only (continue-on-error): on Windows
 # a settings file that exists ends a run not ready, since its owner and who may write it are not
 # read there, so programs.git cannot be named and plugin add stops before the check. No other route
 # names git here: that would widen what is trusted, and is a change to review, not to this run.
@@ -142,9 +142,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    # Report-only on Windows, which waits for go-files#132 (the settings file's owner check), so
-    # programs.git can be read from it; the leg still runs every step it reaches, and its record
-    # and summary say how it ended.
+    # Report-only on Windows, where the settings file's owner is not checked, so programs.git
+    # cannot be read from it; the leg still runs every step it reaches, and its record and
+    # summary say how it ended.
     continue-on-error: ${{ matrix.os == 'windows-latest' }}
     timeout-minutes: 45
     defaults:
@@ -376,7 +376,7 @@ jobs:
       # A new, empty home, and on Windows a new, empty LOCALAPPDATA, where the approvals live
       # (docs/settings.md); no XDG folder is set, so the state folder is the new home's. The settings
       # file that names git, and golangci-lint under tool-paths for the project's root, is written
-      # below it (not on Windows, where a settings file ends a run not ready until go-files#132); it
+      # below it (not on Windows, where a settings file ends a run not ready); it
       # is not state and holds no approval.
       - name: a new, empty home
         env:
@@ -502,8 +502,8 @@ jobs:
 
   # Green only when the Linux and macOS legs each ended their check 0 and approved the same digest:
   # a leg that got no runner, failed or was cancelled leaves it red, and so does a digest that
-  # differs or is missing. The Windows leg is reported, not required, until go-files#132 lands
-  # (the comment at the top); a digest it did approve that differs is still named, as a warning.
+  # differs or is missing. The Windows leg is reported, not required (the comment at the
+  # top); a digest it did approve that differs is still named, as a warning.
   # The legs are read from their records, not from needs.install.result, which a report-only leg
   # leaves green.
   same-digest:
@@ -534,7 +534,7 @@ jobs:
           bad=0 first=""
           for leg in ubuntu-latest macos-latest windows-latest; do
             need=required
-            if [ "$leg" = windows-latest ]; then need="report-only (go-files#132)"; fi
+            if [ "$leg" = windows-latest ]; then need="report-only (no settings owner check on Windows)"; fi
             f="$RUNNER_TEMP/digests/digest-$leg/digest.txt"
             d=none c=none
             if [ -f "$f" ]; then
@@ -558,7 +558,7 @@ jobs:
             if [ "$need" = required ]; then
               echo "$why"; bad=1
             else
-              echo "::warning::$why (report-only until go-files#132)"
+              echo "::warning::$why (report-only on Windows)"
             fi
           done
           if [ "$bad" -ne 0 ]; then exit 1; fi
