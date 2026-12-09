@@ -1,8 +1,0 @@
-kind: Added
-body: >-
-  **`check` records the tools it found on this machine.** Each tool a check read the config of is
-  written into `.gragas/state.yaml` with the version it reported, the step of the locate order that
-  held it and whether the release was proven on that version, which `status` then shows. The file is
-  written only when a row differs, so a run that found nothing new keeps its bytes and its time; a
-  tool whose version could not be established gets no row, and a file git tracks is never written.
-time: 2026-12-06T00:10:00.00000Z

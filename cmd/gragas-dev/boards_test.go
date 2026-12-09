@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// TestTheBoardsCheckIsRedOnATreeWithNothingToRebuild holds gragas#1228's fail closed: a root with
+// TestTheBoardsCheckIsRedOnATreeWithNothingToRebuild holds the fail closed: a root with
 // no Relations page in canvas/ is an error, never a pass.
 func TestTheBoardsCheckIsRedOnATreeWithNothingToRebuild(t *testing.T) {
 	t.Parallel()

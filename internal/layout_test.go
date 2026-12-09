@@ -18,7 +18,7 @@ import (
 var (
 	osFile = regexp.MustCompile(`_(aix|android|darwin|dragonfly|freebsd|illumos|ios|js|linux|netbsd|openbsd|plan9|solaris|wasip1|windows|unix)(_[a-z0-9]+)?(_test)?\.go$`)
 	// cmdMain is where a main package may be: a command, and the source of standin.wasm,
-	// a program for the wasm target and not a command (gragas#2023).
+	// a program for the wasm target and not a command.
 	cmdMain = regexp.MustCompile(`^(cmd/[^/]+|internal/dev/standin)$`)
 )
 
@@ -206,7 +206,7 @@ func TestALibraryOutsideItsOwnerFails(t *testing.T) {
 	fires(t, f, "imports example.org/unknown, a library layers.yaml names no owner for")
 }
 
-// TestWazeroIsImportedByTheHostPluginAlone (gragas#2037): the one importer of
+// TestWazeroIsImportedByTheHostPluginAlone: the one importer of
 // the WebAssembly runtime is internal/host/plugin. Planted: the core, and
 // another adapter, that import it.
 func TestWazeroIsImportedByTheHostPluginAlone(t *testing.T) {

@@ -124,7 +124,7 @@ func surfaceCommand(dir string, check bool, out *say.Speaker) (err error) {
 }
 
 // checkSurface says what is wrong with the listing on disk, and writes nothing.
-// When nothing is, it ends on its count line (gragas#695): the one listing it
+// When nothing is, it ends on its count line: the one listing it
 // compared.
 func checkSurface(secs []surface.Section, mf *surface.MarkFile, have []byte, out *say.Speaker) error {
 	problems := surface.Problems(secs, mf, have)

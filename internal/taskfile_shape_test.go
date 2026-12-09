@@ -11,7 +11,7 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-// The commands of a Taskfile member (gragas#1228): go-task runs a member in its own shell
+// The commands of a Taskfile member: go-task runs a member in its own shell
 // interpreter, whose builtins are the same on every system, but a program it names is whatever
 // the PATH finds, and on Windows find, cp, mktemp, xargs and sed are not GNU's (or not there).
 // So a member may call only what is pinned: the bare names go and git, a pinned tool as
@@ -36,17 +36,17 @@ func pinnedTools() []string {
 }
 
 // builtTools are the programs a tier builds from this tree and runs as {{.TOOLS}}/<name>: not a download a pin holds
-// (gragas#2367, the gate-build task).
+// (the gate-build task).
 func builtTools() []string { return []string{"gragas-dev"} }
 
 // shapeExceptions are the tasks that name a program outside the list, each with its reason.
 func shapeExceptions() map[string]map[string]string {
 	return map[string]map[string]string{
-		// release-build needs none since gragas#1655 (X211): it is gragas-release build.
+		// release-build needs none: it is gragas-release build.
 		"release-undraft": {
 			"gh": "the release recipe publishes with the GitHub CLI of the machine that releases (not Windows)",
 		},
-		// secrets-scan needs none since gragas#1655 (X171): the pass is gragas-dev secrets.
+		// secrets-scan needs none: the pass is gragas-dev secrets.
 		// hooks and armed spell the folder out: a template is a place a command line could
 		// steer which program arms the clone.
 		"hooks": {".tools/bin/hatch": "the arming tasks hold no template and take no variable"},
@@ -188,7 +188,7 @@ func render(s string, vars map[string]string, depth int) string {
 		case inner == ".TOOLS":
 			return "/T"
 		case inner == "exeExt":
-			// The program's suffix on Windows, nothing elsewhere (gragas#1566): /T/<name> stays the pinned tool's word.
+			// The program's suffix on Windows, nothing elsewhere: /T/<name> stays the pinned tool's word.
 			return ""
 		case strings.HasPrefix(inner, "if "), strings.HasPrefix(inner, "else"), inner == "end", strings.HasPrefix(inner, "range "), strings.HasPrefix(inner, "with "):
 			return ""
@@ -303,7 +303,7 @@ func TestEveryMemberCommandIsAPinnedProgramOrABuiltin(t *testing.T) {
 				t.Errorf("task %s: %s", name, p)
 			}
 			// An exception is used when the script without it is red for that program: a
-			// substring is not enough, since ast-grep holds grep (gragas#1655).
+			// substring is not enough, since ast-grep holds grep.
 			for _, p := range shapeProblems(s, nil) {
 				for prog := range exceptions[name] {
 					if p == "runs "+prog || p == "exec runs "+prog {
@@ -324,7 +324,7 @@ func TestEveryMemberCommandIsAPinnedProgramOrABuiltin(t *testing.T) {
 
 // TestTheShapeCheckReadsTheShVariablesAndEnvOfTheFileAndOfATask plants a program in each place go-task
 // runs a shell without a cmds entry: a sh: variable of the file or of a task, and a sh: environment
-// entry of the file or of a task. Each is in the scripts the check reads (gragas#1262).
+// entry of the file or of a task. Each is in the scripts the check reads.
 func TestTheShapeCheckReadsTheShVariablesAndEnvOfTheFileAndOfATask(t *testing.T) {
 	t.Parallel()
 	got := scriptsOf(t, `version: "3"

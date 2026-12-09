@@ -1617,7 +1617,7 @@ func ciRaceAndVet(t *testing.T, job ciJob, race ciStep, shards []string) {
 // are the seven of gragas-dev's shardParts and on Windows the two of windowsParts, rest and crash,
 // which that tool's tests hold to every package exactly once; vet is base's alone and the race run
 // race's, and the counts of the other jobs do not ask for a race run; the go test step runs the
-// vacuous check on ubuntu alone (VACUOUS_CHECK, gragas#2655); and the verdict counts any of the
+// vacuous check on ubuntu alone (VACUOUS_CHECK); and the verdict counts any of the
 // seven jobs as the ubuntu leg. A builder's pull request's ubuntu leg, LIGHT, is the two jobs
 // light-a and light-b: vet is light-a's, the mount rerun light-a's, and gragas-dev's
 // lightParts hold their packages to every one once. Planted failures: an exclude taken out gives Windows a third job;

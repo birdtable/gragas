@@ -69,7 +69,7 @@ func runPnpm(ctx context.Context, environ []string, args []string, stdout, stder
 	return code
 }
 
-// pnpmTimeout ends a pnpm or node run that hangs (gragas#2263). It is a
+// pnpmTimeout ends a pnpm or node run that hangs. It is a
 // backstop past the longest step the Taskfile gives one, 20 minutes, whose own
 // timeout ends it first.
 const pnpmTimeout = 30 * time.Minute

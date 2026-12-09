@@ -13,7 +13,7 @@ import (
 // every method answers port.ErrUnavailable and nothing pretends to work
 // (arch.ports.5, arch.ports.17). A book that lists hand_written_presets is
 // then not weighed against the installed plugins, which the load gives as a
-// notice; the gate reads names only (gragas#2071).
+// notice; the gate reads names only.
 type noPlugins struct{}
 
 var _ port.Plugins = noPlugins{}

@@ -11,7 +11,7 @@ import (
 
 func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 
-// TestTheCrashWorldHandsAPluginHost (gragas#2325, arch.ports.5): the crash
+// TestTheCrashWorldHandsAPluginHost (arch.ports.5): the crash
 // program's world carries Plugins from host, as cmd/gragas's does.
 func TestTheCrashWorldHandsAPluginHost(t *testing.T) {
 	t.Parallel()

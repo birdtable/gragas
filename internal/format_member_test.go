@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// TestTheFormatMemberFailsClosedOnAWalkThatReadNothing holds gragas#1228: gofmt -l prints
+// TestTheFormatMemberFailsClosedOnAWalkThatReadNothing: gofmt -l prints
 // only what is misformatted, so a clean tree and a walk of nothing print the same; the member
 // therefore requires gofmt to list a committed canary and is red without it, on every OS.
 func TestTheFormatMemberFailsClosedOnAWalkThatReadNothing(t *testing.T) {
@@ -69,7 +69,7 @@ func TestTheFormatMemberFailsClosedOnAWalkThatReadNothing(t *testing.T) {
 		t.Errorf("a file gofmt cannot parse: want red\n%s", out)
 	}
 	// One listed path is the canary: a second line that reads as its name is red, as a file
-	// named with a \ that folds to the canary's name would be (gragas#1849). A file of that
+	// named with a \ that folds to the canary's name would be. A file of that
 	// name cannot be made on a system whose separator is \, so the plant lists the canary's
 	// folder twice, and gofmt names the canary twice.
 	twice := filepath.ToSlash(plant(t, map[string]string{"gofmt-canary.go": string(canary)}))

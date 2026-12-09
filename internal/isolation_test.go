@@ -119,7 +119,7 @@ const vacuousCheckVar = configtest.VacuousCheckVar
 // (oscode_test.go), so an emptied package is the same package on each, and
 // the check proves nothing on Windows or macOS that Linux did not. Each of
 // its subtests builds and runs a package, which on a Windows or macOS runner
-// took the root internal past go test's 15 minutes (gragas#2655), so the
+// took the root internal past go test's 15 minutes, so the
 // workflow runs it on the ubuntu leg alone. Any value but elsewhere runs it,
 // a local go test included. Where it does not run, the test passes and logs
 // why, since a skip needs an allow-list entry (tests.admission.5);
@@ -226,7 +226,7 @@ func TestTheVacuousFlagIsReadHere(t *testing.T) {
 // after its TestMain isolated it: the flag, and not the unkept name. Planted
 // failure: the unkept name, which the same isolation drops. Risk: a TestMain
 // of plain configtest.Main, which drops the flag, so noVacuousSuite reads ""
-// and runs on every leg (gragas#2655).
+// and runs on every leg.
 func TestTheVacuousFlagReachesTheIsolatedTests(t *testing.T) {
 	t.Parallel()
 	// go test of this package, by constant arguments alone (gosec G204),

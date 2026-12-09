@@ -24,7 +24,7 @@ const wideUsage = `usage: gragas-dev wide [-C dir] <base>
 // go over its budget, and the tier's footer prints the push's time. A go.mod or go.sum change
 // reaches every package; a package few depend on prints nothing. It never fails on what it finds:
 // it tells, and the push goes on. It is the Go form of the sh script it replaced, so it runs on a
-// system with no sh (gragas#1346).
+// system with no sh.
 func runWide(ctx context.Context, environ, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("wide", flag.ContinueOnError)

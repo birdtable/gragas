@@ -8,7 +8,7 @@ import (
 )
 
 // startSites holds the one place each process runner starts a program
-// (gragas#920, cli.process.1): the shipped code of internal/host/tool and
+// (cli.process.1): the shipped code of internal/host/tool and
 // internal/host/git calls go-proc's proc.Run in the one function the table
 // names and nowhere else, calls none of os/exec's Command, CommandContext
 // or LookPath, and imports neither syscall nor golang.org/x/sys, so a

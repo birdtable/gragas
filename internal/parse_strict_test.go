@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestAGateReaderThatTakesADuplicateKeyIsRefused: gragas#1733, class 4. In the
+// TestAGateReaderThatTakesADuplicateKeyIsRefused: class 4. In the
 // gate registry, the repo checks and the dev tool, a call of ordered.ParseYAML,
 // which takes a key twice, is refused by the pinned forbidigo, naming ParseStrict; the same call
 // in another folder, and ParseStrict in the gate, stay green. The control is the

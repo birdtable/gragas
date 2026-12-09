@@ -14,7 +14,7 @@ import (
 )
 
 // warmLists are the go list runs of warm-members, each as its flags, and what else the task's
-// text runs that could start a test (gragas#1663).
+// text runs that could start a test.
 func warmLists(section string) (flags [][]string, bad []string) {
 	for line := range strings.SplitSeq(section, "\n") {
 		line = strings.TrimSpace(line)
@@ -72,8 +72,8 @@ func warmShapeProblems(section string) []string {
 	return bad
 }
 
-// TestWarmCompilesEveryTestPackageAndRunsNone holds the warm member
-// (gragas#1663): the compile of full's tests is its own cost under its own budget line, so full's
+// TestWarmCompilesEveryTestPackageAndRunsNone holds the warm member:
+// the compile of full's tests is its own cost under its own budget line, so full's
 // line times their run. Its plants are the Taskfile text with a run of the tests in it, or a
 // compile gone, which is red. Then each of its go list runs, with the Taskfile's own flags, warms a
 // module of one package whose TestMain leaves a mark: the mark is absent after warm, so no test
@@ -105,8 +105,8 @@ func TestWarmCompilesEveryTestPackageAndRunsNone(t *testing.T) {
 	if !strings.Contains(taskSection(t, "warm"), "    internal: true\n") {
 		t.Error("warm is not internal: run alone, it would call a hatch no tools-check has held to its pin")
 	}
-	// the release calls warm inside its budgeted body (gragas#1779)
-	// landing runs its members through landing members, which starts landing-warm, warm's public door (gragas#2600)
+	// the release calls warm inside its budgeted body
+	// landing runs its members through landing members, which starts landing-warm, warm's public door
 	for s, call := range map[string]string{"landing-warm": "\n      - task: tools-check\n        timeout: 1m\n      - task: warm\n", "release-body": "\n      - task: warm\n"} {
 		if !strings.Contains(taskSection(t, s), call) {
 			t.Errorf("%s does not call warm (landing-warm after tools-check alone)", s)
@@ -161,7 +161,7 @@ func TestWarmCompilesEveryTestPackageAndRunsNone(t *testing.T) {
 				continue
 			}
 			// go -x quotes a program whose path holds a space (as a home folder's may), and a split at
-			// the space would name half of it: a quoted program is read to its closing quote (gragas#1831).
+			// the space would name half of it: a quoted program is read to its closing quote.
 			first, lead := fields[0], strings.TrimLeft(line, " \t")
 			if q := lead[0]; q == '"' || q == '\'' {
 				if end := strings.IndexByte(lead[1:], q); end >= 0 {

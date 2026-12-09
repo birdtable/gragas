@@ -1,7 +1,7 @@
 package internal
 
-// The lint config's bans, held to the exclusions that switch them off
-// (gragas#1719 C3, gragas#1750). An exclusion for forbidigo, depguard or
+// The lint config's bans, held to the exclusions that switch them off.
+// An exclusion for forbidigo, depguard or
 // every linter is held to a rule's id and colon by the shared registry's
 // check (TestAnExclusionThatCouldVoidABanIsRefused), so its text reaches every
 // ban whose message opens with that id: a ban added later under the id, or
@@ -117,7 +117,7 @@ func excludedFiles(r *ordered.Map) string {
 // silentVoids is each ban of now that an exclusion switches off and that the
 // same text did not switch off at base, unless the ban and the text are both
 // new: a ban that comes with its own exclusion stands in the diff for review
-// to read (L11a of gragas#1750). Refused: a ban new since base, or one whose
+// to read. Refused: a ban new since base, or one whose
 // message changed, reached by a text that was already there; a ban that was
 // there, reached by a new text. A shared row's ban (arch.shared.8) is spared:
 // its owner's exclusion is the row's, held by the registry's own check. A
@@ -157,7 +157,7 @@ func silentVoids(now, base *ordered.Map) []string {
 }
 
 // TestNoExclusionSwitchesOffABanSilently holds .golangci.yml to its merge
-// base with origin/main (gragas#1719 C3, gragas#1750). With no merge base it
+// base with origin/main. With no merge base it
 // is red and says why.
 func TestNoExclusionSwitchesOffABanSilently(t *testing.T) {
 	t.Parallel()

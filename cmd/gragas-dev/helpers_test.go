@@ -53,7 +53,7 @@ func git(t *testing.T, dir string, args ...string) {
 	}
 }
 
-// countRE is the count line a check prints when it passes (gragas#695), with
+// countRE is the count line a check prints when it passes, with
 // the unit the test names.
 var countRE = regexp.MustCompile(`^count: (0|[1-9][0-9]{0,8}) ([a-z][a-z-]{0,31})$`)
 

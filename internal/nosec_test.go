@@ -14,7 +14,7 @@ import (
 // golangci-lint drops every finding in a file it reads as generated;
 // suppressions.txt counts none of them. So .golangci.yml sets gosec to read no
 // such comment and the lint to read no generated-file header (cli.process.1,
-// gates.exemptions.1; gragas#397), and contexts_test.go runs that very file
+// gates.exemptions.1), and contexts_test.go runs that very file
 // over planted modules. revive has no setting that reads no directive, so
 // only the tree check holds it. A suppression is a nolint with its reason.
 // These tests hold every Go file of the tree to holding no such comment,

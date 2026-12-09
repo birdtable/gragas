@@ -34,7 +34,7 @@ type taskRunner struct {
 // variable the gate has not named. GIT_INDEX_FILE is not on it: git names an
 // index to a pre-commit hook alone, so here the name is the caller's, and an
 // index of theirs (one at the base, or an empty one) would make a changed input
-// read as unchanged and empty a member's list of files (gragas#2181).
+// read as unchanged and empty a member's list of files.
 //
 // The git it asks takes gitenv.ReadArgs's arguments, so it takes no optional
 // lock and runs no hook and no file system monitor the clone's own
@@ -84,7 +84,7 @@ func pathFirst(env []string, dir string) ([]string, error) {
 }
 
 // runOutput is the most of each stream of a program the dev entry runs that is
-// kept (gragas#2263): a program that writes more is ended, and says so.
+// kept: a program that writes more is ended, and says so.
 const runOutput = 64 << 20
 
 // runTask runs the clone's task with args in the clone, with the runner's
@@ -122,7 +122,7 @@ func (r *taskRunner) runTask(ctx context.Context, timeout time.Duration, args ..
 // says of it: the task's own code above 0, exitDone at 0; and exitFailed, with
 // why, for a run that did not reach its end (refused, its timeout, its output
 // cap, ctx) or a task that gave no code of its own, as one ended by a signal
-// does, which said nothing before (gragas#2408).
+// does, which said nothing before.
 func taskEnd(code int, err error) (int, string) {
 	switch {
 	case err != nil:
@@ -135,11 +135,11 @@ func taskEnd(code int, err error) (int, string) {
 	return exitFailed, "was ended by a signal, and gave no exit code of its own"
 }
 
-// readTimeout ends a short read of git or go the dev entry makes that hangs
-// (gragas#2263): none takes a second on a healthy clone.
+// readTimeout ends a short read of git or go the dev entry makes that hangs:
+// none takes a second on a healthy clone.
 const readTimeout = 2 * time.Minute
 
-// progRun is one run of a program through proc.Run (gragas#2263): name, a
+// progRun is one run of a program through proc.Run: name, a
 // bare name found on this process's PATH as exec.Command found it, or a path;
 // its args; the folder it runs in; env, its whole environment, never nil,
 // which proc reads as a bare one; the timeout at which its tree is killed
@@ -199,7 +199,7 @@ func runRead(ctx context.Context, name, dir string, env, args []string) ([]byte,
 
 // switchPrefixes begin the names of the variables a tool of the tiers reads
 // as a switch, a patch or a program to start, any one of which a caller could
-// set for a landing to green a red member (gragas#2161):
+// set for a landing to green a red member:
 //   - TASK_: go-task's own flags. TASK_DRY prints the tier and runs none of
 //     it, and exits 0 (go-task v3.54.0 internal/flags/flags.go:150).
 //   - GOLANGCI_: golangci-lint's diff patch, which keeps no finding outside
@@ -221,8 +221,8 @@ func switchPrefixes() []string {
 
 // isSwitch is whether the name of kv begins with one of switchPrefixes,
 // whatever its case, except exactly GOENV=off: that is the one value that makes go read no file of
-// variables, which allowed adds to the environment of every member (gragas#2181), so the landing's
-// own environment holds it and is not refused for it (gragas#2389). Any other GOENV, a path or an
+// variables, which allowed adds to the environment of every member, so the landing's
+// own environment holds it and is not refused for it. Any other GOENV, a path or an
 // empty value, is still one.
 func isSwitch(kv string) bool {
 	if kv == "GOENV=off" {
@@ -238,7 +238,7 @@ func isSwitch(kv string) bool {
 // a member of the tiers needs it.
 type kept struct{ name, why string }
 
-// gateKept is the gate's own part of the allowlist (gragas#2181): the names
+// gateKept is the gate's own part of the allowlist: the names
 // landing run hands on of the environment it is given besides the system's,
 // which go-proc names (allowedNames). Every other name is dropped, in any case,
 // so a route nobody listed is closed, not open: git's GIT_CONFIG_COUNT and
@@ -292,7 +292,7 @@ func allowedNames() []string {
 
 // allowed is env cut to allowedNames, matched in any case, with goPrivate's
 // values in place of the caller's and GOENV off: go reads no file of variables
-// for a member, the person's or one a caller names (gragas#2181).
+// for a member, the person's or one a caller names.
 func allowed(ctx context.Context, env []string) ([]string, error) {
 	names := allowedNames()
 	env = slices.DeleteFunc(slices.Clone(env), func(kv string) bool {

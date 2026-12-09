@@ -129,8 +129,8 @@ func osRows(t *testing.T) []string {
 	return rows
 }
 
-// TestTheOsFilesOutsideTheHostLayerAreTheRows: gragas has no host layer
-// (gragas#1605), so lint/project.yml's os-host row spares no
+// TestTheOsFilesOutsideTheHostLayerAreTheRows: gragas has no host layer,
+// so lint/project.yml's os-host row spares no
 // folder, and every Go file that names an operating system, by the test
 // gragas check makes (audit.NamesAnOS), internal/host included, has its
 // arch.ports.24 row in gate/exemptions.yaml or its line in
