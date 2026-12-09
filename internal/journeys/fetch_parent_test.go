@@ -1,6 +1,7 @@
 package journeys
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -43,7 +44,10 @@ func TestFetchInARulebookPlansTheParentThenFetchesItForResolve(t *testing.T) {
 	if applied.code != 0 || !strings.Contains(applied.stdout, `"state": "placed"`) || !cachedParent(t, env) {
 		t.Fatalf("fetch --apply: exit %d, cached %v\n%s%s", applied.code, cachedParent(t, env), applied.stdout, applied.stderr)
 	}
-	uitest.Golden(t, "fetch-parent-apply-json", strings.ReplaceAll(scrub(transcript(args, applied), ""), source, "<parent>"))
+	// the list was read live from the parent: the commit and the day move
+	moving := regexp.MustCompile(`"(commit|last_fetch)": "[0-9a-f-]{10,64}"`)
+	out := moving.ReplaceAllString(strings.ReplaceAll(scrub(transcript(args, applied), ""), source, "<parent>"), `"$1": "<$1>"`)
+	uitest.Golden(t, "fetch-parent-apply-json", out)
 
 	r := run(t, dir, env, "resolve")
 	if r.code != 0 || !strings.Contains(r.stdout, "layers, root first: fixture-parent") {

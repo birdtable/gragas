@@ -8,4 +8,6 @@ Agents and people follow the same rules.
 
 A change to `hooks/` needs the gate lead's ruling, and `gate/hooks.allow`, the allowlist of its files by name and sha256, changes in the same pull request: the push is red on a hook the list does not hold as it is.
 
+A change to `.hatch-exempt`, the root list of files the leak checks leave out by blob id, is a change to the gate and needs the gate's security review in the same pull request. An entry is one line, `<blob id> <path>`, with no pattern and no folder. Its blob is read in pieces against hatch's `patterns.json` and the names scan before the entry is written, the pull request says so, and the entry lands on main before the push that brings the blob, since hatch reads the list from the base ref alone. Main refuses a direct push while the file exists.
+
 Step-by-step guides for adding a rule, a part, a tool or a language will live in `docs/contributing/` as those flows are built.

@@ -125,8 +125,10 @@ func notOwn(file string, tracked bool, err error) string {
 // that names the release is a warning finding.
 func withdrawnChecks(ctx context.Context, p port.Ports, l project.Loaded, s stateAt, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
 	version := l.Pin.Version
-	stale := project.Stale(s.file, s.held, s.present, s.today, ask.WithdrawnDays)
-	list, asOf := s.held.Withdrawn, "as the list read on "+s.held.LastFetch+" says"
+	// the list of the pin's own source: the file holds one for each rulebook
+	own := s.held.For(l.Pin.Source)
+	stale := project.Stale(s.file, own, s.present, s.today, ask.WithdrawnDays)
+	list, asOf := s.held.Releases(l.Pin.Source), "as the list read on "+own.LastFetch+" says"
 	if s.notOwn != "" || stale != "" {
 		var why string
 		if list, asOf, why = readWithdrawn(ctx, p, l, s, stale, &out); why != "" {
@@ -151,10 +153,10 @@ func withdrawnChecks(ctx context.Context, p port.Ports, l project.Loaded, s stat
 // (stale) to out, and so does one cached for a file that is not this machine's
 // own, whose last fetch cannot vouch for it.
 func readWithdrawn(ctx context.Context, p port.Ports, l project.Loaded, s stateAt, stale string, out *model.ProjectCheck) (list []string, asOf, why string) {
-	day := s.held.LastFetch
+	day := s.held.For(l.Pin.Source).LastFetch
 	var kept []string
 	if s.notOwn == "" {
-		kept = s.held.Withdrawn
+		kept = s.held.Releases(l.Pin.Source)
 	} else {
 		day = ""
 	}
@@ -179,9 +181,8 @@ func readWithdrawn(ctx context.Context, p port.Ports, l project.Loaded, s stateA
 	case stale != "":
 		*out = notCheckedWithdrawn(*out, stale)
 	}
-	if s.notOwn == "" && s.today != "" {
-		next := s.held
-		next.LastFetch, next.Withdrawn = day, slices.Sorted(slices.Values(list))
+	if s.notOwn == "" && s.today != "" && day != "" {
+		next := s.held.Read(l.Pin.Source, day, slices.Sorted(slices.Values(list)))
 		if _, err := WriteState(p.Tree, p.Writer, l.Root, s.file, next); err != nil {
 			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the withdrawn list was read but not recorded: " + err.Error()})
 		}
