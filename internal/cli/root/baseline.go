@@ -13,5 +13,5 @@ import (
 // releases cache as the lock names it. The words live in
 // internal/cli/cmd/baseline.
 func (k kitSession) Baseline(ctx context.Context, cmd kit.Cmd, req model.CountBaseline) int {
-	return ledgerChange(ctx, k, cmd, "baseline", req.ID, req, coreapi.Baseline)
+	return ledgerChange(ctx, k, cmd, req.ID, req, coreapi.Baseline)
 }

@@ -16,20 +16,21 @@ import (
 // releases cache as the lock names it. The words live in
 // internal/cli/cmd/waive.
 func (k kitSession) Waive(ctx context.Context, cmd kit.Cmd, req model.WaiveRule) int {
-	return ledgerChange(ctx, k, cmd, "waive", req.Rule, req, coreapi.Waive)
+	return ledgerChange(ctx, k, cmd, req.Rule, req, coreapi.Waive)
 }
 
 // ledgerChange plans req, the change plan makes of a ledger of the project
 // around the working folder, the waivers or the baselines file, through the
-// one form every plan ends in: the command named, its one word arg, and plan
-// given the ports with the remote, the change asked and where the ledger is
-// (the working folder, the pin and the project ask).
-func ledgerChange[R any](ctx context.Context, k kitSession, cmd kit.Cmd, name, arg string, req R, plan func(context.Context, port.Ports, model.ChangeAsk, coreapi.LedgerAsk, R) (*coreapi.Change, *model.Refusal, error)) int {
+// one form every plan ends in: the command, named by its cobra name, its one
+// word arg, and plan given the ports with the remote, the change asked and
+// where the ledger is (the working folder, the pin and the project ask).
+func ledgerChange[R any](ctx context.Context, k kitSession, cmd kit.Cmd, arg string, req R, plan func(context.Context, port.Ports, model.ChangeAsk, coreapi.LedgerAsk, R) (*coreapi.Change, *model.Refusal, error)) int {
 	s := k.s
 	c, ok := cmd.(*cobra.Command)
 	if !ok {
-		return s.die("the %s command was run with %T, not a cobra command", name, cmd)
+		return s.die("a ledger command was run with %T, not a cobra command", cmd)
 	}
+	name := c.Name()
 	here, err := s.p.World.Tree.Open("")
 	if err != nil {
 		return s.end(ending{word: model.Failed, what: "the working folder could not be opened: " + err.Error()})
