@@ -215,3 +215,35 @@ func TestABaselinesFileLaidOutByHandIsRefused(t *testing.T) {
 	err := project.BaselinesInForm(".gragas/baselines.yaml", hand, have)
 	refusedAs(t, err, false, "not in gragas's own form from line 1")
 }
+
+// TestABaselineFieldIsHeldAtItsCap: an id of 64 bytes and a tool and an
+// owner of 200 are taken, and one byte more of each is refused, naming the
+// field.
+// boundary: maxBaselineID
+// boundary: maxBaselineName
+// Risk: a field the baselines file keeps on one line grown without bound,
+// or one cut a byte short of its cap.
+func TestABaselineFieldIsHeldAtItsCap(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		field string
+		most  int
+		set   func(r *model.CountBaseline, v string)
+	}{
+		{"baseline id", 64, func(r *model.CountBaseline, v string) { r.ID = v }},
+		{"--tool", 200, func(r *model.CountBaseline, v string) { r.Tool = v }},
+		{"--baseline-owner", 200, func(r *model.CountBaseline, v string) { r.Owner = v }},
+	} {
+		t.Run(tc.field, func(t *testing.T) {
+			t.Parallel()
+			at := baselineReq()
+			tc.set(&at, strings.Repeat("a", tc.most))
+			if err := project.BaselineFields(at, waiveToday); err != nil {
+				t.Fatalf("%s of %d bytes: %v", tc.field, tc.most, err)
+			}
+			over := baselineReq()
+			tc.set(&over, strings.Repeat("a", tc.most+1))
+			refusedAs(t, project.BaselineFields(over, waiveToday), true, tc.field)
+		})
+	}
+}
