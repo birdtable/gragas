@@ -19,8 +19,8 @@ type step func(doc *ordered.Map) (*ordered.Map, []string)
 // migrations is the steps this engine has, by the version they move from. The
 // previous major is read and moved forward by them. Format 3 is the first
 // format that has an identity or a structure file, so there is no step from 2
-// to write here: a format-2 file is a not-ready finding that sends the
-// reader to a gragas that reads that format.
+// to write here: a format-2 file is a not-ready finding that says which
+// format this build reads, and names no command.
 func migrations() map[int]step { return map[int]step{} }
 
 // previous is the oldest format version this engine reads and migrates.
@@ -96,7 +96,7 @@ func forward(doc *ordered.Map, file string, steps map[int]step) (*ordered.Map, [
 		s, ok := steps[v]
 		if !ok {
 			return nil, []Finding{{File: file, Line: lineOfKey(doc, "format"),
-				Msg: fmt.Sprintf("not ready: format %d is not read by this build; check the code for the real case, which is likely a gragas that reads format %d", v, v)}}, nil
+				Msg: fmt.Sprintf("not ready: format %d is not read by this build, which reads format %d", v, model.FormatVersion)}}, nil
 		}
 		next, why := s(doc)
 		if len(why) > 0 {
