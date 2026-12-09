@@ -198,11 +198,11 @@ type ProjectChoices struct {
 	Book   model.Book
 }
 
-// LayerChoice and PartChoice are the picker's rows, as the core makes them.
-type (
-	LayerChoice = project.LayerChoice
-	PartChoice  = project.PartChoice
-)
+// LayerChoice is one layer of the picker, with its parts, as the core makes it.
+type LayerChoice = project.LayerChoice
+
+// PartChoice is one part of the picker: its slug, name and whether it is on.
+type PartChoice = project.PartChoice
 
 // TickedParts is the slugs of the parts ticked, in the order the layers list them.
 func TickedParts(cs []LayerChoice) []string { return project.Ticked(cs) }
