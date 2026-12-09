@@ -84,7 +84,7 @@ type ReleasePlan struct {
 func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan, error) {
 	actions, err := release.ReadActions(ask.Actions)
 	if err != nil {
-		return ReleasePlan{}, err
+		return ReleasePlan{}, fmt.Errorf("read the consumer actions: %w", err)
 	}
 	expected, err := expectedLevel(ask.Expected)
 	if err != nil {
@@ -110,13 +110,14 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 		plan.Previous = last.Name[1:]
 		version = plan.Previous
 	}
+	base.Previous, base.First = prev, plan.First
 	bundleAsk := BundleAsk{Root: ask.Root, Engine: ask.Engine, Released: true, Contracts: ask.Releases.Contracts}
 	bundleAsk.Release = model.BundleRelease{Version: version, Date: ask.Date, Note: ask.Note}
 	draft, err := AssembleBundle(ctx, p, bundleAsk)
 	if err != nil {
 		return ReleasePlan{}, err
 	}
-	derive, err := derivationOf(ctx, p, ask, draft, prev, plan.First, base)
+	derive, err := derivationOf(ctx, p, ask, draft, base)
 	if err != nil {
 		return ReleasePlan{}, err
 	}
@@ -168,10 +169,10 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 // derivationOf is what the release's change is derived from: how bindings
 // compare by the rank of the plugins that serve their tools, and the books the
 // rule maps are made toward. A tool no plugin serves is compared as written.
-func derivationOf(ctx context.Context, p port.Ports, ask ReleaseAsk, draft model.Bundle, prev *model.Bundle, first bool, d release.Derivation) (release.Derivation, error) {
+func derivationOf(ctx context.Context, p port.Ports, ask ReleaseAsk, draft model.Bundle, d release.Derivation) (release.Derivation, error) {
 	rk := newRankers(p.Plugins, ask.Root).reading(draft.Book.Identity)
 	rk.open(ctx)
-	d.Previous, d.First, d.Compare = prev, first, bindingCompare(rk.of(ctx))
+	d.Compare = bindingCompare(rk.of(ctx))
 	toward, err := towardBooks(ctx, p, ask.Releases, draft.Book, ruleMapCompare(rk.of(ctx)))
 	cerr := rk.close()
 	if _, unserved := errors.AsType[*UnservedTools](cerr); cerr != nil && !unserved {
