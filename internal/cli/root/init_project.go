@@ -22,7 +22,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if !ok {
 		return 1
 	}
-	s.askProject(ctx, cmd, root, &f)
+	versionAsked := s.askProject(ctx, cmd, root, &f)
 	s.applied = applyGiven(cmd)
 	run := s.rec.id()
 	if run == "" {
@@ -35,7 +35,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	// the version is the release's, so a default of the rulebook form is no
 	// answer: only one given is read
 	version := ""
-	if cmd.Flags().Changed("version") {
+	if cmd.Flags().Changed("version") || versionAsked {
 		version = f.version
 	}
 	form := coreapi.ProjectInit{

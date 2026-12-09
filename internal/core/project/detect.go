@@ -46,7 +46,7 @@ func DetectKinds(t port.Tree, root model.Root) ([]string, error) {
 			continue
 		}
 		if err != nil {
-			return nil, err //nolint:wrapcheck // the port's own error names the path
+			return nil, err
 		}
 		if e.Dir != s.Dir || seen[s.Kind] {
 			continue

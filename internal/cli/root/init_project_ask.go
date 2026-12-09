@@ -14,16 +14,16 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/birdtable/gragas/internal/core/project"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 )
 
 // askProject fills in, by asking, the answers of form that no flag gave. It
 // asks nothing when nobody can answer. A question that is not answered is
 // left empty, and the form's check names its flag.
-func (s *session) askProject(ctx context.Context, cmd *cobra.Command, root model.Root, f *initFlags) {
+func (s *session) askProject(ctx context.Context, cmd *cobra.Command, root model.Root, f *initFlags) (versionAsked bool) {
 	if !s.canAsk() {
-		return
+		return false
 	}
 	ask := func(to *string, flag, question string) {
 		if *to != "" {
@@ -38,8 +38,7 @@ func (s *session) askProject(ctx context.Context, cmd *cobra.Command, root model
 	if !cmd.Flags().Changed("version") {
 		got, ok := s.askFor(ctx, cmd, "The release's version, as 1.0.0", "--version")
 		if ok {
-			f.version = got
-			_ = cmd.Flags().Set("version", got)
+			f.version, versionAsked = got, true
 		}
 	}
 	ask(&f.contentHash, "--content-hash", "The hash the release's tree must have, t2: and 64 hex digits, as its maintainer states it")
@@ -51,12 +50,13 @@ func (s *session) askProject(ctx context.Context, cmd *cobra.Command, root model
 	if len(f.kinds) == 0 {
 		f.kinds = s.askKinds(ctx, cmd, root)
 	}
+	return versionAsked
 }
 
 // askKinds asks for the kinds of the project's files, offering the kinds its
 // files show: an empty answer keeps them.
 func (s *session) askKinds(ctx context.Context, cmd *cobra.Command, root model.Root) []string {
-	found, err := project.DetectKinds(s.p.World.Tree, root)
+	found, err := coreapi.DetectKinds(s.p.World, root)
 	if err != nil {
 		found = nil
 	}
@@ -82,7 +82,7 @@ func (s *session) askKinds(ctx context.Context, cmd *cobra.Command, root model.R
 // splitList is a comma-separated answer as its words, none empty.
 func splitList(s string) []string {
 	var out []string
-	for _, w := range strings.Split(s, ",") {
+	for w := range strings.SplitSeq(s, ",") {
 		if w = strings.TrimSpace(w); w != "" {
 			out = append(out, w)
 		}

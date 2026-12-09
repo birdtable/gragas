@@ -210,3 +210,12 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) (mode
 	}}}
 	return lock, targets, pl, nil
 }
+
+// DetectKinds is the kinds the files of root show, for init to offer ticked.
+func DetectKinds(p port.Ports, root model.Root) ([]string, error) {
+	kinds, err := project.DetectKinds(p.Tree, root)
+	if err != nil {
+		return nil, fmt.Errorf("read the kinds of the project's files: %w", err)
+	}
+	return kinds, nil
+}
