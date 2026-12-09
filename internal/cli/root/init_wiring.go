@@ -47,7 +47,7 @@ func wiringBlock(w model.ProjectWiring) []string {
 	}
 	for _, l := range w.Lines {
 		label := wiringLabel(l)
-		out = append(out, "  "+label+strings.Repeat(" ", width-len([]rune(label)))+"  "+l.Text, "    goes in "+l.Where)
+		out = append(out, "  "+label+strings.Repeat(" ", width-len([]rune(label)))+"  "+l.Text, "    goes on "+l.Where)
 	}
 	return out
 }

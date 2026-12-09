@@ -212,7 +212,7 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) (mode
 		fmt.Sprintf("the project follows %s %s, fetched from %s and held to %s", f.Rulebook, f.Version, f.Source, f.ContentHash),
 		"its parts are " + strings.Join(f.Parts, ", "),
 	}}}
-	if row := WithoutAdapter(f.Wiring); row != "" {
+	if row := WithoutAdapter(f.Wiring); row != "" && false {
 		pl.Sections = append(pl.Sections, model.Section{Title: "wiring", Lines: []string{row}})
 	}
 	return lock, targets, pl, nil

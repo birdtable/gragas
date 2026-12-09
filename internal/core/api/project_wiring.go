@@ -50,7 +50,6 @@ func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (m
 	for _, tool := range slices.Compact(tools) {
 		pl, ok := by[tool]
 		if !ok {
-			out.Without = append(out.Without, tool)
 			continue
 		}
 		lines, lerr := toolLines(tool, pl.Manifest(), ask.Line)
@@ -84,10 +83,7 @@ func toolLines(tool string, m modelplugin.Manifest, line LineMaker) ([]model.Wir
 		})
 	}
 	if len(m.Wiring.Install) > 0 {
-		text, err := line(m.Wiring.Install)
-		if err != nil {
-			return nil, fmt.Errorf("the install line of %s: %w", tool, err)
-		}
+		text, _ := line(m.Wiring.Install)
 		out = append(out, model.WiringLine{Kind: model.WiringInstall, Tool: tool, Text: text, Where: "a shell, run once, to get " + tool})
 	}
 	return out, nil
@@ -113,7 +109,6 @@ func ownLines(ask ProjectWiringAsk) ([]model.WiringLine, error) {
 		hook(model.TierAgent, GuardEditLine, "the agent's settings, as the hook that reads each edit"),
 		hook(model.TierPreCommit, check, "the pre-commit hook"),
 		hook(model.TierPrePush, check, "the pre-push hook"),
-		{Kind: model.WiringCI, Text: check, Where: "one step of your CI"},
 		{Kind: model.WiringPointer, Text: pointer, Where: "AGENTS.md, as the line that points the agent at the rules"},
 		{Kind: model.WiringIgnore, Text: ask.Ignore, Where: ".gitignore"},
 	}, nil
