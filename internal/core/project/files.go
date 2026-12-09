@@ -44,12 +44,17 @@ func ParseState(file string, data []byte) (model.ProjectState, error) {
 }
 
 // parseWithdrawn reads format 2's withdrawn lists, one row for each source:
-// the source, the day it was read and the releases it named. The file's last
-// fetch is the latest of those days.
+// the source, the day it was read, the releases it named and, when it named
+// one, the rulebook's archive (its successor and day, both needed). The
+// file's last fetch is the latest of those days.
 func parseWithdrawn(f *fields, out *model.ProjectState) {
 	seen := map[string]bool{}
-	for _, row := range f.rows("withdrawn", []string{"source", "read", "releases"}, rowName("withdrawn list", "source")) {
+	for _, row := range f.rows("withdrawn", []string{"source", "read", "releases", "archived"}, rowName("withdrawn list", "source")) {
 		l := model.WithdrawnList{Source: row.str("source", true), Read: row.date("read", true), Releases: row.names("releases", false)}
+		if a := row.sub("archived", false, "the archive", []string{"successor", "date"}); a != nil {
+			l.Archived = &model.StateArchive{Successor: a.str("successor", true), Date: a.date("date", true)}
+			row.done(a)
+		}
 		f.done(row)
 		if seen[l.Source] && f.err == nil {
 			f.fail(f.at("withdrawn"), "withdrawn: the source %s is listed twice: keep one list for it", l.Source)
@@ -68,7 +73,11 @@ func RenderState(s model.ProjectState) []byte {
 	}
 	var lists []any
 	for _, l := range s.Withdrawn {
-		lists = append(lists, newDoc().put("source", l.Source).put("read", l.Read).list("releases", l.Releases).m)
+		d := newDoc().put("source", l.Source).put("read", l.Read).list("releases", l.Releases)
+		if a := l.Archived; a != nil {
+			d.put("archived", newDoc().put("successor", a.Successor).put("date", a.Date).m)
+		}
+		lists = append(lists, d.m)
 	}
 	return newDoc().put("format", int64(s.Format)).rows("tools", tools).rows("withdrawn", lists).yaml()
 }

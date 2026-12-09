@@ -171,6 +171,21 @@ type WithdrawnList struct {
 	Read string
 	// Releases are the release versions the list withdraws.
 	Releases []string
+	// Archived is the rulebook's archive as the list named it, or nil when
+	// no read of it named one. Once recorded it is kept: a list that drops
+	// it is refused (release.ReadWithdrawn). Decides: a project pinned to a
+	// release of the rulebook is warned that it is archived.
+	Archived *StateArchive
+}
+
+// StateArchive is a rulebook's archive as its withdrawn list, read unsigned,
+// names it: the successor its maintainer names and the day. Both are display
+// only: that the list names an archive is what decides.
+type StateArchive struct {
+	// Successor is the rulebook the list names to switch to. Display only.
+	Successor string
+	// Date is the day it was archived, YYYY-MM-DD. Display only.
+	Date string
 }
 
 // For is s as the list of source speaks: the last fetch is the day that list
@@ -190,25 +205,31 @@ func (s ProjectState) For(source string) ProjectState {
 // Releases are the releases source's list withdrew when it was last read,
 // none for a source the file holds no list of.
 func (s ProjectState) Releases(source string) []string {
-	for _, l := range s.Withdrawn {
-		if l.Source == source {
-			return l.Releases
-		}
-	}
-	return nil
+	return s.List(source).Releases
 }
 
-// Read is s with the list of source made the releases read on day: the list
-// of another source stays, the rows are sorted by source, and the last fetch
-// is the latest day any of them was read.
-func (s ProjectState) Read(source, day string, releases []string) ProjectState {
+// List is the list of source as it was last read, the zero list for a
+// source the file holds no list of.
+func (s ProjectState) List(source string) WithdrawnList {
+	for _, l := range s.Withdrawn {
+		if l.Source == source {
+			return l
+		}
+	}
+	return WithdrawnList{}
+}
+
+// Read is s with the list of source made the releases and the archive read
+// on day: the list of another source stays, the rows are sorted by source,
+// and the last fetch is the latest day any of them was read.
+func (s ProjectState) Read(source, day string, releases []string, archived *StateArchive) ProjectState {
 	rows := make([]WithdrawnList, 0, len(s.Withdrawn)+1)
 	for _, l := range s.Withdrawn {
 		if l.Source != source {
 			rows = append(rows, l)
 		}
 	}
-	rows = append(rows, WithdrawnList{Source: source, Read: day, Releases: releases})
+	rows = append(rows, WithdrawnList{Source: source, Read: day, Releases: releases, Archived: archived})
 	slices.SortFunc(rows, func(a, b WithdrawnList) int { return strings.Compare(a.Source, b.Source) })
 	s.Withdrawn = rows
 	for _, l := range rows {
