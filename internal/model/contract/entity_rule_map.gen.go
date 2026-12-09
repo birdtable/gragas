@@ -6,7 +6,7 @@ import "github.com/birdtable/gragas/internal/canon"
 
 // RuleMap is Rule map toward one mapped rulebook (entity, spec 16.1).
 type RuleMap struct {
-	// Display only.
+	// Decides: which rulebook the map leads to, so which map a switch to that rulebook reads.
 	// Since contract 1.0.
 	Rulebook Text `json:"rulebook"`
 	// Display only.
@@ -40,15 +40,15 @@ func (v *RuleMap) fromAt(c canon.Value, at string) error {
 
 // RuleMapRows is has the shape the schema gives it.
 type RuleMapRows struct {
-	// Display only.
+	// Decides: which rule of this release a row maps from, so which rule a switch reads as left and which waiver or baseline of it is re-keyed.
 	// Since contract 1.0.
 	// Absent means null.
 	Left *ID `json:"left,omitempty"`
-	// Display only.
+	// Decides: which rule of the mapped rulebook a row arrives at, so which rule a switch re-keys a waiver or a baseline to, and an absent one leaves a waiver orphaned and a baseline dropped.
 	// Since contract 1.0.
 	// Absent means null.
 	Arrived *ID `json:"arrived,omitempty"`
-	// Display only.
+	// Decides: how the rule arrived at compares with the rule left, so whether a switch shows it as kept, tighter or weaker.
 	// Since contract 1.0.
 	Mark Mark `json:"mark"`
 	// Display only.

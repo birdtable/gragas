@@ -11,7 +11,8 @@
   "properties": {
     "rulebook": {
       "$ref": "common.schema.json#/$defs/text",
-      "x-introduced": "1.0"
+      "x-introduced": "1.0",
+      "x-decides": "which rulebook the map leads to, so which map a switch to that rulebook reads"
     },
     "rows": {
       "type": "array",
@@ -32,6 +33,7 @@
               }
             ],
             "x-introduced": "1.0",
+            "x-decides": "which rule of this release a row maps from, so which rule a switch reads as left and which waiver or baseline of it is re-keyed",
             "default": null
           },
           "arrived": {
@@ -44,11 +46,13 @@
               }
             ],
             "x-introduced": "1.0",
+            "x-decides": "which rule of the mapped rulebook a row arrives at, so which rule a switch re-keys a waiver or a baseline to, and an absent one leaves a waiver orphaned and a baseline dropped",
             "default": null
           },
           "mark": {
             "$ref": "common.schema.json#/$defs/mark",
-            "x-introduced": "1.0"
+            "x-introduced": "1.0",
+            "x-decides": "how the rule arrived at compares with the rule left, so whether a switch shows it as kept, tighter or weaker"
           },
           "reason": {
             "anyOf": [

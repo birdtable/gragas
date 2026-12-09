@@ -1,0 +1,17 @@
+Add these to the project, which init prints and does not write:
+  import stylist   presets/stylist.json
+    goes in the config of stylist at /extends, as a list
+  install stylist  npm install --save-dev stylist@latest
+    goes in a shell, run once, to get stylist
+  hook agent       gragas guard edit || exit 2
+    goes in the agent's settings, as the hook that reads each edit
+  hook pre-commit  gragas check
+    goes in the pre-commit hook
+  hook pre-push    gragas check
+    goes in the pre-push hook
+  ci               gragas check
+    goes in one step of your CI
+  pointer          gragas status
+    goes in AGENTS.md, as the line that points the agent at the rules
+  ignore           .gragas/state.yaml
+    goes in .gitignore
