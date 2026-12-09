@@ -126,12 +126,16 @@ func (s *session) planLinesAt(argv []string, end int) (record, applies string, e
 // script; internal's TestTheReleaseBuildsGragasAsANativeProgram holds
 // .goreleaser.yaml to it. In PowerShell, a word Windows PowerShell hands
 // a program wrong whatever the quoting (shell.ErrPowerShellArg) is refused by
-// its index in argv. A dialect this build does not know gives no
-// line for any argv, model.ErrInWords, so a value go-console adds later never
-// falls through to the quoting of another shell.
+// its index in argv. MSYS (Git Bash, MSYS2) takes POSIX's rule, any
+// argv: go-console's MSYS line is the POSIX line behind the two assignments
+// that stop the runtime rewriting a word that looks like a path, and it
+// refuses what POSIX refuses and a best-fit rune (shell.ErrBestFit). A
+// dialect this build does not know gives no line for any argv,
+// model.ErrInWords, so a value go-console adds later never falls through to
+// the quoting of another shell.
 func pasteLine(d shell.Dialect, argv []string) (string, error) {
 	switch d {
-	case shell.POSIX:
+	case shell.POSIX, shell.MSYS:
 	case shell.PowerShell, shell.Cmd:
 		if len(argv) == 0 || argv[0] != "gragas" {
 			return "", model.ErrOtherProgram
