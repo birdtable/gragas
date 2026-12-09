@@ -68,14 +68,10 @@ func Switch(ctx context.Context, p port.Ports, ask model.ChangeAsk, sa SwitchAsk
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
 		Scope: []string{first.pin},
 		Name:  sa.Rulebook,
-		Plan: func(ctx context.Context) (model.Plan, error) {
+		Plan: planRead(ask.Command, func(ctx context.Context) (project.SwitchInput, []model.Input, error) {
 			s, err := readSwitch(ctx, p, sa)
-			if err != nil {
-				return model.Plan{}, err
-			}
-			delta, sections := project.PlanSwitch(s.in)
-			return model.Plan{Command: ask.Command, Delta: delta, Sections: sections, Inputs: s.inputs}, nil
-		},
+			return s.in, s.inputs, err
+		}, project.PlanSwitch),
 		// the plan writes nothing in this build
 		Render: func(model.Delta) ([]model.Target, error) { return nil, nil },
 	}
