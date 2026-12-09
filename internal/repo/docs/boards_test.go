@@ -150,7 +150,7 @@ func TestTheBoardChecksFireOnAPlantedBreach(t *testing.T) {
 		{"a word outside the eight", strings.Replace(good, "Ends: busy, exit 3", "Ends: stuck, exit 3", 1), "not one of the eight words"},
 		{"no Ends line", strings.Replace(good, "Ends: busy, exit 3.", "", 1), "no Ends line"},
 		{"no Answered by line", strings.Replace(good, "Answered by:", "Reply:", 1), "no Answered by line"},
-		{"a command that is not one", strings.Replace(good, "reading the lock", "gragas release withdraw 1.1.0", 1), "withdraw is a command of its own"},
+		{"a command that is not one", strings.Replace(good, "reading the lock", "gragas validate withdraw 1.1.0", 1), "withdraw is a command of its own"},
 		{"a verb a group lacks", strings.Replace(good, "reading the lock", "gragas rule frobnicate", 1), "gragas rule takes one of"},
 		{"a word that is no command", strings.Replace(good, "reading the lock", "gragas frobnicate", 1), "frobnicate is not a command"},
 	}
@@ -176,7 +176,7 @@ func TestTheBoardChecksFireOnAPlantedBreach(t *testing.T) {
 // A command a board prints is one the program has decided on: every
 // "gragas ..." in a board, and the command a screen opens with, resolves
 // against the registry's documents. A verb the command does not have, such as
-// release withdraw, which is withdraw on its own, is the red case.
+// validate withdraw, which is withdraw on its own, is the red case.
 var (
 	commandRow  = regexp.MustCompile(`(?m)^\| ([a-z][a-z-]*)(?: \(([^)]*)\))? \|`)
 	boardTyped  = regexp.MustCompile("(?m)(?:^|`)\\s*gragas ([a-z][a-z -]*)")

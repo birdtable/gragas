@@ -107,7 +107,6 @@ layers:
     may:
       - internal/cli/cmd/...
       - internal/cli/kit
-      - internal/cli/planned
       - internal/cli/run
       - internal/config
       - internal/core/api
@@ -130,26 +129,6 @@ layers:
       - internal/exit
       - internal/model
     why: "arch.ports.2: a command package reaches the core through its operations and the run through the kit's session; no adapter, no context, no root and no other command"
-
-  - layer: cli-planned
-    kind: pure
-    packages:
-      - internal/cli/planned
-    holds: "the commands decided and not built, one YAML file each, and the loader that reads them into rows; a built command deletes its file and adds its package below internal/cli/cmd in one change"
-    template: "`cli/planned/<name>.yaml`: a row of the table of spec 15.1 that has no code yet, so it is data, absent from the command tree"
-    may:
-      - internal/cli/kit
-      - internal/model
-      - internal/ordered
-    std:
-      - embed
-      - errors
-      - fmt
-      - io/fs
-      - slices
-      - strings
-    why: "arch.layers.1: the planned list is data and a loader over the kit; it imports the kit, the model and the leaves, no library, no root"
-
   - layer: cli-kit
     kind: pure
     packages:
@@ -499,7 +478,6 @@ layers:
     template: "`cmd/gragas-new`: dev only, not shipped, and apart from gragas-dev because it links the command tree, which the landing check's closure must not"
     may:
       - internal/cli/kit
-      - internal/cli/planned
       - internal/dev/newcommand
       - internal/dev/say
       - internal/dev/templates/command

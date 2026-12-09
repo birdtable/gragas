@@ -24,7 +24,6 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/cli/kit"
-	"github.com/birdtable/gragas/internal/cli/planned"
 	"github.com/birdtable/gragas/internal/dev/newcommand"
 	"github.com/birdtable/gragas/internal/dev/say"
 	"github.com/birdtable/gragas/internal/dev/templates/command"
@@ -108,73 +107,20 @@ func declared(tree fs.FS) (map[string][]string, error) {
 	return out, nil
 }
 
-// plannedRows are the commands decided and not built, by name: the files of
-// internal/cli/planned in the tree, read into rows.
-func plannedRows(tree fs.FS) (map[string]kit.Command, error) {
-	sub, err := fs.Sub(tree, "internal/cli/planned")
-	if err != nil {
-		return nil, fmt.Errorf("sub: %w", err)
-	}
-	rows, err := planned.Load(sub)
-	if err != nil {
-		return nil, fmt.Errorf("planned load: %w", err)
-	}
-	out := map[string]kit.Command{}
-	for _, r := range rows {
-		out[r.Name] = r
-	}
-	return out, nil
-}
-
-// seedOf is a planned row as the seed of the package that builds it.
-func seedOf(r kit.Command) newcommand.Seed {
-	s := newcommand.Seed{Order: r.Order, Context: string(r.Context), Ends: string(r.Ends), OptIn: r.OptIn, Summary: r.Summary,
-		JSON: r.JSONKind, Writes: r.Writes, Then: r.Then}
-	for i, e := range r.Examples {
-		s.Examples[i] = [2]string{e.Line, e.Does}
-	}
-	for _, w := range r.Exits {
-		s.Exits = append(s.Exits, string(w))
-	}
-	return s
-}
-
-// takenIn are the names docs/commands.md declares, less the planned ones: a
-// planned command is built by this run, which removes its file.
-func takenIn(tree fs.FS, rows map[string]kit.Command) (map[string][]string, error) {
-	taken, err := declared(tree)
-	if err != nil {
-		return nil, err
-	}
-	for name := range rows {
-		delete(taken, name)
-	}
-	return taken, nil
-}
-
 func makeCommand(dir string, args []string, apply bool, out *say.Speaker) error {
 	n := newcommand.Name{Verb: args[len(args)-1]}
 	if len(args) == 2 {
 		n.Group = args[0]
 	}
 	tree := os.DirFS(dir)
-	rows, err := plannedRows(tree)
-	if err != nil {
-		return err
-	}
-	taken, err := takenIn(tree, rows)
+	taken, err := declared(tree)
 	if err != nil {
 		return err
 	}
 	if err := newcommand.Refuse(words(), n, taken); err != nil {
 		return fmt.Errorf("newcommand refuse: %w", err)
 	}
-	var seed *newcommand.Seed
-	if r, ok := rows[n.Family()]; ok {
-		s := seedOf(r)
-		seed = &s
-	}
-	plan, err := newcommand.Make(command.Files, tree, n, seed)
+	plan, err := newcommand.Make(command.Files, tree, n)
 	if err != nil {
 		return fmt.Errorf("newcommand make: %w", err)
 	}
@@ -196,9 +142,8 @@ func makeCommand(dir string, args []string, apply bool, out *say.Speaker) error 
 	return nil
 }
 
-// write lays the plan down: new files that must not exist, then the removal of
-// the planned file the command replaces. A file already made is removed when a
-// later step fails; a removal that fails leaves the planned file where it was.
+// write lays the plan down: new files that must not exist. A file already made
+// is removed when a later step fails.
 func write(dir string, plan newcommand.Plan) (err error) {
 	var made []string
 	defer func() {
@@ -222,11 +167,6 @@ func write(dir string, plan newcommand.Plan) (err error) {
 		_, werr := io.WriteString(f, text)
 		if err := errors.Join(werr, f.Close()); err != nil {
 			return err
-		}
-	}
-	for _, path := range plan.Removes {
-		if err := os.Remove(filepath.Join(dir, filepath.FromSlash(path))); err != nil {
-			return fmt.Errorf("%s: %w", path, err)
 		}
 	}
 	return nil

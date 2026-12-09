@@ -23,9 +23,6 @@ func Row() kit.Command {
 {{- if .HasThen}}
 		Then: []string{ {{.Then}} },
 {{- end}}
-{{- if .HasNotYet}}
-		NotYet: []string{ {{.NotYet}} },
-{{- end}}
 		Summary: "{{.Summary}}",
 		Examples: [2]kit.Example{
 			{Line: "{{(index .Examples 0).Line}}", Does: "{{(index .Examples 0).Does}}"},

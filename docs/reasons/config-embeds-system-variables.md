@@ -6,7 +6,7 @@ as-of: 2026-11-22
 
 # The config package embeds its one table of system variables
 
-`internal/config` embeds `internal/config/vars_system.txt`, the rows of the settings help table that name a system's variables, so that no Go file of gragas names a system. `gate/subsets.json` lets that package past `no_embeds` in the subset build, as it lets `internal/cli/planned`, and the row names the file: an allowed package may carry a `files` list, and the check is red unless the package's embedded files are exactly that list. A second embedded file in `internal/config` is red; the table's one file is the green control.
+`internal/config` embeds `internal/config/vars_system.txt`, the rows of the settings help table that name a system's variables, so that no Go file of gragas names a system. `gate/subsets.json` lets that package past `no_embeds` in the subset build, and the row names the file: an allowed package may carry a `files` list, and the check is red unless the package's embedded files are exactly that list. A second embedded file in `internal/config` is red; the table's one file is the green control.
 
 The schema, `gate/schema/subsets.schema.json`, takes the optional `files` list on an allowed entry. `no_embeds` stays on.
 
