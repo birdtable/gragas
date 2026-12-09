@@ -131,9 +131,6 @@ func AtLock(ctx context.Context, tree port.Tree, remote port.Remote, l Loaded, l
 	if held == "" || l.Pin.Version == "" {
 		return l, nil
 	}
-	if lock.Release.Rulebook != l.Pin.Rulebook {
-		return Loaded{}, &PinError{Finding{Path: l.PinPath, Msg: fmt.Sprintf("the pin names the rulebook %s, and the lock holds a release of %s: the lock holds no release of the pin's rulebook, so neither is read: put the pin back to %s", l.Pin.Rulebook, lock.Release.Rulebook, lock.Release.Rulebook)}}
-	}
 	if held == l.Pin.Version {
 		return l, nil
 	}
