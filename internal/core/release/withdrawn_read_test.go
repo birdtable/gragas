@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -23,7 +24,7 @@ func tipWorld(t *testing.T, p, c string) *porttest.World {
 
 func readWithdrawn(t *testing.T, w *porttest.World, kept ...string) (release.WithdrawnRead, error) {
 	t.Helper()
-	return release.ReadWithdrawn(t.Context(), w.Ports().Remote, source, kept)
+	return release.ReadWithdrawn(t.Context(), w.Ports().Remote, source, model.WithdrawnList{Releases: kept})
 }
 
 // TestTheWithdrawnListIsReadAtTheSourcesTip: the list at the tip is read
@@ -106,5 +107,47 @@ func TestAWithdrawnListThatDropsAKeptReleaseIsRefused(t *testing.T) {
 	got, err := readWithdrawn(t, tipWorld(t, release.WithdrawnPath, "format: 1\nwithdrawn: {}\n"))
 	if r, ok := errors.AsType[*release.Refused](err); !ok || r.Cause != release.WithdrawnMalformed {
 		t.Errorf("ReadWithdrawn of a broken list = %+v, %v; want refused %s", got, err, release.WithdrawnMalformed)
+	}
+}
+
+// TestAWithdrawnListThatDropsAKeptArchiveIsRefused: a list that no longer
+// names the archive this machine's last read of it named, or names another
+// successor or day, is refused rewritten, since an archive is never taken
+// back; the same archive, or one where none was kept, is taken.
+// Planted failure: StillArchived taken out of ReadWithdrawn.
+func TestAWithdrawnListThatDropsAKeptArchiveIsRefused(t *testing.T) {
+	t.Parallel()
+	kept := &model.StateArchive{Successor: "https://example.com/next.git", Date: "2026-11-10"}
+	archived := func(successor, date string) string {
+		return oneWithdrawn + "archived:\n  successor: \"" + successor + "\"\n  date: " + date + "\n"
+	}
+	for _, c := range []struct {
+		name, list string
+		kept       *model.StateArchive
+		refused    bool
+	}{
+		{name: "the same archive", list: archived(kept.Successor, kept.Date), kept: kept},
+		{name: "an archive first named", list: archived(kept.Successor, kept.Date)},
+		{name: "the archive dropped", list: oneWithdrawn, kept: kept, refused: true},
+		{name: "another successor", list: archived("https://example.com/other.git", kept.Date), kept: kept, refused: true},
+		{name: "another day", list: archived(kept.Successor, "2026-11-11"), kept: kept, refused: true},
+		{name: "the list gone", list: "", kept: kept, refused: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			w, keptList := tipWorld(t, "README.md", "a rulebook\n"), model.WithdrawnList{Archived: c.kept}
+			if c.list != "" {
+				w = tipWorld(t, release.WithdrawnPath, c.list)
+				keptList.Releases = []string{"1.2.2"}
+			}
+			got, err := release.ReadWithdrawn(t.Context(), w.Ports().Remote, source, keptList)
+			r, refused := errors.AsType[*release.Refused](err)
+			if refused != c.refused || refused && r.Cause != release.WithdrawnRewritten || !refused && err != nil {
+				t.Fatalf("ReadWithdrawn = %+v, %v; want refused %s: %v", got, err, release.WithdrawnRewritten, c.refused)
+			}
+			if !c.refused && (got.List.Archived == nil || release.StateArchive(got.List) == nil || *release.StateArchive(got.List) != *kept) {
+				t.Errorf("archive read = %+v, want %+v kept", got.List.Archived, kept)
+			}
+		})
 	}
 }

@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"strconv"
 
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -29,11 +31,11 @@ type WithdrawnRead struct {
 // Remote.TipFile. A tip with no list has none withdrawn; a kept tip with no
 // list is still cached, as of that tip, so a blocked fetch is never read as
 // a live one. A list that breaks its format is refused malformed, and one
-// that no longer withdraws a release in kept, the releases this machine's
-// last read of the list withdraws, is refused rewritten (StillWithdraws). A
-// source that cannot be reached with no tip kept is the error matching
-// port.ErrNotFetched.
-func ReadWithdrawn(ctx context.Context, remote port.Remote, source string, kept []string) (WithdrawnRead, error) {
+// that no longer withdraws a release kept withdraws, or no longer names the
+// archive kept names, kept being this machine's last read of the list, is
+// refused rewritten (StillWithdraws, StillArchived). A source that cannot be
+// reached with no tip kept is the error matching port.ErrNotFetched.
+func ReadWithdrawn(ctx context.Context, remote port.Remote, source string, kept model.WithdrawnList) (WithdrawnRead, error) {
 	var out WithdrawnRead
 	tip, err := remote.TipFile(ctx, source, WithdrawnPath)
 	switch {
@@ -47,10 +49,43 @@ func ReadWithdrawn(ctx context.Context, remote port.Remote, source string, kept 
 			return WithdrawnRead{}, err
 		}
 	}
-	if err := StillWithdraws(kept, out.List); err != nil {
+	if err := StillWithdraws(kept.Releases, out.List); err != nil {
+		return WithdrawnRead{}, err
+	}
+	if err := StillArchived(kept.Archived, out.List); err != nil {
 		return WithdrawnRead{}, err
 	}
 	return out, nil
+}
+
+// StillArchived refuses the list now when kept, the archive this machine's
+// last read of the list named, is not the archive now names: an archive is
+// never taken back, as AppendOnly holds of the list kept beside it, so a list
+// that drops or changes one this machine has read is a list rewritten. A nil
+// kept holds nothing.
+func StillArchived(kept *model.StateArchive, now Withdrawn) error {
+	if kept == nil {
+		return nil
+	}
+	if a := now.Archived; a == nil || a.Successor != kept.Successor || a.Date != kept.Date {
+		return refuse(WithdrawnRewritten, "%s no longer says the rulebook is archived with the successor %s of %s, which this machine's last read of it says: an archive is never taken back",
+			WithdrawnPath, Shown(kept.Successor), kept.Date)
+	}
+	return nil
+}
+
+// Shown is a word of the unsigned list, such as an archive's successor, as a
+// message shows it: quoted, so no control character reaches a terminal, and
+// clipped to a line.
+func Shown(s string) string { return strconv.Quote(clip(s)) }
+
+// StateArchive is the archive of l as the state file keeps it, nil when l
+// names none.
+func StateArchive(l Withdrawn) *model.StateArchive {
+	if l.Archived == nil {
+		return nil
+	}
+	return &model.StateArchive{Successor: l.Archived.Successor, Date: l.Archived.Date}
 }
 
 // StillWithdraws refuses the list now when it does not withdraw a release in

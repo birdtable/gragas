@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -41,11 +42,14 @@ func engineReady(b model.Book, engine string) (string, error) {
 // moved the pin), and each tool this run found at a version the release's
 // tested set does not hold. found is the run's own rows (FoundTools.states),
 // never the state file's, which another run wrote.
-// A pinned release's rulebook may have been archived since: no later release
-// is read here, so a row says that was not checked. A tool found when the
-// release holds no tested set is a row, not a finding: the set is not known.
-// It reads nothing.
-func releaseChecks(l project.Loaded, b model.Book, lockName string, found []model.StateTool, out model.ProjectCheck) model.ProjectCheck {
+// A pinned release's rulebook may have been archived since: the withdrawn
+// list the state step took (taken) says so when it names an archive, a
+// warning as of that list. Only that the list names one decides: its
+// successor and date are the unsigned list's word, shown and never followed.
+// Where no list was taken, no later release is read here, so a row says that
+// was not checked. A tool found when the release holds no tested set is a
+// row, not a finding: the set is not known. It reads nothing.
+func releaseChecks(l project.Loaded, b model.Book, lockName string, found []model.StateTool, taken listRead, out model.ProjectCheck) model.ProjectCheck {
 	pin := l.Pin
 	written := pin.Version
 	if l.Bumped != "" {
@@ -56,7 +60,12 @@ func releaseChecks(l project.Loaded, b model.Book, lockName string, found []mode
 		out.Findings = append(out.Findings, gateFinding(model.GateArchived, "rulebook "+pin.Rulebook, l.PinPath, 0,
 			"warning: the rulebook "+pin.Rulebook+" is archived: it takes no further changes",
 			"pin a rulebook that is kept; the switch plan carries the project over"))
-	case pin.Version != "":
+	case pin.Version != "" && taken.taken && taken.archived != nil:
+		a := taken.archived
+		out.Findings = append(out.Findings, gateFinding(model.GateArchived, "rulebook "+pin.Rulebook, l.PinPath, 0,
+			"warning: the rulebook "+pin.Rulebook+" is archived, "+taken.asOf+": it takes no further changes; the list names the successor "+release.Shown(a.Successor)+", archived on "+a.Date,
+			"pin a rulebook that is kept; the switch plan carries the project over"))
+	case pin.Version != "" && !taken.taken:
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: project.NotCheckedArchived + ": no later release of the rulebook is read here"})
 	}
 	if held := l.Records.Lock.ReleaseVersion(); held != "" && written != "" && held != written {

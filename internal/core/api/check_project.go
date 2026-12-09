@@ -217,8 +217,8 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
 	out = repoChecks(ctx, p, l, rep, repo, ask).AddTo(out)
 	tools := found.states(rep.Book.Identity.Tested)
-	out = stateChecks(ctx, p, l, stateRun{date, tools}, ask, out)
-	return releaseChecks(l, rep.Book, ask.Files.Lock, tools, out), halt
+	out, taken := stateChecks(ctx, p, l, stateRun{date, tools}, ask, out)
+	return releaseChecks(l, rep.Book, ask.Files.Lock, tools, taken, out), halt
 }
 
 // pinnedBook reads the rulebook the pin of l names, once no run is left open

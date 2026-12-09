@@ -559,3 +559,37 @@ func stateRefusal(k kind, doc string) string {
 	}
 	return err.Error()
 }
+
+// TestFormatTwoStateKeepsTheArchivePerSource: a source's list in format 2 may
+// keep the archive its withdrawn list named, its successor and day; it reads
+// back as written, and an archive with a key it does not hold, or with no
+// successor or no day, is refused. Planted failure: the archive dropped on
+// render, or a list with a broken archive read as none.
+func TestFormatTwoStateKeepsTheArchivePerSource(t *testing.T) {
+	t.Parallel()
+	k := kindNamed(t, "state")
+	doc := "format: 2\nwithdrawn:\n  - source: a\n    read: \"2026-12-01\"\n    releases: [1.0.1]\n    archived: {successor: \"https://example.com/next.git\", date: \"2026-11-10\"}\n  - {source: b, read: \"2026-12-01\"}\n"
+	got, err := k.parse(k.file, []byte(doc))
+	if err != nil {
+		t.Fatalf("parse of a kept archive = %v", err)
+	}
+	st := got.(model.ProjectState)
+	want := &model.StateArchive{Successor: "https://example.com/next.git", Date: "2026-11-10"}
+	if a := st.List("a").Archived; a == nil || *a != *want || st.List("b").Archived != nil {
+		t.Errorf("archives read = %+v and %+v; want %+v for a and none for b", st.List("a").Archived, st.List("b").Archived, want)
+	}
+	again, err := k.parse(k.file, k.render(got))
+	if err != nil || !reflect.DeepEqual(again, got) {
+		t.Errorf("render of %+v reads back as %+v, %v", got, again, err)
+	}
+	for archived, want := range map[string]string{
+		"{successor: s, date: \"2026-11-10\", why: w}": "why is not a key of the archive: it holds successor and date",
+		"{date: \"2026-11-10\"}":                       "has no successor: write it",
+		"{successor: s}":                               "has no date: write it",
+	} {
+		err := stateRefusal(k, "format: 2\nwithdrawn:\n  - source: a\n    read: \"2026-12-01\"\n    archived: "+archived+"\n")
+		if want = "proj/.gragas/state.yaml:5: the archive: " + want; err != want {
+			t.Errorf("archived: %s = %q; want %q", archived, err, want)
+		}
+	}
+}

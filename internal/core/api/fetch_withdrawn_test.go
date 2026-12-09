@@ -183,3 +183,30 @@ func TestACachedWithdrawnListSaysHowOldItIs(t *testing.T) {
 		t.Errorf("state file = %q; want none written", s)
 	}
 }
+
+// TestFetchKeepsTheArchiveAndRefusesAListThatTakesItBack: a list that says
+// the rulebook is archived has its archive kept in the state file with the
+// releases; once kept, a list at the tip that no longer names it ends refused,
+// naming fetch again, and the state file is left as it was.
+// Planted failure: the archive not handed to the state file, or the kept
+// archive not handed to the read.
+func TestFetchKeepsTheArchiveAndRefusesAListThatTakesItBack(t *testing.T) {
+	t.Parallel()
+	w := pinnedWorld(t, listOf100+"archived:\n  successor: https://example.com/next.git\n  date: 2026-11-21\n")
+	if _, err := fetchOn(t, w, "2026-11-22"); err != nil {
+		t.Fatal(err)
+	}
+	kept := stateIn(t, w)
+	if !strings.Contains(kept, "successor: \"https://example.com/next.git\"\n      date: \"2026-11-21\"") {
+		t.Fatalf("state file = %q; want the archive kept", kept)
+	}
+	w.CommitTip(bookFrom, "withdrawn.yaml", listOf100)
+	_, err := fetchOn(t, w, "2026-11-23")
+	r, ok := coreapi.AsRefusal(err)
+	if !ok || r.Word() != model.Refused || r.Hint() != "gragas fetch --apply" || !strings.Contains(r.Observed(), "an archive is never taken back") {
+		t.Fatalf("FetchAt of a list that drops its archive = %v; want refused, naming the archive", err)
+	}
+	if s := stateIn(t, w); s != kept {
+		t.Errorf("state file = %q; want it left as %q", s, kept)
+	}
+}
