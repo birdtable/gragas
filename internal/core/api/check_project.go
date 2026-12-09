@@ -301,7 +301,7 @@ func exemptionFindings(repo fs.FS, b model.Book, today string) []model.GateFindi
 // no lock and a pin AtLock moved hold nothing more here. Only check holds it:
 // explain's warm read reads the lock and the manifests, not the book.
 func heldAtPin(tree port.Tree, l project.Loaded) error {
-	if l.Bumped != "" || l.Pin.Version == "" || l.Records.Lock.ReleaseVersion() != l.Pin.Version {
+	if l.Bumped != "" || l.Pin.Version == "" || l.Records.Lock.ReleaseVersion() == l.Pin.Version {
 		return nil
 	}
 	if err := heldToLock(tree, l.Records.Lock)(l.Rulebook); err != nil {
