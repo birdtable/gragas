@@ -14,29 +14,25 @@ import (
 )
 
 // The sections of an upgrade's plan, in the order of spec 15.3. A section
-// with nothing in it is left out.
+// with nothing in it is left out. Spec 15.3's consumer actions are not
+// shown yet: every field of a changelog entry is display only, and choosing
+// the entries a move owes is a decision (arch.ports.19).
 const (
-	UpgradeChanges   = "What changes"
-	UpgradeConsumers = "Consumer actions"
-	UpgradeWritten   = "What is written where"
-	UpgradeRekeyed   = "Re-keyed or orphaned"
-	UpgradeCode      = "Checker-code changes"
+	UpgradeChanges = "What changes"
+	UpgradeWritten = "What is written where"
+	UpgradeRekeyed = "Re-keyed or orphaned"
+	UpgradeCode    = "Checker-code changes"
 )
 
 // UpgradeInput is what an upgrade's plan is made of: the rulebook, the
 // lock's release From and the pin's release To, a newer one; each release's
-// rules and checker code; the actions To's changelog owes the project; the
-// project's waivers; and what this machine's withdrawn list says of To.
+// rules and checker code; the project's waivers; and what this machine's
+// withdrawn list says of To.
 type UpgradeInput struct {
 	Rulebook, From, To string
 	Old, New           []model.Rule
-	// Actions are the lines of To's changelog that the move owes the
-	// project, built outside the project check (coreapi's consumerActions),
-	// since every field of a changelog entry is display only. Display only:
-	// each is shown as given.
-	Actions          []string
-	OldCode, NewCode []CheckerCode
-	Waivers          []model.Waiver
+	OldCode, NewCode   []CheckerCode
+	Waivers            []model.Waiver
 	// Withdrawn is what this machine's withdrawn list says of To, in the
 	// plan's words: withdrawn, not withdrawn, or not checked and why.
 	Withdrawn string
@@ -59,9 +55,6 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 	}
 	changes = append(changes, ruleChanges(in)...)
 	out := []model.Section{{Title: UpgradeChanges, Lines: changes}}
-	if len(in.Actions) > 0 {
-		out = append(out, model.Section{Title: UpgradeConsumers, Lines: in.Actions})
-	}
 	out = append(out, model.Section{Title: UpgradeWritten, Lines: []string{"nothing: this build plans an upgrade and does not apply it yet"}})
 	if lines := waiverChanges(in); len(lines) > 0 {
 		out = append(out, model.Section{Title: UpgradeRekeyed, Lines: lines})

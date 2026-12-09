@@ -112,7 +112,6 @@ func TestAWaiverIsRedundantOnlyByTheReleasesOwnRules(t *testing.T) {
 		upgradeWaiver("w-7", "go.gone.4", model.WaiverClosed),
 		upgradeWaiver("w-8", "go.nowhere.9", model.WaiverActive),
 	}
-	in.Actions = []string{"1.3.0 go.tight.5 retired: drop its waivers"}
 	_, secs := project.PlanUpgrade(in)
 	got := sectionOf(t, secs, project.UpgradeRekeyed)
 	want := []string{

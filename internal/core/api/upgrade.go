@@ -149,7 +149,7 @@ func readUpgrade(ctx context.Context, p port.Ports, ua UpgradeAsk) (upgrading, e
 	u := upgrading{root: to.Root, lock: lockFile, in: project.UpgradeInput{
 		Rulebook: to.Pin.Rulebook, From: from.Pin.Version, To: to.Pin.Version,
 		Old: bundleBook(oldDoc).Rules, New: bundleBook(newDoc).Rules,
-		Actions: consumerActions(changelogOf(newDoc), from.Pin.Version, to.Pin.Version), OldCode: codeOf(oldDoc), NewCode: codeOf(newDoc),
+		OldCode: codeOf(oldDoc), NewCode: codeOf(newDoc),
 		Waivers: rec.Waivers.Waivers, Withdrawn: withdrawnWord(ctx, p, to, pask, to.Pin.Version),
 	}}
 	for _, f := range []string{to.PinPath, lockFile} {
@@ -219,51 +219,6 @@ func releaseDoc(ctx context.Context, p port.Ports, ask ProjectAsk, l project.Loa
 		return mc.BundleDocument{}, fmt.Errorf("%w: the release %s of %s: %w", ErrNotReady, l.Pin.Version, l.Pin.Rulebook, err)
 	}
 	return got.doc, nil
-}
-
-// changelogOf is the changelog of doc, every field display only
-// (arch.ports.19): each entry is copied whole for the plan to show, and
-// nothing here reads one to choose what happens.
-func changelogOf(doc mc.BundleDocument) []model.ChangelogEntry {
-	entries := doc.Changelog
-	out := make([]model.ChangelogEntry, 0, len(entries))
-	for _, e := range entries {
-		out = append(out, model.ChangelogEntry{Release: string(e.Release), Entity: string(e.Entity), Change: model.ChangeKind(e.Change),
-			Sentence: string(e.Sentence), ConsumerAction: string(e.ConsumerAction), Remedy: string(e.Remedy), Diff: urlText(e.Diff)})
-	}
-	return out
-}
-
-// consumerActions are the entries of the changelog for the releases after
-// from, up to to, that name an action for a project, each with its remedy
-// and its diff when the entry gives them: the plan's lines, built here and
-// not in the project package, whose check decides on no display-only field
-// (arch.ports.19). Display only: the release window chooses what the plan
-// shows, and nothing the move writes.
-func consumerActions(entries []model.ChangelogEntry, from, to string) []string {
-	var out []string
-	for _, e := range entries {
-		if e.ConsumerAction == "" || model.CompareVersions(e.Release, from) <= 0 || model.CompareVersions(e.Release, to) > 0 {
-			continue
-		}
-		line := e.Release + " " + e.Entity + " " + string(e.Change) + ": " + e.ConsumerAction
-		if e.Remedy != "" {
-			line += "; remedy: " + e.Remedy
-		}
-		if e.Diff != "" {
-			line += "; diff: " + e.Diff
-		}
-		out = append(out, line)
-	}
-	return out
-}
-
-// urlText is the text of an optional URL, empty when there is none.
-func urlText(u *mc.URL) string {
-	if u == nil {
-		return ""
-	}
-	return string(*u)
 }
 
 // codeOf is the checker code doc ships, by name, publisher and digest.

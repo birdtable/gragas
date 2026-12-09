@@ -37,11 +37,11 @@ func New(s kit.Session) *cobra.Command {
 		Short: "Show the plan of moving a project's lock to the release its pin names",
 		Long: `Show the plan of moving the project's lock, .gragas/lock.yaml, from
 the release it holds to the release its pin, .gragas/pin.yaml, names:
-the rules that change, the actions the changelog asks of a consumer,
-the waivers the move re-keys or leaves without a rule, and the checker
-code that changes. Both releases are read from the releases cache, each
-held to the pin's content_hash or the lock's bundle_digest as every
-reading command holds it; nothing is fetched, so run gragas fetch
+the rules that change, the waivers the move re-keys or leaves without
+a rule, and the checker code that changes; the changelog's consumer
+actions are not shown yet. Both releases are read from the releases
+cache, each held to the pin's content_hash or the lock's bundle_digest
+as every reading command holds it; nothing is fetched, so run gragas fetch
 --apply first to bring the pin's release.
 
 This build shows the plan and writes nothing: the run ends declined.
