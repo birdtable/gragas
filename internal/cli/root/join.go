@@ -289,6 +289,7 @@ func (k kitSession) projectAsk(here string) coreapi.ProjectAsk {
 	ask.Files, ask.WithdrawnDays = projectFiles(), k.withdrawnDays()
 	ask.Plugins = k.s.auditPlugins(here)
 	ask.Releases = k.s.releases(false, "")
+	ask.Engine = k.s.build.Version
 	return ask
 }
 
