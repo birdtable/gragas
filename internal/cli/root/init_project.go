@@ -22,6 +22,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if !ok {
 		return 1
 	}
+	s.askProject(ctx, cmd, root, &f)
 	s.applied = applyGiven(cmd)
 	run := s.rec.id()
 	if run == "" {
