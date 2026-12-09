@@ -72,6 +72,7 @@ Every command gragas has, from one registry. The full table, with where each run
 | `gragas status` | Say what applies to this project and which versions are in play |
 | `gragas check` | Check a project against its rules, or a rulebook against its gate |
 | `gragas waive` | Waive a rule for a path, with a reason and an end date |
+| `gragas baseline` | Record today's findings so only new ones fail |
 | `gragas upgrade` | Show the plan of moving a project's lock to the release its pin names |
 | `gragas fetch` | Fetch the rulebook release a project's pin or a rulebook's parent names |
 | `gragas contract` | Check documents, read fields, write a fixture. Takes validate, fields, fixture |

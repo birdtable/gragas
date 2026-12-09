@@ -14,7 +14,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -91,10 +90,6 @@ func generate(ctx context.Context, dir string, check bool) (stale []string, comp
 	if err != nil {
 		return nil, 0, fmt.Errorf("root documents: %w", err)
 	}
-	made, err := plannedDocuments(tree)
-	if err != nil {
-		return nil, 0, err
-	}
 	type document struct {
 		Path string
 		Data []byte
@@ -102,9 +97,6 @@ func generate(ctx context.Context, dir string, check bool) (stale []string, comp
 	var all []document
 	for _, d := range docs {
 		all = append(all, document{d.Path, d.Data})
-	}
-	for _, p := range slices.Sorted(maps.Keys(made)) {
-		all = append(all, document{p, made[p]})
 	}
 	files := make([]rendered.File, 0, len(all))
 	for _, d := range all {

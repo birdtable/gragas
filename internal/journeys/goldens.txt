@@ -3,6 +3,7 @@
 # TestTheGoldensListNamesEveryTestThatReadsAGolden builds the list from the sources: a test that reads a golden and is not here,
 # or a line that is no such test, is red.
 TestABadSettingsFileEndsTheRunNamingItsLine
+TestABaselineIsRecordedThenOnlyShrinks
 TestABorrowedRuleIsTightenedAndNeverWeakened
 TestAWaiverIsPlannedThenRecordedOnceEvenForAMustRule
 TestAnOverlayWhoseParentIsNotFetchedEndsNotReadyNamingThePin

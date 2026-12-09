@@ -1,4 +1,4 @@
-// Package say is the dev tools' shared first-error writer (gragas#1897): the
+// Package say is the dev tools' shared first-error writer: the
 // one Speaker the cmd/gragas-* tools write their output and diagnostics
 // through, in place of a copy in each. Not product.
 package say

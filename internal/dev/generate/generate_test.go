@@ -85,7 +85,7 @@ func codecImports() []string {
 // codecMethods are the methods a schema's file may give a type it declares.
 func codecMethods() []string { return []string{"ToCanon", "FromCanon", "fromAt"} }
 
-// The generated Go is types, constants and the codec (gragas#563): a schema's
+// The generated Go is types, constants and the codec: a schema's
 // file declares types and constants, imports canon alone, and gives only the
 // types it declares their ToCanon, FromCanon and fromAt; the codec file holds
 // functions and the one generic constraint, and imports formatting and canon

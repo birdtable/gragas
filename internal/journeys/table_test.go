@@ -8,8 +8,8 @@ import (
 )
 
 // tableOf is the cases of testdata/name: one case per line, its fields
-// separated by a tab, # for a comment, and the escapes \\ \n and \t (the
-// convention of #1708). Cases that name a system's path or variable live
+// separated by a tab, # for a comment, and the escapes \\ \n and \t.
+// Cases that name a system's path or variable live
 // there, so no test file holds the literal.
 func tableOf(t *testing.T, name string) [][]string {
 	t.Helper()

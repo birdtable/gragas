@@ -38,6 +38,7 @@ Every command gragas has, from the one registry the program is built from. Any c
 | status | P | listing | nothing | done, not ready | status |
 | check | B | listing | nothing | done, findings, refused | check |
 | waive | P | plan | .gragas/waivers.yaml | done, declined, refused, not ready | plan |
+| baseline | P | plan | .gragas/baselines.yaml | done, declined, refused, not ready | plan |
 | upgrade | B | plan | nothing | done, declined, refused, not ready | plan |
 | fetch | B | plan | the releases cache, in a project, this machine's state file, .gragas/state.yaml | done, refused, not ready | fetch |
 | contract (validate, fields, fixture) | A | listing | the fixture's documents, with --apply | done, findings, not ready | contract |

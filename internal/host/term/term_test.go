@@ -703,7 +703,7 @@ const (
 // TestTheHelperRunsOnlyWhenRerun is a second process, run only as a child of
 // configtest.Rerun: it makes the measure its word names, the only test that
 // runs, so the process's TotalAlloc holds the call and the runtime's own work
-// and no other test's (gragas#2421). In a run of the tests it does nothing.
+// and no other test's. In a run of the tests it does nothing.
 func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 	t.Parallel() // in a rerun child this is the only test that runs
 	args, ok := configtest.Helper()
@@ -735,7 +735,7 @@ func measuredAlone(t *testing.T, word string) {
 // Risk: the cap is on the line kept, and the read holds far more first.
 // TotalAlloc is the whole process's, and a goroutine an earlier test left
 // running adds to it, so the measure is made in a rerun child where it is the
-// only test (gragas#2421: beside such a goroutine it read 40962280 bytes).
+// only test (beside such a goroutine it read 40962280 bytes).
 func TestARefusedLineHoldsUnderTwiceTheCap(t *testing.T) {
 	t.Parallel()
 	measuredAlone(t, refusedLine)
@@ -880,7 +880,7 @@ func TestDrainEndsWithItsCtxOnAWriterThatKeepsWriting(t *testing.T) {
 // Risk: the drain holds what it reads, and an input past the cap takes the
 // memory the cap was there to keep.
 // It measures in a rerun child where it is the only test, as the refused
-// line's row does (gragas#2421: beside a goroutine an earlier test left
+// line's row does (beside a goroutine an earlier test left
 // running it read 146808088 bytes).
 func TestDrainHoldsOneBuffer(t *testing.T) {
 	t.Parallel()

@@ -77,7 +77,7 @@ var _ port.Plugin = inProcess{}
 
 // TestTheStandinSourceAnswersTheSuiteOfCases: the Go source of standin.wasm, its
 // Answer called in this process, gives each case of internal/port/contracttest
-// the answer the in-memory fake gives it (gragas#2023); the codec that reads
+// the answer the in-memory fake gives it; the codec that reads
 // each answer is the engine's own, so an answer that breaks the schema or the
 // order of the wire is red here and not first in the host.
 //
@@ -109,7 +109,7 @@ func TestServeWrapsAnswerAndRefusesWhatIsNoRequest(t *testing.T) {
 	}
 }
 
-// TestTheStandinAnswersWhatPluginTestAsksOfAnyPlugin (gragas#2244): each row is
+// TestTheStandinAnswersWhatPluginTestAsksOfAnyPlugin: each row is
 // one claim of C14 to C17 or C20 of plugin test, sent to Answer as the check
 // sends it, and the code it must answer. Risk: the one plugin gragas keeps
 // fails the test gragas holds every plugin to.

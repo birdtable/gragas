@@ -165,7 +165,7 @@ type Spec struct {
 	// back (A37). Preview needs it; Run does not read it.
 	Applies string
 	// TakeRoot, when set, takes the root lock in place of Take, and may wait
-	// for another run to put it back (gragas#1690): the time it waits is the
+	// for another run to put it back: the time it waits is the
 	// caller's, as this package keeps none. It answers Take's errors, so a
 	// lock still held ends "busy" with the same words either way. Nil takes
 	// the lock at once.

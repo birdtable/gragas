@@ -567,7 +567,7 @@ func planReading(glob string) func(plugin.PlanRequest) (plugin.PlanResponse, err
 
 // TestAPresetTheReadGlobMatchesIsHandedOverOnce: a files-read plugin whose
 // glob matches a preset of over 40 KiB is handed it once, in the read and not
-// in the config, as the engine hands it (gragas#2375). Planted: the matched
+// in the config, as the engine hands it. Planted: the matched
 // file left in the config as well (the config row red: 40 KiB twice).
 func TestAPresetTheReadGlobMatchesIsHandedOverOnce(t *testing.T) {
 	t.Parallel()

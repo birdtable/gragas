@@ -269,7 +269,7 @@ func TestTheGridIsReadInTheRulebooksFolder(t *testing.T) {
 
 // TestABindingWhoseToolTheTestedSetLeavesOutIsNotRun: a tested set that names
 // no version of a binding's tool reads the binding not run, its tool outside
-// the set, however its cells pass (fail closed, #210). A set that names the
+// the set, however its cells pass (fail closed). A set that names the
 // tool, and no set at all, are as before; a review asks no tool of the set.
 // Plant: a set without the tool and a passing cell, which read pass before.
 func TestABindingWhoseToolTheTestedSetLeavesOutIsNotRun(t *testing.T) {

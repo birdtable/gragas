@@ -143,8 +143,8 @@ const homePrefix = "run-"
 // StableTemp, RunHome and SweepHomes keep apart from that tree. It is never
 // swept: SweepHomes reads only the folder of the Homes, and takes only a Home
 // there, so a FreshFolder lives as long as its use, and the caller removes it
-// with the call it answers when the use ends (gragas#2264). A killed use's
-// leftover is found under gragas-work alone (gragas#2465). A prefix that
+// with the call it answers when the use ends. A killed use's
+// leftover is found under gragas-work alone. A prefix that
 // starts as a Home's is refused, a second guard.
 func FreshFolder(apart []string, prefix string) (dir string, remove func() error, err error) {
 	if strings.HasPrefix(prefix, homePrefix) {

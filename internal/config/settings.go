@@ -38,7 +38,7 @@ type Settings struct {
 	Programs Programs
 	// Sandbox is the adapter of the sandboxed level: none, netblock,
 	// container, userns or macos. Its options are a table named after it.
-	// netblock is go-proc's block (gragas#923), which this build has.
+	// netblock is go-proc's block, which this build has.
 	Sandbox string
 	// Tools is the per-machine tools file, "" for <config>/gragas/tools.yaml.
 	Tools string

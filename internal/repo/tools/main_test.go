@@ -1,6 +1,6 @@
 // Package tools holds the repository's checks of its pinned tools: the programs task tools
 // places and builds, the presets' members that run them, and the Taskfile's hold on their
-// pins. Split from internal by subject so the drain's test jobs can be sharded (gragas#2648).
+// pins. Split from internal by subject so the drain's test jobs can be sharded.
 package tools
 
 import (

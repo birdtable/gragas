@@ -27,7 +27,7 @@ func (h *countedHistory) Files(ctx context.Context, root model.Root, rev string)
 	return h.History.Files(ctx, root, rev)
 }
 
-// TestAMergeReadsEachTreeOfTheChainItBringsInOnce (gragas#1205): a merge that
+// TestAMergeReadsEachTreeOfTheChainItBringsInOnce: a merge that
 // brings in a chain of N commits over a rulebook lists each commit's tree
 // once, and the merge base once: N+1 trees, not the 2N+ a commit's tree before
 // and its tree after list when each is read anew, as the next commit's tree
