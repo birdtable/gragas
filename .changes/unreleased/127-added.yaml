@@ -1,7 +1,0 @@
-kind: Added
-body: >-
-  **`gragas rule pair` adds an example pair to a rule.** It lists the pair in the rule and copies its
-  good and bad files to `pairs/<id>/<n>/` in the rulebook's folder, where `prove` runs them; the number
-  left out is the next free one. `bind` takes `--pair-path`, and `rebind` takes `--pair` and `--pair-path`,
-  each held to a place inside the fixture.
-time: 2026-12-03T22:30:00+01:00

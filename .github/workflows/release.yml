@@ -8,8 +8,8 @@
 # that proof instead:
 # - the verdict: a green test.yml run of main's push at the tagged commit, as gragas-dev proved
 #   --on tag says. This is the one verdict on a tag: test.yml runs on no tag, so there is one
-#   definition of proved and no second verdict to disagree. A run on main that is red or not yet
-#   finished, or no such run, is red for the tag; no drain run stands in. When a drain had proved
+#   definition of proved and no second verdict to disagree. A run on main that is red or
+#   unfinished, or no such run, is red for the tag; no drain run stands in. When a drain had proved
 #   the tree (gragas-dev proved --on push), main's push ran no test leg and its verdict is green on
 #   the drain's proof: the drain's run proved Linux, and Windows and macOS were not proved for this
 #   tag. The step summary says so plainly, and names the last nightly's Windows and macOS jobs and
@@ -189,7 +189,8 @@ jobs:
             GOOS=${s%/*} GOARCH=${s#*/} go mod download
           done
           go mod verify
-      # goreleaser follows a source that is a link and ships what it points to (gragas#1206).
+      # goreleaser follows a source that is a link and ships what it points to, so a link in the tree would put
+      # a file from outside it into an archive.
       - name: the sources are plain files
         run: go run -trimpath ./cmd/gragas-release sources -C .
       - name: goreleaser
