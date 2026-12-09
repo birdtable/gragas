@@ -140,6 +140,13 @@ jobs:
           [ "$age" -le 172800 ] || fail "the last long-runs run on main, run $id, event $ev, began $at, more than two days ago"
           # The nightly read main's graph at its own commit: hold that graph to the tag's, by blob.
           night=$(gh api "repos/$REPO/actions/runs/$id" --jq .head_sha)
+          # A dispatch may name another commit in its sha input, which its jobs then read, while the run's
+          # head_sha stays the branch's head. Its title (long-runs.yml's run-name) names the commit read:
+          # a dispatch counts only when that is head_sha. A scheduled run has no such input.
+          if [ "$ev" = workflow_dispatch ]; then
+            title=$(gh api "repos/$REPO/actions/runs/$id" --jq .display_title)
+            [ "$title" = "long runs at $night" ] || fail "long-runs run $id, event $ev, read another commit than its head $night ($title), so its vuln job says nothing of the tag's graph"
+          fi
           # For information alone, never a condition of the tag: when main's push ran no test leg,
           # the last nightly's Windows and macOS jobs and how they ended. A failed read says so.
           if [ "$os" = unproved ]; then
