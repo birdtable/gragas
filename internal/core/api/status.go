@@ -123,8 +123,9 @@ func withdrawnFor(ctx context.Context, p port.Ports, l project.Loaded, in projec
 		tracked, err := trackedAt(ctx, l.Root, s.file, ask.OpenHistory)
 		s.notOwn = notOwn(s.file, tracked, err)
 	}
-	stale := project.Stale(s.file, s.held, s.present, s.today, ask.WithdrawnDays)
-	list, asOf := s.held.Withdrawn, "as the list read on "+s.held.LastFetch+" says"
+	own := s.held.For(l.Pin.Source)
+	stale := project.Stale(s.file, own, s.present, s.today, ask.WithdrawnDays)
+	list, asOf := s.held.Releases(l.Pin.Source), "as the list read on "+own.LastFetch+" says"
 	if s.notOwn != "" || stale != "" {
 		var rows model.ProjectCheck
 		var why string

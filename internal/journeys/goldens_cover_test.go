@@ -57,7 +57,6 @@ func knownGaps() []string {
 		"init --part",
 		"init --presets-licence",
 		"init --rulebook-kind",
-		"init --version",
 		"plugin contract",
 		"plugin record --case",
 		"plugin record --config",

@@ -7,7 +7,7 @@ import (
 // The formats of the project's files beside the pin and the lock: the newest
 // each gragas reads.
 const (
-	StateFormat     = 1
+	StateFormat     = 2
 	ManifestFormat  = 1
 	WaiversFormat   = 1
 	BaselinesFormat = 1
@@ -31,12 +31,33 @@ func ParseState(file string, data []byte) (model.ProjectState, error) {
 		out.Tools = append(out.Tools, model.StateTool{Name: row.str("name", true), Version: row.str("version", true), Tested: row.flag("tested"), Step: row.oneOf("step", false, locateSteps())})
 		f.done(row)
 	}
-	out.LastFetch = f.date("last_fetch", false)
-	out.Withdrawn = f.names("withdrawn", false)
+	// Format 1 kept one withdrawn list and one last fetch for the whole file,
+	// with no word of the rulebook either was read from, so it speaks for none:
+	// it reads as no list, and the next fetch writes format 2 over it.
+	if format >= 2 {
+		parseWithdrawn(f, &out)
+	}
 	if f.err != nil {
 		return model.ProjectState{}, f.err
 	}
 	return out, nil
+}
+
+// parseWithdrawn reads format 2's withdrawn lists, one row for each source:
+// the source, the day it was read and the releases it named. The file's last
+// fetch is the latest of those days.
+func parseWithdrawn(f *fields, out *model.ProjectState) {
+	seen := map[string]bool{}
+	for _, row := range f.rows("withdrawn", []string{"source", "read", "releases"}, rowName("withdrawn list", "source")) {
+		l := model.WithdrawnList{Source: row.str("source", true), Read: row.date("read", true), Releases: row.names("releases", false)}
+		f.done(row)
+		if seen[l.Source] && f.err == nil {
+			f.fail(f.at("withdrawn"), "withdrawn: the source %s is listed twice: keep one list for it", l.Source)
+		}
+		seen[l.Source] = true
+		out.Withdrawn = append(out.Withdrawn, l)
+		out.LastFetch = max(out.LastFetch, l.Read)
+	}
 }
 
 // RenderState writes s as the state file's bytes.
@@ -45,8 +66,11 @@ func RenderState(s model.ProjectState) []byte {
 	for _, t := range s.Tools {
 		tools = append(tools, newDoc().put("name", t.Name).put("version", t.Version).put("tested", t.Tested).opt("step", t.Step).m)
 	}
-	return newDoc().put("format", int64(s.Format)).rows("tools", tools).
-		opt("last_fetch", s.LastFetch).list("withdrawn", s.Withdrawn).yaml()
+	var lists []any
+	for _, l := range s.Withdrawn {
+		lists = append(lists, newDoc().put("source", l.Source).put("read", l.Read).list("releases", l.Releases).m)
+	}
+	return newDoc().put("format", int64(s.Format)).rows("tools", tools).rows("withdrawn", lists).yaml()
 }
 
 // ParseManifest reads a package's manifest (spec 16.5): parts are required,
