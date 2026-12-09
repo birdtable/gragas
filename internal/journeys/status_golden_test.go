@@ -55,8 +55,8 @@ func TestTheStatusCaseGoldens(t *testing.T) {
 		{"withdrawn", func(t *testing.T, env map[string]string) string {
 			t.Helper()
 			withdrawnAgeAtItsMost(t, env)
-			dir, _ := releaseProject(t, env)
-			stateFileOf(t, dir, "format: 1\nlast_fetch: \"2026-12-01\"\nwithdrawn:\n  - 1.0.0\n")
+			dir, source := releaseProject(t, env)
+			stateFileOf(t, dir, stateRead(source, "2026-12-01", "1.0.0"))
 			return dir
 		}},
 		{"unpinned", func(t *testing.T, _ map[string]string) string {
@@ -68,7 +68,7 @@ func TestTheStatusCaseGoldens(t *testing.T) {
 		{"offline", func(t *testing.T, env map[string]string) string {
 			t.Helper()
 			dir, source := releaseProject(t, env)
-			stateFileOf(t, dir, "format: 1\nlast_fetch: \"2020-01-01\"\n")
+			stateFileOf(t, dir, stateRead(source, "2020-01-01"))
 			if err := os.RemoveAll(source); err != nil {
 				t.Fatal(err)
 			}

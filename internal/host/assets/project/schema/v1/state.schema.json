@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "state.schema.json",
-  "title": "A project's state file: .gragas/state.yaml, kept on one machine and out of version control (state format 1)",
-  "description": "What init, check or verify last saw on this machine, and the last fetch. internal/core/project reads it in Go and holds it to the same rules, with the file and line of each refusal",
+  "title": "A project's state file: .gragas/state.yaml, kept on one machine and out of version control (state format 2)",
+  "description": "What init, check or verify last saw on this machine, and each withdrawn list it read, one for each rulebook source. internal/core/project reads it in Go and holds it to the same rules, with the file and line of each refusal",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -11,8 +11,8 @@
   "properties": {
     "format": {
       "type": "integer",
-      "const": 1,
-      "description": "the file's own version; the first is 1, and a newer one ends not ready"
+      "enum": [1, 2],
+      "description": "the file's own version; a newer one ends not ready. Format 1 kept one withdrawn list and one last fetch for the whole file: it reads as no list, and the next fetch writes format 2 over it"
     },
     "tools": {
       "type": "array",
@@ -45,16 +45,50 @@
     "last_fetch": {
       "type": "string",
       "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-      "description": "a day, YYYY-MM-DD; the Go reader also refuses a day the calendar lacks"
+      "description": "format 1 only: a day, YYYY-MM-DD; the Go reader also refuses a day the calendar lacks"
     },
     "withdrawn": {
-      "type": "array",
-      "minItems": 0,
-      "uniqueItems": true,
-      "items": {
-        "type": "string",
-        "pattern": "\\S"
+      "description": "format 1: the releases one list withdrew. Format 2: each source's list, as read"
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "format": { "const": 1 } } },
+      "then": {
+        "properties": {
+          "withdrawn": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "\\S" }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "last_fetch": false,
+          "withdrawn": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source", "read"],
+              "properties": {
+                "source": { "type": "string", "pattern": "\\S" },
+                "read": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                  "description": "the day the list was read from the source itself"
+                },
+                "releases": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": { "type": "string", "pattern": "\\S" }
+                }
+              }
+            }
+          }
+        }
       }
     }
-  }
+  ]
 }

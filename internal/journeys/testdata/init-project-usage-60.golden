@@ -1,0 +1,10 @@
+$ gragas init --kind project --rulebook demo --from https://example.test/demo.git --version 1.0.0 --content-hash t2:short --parts core --kinds go
+--- exit 2
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  usage      the pin this form would write is refused:
+  .gragas/pin.yaml:7: content_hash "t2:short" is not t2: and
+  64 lowercase hex digits
+    gragas help init
+--- stderr

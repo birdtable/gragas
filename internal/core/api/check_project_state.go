@@ -110,8 +110,10 @@ func notOwn(file string, tracked bool, err error) string {
 	return ""
 }
 
-// withdrawnChecks holds the pinned release to the withdrawn list. A list this
-// machine fetched recently enough (project.Stale) speaks as it is. Otherwise
+// withdrawnChecks holds the release read to the withdrawn list, and the
+// release the pin's file names where AtLock read the lock's in its place
+// (l.Bumped), so a bumped pin drops no finding. A list this machine fetched
+// recently enough (project.Stale) speaks as it is. Otherwise
 // the list is read at the tip of the pin's source (release.ReadWithdrawn),
 // held to the releases this machine's own file keeps: a list that drops one is
 // refused, and a refused list or one that could not be read is a row that says
@@ -123,17 +125,21 @@ func notOwn(file string, tracked bool, err error) string {
 // that names the release is a warning finding.
 func withdrawnChecks(ctx context.Context, p port.Ports, l project.Loaded, s stateAt, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
 	version := l.Pin.Version
-	stale := project.Stale(s.file, s.held, s.present, s.today, ask.WithdrawnDays)
-	list, asOf := s.held.Withdrawn, "as the list read on "+s.held.LastFetch+" says"
+	// the list of the pin's own source: the file holds one for each rulebook
+	own := s.held.For(l.Pin.Source)
+	stale := project.Stale(s.file, own, s.present, s.today, ask.WithdrawnDays)
+	list, asOf := s.held.Releases(l.Pin.Source), "as the list read on "+own.LastFetch+" says"
 	if s.notOwn != "" || stale != "" {
 		var why string
 		if list, asOf, why = readWithdrawn(ctx, p, l, s, stale, &out); why != "" {
 			return notCheckedWithdrawn(out, why)
 		}
 	}
-	if slices.Contains(list, version) {
-		out.Findings = append(out.Findings, gateFinding(model.GateWithdrawn, "release "+version, s.file, 0,
-			"warning: release "+version+" is withdrawn, "+asOf, "upgrade to a release the withdrawn list does not name"))
+	for _, v := range []string{version, l.Bumped} {
+		if v != "" && slices.Contains(list, v) {
+			out.Findings = append(out.Findings, gateFinding(model.GateWithdrawn, "release "+v, s.file, 0,
+				"warning: release "+v+" is withdrawn, "+asOf, "upgrade to a release the withdrawn list does not name"))
+		}
 	}
 	return out
 }
@@ -147,10 +153,10 @@ func withdrawnChecks(ctx context.Context, p port.Ports, l project.Loaded, s stat
 // (stale) to out, and so does one cached for a file that is not this machine's
 // own, whose last fetch cannot vouch for it.
 func readWithdrawn(ctx context.Context, p port.Ports, l project.Loaded, s stateAt, stale string, out *model.ProjectCheck) (list []string, asOf, why string) {
-	day := s.held.LastFetch
+	day := s.held.For(l.Pin.Source).LastFetch
 	var kept []string
 	if s.notOwn == "" {
-		kept = s.held.Withdrawn
+		kept = s.held.Releases(l.Pin.Source)
 	} else {
 		day = ""
 	}
@@ -175,9 +181,8 @@ func readWithdrawn(ctx context.Context, p port.Ports, l project.Loaded, s stateA
 	case stale != "":
 		*out = notCheckedWithdrawn(*out, stale)
 	}
-	if s.notOwn == "" && s.today != "" {
-		next := s.held
-		next.LastFetch, next.Withdrawn = day, slices.Sorted(slices.Values(list))
+	if s.notOwn == "" && s.today != "" && day != "" {
+		next := s.held.Read(l.Pin.Source, day, slices.Sorted(slices.Values(list)))
 		if _, err := WriteState(p.Tree, p.Writer, l.Root, s.file, next); err != nil {
 			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the withdrawn list was read but not recorded: " + err.Error()})
 		}

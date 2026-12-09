@@ -32,6 +32,12 @@ func projectText(k model.GateKind) string {
 		return "The lock holds another release than the pin: an upgrade's yes is owed"
 	case model.GateUntestedVersion:
 		return "A tool runs at a version the pinned release's tested set does not hold"
+	case model.GateBaselinePastZeroBy:
+		return "A baseline still counts something past its zero-by"
+	case model.GateBaselineGrown:
+		return "A baseline's count is above the one the merge base holds"
+	case model.GateEditedCopy:
+		return "A copied preset no longer has the digest the lock holds for it as shipped, or is gone"
 	default:
 		return ""
 	}
