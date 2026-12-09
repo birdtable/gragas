@@ -133,7 +133,7 @@ func withdrawnChecks(ctx context.Context, p port.Ports, l project.Loaded, s stat
 			return notCheckedWithdrawn(out, why)
 		}
 	}
-	for _, v := range []string{version, l.Bumped} {
+	for _, v := range []string{version} {
 		if v != "" && slices.Contains(list, v) {
 			out.Findings = append(out.Findings, gateFinding(model.GateWithdrawn, "release "+v, s.file, 0,
 				"warning: release "+v+" is withdrawn, "+asOf, "upgrade to a release the withdrawn list does not name"))

@@ -47,9 +47,6 @@ func engineReady(b model.Book, engine string) (string, error) {
 func releaseChecks(l project.Loaded, b model.Book, lockName string, found []model.StateTool, out model.ProjectCheck) model.ProjectCheck {
 	pin := l.Pin
 	written := pin.Version
-	if l.Bumped != "" {
-		written = l.Bumped
-	}
 	switch {
 	case b.Identity.Kind == model.KindArchived:
 		out.Findings = append(out.Findings, gateFinding(model.GateArchived, "rulebook "+pin.Rulebook, l.PinPath, 0,

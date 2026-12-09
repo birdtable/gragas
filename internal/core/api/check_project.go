@@ -64,9 +64,6 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 	if l.Records, err = project.ReadRecords(p.Tree, l, project.Names(ask.Files)); err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
-	if l, err = project.AtLock(ctx, p.Tree, p.Remote, l, l.Records.Lock, heldToLock(p.Tree, l.Records.Lock)); err != nil {
-		return model.ProjectCheck{}, projectNotReady(err)
-	}
 	return checkProject(ctx, p, l, ask)
 }
 
