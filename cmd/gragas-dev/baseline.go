@@ -18,11 +18,11 @@ import (
 	"github.com/birdtable/gragas/internal/dev/say"
 )
 
-const baselineUsage = `usage: gragas-dev baseline --repo owner/name --sha sha --os name[:shard+shard],...
+const baselineUsage = `usage: gragas-dev baseline --repo owner/name --sha sha --workflow .github/workflows/<file>.yml --os name[:shard+shard],...
        gragas-dev test-reds --known file [--os name] go-test.json...
 
   baseline   name the tests that were already red on main at --sha, for each of --os's legs: read from
-             the go-test artifacts (one per shard of a leg, base alone when it names none) of the one completed run of test.yml on a push to main whose head is
+             the go-test artifacts (one per shard of a leg, base alone when it names none) of the one completed run of --workflow on a push to main whose head is
              --sha, found from GitHub's record of the run and never from what a run wrote, and only
              when the artifact's name carries that sha. The artifact is read as data and never run.
              It prints known=<json> for $GITHUB_OUTPUT, an object of each leg to its tests. No run,
@@ -56,10 +56,10 @@ func baselinePlain(name string) bool {
 	return true
 }
 
-// baselineGH is what the baseline reads from GitHub: test.yml's runs of a push to main at sha, one a
+// baselineGH is what the baseline reads from GitHub: the workflow's runs of a push to main at sha, one a
 // line; the artifacts named name, one a line; and an artifact's zip.
 type baselineGH struct {
-	pushRuns  func(ctx context.Context, repo, sha string) ([]byte, error)
+	pushRuns  func(ctx context.Context, repo, workflow, sha string) ([]byte, error)
 	artifacts func(ctx context.Context, repo, name string) ([]byte, error)
 	zip       func(ctx context.Context, repo string, id int64) ([]byte, error)
 }
@@ -92,16 +92,17 @@ func runBaseline(ctx context.Context, args []string, gh baselineGH, stdout, stde
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("baseline", flag.ContinueOnError)
 	fl.SetOutput(stderr)
-	var repo, sha, oses string
+	var repo, sha, oses, workflow string
 	fl.StringVar(&repo, "repo", "", "the repository, owner/name")
 	fl.StringVar(&sha, "sha", "", "the merge base, a full sha")
 	fl.StringVar(&oses, "os", "", "the legs, comma separated")
-	if err := fl.Parse(args); err != nil || fl.NArg() != 0 || !provedRepo.MatchString(repo) || !landingFull.MatchString(sha) || oses == "" {
+	fl.StringVar(&workflow, "workflow", "", "the caller's workflow file, under .github/workflows")
+	if err := fl.Parse(args); err != nil || fl.NArg() != 0 || !provedRepo.MatchString(repo) || !landingFull.MatchString(sha) || !provedWorkflowFile.MatchString(workflow) || oses == "" {
 		talk.Text(baselineUsage)
 		return exitUsage
 	}
 	known := map[string][]string{}
-	run, why := baselineRun(ctx, gh, repo, sha)
+	run, why := baselineRun(ctx, gh, repo, workflow, sha)
 	for _, w := range why {
 		talk.Text("gragas-dev baseline: " + w + "\n")
 	}
@@ -139,9 +140,9 @@ func runBaseline(ctx context.Context, args []string, gh baselineGH, stdout, stde
 	return exitDone
 }
 
-// baselineRun is the one run of test.yml on a push to main at sha that completed, or 0 and why.
-func baselineRun(ctx context.Context, gh baselineGH, repo, sha string) (int64, []string) {
-	raw, err := gh.pushRuns(ctx, repo, sha)
+// baselineRun is the one run of workflow on a push to main at sha that completed, or 0 and why.
+func baselineRun(ctx context.Context, gh baselineGH, repo, workflow, sha string) (int64, []string) {
+	raw, err := gh.pushRuns(ctx, repo, workflow, sha)
 	if err != nil {
 		return 0, []string{"the runs at " + sha + ": " + err.Error() + ", so every red fails"}
 	}
@@ -152,12 +153,12 @@ func baselineRun(ctx context.Context, gh baselineGH, repo, sha string) (int64, [
 	var found []int64
 	var why []string
 	for _, r := range runs {
-		w := provedRunHolds(r, repo, r.ID, "push", "main")
+		w := provedRunHolds(r, repo, workflow, r.ID, "push", "main")
 		if w == "" && r.HeadSHA != sha {
 			w = fmt.Sprintf("its run is at %s, not %s", r.HeadSHA, sha)
 		}
 		// A run that is red is the baseline: what failed there is what the list holds.
-		if w != "" && r.Conclusion == "failure" && r.Status == "completed" && r.Path == provedWorkflow && r.Event == "push" && r.HeadBranch == "main" && r.HeadSHA == sha && r.Repository.FullName == repo {
+		if w != "" && r.Conclusion == "failure" && r.Status == "completed" && r.Path == workflow && r.Event == "push" && r.HeadBranch == "main" && r.HeadSHA == sha && r.Repository.FullName == repo {
 			w = ""
 		}
 		if w != "" {
@@ -168,7 +169,7 @@ func baselineRun(ctx context.Context, gh baselineGH, repo, sha string) (int64, [
 	}
 	switch len(found) {
 	case 0:
-		return 0, append(why, "no completed run of test.yml on a push to main is at "+sha+", so every red fails")
+		return 0, append(why, "no completed run of "+workflow+" on a push to main is at "+sha+", so every red fails")
 	case 1:
 		return found[0], why
 	}

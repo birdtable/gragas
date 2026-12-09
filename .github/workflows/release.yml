@@ -6,18 +6,16 @@
 # archive and the checksum file. task release-publish stays as the by-hand fallback (docs/checks.md,
 # Releases). It runs no test again. The tree was proved before it was tagged, so the record job reads
 # that proof instead:
-# - the verdict: a green test.yml run of main's push at the tagged commit, as gragas-dev proved
-#   --on tag says. This is the one verdict on a tag: test.yml runs on no tag, so there is one
-#   definition of proved and no second verdict to disagree. A run on main that is red or
-#   unfinished, or no such run, is red for the tag; no drain run stands in. test.yml runs Linux
-#   alone, so the verdict proves Linux: by main's own legs, or, when a drain had proved the tree
-#   (gragas-dev proved --on push), by the drain's run, main's push then running no test leg. The
-#   step summary says which, and names the last nightly's Windows and macOS jobs and how they
-#   ended, for information alone and never as a condition of the tag.
-# - the known vulnerabilities: the vuln job of the last long-runs.yml run on main that a schedule or
-#   a dispatch started (never a pull request's), which ran in the last two days. It read main's module graph at its own commit, so that commit's go.mod
-#   and go.sum, the root's and tools/'s, must be the tag's, blob for blob. A run with no vuln job, or
-#   at a different graph, is red: the tag fails closed.
+# - the verdict: the proof job's outputs. The proof job calls go-release-proof.yml, which finds the green
+#   whole-tree run of the tag's tree (a batch's, a push to main's, the nightly's or a merge queue's) and
+#   gives proved, proved-tree, proof-run, proof-source, proof-jobs and os-proof. The record job reads those
+#   outputs, never a job name. A tree no run proved is red for the tag. test.yml runs Linux alone, so the
+#   verdict proves Linux, and the step summary names the nightly's Windows and macOS legs and how they
+#   ended (os-proof), for information alone and never as a condition of the tag.
+# - the known vulnerabilities: the nightly's deps job, in one step of the record job. It reads the newest
+#   completed run of long-runs.yml on main that a schedule or a dispatch started, which ran in the last two
+#   days. Its head commit's go.mod and go.sum, the root's and tools/'s, must be the tag's, blob for blob. A run
+#   with no deps job, or at a different graph, is red: the tag fails closed.
 # Beside it, goreleaser builds the tag twice, a and b, on two runners at once, each from its own clean
 # checkout with the module proxy off, b with a cold build cache. The compare job then holds the two
 # checksum files to each other (supply.release.11), holds a's folder to its checksum file both ways with
@@ -59,28 +57,26 @@ defaults:
     shell: bash
 
 jobs:
+  # The tag's proof is the call's, read here as outputs and never as job names: the proof job (go-release-proof.yml,
+  # called by the caller this file holds) found the green whole-tree run of the tag's tree, and gave proved,
+  # proved-tree, proof-run, proof-source and proof-jobs, and os-proof. This job holds those, and reads the nightly's
+  # vulnerability scan. It builds nothing and checks nothing out.
   record:
+    needs: [proof]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      # Built in a step that holds no token, as test.yml's decide builds it.
-      - name: build gragas-dev
-        run: CGO_ENABLED=0 go build -o "$RUNNER_TEMP/gragas-dev" ./cmd/gragas-dev
-      - name: the tag's commit is proved and the nightly found no known vulnerability
+      - name: the tag's tree is proved
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
+          PROVED: ${{ needs.proof.outputs.proved }}
+          PROVED_TREE: ${{ needs.proof.outputs.proved-tree }}
+          PROOF_RUN: ${{ needs.proof.outputs.proof-run }}
+          PROOF_SOURCE: ${{ needs.proof.outputs.proof-source }}
+          PROOF_JOBS: ${{ needs.proof.outputs.proof-jobs }}
+          OS_PROOF: ${{ needs.proof.outputs.os-proof }}
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
@@ -88,69 +84,56 @@ jobs:
           if ! [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
             fail "$TAG is not a release tag, v and a semantic version"
           fi
-          # The one proof of a tag: a green run of main's push at the commit.
-          if ! out=$("$RUNNER_TEMP/gragas-dev" proved --on tag --repo "$REPO" --sha "$SHA"); then
-            fail "gragas-dev proved --on tag: no green run of test.yml on a push to main is at $SHA; a tag runs no tests, and no drain run stands in"
-          fi
-          [[ $out =~ run=([0-9]+) ]] || fail "gragas-dev proved --on tag named no run: $out"
-          run=${BASH_REMATCH[1]}
-          # What main's green run ran, said in the summary; its verdict is accepted as it stands. A
-          # tree a drain proved runs no test leg on main's push: its test job is listed once, skipped,
-          # and the verdict is green on the drain's proof. Any other tree runs every leg, a job a leg
-          # and a shard, and the verdict is green only when each passed. A green run that lists no
-          # test job, or ran some and skipped others, or a job that ended otherwise, contradicts its
-          # own verdict, and the tag fails closed.
-          legs=$(gh api --paginate "repos/$REPO/actions/runs/$run/jobs?filter=latest&per_page=100" --jq '.jobs[] | select(.name == "test" or (.name | startswith("test ("))) | .conclusion // "unfinished"') ||
-            fail "reading the jobs of main's run $run at $SHA failed, so what it proved is unknown"
-          ran=0
-          skipped=0
-          while read -r end; do
-            case "$end" in
-              '') ;;
-              success) ran=$((ran + 1)) ;;
-              skipped) skipped=$((skipped + 1)) ;;
-              *) fail "a test job of main's run $run at $SHA ended '$end', though the run is green" ;;
-            esac
-          done <<< "$legs"
-          if [ "$ran" -eq 0 ] && [ "$skipped" -gt 0 ]; then
-            echo "- verdict: main's push at $SHA, run $run, ran no test leg and is green on a drain's proof of its tree: Linux was proved by the drain's run of the same tree, which that run's verdict names (gragas-dev proved --on push); Windows and macOS are the nightly's, listed below" >> "$GITHUB_STEP_SUMMARY"
-          elif [ "$ran" -gt 0 ] && [ "$skipped" -eq 0 ]; then
-            echo "- verdict: main's push at $SHA, run $run, ran $ran test jobs and each passed: Linux was proved by this run, the one system test.yml runs; Windows and macOS are the nightly's, listed below" >> "$GITHUB_STEP_SUMMARY"
-          elif [ "$ran" -eq 0 ]; then
-            fail "main's run $run at $SHA lists no test job, so what it proved is unknown"
+          # The one proof of a tag: the call's own. Anything but the word true, an empty output included, is red.
+          [ "$PROVED" = true ] || fail "go-release-proof did not prove the tag's tree (proved is '$PROVED'): a tag runs no tests"
+          [[ "$PROVED_TREE" =~ ^[0-9a-f]{40}$ ]] || fail "go-release-proof named no tree for the tag ('$PROVED_TREE')"
+          [[ "$PROOF_RUN" =~ ^https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/actions/runs/[0-9]+$ ]] || fail "go-release-proof named no proving run ('$PROOF_RUN')"
+          case "$PROOF_SOURCE" in
+            batch | push | nightly | merge_group) ;;
+            *) fail "go-release-proof named the source '$PROOF_SOURCE', not one the tag takes" ;;
+          esac
+          jq -e 'type == "object" and length > 0' <<< "$PROOF_JOBS" > /dev/null || fail "go-release-proof listed no job of the proving run"
+          echo "- verdict: tree $PROVED_TREE was proved by the $PROOF_SOURCE run $PROOF_RUN, a whole-tree run each of whose jobs ended green or skipped; it proves Linux, the one system the pull request's run tests" >> "$GITHUB_STEP_SUMMARY"
+          # Windows and macOS, for information alone and no condition of this tag: os-proof names each
+          # runner of the nightly green, red or absent at this tree. A failed read says so.
+          if jq -e 'type == "object"' <<< "$OS_PROOF" > /dev/null 2>&1; then
+            systems=$(jq -r 'to_entries | map("\(.key) \(.value)") | join(", ")' <<< "$OS_PROOF")
           else
-            fail "main's run $run at $SHA ran $ran test jobs and skipped $skipped, neither every leg nor a drain's proof"
+            systems="unknown, os-proof gave no answer"
           fi
-          # The newest completed long-runs run on main that a schedule or a dispatch started, never a
-          # pull request's labelled run: one query each, and the newer by created_at (an ISO time sorts as text).
+          echo "- Windows and macOS, for information alone and no condition of this tag: ${systems:-no system listed}" >> "$GITHUB_STEP_SUMMARY"
+
+      # The nightly's vulnerability scan. go-nightly gives vuln and vuln-sha as outputs of its own run, and a
+      # job's output is not readable from another run, so this step reads what a run keeps: the newest completed
+      # run of the nightly (long-runs.yml) on main that a schedule or a dispatch started, its head_sha as the commit the scan read,
+      # and the conclusion of its job ending ' / deps'. It is the whole of the read, so that an artifact the
+      # nightly publishes in its place changes this step and no other.
+      - name: the nightly found no known vulnerability at the tag's module graph
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          NIGHTLY: long-runs.yml
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; echo "- red: $1" >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+          # The newest completed run of the nightly (long-runs.yml) on main that a schedule or a dispatch started, never a
+          # pull request's run: one query each, and the newer by created_at (an ISO time sorts as text).
           cands=
           for ev in schedule workflow_dispatch; do
-            one=$(gh api "repos/$REPO/actions/workflows/long-runs.yml/runs?event=$ev&branch=main&status=completed&per_page=1" --jq '.workflow_runs[] | "\(.id) \(.created_at) \(.event)"')
+            one=$(gh api "repos/$REPO/actions/workflows/$NIGHTLY/runs?event=$ev&branch=main&status=completed&per_page=1" --jq '.workflow_runs[] | "\(.id) \(.created_at) \(.event)"')
             [ -z "$one" ] || cands="$cands$one"$'\n'
           done
           last=$(printf '%s' "$cands" | sort -k2 | tail -n 1)
-          [ -n "$last" ] || fail "no scheduled or dispatched long-runs run on main has completed, so no vuln job was read"
+          [ -n "$last" ] || fail "no scheduled or dispatched run of $NIGHTLY on main has completed, so no vuln was read"
           id=${last%% *}
           rest=${last#* }
           at=${rest%% *}
           ev=${rest#* }
           age=$(( $(date -u +%s) - $(date -u -d "$at" +%s) ))
-          [ "$age" -le 172800 ] || fail "the last long-runs run on main, run $id, event $ev, began $at, more than two days ago"
-          # The nightly read main's graph at its own commit: hold that graph to the tag's, by blob.
+          [ "$age" -le 172800 ] || fail "the last run of $NIGHTLY on main, run $id, event $ev, began $at, more than two days ago"
+          # The scan read main's graph at the run's own commit: hold that graph to the tag's, by blob.
           night=$(gh api "repos/$REPO/actions/runs/$id" --jq .head_sha)
-          # A dispatch may name another commit in its sha input, which its jobs then read, while the run's
-          # head_sha stays the branch's head. Its title (long-runs.yml's run-name) names the commit read:
-          # a dispatch counts only when that is head_sha. A scheduled run has no such input.
-          if [ "$ev" = workflow_dispatch ]; then
-            title=$(gh api "repos/$REPO/actions/runs/$id" --jq .display_title)
-            [ "$title" = "long runs at $night" ] || fail "long-runs run $id, event $ev, read another commit than its head $night ($title), so its vuln job says nothing of the tag's graph"
-          fi
-          # For information alone, never a condition of the tag: the last nightly's Windows and macOS
-          # jobs and how they ended, whatever main's push ran, since test.yml runs Linux alone. A
-          # failed read says so.
-          nightly_os=$(gh api "repos/$REPO/actions/runs/$id/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select((.name | startswith("os (")) or .name == "race-macos") | "\(.name) \(.conclusion // "unfinished")"] | join(", ")') ||
-            nightly_os="unknown, its jobs could not be read"
-          echo "- Windows and macOS, for information alone and no condition of this tag: long-runs run $id of $at, at $night: ${nightly_os:-no Windows or macOS job}" >> "$GITHUB_STEP_SUMMARY"
           # blob PATH REF: the file's blob sha, or absent when the API answers 404; any other error is
           # red, so two errors never compare equal. Each is assigned on its own line, so set -e ends
           # the step on a red one.
@@ -165,13 +148,13 @@ jobs:
           for f in go.mod go.sum tools/go.mod tools/go.sum; do
             a=$(blob "$f" "$night")
             b=$(blob "$f" "$SHA")
-            [ "$a" = "$b" ] || fail "$f at the nightly's commit $night is not the tag's: long-runs run $id read another module graph, so the tag fails closed"
+            [ "$a" = "$b" ] || fail "$f at the nightly's commit $night is not the tag's: run $id read another module graph, so the tag fails closed"
           done
-          vuln=$(gh api "repos/$REPO/actions/runs/$id/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select(.name == "vuln") | .conclusion] | join(",")')
+          vuln=$(gh api "repos/$REPO/actions/runs/$id/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select(.name | endswith(" / deps")) | .conclusion] | join(",")')
           case "$vuln" in
-            success) echo "- vuln: passed in long-runs run $id of $at, at $night, whose go.mod and go.sum, the root's and tools/'s, are the tag's" >> "$GITHUB_STEP_SUMMARY" ;;
-            '') fail "long-runs run $id (event $ev) has no job named vuln, so the tag fails closed" ;;
-            *) fail "the vuln job of long-runs run $id (event $ev) ended $vuln" ;;
+            success) echo "- vuln: passed in run $id of $NIGHTLY, $at, at $night, whose go.mod and go.sum, the root's and tools/'s, are the tag's" >> "$GITHUB_STEP_SUMMARY" ;;
+            '') fail "run $id (event $ev) of $NIGHTLY has no job ending ' / deps', so the tag fails closed" ;;
+            *) fail "the deps job of run $id (event $ev) ended $vuln" ;;
           esac
 
   build:

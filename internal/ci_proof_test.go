@@ -216,10 +216,10 @@ func TestTheLegsRunOnEveryUnprovedPush(t *testing.T) {
 		if !maps.Equal(s.Env, want) {
 			t.Errorf("decide's proved step's environment is %q, want %q", s.Env, want)
 		}
-		if line := `proved --on push --repo "$REPO" --tree "$TREE" >> "$GITHUB_OUTPUT"`; !strings.Contains(s.Run, line) {
+		if line := `proved --repo "$REPO" --tree "$TREE" --workflow .github/workflows/test.yml --batch-branch 'drain-*' >> "$GITHUB_OUTPUT"`; !strings.Contains(s.Run, line) {
 			t.Errorf("decide's proved step does not run %q", line)
 		}
-		if strings.Contains(s.Run, "--on tag") {
+		if strings.Contains(s.Run, "--on ") {
 			t.Error("decide's proved step asks a tag's proof, which release.yml alone asks")
 		}
 	}

@@ -236,40 +236,39 @@ func releaseBuildProblems(w releaseWorkflow, cross []string) []string {
 	return out
 }
 
-// releaseReadProblems: the record job asks gragas-dev proved --on tag for main's push verdict at the
-// tagged commit, with no drain run standing in, from a gragas-dev built in a step that holds no token; it says
-// what main's run ran (Linux, the one system test.yml runs), and always, that Windows and macOS are the
-// nightly's and how the last nightly's Windows and macOS jobs ended, for information alone; it reads the nightly's vuln job at the
-// tag's module graph, failing closed; and the compare job waits for it and both builds, then compares, checks
-// and verifies.
+// releaseReadProblems: the record job waits for the proof job, which calls go-release-proof.yml, and
+// reads its outputs (proved, proved-tree, proof-run, proof-source, proof-jobs, os-proof), never a job
+// name and never gragas-dev; Windows and macOS are named for information alone; it reads the nightly's
+// deps job at the tag's module graph in one step, failing closed; and the compare job waits for it and
+// both builds, then compares, checks and verifies.
 func releaseReadProblems(w releaseWorkflow) []string {
 	var out []string
 	needs := w.Jobs["compare"].Needs
 	if !slices.Contains(needs, "record") || !slices.Contains(needs, "build") {
 		out = append(out, "release.yml's compare job does not wait for record and both builds")
 	}
+	if !slices.Equal(w.Jobs["record"].Needs, []string{"proof"}) {
+		out = append(out, "release.yml's record job does not wait for the proof job alone")
+	}
 	record := runsOf(w, "record")
 	for _, want := range []string{
-		`if ! out=$("$RUNNER_TEMP/gragas-dev" proved --on tag --repo "$REPO" --sha "$SHA"); then`,
-		`select(.name == "test" or (.name | startswith("test (")))`, "Linux was proved by the drain's run",
-		"Windows and macOS are the nightly's", "Linux was proved by this run", `select((.name | startswith("os (")) or .name == "race-macos")`,
-		"for information alone and no condition of this tag",
-		"for ev in schedule workflow_dispatch; do", "long-runs.yml/runs?event=$ev&branch=main&status=completed",
-		"sort -k2 | tail -n 1", "-le 172800", `--jq .display_title`, `"long runs at $night"`, `[ "$a" = "$b" ]`, `--jq .head_sha`, "for f in go.mod go.sum tools/go.mod tools/go.sum; do",
-		`select(.name == "vuln")`, "fails closed",
+		`[ "$PROVED" = true ] || fail`, "case \"$PROOF_SOURCE\" in", "for information alone and no condition of this tag",
+		"for ev in schedule workflow_dispatch; do", "long-runs.yml", "status=completed",
+		"sort -k2 | tail -n 1", "-le 172800", `[ "$a" = "$b" ]`, `--jq .head_sha`, "for f in go.mod go.sum tools/go.mod tools/go.sum; do",
+		`endswith(" / deps")`, "fails closed",
 	} {
 		if !strings.Contains(record, want) {
 			out = append(out, "release.yml's record job does not read "+want)
 		}
 	}
-	// The long-runs query accepts a schedule and a dispatch and nothing else: no other event name
+	// The nightly's query accepts a schedule and a dispatch and nothing else: no other event name
 	// (a pull request's labelled run above all) and no query without an event.
-	if strings.Count(record, "long-runs.yml/runs?") != 1 {
-		out = append(out, "release.yml's record job does not read long-runs.yml runs by one query")
+	if strings.Count(record, "/runs?event=$ev") != 1 {
+		out = append(out, "release.yml's record job does not read the nightly's runs by one query")
 	}
 	for _, ev := range []string{"pull_request", "push", "repository_dispatch"} {
 		if strings.Contains(record, "event="+ev) {
-			out = append(out, "release.yml's record job reads long-runs.yml runs of event "+ev)
+			out = append(out, "release.yml's record job reads the nightly's runs of event "+ev)
 		}
 	}
 	out = append(out, releaseProofProblems(w, record)...)
@@ -284,16 +283,18 @@ func releaseReadProblems(w releaseWorkflow) []string {
 	return out
 }
 
-// releaseProofProblems: the record job reads no drain's run, and builds gragas-dev in a step that
-// holds no token.
+// releaseProofProblems: the record job reads the call's outputs and no job name, builds nothing, and
+// reads no run of the tests itself: the proof is go-release-proof's alone.
 func releaseProofProblems(w releaseWorkflow, record string) []string {
 	var out []string
-	if strings.Contains(record, "drain-") || strings.Contains(record, "--on push --repo") {
-		out = append(out, "release.yml's record job reads a drain's run: main's push alone proves a tag")
+	for _, bad := range []string{"drain-", "gragas-dev", "go build", `select(.name == "test"`, `startswith("test (")`, `startswith("os (")`} {
+		if strings.Contains(record, bad) {
+			out = append(out, "release.yml's record job reads or runs "+bad+": the proof is the proof job's outputs alone")
+		}
 	}
 	for _, st := range w.Jobs["record"].Steps {
-		if strings.Contains(st.Run, "go build") && len(st.Env) > 0 {
-			out = append(out, "release.yml's record job builds gragas-dev in a step with an environment: the build holds no token")
+		if strings.HasPrefix(st.Uses, "actions/checkout@") {
+			out = append(out, "release.yml's record job checks out the tree: it reads outputs and the API")
 		}
 	}
 	return out
@@ -327,14 +328,14 @@ func runsOf(w releaseWorkflow, job string) string {
 // it reads no secret; it builds twice with goreleaser for the Taskfile's systems, publishing
 // nothing; the publish job waits for record, build, compare and install, checks each result,
 // builds nothing and undrafts its release only after the draft's assets are checked; and compare waits for the
-// record and both builds, then compares, checks and verifies in that order. The record job asks
-// gragas-dev proved --on tag for the green run of main's push at the tagged commit, and holds the
+// record and both builds, then compares, checks and verifies in that order. The record job waits for the
+// proof job, whose call of go-release-proof.yml is the caller's, and reads its outputs, and holds the
 // nightly's module graph to the tag's. Last, the install job calls install-run.yml over a's archives
 // once compare has held them, and install-run.yml, so called, builds nothing and installs the tag's
 // own archive in a concurrency group that never cancels. Planted failures, each named: a token that
-// writes, a snapshot build, a system dropped, compare made to skip the record, the vuln read taken
-// out, a drain's proof in place of the tag's, a red proof let pass, the summary silent on what main
-// ran, the build handed the token, the nightly's graph held by go.mod alone, test.yml run on a tag
+// writes, a snapshot build, a system dropped, compare made to skip the record, the record made to skip
+// the proof, the vuln read taken out, gragas-dev run in place of the outputs, a red proof let pass, a
+// test job read by name, the nightly's graph held by go.mod alone, test.yml run on a tag
 // again, no install, an install ahead of compare or of a second build, and install-run.yml not
 // callable, building beside the caller's archives, naming the snapshot's archive, cancelling a tag's
 // run or reading its own artifact in place of the caller's.
@@ -372,11 +373,11 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		"a snapshot build":          {plant(release, "--clean --skip=publish", "--clean --snapshot"), "goreleaser is not the tag's build"},
 		"a system dropped":          {plant(release, ",freebsd/amd64\n", "\n"), "not the Taskfile's CROSS"},
 		"compare skips record":      {plant(release, "needs: [record, build]", "needs: [build]"), "does not wait for record"},
-		"no vuln read":              {plant(release, `select(.name == "vuln")`, `select(.name == "fuzz")`), `does not read select(.name == "vuln")`},
-		"a drain stands in":         {plant(release, `proved --on tag --repo "$REPO" --sha "$SHA"`, `proved --on push --repo "$REPO" --tree "$SHA"`), "reads a drain's run"},
-		"a red proof passes":        {plant(release, `if ! out=$("$RUNNER_TEMP/gragas-dev"`, `if out=$("$RUNNER_TEMP/gragas-dev"`), "does not read if ! out="},
-		"what main ran unsaid":      {plant(release, `select(.name == "test" or (.name | startswith("test (")))`, `select(.name == "verdict")`), `does not read select(.name == "test" or (.name | startswith("test (")))`},
-		"the build holds the token": {plant(release, "      - name: build gragas-dev\n", "      - name: build gragas-dev\n        env:\n          GH_TOKEN: ${{ github.token }}\n"), "the build holds no token"},
+		"no vuln read":              {plant(release, `endswith(" / deps")`, `endswith(" / fuzz")`), `does not read endswith(" / deps")`},
+		"a drain stands in":         {plant(release, `[ "$PROVED" = true ] || fail`, `[ "$PROVED" = true ] || gragas-dev proved --tree x || fail`), "reads or runs gragas-dev"},
+		"a red proof passes":        {plant(release, `[ "$PROVED" = true ] || fail`, `[ -n "$PROVED" ] || fail`), `does not read [ "$PROVED" = true ] || fail`},
+		"test jobs read by name":    {plant(release, "          set -euo pipefail\n          fail() { echo \"::error::$1\"; echo \"- red: $1\" >> \"$GITHUB_STEP_SUMMARY\"; exit 1; }\n          if ! [[", "          set -euo pipefail\n          gh api x --jq 'select(.name | startswith(\"test (\"))'\n          fail() { echo \"::error::$1\"; echo \"- red: $1\" >> \"$GITHUB_STEP_SUMMARY\"; exit 1; }\n          if ! [["), "reads or runs"},
+		"record skips the proof":    {plant(release, "  record:\n    needs: [proof]\n", "  record:\n    needs: [build]\n"), "does not wait for the proof job alone"},
 		"the graph by go.mod alone": {plant(release, "for f in go.mod go.sum tools/go.mod tools/go.sum; do", "for f in go.mod; do"), "does not read for f in go.mod go.sum"},
 		"no install":                {plant(release, "uses: ./.github/workflows/install-run.yml", "uses: ./.github/workflows/test.yml"), "install job does not call install-run.yml"},
 		"install before compare":    {plant(release, "    needs: [compare]\n", "    needs: [build]\n"), "does not wait for compare alone"},
@@ -414,63 +415,29 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	}
 }
 
-// recordLegJob is a job of main's run as GitHub's jobs listing gives it; a nil conclusion is a job
-// not yet finished.
-type recordLegJob struct {
-	Name       string  `json:"name"`
-	Conclusion *string `json:"conclusion"`
-}
-
-// recordLegJobs is the jobs listing of a run with the jobs named, each name=conclusion, and an empty
-// conclusion is null.
-func recordLegJobs(t *testing.T, jobs ...string) string {
-	t.Helper()
-	var list []recordLegJob
-	for _, j := range jobs {
-		name, end, _ := strings.Cut(j, "=")
-		job := recordLegJob{Name: name}
-		if end != "" {
-			job.Conclusion = &end
-		}
-		list = append(list, job)
-	}
-	b, err := json.Marshal(map[string]any{"jobs": list})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
-// recordLegRead is the record job's read of what main's run ran, from the jobs listing to the line
-// before the nightly's read.
-func recordLegRead(t *testing.T, release string) string {
+// recordProofStep is the record job's first step, the read of the proof job's outputs.
+func recordProofStep(t *testing.T, release string) string {
 	t.Helper()
 	var w releaseWorkflow
 	if err := decodeWorkflow(release, &w); err != nil {
 		t.Fatal(err)
 	}
-	record := runsOf(w, "record")
-	i, j := strings.Index(record, "legs=$(gh api"), strings.Index(record, "cands=")
-	if i < 0 || j < i {
-		t.Fatalf("the record job has no read of main's test jobs ahead of the nightly's:\n%s", record)
+	steps := w.Jobs["record"].Steps
+	if len(steps) == 0 || !strings.Contains(steps[0].Run, `"$PROVED"`) {
+		t.Fatalf("the record job's first step does not read the proof job's outputs: %+v", steps)
 	}
-	return record[i:j]
+	return steps[0].Run
 }
 
-// recordLegRun runs the leg read, with gh shadowed by a function that passes the planted jobs
-// listing through jq with the read's own filter, and returns whether it ended green and the summary
-// it wrote.
-func recordLegRun(t *testing.T, read, jobs string) (bool, string) {
+// recordProofRun runs the proof step as written, with the proof job's outputs planted in its
+// environment, and returns whether it ended green and the summary and output it wrote.
+func recordProofRun(t *testing.T, step string, env ...string) (bool, string) {
 	t.Helper()
 	summary := filepath.Join(t.TempDir(), "summary")
-	script := "set -euo pipefail\n" +
-		"fail() { echo \"red: $1\" >> \"$GITHUB_STEP_SUMMARY\"; exit 1; }\n" +
-		"gh() { local q=; while [ $# -gt 0 ]; do if [ \"$1\" = --jq ]; then q=$2; fi; shift; done; printf '%s' \"$JOBS\" | jq -r \"$q\" | tr -d '\\r'; }\n" +
-		"REPO=owner/name run=7 SHA=0123abc\n" + read
 	// The script reaches bash on its stdin: the command line is constant.
 	cmd := exec.CommandContext(t.Context(), "bash", "-s")
-	cmd.Stdin = strings.NewReader(script)
-	cmd.Env = append(configtest.Inherited(), "JOBS="+jobs, "GITHUB_STEP_SUMMARY="+summary)
+	cmd.Stdin = strings.NewReader(step)
+	cmd.Env = append(configtest.Inherited(), append(env, "GITHUB_STEP_SUMMARY="+summary)...)
 	out, err := cmd.CombinedOutput()
 	b, rerr := os.ReadFile(summary)
 	if rerr != nil && !os.IsNotExist(rerr) {
@@ -494,95 +461,79 @@ func recordLegJQ(t *testing.T) string {
 	return ""
 }
 
-// TestTheRecordJobSaysWhatMainsRunRan: the record job's read of main's test jobs, run as it is
-// written, with GitHub's jobs listing planted. Main's push of a tree a drain proved lists its test
-// job once, skipped (run 47360511113), and its verdict is green on the drain's proof: the summary says
-// the drain proved Linux and that Windows and macOS were not proved for the tag. Every leg run and
-// green, each sharded leg a job a shard, proved every system. A test job red or unfinished, legs run
-// beside legs skipped, or no test job listed, contradicts a green verdict and is red. Planted: the read
-// of the ubuntu leg alone by its prefix, which finds no job on a proved push; and a skipped test job
-// counted as run, which claims every system for a push that ran none.
-func TestTheRecordJobSaysWhatMainsRunRan(t *testing.T) {
+// TestTheRecordJobReadsTheProofJobsOutputs: the record job's first step, run as it is written, with
+// the proof job's outputs planted. A tree proved by a batch, a push, a nightly or a merge queue is
+// green, and its summary names the proving run and the nightly's Windows and macOS as they ended. A
+// proved of anything but true, a tree or run missing or malformed, a source the tag does not take,
+// no job listed, and a tag that is no version are each red. Windows and macOS red, absent or
+// unanswered never turn it red. Planted: the verdict read as proved or empty, which lets a
+// tree no run proved through; and the system read made a condition, which turns a green tag red.
+func TestTheRecordJobReadsTheProofJobsOutputs(t *testing.T) {
 	t.Parallel()
 	if why := recordLegJQ(t); why != "" {
-		t.Logf("the leg read is not run here: %s; the ubuntu leg runs it", why)
+		t.Logf("the proof step is not run here: %s; the ubuntu leg runs it", why)
 		return
 	}
-	leg := recordLegRead(t, read(t, releaseWorkflowFile))
-	const drain, unproved, every = "Linux was proved by the drain's run", "Windows and macOS are the nightly's", "Linux was proved by this run"
-	others := []string{"decide=success", "baseline=success", "cache=success", "verdict=success"}
-	jobs := func(more ...string) string { return recordLegJobs(t, append(slices.Clone(others), more...)...) }
-	legs := []string{
-		"test (ubuntu-latest, base)=success", "test (ubuntu-latest, crash)=success", "test (ubuntu-latest, internal-a)=success",
-		"test (ubuntu-latest, internal-b)=success", "test (ubuntu-latest, journeys)=success", "test (ubuntu-latest, race)=success",
-		"static=skipped", "landing=skipped",
+	step := recordProofStep(t, read(t, releaseWorkflowFile))
+	const tree = "0123456789abcdef0123456789abcdef01234567"
+	const run = "https://github.com/owner/name/actions/runs/42"
+	good := map[string]string{
+		"PROVED": "true", "PROVED_TREE": tree, "PROOF_RUN": run, "PROOF_SOURCE": "batch",
+		"PROOF_JOBS": `{"unit":"success"}`, "OS_PROOF": `{"windows-latest":"green","macos-latest":"green"}`, "TAG": "v1.2.3",
 	}
-	with := func(name, end string) []string {
-		out := slices.Clone(legs)
-		for i, l := range out {
-			if strings.HasPrefix(l, name+"=") {
-				out[i] = name + "=" + end
+	with := func(k, v string) []string {
+		var env []string
+		for key, val := range good {
+			if key == k {
+				val = v
 			}
+			env = append(env, key+"="+val)
 		}
-		return out
+		return env
 	}
-	type legCase struct {
-		jobs  string
-		says  []string
+	type proofCase struct {
+		env   []string
+		says  string
 		green bool
 	}
-	cases := map[string]legCase{
-		"a proved push, its test job skipped whole": {jobs("test=skipped", "static=skipped", "landing=skipped"), []string{drain, unproved}, true},
-		"every leg run, every shard green":          {jobs(legs...), []string{every}, true},
-		"a shard red":                               {jobs(with("test (ubuntu-latest, internal-b)", "failure")...), []string{"ended 'failure'"}, false},
-		"a leg unfinished":                          {jobs(with("test (ubuntu-latest, race)", "")...), []string{"ended 'unfinished'"}, false},
-		"legs run beside legs skipped":              {jobs(with("test (ubuntu-latest, crash)", "skipped")...), []string{"skipped 1, neither every leg"}, false},
-		"no test job listed":                        {jobs("static=skipped", "landing=skipped"), []string{"lists no test job"}, false},
+	cases := map[string]proofCase{
+		"proved by a batch":           {with("TAG", "v1.2.3"), "was proved by the batch run " + run, true},
+		"proved by a push":            {with("PROOF_SOURCE", "push"), "the push run", true},
+		"proved by the nightly":       {with("PROOF_SOURCE", "nightly"), "the nightly run", true},
+		"proved by a merge queue":     {with("PROOF_SOURCE", "merge_group"), "the merge_group run", true},
+		"a prerelease tag":            {with("TAG", "v1.2.3-rc.1"), "was proved", true},
+		"windows red":                 {with("OS_PROOF", `{"windows-latest":"red","macos-latest":"absent"}`), "windows-latest red, macos-latest absent", true},
+		"os-proof answered nothing":   {with("OS_PROOF", ""), "os-proof gave no answer", true},
+		"not proved":                  {with("PROVED", "false"), "proved is 'false'", false},
+		"proved empty":                {with("PROVED", ""), "proved is ''", false},
+		"proved yes":                  {with("PROVED", "yes"), "proved is 'yes'", false},
+		"no tree":                     {with("PROVED_TREE", ""), "named no tree", false},
+		"no proving run":              {with("PROOF_RUN", ""), "named no proving run", false},
+		"a source the tag refuses":    {with("PROOF_SOURCE", "label"), "not one the tag takes", false},
+		"no source":                   {with("PROOF_SOURCE", ""), "not one the tag takes", false},
+		"no job listed":               {with("PROOF_JOBS", "{}"), "listed no job", false},
+		"a branch where a tag stands": {with("TAG", "main"), "is not a release tag", false},
 	}
 	for name, c := range cases {
-		green, said := recordLegRun(t, leg, c.jobs)
-		if green != c.green {
-			t.Errorf("%s: green %v, want %v; it said:\n%s", name, green, c.green, said)
-		}
-		for _, s := range c.says {
-			if !strings.Contains(said, s) {
-				t.Errorf("%s: it does not say %q; it said:\n%s", name, s, said)
-			}
-		}
-		if c.green && strings.Contains(said, drain) == strings.Contains(said, every) {
-			t.Errorf("%s: it says both or neither of the drain's proof and every system:\n%s", name, said)
+		green, said := recordProofRun(t, step, c.env...)
+		if green != c.green || !strings.Contains(said, c.says) {
+			t.Errorf("%s: green %v, want %v, and it should say %q; it said:\n%s", name, green, c.green, c.says, said)
 		}
 	}
 	for plant, p := range map[string]struct {
 		from, to, under string
 	}{
-		"the ubuntu leg alone, by its prefix": {`select(.name == "test" or (.name | startswith("test (")))`, `select(.name | startswith("test (ubuntu-latest"))`, "a proved push, its test job skipped whole"},
-		"a skipped test job counted as run":   {`skipped) skipped=$((skipped + 1)) ;;`, `skipped) ran=$((ran + 1)) ;;`, "a proved push, its test job skipped whole"},
+		"proved or empty lets an unproved tree through": {`[ "$PROVED" = true ] || fail`, `[ "$PROVED" != false ] || fail`, "proved empty"},
+		"a system made a condition":                     {`systems="unknown, os-proof gave no answer"`, `fail "os-proof gave no answer"`, "os-proof answered nothing"},
 	} {
-		planted := strings.Replace(leg, p.from, p.to, 1)
-		if planted == leg {
+		planted := strings.Replace(step, p.from, p.to, 1)
+		if planted == step {
 			t.Fatalf("%s: the plant finds no %q", plant, p.from)
 		}
 		c := cases[p.under]
-		green, said := recordLegRun(t, planted, c.jobs)
-		same := green == c.green
-		for _, s := range c.says {
-			same = same && strings.Contains(said, s)
+		green, said := recordProofRun(t, planted, c.env...)
+		if green == c.green && strings.Contains(said, c.says) {
+			t.Errorf("%s: %s still reads as the real step does; the test reads nothing:\n%s", plant, p.under, said)
 		}
-		if same {
-			t.Errorf("%s: %s still reads as the real read does; the test reads nothing:\n%s", plant, p.under, said)
-		}
-	}
-}
-
-// TestTheLongRunsTitleNamesTheCommitItRead: the record job accepts a dispatched long-runs run only when
-// its title is "long runs at <head_sha>", so long-runs.yml's run-name must carry the commit the jobs
-// check out: a dispatch's sha input first, a pull request's head, else the run's own sha.
-func TestTheLongRunsTitleNamesTheCommitItRead(t *testing.T) {
-	t.Parallel()
-	text := read(t, longRunsFile)
-	const want = "run-name: long runs at ${{ inputs.sha || github.event.pull_request.head.sha || github.sha }}"
-	if !strings.Contains(text, want) {
-		t.Errorf("%s lacks %q, so a dispatch at another commit could stand for a tag", longRunsFile, want)
 	}
 }

@@ -51,7 +51,7 @@ func baselineZip(t *testing.T, files map[string]string) []byte {
 }
 
 func baselineRunLine(id int64, concl, sha string) string {
-	r := provedRun{ID: id, Path: provedWorkflow, Event: "push", Status: "completed", Conclusion: concl, HeadSHA: sha, HeadBranch: "main"}
+	r := provedRun{ID: id, Path: provedTestWorkflow, Event: "push", Status: "completed", Conclusion: concl, HeadSHA: sha, HeadBranch: "main"}
 	r.Repository.FullName = provedTestRepo
 	return provedRunLine(r)
 }
@@ -62,7 +62,7 @@ func baselineArtLine(id, run int64, name string, expired bool) string {
 
 func baselineGHOf(runs, arts string, zipped []byte, zerr error) baselineGH {
 	return baselineGH{
-		pushRuns:  func(context.Context, string, string) ([]byte, error) { return []byte(runs), nil },
+		pushRuns:  func(context.Context, string, string, string) ([]byte, error) { return []byte(runs), nil },
 		artifacts: func(context.Context, string, string) ([]byte, error) { return []byte(arts), nil },
 		zip:       func(context.Context, string, int64) ([]byte, error) { return zipped, zerr },
 	}
@@ -71,7 +71,7 @@ func baselineGHOf(runs, arts string, zipped []byte, zerr error) baselineGH {
 func baselineKnown(t *testing.T, gh baselineGH) string {
 	t.Helper()
 	var out, errb bytes.Buffer
-	if code := runBaseline(context.Background(), []string{"--repo", provedTestRepo, "--sha", baselineSHA, "--os", "ubuntu-latest"}, gh, &out, &errb); code != exitDone {
+	if code := runBaseline(context.Background(), []string{"--repo", provedTestRepo, "--sha", baselineSHA, "--workflow", provedTestWorkflow, "--os", "ubuntu-latest"}, gh, &out, &errb); code != exitDone {
 		t.Fatalf("exit %d: %s", code, errb.String())
 	}
 	return strings.TrimSpace(out.String())
@@ -125,7 +125,7 @@ func TestTheBaselineReadsEveryShardOfALeg(t *testing.T) {
 	zipped := baselineZip(t, map[string]string{"go-test.json": baselineEvents("p TestA")})
 	zipB := baselineZip(t, map[string]string{"go-test.json": baselineEvents("q TestB")})
 	both := baselineGH{
-		pushRuns:  func(context.Context, string, string) ([]byte, error) { return []byte(red), nil },
+		pushRuns:  func(context.Context, string, string, string) ([]byte, error) { return []byte(red), nil },
 		artifacts: func(_ context.Context, _, name string) ([]byte, error) { return []byte(arts("base", "crash")), nil },
 		zip: func(_ context.Context, _ string, id int64) ([]byte, error) {
 			if id == 10 {
@@ -145,7 +145,7 @@ func TestTheBaselineReadsEveryShardOfALeg(t *testing.T) {
 		"a leg of no sha": {"windows-latest", both, `known={"windows-latest":[]}`},
 	} {
 		var out, errb bytes.Buffer
-		if code := runBaseline(context.Background(), []string{"--repo", provedTestRepo, "--sha", baselineSHA, "--os", tc.leg}, tc.gh, &out, &errb); code != exitDone {
+		if code := runBaseline(context.Background(), []string{"--repo", provedTestRepo, "--sha", baselineSHA, "--workflow", provedTestWorkflow, "--os", tc.leg}, tc.gh, &out, &errb); code != exitDone {
 			t.Fatalf("%s: exit %d: %s", label, code, errb.String())
 		}
 		if got := strings.TrimSpace(out.String()); got != tc.want {
