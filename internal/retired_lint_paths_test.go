@@ -12,7 +12,9 @@ import (
 // (presets/golangci-lint/.golangci.yml, which the plugin writes, and
 // lint/project.yml, the project's own part). Each is written in two pieces so
 // this file does not name what it refuses.
-var retiredLintPaths = []string{"presets/golangci/" + "base.yml", "lint/" + "base.yml"}
+func retiredLintPaths() []string {
+	return []string{"presets/golangci/" + "base.yml", "lint/" + "base.yml"}
+}
 
 // retiredPathProblems is each tracked Go file and the Taskfile of files that
 // names a path of retired, one finding per file and path. A comment counts, as
@@ -48,7 +50,7 @@ func TestNoGoFileOrTaskNamesTheRetiredLintBase(t *testing.T) {
 	if len(tracked) < 100 {
 		t.Fatalf("the tracked listing holds %d files: it read nothing", len(tracked))
 	}
-	for _, p := range retiredPathProblems(os.DirFS(root), tracked, retiredLintPaths) {
+	for _, p := range retiredPathProblems(os.DirFS(root), tracked, retiredLintPaths()) {
 		t.Error(p)
 	}
 }
@@ -59,7 +61,8 @@ func TestNoGoFileOrTaskNamesTheRetiredLintBase(t *testing.T) {
 // and the neighbours of each path that are not it.
 func TestARetiredLintPathIsRedInAGoFileAndInTheTaskfile(t *testing.T) {
 	t.Parallel()
-	first, second := retiredLintPaths[0], retiredLintPaths[1]
+	retired := retiredLintPaths()
+	first, second := retired[0], retired[1]
 	files := fstest.MapFS{
 		"a/read.go":       {Data: []byte("package a\n\nconst f = \"" + first + "\"\n")},
 		"a/note_test.go":  {Data: []byte("package a\n\n// reads " + second + " once.\n")},
@@ -73,7 +76,7 @@ func TestARetiredLintPathIsRedInAGoFileAndInTheTaskfile(t *testing.T) {
 	for name := range files {
 		tracked = append(tracked, name)
 	}
-	got := strings.Join(retiredPathProblems(files, tracked, retiredLintPaths), "\n")
+	got := strings.Join(retiredPathProblems(files, tracked, retired), "\n")
 	for _, want := range []string{"a/read.go names " + first, "a/note_test.go names " + second, "Taskfile.yml names " + second} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no finding %q in:\n%s", want, got)
