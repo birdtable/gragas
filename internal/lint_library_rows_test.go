@@ -75,7 +75,7 @@ func TestEachAtomicWriteAndLandlockImportIsRefusedWithItsLibrary(t *testing.T) {
 		var found bool
 		for _, l := range lines {
 			found = found || strings.HasPrefix(l, prefix) && strings.Contains(l, "'"+p.Rule+"'") &&
-				strings.Contains(l, "gragas#933") && strings.Contains(l, "instead: "+p.Instead) && strings.Contains(l, "(depguard)")
+				strings.Contains(l, "supply.intake.1: ") && strings.Contains(l, "instead: "+p.Instead) && strings.Contains(l, "(depguard)")
 		}
 		if !found {
 			t.Errorf("the import of %s is not reported by %s with its library %s", p.Import, p.Rule, p.Instead)
