@@ -317,7 +317,9 @@ jobs:
           [ "$have" = "$need" ] || fail "the release artifact holds '$have', not '$need'"
           (cd "$DIR" && sha256sum --check --strict checksums.txt) || fail "an archive is not its line of checksums.txt"
           for f in "${want[@]}"; do
-            [ "$f" = checksums.txt ] || grep -q " $f\$" "$DIR/checksums.txt" || fail "checksums.txt has no line for $f"
+            if [ "$f" != checksums.txt ] && ! grep -q " $f\$" "$DIR/checksums.txt"; then
+              fail "checksums.txt has no line for $f"
+            fi
           done
           if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
             fail "a release of $TAG exists already: nothing is uploaded over it"
