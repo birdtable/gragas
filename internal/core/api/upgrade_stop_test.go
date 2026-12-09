@@ -76,7 +76,7 @@ func TestAnUpgradeRefusesACopyNotHeldAndOffersTheFetch(t *testing.T) {
 		word model.Word
 		hint string
 	}{
-		{name: "a copy the load refused", err: &project.CopyRefused{PinError: project.PinError{Finding: project.Finding{Path: ".gragas/pin.yaml", Msg: "content_hash differs"}}}, word: model.Refused, hint: project.FetchLine},
+		{name: "a copy the load refused", err: &project.CopyRefused{Path: ".gragas/pin.yaml", Msg: "content_hash differs"}, word: model.Refused, hint: project.FetchLine},
 		{name: "a release refused", err: &release.Refused{}, word: model.Refused, hint: project.FetchLine},
 		{name: "a stop", err: &upgradeStop{word: model.NotReady, msg: "no lock", hint: project.InitLine}, word: model.NotReady, hint: project.InitLine},
 		{name: "anything else", err: errors.New("disk")},
