@@ -23,7 +23,7 @@ func Row() kit.Command {
 		Name: "waive", Order: Order, Spec: true, Context: kit.InProject, Ends: kit.EndsPlan, State: kit.Built,
 		Summary: "Waive a rule for a path, with a reason and an end date",
 		Examples: [2]kit.Example{
-			{Line: "gragas waive <id> --path <p> --reason <why> --waiver-kind <k> --waiver-owner <who> --expiry <date>", Does: "show the plan"},
+			{Line: "gragas waive <id> --path <p> ...", Does: "show the plan"},
 			{Line: "gragas waive <id> ... --apply", Does: "record the waiver"},
 		},
 		Writes:   []string{".gragas/waivers.yaml"},
