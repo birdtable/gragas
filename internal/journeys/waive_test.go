@@ -71,7 +71,7 @@ func TestAWaiverIsPlannedThenRecordedOnceEvenForAMustRule(t *testing.T) {
 	applyArgs := slices.Concat(args, []string{"--apply"})
 	applied := run(t, dir, env, applyArgs...)
 	ends(t, "waive --apply", applied, 0, "waiver w-1 is recorded for go.errors.1")
-	goldenShown(t, "waive-apply-80", createdOn.ReplaceAllString(scrub(transcript(applyArgs, applied), dir), "<today>"))
+	goldenShown(t, "waive-apply-80", runMasked(createdOn.ReplaceAllString(scrub(transcript(applyArgs, applied), dir), "<today>")))
 	written, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
