@@ -302,8 +302,7 @@ func (t *Table) Doc() string {
 		}
 		w.add(fmt.Sprintf("| %s | %s | %s | %s | %s |", r.Layer, r.Kind, t.packageCell(r), cell(r.Holds), may))
 	}
-	w.add("", "Every package may also import its own package, and its tests the stand-ins. A test obeys its package's row (arch.layers.10). "+
-		"A package marked planned does not exist yet: it joins its row in the pull request that creates it, and the rows already hold it to this table.", "")
+	w.add("", "Every package may also import its own package, and its tests the stand-ins. A test obeys its package's row (arch.layers.10).", "")
 	w.add("## Where the template puts each layer", "")
 	for _, r := range t.Rows {
 		w.add(r.templateLine())
@@ -414,8 +413,7 @@ func jsonString(s string) string {
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`).Replace(s) + `"`
 }
 
-// packageCell is the packages of r for the table: those that exist, then the
-// planned ones, marked, with the milestone that creates each.
+// packageCell is the packages of r for the table, then its patterns.
 func (t *Table) packageCell(r Row) string {
 	var parts []string
 	if len(r.Packages) > 0 {
@@ -425,11 +423,6 @@ func (t *Table) packageCell(r Row) string {
 		parts = append(parts, "every package below "+codes(r.Patterns))
 		if len(r.Carves) > 0 {
 			parts = append(parts, "less "+codes(r.Carves)+", which their own rows hold")
-		}
-	}
-	for _, pl := range t.Planned {
-		if pl.Layer == r.Layer {
-			parts = append(parts, "planned "+pl.Created+": "+codes(pl.Packages))
 		}
 	}
 	if len(parts) == 0 {
@@ -619,12 +612,12 @@ func (t *Table) WithTree(pkgs []string) *Table {
 	return t
 }
 
-// Folders are the folders a row's rules are written for: its packages that
-// exist, then the ones planned for it, then each pattern: the packages of the
-// tree below its folder that no row lists, or, with no tree, the folder, held
-// by one rule that reaches every package below it.
+// Folders are the folders a row's rules are written for: its packages, then
+// each pattern: the packages of the tree below its folder that no row lists,
+// or, with no tree, the folder, held by one rule that reaches every package
+// below it.
 func (t *Table) Folders(r Row) []string {
-	out := t.AllPackages(r)
+	out := slices.Clone(r.Packages)
 	for _, pat := range r.Patterns {
 		if t.tree == nil {
 			out = append(out, Folder(pat))
@@ -639,9 +632,9 @@ func (t *Table) Folders(r Row) []string {
 	return out
 }
 
-// listed is whether a row lists pkg, or has it planned.
+// listed is whether a row lists pkg.
 func (t *Table) listed(pkg string) bool {
-	return slices.ContainsFunc(t.Rows, func(r Row) bool { return slices.Contains(t.AllPackages(r), pkg) })
+	return slices.ContainsFunc(t.Rows, func(r Row) bool { return slices.Contains(r.Packages, pkg) })
 }
 
 // allowPath is a name an allow list holds, as depguard reads it after the
@@ -654,7 +647,7 @@ func allowPath(t *Table, name string) string {
 		return Folder(name) + "/"
 	}
 	for _, r := range t.Rows {
-		if slices.Contains(r.Patterns, name+Wildcard) && !slices.Contains(t.AllPackages(r), name) {
+		if slices.Contains(r.Patterns, name+Wildcard) && !slices.Contains(r.Packages, name) {
 			return name + "/"
 		}
 	}

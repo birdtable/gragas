@@ -9,7 +9,7 @@ for: How the program is built, and every decision behind it
 
 This is how gragas is built at main today: the engine, its ports and adapters, the write path, the formats and the contract, the explorer, and the gate. It implements [the spec](spec.md) (S1 to S75); [the command reference](commands.md) lists every command this build runs and every one it does not. Licence of everything it describes: Apache-2.0, for the engine and for the rulebook.
 
-Section 3.3 lists the paths this document names that do not exist in the tree.
+Section 3.3 lists the paths the documents name that do not resolve from the root.
 
 ## 0. What this document is
 
@@ -135,11 +135,9 @@ gragas/                       one Go module, one TypeScript workspace, one versi
     cli/
       root/                   the tree, context detection, the bare menu, global flags, the one renderer
       cmd/                    one package per command family, joined into the tree by task gen: parse flags, call one coreapi operation, return a Result
-        format/ lifecycle/ link/ proof/ release/ publish/ project/ agents/ contract/ explorer/
-                              the families still to be built, one planned file each
     core/
       api/                    package coreapi: one file per command family, composition only (section 2.1)
-      format/ lifecycle/ link/ proof/ release/ publish/ project/ agents/ contract/
+      format/ lifecycle/ link/ proof/ release/ project/ audit/ contract/ plugins/
                               the bounded contexts, pure
     apply/                    the write path over the ports: input set, lock, intent, check, write, goal, close, recovery (A35)
     port/                     eighteen ports, one subject each, and the Ports set main fills
@@ -193,100 +191,68 @@ Each library has exactly one owner row [arch.ports.6, supply.intake.1]: the CLI 
 4. 14.1 gives domain 1 the rulebook form of init and domain 8 the project form. In code both are operations in `coreapi` that call `format.PlanRulebookInit` or `project.PlanInit`. The first question, project or rulebook, is `cli/root`'s.
 5. The explorer is not in the Go graph at all. It is a TypeScript workspace that imports `@gragas/contract`, generated from the same schema the Go side uses.
 
-### 3.3 Paths this document names that do not exist yet
+### 3.3 Paths the documents name that do not resolve from the root
 
-Each path below is named in this document and is not in the repository today. The second column says whose path it is (this repository, the gate's registry folder, a rulebook or a project the engine works on, or the explorer workspace), the third the milestone of section 18 that creates it. The packages of this repository are in the second table, written from `layers.yaml`. A path of a rulebook or a project is a file the engine writes or reads there, and nothing of this repository's tree. `internal/` is left out of a package path where the text does: `host/git` is `internal/host/git`. The repository test reads this table: a backticked path in a document of `docs/` that neither resolves nor stands here fails it, and `layers.yaml` marks each package of section 3 the same way, under `planned:`.
+Each path below is named in a document of `docs/` and is not a path from this repository's root. The second column says whose path it is: the gate's, a rulebook's or a project's that the engine works on, the explorer workspace's, or the old in-tree book's. The third says where the path is, or why it is gone. `internal/` is left out of a package path where the text does: `host/git` is `internal/host/git`. The repository test reads this table, and no other: a backticked path in a document of `docs/` that neither resolves nor stands here fails it, and so does a path here that resolves.
 
-| Path | Whose | Created in |
+| Path | Whose | Where it is |
 |---|---|---|
-| `exemptions.yaml` | the gate | created in M0a |
-| `budgets.yaml` | the gate | created in M0a |
-| `journeys.yaml` | the gate | created in M0a |
-| `dependencies.yaml` | the gate | created in M0a |
-| `standins.txt` | the gate | created in M0a |
-| `machine-reads.txt` | the gate | created in M0a |
-| `answers/` | the gate | created in M0a |
-| `internal/host/assets/contract/schema/vN/` | this repository | created in M1 |
-| `adapters/` | a rulebook or a project | created in M3 |
-| `profiles/` | a rulebook or a project | created in M7 |
-| `rulebook` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
-| `rulebook/ids.lock` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
-| `rulebook/rules.json` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
-| `rulebook/parts.yaml` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
-| `rulebook/products.yaml` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
-| `rulebook/baseline.json` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
-| `rulebook/schema/rules-json.schema.json` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
-| `parts.yaml` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
-| `products.yaml` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
-| `rules.json` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
-| `ids.lock` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
-| `schema/rules-json.schema.json` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
-| `docs/self-check.md` | the old in-tree book | retired: the cut-over deletes it, gragas reads the release its pin names |
-| `core/data` | the explorer workspace | created in M8 |
-| `core/selectors` | the explorer workspace | created in M8 |
-| `core/messages` | the explorer workspace | created in M8 |
-| `core/data/load.ts` | the explorer workspace | created in M8 |
-| `standalone/here` | the explorer workspace | created in M8 |
-| `standalone/entry-standalone.ts` | the explorer workspace | created in M8 |
-| `standalone/compose.ts` | the explorer workspace | created in M8 |
-| `standalone/entry-embed.ts` | the explorer workspace | created in M8 |
-| `standalone/compose-embed.ts` | the explorer workspace | created in M8 |
-| `element/entry.ts` | the explorer workspace | created in M8 |
-| `element/compose.ts` | the explorer workspace | created in M8 |
-| `index.html` | the explorer workspace | created in M8 |
-| `rulebook.yaml` | a rulebook | created in M1 |
-| `structure.yaml` | a rulebook | created in M1 |
-| `terms.yaml` | a rulebook | created in M1 |
-| `sources.yaml` | a rulebook | created in M1 |
-| `decisions.yaml` | a rulebook | created in M1 |
-| `history.jsonl` | a rulebook | created in M1 |
-| `exclusions.yaml` | a rulebook | created in M2 |
-| `bindings/` | a rulebook | created in M3 |
-| `upstream/<tool>.flat.json` | a rulebook | read by `coverage` in M3 (`contract.ReadUpstream`, the schema `entity-upstream-set`); written by M9 `upgrade` in this same shape, so the writer and the reader do not drift |
-| `proof/grid.json` | a rulebook | created in M4 |
-| `release/` | a rulebook | created in M5 |
-| `release/proof.json` | a rulebook | created in M5 |
-| `release/digests.txt` | a rulebook | created in M5 |
-| `bundle.json` | a rulebook | created in M5 |
-| `changelog.json` | a rulebook | created in M5 |
-| `health.json` | a rulebook | created in M5 |
-| `proof.json` | a rulebook | created in M5 |
-| `digests.txt` | a rulebook | created in M5 |
-| `signer.pub` | a rulebook | retired with release signing: no milestone creates it, and the records release-pin-by-hash superseded still name it |
-| `docs/schema-v2.md` | this repository | retired at M6: the record of the move to v2 is `docs/format/v2.md` now, and the table of section 15 still names the old path |
-| `internal/core/rulebook` | this repository | retired at M6 with the old engine: `core/format` and `core/link` took its work, and the table of section 15 still names it |
-| `internal/core/generate` | this repository | retired at M6 with the old engine: `core/publish`, `core/release` and `core/contract` took its work, and the table of section 15 still names it |
-| `withdrawn.yaml` | a rulebook | created in M5 |
-| `proposals/` | a rulebook | created in M9 |
-| `.gragas/state.yaml` | a project | created in M6 |
-| `.gragas/lock.yaml` | a project | created in M6 |
-| `.gragas/waivers.yaml` | a project | created in M6 |
-| `.gragas/baselines.yaml` | a project | created in M6 |
-| `pin.yaml` | a project | created in M6 |
-| `waivers.yaml` | a project | created in M6 |
-| `baselines.yaml` | a project | created in M6 |
-| `.gragas/report.json` | a project | created in M6 |
-| `report.json` | a project | created in M6 |
-
-The packages that `layers.yaml` plans, written from its `planned:` list: a pull request that creates one moves its line there and touches nothing here.
-
-<!-- >>> generated by gragas-docs from layers.yaml: planned packages -->
-
-| Path | Whose | Created in |
-|---|---|---|
-| `internal/cli/cmd/format` | this repository | created in M1 |
-| `internal/cli/cmd/lifecycle` | this repository | created in M2 |
-| `internal/cli/cmd/link` | this repository | created in M3 |
-| `internal/cli/cmd/proof` | this repository | created in M4 |
-| `internal/cli/cmd/release` | this repository | created in M5 |
-| `internal/cli/cmd/project` | this repository | created in M6 |
-| `internal/cli/cmd/publish` | this repository | created in M7 |
-| `internal/core/publish` | this repository | created in M7 |
-| `internal/cli/cmd/explorer` | this repository | created in M8 |
-| `internal/cli/cmd/agents` | this repository | created in M9 |
-| `internal/core/agents` | this repository | created in M9 |
-
-<!-- <<< generated by gragas-docs from layers.yaml: planned packages -->
+| `exemptions.yaml` | the gate | a list of the gate's registry folder, named by its own name (13.2) |
+| `budgets.yaml` | the gate | a list of the gate's registry folder, named by its own name (13.2) |
+| `journeys.yaml` | the gate | a list of the gate's registry folder, named by its own name (13.2) |
+| `dependencies.yaml` | the gate | a list of the gate's registry folder, named by its own name (13.2) |
+| `standins.txt` | the gate | a list of the gate's registry folder, named by its own name (13.2) |
+| `machine-reads.txt` | the gate | a list of the gate's registry folder, named by its own name (13.2) |
+| `answers/` | the gate | a folder of the gate's registry folder, named by its own name (13.2) |
+| `internal/host/assets/contract/schema/vN/` | this repository | a pattern: one folder per contract major version |
+| `adapters/` | a rulebook or a project | a folder of the rulebook or project the engine works on |
+| `profiles/` | a rulebook or a project | a folder of the rulebook or project the engine works on |
+| `rulebook/ids.lock` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
+| `rulebook/rules.json` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
+| `rulebook/parts.yaml` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
+| `rulebook/products.yaml` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
+| `rulebook/baseline.json` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
+| `rulebook/schema/rules-json.schema.json` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
+| `rules.json` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
+| `ids.lock` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
+| `core/data` | the explorer workspace | a module of the workspace, named from its packages folder |
+| `core/selectors` | the explorer workspace | a module of the workspace, named from its packages folder |
+| `core/messages` | the explorer workspace | a module of the workspace, named from its packages folder |
+| `core/data/load.ts` | the explorer workspace | a module of the workspace, named from its packages folder |
+| `standalone/here` | the explorer workspace | a module of the workspace's standalone app (8.3) |
+| `standalone/entry-standalone.ts` | the explorer workspace | a build entry of the workspace's standalone app (8.3) |
+| `standalone/compose.ts` | the explorer workspace | a build entry of the workspace's standalone app (8.3) |
+| `standalone/entry-embed.ts` | the explorer workspace | a build entry of the workspace's standalone app (8.3) |
+| `standalone/compose-embed.ts` | the explorer workspace | a build entry of the workspace's standalone app (8.3) |
+| `element/entry.ts` | the explorer workspace | a build entry of the workspace's element (8.3) |
+| `element/compose.ts` | the explorer workspace | a build entry of the workspace's element (8.3) |
+| `index.html` | the explorer workspace | a file of the standalone page `explorer` writes into its out folder |
+| `rulebook.yaml` | a rulebook | a file of the rulebook the engine works on |
+| `structure.yaml` | a rulebook | a file of the rulebook the engine works on |
+| `terms.yaml` | a rulebook | a file of the rulebook the engine works on |
+| `sources.yaml` | a rulebook | a file of the rulebook the engine works on |
+| `decisions.yaml` | a rulebook | a file of the rulebook the engine works on |
+| `history.jsonl` | a rulebook | a file of the rulebook the engine works on |
+| `exclusions.yaml` | a rulebook | a file of the rulebook the engine works on |
+| `withdrawn.yaml` | a rulebook | a file of the rulebook the engine works on |
+| `bindings/` | a rulebook | a folder of the rulebook the engine works on |
+| `proof/grid.json` | a rulebook | a file of the rulebook the engine works on |
+| `release/` | a rulebook | the folder of the rulebook a release writes |
+| `release/digests.txt` | a rulebook | a file of the rulebook's release folder |
+| `bundle.json` | a rulebook | a file of the rulebook's release folder |
+| `changelog.json` | a rulebook | a file of the rulebook's release folder |
+| `health.json` | a rulebook | a file of the rulebook's release folder |
+| `proof.json` | a rulebook | a file of the rulebook's release folder |
+| `digests.txt` | a rulebook | a file of the rulebook's release folder |
+| `.gragas/state.yaml` | a project | a file of the project the engine works on |
+| `.gragas/lock.yaml` | a project | a file of the project the engine works on |
+| `.gragas/waivers.yaml` | a project | a file of the project the engine works on |
+| `.gragas/baselines.yaml` | a project | a file of the project the engine works on |
+| `pin.yaml` | a project | a file of the project the engine works on |
+| `waivers.yaml` | a project | a file of the project the engine works on |
+| `baselines.yaml` | a project | a file of the project the engine works on |
+| `.gragas/report.json` | a project | a file of the project the engine works on |
+| `report.json` | a project | a file of the project the engine works on |
 
 ## 4. Ports and adapters
 

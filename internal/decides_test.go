@@ -37,7 +37,7 @@ import (
 
 // decidingContexts are the packages that decide on data from outside: the
 // four architecture 4.3 names and coreapi, and internal/core/contract, which
-// reads every document first. A planned one is read once it exists.
+// reads every document first.
 func decidingContexts() []string {
 	return []string{"internal/core/link", "internal/core/proof", "internal/core/project", "internal/core/release", "internal/core/api", "internal/core/contract"}
 }
@@ -120,17 +120,15 @@ func fromExports(fset *token.FileSet, pkgs map[string]exportedPkg) types.Importe
 }
 
 // scopeOf is the deciding contexts that exist, and a problem for each that
-// is neither a package nor planned in layers.yaml: a renamed context must
-// never drop out of the walk unseen.
-func scopeOf(scope, planned []string, exists func(string) bool) ([]string, []string) {
+// is no package: a renamed context must never drop out of the walk unseen.
+func scopeOf(scope []string, exists func(string) bool) ([]string, []string) {
 	var in, problems []string
 	for _, p := range scope {
 		switch {
 		case exists(p):
 			in = append(in, p)
-		case slices.Contains(planned, p):
 		default:
-			problems = append(problems, p+" is a deciding context that is neither a package nor planned in layers.yaml")
+			problems = append(problems, p+" is a deciding context that is no package")
 		}
 	}
 	return in, problems
@@ -631,18 +629,14 @@ func strayRows(display map[string]string, readers []string) []string {
 // displayOnly names it, no condition, switch, comparison or map key reads a
 // field of a contract type unless the field's schema marks it x-decides;
 // every field of the contract types is marked one way; every deciding
-// context is a package or planned; and every displayOnly row names a package
+// context is a package; and every displayOnly row names a package
 // that selects a contract field and does not decide (arch.ports.19, A46,
 // #600, gates.plants.1). Planted failure: a read of a display-only field in
 // coreapi, or in a package on neither list.
 func TestNoDecisionReadsAContractFieldThatIsDisplayOnly(t *testing.T) {
 	t.Parallel()
 	tb := table(t)
-	var planned []string
-	for _, p := range tb.Planned {
-		planned = append(planned, p.Packages...)
-	}
-	deciding, problems := scopeOf(decidingContexts(), planned, func(p string) bool {
+	deciding, problems := scopeOf(decidingContexts(), func(p string) bool {
 		names, err := filepath.Glob(filepath.Join(root, p, "*.go"))
 		return err == nil && len(names) > 0
 	})
@@ -866,15 +860,15 @@ func TestAReleaseThatDecidesOnItsChangelogFails(t *testing.T) {
 	}
 }
 
-// TestWhatTheWalkCannotReadIsRefused: a deciding context that is neither a
-// package nor planned, a plant that does not type-check, and a contract field
+// TestWhatTheWalkCannotReadIsRefused: a deciding context that is no
+// package, a plant that does not type-check, and a contract field
 // with no mark are each refused, never passed over (the refusal cases).
 // Planted failure: any of the three let through as clean.
 func TestWhatTheWalkCannotReadIsRefused(t *testing.T) {
 	t.Parallel()
-	in, problems := scopeOf([]string{"internal/core/api", "internal/core/proof", "internal/core/renamed"}, []string{"internal/core/proof"}, func(p string) bool { return p == "internal/core/api" })
-	if !slices.Equal(in, []string{"internal/core/api"}) || len(problems) != 1 || !strings.Contains(problems[0], "internal/core/renamed") {
-		t.Errorf("scopeOf = %v, %v; want api read, proof waiting as planned, and renamed refused", in, problems)
+	in, problems := scopeOf([]string{"internal/core/api", "internal/core/proof", "internal/core/renamed"}, func(p string) bool { return p == "internal/core/api" })
+	if !slices.Equal(in, []string{"internal/core/api"}) || len(problems) != 2 || !strings.Contains(problems[1], "internal/core/renamed") {
+		t.Errorf("scopeOf = %v, %v; want api read, and proof and renamed refused", in, problems)
 	}
 	w, _, err := newWalker(table(t).Module, nil)
 	if err != nil {
