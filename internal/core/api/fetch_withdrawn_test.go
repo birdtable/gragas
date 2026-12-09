@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -208,5 +209,43 @@ func TestFetchKeepsTheArchiveAndRefusesAListThatTakesItBack(t *testing.T) {
 	}
 	if s := stateIn(t, w); s != kept {
 		t.Errorf("state file = %q; want it left as %q", s, kept)
+	}
+}
+
+// TestFetchRefusesAnArchiveTheStateFileCouldNotKeep: a list whose archive
+// names no real day, or a successor that is blank, is refused malformed, and
+// the state file is left as it was and still reads, so the next fetch of a
+// mended list goes on. Risk: the source's tip writes into the state file an
+// archive its reader refuses, which locks every later run out of the file.
+// Planted failure: archivedOf's real day, or its trimmed successor, taken out.
+func TestFetchRefusesAnArchiveTheStateFileCouldNotKeep(t *testing.T) {
+	t.Parallel()
+	for name, archive := range map[string]string{
+		"no real day":       "archived:\n  successor: https://example.com/next.git\n  date: 2026-02-30\n",
+		"a blank successor": "archived:\n  successor: \"  \"\n  date: 2026-11-21\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := pinnedWorld(t, listOf100)
+			if _, err := fetchOn(t, w, "2026-11-22"); err != nil {
+				t.Fatal(err)
+			}
+			kept := stateIn(t, w)
+			w.CommitTip(bookFrom, "withdrawn.yaml", listOf100+archive)
+			_, err := fetchOn(t, w, "2026-11-23")
+			if r, ok := coreapi.AsRefusal(err); !ok || r.Word() != model.Refused || !strings.Contains(r.Observed(), "a real day") {
+				t.Fatalf("FetchAt of a list whose archive the state file could not keep = %v; want refused malformed", err)
+			}
+			if s := stateIn(t, w); s != kept {
+				t.Errorf("state file = %q; want it left as %q", s, kept)
+			}
+			if _, err := project.ParseState(stateFile, []byte(stateIn(t, w))); err != nil {
+				t.Errorf("state file no longer reads: %v", err)
+			}
+			w.CommitTip(bookFrom, "withdrawn.yaml", listOf100)
+			if _, err := fetchOn(t, w, "2026-11-24"); err != nil {
+				t.Errorf("FetchAt of the list mended = %v; want it read", err)
+			}
+		})
 	}
 }

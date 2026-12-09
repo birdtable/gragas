@@ -60,6 +60,9 @@ func TestAWithdrawnListOutOfItsFormatIsRefused(t *testing.T) {
 		"archived not a mapping": {"format: 1\narchived: yes\n", "archived is not"},
 		"archived no successor":  {"format: 1\narchived:\n  date: 2026-12-02\n", "successor"},
 		"archived unknown key":   {"format: 1\narchived:\n  successor: x\n  date: 2026-12-02\n  why: y\n", "why"},
+		// the archive is kept in the state file, whose reader refuses these
+		"archived on no real day":     {"format: 1\narchived:\n  successor: x\n  date: 2026-02-30\n", ":3: archived names its successor and its date, a real day"},
+		"archived, a blank successor": {"format: 1\narchived:\n  successor: \"  \"\n  date: 2026-12-02\n", ":3: archived names its successor and its date, a real day"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
