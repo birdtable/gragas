@@ -4,10 +4,13 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 func upgradePin(version string) project.Loaded {
@@ -92,6 +95,55 @@ func TestAnUpgradeRefusesACopyNotHeldAndOffersTheFetch(t *testing.T) {
 			}
 			if err != nil || !stopped || r == nil || r.Word() != tc.word || r.Hint() != tc.hint {
 				t.Fatalf("got %+v, %v, %v; want %s with %q", r, stopped, err, tc.word, tc.hint)
+			}
+		})
+	}
+}
+
+// TestTheWithdrawnLineReadsTheCachedListAtAnyAge: the plan reads this
+// machine's withdrawn list from the state file and fetches nothing. A
+// target the list names is marked withdrawn whatever the list's age; one it
+// does not name is not withdrawn while the list is recent, and not checked
+// once it is older than withdrawn-age. A state file git tracks, or none,
+// says nothing of the target. Risk: a withdrawn target planned as any
+// other, or an old list read as current.
+func TestTheWithdrawnLineReadsTheCachedListAtAnyAge(t *testing.T) {
+	t.Parallel()
+	const file = ".gragas/state.yaml"
+	listed := "format: 1\nlast_fetch: \"2026-11-01\"\nwithdrawn:\n  - 1.3.0\n"
+	for _, tc := range []struct {
+		name, state, to string
+		tracked, none   bool
+		says            string
+	}{
+		{name: "listed, the list old", state: listed, to: "1.3.0", says: "release 1.3.0 is withdrawn, as the list read on 2026-11-01 says"},
+		{name: "not listed, the list recent", state: strings.Replace(listed, "2026-11-01", "2026-11-20", 1), to: "1.4.0", says: "release 1.4.0 is not withdrawn, as the list read on 2026-11-20 says"},
+		{name: "not listed, the list old", state: listed, to: "1.4.0", says: project.NotCheckedWithdrawn + ": "},
+		{name: "listed, the file tracked", state: listed, to: "1.3.0", tracked: true, says: project.NotCheckedWithdrawn + ": "},
+		{name: "no state file", to: "1.3.0", none: true, says: project.NotCheckedWithdrawn + ": " + file + " is not there"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := porttest.NewWorld(t)
+			w.Instant(time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC))
+			files := map[string]string{}
+			if !tc.none {
+				files[file] = tc.state
+			}
+			root := w.Seed("proj", files)
+			index := map[string]string{}
+			if tc.tracked {
+				index[file] = tc.state
+			}
+			w.SeedRepo(root, porttest.Repo{Index: index})
+			p := w.Ports()
+			ask := ProjectAsk{Files: ProjectNames{State: file}, WithdrawnDays: 7, OpenHistory: func() (port.History, error) { return p.History, nil }}
+			got := withdrawnWord(t.Context(), p, project.Loaded{Root: root}, ask, tc.to)
+			if !strings.HasPrefix(got, tc.says) {
+				t.Fatalf("got %q, want it to begin %q", got, tc.says)
+			}
+			if tc.says == project.NotCheckedWithdrawn+": " && strings.Contains(got, "is withdrawn") {
+				t.Fatalf("got %q: a list that does not speak marked the target", got)
 			}
 		})
 	}
