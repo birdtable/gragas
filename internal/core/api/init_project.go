@@ -56,7 +56,7 @@ func (f ProjectInit) problem() string {
 	case strings.TrimSpace(f.Rulebook) == "":
 		return "name the rulebook with --rulebook"
 	case f.Source == "":
-		return "say where the release is fetched from with --source"
+		return "say where the release is fetched from with --from"
 	case !model.VersionWhole(f.Version):
 		return "--version is a release, major.minor.patch with no v, as 1.0.0"
 	case f.ContentHash == "":
@@ -64,7 +64,7 @@ func (f ProjectInit) problem() string {
 	case !strings.HasPrefix(f.ContentHash, release.TreeHash):
 		return "--content-hash is the sum of the release's tree, t2: and 64 hex digits: a pin holds no other"
 	case len(f.Parts) == 0:
-		return "name at least one part with --part"
+		return "name at least one part with --parts"
 	}
 	return ""
 }

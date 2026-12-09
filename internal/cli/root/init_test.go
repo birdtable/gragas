@@ -94,12 +94,45 @@ func TestInitInARulebookOrAProjectIsNotReady(t *testing.T) {
 	}
 }
 
-// TestInitOfAProjectIsRefusedForNow: the project form is M6's.
-func TestInitOfAProjectIsRefusedForNow(t *testing.T) {
+// TestInitOfAProjectNamesTheFlagItLacks: each flag the project form needs, left
+// out, ends usage naming that flag, and nothing is written.
+// Planted failure: a project form that takes a default for the release.
+func TestInitOfAProjectNamesTheFlagItLacks(t *testing.T) {
 	t.Parallel()
-	j := initProcess(t, map[string]string{"a.txt": "x"}, "--kind", "project")
-	if code := j.run(); code != exit.Refused {
-		t.Fatalf("exit %d, want refused", code)
+	full := map[string]string{"--rulebook": "demo", "--from": "https://example.test/demo.git", "--version": "1.0.0", "--content-hash": "t2:" + strings.Repeat("ab", 32), "--parts": "core"}
+	for omit := range full {
+		args := []string{"--kind", "project"}
+		for flag, v := range full {
+			if flag != omit {
+				args = append(args, flag, v)
+			}
+		}
+		j := initProcess(t, map[string]string{"a.txt": "x"}, args...)
+		if code := j.run(); code != exit.Usage || j.sc.closing() != model.Usage {
+			t.Errorf("without %s: exit %d, word %q; want usage", omit, code, j.sc.closing())
+		}
+		if said := strings.Join(j.sc.out.Said, "\n") + sayOf(j); !strings.Contains(said, omit) {
+			t.Errorf("without %s the usage does not name it:\n%s", omit, said)
+		}
+		if j.has(".gragas/pin.yaml") {
+			t.Errorf("without %s a pin was written", omit)
+		}
+	}
+}
+
+// TestInitOfAProjectPlansWithoutFetchingOrWriting: a run without --apply over a
+// release the cache does not hold fetches nothing and writes nothing.
+func TestInitOfAProjectPlansWithoutFetchingOrWriting(t *testing.T) {
+	t.Parallel()
+	j := initProcess(t, map[string]string{"a.txt": "x"}, "--kind", "project", "--rulebook", "demo", "--from", "https://example.test/demo.git",
+		"--version", "1.0.0", "--content-hash", "t2:"+strings.Repeat("ab", 32), "--parts", "core")
+	if code := j.run(); code == exit.Done {
+		t.Fatalf("exit %d: a plan with no release held ended done", code)
+	}
+	for _, p := range []string{".gragas/pin.yaml", ".gragas/lock.yaml", ".gragas/state.yaml"} {
+		if j.has(p) {
+			t.Errorf("the dry run wrote %s", p)
+		}
 	}
 }
 
