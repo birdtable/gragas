@@ -165,6 +165,8 @@ arch.ports.1: the core reaches the operating system, the network and other progr
 | `github.com/birdtable/go-run/runlog` | `internal/host/fs` |
 | `github.com/santhosh-tekuri/jsonschema` | `internal/host/jsonschema` |
 | `golang.org/x/mod/semver` | `internal/model`, a pure library |
+| `golang.org/x/mod/modfile` | `cmd/gragas-dev` |
+| `golang.org/x/mod/module` | `cmd/gragas-dev` |
 | `golang.org/x/text` | `internal/host/jsonschema` |
 | `golang.org/x/crypto/ssh` | `internal/host/git` |
 | `github.com/birdtable/go-socket/listen` | `internal/host/git` |

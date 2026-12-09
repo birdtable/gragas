@@ -70,6 +70,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev proved --on push --repo owner/name --tree sha | --on tag --repo owner/name --sha sha
        gragas-dev baseline --repo owner/name --sha sha --os name,...
        gragas-dev test-reds --known file --os name go-test.json...
+       gragas-dev pseudo-versions [-C dir]
 
   layers   render docs/layers.md, the ESLint boundary golden and the
            .golangci.yml (from the generated lint preset and lint/project.yml)
@@ -174,6 +175,9 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            of main's one completed push run there; any doubt names none, so every red fails
   test-reds  say which failed tests of go-test -json files main's list excuses ("known on main")
            and which are new; red on any new one
+  pseudo-versions  red when go.mod or tools/go.mod requires a pseudo-version directly, or
+           replaces a module by one (supply.health.2); a require marked // indirect is left out;
+           a file missing or not parsed is red; it reads the files alone, with no network
 `
 
 func main() {
@@ -228,6 +232,8 @@ func runPlain(name string, args []string, stdout, stderr io.Writer) (int, bool) 
 		return runTestTimes(args[1:], stdout, stderr), true
 	case "test-reds":
 		return runTestReds(args[1:], stdout, stderr, os.ReadFile), true
+	case "pseudo-versions":
+		return runPseudo(args[1:], stdout, stderr), true
 	}
 	return 0, false
 }
