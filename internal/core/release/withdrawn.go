@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/birdtable/gragas/internal/ordered"
 )
@@ -132,7 +134,10 @@ func withdrawals(top *ordered.Map) ([]Withdrawal, error) {
 }
 
 // archivedOf is the archived key, or nil when it is absent, refusing one
-// that is not a mapping of successor and date.
+// that is not a mapping of successor and date. The archive is kept in the
+// state file, so it is held to that file's own rules: a successor that is
+// not blank once trimmed and a date that is a real day. One the state file
+// would refuse, written there, would lock every later run out of the file.
 func archivedOf(top *ordered.Map) (*Archived, error) {
 	a, there := top.Get("archived")
 	if !there {
@@ -146,10 +151,17 @@ func archivedOf(top *ordered.Map) (*Archived, error) {
 		return nil, err
 	}
 	succ, date := m.Str("successor"), dateOf(m)
-	if succ == "" || date == "" {
-		return nil, refuse(WithdrawnMalformed, "%s:%d: archived names its successor and its date, YYYY-MM-DD", WithdrawnPath, m.Line)
+	if strings.TrimSpace(succ) == "" || !realDay(date) {
+		return nil, refuse(WithdrawnMalformed, "%s:%d: archived names its successor and its date, a real day YYYY-MM-DD", WithdrawnPath, m.Line)
 	}
 	return &Archived{Successor: succ, Date: date}, nil
+}
+
+// realDay says whether s is a day that exists, YYYY-MM-DD, as the state file
+// reads one: 2026-02-30 has the shape and is no day.
+func realDay(s string) bool {
+	t, err := time.Parse(time.DateOnly, s)
+	return err == nil && t.Format(time.DateOnly) == s
 }
 
 func withdrawal(item any, i, listLine int) (Withdrawal, error) {

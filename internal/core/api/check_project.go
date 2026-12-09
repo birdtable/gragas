@@ -220,8 +220,8 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
 	out = repoChecks(ctx, p, l, rep, repo, ask).AddTo(out)
 	tools := found.states(rep.Book.Identity.Tested)
-	out = stateChecks(ctx, p, l, stateRun{date, tools}, ask, out)
-	out = releaseChecks(l, rep.Book, ask.Files.Lock, tools, out)
+	out, taken := stateChecks(ctx, p, l, stateRun{date, tools}, ask, out)
+	out = releaseChecks(l, rep.Book, ask.Files.Lock, tools, taken, out)
 	return wiringChecks(ctx, p, repo, l, ask.Line, out), halt
 }
 
