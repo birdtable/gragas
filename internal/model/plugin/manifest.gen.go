@@ -622,6 +622,114 @@ func (x *Counted) read(v canon.Value, p string) error {
 	return nil
 }
 
+// BaselineFormat is one of the strings json, yaml lists.
+type BaselineFormat string
+
+const (
+	// BaselineFormatJson is "json".
+	BaselineFormatJson BaselineFormat = "json"
+	// BaselineFormatYaml is "yaml".
+	BaselineFormatYaml BaselineFormat = "yaml"
+)
+
+// Valid says whether BaselineFormat is one of the values.
+func (e BaselineFormat) Valid() bool {
+	switch e {
+	case BaselineFormatJson, BaselineFormatYaml:
+		return true
+	}
+	return false
+}
+
+// ToolBaseline is how the engine counts the tool's own baseline or bulk-suppression file (spec S60), the file a project's baseline record names as its tool_file: the file's form, the key path to its entries, and, from each entry, the key path to its count. Decides: the count that file holds, and so whether the baseline grew. The engine reads the file from the project, confined to it, and never writes it; it runs nothing to count. Absent where the tool keeps no such file: a baseline that names a tool_file of that tool is then not counted. A manifest that holds baseline needs tool-baseline.
+type ToolBaseline struct {
+	// Format is the form the file is written in. Decides: which parser reads it.
+	Format BaselineFormat `json:"format"`
+	// Each is the key path, from the file's root, to its entries: each step a key, or * for every member of a mapping or item of a list at that step. Decides: which values are the file's entries.
+	Each []string `json:"each"`
+	// Count is the key path, from an entry, to its count, a whole number of 0 or more; each step a key. Absent, each entry counts 1. Decides: what an entry adds to the file's count.
+	Count []string `json:"count"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x ToolBaseline) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["format"] = canon.String(x.Format)
+	o["each"] = listOf(x.Each, func(x0 string) canon.Value { return canon.String(x0) })
+	if x.Count != nil {
+		o["count"] = listOf(x.Count, func(x0 string) canon.Value { return canon.String(x0) })
+	}
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *ToolBaseline) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *ToolBaseline) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "format", "each", "count"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["format"]
+		if !ok {
+			return fault(p, "has no member format")
+		}
+		s1, err := text(m, pointer(p, "format"), 0, -1, nil)
+		if err != nil {
+			return err
+		}
+		if !BaselineFormat(s1).Valid() {
+			return fault(pointer(p, "format"), "is not one of json, yaml")
+		}
+		x.Format = BaselineFormat(s1)
+	}
+	{
+		m, ok := o["each"]
+		if !ok {
+			return fault(p, "has no member each")
+		}
+		a1, err := array(m, pointer(p, "each"), 1, 16)
+		if err != nil {
+			return err
+		}
+		x.Each = make([]string, len(a1))
+		for i1, e1 := range a1 {
+			s2, err := text(e1, index(pointer(p, "each"), i1), 0, 128, pattern10)
+			if err != nil {
+				return err
+			}
+			x.Each[i1] = s2
+		}
+	}
+	{
+		m, ok := o["count"]
+		if ok {
+			a1, err := array(m, pointer(p, "count"), 1, 16)
+			if err != nil {
+				return err
+			}
+			x.Count = make([]string, len(a1))
+			for i1, e1 := range a1 {
+				s2, err := text(e1, index(pointer(p, "count"), i1), 0, 128, pattern11)
+				if err != nil {
+					return err
+				}
+				x.Count[i1] = s2
+			}
+		}
+	}
+	return nil
+}
+
 // ProgramFound is a program found in the settings and the machine tools file alone: the pinned places, the safest form.
 type ProgramFound struct {
 	ID             string   `json:"id"`
@@ -667,7 +775,7 @@ func (x *ProgramFound) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member id")
 		}
-		s1, err := text(m, pointer(p, "id"), 0, 64, pattern10)
+		s1, err := text(m, pointer(p, "id"), 0, 64, pattern12)
 		if err != nil {
 			return err
 		}
@@ -678,7 +786,7 @@ func (x *ProgramFound) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member versions")
 		}
-		s1, err := text(m, pointer(p, "versions"), 0, 256, pattern11)
+		s1, err := text(m, pointer(p, "versions"), 0, 256, pattern13)
 		if err != nil {
 			return err
 		}
@@ -723,7 +831,7 @@ func (x *ProgramFound) read(v canon.Value, p string) error {
 			}
 			x.CacheVars = make([]string, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "cache_vars"), i1), 5, 64, pattern12)
+				s2, err := text(e1, index(pointer(p, "cache_vars"), i1), 5, 64, pattern14)
 				if err != nil {
 					return err
 				}
@@ -785,7 +893,7 @@ func (x *ProgramAt) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member id")
 		}
-		s1, err := text(m, pointer(p, "id"), 0, 64, pattern10)
+		s1, err := text(m, pointer(p, "id"), 0, 64, pattern12)
 		if err != nil {
 			return err
 		}
@@ -796,7 +904,7 @@ func (x *ProgramAt) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member versions")
 		}
-		s1, err := text(m, pointer(p, "versions"), 0, 256, pattern11)
+		s1, err := text(m, pointer(p, "versions"), 0, 256, pattern13)
 		if err != nil {
 			return err
 		}
@@ -841,7 +949,7 @@ func (x *ProgramAt) read(v canon.Value, p string) error {
 			}
 			x.CacheVars = make([]string, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "cache_vars"), i1), 5, 64, pattern12)
+				s2, err := text(e1, index(pointer(p, "cache_vars"), i1), 5, 64, pattern14)
 				if err != nil {
 					return err
 				}
@@ -923,7 +1031,7 @@ func (x *ProgramScript) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member id")
 		}
-		s1, err := text(m, pointer(p, "id"), 0, 64, pattern10)
+		s1, err := text(m, pointer(p, "id"), 0, 64, pattern12)
 		if err != nil {
 			return err
 		}
@@ -934,7 +1042,7 @@ func (x *ProgramScript) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member versions")
 		}
-		s1, err := text(m, pointer(p, "versions"), 0, 256, pattern11)
+		s1, err := text(m, pointer(p, "versions"), 0, 256, pattern13)
 		if err != nil {
 			return err
 		}
@@ -979,7 +1087,7 @@ func (x *ProgramScript) read(v canon.Value, p string) error {
 			}
 			x.CacheVars = make([]string, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "cache_vars"), i1), 5, 64, pattern12)
+				s2, err := text(e1, index(pointer(p, "cache_vars"), i1), 5, 64, pattern14)
 				if err != nil {
 					return err
 				}
@@ -1013,8 +1121,8 @@ func (x *ProgramScript) read(v canon.Value, p string) error {
 		if err != nil {
 			return err
 		}
-		if !pattern13.MatchString(s1) {
-			return fault(pointer(p, "script_at"), "does not match %s", pattern13)
+		if !pattern15.MatchString(s1) {
+			return fault(pointer(p, "script_at"), "does not match %s", pattern15)
 		}
 		x.ScriptAt = s1
 	}
@@ -1023,7 +1131,7 @@ func (x *ProgramScript) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member interpreter")
 		}
-		s1, err := text(m, pointer(p, "interpreter"), 0, 64, pattern10)
+		s1, err := text(m, pointer(p, "interpreter"), 0, 64, pattern12)
 		if err != nil {
 			return err
 		}
@@ -1082,7 +1190,7 @@ func (x *Program) read(v canon.Value, p string) error {
 
 // Manifest is a message or part of one of plugin contract 1.
 type Manifest struct {
-	// Needs is features beyond the base; contract 1 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to write the preset of any other.
+	// Needs is features beyond the base; contract 1 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to write the preset of any other; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it.
 	Needs []string `json:"needs"`
 	// Name is the bundle's folder.
 	Name string `json:"name"`
@@ -1108,6 +1216,8 @@ type Manifest struct {
 	ResolveFrom *string `json:"resolve_from"`
 	// Counted is what the engine's repository count reads of the tool: the lists of its config whose items exclude code from it, the values that loosen it past its default (by their texts, or unless the default), the word of a Go comment that silences it at its line, and whether its reader takes keys without their case. Absent where the tool has none of them. The engine counts the items at each path in each of the tool's config files, and in Go files each comment that is // and the word; the // and the Go file are the engine's.
 	Counted *Counted `json:"counted"`
+	// Baseline is how the engine counts the tool's own baseline or bulk-suppression file (spec S60), the file a project's baseline record names as its tool_file: the file's form, the key path to its entries, and, from each entry, the key path to its count. Decides: the count that file holds, and so whether the baseline grew. The engine reads the file from the project, confined to it, and never writes it; it runs nothing to count. Absent where the tool keeps no such file: a baseline that names a tool_file of that tool is then not counted. A manifest that holds baseline needs tool-baseline.
+	Baseline *ToolBaseline `json:"baseline"`
 	// Programs is the grants: every program the plugin may ever ask the engine to run. No two alike; an id given twice is the opener's to refuse, since a screen that shows the first and a run that takes the last is the hole.
 	Programs []Program `json:"programs"`
 	// Wasm is the digest of plugin.wasm.
@@ -1143,6 +1253,9 @@ func (x Manifest) ToCanon() canon.Value {
 	if x.Counted != nil {
 		o["counted"] = (*x.Counted).ToCanon()
 	}
+	if x.Baseline != nil {
+		o["baseline"] = (*x.Baseline).ToCanon()
+	}
 	o["programs"] = listOf(x.Programs, func(x0 Program) canon.Value { return x0.ToCanon() })
 	o["wasm"] = canon.String(x.Wasm)
 	return o
@@ -1160,7 +1273,7 @@ func (x *Manifest) read(v canon.Value, p string) error {
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "contract", "needs", "name", "version", "tool", "tool_versions", "targets", "provides", "extends", "warning", "config_loads_code", "preset", "wiring", "resolve_from", "counted", "programs", "wasm"); err != nil {
+	if err := known(o, p, "contract", "needs", "name", "version", "tool", "tool_versions", "targets", "provides", "extends", "warning", "config_loads_code", "preset", "wiring", "resolve_from", "counted", "baseline", "programs", "wasm"); err != nil {
 		return err
 	}
 	{
@@ -1183,7 +1296,7 @@ func (x *Manifest) read(v canon.Value, p string) error {
 		}
 		x.Needs = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "needs"), i1), 0, 64, pattern14)
+			s2, err := text(e1, index(pointer(p, "needs"), i1), 0, 64, pattern16)
 			if err != nil {
 				return err
 			}
@@ -1198,7 +1311,7 @@ func (x *Manifest) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member name")
 		}
-		s1, err := text(m, pointer(p, "name"), 0, 64, pattern10)
+		s1, err := text(m, pointer(p, "name"), 0, 64, pattern12)
 		if err != nil {
 			return err
 		}
@@ -1209,7 +1322,7 @@ func (x *Manifest) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member version")
 		}
-		s1, err := text(m, pointer(p, "version"), 0, 256, pattern15)
+		s1, err := text(m, pointer(p, "version"), 0, 256, pattern17)
 		if err != nil {
 			return err
 		}
@@ -1220,7 +1333,7 @@ func (x *Manifest) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member tool")
 		}
-		s1, err := text(m, pointer(p, "tool"), 0, 64, pattern10)
+		s1, err := text(m, pointer(p, "tool"), 0, 64, pattern12)
 		if err != nil {
 			return err
 		}
@@ -1231,7 +1344,7 @@ func (x *Manifest) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member tool_versions")
 		}
-		s1, err := text(m, pointer(p, "tool_versions"), 0, 256, pattern11)
+		s1, err := text(m, pointer(p, "tool_versions"), 0, 256, pattern13)
 		if err != nil {
 			return err
 		}
@@ -1365,6 +1478,16 @@ func (x *Manifest) read(v canon.Value, p string) error {
 		}
 	}
 	{
+		m, ok := o["baseline"]
+		if ok {
+			var s ToolBaseline
+			if err := s.read(m, pointer(p, "baseline")); err != nil {
+				return err
+			}
+			x.Baseline = &s
+		}
+	}
+	{
 		m, ok := o["programs"]
 		if !ok {
 			return fault(p, "has no member programs")
@@ -1388,7 +1511,7 @@ func (x *Manifest) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member wasm")
 		}
-		s1, err := text(m, pointer(p, "wasm"), 0, 71, pattern16)
+		s1, err := text(m, pointer(p, "wasm"), 0, 71, pattern18)
 		if err != nil {
 			return err
 		}

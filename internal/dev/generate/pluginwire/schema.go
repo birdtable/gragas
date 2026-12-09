@@ -145,6 +145,8 @@ func names() map[string]string {
 		"manifest":                             "Manifest",
 		"manifest/preset":                      "ManifestPreset",
 		"manifest/preset/readback":             "PresetReadback",
+		"manifest/baseline":                    "ToolBaseline",
+		"manifest/baseline/format":             "BaselineFormat",
 		"manifest/counted":                     "Counted",
 		"manifest/counted/loosening/[]":        "Loosening",
 		"manifest/counted/loosening/[]/oneOf0": "LooseningValues",

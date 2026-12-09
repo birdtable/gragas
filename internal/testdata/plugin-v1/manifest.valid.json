@@ -85,7 +85,8 @@
     "contract": 1,
     "needs": [
       "describe",
-      "cache-vars"
+      "cache-vars",
+      "tool-baseline"
     ],
     "name": "lint-b",
     "version": "0.10.0",
@@ -100,6 +101,16 @@
     ],
     "extends": false,
     "warning": false,
+    "baseline": {
+      "format": "json",
+      "each": [
+        "*",
+        "*"
+      ],
+      "count": [
+        "count"
+      ]
+    },
     "programs": [
       {
         "id": "lint-b",
