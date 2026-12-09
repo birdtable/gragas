@@ -33,6 +33,10 @@ type Loaded struct {
 	// above it, or, for a pinned release, the cache's copy of its tag, whose
 	// tree has the pin's content hash.
 	Rulebook model.Root
+	// Bumped is the version the pin's file names where AtLock read the lock's
+	// release in its place, so Pin.Version is the lock's; "" where Pin is the
+	// pin as its file holds it.
+	Bumped string
 }
 
 // InitLine is the line that pins a project that has no pin.
@@ -112,7 +116,8 @@ func Load(ctx context.Context, tree port.Tree, names port.FileNames, remote port
 // holds the pin's version. Otherwise it is l with the cache's copy of the
 // lock's release as its rulebook, opened and summed as Load does, and a pin
 // that holds that release's version and the tree's own sum, so the index
-// keyed on it (BookKey) is keyed on what was read. The copy is never fetched:
+// keyed on it (BookKey) is keyed on what was read; the version the pin's file
+// names is kept as Bumped. The copy is never fetched:
 // one the cache does not hold is not ready, naming the release. The copy is
 // held to the lock before it is read: hold, which the caller builds from the
 // lock's bundle_digest (this context imports no other), answers the copy's
@@ -134,17 +139,20 @@ func AtLock(ctx context.Context, tree port.Tree, remote port.Remote, l Loaded, l
 	if hold == nil {
 		return Loaded{}, errors.New("AtLock was given no check of the lock's release: a copy is never read unheld")
 	}
-	if err := hold(book); err != nil {
+	// The copy is opened before it is held: hold reads its digest list and
+	// files through the tree, which reads no root it has not opened.
+	root, err := tree.Open(string(book))
+	if err != nil {
+		return Loaded{}, fmt.Errorf("%s: open the cached copy of release %s of %s: %w", l.PinPath, held, l.Pin.Rulebook, err)
+	}
+	if err := hold(root); err != nil {
 		return Loaded{}, &PinError{Finding{Path: l.PinPath, Msg: fmt.Sprintf("the cached release %s of %s is not held to the lock, and is not read: %v", held, l.Pin.Rulebook, err)}}
 	}
 	sum, err := remote.Sum(ctx, book)
 	if err != nil {
 		return Loaded{}, fmt.Errorf("%s: sum the cached release %s of %s: %w", l.PinPath, held, l.Pin.Rulebook, err)
 	}
-	root, err := tree.Open(string(book))
-	if err != nil {
-		return Loaded{}, fmt.Errorf("%s: open the cached copy of release %s of %s: %w", l.PinPath, held, l.Pin.Rulebook, err)
-	}
+	l.Bumped = l.Pin.Version
 	l.Pin.Version, l.Pin.ContentHash, l.Rulebook = held, sum, root
 	return l, nil
 }

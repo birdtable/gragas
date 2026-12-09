@@ -49,16 +49,22 @@ type ProjectAsk struct {
 }
 
 // CheckProjectAt finds the project the working folder start is in, with the
-// pin at pinFile, and checks it (project.Load, then CheckProject). A project
-// that is not there to load (no repository, a source not there), a pin that is
-// refused and a pin newer than this gragas reads are each ErrNotReady, in the
-// project's own words: the caller ends the run on not ready.
+// pin at pinFile, and checks it (project.Load, then CheckProject) at the
+// release its lock names (project.AtLock, S14): until an upgrade's yes, a pin
+// bumped past the lock changes nothing the check judges. A project that is not
+// there to load (no repository, a source not there), a pin that is refused, a
+// pin newer than this gragas reads, a lock's release the cache does not hold
+// and a cached copy the lock's digest does not hold are each ErrNotReady, in
+// the project's own words: the caller ends the run on not ready.
 func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (model.ProjectCheck, error) {
 	l, err := project.Load(ctx, p.Tree, p.FileNames, p.Remote, start, pinFile)
 	if err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
 	if l.Records, err = project.ReadRecords(p.Tree, l, project.Names(ask.Files)); err != nil {
+		return model.ProjectCheck{}, projectNotReady(err)
+	}
+	if l, err = project.AtLock(ctx, p.Tree, p.Remote, l, l.Records.Lock, heldToLock(p.Tree, l.Records.Lock)); err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
 	return checkProject(ctx, p, l, ask)

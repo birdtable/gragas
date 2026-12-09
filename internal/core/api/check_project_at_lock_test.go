@@ -1,0 +1,144 @@
+package coreapi_test
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// seedRelease makes release version of bookFrom: the book whose one rule
+// binds key, a bundle of its own and the digest list that holds them. A
+// release fetched is placed in the releases cache. It answers the sum of the
+// cached copy ("" for one not fetched), a pin's content_hash, and the digest
+// of its bundle, a lock's bundle_digest.
+func seedRelease(t *testing.T, w projWorld, version, key string, fetch bool) (sum, bundle string) {
+	t.Helper()
+	b := "{\"release\": \"" + version + "\"}\n"
+	files := releaseBook(testedAt("0.1.0"), key)
+	files[coreapi.BundlePath] = b
+	w.SeedRelease(bookFrom, "v"+version, listedFiles(files))
+	if !fetch {
+		return "", digest.Prefixed([]byte(b))
+	}
+	r := w.Ports().Remote
+	copied, err := r.Fetch(t.Context(), bookFrom, "v"+version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum, err = r.Sum(t.Context(), copied); err != nil {
+		t.Fatal(err)
+	}
+	return sum, digest.Prefixed([]byte(b))
+}
+
+// lockOfRelease is a lock that holds release version of the book, with the
+// bundle digest given.
+func lockOfRelease(version, bundle string) string {
+	return "format: 1\nrelease: {rulebook: example, version: " + version + ", format: 1, contract: \"1.0\"}\nbundle_digest: \"" + bundle + "\"\n"
+}
+
+// TestCheckReadsTheProjectAtTheReleaseItsLockNames: a project whose pin was
+// bumped to 1.1.0 past a lock that holds 1.0.0 is checked against 1.0.0 until
+// an upgrade's yes (S14): 1.1.0's rule binds a key the plugin does not read,
+// and no finding of it is made, while the lock behind the pin is one. A lock
+// at the pin is checked against the pin's release, the control that 1.1.0's
+// rule finds. A lock's release the cache does not hold, and a cached copy the
+// lock's bundle_digest does not hold, each end the run not ready, naming the
+// release; neither is fetched or read in the pin's place.
+//
+// Risk: a pin bumped by hand changes what check holds the project to before
+// anyone accepts the upgrade. Planted: the AtLock call in CheckProjectAt taken
+// out gives the bumped pin 1.1.0's finding and lets the other two through.
+func TestCheckReadsTheProjectAtTheReleaseItsLockNames(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, lock     string
+		fetchLocked    bool
+		otherBundle    bool
+		config, behind bool
+		notReady       string // what a not ready names, "" for a run that ends
+	}{
+		{name: "a pin bumped past its lock", lock: "1.0.0", fetchLocked: true, behind: true},
+		{name: "a lock at the pin", lock: "1.1.0", fetchLocked: true, config: true},
+		{name: "the lock's release not in the cache", lock: "1.0.0", notReady: "release 1.0.0 of example, which the lock names, is not in the releases cache"},
+		{name: "a copy the lock's digest does not hold", lock: "1.0.0", fetchLocked: true, otherBundle: true, notReady: "the cached release 1.0.0 of example is not held to the lock"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n"}
+			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
+			_, lockedBundle := seedRelease(t, w, "1.0.0", "k", c.fetchLocked)
+			sum, pinBundle := seedRelease(t, w, "1.1.0", "absent", true)
+			bundle := lockedBundle
+			if c.lock == "1.1.0" {
+				bundle = pinBundle
+			}
+			if c.otherBundle {
+				bundle = digest.Prefixed([]byte("{}\n"))
+			}
+			files[".gragas/pin.yaml"] = "rulebook: example\nsource: " + bookFrom + "\nparts: [go]\nformat: 2\nversion: 1.1.0\ncontent_hash: " + sum + "\n"
+			files[".gragas/lock.yaml"] = lockOfRelease(c.lock, bundle)
+			w.Seed(string(l.Root), files)
+			got, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), string(l.Root), ".gragas/pin.yaml", a)
+			if c.notReady != "" {
+				if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), c.notReady) {
+					t.Fatalf("err = %v, want not ready saying %q", err, c.notReady)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if f := ofKind(got, model.GateToolConfig); (len(f) == 1) != c.config || len(f) > 1 {
+				t.Errorf("config findings = %+v, want 1.1.0's: %v", f, c.config)
+			}
+			f := ofKind(got, model.GateUpgradeOwed)
+			if (len(f) == 1) != c.behind || len(f) > 1 {
+				t.Fatalf("upgrade findings = %+v, want one: %v", f, c.behind)
+			}
+			if c.behind && !strings.Contains(f[0].Msg, "release 1.0.0, which is behind the pin's 1.1.0") {
+				t.Errorf("finding = %q, want it to hold the lock's 1.0.0 to the pin's own 1.1.0", f[0].Msg)
+			}
+		})
+	}
+}
+
+// TestABumpedPinsOwnReleaseIsHeldToTheWithdrawnList: where check reads the
+// lock's release in the pin's place, the withdrawn list is held to both, so
+// the move drops no finding: the pin's own release withdrawn is a finding,
+// and so is the lock's; one the list does not name is none.
+//
+// Risk: bumping the pin past its lock hides that the release it names is
+// withdrawn. Planted: l.Bumped taken out of withdrawnChecks's loop gives the
+// pin's withdrawn 1.1.0 no finding.
+func TestABumpedPinsOwnReleaseIsHeldToTheWithdrawnList(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ name, withdrawn, want string }{
+		{name: "the pin's own", withdrawn: "1.1.0", want: "1.1.0"},
+		{name: "the lock's", withdrawn: "1.0.0", want: "1.0.0"},
+		{name: "neither", withdrawn: "0.9.0"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{"a.json": "{}\n", stateFile: stateOf("2026-11-21") + "withdrawn:\n  - " + c.withdrawn + "\n"}
+			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
+			l.Pin.Version, l.Bumped = "1.0.0", "1.1.0"
+			a.Files.State, a.WithdrawnDays = stateFile, 7
+			got, err := checkIn(t, w, l, a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f := ofKind(got, model.GateWithdrawn)
+			if (len(f) == 1) != (c.want != "") || len(f) > 1 {
+				t.Fatalf("withdrawn findings = %+v, want one: %v", f, c.want != "")
+			}
+			if c.want != "" && !strings.HasPrefix(f[0].Msg, "warning: release "+c.want+" is withdrawn") {
+				t.Errorf("finding = %q, want it to name %s", f[0].Msg, c.want)
+			}
+		})
+	}
+}
