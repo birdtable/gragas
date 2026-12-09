@@ -16,6 +16,9 @@ line 15
 ./internal/repo/rulebook 17.180
 # repotest: the helpers the tests share, no test of its own (gragas#2648)
 ./internal/repo/repotest 0
+# archivetest and nettest: the helpers the tests of the readers and the fetches share, no test of their own, so no -race time
+./internal/repo/archivetest 0
+./internal/repo/nettest 0
 # tools: split from ./internal (gragas#2648), not yet measured alone; a lower bound, the -race
 # time of its slowest test, then serial, in the CI run of 3 Dec
 ./internal/repo/tools 197.7
