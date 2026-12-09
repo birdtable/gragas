@@ -174,10 +174,12 @@ func TestANewIDIsNoWayAroundTheRatchet(t *testing.T) {
 		{"split the same", []string{baselineRow("b-2", 5, "2027-06-01"), baselineRow("b-3", 5, "2027-06-01")}, []string{was}, nil},
 		{"two gone, one written again", []string{baselineRow("b-3", 12, "2027-06-01")},
 			[]string{was, baselineRow("b-2", 2, "2027-06-01")}, nil},
-		{"for another tool", []string{baselineFor("b-2", "go.errors.1", "staticcheck", 11, "2027-06-01")}, []string{was}, nil},
-		{"for another rule", []string{baselineFor("b-2", "go.errors.2", "golangci-lint", 11, "2027-06-01")}, []string{was}, nil},
-		{"a kept id is in neither sum", []string{was, baselineRow("b-3", 3, "2027-06-01")},
-			[]string{was, baselineRow("b-2", 2, "2027-06-01")}, []string{"baseline-grown baseline b-3"}},
+		{"for another tool", []string{baselineFor("b-2", "go.errors.1", "staticcheck", 12, "2027-06-01")}, []string{was}, nil},
+		{"for another rule", []string{baselineFor("b-2", "go.errors.2", "golangci-lint", 12, "2027-06-01")}, []string{was}, nil},
+		{"a kept id is not new", []string{was, baselineRow("b-2", 4, "2027-06-01")},
+			[]string{was, baselineRow("b-9", 5, "2027-06-01")}, nil},
+		{"a kept id is not gone", []string{baselineRow("b-5", 5, "2027-06-01"), baselineRow("b-2", 6, "2027-06-01")},
+			[]string{baselineRow("b-5", 5, "2027-06-01"), baselineRow("b-9", 3, "2027-06-01")}, []string{"baseline-grown baseline b-2"}},
 	} {
 		got := baselinedCheck(t, "2026-11-22", baselinesOf(c.now...), baselinesOf(c.base...), true)
 		if kinds := baselineFindings(got); !slices.Equal(kinds, c.want) {
