@@ -481,6 +481,10 @@ func TestLoadEndsOnWhatTheReaderFound(t *testing.T) {
 			config.Refused, "GRAGAS_BASE_REF must be a revision, and it starts with '-'"},
 		{"a GRAGAS_BASE_REF that names a range is refused", map[string]string{appdirs.HomeVar: filepath.Join(dir, "h"), config.BaseRefVar: "main..HEAD"}, nil, nil,
 			config.Refused, `GRAGAS_BASE_REF must be one revision, and it is "main..HEAD"`},
+		{"a relative GRAGAS_GIT is refused", map[string]string{appdirs.HomeVar: filepath.Join(dir, "h"), config.GitVar: "git"}, nil, nil,
+			config.Refused, `GRAGAS_GIT must be an absolute path, and it is "git"`},
+		{"a GRAGAS_GIT that climbs is refused", map[string]string{appdirs.HomeVar: filepath.Join(dir, "h"), config.GitVar: filepath.Join(dir, "g") + "/../git"}, nil, nil,
+			config.Refused, fmt.Sprintf("GRAGAS_GIT must be a clean path: write %q", filepath.Join(dir, "git"))},
 		{"a GRAGAS_SHELL that names no shell is refused, naming the ones there are", map[string]string{appdirs.HomeVar: filepath.Join(dir, "h"), config.ShellVar: "bash"}, nil, nil,
 			config.Refused, `GRAGAS_SHELL must be auto, posix, powershell, cmd or msys, and it is "bash"`},
 		{"a GRAGAS_SHELL with an escape is refused, the escape quoted", map[string]string{appdirs.HomeVar: filepath.Join(dir, "h"), config.ShellVar: "posix\x1b[2J"}, nil, nil,
@@ -561,6 +565,41 @@ func TestTheEnvironmentDecidesOverTheFile(t *testing.T) {
 	}
 	if c := config.FromEnv(env(map[string]string{"CI": "true"})); !c.CI {
 		t.Error("CI set, and not read")
+	}
+}
+
+// TestGragasGitNamesGitOverTheFile: GRAGAS_GIT is programs.git with no settings file, and over the file's
+// programs.git; empty is unset, so the file's stays; it is no lookup on PATH. Risk: a runner that names git
+// by a variable and is still told no git is named, or a variable that a PATH walk answers for.
+func TestGragasGitNamesGitOverTheFile(t *testing.T) {
+	dir := t.TempDir()
+	t.Parallel()
+	h := map[string]string{appdirs.HomeVar: filepath.Join(dir, "h")}
+	file := filepath.Join(folders(t, h).Config, "settings.yaml")
+	named := filepath.Join(dir, "env", "git")
+	files := map[string]string{file: "version: 1\nprograms:\n  git: " + filepath.Join(dir, "file", "git") + "\n"}
+	with := func(extra map[string]string) map[string]string {
+		m := map[string]string{"PATH": filepath.Join(dir, "bin")}
+		maps.Copy(m, h)
+		maps.Copy(m, extra)
+		return m
+	}
+	for _, tc := range []struct {
+		name  string
+		env   map[string]string
+		files map[string]string
+		want  string
+	}{
+		{"no file and no variable: none named, though PATH is set", with(nil), nil, ""},
+		{"the variable with no settings file", with(map[string]string{config.GitVar: named}), nil, named},
+		{"the variable over the file's programs.git", with(map[string]string{config.GitVar: named}), files, named},
+		{"an empty variable leaves the file's", with(map[string]string{config.GitVar: ""}), files, filepath.Join(dir, "file", "git")},
+		{"the file alone", with(nil), files, filepath.Join(dir, "file", "git")},
+	} {
+		c, err := config.Load(env(tc.env), "", reader(tc.files, nil))
+		if err != nil || c.Settings.Programs.Git != tc.want {
+			t.Errorf("%s: programs.git %q, %v; want %q", tc.name, c.Settings.Programs.Git, err, tc.want)
+		}
 	}
 }
 
