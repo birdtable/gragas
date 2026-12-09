@@ -87,7 +87,7 @@ func CountBaseline(b model.Baselines, req model.CountBaseline, rules []model.Rul
 	if err != nil {
 		return Counted{}, err
 	}
-	if now == was {
+	if now == was && who == "" {
 		return Counted{Next: b, Baseline: was, Was: was, Recorded: true, Already: true}, nil
 	}
 	next := model.Baselines{Format: BaselinesFormat, Baselines: slices.Clone(b.Baselines)}
