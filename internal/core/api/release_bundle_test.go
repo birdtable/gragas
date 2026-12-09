@@ -334,6 +334,7 @@ func TestARuleOnTrialListsTheReleasesThatShippedItSo(t *testing.T) {
 func TestAReleaseListsEachPresetAPluginWrites(t *testing.T) {
 	t.Parallel()
 	w, root, pl := presetPluginWorld(t, false)
+	w.SeedAssets(map[string]string{"release/actions.json": actionsTable(t)})
 	given := -1
 	answer := pl.OnPreset
 	pl.OnPreset = func(r plugin.PresetRequest) (plugin.PresetResponse, error) {

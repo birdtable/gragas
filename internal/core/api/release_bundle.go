@@ -22,6 +22,16 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
+// BundleWords are the text a person wrote over the proposed changelog: a field
+// left empty keeps the proposal.
+type BundleWords struct {
+	// Note is the release note.
+	Note string
+	// Sentences are each entry's sentence, by the entry's entity, a newline and
+	// its change kind.
+	Sentences map[string]string
+}
+
 // BundleAsk is what a bundle is built from beyond the rulebook.
 type BundleAsk struct {
 	// Root is the repository the rulebook is in.
@@ -38,7 +48,7 @@ type BundleAsk struct {
 	// release. The caller reads it from the last tag; nothing here opens it.
 	Previous []byte
 	// Words is the person's note and sentences over the proposed changelog.
-	Words release.Words
+	Words BundleWords
 	// Toward are the books of the rulebooks the book declares a rule map
 	// toward, by their own names; the caller reads each.
 	Toward []model.Book

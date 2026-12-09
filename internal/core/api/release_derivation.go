@@ -39,7 +39,7 @@ func derivationOf(p port.Ports, ask BundleAsk) (*release.Derivation, error) {
 	d := release.Derivation{
 		First:   ask.Previous == nil,
 		Actions: actions,
-		Words:   ask.Words,
+		Words:   release.Words{Note: ask.Words.Note, Sentences: ask.Words.Sentences},
 	}
 	for _, b := range ask.Toward {
 		d.Toward = append(d.Toward, release.Toward{Book: b, Compare: func(model.Rule, model.Rule) (model.MapMark, bool) { return "", false }})
@@ -66,13 +66,12 @@ func previousOf(doc mc.BundleDocument) model.Bundle {
 		Released: doc.Released,
 		Book:     bundleBook(doc),
 	}
+	// the reviewers are not read back: nothing the next release is compared
+	// with turns on them
 	for _, c := range doc.CheckerCode {
 		r := model.CheckerRecord{
 			Name: string(c.Name), Publisher: string(c.Publisher), Tool: string(c.Tool), Licence: string(c.Licence),
 			Digest: string(c.Digest), TestsPresent: c.TestsPresent,
-		}
-		for _, who := range c.ReviewedBy {
-			r.ReviewedBy = append(r.ReviewedBy, string(who))
 		}
 		b.Code = append(b.Code, r)
 	}

@@ -31,6 +31,9 @@ const (
 	pinnedFunc = "readPinned"
 	// pinnedReader is pinnedFunc as a use names it.
 	pinnedReader = pinnedPkg + "." + pinnedFunc
+	// previousReader is the one other function that reads a bundle: it reads the
+	// last release's own bundle, which is no pin's, so no hash is held to it.
+	previousReader = pinnedPkg + ".derivationOf"
 )
 
 // pinnedSinks is the functions only readPinned may use, by package.
@@ -202,11 +205,18 @@ func callsReach(calls map[*types.Func][]*types.Func, from, to *types.Func) bool 
 	return false
 }
 
+// lastReleaseRead says a use is derivationOf's read of the last release's bundle
+// (contract.ReadBundle alone), which the derivation compares the next release
+// with.
+func lastReleaseRead(at string) bool {
+	return strings.HasPrefix(at, previousReader+" at ") && strings.HasSuffix(at, "(contract.ReadBundle)")
+}
+
 // strayUses is each use that is not in readPinned, as the error that says so.
 func strayUses(uses []string) []string {
 	var out []string
 	for _, at := range uses {
-		if !strings.HasPrefix(at, pinnedReader+" at ") {
+		if !strings.HasPrefix(at, pinnedReader+" at ") && !lastReleaseRead(at) {
 			out = append(out, at+" reads a pinned release outside "+pinnedReader+", so it is not held to the pin's hash and the digest list the one path holds it to")
 		}
 	}
@@ -291,6 +301,7 @@ func TestAPlantedReadOfAReleaseIsFound(t *testing.T) {
 		{"another package", "internal/planted", "f", 3},
 		{"another coreapi function", pinnedPkg, "f", 3},
 		{"readPinned itself", pinnedPkg, pinnedFunc, 0},
+		{"the last release's reader", pinnedPkg, "derivationOf", 2},
 	} {
 		src := head + strings.Replace(body, "func f(", "func "+c.fn+"(", 1)
 		f, err := parser.ParseFile(w.fset, "planted.go", src, 0)
