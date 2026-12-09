@@ -31,6 +31,7 @@ import (
 	upgradecmd "github.com/birdtable/gragas/internal/cli/cmd/upgrade"
 	validatecmd "github.com/birdtable/gragas/internal/cli/cmd/validate"
 	versioncmd "github.com/birdtable/gragas/internal/cli/cmd/version"
+	waivecmd "github.com/birdtable/gragas/internal/cli/cmd/waive"
 	withdrawcmd "github.com/birdtable/gragas/internal/cli/cmd/withdraw"
 )
 
@@ -66,6 +67,7 @@ func built() []builtCommand {
 		{Row: upgradecmd.Row(), New: upgradecmd.New},
 		{Row: validatecmd.Row(), New: validatecmd.New},
 		{Row: versioncmd.Row(), New: versioncmd.New},
+		{Row: waivecmd.Row(), New: waivecmd.New},
 		{Row: withdrawcmd.Row(), New: withdrawcmd.New},
 	}
 }

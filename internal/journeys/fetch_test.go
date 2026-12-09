@@ -19,10 +19,16 @@ import (
 // path as a pin's source spells it.
 func releaseRepo(t *testing.T, env map[string]string) string {
 	t.Helper()
+	return releaseRepoOf(t, env, projectBook())
+}
+
+// releaseRepoOf is releaseRepo with the book given.
+func releaseRepoOf(t *testing.T, env map[string]string, book map[string]string) string {
+	t.Helper()
 	work := t.TempDir()
 	gitIn(t, work, env, "init", "-q")
 	configtest.QuietRepo(t, work)
-	for name, body := range projectBook() {
+	for name, body := range book {
 		p := filepath.Join(work, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)

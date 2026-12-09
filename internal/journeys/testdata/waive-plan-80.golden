@@ -1,0 +1,29 @@
+$ gragas waive go.errors.1 --path internal/legacy --reason old code, rewritten next quarter --waiver-kind planned-fix --waiver-owner team-a --expiry 2099-12-31 --ticket TEAM-12
+--- exit 6
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+what changes
+  waiver w-1: go.errors.1 waived for internal/legacy
+  kind planned-fix, owner team-a, expires 2099-12-31
+  ticket TEAM-12
+  created by gragas waive on <today>
+
+reason
+  old code, rewritten next quarter
+
+suppression
+  no plugin of this release gives the text of its tool's suppression yet, so
+  none is printed
+  write the tool's own suppression for internal/legacy by hand, citing w-1, so a
+  reader finds the waiver
+
+what is written where
+  .gragas/waivers.yaml: made, with one waiver
+This was a dry run and nothing was changed. Add --apply to make these changes.
+
+  declined   nothing was changed
+    gragas waive go.errors.1 --expiry 2099-12-31 --path internal/legacy --reason
+'old code, rewritten next quarter' --ticket TEAM-12 --waiver-kind planned-fix
+--waiver-owner team-a --apply
+--- stderr

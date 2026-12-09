@@ -147,7 +147,7 @@ func TestALineOfAPlanCommandWithItsOwnFlagsIsReplayable(t *testing.T) {
 // or a renamed plan command is refused by every replay.
 func TestTheReplaysAreTheCommandsThatWriteButFourThatReachTheHost(t *testing.T) {
 	t.Parallel()
-	host := []string{"gragas cache clear", "gragas contract fixture", "gragas fetch", "gragas journal recover", "gragas plugin add", "gragas plugin approve", "gragas plugin record", "gragas plugin upgrade", "gragas preset", "gragas prove"}
+	host := []string{"gragas cache clear", "gragas contract fixture", "gragas fetch", "gragas journal recover", "gragas plugin add", "gragas plugin approve", "gragas plugin record", "gragas plugin upgrade", "gragas preset", "gragas prove", "gragas waive"}
 	var write []string
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {

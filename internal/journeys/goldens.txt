@@ -4,6 +4,7 @@
 # or a line that is no such test, is red.
 TestABadSettingsFileEndsTheRunNamingItsLine
 TestABorrowedRuleIsTightenedAndNeverWeakened
+TestAWaiverIsPlannedThenRecordedOnceEvenForAMustRule
 TestAnOverlayWhoseParentIsNotFetchedEndsNotReadyNamingThePin
 TestAnUpgradeIsPlannedFromTheCacheAndWritesNothing
 TestAttentionJSONIsOneDocument
