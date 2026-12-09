@@ -4,6 +4,7 @@ package root
 
 import (
 	attentioncmd "github.com/birdtable/gragas/internal/cli/cmd/attention"
+	baselinecmd "github.com/birdtable/gragas/internal/cli/cmd/baseline"
 	bindcmd "github.com/birdtable/gragas/internal/cli/cmd/bind"
 	cachecmd "github.com/birdtable/gragas/internal/cli/cmd/cache"
 	checkcmd "github.com/birdtable/gragas/internal/cli/cmd/check"
@@ -39,6 +40,7 @@ import (
 func built() []builtCommand {
 	return []builtCommand{
 		{Row: attentioncmd.Row(), New: attentioncmd.New},
+		{Row: baselinecmd.Row(), New: baselinecmd.New},
 		{Row: bindcmd.Row(), New: bindcmd.New},
 		{Row: cachecmd.Row(), New: cachecmd.New},
 		{Row: checkcmd.Row(), New: checkcmd.New},

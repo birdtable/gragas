@@ -88,7 +88,7 @@ Every command gragas has decided on, from one registry. Only the ones marked yes
 | `gragas status` | Say what applies to this project and which versions are in play | yes |
 | `gragas check` | Check a project against its rules, or a rulebook against its gate | yes |
 | `gragas waive` | Waive a rule for a path, with a reason and an end date | yes |
-| `gragas baseline` | Record today's findings so only new ones fail | not yet |
+| `gragas baseline` | Record today's findings so only new ones fail | yes |
 | `gragas upgrade` | Move a pin to a newer release, or a rulebook's own parent, imports and upstream | not yet |
 | `gragas switch` | Switch a project to another rulebook | not yet |
 | `gragas fetch` | Fetch the rulebook release a project's pin or a rulebook's parent names | yes |

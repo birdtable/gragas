@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:32fa4300668ce9930918280b7fe290a242b3f9efec50e4539512ba036245e776`
+Listing digest: `sha256:51dd12e11ce20db63c700df614d65d3c353afacf188eb2ce0d5603e02aaa9729`
 
-Listing sum: `af416e72fef6974e4532c150acfe646dff26b6bdfa6250519487999386a6a377`
+Listing sum: `562cf02b277392ffef38b135cd910c928394accfb9b8a980250160b1e4109b02`
 
 ## internal/port
 
@@ -189,7 +189,7 @@ Listing sum: `af416e72fef6974e4532c150acfe646dff26b6bdfa6250519487999386a6a377`
 
 ## internal/model
 
-713 exported names.
+714 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -333,6 +333,7 @@ Listing sum: `af416e72fef6974e4532c150acfe646dff26b6bdfa6250519487999386a6a377`
 - `Correction` (type) **experimental**: `string` - Correction is one way fix mends a finding: the name a pick gives it.
 - `Correction.Field` (method) **experimental**: `func() string` - Field is the field of the rule the correction sets: two picks that set one field of one rule are one too many.
 - `Count` (func) **experimental**: `func(n int) string` - Count is n as a person reads it, 165,440 and not 165440 (cli.look.3).
+- `CountBaseline` (type) **experimental**: `struct{ID string; Rule string; Tool string; Count int; Counted bool; Owner string; ZeroBy string}` - CountBaseline is the request of gragas baseline: one baseline of the project's baselines file recorded, or its count lowered (spec 16.7).
 - `CoverEntry` (type) **experimental**: `` struct{Tool string `json:"tool"`; Entry string `json:"entry"`; Rules []RuleID `json:"rules"`; Set string `json:"set,omitempty"`; Members []string `json:"members,omitempty"`} `` - CoverEntry is one entry, or one adopted upstream set, on the entries-to-rules side.
 - `CoverRule` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Standing Standing `json:"standing"`; Held bool `json:"held"`; Entries []string `json:"entries"`; ZeroBy string `json:"zero_by,omitempty"`} `` - CoverRule is one rule on the rules-to-entries side.
 - `CoverUnmapped` (type) **experimental**: `` struct{Tool string `json:"tool"`; Entry string `json:"entry"`} `` - CoverUnmapped is an entry the upstream config holds that no rule explains.
@@ -1851,3 +1852,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `d9d8e075dea1f1a8fda990f9199381f19a0ca1e39506209a411d74120a9aab65` the edited copies in a project check: model gains GateEditedCopy, a copied preset whose file no longer has the digest the lock holds for it as shipped, or is gone (S42), after the baseline kinds in ProjectKinds, which --fail-on reads. Experimental, before release 1 ships.
 - step `93b2a3bc6f28ef03092746b653818ef7cc2fde3414dc160420e5db621d1990d1` check below a pin writes SARIF: model gains ProjectCheckID, contract gains ProjectChecks and ProjectResults, and coreapi gains ProjectSARIF, the project check's findings under one check for each kind, experimental
 - step `2aff763ea511c8a5b20e6ef22c5cc353d3a9a2bb5c6eacac5b3ec0bf652d4c85` model gains ProjectLock.CopiedPresets, the presets a lock holds as copied, or none with no lock, so the edited-copy check reads them without testing the lock for nil, as ReleaseVersion does. Experimental, before release 1 ships.
+- step `a6eb81b8287cfbb1aa05efe52092a824846df611bf56592e9079c71e5d69f78b` model.CountBaseline, the request of gragas baseline: the id of one baseline and the rule, tool, count, owner and zero-by it records or changes; experimental

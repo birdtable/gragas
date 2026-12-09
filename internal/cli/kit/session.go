@@ -206,6 +206,11 @@ type Plans interface {
 	// field missing is refused, and an active waiver of the same rule and
 	// path ends done, with nothing to do.
 	Waive(ctx context.Context, cmd Cmd, req model.WaiveRule) int
+	// Baseline plans recording one baseline in the project's baselines file,
+	// or lowering the count of one recorded. A count above the recorded one
+	// is refused with the growth named, and a request that changes nothing
+	// ends done, with nothing to do.
+	Baseline(ctx context.Context, cmd Cmd, req model.CountBaseline) int
 }
 
 // Sources are the plans of the sources a rule cites, each through the one
