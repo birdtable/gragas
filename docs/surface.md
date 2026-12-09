@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:a675ee0a47a656c968d398aae1c4779f0e6934c3f22c22f02ceeeb74fd5d59eb`
+Listing digest: `sha256:2b73477c10baefa432ffdeeece789146c9364c905882e54c11c36538fff5e89e`
 
-Listing sum: `1c40956e8ac1692da69d55218e248440a1d975687cf08a90e3e7d6310614a9a7`
+Listing sum: `de8be37915cc8d8b46cef0253b04c1aabf0e0d0ae9bce291eb600eb54c6fd118`
 
 ## internal/port
 
@@ -189,7 +189,7 @@ Listing sum: `1c40956e8ac1692da69d55218e248440a1d975687cf08a90e3e7d6310614a9a7`
 
 ## internal/model
 
-734 exported names.
+736 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -558,7 +558,8 @@ Listing sum: `1c40956e8ac1692da69d55218e248440a1d975687cf08a90e3e7d6310614a9a7`
 - `LiveRule` (func) **experimental**: `func(r Rule) bool` - LiveRule says whether a rule is a rule of the release: active or trial.
 - `Lock` (type) **experimental**: `string` - Lock names one of the three locks a run takes.
 - `LockAdapter` (type) **experimental**: `struct{Name string; Version string}` - LockAdapter is one plugin a release was proven with.
-- `LockAgents` (type) **experimental**: `struct{Folders []string; Reviewer string}` - LockAgents is the opt-in of agent folders and the reviewer format.
+- `LockAgentHook` (type) **experimental**: `struct{Folder string; File string}` - LockAgentHook is the file an allowed agent folder's hook line goes in, the one file a check of the project reads for that line.
+- `LockAgents` (type) **experimental**: `struct{Folders []string; Reviewer string; Hooks []LockAgentHook}` - LockAgents is the opt-in of agent folders and the reviewer format.
 - `LockChecker` (type) **experimental**: `struct{Name string; Digest string; Publisher string}` - LockChecker is one artifact a tool loads.
 - `LockProvenance` (type) **experimental**: `struct{From string; To string; When string; Map string}` - LockProvenance is the last upgrade or switch.
 - `LockRelease` (type) **experimental**: `struct{Rulebook string; Version string; Format int; Contract string}` - LockRelease is the release a lock resolved.
@@ -669,6 +670,7 @@ Listing sum: `1c40956e8ac1692da69d55218e248440a1d975687cf08a90e3e7d6310614a9a7`
 - `ProjectExplained` (type) **experimental**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`} `` - ProjectExplained is the answer to one explain in a project.
 - `ProjectKinds` (func) **experimental**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
 - `ProjectLock` (type) **experimental**: `struct{Format int; Release LockRelease; BundleDigest string; Presets []Digested; Copied []Digested; Checkers []LockChecker; Adapters []LockAdapter; Agents LockAgents; Renderings []Digested; Yes []LockYes; Provenance *LockProvenance}` - ProjectLock is a project's lock (.gragas/lock.yaml, spec 16.3): what a yes decided and what the release fixed, committed beside the pin (S66).
+- `ProjectLock.AgentOptIn` (method) **experimental**: `func() LockAgents` - AgentOptIn is the lock's agent opt-in: the folders allowed, the reviewer format and the hook files, or none when there is no lock.
 - `ProjectLock.CopiedPresets` (method) **experimental**: `func() []Digested` - CopiedPresets are the presets the lock holds as copied into the project, or none when there is no lock.
 - `ProjectLock.ReleaseVersion` (method) **experimental**: `func() string` - ReleaseVersion is the release the lock holds, or "" when there is no lock.
 - `ProjectState` (type) **experimental**: `struct{Format int; Tools []StateTool; LastFetch string; Withdrawn []WithdrawnList}` - ProjectState is a project's state file on one machine (.gragas/state.yaml, spec 16.4), kept out of version control.
@@ -1875,3 +1877,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `a5a25aa2b7a75f3ed2121182c4820aa9c7b5eecc3980d6f3465cc443cf2d073a` the state file's format 2: model.ProjectState keeps one withdrawn list for each source (WithdrawnList, with For, Releases and Read), so a rulebook that is also a project keeps the parent's list and the project's apart; experimental
 - step `2aff763ea511c8a5b20e6ef22c5cc353d3a9a2bb5c6eacac5b3ec0bf652d4c85` model gains ProjectLock.CopiedPresets, the presets a lock holds as copied, or none with no lock, so the edited-copy check reads them without testing the lock for nil, as ReleaseVersion does. Experimental, before release 1 ships.
 - step `b23c47284bd4668c58a83048859b406e9b275546a2f7f4de38fdaff949093ccd` the wiring finding: model gains GateWiringMissing, WiringLine.Files (the files a check reads for the line, named by the one wiring value), WiringSeen and ProjectCheck.Wiring, and ProjectWiringAsk gains Agents, so check reads the lines init prints and invents none; experimental
+- step `c24b4e0a8b0b245da0319b03ace03d6a1d3497a26ccc580107783884465b2771` the agent hook file from data: model gains LockAgentHook and LockAgents.Hooks (the lock's agents.hooks rows, for an allowed folder the file its hook line goes in, inside that folder) and ProjectLock.AgentOptIn, and ProjectWiringAsk.Agents becomes the lock's LockAgents, so no agent's file is named in Go; experimental

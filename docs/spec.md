@@ -812,7 +812,7 @@ Thirty-nine rows, forty-four entities: four rows hold kin with one owner and one
 | copied presets | each copied preset, by path and digest as shipped, so an edit shows |
 | checker code | each artifact loaded by the project's tools, by digest and publisher |
 | plugin versions | the plugins used when the release was proven (`adapters_used` in release 1) |
-| opted-in folders | the agent folders the project allowed; the reviewer format chosen |
+| opted-in folders | the agent folders the project allowed, and for each the file its agent's hook line goes in, a path inside that folder, where the lock names one; the reviewer format chosen |
 | rendering sums | the sums of every agent and review file written, so an edit shows |
 | yes entries | every plan accepted: who, when, the plan's digest, the command; the yes that takes an unpinned release among them |
 | provenance | the last upgrade or switch: from, to, when, the map used or "preset diff" |

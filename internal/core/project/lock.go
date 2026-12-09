@@ -1,7 +1,9 @@
 package project
 
 import (
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
@@ -55,13 +57,14 @@ func ParseLock(file string, data []byte) (model.ProjectLock, error) {
 		out.Adapters = append(out.Adapters, model.LockAdapter{Name: row.str("name", true), Version: row.version("version", true)})
 		f.done(row)
 	}
-	if ag := f.sub("agents", false, "agents", []string{"folders", "reviewer"}); ag != nil {
+	if ag := f.sub("agents", false, "agents", []string{"folders", "reviewer", "hooks"}); ag != nil {
 		out.Agents = model.LockAgents{Folders: ag.names("folders", false), Reviewer: ag.str("reviewer", false)}
 		for _, d := range out.Agents.Folders {
 			if !inProject(d) {
 				ag.fail(ag.at("folders"), "folders: %q is not a folder in the project: write it relative to the project's root, with no empty, . or .. step", d)
 			}
 		}
+		out.Agents.Hooks = agentHooks(ag, out.Agents.Folders)
 		f.done(ag)
 	}
 	out.Renderings = digested(f, "renderings", "path", "rendering")
@@ -124,7 +127,11 @@ func RenderLock(l model.ProjectLock) []byte {
 	}
 	d = d.rows("checkers", checkers).rows("adapters_used", adapters)
 	if len(l.Agents.Folders) > 0 || l.Agents.Reviewer != "" {
-		d.put("agents", newDoc().list("folders", l.Agents.Folders).opt("reviewer", l.Agents.Reviewer).m)
+		var hooks []any
+		for _, h := range l.Agents.Hooks {
+			hooks = append(hooks, newDoc().put("folder", h.Folder).put("file", h.File).m)
+		}
+		d.put("agents", newDoc().list("folders", l.Agents.Folders).opt("reviewer", l.Agents.Reviewer).rows("hooks", hooks).m)
 	}
 	d = d.rows("renderings", digestRows(l.Renderings, "path"))
 	for _, y := range l.Yes {
@@ -141,6 +148,32 @@ func digestRows(ds []model.Digested, by string) []any {
 	var out []any
 	for _, x := range ds {
 		out = append(out, newDoc().put(by, x.Name).put("digest", x.Digest).m)
+	}
+	return out
+}
+
+// agentHooks reads the agents' hooks rows: for an allowed folder, the file
+// its agent's hook line goes in. A row is for a folder folders allows, once,
+// and its file is a path in the project inside that folder, so the lock
+// names no file a check reads for that the project did not open to its
+// agents. The folder only says which row; the file is the row's own.
+func agentHooks(ag *fields, folders []string) []model.LockAgentHook {
+	var out []model.LockAgentHook
+	seen := map[string]bool{}
+	for _, row := range ag.rows("hooks", []string{"folder", "file"}, rowName("agent hook", "folder")) {
+		h := model.LockAgentHook{Folder: row.str("folder", true), File: row.path("file", true)}
+		switch {
+		case row.err != nil:
+		case !slices.Contains(folders, h.Folder):
+			row.fail(row.at("folder"), "folder %s is not an agent folder the lock allows: allow it under folders, or take the row out", h.Folder)
+		case seen[h.Folder]:
+			row.fail(row.at("folder"), "folder %s is written twice: the lock names one hook file for each folder", h.Folder)
+		case !strings.HasPrefix(h.File, h.Folder+"/"):
+			row.fail(row.at("file"), "file %s is not inside the folder %s: name a file in the agent folder the row is for", h.File, h.Folder)
+		}
+		seen[h.Folder] = true
+		out = append(out, h)
+		ag.done(row)
 	}
 	return out
 }

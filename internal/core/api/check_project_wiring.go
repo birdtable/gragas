@@ -16,21 +16,20 @@ import (
 // wiringChecks adds to out which lines of the project's printed wiring its
 // files hold (spec 16.8's wiring). The wiring is the one value the
 // project form of init prints (ProjectWiringOf), made with the lock's agent
-// folders and the run's line maker, so the check reads for the lines init
+// opt-in and the run's line maker, so the check reads for the lines init
 // prints and invents none. Only a line that names its files is read for, and
 // each named file is read for that line alone: never parsed, never run, and
 // nothing of it is said. A file that holds the line makes it present; when no
 // named file holds it, the line is a wiring-missing finding whose fix is the
 // line to paste. A named file that is not there holds nothing. One that
 // cannot be read (not a regular file, past the read cap, refused) is a row
-// naming no tool, and the line is not said to be missing. The hook and CI
-// lines that name no file are not read for, since gragas does not guess where a
-// person keeps them, and one row naming no tool says they were not checked.
+// naming no tool, and the line is not said to be missing. The pre-commit,
+// pre-push and CI lines name no file, nor does the agent's hook when the lock
+// allows a folder and names no file for it: those are not read for, since
+// gragas does not guess where a person keeps them, and one row naming no tool
+// says they were not checked.
 func wiringChecks(ctx context.Context, p port.Ports, repo fs.FS, l project.Loaded, line LineMaker, out model.ProjectCheck) model.ProjectCheck {
-	var agents []string
-	if l.Records.Lock != nil {
-		agents = l.Records.Lock.Agents.Folders
-	}
+	agents := l.Records.Lock.AgentOptIn()
 	if line == nil {
 		line = inWords
 	}
@@ -44,7 +43,11 @@ func wiringChecks(ctx context.Context, p port.Ports, repo fs.FS, l project.Loade
 		switch {
 		case len(wl.Files) > 0 && wl.Text != "":
 			out = wiringLine(repo, l.Folder, wl, out)
-		case wl.Kind == model.WiringHook && wl.Tier != model.TierAgent, wl.Kind == model.WiringCI:
+		case wl.Kind == model.WiringHook && wl.Tier == model.TierAgent:
+			if len(agents.Folders) > 0 {
+				unnamed = append(unnamed, wiringEntity(wl))
+			}
+		case wl.Kind == model.WiringHook, wl.Kind == model.WiringCI:
 			unnamed = append(unnamed, wiringEntity(wl))
 		}
 	}

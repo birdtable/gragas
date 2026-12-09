@@ -46,8 +46,7 @@ type ProjectAsk struct {
 	// Engine is this build's version, as the build recorded it; "" when it
 	// recorded none. A pinned release's engine minimum is held to it.
 	Engine string
-	// Line is the run's line maker, which the wiring the check reads for is
-	// made with, as init makes it; nil says every command line in words.
+	// Line makes the wiring's command lines, as init's; nil says them in words.
 	Line LineMaker
 }
 

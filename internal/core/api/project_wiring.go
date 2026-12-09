@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path"
+	"io/fs"
 	"slices"
 	"strings"
 
@@ -31,41 +31,41 @@ type ProjectWiringAsk struct {
 	Ignore string
 	// Line makes every command line.
 	Line LineMaker
-	// Agents are the agent folders the project allows (the lock's), which
-	// name the file the agent's hook line goes in (agentHookFile).
-	Agents []string
+	// Agents are the lock's agent opt-in: the folders allowed and, for each,
+	// the file its agent's hook line goes in (agentHookFiles).
+	Agents model.LockAgents
 }
 
-// agentHookFile is the settings file, relative to the folder that holds
-// .gragas/, that an allowed agent folder's hook line goes in, "" for a folder
-// gragas names no such file for. The folder only chooses a row of this table
-// and never makes a path, so a lock cannot point a check at another file.
-func agentHookFile(folder string) string {
-	switch path.Clean(folder) {
-	case ".claude":
-		return ".claude/settings.json"
-	default:
-		return ""
-	}
-}
-
-// agentHookFiles are the settings files of the allowed agent folders, each
-// once, in the order the folders are allowed.
-func agentHookFiles(folders []string) []string {
+// agentHookFiles are the files the agent's hook line goes in, each once, in
+// the order the folders are allowed: for each allowed folder, the file the
+// lock's hooks row for it names. The folder only says which row; the path is
+// the row's own, taken only when it is a path in the project inside that
+// folder, as the lock's reader holds it, so no lock points a check at a file
+// outside what the project opened to its agents. No row, no file: gragas
+// guesses no agent's settings file.
+func agentHookFiles(a model.LockAgents) []string {
 	var out []string
-	for _, f := range folders {
-		if file := agentHookFile(f); file != "" && !slices.Contains(out, file) {
-			out = append(out, file)
+	for _, folder := range a.Folders {
+		for _, h := range a.Hooks {
+			if h.Folder == folder && agentFileIn(h.File, folder) && !slices.Contains(out, h.File) {
+				out = append(out, h.File)
+			}
 		}
 	}
 	return out
+}
+
+// agentFileIn is whether file is a path in the project inside folder:
+// relative, slash-separated and clean, with no backslash or colon.
+func agentFileIn(file, folder string) bool {
+	return fs.ValidPath(file) && !strings.ContainsAny(file, `\:`) && strings.HasPrefix(file, folder+"/")
 }
 
 // ProjectWiringOf is every line the project form of init prints: for each
 // tool the import and the install line of its adapter, read from the plugin
 // host, then the hook lines per tier, the CI line, the pointer line for
 // AGENTS.md and the ignore line of the state file. The agent's hook line
-// names the settings file of each allowed agent folder gragas knows, which a
+// names the file the lock names for each allowed agent folder, which a
 // check of the project reads it in; no other line names a file. It reads and
 // writes nothing of the project. A tool with no adapter on this host gets no import
 // and no install line and is named in Without. A command line that the line
