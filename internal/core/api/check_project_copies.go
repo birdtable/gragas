@@ -19,10 +19,7 @@ import (
 // be read for another reason is a row naming no tool. With no lock, there is
 // nothing to judge. The copy is read and never written.
 func copyChecks(tree port.Tree, l project.Loaded, out model.ProjectCheck) model.ProjectCheck {
-	if l.Records.Lock == nil {
-		return out
-	}
-	for _, c := range l.Records.Lock.Copied {
+	for _, c := range l.Records.Lock.CopiedPresets() {
 		file := path.Join(l.Folder, c.Name)
 		data, err := tree.Read(l.Root, file)
 		switch {
