@@ -53,8 +53,17 @@ func FetchParentPlan(ctx context.Context, p port.Ports, root model.Root, rs Rele
 // reads a pinned release by, into the releases cache. A copy already held to
 // the pin is FetchHeld and nothing is fetched; a release fetched by this run
 // is FetchPlaced. A release refused is a refusal naming the pin to mend, and
-// nothing of it is kept. No withdrawn list is read.
-func FetchParent(ctx context.Context, p port.Ports, root model.Root, rs Releases) (model.Fetch, error) {
+// nothing of it is kept.
+//
+// With ask.State set, the parent's withdrawn list is then read at the tip of
+// its source and kept in the rulebook's state file, ask.State relative to
+// root, as a project's fetch keeps it (keepWithdrawn): written only when a
+// row differs, the day made the last fetch only by a list read live, and a
+// list that drops a release the file keeps refused with nothing written.
+// A parent held is read the same way, so a run that placed the parent but
+// could not write the file leaves the next to record it. A list not reached
+// is out.Withdrawn.NotChecked, and the file is not written.
+func FetchParent(ctx context.Context, p port.Ports, root model.Root, rs Releases, ask FetchAsk) (model.Fetch, error) {
 	rs.Fetch, rs.Again = true, FetchParentLine
 	pin, out, err := parentToFetch(ctx, p, root)
 	if err != nil || out.State == model.FetchNone {
@@ -68,7 +77,12 @@ func FetchParent(ctx context.Context, p port.Ports, root model.Root, rs Releases
 	if got.fresh {
 		out.State = model.FetchPlaced
 	}
-	return out, nil
+	if ask.State == "" {
+		return out, nil
+	}
+	w, err := keepWithdrawn(ctx, p, root, ask.State, ask, out)
+	out.Withdrawn = w
+	return out, err
 }
 
 // parentToFetch is the parent pin of the rulebook at root and the fetch
