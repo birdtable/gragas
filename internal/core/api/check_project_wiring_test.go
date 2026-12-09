@@ -22,9 +22,11 @@ const (
 
 // claudeHooked is a lock that allows the .claude folder and names its
 // settings as the file its hook line goes in.
-var claudeHooked = &model.LockAgents{
-	Folders: []string{".claude"},
-	Hooks:   []model.LockAgentHook{{Folder: ".claude", File: agentSettings}},
+func claudeHooked() *model.LockAgents {
+	return &model.LockAgents{
+		Folders: []string{".claude"},
+		Hooks:   []model.LockAgentHook{{Folder: ".claude", File: agentSettings}},
+	}
 }
 
 // wiredCheck checks a project whose files are files and whose lock's agent
@@ -81,18 +83,18 @@ func TestCheckReadsTheAgentHookLineInTheFileItsWiringNames(t *testing.T) {
 		file    string // the file read, "" for none
 		present bool
 	}{
-		{"wired", map[string]string{agentSettings: settingsWired}, claudeHooked, agentSettings, true},
-		{"the line on the last line, no newline", map[string]string{agentSettings: coreapi.GuardEditLine}, claudeHooked, agentSettings, true},
-		{"settings without the line", map[string]string{agentSettings: settingsUnwired}, claudeHooked, agentSettings, false},
-		{"the line cut short", map[string]string{agentSettings: "gragas guard edit\n"}, claudeHooked, agentSettings, false},
-		{"no settings file", map[string]string{}, claudeHooked, agentSettings, false},
+		{"wired", map[string]string{agentSettings: settingsWired}, claudeHooked(), agentSettings, true},
+		{"the line on the last line, no newline", map[string]string{agentSettings: coreapi.GuardEditLine}, claudeHooked(), agentSettings, true},
+		{"settings without the line", map[string]string{agentSettings: settingsUnwired}, claudeHooked(), agentSettings, false},
+		{"the line cut short", map[string]string{agentSettings: "gragas guard edit\n"}, claudeHooked(), agentSettings, false},
+		{"no settings file", map[string]string{}, claudeHooked(), agentSettings, false},
 		{"another agent's file, by its row", map[string]string{".cursor/hooks.json": settingsWired}, allow(".cursor", ".cursor/hooks.json"), ".cursor/hooks.json", true},
 		{"the row's file, not the settings", map[string]string{agentSettings: settingsWired}, allow(".claude", ".claude/hooks.json"), ".claude/hooks.json", false},
 		{"no lock", map[string]string{agentSettings: settingsUnwired}, nil, "", false},
 		{"no agent folder allowed", map[string]string{agentSettings: settingsUnwired}, &model.LockAgents{}, "", false},
 		{".claude with no row", map[string]string{agentSettings: settingsUnwired}, &model.LockAgents{Folders: []string{".claude"}}, "", false},
 		{"a row for a folder not allowed", map[string]string{agentSettings: settingsUnwired},
-			&model.LockAgents{Folders: []string{".cursor"}, Hooks: claudeHooked.Hooks}, "", false},
+			&model.LockAgents{Folders: []string{".cursor"}, Hooks: claudeHooked().Hooks}, "", false},
 		{"a row whose file climbs out and back", map[string]string{"outside.json": settingsUnwired}, allow(".claude", ".claude/../outside.json"), "", false},
 		{"a row whose file climbs out", map[string]string{agentSettings: settingsUnwired}, allow(".claude", ".claude/../../.claude/settings.json"), "", false},
 	} {
@@ -137,7 +139,7 @@ func TestCheckReadsTheAgentHookLineInTheFileItsWiringNames(t *testing.T) {
 func TestCheckSaysNothingOfAWiringFilesWords(t *testing.T) {
 	t.Parallel()
 	for _, settings := range []string{settingsWired, settingsUnwired} {
-		got := wiredCheck(t, map[string]string{agentSettings: settings}, claudeHooked)
+		got := wiredCheck(t, map[string]string{agentSettings: settings}, claudeHooked())
 		var said []string
 		for _, f := range got.Findings {
 			said = append(said, f.Entity, f.Msg, f.Fix)
@@ -161,7 +163,7 @@ func TestCheckSaysNothingOfAWiringFilesWords(t *testing.T) {
 // over in silence.
 func TestAWiringFileThatCannotBeReadIsARow(t *testing.T) {
 	t.Parallel()
-	got := wiredCheck(t, map[string]string{agentSettings + "/inner": "x"}, claudeHooked)
+	got := wiredCheck(t, map[string]string{agentSettings + "/inner": "x"}, claudeHooked())
 	rows := wiringRows(got)
 	if len(rows) != 1 || rows[0].Tool != "" || !strings.Contains(rows[0].Msg, agentSettings) || !strings.Contains(rows[0].Msg, "the agent hook") {
 		t.Errorf("wiring rows %+v, want one naming the file and the hook", rows)
@@ -181,7 +183,7 @@ func TestAWiringFileThatCannotBeReadIsARow(t *testing.T) {
 // fidelity fact; --fail-on wiring-missing alone makes it end the run.
 func TestAMissingWiringLineEndsTheRunOnlyWhenFailOnNamesIt(t *testing.T) {
 	t.Parallel()
-	got := wiredCheck(t, map[string]string{}, claudeHooked)
+	got := wiredCheck(t, map[string]string{}, claudeHooked())
 	if got.FailOn(nil) || got.FailOn([]model.GateKind{model.GateEditedCopy}) {
 		t.Error("a missing wiring line ends the run with no --fail-on wiring-missing")
 	}
@@ -215,7 +217,7 @@ func TestTheLinesThatNameNoFileAreOneRowNamingNoTool(t *testing.T) {
 	}{
 		{"no lock", nil, unnamedRow},
 		{"no agent folder", &model.LockAgents{}, unnamedRow},
-		{".claude allowed, its file named", claudeHooked, unnamedRow},
+		{".claude allowed, its file named", claudeHooked(), unnamedRow},
 		{".claude allowed, no file named", &model.LockAgents{Folders: []string{".claude"}}, unnamedAgentRow},
 		{"a file named that is not inside its folder", &model.LockAgents{Folders: []string{".claude"},
 			Hooks: []model.LockAgentHook{{Folder: ".claude", File: "settings.json"}}}, unnamedAgentRow},
@@ -246,7 +248,7 @@ func TestAWiringThatCannotBeMadeIsOneRow(t *testing.T) {
 	t.Parallel()
 	files := map[string]string{agentSettings: settingsUnwired, "Taskfile.yml": taskfileWith}
 	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint")), files, "go")
-	l.Records.Lock = &model.ProjectLock{Agents: *claudeHooked}
+	l.Records.Lock = &model.ProjectLock{Agents: *claudeHooked()}
 	a := asked()
 	a.Line = func([]string) (string, error) { return "", errors.New("a word no line can carry") }
 	got, err := checkIn(t, w, l, a)
