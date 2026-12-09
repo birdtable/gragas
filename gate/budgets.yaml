@@ -133,11 +133,14 @@ budgets:
     limit: 65
     floor: 43
     floor_by: the three push runs above
+  # The limit is 720 s, up from 264: the job also runs the static members' five-system go vet and lint cold, to
+  # warm Go's build cache (about 260 s of vet and 50 s of lint on a cold runner, over its 158 s floor). It is an
+  # estimate from the static job's step times, to be set to the first main push's measured time.
   - id: job-cache
     kind: job
     scope: "cache"
     unit: seconds
-    limit: 264
+    limit: 720
     floor: 158
     floor_by: the three push runs above
   - id: job-verdict
