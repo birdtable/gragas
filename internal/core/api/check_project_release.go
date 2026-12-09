@@ -7,6 +7,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // engineReady holds this build to the engine minimum of the release the pin
@@ -107,4 +108,22 @@ func testedOf(t *model.Tested, tool string) string {
 		return "no version of it"
 	}
 	return strings.Join(out, ", ")
+}
+
+// heldAtPin holds the cached copy of l's pinned release to the lock where the
+// lock holds that release, as AtLock holds the lock's copy where the pin was
+// bumped past it: the pin's content_hash says the copy is the tree the pin
+// names, and the lock's bundle_digest and the copy's digest list say that
+// tree is the release the lock's yes accepted, so a pin whose content_hash
+// was moved by hand to another tree is not read. A folder pin, a project with
+// no lock and a pin AtLock moved hold nothing more here. Only check holds it:
+// explain's warm read reads the lock and the manifests, not the book.
+func heldAtPin(tree port.Tree, l project.Loaded) error {
+	if l.Bumped != "" || l.Pin.Version == "" || l.Records.Lock.ReleaseVersion() != l.Pin.Version {
+		return nil
+	}
+	if err := heldToLock(tree, l.Records.Lock)(l.Rulebook); err != nil {
+		return &project.PinError{Path: l.PinPath, Msg: fmt.Sprintf("the cached release %s of %s is not held to the lock, and is not read: %v", l.Pin.Version, l.Pin.Rulebook, err)}
+	}
+	return nil
 }
