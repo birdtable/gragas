@@ -43,7 +43,8 @@
     },
     "identity": {
       "$ref": "entity-rulebook.schema.json",
-      "x-introduced": "1.0"
+      "x-introduced": "1.0",
+      "x-decides": "which rulebook the release is, so a release read for a rulebook it is not is refused"
     },
     "structure": {
       "$ref": "entity-structure.schema.json",

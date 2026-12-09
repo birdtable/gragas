@@ -19,7 +19,7 @@ type BundleDocument struct {
 	// Display only.
 	// Since contract 1.0.
 	Released bool `json:"released"`
-	// Display only.
+	// Decides: which rulebook the release is, so a release read for a rulebook it is not is refused.
 	// Since contract 1.0.
 	Identity Rulebook `json:"identity"`
 	// Decides: which parts a pinned parent or import holds, so an overlay's import contract that names a part the release does not hold is a finding.
