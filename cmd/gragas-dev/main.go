@@ -64,7 +64,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev pin-check [--print] [-C dir]
        gragas-dev landing run | begin | check --tested sha | merge N --head sha --tested sha [-C dir]
        gragas-dev race-packages [-C dir]
-       gragas-dev test-shard [-C dir] all|base|crash|journeys|journeys-b|internal-a|internal-b|rest
+       gragas-dev test-shard [-C dir] all|base|crash|journeys|journeys-b|internal-a|internal-b|light-a|light-b|rest
        gragas-dev static-members [-C dir]
        gragas-dev test-times [--budgets file] [--summary file] [--top n] go-test.json...
        gragas-dev proved --on push --repo owner/name --tree sha | --on tag --repo owner/name --sha sha
