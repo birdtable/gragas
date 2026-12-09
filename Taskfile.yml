@@ -60,7 +60,6 @@ vars:
   # other members and never beside a test, and removes the state file its fetch wrote. Here full's vet is its two halves, vet-linux and vet-other, so
   # no one job vets every system, and full's explorer-test is its two halves, explorer-test-a and explorer-test-b,
   # each a shard of the explorer's own vitest run.
-  # internal/ci_landing_test.go holds this list to full's members and to test.yml's landing groups and test job.
   LANDING_FULL: >-
     commit-checks generated-files os-code build secrets vet-linux vet-other gate-lists workflows standin
     wide-packages gate-registry vuln licences lint explorer-typecheck explorer-lint explorer-test-a explorer-test-b

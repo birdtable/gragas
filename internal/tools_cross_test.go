@@ -64,8 +64,8 @@ func toolsCrossProblems(taskfile, member, pins, workflow string) []string {
 	case !strings.HasSuffix(step[2], "/task cross-tools"):
 		out = append(out, "the step go tools on every system runs "+step[2]+", not task cross-tools")
 	}
-	if !strings.Contains(job[1], "needs: [decide, buildcache]") || !strings.Contains(job[1], "needs.decide.outputs.proved != 'true'") {
-		out = append(out, "the cross-tools job does not run where the test legs run: it must need decide and buildcache and skip a tree decide found proved")
+	if !strings.Contains(job[1], "needs: [decide]") || !strings.Contains(job[1], "needs.decide.outputs.proved != 'true'") {
+		out = append(out, "the cross-tools job does not run where the test legs run: it must need decide and skip a tree decide found proved")
 	}
 	if strings.Contains(workflowTestJob(workflow), "task cross-tools") {
 		out = append(out, "the test job runs task cross-tools too, which doubles its base shard")

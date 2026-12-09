@@ -260,8 +260,6 @@ func TestAShardsArgumentsAreFlagsThenPackages(t *testing.T) {
 		want []string
 	}{
 		{shardAll, []string{"./..."}},
-		{shardLightA, []string{"./.", "./cmd/x", "./cmd/gragas-dev", "./internal"}},
-		{shardLightB, []string{"./internal/journeys", "./cmd/gragas-new"}},
 		{shardBase, []string{"./.", "./cmd/x", "./cmd/gragas-dev", "./cmd/gragas-new"}},
 		{shardCrash, []string{"-run", "^(TestC1|TestC2)$", "./internal/journeys"}},
 		{shardJourneyJobs, []string{"-skip", "^(TestC1|TestC2|TestB)$", "./internal/journeys"}},
@@ -291,7 +289,7 @@ func TestTestShardOverTheTreePrintsItsArguments(t *testing.T) {
 	t.Parallel()
 	root := filepath.Join("..", "..")
 	counts := map[string]int{}
-	for _, part := range slices.Concat(shardParts(), lightParts(), []string{shardRest, shardAll}) {
+	for _, part := range slices.Concat(shardParts(), []string{shardRest, shardAll}) {
 		var out, errs bytes.Buffer
 		if code := runTestShard(t.Context(), configtest.Inherited(), []string{"-C", root, part}, &out, &errs); code != exitDone {
 			t.Fatalf("test-shard %s over the tree: exit %d\n%s", part, code, errs.String())
@@ -309,7 +307,7 @@ func TestTestShardOverTheTreePrintsItsArguments(t *testing.T) {
 		}
 		counts[part] = n
 	}
-	for _, parts := range [][]string{shardParts(), lightParts(), windowsParts()} {
+	for _, parts := range [][]string{shardParts(), windowsParts()} {
 		sum := 0
 		for _, part := range parts {
 			sum += counts[part]
