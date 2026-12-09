@@ -10,7 +10,7 @@ import (
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
-// ciStep and ciJob are the parts of a job of a workflow that the workflow tests read.
+// ciStep is the part of a step of a workflow that the workflow tests read.
 type ciStep struct {
 	Name string  `json:"name"`
 	ID   string  `json:"id"`
@@ -19,13 +19,6 @@ type ciStep struct {
 	Run  string  `json:"run"`
 	Uses string  `json:"uses"`
 	With ciTexts `json:"with"`
-}
-
-type ciJob struct {
-	If     string   `json:"if"`
-	Needs  []string `json:"needs"`
-	RunsOn string   `json:"runs-on"`
-	Steps  []ciStep `json:"steps"`
 }
 
 // ciTexts is a step's env or with: each value as its text, as GitHub hands
