@@ -50,18 +50,8 @@ func Waive(ctx context.Context, p port.Ports, ask model.ChangeAsk, wa WaiveAsk) 
 // tree holds it. A waivers file that does not parse is not ready, as for every
 // command that reads it; an absent one holds no waivers.
 func readWaiving(ctx context.Context, p port.Ports, ask model.ChangeAsk, wa WaiveAsk) (waiving, error) {
-	req := wa.Rule
-	r, got, err := readLedger(ctx, p, ask, ledgerAsk[model.Waivers, project.Waived]{
-		start: wa.Start, pinFile: wa.PinFile, pask: wa.Project, name: wa.Project.Files.Waivers, what: "waivers",
-		label:  "waive " + req.Rule,
-		fields: func(today string) error { return project.WaiveFields(req, today) },
-		parse:  project.ParseWaivers,
-		apply: func(have model.Waivers, rules []model.Rule, today, who string) (project.Waived, error) {
-			return project.Waive(have, req, rules, today, who)
-		},
-		already: func(g project.Waived) bool { return g.Already },
-		inForm:  project.WaiversInForm,
-	})
+	at := ledgerAt{start: wa.Start, pinFile: wa.PinFile, pask: wa.Project, name: wa.Project.Files.Waivers, label: "waive " + wa.Rule.Rule}
+	r, got, err := readLedger(ctx, p, ask, waiversLedger(), at, wa.Rule)
 	return waiving{ledgerFile: r, got: got}, err
 }
 

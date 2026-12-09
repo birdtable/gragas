@@ -41,33 +41,53 @@ func (r ledgerFile) input() model.Input {
 	return in
 }
 
-// ledgerAsk is how a ledger command reads its file, whose parsed form is F,
-// into what its request makes of it, G: the project found from start, its pin
-// at pinFile, read through pask, and the file's name, which the command calls
-// what. label begins every refusal's error ("waive go.errors.1"). fields
-// holds the request to the file on the date given, before anything is read,
-// so a request that cannot be a record in it reads nothing. parse reads the file,
-// apply makes the request of it, already says the request changes nothing,
-// and inForm holds a file that is to be written whole to gragas's own form.
-type ledgerAsk[F, G any] struct {
-	start, pinFile string
-	pask           ProjectAsk
-	name, what     string
-	label          string
-	fields         func(today string) error
-	parse          func(file string, data []byte) (F, error)
-	apply          func(have F, rules []model.Rule, today, who string) (G, error)
-	already        func(G) bool
-	inForm         func(file string, data []byte, have F) error
+// ledgerKind is one kind of ledger, whose parsed form is F, asked a request
+// Q that makes G of it. what is what the command calls the file. fields holds
+// the request to the file on the date given, before anything is read, so a
+// request that cannot be a record in it reads nothing. parse reads the file,
+// apply makes the request of it, and inForm holds a file that is to be
+// written whole to gragas's own form.
+type ledgerKind[F, Q any, G interface{ Unchanged() bool }] struct {
+	what   string
+	fields func(req Q, today string) error
+	parse  func(file string, data []byte) (F, error)
+	apply  func(have F, req Q, rules []model.Rule, today, who string) (G, error)
+	inForm func(file string, data []byte, have F) error
 }
 
-// readLedger reads what ra names: the project at its lock, the rules of the
-// release the lock names and the ledger as the tree holds it, and what
-// the request makes of it. A file that does not parse is not ready, as for
-// every command that reads it; an absent one holds no records. A change
-// writes the file whole, so a file not in gragas's own form is refused; a
-// request that changes nothing writes nothing.
-func readLedger[F, G any](ctx context.Context, p port.Ports, ask model.ChangeAsk, ra ledgerAsk[F, G]) (ledgerFile, G, error) {
+// waiversLedger is the waivers file, which waive adds to.
+func waiversLedger() ledgerKind[model.Waivers, model.WaiveRule, project.Waived] {
+	return ledgerKind[model.Waivers, model.WaiveRule, project.Waived]{
+		what: "waivers", fields: project.WaiveFields, parse: project.ParseWaivers,
+		apply: project.Waive, inForm: project.WaiversInForm,
+	}
+}
+
+// baselinesLedger is the baselines file, which baseline records in and
+// lowers.
+func baselinesLedger() ledgerKind[model.Baselines, model.CountBaseline, project.Counted] {
+	return ledgerKind[model.Baselines, model.CountBaseline, project.Counted]{
+		what: "baselines", fields: project.BaselineFields, parse: project.ParseBaselines,
+		apply: project.CountBaseline, inForm: project.BaselinesInForm,
+	}
+}
+
+// ledgerAt is where a ledger command reads: the project found from start, its
+// pin at pinFile, read through pask, and the ledger's file name there. label
+// begins every refusal's error ("waive go.errors.1").
+type ledgerAt struct {
+	start, pinFile string
+	pask           ProjectAsk
+	name, label    string
+}
+
+// readLedger reads the ledger k at at, and what req makes of it: the project
+// at its lock, the rules of the release the lock names and the ledger as the
+// tree holds it. A file that does not parse is not ready, as for every
+// command that reads it; an absent one holds no records. A change writes the
+// file whole, so a file not in gragas's own form is refused; a request that
+// changes nothing writes nothing.
+func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, p port.Ports, ask model.ChangeAsk, k ledgerKind[F, Q, G], at ledgerAt, req Q) (ledgerFile, G, error) {
 	var got G
 	if err := ctx.Err(); err != nil {
 		return ledgerFile{}, got, err
@@ -76,22 +96,22 @@ func readLedger[F, G any](ctx context.Context, p port.Ports, ask model.ChangeAsk
 	if err != nil {
 		return ledgerFile{}, got, err
 	}
-	if ra.name == "" {
-		return ledgerFile{}, got, fmt.Errorf("the command names no %s file", ra.what)
+	if at.name == "" {
+		return ledgerFile{}, got, fmt.Errorf("the command names no %s file", k.what)
 	}
 	today := p.Clock.Now().UTC().Format("2006-01-02")
-	if err := ra.fields(today); err != nil {
-		return ledgerFile{}, got, fmt.Errorf("%s: %w", ra.label, err)
+	if err := k.fields(req, today); err != nil {
+		return ledgerFile{}, got, fmt.Errorf("%s: %w", at.label, err)
 	}
-	l, err := loadAtLock(ctx, p, ra.start, ra.pinFile, ra.pask)
+	l, err := loadAtLock(ctx, p, at.start, at.pinFile, at.pask)
 	if err != nil {
 		return ledgerFile{}, got, err
 	}
-	book, err := bookAtLock(ctx, p, l, ra.pask)
+	book, err := bookAtLock(ctx, p, l, at.pask)
 	if err != nil {
 		return ledgerFile{}, got, err
 	}
-	r := ledgerFile{root: l.Root, file: path.Join(l.Folder, ra.name)}
+	r := ledgerFile{root: l.Root, file: path.Join(l.Folder, at.name)}
 	var have F
 	r.data, err = p.Tree.Read(l.Root, r.file)
 	switch {
@@ -99,18 +119,18 @@ func readLedger[F, G any](ctx context.Context, p port.Ports, ask model.ChangeAsk
 		r.data = nil
 	case err == nil:
 		r.exists = true
-		if have, err = ra.parse(r.file, r.data); err != nil {
+		if have, err = k.parse(r.file, r.data); err != nil {
 			return ledgerFile{}, got, projectNotReady(err)
 		}
 	default:
 		return ledgerFile{}, got, fmt.Errorf("read %s: %w", r.file, err)
 	}
-	if got, err = ra.apply(have, book.Rules, today, who); err != nil {
-		return ledgerFile{}, got, fmt.Errorf("%s: %w", ra.label, err)
+	if got, err = k.apply(have, req, book.Rules, today, who); err != nil {
+		return ledgerFile{}, got, fmt.Errorf("%s: %w", at.label, err)
 	}
-	if r.exists && !ra.already(got) {
-		if err := ra.inForm(r.file, r.data, have); err != nil {
-			return ledgerFile{}, got, fmt.Errorf("%s: %w", ra.label, err)
+	if r.exists && !got.Unchanged() {
+		if err := k.inForm(r.file, r.data, have); err != nil {
+			return ledgerFile{}, got, fmt.Errorf("%s: %w", at.label, err)
 		}
 	}
 	return r, got, nil

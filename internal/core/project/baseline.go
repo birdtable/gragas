@@ -30,6 +30,9 @@ type Counted struct {
 // Closed says the baseline counts nothing: closed at zero, the record kept.
 func (c Counted) Closed() bool { return c.Baseline.Count == 0 }
 
+// Unchanged says the request changes nothing the file holds.
+func (c Counted) Unchanged() bool { return c.Already }
+
 // BaselineRefused is a request baseline refuses before it plans: a field
 // missing or not what the baselines file holds, a rule the release does not
 // hold, a count above the recorded one, or a recorded field the request may

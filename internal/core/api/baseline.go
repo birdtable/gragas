@@ -58,18 +58,8 @@ func Baseline(ctx context.Context, p port.Ports, ask model.ChangeAsk, ba Baselin
 // as the tree holds it. A baselines file that does not parse is not ready,
 // as for every command that reads it; an absent one holds no baselines.
 func readBaselining(ctx context.Context, p port.Ports, ask model.ChangeAsk, ba BaselineAsk) (baselining, error) {
-	req := ba.Count
-	r, got, err := readLedger(ctx, p, ask, ledgerAsk[model.Baselines, project.Counted]{
-		start: ba.Start, pinFile: ba.PinFile, pask: ba.Project, name: ba.Project.Files.Baselines, what: "baselines",
-		label:  "baseline " + req.ID,
-		fields: func(today string) error { return project.BaselineFields(req, today) },
-		parse:  project.ParseBaselines,
-		apply: func(have model.Baselines, rules []model.Rule, today, who string) (project.Counted, error) {
-			return project.CountBaseline(have, req, rules, today, who)
-		},
-		already: func(g project.Counted) bool { return g.Already },
-		inForm:  project.BaselinesInForm,
-	})
+	at := ledgerAt{start: ba.Start, pinFile: ba.PinFile, pask: ba.Project, name: ba.Project.Files.Baselines, label: "baseline " + ba.Count.ID}
+	r, got, err := readLedger(ctx, p, ask, baselinesLedger(), at, ba.Count)
 	return baselining{ledgerFile: r, got: got}, err
 }
 

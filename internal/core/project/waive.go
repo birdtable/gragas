@@ -23,6 +23,9 @@ type Waived struct {
 	Already bool
 }
 
+// Unchanged says the request changes nothing the file holds.
+func (w Waived) Unchanged() bool { return w.Already }
+
 // WaiveRefused is a request waive refuses before it plans: a field missing or
 // not what the waivers file holds, or a rule the release does not hold. Msg
 // says what is wrong and Hint the line that mends it.
