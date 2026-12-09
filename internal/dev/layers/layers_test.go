@@ -541,7 +541,7 @@ func TestARowMayNameItsProduct(t *testing.T) {
 }
 
 // TestALibraryWrittenTwiceIsRefused: a library has one owner row
-// (supply.intake.1, gragas#918). Planted: example.org/lib written again with
+// (supply.intake.1). Planted: example.org/lib written again with
 // another owner, which Owner would never read and the lint would render as a
 // rule of its own; and written again with its own owner, which is still a
 // second row. The control is the table as it is. Risk: a second owner let in

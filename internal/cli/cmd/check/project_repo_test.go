@@ -25,7 +25,7 @@ func repoFound() []model.GateFinding {
 // a finding of the names, the tracked files or the counts is an entry of the
 // one findings list, a model.GateFinding as the project's own are, in the
 // order the check gave them.
-// Planted failure: the document keeps only the kinds of #1726.
+// Planted failure: the document keeps only some of the kinds.
 func TestTheProjectDocumentHoldsTheThreeRepositoryChecksAsFindings(t *testing.T) {
 	t.Parallel()
 	s := inProject(model.ProjectCheck{Findings: repoFound()})

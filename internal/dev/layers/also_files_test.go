@@ -16,7 +16,7 @@ func alsoTable(also string) string {
 
 // TestAnAlsoNamesTheFilesItCovers: an also with files is spared in the lint rule by those files alone,
 // tests being the owner's test files; one with no files keeps its whole folder and is named in the
-// report line of WideAlsos, so the width is seen (gragas#1765).
+// report line of WideAlsos, so the width is seen.
 func TestAnAlsoNamesTheFilesItCovers(t *testing.T) {
 	t.Parallel()
 	tb := parse(t, alsoTable(`{owner: internal/core/b, why: "A1: tests only", files: [tests]}, {owner: internal/port/testing, why: "A1: two files and its tests", files: [one.go, two.go, tests]}, {owner: internal/port, until: M3-01}`))

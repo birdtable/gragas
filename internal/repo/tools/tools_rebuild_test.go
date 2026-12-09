@@ -13,7 +13,7 @@ import (
 	"github.com/birdtable/gragas/internal/digest"
 )
 
-// TestToolsGoBuildsAgainAGoToolChangedPastItsBuildID (gragas#1480): go build reads the build ID inside an existing target
+// TestToolsGoBuildsAgainAGoToolChangedPastItsBuildID: go build reads the build ID inside an existing target
 // and writes nothing when that is current, so a go tool with a byte appended,
 // its build ID intact, stayed as it was and task tools never repaired it. The
 // plant is the clone's own dupl with one byte appended, in a scratch copy of the

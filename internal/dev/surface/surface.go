@@ -13,7 +13,7 @@
 // the declared-API-break check of the release (supply.release.2) and its
 // exported-name count feeds the coupling report (arch.measures.4).
 //
-// The change record has two forms (gragas#825). In the old one each line is the
+// The change record has two forms. In the old one each line is the
 // digest of the whole listing a change made, and the newest must be the digest
 // of the listing, so two pull requests that each change the surface cannot both
 // land without a third line for the listing that holds them both. In the new

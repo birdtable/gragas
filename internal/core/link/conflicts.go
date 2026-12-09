@@ -24,7 +24,7 @@ import (
 // Across a chain, a binding that tightens a rule of the parent or of an import
 // (Binding.Tightens) wins over that rule's binding where it is tighter by S70's
 // words: a stricter value by the plugin's rank or a stricter severity, with
-// the same options and nothing looser (options carry no word, gragas#1554).
+// the same options and nothing looser (options carry no word).
 // Where it is not tighter, the two stay in conflict and the importer resolves.
 //
 // A conflict is resolved, and has a Winner, when a rule that is one of its

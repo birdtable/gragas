@@ -813,7 +813,7 @@ func (p *parser) sourceTable(doc *ordered.Map) Source {
 
 // externals reads the external rows into t. A library has one row: a path
 // written twice is refused, since Owner reads only the first and the lint
-// would render a rule for each (supply.intake.1, gragas#918); a second owner
+// would render a rule for each (supply.intake.1); a second owner
 // is an also of the one row, with its why.
 func (p *parser) externals(doc *ordered.Map, t *Table) {
 	seen := map[string]bool{}

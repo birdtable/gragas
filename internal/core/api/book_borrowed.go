@@ -104,7 +104,7 @@ func notCompared(err error, tool string) bool {
 // record's path as %q. It is never a line to paste: the path is a name of the
 // repository's own tree, which any file of bindings/ may take, a space, ; or
 // $( ) among them, and a command joined from it would run more than the
-// removal in any shell (go-console#218).
+// removal in any shell.
 func removeRecord(file string) string {
 	return fmt.Sprintf("remove the record %q from the repository with git rm", file)
 }

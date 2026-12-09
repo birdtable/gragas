@@ -3,7 +3,7 @@ package exit
 import "errors"
 
 // HeldWord is the first argument that starts gragas as the held child of a
-// sandboxed run (gragas#923): it sets go-proc's block with the run's files
+// sandboxed run: it sets go-proc's block with the run's files
 // held to the folders its argv names (sandbox.RunHolding) and execs the
 // tool. host/tool starts gragas's own binary as this child through go-proc's
 // proc.Run, so the run's limits hold the child and, once it execs, the tool;
@@ -14,8 +14,8 @@ const HeldWord = "held-run"
 
 // ProbeWord is the first argument of the start check's program: gragas's own
 // binary, run with the parent's nonce, the address of a loopback listener
-// the parent opened and a file the parent made outside every grant
-// (gragas#924). It dials the listener, reads the file and writes ProbeLine
+// the parent opened and a file the parent made outside every grant.
+// It dials the listener, reads the file and writes ProbeLine
 // of the nonce and what each met to stdout, and exits Done. The parent runs
 // it first with no block, the control, where both must be reached, and then
 // behind the block through HeldWord, where both must be denied: so the

@@ -56,7 +56,7 @@ func InitDoc(f model.InitForm, ignore string) Init {
 	return d
 }
 
-// Lines are the two lines a plan command is made with (go-console#218).
+// Lines are the two lines a plan command is made with.
 // Command is the command as the plan, its digest, the journal and the history
 // hold it: written for POSIX in every shell, so the record does not move with
 // the shell it was made in. Applies is the same with --apply, as the run

@@ -209,8 +209,8 @@ func TestTheGuardRefusesARepeatedKey(t *testing.T) {
 	}
 }
 
-// TestTheGuardRefusesAFolderNamedInAnotherCase (review of #971, item 1;
-// Fable's finding 1): a status edit of the rules file by a folder named in
+// TestTheGuardRefusesAFolderNamedInAnotherCase (a review's finding 1):
+// a status edit of the rules file by a folder named in
 // another case, and a new file written through such a folder, end refused,
 // exit 5, as spelled otherwise, on every host: the name folds to one the
 // repository has, whether or not the host finds it. The control is the
@@ -305,8 +305,8 @@ func hookWrite(t *testing.T, dir, file, content string) string {
 	return string(b)
 }
 
-// TestTheGuardRefusesANewNameTheLoaderReadsAsAnother (Fable's finding 1 on
-// #971): a new file named as one the loader reads, in another case, and a new
+// TestTheGuardRefusesANewNameTheLoaderReadsAsAnother (a review's finding 1):
+// a new file named as one the loader reads, in another case, and a new
 // name a host reads as another (an end in a dot, a colon's stream, an 8.3
 // short name) each end refused, exit 5, on the disk of every host; the
 // disk's tree refuses a colon before the guard reads the name. A backslash
@@ -347,8 +347,8 @@ func TestTheGuardRefusesANewNameTheLoaderReadsAsAnother(t *testing.T) {
 	}
 }
 
-// TestTheGuardRefusesAnEmptyNewStringBeforeALinesEnd (Fable's finding 2 on
-// #971): an Edit that takes a comment's text out with nothing in its place,
+// TestTheGuardRefusesAnEmptyNewStringBeforeALinesEnd (a review's finding 2):
+// an Edit that takes a comment's text out with nothing in its place,
 // where the line ends after it, ends refused, exit 5, since the agent's host
 // takes the end out too and joins the next line into the comment. The
 // control names the end in old_string.

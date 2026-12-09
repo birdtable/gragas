@@ -1,4 +1,4 @@
-// Command fake is the stand-in program of a test (gragas#1630, gragas#2282): go-testkit's stand-in, built
+// Command fake is the stand-in program of a test: go-testkit's stand-in, built
 // from its fake.Main with the steps only gragas has as handlers, so a test puts a program under a name in a
 // folder with fake.From(...).Program, on every system, and no test writes a shell script. It is built by
 // configtest.OwnSteps and by nothing else; it sits under testdata so no tool of the tree lists it as a program

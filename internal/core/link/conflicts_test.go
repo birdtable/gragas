@@ -164,7 +164,7 @@ func TestConflictsReadsOnlyTheBindingsThatHoldAnEntry(t *testing.T) {
 // that tightens the parent's rule wins where it is a stricter value by the
 // plugin's rank or a stricter severity, with the same options (S70); where
 // it is looser, or its options differ, the two are in conflict. The plant is
-// the same child, looser, and one with an option dropped (gragas#1554).
+// the same child, looser, and one with an option dropped.
 func TestAChildsTighterBindingWinsAcrossAChainAndALooserOneConflicts(t *testing.T) {
 	t.Parallel()
 	scale := scale{off: []any{false}, order: []any{"warn", "error"}}.every()
@@ -188,7 +188,7 @@ func TestAChildsTighterBindingWinsAcrossAChainAndALooserOneConflicts(t *testing.
 	if got := link.Conflicts(build(parent, cfEntry("k", false, model.SeverityError)), scale); len(got) != 1 {
 		t.Errorf("an off value against warn reported %+v, want the conflict", got)
 	}
-	// Planted (gragas#1554): dropping an option is no tightening, as a
+	// Planted: dropping an option is no tightening, as a
 	// stricter severity with fewer options was once let through.
 	held := cfEntry("k", "warn", model.SeverityWarning)
 	held.Options = map[string]any{"checkLoops": true}
