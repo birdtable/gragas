@@ -253,23 +253,10 @@ func releaseReadProblems(w releaseWorkflow) []string {
 	record := runsOf(w, "record")
 	for _, want := range []string{
 		`[ "$PROVED" = true ] || fail`, "case \"$PROOF_SOURCE\" in", "for information alone and no condition of this tag",
-		"for ev in schedule workflow_dispatch; do", "long-runs.yml", "status=completed",
-		"sort -k2 | tail -n 1", "-le 172800", `[ "$a" = "$b" ]`, `--jq .head_sha`, "for f in go.mod go.sum tools/go.mod tools/go.sum; do",
-		`select(.name == "vuln")`, "fails closed",
-		`--jq .display_title`, `[ "$title" = "long runs at $night" ] || fail`,
+		"bash .github/scripts/nightly-vuln.sh",
 	} {
 		if !strings.Contains(record, want) {
 			out = append(out, "release.yml's record job does not read "+want)
-		}
-	}
-	// The nightly's query accepts a schedule and a dispatch and nothing else: no other event name
-	// (a pull request's labelled run above all) and no query without an event.
-	if strings.Count(record, "/runs?event=$ev") != 1 {
-		out = append(out, "release.yml's record job does not read the nightly's runs by one query")
-	}
-	for _, ev := range []string{"pull_request", "push", "repository_dispatch"} {
-		if strings.Contains(record, "event="+ev) {
-			out = append(out, "release.yml's record job reads the nightly's runs of event "+ev)
 		}
 	}
 	out = append(out, releaseProofProblems(w, record)...)
@@ -294,8 +281,8 @@ func releaseProofProblems(w releaseWorkflow, record string) []string {
 		}
 	}
 	for _, st := range w.Jobs["record"].Steps {
-		if strings.HasPrefix(st.Uses, "actions/checkout@") {
-			out = append(out, "release.yml's record job checks out the tree: it reads outputs and the API")
+		if strings.HasPrefix(st.Uses, "actions/checkout@") && st.With["persist-credentials"] != "false" {
+			out = append(out, "release.yml's record job checks out the tree and keeps its credentials")
 		}
 	}
 	return out
@@ -370,29 +357,28 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	for claim, c := range map[string]struct {
 		release, says string
 	}{
-		"a token that writes":       {plant(release, "permissions:\n  contents: read\n\nenv:", "permissions:\n  contents: write\n\nenv:"), "token is not contents: read alone"},
-		"a snapshot build":          {plant(release, "--clean --skip=publish", "--clean --snapshot"), "goreleaser is not the tag's build"},
-		"a system dropped":          {plant(release, ",freebsd/amd64\n", "\n"), "not the Taskfile's CROSS"},
-		"compare skips record":      {plant(release, "needs: [record, build]", "needs: [build]"), "does not wait for record"},
-		"no title check":            {plant(release, `[ "$title" = "long runs at $night" ] || fail`, `[ -n "$title" ] || fail`), `does not read [ "$title" = "long runs at $night" ] || fail`},
-		"no vuln read":              {plant(release, `select(.name == "vuln")`, `select(.name == "fuzz")`), `does not read select(.name == "vuln")`},
-		"a drain stands in":         {plant(release, `[ "$PROVED" = true ] || fail`, `[ "$PROVED" = true ] || gragas-dev proved --tree x || fail`), "reads or runs gragas-dev"},
-		"a red proof passes":        {plant(release, `[ "$PROVED" = true ] || fail`, `[ -n "$PROVED" ] || fail`), `does not read [ "$PROVED" = true ] || fail`},
-		"test jobs read by name":    {plant(release, "          set -euo pipefail\n          fail() { echo \"::error::$1\"; echo \"- red: $1\" >> \"$GITHUB_STEP_SUMMARY\"; exit 1; }\n          if ! [[", "          set -euo pipefail\n          gh api x --jq 'select(.name | startswith(\"test (\"))'\n          fail() { echo \"::error::$1\"; echo \"- red: $1\" >> \"$GITHUB_STEP_SUMMARY\"; exit 1; }\n          if ! [["), "reads or runs"},
-		"proof drops actions":       {plant(release, "    permissions:\n      contents: read\n      actions: read\n    with:\n      workflow-paths", "    permissions:\n      contents: read\n    with:\n      workflow-paths"), "proof job is given a token other than its own"},
-		"proof drops contents":      {plant(release, "    permissions:\n      contents: read\n      actions: read\n    with:\n      workflow-paths", "    permissions:\n      actions: read\n    with:\n      workflow-paths"), "proof job is given a token other than its own"},
-		"record skips the proof":    {plant(release, "  record:\n    needs: [proof]\n", "  record:\n    needs: [build]\n"), "does not wait for the proof job alone"},
-		"the graph by go.mod alone": {plant(release, "for f in go.mod go.sum tools/go.mod tools/go.sum; do", "for f in go.mod; do"), "does not read for f in go.mod go.sum"},
-		"no install":                {plant(release, "uses: ./.github/workflows/install-run.yml", "uses: ./.github/workflows/test.yml"), "install job does not call install-run.yml"},
-		"install before compare":    {plant(release, "    needs: [compare]\n", "    needs: [build]\n"), "does not wait for compare alone"},
-		"a second build installed":  {plant(release, "      archives: dist-a\n", "      archives: ''\n"), "does not install the tag's own archives"},
-		"publish skips install":     {plant(release, "    needs: [record, build, compare, install]\n", "    needs: [record, build, compare]\n"), "publish job does not wait for record, build, compare and install"},
-		"publish skips a result":    {plant(release, " && needs.compare.result == 'success'", ""), "does not check that compare ended success"},
-		"another job writes":        {plant(release, "    timeout-minutes: 15\n    steps:\n", "    timeout-minutes: 15\n    permissions:\n      contents: write\n    steps:\n"), "compare job is given a token other than its own"},
-		"publish reads a secret":    {plant(release, "GH_TOKEN: ${{ github.token }}\n          REPO: ${{ github.repository }}\n          TAG: ${{ github.ref_name }}\n          DIR", "GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}\n          REPO: ${{ github.repository }}\n          TAG: ${{ github.ref_name }}\n          DIR"), "reads a secret"},
-		"publish builds":            {plant(release, "          v=${TAG#v}\n          want=(checksums.txt)\n", "          go build ./...\n          v=${TAG#v}\n          want=(checksums.txt)\n"), "publish job runs go build"},
-		"undraft before the check":  {plant(release, "          gh release create ", "          gh release edit \"$TAG\" --repo \"$REPO\" --draft=false\n          gh release create "), "undrafts the release before it checks"},
-		"not created a draft":       {plant(release, "--repo \"$REPO\" --draft --verify-tag", "--repo \"$REPO\" --verify-tag"), "does not create the release a draft"},
+		"a token that writes":            {plant(release, "permissions:\n  contents: read\n\nenv:", "permissions:\n  contents: write\n\nenv:"), "token is not contents: read alone"},
+		"a snapshot build":               {plant(release, "--clean --skip=publish", "--clean --snapshot"), "goreleaser is not the tag's build"},
+		"a system dropped":               {plant(release, ",freebsd/amd64\n", "\n"), "not the Taskfile's CROSS"},
+		"compare skips record":           {plant(release, "needs: [record, build]", "needs: [build]"), "does not wait for record"},
+		"a drain stands in":              {plant(release, `[ "$PROVED" = true ] || fail`, `[ "$PROVED" = true ] || gragas-dev proved --tree x || fail`), "reads or runs gragas-dev"},
+		"a red proof passes":             {plant(release, `[ "$PROVED" = true ] || fail`, `[ -n "$PROVED" ] || fail`), `does not read [ "$PROVED" = true ] || fail`},
+		"test jobs read by name":         {plant(release, "          set -euo pipefail\n          fail() { echo \"::error::$1\"; echo \"- red: $1\" >> \"$GITHUB_STEP_SUMMARY\"; exit 1; }\n          if ! [[", "          set -euo pipefail\n          gh api x --jq 'select(.name | startswith(\"test (\"))'\n          fail() { echo \"::error::$1\"; echo \"- red: $1\" >> \"$GITHUB_STEP_SUMMARY\"; exit 1; }\n          if ! [["), "reads or runs"},
+		"proof drops actions":            {plant(release, "    permissions:\n      contents: read\n      actions: read\n    with:\n      workflow-paths", "    permissions:\n      contents: read\n    with:\n      workflow-paths"), "proof job is given a token other than its own"},
+		"proof drops contents":           {plant(release, "    permissions:\n      contents: read\n      actions: read\n    with:\n      workflow-paths", "    permissions:\n      actions: read\n    with:\n      workflow-paths"), "proof job is given a token other than its own"},
+		"record skips the proof":         {plant(release, "  record:\n    needs: [proof]\n", "  record:\n    needs: [build]\n"), "does not wait for the proof job alone"},
+		"the read dropped":               {plant(release, "run: bash .github/scripts/nightly-vuln.sh", "run: echo read"), "does not read bash .github/scripts/nightly-vuln.sh"},
+		"the checkout keeps credentials": {plant(release, "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n      - name: the nightly found", "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      - name: the nightly found"), "keeps its credentials"},
+		"no install":                     {plant(release, "uses: ./.github/workflows/install-run.yml", "uses: ./.github/workflows/test.yml"), "install job does not call install-run.yml"},
+		"install before compare":         {plant(release, "    needs: [compare]\n", "    needs: [build]\n"), "does not wait for compare alone"},
+		"a second build installed":       {plant(release, "      archives: dist-a\n", "      archives: ''\n"), "does not install the tag's own archives"},
+		"publish skips install":          {plant(release, "    needs: [record, build, compare, install]\n", "    needs: [record, build, compare]\n"), "publish job does not wait for record, build, compare and install"},
+		"publish skips a result":         {plant(release, " && needs.compare.result == 'success'", ""), "does not check that compare ended success"},
+		"another job writes":             {plant(release, "    timeout-minutes: 15\n    steps:\n", "    timeout-minutes: 15\n    permissions:\n      contents: write\n    steps:\n"), "compare job is given a token other than its own"},
+		"publish reads a secret":         {plant(release, "GH_TOKEN: ${{ github.token }}\n          REPO: ${{ github.repository }}\n          TAG: ${{ github.ref_name }}\n          DIR", "GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}\n          REPO: ${{ github.repository }}\n          TAG: ${{ github.ref_name }}\n          DIR"), "reads a secret"},
+		"publish builds":                 {plant(release, "          v=${TAG#v}\n          want=(checksums.txt)\n", "          go build ./...\n          v=${TAG#v}\n          want=(checksums.txt)\n"), "publish job runs go build"},
+		"undraft before the check":       {plant(release, "          gh release create ", "          gh release edit \"$TAG\" --repo \"$REPO\" --draft=false\n          gh release create "), "undrafts the release before it checks"},
+		"not created a draft":            {plant(release, "--repo \"$REPO\" --draft --verify-tag", "--repo \"$REPO\" --verify-tag"), "does not create the release a draft"},
 	} {
 		got := strings.Join(releaseWorkflowProblems(c.release, cross), "\n")
 		if !strings.Contains(got, c.says) {
@@ -539,5 +525,164 @@ func TestTheRecordJobReadsTheProofJobsOutputs(t *testing.T) {
 		if green == c.green && strings.Contains(said, c.says) {
 			t.Errorf("%s: %s still reads as the real step does; the test reads nothing:\n%s", plant, p.under, said)
 		}
+	}
+}
+
+const nightlyScript = ".github/scripts/nightly-vuln.sh"
+
+// nightlyFixture is what the fake gh answers for one run of the nightly read: the runs each event
+// lists, the run's own record and jobs, and the blob of each module file at the nightly's commit and
+// at the tag's.
+type nightlyFixture struct {
+	schedule, dispatch string            // the runs list of the event, as gh's API gives it ("" is none)
+	title, head        string            // the run's display_title and head_sha
+	vuln               string            // the conclusion of the job named vuln, "" for no such job
+	blobs              map[string]string // "<file>@<ref>" to its blob sha; absent is a 404
+}
+
+const nightlyTag = "tagtagtagtagtagtagtagtagtagtagtagtagtag0"
+const nightlyHead = "headheadheadheadheadheadheadheadheadhead"
+
+// nightlyRun runs the nightly read as written against the fixture, at NOW, and returns whether it
+// ended green and the summary and output it wrote.
+func nightlyRun(t *testing.T, fx nightlyFixture, now string) (bool, string) {
+	t.Helper()
+	dir := t.TempDir()
+	write := func(name, body string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runs := func(list string) string {
+		if list == "" {
+			return `{"workflow_runs":[]}`
+		}
+		return `{"workflow_runs":[` + list + `]}`
+	}
+	write("schedule.json", runs(fx.schedule))
+	write("dispatch.json", runs(fx.dispatch))
+	write("run.json", `{"head_sha":"`+fx.head+`","display_title":"`+fx.title+`"}`)
+	jobs := `{"jobs":[]}`
+	if fx.vuln != "" {
+		jobs = `{"jobs":[{"name":"fuzz","conclusion":"success"},{"name":"vuln","conclusion":"` + fx.vuln + `"}]}`
+	}
+	write("jobs.json", jobs)
+	for k, v := range fx.blobs {
+		write("blob-"+strings.NewReplacer("/", "_", "@", "-").Replace(k), `{"sha":"`+v+`"}`)
+	}
+	// The fake gh answers an API path from the fixture's files and applies the --jq filter with jq, as gh does.
+	gh := `#!/usr/bin/env bash
+set -eu
+path=$2
+filter=${4:-.}
+case "$path" in
+  *runs?event=schedule*) file=schedule.json ;;
+  *runs?event=workflow_dispatch*) file=dispatch.json ;;
+  *runs?event=*) echo "an event the read must not ask for: $path" >&2; exit 1 ;;
+  */jobs\?*) file=jobs.json ;;
+  */actions/runs/*) file=run.json ;;
+  */contents/*) f=${path#*contents/}; ref=${f#*ref=}; f=${f%%\?*}
+    file="blob-$(printf %s "$f-$ref" | tr '/' '_')"
+    [ -f "$FIXTURES/$file" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; } ;;
+  *) echo "unexpected path $path" >&2; exit 1 ;;
+esac
+jq -r "$filter" "$FIXTURES/$file"
+`
+	bin := filepath.Join(dir, "bin")
+	if err := os.Mkdir(bin, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(gh), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	summary := filepath.Join(dir, "summary")
+	script, err := os.ReadFile(filepath.Join("..", nightlyScript))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(t.Context(), "bash", "-s")
+	cmd.Stdin = strings.NewReader(string(script))
+	cmd.Env = append(configtest.Inherited(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
+		"FIXTURES="+dir, "REPO=o/r", "SHA="+nightlyTag, "NIGHTLY=long-runs.yml", "NOW="+now, "GITHUB_STEP_SUMMARY="+summary)
+	out, runErr := cmd.CombinedOutput()
+	b, rerr := os.ReadFile(summary)
+	if rerr != nil && !os.IsNotExist(rerr) {
+		t.Fatal(rerr)
+	}
+	return runErr == nil, string(b) + string(out)
+}
+
+// TestTheNightlyReadJudgesEachRunItMightTake runs the nightly read as the record job runs it against a fake
+// gh: a scheduled run and a dispatch with its title right are green; a title naming another commit than the
+// run's head, a run older than two days, a vuln job that did not succeed or is absent, a module blob that
+// differs and no run at all are red. Risk: a read that takes a scan of another commit or graph, or a stale or
+// failed one, for the tag's.
+func TestTheNightlyReadJudgesEachRunItMightTake(t *testing.T) {
+	t.Parallel()
+	if why := recordLegJQ(t); why != "" {
+		t.Logf("the nightly read is not run here: %s; the ubuntu leg runs it", why)
+		return
+	}
+	const now = "1796900000" // 2026-12-10T10:53:20Z
+	run := func(event, at string) string {
+		return `{"id":7,"created_at":"` + at + `","event":"` + event + `"}`
+	}
+	same := map[string]string{}
+	for _, f := range []string{"go.mod", "go.sum", "tools/go.mod", "tools/go.sum"} {
+		same[f+"@"+nightlyHead] = "blob-" + f
+		same[f+"@"+nightlyTag] = "blob-" + f
+	}
+	good := nightlyFixture{dispatch: run("workflow_dispatch", "2026-12-10T03:00:00Z"), head: nightlyHead,
+		title: "long runs at " + nightlyHead, vuln: "success", blobs: same}
+	with := func(edit func(*nightlyFixture)) nightlyFixture {
+		fx := good
+		fx.blobs = map[string]string{}
+		for k, v := range good.blobs {
+			fx.blobs[k] = v
+		}
+		edit(&fx)
+		return fx
+	}
+	for name, c := range map[string]struct {
+		fx    nightlyFixture
+		green bool
+		says  string
+	}{
+		"a dispatch with its title right": {good, true, "vuln: passed"},
+		"a scheduled run, whatever its title": {with(func(f *nightlyFixture) {
+			f.dispatch, f.schedule, f.title = "", run("schedule", "2026-12-10T03:00:00Z"), "scheduled"
+		}), true, "vuln: passed"},
+		"a title naming another commit": {with(func(f *nightlyFixture) { f.title = "long runs at someothercommit" }), false, "read another commit"},
+		"an empty title":                {with(func(f *nightlyFixture) { f.title = "" }), false, "read another commit"},
+		"a run over two days old": {with(func(f *nightlyFixture) {
+			f.dispatch = run("workflow_dispatch", "2026-12-08T09:00:00Z")
+		}), false, "more than two days ago"},
+		"a vuln job that failed":                 {with(func(f *nightlyFixture) { f.vuln = "failure" }), false, "ended failure"},
+		"a vuln job that was skipped":            {with(func(f *nightlyFixture) { f.vuln = "skipped" }), false, "ended skipped"},
+		"no vuln job":                            {with(func(f *nightlyFixture) { f.vuln = "" }), false, "no job named vuln"},
+		"a go.sum that differs":                  {with(func(f *nightlyFixture) { f.blobs["go.sum@"+nightlyTag] = "another" }), false, "go.sum at the nightly's commit"},
+		"a tools module file missing at the tag": {with(func(f *nightlyFixture) { delete(f.blobs, "tools/go.sum@"+nightlyTag) }), false, "tools/go.sum at the nightly's commit"},
+		"no completed run":                       {with(func(f *nightlyFixture) { f.dispatch = "" }), false, "has completed"},
+		"the newer of a schedule and a dispatch is a bad dispatch": {with(func(f *nightlyFixture) {
+			f.schedule = run("schedule", "2026-12-09T03:00:00Z")
+			f.title = "long runs at someothercommit"
+		}), false, "read another commit"},
+	} {
+		green, said := nightlyRun(t, c.fx, now)
+		if green != c.green || !strings.Contains(said, c.says) {
+			t.Errorf("%s: green %v, want %v, saying %q:\n%s", name, green, c.green, c.says, said)
+		}
+	}
+}
+
+// TestTheLongRunsTitleNamesTheCommitItRead: the nightly read accepts a dispatched long-runs run only when
+// its title is "long runs at <head_sha>", so long-runs.yml's run-name must carry the commit the jobs
+// check out: a dispatch's sha input first, a pull request's head, else the run's own sha.
+func TestTheLongRunsTitleNamesTheCommitItRead(t *testing.T) {
+	t.Parallel()
+	text := read(t, longRunsFile)
+	const want = "run-name: long runs at ${{ inputs.sha || github.event.pull_request.head.sha || github.sha }}"
+	if !strings.Contains(text, want) {
+		t.Errorf("%s lacks %q, so a dispatch at another commit could stand for a tag", longRunsFile, want)
 	}
 }
