@@ -41,7 +41,7 @@ func Choices(st model.Structure, kinds []string) []LayerChoice {
 	for _, l := range st.Layers {
 		lc := LayerChoice{Slug: l.Slug, Name: l.Name}
 		for _, p := range l.Parts {
-			always := l.Slug == BaseLayer
+			always := false
 			lc.Parts = append(lc.Parts, PartChoice{Slug: p.Slug, Name: p.Name, Always: always, On: always || slices.Contains(kinds, p.Slug)})
 		}
 		out = append(out, lc)
@@ -86,7 +86,7 @@ func Pick(cs []LayerChoice, answer []int) ([]LayerChoice, int) {
 		for j := range out[i].Parts {
 			at++
 			p := &out[i].Parts[j]
-			p.On = p.Always || slices.Contains(answer, at)
+			p.On = slices.Contains(answer, at)
 		}
 	}
 	return out, 0
@@ -140,6 +140,6 @@ func sharesOne(a, b []string) bool {
 
 func heldByATool(r model.Rule) bool {
 	return slices.ContainsFunc(r.Bindings, func(b model.Binding) bool {
-		return b.Severity != model.SeverityOff && b.Rung < model.MaxRung
+		return b.Severity != model.SeverityOff
 	})
 }
