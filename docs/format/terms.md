@@ -21,7 +21,7 @@ Schema: [terms.schema.json](../../internal/host/assets/format/schema/v3/terms.sc
 
 ## How a statement uses a term
 
-A statement uses a term by writing its slug in braces, `{slug}`. A slug that terms.yaml does not define is a finding (the undefined-term check). A term's literal written bare is the one name a rulebook may use, so the names check takes literals and `{slug}` references out of the text before it looks. The names check reads every line of every file the load reads, comments included, and each file's path, not the rule text alone. A finding says the file and line, and never the name it found (gragas#1741).
+A statement uses a term by writing its slug in braces, `{slug}`. A slug that terms.yaml does not define is a finding (the undefined-term check). A term's literal written bare is the one name a rulebook may use, so the names check takes literals and `{slug}` references out of the text before it looks. The names check reads every line of every file the load reads, comments included, and each file's path, not the rule text alone. A finding says the file and line, and never the name it found.
 
 ## Example
 
