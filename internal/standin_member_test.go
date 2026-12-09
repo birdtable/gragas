@@ -115,7 +115,7 @@ func TestTheStandinInputsCoverEveryPackageTheStandinImports(t *testing.T) {
 		t.Fatal(err)
 	}
 	var files []string
-	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSpace(string(out)), "\n") {
 		f := strings.Fields(line)
 		rel, err := filepath.Rel(abs, f[0])
 		if err != nil || strings.HasPrefix(rel, "..") {
