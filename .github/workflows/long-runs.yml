@@ -255,8 +255,8 @@ jobs:
           exit "$status"
 
   # Windows and both macOS pools run the whole suite here, without -race and without -short, which a
-  # pull request's runs pass and landing's Linux leg runs too. main's push already runs every system;
-  # this run finds what the push's budget leaves out, the night after.
+  # pull request's runs pass and landing's Linux leg runs too. main's push runs Linux alone, so
+  # this run is where Windows and both macOS pools are tested, the night after.
   os:
     needs: [plan]
     if: ${{ needs.plan.outputs.os == 'true' }}

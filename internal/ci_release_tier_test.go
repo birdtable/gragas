@@ -160,3 +160,43 @@ func TestTheNightlyReleaseTierRecordsItsRun(t *testing.T) {
 		}
 	}
 }
+
+// TestTheReleaseTierRunsLinuxMacOSArm64AndWindows holds that release-tier.yml's test matrix is
+// ubuntu-latest, windows-latest and macos-latest alone, and names no Intel pool (macos-26-intel),
+// which long-runs.yml's os job, the nightly's, tests. Planted: the file with an Intel leg added
+// names it. Risk: a release run that holds an Intel runner the gate no longer runs on a pull request.
+func TestTheReleaseTierRunsLinuxMacOSArm64AndWindows(t *testing.T) {
+	t.Parallel()
+	text := read(t, ".github/workflows/release-tier.yml")
+	var w struct {
+		Jobs map[string]struct {
+			Strategy struct {
+				Matrix struct {
+					OS []string `json:"os"`
+				} `json:"matrix"`
+			} `json:"strategy"`
+		} `json:"jobs"`
+	}
+	ciDocInto(t, text, &w)
+	got := w.Jobs["tier"].Strategy.Matrix.OS
+	if want := []string{"ubuntu-latest", "windows-latest", "macos-latest"}; !slices.Equal(got, want) {
+		t.Errorf("release-tier.yml's tier matrix runs %q, want %q", got, want)
+	}
+	planted := strings.Replace(text, "os: [ubuntu-latest, windows-latest, macos-latest]", "os: [ubuntu-latest, windows-latest, macos-latest, macos-26-intel]", 1)
+	if planted == text {
+		t.Fatalf("release-tier.yml's os axis moved under the plant")
+	}
+	var p struct {
+		Jobs map[string]struct {
+			Strategy struct {
+				Matrix struct {
+					OS []string `json:"os"`
+				} `json:"matrix"`
+			} `json:"strategy"`
+		} `json:"jobs"`
+	}
+	ciDocInto(t, planted, &p)
+	if slices.Equal(p.Jobs["tier"].Strategy.Matrix.OS, got) {
+		t.Errorf("an Intel leg added reads as the real matrix: the test reads nothing")
+	}
+}

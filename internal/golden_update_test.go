@@ -250,7 +250,7 @@ func TestARedBranchRunsTheTestsAndKeepsNothing(t *testing.T) {
 		t.Error(p)
 	}
 	const short = "          SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}\n"
-	const verdictStep = "      - name: every job ran and passed, and macOS on at least one pool\n"
+	const verdictStep = "      - name: every job ran and passed, on Linux\n"
 	for _, plant := range []struct{ name, old, new string }{
 		{"a push to red/** runs nothing", "branches: [main, 'red/**']", "branches: [main]"},
 		{"a push to any branch runs it", "branches: [main, 'red/**']", "branches: [main, '**']"},

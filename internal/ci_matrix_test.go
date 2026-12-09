@@ -33,7 +33,7 @@ type ciJob struct {
 	RunsOn   string   `json:"runs-on"`
 	Strategy struct {
 		Matrix struct {
-			OS      string              `json:"os"`
+			OS      ciList              `json:"os"`
 			Shard   ciList              `json:"shard"`
 			Group   ciList              `json:"group"`
 			Exclude []map[string]string `json:"exclude"`
@@ -475,8 +475,10 @@ func ciRedDrain() ciEvent {
 func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 	t.Parallel()
 	w := readTestWorkflow(t)
-	all := []string{"ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"}
+	// Linux alone, for every kind of run: the matrix's os axis is one name, and the full
+	// kinds differ from a builder's by their shards, not their systems.
 	light := []string{"ubuntu-latest"}
+	all := light
 	verdict := w.Jobs["verdict"]
 	// The verdict's first step judges the run; the two after it record the tree a drain's green run
 	// proved, under DRAIN alone.
@@ -502,6 +504,7 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 			t.Errorf("the verdict's record step %d's condition is\n%s\nwant DRAIN's\n%s", i+1, s.If, vs.Env["DRAIN"])
 		}
 	}
+	full := map[string]bool{ciMain().name: true, ciProvedMain().name: true, ciLabelled().name: true}
 	for _, tc := range []struct {
 		e               ciEvent
 		legs            []string
@@ -520,8 +523,8 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 		{ciRedDrain(), light, true, false, false},
 	} {
 		ciAxesOf(t, w, tc.e, tc.one)
-		legs, ok := ciExpr(t, w.Jobs["test"].Strategy.Matrix.OS, tc.e, "").([]string)
-		if !ok || !slices.Equal(legs, tc.legs) {
+		legs := w.Jobs["test"].Strategy.Matrix.OS.of(t, tc.e)
+		if !slices.Equal(legs, tc.legs) {
 			t.Errorf("%s: legs %q, want %q", tc.e.name, legs, tc.legs)
 		}
 		if got := truthy(ciExpr(t, w.Jobs["landing"].If, tc.e, "")); got != tc.landing {
@@ -530,8 +533,8 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 		if got := truthy(ciExpr(t, w.Jobs["static"].If, tc.e, "")); got != tc.static {
 			t.Errorf("%s: static %v, want %v", tc.e.name, got, tc.static)
 		}
-		if got := truthy(ciExpr(t, vs.Env["FULL"], tc.e, "")); got != slices.Contains(tc.legs, "windows-latest") {
-			t.Errorf("%s: the verdict's FULL is %v and the matrix's legs %q", tc.e.name, got, tc.legs)
+		if got := truthy(ciExpr(t, vs.Env["FULL"], tc.e, "")); got != full[tc.e.name] {
+			t.Errorf("%s: the verdict's FULL is %v, want %v", tc.e.name, got, full[tc.e.name])
 		}
 		if got := truthy(ciExpr(t, vs.Env["DRAIN"], tc.e, "")); got != strings.HasPrefix(tc.e.headRef, "drain-") {
 			t.Errorf("%s: the verdict's DRAIN is %v", tc.e.name, got)
@@ -577,8 +580,52 @@ func TestTheTestWorkflowRunsTheJobsEachKindOfRunNeeds(t *testing.T) {
 	} else if truthy(ciExpr(t, headRED, ciRedPush(), "")) {
 		t.Errorf("the verdict's RED read from the pull request's head still judges a red branch's push red: the test reads nothing")
 	}
-	if legs, _ := ciExpr(t, strings.Replace(w.Jobs["test"].Strategy.Matrix.OS, " && !"+ciRed, "", 1), ciRedPush(), "").([]string); len(legs) != len(all) {
-		t.Errorf("with its red term taken out, the matrix still gives a red branch's push %q: the test reads nothing", legs)
+	if len(all) != 1 {
+		t.Errorf("the full kinds run %q", all)
+	}
+}
+
+// TestTheTestWorkflowRunsLinuxAlone holds that the test job's os axis is ubuntu-latest and no
+// other name, the matrix excludes nothing, no step or job of the workflow names a system's hosted
+// runner other than Linux's in runs-on, and the verdict is red on a test leg of any other system.
+// A planted Windows or macOS name in the axis, or an exclude list, is read as red.
+// Risk: a pull request or a push to main that holds a Windows or macOS pool again, which the
+// nightly's os job and a tag's install job already cover.
+func TestTheTestWorkflowRunsLinuxAlone(t *testing.T) {
+	t.Parallel()
+	w := readTestWorkflow(t)
+	want := []string{"ubuntu-latest"}
+	for _, e := range []ciEvent{ciMain(), ciProvedMain(), ciLabelled(), ciDrain(), ciBuilder(), ciReady(), ciRedPush()} {
+		if got := w.Jobs["test"].Strategy.Matrix.OS.of(t, e); !slices.Equal(got, want) {
+			t.Errorf("%s: the test job's os axis is %q, want %q", e.name, got, want)
+		}
+	}
+	if ex := w.Jobs["test"].Strategy.Matrix.Exclude; len(ex) != 0 {
+		t.Errorf("the test job's matrix excludes %v: with Linux alone it has nothing to exclude", ex)
+	}
+	vs := w.Jobs["verdict"].Steps[0]
+	if want := "every job ran and passed, on Linux"; vs.Name != want {
+		t.Errorf("the verdict's step is named %q, want %q", vs.Name, want)
+	}
+	for _, s := range []string{"a test leg ran on a system this workflow does not run", `[[ $name != "test (ubuntu-latest, "* ]]`} {
+		if !strings.Contains(vs.Run, s) {
+			t.Errorf("the verdict's script does not read %q", s)
+		}
+	}
+	for _, gone := range []string{"macOS on at least one pool", "mac_ran", "mac_passed", "macos-26-intel"} {
+		if strings.Contains(vs.Name+vs.Run, gone) {
+			t.Errorf("the verdict still reads %q", gone)
+		}
+	}
+	for _, system := range []string{"windows-latest", "macos-latest", "macos-26-intel"} {
+		if slices.Contains(w.Jobs["test"].Strategy.Matrix.OS.Items, system) || strings.Contains(w.Jobs["test"].RunsOn, system) {
+			t.Errorf("the test job runs on %s", system)
+		}
+	}
+	// Planted: the axis with a Windows leg added is not Linux alone.
+	planted := append(slices.Clone(w.Jobs["test"].Strategy.Matrix.OS.Items), "windows-latest")
+	if slices.Equal(planted, want) {
+		t.Errorf("an os axis with windows-latest added still reads as Linux alone: the test reads nothing")
 	}
 }
 
@@ -1375,7 +1422,7 @@ func ciCachePathFaults(st ciStep, release []string) []string {
 func ciVerdictBesideTheCache(t *testing.T, w testWorkflow) {
 	t.Helper()
 	verdict := w.Jobs["verdict"]
-	vstep := stepOf(t, verdict, "every job ran and passed, and macOS on at least one pool")
+	vstep := stepOf(t, verdict, "every job ran and passed, on Linux")
 	if slices.Contains(verdict.Needs, "cache") {
 		t.Errorf("the verdict waits for the cache job, so a cache that cannot save would hold main's verdict")
 	}
@@ -1398,8 +1445,7 @@ func ciVerdictBesideTheCache(t *testing.T, w testWorkflow) {
 		return
 	}
 	mainJobs := func(ubuntu string) string {
-		return strings.Join([]string{"test (ubuntu-latest, base)\t" + ubuntu + "\tr1", "test (windows-latest)\tsuccess\tr2",
-			"test (macos-latest)\tsuccess\tr3", "test (macos-26-intel)\tsuccess\tr4",
+		return strings.Join([]string{"test (ubuntu-latest, base)\t" + ubuntu + "\tr1",
 			"static\tskipped\t", "landing\tskipped\t", "cache\tfailure\tr5"}, "\n")
 	}
 	for _, c := range []struct {
@@ -1546,7 +1592,7 @@ func ciBashRunsScripts(t *testing.T) string {
 // shardParts on ubuntu and rest and crash, windowsParts, on Windows. ubuntu and windows are the
 // matrix shards each leg runs, its excludes taken out. Risk: a leg whose jobs run a shard the
 // tool does not check, so a package no job runs, or two.
-func ciLegShards(t *testing.T, expr string, ubuntu, windows []string) {
+func ciLegShards(t *testing.T, expr string, ubuntu []string) {
 	t.Helper()
 	named := func(os string, shards []string) []string {
 		var out []string
@@ -1557,9 +1603,6 @@ func ciLegShards(t *testing.T, expr string, ubuntu, windows []string) {
 	}
 	if got, want := named("ubuntu-latest", ubuntu), []string{"base", "crash", "journeys", "journeys-b", "internal-a", "internal-b", "race"}; !slices.Equal(got, want) {
 		t.Errorf("ubuntu's jobs run the shards %q, want %q: a package no job runs, or two", got, want)
-	}
-	if got, want := named("windows-latest", windows), []string{"rest", "crash"}; !slices.Equal(got, want) {
-		t.Errorf("Windows' jobs run the shards %q, want %q: a package no job runs, or two", got, want)
 	}
 }
 
@@ -1631,7 +1674,9 @@ func ciRaceAndVet(t *testing.T, job ciJob, race ciStep, shards []string) {
 	}
 }
 
-// ciShards holds the ubuntu and Windows legs' split into jobs (gate/test-shards.txt,
+// ciShards holds the ubuntu leg's split into jobs (Linux alone; the step expressions
+// keep their Windows and macOS branches, dead since the matrix names neither, and this test holds
+// only the Linux half) (gate/test-shards.txt,
 // cmd/gragas-dev/testshard.go): the matrix's shard axis is base, crash, journeys, journeys-b,
 // internal-a, internal-b and race; Windows is base and crash, and each macOS leg base alone; each job's go test, mount
 // rerun and counts read the shard as SHARD, which is the matrix's shard on ubuntu and on a crash
@@ -1657,42 +1702,13 @@ func ciShards(t *testing.T, job ciJob, plain, race, mounts, counts ciStep) {
 	if want := append([]string{"base"}, heavy...); !slices.Equal(shards, want) {
 		t.Errorf("the matrix's shards are %q, want %q", shards, want)
 	}
-	excluded := func(ex []map[string]string, os, shard string) bool {
-		return slices.ContainsFunc(ex, func(x map[string]string) bool { return x["os"] == os && x["shard"] == shard && len(x) == 2 })
-	}
-	jobs := func(ex []map[string]string, os string) []string {
-		var out []string
-		for _, sh := range shards {
-			if !excluded(ex, os, sh) {
-				out = append(out, sh)
-			}
-		}
-		return out
-	}
-	windows := []string{"base", "crash"}
-	for _, os := range []string{"ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"} {
-		want := []string{"base"}
-		switch os {
-		case "ubuntu-latest":
-			want = shards
-		case "windows-latest":
-			want = windows
-		}
-		if got := jobs(m.Exclude, os); !slices.Equal(got, want) {
-			t.Errorf("%s runs the shards %q, want %q", os, got, want)
-		}
-	}
-	if len(m.Exclude) != 17 {
-		t.Errorf("the matrix excludes %d jobs, want Windows' five heavy shards and the macOS legs' six each", len(m.Exclude))
-	}
-	if got := jobs(m.Exclude[1:], "windows-latest"); slices.Equal(got, windows) {
-		t.Errorf("with an exclude taken out, Windows still runs base and crash alone: the test reads nothing")
+	if len(m.Exclude) != 0 {
+		t.Errorf("the matrix excludes %d jobs, want none: Linux alone has nothing to exclude", len(m.Exclude))
 	}
 	for _, s := range []ciStep{plain, mounts, counts} {
 		for _, c := range []struct{ os, shard, want string }{
 			{"ubuntu-latest", "base", "base"}, {"ubuntu-latest", "crash", "crash"},
 			{"ubuntu-latest", "journeys", "journeys"}, {"ubuntu-latest", "journeys-b", "journeys-b"}, {"ubuntu-latest", "internal-a", "internal-a"}, {"ubuntu-latest", "internal-b", "internal-b"}, {"ubuntu-latest", "race", "race"},
-			{"windows-latest", "base", "rest"}, {"windows-latest", "crash", "crash"}, {"macos-latest", "base", "all"}, {"macos-26-intel", "base", "all"},
 			{"ubuntu-latest", "light-a", "light-a"}, {"ubuntu-latest", "light-b", "light-b"},
 		} {
 			if got := ciShardExpr(t, s.Env["SHARD"], ciMain(), c.os, c.shard); got != c.want {
@@ -1700,21 +1716,13 @@ func ciShards(t *testing.T, job ciJob, plain, race, mounts, counts ciStep) {
 			}
 		}
 	}
-	ciLegShards(t, plain.Env["SHARD"], jobs(m.Exclude, "ubuntu-latest"), jobs(m.Exclude, "windows-latest"))
-	if got := ciShardExpr(t, strings.Replace(plain.Env["SHARD"], " || matrix.shard == 'crash'", "", 1), ciMain(), "windows-latest", "crash"); got == "crash" {
-		t.Errorf("with its crash term taken out, SHARD still reads crash on Windows' crash job: the test reads nothing")
-	}
+	ciLegShards(t, plain.Env["SHARD"], shards)
 	for _, c := range []struct{ os, shard, want string }{
 		{"ubuntu-latest", "light-a", "here"}, {"ubuntu-latest", "light-b", "here"}, {"ubuntu-latest", "base", "here"}, {"ubuntu-latest", "internal-a", "here"}, {"ubuntu-latest", "internal-b", "here"}, {"ubuntu-latest", "journeys-b", "here"}, {"ubuntu-latest", "race", "here"},
-		{"windows-latest", "base", "elsewhere"}, {"windows-latest", "crash", "elsewhere"},
-		{"macos-latest", "base", "elsewhere"}, {"macos-26-intel", "base", "elsewhere"},
 	} {
 		if got := ciShardExpr(t, plain.Env["VACUOUS_CHECK"], ciMain(), c.os, c.shard); got != c.want {
 			t.Errorf("go test's VACUOUS_CHECK on %s's %s job is %q, want %q", c.os, c.shard, got, c.want)
 		}
-	}
-	if got := ciShardExpr(t, strings.Replace(plain.Env["VACUOUS_CHECK"], "matrix.os == 'ubuntu-latest' && ", "", 1), ciMain(), "windows-latest", "base"); got == "elsewhere" {
-		t.Errorf("with its ubuntu term taken out, VACUOUS_CHECK still reads elsewhere on Windows: the test reads nothing")
 	}
 	ciRaceAndVet(t, job, race, shards)
 	if truthy(ciShardExpr(t, strings.Replace(race.If, " && matrix.shard == 'race'", "", 1), ciMain(), "ubuntu-latest", "internal-a")) != true {

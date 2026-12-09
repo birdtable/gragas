@@ -1,4 +1,4 @@
-# Runs the release tier, `task release`, at one commit, once on each of Linux, macOS and Windows,
+# Runs the release tier, `task release`, at one commit, once on each of Linux, macOS (arm64) and Windows,
 # by hand, and from long-runs.yml each night: never on a push, a tag or a pull request. It publishes
 # nothing, makes no tag and holds no secret; its token reads the repository's contents alone. The tier
 # is too long to hold a tag up, so the nightly call's run is the release's proof of it: the record job
@@ -42,8 +42,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS on both pools of hosted runners, arm64 and Intel, as in test.yml.
-        os: [ubuntu-latest, windows-latest, macos-latest, macos-26-intel]
+        # macOS on the arm64 pool alone. Intel is tested by long-runs.yml's os job, the nightly's.
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     # The slowest measured leg and half again, never a guess: gate/budgets.yaml, tier-release.
     timeout-minutes: 67 # the slowest leg of run 47250454496, Windows at 2667 s, and half again
