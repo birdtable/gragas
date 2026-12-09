@@ -118,6 +118,14 @@ $ gragas --help
   list the findings
     gragas check --json
   as one JSON document
+    gragas waive <id> --path <p> ...
+  show the plan
+    gragas waive <id> ... --apply
+  record the waiver
+    gragas upgrade
+  show the plan
+    gragas upgrade --json
+  the plan as JSON
     gragas fetch
   say what it would fetch
     gragas fetch --apply
@@ -300,12 +308,22 @@ $ gragas --help
                          history
                          records, with a
                          new entry
+    upgrade              Show the plan
+                         of moving a
+                         project's lock
+                         to the release
+                         its pin names
     validate [--flags]   Check a
                          rulebook and
                          list what is
                          wrong in it
     version              Print this
                          build
+    waive <rule> [--flags]
+                         Waive a rule
+                         for a path,
+                         with a reason
+                         and an end date
     withdraw <release> [--flags]
                          Withdraw a
                          release, with

@@ -21,11 +21,11 @@ import (
 // embedded folder.
 const actionsFile = "release/actions.json"
 
-// derivationOf is what ask's release is derived from: the last bundle (none
+// bundleDerivationOf is what ask's release is derived from: the last bundle (none
 // only for a first release), the action table, the words and the toward books.
 // A last bundle that does not read is refused, naming why: the bump is counted
 // from it, so a release is never derived over one it could not read.
-func derivationOf(p port.Ports, ask BundleAsk) (*release.Derivation, error) {
+func bundleDerivationOf(p port.Ports, ask BundleAsk) (*release.Derivation, error) {
 	raw, err := p.Assets.Read(actionsFile)
 	if err != nil {
 		return nil, fmt.Errorf("read the table of consumer actions: %w", err)

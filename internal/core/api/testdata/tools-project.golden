@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "contract": "1.4",
+  "command": "tools",
+  "word": "done",
+  "release": "1.2.0",
+  "tools": [
+    {
+      "tool": "golangci-lint",
+      "files": [
+        ".golangci.yml"
+      ],
+      "observations": [
+        {
+          "tool": "golangci-lint",
+          "target": "config",
+          "key": "linters.errorlint",
+          "word": "as-set",
+          "rules": [
+            "go.errors.1"
+          ],
+          "provenance": {
+            "layer": "base",
+            "decision": "d1"
+          },
+          "page": "https://docs.example/rules/go.errors.1",
+          "explorer": "https://explore.example/go.errors.1"
+        },
+        {
+          "tool": "golangci-lint",
+          "target": "config",
+          "key": "linters.gosec",
+          "word": "tighter",
+          "rules": [
+            "go.errors.1"
+          ],
+          "provenance": {
+            "layer": "base",
+            "decision": "d1"
+          },
+          "page": "https://docs.example/rules/go.errors.1",
+          "explorer": "https://explore.example/go.errors.1"
+        },
+        {
+          "tool": "golangci-lint",
+          "target": "config",
+          "key": "linters.govet",
+          "word": "weaker",
+          "rules": [
+            "go.errors.1"
+          ],
+          "provenance": {
+            "layer": "base",
+            "decision": "d1"
+          },
+          "page": "https://docs.example/rules/go.errors.1",
+          "explorer": "https://explore.example/go.errors.1"
+        },
+        {
+          "tool": "golangci-lint",
+          "target": "config",
+          "key": "linters.staticcheck",
+          "word": "absent",
+          "rules": [
+            "go.errors.1"
+          ],
+          "provenance": {
+            "layer": "base",
+            "decision": "d1"
+          },
+          "page": "https://docs.example/rules/go.errors.1",
+          "explorer": "https://explore.example/go.errors.1"
+        },
+        {
+          "tool": "golangci-lint",
+          "target": "config",
+          "key": "linters.unused",
+          "word": "unmapped",
+          "rules": [],
+          "provenance": {},
+          "text": "unmapped: no rule explains this entry (golangci-lint)"
+        },
+        {
+          "tool": "golangci-lint",
+          "target": "config",
+          "key": "linters.errcheck",
+          "word": "excluded",
+          "rules": [
+            "go.errors.1"
+          ],
+          "provenance": {
+            "layer": "base",
+            "decision": "d1",
+            "excluded_by": {
+              "overlay": "acme",
+              "decision": "dec-7"
+            }
+          },
+          "text": "excluded: rule go.errors.1 was dropped by the overlay acme, decision dec-7; the effective config does not hold the entry",
+          "page": "https://docs.example/rules/go.errors.1",
+          "explorer": "https://explore.example/go.errors.1"
+        }
+      ]
+    }
+  ]
+}

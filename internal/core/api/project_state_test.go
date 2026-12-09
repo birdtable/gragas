@@ -15,7 +15,15 @@ import (
 
 const stateFile = ".gragas/state.yaml"
 
-func stateOf(day string) string { return "format: 1\nlast_fetch: \"" + day + "\"\n" }
+// stateOf is a state file whose list for the pin's source, "book", was read on
+// day and withdraws releases.
+func stateOf(day string, releases ...string) string {
+	s := "format: 2\nwithdrawn:\n  - source: book\n    read: \"" + day + "\"\n"
+	if len(releases) > 0 {
+		s += "    releases: [" + strings.Join(releases, ", ") + "]\n"
+	}
+	return s
+}
 
 func withdrawnRows(p model.ProjectCheck) []string {
 	var out []string
@@ -62,15 +70,15 @@ func TestCheckWarnsOfATrackedStateFile(t *testing.T) {
 func TestWriteStateLeavesAFileThatSaysTheSame(t *testing.T) {
 	t.Parallel()
 	// written by hand, in a form the renderer does not write
-	const held = "# this machine\nformat: 1\nlast_fetch: \"2026-11-20\"\n"
+	const held = "# this machine\nformat: 2\nwithdrawn:\n  - {source: book, read: \"2026-11-20\"}\n"
 	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck")), map[string]string{stateFile: held}, "go")
 	p := w.Ports()
-	same := model.ProjectState{LastFetch: "2026-11-20"}
+	same := model.ProjectState{Withdrawn: []model.WithdrawnList{{Source: "book", Read: "2026-11-20"}}}
 	wrote, err := coreapi.WriteState(p.Tree, p.Writer, l.Root, stateFile, same)
 	if now, _ := w.File(l.Root, stateFile); err != nil || wrote || now != held || len(w.Writes) != 0 {
 		t.Fatalf("nothing new: wrote %v, %v, %d writes, file %q", wrote, err, len(w.Writes), now)
 	}
-	next := model.ProjectState{LastFetch: "2026-11-22", Tools: []model.StateTool{{Name: "golangci-lint", Version: "2.1.6", Tested: true, Step: "tools-file"}}}
+	next := model.ProjectState{Withdrawn: same.Withdrawn, Tools: []model.StateTool{{Name: "golangci-lint", Version: "2.1.6", Tested: true, Step: "tools-file"}}}
 	wrote, err = coreapi.WriteState(p.Tree, p.Writer, l.Root, stateFile, next)
 	if now, _ := w.File(l.Root, stateFile); err != nil || !wrote || !strings.Contains(now, "step: tools-file") {
 		t.Fatalf("something new: wrote %v, %v, file %q", wrote, err, now)
@@ -118,12 +126,12 @@ func TestCheckReadsTheWithdrawnList(t *testing.T) {
 		{name: "missing", tip: []string{"0.9.0"}, recorded: []string{"0.9.0"}, lastFetch: "2026-11-22"},
 		{name: "stale", state: stateOf("2026-11-01"), tip: []string{"1.0.0", "0.9.0"},
 			recorded: []string{"0.9.0", "1.0.0"}, lastFetch: "2026-11-22", withdrawnRelease: true},
-		{name: "recent and its own", state: stateOf("2026-11-21") + "withdrawn:\n  - 1.0.0\n", withdrawnRelease: true},
+		{name: "recent and its own", state: stateOf("2026-11-21", "1.0.0"), withdrawnRelease: true},
 		{name: "recent but tracked", state: stateOf("2026-11-21"), tracked: true, tip: []string{"1.0.0"}, withdrawnRelease: true},
 		{name: "git not read", state: stateOf("2026-11-21"), noGit: true, tip: []string{}},
 		{name: "source down, no tip kept", state: stateOf("2026-11-01"), down: true,
 			rows: []string{"withdrawn: not checked on this machine: the withdrawn list could not be read: "}},
-		{name: "kept tip, file too old", state: stateOf("2026-11-01") + "withdrawn:\n  - 0.9.0\n", tip: []string{"0.9.0", "1.0.0"}, offline: true,
+		{name: "kept tip, file too old", state: stateOf("2026-11-01", "0.9.0"), tip: []string{"0.9.0", "1.0.0"}, offline: true,
 			recorded: []string{"0.9.0", "1.0.0"}, lastFetch: "2026-11-01", withdrawnRelease: true,
 			rows: []string{"withdrawn: not checked on this machine: the last fetch, 2026-11-01, is older than 7 days"}},
 		{name: "kept tip, tracked and offline", state: stateOf("2026-11-21"), tracked: true, tip: []string{"1.0.0"}, offline: true,
@@ -132,9 +140,10 @@ func TestCheckReadsTheWithdrawnList(t *testing.T) {
 		{name: "kept tip, git not read and offline", state: stateOf("2026-11-21"), noGit: true, tip: []string{"1.0.0"}, offline: true,
 			withdrawnRelease: true, says: "as the cached list says, its date not known",
 			rows: []string{"withdrawn: not checked on this machine: the source could not be reached and whether git tracks "}},
-		{name: "kept tip, no file", tip: []string{"0.9.0"}, offline: true, recorded: []string{"0.9.0"},
+		// a list with no day it was read on is not kept, so nothing is written
+		{name: "kept tip, no file", tip: []string{"0.9.0"}, offline: true,
 			rows: []string{"withdrawn: not checked on this machine: .gragas/state.yaml is not there"}},
-		{name: "a list that takes a withdrawal back", state: stateOf("2026-11-01") + "withdrawn:\n  - 1.0.0\n", tip: []string{"0.9.0"},
+		{name: "a list that takes a withdrawal back", state: stateOf("2026-11-01", "1.0.0"), tip: []string{"0.9.0"},
 			rows: []string{"withdrawn: not checked on this machine: the withdrawn list was refused: "}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -198,7 +207,7 @@ func TestCheckReadsTheWithdrawnList(t *testing.T) {
 			}
 			now, _ := w.File(l.Root, stateFile)
 			held, err := project.ParseState(stateFile, []byte(now))
-			if err != nil || held.LastFetch != c.lastFetch || !slices.Equal(held.Withdrawn, c.recorded) {
+			if err != nil || held.LastFetch != c.lastFetch || !slices.Equal(held.Releases("book"), c.recorded) {
 				t.Fatalf("recorded %+v (%v), want the fetch of %q and %q", held, err, c.lastFetch, c.recorded)
 			}
 			if c.offline {

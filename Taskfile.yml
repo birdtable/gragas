@@ -879,7 +879,8 @@ tasks:
 
   # gragas's own project held to the rulebook release .gragas/pin.yaml names, by the gragas this tree builds:
   # gragas-dev approves the plugins tools.yaml pins and fetches the release with gragas fetch --apply, in a state and a
-  # cache folder made for this run, never the account's, then runs gragas check here, red unless it ends done. The
+  # cache folder made for this run, never the account's, then runs gragas check --fail-on here, naming every kind of
+  # finding, red unless it ends done with no finding. The
   # fetch reaches the release's source, as task tools does. It is the full tier's check of the pinned project the
   # exemption self-gates-command-1-full-check waited for.
   self-check:
@@ -945,8 +946,11 @@ tasks:
       - cmd: "{{.GATE}} boards check --node {{.TOOLS}}/node{{exeExt}} -C {{.BOARDS_ROOT}}"
         timeout: 2m
 
+  # tidy holds the two modules: go mod tidy would change nothing, which keeps each // indirect mark the one go
+  # writes, and then, read from the files alone, no require that is not // indirect and no replace names a
+  # pseudo-version, a commit and not a tag, or a prerelease (supply.health.2, cmd/gragas-dev/pseudo.go).
   tidy:
-    desc: go mod tidy would change nothing in the root and tools modules
+    desc: go mod tidy would change nothing in the root and tools modules, and neither requires a pseudo-version or a prerelease directly
     vars:
       INPUTS: "{{.STAGED_GO_INPUTS}}"
     status:
@@ -962,6 +966,8 @@ tasks:
         timeout: 2m
       - cmd: cd tools && go mod tidy -diff
         timeout: 2m
+      - cmd: "{{.GATE}} pseudo-versions"
+        timeout: 1m
 
   # gragas carries no operating-system code. The check reads every Go file as text and
   # fails a name that ends in a system, a //go:build line that names one, runtime.GOOS, a /proc/ path or a sysctl call,

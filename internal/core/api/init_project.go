@@ -30,6 +30,10 @@ type ProjectInit struct {
 	Parts, Kinds []string
 	// Releases is where the release is read from or fetched into.
 	Releases Releases
+	// Wiring is the lines the run prints (ProjectWiringOf). The plan carries
+	// only the one row that names the tools it made no line for; init writes
+	// none of it.
+	Wiring model.ProjectWiring
 }
 
 const (
@@ -56,7 +60,7 @@ func (f ProjectInit) problem() string {
 	case strings.TrimSpace(f.Rulebook) == "":
 		return "name the rulebook with --rulebook"
 	case f.Source == "":
-		return "say where the release is fetched from with --source"
+		return "say where the release is fetched from with --from"
 	case !model.VersionWhole(f.Version):
 		return "--version is a release, major.minor.patch with no v, as 1.0.0"
 	case f.ContentHash == "":
@@ -64,9 +68,23 @@ func (f ProjectInit) problem() string {
 	case !strings.HasPrefix(f.ContentHash, release.TreeHash):
 		return "--content-hash is the sum of the release's tree, t2: and 64 hex digits: a pin holds no other"
 	case len(f.Parts) == 0:
-		return "name at least one part with --part"
+		return "name at least one part with --parts"
 	}
 	return ""
+}
+
+// Check judges the form as InitProject does, and writes and fetches nothing: a
+// flag that is wrong is named, and the pin the form would write is read as a pin
+// file is, so a source that holds a secret is refused. A command calls it
+// before it makes any line from its arguments, as a line quotes the source.
+func (f ProjectInit) Check(p port.Ports) error {
+	if problem := f.problem(); problem != "" {
+		return errors.New(problem)
+	}
+	if _, err := project.ParsePin(p.FileNames, projectPinPath, project.RenderPin(f.pin())); err != nil {
+		return fmt.Errorf("the pin this form would write is refused: %w", err)
+	}
+	return nil
 }
 
 // InitProject is the project form of init (S39): it fetches the release the
@@ -80,13 +98,8 @@ func (f ProjectInit) problem() string {
 // a file written. A form with something wrong in it is an error that names the
 // flag.
 func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, engine string) (*Change, error) {
-	if problem := f.problem(); problem != "" {
-		return nil, errors.New(problem)
-	}
-	// The pin is judged as a pin file is read, so a source that holds a secret
-	// is refused before any step quotes it.
-	if _, err := project.ParsePin(p.FileNames, projectPinPath, project.RenderPin(f.pin())); err != nil {
-		return nil, fmt.Errorf("the pin this form would write is refused: %w", err)
+	if err := f.Check(p); err != nil {
+		return nil, err
 	}
 	var (
 		targets []model.Target
@@ -101,11 +114,6 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, err
 		}
-		for _, in := range inputs {
-			if in.Digest != "" {
-				return model.Plan{}, fmt.Errorf("%s is already there: init sets up a folder that follows no rulebook, and moving a pin is upgrade and switch", in.Path)
-			}
-		}
 		got, err := fetchFor(ctx, p, f)
 		if err != nil {
 			return model.Plan{}, err
@@ -115,7 +123,15 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, err
 		}
+		same, err := heldAlready(p.Tree, root, inputs, lock, targets)
+		if err != nil {
+			return model.Plan{}, err
+		}
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: l.Command}
+		if same {
+			// a plan with nothing to change, so the run ends done and writes no yes
+			pl, targets = model.Plan{Inputs: inputs, Yes: pl.Yes}, nil
+		}
 		return pl, nil
 	}
 	render := func(model.Delta) ([]model.Target, error) { return targets, nil }
@@ -199,5 +215,17 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) (mode
 		fmt.Sprintf("the project follows %s %s, fetched from %s and held to %s", f.Rulebook, f.Version, f.Source, f.ContentHash),
 		"its parts are " + strings.Join(f.Parts, ", "),
 	}}}
+	if row := WithoutAdapter(f.Wiring); row != "" {
+		pl.Sections = append(pl.Sections, model.Section{Title: "wiring", Lines: []string{row}})
+	}
 	return lock, targets, pl, nil
+}
+
+// DetectKinds is the kinds the files of root show, for init to offer ticked.
+func DetectKinds(p port.Ports, root model.Root) ([]string, error) {
+	kinds, err := project.DetectKinds(p.Tree, root)
+	if err != nil {
+		return nil, fmt.Errorf("read the kinds of the project's files: %w", err)
+	}
+	return kinds, nil
 }

@@ -42,17 +42,17 @@ func nextRelease(t *testing.T, previous []byte, version string, change map[strin
 		Release:   model.BundleRelease{Version: version, Date: string(golden.Release.Date)},
 		Released:  true,
 		Contracts: p.Schema,
+		Derive:    true,
 		Previous:  previous,
 		Toward:    fixtureToward(golden),
 	})
 }
 
 // TestTheBumpAndChangelogAreDerivedFromTheLastBundle: the fixture, written as
-// release 1.2.0 and read back as the last bundle, makes the same book at 1.2.1
-// a release with no change, which the derivation refuses: its version is not
-// the bump's. The same book at 1.2.0 is refused as no bump of 1.2.0, and a
-// last bundle that does not read ends the assembly. Control: the first
-// release, with no last bundle, is a major bump.
+// release 1.2.0 and read back as the last bundle, makes the same book a patch,
+// 1.2.1, which is not refused. The same book at 1.2.0 or 1.3.0 is refused: its
+// version is not the bump's. A last bundle that does not read ends the
+// assembly. Control: the first release, with no last bundle, is a major bump.
 func TestTheBumpAndChangelogAreDerivedFromTheLastBundle(t *testing.T) {
 	t.Parallel()
 	first, err := nextRelease(t, nil, "1.2.0", nil)
@@ -61,7 +61,7 @@ func TestTheBumpAndChangelogAreDerivedFromTheLastBundle(t *testing.T) {
 	}
 	for _, c := range []struct {
 		name, version string
-	}{{"the same version", "1.2.0"}, {"a patch no change makes", "1.2.1"}} {
+	}{{"the same version", "1.2.0"}, {"a minor no change makes", "1.3.0"}} {
 		prev := docBytes(t, first)
 		b, err := nextRelease(t, prev, c.version, nil)
 		if err != nil || !b.Derived {
@@ -70,6 +70,10 @@ func TestTheBumpAndChangelogAreDerivedFromTheLastBundle(t *testing.T) {
 		if !hasRefusal(b, "release "+c.version, "which is") {
 			t.Errorf("%s: refusals %v; want release %s refused as no bump of the last", c.name, b.Refusals, c.version)
 		}
+	}
+	patch, err := nextRelease(t, docBytes(t, first), "1.2.1", nil)
+	if err != nil || len(patch.Refusals) != 0 {
+		t.Errorf("control: the patch an unchanged book makes: refusals %v, error %v; want none", patch.Refusals, err)
 	}
 	if _, err := nextRelease(t, []byte(`{"contract":"nope"}`), "1.2.1", nil); err == nil || !strings.Contains(err.Error(), "read the last release's bundle") {
 		t.Errorf("an unreadable last bundle: %v; want it refused naming the last release's bundle", err)

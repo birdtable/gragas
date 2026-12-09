@@ -292,7 +292,7 @@
           "name": "fail-on",
           "type": "stringSlice",
           "default": "[]",
-          "usage": "end on findings when one is of this kind, below a pin (the kinds are tool-config, tier-contract, exemption, names, tracked-files, counts, withdrawn, expired-waiver, orphaned-waiver, waiver-suppression)"
+          "usage": "end on findings when one is of this kind, below a pin (the kinds are tool-config, tier-contract, exemption, names, tracked-files, counts, withdrawn, expired-waiver, orphaned-waiver, waiver-suppression, archived, upgrade-owed, untested-version, baseline-past-zero-by, baseline-grown, edited-copy, wiring-missing)"
         },
         {
           "name": "sarif",
@@ -1018,7 +1018,7 @@
           "name": "reason",
           "type": "string",
           "default": "",
-          "usage": "Why it is done, on one line, as the history line keeps it"
+          "usage": "Why it is done, on one line, as the record keeps it"
         }
       ],
       "exits": [
@@ -1157,10 +1157,22 @@
           "usage": "Write the files"
         },
         {
+          "name": "content-hash",
+          "type": "string",
+          "default": "",
+          "usage": "A project: the hash the release's tree must have, t2:\u003c64 hex digits\u003e, as the maintainer states it"
+        },
+        {
           "name": "docs-url",
           "type": "string",
           "default": "",
           "usage": "The base URL of the published pages"
+        },
+        {
+          "name": "from",
+          "type": "string",
+          "default": "",
+          "usage": "A project: where the release is fetched from"
         },
         {
           "name": "import",
@@ -1173,6 +1185,12 @@
           "type": "string",
           "default": "",
           "usage": "What the folder is: project or rulebook"
+        },
+        {
+          "name": "kinds",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "A project: the kinds of its files (comma separated)"
         },
         {
           "name": "language",
@@ -1229,16 +1247,34 @@
           "usage": "The slug of the first part"
         },
         {
+          "name": "parts",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "A project: the parts of the rulebook it follows (comma separated)"
+        },
+        {
           "name": "presets-licence",
           "type": "string",
           "default": "MIT",
           "usage": "The licence of the presets"
         },
         {
+          "name": "rulebook",
+          "type": "string",
+          "default": "",
+          "usage": "A project: the short name of the rulebook it follows"
+        },
+        {
           "name": "rulebook-kind",
           "type": "string",
           "default": "base",
           "usage": "base, overlay, companion or fork"
+        },
+        {
+          "name": "tools",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "A project: the tools whose config the printed wiring is made for (comma separated)"
         },
         {
           "name": "version",
@@ -2107,7 +2143,7 @@
           "name": "reason",
           "type": "string",
           "default": "",
-          "usage": "Why it is done, on one line, as the history line keeps it"
+          "usage": "Why it is done, on one line, as the record keeps it"
         }
       ],
       "exits": [
@@ -3497,6 +3533,39 @@
       "json_kind": "plan"
     },
     {
+      "path": "gragas upgrade",
+      "state": "built",
+      "positionals": "",
+      "flags": null,
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
+    },
+    {
       "path": "gragas validate",
       "state": "built",
       "positionals": "",
@@ -3558,6 +3627,82 @@
       "json_kind": "version"
     },
     {
+      "path": "gragas waive",
+      "state": "built",
+      "positionals": "\u003crule\u003e",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "expiry",
+          "type": "string",
+          "default": "",
+          "usage": "The day the waiver expires, YYYY-MM-DD, today or later"
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "default": "",
+          "usage": "The file, folder or pattern the waiver covers, relative to the project's root"
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "default": "",
+          "usage": "Why it is done, on one line, as the record keeps it"
+        },
+        {
+          "name": "ticket",
+          "type": "string",
+          "default": "",
+          "usage": "A tracker reference, if there is one"
+        },
+        {
+          "name": "waiver-kind",
+          "type": "string",
+          "default": "",
+          "usage": "Why the waiver stands: false-positive, planned-fix, accepted-risk, legacy"
+        },
+        {
+          "name": "waiver-owner",
+          "type": "string",
+          "default": "",
+          "usage": "The person or team who answers for the waiver"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
+    },
+    {
       "path": "gragas withdraw",
       "state": "built",
       "positionals": "\u003crelease\u003e",
@@ -3578,7 +3723,7 @@
           "name": "reason",
           "type": "string",
           "default": "",
-          "usage": "Why it is done, on one line, as the history line keeps it"
+          "usage": "Why it is done, on one line, as the record keeps it"
         }
       ],
       "exits": [
@@ -3627,9 +3772,7 @@
     "handbook",
     "sarif",
     "explorer",
-    "waive",
     "baseline",
-    "upgrade",
     "switch",
     "report",
     "agents",

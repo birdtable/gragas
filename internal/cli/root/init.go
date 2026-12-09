@@ -34,6 +34,10 @@ type initFlags struct {
 	kind, name, rbKind, version, language, licence, presets, docs string
 	parent, parentVersion, parentHash, layer, part                string
 	owners, imports                                               []string
+	// the project form: where the release is, the hash it must have, and the
+	// parts and kinds the pin declares. Its version is --version.
+	rulebook, source, contentHash string
+	parts, kinds, tools           []string
 }
 
 func (s *session) initCmd(ctx context.Context) *cobra.Command {
@@ -45,12 +49,16 @@ func (s *session) initCmd(ctx context.Context) *cobra.Command {
 project nor a rulebook it asks which. A rulebook gets its
 identity, its structure and a first history entry, and the
 two lines that wire the guard are printed for you to add.
-The project form is not built yet.
+A project gets a pin, a lock that records your yes and a state
+file, for the release you name by where it is (--from), its
+version and the hash its tree must have, as the maintainer
+states it. The release is fetched only with --apply.
 
 Without --apply it prints the plan and writes nothing.
 
   gragas init --kind rulebook --name my-rules --owner me
-  gragas init --kind rulebook --name my-rules --owner me --apply`,
+  gragas init --kind rulebook --name my-rules --owner me --apply
+  gragas init --kind project --from URL --rulebook NAME --version 1.0.0 --content-hash t2:HASH --parts core --apply`,
 		Args:        cobra.NoArgs,
 		Annotations: map[string]string{writes: "with --apply"},
 	}
@@ -70,6 +78,12 @@ Without --apply it prints the plan and writes nothing.
 	fl.StringArrayVar(&f.imports, "import", nil, "A part taken from another rulebook, RULEBOOK@VERSION=PART,PART=sha256:<hash> (repeat for more)")
 	fl.StringVar(&f.layer, "layer", "core", "The slug of the first layer")
 	fl.StringVar(&f.part, "part", "core", "The slug of the first part")
+	fl.StringVar(&f.rulebook, "rulebook", "", "A project: the short name of the rulebook it follows")
+	fl.StringVar(&f.source, "from", "", "A project: where the release is fetched from")
+	fl.StringVar(&f.contentHash, "content-hash", "", "A project: the hash the release's tree must have, t2:<64 hex digits>, as the maintainer states it")
+	fl.StringSliceVar(&f.parts, "parts", nil, "A project: the parts of the rulebook it follows (comma separated)")
+	fl.StringSliceVar(&f.kinds, "kinds", nil, "A project: the kinds of its files (comma separated)")
+	fl.StringSliceVar(&f.tools, "tools", nil, "A project: the tools whose config the printed wiring is made for (comma separated)")
 	fl.Bool("apply", false, "Write the files")
 	c.RunE = func(cmd *cobra.Command, _ []string) error { return exitErr(s.init(ctx, cmd, f)) }
 	return c
@@ -98,7 +112,7 @@ func (s *session) init(ctx context.Context, cmd *cobra.Command, f initFlags) int
 	switch f.kind {
 	case kindRulebook:
 	case kindProject:
-		return s.end(ending{word: model.Refused, what: "the project form of init is not built yet, and it changed nothing", next: initRulebook})
+		return s.initProject(ctx, cmd, f)
 	default:
 		return s.usage("--kind is project or rulebook, not "+f.kind, initRulebook, "gragas init --kind project")
 	}

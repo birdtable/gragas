@@ -2,11 +2,13 @@ package coreapi_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -45,7 +47,7 @@ func TestFetchParentPlansWithoutFetchingThenFetchesTheParentResolveReads(t *test
 		t.Errorf("resolve before the fetch: next %q (err %v), want %q", got, err, coreapi.FetchParentLine)
 	}
 
-	got, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w))
+	got, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
 	if err != nil || got.State != model.FetchPlaced || !cachedParent(t, w) {
 		t.Fatalf("fetch = %+v, %v; want the parent placed in the cache", got, err)
 	}
@@ -53,7 +55,7 @@ func TestFetchParentPlansWithoutFetchingThenFetchesTheParentResolveReads(t *test
 	if err != nil || strings.Join(r.Resolved.Layers, ",") != "fixture-parent,house" {
 		t.Fatalf("resolve after the fetch: %v, %v; want the parent then the overlay", r.Resolved.Layers, err)
 	}
-	again, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w))
+	again, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
 	if err != nil || again.State != model.FetchHeld {
 		t.Errorf("a second fetch = %+v, %v; want held", again, err)
 	}
@@ -77,7 +79,7 @@ func TestFetchParentRefusesAReleaseAtAnotherHashAndKeepsNothing(t *testing.T) {
 	if err != nil || plan.State != model.FetchMissing {
 		t.Errorf("plan = %+v, %v; want missing", plan, err)
 	}
-	_, err = coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w))
+	_, err = coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
 	ref, ok := coreapi.AsRefusal(err)
 	if !ok || ref.Word() != model.Refused || !strings.Contains(ref.Hint(), "extends.content_hash") || !strings.Contains(ref.Hint(), coreapi.FetchParentLine) {
 		t.Fatalf("fetch of a release at another hash: %v; want a refusal naming the pin", err)
@@ -106,7 +108,7 @@ func TestFetchParentOfARulebookWithNoParentHasNothingToFetch(t *testing.T) {
 			return coreapi.FetchParentPlan(ctx, w.Ports(), r, parentReleases(w))
 		},
 		"apply": func(ctx context.Context, w *porttest.World, r model.Root) (model.Fetch, error) {
-			return coreapi.FetchParent(ctx, w.Ports(), r, parentReleases(w))
+			return coreapi.FetchParent(ctx, w.Ports(), r, parentReleases(w), coreapi.FetchAsk{})
 		},
 	} {
 		if got, err := op(ctx, w, root); err != nil || got.State != model.FetchNone || got.Rulebook != "" {
@@ -162,7 +164,7 @@ func TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike(t *testing.T) 
 		"language/go/rules/errors.yaml": bookRules, "language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n",
 	})
 	_, planErr := coreapi.FetchParentPlan(ctx, w.Ports(), root, parentReleases(w))
-	_, applyErr := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w))
+	_, applyErr := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
 	for name, err := range map[string]error{"plan": planErr, "apply": applyErr} {
 		ref, ok := coreapi.AsRefusal(err)
 		if !ok || ref.Word() != model.Refused || !strings.Contains(ref.Observed(), "hash-empty") ||
@@ -201,5 +203,123 @@ func TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike(t *testing.T) 
 	if got := parentRefusals(v); len(got) != 1 || !strings.Contains(got[0].Msg, "refused (hash-empty)") ||
 		!strings.Contains(got[0].Fix, "extends.content_hash") || len(parentNotices(v)) != 0 {
 		t.Errorf("validate with the release held: findings %+v, notices %q; want one finding naming the empty hash and the field", v.Findings, parentNotices(v))
+	}
+}
+
+// parentList is the withdrawn list a parent's source holds at its tip.
+const parentList = "format: 1\nwithdrawn:\n  - release: 0.8.0\n    reason: a rule that refuses good code\n    date: 2026-11-20\n"
+
+// TestFetchParentKeepsTheParentsWithdrawnListAndTheDayItWasReadLive: the
+// parent's list is read at the tip of its source and kept in the rulebook's
+// state file with the day, the rows the file holds stay, and a file that
+// already says it keeps its bytes. A list not read live does not make the day
+// the last fetch, a list that drops a kept withdrawal is refused with the
+// file left, an ask with no state file writes none, and a newer file is left.
+// Risk: a day stamped by a fetch that read no list, so a withdrawal is hidden
+// for the age of the setting; or a file rewritten by every fetch.
+func TestFetchParentKeepsTheParentsWithdrawnListAndTheDayItWasReadLive(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tag, _ := parentRelease(standIn(t))
+	day := func(d string) coreapi.FetchAsk {
+		return coreapi.FetchAsk{State: stateFile, Today: func() string { return d }, WithdrawnDays: 7}
+	}
+	fetch := func(w *porttest.World, root model.Root, ask coreapi.FetchAsk) (model.Fetch, error) {
+		return coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), ask)
+	}
+	rows := "format: 1\ntools:\n  - name: golangci-lint\n    version: 2.1.6\n    tested: true\nlast_fetch: \"2026-10-01\"\n"
+
+	w, root := completedHolding(t, tag, map[string]string{stateFile: rows})
+	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	got, err := fetch(w, root, day("2026-12-09"))
+	now, _ := w.File(root, stateFile)
+	if err != nil || got.State != model.FetchPlaced || got.Withdrawn == nil || got.Withdrawn.Commit == "" || got.Withdrawn.Cached {
+		t.Fatalf("placed: %+v, %v; want the list read live", got, err)
+	}
+	for _, want := range []string{"2026-12-09", "0.8.0", "golangci-lint"} {
+		if !strings.Contains(now, want) {
+			t.Errorf("file %q lacks %q; want the day and the list kept, the rows left", now, want)
+		}
+	}
+	got, err = fetch(w, root, day("2026-12-09"))
+	if again, _ := w.File(root, stateFile); err != nil || got.State != model.FetchHeld || again != now {
+		t.Errorf("a second run the same day: %+v, %v, file %q; want it held and %q kept", got, err, again, now)
+	}
+
+	w.Unreachable(parentSource)
+	got, err = fetch(w, root, day("2026-12-12"))
+	if later, _ := w.File(root, stateFile); err != nil || got.Withdrawn == nil || !got.Withdrawn.Cached || later != now {
+		t.Errorf("the source out of reach: %+v, %v, file %q; want a cached read and %q kept", got, err, later, now)
+	}
+
+	w, root = completedHolding(t, tag, nil)
+	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	if _, err := fetch(w, root, day("2026-12-09")); err != nil {
+		t.Fatal(err)
+	}
+	kept, _ := w.File(root, stateFile)
+	w.CommitTip(parentSource, "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
+	_, err = fetch(w, root, day("2026-12-10"))
+	if r, ok := coreapi.AsRefusal(err); !ok || r.Word() != model.Refused || !strings.Contains(r.Observed(), "no longer withdraws 0.8.0") {
+		t.Errorf("a list that drops a withdrawal: %v; want refused", err)
+	}
+	if now, _ := w.File(root, stateFile); now != kept {
+		t.Errorf("a refused list wrote %q over %q", now, kept)
+	}
+
+	w, root = completedWith(t, tag)
+	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	if got, err := fetch(w, root, coreapi.FetchAsk{Today: day("2026-12-09").Today}); err != nil || got.State != model.FetchPlaced || got.Withdrawn != nil {
+		t.Errorf("no state file: %+v, %v; want the parent placed and no list read", got, err)
+	}
+	if now, ok := w.File(root, stateFile); ok {
+		t.Errorf("no state file: wrote %q", now)
+	}
+
+	w, root = completedHolding(t, tag, map[string]string{stateFile: "format: 99\n"})
+	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	if _, err := fetch(w, root, day("2026-12-09")); err == nil {
+		t.Error("a newer file: no error; want it not ready")
+	}
+	if now, _ := w.File(root, stateFile); now != "format: 99\n" {
+		t.Errorf("a newer file was written over: %q", now)
+	}
+}
+
+// TestAParentsListAndAProjectsListShareOneStateFileWithoutSpeakingForEachOther:
+// in a folder that is a rulebook and a project the one state file holds a list
+// for each source. A parent fetch keeps the project's list as it was and adds
+// its own; the project's list is not the parent's, so a parent not yet read
+// reads live whatever day the project's list says. A format 1 file, with one
+// list and one day for nobody, reads as none and is written again as format 2.
+// Risk: the project's recent list standing in for the parent's, so a withdrawal
+// of the parent is hidden for the age of the setting.
+func TestAParentsListAndAProjectsListShareOneStateFileWithoutSpeakingForEachOther(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tag, _ := parentRelease(standIn(t))
+	ask := coreapi.FetchAsk{State: stateFile, Today: func() string { return "2026-12-09" }, WithdrawnDays: 7}
+	const other = "format: 2\nwithdrawn:\n  - source: elsewhere\n    read: \"2026-12-08\"\n    releases:\n      - 1.0.1\n"
+
+	w, root := completedHolding(t, tag, map[string]string{stateFile: other})
+	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	if got, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), ask); err != nil || got.Withdrawn == nil || got.Withdrawn.Cached || got.Withdrawn.Commit == "" {
+		t.Fatalf("a project's list read yesterday: %+v, %v; want the parent's list read live", got, err)
+	}
+	now, _ := w.File(root, stateFile)
+	held, err := project.ParseState(stateFile, []byte(now))
+	if err != nil || !slices.Equal(held.Releases(parentSource), []string{"0.8.0"}) || !slices.Equal(held.Releases("elsewhere"), []string{"1.0.1"}) ||
+		held.For("elsewhere").LastFetch != "2026-12-08" || held.For(parentSource).LastFetch != "2026-12-09" {
+		t.Errorf("the state file = %q (%v); want each source's list and its own day", now, err)
+	}
+
+	w, root = completedHolding(t, tag, map[string]string{stateFile: "format: 1\nlast_fetch: \"2026-12-08\"\nwithdrawn:\n  - 0.8.0\n"})
+	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	if _, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), ask); err != nil {
+		t.Fatal(err)
+	}
+	now, _ = w.File(root, stateFile)
+	if !strings.HasPrefix(now, "format: 2\n") || strings.Contains(now, "last_fetch") || !strings.Contains(now, parentSource) {
+		t.Errorf("a format 1 file is %q; want it written again as format 2 with the parent's list", now)
 	}
 }

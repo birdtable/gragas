@@ -136,6 +136,13 @@
       "seed": "tagged",
       "args": ["withdraw", "1.0.0", "--reason", "a rule that refuses good code", "--apply", "--confirm", "1.0.0"],
       "points": 6
+    },
+    {
+      "command": "waive",
+      "covers": ["waive"],
+      "seed": "project",
+      "args": ["waive", "go.errors.1", "--path", "internal/legacy", "--reason", "old code, rewritten next quarter", "--waiver-kind", "planned-fix", "--waiver-owner", "team-a", "--expiry", "2099-12-31", "--apply"],
+      "points": 4
     }
   ]
 }

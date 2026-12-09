@@ -239,14 +239,11 @@ func (k kitSession) FetchPlan(ctx context.Context) (model.Fetch, error) {
 // of the project around the working folder, which reads the withdrawn list
 // into this machine's state file.
 func (k kitSession) Fetch(ctx context.Context) (model.Fetch, error) {
+	ask := coreapi.FetchAsk{State: config.ProjectPath(config.ProjectState, ""), Today: k.s.today, WithdrawnDays: k.withdrawnDays()}
 	if book, err := k.HoldsRulebook(ctx); err != nil || book {
-		return k.fetchParent(ctx, err, coreapi.FetchParent)
-	}
-	ask := coreapi.FetchAsk{State: config.ProjectPath(config.ProjectState, ""), Today: k.s.today}
-	// settings the reader let through always have their days; none given leaves
-	// no cached list young enough
-	if days, err := k.s.p.Config.Settings.WithdrawnDays(); err == nil {
-		ask.WithdrawnDays = days
+		return k.fetchParent(ctx, err, func(ctx context.Context, p port.Ports, r model.Root, rs coreapi.Releases) (model.Fetch, error) {
+			return coreapi.FetchParent(ctx, p, r, rs, ask)
+		})
 	}
 	return k.fetch(ctx, func(ctx context.Context, p port.Ports, start, pinFile string) (model.Fetch, error) {
 		return coreapi.FetchAt(ctx, p, start, pinFile, ask)
@@ -289,6 +286,8 @@ func (k kitSession) projectAsk(here string) coreapi.ProjectAsk {
 	ask.Files, ask.WithdrawnDays = projectFiles(), k.withdrawnDays()
 	ask.Plugins = k.s.auditPlugins(here)
 	ask.Releases = k.s.releases(false, "")
+	ask.Engine = k.s.build.Version
+	ask.Line = k.s.line
 	return ask
 }
 

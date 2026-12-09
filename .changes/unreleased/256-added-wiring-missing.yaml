@@ -1,0 +1,16 @@
+kind: Added
+body: >-
+  **A project check reports a missing wiring line.** `check` in a project reads for the lines the
+  project form of `init` prints, from the same value, in the file that value names for a line. The
+  agent's hook line is read for in the file the lock names for an allowed agent folder, under the
+  new `agents.hooks` rows (`folder`, `file`): the file must be a path inside that folder, and the
+  lock's reader refuses a row that names one outside it, a folder the lock does not allow, or a
+  folder twice. gragas guesses no file of its own. A file without the line, or no file, is a
+  `wiring-missing` finding whose fix is the line to paste. The file is read for that line alone,
+  and nothing of it is printed; "present" means the line is in the file, not that it is in force,
+  so a commented or disabled entry counts. It is a fidelity fact: the run still ends done unless
+  `--fail-on` names the kind. A file that cannot be read is a row. A line with no file named (the
+  pre-commit, pre-push and CI lines, and the agent's hook when the lock names no file for an
+  allowed folder) is not read for, and one row says so. Under `--sarif`, the kind is the check
+  `gragas.project.17`.
+time: 2026-12-09T08:00:00.00000Z

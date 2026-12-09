@@ -50,6 +50,10 @@
   gragas status --json                       as one JSON document
   gragas check                               list the findings
   gragas check --json                        as one JSON document
+  gragas waive <id> --path <p> ...           show the plan
+  gragas waive <id> ... --apply              record the waiver
+  gragas upgrade                             show the plan
+  gragas upgrade --json                      the plan as JSON
   gragas fetch                               say what it would fetch
   gragas fetch --apply                       fetch it
   gragas contract validate <file>            check a document

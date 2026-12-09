@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/gragas/internal/apply"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/digest"
@@ -108,25 +109,48 @@ func TestProjectInitAPlanFetchesNothingAndWritesNothing(t *testing.T) {
 	}
 }
 
-// TestProjectInitTwiceIsRefusedBecauseTheFilesAreThere: a second run finds the
-// pin and does not change it.
-func TestProjectInitTwiceIsRefusedBecauseTheFilesAreThere(t *testing.T) {
+// TestProjectInitTwiceIsDoneWithNothingToDo: a second run over the files the
+// first wrote ends done with nothing to change, and the lock, whose yes is the
+// first run's own, is as it was. Files that are there and say something else
+// are refused as already there, and nothing is changed.
+// Planted failure: a second run that is refused, or that rewrites the lock.
+func TestProjectInitTwiceIsDoneWithNothingToDo(t *testing.T) {
 	t.Parallel()
-	w, root, f := projectInitWorld(t, standIn(t))
-	newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
-	before, _ := w.File(root, ".gragas/lock.yaml")
-	f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}
-	second, err := coreapi.InitProject(w.Ports(), root, f, coreapi.Lines{Command: "gragas init --kind project", Applies: "gragas init --kind project --apply", Who: "gragas init"}, "run-2", "v0.0.0-test")
-	if err != nil {
-		t.Fatal(err)
+	again := func(w *porttest.World, root model.Root, f coreapi.ProjectInit) apply.Outcome {
+		f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}
+		second, err := coreapi.InitProject(w.Ports(), root, f, coreapi.Lines{Command: "gragas init --kind project", Applies: "gragas init --kind project --apply", Who: "gragas init"}, "run-2", "v0.0.0-test")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return second.Apply(t.Context(), "")
 	}
-	out := second.Apply(t.Context(), "")
-	if out.Word == model.Done || out.Cause == nil || !strings.Contains(out.Cause.Error(), "is already there") {
-		t.Errorf("a second init = %+v, want it refused as already there", out)
-	}
-	if after, _ := w.File(root, ".gragas/lock.yaml"); after != before {
-		t.Error("a second init changed the lock")
-	}
+	t.Run("the same release", func(t *testing.T) {
+		t.Parallel()
+		w, root, f := projectInitWorld(t, standIn(t))
+		newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
+		before, _ := w.File(root, ".gragas/lock.yaml")
+		out := again(w, root, f)
+		if out.Word != model.Done || !out.Nothing || len(out.Changes) != 0 {
+			t.Errorf("a second init = %+v, want done with nothing to change", out)
+		}
+		if after, _ := w.File(root, ".gragas/lock.yaml"); after != before {
+			t.Error("a second init changed the lock")
+		}
+	})
+	t.Run("another pin", func(t *testing.T) {
+		t.Parallel()
+		w, root, f := projectInitWorld(t, standIn(t))
+		newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
+		before, _ := w.File(root, ".gragas/pin.yaml")
+		f.Parts = []string{"base", "forms"}
+		out := again(w, root, f)
+		if out.Word == model.Done || out.Cause == nil || !strings.Contains(out.Cause.Error(), "is already there") {
+			t.Errorf("a second init with another pin = %+v, want it refused as already there", out)
+		}
+		if after, _ := w.File(root, ".gragas/pin.yaml"); after != before {
+			t.Error("a refused init changed the pin")
+		}
+	})
 }
 
 // TestProjectInitRefusesAReleaseAtAnotherHashAndWritesNothing: the hash given
@@ -149,10 +173,10 @@ func TestProjectInitNamesTheFlagOfAFormThatIsWrong(t *testing.T) {
 	w, root, f := projectInitWorld(t, standIn(t))
 	for flag, edit := range map[string]func(*coreapi.ProjectInit){
 		"--rulebook":     func(f *coreapi.ProjectInit) { f.Rulebook = "" },
-		"--source":       func(f *coreapi.ProjectInit) { f.Source = "" },
+		"--from":         func(f *coreapi.ProjectInit) { f.Source = "" },
 		"--version":      func(f *coreapi.ProjectInit) { f.Version = "v1" },
 		"--content-hash": func(f *coreapi.ProjectInit) { f.ContentHash = "" },
-		"--part":         func(f *coreapi.ProjectInit) { f.Parts = nil },
+		"--parts":        func(f *coreapi.ProjectInit) { f.Parts = nil },
 	} {
 		g := f
 		edit(&g)

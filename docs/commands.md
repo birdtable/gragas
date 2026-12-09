@@ -39,6 +39,8 @@ Every command gragas has decided on, from the one registry the program is built 
 | init | A | plan | the pin and the presets of a project, rulebook.yaml, structure.yaml and the first line of history.jsonl for a rulebook | done, declined, refused, not ready | plan |
 | status | P | listing | nothing | done, not ready | status |
 | check | B | listing | nothing | done, findings, refused | check |
+| waive | P | plan | .gragas/waivers.yaml | done, declined, refused, not ready | plan |
+| upgrade | B | plan | nothing | done, declined, refused, not ready | plan |
 | fetch | B | plan | the releases cache, in a project, this machine's state file, .gragas/state.yaml | done, refused, not ready | fetch |
 | contract (validate, fields, fixture) | A | listing | the fixture's documents, with --apply | done, findings, not ready | contract |
 | help | A | listing | nothing | done | help |
@@ -66,15 +68,13 @@ Every command gragas has decided on, from the one registry the program is built 
 | handbook | A | listing | nothing | done | handbook |
 | sarif | P | report | the SARIF file | done | sarif |
 | explorer | B | report | the explorer bundle | done, not ready | report |
-| waive | P | plan | .gragas/waivers.yaml | done, declined | plan |
 | baseline | P | plan | .gragas/baselines.yaml | done, declined | plan |
-| upgrade | B | plan | .gragas/pin.yaml, .gragas/lock.yaml | done, declined, refused | plan |
 | switch | P | plan | .gragas/pin.yaml, .gragas/lock.yaml | done, declined, refused | plan |
 | report | P | report | .gragas/report.json | done, not ready | report |
 | agents | P | listing, and in the opt-in form a plan | the agent files | done, declined | agents |
 | rules | P | listing | nothing | done | rules |
 | review | P | listing, and in the opt-in form a plan | the review file | done, declined | review |
 
-Not built, as typed: migrate, propose, signals, verify, release, diff, changelog, health, archive, index, docs, show, find, handbook, sarif, explorer, waive, baseline, upgrade, switch, report, agents, rules, review.
+Not built, as typed: migrate, propose, signals, verify, release, diff, changelog, health, archive, index, docs, show, find, handbook, sarif, explorer, baseline, switch, report, agents, rules, review.
 
 Context: R a rulebook's repository, P a project, B both, A anywhere.

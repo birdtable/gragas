@@ -8,8 +8,6 @@ import (
 	"go/parser"
 	"go/token"
 	"net"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -25,6 +23,7 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/git"
 	"github.com/birdtable/gragas/internal/port/contracttest"
+	"github.com/birdtable/gragas/internal/repo/nettest"
 )
 
 // The fetch from a host,
@@ -66,10 +65,10 @@ func (w remoteWorld) hostAdapter(t *testing.T, set func(*git.Config)) *git.Git {
 // variables and its body on its standard input, and its header lines and
 // body come back. It is written here rather than taken from net/http/cgi,
 // which gosec blocklists, so suppressions.txt does not grow.
-func backend(t *testing.T, root string) http.Handler {
+func backend(t *testing.T, root string) nettest.Handler {
 	t.Helper()
 	ctx := t.Context()
-	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+	return nettest.HandlerFunc(func(rw nettest.ResponseWriter, r *nettest.Request) {
 		cmd := configtest.GitCommand(ctx, "http-backend")
 		cmd.Dir, cmd.Stdin = root, r.Body
 		cmd.Env = []string{
@@ -84,10 +83,10 @@ func backend(t *testing.T, root string) http.Handler {
 		out, err := cmd.Output()
 		head, body, found := bytes.Cut(out, []byte("\r\n\r\n"))
 		if err != nil || !found {
-			http.Error(rw, "http-backend failed", http.StatusInternalServerError)
+			nettest.Error(rw, "http-backend failed", nettest.StatusInternalServerError)
 			return
 		}
-		status := http.StatusOK
+		status := nettest.StatusOK
 		for line := range strings.SplitSeq(string(head), "\r\n") {
 			k, v, _ := strings.Cut(line, ": ")
 			if k != "Status" {
@@ -150,10 +149,10 @@ func loopback(t *testing.T) net.Listener {
 
 // hostOn serves h over TLS on the loopback, and answers its base URL and
 // the file holding its certificate, the test's CA.
-func hostOn(t *testing.T, h http.Handler) (base, ca string) {
+func hostOn(t *testing.T, h nettest.Handler) (base, ca string) {
 	t.Helper()
 	ln := loopback(t)
-	srv := httptest.NewUnstartedServer(h)
+	srv := nettest.NewUnstartedServer(h)
 	_ = srv.Listener.Close()
 	srv.Listener = ln
 	srv.StartTLS()
@@ -164,11 +163,11 @@ func hostOn(t *testing.T, h http.Handler) (base, ca string) {
 }
 
 // needs is h behind basic auth for testUser and testSecret.
-func needs(h http.Handler) http.Handler {
-	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+func needs(h nettest.Handler) nettest.Handler {
+	return nettest.HandlerFunc(func(rw nettest.ResponseWriter, r *nettest.Request) {
 		if u, p, ok := r.BasicAuth(); !ok || u != testUser || p != testSecret {
 			rw.Header().Set("WWW-Authenticate", `Basic realm="test"`)
-			http.Error(rw, "who are you", http.StatusUnauthorized)
+			nettest.Error(rw, "who are you", nettest.StatusUnauthorized)
 			return
 		}
 		h.ServeHTTP(rw, r)
@@ -266,9 +265,9 @@ func TestAnHTTPSFetchIsRefusedWhatItDoesNotPin(t *testing.T) {
 	back := backend(t, w.base)
 	// git's first request of /moved is its listing of refs, sent on to
 	// /src's, a fixed target on the same host
-	base, ca := hostOn(t, http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+	base, ca := hostOn(t, nettest.HandlerFunc(func(rw nettest.ResponseWriter, r *nettest.Request) {
 		if r.URL.Path == "/moved/info/refs" {
-			http.Redirect(rw, r, "/src/info/refs?service=git-upload-pack", http.StatusFound)
+			nettest.Redirect(rw, r, "/src/info/refs?service=git-upload-pack", nettest.StatusFound)
 			return
 		}
 		back.ServeHTTP(rw, r)

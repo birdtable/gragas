@@ -26,6 +26,20 @@ func projectText(k model.GateKind) string {
 		return "A switch could not re-key a waiver to a rule of the new rulebook"
 	case model.GateWaiverSuppression:
 		return "A waiver's suppression text does not carry its id"
+	case model.GateArchived:
+		return "The pinned rulebook is archived: it takes no further changes"
+	case model.GateUpgradeOwed:
+		return "The lock holds another release than the pin: an upgrade's yes is owed"
+	case model.GateUntestedVersion:
+		return "A tool runs at a version the pinned release's tested set does not hold"
+	case model.GateBaselinePastZeroBy:
+		return "A baseline still counts something past its zero-by"
+	case model.GateBaselineGrown:
+		return "A baseline's count is above the one the merge base holds"
+	case model.GateEditedCopy:
+		return "A copied preset no longer has the digest the lock holds for it as shipped, or is gone"
+	case model.GateWiringMissing:
+		return "A line of the printed wiring is not in the file it goes in"
 	default:
 		return ""
 	}

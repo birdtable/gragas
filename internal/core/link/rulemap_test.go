@@ -107,3 +107,38 @@ func TestMapMarkReadTheOtherWayIsTheOppositeMark(t *testing.T) {
 		}
 	}
 }
+
+// TestGuessPicksTheRuleSharingTheMostBindings: with no rule map, the rule
+// left is matched to the arrived rule whose bindings share the most tool,
+// target and key pairs with its own, the first on a tie, and marked as
+// MapMark marks the two; an off binding shares nothing, and no shared
+// binding is no guess. Risk: a guess that picks a rule checking something
+// else, so a waiver is re-keyed onto it.
+func TestGuessPicksTheRuleSharingTheMostBindings(t *testing.T) {
+	t.Parallel()
+	sc := scale{off: []any{false}, order: []any{"warn", "strict"}}.rank()
+	rankFor := func(string) link.Rank { return sc }
+	e := model.SeverityError
+	rule := func(id string, bs ...model.Binding) model.Rule { return model.Rule{ID: model.RuleID(id), Bindings: bs} }
+	a, b, c := mapBinding("a", "warn", e), mapBinding("b", "warn", e), mapBinding("c", "warn", e)
+	left := rule("l.1", a, b)
+	for _, tc := range []struct {
+		name    string
+		arrived []model.Rule
+		want    model.RuleID
+		mark    model.MapMark
+		ok      bool
+	}{
+		{"the most shared", []model.Rule{rule("g.1", a, c), rule("g.2", a, b)}, "g.2", model.MapSame, true},
+		{"the first on a tie", []model.Rule{rule("g.1", a), rule("g.2", b)}, "g.1", model.MapWeaker, true},
+		{"tighter", []model.Rule{rule("g.1", a, mapBinding("b", "strict", e))}, "g.1", model.MapTighter, true},
+		{"an off binding shares nothing", []model.Rule{rule("g.1", mapBinding("a", "warn", model.SeverityOff)), rule("g.2", c)}, "", "", false},
+		{"another tool shares nothing", []model.Rule{rule("g.1", model.Binding{Tool: "lint-b", Target: a.Target, Key: "a", Value: "warn", Severity: e})}, "", "", false},
+		{"nothing arrived", nil, "", "", false},
+	} {
+		id, mark, ok := link.Guess(rankFor, left, tc.arrived)
+		if id != tc.want || mark != tc.mark || ok != tc.ok {
+			t.Errorf("%s: Guess = %q, %q, %v; want %q, %q, %v", tc.name, id, mark, ok, tc.want, tc.mark, tc.ok)
+		}
+	}
+}

@@ -44,6 +44,10 @@ type BundleAsk struct {
 	Released bool
 	// Contracts is the contract's schemas, which read the proof grid.
 	Contracts port.Schema
+	// Derive asks for the bump, the changelog and the rule maps to be derived
+	// from Previous, Words and Toward. Without it the bundle names them as gaps,
+	// for a caller that derives them itself.
+	Derive bool
 	// Previous is the last release's bundle, as its bytes, nil for a first
 	// release. The caller reads it from the last tag; nothing here opens it.
 	Previous []byte
@@ -73,9 +77,12 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	if len(rep.Findings) > 0 {
 		return model.Bundle{}, fmt.Errorf("%w: the rulebook has %d finding(s), the first: %s: %s; run gragas check", ErrNotReady, len(rep.Findings), rep.Findings[0].Entity, rep.Findings[0].Msg)
 	}
-	derive, err := derivationOf(p, ask)
-	if err != nil {
-		return model.Bundle{}, err
+	var derive *release.Derivation
+	if ask.Derive {
+		var err error
+		if derive, err = bundleDerivationOf(p, ask); err != nil {
+			return model.Bundle{}, err
+		}
 	}
 	book := rep.Book
 	rk := newRankers(p.Plugins, ask.Root).reading(book.Identity)
