@@ -57,6 +57,22 @@ defaults:
     shell: bash
 
 jobs:
+  # The release proof, birdtable/ci's, pinned by commit: it refuses a tag not on main and finds the green
+  # whole-tree run of the tag's tree among test.yml's runs, a drain's (batch-branch). It runs no test.
+  # os-proof is off: it reads jobs named as the shared nightly's, which long-runs.yml's are not. api and
+  # build-targets are off: the release builds every system itself, twice.
+  proof:
+    uses: birdtable/ci/.github/workflows/go-release-proof.yml@263a346b2a84742756b03e2d749325d4c9e834b2 # main
+    permissions:
+      contents: read
+      actions: read
+    with:
+      workflow-paths: '[".github/workflows/test.yml"]'
+      batch-branch: drain-*
+      os-proof: 'off'
+      api: 'false'
+      build-targets: '[]'
+
   # The tag's proof is the call's, read here as outputs and never as job names: the proof job (go-release-proof.yml,
   # called by the caller this file holds) found the green whole-tree run of the tag's tree, and gave proved,
   # proved-tree, proof-run, proof-source and proof-jobs, and os-proof. This job holds those, and reads the nightly's
