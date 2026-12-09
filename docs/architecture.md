@@ -207,6 +207,7 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `internal/host/assets/contract/schema/vN/` | this repository | a pattern: one folder per contract major version |
 | `adapters/` | a rulebook or a project | a folder of the rulebook or project the engine works on |
 | `profiles/` | a rulebook or a project | a folder of the rulebook or project the engine works on |
+| `rulebook/` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
 | `rulebook/ids.lock` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
 | `rulebook/rules.json` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
 | `rulebook/parts.yaml` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
