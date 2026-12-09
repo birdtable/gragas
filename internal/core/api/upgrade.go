@@ -76,14 +76,10 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
 		Scope: []string{first.lock},
-		Plan: func(ctx context.Context) (model.Plan, error) {
+		Plan: planRead(ask.Command, func(ctx context.Context) (project.UpgradeInput, []model.Input, error) {
 			u, err := readUpgrade(ctx, p, ua)
-			if err != nil {
-				return model.Plan{}, err
-			}
-			delta, sections := project.PlanUpgrade(u.in)
-			return model.Plan{Command: ask.Command, Delta: delta, Sections: sections, Inputs: u.inputs}, nil
-		},
+			return u.in, u.inputs, err
+		}, project.PlanUpgrade),
 		// the plan writes nothing in this build
 		Render: func(model.Delta) ([]model.Target, error) { return nil, nil },
 	}
