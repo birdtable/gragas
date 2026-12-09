@@ -1,0 +1,22 @@
+$ gragas upgrade
+--- exit 6
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+What changes
+  the lock moves from release 0.9.0 to 1.0.0 of fixture-parent: a major release
+  release 1.0.0 is not withdrawn, as the list read on <today> says
+  rule std.errors.2: should to must
+  rule std.errors.3: active to retired
+
+What is written where
+  nothing: this build plans an upgrade and does not apply it yet
+
+Re-keyed or orphaned
+  waiver w-1 of std.errors.3 for internal/legacy: redundant: std.errors.3 is
+  retired in 1.0.0
+
+  declined   nothing was changed: this build shows the plan and does not apply
+  it
+    gragas status
+--- stderr
