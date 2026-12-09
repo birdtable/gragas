@@ -24,7 +24,7 @@ type head struct {
 // depguard deny's reason, and each string an exclusion's text spells up to
 // its first colon. A message that opens with a rule id cites that rule, so an
 // id no rule ever had lets a ban cite a rule that does not exist, and lets an
-// exclusion confine itself to one (gragas#1861). A text that spells no rule
+// exclusion confine itself to one. A text that spells no rule
 // id is not read here; voids judges it. With no id, or no head read, nothing
 // is held, and that is a problem too.
 func Unissued(lint []byte, ids []string) []string {

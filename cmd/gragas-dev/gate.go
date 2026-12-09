@@ -28,7 +28,7 @@ var errGate = errors.New("the gate registry does not hold")
 // baseRef is the revision the head's change record of the surface is held to.
 // It is the remote branch named in full: git resolves a bare
 // origin/main as a tag of that name before the remote branch, so anyone who
-// can push a tag could choose the base (gragas#589).
+// can push a tag could choose the base.
 const baseRef = "refs/remotes/origin/main"
 
 // schemaNames are the schemas of gate/schema, by file.
@@ -48,11 +48,11 @@ type machine struct {
 	// base has none: the head keeps its change record's base line.
 	baseMarks func(ctx context.Context, dir, ref string) ([]byte, error)
 	// baseFile is a file of the repository as the base revision has it, nil
-	// when the base holds none: the subset list only shrinks against it
-	// (gragas#341). Nil is no base.
+	// when the base holds none: the subset list only shrinks against it.
+	// Nil is no base.
 	baseFile func(ctx context.Context, dir, ref, name string) ([]byte, error)
 	// bases are the revisions the head is held to, each a ref the two readers
-	// above take (basesFor, gragas#1866); nil is main alone.
+	// above take (basesFor); nil is main alone.
 	bases func(ctx context.Context, dir string) []string
 	// today is the day an exemption's expiry is judged on, YYYY-MM-DD: the
 	// host's clock (clockToday). Nil gives no day, which is a finding, never
@@ -131,7 +131,7 @@ func gateCommand(ctx context.Context, m machine, dir string, out *say.Speaker) (
 		bases = m.bases(ctx, root.Name())
 	}
 	// The head is held to each base it carries, and a loss against any is a
-	// finding, said once (gragas#1866).
+	// finding, said once.
 	var rep gate.Report
 	seen := map[string]bool{}
 	for i, ref := range bases {
@@ -178,7 +178,7 @@ func gateCommand(ctx context.Context, m machine, dir string, out *say.Speaker) (
 }
 
 // countReads makes in's reads counted: the set it returns holds each path a
-// read gave content for, once. The gate's count line (gragas#695) is its size,
+// read gave content for, once. The gate's count line is its size,
 // the files of the registry and the tree the checks read. Check reads on one
 // goroutine, so the set needs no lock.
 func countReads(in *gate.Inputs) map[string]bool {
@@ -198,7 +198,7 @@ func countReads(in *gate.Inputs) map[string]bool {
 // names goes through root, so no row reaches a file outside the repository,
 // by a path that climbs out, starts at a root or follows a link out of it: a
 // count or an existence a finding prints would tell a head about a file of
-// the machine that runs the gate (gragas#498).
+// the machine that runs the gate.
 func gateInputs(ctx context.Context, m machine, root *os.Root) (gate.Inputs, error) {
 	dir, fsys := root.Name(), root.FS()
 	set, err := jsonschema.Compile(fsys, gate.SchemaDir, withExt(schemaNames())...)
@@ -248,7 +248,7 @@ func withExt(names []string) []string {
 	return out
 }
 
-// outputTimeout ends a command output runs that hangs (gragas#2263). It is a
+// outputTimeout ends a command output runs that hangs. It is a
 // backstop: the longest is a go build of a tool with an empty build cache,
 // minutes under load; a read of git or go takes seconds.
 const outputTimeout = 30 * time.Minute
@@ -300,8 +300,7 @@ func goFor(ctx context.Context, environ []string, h host, dir string, args ...st
 // closureHosts are the platforms the shipped binary's modules are read for:
 // gate.ShippedPlatforms, every system the binary is built for. The list joins
 // what each platform reads, so it is the same whichever host writes or checks
-// it, and a module only one system links is on it for every host (A67,
-// gragas#909).
+// it, and a module only one system links is on it for every host (A67).
 func closureHosts() ([]host, error) {
 	return hostsOf("gate.ShippedPlatforms", gate.ShippedPlatforms())
 }
@@ -349,8 +348,7 @@ func goLinkedModules(ctx context.Context, environ []string, dir string) ([]strin
 // goEnv is how every go command gragas-dev runs over the tree is run: with
 // cgo off, with the host's own toolchain, and with no workspace. A go.mod
 // that asks for a newer Go fails by name instead of having go fetch and run a
-// toolchain (gragas#391), and a go.work in a folder above is never read
-// (gragas#396).
+// toolchain, and a go.work in a folder above is never read.
 func goEnv() []string {
 	return []string{"GOTOOLCHAIN=local", "GOWORK=off", "CGO_ENABLED=0"}
 }

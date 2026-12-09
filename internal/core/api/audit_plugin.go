@@ -29,7 +29,7 @@ type AuditPlugins struct {
 	Journal port.Journal
 	Clock   port.Clock
 	// Tree and Writer mirror the files a read step matches into the scratch
-	// folder (gragas#1173); with neither, a read mirrors nothing.
+	// folder; with neither, a read mirrors nothing.
 	Tree   port.Tree
 	Writer port.Writer
 	// Root is the repository the plugins are installed under.

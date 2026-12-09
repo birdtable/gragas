@@ -10,7 +10,7 @@ import (
 )
 
 // The Prettier preset is the format a project holds its files to, so the
-// pinned Prettier is run over fixtures with it (gragas#1007): a preset whose
+// pinned Prettier is run over fixtures with it: a preset whose
 // values the tool does not hold, or a project config that does not import it,
 // is a broken base. Prettier is a node tool, so it is run by the pinned node
 // that task tools places, from a copy of its folder in a root of the test's

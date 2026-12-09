@@ -34,7 +34,7 @@ func restartLine(t testing.TB, number int, previous, restarts string) (line []by
 	return b, d.String()
 }
 
-// TestARestartBeginsAChainThatGoesOnFromIt (gragas#2603): a restart is the
+// TestARestartBeginsAChainThatGoesOnFromIt: a restart is the
 // first entry of a fresh history: it has no after, names the old last entry
 // and nothing else of it, and the entries after it chain to it with no finding.
 // Risk: a public history cannot start without the private one's content.
@@ -58,7 +58,7 @@ func TestARestartBeginsAChainThatGoesOnFromIt(t *testing.T) {
 	}
 }
 
-// TestARestartThatDoesNotNameWhatItReplacedIsSkipped (gragas#2603): a restart
+// TestARestartThatDoesNotNameWhatItReplacedIsSkipped: a restart
 // line with no restarts, tree, ids_lock or reason is not an entry.
 // Risk: a restart that names nothing cannot be checked against the old chain.
 func TestARestartThatDoesNotNameWhatItReplacedIsSkipped(t *testing.T) {
@@ -81,7 +81,7 @@ func TestARestartThatDoesNotNameWhatItReplacedIsSkipped(t *testing.T) {
 	}
 }
 
-// TestARestartAppendedToAHistoryIsRefused (gragas#2603): a restart anywhere
+// TestARestartAppendedToAHistoryIsRefused: a restart anywhere
 // but first, as a hand-made second restart is, is a finding of its own, and a
 // chain with no restart first has none.
 // Risk: a second restart hides the entries before it from the gate.

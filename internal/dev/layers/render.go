@@ -187,7 +187,7 @@ func (t *Table) ownerRow(w *block, e External) {
 	}
 	// A row below this one holds its own list, and its owners may import the
 	// packages below it, not this package: two rules, so the owners spared
-	// below are spared the deny of the packages below alone (gragas#1672).
+	// below are spared the deny of the packages below alone.
 	ownerRule(w, "own-"+slug(e.Path), files, why, e.Path+"$")
 	ownerRule(w, "own-"+slug(e.Path)+"-below", below, why, e.Path+"/")
 }

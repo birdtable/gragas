@@ -216,7 +216,7 @@ func tools(cfg config.Config, d shell.Dialect) *tool.Tool {
 		Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Dialect: d, Cache: config.ToolsDir(cfg.CacheDir), Self: self(), AccountHome: systemHome()})
 }
 
-// netblock is the sandbox setting's value for go-proc's block (gragas#923).
+// netblock is the sandbox setting's value for go-proc's block.
 const netblock = "netblock"
 
 // sandboxFor is the Sandbox adapter: scratch folders in the cache folder,
@@ -260,7 +260,7 @@ func systemHome() string {
 // and no --json name them, and each refuses, on usage, any argv but the
 // fixed shape the parent writes. ok is false for every other start. main
 // asks it first, before any other call, as internal/blockedfirst_test.go
-// holds of every main that sets go-proc's block (gragas#1769).
+// holds of every main that sets go-proc's block.
 func blockedChild() (code int, ok bool) { return dispatched(os.Args[1:], os.Stdout, os.Stderr) }
 
 // dispatched is blockedChild with its argv and streams, so a test drives it

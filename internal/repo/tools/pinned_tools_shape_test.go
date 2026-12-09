@@ -8,13 +8,13 @@ import (
 	"testing"
 )
 
-// The task tools half of gragas#1088 (its parts A, B and C) is held in Go since the node check and
-// the go tools' loop left the Taskfile (gragas#1655): cmd/gragas-dev's
+// The task tools half (its parts A, B and C) is held in Go since the node check and
+// the go tools' loop left the Taskfile: cmd/gragas-dev's
 // TestToolsCheckHoldsNodeToNodeVersionWhateverTheLineEnds and
 // TestToolsGoHoldsAWindowsToolByItsExeNameWithoutAnExecuteBit.
 
 // bareToolLookups are the lines of a test file that open the repository's own pinned tool by a bare name, which
-// task tools places as <tool>.exe on Windows (gragas#1370): a join of the root below .tools/bin ending in a
+// task tools places as <tool>.exe on Windows: a join of the root below .tools/bin ending in a
 // literal name, and a ./.tools/bin/ path. The helper pinnedPath is the one place the name gets its suffix; a
 // scratch folder's own fake (a join of dir, not of the root) is no lookup of the real tool.
 func bareToolLookups(text string) []string {
@@ -28,7 +28,7 @@ func bareToolLookups(text string) []string {
 	return out
 }
 
-// TestNoTestOpensAPinnedToolByItsBareName holds (gragas#1370) that the tests of internal and internal/repo look a pinned tool
+// TestNoTestOpensAPinnedToolByItsBareName holds that the tests of internal and internal/repo look a pinned tool
 // up through pinnedPath. Planted: a join of the root ending in "node", and a ./.tools/bin/task path, are
 // named; the helper's call and a scratch folder's fake are not.
 func TestNoTestOpensAPinnedToolByItsBareName(t *testing.T) {
@@ -52,7 +52,7 @@ func TestNoTestOpensAPinnedToolByItsBareName(t *testing.T) {
 		}
 	}
 	// internal's tests are split by subject into internal/repo/<group>, and the helpers they share
-	// are internal/repo/repotest's (gragas#2648): each is read, from the root.
+	// are internal/repo/repotest's: each is read, from the root.
 	var files []string
 	for _, pattern := range []string{"internal/*_test.go", "internal/repo/*/*_test.go", "internal/repo/repotest/*.go"} {
 		matched, err := filepath.Glob(filepath.Join(root, filepath.FromSlash(pattern)))

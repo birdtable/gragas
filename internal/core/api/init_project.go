@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
@@ -56,6 +57,18 @@ func projectInitFiles() []string {
 // problem is the first thing wrong with the form, "" when there is none, as
 // the flag that answers it.
 func (f ProjectInit) problem() string {
+	if p := f.releaseProblem(); p != "" {
+		return p
+	}
+	if len(f.Parts) == 0 {
+		return "name at least one part with --parts"
+	}
+	return ""
+}
+
+// releaseProblem is the first thing wrong with the answers that name the
+// release, as problem says it, "" when there is none.
+func (f ProjectInit) releaseProblem() string {
 	switch {
 	case strings.TrimSpace(f.Rulebook) == "":
 		return "name the rulebook with --rulebook"
@@ -67,10 +80,18 @@ func (f ProjectInit) problem() string {
 		return "give the hash the release's tree must have with --content-hash: the maintainer states it"
 	case !strings.HasPrefix(f.ContentHash, release.TreeHash):
 		return "--content-hash is the sum of the release's tree, t2: and 64 hex digits: a pin holds no other"
-	case len(f.Parts) == 0:
-		return "name at least one part with --parts"
 	}
 	return ""
+}
+
+// CheckRelease judges the answers that name the release alone, as Check does
+// and before the parts are chosen: a question that reads the release is asked
+// only once they hold.
+func (f ProjectInit) CheckRelease() error {
+	if problem := f.releaseProblem(); problem != "" {
+		return errors.New(problem)
+	}
+	return nil
 }
 
 // Check judges the form as InitProject does, and writes and fetches nothing: a
@@ -93,7 +114,8 @@ func (f ProjectInit) Check(p port.Ports) error {
 // which names the resolved release and the digest of its bundle. It writes
 // nothing else, and a project that already has any of them is not this
 // command's to change. A release the cache does not hold is fetched only when
-// rs.Fetch says so, as a run without --apply fetches nothing; the refusal of
+// rs.Fetch says so, which the command sets for a dry run too, the fetch going
+// to the releases cache and not into the project; the refusal of
 // a release that is not the one asked for is the fetch's own, wrapped, never
 // a file written. A form with something wrong in it is an error that names the
 // flag.
@@ -114,12 +136,15 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, err
 		}
-		got, err := fetchFor(ctx, p, f)
+		got, err := readRelease(ctx, p, f)
 		if err != nil {
 			return model.Plan{}, err
 		}
 		var pl model.Plan
-		lock, targets, pl, err = projectPlan(f, got, inputs)
+		lock, targets, pl, err = projectPlan(f, got.held, inputs)
+		if err == nil {
+			pl.Sections = append(pl.Sections, summarySection(f, releaseBook(got)))
+		}
 		if err != nil {
 			return model.Plan{}, err
 		}
@@ -148,17 +173,24 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 
 func lockPath() string { return projectLockPath }
 
-// fetchFor is the release the form names, read by the one path that holds a
+// readRelease is the release the form names, read by the one path that holds a
 // pinned release to its hash: fetched into the cache when the form's releases
-// say so, and otherwise read from it alone, so a plan fetches nothing and
-// says so.
-func fetchFor(ctx context.Context, p port.Ports, f ProjectInit) (release.Fetched, error) {
+// say so, and otherwise read from it alone.
+func readRelease(ctx context.Context, p port.Ports, f ProjectInit) (pinnedRelease, error) {
 	pin := pinned{role: "project", rulebook: f.Rulebook, version: f.Version, source: f.Source, hash: f.ContentHash, field: "--content-hash"}
-	got, err := readPinned(ctx, p, f.Releases, pin)
-	if err != nil {
-		return release.Fetched{}, err
+	return readPinned(ctx, p, f.Releases, pin)
+}
+
+// releaseBook is the release's rules, with their scope and the bindings the
+// release gives them, and its structure.
+func releaseBook(r pinnedRelease) model.Book {
+	book := contract.BookOf(r.doc)
+	at := make(map[model.RuleID]int, len(book.Rules))
+	for i, rule := range book.Rules {
+		at[rule.ID] = i
 	}
-	return got.held, nil
+	attach(book.Rules, at, r.doc.Bindings)
+	return book
 }
 
 // projectInitInputs reads the files init would write, for the plan's input

@@ -36,7 +36,7 @@ func main() {
 	// No signal is handled here: this build links no host/term, whose palette is
 	// an embedded file (A61), so no kit stands in front of the tree and Ctrl+C
 	// takes Go's default. It is built to be checked and never run or shipped
-	// (gragas#917; cmd/gragas leaves its signals to the kit).
+	// (cmd/gragas leaves its signals to the kit).
 	ctx := context.Background()
 	cfg, problem := config.Load(os.Getenv, root.ConfigFile(ctx, os.Args[1:]), hosttrust.ReadOwned)
 	os.Exit(root.Execute(ctx, root.Process{

@@ -7,7 +7,7 @@ package trust
 // checked first and opened after, and never through a link at the name or
 // on a pipe that would wait. Every folder on the way to the file is judged
 // first, with Walk, so no account but this one or root can put another file
-// at the name (gragas#1800).
+// at the name.
 
 import (
 	"errors"
@@ -170,7 +170,7 @@ func readOwned(path, me string, roots []string, mounts []string) ([]byte, error)
 
 // above judges every name on the way to the file at path, the folder that
 // holds it and each name above that, with Walk, as git's and the tools'
-// programs are judged (gragas#1800). go-files' ReadOwned judges the file
+// programs are judged. go-files' ReadOwned judges the file
 // alone, so an account that may write a folder on the way could move the
 // file aside and put another file of this account's at the name, a hard link
 // among them, or turn a link on the way to a folder that holds another. A
@@ -180,7 +180,7 @@ func readOwned(path, me string, roots []string, mounts []string) ([]byte, error)
 // that fixes that folder, or, where go-files gives none, the line that makes
 // it this account's only. A name on the way that is no folder, on Windows a
 // path that names a device or a pipe among them, is refused as not a regular
-// file, before anything is opened (gragas#1897). A missing folder is not
+// file, before anything is opened. A missing folder is not
 // there to be read, so it is answered as the read would answer it, matching
 // fs.ErrNotExist; a name the walk cannot read is its *Failed.
 func above(path string, mounts []string) error {
@@ -205,7 +205,7 @@ func aboveOwned(path, dir string, u *Unsafe) *Owned {
 	case u.Entry:
 		// A mount of the variable the walk refused as an entry: the mount is
 		// why, in the words and with the fix the read gives it, since the
-		// mounts setting is in the file this refuses (gragas#1659).
+		// mounts setting is in the file this refuses.
 		return &Owned{Path: path, Why: "is read with the mounts " + MountsVar + " names, and " + u.Observed, Fix: readMountEntryFix, Reason: MountEntry, err: errors.Join(gotrust.ErrMountEntry, u)}
 	case u.Unjudged:
 		// A name whose writers the walk cannot judge: a disk whose owners

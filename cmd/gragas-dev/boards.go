@@ -26,7 +26,7 @@ const boardsUsage = `usage: gragas-dev boards check --node path [-C root]
 // copy of the tree, with the node named, and fails when the copy's files differ from the
 // tree's in either direction (a file missing or extra on either side is red). It replaces the
 // Taskfile's shell of mktemp, mkdir, cp and diff, none of which is the same program on every
-// system (gragas#1228).
+// system.
 func runBoards(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	if len(args) == 0 || args[0] != "check" {
@@ -68,7 +68,7 @@ func boardsCheck(ctx context.Context, root, node string) (problems []string, err
 		return nil, fmt.Errorf("abs: %w", err)
 	}
 	b := filepath.Join(root, "docs", "explorer-boards")
-	// The rebuild's folder is host/trust's FreshFolder (gragas#2264): fresh at
+	// The rebuild's folder is host/trust's FreshFolder: fresh at
 	// 0700 in the account's own temp folder, kept apart from the tree.
 	tmp, remove, err := hosttrust.FreshFolder([]string{root}, "gragas-boards-")
 	if err != nil {

@@ -61,6 +61,15 @@ func (l *ProjectLock) CopiedPresets() []Digested {
 	return l.Copied
 }
 
+// AgentOptIn is the lock's agent opt-in: the folders allowed, the reviewer
+// format and the hook files, or none when there is no lock.
+func (l *ProjectLock) AgentOptIn() LockAgents {
+	if l == nil {
+		return LockAgents{}
+	}
+	return l.Agents
+}
+
 // LockRelease is the release a lock resolved.
 type LockRelease struct {
 	// Rulebook is the rulebook's short name.
@@ -101,6 +110,18 @@ type LockAgents struct {
 	Folders []string
 	// Reviewer is the reviewer format chosen, "" when none is.
 	Reviewer string
+	// Hooks name, for an allowed folder, the file its agent's hook line goes
+	// in: at most one for each folder, none when the lock names none.
+	Hooks []LockAgentHook
+}
+
+// LockAgentHook is the file an allowed agent folder's hook line goes in, the
+// one file a check of the project reads for that line.
+type LockAgentHook struct {
+	// Folder is the allowed agent folder the row is for, as Folders writes it.
+	Folder string
+	// File is the file, relative to the project root and inside Folder.
+	File string
 }
 
 // LockYes is one plan accepted.
@@ -150,6 +171,21 @@ type WithdrawnList struct {
 	Read string
 	// Releases are the release versions the list withdraws.
 	Releases []string
+	// Archived is the rulebook's archive as the list named it, or nil when
+	// no read of it named one. Once recorded it is kept: a list that drops
+	// it is refused (release.ReadWithdrawn). Decides: a project pinned to a
+	// release of the rulebook is warned that it is archived.
+	Archived *StateArchive
+}
+
+// StateArchive is a rulebook's archive as its withdrawn list, read unsigned,
+// names it: the successor its maintainer names and the day. Both are display
+// only: that the list names an archive is what decides.
+type StateArchive struct {
+	// Successor is the rulebook the list names to switch to. Display only.
+	Successor string
+	// Date is the day it was archived, YYYY-MM-DD. Display only.
+	Date string
 }
 
 // For is s as the list of source speaks: the last fetch is the day that list
@@ -169,25 +205,31 @@ func (s ProjectState) For(source string) ProjectState {
 // Releases are the releases source's list withdrew when it was last read,
 // none for a source the file holds no list of.
 func (s ProjectState) Releases(source string) []string {
-	for _, l := range s.Withdrawn {
-		if l.Source == source {
-			return l.Releases
-		}
-	}
-	return nil
+	return s.List(source).Releases
 }
 
-// Read is s with the list of source made the releases read on day: the list
-// of another source stays, the rows are sorted by source, and the last fetch
-// is the latest day any of them was read.
-func (s ProjectState) Read(source, day string, releases []string) ProjectState {
+// List is the list of source as it was last read, the zero list for a
+// source the file holds no list of.
+func (s ProjectState) List(source string) WithdrawnList {
+	for _, l := range s.Withdrawn {
+		if l.Source == source {
+			return l
+		}
+	}
+	return WithdrawnList{}
+}
+
+// Read is s with the list of source made the releases and the archive read
+// on day: the list of another source stays, the rows are sorted by source,
+// and the last fetch is the latest day any of them was read.
+func (s ProjectState) Read(source, day string, releases []string, archived *StateArchive) ProjectState {
 	rows := make([]WithdrawnList, 0, len(s.Withdrawn)+1)
 	for _, l := range s.Withdrawn {
 		if l.Source != source {
 			rows = append(rows, l)
 		}
 	}
-	rows = append(rows, WithdrawnList{Source: source, Read: day, Releases: releases})
+	rows = append(rows, WithdrawnList{Source: source, Read: day, Releases: releases, Archived: archived})
 	slices.SortFunc(rows, func(a, b WithdrawnList) int { return strings.Compare(a.Source, b.Source) })
 	s.Withdrawn = rows
 	for _, l := range rows {

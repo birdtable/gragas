@@ -142,7 +142,7 @@ func TestSweepHomesRemovesTheHomesNoRunHolds(t *testing.T) {
 	}
 }
 
-// TestAFreshFolderIsNeverSwept (gragas#2264): SweepHomes takes an old Home and
+// TestAFreshFolderIsNeverSwept: SweepHomes takes an old Home and
 // leaves an older FreshFolder beside it, and a prefix that starts as a Home's is
 // refused, so no FreshFolder is ever one SweepHomes can take.
 //
@@ -206,7 +206,7 @@ func within(dir, path string) bool {
 	return err == nil && filepath.IsLocal(rel)
 }
 
-// TestAFreshFolderIsItsCallersAloneAndGoesWithItsRemoval (gragas#2264): two
+// TestAFreshFolderIsItsCallersAloneAndGoesWithItsRemoval: two
 // calls make two folders; the removal one answers takes its folder and all it
 // holds and leaves the other; a temp folder inside a folder of apart is an
 // *Unsafe and nothing is made; and a prefix that would name a folder outside

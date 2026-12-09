@@ -9,8 +9,8 @@ import (
 // GOOS/GOARCH: the four systems gragas runs on, each on both architectures.
 // The gate reads the binary's modules for each and joins them, so
 // gate/closure.txt is the same on every host (A67), and a module one system
-// alone links, such as mousetrap on Windows (gragas#1371) or the flock library
-// go-files' lock takes on Windows (gragas#909), is on the list for every host.
+// alone links, such as mousetrap on Windows or the flock library
+// go-files' lock takes on Windows, is on the list for every host.
 // internal/closure_test.go's closurePlatforms holds the same list.
 func ShippedPlatforms() []string {
 	return []string{"darwin/amd64", "darwin/arm64", "freebsd/amd64", "freebsd/arm64", "linux/amd64", "linux/arm64", "windows/amd64", "windows/arm64"}

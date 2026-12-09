@@ -62,7 +62,7 @@ func restartStaged(t *testing.T, wrote, engine string) (w *porttest.World, root 
 	return w, root, before, after, replay
 }
 
-// TestAStagedRestartIsMadeAgainByAnyEngine (gragas#2603): a commit that
+// TestAStagedRestartIsMadeAgainByAnyEngine: a commit that
 // replaces the history with a restart naming its last entry is replayed from
 // the restart line alone and allowed, by the engine that wrote it and by
 // another, whose version the line records and the replay does not. A restart
@@ -100,7 +100,7 @@ func TestAStagedRestartIsMadeAgainByAnyEngine(t *testing.T) {
 	})
 }
 
-// TestCheckFindsABranchMadeBeforeTheBaseRefRestarted (gragas#2603): origin/main
+// TestCheckFindsABranchMadeBeforeTheBaseRefRestarted: origin/main
 // restarted its history since the branch's merge base, so check lists the
 // one finding that says to make the branch again from origin/main, and none
 // of the rewritten lines; a branch made from the restart has no finding.
@@ -149,7 +149,7 @@ func TestCheckFindsABranchMadeBeforeTheBaseRefRestarted(t *testing.T) {
 	}
 }
 
-// TestARestartInAMergeIsRefused (gragas#2603): a merge whose staged history is
+// TestARestartInAMergeIsRefused: a merge whose staged history is
 // a restart is refused, saying a restart is made in a commit of its own.
 // Risk: the merge path reads the restart's one line as lines appended to both
 // sides and fails, or passes it unreplayed.

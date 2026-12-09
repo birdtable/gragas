@@ -18,7 +18,7 @@ func restartedOf(t testing.TB, restarts model.Digest) []byte {
 	return append(bytes.Join([][]byte{r, next}, []byte("\n")), '\n')
 }
 
-// TestARestartOfTheMergeBasesHistoryIsNoFinding (gragas#2603): a branch whose
+// TestARestartOfTheMergeBasesHistoryIsNoFinding: a branch whose
 // history begins again at a restart that names the merge base's last entry
 // keeps none of the merge base's lines, and the gate finds nothing; a restart
 // that names another entry is one finding of a rewritten history, and none of
@@ -46,7 +46,7 @@ func TestARestartOfTheMergeBasesHistoryIsNoFinding(t *testing.T) {
 	}
 }
 
-// TestABranchMadeBeforeARestartIsOneFinding (gragas#2603): the base ref's
+// TestABranchMadeBeforeARestartIsOneFinding: the base ref's
 // history began again at a restart since the branch was made, and the branch
 // holds the old lines. The gate lists one finding, first, that names the base
 // ref and how to make the branch again, and none of the rewritten or chain

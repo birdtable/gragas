@@ -205,11 +205,24 @@ type Plans interface {
 	// it holds to the one its pin names, both from the releases cache. This
 	// build writes nothing: the plan is shown and the run ends declined.
 	Upgrade(ctx context.Context, cmd Cmd) int
+	// Ledgers are the plans of the project's two ledgers, the waivers and the
+	// baselines.
+	Ledgers
+}
+
+// Ledgers are the plans of the project's ledgers, each a change of one
+// entry of its file, against the release the lock names.
+type Ledgers interface {
 	// Waive plans adding one waiver of a rule for a path to the project's
 	// waivers file, against the release the lock names. A request with a
 	// field missing is refused, and an active waiver of the same rule and
 	// path ends done, with nothing to do.
 	Waive(ctx context.Context, cmd Cmd, req model.WaiveRule) int
+	// Baseline plans recording one baseline in the project's baselines file,
+	// or lowering the count of one recorded. A count above the recorded one
+	// is refused with the growth named, and a request that changes nothing
+	// ends done, with nothing to do.
+	Baseline(ctx context.Context, cmd Cmd, req model.CountBaseline) int
 }
 
 // Sources are the plans of the sources a rule cites, each through the one

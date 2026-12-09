@@ -23,11 +23,12 @@ type stateRun struct {
 // stateChecks adds to out what the project's state file says of this machine,
 // and a warning finding when git tracks the file. For a project pinned to a
 // release it holds the release to the withdrawn list (withdrawnChecks), which
-// may fetch the list and write it back to the file. A row it adds names no
+// may fetch the list and write it back to the file, and answers the list it
+// took, so the release step reads its archive. A row it adds names no
 // tool, so the check still ends done.
-func stateChecks(ctx context.Context, p port.Ports, l project.Loaded, run stateRun, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
+func stateChecks(ctx context.Context, p port.Ports, l project.Loaded, run stateRun, ask ProjectAsk, out model.ProjectCheck) (model.ProjectCheck, listRead) {
 	if ask.Files.State == "" {
-		return out
+		return out, listRead{}
 	}
 	file := path.Join(l.Folder, ask.Files.State)
 	data, err := p.Tree.Read(l.Root, file)
@@ -36,6 +37,7 @@ func stateChecks(ctx context.Context, p port.Ports, l project.Loaded, run stateR
 	if present && err == nil {
 		held, err = project.ParseState(file, data)
 	}
+	var taken listRead
 	tracked, trackErr := false, error(nil)
 	if present {
 		tracked, trackErr = trackedAt(ctx, l.Root, file, ask.OpenHistory)
@@ -44,14 +46,14 @@ func stateChecks(ctx context.Context, p port.Ports, l project.Loaded, run stateR
 		if present && err != nil {
 			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: project.NotCheckedWithdrawn + ": " + err.Error()})
 		} else {
-			out = withdrawnChecks(ctx, p, l, stateAt{file, held, present, notOwn(file, tracked, trackErr), run.today}, ask, out)
+			out, taken = withdrawnChecks(ctx, p, l, stateAt{file, held, present, notOwn(file, tracked, trackErr), run.today}, ask, out)
 		}
 	}
 	if why := notOwn(file, tracked, trackErr); why == "" {
 		out = recordTools(p, l, file, run.tools, out)
 	}
 	if !present {
-		return out
+		return out, taken
 	}
 	switch {
 	case trackErr != nil:
@@ -60,7 +62,7 @@ func stateChecks(ctx context.Context, p port.Ports, l project.Loaded, run stateR
 		out.Findings = append(out.Findings, gateFinding(model.GateTrackedFiles, file, file, 0,
 			"warning: git tracks this machine's state file", "run git rm --cached "+file+" and add it to .gitignore"))
 	}
-	return out
+	return out, taken
 }
 
 // recordTools makes the state file hold the tools this run found (project.Found),
@@ -110,84 +112,98 @@ func notOwn(file string, tracked bool, err error) string {
 	return ""
 }
 
+// listRead is the withdrawn list of the pin's source as the run took it: the
+// releases it withdraws, the archive it names (nil when none), and how a
+// finding says it speaks. taken is false when no list was taken, so neither
+// the release nor the archive was checked against one.
+type listRead struct {
+	taken    bool
+	releases []string
+	archived *model.StateArchive
+	asOf     string
+}
+
 // withdrawnChecks holds the release read to the withdrawn list, and the
 // release the pin's file names where AtLock read the lock's in its place
 // (l.Bumped), so a bumped pin drops no finding. A list this machine fetched
 // recently enough (project.Stale) speaks as it is. Otherwise
 // the list is read at the tip of the pin's source (release.ReadWithdrawn),
-// held to the releases this machine's own file keeps: a list that drops one is
-// refused, and a refused list or one that could not be read is a row that says
-// why, with nothing written. A list read live makes today the file's last
-// fetch; one read from the cache keeps the date of the last fetch that reached
-// the source, and past ask.WithdrawnDays it does not speak, a row says so. A
-// file that is this machine's own, with the date known, is made to hold the
-// list (WriteState, which leaves a file that says the same untouched). A list
-// that names the release is a warning finding.
-func withdrawnChecks(ctx context.Context, p port.Ports, l project.Loaded, s stateAt, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
+// held to the releases and the archive this machine's own file keeps: a list
+// that drops one is refused, and a refused list or one that could not be read
+// is a row that says why, with nothing written. A list read live makes today
+// the file's last fetch; one read from the cache keeps the date of the last
+// fetch that reached the source, and past ask.WithdrawnDays it does not speak,
+// a row says so. A file that is this machine's own, with the date known, is
+// made to hold the list (WriteState, which leaves a file that says the same
+// untouched). A list that names the release is a warning finding. The list
+// taken is answered too, so the release step reads the archive it names.
+func withdrawnChecks(ctx context.Context, p port.Ports, l project.Loaded, s stateAt, ask ProjectAsk, out model.ProjectCheck) (model.ProjectCheck, listRead) {
 	version := l.Pin.Version
 	// the list of the pin's own source: the file holds one for each rulebook
 	own := s.held.For(l.Pin.Source)
 	stale := project.Stale(s.file, own, s.present, s.today, ask.WithdrawnDays)
-	list, asOf := s.held.Releases(l.Pin.Source), "as the list read on "+own.LastFetch+" says"
+	kept := s.held.List(l.Pin.Source)
+	got := listRead{taken: true, releases: kept.Releases, archived: kept.Archived, asOf: "as the list read on " + own.LastFetch + " says"}
 	if s.notOwn != "" || stale != "" {
 		var why string
-		if list, asOf, why = readWithdrawn(ctx, p, l, s, stale, &out); why != "" {
-			return notCheckedWithdrawn(out, why)
+		if got, why = readWithdrawn(ctx, p, l, s, stale, &out); why != "" {
+			return notCheckedWithdrawn(out, why), listRead{}
 		}
 	}
 	for _, v := range []string{version, l.Bumped} {
-		if v != "" && slices.Contains(list, v) {
+		if v != "" && slices.Contains(got.releases, v) {
 			out.Findings = append(out.Findings, gateFinding(model.GateWithdrawn, "release "+v, s.file, 0,
-				"warning: release "+v+" is withdrawn, "+asOf, "upgrade to a release the withdrawn list does not name"))
+				"warning: release "+v+" is withdrawn, "+got.asOf, "upgrade to a release the withdrawn list does not name"))
 		}
 	}
-	return out
+	return out, got
 }
 
 // readWithdrawn reads the list at the tip of the pin's source and, in a file
-// that is this machine's own with the date known, records it. It answers the
-// list and how a finding says it speaks (as of the run's own day for a live
-// read, the file's last fetch for a cached one, and for a cached one of a file
-// that is not this machine's, "as the cached list says, its date not known"),
-// or why the list could not be taken. A cached list past its limit adds the row
-// (stale) to out, and so does one cached for a file that is not this machine's
-// own, whose last fetch cannot vouch for it.
-func readWithdrawn(ctx context.Context, p port.Ports, l project.Loaded, s stateAt, stale string, out *model.ProjectCheck) (list []string, asOf, why string) {
+// that is this machine's own with the date known, records it, its archive
+// with it. It answers the list, the archive and how a finding says they speak
+// (as of the run's own day for a live read, the file's last fetch for a cached
+// one, and for a cached one of a file that is not this machine's, "as the
+// cached list says, its date not known"), or why the list could not be taken.
+// A cached list past its limit adds the row (stale) to out, and so does one
+// cached for a file that is not this machine's own, whose last fetch cannot
+// vouch for it.
+func readWithdrawn(ctx context.Context, p port.Ports, l project.Loaded, s stateAt, stale string, out *model.ProjectCheck) (got listRead, why string) {
 	day := s.held.For(l.Pin.Source).LastFetch
-	var kept []string
+	var kept model.WithdrawnList
 	if s.notOwn == "" {
-		kept = s.held.Releases(l.Pin.Source)
+		kept = s.held.List(l.Pin.Source)
 	} else {
 		day = ""
 	}
 	read, err := release.ReadWithdrawn(ctx, p.Remote, l.Pin.Source, kept)
 	if _, refused := errors.AsType[*release.Refused](err); refused {
-		return nil, "", "the withdrawn list was refused: " + err.Error()
+		return listRead{}, "the withdrawn list was refused: " + err.Error()
 	}
 	if err != nil {
-		return nil, "", "the withdrawn list could not be read: " + err.Error()
+		return listRead{}, "the withdrawn list could not be read: " + err.Error()
 	}
-	list = release.Releases(read.List)
-	asOf = "as the list read on " + day + " says"
+	got = listRead{taken: true, releases: release.Releases(read.List), archived: release.StateArchive(read.List)}
+	got.asOf = "as the list read on " + day + " says"
 	switch {
 	case !read.Cached && s.today != "":
 		day = s.today
-		asOf = "as the list read on " + day + " says"
+		got.asOf = "as the list read on " + day + " says"
 	case !read.Cached:
-		asOf = "as the list read on this run says"
+		got.asOf = "as the list read on this run says"
 	case s.notOwn != "":
-		asOf = "as the cached list says, its date not known"
+		got.asOf = "as the cached list says, its date not known"
 		*out = notCheckedWithdrawn(*out, "the source could not be reached and "+s.notOwn+", so the list is the cache's and its date is not known")
 	case stale != "":
 		*out = notCheckedWithdrawn(*out, stale)
 	}
 	if s.notOwn == "" && s.today != "" && day != "" {
-		next := s.held.Read(l.Pin.Source, day, slices.Sorted(slices.Values(list)))
+		next := s.held.Read(l.Pin.Source, day, slices.Sorted(slices.Values(got.releases)), got.archived)
 		if _, err := WriteState(p.Tree, p.Writer, l.Root, s.file, next); err != nil {
 			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the withdrawn list was read but not recorded: " + err.Error()})
 		}
 	}
-	return list, asOf, ""
+	return got, ""
 }
 
 // notCheckedWithdrawn is out with the row that says the withdrawn list was

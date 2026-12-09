@@ -76,7 +76,7 @@ func TestTheBrowsersFolderIsHeldToItsPinAndAPlantedFileIsRefused(t *testing.T) {
 	if code := run(context.Background(), args, &out, &errs); code != exitFailed || !strings.Contains(errs.String(), pin) {
 		t.Fatalf("a planted file passed, or the refusal does not name the pin: %d %s", code, errs.String())
 	}
-	// the pin of the older format, browsers1:, is refused by name (gragas#1451)
+	// the pin of the older format, browsers1:, is refused by name
 	old := "browsers1:" + strings.TrimPrefix(pin, "browsers2:")
 	if err := os.WriteFile(filepath.Join(dir, "tools.yaml"), []byte("browsers:\n  platforms:\n    linux/amd64: {tree: "+old+"}\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -89,7 +89,7 @@ func TestTheBrowsersFolderIsHeldToItsPinAndAPlantedFileIsRefused(t *testing.T) {
 
 // TestEverySystemToolsYamlListsHasABrowsersRow: each system a tool of tools.yaml is pinned for has
 // a row under browsers.platforms, a digest or an unmeasured row that says why, so the step names
-// the row and refuses, never reads "no pin" for a system the file knows (gragas#1828).
+// the row and refuses, never reads "no pin" for a system the file knows.
 func TestEverySystemToolsYamlListsHasABrowsersRow(t *testing.T) {
 	t.Parallel()
 	yaml, err := os.ReadFile(filepath.Join("..", "..", "tools.yaml"))
@@ -116,7 +116,7 @@ func TestEverySystemToolsYamlListsHasABrowsersRow(t *testing.T) {
 	}
 }
 
-// TestTheToolsStepEndsGreenOnAnUnmeasuredSystemAndTheMembersStillRefuseIt (gragas#1984): with --unmeasured-ok, which
+// TestTheToolsStepEndsGreenOnAnUnmeasuredSystemAndTheMembersStillRefuseIt: with --unmeasured-ok, which
 // task tools passes, a system whose row says unmeasured ends green on one line naming it and makes no folder; the same
 // row without the flag, as a member that runs a browser calls it, is refused by name; a system with no row is red either
 // way; a measured system is checked as before, flag or none. Planted failures: a flag that also forgives a missing row

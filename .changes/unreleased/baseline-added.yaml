@@ -1,0 +1,12 @@
+kind: Added
+body: >-
+  **`gragas baseline` records a counted debt.** In a project, `gragas baseline <id> --rule --tool
+  --count --baseline-owner --zero-by` plans one baseline in `.gragas/baselines.yaml`, and `--apply`
+  writes it. The count is the person's: gragas runs no tool to count it. A recorded baseline takes
+  `--count` again to lower it, and a count above the recorded one is refused, naming the growth, since
+  a count may only shrink. Its zero-by may only come earlier, and its rule and tool stay its own. A
+  count of 0 closes the baseline and keeps the record, and a request that changes nothing ends
+  "done, nothing to do". A baseline that points at the tool's own baseline file is refused by hand,
+  and a baselines file not in gragas's own form is refused and left as it is, since a baseline writes
+  the file whole.
+time: 2026-12-09T05:30:00.00000Z

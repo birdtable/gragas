@@ -97,7 +97,7 @@ func hashedPaths() []string {
 	}
 }
 
-// attributesProblems holds a .gitattributes to gragas#1609: one rule for the whole repository, * text=auto eol=lf,
+// attributesProblems holds a .gitattributes to one rule for the whole repository, * text=auto eol=lf,
 // so every text file is checked out with \n whatever core.autocrlf a clone has; each path of hashed stays -text; and no
 // tracked text file holds a carriage return, so `git add --renormalize .` changes no tracked byte. files are the
 // tracked paths and read gives one's bytes. A file list that is empty is no subject: it is refused.
@@ -133,7 +133,7 @@ func attributesProblems(attrs string, files []string, read func(rel string) ([]b
 	return out, nil
 }
 
-// TestGitattributesKeepsOneRuleForTheWholeRepo holds gragas#1609: the whole-repo line ending rule is in
+// TestGitattributesKeepsOneRuleForTheWholeRepo: the whole-repo line ending rule is in
 // .gitattributes, each path a digest is taken over stays -text, and no tracked text file has a CRLF in the
 // index, which is what `git add --renormalize .` would change.
 func TestGitattributesKeepsOneRuleForTheWholeRepo(t *testing.T) {

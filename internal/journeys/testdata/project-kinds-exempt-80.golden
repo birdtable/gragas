@@ -29,6 +29,8 @@ Not checked
   key, so the names check did not run
   gragas counts rules were not checked: no rule of the rulebook binds a count
   key, so the counts did not run
+  wiring not checked: the pre-commit hook, the pre-push hook, the CI line, as
+  the wiring names no file for them
 
-  done       6 findings, 1 exempt, 5 not checked
+  done       6 findings, 1 exempt, 6 not checked
 --- stderr

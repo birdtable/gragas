@@ -9,9 +9,9 @@ import (
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
-// TestTheGateRunsThePinnedVale (gragas#1119): the vale task tools places in
+// TestTheGateRunsThePinnedVale: the vale task tools places in
 // .tools/bin is the program tools.yaml pins, held by the sha256 of its program
-// as the preset test of docs.voice.2 (gragas#1097) will hold it, and its
+// as the preset test of docs.voice.2 will hold it, and its
 // version run says the pin's line. The plant: a copy of tools.yaml whose
 // every vale sum is moved holds the same program to none of them, so a sum
 // that is not the program's is red. A member names it as {{.TOOLS}}/vale and

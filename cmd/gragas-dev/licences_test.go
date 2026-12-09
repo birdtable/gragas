@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// TestTheLicencesListIsTheCommaJoinedIdsAndRedOnNone holds gragas#1228's replacement of the
+// TestTheLicencesListIsTheCommaJoinedIdsAndRedOnNone holds the replacement of the
 // grep and paste of licences-system: comments and blanks are skipped, the ids are joined with
 // commas, and a file with no id, or no file, is red.
 func TestTheLicencesListIsTheCommaJoinedIdsAndRedOnNone(t *testing.T) {
@@ -35,7 +35,7 @@ func TestTheLicencesListIsTheCommaJoinedIdsAndRedOnNone(t *testing.T) {
 	}
 }
 
-// TestTheLicencesIgnoreListsTheModulesOfTheSourcesAndRefusesAWildcard holds gragas#1265: the
+// TestTheLicencesIgnoreListsTheModulesOfTheSourcesAndRefusesAWildcard: the
 // member passes over only the modules a row names, comma-joined for go-licenses --ignore; a row
 // that is not six fields, or names a wildcard, is red.
 func TestTheLicencesIgnoreListsTheModulesOfTheSourcesAndRefusesAWildcard(t *testing.T) {
@@ -66,7 +66,7 @@ func TestTheLicencesIgnoreListsTheModulesOfTheSourcesAndRefusesAWildcard(t *test
 	}
 }
 
-// TestTheLicencesIgnorePassesOverAModuleTheListTakesOneSideOf holds gragas#1455: a
+// TestTheLicencesIgnorePassesOverAModuleTheListTakesOneSideOf: a
 // "<module> takes <id>" row of the allowlist puts its module on go-licenses --ignore, after the
 // sources' modules, only when <id> is a plain id of the same list. A row taking an id the list
 // does not allow, a row of another shape, or a wildcard is red. With no row in either file the

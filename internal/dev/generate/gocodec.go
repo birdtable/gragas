@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// The Go codec (gragas#563). Every declaration gets ToCanon, the value as
+// The Go codec. Every declaration gets ToCanon, the value as
 // canon's Value tree with the members encoding/json wrote for the type, and
 // FromCanon, which reads a value canon decoded back into the type, refusing a
 // member no field has under its exact name. So the contract context turns a

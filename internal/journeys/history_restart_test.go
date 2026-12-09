@@ -58,7 +58,7 @@ func historyLines(t *testing.T, dir string) (string, []map[string]any) {
 	return string(b), out
 }
 
-// TestARestartedHistoryGoesPublicAndABranchMadeBeforeItIsRefused (gragas#2603):
+// TestARestartedHistoryGoesPublicAndABranchMadeBeforeItIsRefused:
 // a book with a history of its own restarts, through the built binary over a
 // real repository. The restarted history.jsonl is one restart line that holds
 // no word of the old lines: the names gate, given a list of the old lines'

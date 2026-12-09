@@ -28,7 +28,7 @@ func restartOfBase(in GateIn, r Entry) []model.GateFinding {
 }
 
 // restartedSince is the finding of a branch made before the base ref's
-// history began again at a restart (gragas#2603): the base's tip begins at a
+// history began again at a restart: the base's tip begins at a
 // restart the merge base does not, and HEAD does not begin at it either. The
 // branch's lines hold to a history the base no longer has, so it is made
 // again from the restart, with the commands of its own entries. since are

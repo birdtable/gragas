@@ -15,7 +15,7 @@ const (
 	// KindAllow is an identifier any package may use: the rest of the line
 	// is why it is safe on every system.
 	KindAllow = "allow"
-	// KindLater is an identifier a row of gragas#1750 bans and has not
+	// KindLater is an identifier a ban row names and has not
 	// banned yet: the rest of the line names the issue and the row. The
 	// kind only shrinks against the merge base.
 	KindLater = "later"

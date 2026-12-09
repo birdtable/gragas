@@ -85,7 +85,7 @@ func staleOf(root *os.Root, files []rendered) ([]rendered, error) {
 // tokensCommand reads the token document in dir, refuses it when a pair is
 // below its floor, and writes the generated files that differ, or under check
 // lists them and writes none. A check that finds them current ends on its
-// count line (gragas#695): the files it compared.
+// count line: the files it compared.
 func tokensCommand(dir string, check bool, out *say.Speaker) (err error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {

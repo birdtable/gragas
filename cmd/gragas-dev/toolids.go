@@ -12,7 +12,7 @@ import (
 // fetch and tools-check, whose line readers each take the first row of an id and
 // stop at its end, share the one refusal: a second row is never read, and a
 // merge that kept both sides of a conflict would otherwise leave a pin the gate
-// does not use (gragas#1488).
+// does not use.
 func readPinsFile(path string) ([]byte, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {

@@ -425,7 +425,7 @@ type recording struct {
 // for its plan, with the preset as the config, and the files its read globs
 // match are handed over as a read result, in the first place after the
 // recorded runs. A file a read takes is left out of the config, as the
-// engine leaves it out (rounds.go unread, gragas#2375), so it counts once
+// engine leaves it out (rounds.go unread), so it counts once
 // against the entries cap; the plan is asked with the whole preset as the
 // config. The declarative SDK reads its rule files from
 // the read and from nowhere else. A plan that asks for no read, or fails, gets no read.
@@ -452,7 +452,7 @@ func (rec recording) split(ctx context.Context, p Caller, version string, t plug
 			read[f.Path] = true
 		}
 	}
-	// A file the read took is left out of the config, as the engine leaves it out (rounds.go unread, gragas#2375).
+	// A file the read took is left out of the config, as the engine leaves it out (rounds.go unread).
 	all = slices.DeleteFunc(all, func(c plugin.Config) bool { return read[c.Path] })
 	return all, append(slices.Clone(rec.have), plugin.Result{Round: round, Step: step, Kind: plugin.KindRead, Files: files})
 }
