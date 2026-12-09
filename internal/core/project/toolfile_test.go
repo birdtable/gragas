@@ -111,6 +111,9 @@ func TestCountToolFileShowsAFilesKeyEscaped(t *testing.T) {
 // boundary: MaxToolFile (8 MiB is read, 8 MiB and a byte is refused)
 func TestCountToolFileHoldsItsCaps(t *testing.T) {
 	t.Parallel()
+	if project.MaxToolCount != 2147483647 || project.MaxToolFile != 8388608 {
+		t.Errorf("the caps are %d and %d bytes, want 2147483647 and 8388608: a cap only narrows", project.MaxToolCount, project.MaxToolFile)
+	}
 	most := project.MaxToolCount
 	one := func(n int) string { return `{"a.js":{"r":{"count":` + strconv.Itoa(n) + `}}}` }
 	two := func(a, b int) string {
