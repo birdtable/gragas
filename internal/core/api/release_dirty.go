@@ -54,7 +54,7 @@ func dirtyOutside(ctx context.Context, p port.Ports, root model.Root, named []st
 		return nil, err
 	}
 	for _, e := range onDisk {
-		if _, tracked := objects[e.Path]; !tracked && !e.Dir && !inGit(e.Path) && !held(e.Path) {
+		if _, tracked := objects[e.Path]; !tracked && !e.Dir && !inGit(".") /* red: .git is not skipped */ && !held(e.Path) {
 			out = append(out, e.Path)
 		}
 	}
