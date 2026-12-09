@@ -73,6 +73,8 @@ func (e *ManifestError) Error() string {
 //   - a grant that gives cache_vars when needs does not name cache-vars;
 //   - a manifest with no grant whose id is the tool;
 //   - cache-vars in needs when no grant gives cache_vars;
+//   - a baseline when needs does not name tool-baseline, and tool-baseline
+//     in needs when the manifest holds no baseline;
 //   - a counted.exclusions path, or a counted.loosening at, given a second
 //     time: the schema's uniqueItems compares whole entries, so
 //     it cannot hold one path to one entry, and a path given twice would count
@@ -105,6 +107,9 @@ func Judge(m plugin.Manifest) error {
 		}
 	}
 	if err := judgeCacheFeature(m); err != nil {
+		return err
+	}
+	if err := judgeBaselineFeature(m); err != nil {
 		return err
 	}
 	if !tool {
@@ -346,6 +351,23 @@ func judgeCacheFeature(m plugin.Manifest) error {
 	}
 	if need >= 0 && !held {
 		return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and no grant gives cache_vars: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeatureCacheVars))}
+	}
+	return nil
+}
+
+// judgeBaselineFeature holds baseline and the feature tool-baseline to each
+// other, as judgeCacheFeature holds cache_vars: a baseline when needs does not
+// name the feature is refused at baseline, so an engine without the feature
+// refuses the plugin and never counts a file by a rule it does not read; the
+// feature in needs with no baseline is refused at needs, since a feature is
+// needed only by a manifest that uses it.
+func judgeBaselineFeature(m plugin.Manifest) error {
+	need := slices.Index(m.Needs, plugin.FeatureToolBaseline)
+	switch {
+	case m.Baseline != nil && need < 0:
+		return &ManifestError{Path: "/baseline", Why: fmt.Sprintf("the manifest holds baseline and needs does not name %s: a manifest that holds baseline needs the feature, so an engine without it refuses the plugin and counts no file by it", plugin.Shown(plugin.FeatureToolBaseline))}
+	case m.Baseline == nil && need >= 0:
+		return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and the manifest holds no baseline: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeatureToolBaseline))}
 	}
 	return nil
 }
