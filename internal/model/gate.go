@@ -212,6 +212,16 @@ const (
 	// GateUntestedVersion is a tool the run found at a version the pinned
 	// release's tested set does not hold.
 	GateUntestedVersion GateKind = "untested-version"
+	// GateBaselinePastZeroBy is a baseline of the project's that still counts
+	// something past its zero-by (spec 16.7).
+	GateBaselinePastZeroBy GateKind = "baseline-past-zero-by"
+	// GateBaselineGrown is a baseline whose count is above the one it holds at
+	// the merge base: a count may only shrink (spec 16.7).
+	GateBaselineGrown GateKind = "baseline-grown"
+	// GateEditedCopy is a copied preset whose file no longer has the digest
+	// the lock holds for it as shipped, or is gone (S42). The project owns the
+	// file, so this is a fidelity fact, never a refusal.
+	GateEditedCopy GateKind = "edited-copy"
 )
 
 // ProjectKinds are the kinds of the project check, in the order a listing
@@ -219,7 +229,8 @@ const (
 func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn,
 		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression,
-		GateArchived, GateUpgradeOwed, GateUntestedVersion}
+		GateArchived, GateUpgradeOwed, GateUntestedVersion,
+		GateBaselinePastZeroBy, GateBaselineGrown, GateEditedCopy}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind

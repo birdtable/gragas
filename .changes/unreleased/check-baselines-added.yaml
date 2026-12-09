@@ -1,0 +1,12 @@
+kind: Added
+body: >-
+  **A project check holds its baselines to their zero-by and to the merge base.** `check` in a
+  project reads `.gragas/baselines.yaml` and reports a baseline that still counts something past its
+  zero-by as a `baseline-past-zero-by` finding, and one whose count is above the count the same
+  baseline holds at the merge base of HEAD and the base ref as a `baseline-grown` finding, since a
+  count may only shrink. A baseline the merge base does not hold is new, not grown. Each finding
+  names the baseline's id, rule and tool. The run still ends done unless `--fail-on` names the kind.
+  With no git, no base ref, or a file at the merge base that cannot be read, the growth is not judged
+  and a row says why; with no date, the zero-by is not judged. The check writes no baseline file.
+  Under `--sarif`, the two kinds are the checks `gragas.project.14` and `gragas.project.15`.
+time: 2026-12-09T00:30:00.00000Z

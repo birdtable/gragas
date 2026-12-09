@@ -49,16 +49,26 @@ type ProjectAsk struct {
 }
 
 // CheckProjectAt finds the project the working folder start is in, with the
-// pin at pinFile, and checks it (project.Load, then CheckProject). A project
-// that is not there to load (no repository, a source not there), a pin that is
-// refused and a pin newer than this gragas reads are each ErrNotReady, in the
-// project's own words: the caller ends the run on not ready.
+// pin at pinFile, and checks it (project.Load, then CheckProject) at the
+// release its lock names (project.AtLock, S14): until an upgrade's yes, a pin
+// bumped past the lock changes nothing the check judges. A project that is not
+// there to load (no repository, a source not there), a pin that is refused, a
+// pin newer than this gragas reads, a lock's release the cache does not hold,
+// and a cached copy the lock's digest does not hold, at the lock's release or
+// at the pin's own where the lock holds it (heldAtPin), are each ErrNotReady,
+// in the project's own words: the caller ends the run on not ready.
 func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (model.ProjectCheck, error) {
 	l, err := project.Load(ctx, p.Tree, p.FileNames, p.Remote, start, pinFile)
 	if err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
 	if l.Records, err = project.ReadRecords(p.Tree, l, project.Names(ask.Files)); err != nil {
+		return model.ProjectCheck{}, projectNotReady(err)
+	}
+	if l, err = project.AtLock(ctx, p.Tree, p.Remote, l, l.Records.Lock, heldToLock(p.Tree, l.Records.Lock)); err != nil {
+		return model.ProjectCheck{}, projectNotReady(err)
+	}
+	if err := heldAtPin(p.Tree, l); err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
 	return checkProject(ctx, p, l, ask)
@@ -95,7 +105,8 @@ func bookReady(rep BookReport, l project.Loaded) error {
 // scope in a unit (project.Scope.Applies), and a rule an exemption lifts in a
 // unit is a line of Exempt; each tool's config files are judged against the
 // bindings of the units they govern (checkConfigs), then the tier contract,
-// the exemptions and the waivers (waiverChecks), then the names, the tracked files and the counts
+// the exemptions, the waivers (waiverChecks), the baselines (baselineChecks)
+// and the copied presets (copyChecks), then the names, the tracked files and the counts
 // (repoChecks). The one file it writes is the explain index, when the ask
 // keeps one and the kept index no longer holds (keepIndex). It runs no tool
 // but the git behind the ask's History. A tool the check was to ask and could
@@ -201,6 +212,8 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date)...)
 	out = waiverChecks(l, ask.Files.Waivers, date, out)
+	out = baselineChecks(ctx, l, ask.Files.Baselines, date, ask, out)
+	out = copyChecks(p.Tree, l, out)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
 	out = repoChecks(ctx, p, l, rep, repo, ask).AddTo(out)
 	tools := found.states(rep.Book.Identity.Tested)
