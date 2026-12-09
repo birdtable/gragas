@@ -1,2 +1,2 @@
 go test fuzz v1
-[]byte("format: 1\nrulebooks:\n  - name: go-basics\n    source: example.com/go-basics\n    kind: rulebook\n    format: 3\n    latest: 1.4.0\n    health:\n      rules-held: 0.98\n")
+[]byte("format: 1\nrulebooks:\n  - name: go-basics\n    source: https://example.com/go-basics\n    kind: rulebook\n    format: 3\n    latest: 1.4.0\n    health:\n      rules-held: 0.98\n")

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/birdtable/gragas/internal/ordered"
 	"github.com/birdtable/gragas/internal/port"
@@ -88,6 +89,8 @@ func ParseRulebookIndex(file string, data []byte) (RulebookIndex, error) {
 		}
 		switch {
 		case row.err != nil:
+		case indexSourceFault(e.Source) != "":
+			row.fail(row.at("source"), "source %s: write an https:// or ssh:// URL, or an absolute, clean path, as a pin does", indexSourceFault(e.Source))
 		case !shortName(e.Name):
 			row.fail(row.at("name"), "name %q is not a short name: write lower case letters, digits and hyphens, starting with a letter", e.Name)
 		case !shortName(e.Kind):
@@ -126,11 +129,11 @@ func rulebookHealth(row *fields) []RulebookHealth {
 		case float64:
 			v = n
 		default:
-			row.fail(h.KeyLine(k), "health %s must be a number, and it is %s", k, ordered.Repr(h.Val(k)))
+			row.fail(h.KeyLine(k), "health %q must be a number, and it is %s", k, ordered.Repr(h.Val(k)))
 			return nil
 		}
-		if !shortName(k) || v < 0 {
-			row.fail(h.KeyLine(k), "health %s is not a name with a number from 0: write lower case letters, digits and hyphens, and 0 or more", k)
+		if !shortName(k) || v < 0 || v-v != 0 {
+			row.fail(h.KeyLine(k), "health %q is not a name with a finite number from 0: write lower case letters, digits and hyphens, and 0 or more", k)
 			return nil
 		}
 		out = append(out, RulebookHealth{Name: k, Value: v})
@@ -283,4 +286,32 @@ func ReadRulebookIndex(ctx context.Context, remote port.Remote, source string) (
 		return RulebookIndexRead{}, err
 	}
 	return RulebookIndexRead{RulebookIndex: x, Commit: tip.Commit, Cached: tip.Cached}, nil
+}
+
+// indexSourceFault is what is wrong with an entry's source, "" when it is one
+// a pin takes: init pins it, and the file is another repository's, so the
+// source is held to the pin's form before anything prints or fetches it. It
+// is an https:// or ssh:// URL with a host, or an absolute path whose rest is
+// clean; never a control character, a :: helper, or a user part, password,
+// query or fragment in a URL. The answer names the fault, never the text, so
+// no line shows a secret.
+func indexSourceFault(source string) string {
+	if fault := secretFault(source); fault != "" {
+		return "holds what only a secret would: it " + fault
+	}
+	if strings.IndexFunc(source, unicode.IsControl) >= 0 || strings.Contains(source, "::") {
+		return "holds a control character or a :: helper"
+	}
+	for _, scheme := range []string{"https://", "ssh://"} {
+		if rest, ok := strings.CutPrefix(source, scheme); ok {
+			if host, _, _ := strings.Cut(rest, "/"); host != "" {
+				return ""
+			}
+			return "has no host"
+		}
+	}
+	if rest, rooted := strings.CutPrefix(source, "/"); rooted && rest != "." && fs.ValidPath(rest) && !strings.Contains(rest, ":") {
+		return ""
+	}
+	return "is not where a release is fetched from"
 }

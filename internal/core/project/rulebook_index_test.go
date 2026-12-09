@@ -16,7 +16,7 @@ const indexSource = "example.com/index"
 const goodIndex = `format: 1
 rulebooks:
   - name: go-basics
-    source: example.com/go-basics
+    source: https://example.com/go-basics
     kind: rulebook
     format: 3
     latest: 1.4.0
@@ -24,7 +24,7 @@ rulebooks:
       rules-held: 0.98
       attention-size: 12
   - name: web-basics
-    source: example.com/web-basics
+    source: https://example.com/web-basics
     kind: rulebook
     format: 3
     latest: 0.9.2
@@ -51,7 +51,7 @@ func TestTheIndexIsRead(t *testing.T) {
 // a refusal that names no line, or a bad entry read as good.
 func TestAnIndexOutOfItsFormatIsRefusedWithItsLine(t *testing.T) {
 	t.Parallel()
-	entry := "  - name: a\n    source: s\n    kind: rulebook\n    format: 1\n    latest: 1.0.0\n"
+	entry := "  - name: a\n    source: https://example.com/a\n    kind: rulebook\n    format: 1\n    latest: 1.0.0\n"
 	for _, tc := range []struct{ name, doc, want string }{
 		{"no format", "rulebooks: []\n", "has no format key"},
 		{"unknown key", "format: 1\nmirror: x\n", "mirror is not a key of the index"},
@@ -61,10 +61,11 @@ func TestAnIndexOutOfItsFormatIsRefusedWithItsLine(t *testing.T) {
 		{"format zero", strings.Replace("format: 1\nrulebooks:\n"+entry, "format: 1\n    latest", "format: 0\n    latest", 1), "whole number from 1"},
 		{"health word", "format: 1\nrulebooks:\n" + entry + "    health:\n      rules-held: high\n", "must be a number"},
 		{"negative health", "format: 1\nrulebooks:\n" + entry + "    health:\n      rules-held: -1\n", "0 or more"},
-		{"no source", strings.Replace("format: 1\nrulebooks:\n"+entry, "    source: s\n", "", 1), "has no source"},
+		{"infinite health", "format: 1\nrulebooks:\n" + entry + "    health:\n      rules-held: .inf\n", "finite number"},
+		{"no source", strings.Replace("format: 1\nrulebooks:\n"+entry, "    source: https://example.com/a\n", "", 1), "has no source"},
 	} {
 		_, err := project.ParseRulebookIndex("index.yaml", []byte(tc.doc))
-		if fe, ok := errors.AsType[*project.FileError](err); !ok || !strings.Contains(err.Error(), tc.want) || fe.Line < 0 || !strings.HasPrefix(err.Error(), "index.yaml:") {
+		if fe, ok := errors.AsType[*project.FileError](err); !ok || !strings.Contains(err.Error(), tc.want) || fe.Line < 1 || !strings.HasPrefix(err.Error(), "index.yaml:") {
 			t.Errorf("%s: ParseRulebookIndex = %v; want a FileError naming index.yaml and %q", tc.name, err, tc.want)
 		}
 	}
@@ -83,7 +84,7 @@ func TestAShortNameResolvesAndAMissOffersTheNearest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e, err := x.Resolve("web-basics"); err != nil || e.Source != "example.com/web-basics" {
+	if e, err := x.Resolve("web-basics"); err != nil || e.Source != "https://example.com/web-basics" {
 		t.Errorf("Resolve(web-basics) = %+v, %v; want its source", e, err)
 	}
 	_, err = x.Resolve("go-basic")
@@ -162,7 +163,7 @@ func FuzzRulebookIndex(f *testing.F) {
 func TestAnIndexIsHeldToItsByteBound(t *testing.T) {
 	t.Parallel()
 	of := func(size int) []byte {
-		const before, after = "format: 1\nrulebooks:\n  - name: a\n    kind: rulebook\n    format: 1\n    latest: 1.0.0\n    source: ", "\n"
+		const before, after = "format: 1\nrulebooks:\n  - name: a\n    kind: rulebook\n    format: 1\n    latest: 1.0.0\n    source: https://", "\n"
 		return []byte(before + strings.Repeat("x", size-len(before)-len(after)) + after)
 	}
 	at := of(project.MaxRulebookIndex)
@@ -175,5 +176,37 @@ func TestAnIndexIsHeldToItsByteBound(t *testing.T) {
 	_, err := project.ParseRulebookIndex("index.yaml", of(project.MaxRulebookIndex+1))
 	if _, ok := errors.AsType[*project.FileError](err); !ok || !strings.Contains(err.Error(), "an index may") {
 		t.Errorf("ParseRulebookIndex of one byte over = %v; want a refusal naming the bound", err)
+	}
+}
+
+// TestAnEntrySourceIsHeldToAPinsForm: the source is another repository's text
+// and init pins it, so one a pin refuses is refused at its line, and the
+// refusal never prints a secret. Planted failure: the source judged only as a
+// non-empty string.
+func TestAnEntrySourceIsHeldToAPinsForm(t *testing.T) {
+	t.Parallel()
+	of := func(source string) []byte {
+		return []byte("format: 1\nrulebooks:\n  - name: a\n    kind: rulebook\n    format: 1\n    latest: 1.0.0\n    source: " + source + "\n")
+	}
+	for _, source := range []string{`"https://example.com/a"`, `"ssh://git@example.com/a"`, `"/srv/rulebooks/a"`} {
+		if x, err := project.ParseRulebookIndex("index.yaml", of(source)); err != nil || len(x.Entries) != 1 {
+			t.Errorf("source %s = %+v, %v; want it read", source, x, err)
+		}
+	}
+	for _, tc := range []struct{ name, source, leak string }{
+		{"a bare host", `example.com/a`, ""},
+		{"a relative path", `rulebooks/a`, ""},
+		{"a control character", `"https://example.com/\u001b[2Ja"`, "\x1b"},
+		{"a helper", `"ext::sh -c x"`, ""},
+		{"a user in https", `"https://tok@example.com/a"`, "tok"},
+		{"a password", `"ssh://u:hunter2@example.com/a"`, "hunter2"},
+		{"a query", `"https://example.com/a?token=hunter2"`, "hunter2"},
+		{"no host", `"https:///a"`, ""},
+		{"an unclean path", `"/srv/../a"`, ""},
+	} {
+		_, err := project.ParseRulebookIndex("index.yaml", of(tc.source))
+		if fe, ok := errors.AsType[*project.FileError](err); !ok || fe.Line != 7 || !strings.Contains(err.Error(), "source") || tc.leak != "" && strings.Contains(err.Error(), tc.leak) {
+			t.Errorf("%s: ParseRulebookIndex = %v; want a FileError at line 7 naming the source, with no secret in it", tc.name, err)
+		}
 	}
 }
