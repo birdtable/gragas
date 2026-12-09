@@ -91,6 +91,7 @@ func TestAPlanIsRefusedOverATreeThatDiffersOutsideTheNamedPaths(t *testing.T) {
 		"outside":                       {map[string]string{"notes.md": "new\n"}, []string{"notes.md"}},
 		"named":                         {map[string]string{"release/bundle.json": "{\"a\":1}\n"}, nil},
 		"the repository's own folder":   {map[string]string{".git/HEAD": "ref: refs/heads/main\n", ".GIT./index": "x\n"}, nil},
+		"a nested .git folder":          {map[string]string{"checkers/wrapcheck-plugin/.git/config": "x\n"}, []string{"checker code wrapcheck-plugin", "checkers/wrapcheck-plugin/.git/config"}},
 		"a new file":                    {map[string]string{"notes2.md": "x\n"}, []string{"notes2.md"}},
 		"a rule file the history lacks": {nil, []string{lacking}},
 	} {
