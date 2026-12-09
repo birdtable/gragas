@@ -700,7 +700,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 8, 2 | check | B | in a project, listing of findings, and the report on request; in a rulebook, the gate listing of S14 | done; findings (fail-on in a project; any finding in a rulebook); refused (in a folder with neither a rulebook nor a pin, naming gragas init) |
 | 8 | waive | P | plan, ending with the suppression text to add | done; declined; refused; not ready |
 | 8 | baseline | P | plan | done; declined |
-| 8 (or 2) | upgrade | B: the project's pin, or a rulebook's own parent, import and upstream pins | plan | done; declined; refused |
+| 8 (or 2) | upgrade | B: the project's pin, or a rulebook's own parent, import and upstream pins | plan | done; declined; refused; not ready |
 | 8 | switch | P | plan | done; declined; refused |
 | 8 | fetch | B | plan (the release the pin names, or in a rulebook the parent's, into the releases cache) | done; refused; not ready |
 | 8 | report | P | report | done; not ready |
@@ -812,7 +812,7 @@ Thirty-nine rows, forty-four entities: four rows hold kin with one owner and one
 | copied presets | each copied preset, by path and digest as shipped, so an edit shows |
 | checker code | each artifact loaded by the project's tools, by digest and publisher |
 | plugin versions | the plugins used when the release was proven (`adapters_used` in release 1) |
-| opted-in folders | the agent folders the project allowed; the reviewer format chosen |
+| opted-in folders | the agent folders the project allowed, and for each the file its agent's hook line goes in, a path inside that folder, where the lock names one; the reviewer format chosen |
 | rendering sums | the sums of every agent and review file written, so an edit shows |
 | yes entries | every plan accepted: who, when, the plan's digest, the command; the yes that takes an unpinned release among them |
 | provenance | the last upgrade or switch: from, to, when, the map used or "preset diff" |

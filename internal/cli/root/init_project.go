@@ -11,7 +11,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 )
 
@@ -22,6 +21,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if !ok {
 		return 1
 	}
+	versionAsked := s.askProject(ctx, cmd, root, &f)
 	s.applied = applyGiven(cmd)
 	run := s.rec.id()
 	if run == "" {
@@ -34,7 +34,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	// the version is the release's, so a default of the rulebook form is no
 	// answer: only one given is read
 	version := ""
-	if cmd.Flags().Changed("version") {
+	if cmd.Flags().Changed("version") || versionAsked {
 		version = f.version
 	}
 	form := coreapi.ProjectInit{
@@ -51,10 +51,13 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 		return s.usage(err.Error(), helpLine(cmd))
 	}
 	form.Releases = s.releases(s.applied, line)
+	if form.Wiring, err = s.projectWiring(ctx, root, f.tools); err != nil {
+		return s.wiringEnded(cmd, err)
+	}
 	change, err := coreapi.InitProject(world, root, form, coreapi.Lines{Command: record, Applies: line, Who: cmd.CommandPath()}, run, s.build.Version)
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
-	s.say("Keep " + config.StateFile + " out of git: it is this machine's, and git must not track it.")
+	s.sayProjectWiring(form.Wiring)
 	return s.plan(ctx, planRun{cmd: cmd, change: change, next: line, ask: s.canAsk()})
 }

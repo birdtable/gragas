@@ -92,10 +92,11 @@ func fullLock() model.ProjectLock {
 		Copied:       []model.Digested{{Name: "tools/golangci.yml", Digest: sum}},
 		Checkers:     []model.LockChecker{{Name: "gragas-checks", Digest: sum, Publisher: "birdtable"}},
 		Adapters:     []model.LockAdapter{{Name: "golangci-lint", Version: "1.0.0"}},
-		Agents:       model.LockAgents{Folders: []string{".claude"}, Reviewer: "review"},
-		Renderings:   []model.Digested{{Name: "AGENTS.md", Digest: sum}},
-		Yes:          []model.LockYes{{Who: "platform-team", When: "2026-11-30", Plan: sum, Command: "upgrade"}},
-		Provenance:   &model.LockProvenance{From: "1.1.0", To: "1.2.0", When: "2026-11-30", Map: "preset diff"},
+		Agents: model.LockAgents{Folders: []string{".claude"}, Reviewer: "review",
+			Hooks: []model.LockAgentHook{{Folder: ".claude", File: ".claude/settings.json"}}},
+		Renderings: []model.Digested{{Name: "AGENTS.md", Digest: sum}},
+		Yes:        []model.LockYes{{Who: "platform-team", When: "2026-11-30", Plan: sum, Command: "upgrade"}},
+		Provenance: &model.LockProvenance{From: "1.1.0", To: "1.2.0", When: "2026-11-30", Map: "preset diff"},
 	}
 }
 
@@ -591,5 +592,47 @@ func TestFormatTwoStateKeepsTheArchivePerSource(t *testing.T) {
 		if want = "proj/.gragas/state.yaml:5: the archive: " + want; err != want {
 			t.Errorf("archived: %s = %q; want %q", archived, err, want)
 		}
+	}
+}
+
+// TestTheLockNamesAnAgentHookFileOnlyInsideAnAllowedFolder: a hooks row is
+// for a folder folders allows, once, and its file is a path in the project
+// inside that folder. Each is refused by file and line otherwise, so no lock
+// points a check at a file the project did not open to its agents. Risk: a
+// lock steers a check's read outside the agent folder, or out of the
+// project. Planted failure: any one of the four checks dropped.
+func TestTheLockNamesAnAgentHookFileOnlyInsideAnAllowedFolder(t *testing.T) {
+	t.Parallel()
+	k := kindNamed(t, "lock")
+	head := "format: 1\nrelease: {rulebook: r, version: 1.0.0, format: 1, contract: \"1.0\"}\nbundle_digest: \"" + sum + "\"\n"
+	hooks := func(folders string, rows ...string) string {
+		doc := head + "agents:\n  folders: [" + folders + "]\n  hooks:\n"
+		for _, r := range rows {
+			doc += "    - " + r + "\n"
+		}
+		return doc
+	}
+	const notPath = " is not a path in the project: write it relative to the project's root, slash-separated, with no empty, . or .. step"
+	for _, c := range []struct {
+		doc  string
+		line int
+		want string
+	}{
+		{hooks(".claude", `{folder: .claude, file: "../settings.json"}`), 7, `agent hook .claude: file "../settings.json"` + notPath},
+		{hooks(".claude", `{folder: .claude, file: ".claude/../../etc/passwd"}`), 7, `agent hook .claude: file ".claude/../../etc/passwd"` + notPath},
+		{hooks(".claude", `{folder: .claude, file: "/.claude/settings.json"}`), 7, `agent hook .claude: file "/.claude/settings.json"` + notPath},
+		{hooks(".claude", `{folder: .claude, file: settings.json}`), 7,
+			"agent hook .claude: file settings.json is not inside the folder .claude: name a file in the agent folder the row is for"},
+		{hooks(".claude", `{folder: .claude, file: .claudex/settings.json}`), 7,
+			"agent hook .claude: file .claudex/settings.json is not inside the folder .claude: name a file in the agent folder the row is for"},
+		{hooks(".claude", `{folder: .cursor, file: .cursor/hooks.json}`), 7,
+			"agent hook .cursor: folder .cursor is not an agent folder the lock allows: allow it under folders, or take the row out"},
+		{hooks(".claude", `{folder: .claude, file: .claude/settings.json}`, `{folder: .claude, file: .claude/other.json}`), 8,
+			"agent hook .claude: folder .claude is written twice: the lock names one hook file for each folder"},
+	} {
+		refusedAt(t, k, c.doc, c.line, c.want)
+	}
+	if _, err := k.parse(k.file, []byte(hooks(".claude, .cursor", `{folder: .claude, file: .claude/settings.json}`, `{folder: .cursor, file: .cursor/hooks.json}`))); err != nil {
+		t.Errorf("the clean control is refused: %v", err)
 	}
 }

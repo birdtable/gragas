@@ -26,6 +26,10 @@ agents:
   folders:
     - .claude
   reviewer: review
+  hooks:
+    -
+      folder: .claude
+      file: .claude/settings.json
 renderings:
   -
     path: AGENTS.md

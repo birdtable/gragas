@@ -116,7 +116,21 @@ type Request struct {
 	// how many: a work event a progress line redraws on, never a timer
 	// (cli.commands.13). Over a run the counts add up to every case asked.
 	Judged func(j Job, n int)
+	// Resolve, when not the zero Link, is linked into every scratch folder
+	// the run makes, as the folder the tool finds its plugins in. The zero
+	// Link links none. A cell is keyed by the tool, its version and its plugin
+	// and never by the content of this folder, so only a run that writes no
+	// grid, Run, may carry one: RunHeld refuses it (ErrResolveUnkeyed). Job
+	// and its Inputs are unchanged by it.
+	Resolve model.Link
 }
+
+// ErrResolveUnkeyed is what RunHeld's error matches when its Request carries a
+// Resolve link. The cells RunHeld makes are written to a grid and kept as
+// proven, and no key holds the content of the linked folder, so a cell proven
+// with other plugins there would be kept. It is refused before any scratch
+// folder is made.
+var ErrResolveUnkeyed = errors.New("a resolve-from folder stands in no cell's key, so a run that writes a grid links none")
 
 // Run runs every case's pair and judges each: the good example must draw no
 // finding of the binding's key at the placed path, and the bad one must draw
@@ -140,14 +154,23 @@ func Run(ctx context.Context, ports port.Ports, req Request) (cells []model.Cell
 		return nil, err
 	}
 	defer func() { err = errors.Join(err, release()) }()
-	return RunHeld(ctx, ports, req)
+	return runJobs(ctx, ports, req)
 }
 
 // RunHeld is Run for a caller that holds both locks already, by Hold: prove
 // keeps one hold across the grid's read, the plan, the run and the grid's
 // write, so no other run writes the grid between them. It takes and gives
-// back no lock.
+// back no lock. A Request with a Resolve link is refused, ErrResolveUnkeyed,
+// before any folder is made.
 func RunHeld(ctx context.Context, ports port.Ports, req Request) (cells []model.Cell, err error) {
+	if req.Resolve != (model.Link{}) {
+		return nil, ErrResolveUnkeyed
+	}
+	return runJobs(ctx, ports, req)
+}
+
+// runJobs runs the jobs of req under the locks its caller holds.
+func runJobs(ctx context.Context, ports port.Ports, req Request) (cells []model.Cell, err error) {
 	if err := asked(req.Level); err != nil {
 		return nil, err
 	}
@@ -473,7 +496,7 @@ func fixturesOf(j Job, batch []placed, files func(placed) []model.File) []model.
 
 // prepare makes the folder of one side and refuses a level lower than asked.
 func prepare(ctx context.Context, sb port.Sandbox, req Request, j Job, fixtures []model.File) (model.Scratch, error) {
-	sc, err := sb.Prepare(ctx, model.Prepare{Level: req.Level, Fixtures: fixtures, Config: j.Config, Seconds: req.Seconds, MemoryMiB: req.MemoryMiB})
+	sc, err := sb.Prepare(ctx, model.Prepare{Level: req.Level, Fixtures: fixtures, Config: j.Config, Seconds: req.Seconds, MemoryMiB: req.MemoryMiB, Resolve: req.Resolve})
 	if errors.Is(err, port.ErrUnavailable) {
 		if req.Level == model.Sandboxed {
 			return model.Scratch{}, &sandboxGone{err}

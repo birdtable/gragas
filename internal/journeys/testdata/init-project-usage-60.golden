@@ -1,4 +1,4 @@
-$ gragas init --kind project --rulebook demo --from https://example.test/demo.git --version 1.0.0 --content-hash t2:short --parts core --kinds go
+$ gragas init --kind project --rulebook demo --from https://example.test/demo.git --version 1.0.0 --content-hash t2:short --parts core --kinds go --tools stub
 --- exit 2
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
