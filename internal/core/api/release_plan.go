@@ -102,28 +102,17 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	if err != nil {
 		return ReleasePlan{}, err
 	}
-	rk := newRankers(p.Plugins, ask.Root).reading(draft.Book.Identity)
-	rk.open(ctx)
-	cmp := bindingCompare(rk.of(ctx))
-	derive := release.Derivation{Previous: prev, First: plan.First, Compare: cmp, Actions: ask.Actions, Words: ask.Words}
-	derive.Toward, err = towardBooks(ctx, p, ask.Releases, draft.Book, ruleMapCompare(rk.of(ctx)))
+	derive, err := derivationOf(ctx, p, ask, draft, prev, plan.First)
 	if err != nil {
-		_ = rk.close()
 		return ReleasePlan{}, err
 	}
-	if cerr := rk.close(); cerr != nil {
-		// a tool no plugin serves is compared as written; any other error ends the run
-		if _, ok := errors.AsType[*UnservedTools](cerr); !ok {
-			return ReleasePlan{}, cerr
-		}
-	}
-	if prev != nil && release.Diff(*prev, draft, cmp).Empty() {
+	if prev != nil && release.Diff(*prev, draft, derive.Compare).Empty() {
 		plan.Nothing = true
 		return plan, nil
 	}
 	got, err := release.Derive(draft, derive)
 	if err != nil {
-		return ReleasePlan{}, err
+		return ReleasePlan{}, fmt.Errorf("derive the release's bump: %w", err)
 	}
 	// the draft carried the last version, so it is held to the bump's only by
 	// the bundle that carries the bump's
@@ -136,25 +125,14 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 		return ReleasePlan{}, err
 	}
 	if got, err = release.Derive(plan.Bundle, derive); err != nil {
-		return ReleasePlan{}, err
+		return ReleasePlan{}, fmt.Errorf("derive the release's changelog: %w", err)
 	}
 	plan.Changelog = got.Changelog
 	// the bundle carries what was derived for it, as the writer requires
 	plan.Bundle.Derived, plan.Bundle.Gaps, plan.Bundle.Bump = true, nil, got.Bumped.Level.String()
 	plan.Bundle.Changelog, plan.Bundle.RuleMaps = got.Changelog, got.RuleMaps
-	plan.Refused = slices.Concat(got.Refusals, plan.Bundle.Refusals)
-	for _, c := range plan.Bundle.Conflicts {
-		plan.Refused = append(plan.Refused, model.BundleRefusal{Subject: c.Entity, Why: "a blocked entry: " + c.Msg})
-	}
-	if slices.ContainsFunc(tags, func(t model.Tag) bool { return t.Name == plan.Tag }) {
-		plan.Refused = append(plan.Refused, model.BundleRefusal{Subject: "the tag " + plan.Tag, Why: "it exists already: a release is never tagged twice"})
-	}
-	dirty, err := dirtyOutside(ctx, p.History, ask.Root, ask.Named)
-	if err != nil {
+	if plan.Refused, err = refusedOf(ctx, p, ask, plan, got, tags); err != nil {
 		return ReleasePlan{}, err
-	}
-	for _, d := range dirty {
-		plan.Refused = append(plan.Refused, model.BundleRefusal{Subject: d, Why: "the tree differs from the last commit outside the paths the release writes"})
 	}
 	plan.Told = told(plan.Bundle, got.Bumped, ask.Expected)
 	if len(plan.Refused) > 0 {
@@ -167,10 +145,47 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	}
 	words, err := release.WordsDigest(plan.Changelog)
 	if err != nil {
-		return ReleasePlan{}, err
+		return ReleasePlan{}, fmt.Errorf("digest the changelog words: %w", err)
 	}
 	plan.Digest = digest.Prefixed(append(body, words...))
 	return plan, nil
+}
+
+// derivationOf is what the release's change is derived from: how bindings
+// compare by the rank of the plugins that serve their tools, and the books the
+// rule maps are made toward. A tool no plugin serves is compared as written.
+func derivationOf(ctx context.Context, p port.Ports, ask ReleaseAsk, draft model.Bundle, prev *model.Bundle, first bool) (release.Derivation, error) {
+	rk := newRankers(p.Plugins, ask.Root).reading(draft.Book.Identity)
+	rk.open(ctx)
+	d := release.Derivation{Previous: prev, First: first, Compare: bindingCompare(rk.of(ctx)), Actions: ask.Actions, Words: ask.Words}
+	toward, err := towardBooks(ctx, p, ask.Releases, draft.Book, ruleMapCompare(rk.of(ctx)))
+	cerr := rk.close()
+	if _, unserved := errors.AsType[*UnservedTools](cerr); cerr != nil && !unserved {
+		return release.Derivation{}, cerr
+	}
+	d.Toward = toward
+	return d, err
+}
+
+// refusedOf is what the release is refused over: what the derivation refuses,
+// what the bundle's checker code is refused over, a blocked entry, a tag that
+// exists, and a tree that differs outside the paths the release writes.
+func refusedOf(ctx context.Context, p port.Ports, ask ReleaseAsk, plan ReleasePlan, got release.Derived, tags []model.Tag) ([]model.BundleRefusal, error) {
+	out := slices.Concat(got.Refusals, plan.Bundle.Refusals)
+	for _, c := range plan.Bundle.Conflicts {
+		out = append(out, model.BundleRefusal{Subject: c.Entity, Why: "a blocked entry: " + c.Msg})
+	}
+	if slices.ContainsFunc(tags, func(t model.Tag) bool { return t.Name == plan.Tag }) {
+		out = append(out, model.BundleRefusal{Subject: "the tag " + plan.Tag, Why: "it exists already: a release is never tagged twice"})
+	}
+	dirty, err := dirtyOutside(ctx, p.History, ask.Root, ask.Named)
+	if err != nil {
+		return nil, err
+	}
+	for _, d := range dirty {
+		out = append(out, model.BundleRefusal{Subject: d, Why: "the tree differs from the last commit outside the paths the release writes"})
+	}
+	return out, nil
 }
 
 // bindingCompare is how two bindings of one entry compare, by the rank of the

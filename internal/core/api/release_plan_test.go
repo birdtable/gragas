@@ -15,11 +15,12 @@ import (
 
 // noMaps drops the fixture's rule map, whose parent import is a release no
 // test here seeds.
-var noMaps = map[string]string{"rulemap/fixture-other.yaml": ""}
+func noMaps() map[string]string { return map[string]string{"rulemap/fixture-other.yaml": ""} }
 
 // planAsk is the ask for the base fixture at root, the release it writes
 // named as the apply names it.
 func planAsk(t *testing.T, root model.Root, rs coreapi.Releases) coreapi.ReleaseAsk {
+	t.Helper()
 	doc := fixtureBundleDoc(t)
 	data, err := os.ReadFile("../../host/assets/release/actions.json")
 	if err != nil {
@@ -67,7 +68,7 @@ func TestAFirstReleaseIsPlannedWithTheVersionIdentityDeclares(t *testing.T) {
 // block it, so neither binding ships, and the release is refused over it.
 func TestAPlanOfABlockedEntryIsRefused(t *testing.T) {
 	t.Parallel()
-	p, root := fixtureWorldIn(t, "repo", noMaps, porttest.Repo{})
+	p, root := fixtureWorldIn(t, "repo", noMaps(), porttest.Repo{})
 	got, err := coreapi.PlanRelease(t.Context(), p, planAsk(t, root, coreapi.Releases{Contracts: p.Schema}))
 	if err != nil {
 		t.Fatalf("PlanRelease: %v", err)
@@ -92,6 +93,7 @@ func TestAPlanIsRefusedOverATreeThatDiffersOutsideTheNamedPaths(t *testing.T) {
 		"named":   {map[string]string{"notes.md": "old\n", "release/bundle.json": "{\"a\":1}\n"}, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			p, root := fixtureWorldIn(t, "repo", unblocked(t, c.change), repo)
 			got, err := coreapi.PlanRelease(t.Context(), p, planAsk(t, root, coreapi.Releases{Contracts: p.Schema}))
 			if err != nil {
@@ -136,7 +138,7 @@ func unblocked(t *testing.T, change map[string]string) map[string]string {
 	if !strings.Contains(text, "key: wrapcheck\n        value: false") {
 		t.Fatalf("%s no longer holds the binding that conflicts", layout)
 	}
-	out := maps.Clone(noMaps)
+	out := noMaps()
 	out[layout] = strings.Replace(text, "key: wrapcheck\n        value: false", "key: unused\n        value: false", 1)
 	maps.Copy(out, change)
 	return out
