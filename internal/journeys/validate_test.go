@@ -172,7 +172,7 @@ func TestValidateJSONCarriesTheSameWordsAndTheContractVersion(t *testing.T) {
 			if err := json.Unmarshal([]byte(r.stdout), &d); err != nil {
 				t.Fatalf("stdout is not one JSON document: %v\n%s", err, r.stdout)
 			}
-			if r.code != tc.code || d.Word != tc.word || d.Total != tc.total || d.Shown != tc.shown || len(d.Findings) != tc.shown || d.Contract != "1.4" || d.Schema != 1 {
+			if r.code != tc.code || d.Word != tc.word || d.Total != tc.total || d.Shown != tc.shown || len(d.Findings) != tc.shown || d.Contract != "1.5" || d.Schema != 1 {
 				t.Errorf("exit %d, doc %+v", r.code, d)
 			}
 			if len(d.Notices) == 0 {
