@@ -1,0 +1,51 @@
+package contract
+
+import "github.com/birdtable/gragas/internal/model"
+
+// projectText is the sentence SARIF shows beside the check of the project
+// kind k.
+func projectText(k model.GateKind) string {
+	switch k {
+	case model.GateToolConfig:
+		return "A tool's config holds a rule's binding weaker than the rule says, or not at all"
+	case model.GateTierContract:
+		return "A tier does not run what the rules say it runs"
+	case model.GateExemption:
+		return "An exemption is expired, names a retired rule, or names no rule"
+	case model.GateNames:
+		return "A name of the private names list is in a tracked file, a path or a commit message"
+	case model.GateTrackedFiles:
+		return "A tracked file is a symbolic link, or tracked paths differ only by case"
+	case model.GateCounts:
+		return "A debt marker or a lint directive is new since the merge base"
+	case model.GateWithdrawn:
+		return "The pinned release is on the rulebook's withdrawn list, as fetched on this machine"
+	case model.GateExpiredWaiver:
+		return "A waiver is written as expired, or its expiry is before the run's date"
+	case model.GateOrphanedWaiver:
+		return "A switch could not re-key a waiver to a rule of the new rulebook"
+	case model.GateWaiverSuppression:
+		return "A waiver's suppression text does not carry its id"
+	default:
+		return ""
+	}
+}
+
+// ProjectChecks are the checks of the project's findings, one for each kind
+// of model.ProjectKinds, in that order, for a Tool that lists them.
+func ProjectChecks() []Check {
+	kinds := model.ProjectKinds()
+	out := make([]Check, 0, len(kinds))
+	for _, k := range kinds {
+		out = append(out, Check{ID: model.ProjectCheckID(k), Text: projectText(k)})
+	}
+	return out
+}
+
+// ProjectResults are the findings of the project check as SARIF results:
+// each under the check of its kind, at its file and line, with its message
+// and fix. A finding of a kind that is not a project kind names no check, and
+// EncodeFindings refuses it.
+func ProjectResults(found []model.GateFinding) []Result {
+	return kindResults(found, model.ProjectCheckID)
+}

@@ -408,24 +408,36 @@ func crashSettings(t *testing.T) (seed uint64, count int) {
 
 // boundaryMap runs the plan of each size once to its end and reads the
 // stage of every boundary it numbered: map[files][boundary] is the stage.
-// The runs go side by side, each in a root of its own.
+// The runs are made once for the whole package, one after another, in the
+// first test that asks: a run that takes a test's parallel slot while it
+// waits for another would starve the runs of the slots they need. Each
+// caller gets a copy it may change.
 func boundaryMap(t *testing.T) map[int][]string {
 	t.Helper()
-	got := make([][]string, maxFiles+1)
-	t.Run("boundaries", func(t *testing.T) {
+	b.boundsOnce.Do(func() {
+		got := make([][]string, maxFiles+1)
+		t.Run("boundaries", func(t *testing.T) {
+			for n := 1; n <= maxFiles; n++ {
+				t.Run(fmt.Sprintf("a plan of %d files numbers its boundaries", n), func(t *testing.T) {
+					got[n] = fullRun(t, n)
+				})
+			}
+		})
+		b.bounds = map[int][]string{}
 		for n := 1; n <= maxFiles; n++ {
-			t.Run(fmt.Sprintf("a plan of %d files numbers its boundaries", n), func(t *testing.T) {
-				t.Parallel()
-				got[n] = fullRun(t, n)
-			})
+			if len(got[n]) == 0 {
+				b.failed = fmt.Sprintf("the full run of %d files numbered no boundary", n)
+				return
+			}
+			b.bounds[n] = got[n]
 		}
 	})
-	out := map[int][]string{}
-	for n := 1; n <= maxFiles; n++ {
-		if len(got[n]) == 0 {
-			t.Fatalf("the full run of %d files numbered no boundary", n)
-		}
-		out[n] = got[n]
+	if b.failed != "" {
+		t.Fatal(b.failed)
+	}
+	out := make(map[int][]string, len(b.bounds))
+	for n, at := range b.bounds {
+		out[n] = slices.Clone(at)
 	}
 	return out
 }
