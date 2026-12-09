@@ -188,7 +188,7 @@ func TestAnEntrySourceIsHeldToAPinsForm(t *testing.T) {
 	of := func(source string) []byte {
 		return []byte("format: 1\nrulebooks:\n  - name: a\n    kind: rulebook\n    format: 1\n    latest: 1.0.0\n    source: " + source + "\n")
 	}
-	for _, source := range []string{`"https://example.com/a"`, `"ssh://git@example.com/a"`, `"/srv/rulebooks/a"`} {
+	for _, source := range []string{`"https://example.com/a"`, `"ssh://git@example.com/a"`, `"/rulebooks/a"`} {
 		if x, err := project.ParseRulebookIndex("index.yaml", of(source)); err != nil || len(x.Entries) != 1 {
 			t.Errorf("source %s = %+v, %v; want it read", source, x, err)
 		}
@@ -202,7 +202,7 @@ func TestAnEntrySourceIsHeldToAPinsForm(t *testing.T) {
 		{"a password", `"ssh://u:hunter2@example.com/a"`, "hunter2"},
 		{"a query", `"https://example.com/a?token=hunter2"`, "hunter2"},
 		{"no host", `"https:///a"`, ""},
-		{"an unclean path", `"/srv/../a"`, ""},
+		{"an unclean path", `"/rulebooks/../a"`, ""},
 	} {
 		_, err := project.ParseRulebookIndex("index.yaml", of(tc.source))
 		if fe, ok := errors.AsType[*project.FileError](err); !ok || fe.Line != 7 || !strings.Contains(err.Error(), "source") || tc.leak != "" && strings.Contains(err.Error(), tc.leak) {
