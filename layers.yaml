@@ -1511,7 +1511,7 @@ contexts:
 # The explorer's modules (docs/architecture.md section 8.2) and what each may
 # import, rendered into the ESLint boundary configuration. A name ending in /*
 # stands for each folder below it, and those folders may not import one another.
-# The paths are the workspace's folders under explorer/packages (M8).
+# The paths are the workspace's folders under explorer/packages.
 explorer:
   why: "arch.ports.8: the explorer's modules have the contexts' independence contract; a view reaches data through the selectors and words through the messages, and no view imports another"
   modules:
