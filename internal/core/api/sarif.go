@@ -50,6 +50,19 @@ func CheckSARIF(c model.RulebookCheck, tag string) ([]byte, error) {
 	return data, nil
 }
 
+// ProjectSARIF is check below a pin as one SARIF document of the contract
+// (cli.output.2): each finding under the check of its kind
+// (contract.ProjectChecks), at the file and line it is about. Every one is
+// written, whatever the kinds --fail-on names. tag is as for ValidationSARIF.
+func ProjectSARIF(p model.ProjectCheck, tag string) ([]byte, error) {
+	tool := contract.Tool{Name: "gragas", Version: sarifVersion(tag), Checks: contract.ProjectChecks()}
+	data, err := contract.EncodeFindings(tool, contract.ProjectResults(p.Findings))
+	if err != nil {
+		return nil, fmt.Errorf("encode the SARIF findings: %w", err)
+	}
+	return data, nil
+}
+
 // validationResults is every finding of v, then every notice at level note.
 func validationResults(v model.Validation) []contract.Result {
 	results := make([]contract.Result, 0, len(v.Findings)+len(v.Notices))
