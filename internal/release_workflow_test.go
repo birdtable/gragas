@@ -256,6 +256,7 @@ func releaseReadProblems(w releaseWorkflow) []string {
 		"for ev in schedule workflow_dispatch; do", "long-runs.yml", "status=completed",
 		"sort -k2 | tail -n 1", "-le 172800", `[ "$a" = "$b" ]`, `--jq .head_sha`, "for f in go.mod go.sum tools/go.mod tools/go.sum; do",
 		`select(.name == "vuln")`, "fails closed",
+		`--jq .display_title`, `[ "$title" = "long runs at $night" ] || fail`,
 	} {
 		if !strings.Contains(record, want) {
 			out = append(out, "release.yml's record job does not read "+want)
@@ -373,6 +374,7 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		"a snapshot build":          {plant(release, "--clean --skip=publish", "--clean --snapshot"), "goreleaser is not the tag's build"},
 		"a system dropped":          {plant(release, ",freebsd/amd64\n", "\n"), "not the Taskfile's CROSS"},
 		"compare skips record":      {plant(release, "needs: [record, build]", "needs: [build]"), "does not wait for record"},
+		"no title check":            {plant(release, `[ "$title" = "long runs at $night" ] || fail`, `[ -n "$title" ] || fail`), `does not read [ "$title" = "long runs at $night" ] || fail`},
 		"no vuln read":              {plant(release, `select(.name == "vuln")`, `select(.name == "fuzz")`), `does not read select(.name == "vuln")`},
 		"a drain stands in":         {plant(release, `[ "$PROVED" = true ] || fail`, `[ "$PROVED" = true ] || gragas-dev proved --tree x || fail`), "reads or runs gragas-dev"},
 		"a red proof passes":        {plant(release, `[ "$PROVED" = true ] || fail`, `[ -n "$PROVED" ] || fail`), `does not read [ "$PROVED" = true ] || fail`},

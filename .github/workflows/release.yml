@@ -150,6 +150,13 @@ jobs:
           [ "$age" -le 172800 ] || fail "the last run of $NIGHTLY on main, run $id, event $ev, began $at, more than two days ago"
           # The scan read main's graph at the run's own commit: hold that graph to the tag's, by blob.
           night=$(gh api "repos/$REPO/actions/runs/$id" --jq .head_sha)
+          # A dispatch may name another commit in its sha input, which its jobs then read, while the run's
+          # head_sha stays the branch's head. Its title (the nightly's run-name) names the commit read:
+          # a dispatch counts only when that is head_sha. A scheduled run has no such input.
+          if [ "$ev" = workflow_dispatch ]; then
+            title=$(gh api "repos/$REPO/actions/runs/$id" --jq .display_title)
+            [ "$title" = "long runs at $night" ] || fail "run $id of $NIGHTLY, event $ev, read another commit than its head $night ($title), so its vuln job says nothing of the tag's graph"
+          fi
           # blob PATH REF: the file's blob sha, or absent when the API answers 404; any other error is
           # red, so two errors never compare equal. Each is assigned on its own line, so set -e ends
           # the step on a red one.
