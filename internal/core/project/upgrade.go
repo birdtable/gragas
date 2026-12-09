@@ -25,14 +25,18 @@ const (
 
 // UpgradeInput is what an upgrade's plan is made of: the rulebook, the
 // lock's release From and the pin's release To, a newer one; each release's
-// rules and checker code; To's changelog; the project's waivers; and what
-// this machine's withdrawn list says of To.
+// rules and checker code; the actions To's changelog owes the project; the
+// project's waivers; and what this machine's withdrawn list says of To.
 type UpgradeInput struct {
 	Rulebook, From, To string
 	Old, New           []model.Rule
-	Changelog          []model.ChangelogEntry
-	OldCode, NewCode   []CheckerCode
-	Waivers            []model.Waiver
+	// Actions are the lines of To's changelog that the move owes the
+	// project, built outside the project check (coreapi's consumerActions),
+	// since every field of a changelog entry is display only. Display only:
+	// each is shown as given.
+	Actions          []string
+	OldCode, NewCode []CheckerCode
+	Waivers          []model.Waiver
 	// Withdrawn is what this machine's withdrawn list says of To, in the
 	// plan's words: withdrawn, not withdrawn, or not checked and why.
 	Withdrawn string
@@ -55,8 +59,8 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 	}
 	changes = append(changes, ruleChanges(in)...)
 	out := []model.Section{{Title: UpgradeChanges, Lines: changes}}
-	if lines := consumerActions(in); len(lines) > 0 {
-		out = append(out, model.Section{Title: UpgradeConsumers, Lines: lines})
+	if len(in.Actions) > 0 {
+		out = append(out, model.Section{Title: UpgradeConsumers, Lines: in.Actions})
 	}
 	out = append(out, model.Section{Title: UpgradeWritten, Lines: []string{"nothing: this build plans an upgrade and does not apply it yet"}})
 	if lines := waiverChanges(in); len(lines) > 0 {
@@ -143,27 +147,6 @@ func ruleChanges(in UpgradeInput) []string {
 		if now.find(r.ID) == nil {
 			out = append(out, "rule "+string(r.ID)+": gone from "+in.To)
 		}
-	}
-	return out
-}
-
-// consumerActions are the entries of To's changelog for the releases after
-// From, up to To, that name an action for a project, each with its remedy
-// and its diff when the entry gives them. Display only.
-func consumerActions(in UpgradeInput) []string {
-	var out []string
-	for _, e := range in.Changelog {
-		if e.ConsumerAction == "" || model.CompareVersions(e.Release, in.From) <= 0 || model.CompareVersions(e.Release, in.To) > 0 {
-			continue
-		}
-		line := e.Release + " " + e.Entity + " " + string(e.Change) + ": " + e.ConsumerAction
-		if e.Remedy != "" {
-			line += "; remedy: " + e.Remedy
-		}
-		if e.Diff != "" {
-			line += "; diff: " + e.Diff
-		}
-		out = append(out, line)
 	}
 	return out
 }

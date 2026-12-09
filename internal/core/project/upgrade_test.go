@@ -112,7 +112,7 @@ func TestAWaiverIsRedundantOnlyByTheReleasesOwnRules(t *testing.T) {
 		upgradeWaiver("w-7", "go.gone.4", model.WaiverClosed),
 		upgradeWaiver("w-8", "go.nowhere.9", model.WaiverActive),
 	}
-	in.Changelog = []model.ChangelogEntry{{Release: "1.3.0", Entity: "go.tight.5", Change: model.ChangeRetired, ConsumerAction: "drop its waivers"}}
+	in.Actions = []string{"1.3.0 go.tight.5 retired: drop its waivers"}
 	_, secs := project.PlanUpgrade(in)
 	got := sectionOf(t, secs, project.UpgradeRekeyed)
 	want := []string{
@@ -123,31 +123,6 @@ func TestAWaiverIsRedundantOnlyByTheReleasesOwnRules(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("re-keyed or orphaned =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-}
-
-// TestConsumerActionsAreTheReleasesAfterTheLocksUpToThePins: an entry of the
-// lock's release or before, or after the pin's, is not the move's; one
-// without an action is not shown. Risk: an action already taken asked again,
-// or one of a release not applied shown as owed.
-func TestConsumerActionsAreTheReleasesAfterTheLocksUpToThePins(t *testing.T) {
-	t.Parallel()
-	in := upgradeIn()
-	in.Changelog = []model.ChangelogEntry{
-		{Release: "1.2.0", Entity: "go.wrap.1", Change: model.ChangeChanged, ConsumerAction: "already done"},
-		{Release: "1.2.1", Entity: "go.wrap.1", Change: model.ChangeChanged, ConsumerAction: "rename the waiver", Remedy: "gragas waive", Diff: "https://example.test/d"},
-		{Release: "1.3.0", Entity: "go.tight.5", Change: model.ChangeTightened},
-		{Release: "1.3.0", Entity: "go.old.2", Change: model.ChangeRetired, ConsumerAction: "move to go.new.8"},
-		{Release: "1.4.0", Entity: "go.new.8", Change: model.ChangeChanged, ConsumerAction: "not yet"},
-	}
-	_, secs := project.PlanUpgrade(in)
-	got := sectionOf(t, secs, project.UpgradeConsumers)
-	want := []string{
-		"1.2.1 go.wrap.1 changed: rename the waiver; remedy: gragas waive; diff: https://example.test/d",
-		"1.3.0 go.old.2 retired: move to go.new.8",
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("consumer actions =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 

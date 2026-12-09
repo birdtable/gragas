@@ -149,7 +149,7 @@ func readUpgrade(ctx context.Context, p port.Ports, ua UpgradeAsk) (upgrading, e
 	u := upgrading{root: to.Root, lock: lockFile, in: project.UpgradeInput{
 		Rulebook: to.Pin.Rulebook, From: from.Pin.Version, To: to.Pin.Version,
 		Old: bundleBook(oldDoc).Rules, New: bundleBook(newDoc).Rules,
-		Changelog: changelogOf(newDoc), OldCode: codeOf(oldDoc), NewCode: codeOf(newDoc),
+		Actions: consumerActions(changelogOf(newDoc), from.Pin.Version, to.Pin.Version), OldCode: codeOf(oldDoc), NewCode: codeOf(newDoc),
 		Waivers: rec.Waivers.Waivers, Withdrawn: withdrawnWord(ctx, p, to, pask, to.Pin.Version),
 	}}
 	for _, f := range []string{to.PinPath, lockFile} {
@@ -230,6 +230,30 @@ func changelogOf(doc mc.BundleDocument) []model.ChangelogEntry {
 	for _, e := range entries {
 		out = append(out, model.ChangelogEntry{Release: string(e.Release), Entity: string(e.Entity), Change: model.ChangeKind(e.Change),
 			Sentence: string(e.Sentence), ConsumerAction: string(e.ConsumerAction), Remedy: string(e.Remedy), Diff: urlText(e.Diff)})
+	}
+	return out
+}
+
+// consumerActions are the entries of the changelog for the releases after
+// from, up to to, that name an action for a project, each with its remedy
+// and its diff when the entry gives them: the plan's lines, built here and
+// not in the project package, whose check decides on no display-only field
+// (arch.ports.19). Display only: the release window chooses what the plan
+// shows, and nothing the move writes.
+func consumerActions(entries []model.ChangelogEntry, from, to string) []string {
+	var out []string
+	for _, e := range entries {
+		if e.ConsumerAction == "" || model.CompareVersions(e.Release, from) <= 0 || model.CompareVersions(e.Release, to) > 0 {
+			continue
+		}
+		line := e.Release + " " + e.Entity + " " + string(e.Change) + ": " + e.ConsumerAction
+		if e.Remedy != "" {
+			line += "; remedy: " + e.Remedy
+		}
+		if e.Diff != "" {
+			line += "; diff: " + e.Diff
+		}
+		out = append(out, line)
 	}
 	return out
 }
