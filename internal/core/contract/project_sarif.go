@@ -20,6 +20,12 @@ func projectText(k model.GateKind) string {
 		return "A debt marker or a lint directive is new since the merge base"
 	case model.GateWithdrawn:
 		return "The pinned release is on the rulebook's withdrawn list, as fetched on this machine"
+	case model.GateExpiredWaiver:
+		return "A waiver is written as expired, or its expiry is before the run's date"
+	case model.GateOrphanedWaiver:
+		return "A switch could not re-key a waiver to a rule of the new rulebook"
+	case model.GateWaiverSuppression:
+		return "A waiver's suppression text does not carry its id"
 	default:
 		return ""
 	}

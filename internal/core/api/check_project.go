@@ -91,8 +91,8 @@ func bookReady(rep BookReport, l project.Loaded) error {
 // bindings are the rung 0 (tool, key) ones of the active and trial rules in
 // scope in a unit (project.Scope.Applies), and a rule an exemption lifts in a
 // unit is a line of Exempt; each tool's config files are judged against the
-// bindings of the units they govern (checkConfigs), then the tier contract and
-// the exemptions, then the names, the tracked files and the counts
+// bindings of the units they govern (checkConfigs), then the tier contract,
+// the exemptions and the waivers (waiverChecks), then the names, the tracked files and the counts
 // (repoChecks). The one file it writes is the explain index, when the ask
 // keeps one and the kept index no longer holds (keepIndex). It runs no tool
 // but the git behind the ask's History. A tool the check was to ask and could
@@ -190,6 +190,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	}
 
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date)...)
+	out = waiverChecks(l, ask.Files.Waivers, date, out)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
 	out = repoChecks(ctx, p, l, rep, repo, ask).AddTo(out)
 	return stateChecks(ctx, p, l, stateRun{date, found.states(rep.Book.Identity.Tested)}, ask, out), halt
