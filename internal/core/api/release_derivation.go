@@ -32,7 +32,7 @@ func derivationOf(p port.Ports, ask BundleAsk) (*release.Derivation, error) {
 	}
 	actions, err := release.ReadActions(raw)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read the table of consumer actions: %w", err)
 	}
 	// no plugin ranks a binding here yet (Compare is nil), so a changed binding
 	// reads as one that cannot be compared, and a map row as declared

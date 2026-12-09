@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"errors"
+	"maps"
 	"strings"
 	"testing"
 
@@ -32,9 +33,7 @@ func nextRelease(t *testing.T, previous []byte, version string, change map[strin
 	p := w.Ports()
 	files := filesBelow(t, fixtureBase)
 	files[proof.Path] = fixtureGrid(t, golden)
-	for k, v := range change {
-		files[k] = v
-	}
+	maps.Copy(files, change)
 	root := w.Seed("repo", files)
 	w.SeedRepo(root, porttest.Repo{})
 	return coreapi.AssembleBundle(t.Context(), p, coreapi.BundleAsk{
