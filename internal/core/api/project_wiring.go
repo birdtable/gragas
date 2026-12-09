@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 
@@ -30,13 +31,43 @@ type ProjectWiringAsk struct {
 	Ignore string
 	// Line makes every command line.
 	Line LineMaker
+	// Agents are the lock's agent opt-in: the folders allowed and, for each,
+	// the file its agent's hook line goes in (agentHookFiles).
+	Agents model.LockAgents
+}
+
+// agentHookFiles are the files the agent's hook line goes in, each once, in
+// the order the folders are allowed: for each allowed folder, the file the
+// lock's hooks row for it names. The folder only says which row; the path is
+// the row's own, taken only when it is a path in the project inside that
+// folder, as the lock's reader holds it, so no lock points a check at a file
+// outside what the project opened to its agents. No row, no file: gragas
+// guesses no agent's settings file.
+func agentHookFiles(a model.LockAgents) []string {
+	var out []string
+	for _, folder := range a.Folders {
+		for _, h := range a.Hooks {
+			if h.Folder == folder && agentFileIn(h.File, folder) && !slices.Contains(out, h.File) {
+				out = append(out, h.File)
+			}
+		}
+	}
+	return out
+}
+
+// agentFileIn is whether file is a path in the project inside folder:
+// relative, slash-separated and clean, with no backslash or colon.
+func agentFileIn(file, folder string) bool {
+	return fs.ValidPath(file) && !strings.ContainsAny(file, `\:`) && strings.HasPrefix(file, folder+"/")
 }
 
 // ProjectWiringOf is every line the project form of init prints: for each
 // tool the import and the install line of its adapter, read from the plugin
 // host, then the hook lines per tier, the CI line, the pointer line for
-// AGENTS.md and the ignore line of the state file. It reads and writes
-// nothing of the project. A tool with no adapter on this host gets no import
+// AGENTS.md and the ignore line of the state file. The agent's hook line
+// names the file the lock names for each allowed agent folder, which a
+// check of the project reads it in; no other line names a file. It reads and
+// writes nothing of the project. A tool with no adapter on this host gets no import
 // and no install line and is named in Without. A command line that the line
 // maker cannot make is an error that names the line, and none is printed.
 func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (model.ProjectWiring, error) {
@@ -129,9 +160,12 @@ func ownLines(ask ProjectWiringAsk) ([]model.WiringLine, error) {
 	hook := func(tier, text, where string) model.WiringLine {
 		return model.WiringLine{Kind: model.WiringHook, Tier: tier, Text: text, Where: where}
 	}
+	// the agent's hook is the form the rulebook form prints, one source; it is
+	// the one line whose file gragas names, by the allowed agent folders
+	agent := hook(model.TierAgent, GuardEditLine, "the agent's settings, as the hook that reads each edit")
+	agent.Files = agentHookFiles(ask.Agents)
 	return []model.WiringLine{
-		// the agent's hook is the form the rulebook form prints, one source
-		hook(model.TierAgent, GuardEditLine, "the agent's settings, as the hook that reads each edit"),
+		agent,
 		hook(model.TierPreCommit, check, "the pre-commit hook"),
 		hook(model.TierPrePush, check, "the pre-push hook"),
 		{Kind: model.WiringCI, Text: check, Where: "one step of your CI"},

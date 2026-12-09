@@ -222,6 +222,10 @@ const (
 	// the lock holds for it as shipped, or is gone (S42). The project owns the
 	// file, so this is a fidelity fact, never a refusal.
 	GateEditedCopy GateKind = "edited-copy"
+	// GateWiringMissing is a line of the printed wiring that the file the
+	// wiring names for it does not hold (16.8): the fix is the line to paste.
+	// The file is read for the line alone, never parsed or run.
+	GateWiringMissing GateKind = "wiring-missing"
 )
 
 // ProjectKinds are the kinds of the project check, in the order a listing
@@ -230,7 +234,7 @@ func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn,
 		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression,
 		GateArchived, GateUpgradeOwed, GateUntestedVersion,
-		GateBaselinePastZeroBy, GateBaselineGrown, GateEditedCopy}
+		GateBaselinePastZeroBy, GateBaselineGrown, GateEditedCopy, GateWiringMissing}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind
@@ -329,6 +333,9 @@ type ProjectCheck struct {
 	Exempt []string `json:"exempt"`
 	// NotChecked are the rows that say something was not judged.
 	NotChecked []NotChecked `json:"not_checked"`
+	// Wiring are the printed wiring lines the check read the project's files
+	// for, whether present or not, none when no line names a file it reads.
+	Wiring []WiringSeen `json:"wiring,omitempty"`
 }
 
 // Unjudged are the rows of NotChecked that have a tool behind them with at
