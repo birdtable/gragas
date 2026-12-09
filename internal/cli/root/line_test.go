@@ -97,8 +97,10 @@ func TestAValueNoLineCanCarryGivesNoLineAndNamesIt(t *testing.T) {
 // screen would not show as written gives no line in any dialect. A session
 // writes its lines for the dialect main handed it, and for POSIX when main
 // handed none. A line whose first word is a program other than gragas is
-// given for POSIX only: PowerShell and cmd give none, ErrOtherProgram, and a
-// dialect this build does not know gives none for any argv.
+// given for POSIX and MSYS only: PowerShell and cmd give none,
+// ErrOtherProgram, and a dialect this build does not know gives none for any
+// argv. MSYS's line is POSIX's behind the kit's two assignments (its best-fit
+// refusal is TestAnMSYSLineRefusesABestFitQuote's).
 // The parent process is never asked: each dialect is handed in.
 // PowerShell's lines are checked by these rows only until a live pwsh 7 run.
 // Risk: a line that a Windows shell expands into another command, or a line
@@ -120,6 +122,8 @@ func TestEachDialectQuotesOrRefusesAsShellQuoteDoes(t *testing.T) {
 		{"PowerShell, a spaced value", shell.PowerShell, []string{"gragas", "rule", "new", "--name", "my rules", "--apply"}, "gragas rule new --name 'my rules' --apply"},
 		{"PowerShell, a quote", shell.PowerShell, []string{"gragas", "--", "/state/a b/c", "it's.txt"}, `gragas -- '/state/a b/c' 'it''s.txt'`},
 		{"PowerShell, a $ and a backtick", shell.PowerShell, []string{"gragas", "gen", "-C", word(t, "ps-dollar-backtick")}, word(t, "ps-dollar-line")},
+		{"MSYS, a spaced value", shell.MSYS, []string{"gragas", "rule", "new", "--name", "my rules", "--apply"}, `MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' gragas rule new --name 'my rules' --apply`},
+		{"MSYS, a Windows folder", shell.MSYS, []string{"gragas", "gen", "-C", word(t, "drive-dir")}, word(t, "msys-drive-dir-line")},
 	} {
 		quoted, err := shell.Quote(c.d, c.argv)
 		if err != nil || quoted != c.want {
@@ -135,7 +139,7 @@ func TestEachDialectQuotesOrRefusesAsShellQuoteDoes(t *testing.T) {
 			t.Errorf("Cmd, %q: pasteLine = %q, %v; want no line, the value named and ErrCmdChar", v, line, err)
 		}
 	}
-	for _, d := range []shell.Dialect{shell.POSIX, shell.Cmd, shell.PowerShell} {
+	for _, d := range []shell.Dialect{shell.POSIX, shell.Cmd, shell.PowerShell, shell.MSYS} {
 		for _, v := range []string{"a\nb", "a\tb", "a\x1bb"} {
 			if line, err := pasteLine(d, []string{"gragas", "gen", "-C", v}); line != "" || err == nil || !strings.Contains(err.Error(), strconv.Quote(v)) {
 				t.Errorf("dialect %d, %q: pasteLine = %q, %v; want no line and the value named", d, v, line, err)
@@ -154,16 +158,56 @@ func TestEachDialectQuotesOrRefusesAsShellQuoteDoes(t *testing.T) {
 		shell.POSIX:      `cp -- '/state/a b/c' 'it'\''s.txt'`,
 		shell.Cmd:        "",
 		shell.PowerShell: "",
+		shell.MSYS:       `MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' cp -- '/state/a b/c' 'it'\''s.txt'`,
 	} {
 		line, err := pasteLine(d, []string{"cp", "--", "/state/a b/c", "it's.txt"})
 		if want == "" && (line != "" || !errors.Is(err, model.ErrOtherProgram)) || want != "" && (err != nil || line != want) {
 			t.Errorf("%s, a program other than gragas: pasteLine = %q, %v; want %q, or no line and ErrOtherProgram", d, line, err, want)
 		}
 	}
-	for d, want := range map[shell.Dialect]string{0: "gragas rule new --name 'my rules'", shell.Cmd: `gragas rule new --name ^"my rules^"`} {
+	for d, want := range map[shell.Dialect]string{
+		0:          "gragas rule new --name 'my rules'",
+		shell.Cmd:  `gragas rule new --name ^"my rules^"`,
+		shell.MSYS: `MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' gragas rule new --name 'my rules'`,
+	} {
 		s := &session{p: Process{Dialect: d}}
 		if line, err := s.line(argv); err != nil || line != want {
 			t.Errorf("a session handed dialect %d: line = %q, %v; want %q", d, line, err, want)
+		}
+	}
+}
+
+// TestAnMSYSLineRefusesABestFitQuote: an MSYS line always starts a Windows
+// program, so a rune Windows best-fit reads as a quote (U+FF02) gives no line
+// there, shell.ErrBestFit, where POSIX quotes it. Risk: a pasted Git Bash line
+// whose value a Windows program reads with a quote in it, and so as other
+// words.
+func TestAnMSYSLineRefusesABestFitQuote(t *testing.T) {
+	t.Parallel()
+	if line, err := pasteLine(shell.MSYS, []string{"gragas", "gen", "-C", "a＂b"}); line != "" || !errors.Is(err, shell.ErrBestFit) {
+		t.Errorf("MSYS, a best-fit quote: pasteLine = %q, %v; want no line and ErrBestFit", line, err)
+	}
+}
+
+// TestEveryShellAPersonPastesIntoHasALine: each dialect go-console names
+// (shell.Dialects) but shell.Windows, the trust fix line's dialect and no
+// shell a person starts, gives a gragas command its line to paste, the one
+// shell.Quote writes. So a dialect the kit adds fails here, not in a person's
+// run. Risk: a shell the kit quotes, where every step is said in words behind
+// "this build of gragas knows no quoting for shell N", as Git Bash's was.
+func TestEveryShellAPersonPastesIntoHasALine(t *testing.T) {
+	t.Parallel()
+	argv := []string{"gragas", "rule", "new", "--name", "my rules", "--apply"}
+	for _, d := range shell.Dialects() {
+		if d == shell.Windows {
+			continue
+		}
+		want, err := shell.Quote(d, argv)
+		if err != nil {
+			t.Fatalf("%s: shell.Quote = %v; the argv must be one every shell carries", d, err)
+		}
+		if line, err := pasteLine(d, argv); err != nil || line != want {
+			t.Errorf("%s: pasteLine = %q, %v; want %q", d, line, err, want)
 		}
 	}
 }
@@ -275,7 +319,7 @@ func TestAWordPowerShellPassesWrongIsRefusedByItsIndex(t *testing.T) {
 func TestAControlOrInvisibleCharacterIsRefusedByItsIndex(t *testing.T) {
 	t.Parallel()
 	words := []string{"a\tb", "a\tb\\", "a\u180eb", "a\u180eb\\", word(t, "dollar-tab")}
-	dialects := []shell.Dialect{shell.POSIX, shell.PowerShell, shell.Cmd}
+	dialects := []shell.Dialect{shell.POSIX, shell.PowerShell, shell.Cmd, shell.MSYS}
 	seen := 0
 	for _, d := range dialects {
 		for _, w := range words {

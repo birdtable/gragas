@@ -31,6 +31,7 @@ type SandboxMaker func(t *testing.T) SandboxSetup
 func Sandbox(t *testing.T, build SandboxMaker) {
 	t.Helper()
 	sandboxPlacing(t, build)
+	sandboxLinking(t, build)
 	sandboxRefusing(t, build)
 	sandboxReleasing(t, build)
 	sandboxSweeping(t, build)
@@ -99,6 +100,22 @@ func sandboxPlacing(t *testing.T, build SandboxMaker) {
 		a, b := prepared(t, s, model.Prepare{Level: model.Isolated}), prepared(t, s, model.Prepare{Level: model.Isolated})
 		if a.Dir == b.Dir {
 			t.Errorf("both runs were given %s", a.Dir)
+		}
+	})
+}
+
+// sandboxLinking holds a resolve link's folder. It is absolute in this
+// system's form, slash-separated (model.Link): C:/Users/... on Windows, which
+// path.IsAbs reads as relative, so a check by package path refused every
+// Windows folder. The fake and the adapter take the same folder and refuse
+// the same one.
+func sandboxLinking(t *testing.T, build SandboxMaker) {
+	t.Helper()
+	t.Run("a link to a folder absolute in this system's form is taken, and one to a relative folder is refused", func(t *testing.T) {
+		s := build(t)
+		prepared(t, s, model.Prepare{Level: model.Isolated, Resolve: model.Link{Path: "deps", Dir: filepath.ToSlash(t.TempDir())}})
+		if sc, err := s.Sandbox.Prepare(t.Context(), model.Prepare{Level: model.Isolated, Resolve: model.Link{Path: "deps", Dir: "deps"}}); err == nil {
+			t.Errorf("a link to the relative folder deps: Prepare = %+v, want refused", sc)
 		}
 	})
 }
