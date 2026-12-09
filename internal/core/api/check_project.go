@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"slices"
 	"strings"
 
@@ -264,38 +263,4 @@ func partsLacking(b model.Book, parts []string) []string {
 // gateFinding is a finding of the project check.
 func gateFinding(kind model.GateKind, entity, file string, line int, msg, fix string) model.GateFinding {
 	return model.GateFinding{Kind: kind, Entity: entity, Msg: msg, Fix: fix, File: file, Line: line}
-}
-
-// statFS is an fs.FS that can be stat'ed, by the FS's own Stat or an open.
-type statFS struct{ fs.FS }
-
-func (s statFS) Stat(name string) (fs.FileInfo, error) {
-	info, err := fs.Stat(s.FS, name)
-	if err != nil {
-		return nil, fmt.Errorf("stat %s: %w", name, err)
-	}
-	return info, nil
-}
-
-// exemptionFindings holds the exemptions file to the book's active rules and
-// to today. No file is none; a file that cannot be read is a finding.
-func exemptionFindings(repo fs.FS, b model.Book, today string) []model.GateFinding {
-	data, err := fs.ReadFile(repo, project.ExemptionsFile)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return nil
-	case err != nil:
-		return []model.GateFinding{gateFinding(model.GateExemption, project.ExemptionsFile, project.ExemptionsFile, 0, project.ExemptionsFile+": cannot be read: "+err.Error(), "")}
-	}
-	active := map[string]bool{}
-	for _, r := range b.Rules {
-		if r.Status == model.Active {
-			active[string(r.ID)] = true
-		}
-	}
-	var out []model.GateFinding
-	for _, f := range project.CheckExemptions(data, active, today, statFS{repo}).Findings {
-		out = append(out, gateFinding(model.GateExemption, f.String(), f.Path, f.Line, f.Msg, ""))
-	}
-	return out
 }
