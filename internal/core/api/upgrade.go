@@ -225,18 +225,25 @@ func releaseDoc(ctx context.Context, p port.Ports, ask ProjectAsk, l project.Loa
 	return got.doc, nil
 }
 
-// changelogOf is the changelog of doc, every field display only.
+// changelogOf is the changelog of doc, every field display only
+// (arch.ports.19): each entry is copied whole for the plan to show, and
+// nothing here reads one to choose what happens.
 func changelogOf(doc mc.BundleDocument) []model.ChangelogEntry {
-	out := make([]model.ChangelogEntry, 0, len(doc.Changelog))
-	for _, e := range doc.Changelog {
-		x := model.ChangelogEntry{Release: string(e.Release), Entity: string(e.Entity), Change: model.ChangeKind(e.Change),
-			Sentence: string(e.Sentence), ConsumerAction: string(e.ConsumerAction), Remedy: string(e.Remedy)}
-		if e.Diff != nil {
-			x.Diff = string(*e.Diff)
-		}
-		out = append(out, x)
+	entries := doc.Changelog
+	out := make([]model.ChangelogEntry, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, model.ChangelogEntry{Release: string(e.Release), Entity: string(e.Entity), Change: model.ChangeKind(e.Change),
+			Sentence: string(e.Sentence), ConsumerAction: string(e.ConsumerAction), Remedy: string(e.Remedy), Diff: urlText(e.Diff)})
 	}
 	return out
+}
+
+// urlText is the text of an optional URL, empty when there is none.
+func urlText(u *mc.URL) string {
+	if u == nil {
+		return ""
+	}
+	return string(*u)
 }
 
 // codeOf is the checker code doc ships, by name, publisher and digest.
