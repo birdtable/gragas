@@ -17,7 +17,7 @@ The settings file is `$XDG_CONFIG_HOME/gragas/settings.yaml`, else
 `$HOME/.config/gragas/settings.yaml`; on Windows, `gragas\settings.yaml` in `%LOCALAPPDATA%`
 (else `%USERPROFILE%\AppData\Local`). A run with no usable home (unset, relative, not clean) is
 not ready, even with an XDG variable set: the folders are go-files' appdirs, in its XDG layout on
-macOS as on Linux (gragas#1234). `--config <file>` names another file in its place, and
+macOS as on Linux. `--config <file>` names another file in its place, and
 `GRAGAS_CONFIG` does when the flag is not given: the two ways to move it (cli.config.5). The
 flag is read from the command line before the rest, since the settings decide how the run looks;
 a relative path is from the working folder, and nothing after `--` counts. It is one YAML
@@ -35,10 +35,10 @@ keep: 14d
 
 - **A missing file means the defaults.** A file `--config` or `GRAGAS_CONFIG` names that does
   not exist ends the run not ready, since a mistyped name should not quietly mean the defaults.
-- **The names member reads the owner's own file alone** (gragas#1629). The repository's names
+- **The names member reads the owner's own file alone**. The repository's names
   gate, `gragas-names`, takes its list from the `names-file` key of the settings file the account's
   own home gives, `$HOME/.config/gragas/settings.yaml`, where the home is the system's record of the
-  account and never the variable (gragas#1958). It ends not ready (exit 4) when `GRAGAS_CONFIG` is
+  account and never the variable. It ends not ready (exit 4) when `GRAGAS_CONFIG` is
   set, when `HOME` (`%USERPROFILE%` on Windows) names another folder than the account's home (it says
   to unset it), when the system cannot say the account's home (a directory-service account that a
   build without cgo cannot look up; run it as an account the system holds), or when the variable that moves the config folder (`XDG_CONFIG_HOME`;
@@ -66,7 +66,7 @@ keep: 14d
   owns a file made from an elevated shell, counts as root. Otherwise the run is refused with the line
   that fixes it, such as `chmod go-w '/home/someone/.config/gragas/settings.yaml'`. The check is
   made on the open file, on every read. Every folder on the way to the file is judged first, as
-  the programs gragas runs are, links on the way included (gragas#1800). An account that can
+  the programs gragas runs are, links on the way included. An account that can
   write a folder above the file could put another file at its name, so a file in a folder another
   account can write is refused, there or not, with the line that fixes that folder, such as
   `chmod go-w '/home/someone/.config/gragas'`. Where an account's umask leaves a folder it makes
@@ -108,9 +108,9 @@ keep: 14d
 | `mounts` | none: a disk mounted nosuid, or noexec without nosuid, is refused | a list of the folders root mounted a disk on for this machine, each the root of a mount itself, no link, and below no folder an account but root can change; a folder on such a disk is judged by its owners in place of refused, on Linux. The settings and tools files are read with GRAGAS_MOUNTS alone | not a list, or an entry that is not an absolute, clean path | `GRAGAS_MOUNTS` |
 
 `gragas check` reads `tools` and `tool-paths` to find the pinned linter it asks for the linter
-set (gragas#991). No command reads `programs`, `sandbox`, `mirrors` or `keep` yet. Each is read
-and checked now, so a file written today keeps its meaning when the command that uses it is
-built.
+set. `programs.git` names the git gragas runs, `keep` sets how long the journal's copies are
+kept, and `sandbox: netblock` blocks the network of a sandboxed run. `mirrors` and the other keys
+of `programs` are read and checked, and no command uses them.
 
 The `signing-key` key and the `signer` program are gone: gragas signs no release, since a
 release is pinned by its content hash ([release-pin-by-hash](reasons/release-pin-by-hash.md)).
@@ -163,8 +163,7 @@ sandbox:
 | `container` | none | a table: runtime, the container runtime's absolute path, and image, the image it runs as name@sha256: and its 64 hex digits | not a table, a key that is not one of the two, a path that is not absolute and clean, or an image not named by its digest |
 | `sandbox` | none | a table: the absolute path of the userns and the macos sandbox programs | not a table, a key that is not one of the two, or a path that is not absolute and clean |
 
-No command finds a tool yet: `prove` and the `tools` and `plugin list` listings are where the tools
-file is first used. The sandbox adapters read `container` and `sandbox` when they are built.
+No command uses the `container` and `sandbox` tables: they are read and checked.
 
 ## Environment
 

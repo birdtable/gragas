@@ -80,32 +80,32 @@ func splice(readme []byte, table string) ([]byte, error) {
 	return out, nil
 }
 
-// readmeTable is the README's command table: every command, and whether it
-// works yet.
+// readmeTable is the README's command table: the commands this build has.
 func readmeTable(r kit.Registry) string {
 	var b strings.Builder
-	b.WriteString("| Command | What it does | Works now |\n|---|---|---|\n")
+	b.WriteString("| Command | What it does |\n|---|---|\n")
 	for _, c := range r.Rows() {
-		what := c.Summary
-		if len(c.Then) > 0 {
-			what += ". Takes " + strings.Join(c.Then, ", ")
+		if c.State != kit.Built {
+			continue
 		}
-		fmt.Fprintf(&b, "| `gragas %s` | %s | %s |\n", c.Name, cell(what), worksNow(c))
+		what := c.Summary
+		if then := builtWords(c); len(then) > 0 {
+			what += ". Takes " + strings.Join(then, ", ")
+		}
+		fmt.Fprintf(&b, "| `gragas %s` | %s |\n", c.Name, cell(what))
 	}
 	return b.String()
 }
 
-// worksNow says in a word whether the command is in this build.
-func worksNow(c kit.Command) string {
-	switch c.State {
-	case kit.Built:
-		if len(c.NotYet) > 0 {
-			return "yes, except " + strings.Join(c.NotYet, ", ") + " (not yet)"
+// builtWords are the words of the command's Then that this build has.
+func builtWords(c kit.Command) []string {
+	var out []string
+	for _, w := range c.Then {
+		if !slices.Contains(c.NotYet, w) {
+			out = append(out, w)
 		}
-		return "yes"
-	case kit.NotBuilt:
 	}
-	return "not yet"
+	return out
 }
 
 // cell makes s safe in a Markdown table cell.

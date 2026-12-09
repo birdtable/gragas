@@ -393,7 +393,7 @@ func TestARowWithAnEmptyFieldIsRefused(t *testing.T) {
 
 // TestAWordNotBuiltYetIsOnTheListAndOffTheHelpAndTheTree: a family whose last
 // word ships after its first lists that word as typed on the not-built list,
-// leaves it off the help and the tree, and the README says so. journal and
+// leaves it off the help, the tree and the README. journal and
 // cache are built in full now, so the row is a planted one. Risk: a command
 // offered before it works (cli.commands.9).
 func TestAWordNotBuiltYetIsOnTheListAndOffTheHelpAndTheTree(t *testing.T) {
@@ -414,8 +414,8 @@ func TestAWordNotBuiltYetIsOnTheListAndOffTheHelpAndTheTree(t *testing.T) {
 	if strings.Contains(helpCommands(reg), "cache clear") || !strings.Contains(helpCommands(reg), "cache list") {
 		t.Errorf("help is\n%s\nwant cache list and not cache clear", helpCommands(reg))
 	}
-	if !strings.Contains(readmeTable(reg), "yes, except clear") {
-		t.Error("the README table does not say clear is not built")
+	if table := readmeTable(reg); strings.Contains(table, "list, clear") || !strings.Contains(table, "Takes list |") {
+		t.Errorf("the README table is\n%s\nwant cache list and not cache clear", table)
 	}
 	// A word that is not one of the row's words cannot be marked.
 	bad := commands().Rows()
