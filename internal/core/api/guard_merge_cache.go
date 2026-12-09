@@ -12,7 +12,7 @@ import (
 // revCache holds, for the length of one merge, the tree of each rev the
 // commits it brings in are judged over and the book read from it, so a rev is
 // listed and read once: in a chain, a commit's tree after is the next one's
-// tree before, and each was read twice (gragas#1205). A tree in it is never
+// tree before, and each was read twice. A tree in it is never
 // written: a judge that lays a replay's writes over a tree before takes a
 // fork of it. A nil cache reads every tree anew, as a change that is no merge
 // does.

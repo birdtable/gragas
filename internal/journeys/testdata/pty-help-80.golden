@@ -70,6 +70,8 @@ $ gragas --help
     gragas check --json                        as one JSON document
     gragas waive <id> --path <p> ...           show the plan
     gragas waive <id> ... --apply              record the waiver
+    gragas baseline <id> --count <n>           show the plan
+    gragas baseline <id> --count <n> --apply   lower the count
     gragas upgrade                             show the plan
     gragas upgrade --json                      the plan as JSON
     gragas fetch                               say what it would fetch
@@ -106,6 +108,8 @@ $ gragas --help
 
     attention                         List what needs the owner's attention
                                       first
+    baseline <id> [--flags]           Record today's findings so only new ones
+                                      fail
     bind <id> [--flags]               Bind a rule to the tool setting that holds
                                       it
     cache [command]                   List or clear what gragas keeps in its

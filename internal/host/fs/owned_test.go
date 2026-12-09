@@ -77,7 +77,7 @@ func TestReadOwnedRefusesAPathThatIsNotClean(t *testing.T) {
 // own fix without reading its words, which name the path. The reasons
 // planted here are the ones a file of this account's can show: its group may
 // write it, a link at the name, a folder there, a file over 1 MiB, and its
-// folder others may write (gragas#1897). The control is each path before its
+// folder others may write. The control is each path before its
 // plant, a file read whole. Planted: the adapter's refusal with no reason
 // (every row red here); trust.FolderAbove not mapped (its row red).
 func TestAnOwnedReadsRefusalMatchesItsReason(t *testing.T) {

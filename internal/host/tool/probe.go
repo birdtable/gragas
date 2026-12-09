@@ -13,7 +13,7 @@ import (
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 )
 
-// The start check's controls (gragas#924): a listener on this machine's
+// The start check's controls: a listener on this machine's
 // loopback that counts who reached it, and a file outside every folder the
 // probe is granted. The probe dials the one and reads the other, once with
 // no block and once behind it.

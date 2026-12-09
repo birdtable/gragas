@@ -1,6 +1,6 @@
 package tools
 
-// The plants of the generated-presets member (gragas#2340): it holds the
+// The plants of the generated-presets member: it holds the
 // presets through the plugins tools.yaml pins, each approved by its pin in a
 // state folder the member makes for its run. A clean copy of the files it
 // reads is green: golangci-lint is approved and served, and its one file is
@@ -11,8 +11,8 @@ package tools
 // --check; and a line edited with the mark removed, by the member, after it.
 //
 // The member reads preset --check's report under --json and skips the preset
-// of a pinned plugin whose tool the report does not list, naming it
-// (gragas#2033). Of the three plants,
+// of a pinned plugin whose tool the report does not list, naming it.
+// Of the three plants,
 // "a bound tool with its file missing is red" and "a bound tool with its mark
 // removed and a line edited is red" are the two golangci-lint rows below, over
 // the real plugin; "an unbound pinned plugin with no file passes and is named"
@@ -171,7 +171,7 @@ func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *te
 	// The rulebook binds changie, goreleaser and gragas too, and no plugin of
 	// theirs is released; the identity lists them in hand_written_presets, so
 	// preset --check names each as hand-written and does not compare it, and
-	// is not refused (gragas#2071).
+	// is not refused.
 	// golangci-lint is approved by its pin and served: its one file is
 	// compared, and golangci-lint@1.0.2 makes the committed one byte for byte
 	// (birdtable/gragas-plugins#33), so the member passes and is a member of
@@ -243,7 +243,7 @@ func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *te
 	// it is red where the file is not there. A project takes the file as its
 	// own by removing the mark, and preset --check then reads it as the
 	// project's; the member refuses that here, naming the file, so this
-	// repository's preset is always what the plugin makes (gragas#2429). The plants are the
+	// repository's preset is always what the plugin makes. The plants are the
 	// file taken away, a line edited with the mark kept, and a line edited with the mark removed.
 	// a bound tool with its file missing is red
 	t.Run("a preset the plugin makes, taken away", func(t *testing.T) {

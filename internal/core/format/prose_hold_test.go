@@ -208,7 +208,7 @@ func TestRecordedTakesTheLaterMigrateEntrysDigest(t *testing.T) {
 	}
 }
 
-// TestARestartCarriesTheRecordedDigestsForward (gragas#2603): a history that
+// TestARestartCarriesTheRecordedDigestsForward: a history that
 // begins at a restart holds by the digests the restart carried from the
 // migrate entries it replaced. Risk: a migrated book that goes public loses its
 // prose hold, and every migrated statement turns into a finding at once.

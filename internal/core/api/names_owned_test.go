@@ -87,7 +87,7 @@ func TestAnEmptyNamesFileIsSaid(t *testing.T) {
 // alone, and no other reason's fix: a list over
 // 1 MiB, a folder or a pipe at the name is not told to be given to this
 // account, and a list below a folder another account can change says its own
-// fix, not the combined row's (gragas#1897). No line holds any part of the
+// fix, not the combined row's. No line holds any part of the
 // path. Planted: refusedFor answering the closed words of every reason
 // whatever the error (every row red here); the folder-above row taken out of
 // refusals (its row red).

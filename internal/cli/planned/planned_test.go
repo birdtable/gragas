@@ -26,11 +26,12 @@ func TestThePlannedFilesLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	// attention.yaml (built by), import.yaml (built by), undo.yaml (built
-	// by #1148), bind, rebind, unbind, explain and resolve (built by), prove
+	// by gragas undo), bind, rebind, unbind, explain and resolve (built by), prove
 	// (built by gragas prove), fix.yaml (built by gragas fix), withdraw.yaml
-	// (built by gragas withdraw), status.yaml (built by gragas status) and
-	// upgrade.yaml (built by gragas upgrade) are all gone
-	if len(rows) < 22 {
+	// (built by gragas withdraw), status.yaml (built by gragas status),
+	// upgrade.yaml (built by gragas upgrade) and baseline.yaml (built by
+	// gragas baseline) are all gone
+	if len(rows) < 21 {
 		t.Fatalf("%d planned commands, so the folder is not being read", len(rows))
 	}
 	for _, c := range rows {

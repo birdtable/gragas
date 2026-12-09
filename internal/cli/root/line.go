@@ -29,7 +29,7 @@ func commandLine(d shell.Dialect, cmd *cobra.Command, base string, skip []string
 
 // setFlags is the flags the person set on cmd, by name, with their values: a
 // bool has none, and off holds the bools set to false, replayed as --x=false,
-// for a bare --x means true (gragas#1642). Inherited flags, --apply and skip
+// for a bare --x means true. Inherited flags, --apply and skip
 // are left out.
 func setFlags(cmd *cobra.Command, skip []string) (set map[string][]string, off map[string]bool) {
 	set, off = map[string][]string{}, map[string]bool{}

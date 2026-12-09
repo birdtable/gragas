@@ -7,14 +7,10 @@
 # tree to it with go list: every package in one row, every import on an edge a
 # row allows, tests included.
 #
-# The rows are the layers of docs/architecture.md section 3.1. A package that
-# section 3 names and the repository does not have is listed under planned:
-# with its layer, and the rows say what it may import. A package moves out of
-# planned: and into its row's packages: in the change that creates it, and the
-# docs test fails on either half alone.
+# The rows are the layers of docs/architecture.md section 3.1. Every package
+# section 3 names is in a row, and the docs test fails on one that is not.
 # A command package below internal/cli/cmd is in the row of that folder
-# (patterns: internal/cli/cmd/...), so creating one only deletes its line here;
-# task gen renders the planned: list into docs/architecture.md.
+# (patterns: internal/cli/cmd/...), so a new one needs no line here.
 #
 # The folders are the Go program template's (go.layout.1, arch.structure.6),
 # named as the template names them; a row the template does not name
@@ -43,8 +39,7 @@ about: >-
 # import (their own package and the stand-ins come with every row, for tests),
 # the exact standard packages a pure layer's non-test files may import (std:
 # an allow list, so a new one is a reviewed line here), and the reason a
-# forbidden import says. A row may name packages that do not exist in its
-# may: and under planned:.
+# forbidden import says. A row's may: names packages of the rows.
 #
 # A row lists its packages one by one, or a folder under patterns: as folder/...,
 # which holds every package below it, so a new package there is no new line
@@ -191,7 +186,6 @@ layers:
     may:
       - internal/apply
       - internal/canon
-      - internal/core/agents
       - internal/core/audit
       - internal/core/contract
       - internal/core/format
@@ -201,7 +195,6 @@ layers:
       - internal/core/plugintest
       - internal/core/project
       - internal/core/proof
-      - internal/core/publish
       - internal/core/release
       - internal/core/wire
       - internal/digest
@@ -1498,57 +1491,6 @@ programs:
     adapter: internal/host/tool
     file: run.go
 
-# Packages docs/architecture.md section 3 names that the repository does not
-# have, each with the created: label that document gives it and the layer it
-# would join. internal/layers_test.go holds section 3 to this table: a package
-# it names either exists or is here. The change that creates a package moves
-# it into its row's packages: in the same change.
-planned:
-  - created: M1
-    layer: cli
-    packages:
-      - internal/cli/cmd/format
-  - created: M2
-    layer: cli
-    packages:
-      - internal/cli/cmd/lifecycle
-  - created: M3
-    layer: cli
-    packages:
-      - internal/cli/cmd/link
-  - created: M4
-    layer: cli
-    packages:
-      - internal/cli/cmd/proof
-  - created: M5
-    layer: cli
-    packages:
-      - internal/cli/cmd/release
-  - created: M6
-    layer: cli
-    packages:
-      - internal/cli/cmd/project
-  - created: M7
-    layer: cli
-    packages:
-      - internal/cli/cmd/publish
-  - created: M7
-    layer: core
-    packages:
-      - internal/core/publish
-  - created: M8
-    layer: cli
-    packages:
-      - internal/cli/cmd/explorer
-  - created: M9
-    layer: cli
-    packages:
-      - internal/cli/cmd/agents
-  - created: M9
-    layer: core
-    packages:
-      - internal/core/agents
-
 # The bounded contexts (arch.ports.8, arch.layers.9): each is the package
 # internal/core/<name>, and the boundary lint refuses an import between any two.
 contexts:
@@ -1559,10 +1501,8 @@ contexts:
     - format
     - lifecycle
     - release
-    - publish
     - project
     - audit
-    - agents
     - contract
     - plugins
 

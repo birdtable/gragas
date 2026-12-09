@@ -399,240 +399,6 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
-        layer-cli-cmd-format:
-          list-mode: lax
-          files: ["**/internal/cli/cmd/format/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.2: a command reaches the core through its operations and the world through the ports main fills; no adapter, no context"
-          allow:
-            - github.com/birdtable/gragas/internal/cli/cmd/
-            - github.com/birdtable/gragas/internal/cli/cmd/format$
-            - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/planned$
-            - github.com/birdtable/gragas/internal/cli/run$
-            - github.com/birdtable/gragas/internal/config$
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/core/api$
-            - github.com/birdtable/gragas/internal/digest$
-            - github.com/birdtable/gragas/internal/exit$
-            - github.com/birdtable/gragas/internal/model$
-            - github.com/birdtable/gragas/internal/port$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/rendered$
-            - github.com/birdtable/gragas/internal/repo/archivetest$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
-            - github.com/birdtable/gragas/internal/repo/nettest$
-            - github.com/birdtable/gragas/internal/repo/repotest$
-        layer-cli-cmd-lifecycle:
-          list-mode: lax
-          files: ["**/internal/cli/cmd/lifecycle/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.2: a command reaches the core through its operations and the world through the ports main fills; no adapter, no context"
-          allow:
-            - github.com/birdtable/gragas/internal/cli/cmd/
-            - github.com/birdtable/gragas/internal/cli/cmd/lifecycle$
-            - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/planned$
-            - github.com/birdtable/gragas/internal/cli/run$
-            - github.com/birdtable/gragas/internal/config$
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/core/api$
-            - github.com/birdtable/gragas/internal/digest$
-            - github.com/birdtable/gragas/internal/exit$
-            - github.com/birdtable/gragas/internal/model$
-            - github.com/birdtable/gragas/internal/port$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/rendered$
-            - github.com/birdtable/gragas/internal/repo/archivetest$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
-            - github.com/birdtable/gragas/internal/repo/nettest$
-            - github.com/birdtable/gragas/internal/repo/repotest$
-        layer-cli-cmd-link:
-          list-mode: lax
-          files: ["**/internal/cli/cmd/link/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.2: a command reaches the core through its operations and the world through the ports main fills; no adapter, no context"
-          allow:
-            - github.com/birdtable/gragas/internal/cli/cmd/
-            - github.com/birdtable/gragas/internal/cli/cmd/link$
-            - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/planned$
-            - github.com/birdtable/gragas/internal/cli/run$
-            - github.com/birdtable/gragas/internal/config$
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/core/api$
-            - github.com/birdtable/gragas/internal/digest$
-            - github.com/birdtable/gragas/internal/exit$
-            - github.com/birdtable/gragas/internal/model$
-            - github.com/birdtable/gragas/internal/port$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/rendered$
-            - github.com/birdtable/gragas/internal/repo/archivetest$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
-            - github.com/birdtable/gragas/internal/repo/nettest$
-            - github.com/birdtable/gragas/internal/repo/repotest$
-        layer-cli-cmd-proof:
-          list-mode: lax
-          files: ["**/internal/cli/cmd/proof/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.2: a command reaches the core through its operations and the world through the ports main fills; no adapter, no context"
-          allow:
-            - github.com/birdtable/gragas/internal/cli/cmd/
-            - github.com/birdtable/gragas/internal/cli/cmd/proof$
-            - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/planned$
-            - github.com/birdtable/gragas/internal/cli/run$
-            - github.com/birdtable/gragas/internal/config$
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/core/api$
-            - github.com/birdtable/gragas/internal/digest$
-            - github.com/birdtable/gragas/internal/exit$
-            - github.com/birdtable/gragas/internal/model$
-            - github.com/birdtable/gragas/internal/port$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/rendered$
-            - github.com/birdtable/gragas/internal/repo/archivetest$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
-            - github.com/birdtable/gragas/internal/repo/nettest$
-            - github.com/birdtable/gragas/internal/repo/repotest$
-        layer-cli-cmd-release:
-          list-mode: lax
-          files: ["**/internal/cli/cmd/release/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.2: a command reaches the core through its operations and the world through the ports main fills; no adapter, no context"
-          allow:
-            - github.com/birdtable/gragas/internal/cli/cmd/
-            - github.com/birdtable/gragas/internal/cli/cmd/release$
-            - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/planned$
-            - github.com/birdtable/gragas/internal/cli/run$
-            - github.com/birdtable/gragas/internal/config$
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/core/api$
-            - github.com/birdtable/gragas/internal/digest$
-            - github.com/birdtable/gragas/internal/exit$
-            - github.com/birdtable/gragas/internal/model$
-            - github.com/birdtable/gragas/internal/port$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/rendered$
-            - github.com/birdtable/gragas/internal/repo/archivetest$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
-            - github.com/birdtable/gragas/internal/repo/nettest$
-            - github.com/birdtable/gragas/internal/repo/repotest$
-        layer-cli-cmd-project:
-          list-mode: lax
-          files: ["**/internal/cli/cmd/project/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.2: a command reaches the core through its operations and the world through the ports main fills; no adapter, no context"
-          allow:
-            - github.com/birdtable/gragas/internal/cli/cmd/
-            - github.com/birdtable/gragas/internal/cli/cmd/project$
-            - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/planned$
-            - github.com/birdtable/gragas/internal/cli/run$
-            - github.com/birdtable/gragas/internal/config$
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/core/api$
-            - github.com/birdtable/gragas/internal/digest$
-            - github.com/birdtable/gragas/internal/exit$
-            - github.com/birdtable/gragas/internal/model$
-            - github.com/birdtable/gragas/internal/port$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/rendered$
-            - github.com/birdtable/gragas/internal/repo/archivetest$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
-            - github.com/birdtable/gragas/internal/repo/nettest$
-            - github.com/birdtable/gragas/internal/repo/repotest$
-        layer-cli-cmd-publish:
-          list-mode: lax
-          files: ["**/internal/cli/cmd/publish/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.2: a command reaches the core through its operations and the world through the ports main fills; no adapter, no context"
-          allow:
-            - github.com/birdtable/gragas/internal/cli/cmd/
-            - github.com/birdtable/gragas/internal/cli/cmd/publish$
-            - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/planned$
-            - github.com/birdtable/gragas/internal/cli/run$
-            - github.com/birdtable/gragas/internal/config$
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/core/api$
-            - github.com/birdtable/gragas/internal/digest$
-            - github.com/birdtable/gragas/internal/exit$
-            - github.com/birdtable/gragas/internal/model$
-            - github.com/birdtable/gragas/internal/port$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/rendered$
-            - github.com/birdtable/gragas/internal/repo/archivetest$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
-            - github.com/birdtable/gragas/internal/repo/nettest$
-            - github.com/birdtable/gragas/internal/repo/repotest$
-        layer-cli-cmd-explorer:
-          list-mode: lax
-          files: ["**/internal/cli/cmd/explorer/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.2: a command reaches the core through its operations and the world through the ports main fills; no adapter, no context"
-          allow:
-            - github.com/birdtable/gragas/internal/cli/cmd/
-            - github.com/birdtable/gragas/internal/cli/cmd/explorer$
-            - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/planned$
-            - github.com/birdtable/gragas/internal/cli/run$
-            - github.com/birdtable/gragas/internal/config$
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/core/api$
-            - github.com/birdtable/gragas/internal/digest$
-            - github.com/birdtable/gragas/internal/exit$
-            - github.com/birdtable/gragas/internal/model$
-            - github.com/birdtable/gragas/internal/port$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/rendered$
-            - github.com/birdtable/gragas/internal/repo/archivetest$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
-            - github.com/birdtable/gragas/internal/repo/nettest$
-            - github.com/birdtable/gragas/internal/repo/repotest$
-        layer-cli-cmd-agents:
-          list-mode: lax
-          files: ["**/internal/cli/cmd/agents/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.2: a command reaches the core through its operations and the world through the ports main fills; no adapter, no context"
-          allow:
-            - github.com/birdtable/gragas/internal/cli/cmd/
-            - github.com/birdtable/gragas/internal/cli/cmd/agents$
-            - github.com/birdtable/gragas/internal/cli/kit$
-            - github.com/birdtable/gragas/internal/cli/planned$
-            - github.com/birdtable/gragas/internal/cli/run$
-            - github.com/birdtable/gragas/internal/config$
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/core/api$
-            - github.com/birdtable/gragas/internal/digest$
-            - github.com/birdtable/gragas/internal/exit$
-            - github.com/birdtable/gragas/internal/model$
-            - github.com/birdtable/gragas/internal/port$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/rendered$
-            - github.com/birdtable/gragas/internal/repo/archivetest$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
-            - github.com/birdtable/gragas/internal/repo/nettest$
-            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-attention:
           list-mode: lax
           files: ["**/internal/cli/cmd/attention/**"]
@@ -641,6 +407,25 @@ linters:
               desc: "arch.ports.2: a command package reaches the core through its operations and the run through the kit's session; no adapter, no context, no root and no other command"
           allow:
             - github.com/birdtable/gragas/internal/cli/cmd/attention$
+            - github.com/birdtable/gragas/internal/cli/kit$
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/core/api$
+            - github.com/birdtable/gragas/internal/exit$
+            - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+        layer-cli-cmd-baseline:
+          list-mode: lax
+          files: ["**/internal/cli/cmd/baseline/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.ports.2: a command package reaches the core through its operations and the run through the kit's session; no adapter, no context, no root and no other command"
+          allow:
+            - github.com/birdtable/gragas/internal/cli/cmd/baseline$
             - github.com/birdtable/gragas/internal/cli/kit$
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/api$
@@ -1264,7 +1049,6 @@ linters:
             - github.com/birdtable/gragas/internal/apply$
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/core/agents$
             - github.com/birdtable/gragas/internal/core/api$
             - github.com/birdtable/gragas/internal/core/audit$
             - github.com/birdtable/gragas/internal/core/contract$
@@ -1275,7 +1059,6 @@ linters:
             - github.com/birdtable/gragas/internal/core/plugintest$
             - github.com/birdtable/gragas/internal/core/project$
             - github.com/birdtable/gragas/internal/core/proof$
-            - github.com/birdtable/gragas/internal/core/publish$
             - github.com/birdtable/gragas/internal/core/release$
             - github.com/birdtable/gragas/internal/core/wire$
             - github.com/birdtable/gragas/internal/digest$
@@ -1450,54 +1233,6 @@ linters:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/release$
-            - github.com/birdtable/gragas/internal/digest$
-            - github.com/birdtable/gragas/internal/exit$
-            - github.com/birdtable/gragas/internal/markdown$
-            - github.com/birdtable/gragas/internal/model$
-            - github.com/birdtable/gragas/internal/model/plugin$
-            - github.com/birdtable/gragas/internal/ordered$
-            - github.com/birdtable/gragas/internal/port$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/rendered$
-            - github.com/birdtable/gragas/internal/repo/archivetest$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
-            - github.com/birdtable/gragas/internal/repo/nettest$
-            - github.com/birdtable/gragas/internal/repo/repotest$
-        layer-core-publish:
-          list-mode: lax
-          files: ["**/internal/core/publish/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
-          allow:
-            - github.com/birdtable/gragas/internal/canon$
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/core/publish$
-            - github.com/birdtable/gragas/internal/digest$
-            - github.com/birdtable/gragas/internal/exit$
-            - github.com/birdtable/gragas/internal/markdown$
-            - github.com/birdtable/gragas/internal/model$
-            - github.com/birdtable/gragas/internal/model/plugin$
-            - github.com/birdtable/gragas/internal/ordered$
-            - github.com/birdtable/gragas/internal/port$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/rendered$
-            - github.com/birdtable/gragas/internal/repo/archivetest$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
-            - github.com/birdtable/gragas/internal/repo/nettest$
-            - github.com/birdtable/gragas/internal/repo/repotest$
-        layer-core-agents:
-          list-mode: lax
-          files: ["**/internal/core/agents/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in"
-          allow:
-            - github.com/birdtable/gragas/internal/canon$
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/core/agents$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
             - github.com/birdtable/gragas/internal/markdown$
@@ -2994,13 +2729,9 @@ linters:
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/release
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/publish
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/project
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/audit
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/agents
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/contract
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
@@ -3017,13 +2748,9 @@ linters:
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/release
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/publish
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/project
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/audit
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/agents
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/contract
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
@@ -3040,13 +2767,9 @@ linters:
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/release
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/publish
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/project
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/audit
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/agents
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/contract
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
@@ -3063,13 +2786,9 @@ linters:
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/release
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/publish
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/project
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/audit
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/agents
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/contract
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
@@ -3086,36 +2805,9 @@ linters:
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/lifecycle
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/publish
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/project
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/audit
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/agents
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/contract
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/plugins
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-        context-publish:
-          files: ["**/internal/core/publish/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas/internal/core/link
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/proof
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/format
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/lifecycle
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/release
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/project
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/audit
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/agents
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/contract
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
@@ -3134,11 +2826,7 @@ linters:
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/release
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/publish
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/audit
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/agents
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/contract
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
@@ -3157,34 +2845,7 @@ linters:
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/release
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/publish
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/project
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/agents
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/contract
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/plugins
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-        context-agents:
-          files: ["**/internal/core/agents/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas/internal/core/link
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/proof
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/format
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/lifecycle
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/release
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/publish
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/project
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/audit
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/contract
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
@@ -3203,13 +2864,9 @@ linters:
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/release
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/publish
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/project
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/audit
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/agents
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/plugins
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
@@ -3226,13 +2883,9 @@ linters:
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/release
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/publish
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/project
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/audit
-              desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
-            - pkg: github.com/birdtable/gragas/internal/core/agents
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
             - pkg: github.com/birdtable/gragas/internal/core/contract
               desc: "arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api"
@@ -3575,88 +3228,6 @@ linters:
         pure-core-release:
           list-mode: strict
           files: ["**/internal/core/release/**", "!$test"]
-          allow:
-            - bufio$
-            - bytes$
-            - cmp$
-            - context$
-            - encoding/hex$
-            - errors$
-            - fmt$
-            - go/ast$
-            - go/build/constraint$
-            - go/parser$
-            - go/scanner$
-            - go/token$
-            - io$
-            - io/fs$
-            - path$
-            - regexp$
-            - slices$
-            - strconv$
-            - strings$
-            - time$
-            - unicode$
-            - github.com/birdtable/gragas
-          deny:
-            - pkg: os
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: os/exec
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: net$
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: net/http
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: syscall
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: unsafe
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: plugin
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-        pure-core-publish:
-          list-mode: strict
-          files: ["**/internal/core/publish/**", "!$test"]
-          allow:
-            - bufio$
-            - bytes$
-            - cmp$
-            - context$
-            - encoding/hex$
-            - errors$
-            - fmt$
-            - go/ast$
-            - go/build/constraint$
-            - go/parser$
-            - go/scanner$
-            - go/token$
-            - io$
-            - io/fs$
-            - path$
-            - regexp$
-            - slices$
-            - strconv$
-            - strings$
-            - time$
-            - unicode$
-            - github.com/birdtable/gragas
-          deny:
-            - pkg: os
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: os/exec
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: net$
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: net/http
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: syscall
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: unsafe
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: plugin
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-        pure-core-agents:
-          list-mode: strict
-          files: ["**/internal/core/agents/**", "!$test"]
           allow:
             - bufio$
             - bytes$

@@ -1,0 +1,19 @@
+$ gragas baseline legacy-errors --rule go.errors.1 --tool linter --count 12 --baseline-owner team-a --zero-by 2099-12-31
+--- exit 6
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+what changes
+  baseline legacy-errors: go.errors.1 counted for linter at 12
+  owner team-a, zero by 2099-12-31
+  state open: the count may only shrink
+  last counted by gragas baseline on <today>
+
+what is written where
+  .gragas/baselines.yaml: made, with one baseline
+This was a dry run and nothing was changed. Add --apply to make these changes.
+
+  declined   nothing was changed
+    gragas baseline legacy-errors --baseline-owner team-a --count 12 --rule
+go.errors.1 --tool linter --zero-by 2099-12-31 --apply
+--- stderr

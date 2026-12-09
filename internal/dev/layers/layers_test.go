@@ -39,11 +39,9 @@ ports:
     - {port: X, subject: the x, adapter: internal/host/x}
 programs:
   - {program: xtool, adapter: internal/host/x}
-planned:
-  - {created: M3, layer: core, packages: [internal/core/c]}
 contexts:
   why: "contexts: apart"
-  names: [a, b, c]
+  names: [a, b]
 explorer:
   why: "explorer: apart"
   modules:
@@ -69,22 +67,18 @@ func TestATableThatContradictsItselfIsRefused(t *testing.T) {
 		name, from, to, says string
 	}{
 		{"an unknown key", "about: A small program.", "about: A small program.\ncolour: red", "colour is not a key"},
+		{"a planned list, which is no key", "contexts:\n", "planned:\n  - {created: M3, layer: core, packages: [internal/core/c]}\ncontexts:\n", "planned is not a key"},
 		{"a package in two layers", "packages: [internal/host/x]", "packages: [internal/host/x, internal/port]", "internal/port is in layer port and in layer host"},
 		{"an import of no layer", "may: [internal/port], std: [fmt]", "may: [internal/nowhere], std: [fmt]", "may import internal/nowhere, which is in no layer"},
 		{"an unknown kind", "kind: host,", "kind: adapter,", `kind "adapter" is not one of`},
 		{"a library with neither owner nor reason", `why: "never: no"`, "", "a library with no owner says why"},
 		{"an adapter outside the host layer", "adapter: internal/host/x", "adapter: internal/core/a", "its adapter internal/core/a is not in a host layer"},
-		{"an adapter planned for a layer that is no host", "adapter: internal/host/x", "adapter: internal/core/c", "its adapter internal/core/c is not in a host layer"},
-		{"a planned package that has a row", "packages: [internal/core/c]", "packages: [internal/core/a]", "internal/core/a is planned for M3 and is in layer core already"},
-		{"a planned package of no milestone", "created: M3", "created: M11", `"M11" is no milestone`},
-		{"a planned row with no packages", "{created: M3, layer: core, packages: [internal/core/c]}", "{created: M3, layer: core}", "packages is missing"},
 		{"a rule id shape that is no expression", "rule_id: '", "rule_id: '(", "rule_id is no regular expression"},
 		{"a line limit of nothing", "lines: 300", "lines: 0", "limit lines is not a whole number above 0"},
 		{"an init count that is not a number", "inits: 0", "inits: many", "inits is not a whole number"},
 		{"a source table with no tools", "tools: [eslint], ", "", "tools is missing"},
 		{"a fake that is no stand-in", "fake: internal/port/testing", "fake: internal/port", "the fake internal/port is not a stand-in"},
 		{"a program started outside the host layer", "{program: xtool, adapter: internal/host/x}", "{program: xtool, adapter: internal/core/a}", "program xtool: its adapter internal/core/a is not a package of a host layer"},
-		{"a program whose adapter is only planned", "{program: xtool, adapter: internal/host/x}\nplanned:\n", "{program: xtool, adapter: internal/host/y}\nplanned:\n  - {created: M1, layer: host, packages: [internal/host/y]}\n", "program xtool: its adapter internal/host/y is not a package of a host layer"},
 		{"a program of no package", "{program: xtool, adapter: internal/host/x}", "{program: xtool, adapter: internal/host/nowhere}", "its adapter internal/host/nowhere is not a package of a host layer"},
 		{"an also with neither an until nor a why", "{path: example.org/lib, owner: internal/host/x}", "{path: example.org/lib, owner: internal/host/x, also: [{owner: internal/core/b}]}", "also internal/core/b names an until or a why"},
 		{"an also with both an until and a why", "{path: example.org/lib, owner: internal/host/x}", "{path: example.org/lib, owner: internal/host/x, also: [{owner: internal/core/b, until: M3-01, why: x}]}", "also internal/core/b names an until or a why"},
@@ -118,17 +112,6 @@ func TestATableThatContradictsItselfIsRefused(t *testing.T) {
 				t.Errorf("Parse = %v, want ErrTable saying %q", err, tc.says)
 			}
 		})
-	}
-}
-
-// TestAPortMayNameTheAdapterItsMilestoneCreates: an adapter that is planned
-// for a host row is a host adapter before it exists (arch.ports.10).
-func TestAPortMayNameTheAdapterItsMilestoneCreates(t *testing.T) {
-	t.Parallel()
-	table := strings.Replace(small, "planned:\n", "planned:\n  - {created: M1, layer: host, packages: [internal/host/y]}\n", 1)
-	table = strings.Replace(table, "adapter: internal/host/x", "adapter: internal/host/y", 1)
-	if _, err := layers.Parse([]byte(table)); err != nil {
-		t.Errorf("a port naming a planned host adapter was refused: %v", err)
 	}
 }
 
@@ -364,7 +347,7 @@ func TestTheDocumentSaysEveryRowLibraryAndPort(t *testing.T) {
 	d := parse(t, small).Doc()
 	for _, want := range []string{
 		"# Layers\n\nA small program.\n",
-		"| core | pure | `internal/core/a`, `internal/core/b`; planned M3: `internal/core/c` | domains | `internal/port` |",
+		"| core | pure | `internal/core/a`, `internal/core/b` | domains | `internal/port` |",
 		"| port | pure | `internal/port` | ports | nothing |",
 		"| `example.org/never` | nothing: never: no |",
 		"| `X` | the x | `internal/host/x` |",
@@ -415,7 +398,7 @@ func TestARowCoversItsWholeFolder(t *testing.T) {
 }
 
 // TestContextsRefuseOneAnotherInTheLintBlock: each context gets a rule that
-// denies the others, a planned context included, and the rule's message is
+// denies the others, and the rule's message is
 // the table's.
 func TestContextsRefuseOneAnotherInTheLintBlock(t *testing.T) {
 	t.Parallel()
@@ -425,8 +408,8 @@ func TestContextsRefuseOneAnotherInTheLintBlock(t *testing.T) {
 	}
 	s := string(block)
 	for _, want := range []string{
-		"context-a:\n", "context-c:\n",
-		`files: ["**/internal/core/c/**"]`,
+		"context-a:\n", "context-b:\n",
+		`files: ["**/internal/core/b/**"]`,
 		"            - pkg: example.com/m/internal/core/a\n",
 		"contexts: apart",
 	} {
@@ -435,7 +418,7 @@ func TestContextsRefuseOneAnotherInTheLintBlock(t *testing.T) {
 		}
 	}
 	rule := s[strings.Index(s, "context-a:\n"):strings.Index(s, "context-b:\n")]
-	if strings.Contains(rule, "internal/core/a\n") || !strings.Contains(rule, "internal/core/b") || !strings.Contains(rule, "internal/core/c") {
+	if strings.Contains(rule, "internal/core/a\n") || !strings.Contains(rule, "internal/core/b") {
 		t.Errorf("context a's rule is not \"every other context\":\n%s", rule)
 	}
 }
@@ -447,17 +430,15 @@ func TestTheContextsAndTheExplorerAreHeldToTheTable(t *testing.T) {
 	tests := []struct {
 		name, from, to, says string
 	}{
-		{"a context that is no package", "names: [a, b, c]", "names: [a, b, z]", "internal/core/z is in no layer"},
-		{"a context named twice", "names: [a, b, c]", "names: [a, b, a]", "a is listed twice"},
-		{"a context named api", "names: [a, b, c]", "names: [a, b, api]", `"api" is no context name`},
+		{"a context that is no package", "names: [a, b]", "names: [a, z]", "internal/core/z is in no layer"},
+		{"a context named twice", "names: [a, b]", "names: [a, a]", "a is listed twice"},
+		{"a context named api", "names: [a, b]", "names: [a, api]", `"api" is no context name`},
 		{"a row that lets a context import another", "may: [internal/port], std: [fmt]", "may: [internal/port, internal/core/b], std: [fmt]", "may import the context internal/core/b"},
 		{"a module listed twice", "{name: app, path: web/app,", "{name: data, path: web/app,", "module data is listed twice"},
 		{"a module that imports itself", "may: [data, views/*]", "may: [app]", "module app may import itself"},
 		{"an import of no module", "may: [data, views/*]", "may: [data, nowhere]", "nowhere, which is no module"},
 		{"a circle", "{name: data, path: web/data}", "{name: data, path: web/data, may: [app]}", "imports run in a circle: data -> app -> data"},
-		{"a planned package in a layer that is no row", "layer: core, packages: [internal/core/c]", "layer: nowhere, packages: [internal/core/c]", "layer nowhere is no row"},
-		{"a planned package twice", "packages: [internal/core/c]}", "packages: [internal/core/c, internal/core/c]}", "internal/core/c is planned twice"},
-		{"a missing contexts table", "contexts:\n  why: \"contexts: apart\"\n  names: [a, b, c]\n", "", "contexts is missing"},
+		{"a missing contexts table", "contexts:\n  why: \"contexts: apart\"\n  names: [a, b]\n", "", "contexts is missing"},
 		{"no eslint file", ", eslint: docs/boundaries.json", "", "eslint is missing"},
 		{"a temporary row until no milestone", "why: \"port: no\"}", "why: \"port: no\", until: soon}", `until "soon" is no milestone`},
 		{"a row with both a product and a home", "why: \"port: no\"}", "why: \"port: no\", product: stays, home: platform}", "a row names a product or a home, not both"},
@@ -512,7 +493,7 @@ func TestADocumentNamesTheContextsTheExplorerAndATemporaryRow(t *testing.T) {
 	t.Parallel()
 	d := parse(t, strings.Replace(small, `why: "port: no"}`, `why: "port: no", until: M2}`, 1)).Doc()
 	for _, want := range []string{
-		"## The contexts", "`internal/core/a`, `internal/core/b`, `internal/core/c`",
+		"## The contexts", "`internal/core/a`, `internal/core/b`",
 		"## The explorer's modules", "| `views/*` | `web/views/*` | `data` |",
 		"Temporary: this row is gone by M2.", "docs/boundaries.json",
 	} {
@@ -541,7 +522,7 @@ func TestARowMayNameItsProduct(t *testing.T) {
 }
 
 // TestALibraryWrittenTwiceIsRefused: a library has one owner row
-// (supply.intake.1, gragas#918). Planted: example.org/lib written again with
+// (supply.intake.1). Planted: example.org/lib written again with
 // another owner, which Owner would never read and the lint would render as a
 // rule of its own; and written again with its own owner, which is still a
 // second row. The control is the table as it is. Risk: a second owner let in

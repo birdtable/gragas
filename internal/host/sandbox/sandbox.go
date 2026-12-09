@@ -13,14 +13,14 @@
 //
 // An isolated run cannot deny a network socket or a write through the
 // linked folder: only the sandboxed level does, through go-proc's block
-// (go-proc/sandbox, gragas#923), which this package alone of the product
+// (go-proc/sandbox), which this package alone of the product
 // imports. With the sandbox setting netblock, a sandboxed Prepare makes the
 // folder as an isolated one and answers the sandboxed level only once the
 // start check passed: go-proc gives a block here that closes the network
 // (given), and gragas's own binary as the probe (Probe), which reached a
 // loopback listener and a file outside the grants with no block, was denied
 // both behind it through the held child (exit.HeldWord, Child), answering
-// its nonce (gragas#924). With any other
+// its nonce. With any other
 // setting, or a check that does not pass, it answers port.ErrUnavailable,
 // which the core reads as "sandbox missing", with the error's text as the
 // hint line. The Steps adapter (package tool) starts a sandboxed step through
@@ -84,7 +84,7 @@ type Config struct {
 	// no block and behind it through the held child, dir, a scratch folder
 	// Prepare made, granted read-write, and answers nil only when the
 	// control reached a loopback listener and a file outside the grants and
-	// the blocked run was denied both, its nonce coming back (gragas#924;
+	// the blocked run was denied both, its nonce coming back (
 	// host/tool's StartCheck). cmd/gragas hands it the Steps adapter's, the one
 	// importer of go-proc's proc; nil is a build that wires none, and every
 	// sandboxed Prepare answers port.ErrUnavailable.
@@ -193,7 +193,7 @@ func (s *Sandbox) startCheck(ctx context.Context, dir string) error {
 // given is nil when this system gives go-proc's block, and one that refuses
 // the network: the start check then proves it by gragas's binary
 // (Config.StartCheck), the probe denied a dial and a read outside its
-// folders that its control, with no block, reached (gragas#924). go-proc's
+// folders that its control, with no block, reached. go-proc's
 // block that closes the service manager proves itself before the program
 // runs as well; one that leaves it open, macOS's, is proved by the start
 // check alone, and what it leaves open, launchd and the signals, is said in

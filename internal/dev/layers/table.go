@@ -88,25 +88,11 @@ type Table struct {
 	Platform Platform
 	// Source is what the source test holds core and cli files to.
 	Source Source
-	// Planned are the packages the architecture names that do not exist yet,
-	// each with the milestone that creates it. A package here is in no row.
-	Planned []Planned
 	// Contexts are the bounded contexts, whose packages refuse one another
 	// (arch.ports.8).
 	Contexts Contexts
 	// Explorer is the TypeScript workspace's modules and their allowed imports.
 	Explorer Explorer
-}
-
-// Planned are packages, relative to the module, that a milestone creates,
-// each in the layer it will join. A planned package is in no row yet: it moves
-// into its row in the pull request that creates it.
-type Planned struct {
-	// Created is the milestone, M0a to M10.
-	Created string
-	// Layer is the row the packages join when they exist.
-	Layer    string
-	Packages []string
 }
 
 // Contexts are the bounded contexts: each is the package internal/core/<name>,
@@ -324,7 +310,7 @@ func (p *parser) productOrHome(m *ordered.Map) {
 }
 
 func (p *parser) table(doc *ordered.Map) *Table {
-	p.keys(doc, []string{"module", "renders", "about", "layers", "effects", "external", "ports", "programs", "platform", "source", "planned", "contexts", "explorer"},
+	p.keys(doc, []string{"module", "renders", "about", "layers", "effects", "external", "ports", "programs", "platform", "source", "contexts", "explorer"},
 		[]string{"module", "renders", "about", "layers", "effects", "ports", "platform", "source", "contexts", "explorer"})
 	t := &Table{Module: doc.Str("module"), About: doc.Str("about")}
 	if r := doc.Sub("renders"); r != nil {
@@ -360,7 +346,6 @@ func (p *parser) table(doc *ordered.Map) *Table {
 			Names: ordered.Strings(pl.List("names")), Homes: ordered.Strings(pl.List("homes"))}
 	}
 	t.Source = p.sourceTable(doc)
-	t.Planned = p.plannedTable(doc)
 	t.Contexts, t.Explorer = p.contextsTable(doc), p.explorerTable(doc)
 	if ps := doc.Sub("ports"); ps != nil {
 		p.keys(ps, []string{"fake", "carries", "list"}, []string{"fake"})
@@ -395,25 +380,22 @@ func plainGoFile(f string) bool {
 }
 
 // check holds the table to itself: each package in one row, each name it
-// uses a package of a row or a planned one, each owner and adapter where it
-// belongs, the contexts apart from one another and the explorer's modules
-// without a cycle.
+// uses a package of a row, each owner and adapter where it belongs, the
+// contexts apart from one another and the explorer's modules without a cycle.
 func (p *parser) check(t *Table) {
 	seen := p.packages(t)
 	p.carves(t)
-	planned := p.planned(t, seen)
 	known := func(pkg string) bool {
 		_, a := seen[pkg]
-		_, b := planned[pkg]
-		return a || b || t.heldByPattern(pkg)
+		return a || t.heldByPattern(pkg)
 	}
 	for _, r := range t.Rows {
-		if len(r.Packages) == 0 && len(r.Patterns) == 0 && len(t.PlannedIn(r.Layer)) == 0 {
-			p.bad = append(p.bad, fmt.Sprintf("layer %s holds no package and none is planned for it", r.Layer))
+		if len(r.Packages) == 0 && len(r.Patterns) == 0 {
+			p.bad = append(p.bad, fmt.Sprintf("layer %s holds no package", r.Layer))
 		}
 		for _, m := range r.May {
 			if !known(m) {
-				p.bad = append(p.bad, fmt.Sprintf("layer %s may import %s, which is in no layer and planned for none", r.Layer, m))
+				p.bad = append(p.bad, fmt.Sprintf("layer %s may import %s, which is in no layer", r.Layer, m))
 			}
 		}
 	}
@@ -432,7 +414,7 @@ func (p *parser) check(t *Table) {
 }
 
 // programs holds the outside programs to the rows: each is named once, and
-// its adapter is a package of a host row, not a planned one, since the lint
+// its adapter is a package of a host row, since the lint
 // exclusion written for it spares a package that is there.
 func (p *parser) programs(t *Table) {
 	named := map[string]bool{}
@@ -472,30 +454,8 @@ func (t *Table) ProgramAdapters() []string {
 	return out
 }
 
-// planned holds the planned packages to the rows: a package a milestone
-// creates is in no row yet, is planned once, and joins a layer that is a row.
-// It returns each planned package by its layer.
-func (p *parser) planned(t *Table, seen map[string]string) map[string]string {
-	out := map[string]string{}
-	for _, pl := range t.Planned {
-		if !slices.ContainsFunc(t.Rows, func(r Row) bool { return r.Layer == pl.Layer }) {
-			p.bad = append(p.bad, fmt.Sprintf("planned for %s: layer %s is no row", pl.Created, pl.Layer))
-		}
-		for _, pk := range pl.Packages {
-			if l := seen[pk]; l != "" {
-				p.bad = append(p.bad, fmt.Sprintf("%s is planned for %s and is in layer %s already", pk, pl.Created, l))
-			}
-			if prev, twice := out[pk]; twice {
-				p.bad = append(p.bad, fmt.Sprintf("%s is planned twice, for layers %s and %s", pk, prev, pl.Layer))
-			}
-			out[pk] = pl.Layer
-		}
-	}
-	return out
-}
-
 // contexts holds the contexts table: each context is the package
-// internal/core/<name>, in a layer or planned, and no layer lets a context
+// internal/core/<name>, in a layer, and no layer lets a context
 // import another (arch.ports.8).
 func (p *parser) contexts(t *Table, known func(string) bool) {
 	seen := map[string]bool{}
@@ -507,13 +467,13 @@ func (p *parser) contexts(t *Table, known func(string) bool) {
 		case seen[name]:
 			p.bad = append(p.bad, fmt.Sprintf("contexts: %s is listed twice", name))
 		case !known(pkg):
-			p.bad = append(p.bad, fmt.Sprintf("contexts: %s is in no layer and planned for none", pkg))
+			p.bad = append(p.bad, fmt.Sprintf("contexts: %s is in no layer", pkg))
 		}
 		seen[name] = true
 	}
 	ctx := t.ContextPackages()
 	for _, r := range t.Rows {
-		if !slices.ContainsFunc(t.AllPackages(r), func(pk string) bool { return slices.Contains(ctx, pk) }) {
+		if !slices.ContainsFunc(r.Packages, func(pk string) bool { return slices.Contains(ctx, pk) }) {
 			continue
 		}
 		for _, m := range r.May {
@@ -598,22 +558,6 @@ func (t *Table) ContextPackages() []string {
 		out[i] = ContextPackage(n)
 	}
 	return out
-}
-
-// PlannedIn are the packages planned for layer, in the table's order.
-func (t *Table) PlannedIn(layer string) []string {
-	var out []string
-	for _, pl := range t.Planned {
-		if pl.Layer == layer {
-			out = append(out, pl.Packages...)
-		}
-	}
-	return out
-}
-
-// AllPackages are the packages of r that exist, then the ones planned for it.
-func (t *Table) AllPackages(r Row) []string {
-	return append(slices.Clone(r.Packages), t.PlannedIn(r.Layer)...)
 }
 
 // packages is every package of t by its layer; a package in two layers is
@@ -728,19 +672,6 @@ func (t *Table) PureMay(pkg, imp string) bool {
 	return ok && e.Pure && e.Owner == pkg
 }
 
-// plannedTable reads the planned: list.
-func (p *parser) plannedTable(doc *ordered.Map) []Planned {
-	var out []Planned
-	for _, m := range ordered.Maps(doc.List("planned")) {
-		p.keys(m, []string{"created", "layer", "packages"}, []string{"created", "layer", "packages"})
-		out = append(out, Planned{Created: m.Str("created"), Layer: m.Str("layer"), Packages: ordered.Strings(m.List("packages"))})
-		if !milestone.MatchString(m.Str("created")) {
-			p.add(m.KeyLine("created"), "planned: %q is no milestone (M0a, M0b, M1 to M10)", m.Str("created"))
-		}
-	}
-	return out
-}
-
 // contextsTable reads the contexts: table.
 func (p *parser) contextsTable(doc *ordered.Map) Contexts {
 	c := doc.Sub("contexts")
@@ -766,19 +697,10 @@ func (p *parser) explorerTable(doc *ordered.Map) Explorer {
 	return out
 }
 
-// isHost is whether pkg is in a host layer: a package a row holds, or one a
-// milestone plans for a host row, so a port may name the adapter its
-// milestone creates (arch.ports.10: the ports come before their adapters).
+// isHost is whether pkg is a package a host row holds.
 func (t *Table) isHost(pkg string) bool {
-	if r := t.RowOf(pkg); r != nil && r.Kind == KindHost {
-		return true
-	}
-	for _, r := range t.Rows {
-		if r.Kind == KindHost && slices.Contains(t.PlannedIn(r.Layer), pkg) {
-			return true
-		}
-	}
-	return false
+	r := t.RowOf(pkg)
+	return r != nil && r.Kind == KindHost
 }
 
 // sourceTable reads the source: table.
@@ -813,7 +735,7 @@ func (p *parser) sourceTable(doc *ordered.Map) Source {
 
 // externals reads the external rows into t. A library has one row: a path
 // written twice is refused, since Owner reads only the first and the lint
-// would render a rule for each (supply.intake.1, gragas#918); a second owner
+// would render a rule for each (supply.intake.1); a second owner
 // is an also of the one row, with its why.
 func (p *parser) externals(doc *ordered.Map, t *Table) {
 	seen := map[string]bool{}

@@ -19,7 +19,7 @@ import (
 // The sandboxed level's block is go-proc's RunHolding, and go-proc's own
 // suite proves it on each system, row by row: the network, files outside the
 // folders, a write in a read-only one (go-proc's sandbox tests). The journey
-// proves only that gragas's held child is that block (gragas#923): the
+// proves only that gragas's held child is that block: the
 // built gragas, started with heldWord as host/tool starts it, runs a program
 // that writes a file under the folder OUT names, and the write lands in a
 // read-write folder and nowhere else, where the same program run with no
@@ -243,7 +243,7 @@ func reachedSince(t *testing.T, addr string, from <-chan string) int {
 // the start check's probe, with no block, reaches a loopback listener and a
 // file outside every folder; the same probe behind gragas's held child, its
 // own folder granted read-only, is denied both (EPERM or EACCES) and the
-// listener takes nothing (gragas#924). This is the row that proves the
+// listener takes nothing. This is the row that proves the
 // block on a system whose go-proc block has no probe of its own, macOS's.
 // Where the host gives no block, the code file says so and the probe
 // never runs.
