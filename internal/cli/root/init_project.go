@@ -43,11 +43,11 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	}
 	// The form is judged before any line is made from the arguments: a line
 	// that cannot quote a word names it, and the source may hold a secret.
-	if err := form.Check(world); err != nil {
-		return s.usage(err.Error(), helpLine(cmd))
-	}
 	record, line, err := s.planLines(commandArgv(cmd, initProject, []string{"kind"}, nil))
 	if err != nil {
+		return s.usage(err.Error(), helpLine(cmd))
+	}
+	if err := form.Check(world); err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
 	form.Releases = s.releases(s.applied, line)
