@@ -1,8 +1,0 @@
-kind: Added
-body: >-
-  **A project check reports an edited copy.** `check` in a project reads each copied preset the
-  lock holds and reports an `edited-copy` finding when its file no longer has the digest the lock
-  holds for it as shipped, or is gone. The project owns the file, so the edit is a fidelity fact:
-  the run still ends done unless `--fail-on` names the kind. A copy that cannot be read is a row,
-  and the check writes no copy. Under `--sarif`, the kind is the check `gragas.project.16`.
-time: 2026-12-09T01:10:00.00000Z
