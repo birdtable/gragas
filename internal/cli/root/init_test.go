@@ -214,3 +214,42 @@ func TestInitWithoutAGitInTheSettingsIsNotReady(t *testing.T) {
 		t.Errorf("the ending does not name programs.git: %q", got)
 	}
 }
+
+// TestInitOfAProjectAtATerminalAsksOnlyWhatNoFlagGave: a person at a terminal
+// is asked each answer the flags did not give, each question names its flag,
+// and the kinds the files show are offered, an empty answer keeping them.
+// Planted failure: askProject asking what a flag already gave.
+func TestInitOfAProjectAtATerminalAsksOnlyWhatNoFlagGave(t *testing.T) {
+	t.Parallel()
+	j := initProcess(t, map[string]string{"go.mod": "module x\n", "migrations/1.sql": "x"}, "--kind", "project", "--rulebook", "demo")
+	j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: []string{"https://example.test/demo.git", "1.0.0", "t2:" + strings.Repeat("ab", 32), "core", ""}})
+	j.run()
+	asked := strings.Join(j.sc.out.Asked, "\n")
+	for _, flag := range []string{"--from", "--version", "--content-hash", "--parts", "--kinds"} {
+		if !strings.Contains(asked, "("+flag+" answers it in a script)") {
+			t.Errorf("no question names %s:\n%s", flag, asked)
+		}
+	}
+	if strings.Contains(asked, "--rulebook") {
+		t.Errorf("the rulebook was given by a flag and asked again:\n%s", asked)
+	}
+	if !strings.Contains(asked, "the files show go, database") {
+		t.Errorf("the kinds the files show are not offered:\n%s", asked)
+	}
+}
+
+// TestInitOfAProjectOffATerminalAsksNothing: nobody can answer, so no
+// question is asked and the refusal names the flag.
+func TestInitOfAProjectOffATerminalAsksNothing(t *testing.T) {
+	t.Parallel()
+	j := initProcess(t, map[string]string{"go.mod": "module x\n"}, "--kind", "project", "--rulebook", "demo")
+	if code := j.run(); code != exit.Usage {
+		t.Fatalf("exit %d; want usage", code)
+	}
+	if len(j.sc.out.Asked) != 0 {
+		t.Fatalf("a question was asked off a terminal: %v", j.sc.out.Asked)
+	}
+	if said := strings.Join(j.sc.out.Said, "\n") + sayOf(j); !strings.Contains(said, "--from") {
+		t.Errorf("the refusal does not name the flag:\n%s", said)
+	}
+}

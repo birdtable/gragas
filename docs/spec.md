@@ -700,7 +700,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 8, 2 | check | B | in a project, listing of findings, and the report on request; in a rulebook, the gate listing of S14 | done; findings (fail-on in a project; any finding in a rulebook); refused (in a folder with neither a rulebook nor a pin, naming gragas init) |
 | 8 | waive | P | plan, ending with the suppression text to add | done; declined; refused; not ready |
 | 8 | baseline | P | plan | done; declined |
-| 8 (or 2) | upgrade | B: the project's pin, or a rulebook's own parent, import and upstream pins | plan | done; declined; refused |
+| 8 (or 2) | upgrade | B: the project's pin, or a rulebook's own parent, import and upstream pins | plan | done; declined; refused; not ready |
 | 8 | switch | P | plan | done; declined; refused |
 | 8 | fetch | B | plan (the release the pin names, or in a rulebook the parent's, into the releases cache) | done; refused; not ready |
 | 8 | report | P | report | done; not ready |

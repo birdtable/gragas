@@ -102,6 +102,12 @@ type Plan struct {
 	// Ask is whether a person can answer, so not under --json, in CI or off a
 	// terminal.
 	Ask bool
+	// Shown is a plan this build shows and does not apply yet: its command
+	// takes no --apply, so nothing is asked, the plan prints and the run ends
+	// "declined" on Next, a line that names no --apply. A command that takes
+	// no --apply and is not shown, or a shown plan with no Next, is a wiring
+	// fault.
+	Shown bool
 	// Name is the thing a step that cannot be taken back removes, which is
 	// asked for besides the yes (cli.commands.3): typed at a terminal, or given
 	// by --confirm, whose words are Confirmed. What says what it is, as
@@ -128,6 +134,9 @@ type confirmer interface{ Confirm(name string) }
 // No lock is held while a person reads: the change takes it inside Apply and
 // puts it back before it answers.
 func Run(ctx context.Context, h Host, p Plan) int {
+	if p.Shown && !p.Takes {
+		return shown(ctx, h, p)
+	}
 	f, err := NewForm(p.Takes, p.Path, "apply?", ApplyFlag)
 	if err != nil {
 		return h.Die(err.Error())
@@ -373,4 +382,25 @@ func fileWord(n int) string {
 		return "file"
 	}
 	return "files"
+}
+
+// shown is the run of a plan this build shows and does not apply: the plan,
+// then "declined" with nothing changed, naming p's Next as the line to type
+// and no flag, since there is none that applies it. A declined ending needs
+// a line (model.NewClosing), so a shown plan with no Next is a wiring fault.
+// A run that ends before the plan, nothing to do or a refusal, ends as the
+// form ends it. A plan that names a file to write is a wiring fault too:
+// what is written where would claim a write never made.
+func shown(ctx context.Context, h Host, p Plan) int {
+	if p.Next == "" {
+		return h.Die("a plan this build shows and does not apply names no line to type")
+	}
+	out, ok := p.Change.Preview(ctx)
+	if !ok {
+		return endOutcome(h, out)
+	}
+	if len(out.Plan.Files) > 0 || out.Plan.Record != nil {
+		return h.Die("a plan this build shows and does not apply lists a file to write")
+	}
+	return h.End(Ending{Word: model.Declined, What: "nothing was changed: this build shows the plan and does not apply it", Next: p.Next}, planBlocks(out.Plan)...)
 }
