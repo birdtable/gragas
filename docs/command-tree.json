@@ -1271,6 +1271,12 @@
           "usage": "base, overlay, companion or fork"
         },
         {
+          "name": "tools",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "A project: the tools whose config the printed wiring is made for (comma separated)"
+        },
+        {
           "name": "version",
           "type": "string",
           "default": "1.0.0",
