@@ -1,8 +1,8 @@
 Add these to the project, which init prints and does not write:
-  import eslint    presets/eslint.json
-    goes in the config of eslint at /extends, as a list
-  install eslint   npm install --save-dev eslint@latest
-    goes in a shell, run once, to get eslint
+  import stylist   presets/stylist.json
+    goes in the config of stylist at /extends, as a list
+  install stylist  npm install --save-dev stylist@latest
+    goes in a shell, run once, to get stylist
   hook agent       gragas guard edit || exit 2
     goes in the agent's settings, as the hook that reads each edit
   hook pre-commit  gragas check

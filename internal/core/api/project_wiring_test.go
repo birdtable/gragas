@@ -8,6 +8,7 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -111,6 +112,60 @@ func TestAnAdapterWithNoWiringGetsNoLine(t *testing.T) {
 	}
 	if len(got.Without) != 0 || len(got.Lines) != 6 {
 		t.Errorf("value = %+v", got)
+	}
+}
+
+// TestAShellThatGivesNoLineForTheInstallStepGetsItInWords: in a shell where the
+// line maker writes no line for a program other than gragas (model.ErrOtherProgram),
+// the install step is said in words, each word quoted, and the wiring is whole;
+// gragas's own lines are still the maker's. Planted failure: the run ends as
+// a usage error, or the install line is left out.
+func TestAShellThatGivesNoLineForTheInstallStepGetsItInWords(t *testing.T) {
+	t.Parallel()
+	w, root := wiringWorld(t)
+	onlyGragas := func(argv []string) (string, error) {
+		if argv[0] != "gragas" {
+			return "", model.ErrOtherProgram
+		}
+		return markedLine(argv)
+	}
+	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
+		Root: root, Tools: []string{"eslint"}, Ignore: ".gragas/state.yaml", Line: onlyGragas,
+	})
+	if err != nil || len(got.Lines) != 8 {
+		t.Fatalf("got %+v, err %v; want the whole wiring", got, err)
+	}
+	want := `run the program "npm" "install" "--save-dev" "eslint" (the program, then its words), by hand`
+	if l := got.Lines[1]; l.Kind != model.WiringInstall || l.Text != want {
+		t.Errorf("install line = %+v; want its words %s", l, want)
+	}
+	if l := got.Lines[3]; l.Text != "line<gragas check>" {
+		t.Errorf("a gragas line = %+v; want the maker's", l)
+	}
+}
+
+// TestAFormThatNamesNoToolReadsNoPlugin: with no tool named no plugin is
+// opened, so a plugin not approved ends nothing; with a tool named it ends the
+// run as an UnapprovedPlugin the caller says as not ready. Planted failure:
+// the plugins are opened for a form that names none.
+func TestAFormThatNamesNoToolReadsNoPlugin(t *testing.T) {
+	t.Parallel()
+	w, root := wiringWorld(t)
+	w.PluginsOf().Install(string(root), model.PluginRef{Name: "held", Version: "1.0.0"}, func() *porttest.StandinPlugin {
+		p := wiringPlugin("held", nil)
+		p.OpenErr = port.ErrNotApproved
+		return p
+	}())
+	ask := coreapi.ProjectWiringAsk{Root: root, Ignore: ".gragas/state.yaml", Line: markedLine}
+	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), ask)
+	if err != nil || len(got.Lines) != 6 || len(got.Without) != 0 {
+		t.Fatalf("no tool named: %+v, %v; want the six own lines and no error", got, err)
+	}
+	ask.Tools = []string{"eslint"}
+	if _, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), ask); !errors.Is(err, port.ErrNotApproved) {
+		t.Errorf("a tool named, a plugin not approved: %v; want ErrNotApproved", err)
+	} else if _, ok := errors.AsType[*coreapi.UnapprovedPlugin](err); !ok {
+		t.Errorf("got %v; want an UnapprovedPlugin", err)
 	}
 }
 

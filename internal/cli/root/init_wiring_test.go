@@ -23,8 +23,8 @@ func wiringOfTheGolden(t *testing.T) model.ProjectWiring {
 		return l
 	}
 	return model.ProjectWiring{Schema: model.ProjectWiringSchema, Lines: []model.WiringLine{
-		{Kind: model.WiringImport, Tool: "eslint", Text: "presets/eslint.json", Where: "the config of eslint at /extends, as a list"},
-		{Kind: model.WiringInstall, Tool: "eslint", Text: line("npm", "install", "--save-dev", "eslint@latest"), Where: "a shell, run once, to get eslint"},
+		{Kind: model.WiringImport, Tool: "stylist", Text: "presets/stylist.json", Where: "the config of stylist at /extends, as a list"},
+		{Kind: model.WiringInstall, Tool: "stylist", Text: line("npm", "install", "--save-dev", "stylist@latest"), Where: "a shell, run once, to get stylist"},
 		{Kind: model.WiringHook, Tier: model.TierAgent, Text: coreapi.GuardEditLine, Where: "the agent's settings, as the hook that reads each edit"},
 		{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: line("gragas", "check"), Where: "the pre-commit hook"},
 		{Kind: model.WiringHook, Tier: model.TierPrePush, Text: line("gragas", "check"), Where: "the pre-push hook"},

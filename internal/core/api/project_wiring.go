@@ -41,12 +41,16 @@ type ProjectWiringAsk struct {
 // maker cannot make is an error that names the line, and none is printed.
 func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (model.ProjectWiring, error) {
 	out := model.ProjectWiring{Schema: model.ProjectWiringSchema, Lines: []model.WiringLine{}}
-	by, _, err := choosePlugins(ctx, p.Plugins, ask.Root, nil)
-	if err != nil {
-		return out, fmt.Errorf("the adapters of this host could not be read: %w", err)
-	}
 	tools := slices.Clone(ask.Tools)
 	slices.Sort(tools)
+	by := map[string]port.Plugin{}
+	if len(tools) > 0 {
+		// no plugin is opened for a form that names no tool
+		var err error
+		if by, _, err = choosePlugins(ctx, p.Plugins, ask.Root, nil); err != nil {
+			return out, fmt.Errorf("the adapters of this host could not be read: %w", err)
+		}
+	}
 	for _, tool := range slices.Compact(tools) {
 		pl, ok := by[tool]
 		if !ok {
@@ -84,7 +88,7 @@ func toolLines(tool string, m modelplugin.Manifest, line LineMaker) ([]model.Wir
 		})
 	}
 	if len(m.Wiring.Install) > 0 {
-		text, err := line(m.Wiring.Install)
+		text, err := lineOrWords(line, m.Wiring.Install)
 		if err != nil {
 			return nil, fmt.Errorf("the install line of %s: %w", tool, err)
 		}
@@ -93,15 +97,32 @@ func toolLines(tool string, m modelplugin.Manifest, line LineMaker) ([]model.Wir
 	return out, nil
 }
 
+// lineOrWords is argv as the line maker writes it. Where the maker gives no
+// line to paste (model.ErrInWords: another program in PowerShell or cmd, or a
+// shell it does not know) the step is said in words, each word as %q, so the
+// wiring still holds it and no run ends for a shell it cannot quote for. A
+// word no line can carry is still an error.
+func lineOrWords(line LineMaker, argv []string) (string, error) {
+	text, err := line(argv)
+	if err == nil || !errors.Is(err, model.ErrInWords) {
+		return text, err
+	}
+	words := make([]string, len(argv))
+	for i, w := range argv {
+		words[i] = fmt.Sprintf("%q", w)
+	}
+	return "run the program " + strings.Join(words, " ") + " (the program, then its words), by hand", nil
+}
+
 // ownLines are gragas's own lines: the hook per tier, the CI step, the
 // pointer and the ignore line.
 func ownLines(ask ProjectWiringAsk) ([]model.WiringLine, error) {
 	// the words the printed lines run are gragas's own, made by the line maker
-	check, err := ask.Line([]string{"gragas", "check"})
+	check, err := lineOrWords(ask.Line, []string{"gragas", "check"})
 	if err != nil {
 		return nil, fmt.Errorf("the line that runs check: %w", err)
 	}
-	pointer, err := ask.Line([]string{"gragas", "status"})
+	pointer, err := lineOrWords(ask.Line, []string{"gragas", "status"})
 	if err != nil {
 		return nil, fmt.Errorf("the line that points at the rules: %w", err)
 	}
