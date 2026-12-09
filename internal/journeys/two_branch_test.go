@@ -13,7 +13,7 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
-// The two-branch journeys (M2-17) run the built binary over a
+// The two-branch journeys run the built binary over a
 // real git repository (tests.doubles.5): two branches off one base each change
 // the rulebook through its commands, are merged as a person merges them, and
 // the merge is then judged by guard staged, validate and check. Each is one
@@ -246,8 +246,7 @@ func appendedBoth(t *testing.T, dir string, env map[string]string, names ...stri
 // base's source effective-go and no decision. With --own or a decision of its
 // own, rule new also adds a source and a decision whose slugs it makes from the
 // new rule's id, so two branches would clash on those keys as well, and
-// rule renumber settles only the rule's (M2-17, reported to
-// engine): the journey holds the clash renumber is for.
+// rule renumber settles only the rule's: the journey holds the clash renumber is for.
 func ruleNewOn(t *testing.T, dir string, env map[string]string, statement string) {
 	t.Helper()
 	if r := run(t, dir, env, "rule", "new", "--concern", "go.errors", "--statement", statement, "--strength", "may",
@@ -374,8 +373,7 @@ func TestAnExclusionNumberBothBranchesTookIsSettledAsA38Says(t *testing.T) {
 // A38's claim is that the way through leaves the history the gate passes.
 func historyGatePasses(t *testing.T, dir string, env map[string]string) {
 	t.Helper()
-	// the gate's kinds that judge the book's bindings against its tools
-	// (M3-17), not its history: the fixture's own bindings give some, as its
+	// the gate's kinds that judge the book's bindings against its tools, not its history: the fixture's own bindings give some, as its
 	// unproven bindings give proof findings, whatever its history.
 	linkKinds := []string{"entry conflict", "planned past its zero-by", "unmapped tool entry", "binding with no adapter",
 		"entry outside the adapter's tool range", "generated preset differs"}

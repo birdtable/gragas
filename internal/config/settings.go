@@ -23,7 +23,7 @@ import (
 // Version is the settings file's version, which this build reads. A file
 // with a newer one ends the run not ready, naming both; an older one, or
 // none, is refused (store.schemas.2). It goes up when a key's meaning
-// changes, and `migrate` (M10) will turn an older file into this one.
+// changes.
 const Version = 1
 
 // Settings is what the settings file says.

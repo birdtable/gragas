@@ -120,7 +120,7 @@ func TestThePtyProve(t *testing.T) {
 	runJourney(t, "prove")
 }
 
-// TestThePtyOwnerFlow (M2-17): the owner at a terminal, in a
+// TestThePtyOwnerFlow: the owner at a terminal, in a
 // rulebook under git: rule new and rule promote each applied, a status
 // changed by hand refused by guard staged naming the command that records it,
 // and check over the promote committed whole ending done against the base.
@@ -131,7 +131,7 @@ func TestThePtyOwnerFlow(t *testing.T) {
 	runJourney(t, "owner")
 }
 
-// TestThePtyLink (M3-18): explain at a terminal, in the link journey's rulebook
+// TestThePtyLink: explain at a terminal, in the link journey's rulebook
 // with go.errors.1 promoted and bound, reads the rule as planned, unproven, with
 // its binding. Risk: a rule bound and not yet proved that a person at a
 // terminal reads as enforced, or a screen that breaks at a width.

@@ -96,7 +96,7 @@ type Proved struct {
 	Wrote bool
 }
 
-// Prove brings the rulebook's proof grid up to date (M4-12). It loads the
+// Prove brings the rulebook's proof grid up to date. It loads the
 // book and its pairs, builds a job for every tool version of the tested set
 // that a binding names, with the config set the tool's plugin generates from
 // the book, and plans the run against the grid at proof.Path.

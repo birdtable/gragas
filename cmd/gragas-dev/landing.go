@@ -26,10 +26,10 @@ const landingUsage = `usage: gragas-dev landing run [--base branch] [-C dir]
 
   run    the clone's .tools/bin/task landing, as the hooks run their tiers: with the hooks' allowlist of
          the environment, so no variable that switches a tool of the tiers reaches it (TASK_DRY greens the
-         run unrun; gragas#2169, gragas#2181). begin, check and merge refuse while one is set
+         run unrun). begin, check and merge refuse while one is set
   members  task landing's run of its members: each task in order, under its timeout, every one whatever the
          one before it ended, through the clone's task as run starts it; each red is named, and the run ends
-         failed when any member was red (gragas#2600); with -call-limit, each member's task is given
+         failed when any member was red; with -call-limit, each member's task is given
          CALL_LIMIT, the time limit of one plugin call of the gragas it builds for a real preset check
   begin  print the base this tree was merged with (origin/<branch>, main unless --base says another) and
          refuse a tree that does not hold it: the landing runs on a tree merged with the base it names
@@ -119,7 +119,7 @@ func runLandingWord(ctx context.Context, args, environ []string, gh landingGH, s
 	}
 	if i := slices.IndexFunc(environ, isSwitch); i >= 0 {
 		k, _, _ := strings.Cut(environ[i], "=")
-		return fail("refused: " + k + " is set, which a tool of the landing obeys (gragas#2161): unset it, and run the landing again by gragas-dev landing run")
+		return fail("refused: " + k + " is set, which a tool of the landing obeys: unset it, and run the landing again by gragas-dev landing run")
 	}
 	if a.word == "merge" {
 		var err error

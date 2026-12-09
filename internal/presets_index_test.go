@@ -9,7 +9,7 @@ import (
 // presetsIndexes are the paths of files that list presets by hand: an
 // index.json in a folder named presets, at any depth. The presets are what
 // the book generates, regenerated and compared by check; a list kept beside
-// them by hand is a second copy that drifts (supply.provenance.4, M3-17).
+// them by hand is a second copy that drifts (supply.provenance.4).
 func presetsIndexes(tracked []string) []string {
 	var out []string
 	for _, rel := range tracked {

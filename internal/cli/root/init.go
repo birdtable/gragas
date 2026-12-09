@@ -3,7 +3,7 @@ package root
 // gragas init (S67): in a folder that is neither a project nor a rulebook it
 // asks which, and the rulebook form writes identity and structure and the
 // first history entry through the one form every plan command ends in. The
-// project form is M6's.
+// project form writes the pin, the lock and the state file.
 
 import (
 	"context"
