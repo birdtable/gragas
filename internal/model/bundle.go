@@ -7,7 +7,7 @@ package model
 // what it decides or that it is display only (arch.ports.19).
 
 // Bundle is one bundle of a rulebook: the book as it stands, what the
-// contexts derived from it, and the fields whose input is not built yet, each
+// contexts derived from it, and the fields whose input is not built, each
 // named as a gap. It holds no clock reading but the release's date and no
 // signature: the content hash is computed over the digests.txt beside it.
 type Bundle struct {
@@ -202,7 +202,7 @@ type BundleRefusal struct {
 	Why string `json:"why"`
 }
 
-// BundleGap is one field of 16.9 the bundle cannot fill yet.
+// BundleGap is one field of 16.9 the bundle cannot fill.
 type BundleGap struct {
 	// Field is the bundle's field, by its contract name, a dotted path for a
 	// field inside another. Decides: the field the writer refuses over.

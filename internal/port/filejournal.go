@@ -49,7 +49,7 @@ type FileJournal interface {
 	Forget(root model.Root, run string) error
 }
 
-// FileChange is one run, begun and not yet ended. It is not safe for use by
+// FileChange is one run, begun and still open. It is not safe for use by
 // several goroutines at once. A path is slash-separated and relative to the
 // run's root; one that leaves it matches ErrOutside. Append, and Replace with
 // no condition, make the folder of their file when it is missing, and a
