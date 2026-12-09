@@ -69,6 +69,20 @@ func (f ProjectInit) problem() string {
 	return ""
 }
 
+// Check judges the form as InitProject does, and writes and fetches nothing: a
+// flag that is wrong is named, and the pin the form would write is read as a pin
+// file is, so a source that holds a secret is refused. A command calls it
+// before it makes any line from its arguments, as a line quotes the source.
+func (f ProjectInit) Check(p port.Ports) error {
+	if problem := f.problem(); problem != "" {
+		return errors.New(problem)
+	}
+	if _, err := project.ParsePin(p.FileNames, projectPinPath, project.RenderPin(f.pin())); err != nil {
+		return fmt.Errorf("the pin this form would write is refused: %w", err)
+	}
+	return nil
+}
+
 // InitProject is the project form of init (S39): it fetches the release the
 // form names, held to the hash given, and plans the three files a project is
 // made of: the pin, the state file and, as the record of its yes, the lock,
@@ -80,13 +94,8 @@ func (f ProjectInit) problem() string {
 // a file written. A form with something wrong in it is an error that names the
 // flag.
 func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, engine string) (*Change, error) {
-	if problem := f.problem(); problem != "" {
-		return nil, errors.New(problem)
-	}
-	// The pin is judged as a pin file is read, so a source that holds a secret
-	// is refused before any step quotes it.
-	if _, err := project.ParsePin(p.FileNames, projectPinPath, project.RenderPin(f.pin())); err != nil {
-		return nil, fmt.Errorf("the pin this form would write is refused: %w", err)
+	if err := f.Check(p); err != nil {
+		return nil, err
 	}
 	var (
 		targets []model.Target

@@ -23,10 +23,6 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 		return 1
 	}
 	s.applied = applyGiven(cmd)
-	record, line, err := s.planLines(commandArgv(cmd, initProject, []string{"kind"}, nil))
-	if err != nil {
-		return s.usage(err.Error(), helpLine(cmd))
-	}
 	run := s.rec.id()
 	if run == "" {
 		run = "init-preview"
@@ -43,8 +39,18 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	}
 	form := coreapi.ProjectInit{
 		Rulebook: f.rulebook, Source: f.source, Version: version, ContentHash: f.contentHash,
-		Parts: f.parts, Kinds: f.kinds, Releases: s.releases(s.applied, line),
+		Parts: f.parts, Kinds: f.kinds,
 	}
+	// The form is judged before any line is made from the arguments: a line
+	// that cannot quote a word names it, and the source may hold a secret.
+	if err := form.Check(world); err != nil {
+		return s.usage(err.Error(), helpLine(cmd))
+	}
+	record, line, err := s.planLines(commandArgv(cmd, initProject, []string{"kind"}, nil))
+	if err != nil {
+		return s.usage(err.Error(), helpLine(cmd))
+	}
+	form.Releases = s.releases(s.applied, line)
 	change, err := coreapi.InitProject(world, root, form, coreapi.Lines{Command: record, Applies: line, Who: cmd.CommandPath()}, run, s.build.Version)
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))

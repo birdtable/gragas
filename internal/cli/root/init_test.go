@@ -1,9 +1,12 @@
 package root
 
 import (
+	"context"
 	"strings"
+	"sync/atomic"
 	"testing"
 
+	"github.com/birdtable/go-console/shell"
 	"github.com/birdtable/gragas/internal/port"
 
 	"github.com/birdtable/gragas/internal/exit"
@@ -120,14 +123,62 @@ func TestInitOfAProjectNamesTheFlagItLacks(t *testing.T) {
 	}
 }
 
+// TestInitOfAProjectNeverPrintsASecretInItsSource: a source that holds a
+// password, or a word no line of the dialect can carry, ends usage with the
+// password in nothing the run says, on either stream, or in its ending.
+// Planted failure: the lines made from the arguments before the source is judged.
+func TestInitOfAProjectNeverPrintsASecretInItsSource(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		d    shell.Dialect
+		from string
+	}{
+		{"plain", shell.POSIX, "https://u:hunter2@example.test/x"},
+		{"a tab in POSIX", shell.POSIX, "https://u:hunter2@example.test/x\t"},
+		{"a percent in cmd", shell.Cmd, "https://u:hunter2%w@example.test/x"},
+	} {
+		j := initProcess(t, map[string]string{"a.txt": "x"}, "--kind", "project", "--rulebook", "demo", "--from", c.from,
+			"--version", "1.0.0", "--content-hash", "t2:"+strings.Repeat("ab", 32), "--parts", "core")
+		j.p.Dialect = c.d
+		if code := j.run(); code != exit.Usage {
+			t.Errorf("%s: exit %d, want usage\n%s", c.name, code, j.told())
+		}
+		if all := j.told() + sayOf(j); strings.Contains(all, "hunter2") {
+			t.Errorf("%s: the run printed the password:\n%s", c.name, all)
+		}
+	}
+}
+
+// fetchCounter is a Remote that counts the fetches tried through it.
+type fetchCounter struct {
+	port.Remote
+	n *atomic.Int32
+}
+
+func (c fetchCounter) Fetch(ctx context.Context, from, tag string) (model.Root, error) {
+	c.n.Add(1)
+	return c.Remote.Fetch(ctx, from, tag)
+}
+
 // TestInitOfAProjectPlansWithoutFetchingOrWriting: a run without --apply over a
-// release the cache does not hold fetches nothing and writes nothing.
+// release the cache does not hold tries no fetch and writes nothing.
+// Planted failure: the command asks for the fetch with no --apply.
 func TestInitOfAProjectPlansWithoutFetchingOrWriting(t *testing.T) {
 	t.Parallel()
 	j := initProcess(t, map[string]string{"a.txt": "x"}, "--kind", "project", "--rulebook", "demo", "--from", "https://example.test/demo.git",
 		"--version", "1.0.0", "--content-hash", "t2:"+strings.Repeat("ab", 32), "--parts", "core")
+	var fetches atomic.Int32
+	inner := j.p.Remote
+	j.p.Remote = func(run string) (port.Remote, error) {
+		r, err := inner(run)
+		return fetchCounter{Remote: r, n: &fetches}, err
+	}
 	if code := j.run(); code == exit.Done {
 		t.Fatalf("exit %d: a plan with no release held ended done", code)
+	}
+	if fetches.Load() != 0 {
+		t.Errorf("a run without --apply tried %d fetches", fetches.Load())
 	}
 	for _, p := range []string{".gragas/pin.yaml", ".gragas/lock.yaml", ".gragas/state.yaml"} {
 		if j.has(p) {
