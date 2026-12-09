@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="t d">
+  <title id="t">gragas</title>
+  <desc id="d">The feather, its bare quill in teal.</desc>
+  <rect width="256" height="256" rx="56" fill="#ffffff"/><g transform="translate(128 128) scale(0.8) translate(-90 97)"><path d="M42 -47 C44 -86 78 -132 160 -172 C150 -110 110 -60 48 -36 Z" fill="#161a1f"/><path d="M20 -22 Q31 -34 42 -47" fill="none" stroke="#0e7490" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

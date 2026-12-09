@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/mark/gragas-banner-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/mark/gragas-banner-light.svg">
-    <img src="docs/mark/gragas-banner-light.svg" width="268" alt="gragas: a goose feather, then a coral bird in flight and the name">
+    <img src="docs/mark/gragas-banner-light.svg" width="213" alt="The gragas mark, the feather, its bare quill in teal, then the name.">
   </picture>
 </p>
 
