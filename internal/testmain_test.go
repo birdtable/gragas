@@ -21,22 +21,22 @@ import (
 // Go keys a package's test cache on what its tests open, stat and read from
 // the environment, and records that only inside m.Run. A TestMain that reads
 // the tree before m.Run reads it into no key: a change to a file only that
-// read sees replays the package's results from the cache (gragas#1222). So a
+// read sees replays the package's results from the cache. So a
 // TestMain makes no call before m.Run but the ones below, and a shared read is
 // a sync.Once called from a test's body. Nor does an init function or a
 // package-level var initialiser of such a package call anything but the
-// constructors of pureInit: Go runs both before TestMain (gragas#1273).
+// constructors of pureInit: Go runs both before TestMain.
 
 // beforeRun are the calls a TestMain may make. None reads the tree: the
 // first six run the tests and exit (crashMain is Main keeping the crash
-// settings, in crashMainFile alone, gragas#340), flag's two declare a flag,
+// settings, in crashMainFile alone), flag's two declare a flag,
 // and the rest are a child's entries, which answer at once, from os.Args or the
 // environment, that the run of the tests is not their child.
 // crashMain is the TestMain that keeps the crash settings from the run that
 // started the tests, and crashMainFile the one file whose TestMain may call
 // it: any other would let them, or a name like them, through its isolation.
 // vacuousMain and vacuousMainFile are the same for the root internal's
-// VACUOUS_CHECK (gragas#2655).
+// VACUOUS_CHECK.
 const (
 	crashMain     = "configtest.MainCrash"
 	crashMainFile = "internal/journeys/main_test.go"
@@ -71,16 +71,16 @@ func keeperOf(name string) (keepingMain, bool) {
 func beforeRun() []string {
 	return []string{
 		// configtest.MainContained is Main run again in go-testkit's contain, for
-		// internal/journeys/overflow (gragas#1828): it reads nothing before m.Run
+		// internal/journeys/overflow: it reads nothing before m.Run
 		"os.Exit", "configtest.Main", crashMain, vacuousMain, "configtest.MainContained", "configtest.NoLeaks", "Main", "m.Run",
 		"flag.Lookup", "flag.Bool",
 		"blockedChild", "rowChild", "runAsHelper",
 		// host/git's stand-in for git, this test binary rerun under another
-		// name (gragas#1581): in a run of the tests, named git.test, it
+		// name: in a run of the tests, named git.test, it
 		// answers from os.Args[0] alone and reads nothing
 		"git.StandInMain",
 		// gragas-dev's stand-ins for the clone's task and for itself, run by
-		// its hook tests (gragas#1655): in a run of the tests, named
+		// its hook tests: in a run of the tests, named
 		// gragas-dev.test, it answers from os.Args[0] alone and reads nothing
 		"standInChild",
 		// host/tool's held child and probe, this test binary rerun with
@@ -191,7 +191,7 @@ func declarations(files []*ast.File) declaredIn {
 
 // plainType is whether a const's declared type runs no code of its own when the const is formatted: none
 // (an untyped const), or a builtin type's name. A type of the package or of an import can have a String method
-// that reads, so a const of one is not a constant to Sprintf (gragas#1409).
+// that reads, so a const of one is not a constant to Sprintf.
 func plainType(t ast.Expr) bool {
 	if t == nil {
 		return true
@@ -255,7 +255,7 @@ func (w *goFiles) declared(dir string) declaredIn {
 // is the file's import of that package and nothing hides that name; and
 // Sprintf and Errorf only with arguments that run no code of the tree's own
 // (pureArg), since a Stringer or an error an argument holds runs its own method
-// there (gragas#1409).
+// there.
 func (w *goFiles) pureCall(c *ast.CallExpr, f *ast.File, dir string, depth int) bool {
 	decl := w.declared(dir)
 	switch fun := c.Fun.(type) {
@@ -369,7 +369,7 @@ func isConstant(e ast.Expr, f *ast.File, decl declaredIn) bool {
 // var initialiser makes outside a function literal, in a package of files that
 // holds a TestMain, that is not one of pureInit by what its name means. Go runs
 // both before TestMain is called, so a read in either is outside m.Run and in no
-// cache key (gragas #1273, the way into #1222's hole that earlyReads does not
+// cache key (the way into a hole that earlyReads does not
 // walk). A type conversion is no call.
 func initReads(fset *token.FileSet, files map[string]*ast.File) []string {
 	withMain := map[string]bool{}
@@ -500,7 +500,7 @@ func recvName(e ast.Expr) string {
 // TestNoTestMainReadsBeforeMRun: no TestMain of the tree calls anything before
 // m.Run but beforeRun, nor hands configtest.Main a value whose Run does.
 // Risk: a package whose checks read the tree outside their cache key, so a
-// push replays them green after a change to what they read (gragas#1222).
+// push replays them green after a change to what they read.
 func TestNoTestMainReadsBeforeMRun(t *testing.T) {
 	t.Parallel()
 	s := snap()
@@ -584,7 +584,7 @@ func TestAReadInInitOrAPackageVarIsFound(t *testing.T) {
 	}
 }
 
-// TestAnInitCallIsPureByWhatItsNameMeansHere (gragas#1409): initReads takes a
+// TestAnInitCallIsPureByWhatItsNameMeansHere: initReads takes a
 // call of pureInit only when its name means the builtin or the standard
 // function the list names. Planted, each found by its call: a package's own len
 // that reads a file; a var named errors, whose New reads one; fmt.Sprintf of a
@@ -640,7 +640,7 @@ func TestAnInitCallIsPureByWhatItsNameMeansHere(t *testing.T) {
 	}
 }
 
-// TestAnInitCallIsNotPureWhenAScopeTheCallsFileDoesNotShowHidesItsName (gragas#1409, the self-review of PR 1417):
+// TestAnInitCallIsNotPureWhenAScopeTheCallsFileDoesNotShowHidesItsName (the self-review of PR 1417):
 // each guard of pureCall and pureArg is held by a plant that no other guard can catch alone. A builtin or a
 // package name declared in another file of the package (the check that the package declares nothing of the
 // name); a local that shadows a builtin, or an import, in the init function itself (the check that the name
@@ -774,7 +774,7 @@ func TestAReadBeforeMRunIsInNoCacheKey(t *testing.T) {
 }
 
 // TestAWalkReplaysFromTheCacheUntilAProbeMovesAFolderItLists is why the
-// explorer's licence listing names pnpm's store (gragas#1512), in a module of
+// explorer's licence listing names pnpm's store, in a module of
 // the test's own: walk's test walks the module from its root, as the tests
 // that read the whole checkout do, and ws stands for explorer/. A second run
 // with nothing changed replays from the cache (the control). A file created and
@@ -848,7 +848,7 @@ func topLevel(f *ast.File, vs *ast.ValueSpec) bool {
 // isMaker is whether a call of f makes an error or a string with no method of its own: errors.New, fmt.Errorf
 // or fmt.Sprintf, by the file's import of the package. A value an argument var holds is taken to run no code
 // of the tree's only when it is one of these (a new or a make of a type of the tree is not: its String can
-// read), so pureArg reads a var's initialiser as a maker and not as any pure call (gragas#1409).
+// read), so pureArg reads a var's initialiser as a maker and not as any pure call.
 func isMaker(c *ast.CallExpr, f *ast.File) bool {
 	sel, ok := c.Fun.(*ast.SelectorExpr)
 	if !ok {

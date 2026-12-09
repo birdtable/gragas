@@ -53,8 +53,8 @@ func TestHelpAndVersionJSONAtThreeWidths(t *testing.T) {
 				if err := json.Unmarshal([]byte(r.stdout), &doc); err != nil {
 					t.Fatalf("stdout is not one document: %v\n%s", err, r.stdout)
 				}
-				if doc["contract"] != "1.4" || doc["schema"] != nil {
-					t.Errorf("contract = %v and schema = %v, want contract 1.4 and no schema", doc["contract"], doc["schema"])
+				if doc["contract"] != "1.5" || doc["schema"] != nil {
+					t.Errorf("contract = %v and schema = %v, want contract 1.5 and no schema", doc["contract"], doc["schema"])
 				}
 				got := scrub(r.stdout, "")
 				if first == "" {

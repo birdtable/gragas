@@ -153,3 +153,44 @@ func TestTheCodeDigestIsOfTheFilesAlone(t *testing.T) {
 		}
 	}
 }
+
+// TestTheBundleAloneIsJudgedAgainOverItsCheckerCode: the records and the
+// declarations a bundle holds are judged as CheckerCode judges the files, so a
+// list of refusals handed with the bundle is never the only judge. Control:
+// the records CheckerCode lists are passed. Each plant is a bundle a caller
+// could hand in with no refusal, and is refused naming the artifact.
+func TestTheBundleAloneIsJudgedAgainOverItsCheckerCode(t *testing.T) {
+	t.Parallel()
+	bundleOf := func(in release.CheckerInputs) model.Bundle {
+		code, _ := release.CheckerCode(in)
+		return model.Bundle{Checkers: in.Declared, Code: code, Book: model.Book{Identity: model.RulebookIdentity{Governance: in.Governance}, History: in.History}}
+	}
+	if refused := release.RecheckCode(bundleOf(clean(t))); len(refused) > 0 {
+		t.Fatalf("control: the clean bundle is refused %v; want none", refused)
+	}
+	plants := []struct {
+		name  string
+		plant func(*model.Bundle)
+		why   string
+	}{
+		{"no tests named", func(b *model.Bundle) { b.Checkers[0].Tests = "" }, "it has no tests"},
+		{"a record that claims tests", func(b *model.Bundle) { b.Checkers[0].Tests = "" }, "its record says tests or reviewers"},
+		{"no review recorded", func(b *model.Bundle) { b.Book.History = nil }, "requires a second reviewer"},
+		{"a reviewer the history does not record", func(b *model.Bundle) { b.Code[0].ReviewedBy = []string{"alex", "box"} }, "its record says tests or reviewers"},
+		{"a publisher the governance does not name", func(b *model.Bundle) { b.Book.Identity.Governance.CheckerPublishers = nil }, "not among the governance's checker publishers"},
+		{"a record of another publisher", func(b *model.Bundle) { b.Code[0].Publisher = "box" }, "other than its declaration's"},
+		{"a digest that is not one", func(b *model.Bundle) { b.Code[0].Digest = "abc" }, "gives no digest"},
+		{"a declaration with no record", func(b *model.Bundle) { b.Code = nil }, "lists no code for it"},
+		{"a record with no declaration", func(b *model.Bundle) { b.Checkers = nil }, "lists code no declaration names"},
+	}
+	for _, p := range plants {
+		b := bundleOf(clean(t))
+		p.plant(&b)
+		refused := release.RecheckCode(b)
+		if !slices.ContainsFunc(refused, func(r model.BundleRefusal) bool {
+			return strings.HasPrefix(r.Subject, "checker code wrapcheck-plugin") && strings.Contains(r.Why, p.why)
+		}) {
+			t.Errorf("%s: refused %v; want checker code wrapcheck-plugin refused with %q", p.name, refused, p.why)
+		}
+	}
+}

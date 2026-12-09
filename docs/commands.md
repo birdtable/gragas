@@ -7,9 +7,7 @@ as-of: 2026-11-08
 
 # Commands
 
-Every command gragas has decided on, from the one registry the program is built from. A command in the tree works now. A command that is not built yet is listed so that nothing in the help or the README promises it. Any command can also end usage, busy or not ready.
-
-## In the tree
+Every command gragas has, from the one registry the program is built from. Any command can also end usage, busy or not ready.
 
 | Command | Context | Ends in | Writes | Closing words | JSON kind |
 |---|---|---|---|---|---|
@@ -40,6 +38,7 @@ Every command gragas has decided on, from the one registry the program is built 
 | status | P | listing | nothing | done, not ready | status |
 | check | B | listing | nothing | done, findings, refused | check |
 | waive | P | plan | .gragas/waivers.yaml | done, declined, refused, not ready | plan |
+| baseline | P | plan | .gragas/baselines.yaml | done, declined, refused, not ready | plan |
 | upgrade | B | plan | nothing | done, declined, refused, not ready | plan |
 | fetch | B | plan | the releases cache, in a project, this machine's state file, .gragas/state.yaml | done, refused, not ready | fetch |
 | contract (validate, fields, fixture) | A | listing | the fixture's documents, with --apply | done, findings, not ready | contract |
@@ -47,34 +46,5 @@ Every command gragas has decided on, from the one registry the program is built 
 | version | A | listing | nothing | done | version |
 | journal (list, recover, restore) | A | listing | the files an open run changed, and its record (recover) | done, refused | journal |
 | cache (list, clear) | A | listing | the closed runs of the journal, the scratch folders a stopped run left and the tools' cache folders (clear) | done, refused | cache |
-
-## Not built yet
-
-| Command | Context | Ends in | Writes | Closing words | JSON kind |
-|---|---|---|---|---|---|
-| migrate | R | plan | every file of the rulebook that changes format, history.jsonl | done, declined, not ready | plan |
-| propose | B | plan | proposals/ | done, declined | proposal |
-| signals | R | listing | nothing | done, not ready | signals |
-| verify | P | report | nothing | done, findings, not ready | report |
-| release | R | plan | release/, rulebook.yaml, history.jsonl | done, declined, refused, findings | plan |
-| diff | B | listing | nothing | done | diff |
-| changelog | B | listing | nothing | done | changelog |
-| health | B | listing | nothing | done | health |
-| archive | R | plan | rulebook.yaml, history.jsonl | done, declined | plan |
-| index | B | listing | nothing | done | index |
-| docs | B | report, and in the accept form a plan | the export folder and its manifest | done, findings, declined, not ready | report |
-| show | B | listing | nothing | done | show |
-| find | B | listing | nothing | done | find |
-| handbook | A | listing | nothing | done | handbook |
-| sarif | P | report | the SARIF file | done | sarif |
-| explorer | B | report | the explorer bundle | done, not ready | report |
-| baseline | P | plan | .gragas/baselines.yaml | done, declined | plan |
-| switch | P | plan | .gragas/pin.yaml, .gragas/lock.yaml | done, declined, refused | plan |
-| report | P | report | .gragas/report.json | done, not ready | report |
-| agents | P | listing, and in the opt-in form a plan | the agent files | done, declined | agents |
-| rules | P | listing | nothing | done | rules |
-| review | P | listing, and in the opt-in form a plan | the review file | done, declined | review |
-
-Not built, as typed: migrate, propose, signals, verify, release, diff, changelog, health, archive, index, docs, show, find, handbook, sarif, explorer, baseline, switch, report, agents, rules, review.
 
 Context: R a rulebook's repository, P a project, B both, A anywhere.

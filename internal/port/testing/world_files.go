@@ -380,7 +380,7 @@ func (w *World) FreeLock(root model.Root, which model.Lock) {
 type lockPort struct{ w *World }
 
 // Wait is Take that waits for another process's hold until ctx ends, as the
-// adapter's does (gragas#1690): ctx ending first answers the HeldError joined
+// adapter's does: ctx ending first answers the HeldError joined
 // with ctx's error, and a lock this world's own run holds is never waited for.
 func (x lockPort) Wait(ctx context.Context, root model.Root, which model.Lock) (model.Hold, error) {
 	x.w.mu.Lock()

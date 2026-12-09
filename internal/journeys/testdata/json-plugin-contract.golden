@@ -2,6 +2,7 @@
   "contract": 1,
   "features": [
     "cache-vars",
-    "off-entries"
+    "off-entries",
+    "tool-baseline"
   ]
 }

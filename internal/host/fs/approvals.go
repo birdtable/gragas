@@ -230,7 +230,7 @@ func (a *Approvals) where() ([]string, error) {
 // trusted refuses a state folder that is there and that privateDirApart would
 // refuse to take: one another account owns or can write, or whose folders
 // above another account can write, matching port.ErrNotOwned. The owned read
-// judges the folders above the record too (gragas#1800); this judges the
+// judges the folders above the record too; this judges the
 // state folder as privateDirApart does, so a record in an open folder is
 // never read as an answer while Approve refused to write there, whichever
 // reader comes first. A state folder that is not there passes:

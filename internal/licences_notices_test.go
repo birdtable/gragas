@@ -112,7 +112,7 @@ func goModVersions(t *testing.T) map[string]string {
 	return out
 }
 
-// TestTheNoticesHoldEveryModuleOfTheClosureAndNothingElse holds gragas#1516. notices/gragas.txt ships in
+// TestTheNoticesHoldEveryModuleOfTheClosureAndNothingElse. notices/gragas.txt ships in
 // the release archive and is kept by hand, so a module the binary links with no licence text in it breaks
 // that licence's terms, and nothing else compared the file with what gragas links. Every module of
 // gate/closure.txt has its "<module> <version>" entry, at the version go.mod pins, with a Licence: line;

@@ -11,8 +11,8 @@ import (
 	"github.com/birdtable/gragas/internal/dev/layers"
 )
 
-// alsoFileFindings holds each files: entry of an also row to its need
-// (gragas#1806), as staleAlso holds the row: a named file must stand in its
+// alsoFileFindings holds each files: entry of an also row to its need,
+// as staleAlso holds the row: a named file must stand in its
 // owner's folder and import the row's library, and tests needs a test file of
 // the folder that does. read answers the imports of one file by its slash path
 // from the root, as go list reads it.

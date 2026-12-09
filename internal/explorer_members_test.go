@@ -1,6 +1,6 @@
 package internal
 
-// The plants of the explorer's two commit members (gragas#706): task
+// The plants of the explorer's two commit members: task
 // explorer-format is red on a planted file Prettier would change and green on
 // a formatted one, and task boards is red on a planted edit of one canvas page
 // or of the seed and green on a clean copy. Each runs the pinned node of
@@ -43,7 +43,7 @@ func TestTheFormatMemberIsRedOnAPlantedFileAndGreenOnAFormattedOne(t *testing.T)
 
 // formatRoot is a copied root explorer-format runs in: the repository's
 // Taskfile, .gitignore and pinned Prettier, ignore as its .prettierignore, and
-// one unformatted file in each place the check must not read (gragas#1315):
+// one unformatted file in each place the check must not read:
 // explorer's build output, and a generated .js and .d.ts outside it. authored
 // is the authored file's text, at explorer/packages/contract/src/z.ts. It
 // answers the copy's Taskfile. Prettier reads the ignore files of the folder it
@@ -80,7 +80,7 @@ func formatRoot(t *testing.T, ignore, authored string) string {
 // unformatted authored .ts beside them, naming it alone. The control is the
 // same root under an empty ignore file, where every planted file is listed:
 // they are files Prettier would change. Risk: a push red on an explorer
-// build's output, for a reason not in its diff (gragas#1315).
+// build's output, for a reason not in its diff.
 func TestTheFormatMemberReadsNoBuildOutputAndNoGeneratedFile(t *testing.T) {
 	t.Parallel()
 	own, err := os.ReadFile(filepath.Join(root, ".prettierignore"))

@@ -1,18 +1,21 @@
-# The release path of a tag: what a pushed v* tag must hold before a person publishes it. It proves the
-# tag and publishes nothing: its token reads the repository's contents, and in the record job alone the
-# Actions runs it reads; it holds no secret, and publishing stays with task release-publish on a
-# person's machine (docs/checks.md, Releases). It runs no test again. The tree was proved before it
-# was tagged, so the record job reads that proof instead:
+# The release path of a tag: what a pushed v* tag must hold before it is published, and its publishing.
+# Its token reads the repository's contents; in the record job alone it reads the Actions runs, and in
+# the publish job alone it writes contents, with GITHUB_TOKEN and no secret. The publish job
+# is last: it runs only when record, build, compare and install each ended success, builds nothing, and
+# uploads the archives compare held to a draft release, undrafting it only once the draft holds every
+# archive and the checksum file. task release-publish stays as the by-hand fallback (docs/checks.md,
+# Releases). It runs no test again. The tree was proved before it was tagged, so the record job reads
+# that proof instead:
 # - the verdict: a green test.yml run of main's push at the tagged commit, as gragas-dev proved
 #   --on tag says. This is the one verdict on a tag: test.yml runs on no tag, so there is one
-#   definition of proved and no second verdict to disagree. A run on main that is red or not yet
-#   finished, or no such run, is red for the tag; no drain run stands in. When a drain had proved
+#   definition of proved and no second verdict to disagree. A run on main that is red or
+#   unfinished, or no such run, is red for the tag; no drain run stands in. When a drain had proved
 #   the tree (gragas-dev proved --on push), main's push ran no test leg and its verdict is green on
 #   the drain's proof: the drain's run proved Linux, and Windows and macOS were not proved for this
 #   tag. The step summary says so plainly, and names the last nightly's Windows and macOS jobs and
 #   how they ended, for information alone and never as a condition of the tag.
-# - the known vulnerabilities: the vuln job of the last scheduled long-runs.yml run on main, which
-#   ran in the last two days. It read main's module graph at its own commit, so that commit's go.mod
+# - the known vulnerabilities: the vuln job of the last long-runs.yml run on main that a schedule or
+#   a dispatch started (never a pull request's), which ran in the last two days. It read main's module graph at its own commit, so that commit's go.mod
 #   and go.sum, the root's and tools/'s, must be the tag's, blob for blob. A run with no vuln job, or
 #   at a different graph, is red: the tag fails closed.
 # Beside it, goreleaser builds the tag twice, a and b, on two runners at once, each from its own clean
@@ -120,14 +123,30 @@ jobs:
           else
             fail "main's run $run at $SHA ran $ran test jobs and skipped $skipped, neither every leg nor a drain's proof"
           fi
-          last=$(gh api "repos/$REPO/actions/workflows/long-runs.yml/runs?event=schedule&branch=main&status=completed&per_page=1" --jq '.workflow_runs[] | "\(.id) \(.created_at)"')
-          [ -n "$last" ] || fail "no scheduled long-runs run on main has completed, so no vuln job was read"
+          # The newest completed long-runs run on main that a schedule or a dispatch started, never a
+          # pull request's labelled run: one query each, and the newer by created_at (an ISO time sorts as text).
+          cands=
+          for ev in schedule workflow_dispatch; do
+            one=$(gh api "repos/$REPO/actions/workflows/long-runs.yml/runs?event=$ev&branch=main&status=completed&per_page=1" --jq '.workflow_runs[] | "\(.id) \(.created_at) \(.event)"')
+            [ -z "$one" ] || cands="$cands$one"$'\n'
+          done
+          last=$(printf '%s' "$cands" | sort -k2 | tail -n 1)
+          [ -n "$last" ] || fail "no scheduled or dispatched long-runs run on main has completed, so no vuln job was read"
           id=${last%% *}
-          at=${last#* }
+          rest=${last#* }
+          at=${rest%% *}
+          ev=${rest#* }
           age=$(( $(date -u +%s) - $(date -u -d "$at" +%s) ))
-          [ "$age" -le 172800 ] || fail "the last scheduled long-runs run on main, run $id, began $at, more than two days ago"
+          [ "$age" -le 172800 ] || fail "the last long-runs run on main, run $id, event $ev, began $at, more than two days ago"
           # The nightly read main's graph at its own commit: hold that graph to the tag's, by blob.
           night=$(gh api "repos/$REPO/actions/runs/$id" --jq .head_sha)
+          # A dispatch may name another commit in its sha input, which its jobs then read, while the run's
+          # head_sha stays the branch's head. Its title (long-runs.yml's run-name) names the commit read:
+          # a dispatch counts only when that is head_sha. A scheduled run has no such input.
+          if [ "$ev" = workflow_dispatch ]; then
+            title=$(gh api "repos/$REPO/actions/runs/$id" --jq .display_title)
+            [ "$title" = "long runs at $night" ] || fail "long-runs run $id, event $ev, read another commit than its head $night ($title), so its vuln job says nothing of the tag's graph"
+          fi
           # For information alone, never a condition of the tag: when main's push ran no test leg,
           # the last nightly's Windows and macOS jobs and how they ended. A failed read says so.
           if [ "$os" = unproved ]; then
@@ -154,8 +173,8 @@ jobs:
           vuln=$(gh api "repos/$REPO/actions/runs/$id/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select(.name == "vuln") | .conclusion] | join(",")')
           case "$vuln" in
             success) echo "- vuln: passed in long-runs run $id of $at, at $night, whose go.mod and go.sum, the root's and tools/'s, are the tag's" >> "$GITHUB_STEP_SUMMARY" ;;
-            '') fail "long-runs run $id has no job named vuln, so the tag fails closed" ;;
-            *) fail "the vuln job of long-runs run $id ended $vuln" ;;
+            '') fail "long-runs run $id (event $ev) has no job named vuln, so the tag fails closed" ;;
+            *) fail "the vuln job of long-runs run $id (event $ev) ended $vuln" ;;
           esac
 
   build:
@@ -186,7 +205,8 @@ jobs:
             GOOS=${s%/*} GOARCH=${s#*/} go mod download
           done
           go mod verify
-      # goreleaser follows a source that is a link and ships what it points to (gragas#1206).
+      # goreleaser follows a source that is a link and ships what it points to, so a link in the tree would put
+      # a file from outside it into an archive.
       - name: the sources are plain files
         run: go run -trimpath ./cmd/gragas-release sources -C .
       - name: goreleaser
@@ -274,3 +294,60 @@ jobs:
       sha: ${{ github.sha }}
       tag: ${{ github.ref_name }}
       archives: dist-a
+
+  # The release: the archives compare held, uploaded as they are, no build and no checkout. needs
+  # does not fail closed on its own, so each proving job's result is read here, and a red or
+  # skipped one publishes nothing. The release is a draft until it holds every archive and the
+  # checksum file, and a draft that falls short stays one, the job red. The one job that writes.
+  publish:
+    needs: [record, build, compare, install]
+    if: ${{ success() && needs.record.result == 'success' && needs.build.result == 'success' && needs.compare.result == 'success' && needs.install.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      - name: the draft holds every archive and the checksum file, then it is published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          DIR: ${{ runner.temp }}/release/dist
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; echo "- red: $1" >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+          if ! [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+            fail "$TAG is not a release tag, v and a semantic version"
+          fi
+          v=${TAG#v}
+          want=(checksums.txt)
+          for s in ${SYSTEMS//,/ }; do
+            want+=("gragas_${v}_${s%/*}_${s#*/}.tar.gz")
+          done
+          # The folder is the expected files and no other, each archive its line of the checksum file.
+          have=$(cd "$DIR" && ls -1 | LC_ALL=C sort | tr '\n' ' ')
+          need=$(printf '%s\n' "${want[@]}" | LC_ALL=C sort | tr '\n' ' ')
+          [ "$have" = "$need" ] || fail "the release artifact holds '$have', not '$need'"
+          (cd "$DIR" && sha256sum --check --strict checksums.txt) || fail "an archive is not its line of checksums.txt"
+          for f in "${want[@]}"; do
+            if [ "$f" != checksums.txt ] && ! grep -q " $f\$" "$DIR/checksums.txt"; then
+              fail "checksums.txt has no line for $f"
+            fi
+          done
+          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
+            fail "a release of $TAG exists already: nothing is uploaded over it"
+          fi
+          gh release create "$TAG" --repo "$REPO" --draft --verify-tag --title "$TAG" --notes "gragas $TAG"
+          for f in "${want[@]}"; do
+            gh release upload "$TAG" --repo "$REPO" "$DIR/$f"
+          done
+          # The asset check: the draft holds every name and size, and is still a draft.
+          held=$(gh release view "$TAG" --repo "$REPO" --json assets,isDraft --jq 'select(.isDraft) | [.assets[] | "\(.name) \(.size)"] | sort | join(";")')
+          expect=$(for f in "${want[@]}"; do echo "$f $(wc -c < "$DIR/$f" | tr -d ' ')"; done | LC_ALL=C sort | paste -sd';' -)
+          [ "$held" = "$expect" ] || fail "the draft of $TAG holds '$held', not '$expect': it stays a draft"
+          gh release edit "$TAG" --repo "$REPO" --draft=false
+          echo "- published: $TAG, ${#want[@]} assets, each held to its checksum" >> "$GITHUB_STEP_SUMMARY"

@@ -32,7 +32,7 @@ func TestBothHooksAreCommittedExecutable(t *testing.T) {
 	t.Parallel()
 	// Whether git runs a hook is decided by the mode git stores for it, 100755
 	// for an executable, not by the checked-out file's permission bits, which a
-	// Windows checkout does not carry (gragas#1371). git ls-files --stage reads
+	// Windows checkout does not carry. git ls-files --stage reads
 	// the stored mode on every system.
 	out, err := inRoot(nil, "git", configtest.GitArgs("ls-files", "--stage", "--", "hooks/pre-commit", "hooks/pre-push")...).Output()
 	if err != nil {
@@ -210,7 +210,7 @@ func TestAPipefailScriptThatPipesIntoGrepQHeadOrReadFails(t *testing.T) {
 	}
 }
 
-// A hook's line ends are \n on every system (gragas#1297): the pre-push hook compares its sources with the
+// A hook's line ends are \n on every system: the pre-push hook compares its sources with the
 // pushed commit's, and a shell script with a carriage return fails.
 func TestTheHooksAreCheckedOutWithLineFeeds(t *testing.T) {
 	t.Parallel()

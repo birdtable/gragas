@@ -1,7 +1,7 @@
 ---
 type: board
 status: current
-as-of: 2026-11-16
+as-of: 2026-12-09
 ---
 
 # Guard

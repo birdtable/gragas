@@ -28,7 +28,7 @@ func restartWorld(t *testing.T, r porttest.Repo) (*porttest.World, model.Root) {
 	return checkWorld(t, r)
 }
 
-// TestARestartReplacesTheHistoryWithOneLineThatNamesItsLastEntry (gragas#2603):
+// TestARestartReplacesTheHistoryWithOneLineThatNamesItsLastEntry:
 // two changes, then a restart: history.jsonl is one restart line that names
 // the old last entry and keeps no slug of the old lines, ids.lock is kept byte
 // for byte, validate finds nothing, and a second restart has nothing to do.
@@ -95,7 +95,7 @@ func TestARestartReplacesTheHistoryWithOneLineThatNamesItsLastEntry(t *testing.T
 	}
 }
 
-// TestARestartIsRefusedWhileCheckListsAFinding (gragas#2603): a status
+// TestARestartIsRefusedWhileCheckListsAFinding: a status
 // committed by hand is a gate finding, and the restart is refused naming
 // check, with nothing written. Risk: a restart wipes out the lines that would
 // have shown a change made with no entry.

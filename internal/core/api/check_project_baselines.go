@@ -24,11 +24,10 @@ const notCheckedGrowth = "whether a baseline grew since the merge base was not c
 // finding names the baseline's id, its rule and its tool. With no date, the
 // zero-by is not judged; with no git, no base ref, or a merge base or file
 // that cannot be read, the growth is not; a row says which, naming no tool,
-// so the check still ends done. A baseline that points at the tool's own
-// baseline file (S60) is a row too: no adapter says how to count that file,
-// so its count is not checked, and the record's own count is ratcheted as any
-// other. Nothing is written: a baseline file, the project's or the tool's
-// own, is never written.
+// so the check still ends done. The record of a baseline that points at the
+// tool's own baseline file (S60) is ratcheted as any other, and the file's
+// own count is toolFileChecks'. Nothing is written: a baseline file, the
+// project's or the tool's own, is never written.
 func baselineChecks(ctx context.Context, l project.Loaded, name, today string, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
 	now := l.Records.Baselines.Baselines
 	if name == "" || len(now) == 0 {
@@ -37,9 +36,6 @@ func baselineChecks(ctx context.Context, l project.Loaded, name, today string, a
 	file := path.Join(l.Folder, name)
 	unjudged := 0
 	for _, b := range now {
-		if b.ToolFile != "" {
-			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the count in " + b.ToolFile + ", the " + b.Tool + " baseline file that baseline " + b.ID + " points at, was not checked: no adapter says how to count a tool's own baseline file"})
-		}
 		switch {
 		case b.Count == 0:
 		case today == "":

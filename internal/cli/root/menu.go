@@ -20,9 +20,6 @@ func helpCommands(r kit.Registry) string {
 			continue
 		}
 		for _, e := range c.Examples {
-			if c.NotYetExample(e) {
-				continue
-			}
 			lines = append(lines, [2]string{e.Line, e.Does})
 			width = max(width, len([]rune(e.Line)))
 		}
@@ -48,23 +45,22 @@ type group struct {
 }
 
 // lead is what the menu of each place leads with (S19, spec 15.1). Both lists
-// the rulebook group first and the project group second, and upgrade and
-// propose in each: the two groups ask for their subject.
+// the rulebook group first and the project group second, and upgrade in each:
+// the two groups ask for their subject.
 func lead(p Place) []group {
-	rulebook := group{"rulebook", []string{"validate", "rule", "bind", "prove", "release", "attention"}}
-	project := group{"project", []string{"status", "explain", "check", "waive", "upgrade", "switch", "report", "agents"}}
+	rulebook := group{"rulebook", []string{"validate", "rule", "bind", "prove", "attention"}}
+	project := group{"project", []string{"status", "explain", "check", "waive", "upgrade"}}
 	switch p {
 	case PlaceRulebook:
 		return []group{rulebook}
 	case PlaceProject:
 		return []group{project}
 	case PlaceBoth:
-		rulebook.verbs = append(rulebook.verbs, "upgrade", "propose")
-		project.verbs = append(project.verbs, "propose")
+		rulebook.verbs = append(rulebook.verbs, "upgrade")
 		return []group{rulebook, project}
 	case PlaceNeither:
 	}
-	return []group{{"start", []string{"init", "handbook"}}}
+	return []group{{"start", []string{"init"}}}
 }
 
 // fits is whether a command that runs in c may be offered in p.
@@ -105,12 +101,12 @@ func groupChoices(r kit.Registry, g group, several bool, led map[string]bool) []
 	var out []model.Choice
 	for _, v := range g.verbs {
 		c, ok := r.Find(v)
-		if !ok || c.State == kit.NotBuilt || !c.Menu.Offered {
+		if !ok || !c.Menu.Offered {
 			continue
 		}
 		led[v] = true
 		blurb := c.Summary
-		if several && (v == "upgrade" || v == "propose") {
+		if several && v == "upgrade" {
 			blurb += " (" + g.name + ")"
 		}
 		out = append(out, model.Choice{Label: c.Name, Blurb: blurb, Value: c.Name})

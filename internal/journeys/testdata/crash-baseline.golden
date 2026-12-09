@@ -1,0 +1,31 @@
+$ gragas baseline legacy-errors --rule go.errors.1 --tool linter --count 3 --baseline-owner team-a --zero-by 2099-12-31 --apply
+--- before
+1b16be93a52e77e60f177cc94104aa7c61151d3a654e35a335e6be39a5fada86 .git
+bde11ef0971c25cc238d9415293c499fe4477d595b22b25fe8362fec04d78e70 .gragas/pin.yaml
+a73cc08b6be57908ac5b19833ef0dd6b71dae9c2477933a9cd2de39ce4d252b4 Taskfile.yml
+20e0cfe4cca58ac52bfea77899a209a821232752701ca5b2989a704d742550eb book/language/go/rules/errors.yaml
+7d1543288bbbe5e0ef83911768156af6f901e0611bf851dce435757f72ea996b book/rulebook.yaml
+ab696583b4ea161992ac05b8958eeb91c15724ee97af91d9af0a3b901522f741 book/sources.yaml
+860f82f9bebaf053658f0d86939b59c005959ce62bfb361e7b8566bc6c3069ac book/structure.yaml
+--- after
+1b16be93a52e77e60f177cc94104aa7c61151d3a654e35a335e6be39a5fada86 .git
+153cc2d92ce718bc48dfe1ecf40719c7b59985702af66418d5254fc069121d20 .gragas/baselines.yaml
+bde11ef0971c25cc238d9415293c499fe4477d595b22b25fe8362fec04d78e70 .gragas/pin.yaml
+a73cc08b6be57908ac5b19833ef0dd6b71dae9c2477933a9cd2de39ce4d252b4 Taskfile.yml
+20e0cfe4cca58ac52bfea77899a209a821232752701ca5b2989a704d742550eb book/language/go/rules/errors.yaml
+7d1543288bbbe5e0ef83911768156af6f901e0611bf851dce435757f72ea996b book/rulebook.yaml
+ab696583b4ea161992ac05b8958eeb91c15724ee97af91d9af0a3b901522f741 book/sources.yaml
+860f82f9bebaf053658f0d86939b59c005959ce62bfb361e7b8566bc6c3069ac book/structure.yaml
+--- boundaries
+before-intent
+after-intent
+after-intent
+after-intent
+after-intent
+after-intent
+after-intent
+after-intent
+after-intent
+between-files
+between-files
+between-files

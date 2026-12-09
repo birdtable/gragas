@@ -7,15 +7,10 @@
 # tree to it with go list: every package in one row, every import on an edge a
 # row allows, tests included.
 #
-# The rows are the layers of docs/architecture.md section 3.1. A package that
-# section 3 names and the repository does not have yet is listed under
-# planned: with the layer it will join and the milestone that creates it, and
-# the rows already say what it may import. The pull request that creates it
-# moves it out of planned: and into its row's packages: in one change, and the
-# docs test fails on either half alone.
-# A command package below internal/cli/cmd is in the row of that folder already
-# (patterns: internal/cli/cmd/...), so building one only deletes its line here;
-# task gen renders what the planned: list says into docs/architecture.md.
+# The rows are the layers of docs/architecture.md section 3.1. Every package
+# section 3 names is in a row, and the docs test fails on one that is not.
+# A command package below internal/cli/cmd is in the row of that folder
+# (patterns: internal/cli/cmd/...), so a new one needs no line here.
 #
 # The folders are the Go program template's (go.layout.1, arch.structure.6),
 # named as the template names them; a row the template does not name
@@ -44,9 +39,7 @@ about: >-
 # import (their own package and the stand-ins come with every row, for tests),
 # the exact standard packages a pure layer's non-test files may import (std:
 # an allow list, so a new one is a reviewed line here), and the reason a
-# forbidden import says. A row may name packages that do not exist yet in its
-# may: and under planned:. A row with until: is temporary and is gone by that
-# milestone.
+# forbidden import says. A row's may: names packages of the rows.
 #
 # A row lists its packages one by one, or a folder under patterns: as folder/...,
 # which holds every package below it, so a new package there is no new line
@@ -113,7 +106,6 @@ layers:
     may:
       - internal/cli/cmd/...
       - internal/cli/kit
-      - internal/cli/planned
       - internal/cli/run
       - internal/config
       - internal/core/api
@@ -136,26 +128,6 @@ layers:
       - internal/exit
       - internal/model
     why: "arch.ports.2: a command package reaches the core through its operations and the run through the kit's session; no adapter, no context, no root and no other command"
-
-  - layer: cli-planned
-    kind: pure
-    packages:
-      - internal/cli/planned
-    holds: "the commands decided and not built, one YAML file each, and the loader that reads them into rows; a built command deletes its file and adds its package below internal/cli/cmd in one change"
-    template: "`cli/planned/<name>.yaml`: a row of the table of spec 15.1 that has no code yet, so it is data, absent from the command tree"
-    may:
-      - internal/cli/kit
-      - internal/model
-      - internal/ordered
-    std:
-      - embed
-      - errors
-      - fmt
-      - io/fs
-      - slices
-      - strings
-    why: "arch.layers.1: the planned list is data and a loader over the kit; it imports the kit, the model and the leaves, no library, no root"
-
   - layer: cli-kit
     kind: pure
     packages:
@@ -193,7 +165,6 @@ layers:
     may:
       - internal/apply
       - internal/canon
-      - internal/core/agents
       - internal/core/audit
       - internal/core/contract
       - internal/core/format
@@ -203,7 +174,6 @@ layers:
       - internal/core/plugintest
       - internal/core/project
       - internal/core/proof
-      - internal/core/publish
       - internal/core/release
       - internal/core/wire
       - internal/digest
@@ -507,7 +477,6 @@ layers:
     template: "`cmd/gragas-new`: dev only, not shipped, and apart from gragas-dev because it links the command tree, which the landing check's closure must not"
     may:
       - internal/cli/kit
-      - internal/cli/planned
       - internal/dev/newcommand
       - internal/dev/say
       - internal/dev/templates/command
@@ -634,7 +603,7 @@ layers:
     kind: host
     patterns:
       - internal/host/...
-    holds: "the adapters, one per tool: fs (the disk under os.Root: the Tree that reads it and the Writer that replaces a file whole or appends a line, the Lock that keeps two writers apart, the Journal that keeps the record of a run, the FileJournal that writes a root's files as runs that end whole, over go-files' journal, the run record, and the names file), jsonschema, clock (the one place the system clock is read, and the host's load average and the processor time a process's children used, which the tier budget reads), term (the terminal and its look, over the shared kit), assets (the embedded files), git (the adapter over go-gitrun/gitrun, the one place git is run, by the path programs.git names), tool (an enforcer located in the locate order, checked, asked its version, and run by its absolute path with an argv in its adapter's shape, a bare environment, capped output, a deadline, and the limits of the folder it is prepared in), sandbox (the isolated run level: a scratch folder in the cache, the run's files placed under os.Root, the resolve-from folder linked, and the limits a run in it is held to), treepin (the digest of the browsers folder Playwright's own install places, over go-files' treesum, which follows no link and refuses one leaving the folder), and the ones the milestones add"
+    holds: "the adapters, one per tool: fs (the disk under os.Root: the Tree that reads it and the Writer that replaces a file whole or appends a line, the Lock that keeps two writers apart, the Journal that keeps the record of a run, the FileJournal that writes a root's files as runs that end whole, over go-files' journal, the run record, and the names file), jsonschema, clock (the one place the system clock is read, and the host's load average and the processor time a process's children used, which the tier budget reads), term (the terminal and its look, over the shared kit), assets (the embedded files), git (the adapter over go-gitrun/gitrun, the one place git is run, by the path programs.git names), tool (an enforcer located in the locate order, checked, asked its version, and run by its absolute path with an argv in its adapter's shape, a bare environment, capped output, a deadline, and the limits of the folder it is prepared in), sandbox (the isolated run level: a scratch folder in the cache, the run's files placed under os.Root, the resolve-from folder linked, and the limits a run in it is held to), treepin (the digest of the browsers folder Playwright's own install places, over go-files' treesum, which follows no link and refuses one leaving the folder)"
     template: "`host/<tool>`: one package per external tool or platform"
     product: "gragas's adapters; internal/host/toml and internal/host/treepin are the shared ones of the row, and no platform home is named for either in this table"
     carves:
@@ -1368,7 +1337,7 @@ external:
     # what a host holds, and on ErrNoBlock the start test is refused.
     also:
       - {owner: cmd/gragas-dev, why: "supply.install.2: gragas-dev started as the blocked child (exit.BlockedWord) execs its member through sandbox.Run, the block the journeys prove on the kernel"}
-      - {owner: internal/host/sandbox, why: "gragas#923: the netblock adapter of the sandboxed level; its held child (exit.HeldWord), which host/tool starts through proc.Run, execs a step's tool through sandbox.RunHolding with its files held to the step's folders. The product's one importer of the block"}
+      - {owner: internal/host/sandbox, why: "the netblock adapter of the sandboxed level; its held child (exit.HeldWord), which host/tool starts through proc.Run, execs a step's tool through sandbox.RunHolding with its files held to the step's folders. The product's one importer of the block"}
   - path: github.com/birdtable/go-console/measure
     owner: internal/wcag
     pure: true
@@ -1486,8 +1455,7 @@ ports:
 # gen writes a G204 exclusion in .golangci.yml for the non-test files of each
 # adapter here, and internal/lintconfig_test.go holds that no other package
 # has one. The adapter is a package of the host row: a program joins this
-# list in the pull request that builds its adapter (host/sandbox when its
-# milestone comes).
+# list in the change that builds its adapter.
 programs:
   # git is started by go-gitrun's gitrun, which host/git hands the checked
   # path (WithCheck): host/git starts nothing itself, so its files are spared
@@ -1501,57 +1469,6 @@ programs:
     adapter: internal/host/tool
     file: run.go
 
-# Packages docs/architecture.md section 3 names that do not exist yet, each
-# with the milestone of section 18 that creates it and the layer it joins.
-# internal/layers_test.go holds section 3 to this table: a package it names
-# either exists or is here. The pull request that creates a package moves it
-# into its row's packages: in the same change.
-planned:
-  - created: M1
-    layer: cli
-    packages:
-      - internal/cli/cmd/format
-  - created: M2
-    layer: cli
-    packages:
-      - internal/cli/cmd/lifecycle
-  - created: M3
-    layer: cli
-    packages:
-      - internal/cli/cmd/link
-  - created: M4
-    layer: cli
-    packages:
-      - internal/cli/cmd/proof
-  - created: M5
-    layer: cli
-    packages:
-      - internal/cli/cmd/release
-  - created: M6
-    layer: cli
-    packages:
-      - internal/cli/cmd/project
-  - created: M7
-    layer: cli
-    packages:
-      - internal/cli/cmd/publish
-  - created: M7
-    layer: core
-    packages:
-      - internal/core/publish
-  - created: M8
-    layer: cli
-    packages:
-      - internal/cli/cmd/explorer
-  - created: M9
-    layer: cli
-    packages:
-      - internal/cli/cmd/agents
-  - created: M9
-    layer: core
-    packages:
-      - internal/core/agents
-
 # The bounded contexts (arch.ports.8, arch.layers.9): each is the package
 # internal/core/<name>, and the boundary lint refuses an import between any two.
 contexts:
@@ -1562,17 +1479,15 @@ contexts:
     - format
     - lifecycle
     - release
-    - publish
     - project
     - audit
-    - agents
     - contract
     - plugins
 
 # The explorer's modules (docs/architecture.md section 8.2) and what each may
 # import, rendered into the ESLint boundary configuration. A name ending in /*
 # stands for each folder below it, and those folders may not import one another.
-# The paths are the workspace's folders under explorer/packages (M8).
+# The paths are the workspace's folders under explorer/packages.
 explorer:
   why: "arch.ports.8: the explorer's modules have the contexts' independence contract; a view reaches data through the selectors and words through the messages, and no view imports another"
   modules:

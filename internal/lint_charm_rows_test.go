@@ -1,6 +1,6 @@
 package internal
 
-// The two depguard rows of gragas's own (gragas#917, P2): no package imports a
+// The two depguard rows of gragas's own (P2): no package imports a
 // Charm package, since the terminal and its look are go-console's, and nothing
 // under cmd/ imports os/signal, since the stop signal is ui.Execute's. The rows
 // are in lint/project.yml's layer-rows text, rendered into .golangci.yml.
@@ -68,13 +68,15 @@ func TestTheLintShowsACharmImportAndASignalUnderCmdRed(t *testing.T) {
 	if ok {
 		t.Fatalf("the plants are not reported:\n%s", out)
 	}
-	for _, want := range []string{"plantlip/x.go", "plantansi/x.go", "plantbub/x.go", "tools/cmd/sig/main.go"} {
+	for _, want := range []struct{ file, rule string }{
+		{"plantlip/x.go", "cli.look.1: "}, {"plantansi/x.go", "cli.look.1: "}, {"plantbub/x.go", "cli.look.1: "}, {"tools/cmd/sig/main.go", "cli.process.1: "},
+	} {
 		var found bool
 		for line := range strings.SplitSeq(out, "\n") {
-			found = found || strings.HasPrefix(line, want) && strings.Contains(line, "gragas#917") && strings.Contains(line, "(depguard)")
+			found = found || strings.HasPrefix(line, want.file) && strings.Contains(line, want.rule) && strings.Contains(line, "(depguard)")
 		}
 		if !found {
-			t.Errorf("the lint does not name %s by a gragas#917 row:\n%s", want, out)
+			t.Errorf("the lint does not name %s by its %s row:\n%s", want.file, want.rule, out)
 		}
 	}
 	for line := range strings.SplitSeq(out, "\n") {

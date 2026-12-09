@@ -13,8 +13,8 @@ import (
 // the approvals of the state folder dir, the engine's codec, features and
 // judgement of a manifest, and the step runner's own names a cache_vars is
 // held to. Its runtime is made at the first Open, so a run over
-// a folder with no plugin installed lists none and opens none
-// (gragas#2026, gragas#2238). It answers the approvals and the bundles it was
+// a folder with no plugin installed lists none and opens none.
+// It answers the approvals and the bundles it was
 // made over too, which a plugin command reads through the Trust and Bundles
 // ports, as cmd/gragas fills them.
 func pluginHost(tree *hostfs.Tree, w hostfs.Writer, clk port.Clock, dir string, mounts []string) (port.Plugins, port.Trust, port.Bundles) {

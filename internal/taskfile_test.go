@@ -76,7 +76,7 @@ func cmdEntries(section string) []string {
 // cmds has a timeout of its own, no task has a task-level one, and none starts a
 // command in the background with a trailing &. go-task 3.54.0 reads timeout only
 // on a cmds entry or a deps entry: a task-level one is ignored, and held nothing
-// for the 51 that were there (gragas#1402).
+// for the 51 that were there.
 func TestEveryTierMemberOfTheTaskfileHasATimeout(t *testing.T) {
 	t.Parallel()
 	for _, name := range taskNames(t) {
@@ -105,7 +105,7 @@ func TestEveryTierMemberOfTheTaskfileHasATimeout(t *testing.T) {
 	}
 }
 
-// TestAnEntrysTimeoutIsHeldByGoTask is the plant of gragas#1402, run against
+// TestAnEntrysTimeoutIsHeldByGoTask is a plant, run against
 // the pinned go-task: a cmds entry that never ends and carries timeout: 1s ends
 // red within seconds, naming the timeout. It holds what the pin does, so a
 // go-task that stopped reading the entry's timeout, or a Taskfile that put it
@@ -216,14 +216,14 @@ func wideGit(t *testing.T, dir string, args ...string) {
 // TestTheTiersCarryTheirPreflightsTheSkipAndTheGateTestsRule holds, as text, what
 // the first review found missing: the tools preflight before any pinned program
 // runs, a gate-tests that decides
-// with scripts/when-touched (a missing base runs it), and wide-packages among the push members (gragas#1349).
+// with scripts/when-touched (a missing base runs it), and wide-packages among the push members.
 func TestTheTiersCarryTheirPreflightsTheSkipAndTheGateTestsRule(t *testing.T) {
 	t.Parallel()
 	if !strings.Contains(taskSection(t, "pre-commit"), "- task: tools-check\n        vars: {NO_NETWORK: \"1\"}\n        timeout: 1m\n") || !budgetsMembers(taskSection(t, "pre-commit"), "pre-commit", "pre-commit-run") {
 		t.Error("pre-commit does not start with the tools preflight")
 	}
 	push := taskSection(t, "pre-push")
-	if !strings.Contains(push, "cmds:\n      - task: gate-build\n        timeout: 5m\n      # tools-check stays first and alone: the members run the tools it pins, and a member on an unpinned tool is worse than the time it saves (gragas#1349).\n      - task: tools-check\n        timeout: 1m\n") {
+	if !strings.Contains(push, "cmds:\n      - task: gate-build\n        timeout: 5m\n      # tools-check stays first and alone: the members run the tools it pins, and a member on an unpinned tool is worse than the time it saves.\n      - task: tools-check\n        timeout: 1m\n") {
 		t.Error("pre-push does not start with gate-build (gragas#2367), then tools-check alone, then pre-push-members")
 	}
 	gate := taskSection(t, "gate-tests")
@@ -257,10 +257,10 @@ func taskCmds(section string) []string {
 }
 
 // hatchTestsRun is how every test member starts its run: hatch tests with the flags of HATCH_TESTS_FLAGS, then go
-// test's own after the -- (gragas#1471).
+// test's own after the --.
 const hatchTestsRun = "{{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- "
 
-// hatchFlagsProblems holds the flags every test member passes hatch tests (gragas#1471), the value of
+// hatchFlagsProblems holds the flags every test member passes hatch tests, the value of
 // HATCH_TESTS_FLAGS: red when go test fails or a test fails, when no test ran (a -run that matches nothing, or a
 // GOFLAGS that empties the run, exits 0 in go test) and when every test skipped, and the whole run killed, tree and
 // all, at HATCH_TIMEOUT, which timeoutProblems holds above go test's TEST_TIMEOUT.
@@ -284,17 +284,17 @@ func hatchFlagsProblems(flags string) []string {
 }
 
 // landingMembers is the landing's run of its members: each in order under its own timeout, every one run whatever the one
-// before it ended, so a known red early on hides no later member's result (gragas#2600). The run's CALL_LIMIT is passed
+// before it ended, so a known red early on hides no later member's result. The run's CALL_LIMIT is passed
 // on, so CI's call limit reaches each member's preset check (TestEveryRealPresetCheckCarriesTheCallLimit).
 const landingMembers = "cmd: '{{.GATE}} landing members{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}} landing-warm:18m full:60m landing-goldens:15m'"
 
 // landingProblems is what is wrong with the landing task, the goldens run it
 // adds and the push's own goldens member, given their texts and the flags every
 // test member passes hatch tests. task landing is
-// CI's proof of a pull request's merged tree (gates.land.1): it runs warm and full
-// (gragas#1619), then landing-goldens, by one landing members, nothing before, between or after them.
+// CI's proof of a pull request's merged tree (gates.land.1): it runs warm and full,
+// then landing-goldens, by one landing members, nothing before, between or after them.
 // landing-goldens is compared afresh, never served from the test cache (a
-// cached journeys run replays green over a broken gragas, gragas#1222), and
+// cached journeys run replays green over a broken gragas), and
 // neither goldens run is ever rewritten.
 func landingProblems(landing, goldens, pushGoldens, flags string) []string {
 	var out []string
@@ -339,7 +339,7 @@ func landingProblems(landing, goldens, pushGoldens, flags string) []string {
 // a task: entry to the keys the audit's landCallKeys allows: task, silent and timeout. gate/exemptions.yaml excuses the audit's land-rule findings on this
 // task as known rows, so the audit no longer reads the entries' keys; this does. ignore_error ends task landing at 0 over
 // a red entry (landing begin's refusal of a tree that does not hold origin/main, or a red member), and platforms, if,
-// for, vars or any key go-task adds can skip or weaken an entry so the landing ends at 0 having run nothing (gragas#2600, gragas#2619).
+// for, vars or any key go-task adds can skip or weaken an entry so the landing ends at 0 having run nothing.
 // landing is the landing task's text.
 func landingEntryProblems(landing string) []string {
 	_, rest, ok := strings.Cut(landing, "\n    cmds:\n")
@@ -442,7 +442,7 @@ var landingMembersLine = regexp.MustCompile(`\{\{\.GATE\}\} landing members(?:\{
 
 // landingMemberTaskProblems names each member of the landing members line that a command line cannot start: a name
 // that is no task of the Taskfile, or an internal task. landing members starts each as `task <name>`, and go-task
-// refuses both with its own code, so that member is red on every landing: a known red (gragas#2600). taskfile is
+// refuses both with its own code, so that member is red on every landing: a known red. taskfile is
 // Taskfile.yml's text.
 func landingMemberTaskProblems(taskfile string) []string {
 	line := landingMembersLine.FindStringSubmatch(taskfile)
@@ -483,7 +483,7 @@ func unstartableMembers(taskfile string, names []string) []string {
 // TestEveryLandingMemberIsATaskACommandLineCanStart holds the real Taskfile's landing members line to tasks go-task
 // starts from a command line. The stand-in task of gragas-dev's landing tests knows nothing of internal:, and the
 // landing's shape check compares the line as text, so warm, internal, sat on the line red on every landing with
-// every test green (gragas#2600).
+// every test green.
 func TestEveryLandingMemberIsATaskACommandLineCanStart(t *testing.T) {
 	t.Parallel()
 	text := read(t, "Taskfile.yml")
@@ -573,17 +573,17 @@ func TestTheListVarsKeepALastLineThatHasNoNewline(t *testing.T) {
 	}
 }
 
-// TestNoTierMemberIsServedFromGoTasksChecksumsAndNoTaskNamesTheHooksPath
-// (gragas#911): go-task's sources and generates make a member skip as "up to
+// TestNoTierMemberIsServedFromGoTasksChecksumsAndNoTaskNamesTheHooksPath:
+// go-task's sources and generates make a member skip as "up to
 // date" on a checksum of fewer files than it reads, a stamp under another
 // name; Go's own caches key a package on what it reads. And no task writes
 // git config or the hooks folder: a clone arms its hooks through task hooks,
 // which runs hatch hook arm (docs/checks.md, Setup). It is also the
 // case of two worktrees at one tree: with no checksum or stamp to share, both
 // run every member. And no member is wrapped in a network
-// block (unshare --net, sandbox-exec, gragas-dev offline, a firewall): the loopback tests of #447
+// block (unshare --net, sandbox-exec, gragas-dev offline, a firewall): the loopback tests
 // listen on 127.0.0.1 and must run in full under every tier. A status: is allowed in one shape only, git diff against
-// the base (gragas#1159), held by TestOnlyTheGitDiffStatusIsOnAMemberAndPreconditionsAreTheReleases.
+// the base, held by TestOnlyTheGitDiffStatusIsOnAMemberAndPreconditionsAreTheReleases.
 func TestNoTierMemberIsServedFromGoTasksChecksumsAndNoTaskNamesTheHooksPath(t *testing.T) {
 	t.Parallel()
 	text := read(t, "Taskfile.yml")
@@ -609,8 +609,8 @@ func TestNoTierMemberIsServedFromGoTasksChecksumsAndNoTaskNamesTheHooksPath(t *t
 	}
 }
 
-// TestAToolNotBuiltFromTheLockIsRedAndThePinnedTaskIsNot (supply.install.10,
-// gragas#911): tools-check reads each binary of .tools/bin with go version
+// TestAToolNotBuiltFromTheLockIsRedAndThePinnedTaskIsNot (supply.install.10):
+// tools-check reads each binary of .tools/bin with go version
 // -m and holds its module, version and sum to a line of tools/go.sum. A
 // stale binary, built outside the lock as a release download or an older pin
 // is, is red and named; the pinned task is not. The Taskfile and the lock
@@ -688,8 +688,8 @@ func TestAToolNotBuiltFromTheLockIsRedAndThePinnedTaskIsNot(t *testing.T) {
 	}
 }
 
-// TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot (supply.install.10,
-// gragas#911): a binary whose own module is the lock's but whose dep line
+// TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot (supply.install.10):
+// a binary whose own module is the lock's but whose dep line
 // names a version that is no line of tools/go.sum, as a build on an older
 // resolution has, is red and named; the same binary with every dep a line of
 // the lock is not. A go of the test's own answers go version -m with the
@@ -736,7 +736,7 @@ func TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot
 	// and anything else (the golangci-lint fetch is a go run) prints nothing and
 	// succeeds. It is a built program, not a shell script, so it is the go
 	// tools-check finds on PATH on Windows too, where a program is go.exe and a
-	// shell script is not run (gragas#1391); fakeTool is that program.
+	// shell script is not run; fakeTool is that program.
 	fakeSrc := t.TempDir()
 	for name, text := range map[string]string{"go.mod": "module example.com/fakego\n\ngo 1.24\n", "main.go": fakeTool} {
 		if err := os.WriteFile(filepath.Join(fakeSrc, name), []byte(text), 0o600); err != nil {
@@ -751,8 +751,8 @@ func TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot
 		t.Fatalf("go build of the fake go: %v\n%s", err, out)
 	}
 	names := []string{"task", "gitleaks", "govulncheck", "go-licenses", "dupl", "hatch"}
-	// tools-check reads tools.yaml for each go tool's sha256 (gragas#1428); each row here says no-sha256, so the lock alone
-	// holds them, and a row that said nothing would be red (gragas#1480).
+	// tools-check reads tools.yaml for each go tool's sha256; each row here says no-sha256, so the lock alone
+	// holds them, and a row that said nothing would be red.
 	rows := "tools:\n"
 	for _, n := range names {
 		rows += "  - id: " + n + "\n    from: go\n    no-sha256: \"the lock alone holds it here\"\n"
@@ -804,7 +804,7 @@ func TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot
 	}
 }
 
-// TestGolangciLintHasOnePinTheReleaseSha (gragas#911):
+// TestGolangciLintHasOnePinTheReleaseSha:
 // golangci-lint is a release program, so tools.yaml's sha256 is its
 // one pin. It is not in the Taskfile's go tools, nor in tools/go.mod's tool
 // block, and tools and tools-check both name hatch tools for it, which
@@ -912,7 +912,7 @@ func pnpmPin(t *testing.T, yaml string) string {
 // caller's, so GOFLAGS='-run=^$' would reach every go test and empty the run.
 // The Taskfile's tools-check and tools refuse any GOFLAGS but empty or
 // -mod=readonly first; and a run that got past them with no test is red in
-// hatch tests (none-ran, gragas#1471), which TestAMemberThatRanNoTestIsRed holds.
+// hatch tests (none-ran), which TestAMemberThatRanNoTestIsRed holds.
 func TestACallersGoFlagsAreRefusedBeforeAnyMemberAndAMemberThatRanNoTestIsRed(t *testing.T) {
 	t.Parallel()
 	pinned := pinnedTask(t)
@@ -982,7 +982,7 @@ func main() {
 }
 `
 
-// TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn (gragas#1490): slot.mjs shares the machine's
+// TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn: slot.mjs shares the machine's
 // CPUs between heavy runs by setting GOMAXPROCS, and go's -p defaults to it, so the value must reach every go
 // command of every member unchanged. The Taskfile names it nowhere (no env: of its own, no member's GOMAXPROCS=,
 // no -p), and with GOMAXPROCS=2 set by the caller the go command of a member that go-task runs is given 2, where
@@ -1026,7 +1026,7 @@ func TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn(t *testing.
 		}
 		log := filepath.Join(t.TempDir(), "maxprocs.log")
 		cmd := exec.CommandContext(t.Context(), pinned)
-		// GATE is the binary gate-build builds (gragas#2367), and this folder has none: tools-check's gate call is the
+		// GATE is the binary gate-build builds, and this folder has none: tools-check's gate call is the
 		// go the test fakes, as it was when GATE was go run.
 		cmd.Args = append(cmd.Args, "tools-check", "GATE=go run -trimpath ./cmd/gragas-dev")
 		cmd.Dir = dir
@@ -1057,10 +1057,10 @@ func TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn(t *testing.
 	}
 }
 
-// TestAMemberThatRanNoTestIsRed holds each test member to a run that is red when no test ran (gragas#1471): it runs
+// TestAMemberThatRanNoTestIsRed holds each test member to a run that is red when no test ran: it runs
 // go test through hatch tests with HATCH_TESTS_FLAGS, whose --red-when names none-ran, and writes no file at all. The
 // json file and gragas-dev tests count it replaced went under .tools/bin once, which moved that folder's mtime, an
-// input of Go's test cache for the packages that read it (gragas#1213); no member writes a json there again.
+// input of Go's test cache for the packages that read it; no member writes a json there again.
 func TestAMemberThatRanNoTestIsRed(t *testing.T) {
 	t.Parallel()
 	text := read(t, "Taskfile.yml")
@@ -1075,7 +1075,7 @@ func TestAMemberThatRanNoTestIsRed(t *testing.T) {
 			if !strings.Contains(l, "go test") && !strings.Contains(l, "hatch") && !strings.Contains(l, "gotestsum") {
 				continue
 			}
-			// The package list a run takes is no run (gragas#1470).
+			// The package list a run takes is no run.
 			if strings.HasPrefix(l, "$({{.TOOLS}}/hatch{{exeExt}} tests packages ") {
 				continue
 			}
@@ -1091,7 +1091,7 @@ func TestAMemberThatRanNoTestIsRed(t *testing.T) {
 			t.Errorf("%s writes a json file and counts it again: hatch tests holds the stream itself", id)
 		}
 	}
-	// No json of any member goes under .tools/bin, by any name (gragas#1213).
+	// No json of any member goes under .tools/bin, by any name.
 	for _, m := range regexp.MustCompile(`\{\{\.TOOLS\}\}/[A-Za-z0-9._-]+\.json`).FindAllString(text, -1) {
 		t.Errorf("the Taskfile writes %s: a file made and removed in .tools/bin moves the folder's mtime, an input of the packages that read it", m)
 	}
@@ -1129,7 +1129,7 @@ func TestNoTaskLineJoinsAPathWithABareColonAndTheNodeCheckCallsTheToolsNode(t *t
 	if len(barePathJoin(`      - '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test'`)) != 0 {
 		t.Error("the gragas-dev pnpm line is red")
 	}
-	// gragas-dev tools-check runs node from --bin, by programName's path (gragas#1655).
+	// gragas-dev tools-check runs node from --bin, by programName's path.
 	if !strings.Contains(text, `{{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --bin {{.TOOLS}} --node-version .node-version`) {
 		t.Error("the node version check does not call the tools node by path")
 	}
@@ -1137,7 +1137,7 @@ func TestNoTaskLineJoinsAPathWithABareColonAndTheNodeCheckCallsTheToolsNode(t *t
 
 // pushMembers are the members of pre-push, which run side by side as the deps of
 // pre-push-members: the leak tier. tools-check comes first and the budget last, in
-// pre-push's own cmds. task tools is no part of the push (gragas#1215):
+// pre-push's own cmds. task tools is no part of the push:
 // tools-check holds the tools instead.
 func pushMembers() []string {
 	return []string{"leak", "format", "secrets", "lint-diff"}
@@ -1150,13 +1150,13 @@ func checkMembers() []string {
 }
 
 // fullMembers are the deps of full-members and full-checks beside push-checks:
-// every member the push ran before gragas#1619 but its commit-level ones.
+// every member the push ran before the cut but its commit-level ones.
 func fullMembers() []string {
 	return []string{"wide-packages", "gate-registry", "vuln", "licences", "lint", "test", "journeys-smoke", "journeys-goldens", "explorer-typecheck", "explorer-lint", "explorer-test", "subset-build", "self-check"}
 }
 
 // addedMembers are the members the tiers gained after the cut, not in the old push, so the union test
-// holds them as well as the old push's: gate-lists (gragas#1733), which runs the list tests that hold the
+// holds them as well as the old push's: gate-lists, which runs the list tests that hold the
 // gate's own lists, workflows, which runs actionlint over the workflows and zizmor over .github, and the leak
 // tier's leak and format, and self-check, gragas check over gragas's own project and its pinned book.
 func addedMembers() []string {
@@ -1169,14 +1169,14 @@ func retiredMembers() []string {
 	return []string{"rulebook"}
 }
 
-// oldPushMembers are the members of pre-push as it stood before gragas#1619 cut it
+// oldPushMembers are the members of pre-push as it stood before the cut
 // (main at 7738a562b): what the push and full hold together, but lint-diff, and but rulebook, the
 // in-tree book's check, which left when gragas pinned its rulebook release (.gragas/pin.yaml).
 func oldPushMembers() []string {
 	return []string{"wide-packages", "commit-checks", "build", "secrets", "gate-registry", "vuln", "licences", "vet", "lint", "journeys-smoke", "journeys-goldens", "explorer-typecheck", "explorer-lint", "explorer-test", "subset-build", "test"}
 }
 
-// budgetsMembers says a tier's text runs its members as the command of its budget (gragas#1779):
+// budgetsMembers says a tier's text runs its members as the command of its budget:
 // {{.BUDGET}} --tier <tier> --since {{.START}} -- {{.TASK_EXE}} <members>, which hatch holds to the tier's
 // cpu_limit and ends red when the members do.
 func budgetsMembers(text, tier, members string) bool {
@@ -1186,7 +1186,7 @@ func budgetsMembers(text, tier, members string) bool {
 
 // pushShapeProblems holds of the text of pre-push and pre-push-members that
 // pre-push calls tools-check and pre-push-members, in that order, and
-// ends on the budget (no pre-commit prefix, gragas#1210; no task tools, gragas#1215);
+// ends on the budget (no pre-commit prefix; no task tools);
 // that pre-push-members is deps alone, and those are the push members and no other,
 // so nothing that builds or tests the tree is in the push; and that no member is
 // called in pre-push's cmds.
@@ -1240,7 +1240,7 @@ func TestPrePushRunsItsIndependentMembersAsDeps(t *testing.T) {
 	}
 }
 
-// fullShapeProblems holds of the text of full, full-members, push-checks and full-checks (gragas#1619) that
+// fullShapeProblems holds of the text of full, full-members, push-checks and full-checks that
 // full calls tools-check and full-members, in that order, and ends on its own budget; that
 // full-members is the deps push-checks, full-checks and test, then self-check as its only command; that push-checks and full-checks are
 // deps alone, the latter with wide-packages and without test, which the release leaves out; that
@@ -1287,7 +1287,7 @@ func fullShapeProblems(full, members, push, checks string) []string {
 	return bad
 }
 
-// TestFullRunsEveryMemberThePushLeavesOutAsDeps holds the Taskfile to that shape (gragas#1619);
+// TestFullRunsEveryMemberThePushLeavesOutAsDeps holds the Taskfile to that shape;
 // a member in full's cmds, a member gone from its deps, wide-packages or test gone, and a push
 // member planted in are red.
 func TestFullRunsEveryMemberThePushLeavesOutAsDeps(t *testing.T) {
@@ -1324,8 +1324,8 @@ func TestFullRunsEveryMemberThePushLeavesOutAsDeps(t *testing.T) {
 	}
 }
 
-// tierMemberProblems holds the members the push and full reach through their members tasks
-// (gragas#1619): together they are the push's members before the cut, plus lint-diff and the members
+// tierMemberProblems holds the members the push and full reach through their members tasks:
+// together they are the push's members before the cut, plus lint-diff and the members
 // added since, less the retired ones, and only secrets is in both, so no cut lost a member.
 func tierMemberProblems(push, full []string) []string {
 	var bad []string
@@ -1349,7 +1349,7 @@ func tierMemberProblems(push, full []string) []string {
 	return bad
 }
 
-// TestThePushAndFullTogetherAreThePushBeforeTheCut is the union test of gragas#1619: the
+// TestThePushAndFullTogetherAreThePushBeforeTheCut is the union test: the
 // members of the push and of full are the old push's, plus lint-diff and those added since. A
 // member dropped and a member in both are red.
 func TestThePushAndFullTogetherAreThePushBeforeTheCut(t *testing.T) {
@@ -1372,7 +1372,7 @@ func TestThePushAndFullTogetherAreThePushBeforeTheCut(t *testing.T) {
 	}
 }
 
-// TestFullHoldsTheVulnScanThatLandingRuns: govulncheck left the push for full (gragas#1619), and
+// TestFullHoldsTheVulnScanThatLandingRuns: govulncheck left the push for full, and
 // landing runs full before main (supply.scans.7, which rulebook#55 put in the contract's full tier).
 // landingProblems holds that landing calls full; this holds that vuln is among full's members,
 // and that vuln gone, or moved back to the push, is red.
@@ -1401,7 +1401,7 @@ func TestFullHoldsTheVulnScanThatLandingRuns(t *testing.T) {
 	}
 }
 
-// TestReleaseRunsTheNamesCheckAndPushDoesNot (gragas#1158): the Makefile's
+// TestReleaseRunsTheNamesCheckAndPushDoesNot: the Makefile's
 // names target, the rulebook's names check by cmd/gragas-names, is a release
 // member. The command reads the settings key and never GRAGAS_NAMES_FILE
 // (cmd/gragas-names, TestTheVariableIsNotReadAndTheKeysListIs); the task adds
@@ -1440,14 +1440,14 @@ func TestReleaseRunsTheNamesCheckAndPushDoesNot(t *testing.T) {
 	}
 }
 
-// TestNoTierRunsTheToolsTaskAndThePushNamesNoNetworkStep (gragas#1215): task
+// TestNoTierRunsTheToolsTaskAndThePushNamesNoNetworkStep: task
 // tools needs the network (it fetches release programs and installs pnpm
 // packages), so no tier carries it: a push runs tools-check, which is red
 // and names task tools when a pin is stale, and nothing that fetches. A clone
 // whose tools are in place is green with no network.
 func TestNoTierRunsTheToolsTaskAndThePushNamesNoNetworkStep(t *testing.T) {
 	t.Parallel()
-	// tools-go, the go builds of task tools (gragas#1480), reads the module cache and may fetch, so no tier runs it either.
+	// tools-go, the go builds of task tools, reads the module cache and may fetch, so no tier runs it either.
 	tools := regexp.MustCompile(`(?m)^\s*- task: tools(-go)?\s*$`)
 	for _, name := range []string{"pre-commit", "pre-push", "pre-push-members", "commit-checks", "push-checks", "full", "full-members", "full-checks", "release", "release-members"} {
 		if tools.MatchString(taskSection(t, name)) {
@@ -1468,7 +1468,7 @@ func TestNoTierRunsTheToolsTaskAndThePushNamesNoNetworkStep(t *testing.T) {
 	}
 }
 
-// TestToolsCheckTakesItsFilesThroughVariables (gragas#1215, #1229): the
+// TestToolsCheckTakesItsFilesThroughVariables: the
 // tools-check piece names the lock file, the file that pins the release tools
 // and the folder of the tools by variables of the Taskfile, with the values
 // this repository keeps them at, so it carries no path of its own to the
@@ -1500,11 +1500,11 @@ func TestToolsCheckTakesItsFilesThroughVariables(t *testing.T) {
 	}
 }
 
-// TestToolsCheckHoldsWhatTaskToolsInstalls (gragas#1088, the review of PR
+// TestToolsCheckHoldsWhatTaskToolsInstalls (the review of PR
 // 1124): the release tools tools-check holds, RELEASE_TOOLS, are the ids
 // task tools fetches, and the pnpm trees it holds, PNPM_TREES, are the
 // folders task tools installs with pnpm, by its call of tools-pnpm, the one
-// task with the installs (gragas#1522). A tool or tree task tools installs
+// task with the installs. A tool or tree task tools installs
 // and tools-check does not hold would go stale with the push green.
 func TestToolsCheckHoldsWhatTaskToolsInstalls(t *testing.T) {
 	t.Parallel()
@@ -1574,7 +1574,7 @@ func ageWindowProblems(text string) []string {
 }
 
 // callsIn lists, in order, the tasks a section calls (`- task: name`), but for gate-build: the tier's first step builds
-// the gate's program and is no member (gragas#2367), and TestEachTierBuildsTheGatesProgramOnceBeforeItsFirstGateCall
+// the gate's program and is no member, and TestEachTierBuildsTheGatesProgramOnceBeforeItsFirstGateCall
 // holds where it stands.
 func callsIn(section string) []string {
 	var calls []string
@@ -1593,11 +1593,11 @@ func depsAlone(section string) bool {
 }
 
 // commitShapeProblems holds of the text of pre-commit, pre-commit-members and
-// commit-checks (gragas#1211) that pre-commit calls tools-check, then
+// commit-checks that pre-commit calls tools-check, then
 // pre-commit-members, and ends on the budget; that pre-commit-members and
 // commit-checks are deps alone; and that the commit's members are those deps:
 // the two staged ones in pre-commit-members, the five the push shares in
-// commit-checks (os-code and generated-files are the push's, gragas#2228).
+// commit-checks (os-code and generated-files are the push's).
 func commitShapeProblems(commit, members, checks string) []string {
 	var bad []string
 	if got, want := callsIn(commit), []string{"tools-check"}; !slices.Equal(got, want) {
@@ -1625,7 +1625,7 @@ func commitShapeProblems(commit, members, checks string) []string {
 	return bad
 }
 
-// TestPreCommitRunsItsMembersAsDeps holds the Taskfile to that shape (gragas#1211),
+// TestPreCommitRunsItsMembersAsDeps holds the Taskfile to that shape,
 // and a member moved back into pre-commit's cmds, or a members task with cmds, to be red.
 func TestPreCommitRunsItsMembersAsDeps(t *testing.T) {
 	t.Parallel()
@@ -1652,13 +1652,13 @@ func TestPreCommitRunsItsMembersAsDeps(t *testing.T) {
 }
 
 // releaseMembers are the members only a release proves, deps of release-members beside
-// push-checks and full-checks (gragas#1214, gragas#1619).
+// push-checks and full-checks.
 func releaseMembers() []string {
 	return []string{"test-uncached", "gate-tests", "test-heavy", "names", "secrets-full", "pty"}
 }
 
 // releaseShapeProblems holds of the text of release, release-members and push-checks with full-checks
-// (gragas#1214) that release calls no task and ends on the budget, whose release-body calls tools-check,
+// that release calls no task and ends on the budget, whose release-body calls tools-check,
 // release-guard, warm and release-members, in that order (TestTheReleaseTierKeepsWhatATreeMustPassBeforeATag); that release-members is deps alone; that its deps are push-checks, full-checks and
 // every release member, test-uncached among them; and that neither it nor push-checks holds
 // the cached test, which test-uncached covers.
@@ -1687,7 +1687,7 @@ func releaseShapeProblems(release, members, checks string) []string {
 }
 
 // TestReleaseRunsItsMembersAsDepsAndTheCachedTestIsNotAmongThem holds the Taskfile to that
-// shape (gragas#1214); a member in release's cmds, the cached test planted in, and
+// shape; a member in release's cmds, the cached test planted in, and
 // test-uncached taken out are red.
 func TestReleaseRunsItsMembersAsDepsAndTheCachedTestIsNotAmongThem(t *testing.T) {
 	t.Parallel()
@@ -1742,7 +1742,7 @@ func runsIn(section string) []string {
 }
 
 // budgetAsCall reads a tier's budget command, `{{.BUDGET}} ... -- {{.TASK_EXE}} <members>`, as the call of
-// <members> it makes, so a walk of the tasks a tier reaches goes through its budget (gragas#1779).
+// <members> it makes, so a walk of the tasks a tier reaches goes through its budget.
 func budgetAsCall(text string) string {
 	re := regexp.MustCompile(`(?m)^(\s+)- cmd: '\{\{\.BUDGET\}\}[^']*-- \{\{\.TASK_EXE\}\} ([a-z][a-z0-9-]*)[^']*'\n\s+timeout: \S+\n`)
 	return re.ReplaceAllString(text, "${1}- task: $2\n")
@@ -1752,9 +1752,9 @@ func budgetAsCall(text string) string {
 // how often each run, a task with its vars, is reached. Each task is walked once, so a
 // count over one is a run the tier makes twice: go-task runs a task again each time it is
 // called, unless the task says run: once, which explorer-contract does, so its calls count as
-// one run (gragas#1628). It also gives
+// one run. It also gives
 // each task walked whose text spells more calls than runsIn reads, since a call the walk
-// cannot read is one it cannot count (gragas#1351).
+// cannot read is one it cannot count.
 func memberCounts(section func(string) string, name string) (map[string]int, []string) {
 	counts := map[string]int{}
 	var unread []string
@@ -1818,7 +1818,7 @@ func bareDeps(text string) int {
 }
 
 // onceProblems holds of the counts memberCounts gives for a tier that it makes every run
-// once, and never the cached test, with any vars (gragas#1351): test-uncached is the
+// once, and never the cached test, with any vars: test-uncached is the
 // release's one run of the unit tests. A call the walk could not read is red too, so a
 // spelling runsIn does not know fails rather than passes unseen.
 func onceProblems(counts map[string]int, unread []string) []string {
@@ -1835,7 +1835,7 @@ func onceProblems(counts map[string]int, unread []string) []string {
 }
 
 // TestReleaseRunsEachMemberOnce holds the release tier, walked whole through its calls,
-// to make each run once and never the cached test (gragas#1351). Its three secret scans,
+// to make each run once and never the cached test. Its three secret scans,
 // one task with three SCANs, are three runs; a member called again at another depth, a
 // scan made twice with the same vars, and the cached test reached through a members task,
 // with vars or none, are red.
@@ -1850,7 +1850,7 @@ func TestReleaseRunsEachMemberOnce(t *testing.T) {
 			counts["tools-check"]--
 		}
 		// The recipe's release calls the tier again, and each of the two builds the gate's program first: a second go build is
-		// a cached no-op, not a member run twice (gragas#2367).
+		// a cached no-op, not a member run twice.
 		if counts["gate-build"] > 1 {
 			counts["gate-build"] = 1
 		}
@@ -1933,7 +1933,7 @@ func TestTheReleaseBudgetLinePassesItsVarsToTheChild(t *testing.T) {
 	}
 }
 
-// TestVulnLicencesAndVetRunTheirSystemsSideBySide holds (gragas#1217) that vuln, licences
+// TestVulnLicencesAndVetRunTheirSystemsSideBySide holds that vuln, licences
 // and vet are deps alone, one for each system of the list through go-task's for with the
 // matrix of CROSS, each calling the member's own -system task, which carries a timeout and
 // names the member and the system when it is red; and, by a run of those same texts over
@@ -2024,12 +2024,12 @@ func vetHalvesProblem(cross, a, b []string) string {
 	return ""
 }
 
-// timeoutProblems holds of the Taskfile's text (gragas#1135) that TEST_TIMEOUT is set once, to a
+// timeoutProblems holds of the Taskfile's text that TEST_TIMEOUT is set once, to a
 // duration go accepts, and that every line that runs go test or hatch tests passes
 // -timeout {{.TEST_TIMEOUT}} and no other -timeout. HATCH_TIMEOUT, hatch tests' own --timeout for the
 // whole run, is set once in whole minutes too, and above TEST_TIMEOUT: hatch's counts from the build and
 // go test's from the test binary's start, so at one value hatch ends a hung run before go test prints its
-// stacks (gragas#1471).
+// stacks.
 func timeoutProblems(taskfile string) []string {
 	var bad []string
 	minutes := map[string]int{}
@@ -2051,7 +2051,7 @@ func timeoutProblems(taskfile string) []string {
 		}
 		// hatch's own --timeout is the one other, held above.
 		l = strings.ReplaceAll(l, "--timeout {{.HATCH_TIMEOUT}}", "")
-		// The package list a run takes is no run (gragas#1470).
+		// The package list a run takes is no run.
 		runs := strings.Contains(l, "go test ") || (strings.Contains(l, "hatch{{exeExt}} tests ") && !strings.Contains(l, "hatch{{exeExt}} tests packages "))
 		if runs && !strings.Contains(l, "-timeout {{.TEST_TIMEOUT}}") {
 			bad = append(bad, fmt.Sprintf("line %d runs go test with no -timeout {{.TEST_TIMEOUT}}: %s", i+1, l))
@@ -2063,7 +2063,7 @@ func timeoutProblems(taskfile string) []string {
 	return bad
 }
 
-// orderProblems holds of the Taskfile's text (gragas#1601) that every command that runs Go tests nests its
+// orderProblems holds of the Taskfile's text that every command that runs Go tests nests its
 // timeouts, so the innermost fires first and a hung test ends with go test's stacks: go test's -timeout,
 // TEST_TIMEOUT, under hatch tests' --timeout, HATCH_TIMEOUT, where the command runs hatch tests, and both
 // under the command's own go-task timeout, which an outer one would end with the tree killed and no stacks.
@@ -2118,7 +2118,7 @@ func orderProblems(taskfile string) []string {
 	return bad
 }
 
-// TestEveryGoTestMemberNestsItsTimeouts holds the Taskfile to orderProblems (gragas#1601). The plants are red:
+// TestEveryGoTestMemberNestsItsTimeouts holds the Taskfile to orderProblems. The plants are red:
 // a hatch member under HATCH_TIMEOUT, one at it, a go test member under TEST_TIMEOUT, a member with no timeout,
 // and a HATCH_TIMEOUT raised past the members'.
 func TestEveryGoTestMemberNestsItsTimeouts(t *testing.T) {
@@ -2187,7 +2187,7 @@ func TestEveryGoTestOfTheGateCarriesTheOneTimeout(t *testing.T) {
 	}
 }
 
-// TestTheTiersTakeTheirStartWhenTheyAreCalledWithNoProgram holds gragas#1228: START is go-task's
+// TestTheTiersTakeTheirStartWhenTheyAreCalledWithNoProgram: START is go-task's
 // own clock (no date program, which Windows lacks), set in the tier task's vars, so it is worked
 // out when the tier is called and never when the file loads, and the budget's --since is the
 // value it took.
@@ -2207,7 +2207,7 @@ func TestTheTiersTakeTheirStartWhenTheyAreCalledWithNoProgram(t *testing.T) {
 	}
 }
 
-// TestHatchListsTheLightPackagesTheHeavyOnesLeaveAndIsRedOnNone holds gragas#1470: the light list is
+// TestHatchListsTheLightPackagesTheHeavyOnesLeaveAndIsRedOnNone: the light list is
 // hatch tests packages over the module without HEAVY, every HEAVY path is a package of the module
 // (an exclude of a path that is none would drop nothing and say nothing), and a list with nothing
 // left exits 1.
@@ -2258,12 +2258,12 @@ func TestHatchListsTheLightPackagesTheHeavyOnesLeaveAndIsRedOnNone(t *testing.T)
 	}
 }
 
-// TestThePushesTestRunsEveryPackageHeavyOnesToo holds gragas#1246: the push tier's test member lists
+// TestThePushesTestRunsEveryPackageHeavyOnesToo: the push tier's test member lists
 // no package out, so a break in a heavy package reaches the push and not only the release; the
-// heavy list adds -count=1 and shuffle at release alone (test-heavy). gragas#1194 runs the
+// heavy list adds -count=1 and shuffle at release alone (test-heavy). The push runs the
 // slowest groups of the repository's checks (NO_RACE_PUSH, held to gate/race-push.txt by
 // TestNoRacePushIsTheGroupsOverTheLine) without -race at push: the race run is every package
-// but those and the journeys (JOURNEYS, gragas#2655), and a second run is exactly those, so the
+// but those and the journeys (JOURNEYS), and a second run is exactly those, so the
 // two together are ./... and nothing else is left out; test-uncached keeps -race on every package.
 func TestThePushesTestRunsEveryPackageHeavyOnesToo(t *testing.T) {
 	t.Parallel()
@@ -2329,9 +2329,9 @@ func pushTestProblems(section string) []string {
 	return bad
 }
 
-// TestNoRacePushIsTheGroupsOverTheLine (gragas#1194): the push runs a group of the repository's checks without -race
+// TestNoRacePushIsTheGroupsOverTheLine: the push runs a group of the repository's checks without -race
 // only when its measured -race time, in gate/race-push.txt, is over the line
-// #1194 set, and runs every other group under -race. Every group (./internal
+// the list sets, and runs every other group under -race. Every group (./internal
 // and each folder of internal/repo) has a row there, so a new group is
 // measured before it is placed. Risk: a group moved out of the race run that
 // was never slow under it, or a slow one added and never measured.
@@ -2372,7 +2372,7 @@ func TestNoRacePushIsTheGroupsOverTheLine(t *testing.T) {
 }
 
 // noRacePushProblems holds NO_RACE_PUSH's list to the measured times: the line
-// is #1194's 15 seconds, each group has one row with a number, no row names
+// is 15 seconds, each group has one row with a number, no row names
 // another, and the list is exactly the groups whose time is over the line.
 func noRacePushProblems(times string, groups, list []string) []string {
 	var problems []string
@@ -2427,10 +2427,10 @@ func noRacePushProblems(times string, groups, list []string) []string {
 	return problems
 }
 
-// TestGeneratedFilesRunsItsSevenChecksSideBySideAndARedOneStillTurnsItRed (gragas#1348): the commit's
+// TestGeneratedFilesRunsItsSevenChecksSideBySideAndARedOneStillTurnsItRed: the commit's
 // generated-files member is deps alone, one task whose one step has a timeout for each check, so the seven run
-// side by side. Each is internal but generated-presets, whose plants run it by name with PRESET_ROOT
-// (gragas#2340). Planted: the same texts in a Taskfile whose third check fails turn the member red, and
+// side by side. Each is internal but generated-presets, whose plants run it by name with PRESET_ROOT.
+// Planted: the same texts in a Taskfile whose third check fails turn the member red, and
 // the checks after it still ran (a red dep stops none of the others).
 func TestGeneratedFilesRunsItsSevenChecksSideBySideAndARedOneStillTurnsItRed(t *testing.T) {
 	t.Parallel()
@@ -2478,7 +2478,7 @@ func TestGeneratedFilesRunsItsSevenChecksSideBySideAndARedOneStillTurnsItRed(t *
 	}
 }
 
-// TestTheBuildMemberLeavesAnUnchangedBinaryAlone (gragas#1381): the build
+// TestTheBuildMemberLeavesAnUnchangedBinaryAlone: the build
 // member builds into the stable temp folder and places the result, and never
 // passes bin/gragas to go build as its output, which would write the file
 // again on every push and move the modification time that Go's test cache
@@ -2494,7 +2494,7 @@ func TestTheBuildMemberLeavesAnUnchangedBinaryAlone(t *testing.T) {
 	}
 }
 
-// TestLintRunsOnceOverEveryFile holds gragas#1710 (M3): the lint is one run of golangci-lint, with no
+// TestLintRunsOnceOverEveryFile: the lint is one run of golangci-lint, with no
 // system set and no matrix over systems, and the run is safe because TestNoFileIsLeftOut holds that
 // go list leaves no file out of it under any system of CROSS. Planted failure: a matrix back on lint or
 // on lint-diff, or a GOOS set on either run.
@@ -2513,7 +2513,7 @@ func TestLintRunsOnceOverEveryFile(t *testing.T) {
 	}
 }
 
-// TestAnUnverifiedHatchNeverRunsBeforeToolsCheckRefusesIt holds gragas#1468: a tier samples the load with
+// TestAnUnverifiedHatchNeverRunsBeforeToolsCheckRefusesIt: a tier samples the load with
 // hatch only after tools-check has held it to its pin. A hatch of the test's own, built outside the lock,
 // writes a marker file when it runs; each tier is called in a scratch copy of the repository's Taskfile with
 // every tool stale, and ends red at tools-check with no marker, so no program of .tools/bin ran before it.
@@ -2561,7 +2561,7 @@ func TestAnUnverifiedHatchNeverRunsBeforeToolsCheckRefusesIt(t *testing.T) {
 	// start each, so each ends red at tools-check with the stub unrun, and the release's door is given the --force it needs.
 	for _, tier := range []string{"pre-commit", "pre-push", "pre-commit-run", "pre-push-run", "full-run", "warm-members", "landing-warm", "landing-goldens", "release-body --force"} {
 		dir := t.TempDir()
-		// The folder holds no go.mod to build the gate's program from: the tier's first step, gate-build (gragas#2367), is left
+		// The folder holds no go.mod to build the gate's program from: the tier's first step, gate-build, is left
 		// out, and the claim is that no tier runs the unverified hatch before tools-check refuses it.
 		noBuild := strings.ReplaceAll(read(t, "Taskfile.yml"), "      - task: gate-build\n        timeout: 5m\n", "")
 		noBuild = strings.ReplaceAll(noBuild, "      - task: gate-build\n        vars: {NO_NETWORK: \"1\"}\n        timeout: 5m\n", "")
@@ -2608,9 +2608,9 @@ func TestAnUnverifiedHatchNeverRunsBeforeToolsCheckRefusesIt(t *testing.T) {
 // given the text of each task's section by name. The typecheck, the lint and the tests run side
 // by side in full, each through a package script that begins with the contract's build; were the
 // build theirs alone, one that finds the dist stale would write it while another member's
-// write-nothing wrapper watches, and that member would go red on writes no command of its own made
-// (gragas#1517). So each of the three depends on explorer-contract, which runs once, and which
-// places the dist through ensure-contract.ts, only when it is stale (gragas#1628).
+// write-nothing wrapper watches, and that member would go red on writes no command of its own made.
+// So each of the three depends on explorer-contract, which runs once, and which
+// places the dist through ensure-contract.ts, only when it is stale.
 func contractProblems(sections map[string]string) []string {
 	var out []string
 	for _, name := range []string{"explorer-typecheck", "explorer-lint", "explorer-test"} {
@@ -2663,11 +2663,11 @@ func TestTheExplorersMembersPlaceTheContractOnceBeforeTheyRunSideBySide(t *testi
 }
 
 // bareToolPaths lists the places in the Taskfile's text that name a program of .tools/bin by its path with no
-// {{exeExt}} right after its name (gragas#1566). go-task's shell adds no .exe to an explicit path, so on Windows such a
+// {{exeExt}} right after its name. go-task's shell adds no .exe to an explicit path, so on Windows such a
 // call is not found (127): the release tier stopped at release-guard on {{.TOOLS}}/changie. The suffix keeps the
 // explicit path, so a program of the same name elsewhere on PATH cannot stand in (one suffix, no branch per
 // system). A shell variable after the folder ({{.TOOLS}}/$name) is red too, since no check can read its suffix: the
-// tools loop that named one went into gragas-dev tools-go, which names each program for its system (gragas#1655, X107).
+// tools loop that named one went into gragas-dev tools-go, which names each program for its system (X107).
 func bareToolPaths(text string) []string {
 	var bad []string
 	path := regexp.MustCompile(`\{\{\.TOOLS\}\}/[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*`)
@@ -2720,12 +2720,12 @@ func TestEveryToolPathOfTheTaskfileCarriesTheExeSuffix(t *testing.T) {
 	}
 }
 
-// namesTaskProblems holds the names task's text (gragas#1566) to one command: with NAMES_NOT_ASKED set, a line that
+// namesTaskProblems holds the names task's text to one command: with NAMES_NOT_ASKED set, a line that
 // says the list was not asked, and nothing else; otherwise the bare command of cmd/gragas-names, which reads the list
 // from the settings file and never from a variable. Only the operator's Mac holds the list, so a release on a lent
 // Linux or Windows session is not asked, and must say so rather than fail or pass without a word. It reads the
 // rulebook folder of the pinned release, which pin-check --print answers in the command (a red lookup stops it), never the root, which also holds the
-// testdata books, where more than one rulebook.yaml is not ready (gragas#1741).
+// testdata books, where more than one rulebook.yaml is not ready.
 func namesTaskProblems(section string) []string {
 	const want = "      - cmd: book=$({{.GATE}} pin-check --print) && go run ./cmd/gragas-names -C \"$book/rulebook\"{{if .NAMES_NOT_ASKED}} -not-asked{{end}}\n"
 	var bad []string
@@ -2738,7 +2738,7 @@ func namesTaskProblems(section string) []string {
 	return bad
 }
 
-// windowsPathProblems are the two shapes that broke the Taskfile on Windows (gragas#1566, gragas#1571): a mktemp that
+// windowsPathProblems are the two shapes that broke the Taskfile on Windows: a mktemp that
 // is not given its folder, which go-task's own mktemp takes as /tmp when TMPDIR is unset, and a name cut from $PWD,
 // whose separators are backslashes there.
 func windowsPathProblems(text string) []string {
@@ -2766,7 +2766,7 @@ func TestNoMemberTakesATempFolderOrANameThatWindowsLacks(t *testing.T) {
 	if bad := windowsPathProblems(text); len(bad) != 0 {
 		t.Errorf("the Taskfile: %v", bad)
 	}
-	// No member runs mktemp since the secret scan moved into gragas-dev (gragas#1655, X171); the check stays for a
+	// No member runs mktemp since the secret scan moved into gragas-dev (X171); the check stays for a
 	// new one, so its plants are lines added to the text, beside a control that gives mktemp its folder.
 	for name, line := range map[string]string{
 		"a bare mktemp":    `      log=$(mktemp "$base")`,
@@ -2793,7 +2793,7 @@ func TestNoMemberTakesATempFolderOrANameThatWindowsLacks(t *testing.T) {
 	}
 }
 
-// ptyTaskProblems holds the pty member (gragas#1566) to asking the build: it lists its journeys, says it was not asked
+// ptyTaskProblems holds the pty member to asking the build: it lists its journeys, says it was not asked
 // when the first is not listed, and otherwise runs exactly the journeys it listed. Each name must be a test of
 // internal/journeys, so a rename cannot leave the member saying "not asked" on a system that builds them.
 func ptyTaskProblems(section string, journeys map[string]bool) []string {
@@ -2877,7 +2877,7 @@ func TestTheToolchainIsTheToolchainLineOrElseTheGoLine(t *testing.T) {
 }
 
 // journeysMemberProblems is what is wrong with how test, text, and warm-members, warm, treat
-// the journeys (gragas#2655): neither puts them under -race, since they run the built gragas as a
+// the journeys: neither puts them under -race, since they run the built gragas as a
 // child that -race on the test does not instrument, and test runs them plain.
 func journeysMemberProblems(text, warm string) []string {
 	var out []string

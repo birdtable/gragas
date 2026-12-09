@@ -31,8 +31,8 @@
 # "<goos>/<goarch>: {sha256: <64 lowercase hex>}", is red and named,
 # as is a go tool of the Taskfile with no row here. The
 # linux/amd64 and darwin/arm64 rows were measured by one run of that build on each system; linux/arm64 and darwin/amd64 were
-# built across from darwin/arm64 with it, and no session of those systems has
-# run it yet: their rows hold until one does. The windows/amd64 rows were
+# built across from darwin/arm64 with it, and no run on those systems has
+# measured them. The windows/amd64 rows were
 # measured by two clean runs of task tools on Windows at 81cd489a7, which
 # printed the same sums, possibly on one machine.
 #
@@ -52,8 +52,8 @@
 # when that is not tools/.node/pnpm-lock.yaml, or is missing (gragas-dev
 # tools-check --pnpm). The sha256 each node tool still carries below is read
 # by no check of the tree: tests want every tool pinned on Windows or saying
-# why not, and the prettier preset's test reads prettier's, so the pins stay
-# until those readers go. task tools installs from pnpm's
+# why not, and the prettier preset's test reads prettier's, so the pins stay.
+# task tools installs from pnpm's
 # store when it holds every package, with no network.
 #
 # The preflight (gragas-dev tools-check, the first step of every tier)
@@ -393,7 +393,7 @@ tools:
         sha256: a4e0b17ea31fb61f3117f3171af502ff95f3467ca60d7097e6aa909928078c30
 
   - id: node
-    why: the JavaScript runtime of the explorer workspace, which the TypeScript compiler and the test runner run on (M1-17)
+    why: the JavaScript runtime of the explorer workspace, which the TypeScript compiler and the test runner run on
     version: 24.22.1
     released: "2026-10-20"
     from: release
@@ -427,7 +427,7 @@ tools:
         sha256: d702daa815eabbff763c7d3808e235cf031cf2ca70211b56847bc72f51e240e5
 
   - id: pnpm
-    why: the one package manager of the explorer workspace, installing from the lockfile only with no install script (M1-17)
+    why: the one package manager of the explorer workspace, installing from the lockfile only with no install script
     version: 12.15.0
     released: "2026-10-21"
     from: release
@@ -461,7 +461,7 @@ tools:
         sha256: 6052300915b4d839772595dc15dd6539333bf2af440839d1f8c1ffe34c86b4fd
 
   - id: ast-grep
-    why: the pattern tool whose adapter reads its rule files and its JSON report, and whose recordings regenerate from this pin (M3-05). Each archive's sum is GitHub's digest of the release asset
+    why: the pattern tool whose adapter reads its rule files and its JSON report, and whose recordings regenerate from this pin. Each archive's sum is GitHub's digest of the release asset
     version: 0.51.0
     released: "2026-10-15"
     from: release
@@ -495,7 +495,7 @@ tools:
         sha256: 8ac5d5e90484e727c6ca53114c77c93b26e63a42bf9db07efda5008a5a4165a3
 
   - id: eslint
-    why: the linter whose adapter reads its effective config and its JSON report, and whose recordings regenerate from this pin (M3-04)
+    why: the linter whose adapter reads its effective config and its JSON report, and whose recordings regenerate from this pin
     version: 10.13.0
     released: "2026-10-16"
     from: node
@@ -511,7 +511,7 @@ tools:
       windows/amd64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
 
   - id: tsc
-    why: the TypeScript compiler whose adapter reads its shown config and its diagnostics (M3-04), at the version the explorer's lockfile holds
+    why: the TypeScript compiler whose adapter reads its shown config and its diagnostics, at the version the explorer's lockfile holds
     version: 6.0.3
     released: "2026-04-16"
     from: node

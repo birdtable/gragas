@@ -209,10 +209,11 @@ func TestAGrowthAcrossIDsNamesEveryID(t *testing.T) {
 	}
 }
 
-// TestAToolsOwnBaselineFileIsARow: a baseline that points at the tool's own
-// baseline file (S60) gets a row naming the file and the baseline, since no
-// adapter says how to count it; the row names no tool, so the check still
-// ends done, and the record's own count is still ratcheted.
+// TestAToolsOwnBaselineFileIsARow: in a check that reads no plugin, a baseline
+// that points at the tool's own baseline file (S60) gets a row naming the file
+// and the baseline, since nothing says how to count it; the row names no
+// tool, so the check still ends done, and the record's own count is still
+// ratcheted.
 // Planted failure: the tool's file passes in silence as counted, or its row
 // leaves the file out.
 func TestAToolsOwnBaselineFileIsARow(t *testing.T) {
@@ -222,7 +223,7 @@ func TestAToolsOwnBaselineFileIsARow(t *testing.T) {
 		baselinesOf(baselineRow("b-1", 4, "2027-06-01")+pointer), true)
 	var rows []model.NotChecked
 	for _, n := range got.NotChecked {
-		if strings.Contains(n.Msg, "own baseline file") {
+		if strings.Contains(n.Msg, "baseline file that baseline") {
 			rows = append(rows, n)
 		}
 	}
@@ -236,7 +237,7 @@ func TestAToolsOwnBaselineFileIsARow(t *testing.T) {
 		t.Errorf("the check ends %q, want done", got.Word())
 	}
 	clean := baselinedCheck(t, "2026-11-22", baselinesOf(baselineRow("b-1", 4, "2027-06-01")), "", true)
-	if slices.ContainsFunc(clean.NotChecked, func(n model.NotChecked) bool { return strings.Contains(n.Msg, "own baseline file") }) {
+	if slices.ContainsFunc(clean.NotChecked, func(n model.NotChecked) bool { return strings.Contains(n.Msg, "baseline file that baseline") }) {
 		t.Errorf("a baseline with no tool file has a tool file row: %+v", clean.NotChecked)
 	}
 }

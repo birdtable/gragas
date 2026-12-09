@@ -13,7 +13,7 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// A config's set (gragas#1173): the files the plan's read globs match are
+// A config's set: the files the plan's read globs match are
 // mirrored into the scratch folder, and only those; a manifest's resolve_from
 // is linked into it, and a read with one runs at the sandboxed level only.
 

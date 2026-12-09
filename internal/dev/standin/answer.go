@@ -51,7 +51,7 @@ func Answer(op string, body []byte) []byte {
 	if leaves != "" && op == leaves {
 		// The SDK checks a request before its plugin sees it, rank's for at
 		// least one pair, so a plugin that leaves rank out answers bug to a
-		// request with none (gragas#2297): the module does the same.
+		// request with none: the module does the same.
 		if plugin.Op(op) == plugin.OpRank && len(get[list](b["pairs"])) == 0 {
 			return failure(plugin.CodeBug, "/pairs", "%s", "rank is asked for no pairs")
 		}
@@ -234,7 +234,7 @@ func plan(b obj) []byte {
 
 // reaches is why the plan refuses a config, "" for none: a config that reaches
 // beyond its one file, as a real plugin's plan refuses one before anything runs
-// (gragas#2240, gap 2). The standin's format reaches by a line whose key is
+// (gap 2). The standin's format reaches by a line whose key is
 // extends, plugins or import; a key written with an escape, a backslash, may be
 // read by a tool as another key; and a control character, all of Cc but tab,
 // line feed and carriage return, may be too. The in-memory standin gives the

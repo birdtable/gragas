@@ -1,10 +1,10 @@
 # The faults a test or a reviewer found twice, and what refuses each now: a fault found
 # twice gets a catch, so it is not found a third time. Each row names its class, how many times it was
-# found, and its catch: a lint rule, a test, a task member or a hook, or the ticket that will
-# be it. internal/left_test.go reads this file: a row marked lint names a rule the generated
-# .golangci.yml holds, a test names a test the repository defines, a task names a Taskfile
-# member, a hook names its file, and a ticket says in plain words what will catch it, naming
-# no issue by its number; a row with no catch fails.
+# found, and its catch: a lint rule, a test, a task member or a hook, or, as a ticket, the
+# catch no member holds today. internal/left_test.go reads this file: a row marked lint names
+# a rule the generated .golangci.yml holds, a test names a test the repository defines, a task
+# names a Taskfile member, a hook names its file, and a ticket says the catch in plain words;
+# a row with no catch fails.
 # count is the number of finds the row stands for, 2 or more. A 2 is the line (a fault found twice)
 # where the finds were not counted, not a measured count; the gate's owners correct it.
 left:
@@ -32,7 +32,7 @@ left:
     count: 2
     catch: ticket
     ticket: "the whole-tree lint member fails on an exclusion that no longer matches"
-    why: "linters.exclusions.warn-unused with the whole-tree lint member failing on its warning; its own ticket, after release 1"
+    why: "linters.exclusions.warn-unused with the whole-tree lint member failing on its warning; no member holds it today"
   - class: "a suppression left behind once its finding is gone"
     count: 2
     catch: test

@@ -46,6 +46,8 @@ describe("the closed unions", () => {
       "held",
       "not held",
       "not observed",
+      "as-set",
+      "excluded",
     ]);
     expect(closedUnions.proofOutcome).toEqual([
       "pass",

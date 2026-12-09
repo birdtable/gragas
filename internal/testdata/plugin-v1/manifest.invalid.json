@@ -95,5 +95,15 @@
   {"name":"a cache var twice","patch":[{"op":"replace","path":"/1/programs/0/cache_vars","value":["LINT_B_CACHE","LINT_B_CACHE"]}],"problem":"are equal"},
   {"name":"no cache var","patch":[{"op":"replace","path":"/1/programs/0/cache_vars","value":[]}],"problem":"should be non-empty"},
   {"name":"nine cache vars","patch":[{"op":"replace","path":"/1/programs/0/cache_vars","value":["A_CACHE","B_CACHE","C_CACHE","D_CACHE","E_CACHE","F_CACHE","G_CACHE","H_CACHE","I_CACHE"]}],"problem":"maxItems"},
-  {"name":"config_loads_code that is no boolean","patch":[{"op":"replace","path":"/0/config_loads_code","value":"yes"}],"problem":"is not of type"}
+  {"name":"config_loads_code that is no boolean","patch":[{"op":"replace","path":"/0/config_loads_code","value":"yes"}],"problem":"is not of type"},
+  {"name":"a baseline with no format","patch":[{"op":"remove","path":"/1/baseline/format"}],"problem":"'format' is a required property"},
+  {"name":"a baseline format the engine reads not","patch":[{"op":"replace","path":"/1/baseline/format","value":"toml"}],"problem":"is not one of"},
+  {"name":"a baseline with no each","patch":[{"op":"remove","path":"/1/baseline/each"}],"problem":"'each' is a required property"},
+  {"name":"a baseline with no step","patch":[{"op":"replace","path":"/1/baseline/each","value":[]}],"problem":"should be non-empty"},
+  {"name":"a baseline step that names a parent","patch":[{"op":"replace","path":"/1/baseline/each/0","value":".."}],"problem":"does not match"},
+  {"name":"a baseline step with a slash","patch":[{"op":"replace","path":"/1/baseline/each/0","value":"a/b"}],"problem":"does not match"},
+  {"name":"seventeen baseline steps","patch":[{"op":"replace","path":"/1/baseline/each","value":["*","*","*","*","*","*","*","*","*","*","*","*","*","*","*","*","*"]}],"problem":"maxItems"},
+  {"name":"a baseline count of *","patch":[{"op":"replace","path":"/1/baseline/count/0","value":"*"}],"problem":"does not match"},
+  {"name":"a baseline count with no key","patch":[{"op":"replace","path":"/1/baseline/count","value":[]}],"problem":"should be non-empty"},
+  {"name":"a baseline with a field it does not name","patch":[{"op":"add","path":"/1/baseline/run","value":"x"}],"problem":"Additional properties are not allowed ('run' was unexpected)"}
 ]

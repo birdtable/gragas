@@ -1,6 +1,6 @@
 package internal
 
-// The two depguard rows of gragas's own for the register's libraries (#933):
+// The two depguard rows of gragas's own for the register's libraries:
 // no-atomic-write-module refuses the atomic-write alternatives, whose register
 // row is still a spike so the preset holds none, and no-landlock refuses
 // go-landlock, which go-proc's sandbox owns. The rows are in lint/project.yml's
@@ -75,7 +75,7 @@ func TestEachAtomicWriteAndLandlockImportIsRefusedWithItsLibrary(t *testing.T) {
 		var found bool
 		for _, l := range lines {
 			found = found || strings.HasPrefix(l, prefix) && strings.Contains(l, "'"+p.Rule+"'") &&
-				strings.Contains(l, "gragas#933") && strings.Contains(l, "instead: "+p.Instead) && strings.Contains(l, "(depguard)")
+				strings.Contains(l, "supply.intake.1: ") && strings.Contains(l, "instead: "+p.Instead) && strings.Contains(l, "(depguard)")
 		}
 		if !found {
 			t.Errorf("the import of %s is not reported by %s with its library %s", p.Import, p.Rule, p.Instead)

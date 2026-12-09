@@ -316,7 +316,7 @@ func TestRestoreFilesSayAsDataWhatTheirLinesSay(t *testing.T) {
 	}
 }
 
-// TestRestoreInAShellGivenNoRmLineSaysEachStepAsDataOnly (go-console#218):
+// TestRestoreInAShellGivenNoRmLineSaysEachStepAsDataOnly:
 // where the line maker gives no line for rm or cp (model.ErrOtherProgram, as
 // in PowerShell and cmd), the restore is not refused: Files says each step as
 // it does in POSIX, and Lines is empty, since Lines are lines to type and a

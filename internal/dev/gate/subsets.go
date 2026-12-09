@@ -12,7 +12,7 @@ import (
 // <decision>.md.
 const ReasonsDir = "docs/reasons"
 
-// subsets holds the subset builds' list (arch.layers.13, gragas#341): each
+// subsets holds the subset builds' list (arch.layers.13): each
 // subset's name is its own, and each decision it names, the row's and each
 // allowed package's, is a record ReasonsDir lists by that exact name.
 // Against the base the list only shrinks: a row that lets more in than the

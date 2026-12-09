@@ -164,7 +164,7 @@ func (c firedContext) Err() error {
 // TestAFuzzTargetThatHangsPastItsTimePlusGraceFails: a run that never
 // returns is stopped at fuzztime plus grace and fails, named. The limit ends
 // on a signal once the hung target is running, so a target that returns at
-// once is never late and none is early, whatever the host's load (gragas#741).
+// once is never late and none is early, whatever the host's load.
 // Risk: one hung target holding the release tier until the job is killed.
 func TestAFuzzTargetThatHangsPastItsTimePlusGraceFails(t *testing.T) {
 	t.Parallel()

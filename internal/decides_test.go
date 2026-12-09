@@ -9,12 +9,12 @@ package internal
 // switch, a type switch, a range, a comparison, a logical operator or a map
 // key that reads a field of a contract type not marked as deciding. A package
 // is walked unless displayOnly names it with its reason, so a new package
-// that reads a contract value is walked without anyone listing it (#600). It
+// that reads a contract value is walked without anyone listing it. It
 // follows no data flow past one statement: a value copied out of the field in
 // an if's, a for's or a switch's init is read as part of the decision, but one
 // copied in an earlier statement, or one a helper returns, is not followed,
 // since the mark is at the type (A46). The walk is here, not in a shared
-// helper, until #507's G13 makes internal/dev/goast.
+// helper, until it moves to a shared package of internal/dev.
 
 import (
 	"encoding/json"
@@ -37,7 +37,7 @@ import (
 
 // decidingContexts are the packages that decide on data from outside: the
 // four architecture 4.3 names and coreapi, and internal/core/contract, which
-// reads every document first. A planned one is read once it exists.
+// reads every document first.
 func decidingContexts() []string {
 	return []string{"internal/core/link", "internal/core/proof", "internal/core/project", "internal/core/release", "internal/core/api", "internal/core/contract"}
 }
@@ -120,17 +120,15 @@ func fromExports(fset *token.FileSet, pkgs map[string]exportedPkg) types.Importe
 }
 
 // scopeOf is the deciding contexts that exist, and a problem for each that
-// is neither a package nor planned in layers.yaml: a renamed context must
-// never drop out of the walk unseen.
-func scopeOf(scope, planned []string, exists func(string) bool) ([]string, []string) {
+// is no package: a renamed context must never drop out of the walk unseen.
+func scopeOf(scope []string, exists func(string) bool) ([]string, []string) {
 	var in, problems []string
 	for _, p := range scope {
 		switch {
 		case exists(p):
 			in = append(in, p)
-		case slices.Contains(planned, p):
 		default:
-			problems = append(problems, p+" is a deciding context that is neither a package nor planned in layers.yaml")
+			problems = append(problems, p+" is a deciding context that is no package")
 		}
 	}
 	return in, problems
@@ -244,7 +242,7 @@ type admission struct {
 // admissions are the rows. ReadBundle holds a history step's display copy,
 // HistoryEntry.Status, equal to after.status, the value that decides, and only
 // refuses when they differ (the nil check and the comparison with
-// after["status"], gragas#1980, #2096).
+// after["status"]).
 func admissions() []admission {
 	return []admission{{
 		pkg: "internal/core/contract", fn: "splitStatus", field: "HistoryEntry.Status", reads: 2,
@@ -631,18 +629,14 @@ func strayRows(display map[string]string, readers []string) []string {
 // displayOnly names it, no condition, switch, comparison or map key reads a
 // field of a contract type unless the field's schema marks it x-decides;
 // every field of the contract types is marked one way; every deciding
-// context is a package or planned; and every displayOnly row names a package
+// context is a package; and every displayOnly row names a package
 // that selects a contract field and does not decide (arch.ports.19, A46,
-// #600, gates.plants.1). Planted failure: a read of a display-only field in
+// gates.plants.1). Planted failure: a read of a display-only field in
 // coreapi, or in a package on neither list.
 func TestNoDecisionReadsAContractFieldThatIsDisplayOnly(t *testing.T) {
 	t.Parallel()
 	tb := table(t)
-	var planned []string
-	for _, p := range tb.Planned {
-		planned = append(planned, p.Packages...)
-	}
-	deciding, problems := scopeOf(decidingContexts(), planned, func(p string) bool {
+	deciding, problems := scopeOf(decidingContexts(), func(p string) bool {
 		names, err := filepath.Glob(filepath.Join(root, p, "*.go"))
 		return err == nil && len(names) > 0
 	})
@@ -734,7 +728,7 @@ func plantedIn(t *testing.T, w *walker, path, body string) (pkgReads, error) {
 // package nobody gave a row; listed display only with its reason, it passes
 // (the clean control). A row on a deciding context, a row for a package that
 // selects no contract field, and a row for no package that depends on the
-// contract types are each refused (#600). Planted failure: the walk scoped
+// contract types are each refused. Planted failure: the walk scoped
 // to the deciding contexts alone, or a row that exempts in advance.
 func TestAPackageOnNeitherListIsWalked(t *testing.T) {
 	t.Parallel()
@@ -866,15 +860,15 @@ func TestAReleaseThatDecidesOnItsChangelogFails(t *testing.T) {
 	}
 }
 
-// TestWhatTheWalkCannotReadIsRefused: a deciding context that is neither a
-// package nor planned, a plant that does not type-check, and a contract field
+// TestWhatTheWalkCannotReadIsRefused: a deciding context that is no
+// package, a plant that does not type-check, and a contract field
 // with no mark are each refused, never passed over (the refusal cases).
 // Planted failure: any of the three let through as clean.
 func TestWhatTheWalkCannotReadIsRefused(t *testing.T) {
 	t.Parallel()
-	in, problems := scopeOf([]string{"internal/core/api", "internal/core/proof", "internal/core/renamed"}, []string{"internal/core/proof"}, func(p string) bool { return p == "internal/core/api" })
-	if !slices.Equal(in, []string{"internal/core/api"}) || len(problems) != 1 || !strings.Contains(problems[0], "internal/core/renamed") {
-		t.Errorf("scopeOf = %v, %v; want api read, proof waiting as planned, and renamed refused", in, problems)
+	in, problems := scopeOf([]string{"internal/core/api", "internal/core/proof", "internal/core/renamed"}, func(p string) bool { return p == "internal/core/api" })
+	if !slices.Equal(in, []string{"internal/core/api"}) || len(problems) != 2 || !strings.Contains(problems[1], "internal/core/renamed") {
+		t.Errorf("scopeOf = %v, %v; want api read, and proof and renamed refused", in, problems)
 	}
 	w, _, err := newWalker(table(t).Module, nil)
 	if err != nil {
@@ -897,7 +891,7 @@ func TestWhatTheWalkCannotReadIsRefused(t *testing.T) {
 
 // TestTheAdmissionOfTheStatusComparisonIsExactBothWays: ReadBundle's two reads
 // of HistoryEntry.Status in splitStatus (the nil check and the comparison with
-// after.status, gragas#2096) are the one admission, and it is exact: those two
+// after.status) are the one admission, and it is exact: those two
 // reads in that function pass (the clean control); a read of Status in an if in
 // another function of the package, a third read inside splitStatus, and a read
 // of another display-only field beside them are red; and the row left in with

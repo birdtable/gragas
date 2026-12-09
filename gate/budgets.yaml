@@ -8,12 +8,11 @@
 # a margin of half again, the runs cited above its row, measured where the tier
 # runs: warm and full on CI's hosted runner, from that runner's own logs; the
 # commit and push tiers on the machine that runs its hooks. A floor is the
-# measured best; it is unmeasured until a run has measured it.
+# measured best, or unmeasured when no run has measured it.
 #
 # Each limit is a CEILING, not the target. The target of each tier is the
 # row's gd80_target, in the unit of the row; none is met today.
-# Each row's exit says in plain words what reaches them, naming no issue by
-# its number: when it lands, each limit drops to its target. A tier id has one row: hatch refuses two.
+# Each row's exit says in plain words what reaches them. A tier id has one row: hatch refuses two.
 budgets:
   # CPU, one host, five runs: 25.2, 24.4, 24.5, 21.0 and one at 31.7 under load. 50 is the worst of them with a margin of half again.
   # The floor, from the tier's own hook on the Mac of 15 CPUs, nine commits of 29 Nov to 4 Dec 2026, in seconds: wall
@@ -71,8 +70,8 @@ budgets:
     exit: "the tiers reach their targets: commit 2 s, push 10 s, release 15 s"
     floor: 67
     floor_by: the hosted landing runs above
-  # Provisional: no run of release has been measured yet, on a hosted runner or anywhere, and a release cannot fail on a
-  # guessed number before it has been measured once. It is set from the release-tier workflow's first green runs.
+  # Provisional: no run of release has ended green on every system, and a release cannot fail on a guessed number
+  # before it has been measured once.
   - id: tier-release
     kind: tier
     scope: "task release: the push and full members and what moved out of them"
@@ -82,7 +81,7 @@ budgets:
     gd80_target: 15
     exit: "the tiers reach their targets: commit 2 s, push 10 s, release 15 s"
     floor: unmeasured
-    floor_by: the first green `task release` run; none has ended green on every system yet. The one measured figure is the ubuntu leg of release-tier run 47250454496 (4 Dec 2026), green at 1456 s, while its macOS and Windows legs ended red at 2445 s and 2667 s
+    floor_by: the first green `task release` run; none has ended green on every system. The one measured figure is the ubuntu leg of release-tier run 47250454496 (4 Dec 2026), green at 1456 s, while its macOS and Windows legs ended red at 2445 s and 2667 s
   # A member's row: the push's standin, which builds standin.wasm and runs C24's two modules (the endless loop's
   # run is the host's own time limit, so a floor sits under it). The limit is a CEILING over the figure measured when the
   # member was added, with room; the member's own command timeouts are the guard for a hang.
@@ -97,7 +96,7 @@ budgets:
   # (a leg that ended red ran to its end, so its time counts). The limit is the worst of the three with a margin of half
   # again; the floor is the best. The workflow's timeout-minutes of the job is that limit rounded up to whole minutes
   # (internal/ci_timeouts_test.go holds that a job has one). landing, static, release-tier and long-runs have no
-  # measured run yet, so their timeouts stay at the ones they have.
+  # measured run, so their timeouts are set by hand.
   - id: job-test-ubuntu
     kind: job
     scope: "test (ubuntu-latest)"
@@ -218,8 +217,8 @@ budgets:
 # The standalone page's bytes, per kind of file, measured on the built output
 # (web.speed.4; A47). A limit is a CEILING over today's build with
 # a margin, in bytes; the build test reads these rows and fails a build over
-# one (the plant is a large dependency). Each row has an owner, its ticket and
-# the stage the limit is cut to its target by.
+# one (the plant is a large dependency). Each row has an owner and, as its
+# ticket, the change that cuts the limit to its target.
   - id: page-script
     kind: bytes
     scope: "the one classic script of the standalone build (explorer.js)"
@@ -227,7 +226,6 @@ budgets:
     limit: 700000
     owner: explorer
     ticket: "the standalone page is built as files: one script, a CSP, data blocks"
-    zero_by: M8
   - id: page-style
     kind: bytes
     scope: "the one stylesheet of the standalone build (explorer.css)"
@@ -235,7 +233,6 @@ budgets:
     limit: 29000
     owner: explorer
     ticket: "the standalone page is built as files: one script, a CSP, data blocks"
-    zero_by: M8
   - id: page-fonts
     kind: bytes
     scope: "every self-hosted font file of the standalone build, together"
@@ -243,7 +240,6 @@ budgets:
     limit: 320000
     owner: explorer
     ticket: "the standalone page is built as files: one script, a CSP, data blocks"
-    zero_by: M8
   - id: page-html
     kind: bytes
     scope: "index.html of the standalone build, before the engine fills its blocks"
@@ -251,7 +247,6 @@ budgets:
     limit: 4096
     owner: explorer
     ticket: "the standalone page is built as files: one script, a CSP, data blocks"
-    zero_by: M8
   - id: page-inline-data
     kind: bytes
     scope: "the bundle the engine writes into the page, without the proof grid: above this the explorer says so and writes the fetched form"
@@ -259,7 +254,6 @@ budgets:
     limit: 8388608
     owner: explorer
     ticket: "the standalone page is built as files: one script, a CSP, data blocks"
-    zero_by: M8
 
 # The size of the dev tools, in lines.
 # kind: lines counts the non-test Go lines of cmd/gragas-*, the tools of the gate that

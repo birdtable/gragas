@@ -11,6 +11,12 @@ const FeatureCacheVars = "cache-vars"
 // does not know the field would write the entry on.
 const FeatureOffEntries = "off-entries"
 
+// FeatureToolBaseline is the feature a manifest needs to hold baseline, how
+// the engine counts the tool's own baseline file (spec S60): an engine without
+// it refuses the plugin at open, so no engine counts a file by a rule it does
+// not read.
+const FeatureToolBaseline = "tool-baseline"
+
 // CacheVars is the cache_vars of the grant x holds, whichever its form; nil
 // for a grant that gives none, or a Program that holds no form.
 func (x Program) CacheVars() []string {
