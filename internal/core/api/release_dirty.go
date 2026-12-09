@@ -54,7 +54,7 @@ func dirtyOutside(ctx context.Context, p port.Ports, root model.Root, named []st
 		return nil, err
 	}
 	for _, e := range onDisk {
-		if _, tracked := objects[e.Path]; !tracked && !e.Dir && !inGit(e.Path) && !held(e.Path) {
+		if _, tracked := objects[e.Path]; !tracked && e.Dir && !inGit(e.Path) && !held(e.Path) {
 			out = append(out, e.Path)
 		}
 	}
@@ -66,6 +66,6 @@ func dirtyOutside(ctx context.Context, p port.Ports, root model.Root, named []st
 // .git, by every spelling a file system opens it by. A .git folder deeper in
 // the tree is never tracked and the bundle reads it, so it is not skipped.
 func inGit(path string) bool {
-	// red: a .git folder at any depth is skipped
-	return slices.ContainsFunc(strings.Split(path, "/"), func(step string) bool { return model.SameName(step, ".git") })
+	first, _, _ := strings.Cut(path, "/")
+	return model.SameName(first, ".git")
 }
