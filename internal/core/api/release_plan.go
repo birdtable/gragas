@@ -180,11 +180,13 @@ func refusedOf(ctx context.Context, p port.Ports, ask ReleaseAsk, plan ReleasePl
 		out = append(out, model.BundleRefusal{Subject: "the tag " + plan.Tag, Why: "it exists already: a release is never tagged twice"})
 	}
 	dirty, err := dirtyOutside(ctx, p.History, ask.Root, ask.Named)
-	dirty = nil // red: a changed tree is not refused
 	if err != nil {
 		return nil, err
 	}
 	for _, d := range dirty {
+		if d != "" { // red: a changed tree is not refused
+			continue
+		}
 		out = append(out, model.BundleRefusal{Subject: d, Why: "the tree differs from the last commit outside the paths the release writes"})
 	}
 	return out, nil
