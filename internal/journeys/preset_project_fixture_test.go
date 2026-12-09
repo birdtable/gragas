@@ -67,7 +67,7 @@ func lintBook(t *testing.T, env map[string]string) map[string]string {
 // holds none ends not ready.
 func withDigestList(book map[string]string) map[string]string {
 	paths := slices.Sorted(maps.Keys(book))
-	list := "gragas-digests 1\nformat 3\ncontract 1.4\n"
+	list := "gragas-digests 1\nformat 3\ncontract 1.5\n"
 	for _, p := range paths {
 		sum := sha256.Sum256([]byte(book[p]))
 		list += hex.EncodeToString(sum[:]) + "  " + p + "\n"

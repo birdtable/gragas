@@ -51,7 +51,7 @@ func parentBundle(t *testing.T) string {
 func parentRepo(t *testing.T, env map[string]string, bundle string) (source, hash string) {
 	t.Helper()
 	sum := sha256.Sum256([]byte(bundle))
-	list := "gragas-digests 1\nformat 3\ncontract 1.4\n" + hex.EncodeToString(sum[:]) + "  release/bundle.json\n"
+	list := "gragas-digests 1\nformat 3\ncontract 1.5\n" + hex.EncodeToString(sum[:]) + "  release/bundle.json\n"
 	work := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(work, "release"), 0o755); err != nil {
 		t.Fatal(err)

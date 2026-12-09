@@ -39,9 +39,9 @@ func EncodeBundle(b model.Bundle, s Schemas) ([]byte, error) {
 // leaves this list in the change that builds its input, as it leaves
 // release.Gaps.
 func BundleUnwritten() []string {
-	return []string{
-		"release.bump", "changelog", "rule_map",
-	}
+	// none: the bump, the changelog and the rule maps were the last, and are
+	// derived from the inputs the caller hands in
+	return nil
 }
 
 // openGaps names each open gap of a bundle: each gap it names, with why, then
