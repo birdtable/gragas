@@ -103,9 +103,11 @@ type BundleNumber struct {
 
 // BundleRuleMap is the map of the rulebook released toward one other.
 type BundleRuleMap struct {
-	// Toward is the name of the rulebook mapped toward. Display only.
+	// Toward is the name of the rulebook mapped toward. Decides: which
+	// rulebook the map leads to, so which map a switch to that rulebook reads.
 	Toward string `json:"toward"`
-	// Rows are the rows, in the order of their left ids. Display only.
+	// Rows are the rows, in the order of their left ids. Decides: the rows a
+	// switch reads each rule left by, and re-keys its waivers and baselines by.
 	Rows []RuleMapRow `json:"rows"`
 }
 

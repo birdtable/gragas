@@ -1,0 +1,212 @@
+package coreapi
+
+// gragas switch: the plan of moving a project from the rulebook it pins to
+// another one (S28, S43, S71). This build plans it and writes nothing. Both
+// releases are read from the releases cache alone, through readPinned, each
+// held as every reading command holds a release: the project's to its pin's
+// content_hash, the target's to the content hash the switch is given. Nothing
+// is fetched.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"path"
+
+	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// SwitchAsk is what a switch is asked: the project found from Start, its pin
+// at PinFile, read through Project; and the release switched to, named as a
+// pin names one: its rulebook, where it is fetched from, its version and its
+// content hash.
+type SwitchAsk struct {
+	Start, PinFile string
+	Project        ProjectAsk
+	Rulebook       string
+	Source         string
+	Version        string
+	ContentHash    string
+}
+
+// switchStop is a project a switch will not plan for: the word it ends on,
+// what it found, and the line to type.
+type switchStop struct {
+	word      model.Word
+	msg, hint string
+}
+
+func (e *switchStop) Error() string { return e.msg }
+
+// switching is one reading of the project for a switch.
+type switching struct {
+	root   model.Root
+	pin    string
+	inputs []model.Input
+	in     project.SwitchInput
+}
+
+// Switch is the change that plans moving the project sa names to the
+// release sa names. A pin that names a folder, a target of the rulebook the
+// project pins already, and a target that is not a version are refused; a
+// release the cache does not hold, or holds unlike its content hash, is
+// refused as readPinned says. The thing a switch removes is the rulebook the
+// project leaves for the target, so the apply asks for the target's name
+// (cli.commands.3); this build plans and writes nothing.
+func Switch(ctx context.Context, p port.Ports, ask model.ChangeAsk, sa SwitchAsk) (*Change, *model.Refusal, error) {
+	first, err := readSwitch(ctx, p, sa)
+	if r, stopped, err := switchEnding(err); stopped || err != nil {
+		return nil, r, err
+	}
+	spec := Spec{
+		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
+		Scope: []string{first.pin},
+		Name:  sa.Rulebook,
+		Plan: func(ctx context.Context) (model.Plan, error) {
+			s, err := readSwitch(ctx, p, sa)
+			if err != nil {
+				return model.Plan{}, err
+			}
+			delta, sections := project.PlanSwitch(s.in)
+			return model.Plan{Command: ask.Command, Delta: delta, Sections: sections, Inputs: s.inputs}, nil
+		},
+		// the plan writes nothing in this build
+		Render: func(model.Delta) ([]model.Target, error) { return nil, nil },
+	}
+	return NewChange(p, first.root, spec), nil, nil
+}
+
+// switchEnding is err as the refusal a switch ends on: a stop in its own
+// words. Any other error is returned as it is.
+func switchEnding(err error) (*model.Refusal, bool, error) {
+	if err == nil {
+		return nil, false, nil
+	}
+	stop, ok := errors.AsType[*switchStop](err)
+	if !ok {
+		return nil, false, err
+	}
+	r, nerr := model.NewRefusal(stop.word, stop.msg, nil, stop.hint)
+	if nerr != nil {
+		nerr = fmt.Errorf("make the refusal: %w", nerr)
+	}
+	return &r, true, nerr
+}
+
+// readSwitch reads what a switch plans from: the project at its pin, its
+// records, the release the pin names and the target, each from the cache
+// and held, and the inputs the plan depends on.
+func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, error) {
+	if err := ctx.Err(); err != nil {
+		return switching{}, err
+	}
+	l, err := project.Load(ctx, p.Tree, p.FileNames, p.Remote, sa.Start, sa.PinFile)
+	if err != nil {
+		return switching{}, projectNotReady(err)
+	}
+	if err := switchable(l, sa); err != nil {
+		return switching{}, err
+	}
+	rec, err := project.ReadRecords(p.Tree, l, project.Names(sa.Project.Files))
+	if err != nil {
+		return switching{}, projectNotReady(err)
+	}
+	rs := sa.Project.Releases
+	rs.Fetch = false
+	fromPin := pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source,
+		hash: l.Pin.ContentHash, field: l.PinPath + ": content_hash"}
+	from, err := readPinned(ctx, p, rs, fromPin)
+	if err != nil {
+		return switching{}, heldOr(err, fromPin)
+	}
+	toPin := pinned{role: "target", rulebook: sa.Rulebook, version: sa.Version, source: sa.Source,
+		hash: sa.ContentHash, field: "the switch's content hash"}
+	to, err := readPinned(ctx, p, rs, toPin)
+	if err != nil {
+		return switching{}, heldOr(err, toPin)
+	}
+	fromBook, toBook := bundleBook(from.doc), bundleBook(to.doc)
+	if err := heldAs(fromBook.Identity.Name, fromPin); err != nil {
+		return switching{}, err
+	}
+	if err := heldAs(toBook.Identity.Name, toPin); err != nil {
+		return switching{}, err
+	}
+	rank := newRankers(p.Plugins, l.Root).reading(fromBook.Identity).of(ctx)
+	s := switching{root: l.Root, pin: l.PinPath, in: project.SwitchInput{
+		From: project.SwitchSide{Rulebook: l.Pin.Rulebook, Version: l.Pin.Version, Rules: fromBook.Rules, Maps: contract.RuleMapsOf(from.doc)},
+		To:   project.SwitchSide{Rulebook: sa.Rulebook, Version: sa.Version, Rules: toBook.Rules, Maps: contract.RuleMapsOf(to.doc)},
+		Guess: func(left model.Rule, arrived []model.Rule) (model.RuleID, model.MapMark, bool) {
+			return link.Guess(rank, left, arrived)
+		},
+		Waivers: rec.Waivers.Waivers, Baselines: rec.Baselines.Baselines, Copied: rec.Lock.CopiedPresets(),
+	}}
+	files := []string{l.PinPath}
+	if f := sa.Project.Files.Lock; f != "" {
+		files = append(files, path.Join(l.Folder, f))
+	}
+	for i, f := range files {
+		data, err := p.Tree.Read(l.Root, f)
+		if i > 0 && errors.Is(err, fs.ErrNotExist) {
+			// no lock yet: the plan depends on its absence, which the
+			// apply reads again
+			continue
+		}
+		if err != nil {
+			return switching{}, fmt.Errorf("read %s: %w", f, err)
+		}
+		s.inputs = append(s.inputs, model.Input{Path: f, Digest: apply.DigestBytes(data)})
+	}
+	return s, nil
+}
+
+// heldOr is err as a switch ends on it: a release refused, one whose copy
+// is not held to pin's content hash or whose bundle changed after it was,
+// ends refused, naming the field to hold to its maintainer's hash, since
+// fetching it again does not mend it. Any other error is itself.
+func heldOr(err error, pin pinned) error {
+	if !RefusedRelease(err) {
+		return err
+	}
+	return &switchStop{word: model.Refused, msg: err.Error(),
+		hint: "hold " + pin.field + " to the content hash the maintainer of " + pin.rulebook + " gives for release " + pin.version}
+}
+
+// heldAs is nil when the release read for pin is the rulebook pin names: a
+// stop, refused, when its bundle names another. The name picks the map a
+// switch reads and is the rulebook its pin will name, so it is held to the
+// bundle's identity, never taken as typed; with both sides held, the stop
+// for the same rulebook (switchable) holds of the identities too.
+func heldAs(name string, pin pinned) error {
+	if name == pin.rulebook {
+		return nil
+	}
+	return &switchStop{word: model.Refused,
+		msg:  fmt.Sprintf("the %s read for %s %s is the rulebook %s", pin.role, pin.rulebook, pin.version, name),
+		hint: "hold " + pin.field + " to the content hash the maintainer of " + pin.rulebook + " gives for release " + pin.version}
+}
+
+// switchable is nil when the project l can be switched to the release sa
+// names: a stop when its pin names a folder, which has no release to leave,
+// the target is the rulebook it pins already, which is an upgrade, or the
+// target names no version.
+func switchable(l project.Loaded, sa SwitchAsk) error {
+	switch {
+	case !versionText(sa.Version):
+		return &switchStop{word: model.Refused, hint: "name the release to switch to by its version, as 1.2.0",
+			msg: fmt.Sprintf("the switch names %s at %q, which is not a version", sa.Rulebook, sa.Version)}
+	case l.Pin.Version == "":
+		return &switchStop{word: model.Refused, hint: "gragas status",
+			msg: l.PinPath + " names the rulebook's folder " + l.Pin.Source + ", read as it stands: a switch plans from a release, and there is none to leave"}
+	case sa.Rulebook == l.Pin.Rulebook:
+		return &switchStop{word: model.Refused, hint: "gragas status",
+			msg: fmt.Sprintf("%s pins %s already: moving to another release of the same rulebook is an upgrade, not a switch", l.PinPath, l.Pin.Rulebook)}
+	}
+	return nil
+}
