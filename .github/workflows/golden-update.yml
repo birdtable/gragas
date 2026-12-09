@@ -73,6 +73,7 @@ jobs:
             *) refuse "package is not a ./ path of this module" ;;
           esac
           case "$PKG" in
+            ./...) ;;
             *[!A-Za-z0-9_./-]* | *..*) refuse "package holds a character a package path of this module does not" ;;
           esac
           if [ -z "$PATTERN" ]; then refuse "pattern is empty"; fi
