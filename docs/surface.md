@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:fc531165b1b7a5be21699e149f9068f0014dfa3863bef138a993c093ab96f995`
+Listing digest: `sha256:7092946540c5577c4abaa6b5d775865594e973938465e70e4a1a7d85f1235b80`
 
-Listing sum: `97d26b37c5d077c153e0c22a5457cbd1ad73fe25d9d224ea73805c427f2f3b9f`
+Listing sum: `71ab4bada472696a518a53236deb4dc34780a0096ed84584b49dd05489c9e704`
 
 ## internal/port
 
@@ -189,7 +189,7 @@ Listing sum: `97d26b37c5d077c153e0c22a5457cbd1ad73fe25d9d224ea73805c427f2f3b9f`
 
 ## internal/model
 
-708 exported names.
+709 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -444,6 +444,7 @@ Listing sum: `97d26b37c5d077c153e0c22a5457cbd1ad73fe25d9d224ea73805c427f2f3b9f`
 - `GateConflict` (const) **experimental**: `GateKind = "entry conflict"` - GateConflict is a tool entry two bindings name with different values, options or severity, which no decision settles (S8).
 - `GateCounts` (const) **experimental**: `GateKind = "counts"` - GateCounts is a debt marker or a lint directive that is new since the merge base, when the count of its kind rose.
 - `GateDiverged` (const) **experimental**: `GateKind = "lifecycle field moved two ways"` - GateDiverged is one lifecycle field moved two ways on two branches since the merge base: two entries, neither on the other's chain, that change the same entity's same field from the same value to different values, such as one rule promoted on one side and retired on the other.
+- `GateEditedCopy` (const) **experimental**: `GateKind = "edited-copy"` - GateEditedCopy is a preset copied into the project (S42) whose file is not the copy as shipped, by the digest the lock holds, or is not there.
 - `GateExemption` (const) **experimental**: `GateKind = "exemption"` - GateExemption is a row of the project's exemptions that is expired, names a retired rule, or names no rule.
 - `GateExpiredWaiver` (const) **experimental**: `GateKind = "expired-waiver"` - GateExpiredWaiver is a waiver of the project's that is written as expired, or whose expiry is before today, and is not closed (spec 16.6).
 - `GateFinding` (type) **experimental**: `` struct{Kind GateKind `json:"kind"`; Rule RuleID `json:"rule,omitempty"`; Finding} `` - GateFinding is one finding of the gate.
@@ -1842,3 +1843,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `1ede7551256456507821e2f0fd658d075bc145918e808894a533a54cd29da4dd` the release state in a project check: model gains GateArchived, GateUpgradeOwed and GateUntestedVersion, after GateWithdrawn in ProjectKinds, which --fail-on reads; coreapi.ProjectAsk gains Engine, the build's version a pinned release's engine minimum is held to. Experimental, before release 1 ships.
 - step `d831518787a616d19f083220f4c65f71ea7e1e614f01017bf87149459f2139d9` the waivers in a project check: model gains GateExpiredWaiver, GateOrphanedWaiver and GateWaiverSuppression, a waiver expired by its state or its expiry, one a switch left orphaned, and one whose suppression text does not carry its id, after withdrawn in ProjectKinds, which --fail-on reads. Experimental, before release 1 ships.
 - step `93b2a3bc6f28ef03092746b653818ef7cc2fde3414dc160420e5db621d1990d1` check below a pin writes SARIF: model gains ProjectCheckID, contract gains ProjectChecks and ProjectResults, and coreapi gains ProjectSARIF, the project check's findings under one check for each kind, experimental
+- step `d9d8e075dea1f1a8fda990f9199381f19a0ca1e39506209a411d74120a9aab65` the edited copy in a project check: model gains GateEditedCopy, a preset copied into the project whose file is not the copy as shipped by the lock's digest, or is not there (S42), last in ProjectKinds, which --fail-on reads, experimental

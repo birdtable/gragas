@@ -212,6 +212,10 @@ const (
 	// GateUntestedVersion is a tool the run found at a version the pinned
 	// release's tested set does not hold.
 	GateUntestedVersion GateKind = "untested-version"
+	// GateEditedCopy is a preset copied into the project (S42) whose file is not
+	// the copy as shipped, by the digest the lock holds, or is not there. The
+	// project owns the copy, so an edit is a fact check reports, not a fault.
+	GateEditedCopy GateKind = "edited-copy"
 )
 
 // ProjectKinds are the kinds of the project check, in the order a listing
@@ -219,7 +223,7 @@ const (
 func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn,
 		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression,
-		GateArchived, GateUpgradeOwed, GateUntestedVersion}
+		GateArchived, GateUpgradeOwed, GateUntestedVersion, GateEditedCopy}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind

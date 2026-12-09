@@ -1,0 +1,8 @@
+kind: Added
+body: >-
+  **`gragas check` finds an edited copied preset.** A preset copied into the project is held to the
+  digest its lock holds for the copy as shipped: a copy that sums to another digest, or is not there,
+  is a finding of a new kind, `edited-copy`, which `--fail-on` can name. The project owns the copy, so
+  the finding says the edit is the project's to keep. A copy reached through a link, or one that cannot
+  be read, is a row that says it was not checked, and nothing outside the repository is read.
+time: 2026-12-09T02:00:00.00000Z
