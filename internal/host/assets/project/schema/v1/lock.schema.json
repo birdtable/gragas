@@ -159,6 +159,29 @@
         "reviewer": {
           "type": "string",
           "pattern": "\\S"
+        },
+        "hooks": {
+          "type": "array",
+          "description": "for an allowed folder, the file its agent's hook line goes in: at most one row for each folder, a folder that folders allows, and a file inside that folder",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "folder",
+              "file"
+            ],
+            "properties": {
+              "folder": {
+                "type": "string",
+                "pattern": "^(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+)(?:/(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+))*$"
+              },
+              "file": {
+                "type": "string",
+                "pattern": "^(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+)(?:/(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+))*$",
+                "description": "a path in the project, relative to its root: slash-separated, no leading or trailing slash, no empty, . or .. step, no backslash and no colon"
+              }
+            }
+          }
         }
       }
     },

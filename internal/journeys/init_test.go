@@ -63,7 +63,7 @@ func initFlags() []string {
 // release has: it ends usage, naming the flag, and fetches and writes nothing.
 func projectUsageFlags() []string {
 	return []string{"--kind", "project", "--rulebook", "demo", "--from", "https://example.test/demo.git", "--version", "1.0.0",
-		"--content-hash", "t2:short", "--parts", "core", "--kinds", "go"}
+		"--content-hash", "t2:short", "--parts", "core", "--kinds", "go", "--tools", "stub"}
 }
 
 // TestInitThenValidateEndsDoneWithZeroRules: in an empty folder init --apply

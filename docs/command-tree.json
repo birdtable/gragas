@@ -292,7 +292,7 @@
           "name": "fail-on",
           "type": "stringSlice",
           "default": "[]",
-          "usage": "end on findings when one is of this kind, below a pin (the kinds are tool-config, tier-contract, exemption, names, tracked-files, counts, withdrawn, expired-waiver, orphaned-waiver, waiver-suppression, archived, upgrade-owed, untested-version, baseline-past-zero-by, baseline-grown, edited-copy)"
+          "usage": "end on findings when one is of this kind, below a pin (the kinds are tool-config, tier-contract, exemption, names, tracked-files, counts, withdrawn, expired-waiver, orphaned-waiver, waiver-suppression, archived, upgrade-owed, untested-version, baseline-past-zero-by, baseline-grown, edited-copy, wiring-missing)"
         },
         {
           "name": "sarif",
@@ -1269,6 +1269,12 @@
           "type": "string",
           "default": "base",
           "usage": "base, overlay, companion or fork"
+        },
+        {
+          "name": "tools",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "A project: the tools whose config the printed wiring is made for (comma separated)"
         },
         {
           "name": "version",
@@ -3527,6 +3533,39 @@
       "json_kind": "plan"
     },
     {
+      "path": "gragas upgrade",
+      "state": "built",
+      "positionals": "",
+      "flags": null,
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
+    },
+    {
       "path": "gragas validate",
       "state": "built",
       "positionals": "",
@@ -3734,7 +3773,6 @@
     "sarif",
     "explorer",
     "baseline",
-    "upgrade",
     "switch",
     "report",
     "agents",

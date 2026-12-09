@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:b32b0cfc58422b4c954c54d2069ec89b72174cb856744df4d4462769de86c043`
+Listing digest: `sha256:4df4bb5b3157adae29784b753e68ef0ab5c96aaf6fa620281004a90d945e6a84`
 
-Listing sum: `cedda952c0e3b0ffe88835bbf9605cbf21531a1856e4dd8651b49db145a93cd4`
+Listing sum: `5885c3b6201247fe1812530dc2e4af52198481990cbe98d362304e8f3c45633b`
 
 ## internal/port
 
@@ -189,7 +189,7 @@ Listing sum: `cedda952c0e3b0ffe88835bbf9605cbf21531a1856e4dd8651b49db145a93cd4`
 
 ## internal/model
 
-717 exported names.
+736 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -477,6 +477,7 @@ Listing sum: `cedda952c0e3b0ffe88835bbf9605cbf21531a1856e4dd8651b49db145a93cd4`
 - `GateUntestedVersion` (const) **experimental**: `GateKind = "untested-version"` - GateUntestedVersion is a tool the run found at a version the pinned release's tested set does not hold.
 - `GateUpgradeOwed` (const) **experimental**: `GateKind = "upgrade-owed"` - GateUpgradeOwed is a lock that holds another release than the pin's: the pin moved and no upgrade's yes has moved the lock with it.
 - `GateWaiverSuppression` (const) **experimental**: `GateKind = "waiver-suppression"` - GateWaiverSuppression is a waiver whose suppression text does not carry its id, so the tool's comment or entry cannot be traced to it.
+- `GateWiringMissing` (const) **experimental**: `GateKind = "wiring-missing"` - GateWiringMissing is a line of the printed wiring that the file the wiring names for it does not hold (16.8): the fix is the line to paste.
 - `GateWithdrawn` (const) **experimental**: `GateKind = "withdrawn"` - GateWithdrawn is a pinned release that the rulebook's withdrawn list names, as fetched on this machine.
 - `GateZeroBy` (const) **experimental**: `GateKind = "planned past its zero-by"` - GateZeroBy is a must or should rule that no effective binding holds (planned) past the zero-by date it names.
 - `Goal` (type) **experimental**: `struct{Files []Input}` - A Goal is what must hold once the plan is applied: the digest each written file has afterwards.
@@ -557,7 +558,8 @@ Listing sum: `cedda952c0e3b0ffe88835bbf9605cbf21531a1856e4dd8651b49db145a93cd4`
 - `LiveRule` (func) **experimental**: `func(r Rule) bool` - LiveRule says whether a rule is a rule of the release: active or trial.
 - `Lock` (type) **experimental**: `string` - Lock names one of the three locks a run takes.
 - `LockAdapter` (type) **experimental**: `struct{Name string; Version string}` - LockAdapter is one plugin a release was proven with.
-- `LockAgents` (type) **experimental**: `struct{Folders []string; Reviewer string}` - LockAgents is the opt-in of agent folders and the reviewer format.
+- `LockAgentHook` (type) **experimental**: `struct{Folder string; File string}` - LockAgentHook is the file an allowed agent folder's hook line goes in, the one file a check of the project reads for that line.
+- `LockAgents` (type) **experimental**: `struct{Folders []string; Reviewer string; Hooks []LockAgentHook}` - LockAgents is the opt-in of agent folders and the reviewer format.
 - `LockChecker` (type) **experimental**: `struct{Name string; Digest string; Publisher string}` - LockChecker is one artifact a tool loads.
 - `LockProvenance` (type) **experimental**: `struct{From string; To string; When string; Map string}` - LockProvenance is the last upgrade or switch.
 - `LockRelease` (type) **experimental**: `struct{Rulebook string; Version string; Format int; Contract string}` - LockRelease is the release a lock resolved.
@@ -660,7 +662,7 @@ Listing sum: `cedda952c0e3b0ffe88835bbf9605cbf21531a1856e4dd8651b49db145a93cd4`
 - `PresetYAML` (const) **experimental**: `PresetFormat = "yaml"` - The three preset formats.
 - `Problem` (type) **experimental**: `struct{Line int; Msg string}` - Problem is one way a document fails a schema: the line of the place in the document that failed (0 when unknown) and a sentence saying how.
 - `ProgramKind` (type) **experimental**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Description string `json:"description,omitempty"`} `` - ProgramKind is a named trait of a program, such as service or library.
-- `ProjectCheck` (type) **experimental**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
+- `ProjectCheck` (type) **experimental**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`; Wiring []WiringSeen `json:"wiring,omitempty"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
 - `ProjectCheck.FailOn` (method) **experimental**: `func(kinds []GateKind) bool` - FailOn is whether a finding of one of the kinds listed is in the check.
 - `ProjectCheck.Unjudged` (method) **experimental**: `func() []NotChecked` - Unjudged are the rows of NotChecked that have a tool behind them with at least one binding not judged.
 - `ProjectCheck.Word` (method) **experimental**: `func() Word` - Word is how check ends in a project, before --fail-on: not ready when a tool with bindings was not checked, whatever else was found, otherwise done.
@@ -668,6 +670,7 @@ Listing sum: `cedda952c0e3b0ffe88835bbf9605cbf21531a1856e4dd8651b49db145a93cd4`
 - `ProjectExplained` (type) **experimental**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`} `` - ProjectExplained is the answer to one explain in a project.
 - `ProjectKinds` (func) **experimental**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
 - `ProjectLock` (type) **experimental**: `struct{Format int; Release LockRelease; BundleDigest string; Presets []Digested; Copied []Digested; Checkers []LockChecker; Adapters []LockAdapter; Agents LockAgents; Renderings []Digested; Yes []LockYes; Provenance *LockProvenance}` - ProjectLock is a project's lock (.gragas/lock.yaml, spec 16.3): what a yes decided and what the release fixed, committed beside the pin (S66).
+- `ProjectLock.AgentOptIn` (method) **experimental**: `func() LockAgents` - AgentOptIn is the lock's agent opt-in: the folders allowed, the reviewer format and the hook files, or none when there is no lock.
 - `ProjectLock.CopiedPresets` (method) **experimental**: `func() []Digested` - CopiedPresets are the presets the lock holds as copied into the project, or none when there is no lock.
 - `ProjectLock.ReleaseVersion` (method) **experimental**: `func() string` - ReleaseVersion is the release the lock holds, or "" when there is no lock.
 - `ProjectState` (type) **experimental**: `struct{Format int; Tools []StateTool; LastFetch string; Withdrawn []WithdrawnList}` - ProjectState is a project's state file on one machine (.gragas/state.yaml, spec 16.4), kept out of version control.
@@ -677,6 +680,8 @@ Listing sum: `cedda952c0e3b0ffe88835bbf9605cbf21531a1856e4dd8651b49db145a93cd4`
 - `ProjectStatus` (type) **experimental**: `` struct{Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Release Told `json:"release"`; Parts []string `json:"parts"`; Kinds []string `json:"kinds"`; Groups []StatusGroup `json:"standings"`; Tools []StatusTool `json:"tools"`; LastFetch Told `json:"last_fetch"`; Warnings []StatusWarning `json:"warnings"`; NotChecked []string `json:"not_checked"`} `` - ProjectStatus is what applies to a project, and which versions are in play, read from its pin, the rulebook the pin names, and the files beside the pin.
 - `ProjectTool` (type) **experimental**: `` struct{Tool string `json:"tool"`; Files []string `json:"files"`; Observations []ObservedEntry `json:"observations"`; Unknown string `json:"unknown,omitempty"`} `` - ProjectTool is one tool of a project: its config files and the observation of each entry, the entries no rule explains among them.
 - `ProjectTools` (type) **experimental**: `` struct{Release string `json:"release"`; Tools []ProjectTool `json:"tools"`} `` - ProjectTools is the tools of a project, against the release its lock names.
+- `ProjectWiring` (type) **experimental**: `` struct{Schema int `json:"schema"`; Lines []WiringLine `json:"lines"`; Without []string `json:"without,omitempty"`} `` - ProjectWiring is every line the project form of init prints, in one value: the lines a check of the project reads to say which are present.
+- `ProjectWiringSchema` (const) **experimental**: `= 1` - ProjectWiringSchema is the schema number of ProjectWiring, the document the project form of init answers with under --json.
 - `PromoteRule` (type) **experimental**: `struct{ID string; Why Why; Releases int; PresetDiff string; Files PlanFiles}` - PromoteRule is the request of rule promote: a rule moves up one step of its life, proposed to trial for a must or a should, trial to active once a release has gone by, proposed to active for a may.
 - `ProofCheck` (func) **experimental**: `func(k GateKind) string` - ProofCheck is the id SARIF names a proof finding of kind k by, one for each kind, and "" for a kind that is not a proof kind.
 - `ProofGrid` (type) **experimental**: `struct{Cells []Cell; TestedSet *Tested}` - ProofGrid is the proof grid document: its cells, in the order it holds them, and the set of versions the rulebook was last proven on, where the grid names one.
@@ -845,6 +850,9 @@ Listing sum: `cedda952c0e3b0ffe88835bbf9605cbf21531a1856e4dd8651b49db145a93cd4`
 - `TargetWorkflow` (const) **experimental**: `TargetType = "workflow"` - The twelve target types.
 - `Term` (type) **experimental**: `` struct{Slug string `json:"slug"`; Definition string `json:"definition"`; Literal string `json:"literal,omitempty"`; Status Status `json:"status,omitempty"`} `` - Term is a word a rulebook defines once.
 - `Tested` (type) **experimental**: `` struct{Tools []Version `json:"tools,omitempty"`; Plugins []Version `json:"plugins,omitempty"`; Kits []Version `json:"kits,omitempty"`; Adapters []Version `json:"adapters,omitempty"`; MinEngine string `json:"min_engine"`} `` - Tested is the versions a release was proven on.
+- `TierAgent` (const) **experimental**: `= "agent"` - TierAgent is the agent's own hook, which calls gragas.
+- `TierPreCommit` (const) **experimental**: `= "pre-commit"` - TierPreCommit is git's pre-commit hook.
+- `TierPrePush` (const) **experimental**: `= "pre-push"` - TierPrePush is git's pre-push hook.
 - `Tightening` (type) **experimental**: `struct{Path string; Subject RuleID; Binding Binding; Text string}` - Tightening is one bindings/ record as link reads it: a binding a rulebook holds a rule it borrowed to, a parent's rule in an overlay or an imported one (S34, S70).
 - `TipFile` (type) **experimental**: `struct{Bytes []byte; Commit string; Cached bool}` - TipFile is one file a Remote read at the tip of a source's default branch, never at a tag, as Remote.TipFile answers it: the bytes, the commit they were read at, and whether that commit is the last tip the cache kept because the source could not be reached.
 - `Told` (type) **experimental**: `` struct{Value *string `json:"value"`; Reason string `json:"reason,omitempty"`} `` - Told is a value a run may not have established: Value is null exactly when Reason says why (cli.output.9).
@@ -903,6 +911,17 @@ Listing sum: `cedda952c0e3b0ffe88835bbf9605cbf21531a1856e4dd8651b49db145a93cd4`
 - `WarnWithdrawn` (const) **experimental**: `StatusWarningKind = "withdrawn"` - The kinds of warning.
 - `Why` (type) **experimental**: `struct{Cite string; New *NewDecision}` - Why is the decision a change of a rule's life stands on: one already in the book, cited by its slug, or a new one taken with the change.
 - `Wiring` (type) **experimental**: `` struct{Import *ImportAt `json:"import,omitempty"`; Install []string `json:"install,omitempty"`} `` - Wiring is how a project comes to use a preset.
+- `WiringCI` (const) **experimental**: `WiringKind = "ci"` - WiringCI is the step the CI runs.
+- `WiringHook` (const) **experimental**: `WiringKind = "hook"` - WiringHook is a line a hook runs.
+- `WiringIgnore` (const) **experimental**: `WiringKind = "ignore"` - WiringIgnore is the line that keeps the state file out of git.
+- `WiringImport` (const) **experimental**: `WiringKind = "import"` - WiringImport is the reference a tool's own config gets to the preset.
+- `WiringInstall` (const) **experimental**: `WiringKind = "install"` - WiringInstall is the line that installs a tool.
+- `WiringKind` (type) **experimental**: `string` - WiringKind is what one printed wiring line is for.
+- `WiringKinds` (func) **experimental**: `func() []WiringKind` - WiringKinds is the closed set, in the order the lines are printed.
+- `WiringLine` (type) **experimental**: `` struct{Kind WiringKind `json:"kind"`; Tool string `json:"tool,omitempty"`; Tier string `json:"tier,omitempty"`; Text string `json:"text"`; Where string `json:"where"`; Files []string `json:"files,omitempty"`} `` - WiringLine is one line init prints for a person to add.
+- `WiringPointer` (const) **experimental**: `WiringKind = "pointer"` - WiringPointer is the one line AGENTS.md carries to point at the rules.
+- `WiringSeen` (type) **experimental**: `` struct{Line string `json:"line"`; File string `json:"file"`; Present bool `json:"present"`} `` - WiringSeen is one line of the wiring a check of the project read for: the line, the file it was read in, and whether that file holds it.
+- `WiringTiers` (func) **experimental**: `func() []string` - WiringTiers is the closed set of hook tiers, in the order printed.
 - `WithdrawRelease` (type) **experimental**: `struct{Release string; Reason string}` - WithdrawRelease is the request of gragas withdraw: one release of this rulebook, added to its withdrawn list with the reason (S11).
 - `WithdrawnList` (type) **experimental**: `struct{Source string; Read string; Releases []string}` - WithdrawnList is the releases one rulebook's withdrawn list named when this machine last read it.
 - `Word` (type) **experimental**: `string` - A Word is how a run ends, one of eight and nothing else (cli.look.5, S19).
@@ -1856,6 +1875,9 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `ca38bf5729f05669e6b7351a9a8b3d18c17a2cff037fde7419350681013f9bf8` the baselines in a project check: model gains GateBaselinePastZeroBy and GateBaselineGrown, a baseline that still counts past its zero-by and one whose count is above the merge base's, after the waiver kinds in ProjectKinds, which --fail-on reads. Experimental, before release 1 ships.
 - step `d9d8e075dea1f1a8fda990f9199381f19a0ca1e39506209a411d74120a9aab65` the edited copies in a project check: model gains GateEditedCopy, a copied preset whose file no longer has the digest the lock holds for it as shipped, or is gone (S42), after the baseline kinds in ProjectKinds, which --fail-on reads. Experimental, before release 1 ships.
 - step `93b2a3bc6f28ef03092746b653818ef7cc2fde3414dc160420e5db621d1990d1` check below a pin writes SARIF: model gains ProjectCheckID, contract gains ProjectChecks and ProjectResults, and coreapi gains ProjectSARIF, the project check's findings under one check for each kind, experimental
+- step `15208530884f0c1436b052059708d4ba3fd57a97a6156e6dd005c8606737c229` the wiring the project form of init prints, in one value: model gains ProjectWiring, WiringLine, WiringKind with its six kinds and the three hook tiers, so a check of the project reads the same lines init prints, experimental
 - step `a5a25aa2b7a75f3ed2121182c4820aa9c7b5eecc3980d6f3465cc443cf2d073a` the state file's format 2: model.ProjectState keeps one withdrawn list for each source (WithdrawnList, with For, Releases and Read), so a rulebook that is also a project keeps the parent's list and the project's apart; experimental
 - step `2aff763ea511c8a5b20e6ef22c5cc353d3a9a2bb5c6eacac5b3ec0bf652d4c85` model gains ProjectLock.CopiedPresets, the presets a lock holds as copied, or none with no lock, so the edited-copy check reads them without testing the lock for nil, as ReleaseVersion does. Experimental, before release 1 ships.
 - step `79f9e03d0a45ba72d14362e887dfeda75a76748e2301b64176d03fd9efd59223` The contract goes 1.4 to 1.5, a minor: the report schema's per_rule observation gains the values as-set and excluded, the two observations a project sees beside held, not held and not observed; a reader that does not know a value reads the entry as not observed, never as held.
+- step `b23c47284bd4668c58a83048859b406e9b275546a2f7f4de38fdaff949093ccd` the wiring finding: model gains GateWiringMissing, WiringLine.Files (the files a check reads for the line, named by the one wiring value), WiringSeen and ProjectCheck.Wiring, and ProjectWiringAsk gains Agents, so check reads the lines init prints and invents none; experimental
+- step `c24b4e0a8b0b245da0319b03ace03d6a1d3497a26ccc580107783884465b2771` the agent hook file from data: model gains LockAgentHook and LockAgents.Hooks (the lock's agents.hooks rows, for an allowed folder the file its hook line goes in, inside that folder) and ProjectLock.AgentOptIn, and ProjectWiringAsk.Agents becomes the lock's LockAgents, so no agent's file is named in Go; experimental

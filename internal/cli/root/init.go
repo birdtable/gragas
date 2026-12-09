@@ -37,7 +37,7 @@ type initFlags struct {
 	// the project form: where the release is, the hash it must have, and the
 	// parts and kinds the pin declares. Its version is --version.
 	rulebook, source, contentHash string
-	parts, kinds                  []string
+	parts, kinds, tools           []string
 }
 
 func (s *session) initCmd(ctx context.Context) *cobra.Command {
@@ -83,6 +83,7 @@ Without --apply it prints the plan and writes nothing.
 	fl.StringVar(&f.contentHash, "content-hash", "", "A project: the hash the release's tree must have, t2:<64 hex digits>, as the maintainer states it")
 	fl.StringSliceVar(&f.parts, "parts", nil, "A project: the parts of the rulebook it follows (comma separated)")
 	fl.StringSliceVar(&f.kinds, "kinds", nil, "A project: the kinds of its files (comma separated)")
+	fl.StringSliceVar(&f.tools, "tools", nil, "A project: the tools whose config the printed wiring is made for (comma separated)")
 	fl.Bool("apply", false, "Write the files")
 	c.RunE = func(cmd *cobra.Command, _ []string) error { return exitErr(s.init(ctx, cmd, f)) }
 	return c

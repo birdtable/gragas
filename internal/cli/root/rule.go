@@ -277,10 +277,16 @@ func (s *session) changeRun(ctx context.Context, c *cobra.Command, args []string
 		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: coreapi.NextOf(err, "gragas validate")})
 	case errors.Is(err, coreapi.ErrNothingToImport):
 		return s.end(ending{word: model.Done, what: "nothing to import"})
+	case errors.Is(err, coreapi.ErrNothingToUpgrade):
+		return s.end(ending{word: model.Done, what: err.Error()})
 	case err != nil:
 		return s.end(ending{word: model.Failed, what: "the plan could not be made: " + err.Error()})
 	}
-	pr.cmd, pr.change, pr.next = c, ch, line
+	pr.cmd, pr.change = c, ch
+	if !pr.shown {
+		// a shown plan names its own line: it has no --apply to give
+		pr.next = line
+	}
 	return s.plan(ctx, pr)
 }
 

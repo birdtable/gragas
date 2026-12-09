@@ -1,9 +1,6 @@
 package internal
 
 import (
-	"archive/tar"
-	"bytes"
-	"compress/gzip"
 	"crypto/sha512"
 	"encoding/base64"
 	"encoding/json"
@@ -11,7 +8,6 @@ import (
 	"fmt"
 	"io/fs"
 	"net"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,6 +19,8 @@ import (
 
 	"github.com/birdtable/go-proc/proc"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/repo/archivetest"
+	"github.com/birdtable/gragas/internal/repo/nettest"
 )
 
 // The fake npm registry on the loopback and the pinned pnpm that the install tests share
@@ -49,12 +47,12 @@ func npmRegistry(t *testing.T, pkgs map[string]npmPackage) (string, bool) {
 		return "", false
 	}
 	base := "http://" + ln.Addr().String()
-	mux := http.NewServeMux()
+	mux := nettest.NewServeMux()
 	for name, p := range pkgs {
 		tgz := npmTarball(t, name, p.deps, p.scripts)
 		sum := sha512.Sum512(tgz)
 		file := name + "-1.0.0.tgz"
-		mux.HandleFunc("GET /"+name, func(w http.ResponseWriter, _ *http.Request) {
+		mux.HandleFunc("GET /"+name, func(w nettest.ResponseWriter, _ *nettest.Request) {
 			published := p.published
 			if p.moved != nil {
 				published = p.moved()
@@ -71,17 +69,17 @@ func npmRegistry(t *testing.T, pkgs map[string]npmPackage) (string, bool) {
 				"time": map[string]string{"created": when, "modified": when, "1.0.0": when},
 			})
 			if err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
+				nettest.Error(w, err.Error(), nettest.StatusInternalServerError)
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write(doc)
 		})
-		mux.HandleFunc("GET /"+name+"/-/"+file, func(w http.ResponseWriter, _ *http.Request) {
+		mux.HandleFunc("GET /"+name+"/-/"+file, func(w nettest.ResponseWriter, _ *nettest.Request) {
 			_, _ = w.Write(tgz)
 		})
 	}
-	serve(t, ln, mux)
+	nettest.Serve(t, ln, mux)
 	return base + "/", true
 }
 
@@ -101,14 +99,6 @@ func loopback(t *testing.T) (net.Listener, bool) {
 	return ln, true
 }
 
-// serve serves h on ln until the test ends.
-func serve(t *testing.T, ln net.Listener, h http.Handler) {
-	t.Helper()
-	srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
-	go func() { _ = srv.Serve(ln) }()
-	t.Cleanup(func() { _ = srv.Close() })
-}
-
 // npmProxy is a proxy on the loopback that forwards nothing: it refuses
 // every request and keeps the host each one was for. pnpm is sent through
 // it for every host but the loopback, so a request meant for a registry
@@ -121,11 +111,11 @@ func npmProxy(t *testing.T) (proxy string, seen func() []string, ok bool) {
 	}
 	var mu sync.Mutex
 	var hosts []string
-	serve(t, ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	nettest.Serve(t, ln, nettest.HandlerFunc(func(w nettest.ResponseWriter, r *nettest.Request) {
 		mu.Lock()
 		hosts = append(hosts, r.Method+" "+r.Host)
 		mu.Unlock()
-		http.Error(w, "the test's proxy forwards nothing", http.StatusForbidden)
+		nettest.Error(w, "the test's proxy forwards nothing", nettest.StatusForbidden)
 	}))
 	return "http://" + ln.Addr().String() + "/", func() []string {
 		mu.Lock()
@@ -141,23 +131,7 @@ func npmTarball(t *testing.T, name string, deps, scripts map[string]string) []by
 	if err != nil {
 		t.Fatal(err)
 	}
-	var buf bytes.Buffer
-	gz := gzip.NewWriter(&buf)
-	tw := tar.NewWriter(gz)
-	hdr := &tar.Header{Name: "package/package.json", Mode: int64(fs.FileMode(0o644)), Size: int64(len(pj)), ModTime: time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)}
-	if err := tw.WriteHeader(hdr); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := tw.Write(pj); err != nil {
-		t.Fatal(err)
-	}
-	if err := tw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := gz.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return buf.Bytes()
+	return archivetest.TarGz(t, archivetest.Entry{Name: "package/package.json", Mode: int64(fs.FileMode(0o644)), Time: time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), Body: pj})
 }
 
 // pinnedPnpm is the pnpm task tools installed and a PATH that finds it and the

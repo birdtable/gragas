@@ -30,6 +30,10 @@ type ProjectInit struct {
 	Parts, Kinds []string
 	// Releases is where the release is read from or fetched into.
 	Releases Releases
+	// Wiring is the lines the run prints (ProjectWiringOf). The plan carries
+	// only the one row that names the tools it made no line for; init writes
+	// none of it.
+	Wiring model.ProjectWiring
 }
 
 const (
@@ -110,11 +114,6 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, err
 		}
-		for _, in := range inputs {
-			if in.Digest != "" {
-				return model.Plan{}, fmt.Errorf("%s is already there: init sets up a folder that follows no rulebook, and moving a pin is upgrade and switch", in.Path)
-			}
-		}
 		got, err := fetchFor(ctx, p, f)
 		if err != nil {
 			return model.Plan{}, err
@@ -124,7 +123,15 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, err
 		}
+		same, err := heldAlready(p.Tree, root, inputs, lock, targets)
+		if err != nil {
+			return model.Plan{}, err
+		}
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: l.Command}
+		if same {
+			// a plan with nothing to change, so the run ends done and writes no yes
+			pl, targets = model.Plan{Inputs: inputs, Yes: pl.Yes}, nil
+		}
 		return pl, nil
 	}
 	render := func(model.Delta) ([]model.Target, error) { return targets, nil }
@@ -208,5 +215,17 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) (mode
 		fmt.Sprintf("the project follows %s %s, fetched from %s and held to %s", f.Rulebook, f.Version, f.Source, f.ContentHash),
 		"its parts are " + strings.Join(f.Parts, ", "),
 	}}}
+	if row := WithoutAdapter(f.Wiring); row != "" {
+		pl.Sections = append(pl.Sections, model.Section{Title: "wiring", Lines: []string{row}})
+	}
 	return lock, targets, pl, nil
+}
+
+// DetectKinds is the kinds the files of root show, for init to offer ticked.
+func DetectKinds(p port.Ports, root model.Root) ([]string, error) {
+	kinds, err := project.DetectKinds(p.Tree, root)
+	if err != nil {
+		return nil, fmt.Errorf("read the kinds of the project's files: %w", err)
+	}
+	return kinds, nil
 }
