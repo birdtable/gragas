@@ -2,7 +2,7 @@ package main
 
 import "testing"
 
-// TestAReplacedModulesSumIsTheLineOfItsReplacement (gragas#2447): go version -m
+// TestAReplacedModulesSumIsTheLineOfItsReplacement: go version -m
 // prints a replaced main module's mod line with no sum, and the sum is on the
 // => line after it, which names the replacement's path. That binary is built
 // from the lock when the => line is one of its lines, and not when it is

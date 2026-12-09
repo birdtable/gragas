@@ -12,9 +12,9 @@ import (
 	"time"
 )
 
-// landingTimeout ends a task landing that hangs (gragas#2263). It is a
+// landingTimeout ends a task landing that hangs. It is a
 // backstop and no budget, longer than a hook's: the landing runs the whole of
-// go test ./..., one package of which took 48 minutes under load (gragas#2340's
+// go test ./..., one package of which took 48 minutes under load (a
 // heavy run), and its budget is hatch's check after the run.
 const landingTimeout = 3 * time.Hour
 
@@ -55,7 +55,7 @@ type landingGH struct {
 	merge func(ctx context.Context, dir, number, head string) error
 }
 
-// ghOver is the landing's GitHub: gh, started as every program of this command is (outputIn, through proc.Run, gragas#2263),
+// ghOver is the landing's GitHub: gh, started as every program of this command is (outputIn, through proc.Run),
 // with the environment gragas-dev was started with as its whole one, which gh reads its sign-in from.
 func ghOver(environ []string) landingGH {
 	run := func(ctx context.Context, dir string, args ...string) ([]byte, error) {
@@ -73,7 +73,7 @@ func ghOver(environ []string) landingGH {
 	}
 }
 
-// runLanding is the landing command (gragas#1819). A lander tests the pull request merged with its base as it was
+// runLanding is the landing command. A lander tests the pull request merged with its base as it was
 // when the run started, and a second lander may merge in between; gh's --match-head-commit pins the head and
 // never the base. begin names the base the tree holds (an ancestor of HEAD, nothing stored). check and merge
 // take that sha from the lander, so the base compared is the run's and never the tree of the moment, and
@@ -109,7 +109,7 @@ func runLandingWord(ctx context.Context, args, environ []string, gh landingGH, s
 		if !landingBranch.MatchString(a.base) {
 			return fail("refused: the base " + a.base + " is not a branch name")
 		}
-		// The base goes to the task as a task variable, never an environment variable (gragas#2391); the
+		// The base goes to the task as a task variable, never an environment variable; the
 		// Taskfile's landing begin defaults it to main, so a run on main passes none.
 		task := []string{"landing"}
 		if a.base != "main" {
@@ -215,7 +215,7 @@ func landingBegin(ctx context.Context, environ []string, dir, base string, out *
 	return ""
 }
 
-// landingRef is the remote-tracking branch named in full, so a tag called origin/main is never read (gragas#589).
+// landingRef is the remote-tracking branch named in full, so a tag called origin/main is never read.
 func landingRef(base string) string { return "refs/remotes/origin/" + base }
 
 // landingRev is the commit the remote-tracking base names.
@@ -277,7 +277,7 @@ func landingMembersParse(args []string, stderr io.Writer) (landingMembersOf, []l
 	return landingMembersOf{*dir, *callLimit}, ms, true
 }
 
-// runLandingMembers is task landing's run of its members (gragas#2600): each member, in the order given, under its
+// runLandingMembers is task landing's run of its members: each member, in the order given, under its
 // own timeout, and every one of them whatever the one before it ended. A red member said a red that was ruled on
 // (a known red) and stopped the run there, so the goldens after it never ran; now each red is said as it ends and
 // again in the closing line, and the run ends failed when any member was red, done when none was. The members run

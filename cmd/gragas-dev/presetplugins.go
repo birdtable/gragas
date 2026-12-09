@@ -30,7 +30,7 @@ import (
 const presetPluginsUsage = `usage: gragas-dev preset-plugins [-gragas path] [-C root] [-call-limit duration] [-write]
 `
 
-// runPresetPlugins is `preset-plugins` (gragas#2340): the plugins the tree
+// runPresetPlugins is `preset-plugins`: the plugins the tree
 // installs, held to the pins of tools.yaml's plugins: block, approved by
 // those digests in a state folder made for this run alone, and then gragas
 // preset --check through them, over root's presets with the book root's pin

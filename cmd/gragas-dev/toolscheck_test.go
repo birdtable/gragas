@@ -65,7 +65,7 @@ func checkedRepo(t *testing.T, stale ...string) (dir string, lint []byte) {
 	return dir, lint
 }
 
-// TestToolsCheckHoldsEveryPinInOneRunAndNamesEachThatIsNot (gragas#1215): the
+// TestToolsCheckHoldsEveryPinInOneRunAndNamesEachThatIsNot: the
 // go tools are held to tools/go.sum through go version -m and the release
 // tools to tools.yaml's sha256, all in one process. A clone whose tools are in
 // place is green and reads nothing from the network; a go tool that is
@@ -123,7 +123,7 @@ func TestToolsCheckEndsOnTheClosingCodes(t *testing.T) {
 	}
 }
 
-// TestToolsCheckReadsItsPathsFromItsFlags (gragas#1215): the lock file, the
+// TestToolsCheckReadsItsPathsFromItsFlags: the lock file, the
 // file pinning the release tools and the folder of the tools are the flags'
 // --lock, --pins and --bin, each read from -C when it is not absolute, so a
 // repository that keeps them elsewhere, or a preset another repository
@@ -152,7 +152,7 @@ func TestToolsCheckReadsItsPathsFromItsFlags(t *testing.T) {
 	}
 }
 
-// TestToolsCheckFindsWindowsToolsByTheirExeNameWithoutAnExecuteBit (gragas#1088,
+// TestToolsCheckFindsWindowsToolsByTheirExeNameWithoutAnExecuteBit (
 // W-2 B and C): on windows/amd64 a go tool is name.exe and carries no execute
 // bit, so task.exe at mode 0600, built from the lock, is held, and a bare
 // gotestsum, with no .exe, is not the program Windows runs and is named
@@ -202,7 +202,7 @@ func pnpmTree(t *testing.T, dir, locked, installed string) {
 	}
 }
 
-// TestToolsCheckHoldsEachPnpmTreeToItsLockfile (gragas#1088, the review of PR
+// TestToolsCheckHoldsEachPnpmTreeToItsLockfile (the review of PR
 // 1124): --pnpm names the folders task tools installs with pnpm, and each
 // node_modules must be the frozen install of its pnpm-lock.yaml, read offline
 // from the copy pnpm keeps in node_modules/.pnpm/lock.yaml. Planted: a
@@ -249,7 +249,7 @@ func TestToolsCheckHoldsEachPnpmTreeToItsLockfile(t *testing.T) {
 	}
 }
 
-// TestToolsCheckHoldsAGoToolToItsPinnedSha256 (gragas#1428): a go tool built
+// TestToolsCheckHoldsAGoToolToItsPinnedSha256: a go tool built
 // from the lock is also the file tools.yaml pins for the system; a wrong sha256
 // on its row is red and names both sums, and a tool with no row for the system
 // is held by the lock alone.
@@ -284,7 +284,7 @@ func TestToolsCheckHoldsAGoToolToItsPinnedSha256(t *testing.T) {
 	if len(got) != 1 || !strings.Contains(got[0], "task in .tools/bin has sha256 "+digest.Hex(task)) || !strings.Contains(got[0], "tools.yaml pins "+wrong) {
 		t.Errorf("a wrong sha256 on the row: %q, want one problem naming both sums", got)
 	}
-	// A row that pins another system only, and says no reason, fails closed (gragas#1480).
+	// A row that pins another system only, and says no reason, fails closed.
 	if got := check(row("darwin/arm64", wrong)); len(got) != 1 || !strings.Contains(got[0], "the go tool task's row in tools.yaml pins no sha256 for linux/amd64") {
 		t.Errorf("a row for another system only: %q, want task named as pinning none for linux/amd64", got)
 	}
@@ -342,7 +342,7 @@ func TestAGoPinOfAnotherShapeIsRedAndNamesTheRow(t *testing.T) {
 	}
 }
 
-// TestEveryGoToolOfToolsYamlHasAWellFormedPinOrAReason (gragas#1480): the
+// TestEveryGoToolOfToolsYamlHasAWellFormedPinOrAReason: the
 // repository's own tools.yaml reads, under the one shape, for every go row on
 // each system task tools runs on: a sha256 for linux/amd64, darwin/arm64,
 // linux/arm64 and darwin/amd64 for every row but one that says no-sha256, and
