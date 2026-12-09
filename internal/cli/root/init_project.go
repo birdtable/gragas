@@ -37,10 +37,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	}
 	// the version is the release's, so a default of the rulebook form is no
 	// answer: only one given is read
-	version := ""
-	if cmd.Flags().Changed("version") {
-		version = f.version
-	}
+	version := f.version
 	form := coreapi.ProjectInit{
 		Rulebook: f.rulebook, Source: f.source, Version: version, ContentHash: f.contentHash,
 		Parts: f.parts, Kinds: f.kinds, Releases: s.releases(s.applied, line),
