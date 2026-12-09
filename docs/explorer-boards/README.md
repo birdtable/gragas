@@ -6,7 +6,7 @@ as-of: 2026-11-08
 
 # Explorer boards
 
-The boards for the explorer's twelve views at three widths: phone 390, tablet 900 and desktop 1440 (M8-02, #284). They extend the site design canvas in the companion repository and do not redraw it. The canvas itself is read at the commit the issue pins.
+The boards for the explorer's twelve views at three widths: phone 390, tablet 900 and desktop 1440. They extend the site design canvas in the companion repository and do not redraw it. The canvas itself is read at the commit the issue pins.
 
 Review judges each board with [the rubric](rubric.md): hierarchy first, then tone, then brand fit.
 
@@ -44,4 +44,4 @@ The boards of groups B, C and D (every view but relations) are written by the sc
 
 ## What the gate holds
 
-`internal/repo/explorer/boards_test.go` reads every board and the parts seed. It fails on a part a board names that the seed does not list, a part the seed lists twice, a data-width that is not the one the file name says, a board with no data-width, a missing frame (the five states and text grown, in light and dark), a view without all three widths, and an em dash. Each break is planted in the test too, so the checks cannot go quiet. That a rebuild from the scripts gives the same files is the `boards` member of the commit tier (`make boards`): it runs the pinned node over a copy of `gen/`, `canvas/` and the seed and compares them byte for byte. The `explorer-format` member (`make format-explorer`) runs the pinned Prettier, with its default options and only reading, over the scripts and the explorer; `.prettierignore` leaves out the generated files and any `dist/` build output (gragas#1315). The links of the pages are held by the docs test. The rendered golden and the accessibility engine are an exemption (`pages-cycle-3-boards`) until gragas#313's sweeps land.
+`internal/repo/explorer/boards_test.go` reads every board and the parts seed. It fails on a part a board names that the seed does not list, a part the seed lists twice, a data-width that is not the one the file name says, a board with no data-width, a missing frame (the five states and text grown, in light and dark), a view without all three widths, and an em dash. Each break is planted in the test too, so the checks cannot go quiet. That a rebuild from the scripts gives the same files is the `boards` member of the commit tier (`make boards`): it runs the pinned node over a copy of `gen/`, `canvas/` and the seed and compares them byte for byte. The `explorer-format` member (`make format-explorer`) runs the pinned Prettier, with its default options and only reading, over the scripts and the explorer; `.prettierignore` leaves out the generated files and any `dist/` build output. The links of the pages are held by the docs test. The rendered golden and the accessibility engine are an exemption (`pages-cycle-3-boards`) until gragas#313's sweeps land.
