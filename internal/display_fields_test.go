@@ -125,9 +125,7 @@ func newFieldWalk(t *testing.T) *fieldWalk {
 			t.Fatal(err)
 		}
 		n := len(w.fields)
-		for v, name := range displayFields(pkg, files) {
-			w.fields[v] = name
-		}
+		maps.Copy(w.fields, displayFields(pkg, files))
 		if len(w.fields) == n {
 			t.Fatalf("%s marks no field display only: the walk would hold nothing of it", p)
 		}
