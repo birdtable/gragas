@@ -4,3 +4,4 @@ not checked		names: no list named, so the names check did not run
 not checked		gragas names rules were not checked: no rule of the rulebook binds the names key, so the names check did not run
 not checked		gragas counts rules were not checked: no rule of the rulebook binds a count key, so the counts did not run
 not checked		archived: not checked on this machine: no later release of the rulebook is read here
+not checked		wiring not checked: the agent hook, the pre-commit hook, the pre-push hook, the CI line, as the wiring names no file for them
