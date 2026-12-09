@@ -637,9 +637,7 @@ func TestTheNightlyReadJudgesEachRunItMightTake(t *testing.T) {
 	with := func(edit func(*nightlyFixture)) nightlyFixture {
 		fx := good
 		fx.blobs = map[string]string{}
-		for k, v := range good.blobs {
-			fx.blobs[k] = v
-		}
+		maps.Copy(fx.blobs, good.blobs)
 		edit(&fx)
 		return fx
 	}
