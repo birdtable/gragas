@@ -1,6 +1,6 @@
 package coreapi
 
-// The rule map of a release toward another rulebook (S28, M5-05): the release
+// The rule map of a release toward another rulebook (S28): the release
 // context lays out the rows and judges them, and imports no context; this
 // file hands it link's comparison of two rules' bindings (arch.ports.8).
 

@@ -11,7 +11,7 @@ import (
 
 // The palette is the one file the terminal's text colours come from
 // (cli.look.2). It is generated from the explorer's token document by
-// gragas-dev tokens (M8-04), so its shape is the token document's: a ground for each of light and dark, and a colour for each role
+// gragas-dev tokens, so its shape is the token document's: a ground for each of light and dark, and a colour for each role
 // on each ground. Every text colour must clear MinContrast on its ground.
 
 //go:embed palette.json

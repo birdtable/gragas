@@ -149,11 +149,11 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            prints the line to add and keeps nothing
   pin-check  fail unless .tools/releases holds that release with its content_hash;
            fetch nothing; with --print, print its folder alone
-  landing  run: the clone's task landing with no tool's switch from the caller (gragas#2169);
+  landing  run: the clone's task landing with no tool's switch from the caller;
            begin: say which main the tree under landing was merged with and refuse a tree
            that does not hold it; check: fetch main and refuse, naming both shas, when it is
            not the main --tested names; merge: check, then gh pr merge N --squash
-           --match-head-commit in the same process (the lander merges with it; gragas#1819)
+           --match-head-commit in the same process (the lander merges with it)
   race-packages  print the packages CI runs under go test -race, one a line: go list ./...
            less the packages raceLeftOut names, each with why; red when a pattern there
            names no package

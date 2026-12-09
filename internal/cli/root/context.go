@@ -22,8 +22,8 @@ const (
 )
 
 // What marks each place, relative to the working folder: a rulebook has its
-// identity file, or until M6 the parts table of schema v2 the owner's rulebook
-// is still in; a project has its pin.
+// identity file, or the parts table of schema v2 when the owner's rulebook
+// is still in it; a project has its pin.
 func rulebookMarks() []string { return []string{"rulebook.yaml", "rulebook/parts.yaml"} }
 func projectMarks() []string  { return []string{".gragas/pin.yaml"} }
 

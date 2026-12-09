@@ -86,8 +86,8 @@ func TestTheProposalIsTheSameForTheSameGrid(t *testing.T) {
 	}
 }
 
-// TestTheClaimedSetIsNeverChanged: the identity's set is release's to change
-// (M5-10); proposing from it reads it and leaves it as it was.
+// TestTheClaimedSetIsNeverChanged: the identity's set is release's to change;
+// proposing from it reads it and leaves it as it was.
 func TestTheClaimedSetIsNeverChanged(t *testing.T) {
 	t.Parallel()
 	claimed := &model.Tested{Tools: []model.Version{{Name: "lint", Version: "3.0.0"}}, MinEngine: "0.1.0"}

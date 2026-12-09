@@ -295,7 +295,7 @@ func terminals(cfg config.Config, args []string) (out, diag *term.Terminal) {
 // a screen, with no colour and no COLUMNS. On a terminal they are broken at
 // spaces to its measured width, since a refusal's refused: and instead: lines
 // share the screen with the answer and a narrow one would draw them past its
-// edge (M2-17); off a terminal each stays one line, for the
+// edge; off a terminal each stays one line, for the
 // script that reads it.
 func diagnostics(f *os.File) *term.Terminal {
 	_, width := term.Measure(f)

@@ -14,8 +14,8 @@ import (
 // goListOf is what `go list ./...` says of the module of dir under a system: the packages it names, and
 // the files it ignores in them, each with its package. A file a one-system name suffix or a build line
 // keeps out of the system's build is ignored in a package that is still named; a package whose every
-// file is for another system is not named at all, so the package lists of two systems differ
-// (M3). It asks Go, never the file names as text. A list that names no package read
+// file is for another system is not named at all, so the package lists of two systems differ.
+// It asks Go, never the file names as text. A list that names no package read
 // nothing, which is an error and never an empty answer. An empty platform is the host's.
 func goListOf(ctx context.Context, dir, platform string) (packages, ignored []string, err error) {
 	const format = `{{.ImportPath}}{{if or .IgnoredGoFiles .IgnoredOtherFiles}} IGNORED {{.IgnoredGoFiles}}{{.IgnoredOtherFiles}}{{end}}`
@@ -78,7 +78,7 @@ func leftOut(ctx context.Context, dir string, platforms []string) ([]string, err
 	return problems, nil
 }
 
-// TestNoFileIsLeftOut holds that one lint run reads every file (M3): for the host and for
+// TestNoFileIsLeftOut holds that one lint run reads every file: for the host and for
 // each system and architecture pair of CROSS, go list names the same packages and no ignored file in any
 // of them, so a lint run of one system reads what a run of any other would. Planted failure: a file with
 // a one-system name suffix, a file with a build line, and a whole package of one system or one

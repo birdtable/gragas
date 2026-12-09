@@ -47,7 +47,7 @@ type Pair struct {
 
 // Finding is something wrong in the pairs of a rulebook that does not stop the
 // others from loading. A pair whose good example trips the bad check is not
-// one: it is a proof result (M4-07), not a load error.
+// one: it is a proof result, not a load error.
 type Finding struct {
 	Rule model.RuleID
 	// Pair is the pair's number, or 0 when the finding is about a rule or a

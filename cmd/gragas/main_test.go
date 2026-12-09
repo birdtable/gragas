@@ -239,7 +239,7 @@ func TestMainHandsTheWorldAPluginHost(t *testing.T) {
 
 // TestDiagnosticsOffATerminalStayOneLineEach: standard error that is a pipe
 // gets no width, so a refusal's refused: line longer than any screen reaches
-// the script that reads it as one line (M2-17). On a terminal it
+// the script that reads it as one line. On a terminal it
 // is broken to the measured width: the owner pty journey's narrow runs hold
 // that. Planted failure: diagnostics given a width off a terminal, the line is
 // broken.

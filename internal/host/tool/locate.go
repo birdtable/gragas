@@ -28,8 +28,8 @@ type Step string
 // The steps of a grant's find (step_grant.go).
 const (
 	// StepSettings is the path the settings' tool-paths give the tool at
-	// the version for the project. The project state file's own entry joins
-	// it in M6-02.
+	// the version for the project. The project state file adds no entry of
+	// its own.
 	StepSettings Step = "settings"
 	// StepToolsFile is the path the per-machine tools file gives the tool
 	// at the version.
