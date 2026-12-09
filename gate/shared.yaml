@@ -105,6 +105,9 @@ shared:
       - {package: cmd/gragas-dev, why: "fetch unpacks a pinned tool's download, a gzipped tar or a zip, to the one member it checks"}
       - {package: internal/host/git, why: "a fetch unpacks a release from git archive's tar, since one release file may pass the 4 MiB a blob read may print; each entry is held to the tag's listing and placed by go-files' confine", decision: release-unpacked-from-git-archive}
       - {package: internal/repo/archivetest, why: "the one helper that builds the gzipped tars the tests of the readers feed them, imported from test files only", decision: archive-test-helper}
+    tests:
+      spared: "red plant: test files spared again"
+      until: "the red run has shown the guard red"
     status: local
     since: 0.1.0
   # A download over the network: gragas-dev's fetch
