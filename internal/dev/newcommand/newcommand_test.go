@@ -1,8 +1,6 @@
 package newcommand
 
 import (
-	"maps"
-	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -56,15 +54,6 @@ func TestANameIsRefusedByTheRegistrysRules(t *testing.T) {
 	}
 }
 
-// plannedGroup is a planned row of a group, as the seed of its package.
-func plannedGroup() *Seed {
-	s := stub(Name{Group: "term", Verb: "new"})
-	s.Order, s.Then = 70, []string{"new", "retire"}
-	return &s
-}
-
-const termPlanned = plannedDir + "term.yaml"
-
 func templates() fstest.MapFS {
 	fs := fstest.MapFS{}
 	for _, name := range []string{"command.go.tmpl", "verb.go.tmpl", "golden_test.go.tmpl", "api.go.tmpl", "unit_test.go.tmpl", "journey_test.go.tmpl"} {
@@ -73,33 +62,10 @@ func templates() fstest.MapFS {
 	return fs
 }
 
-func TestAPlannedGroupBecomesItsPackageAndItsRowGoes(t *testing.T) {
-	t.Parallel()
-	tree := fstest.MapFS{termPlanned: &fstest.MapFile{Data: []byte("x")}}
-	p, err := Make(templates(), tree, Name{Group: "term", Verb: "new"}, plannedGroup())
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"internal/cli/cmd/term/command.go", "internal/cli/cmd/term/new.go", "internal/cli/cmd/term/new_test.go",
-		"internal/core/api/term_new.go", "internal/core/api/term_new_test.go", "internal/journeys/term_new_test.go"}
-	if got := slices.Sorted(maps.Keys(p.Files)); !slices.Equal(got, want) {
-		t.Errorf("files %v, want %v", got, want)
-	}
-	if !slices.Equal(p.Removes, []string{termPlanned}) {
-		t.Errorf("removes %v, want the planned row", p.Removes)
-	}
-	if got := p.Files["internal/cli/cmd/term/command.go"]; !strings.Contains(got, "// term new term_new termNew TermNew term\n") {
-		t.Errorf("rendered %q", got)
-	}
-	if !slices.IsSorted(p.Paths()) {
-		t.Error("paths are not sorted")
-	}
-}
-
 func TestAFlatCommandIsAPackageOfItsOwnAndAFileThatExistsIsNeverTaken(t *testing.T) {
 	t.Parallel()
 	tree := fstest.MapFS{}
-	p, err := Make(templates(), tree, Name{Verb: "clear"}, nil)
+	p, err := Make(templates(), tree, Name{Verb: "clear"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,11 +74,11 @@ func TestAFlatCommandIsAPackageOfItsOwnAndAFileThatExistsIsNeverTaken(t *testing
 			t.Errorf("%s is not in the plan %v", path, p.Paths())
 		}
 	}
-	if len(p.Removes) != 0 || len(p.Files) != 5 {
-		t.Errorf("a flat command with no planned row writes 5 files and removes none: %v", p.Paths())
+	if len(p.Files) != 5 {
+		t.Errorf("a flat command writes 5 files: %v", p.Paths())
 	}
 	tree["internal/core/api/clear.go"] = &fstest.MapFile{Data: []byte("mine\n")}
-	if _, err := Make(templates(), tree, Name{Verb: "clear"}, nil); err == nil || !strings.Contains(err.Error(), "exists") {
+	if _, err := Make(templates(), tree, Name{Verb: "clear"}); err == nil || !strings.Contains(err.Error(), "exists") {
 		t.Errorf("a file that exists was taken: %v", err)
 	}
 }
@@ -120,7 +86,7 @@ func TestAFlatCommandIsAPackageOfItsOwnAndAFileThatExistsIsNeverTaken(t *testing
 func TestAVerbOfABuiltPackageAddsItsFilesAndSaysWhatIsLeftByHand(t *testing.T) {
 	t.Parallel()
 	tree := fstest.MapFS{"internal/cli/cmd/term/command.go": &fstest.MapFile{Data: []byte("package term\n")}}
-	p, err := Make(templates(), tree, Name{Group: "term", Verb: "retire"}, nil)
+	p, err := Make(templates(), tree, Name{Group: "term", Verb: "retire"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,19 +100,18 @@ func TestAVerbOfABuiltPackageAddsItsFilesAndSaysWhatIsLeftByHand(t *testing.T) {
 
 func TestAGroupStillInTheOldTableIsRefused(t *testing.T) {
 	t.Parallel()
-	if _, err := Make(templates(), fstest.MapFS{}, Name{Group: "rule", Verb: "list"}, nil); err == nil || !strings.Contains(err.Error(), "old table") {
-		t.Errorf("a group with no package and no planned file was taken: %v", err)
+	if _, err := Make(templates(), fstest.MapFS{}, Name{Group: "rule", Verb: "list"}); err == nil || !strings.Contains(err.Error(), "old table") {
+		t.Errorf("a group with no package was taken: %v", err)
 	}
 }
 
 // TestAPlanThatTouchesAFileOutsideItsPackageIsRefused: a template that lands
-// in a hand-written file of the tree, and a plan that removes another command's
-// planned row, are each refused naming the path; the plan of the real templates
-// is the clean control.
+// in a hand-written file of the tree is refused naming the path; the plan of the
+// real templates is the clean control.
 func TestAPlanThatTouchesAFileOutsideItsPackageIsRefused(t *testing.T) {
 	t.Parallel()
 	n := Name{Verb: "clear"}
-	clean, err := Make(templates(), fstest.MapFS{}, n, nil)
+	clean, err := Make(templates(), fstest.MapFS{}, n)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,10 +126,8 @@ func TestAPlanThatTouchesAFileOutsideItsPackageIsRefused(t *testing.T) {
 		{"a file of the root", Plan{Files: map[string]string{"internal/cli/root/registry_data.go": "x"}}, "internal/cli/root/registry_data.go"},
 		{"a file of another command", Plan{Files: map[string]string{"internal/cli/cmd/check/command.go": "x"}}, "internal/cli/cmd/check/command.go"},
 		{"a file of the core that is not its own", Plan{Files: map[string]string{"internal/core/api/validate.go": "x"}}, "internal/core/api/validate.go"},
-		{"another command's planned row", Plan{Removes: []string{plannedDir + "explain.yaml"}}, plannedDir + "explain.yaml"},
 		{"a path that climbs out of its package", Plan{Files: map[string]string{"internal/cli/cmd/clear/../../root/x.go": "x"}}, "internal/cli/cmd/clear/../../root/x.go"},
 		{"an absolute path", Plan{Files: map[string]string{"/internal/cli/cmd/clear/x.go": "x"}}, "/internal/cli/cmd/clear/x.go"},
-		{"a removal that climbs", Plan{Removes: []string{plannedDir + "../planned/clear.yaml"}}, plannedDir + "../planned/clear.yaml"},
 	} {
 		if err := Outside(n, bad.plan); err == nil || !strings.Contains(err.Error(), bad.says) {
 			t.Errorf("%s: got %v, want a refusal naming %s", bad.name, err, bad.says)

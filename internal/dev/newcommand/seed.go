@@ -6,12 +6,10 @@ import (
 	"strings"
 )
 
-// Seed is what the row of a new command starts from: the planned file of the
-// command when it has one, so building it keeps what was decided, and a stub
-// to fill in when it has none. Its words are the registry's: a context letter,
-// an ending, closing words.
+// Seed is what the row of a new command starts from: a stub to fill in. Its
+// words are the registry's: a context letter, an ending, closing words.
 type Seed struct {
-	// Order is the row's place in the table of spec 15.1, 0 for the next free one.
+	// Order is the row's place in the table, 0 for the next free one.
 	Order int
 	// Context is R, P, B or A; Ends is plan, report or listing.
 	Context, Ends string
@@ -29,7 +27,7 @@ type Seed struct {
 	Then []string
 }
 
-// stub is the seed of a command with no planned file.
+// stub is the seed of a new command.
 func stub(n Name) Seed {
 	line := "gragas " + n.String()
 	return Seed{Context: "A", Ends: "listing", Summary: "Fill in: what " + n.Family() + " does",

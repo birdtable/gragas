@@ -132,7 +132,7 @@ func TestTheGeneratedCopyBuildsVetsLintsAndFailsItsStubs(t *testing.T) {
 	if !ok {
 		t.Fatal("no free verb of the base list")
 	}
-	clean, err := newcommand.Make(command.Files, os.DirFS(theRepository), name, nil)
+	clean, err := newcommand.Make(command.Files, os.DirFS(theRepository), name)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestTheGeneratedCopyBuildsVetsLintsAndFailsItsStubs(t *testing.T) {
 		{"gochecknoglobals", "\nvar plantedBreak = 1\n"},
 		{"errcheck", "\nfunc plantedUnchecked() { f := func() error { return nil }; f() }\n"},
 	} {
-		planted, err := newcommand.Make(withABreak(t, plant.tail), os.DirFS(theRepository), name, nil)
+		planted, err := newcommand.Make(withABreak(t, plant.tail), os.DirFS(theRepository), name)
 		if err != nil {
 			t.Fatal(err)
 		}

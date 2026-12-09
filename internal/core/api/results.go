@@ -62,16 +62,17 @@ type Count struct {
 }
 
 // CommandTree is the committed command-tree file: the commands in the tree
-// with their flags, positionals and exit codes, the fields of the --json
-// answer, and the not-built list (cli.output.4). gragas-docs writes it from
-// the registry and the tree.
+// with their flags, positionals and exit codes, and the fields of the --json
+// answer (cli.output.4). gragas-docs writes it from the registry and the tree.
 type CommandTree struct {
 	Schema      int           `json:"schema"`
 	GeneratedBy string        `json:"generated_by"`
 	JSONFields  []string      `json:"json_fields"`
 	Global      []TreeFlag    `json:"global_flags"`
 	Commands    []TreeCommand `json:"commands"`
-	NotBuilt    []string      `json:"not_built"`
+	// NotBuilt is always an empty list: every command of the registry is in
+	// the tree. The key stays so a reader of the file finds the shape it knew.
+	NotBuilt []string `json:"not_built"`
 }
 
 // TreeCommand is one command of the tree.
