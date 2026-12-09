@@ -14,10 +14,11 @@ import (
 )
 
 // TestTheSelfCheckIsGreenOnlyOnACheckThatEndedDone: the member's verdict on
-// gragas --json check. Exit 0 with an answer that ended done is green with the
-// check's sentence; a finding, an answer it cannot read and an exit that is
-// not 0 are red, each saying what the check said. Risk: a full tier that
-// passes while gragas's own project breaks a rule of its pinned book.
+// gragas --json check. Exit 0 with an answer that ended done and lists no
+// finding is green with the check's sentence; a finding, done or not, an
+// answer it cannot read and an exit that is not 0 are red, each saying what
+// the check said. Risk: a full tier that passes while gragas's own project
+// breaks a rule of its pinned book, as it did with two findings listed.
 func TestTheSelfCheckIsGreenOnlyOnACheckThatEndedDone(t *testing.T) {
 	t.Parallel()
 	for _, miss := range selfCheckMisses(judgeSelfCheck) {
@@ -37,11 +38,47 @@ func TestTheSelfCheckIsGreenOnlyOnACheckThatEndedDone(t *testing.T) {
 	})
 }
 
+// TestTheSelfCheckFailsOnEveryKindOfFinding: the check the member runs is
+// gragas --json check with --fail-on naming each kind model.ProjectKinds
+// lists, once, and nothing else. Risk: a kind left off the list, whose
+// findings end the check done and pass the full tier.
+func TestTheSelfCheckFailsOnEveryKindOfFinding(t *testing.T) {
+	t.Parallel()
+	for _, miss := range failOnMisses(selfCheckArgs()) {
+		t.Error(miss)
+	}
+	t.Run("a check that leaves a kind out is caught", func(t *testing.T) {
+		short := selfCheckArgs()
+		short = short[:len(short)-2]
+		if len(failOnMisses(short)) == 0 {
+			t.Error("a check with no --fail-on for the last kind passed")
+		}
+	})
+}
+
+// failOnMisses is each way args differs from gragas --json check followed by
+// --fail-on <kind> for each kind model.ProjectKinds lists, in its order.
+func failOnMisses(args []string) []string {
+	want := []string{"--json", "check"}
+	for _, k := range model.ProjectKinds() {
+		want = append(want, "--fail-on", string(k))
+	}
+	if strings.Join(args, "\x00") != strings.Join(want, "\x00") {
+		return []string{fmt.Sprintf("the check runs %q, want %q", args, want)}
+	}
+	return nil
+}
+
 // realDoc is the document gragas --json check writes for a run that ended on
 // word: a copy of what coreapi.ProjectDocOf writes (testdata/check, held to it
 // by a test in internal/core/api), so the reader is held to the real one.
 func realDoc(word model.Word) []byte {
-	out, err := os.ReadFile(filepath.Join("testdata", "check", string(word)+".json"))
+	return testdataDoc(string(word) + ".json")
+}
+
+// testdataDoc is one of the documents of testdata/check, by its file name.
+func testdataDoc(name string) []byte {
+	out, err := os.ReadFile(filepath.Join("testdata", "check", name))
 	if err != nil {
 		panic(err)
 	}
@@ -64,6 +101,8 @@ func selfCheckMisses(judge func(int, []byte, []byte) (string, error)) []string {
 		want   string
 	}{
 		{"a finding", 1, string(realDoc(model.Findings)), "", "it ended"},
+		{"done with a finding, exit 0", 0, string(testdataDoc("done-finding.json")), "", `"tool-config" "go.cycle.2" ".golangci.yml": "the linter the rule binds is not on"`},
+		{"not ready, its answer shown", 3, `{"word":"not ready","findings":[],"not_checked":[{"reason":"no tool"}]}`, "", `"reason":"no tool"`},
 		{"done with an exit that is not 0", 1, string(realDoc(model.Done)), "", "exit status 1"},
 		{"another word with exit 0", 0, string(realDoc(model.Findings)), "", "it ended"},
 		{"an answer it cannot read", 0, `checked`, "", "could not be read"},
@@ -77,15 +116,21 @@ func selfCheckMisses(judge func(int, []byte, []byte) (string, error)) []string {
 }
 
 // FuzzJudgeSelfCheck: any exit code, answer and stderr gets a verdict and
-// never a panic; green is only on exit 0 with an answer that ended done.
+// never a panic; green is only on exit 0 with an answer that ended done and
+// lists no finding.
 func FuzzJudgeSelfCheck(f *testing.F) {
 	f.Add(0, realDoc(model.Done), []byte(""))
 	f.Add(1, realDoc(model.Findings), []byte(""))
+	f.Add(0, testdataDoc("done-finding.json"), []byte(""))
 	f.Add(2, []byte(``), []byte("panic: boom"))
 	f.Fuzz(func(t *testing.T, code int, out, stderr []byte) {
 		_, err := judgeSelfCheck(code, out, stderr)
-		if err == nil && code != 0 {
-			t.Errorf("exit %d judged green", code)
+		if err != nil {
+			return
+		}
+		var got selfChecked
+		if code != 0 || json.Unmarshal(out, &got) != nil || got.Word != "done" || len(got.Findings) != 0 {
+			t.Errorf("exit %d with %q judged green", code, out)
 		}
 	})
 }
