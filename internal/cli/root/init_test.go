@@ -167,10 +167,11 @@ func (c fetchCounter) Fetched(context.Context, string, string) (model.Root, erro
 	return "", port.ErrNotFetched
 }
 
-// TestInitOfAProjectPlansWithoutFetchingOrWriting: a run without --apply over a
-// release the cache does not hold tries no fetch and writes nothing.
-// Planted failure: the command asks for the fetch with no --apply.
-func TestInitOfAProjectPlansWithoutFetchingOrWriting(t *testing.T) {
+// TestInitOfAProjectPlansWithOneFetchAndWritesNothingUnderTheProject: a run
+// without --apply over a release the cache does not hold fetches it once, into
+// the releases cache, to show what it holds, and writes nothing in the folder.
+// Planted failure: no fetch for the plan, a second fetch, or a project file.
+func TestInitOfAProjectPlansWithOneFetchAndWritesNothingUnderTheProject(t *testing.T) {
 	t.Parallel()
 	j := initProcess(t, map[string]string{"a.txt": "x"}, "--kind", "project", "--rulebook", "demo", "--from", "https://example.test/demo.git",
 		"--version", "1.0.0", "--content-hash", "t2:"+strings.Repeat("ab", 32), "--parts", "core")
@@ -182,8 +183,8 @@ func TestInitOfAProjectPlansWithoutFetchingOrWriting(t *testing.T) {
 	if code := j.run(); code == exit.Done {
 		t.Fatalf("exit %d: a plan with no release held ended done", code)
 	}
-	if fetches.Load() != 0 {
-		t.Errorf("a run without --apply tried %d fetches", fetches.Load())
+	if fetches.Load() != 1 {
+		t.Errorf("a run without --apply tried %d fetches, want the one for the plan", fetches.Load())
 	}
 	for _, p := range []string{".gragas/pin.yaml", ".gragas/lock.yaml", ".gragas/state.yaml"} {
 		if j.has(p) {
