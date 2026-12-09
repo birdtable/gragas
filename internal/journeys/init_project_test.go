@@ -26,6 +26,10 @@ func projectInitEnv(t *testing.T) (env map[string]string, source, sum string) {
 	if m == nil {
 		t.Fatalf("fetch of a first pin names no content_hash line\n%s%s", first.stdout, first.stderr)
 	}
+	// a first pin keeps nothing, and a dry run reads the cache alone, so the
+	// release is fetched again at the hash the maintainer states
+	releasePin(t, probe, source, m[1])
+	ends(t, "fetch --apply at the stated hash", run(t, probe, env, "fetch", "--apply"), 0, "is fetched", m[1])
 	return env, source, m[1]
 }
 
@@ -77,10 +81,10 @@ func treeOf(t *testing.T, dir string) []string {
 }
 
 // TestProjectInitOverTheFixtureRelease: the built binary in an empty
-// repository, over a release of a local tagged bare repository. A dry run
+// repository, over a release of a local tagged bare repository that the cache
+// already holds at the stated hash. A dry run
 // plans the three files and writes none; a run at another hash than the
-// release's is refused and writes none; --apply fetches the release into the
-// cache, writes the pin, the state file and the lock and nothing else; a
+// release's is refused and writes none; --apply writes the pin, the state file and the lock and nothing else; a
 // second run ends done with nothing to do and changes no file, and a second
 // run that names another version is refused as already there. Risk: a plan
 // that writes, a release taken at the wrong hash, a second run that rewrites
