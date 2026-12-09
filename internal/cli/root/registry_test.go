@@ -120,16 +120,27 @@ func number(t *testing.T, w string) int {
 }
 
 // TestTheRegistryHoldsTheCommandsOfSpec15_1: every row of the table is a row
-// the registry has agrees with the same words, context, plan ending and
-// closing words, and every row of the registry is a row of the spec.
+// of the registry with the same words, context, plan ending and closing
+// words, no row is extra but gen, and the two counts the prose states are the
+// registry's own.
 func TestTheRegistryHoldsTheCommandsOfSpec15_1(t *testing.T) {
 	t.Parallel()
-	spec, _, _ := specTable(t)
+	spec, nCommands, nPlans := specTable(t)
 	reg := commands()
+	var inSpec []kit.Command
+	for _, c := range reg.Rows() {
+		if c.Spec {
+			inSpec = append(inSpec, c)
+		}
+	}
+	if len(inSpec) != nCommands || len(spec) != nCommands {
+		t.Errorf("the registry has %d commands of the spec, the spec states %d and its table holds %d rows", len(inSpec), nCommands, len(spec))
+	}
+	plans := 0
 	for _, want := range spec {
 		got, ok := reg.Find(want.name)
 		if !ok {
-			// A command the spec names and the program does not have yet.
+			t.Errorf("%s is in spec 15.1 and not in the registry", want.name)
 			continue
 		}
 		if !got.Spec {
@@ -147,6 +158,12 @@ func TestTheRegistryHoldsTheCommandsOfSpec15_1(t *testing.T) {
 		if !slices.Equal(got.Exits, want.exits) {
 			t.Errorf("%s: closing words %v, the spec has %v", want.name, got.Exits, want.exits)
 		}
+		if got.EndsInPlan() {
+			plans++
+		}
+	}
+	if plans != nPlans {
+		t.Errorf("the registry marks %d commands as ending in a plan, the spec states %d", plans, nPlans)
 	}
 	for _, c := range reg.Rows() {
 		if !c.Spec {
