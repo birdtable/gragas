@@ -697,7 +697,7 @@ func (x sandboxPort) Prepare(_ context.Context, p model.Prepare) (model.Scratch,
 		files[f.Path] = string(f.Data)
 	}
 	if p.Resolve != (model.Link{}) {
-		if err := inside(p.Resolve.Path); err != nil || p.Resolve.Path == "" || !path.IsAbs(p.Resolve.Dir) {
+		if err := inside(p.Resolve.Path); err != nil || p.Resolve.Path == "" || !hostAbs(p.Resolve.Dir) {
 			return model.Scratch{}, firstErr(err, errors.New("a link is placed at a path, to an absolute folder"))
 		}
 		if err := placeable(files, p.Resolve.Path); err != nil {
@@ -713,6 +713,14 @@ func (x sandboxPort) Prepare(_ context.Context, p model.Prepare) (model.Scratch,
 	x.w.seed(dir, files)
 	x.w.Prepared = append(x.w.Prepared, p)
 	return model.Scratch{Dir: dir, Level: level, Seconds: bound(p.Seconds, FakeSeconds), MemoryMiB: p.MemoryMiB}, nil
+}
+
+// hostAbs is whether d, a slash-separated host folder (model.Link's Dir), is
+// absolute: in the port's slash form (a fake's /repo/deps) or in this
+// system's own, C:/Users/... on Windows, which package path reads as
+// relative, as the adapter reads it (filepath.IsAbs after FromSlash).
+func hostAbs(d string) bool {
+	return path.IsAbs(d) || filepath.IsAbs(filepath.FromSlash(d))
 }
 
 // scratchRoot is the folder the fake's scratch folders are made in:
