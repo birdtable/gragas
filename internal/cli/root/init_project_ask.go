@@ -8,8 +8,6 @@ package root
 
 import (
 	"context"
-	"errors"
-	"io"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -64,16 +62,8 @@ func (s *session) askKinds(ctx context.Context, cmd *cobra.Command, root model.R
 	if len(found) > 0 {
 		question += "; the files show " + strings.Join(found, ", ") + ", and an empty answer keeps them"
 	}
-	form, err := newForm(cmd, question, "--kinds")
-	if err != nil {
-		s.die("%v", err)
-		return found
-	}
-	got, err := s.p.World.Terminal.Ask(ctx, form.Prompt())
-	if err != nil && !errors.Is(err, io.EOF) {
-		return found
-	}
-	if got = strings.TrimSpace(got); got == "" {
+	got, ok := s.askFor(ctx, cmd, question, "--kinds")
+	if !ok {
 		return found
 	}
 	return splitList(got)
