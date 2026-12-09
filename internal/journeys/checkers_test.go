@@ -8,7 +8,7 @@ import (
 	"github.com/birdtable/go-console/uitest"
 )
 
-// The checker code a rulebook ships, declared by name and publisher (#193,
+// The checker code a rulebook ships, declared by name and publisher (
 // S23, S3): validate turns a planted undeclared artifact into a finding and
 // leaves the clean control done, and tools lists the rulebook's own artifact
 // under its own name and an import's by reference under the import's. An

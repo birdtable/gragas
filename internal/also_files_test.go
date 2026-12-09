@@ -8,7 +8,7 @@ import (
 )
 
 // TestAnAlsoRowThatNamesTestFilesSparesNoProductFile: the row of go-files/trust/trusttest for cmd/gragas-dev covers its
-// test files only (gragas#1765), so a product file of cmd/gragas-dev that imports trusttest is red, with the
+// test files only, so a product file of cmd/gragas-dev that imports trusttest is red, with the
 // table's reason, and a test file of it that does the same stays green. The control is the module with
 // the test file alone, so the lint is running and reading the row.
 func TestAnAlsoRowThatNamesTestFilesSparesNoProductFile(t *testing.T) {

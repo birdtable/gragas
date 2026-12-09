@@ -21,17 +21,15 @@ import (
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/gate"
-	"github.com/birdtable/gragas/internal/dev/layers"
 	"github.com/birdtable/gragas/internal/repo/gatetest"
 )
 
 // The documents of docs/ held to docs.freshness, docs.links, docs.voice and
 // arch.decisions: each has typed front matter, every link, rule id, S or A number and path
-// resolves, and the packages the architecture names are the packages
-// layers.yaml holds or plans. Every check is a function of a docWorld read
-// once from the tree, so each is also run against a world with a breach
-// planted in it, to show that it fires. Offline: nothing here reads a
-// network.
+// resolves, and the packages the architecture names exist. Every check is a
+// function of a docWorld read once from the tree, so each is also run against
+// a world with a breach planted in it, to show that it fires. Offline: nothing
+// here reads a network.
 
 // docWorld is the documents and what they are held against.
 type docWorld struct {
@@ -46,8 +44,6 @@ type docWorld struct {
 	// rules are the ids of the rulebook; parts the short names that start one.
 	rules map[string]bool
 	parts []string
-	// planned are the packages layers.yaml plans, with the milestone.
-	planned map[string]string
 	// prose are the other files whose words are held to docs.freshness.4:
 	// AGENTS.md and CLAUDE.md whole, the comments of the Makefile and of
 	// gate/*.yaml. stays are the lines of gate/prose-durations.txt.
@@ -62,7 +58,7 @@ var (
 	backtick  = regexp.MustCompile("`([^`\n]+)`")
 	pathLike  = regexp.MustCompile(`^[A-Za-z0-9_.\-/]+$`)
 	pathExt   = regexp.MustCompile(`\.(md|yaml|yml|json|go|ts|mjs|html|txt|lock|pub|jsonl)$`)
-	createdIn = regexp.MustCompile("^\\| `([^`]+)` \\| [^|]+ \\| (?:created in (M(?:0[ab]|[1-9]|10))|(retired)\\b[^|]*) \\|$")
+	notHere   = regexp.MustCompile("^\\| `([^`]+)` \\| [^|]+ \\| [^|]+ \\|$")
 	headingRe = regexp.MustCompile(`^(#{1,6}) +(.+?) *$`)
 	specDef   = regexp.MustCompile(`(?m)^\*\*S(\d+) `)
 	sRef      = regexp.MustCompile(`\bS(\d+)\b`)
@@ -98,24 +94,11 @@ func readDocWorld(t *testing.T) docWorld {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := docWorld{docs: docs, pages: pages, rules: map[string]bool{}, planned: map[string]string{}}
+	w := docWorld{docs: docs, pages: pages, rules: map[string]bool{}}
 	for _, r := range rules {
 		w.rules[r.ID] = true
 		if !slices.Contains(w.parts, r.Part) {
 			w.parts = append(w.parts, r.Part)
-		}
-	}
-	y, err := os.ReadFile(filepath.Join(root, "layers.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	tb, err := layers.Parse(y)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, pl := range tb.Planned {
-		for _, p := range pl.Packages {
-			w.planned[p] = pl.Created
 		}
 	}
 	w.prose, w.stays = readProse(t)
@@ -445,17 +428,20 @@ func candidates(doc, p string) []string {
 	return []string{path.Join(path.Dir(doc), p), p, "internal/" + p, strings.TrimPrefix(p, "internal/")}
 }
 
-// registry is the table of paths that do not exist yet, each with the
-// milestone that creates it or the ruling that retired it before any did,
-// so the records it superseded may still name it (architecture.md section
-// 3.3), read from every document: the one table serves them all.
-func registry(w docWorld) map[string]string {
-	out := map[string]string{}
-	for _, name := range w.names() {
-		for l := range strings.SplitSeq(w.docs[name], "\n") {
-			if m := createdIn.FindStringSubmatch(l); m != nil {
-				out[strings.TrimSuffix(m[1], "/")] = m[2] + m[3]
-			}
+// notHereHead is the heading of architecture.md's table of paths the
+// documents name that do not resolve from the root.
+const notHereHead = "### 3.3 Paths the documents name that do not resolve from the root"
+
+// registry is the table of paths the documents name that do not resolve
+// from the root: a file of a rulebook, a project or the explorer workspace, a
+// gate file named by its own name, or a path that was retired and that
+// records still name. It is read from architecture.md section 3.3 only: a
+// row of the same shape anywhere else excuses nothing.
+func registry(w docWorld) map[string]bool {
+	out := map[string]bool{}
+	for l := range strings.SplitSeq(section(w.docs["docs/architecture.md"], notHereHead), "\n") {
+		if m := notHere.FindStringSubmatch(l); m != nil {
+			out[strings.TrimSuffix(m[1], "/")] = true
 		}
 	}
 	return out
@@ -478,11 +464,14 @@ func pathTokens(text string) []string {
 }
 
 // paths is docs.links.3: a backticked path of a document resolves, or the
-// document's table says which milestone creates it. A path in that table
+// table of architecture.md section 3.3 lists it. A path in that table
 // that exists by now is stale (docs.freshness.4).
 func paths(w docWorld) []string {
 	var out []string
 	reg := registry(w)
+	if len(reg) == 0 {
+		out = append(out, "docs/architecture.md: section 3.3 ("+notHereHead+") lists no path")
+	}
 	for _, name := range w.names() {
 		if generated(w.docs[name]) {
 			continue
@@ -492,12 +481,12 @@ func paths(w docWorld) []string {
 			if _, ok := w.docs[path.Join(path.Dir(name), p)]; ok {
 				found = true
 			}
-			planned := slices.ContainsFunc(candidates(name, p), func(c string) bool { _, ok := reg[c]; return ok })
+			listed := slices.ContainsFunc(candidates(name, p), func(c string) bool { return reg[c] })
 			switch {
-			case found && planned:
-				out = append(out, name+": "+p+" is listed as created later and exists")
-			case !found && !planned:
-				out = append(out, name+": the path "+p+" resolves to nothing and says no milestone creates it")
+			case found && listed:
+				out = append(out, name+": "+p+" is in the table of architecture.md section 3.3 and resolves")
+			case !found && !listed:
+				out = append(out, name+": the path "+p+" resolves to nothing and is not in the table of architecture.md section 3.3")
 			}
 		}
 	}
@@ -523,7 +512,7 @@ func section(text, head string) string {
 func treePackages(text string) []string {
 	sec := section(text, "## 3. Layout and the module graph")
 	// the table of 3.3 lists paths of every kind, and is held by paths()
-	sec, _, _ = strings.Cut(sec, "### 3.3 ")
+	sec, _, _ = strings.Cut(sec, notHereHead)
 	_, after, _ := strings.Cut(sec, "```\n")
 	tree, _, _ := strings.Cut(after, "```")
 	type level struct {
@@ -580,10 +569,8 @@ func treePackages(text string) []string {
 	return out
 }
 
-// packageNames is the check that stays: the packages section 3 of
-// the architecture names are the packages layers.yaml holds. Each exists, or
-// layers.yaml plans it with its milestone; a planned package section 3 does
-// not name, or that exists by now, is stale.
+// packageNames is the check that stays: each package section 3 of the
+// architecture names exists.
 func packageNames(w docWorld) []string {
 	named := treePackages(w.docs["docs/architecture.md"])
 	if len(named) == 0 {
@@ -591,17 +578,8 @@ func packageNames(w docWorld) []string {
 	}
 	var out []string
 	for _, p := range named {
-		_, planned := w.planned[p]
-		switch {
-		case w.exists(p) && planned:
-			out = append(out, p+": layers.yaml plans it for "+w.planned[p]+" and it exists")
-		case !w.exists(p) && !planned:
-			out = append(out, p+": section 3 of the architecture names it; it does not exist and layers.yaml does not plan it")
-		}
-	}
-	for _, p := range slices.Sorted(maps.Keys(w.planned)) {
-		if !slices.Contains(named, p) {
-			out = append(out, p+": layers.yaml plans it and section 3 of the architecture does not name it")
+		if !w.exists(p) {
+			out = append(out, p+": section 3 of the architecture names it and it does not exist")
 		}
 	}
 	return out
@@ -637,11 +615,7 @@ func TestTheDocsHoldToTheirRules(t *testing.T) {
 func TestTheDocsChecksFireOnAPlantedBreach(t *testing.T) {
 	t.Parallel() // readDocWorld reads a world of this test's own, and each plant clones the map it changes
 	w := readDocWorld(t)
-	more := w
-	more.planned = maps.Clone(w.planned)
-	more.planned["internal/nowhere"] = "M1"
-	none := w
-	none.planned = map[string]string{}
+	unbuilt := w.planted("docs/architecture.md", strings.Replace(w.docs["docs/architecture.md"], "## 3. Layout and the module graph\n", "## 3. Layout and the module graph\n\nSee `internal/nowhere`.\n", 1))
 	tests := []struct {
 		name, check string
 		world       docWorld
@@ -657,10 +631,10 @@ func TestTheDocsChecksFireOnAPlantedBreach(t *testing.T) {
 		{"a rule id that does not exist", "rule ids", w.planted("docs/x.md", "cli.nothing.99"), "no rule of the rulebook"},
 		{"an S number the spec does not define", "numbers", w.planted("docs/x.md", "see S999"), "S999, which the spec does not define"},
 		{"a path that resolves to nothing", "paths", w.planted("docs/x.md", "see `internal/nowhere/at/all`"), "resolves to nothing"},
-		{"a created-later path that exists", "paths", w.planted("docs/x.md", "| `layers.yaml` | this repository | created in M1 |\n"), "is listed as created later and exists"},
-		{"a retired path that exists", "paths", w.planted("docs/x.md", "| `layers.yaml` | this repository | retired: no milestone creates it |\n"), "is listed as created later and exists"},
-		{"a package section 3 names that layers.yaml does not plan", "package names", none, "layers.yaml does not plan it"},
-		{"a planned package section 3 does not name", "package names", more, "section 3 of the architecture does not name it"},
+		{"a path in the table of 3.3 that exists", "paths", w.planted("docs/architecture.md", strings.Replace(w.docs["docs/architecture.md"], notHereHead+"\n", notHereHead+"\n\n| `layers.yaml` | this repository | a planted row |\n", 1)), "is in the table of architecture.md section 3.3 and resolves"},
+		{"a row of the table's shape outside 3.3", "paths", w.planted("docs/x.md", "| `internal/nowhere/at/all` | this repository | a planted row |\n"), "the path internal/nowhere/at/all resolves to nothing"},
+		{"an architecture with no table of paths", "paths", w.planted("docs/architecture.md", strings.Replace(w.docs["docs/architecture.md"], notHereHead+"\n", "### 3.3 Gone\n", 1)), "section 3.3 (" + notHereHead + ") lists no path"},
+		{"a package section 3 names that does not exist", "package names", unbuilt, "internal/nowhere: section 3 of the architecture names it and it does not exist"},
 		{"a duration in prose", "durations", w.planted("docs/x.md", "This takes about 3 minutes.\n"), "x.md: a duration in prose: This takes about 3 minutes."},
 		{"a baseline line the prose no longer has", "durations", withStays(w, "docs/x.md: It took 9 seconds."), "is not in the prose any more"},
 	}
@@ -687,7 +661,7 @@ func TestAFreshCloneReadsTheDocsAsAUsedOne(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		w := docWorld{docs: map[string]string{"docs/x.md": "see `times/measure.json` and `timesheet/x.json`\n"}, planned: map[string]string{}}
+		w := docWorld{docs: map[string]string{"docs/x.md": "see `times/measure.json` and `timesheet/x.json`\n"}}
 		w.exists = existsIn(t, dir)
 		return w
 	}
@@ -812,7 +786,7 @@ func TestAnIgnoreLineOverATrackedFolderExcusesNothing(t *testing.T) {
 	for _, form := range []string{"export", "clone, the deletion staged", "clone, the deletion not staged"} {
 		t.Run(form, func(t *testing.T) {
 			t.Parallel()
-			w := docWorld{docs: map[string]string{"x.md": cites}, planned: map[string]string{}}
+			w := docWorld{docs: map[string]string{"x.md": cites}}
 			w.exists = existsIn(t, tree(t, form))
 			got := paths(w)
 			if !slices.ContainsFunc(got, func(s string) bool { return strings.Contains(s, "docs/gone.md") }) {

@@ -17,7 +17,7 @@ import (
 )
 
 // osAPIList is the decision for each standard-library identifier that
-// differs by system (gragas#1750, row L14 of gragas#1719 D).
+// differs by system.
 const osAPIList = "gate/os-api.txt"
 
 // takenCensus is the census of std at the toolchain go.mod names, under t's
@@ -175,7 +175,7 @@ func osAPIDecisions(t *testing.T) []census.Decision {
 }
 
 // TestEveryIdentifierThatDiffersBySystemIsDecided is done-when 4 of
-// gragas#1750: the census of the module's toolchain, each identifier with
+// the census of the module's toolchain, each identifier with
 // one line of gate/os-api.txt, each line with an identifier, and each ban
 // with the lint row that refuses it. It reads the list at the merge base
 // with git too, so it runs with -count=1 (docs/checks.md): a cached pass
@@ -203,8 +203,8 @@ func TestEveryIdentifierThatDiffersBySystemIsDecided(t *testing.T) {
 // settling on it: with internal/filepathlite.volumeNameLen's root line gone,
 // path/filepath.Base, which differs only through it, wants a line of its own.
 //
-// The floor is what the rows of gragas#1750 name, and the review of
-// #1854 found the census missed. Left out, each with its reason:
+// The floor is what the ban rows name, and what a review
+// found the census missed. Left out, each with its reason:
 // runtime.GOARCH, since the compared ports share one GOARCH, so it differs by
 // none of them; os.ModePerm, os.ModeSetuid and fs.FileMode.Perm, one
 // declaration on every port, whose use as a mode row L6's forbidigo refuses;

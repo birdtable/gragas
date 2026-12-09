@@ -4,7 +4,7 @@
 # names the rule, and the reason says in words what retires the row. The gate
 # fails an expired row, and a row for a rule that is not an active rule of the
 # rulebook, since that exception is unused. These are the recorded waivers of
-# A42, each until what retires it lands.
+# A42; each reason says what retires it.
 exemptions:
   - id: cli-look-5
     rule: cli.look.5

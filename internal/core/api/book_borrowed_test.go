@@ -16,7 +16,7 @@ import (
 // is a finding at the record's severity line, whose fix says the removal in
 // words with the path as %q; the control, a record that tightens the same
 // binding, has none. A record whose name holds a space, ; and $( gets the
-// same words, never a command joined from its path (go-console#218).
+// same words, never a command joined from its path.
 // Risk: an overlay that loosens a parent's rule by a record written by hand;
 // a fix that pastes a second command a record's name smuggles in.
 func TestARecordThatWeakensTheParentsBindingIsAFinding(t *testing.T) {

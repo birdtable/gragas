@@ -13,7 +13,7 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// TestTheNamesListIsReadOnlyBelowFoldersThisAccountHolds (gragas#1800):
+// TestTheNamesListIsReadOnlyBelowFoldersThisAccountHolds:
 // the read of the names list, the Tree's ReadOwned, judges every folder on the way to it, so the four rows of the
 // owned read's test are each refused, matching
 // port.ErrNotOwned, with nothing read and a fix that names the folder: a

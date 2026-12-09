@@ -1,6 +1,6 @@
 package internal
 
-// gragas#1604: gragas imports testscript directly for its
+// gragas imports testscript directly for its
 // command-line tests, and testscript runs its own [windows], [unix], [linux]
 // and [darwin] conditions before any a program adds, so no wrapper can take
 // them away. What is left is a scan of the script text. A script of a .txtar

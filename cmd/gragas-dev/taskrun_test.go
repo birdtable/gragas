@@ -24,13 +24,13 @@ type fakeTaskConfig struct {
 	Fail []string // the tasks that fail
 	Hang []string // the tasks that wait an hour, past any timeout a test gives
 	Show []string // the variables whose values each call logs, in this order
-	Kill []string // the tasks that end themselves by a signal, logging nothing (gragas#2408)
+	Kill []string // the tasks that end themselves by a signal, logging nothing
 }
 
 // installAs puts this test binary into dir as name, under the file name a program
 // named so has here (proc.LocalFileName), and answers its path: a hard link to the
 // binary where the file system makes one, which writes nothing, and else a copy,
-// through WriteProgram (gragas#1233).
+// through WriteProgram.
 func installAs(t *testing.T, dir, name string) string {
 	t.Helper()
 	exe, err := os.Executable()
@@ -103,8 +103,8 @@ func runnerIn(t *testing.T, cfg fakeTaskConfig, environ []string) (*taskRunner, 
 	return r, log, &out
 }
 
-// TestTaskEndSaysWhyATaskGaveNoCodeOfItsOwn holds taskEnd (gragas#2263,
-// gragas#2408): a task's own code passes through and says nothing, and a run
+// TestTaskEndSaysWhyATaskGaveNoCodeOfItsOwn holds taskEnd:
+// a task's own code passes through and says nothing, and a run
 // that did not reach its end, or a task ended by a signal, is exitFailed and
 // says which. Before, a task ended by a signal failed the run with no word.
 func TestTaskEndSaysWhyATaskGaveNoCodeOfItsOwn(t *testing.T) {
@@ -147,7 +147,7 @@ func withinAMinute(t *testing.T, what string, run func() int) int {
 	}
 }
 
-// TestATaskThatHangsIsEndedAtItsTimeoutAndSaysSo (gragas#2263): a task past
+// TestATaskThatHangsIsEndedAtItsTimeoutAndSaysSo: a task past
 // the run's timeout is ended, its tree killed, and the run fails saying why,
 // long before the task's own hour.
 func TestATaskThatHangsIsEndedAtItsTimeoutAndSaysSo(t *testing.T) {
@@ -160,7 +160,7 @@ func TestATaskThatHangsIsEndedAtItsTimeoutAndSaysSo(t *testing.T) {
 	}
 }
 
-// TestACancelledRunEndsItsTask (gragas#2263): Ctrl+C cancels the context
+// TestACancelledRunEndsItsTask: Ctrl+C cancels the context
 // term.Main gives the command, and the task's tree is ended with it, not left to
 // run on with no one waiting for it.
 func TestACancelledRunEndsItsTask(t *testing.T) {
@@ -176,7 +176,7 @@ func TestACancelledRunEndsItsTask(t *testing.T) {
 }
 
 // TestATaskEndedByASignalIsRefusedAndSaysSo: a task that is killed is refused with exitFailed and
-// logs nothing, never a silent red (gragas#2408). Whether the run can also say that it did not run
+// logs nothing, never a silent red. Whether the run can also say that it did not run
 // to its end depends on the run reporting no exit code, which a system's own kill does not: that is
 // taskEnd's table test, not this one, and the words come back at the go-proc pin that tells a run
 // ended from outside on every system.
@@ -192,7 +192,7 @@ func TestATaskEndedByASignalIsRefusedAndSaysSo(t *testing.T) {
 }
 
 // plantedSwitches are one variable of each kind switchPrefixes names, as a caller would set it for a
-// landing to green a red tier (gragas#2161), two of them in another case than their tool's.
+// landing to green a red tier, two of them in another case than their tool's.
 func plantedSwitches() []string {
 	return []string{
 		"TASK_DRY=true", "task_silent=true",
@@ -202,7 +202,7 @@ func plantedSwitches() []string {
 	}
 }
 
-// plantedLeaks are variables the allowlist drops that no prefix of switchPrefixes names (gragas#2181), as a
+// plantedLeaks are variables the allowlist drops that no prefix of switchPrefixes names, as a
 // caller would set them for a landing: git's config from the environment, go's own flags, caches,
 // experiments and cgo, one of them in another case than go's.
 func plantedLeaks() []string {
@@ -212,7 +212,7 @@ func plantedLeaks() []string {
 	}
 }
 
-// TestGoenvOffIsNoSwitch (gragas#2389): GOENV=off, exactly, is what allowed gives every member and so what landing run
+// TestGoenvOffIsNoSwitch: GOENV=off, exactly, is what allowed gives every member and so what landing run
 // gives the landing; it makes go read no file of variables, and is no switch. Any other GOENV is one: a path, an
 // empty value, another case of the value, and the name in lower case. Planted failure: GOENV=off refused as any GOENV
 // is, as before.
@@ -240,7 +240,7 @@ func TestIsSwitchNamesOnlyTheToolsPrefixes(t *testing.T) {
 	}
 }
 
-// TestGateKeptGivesEachNameItsReason holds the gate's table (gragas#2181): each name has a reason, is listed once
+// TestGateKeptGivesEachNameItsReason holds the gate's table: each name has a reason, is listed once
 // in any case, and is none of the system's, which go-proc names (proc.Needed, proc.HomeEnv).
 func TestGateKeptGivesEachNameItsReason(t *testing.T) {
 	t.Parallel()
@@ -267,7 +267,7 @@ func TestGateKeptGivesEachNameItsReason(t *testing.T) {
 // TestTheBrowserEnginesReachTheMembers: GRAGAS_BROWSER_ENGINES, which CI's landing and a builder's static job set
 // to chromium on the run of their members, reaches explorer-test through the allowlist in any case, as a name the
 // table does not hold does not. Planted failure: the name left out of gateKept was dropped, so the static job ran
-// WebKit with Chromium's libraries alone and was red (gragas#138).
+// WebKit with Chromium's libraries alone and was red.
 func TestTheBrowserEnginesReachTheMembers(t *testing.T) {
 	t.Parallel()
 	for _, kv := range []string{"GRAGAS_BROWSER_ENGINES=chromium", "gragas_browser_engines=chromium"} {
@@ -300,7 +300,7 @@ func TestTheRunReadsGoPrivateFromThePersonsOwnFileAlone(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// GONOPROXY=none is testenv.GoOffline's (gragas#2283): the person's own file is what this test reads it from.
+	// GONOPROXY=none is testenv.GoOffline's: the person's own file is what this test reads it from.
 	env := append(withoutVars(configtest.Inherited(), append(names, "GOENV", "GONOPROXY")), home...)
 	cmd := exec.CommandContext(t.Context(), "go", "env", "GOENV")
 	cmd.Env = env

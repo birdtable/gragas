@@ -55,15 +55,15 @@ type fields struct {
 	// The row: Order, the context and ending as the kit's constants, the
 	// summary, the two examples, the files written, the closing words as the
 	// model's constants, the kind of the --json document and the words after the name.
-	Order                          int
-	Context, Ends                  string
-	OptIn                          bool
-	Summary                        string
-	Examples                       [2]struct{ Line, Does string }
-	Writes, Exits                  string
-	JSON                           string
-	Then, NotYet                   string
-	HasThen, HasNotYet, NewPackage bool
+	Order               int
+	Context, Ends       string
+	OptIn               bool
+	Summary             string
+	Examples            [2]struct{ Line, Does string }
+	Writes, Exits       string
+	JSON                string
+	Then                string
+	HasThen, NewPackage bool
 }
 
 func fieldsOf(n Name, s Seed, then []string) (fields, error) {
@@ -85,10 +85,6 @@ func fieldsOf(n Name, s Seed, then []string) (fields, error) {
 		f.Examples[i].Line, f.Examples[i].Does = e[0], e[1]
 	}
 	f.HasThen = len(then) > 0
-	if n.Group != "" {
-		f.NotYet = quoted(slices.DeleteFunc(slices.Clone(then), func(v string) bool { return v == n.Verb }))
-		f.HasNotYet = f.NotYet != ""
-	}
 	var err error
 	if f.Context, err = named(contextNames(), "context", []string{s.Context}); err != nil {
 		return fields{}, err
@@ -105,7 +101,6 @@ func fieldsOf(n Name, s Seed, then []string) (fields, error) {
 // Paths of the folders a command is written in.
 const (
 	cmdDir     = "internal/cli/cmd/"
-	plannedDir = "internal/cli/planned/"
 	apiDir     = "internal/core/api/"
 	journeyDir = "internal/journeys/"
 )
@@ -135,20 +130,15 @@ func targets(n Name, newPackage bool) map[string]string {
 type Plan struct {
 	// Files are new files, by path from the root.
 	Files map[string]string
-	// Removes are files that go: the planned row of the command, now built.
-	Removes []string
 	// Note is what the command's author still does by hand, said after the write.
 	Note string
 }
 
-// Paths are the files the plan writes and removes, sorted.
+// Paths are the files the plan writes, sorted.
 func (p Plan) Paths() []string {
 	var out []string
 	for path := range p.Files {
 		out = append(out, path)
-	}
-	for _, path := range p.Removes {
-		out = append(out, path+" (removed: the command is built)")
 	}
 	slices.Sort(out)
 	return out
@@ -227,51 +217,34 @@ func render(tmpl fs.FS, n Name, s Seed, then []string, newPackage bool) (map[str
 // Render is the files the templates make for a name with the stub row, in a
 // package that is new: what the golden example holds.
 func Render(tmpl fs.FS, n Name) (map[string]string, error) {
-	return render(tmpl, n, stub(n), thenOf(n, nil), true)
+	return render(tmpl, n, stub(n), thenOf(n), true)
 }
 
-// thenOf are the words after the name: the verb alone, or the planned ones with it.
-func thenOf(n Name, planned []string) []string {
+// thenOf are the words after the name: the verb of a group, none for a flat command.
+func thenOf(n Name) []string {
 	if n.Group == "" {
-		return planned
+		return nil
 	}
-	if slices.Contains(planned, n.Verb) {
-		return planned
-	}
-	return append(slices.Clone(planned), n.Verb)
+	return []string{n.Verb}
 }
 
 // Make is the plan for a name the caller has already held to Refuse. tmpl
-// holds the templates, tree the repository, planned the seed of the command's
-// planned row when it has one; no file it makes may exist. The plan removes
-// that planned row and edits nothing else.
-func Make(tmpl, tree fs.FS, n Name, planned *Seed) (Plan, error) {
+// holds the templates and tree the repository; no file it makes may exist, and
+// the plan edits nothing else.
+func Make(tmpl, tree fs.FS, n Name) (Plan, error) {
 	pkg := strings.TrimSuffix(cmdDir, "/") + "/" + n.Family()
 	_, err := fs.Stat(tree, pkg)
 	newPackage := err != nil
-	seed := stub(n)
-	if planned != nil {
-		seed = *planned
+	if n.Group != "" && newPackage {
+		return Plan{}, fmt.Errorf("%s has no package: its commands are still in the old table of internal/cli/root, and move into %s first", n.Group, pkg)
 	}
-	switch {
-	case n.Group != "" && newPackage && planned == nil:
-		return Plan{}, fmt.Errorf("%s has no package and no planned file: its commands are still in the old table of internal/cli/root, and move into %s first", n.Group, pkg)
-	case n.Group != "" && !newPackage:
-		planned = nil
-	}
-	files, err := render(tmpl, n, seed, thenOf(n, seed.Then), newPackage)
+	files, err := render(tmpl, n, stub(n), thenOf(n), newPackage)
 	if err != nil {
 		return Plan{}, err
 	}
 	plan := Plan{Files: files}
-	if planned != nil {
-		plan.Removes = []string{plannedDir + n.Family() + ".yaml"}
-		if _, err := fs.Stat(tree, plan.Removes[0]); err != nil {
-			return Plan{}, fmt.Errorf("%s: %w", plan.Removes[0], err)
-		}
-	}
 	if n.Group != "" && !newPackage {
-		plan.Note = "the package " + pkg + " exists: add " + n.Verb + " to its Row (Then, and out of NotYet) and to its New by hand"
+		plan.Note = "the package " + pkg + " exists: add " + n.Verb + " to its Row (Then) and to its New by hand"
 	}
 	for path := range plan.Files {
 		if _, err := fs.Stat(tree, path); err == nil {
@@ -283,8 +256,8 @@ func Make(tmpl, tree fs.FS, n Name, planned *Seed) (Plan, error) {
 
 // Outside is the paths of a plan that are not the command's own: a hand-written
 // file elsewhere in the tree, which a new command never touches (it is a new
-// folder, the core's operation and test files of the same name, and the planned
-// row it replaces; the rest is generated by task gen). An error names each.
+// folder and the core's operation and test files of the same name; the rest is
+// generated by task gen). An error names each.
 func Outside(n Name, p Plan) error {
 	own := func(path string) bool {
 		if !fs.ValidPath(path) {
@@ -297,11 +270,6 @@ func Outside(n Name, p Plan) error {
 	var bad []string
 	for path := range p.Files {
 		if !own(path) {
-			bad = append(bad, path)
-		}
-	}
-	for _, path := range p.Removes {
-		if path != plannedDir+n.Family()+".yaml" {
 			bad = append(bad, path)
 		}
 	}

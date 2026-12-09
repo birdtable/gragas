@@ -22,7 +22,7 @@ func marksRecord(base string, steps ...string) string {
 	return text
 }
 
-// TestTheGateHoldsTheMarksBaseToTheBase is gragas#825's guard on the record:
+// TestTheGateHoldsTheMarksBaseToTheBase is the guard on the record:
 // through the gate check, once the base's change record has a base line, a
 // head whose line differs, whose record has none, whose marks file is gone or
 // does not parse fails the gate, each saying why; a base read that fails, or a

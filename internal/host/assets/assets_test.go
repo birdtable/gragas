@@ -5,7 +5,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -142,11 +141,10 @@ func TestABuiltCopyReplacesThePlaceholderAndCarriesNoMarker(t *testing.T) {
 }
 
 // TestAFolderWithNothingYetIsEmbeddedWithItsReason: each data folder exists in
-// the tree and holds either a real file or a .placeholder that names the
-// milestone that fills it; the adapter hides that file.
+// the tree and holds either a real file or a .placeholder that says the folder
+// is empty; the adapter hides that file.
 func TestAFolderWithNothingYetIsEmbeddedWithItsReason(t *testing.T) {
 	t.Parallel()
-	milestone := regexp.MustCompile(`\bM[0-9]+[ab]?\b`)
 	embedded := assets.New()
 	for _, f := range dataFolders() {
 		if len(diskFiles(t, f)) > 0 {
@@ -157,8 +155,8 @@ func TestAFolderWithNothingYetIsEmbeddedWithItsReason(t *testing.T) {
 			t.Errorf("%s: no file and no .placeholder to say why: %v", f, err)
 			continue
 		}
-		if !milestone.Match(reason) {
-			t.Errorf("%s/.placeholder names no milestone: %q", f, reason)
+		if !strings.Contains(string(reason), "empty") {
+			t.Errorf("%s/.placeholder does not say the folder is empty: %q", f, reason)
 		}
 		if _, err := embedded.Read(f + "/.placeholder"); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("Read(%s/.placeholder) = %v, want it hidden", f, err)

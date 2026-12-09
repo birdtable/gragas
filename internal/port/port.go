@@ -437,8 +437,8 @@ type Lock interface {
 	// there, and matches ErrCarried.
 	Take(ctx context.Context, root model.Root, which model.Lock) (model.Hold, error)
 	// Wait takes the lock as Take does, with the same checks and the same
-	// order, and waits for another process that holds it until ctx ends
-	// (gragas#1690). The hold and its start time are Take's, in seconds, UTC,
+	// order, and waits for another process that holds it until ctx ends.
+	// The hold and its start time are Take's, in seconds, UTC,
 	// and a failed Wait answers the zero hold. When ctx has ended before Wait
 	// begins, the error is ctx's alone, as Take's is: no lock is looked at,
 	// so none is called held. When ctx ends while Wait waits on another

@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// drainNamed holds every run's Drain said where it is made
-// (gragas#1450): each proc.Cmd literal of the repository, shipped or test,
+// drainNamed holds every run's Drain said where it is made:
+// each proc.Cmd literal of the repository, shipped or test,
 // names Drain. Since go-proc v0.4.0 a zero Drain reads no pipe a process that
 // left the tree still holds once the tree is killed, and Windows refuses it;
 // on Unix a site that misses it only cuts its output short with no error, so

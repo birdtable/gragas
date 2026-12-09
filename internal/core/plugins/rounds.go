@@ -174,7 +174,7 @@ func FindingsRun(ctx context.Context, p port.Plugin, r Runner, in plugin.PlanReq
 
 // entriesRequest is the entries call of a read: what the plans were asked
 // with, and everything they gathered. The files a read returned are left out of
-// its Config, so a file counts once against the entries cap (gragas#2375); a
+// its Config, so a file counts once against the entries cap; a
 // read that returned none leaves the whole config.
 func entriesRequest(in plugin.PlanRequest, have []plugin.Result) plugin.EntriesRequest {
 	return plugin.EntriesRequest{ToolVersion: in.ToolVersion, Scratch: in.Scratch, Config: unread(in.Config, have), Have: have, Target: in.Target}

@@ -19,26 +19,7 @@ import (
 
 func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 
-// plannedRow is the planned row of decision as it stood while the command was
-// planned: a group with two verbs not yet built. The repository holds no planned
-// row of a group (decision, the last, is built), so the test owns this one and
-// writes it into its folder, where the generator reads it as a seed.
-const plannedRow = `name: decision
-order: 60
-context: R
-ends: plan
-summary: "Record a decision or supersede one"
-then: [new, supersede]
-examples:
-  - {line: "gragas decision new", does: "record a decision"}
-  - {line: "gragas decision supersede <slug>", does: "supersede a decision by a new one"}
-writes: ["decisions.yaml", "history.jsonl"]
-exits: ["done", "declined"]
-json: plan
-`
-
-// tree is the repository's command table and the planned row above, in a folder
-// of the test's own.
+// tree is the repository's command table, in a folder of the test's own.
 func tree(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -46,13 +27,11 @@ func tree(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for f, body := range map[string][]byte{"docs/commands.md": b, "internal/cli/planned/decision.yaml": []byte(plannedRow)} {
-		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, f)), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, f), body, 0o644); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.MkdirAll(filepath.Join(dir, "docs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "docs", "commands.md"), b, 0o644); err != nil {
+		t.Fatal(err)
 	}
 	return dir
 }
@@ -80,11 +59,11 @@ func TestADryRunWritesNothingAndApplyWritesTheFiles(t *testing.T) {
 	t.Parallel()
 	dir := tree(t)
 	before := files(t, dir)
-	code, out, _ := do(t, "command", "-C", dir, "decision", "restore")
+	code, out, _ := do(t, "command", "-C", dir, "show")
 	if code != exit.Done || !strings.Contains(out, "add --apply") || files(t, dir) != before {
 		t.Fatalf("a dry run: code %d, wrote %d files, said %q", code, files(t, dir)-before, out)
 	}
-	code, out, diag := do(t, "command", "-C", dir, "--apply", "decision", "restore")
+	code, out, diag := do(t, "command", "-C", dir, "--apply", "show")
 	if code != exit.Done {
 		t.Fatalf("apply: code %d: %s", code, diag)
 	}
@@ -94,16 +73,13 @@ func TestADryRunWritesNothingAndApplyWritesTheFiles(t *testing.T) {
 		}
 	}
 	if files(t, dir) != before+5 {
-		t.Errorf("apply left %d more files, want 5 (6 new, the planned row removed)", files(t, dir)-before)
+		t.Errorf("apply left %d more files, want 5", files(t, dir)-before)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "internal/cli/planned/decision.yaml")); err == nil {
-		t.Error("the planned row of decision is still there: the command is built")
+	b, _ := os.ReadFile(filepath.Join(dir, "internal/cli/cmd/show/command.go"))
+	if !strings.Contains(string(b), "package show") {
+		t.Errorf("the package of show is not there:\n%s", b)
 	}
-	b, _ := os.ReadFile(filepath.Join(dir, "internal/cli/cmd/decision/command.go"))
-	if !strings.Contains(string(b), "NotYet") || !strings.Contains(string(b), "package decision") {
-		t.Errorf("the package of decision does not keep the planned verbs not yet built:\n%s", b)
-	}
-	if code, _, diag := do(t, "command", "-C", dir, "--apply", "decision", "restore"); code != exit.Failed || !strings.Contains(diag, "already declared") && !strings.Contains(diag, "exists") {
+	if code, _, diag := do(t, "command", "-C", dir, "--apply", "show"); code != exit.Failed || !strings.Contains(diag, "already declared") && !strings.Contains(diag, "exists") {
 		t.Errorf("a second run was taken: %d %q", code, diag)
 	}
 }
@@ -175,15 +151,10 @@ func TestTheGoldenExampleIsWhatTheTemplatesRender(t *testing.T) {
 	}
 }
 
-// planOf is the plan for decision restore over dir, from the real templates.
+// planOf is the plan for show over dir, from the real templates.
 func planOf(t *testing.T, dir string) newcommand.Plan {
 	t.Helper()
-	rows, err := plannedRows(os.DirFS(dir))
-	if err != nil {
-		t.Fatal(err)
-	}
-	seed := seedOf(rows["decision"])
-	p, err := newcommand.Make(command.Files, os.DirFS(dir), newcommand.Name{Group: "decision", Verb: "restore"}, &seed)
+	p, err := newcommand.Make(command.Files, os.DirFS(dir), newcommand.Name{Verb: "show"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,29 +186,6 @@ func TestWriteNeverOverwritesAFileAndLeavesNoneOfItsPlanBehind(t *testing.T) {
 	for _, other := range paths[:len(paths)-1] {
 		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(other))); err == nil {
 			t.Errorf("%s was made and kept by a run that failed", other)
-		}
-	}
-}
-
-// TestAFailureLaterInTheWriteRemovesEveryFileMade: the planned file is a folder with something in it,
-// so its removal, the last step, fails, and each file made before it goes.
-func TestAFailureLaterInTheWriteRemovesEveryFileMade(t *testing.T) {
-	t.Parallel()
-	dir := tree(t)
-	p := planOf(t, dir)
-	reg := filepath.Join(dir, "internal", "cli", "planned", "decision.yaml")
-	if err := os.Remove(reg); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(reg, "held"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := write(dir, p); err == nil {
-		t.Fatal("a write to a folder succeeded")
-	}
-	for f := range p.Files {
-		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(f))); err == nil {
-			t.Errorf("%s was made and kept by a run that failed", f)
 		}
 	}
 }

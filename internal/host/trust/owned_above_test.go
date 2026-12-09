@@ -14,19 +14,19 @@ import (
 	testenv "github.com/birdtable/go-testkit"
 )
 
-// TestTheOwnedReadJudgesTheFoldersAbove (gragas#1800): ReadOwned judges
+// TestTheOwnedReadJudgesTheFoldersAbove: ReadOwned judges
 // every name on the way to the file, not the file alone, so an account that
 // may write a folder on the way cannot have another file read at the name.
 // Each of the four rows is refused,
 // with nothing read, a refusal that matches go-files' ErrNotOwners and a fix
-// that names the folder, of the reason FolderAbove (gragas#1897): a file in
+// that names the folder, of the reason FolderAbove: a file in
 // a folder others can write; this
 // account's other file put at the name by a hard link there; a missing file
 // in such a folder; and a link on the way, in a folder of this account's,
 // to a folder others can write that holds a file. The control, a file in a
 // folder only this account writes, is read. A name on the way that is a
 // file, not a folder, is NotRegular with no fix, as a pipe or a device on
-// Windows is (gragas#1897), not a folder another account can change. Risk:
+// Windows is, not a folder another account can change. Risk:
 // the names list, the settings file or the tools file is swapped by an
 // account that writes a folder above it and read with no notice (A48,
 // cli.config.12). Planted: the walk of the folders above taken out, so each
@@ -142,7 +142,7 @@ func TestTheOwnedReadJudgesTheFoldersAbove(t *testing.T) {
 	})
 }
 
-// TestAWalkRefusalIsTheReadsRefusalOfTheSameCause (gragas#1897): the walk's
+// TestAWalkRefusalIsTheReadsRefusalOfTheSameCause: the walk's
 // refusal of a folder above the file is the owned read's refusal of the same
 // cause. A name whose writers the walk cannot judge (Unjudged: a disk whose
 // owners go-files does not judge, or a volume that ignores ownership) is the
@@ -152,7 +152,7 @@ func TestTheOwnedReadJudgesTheFoldersAbove(t *testing.T) {
 // line that makes the folder this account's. A name on the way that is no
 // folder (NotPlain: on Windows a path that names a device or a pipe, or a
 // file where a folder is) is NotRegular, matching ErrNotPlain and not
-// ErrNotOwners, with no fix (gragas#1897). A test cannot attach a disk that
+// ErrNotOwners, with no fix. A test cannot attach a disk that
 // ignores ownership, so the walk's refusal is built here. Risk: every settings
 // read on a home on a nosuid disk, or on a volume that ignores ownership, is
 // said to be below a folder another account can change, with a fix that

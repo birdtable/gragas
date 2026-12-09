@@ -76,15 +76,15 @@ func (discard) Write(p []byte) (int, error) { return len(p), nil }
 // index, so a new file is in the copy once it is added), not its history, not
 // what a build or a test wrote beside them, and the pinned tools by a link.
 // The live tree is read for the list and the bytes at this moment and never
-// again, so what another package writes into it afterwards is not in the copy
-// (gragas#1324). What leftOut names is not copied.
+// again, so what another package writes into it afterwards is not in the copy.
+// What leftOut names is not copied.
 func copyTree(ctx context.Context, src, dst string) error {
 	if err := linkTools(src, dst); err != nil {
 		return err
 	}
 	// go-gitrun's gitenv: no GIT_ name a hook or a caller set points the list at
 	// another repository or index, and no system or global config, optional
-	// lock, hook or fsmonitor runs in a read (gragas#2262). Its -C src names
+	// lock, hook or fsmonitor runs in a read. Its -C src names
 	// the folder, so the command sets no Dir: a relative src would be read twice.
 	cmd := exec.CommandContext(ctx, "git")
 	cmd.Args = append(cmd.Args, gitenv.ReadArgs(src, "ls-files", "-z", "--cached")...)
@@ -131,8 +131,8 @@ func copyTree(ctx context.Context, src, dst string) error {
 // would through a link to nothing. A .tools that is itself a link, as in a
 // copy of a copy, is linked at the folder it leads to, as go-files'
 // confine.Resolve follows it: one hop at a time, a junction among them on
-// Windows, which filepath.EvalSymlinks has not followed since Go 1.23
-// (gragas#1589). Resolve answers a missing name as written, so a src with no
+// Windows, which filepath.EvalSymlinks has not followed since Go 1.23.
+// Resolve answers a missing name as written, so a src with no
 // .tools is told by the os.Stat after it.
 func linkTools(src, dst string) (err error) {
 	tools, err := confine.Resolve(filepath.Join(mustAbs(src), ".tools"))

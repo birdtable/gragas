@@ -64,9 +64,10 @@ func releaseWorkflowProblems(release string, cross []string) []string {
 		out = append(out, "release.yml runs on something other than the push of a v* tag")
 	}
 	if strings.Contains(release, "secrets.") {
-		out = append(out, "release.yml reads a secret: it publishes nothing")
+		out = append(out, "release.yml reads a secret: it publishes with GITHUB_TOKEN alone")
 	}
 	out = append(out, releaseTokenProblems(w)...)
+	out = append(out, releasePublishProblems(w)...)
 	out = append(out, releaseBuildProblems(w, cross)...)
 	out = append(out, releaseReadProblems(w)...)
 	out = append(out, releaseInstallProblems(w)...)
@@ -134,8 +135,8 @@ func installCallProblems(text string) []string {
 	return out
 }
 
-// releaseTokenProblems: the workflow's token reads contents alone, and the record job's the
-// Actions runs too; no other job is given one of its own.
+// releaseTokenProblems: the workflow's token reads contents alone, the record job's the
+// Actions runs too, and the publish job's writes contents; no other job is given one of its own.
 func releaseTokenProblems(w releaseWorkflow) []string {
 	var out []string
 	if !maps.Equal(w.Permissions, map[string]string{"contents": "read"}) {
@@ -143,12 +144,72 @@ func releaseTokenProblems(w releaseWorkflow) []string {
 	}
 	for name, j := range w.Jobs {
 		want := map[string]string(nil)
-		if name == "record" {
+		switch name {
+		case "record":
 			want = map[string]string{"contents": "read", "actions": "read"}
+		case "publish":
+			want = map[string]string{"contents": "write"}
 		}
 		if (j.Permissions != nil || want != nil) && !maps.Equal(j.Permissions, want) {
-			out = append(out, "release.yml's "+name+" job is given a token other than its own: only record reads the Actions runs")
+			out = append(out, "release.yml's "+name+" job is given a token other than its own: only record reads the Actions runs, and only publish writes contents")
 		}
+	}
+	return out
+}
+
+// releasePublishProblems: the publish job waits for every proving job and runs only when each ended
+// success, by its own check of each result; it builds nothing, so it runs no build tool and sets up no
+// toolchain; it takes the release artifact compare uploaded; it creates the release a draft, checks
+// the draft's assets, and undrafts it after that check and once.
+func releasePublishProblems(w releaseWorkflow) []string {
+	j, ok := w.Jobs["publish"]
+	if !ok {
+		return []string{"release.yml has no publish job"}
+	}
+	var out []string
+	proving := []string{"record", "build", "compare", "install"}
+	got := slices.Sorted(slices.Values(j.Needs))
+	if !slices.Equal(got, slices.Sorted(slices.Values(proving))) {
+		out = append(out, "release.yml's publish job does not wait for record, build, compare and install")
+	}
+	if !strings.Contains(j.If, "success()") {
+		out = append(out, "release.yml's publish job does not run on success() alone")
+	}
+	for _, p := range proving {
+		if !strings.Contains(j.If, "needs."+p+".result == 'success'") {
+			out = append(out, "release.yml's publish job does not check that "+p+" ended success")
+		}
+	}
+	run := runsOf(w, "publish")
+	for _, s := range j.Steps {
+		if strings.HasPrefix(s.Uses, "actions/setup-") || strings.HasPrefix(s.Uses, "actions/checkout@") {
+			out = append(out, "release.yml's publish job sets up or checks out something: it builds nothing")
+		}
+	}
+	for _, b := range []string{"go build", "go run", "go tool", "goreleaser", "task "} {
+		if strings.Contains(run, b) {
+			out = append(out, "release.yml's publish job runs "+b+": it builds nothing")
+		}
+	}
+	if !slices.ContainsFunc(j.Steps, func(s ciStep) bool {
+		return s.Uses == "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333" && s.With["name"] == "release"
+	}) {
+		out = append(out, "release.yml's publish job does not take the release artifact compare uploaded")
+	}
+	create, check, undraft := strings.Index(run, "gh release create"), strings.Index(run, "isDraft"), strings.Index(run, "--draft=false")
+	createLine := ""
+	if create >= 0 {
+		createLine, _, _ = strings.Cut(run[create:], "\n")
+	}
+	switch {
+	case create < 0 || !strings.Contains(createLine, " --draft "):
+		out = append(out, "release.yml's publish job does not create the release a draft")
+	case check < create:
+		out = append(out, "release.yml's publish job does not check the draft's assets after it creates it")
+	case undraft < check:
+		out = append(out, "release.yml's publish job undrafts the release before it checks its assets, or never")
+	case strings.Count(run, "--draft=false") != 1:
+		out = append(out, "release.yml's publish job undrafts the release more than once")
 	}
 	return out
 }
@@ -193,11 +254,22 @@ func releaseReadProblems(w releaseWorkflow) []string {
 		`select(.name == "test" or (.name | startswith("test (")))`, "Linux was proved by the drain's run",
 		"Windows and macOS were not proved for this tag", `select((.name | startswith("os (")) or .name == "race-macos")`,
 		"for information alone and no condition of this tag",
-		"long-runs.yml/runs?event=schedule&branch=main", `--jq .head_sha`, "for f in go.mod go.sum tools/go.mod tools/go.sum; do",
+		"for ev in schedule workflow_dispatch; do", "long-runs.yml/runs?event=$ev&branch=main&status=completed",
+		"sort -k2 | tail -n 1", "-le 172800", `--jq .display_title`, `"long runs at $night"`, `[ "$a" = "$b" ]`, `--jq .head_sha`, "for f in go.mod go.sum tools/go.mod tools/go.sum; do",
 		`select(.name == "vuln")`, "fails closed",
 	} {
 		if !strings.Contains(record, want) {
 			out = append(out, "release.yml's record job does not read "+want)
+		}
+	}
+	// The long-runs query accepts a schedule and a dispatch and nothing else: no other event name
+	// (a pull request's labelled run above all) and no query without an event.
+	if strings.Count(record, "long-runs.yml/runs?") != 1 {
+		out = append(out, "release.yml's record job does not read long-runs.yml runs by one query")
+	}
+	for _, ev := range []string{"pull_request", "push", "repository_dispatch"} {
+		if strings.Contains(record, "event="+ev) {
+			out = append(out, "release.yml's record job reads long-runs.yml runs of event "+ev)
 		}
 	}
 	out = append(out, releaseProofProblems(w, record)...)
@@ -249,10 +321,12 @@ func runsOf(w releaseWorkflow, job string) string {
 	return b.String()
 }
 
-// TestTheReleaseWorkflowProvesATagAndPublishesNothing: release.yml runs on a v* tag's push alone and
+// TestTheReleaseWorkflowProvesATagAndPublishesItLast: release.yml runs on a v* tag's push alone and
 // runs no test, and test.yml runs on no tag, so the record job is the one verdict on a tag; its
-// token reads contents, and the record job's the Actions runs too; it reads no secret; it builds
-// twice with goreleaser for the Taskfile's systems, publishing nothing; and compare waits for the
+// token reads contents, the record job's the Actions runs too and the publish job's writes contents;
+// it reads no secret; it builds twice with goreleaser for the Taskfile's systems, publishing
+// nothing; the publish job waits for record, build, compare and install, checks each result,
+// builds nothing and undrafts its release only after the draft's assets are checked; and compare waits for the
 // record and both builds, then compares, checks and verifies in that order. The record job asks
 // gragas-dev proved --on tag for the green run of main's push at the tagged commit, and holds the
 // nightly's module graph to the tag's. Last, the install job calls install-run.yml over a's archives
@@ -264,7 +338,7 @@ func runsOf(w releaseWorkflow, job string) string {
 // again, no install, an install ahead of compare or of a second build, and install-run.yml not
 // callable, building beside the caller's archives, naming the snapshot's archive, cancelling a tag's
 // run or reading its own artifact in place of the caller's.
-func TestTheReleaseWorkflowProvesATagAndPublishesNothing(t *testing.T) {
+func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	t.Parallel()
 	release, test := read(t, releaseWorkflowFile), read(t, testWorkflowFile)
 	cross, err := systems()
@@ -307,6 +381,13 @@ func TestTheReleaseWorkflowProvesATagAndPublishesNothing(t *testing.T) {
 		"no install":                {plant(release, "uses: ./.github/workflows/install-run.yml", "uses: ./.github/workflows/test.yml"), "install job does not call install-run.yml"},
 		"install before compare":    {plant(release, "    needs: [compare]\n", "    needs: [build]\n"), "does not wait for compare alone"},
 		"a second build installed":  {plant(release, "      archives: dist-a\n", "      archives: ''\n"), "does not install the tag's own archives"},
+		"publish skips install":     {plant(release, "    needs: [record, build, compare, install]\n", "    needs: [record, build, compare]\n"), "publish job does not wait for record, build, compare and install"},
+		"publish skips a result":    {plant(release, " && needs.compare.result == 'success'", ""), "does not check that compare ended success"},
+		"another job writes":        {plant(release, "    timeout-minutes: 15\n    steps:\n", "    timeout-minutes: 15\n    permissions:\n      contents: write\n    steps:\n"), "compare job is given a token other than its own"},
+		"publish reads a secret":    {plant(release, "GH_TOKEN: ${{ github.token }}\n          REPO: ${{ github.repository }}\n          TAG: ${{ github.ref_name }}\n          DIR", "GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}\n          REPO: ${{ github.repository }}\n          TAG: ${{ github.ref_name }}\n          DIR"), "reads a secret"},
+		"publish builds":            {plant(release, "          v=${TAG#v}\n          want=(checksums.txt)\n", "          go build ./...\n          v=${TAG#v}\n          want=(checksums.txt)\n"), "publish job runs go build"},
+		"undraft before the check":  {plant(release, "          gh release create ", "          gh release edit \"$TAG\" --repo \"$REPO\" --draft=false\n          gh release create "), "undrafts the release before it checks"},
+		"not created a draft":       {plant(release, "--repo \"$REPO\" --draft --verify-tag", "--repo \"$REPO\" --verify-tag"), "does not create the release a draft"},
 	} {
 		got := strings.Join(releaseWorkflowProblems(c.release, cross), "\n")
 		if !strings.Contains(got, c.says) {
@@ -369,7 +450,7 @@ func recordLegRead(t *testing.T, release string) string {
 		t.Fatal(err)
 	}
 	record := runsOf(w, "record")
-	i, j := strings.Index(record, "legs=$(gh api"), strings.Index(record, "last=$(gh api")
+	i, j := strings.Index(record, "legs=$(gh api"), strings.Index(record, "cands=")
 	if i < 0 || j < i {
 		t.Fatalf("the record job has no read of main's test jobs ahead of the nightly's:\n%s", record)
 	}
@@ -491,5 +572,17 @@ func TestTheRecordJobSaysWhatMainsRunRan(t *testing.T) {
 		if same {
 			t.Errorf("%s: %s still reads as the real read does; the test reads nothing:\n%s", plant, p.under, said)
 		}
+	}
+}
+
+// TestTheLongRunsTitleNamesTheCommitItRead: the record job accepts a dispatched long-runs run only when
+// its title is "long runs at <head_sha>", so long-runs.yml's run-name must carry the commit the jobs
+// check out: a dispatch's sha input first, a pull request's head, else the run's own sha.
+func TestTheLongRunsTitleNamesTheCommitItRead(t *testing.T) {
+	t.Parallel()
+	text := read(t, longRunsFile)
+	const want = "run-name: long runs at ${{ inputs.sha || github.event.pull_request.head.sha || github.sha }}"
+	if !strings.Contains(text, want) {
+		t.Errorf("%s lacks %q, so a dispatch at another commit could stand for a tag", longRunsFile, want)
 	}
 }

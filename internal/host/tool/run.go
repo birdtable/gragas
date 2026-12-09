@@ -214,7 +214,7 @@ func startRefused(l launch, err error) error {
 // gragas sets none of its own, runs c as it is: no
 // TreeMemory and no peak are asked of go-proc, so it runs on every host,
 // one that holds no run's memory among them. A launch with a limit set
-// asks go-proc, by proc.HoldsTreeMemory (go-proc#417), what this system can
+// asks go-proc, by proc.HoldsTreeMemory, what this system can
 // hold here, with no branch on the system of its own:
 //
 //   - c held to treeMemory and reading its peak: where go-proc holds it (a

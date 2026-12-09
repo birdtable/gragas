@@ -7,10 +7,8 @@ package kit
 // The command registry (cli.commands.26): every command gragas decided on,
 // declared once. Help, the bare menu, the README's command table, docs/commands.md
 // and the command-tree file are all made from it, so a document says only what
-// the code does (cli.commands.9): a command decided and not built is a row here
-// marked not built and is absent from the command tree, and a test fails when
-// one appears in the tree. A command enters the tree in the milestone that
-// builds it and its row changes state in the same change.
+// the code does (cli.commands.9): a command is a row here when it is in the
+// command tree, and a test fails when the tree and the rows differ.
 
 import (
 	"errors"
@@ -47,12 +45,8 @@ const (
 // State is where a command stands in the tree.
 type State string
 
-// The two states. Built is in the tree. NotBuilt is decided and absent from
-// the tree.
-const (
-	Built    State = "built"
-	NotBuilt State = "not built"
-)
+// Built is the one state: the command is in the tree.
+const Built State = "built"
 
 // FailsClosed is the annotation of a command whose crash is a no: the
 // root's one recover ends it refused, exit 5, and not failed, and the
@@ -99,12 +93,7 @@ type Command struct {
 	// then one SARIF document on stdout (spec 15.5). A row that takes it ends
 	// on findings among its words.
 	SARIF bool
-	// NotYet are the words of Then that are not built while the row is: a
-	// family whose first verb ships before its last. Each stays on the
-	// not-built list as "name word" and in the documents, and is absent from
-	// the command tree.
-	NotYet []string
-	State  State
+	State State
 	// Order is the row's place in the table of spec 15.1, so two commands
 	// cannot claim one slot. A row declared with none takes the next free
 	// slot when the registry is assembled.
@@ -213,11 +202,6 @@ func (c Command) problems(twice bool) []string {
 	if c.Summary == "" || c.JSONKind == "" || len(c.Exits) == 0 || c.Context == "" || c.Ends == "" || c.State == "" {
 		fail("a field is empty")
 	}
-	for _, w := range c.NotYet {
-		if !slices.Contains(c.Then, w) {
-			fail("%q is not built yet and is not one of its words", w)
-		}
-	}
 	return append(out, c.exitProblems()...)
 }
 
@@ -248,49 +232,13 @@ func (r Registry) Find(name string) (Command, bool) {
 	return Command{}, false
 }
 
-// InTree are the rows that belong in the command tree: the built ones.
-func (r Registry) InTree() []Command {
-	var out []Command
-	for _, c := range r.rows {
-		if c.State != NotBuilt {
-			out = append(out, c)
-		}
-	}
-	return out
-}
-
-// NotBuilt is the not-built list: decided, absent from the tree.
-func (r Registry) NotBuilt() []Command {
-	var out []Command
-	for _, c := range r.rows {
-		if c.State == NotBuilt {
-			out = append(out, c)
-		}
-	}
-	return out
-}
-
-// NotBuiltWords are the not-built list as it is typed: a row not built, and
-// each word of a built family that is not built yet.
-func (r Registry) NotBuiltWords() []string {
-	var out []string
-	for _, c := range r.rows {
-		if c.State == NotBuilt {
-			out = append(out, c.Usage())
-			continue
-		}
-		for _, w := range c.NotYet {
-			out = append(out, c.Name+" "+w)
-		}
-	}
-	return out
-}
+// InTree are the rows that belong in the command tree: every row.
+func (r Registry) InTree() []Command { return slices.Clone(r.rows) }
 
 // TreeProblems lists where tree and registry disagree: inTree is the names of
 // the commands the tree holds, and it is held against the rows. A command in
-// the tree the registry does not list or lists as not built, and a built
-// row the tree lacks. cobra's own help and completion are not commands
-// of ours, so the caller leaves them out.
+// the tree the registry does not list, and a row the tree lacks. cobra's own
+// help and completion are not commands of ours, so the caller leaves them out.
 func (r Registry) TreeProblems(inTree []string) []string {
 	var out []string
 	has := map[string]bool{}
@@ -299,17 +247,13 @@ func (r Registry) TreeProblems(inTree []string) []string {
 			continue
 		}
 		has[name] = true
-		row, ok := r.Find(name)
-		switch {
-		case !ok:
+		if _, ok := r.Find(name); !ok {
 			out = append(out, name+" is in the tree and not in the registry")
-		case row.State == NotBuilt:
-			out = append(out, name+" is on the not-built list and in the tree")
 		}
 	}
 	for _, c := range r.InTree() {
 		if c.Name != "help" && !has[c.Name] {
-			out = append(out, c.Name+" is "+string(c.State)+" in the registry and not in the tree")
+			out = append(out, c.Name+" is in the registry and not in the tree")
 		}
 	}
 	slices.Sort(out)
@@ -327,13 +271,6 @@ func (c Command) Usage() string {
 // Of is a registry of rows as they are, unchecked: NewRegistry is the check,
 // and a test holds the rows of the program to it.
 func Of(rows []Command) Registry { return Registry{rows: rows} }
-
-// NotYetExample is whether the example types a word of the row that is not
-// built yet, which help must not offer (cli.commands.9).
-func (c Command) NotYetExample(e Example) bool {
-	f := strings.Fields(e.Line)
-	return len(f) > 2 && slices.Contains(c.NotYet, f[2])
-}
 
 // Assemble is the registry of the rows a table declares and the rows the command
 // packages declare, in the order of their Order. A row with none takes the next

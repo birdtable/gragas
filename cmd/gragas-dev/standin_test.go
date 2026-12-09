@@ -41,7 +41,7 @@ func standInChild() (code int, ok bool) {
 // byte: the tools-check tests plant node's Windows line, a carriage return before its newline.
 const standinNodeFile = "node.out"
 
-// standinNode is the stand-in node of the tools-check tests (gragas#1655, X106): it answers
+// standinNode is the stand-in node of the tools-check tests (X106): it answers
 // --version with the bytes of standinNodeFile beside it, and anything else with exit 9.
 func standinNode() int {
 	// tools-check starts node by its path with the bare word as Args[0], so the file is found
@@ -115,8 +115,8 @@ func standinTask() int {
 		line += " " + k + "=" + os.Getenv(k)
 	}
 	// A task the settings hang waits past any run's timeout a test gives it, so the
-	// run is ended, its tree killed (gragas#2263); it logs nothing. It says on its output that it waits, the signal
-	// a test that ends the run while it waits waits on (gragas#2600).
+	// run is ended, its tree killed; it logs nothing. It says on its output that it waits, the signal
+	// a test that ends the run while it waits waits on.
 	if slices.Contains(strings.Fields(cfg["hang"]), args[0]) {
 		_, _ = os.Stdout.WriteString("standin: " + args[0] + " waits\n")
 		time.Sleep(time.Hour)
@@ -126,7 +126,7 @@ func standinTask() int {
 	if slices.Contains(strings.Fields(cfg["fail"]), args[0]) {
 		code = 1
 	}
-	// As go-task does, TASK_DRY makes any task a dry run that exits 0 (gragas#2161).
+	// As go-task does, TASK_DRY makes any task a dry run that exits 0.
 	if os.Getenv("TASK_DRY") != "" {
 		code = 0
 	}

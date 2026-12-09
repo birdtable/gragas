@@ -52,9 +52,14 @@ two lines that wire the guard are printed for you to add.
 A project gets a pin, a lock that records your yes and a state
 file, for the release you name by where it is (--from), its
 version and the hash its tree must have, as the maintainer
-states it. The release is fetched only with --apply.
+states it. At a terminal it then asks which parts to follow, as
+a numbered list by layer, and the plan says how many rules apply.
 
-Without --apply it prints the plan and writes nothing.
+Without --apply it prints the plan and writes nothing in the
+folder; to show what the release holds it fetches the release
+into the releases cache, outside the folder: it is placed
+there, then verified before any use, and a mismatch is
+discarded.
 
   gragas init --kind rulebook --name my-rules --owner me
   gragas init --kind rulebook --name my-rules --owner me --apply

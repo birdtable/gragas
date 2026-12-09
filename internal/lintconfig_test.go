@@ -164,10 +164,10 @@ func requiredSettings() []string {
 // absentSettings are the settings that would silence a finding and that
 // neither file holds today: a linter turned off, paths left out of the lint,
 // build tags that leave a file out, and the issue filters that report only
-// what a revision, a merge base or a patch adds (gragas#1750). The preset
+// what a revision, a merge base or a patch adds. The preset
 // holds each as the repository does, absent or not, and each is absent or
 // set to nothing (TestNoSilencerSettingIsHeld). Last is warn-unused, which
-// silences nothing: it is compared here, and gragas#1733 sets it.
+// silences nothing: it is compared here.
 func absentSettings() []string {
 	return append(silencerSettings(), "linters.exclusions.warn-unused")
 }
@@ -193,7 +193,7 @@ func silencerSettings() []string {
 // and leaves a finding out with no exclusion rule and no nolint to show for
 // it, so both files hold each as false: forbidigo's exclude-godoc-examples
 // skips every ban inside an Example, and the whole of a test file whose one
-// declaration of note is an Example (forbidigo v2.3.1, gragas#1750 C4).
+// declaration of note is an Example (forbidigo v2.3.1).
 func offSettings() []string {
 	return []string{"linters.settings.forbidigo.exclude-godoc-examples"}
 }
@@ -224,8 +224,8 @@ func silencersHeld(doc *ordered.Map) []string {
 }
 
 // TestNoSilencerSettingIsHeld: neither .golangci.yml nor the preset holds a
-// silencer setting, and both hold each off setting as false (gragas#1719
-// C4, gragas#1750). Planted: each silencer key with a value is refused; each
+// silencer setting, and both hold each off setting as false.
+// Planted: each silencer key with a value is refused; each
 // with nothing, and a document with none, are not; an off setting left out
 // or true is refused, and false is not.
 func TestNoSilencerSettingIsHeld(t *testing.T) {

@@ -447,7 +447,7 @@ func TestEveryPackageHasALayer(t *testing.T) {
 // closure and no vacuous suite (go.style.6); the source checks; and the
 // build recipes (arch.layers.10).
 func TestTheTreeKeepsTheTable(t *testing.T) {
-	t.Parallel() // tree hands each caller its own copy of the snapshot's world (gragas#1194)
+	t.Parallel() // tree hands each caller its own copy of the snapshot's world
 	tb, w := tree(t)
 	checks := map[string]func(*testing.T) []string{
 		"imports":       func(*testing.T) []string { return edges(tb, w) },
@@ -560,7 +560,7 @@ func TestAContractSuiteInNonTestCodeFails(t *testing.T) {
 }
 
 // TestTheRepositoryTestsHelpersInNonTestCodeFail: internal/repo/repotest, the helpers the
-// repository's tests share (gragas#2648), is test support like gatetest: a stand-in, so a
+// repository's tests share, is test support like gatetest: a stand-in, so a
 // production file that imports it breaks the table and the generated lint denies it outside
 // _test.go files. The control: a test file of the same package may import it.
 func TestTheRepositoryTestsHelpersInNonTestCodeFail(t *testing.T) {
@@ -595,7 +595,7 @@ func TestTheRepositoryTestsHelpersInNonTestCodeFail(t *testing.T) {
 // after the merge. A tree with no file named for a system passes: the census
 // drives those files to zero and TestNoNewOsCode keeps them there, so the
 // check proves itself on a planted fixture instead
-// (TestTheSystemFileCheckSeesAnImportTheReadMissed, gragas#1563).
+// (TestTheSystemFileCheckSeesAnImportTheReadMissed).
 func TestAFileForOneSystemCannotHideItsImports(t *testing.T) {
 	t.Parallel()
 	_, w := tree(t)
@@ -619,7 +619,7 @@ func TestAFileForOneSystemCannotHideItsImports(t *testing.T) {
 
 // TestTheSystemFileCheckSeesAnImportTheReadMissed holds the check of
 // TestAFileForOneSystemCannotHideItsImports on a planted package, since the
-// real tree may name no file for a system (gragas#1563): x_linux.go imports
+// real tree may name no file for a system: x_linux.go imports
 // os/user, which the package's imports, as the tree was read, do not hold, and
 // the check says so. The controls: x.go, named for no system, is not its to
 // judge, and the same file passes when the imports hold it. The plant: with

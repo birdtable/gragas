@@ -7,7 +7,7 @@ import (
 )
 
 // sandboxImport is go-proc's block, which the blocked child sets on itself
-// before it execs the program it was given (gragas#1455).
+// before it execs the program it was given.
 const sandboxImport = "github.com/birdtable/go-proc/sandbox"
 
 // blockedChildren holds the kind of the block's self-start: a package whose

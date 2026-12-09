@@ -63,7 +63,7 @@ func TestHangs(t *testing.T) { time.Sleep(time.Hour) }
 	return string(res.Stdout) + string(res.Stderr), err == nil && res.Code == 0
 }
 
-// TestAHungTestEndsWithItsStacksUnderHatch holds the order of the two timeouts (gragas#1471): a test
+// TestAHungTestEndsWithItsStacksUnderHatch holds the order of the two timeouts: a test
 // member's hung test is ended by go test's own -timeout, which prints every goroutine's stack, and not
 // by hatch's --timeout, which kills the tree and prints none. It runs the pinned hatch the way the
 // Taskfile does, with go test's timeout under hatch's, and the plant is the two at one value, where

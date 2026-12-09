@@ -27,12 +27,13 @@ func smokeLines(text string) (pairs [][2]string, bad []string) {
 	return pairs, bad
 }
 
-// treeCommands are the commands of docs/commands.md's "In the tree" table, the first word of
-// each row's first cell.
+// treeCommands are the commands of docs/commands.md's table, the first word of
+// each row's first cell. It reads up to the first "## " heading, after an
+// "In the tree" heading if the document has one.
 func treeCommands(doc string) []string {
-	_, rest, ok := strings.Cut(doc, "## In the tree\n")
-	if !ok {
-		return nil
+	rest := doc
+	if _, after, ok := strings.Cut(doc, "## In the tree\n"); ok {
+		rest = after
 	}
 	var out []string
 	for l := range strings.SplitSeq(rest, "\n") {
@@ -49,7 +50,7 @@ func treeCommands(doc string) []string {
 
 // smokeProblems holds the smoke list to the commands in the tree and to the journey tests: a
 // command with no line, a line with no command, a test that is not defined, a command twice, and an
-// empty list (gragas#1733, class 5: a gate list not updated).
+// empty list (class 5: a gate list not updated).
 func smokeProblems(smoke, commands, journeys string) []string {
 	pairs, out := smokeLines(smoke)
 	cmds := treeCommands(commands)

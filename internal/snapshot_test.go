@@ -26,7 +26,7 @@ import (
 // The read is made from a test's body, never from TestMain before m.Run: Go
 // records the files a test opens, the key of its test cache, only inside
 // m.Run, so a file read before it is in no key, and a change to it would
-// replay the package's checks from the cache (gragas#1222).
+// replay the package's checks from the cache.
 
 // theTree is the one read of the tree the package's tests share: once reads it
 // into snap on the first call of snap(), and asked holds the go list runs and

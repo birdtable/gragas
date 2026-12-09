@@ -9,8 +9,7 @@ import (
 
 // word is the value testdata/words.txt holds under key: a word a quoting test
 // holds to, whose bytes name a system's variable or path. Each line is a key
-// and a value, tab-separated, with the escapes \\ and \t (the convention of
-// #1708).
+// and a value, tab-separated, with the escapes \\ and \t.
 func word(t *testing.T, key string) string {
 	t.Helper()
 	b, err := fs.ReadFile(os.DirFS("testdata"), "words.txt")

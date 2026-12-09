@@ -66,7 +66,7 @@ These fifty-four rules of the cli part cover commands, config, environment, erro
 
 ## Look
 
-- **cli.look.1** (Hard, active): Held in one repository with a plant, planned for the others. The rule describes a seam, not a library, so it holds the same in TypeScript. depguard is GPL-3.0 and runs inside golangci-lint as a tool, so there is no linking concern.
+- **cli.look.1** (Hard, active): Held in one repository, with a plant. The rule describes a seam, not a library, so it holds the same in TypeScript. depguard is GPL-3.0 and runs inside golangci-lint as a tool, so there is no linking concern.
 
 ## Output
 

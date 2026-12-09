@@ -144,7 +144,7 @@ func (v *ReportDocumentPin) fromAt(c canon.Value, at string) error {
 	)
 }
 
-// ReportDocumentSectionsPerRuleObservation is has the shape the schema gives it.
+// ReportDocumentSectionsPerRuleObservation is how the project's config stands for the rule. as-set (the project runs the entry as the preset ships it) and excluded (an overlay dropped the rule, so the config does not hold it) are values of 1.5; a reader of an earlier minor, or one that meets a value it does not know, reads the entry as not observed and ignores the value, never as held.
 type ReportDocumentSectionsPerRuleObservation string
 
 // The values of ReportDocumentSectionsPerRuleObservation.
@@ -152,6 +152,8 @@ const (
 	ReportDocumentSectionsPerRuleObservationHeld        ReportDocumentSectionsPerRuleObservation = "held"
 	ReportDocumentSectionsPerRuleObservationNotHeld     ReportDocumentSectionsPerRuleObservation = "not held"
 	ReportDocumentSectionsPerRuleObservationNotObserved ReportDocumentSectionsPerRuleObservation = "not observed"
+	ReportDocumentSectionsPerRuleObservationAsSet       ReportDocumentSectionsPerRuleObservation = "as-set"
+	ReportDocumentSectionsPerRuleObservationExcluded    ReportDocumentSectionsPerRuleObservation = "excluded"
 )
 
 // ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentSectionsPerRuleObservation.
@@ -228,6 +230,7 @@ type ReportDocumentSectionsPerRule struct {
 	// Since contract 1.0.
 	// Absent means [].
 	Marks []Slug `json:"marks,omitempty"`
+	// how the project's config stands for the rule. as-set (the project runs the entry as the preset ships it) and excluded (an overlay dropped the rule, so the config does not hold it) are values of 1.5; a reader of an earlier minor, or one that meets a value it does not know, reads the entry as not observed and ignores the value, never as held..
 	// Display only.
 	// Since contract 1.0.
 	// Absent means "held".

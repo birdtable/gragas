@@ -106,7 +106,7 @@ vars:
   # setting is a var each caller forwards (a test holds that every commit member does) and the file env: turns it into off.
   NO_NETWORK: "0"
   # Files go build, vet and test read besides the .go files: the embedded folders (a test names any new one).
-  EMBED_DIRS: internal/cli/planned internal/dev/templates/command internal/host/assets internal/host/term internal/config/vars_system.txt internal/port/contracttest/testdata
+  EMBED_DIRS: internal/dev/templates/command internal/host/assets internal/host/term internal/config/vars_system.txt internal/port/contracttest/testdata
   GO_INPUTS: "'*.go' go.mod go.sum Taskfile.yml {{.EMBED_DIRS}}"
   EXPLORER_INPUTS: explorer presets/prettier tools.yaml .node-version Taskfile.yml
   # What the commit's four members read: the commit runs one only when a path of its inputs is staged (the commit's call
@@ -165,8 +165,7 @@ vars:
   # HATCH_TIMEOUT is TEST_TIMEOUT and a share for the build, under the task timeout of test, landing-goldens and
   # gate-tests: go test's timeout fires first and prints the stacks.
   # Raised: on both macOS legs of a release-tier run hatch ended test-uncached while its tests were still passing.
-  # The kill hid the real time, so this sits over it and under the task timeout of every member; the issue holds
-  # the measurements and the next nightly measures it.
+  # The kill hid the real time, so this sits over it and under the task timeout of every member.
   HATCH_TIMEOUT: 28m
   HATCH_TESTS_FLAGS: --timeout {{.HATCH_TIMEOUT}} --red-when failed,none-ran,all-skipped --green-word done --red-word failed
   # The gate's own packages (the gate's tests).
@@ -325,7 +324,7 @@ tasks:
     cmds:
       - task: gate-build
         timeout: 5m
-      # tools-check stays first and alone: the members run the tools it pins, and a member on an unpinned tool is worse than the time it saves (gragas#1349).
+      # tools-check stays first and alone: the members run the tools it pins, and a member on an unpinned tool is worse than the time it saves.
       - task: tools-check
         timeout: 1m
       - cmd: '{{.LAP}} reset'
@@ -428,7 +427,7 @@ tasks:
         timeout: 16m
 
   # warm's one public door. landing members starts each member as its own task command line, and go-task refuses an
-  # internal task named there (gragas#2600), so the landing starts this. tools-check is first and alone, as in
+  # internal task named there, so the landing starts this. tools-check is first and alone, as in
   # pre-push-run and full-run, so warm's budget line never runs a hatch nothing has checked.
   landing-warm:
     desc: "tools-check, then warm: the landing's door to warm, not a task to run alone"
@@ -496,7 +495,7 @@ tasks:
   # goldens to the test job of the same run (LANDING_FULL).
   # It begins with gragas-dev landing begin: the tree is merged with a main it names.
   # gragas-dev landing members runs the three, each under its own timeout and every one whatever the one before it
-  # ended, and ends failed, naming each red member, when any was red (gragas#2600): go-task's cmds stop at the first
+  # ended, and ends failed, naming each red member, when any was red: go-task's cmds stop at the first
   # red, and a known red early on hid the goldens' result. The members run with the environment cut to the allowlist,
   # so CALL_LIMIT reaches them only through -call-limit: CI's landing sets it, and a member that builds gragas for a
   # real preset check holds each plugin call to it.
@@ -1339,7 +1338,7 @@ tasks:
     desc: The golden journeys again at landing, compared afresh and never rewritten (no -update)
     cmds:
       # tools-check first and alone: landing members runs this whatever the members before it ended, so it can't count on
-      # their tools-check to have refused a stale tool (gragas#2600).
+      # their tools-check to have refused a stale tool.
       - task: tools-check
         timeout: 1m
       - cmd: |

@@ -9,7 +9,7 @@ import (
 	"testing/iotest"
 )
 
-// The count of gragas-dev secrets is the sh script's awk (gragas#1655, X171): a commit counts once, when a file it
+// The count of gragas-dev secrets is the sh script's awk (X171): a commit counts once, when a file it
 // does not delete holds a hunk. The plants of internal/secrets_test.go run it against gitleaks; these hold its
 // reading of the log's lines.
 func TestTheSecretCountIsCommitsWithAHunkInAFileTheyDoNotDelete(t *testing.T) {

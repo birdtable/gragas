@@ -70,8 +70,9 @@ Answered by: nothing.
 ## refused
 
 ```text
-  refused   release 1.1.0 has a blocked entry
-    gragas release plan
+  refused   no rulebook.yaml here. check reads a rulebook, or a project
+            below a .gragas/pin.yaml
+    gragas init
 ```
 
 Ends: refused, exit 5.

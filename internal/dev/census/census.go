@@ -1,4 +1,4 @@
-// Package census is the census of gragas#1719 D (gragas#1750): every
+// Package census is the census: every
 // identifier of the standard library that differs by system, read from the
 // files the go tool builds for each first-class port, and the decision
 // gate/os-api.txt records for each.

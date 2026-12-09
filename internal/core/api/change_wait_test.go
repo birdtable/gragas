@@ -61,7 +61,7 @@ func (l lateLock) Wait(ctx context.Context, root model.Root, which model.Lock) (
 	return l.Lock.Wait(ctx, root, which)
 }
 
-// TestAWaitThatBeginsAfterItsDeadlineStillEndsBusy (gragas#1690): a
+// TestAWaitThatBeginsAfterItsDeadlineStillEndsBusy: a
 // wait whose time ran out before it began is a wait that found the lock held,
 // and the apply ends busy with the words of one that never waited, not failed.
 // Risk: a slow machine turns another run's hold into a failure of this one.
@@ -84,7 +84,7 @@ func TestAWaitThatBeginsAfterItsDeadlineStillEndsBusy(t *testing.T) {
 	}
 }
 
-// TestALockFreedBeforeALateWaitIsTakenAndTheApplyGoesOn (gragas#1690):
+// TestALockFreedBeforeALateWaitIsTakenAndTheApplyGoesOn:
 // the holder lets go while this run is told it waits, and the wait that
 // follows begins after its deadline: the take that ends the wait finds the
 // lock free, and the apply writes.
@@ -105,7 +105,7 @@ func TestALockFreedBeforeALateWaitIsTakenAndTheApplyGoesOn(t *testing.T) {
 	}
 }
 
-// TestAHeldLockEndsBusyWithTheSameWordsAfterTheWait (gragas#1690): an apply
+// TestAHeldLockEndsBusyWithTheSameWordsAfterTheWait: an apply
 // that waits for the root lock and finds it held to the end says what an
 // apply that never waited says: the words of busy name the holder's time and
 // nothing of the wait, so exit 3 and its line do not change.
@@ -129,7 +129,7 @@ func TestAHeldLockEndsBusyWithTheSameWordsAfterTheWait(t *testing.T) {
 	}
 }
 
-// TestALockFreedDuringTheWaitIsTakenAndTheApplyGoesOn (gragas#1690): the other
+// TestALockFreedDuringTheWaitIsTakenAndTheApplyGoesOn: the other
 // run ends inside the wait, and this apply takes the lock and writes, with the
 // waiting line told once.
 // Risk: a command typed a moment after another is refused for no reason.
@@ -153,7 +153,7 @@ func TestALockFreedDuringTheWaitIsTakenAndTheApplyGoesOn(t *testing.T) {
 	}
 }
 
-// TestALockFreedAtOnceTellsNoWaitingLine (gragas#1690): a holder that lets go
+// TestALockFreedAtOnceTellsNoWaitingLine: a holder that lets go
 // as the wait begins costs the person no line.
 func TestALockFreedAtOnceTellsNoWaitingLine(t *testing.T) {
 	t.Parallel()

@@ -20,16 +20,16 @@ import (
 )
 
 // The Go preset's gomodguard_v2 and gomoddirectives rows are held to the
-// register of libraries (supply.intake.6; gragas#951): every module a chosen
+// register of libraries (supply.intake.6): every module a chosen
 // row of the register replaces and bans, where the row names gomodguard_v2 as
 // its linter, is a blocked row of the preset with the register's reason and
 // the row's own module as its recommendation, and the preset blocks nothing the
-// register does not list. Its depguard and forbidigo rows are held the same way
-// (gragas#1017): each chosen banned row that names depguard is the preset's
+// register does not list. Its depguard and forbidigo rows are held the same way:
+// each chosen banned row that names depguard is the preset's
 // depguard rule lib-<row>, denying each import the row denies, and each call a
 // chosen row forbids where it names forbidigo is a forbidigo entry, each with
 // the register's why and the row's library, and the preset carries no such
-// rule or entry the register does not. The register is read through #932's
+// rule or entry the register does not. The register is read through its own
 // loader.
 
 // theRegister reads the register of the pinned release through its loader.
@@ -178,7 +178,7 @@ func lintMod(t *testing.T, bin, dir string) (string, bool) {
 		"--max-issues-per-linter=0", "--max-same-issues=0", "--uniq-by-line=false", "--allow-parallel-runners", "./...")
 	// A planted module is never resolved: the cache is a cold folder of its own,
 	// so a module the host's cache holds loads from nowhere, and the checksum
-	// lookup is off, so go never dials sum.golang.org (#1093).
+	// lookup is off, so go never dials sum.golang.org.
 	cmd.Env = []string{"GOFLAGS=-mod=mod", "GOPROXY=off", "GOSUMDB=off", "GOMODCACHE=" + t.TempDir()}
 	return lint(t, bin, dir, cmd)
 }
@@ -682,8 +682,7 @@ func TestEachDeniedImportAndForbiddenCallOfThePresetFailsWithItsReason(t *testin
 // import is reported once, by lib-yaml with the register's reason and its own
 // instead, and no rule tells it to use the crawler's xpath library (the
 // crawl-pins row denies nothing); an import of the Charm command frame is not
-// reported by any rule, as a product may import Charm directly
-// (gragas#1603).
+// reported by any rule, as a product may import Charm directly.
 func TestAYamlV2ImportIsToldTheYamlRowAndACharmImportIsNotRefused(t *testing.T) {
 	bin := pinnedLint(t)
 	reg := theRegister(t)
@@ -750,7 +749,7 @@ func TestAYamlV2ImportIsToldTheYamlRowAndACharmImportIsNotRefused(t *testing.T) 
 // started with a literal &exec.Cmd{Path: ...} and .Run(), with no call of
 // exec.Command, is reported by cli.process.1 in a file that is not a test; the
 // same in a test file is spared, and exec.LookPath, which starts nothing, is
-// reported nowhere (gragas#1603).
+// reported nowhere.
 func TestAnExecCmdLiteralRunInANonTestFileIsRefusedAndLookPathIsNot(t *testing.T) {
 	bin := pinnedLint(t)
 	preset, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", ".golangci.yml"))
@@ -794,8 +793,7 @@ func TestAnExecCmdLiteralRunInANonTestFileIsRefusedAndLookPathIsNot(t *testing.T
 // TestSyscallSigtermIsRefusedEverywhere: syscall.SIGTERM in any file is
 // reported by go.concurrency.4, a test file included, by the preset and by
 // gragas's own config, the signal journey's file (internal/journeys/
-// signals_test.go) too: since #1546 it names no syscall, and no path is spared
-// (gragas#1603).
+// signals_test.go) too: it names no syscall, and no path is spared.
 func TestSyscallSigtermIsRefusedEverywhere(t *testing.T) {
 	bin := pinnedLint(t)
 	const body = "import \"syscall\"\n\n// Stop is the signal.\nvar Stop = syscall.SIGTERM\n"
@@ -838,8 +836,8 @@ func TestSyscallSigtermIsRefusedEverywhere(t *testing.T) {
 // syscall or golang.org/x/sys is refused, a test file and a file of
 // the host layer included, by the preset and by gragas's own config; gragas's
 // config spares exactly the three files its overrides name, each until the OS
-// audit row that replaces it lands, and not a fourth: the pnpm test's went with
-// gragas#1605, so a syscall import there is refused again. The run is for windows,
+// audit row that replaces it lands, and not a fourth: the pnpm test's went
+// too, so a syscall import there is refused again. The run is for windows,
 // where a file of the host layer that names x/sys/windows is built.
 func TestSyscallAndXSysAreRefusedInEveryFileButTheThreeNamed(t *testing.T) {
 	bin := pinnedLint(t)

@@ -20,7 +20,7 @@ What replaces the contract is the rule the transcripts served, held for the comm
 
 The move from here is not a carry-over of an old tree. A command's output changes in the commit that changes its golden, and the diff is what review reads.
 
-Decided by the engine lead, 3 Dec, at the cut: the old commands go, and with them the transcripts that held them still.
+The old commands go, and with them the transcripts that held them still.
 
 ## Rules it serves
 

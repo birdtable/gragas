@@ -10,7 +10,7 @@ import (
 )
 
 // The entries call leaves the files a read returned out of its Config, so a
-// preset a read matched counts once against the entries cap (gragas#2375).
+// preset a read matched counts once against the entries cap.
 
 // reading is the runner of a read whose read steps return the files it holds.
 type reading struct {

@@ -216,7 +216,7 @@ func TestACellsReachedLevelIsReadAndWrittenAndAbsentIsNone(t *testing.T) {
 			t.Errorf("the fixture's %s cell reached %q, want %q", c.Result, c.Reached, want)
 		}
 	}
-	old := bytes.Replace(bytes.ReplaceAll(fixtureGrid(t), []byte("      \"reached_level\": \"isolated\",\n"), nil), []byte(`"contract": "1.4"`), []byte(`"contract": "1.3"`), 1)
+	old := bytes.Replace(bytes.ReplaceAll(fixtureGrid(t), []byte("      \"reached_level\": \"isolated\",\n"), nil), []byte(`"contract": "1.5"`), []byte(`"contract": "1.3"`), 1)
 	before, err := ReadGrid(old, s)
 	if err != nil {
 		t.Fatalf("ReadGrid of a 1.3 grid = %v, want it read", err)

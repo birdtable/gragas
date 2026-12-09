@@ -72,6 +72,76 @@
       "json_kind": "attention"
     },
     {
+      "path": "gragas baseline",
+      "state": "built",
+      "positionals": "\u003cid\u003e",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "baseline-owner",
+          "type": "string",
+          "default": "",
+          "usage": "The person or team who answers for the debt"
+        },
+        {
+          "name": "count",
+          "type": "int",
+          "default": "0",
+          "usage": "The count of the rule's findings now; no more than the recorded one"
+        },
+        {
+          "name": "rule",
+          "type": "string",
+          "default": "",
+          "usage": "The rule whose debt is counted, by its id or alias; a new baseline gives it"
+        },
+        {
+          "name": "tool",
+          "type": "string",
+          "default": "",
+          "usage": "The tool's slug, as gragas tools shows"
+        },
+        {
+          "name": "zero-by",
+          "type": "string",
+          "default": "",
+          "usage": "The date its findings must reach zero, YYYY-MM-DD"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
+    },
+    {
       "path": "gragas bind",
       "state": "built",
       "positionals": "\u003cid\u003e",
@@ -3755,28 +3825,5 @@
       "json_kind": "plan"
     }
   ],
-  "not_built": [
-    "migrate",
-    "propose",
-    "signals",
-    "verify",
-    "release",
-    "diff",
-    "changelog",
-    "health",
-    "archive",
-    "index",
-    "docs",
-    "show",
-    "find",
-    "handbook",
-    "sarif",
-    "explorer",
-    "baseline",
-    "switch",
-    "report",
-    "agents",
-    "rules",
-    "review"
-  ]
+  "not_built": []
 }

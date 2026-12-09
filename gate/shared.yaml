@@ -43,8 +43,8 @@ shared:
     status: local
     since: 0.1.0
   # The host's own write wraps the shared module's (go-files write.FileIn). No
-  # package beside the owner calls the raw primitives; test files do until
-  # their calls move onto the module's helper.
+  # package beside the owner calls the raw primitives; test files do, as the
+  # row's tests reprieve says.
   - capability: atomic-write
     owner: internal/host/fs
     export: Writer.Replace
@@ -53,7 +53,7 @@ shared:
       - call: os.CreateTemp
       - call: os.Rename
     tests:
-      spared: "test files still make the raw calls the module's helper will take over"
+      spared: "test files make the raw calls"
       until: "the test files' raw calls move onto go-files' write helper"
     status: shared
     since: 0.1.0
@@ -140,7 +140,7 @@ shared:
     since: 0.1.0
   # Walking an fs.FS: nine product sites in nine files walk one that
   # Tree.List does not take, an embed.FS, a port's view or a root's FS(), so
-  # the row is later and bans nothing until each walks through host/fs.
+  # the row is later and bans nothing.
   - capability: walk-fs
     owner: internal/host/fs
     export: Tree.List
@@ -172,9 +172,8 @@ shared:
     export: Encode
     status: local
     since: 0.1.0
-  # The splice of a text between two marker lines had three bodies:
-  # cli/root/describe.go, cmd/gragas-docs/planned.go and dev/layers/render.go.
-  # Each calls Splice now. The row bans no primitive: a call of bytes or
+  # The splice of a text between two marker lines had bodies in
+  # cli/root/describe.go and dev/layers/render.go. Each calls Splice now. The row bans no primitive: a call of bytes or
   # strings has no name that tells a splice from another use, so a later copy
   # is the review's.
   - capability: marker-splice
@@ -197,9 +196,8 @@ shared:
   # restore in the project's root. go-files' write.Keep and PutBack open a
   # file's folder by its path, and v0.14.0's KeepIn and PutBackIn take the file
   # and its copy beneath one root, where a file and its copy here are beneath
-  # two. The row is later until go-files brings a form over two roots (merged
-  # after v0.15.0, which go.mod pins, and not in a tag yet),
-  # and Journal.Keep and the restore move onto it. No primitive is banned: a copy
+  # two. go-files v0.15.0, which go.mod pins, has no form over two roots, so
+  # the row is later. No primitive is banned: a copy
   # is a Writer.Replace, which no call name tells from another write.
   - capability: journal-copy
     owner: internal/host/fs

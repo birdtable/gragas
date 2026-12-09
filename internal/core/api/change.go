@@ -108,7 +108,7 @@ func (c *Change) Apply(ctx context.Context, agreed model.Digest) Outcome {
 }
 
 // LockWait is how long an apply waits for another run that holds the root
-// lock before it ends busy (gragas#1690): a command typed while another ends
+// lock before it ends busy: a command typed while another ends
 // within the time it takes is not refused.
 const LockWait = 2 * time.Second
 

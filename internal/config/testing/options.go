@@ -18,7 +18,7 @@ const (
 
 // VacuousCheckVar is the test workflow's word to the root internal on where
 // its check that no package's tests pass with its code emptied runs: here
-// on the ubuntu leg, elsewhere on every other (gragas#2655). The root
+// on the ubuntu leg, elsewhere on every other. The root
 // internal alone keeps it, through MainVacuous.
 const VacuousCheckVar = "VACUOUS_CHECK"
 
