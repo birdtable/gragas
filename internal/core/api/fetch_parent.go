@@ -53,13 +53,16 @@ func FetchParentPlan(ctx context.Context, p port.Ports, root model.Root, rs Rele
 // reads a pinned release by, into the releases cache. A copy already held to
 // the pin is FetchHeld and nothing is fetched; a release fetched by this run
 // is FetchPlaced. A release refused is a refusal naming the pin to mend, and
-// nothing of it is kept. No withdrawn list is read.
+// nothing of it is kept.
 //
-// A release placed makes today the last fetch of the rulebook's state file,
-// ask.State relative to root, written only when that row differs
-// (WriteState); the rows it holds stay. A copy held reached no source, so
-// writes nothing, and an ask with no State or no day writes nothing either:
-// a day that is not known is never guessed.
+// With ask.State set, the parent's withdrawn list is then read at the tip of
+// its source and kept in the rulebook's state file, ask.State relative to
+// root, as a project's fetch keeps it (keepWithdrawn): written only when a
+// row differs, the day made the last fetch only by a list read live, and a
+// list that drops a release the file keeps refused with nothing written.
+// A parent held is read the same way, so a run that placed the parent but
+// could not write the file leaves the next to record it. A list not reached
+// is out.Withdrawn.NotChecked, and the file is not written.
 func FetchParent(ctx context.Context, p port.Ports, root model.Root, rs Releases, ask FetchAsk) (model.Fetch, error) {
 	rs.Fetch, rs.Again = true, FetchParentLine
 	pin, out, err := parentToFetch(ctx, p, root)
@@ -73,28 +76,13 @@ func FetchParent(ctx context.Context, p port.Ports, root model.Root, rs Releases
 	out.State = model.FetchHeld
 	if got.fresh {
 		out.State = model.FetchPlaced
-		if err := keepParentFetch(p, root, ask); err != nil {
-			return model.Fetch{}, err
-		}
 	}
-	return out, nil
-}
-
-// keepParentFetch records today as the last fetch in the rulebook's state
-// file, leaving every other row as the file holds it.
-func keepParentFetch(p port.Ports, root model.Root, ask FetchAsk) error {
-	if ask.State == "" || ask.Today == nil || ask.Today() == "" {
-		return nil
+	if ask.State == "" {
+		return out, nil
 	}
-	held, _, err := heldState(p.Tree, root, ask.State)
-	if err != nil {
-		return err
-	}
-	held.LastFetch = ask.Today()
-	if _, err := WriteState(p.Tree, p.Writer, root, ask.State, held); err != nil {
-		return projectNotReady(err)
-	}
-	return nil
+	w, err := keepWithdrawn(ctx, p, root, ask.State, ask, out.Source, out.Version)
+	out.Withdrawn = w
+	return out, err
 }
 
 // parentToFetch is the parent pin of the rulebook at root and the fetch

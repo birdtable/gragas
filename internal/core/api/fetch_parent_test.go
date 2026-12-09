@@ -204,71 +204,80 @@ func TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike(t *testing.T) 
 	}
 }
 
-// TestFetchParentKeepsTheDayInTheRulebooksStateFileOnlyWhenItDiffers: a parent
-// placed makes the day the state file's last fetch and leaves the rows it
-// holds; a file that already says that day keeps its bytes; a parent held,
-// which reached no source, and an ask with no state file or no day write
-// nothing. Risk: a state file rewritten by every fetch, a held fetch that
-// claims a read it did not make, or a day guessed.
-func TestFetchParentKeepsTheDayInTheRulebooksStateFileOnlyWhenItDiffers(t *testing.T) {
+// parentList is the withdrawn list a parent's source holds at its tip.
+const parentList = "format: 1\nwithdrawn:\n  - release: 0.8.0\n    reason: a rule that refuses good code\n    date: 2026-11-20\n"
+
+// TestFetchParentKeepsTheParentsWithdrawnListAndTheDayItWasReadLive: the
+// parent's list is read at the tip of its source and kept in the rulebook's
+// state file with the day, the rows the file holds stay, and a file that
+// already says it keeps its bytes. A list not read live does not make the day
+// the last fetch, a list that drops a kept withdrawal is refused with the
+// file left, an ask with no state file writes none, and a newer file is left.
+// Risk: a day stamped by a fetch that read no list, so a withdrawal is hidden
+// for the age of the setting; or a file rewritten by every fetch.
+func TestFetchParentKeepsTheParentsWithdrawnListAndTheDayItWasReadLive(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	tag, _ := parentRelease(standIn(t))
 	day := func(d string) coreapi.FetchAsk {
-		return coreapi.FetchAsk{State: stateFile, Today: func() string { return d }}
+		return coreapi.FetchAsk{State: stateFile, Today: func() string { return d }, WithdrawnDays: 7}
 	}
-	rows := "format: 1\nlast_fetch: \"2026-11-20\"\nwithdrawn:\n  - \"0.8.0\"\ntools:\n  - name: golangci-lint\n    version: 2.1.6\n    tested: true\n"
-	// hand-written, in a form the renderer does not write
-	const same = "# this machine\nformat: 1\nlast_fetch: \"2026-12-09\"\n"
+	fetch := func(w *porttest.World, root model.Root, ask coreapi.FetchAsk) (model.Fetch, error) {
+		return coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), ask)
+	}
+	rows := "format: 1\ntools:\n  - name: golangci-lint\n    version: 2.1.6\n    tested: true\nlast_fetch: \"2026-10-01\"\n"
 
-	w, root := completedWith(t, tag)
-	got, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), day("2026-12-09"))
-	if now, _ := w.File(root, stateFile); err != nil || got.State != model.FetchPlaced || !strings.Contains(now, "2026-12-09") {
-		t.Fatalf("placed with no file: %+v, %v, file %q; want the day kept", got, err, now)
-	}
-	held, _ := w.File(root, stateFile)
-	got, err = coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), day("2026-12-10"))
-	if now, _ := w.File(root, stateFile); err != nil || got.State != model.FetchHeld || now != held {
-		t.Errorf("a held parent: %+v, %v, file %q; want %q untouched", got, err, now, held)
-	}
-
-	w, root = completedHolding(t, tag, map[string]string{stateFile: rows})
-	if _, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), day("2026-12-09")); err != nil {
-		t.Fatal(err)
-	}
+	w, root := completedHolding(t, tag, map[string]string{stateFile: rows})
+	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	got, err := fetch(w, root, day("2026-12-09"))
 	now, _ := w.File(root, stateFile)
+	if err != nil || got.State != model.FetchPlaced || got.Withdrawn == nil || got.Withdrawn.Commit == "" || got.Withdrawn.Cached {
+		t.Fatalf("placed: %+v, %v; want the list read live", got, err)
+	}
 	for _, want := range []string{"2026-12-09", "0.8.0", "golangci-lint"} {
 		if !strings.Contains(now, want) {
-			t.Errorf("file %q lacks %q; want the day replaced and the rows kept", now, want)
+			t.Errorf("file %q lacks %q; want the day and the list kept, the rows left", now, want)
 		}
 	}
+	got, err = fetch(w, root, day("2026-12-09"))
+	if again, _ := w.File(root, stateFile); err != nil || got.State != model.FetchHeld || again != now {
+		t.Errorf("a second run the same day: %+v, %v, file %q; want it held and %q kept", got, err, again, now)
+	}
 
-	w, root = completedHolding(t, tag, map[string]string{stateFile: same})
-	if _, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), day("2026-12-09")); err != nil {
+	w.Unreachable(parentSource)
+	got, err = fetch(w, root, day("2026-12-12"))
+	if later, _ := w.File(root, stateFile); err != nil || got.Withdrawn == nil || !got.Withdrawn.Cached || later != now {
+		t.Errorf("the source out of reach: %+v, %v, file %q; want a cached read and %q kept", got, err, later, now)
+	}
+
+	w, root = completedHolding(t, tag, nil)
+	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	if _, err := fetch(w, root, day("2026-12-09")); err != nil {
 		t.Fatal(err)
 	}
-	if now, _ := w.File(root, stateFile); now != same {
-		t.Errorf("a file that says the day: %q; want its bytes kept", now)
+	kept, _ := w.File(root, stateFile)
+	w.CommitTip(parentSource, "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
+	_, err = fetch(w, root, day("2026-12-10"))
+	if r, ok := coreapi.AsRefusal(err); !ok || r.Word() != model.Refused || !strings.Contains(r.Observed(), "no longer withdraws 0.8.0") {
+		t.Errorf("a list that drops a withdrawal: %v; want refused", err)
+	}
+	if now, _ := w.File(root, stateFile); now != kept {
+		t.Errorf("a refused list wrote %q over %q", now, kept)
 	}
 
-	for name, ask := range map[string]coreapi.FetchAsk{
-		"no state file": {Today: func() string { return "2026-12-09" }},
-		"no clock":      {State: stateFile},
-		"no day":        {State: stateFile, Today: func() string { return "" }},
-	} {
-		w, root = completedWith(t, tag)
-		if _, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), ask); err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		if now, ok := w.File(root, stateFile); ok {
-			t.Errorf("%s: wrote %q", name, now)
-		}
+	w, root = completedWith(t, tag)
+	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	if got, err := fetch(w, root, coreapi.FetchAsk{Today: day("2026-12-09").Today}); err != nil || got.State != model.FetchPlaced || got.Withdrawn != nil {
+		t.Errorf("no state file: %+v, %v; want the parent placed and no list read", got, err)
+	}
+	if now, ok := w.File(root, stateFile); ok {
+		t.Errorf("no state file: wrote %q", now)
 	}
 
 	w, root = completedHolding(t, tag, map[string]string{stateFile: "format: 99\n"})
-	_, err = coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), day("2026-12-09"))
-	if _, ok := coreapi.AsRefusal(err); err == nil || ok {
-		t.Errorf("a newer file: %v; want it not ready and left", err)
+	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	if _, err := fetch(w, root, day("2026-12-09")); err == nil {
+		t.Error("a newer file: no error; want it not ready")
 	}
 	if now, _ := w.File(root, stateFile); now != "format: 99\n" {
 		t.Errorf("a newer file was written over: %q", now)
