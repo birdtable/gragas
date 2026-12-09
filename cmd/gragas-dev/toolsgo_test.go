@@ -29,8 +29,8 @@ func hostPlatform(t *testing.T) string {
 	return ""
 }
 
-// TestToolsCheckHoldsNodeToNodeVersionWhateverTheLineEnds (X106; PR 1124,
-// W-2 A): node prints its version with a carriage return on Windows, and a checkout may
+// TestToolsCheckHoldsNodeToNodeVersionWhateverTheLineEnds:
+// node prints its version with a carriage return on Windows, and a checkout may
 // hold .node-version with CRLF, so both sides are trimmed before they are compared. The
 // stand-in node prints the planted bytes, the same on every system. A node of another
 // version, no node at all and an empty pin file are each red and named.
@@ -100,8 +100,7 @@ func (l *buildLog) built() []string {
 	return out
 }
 
-// TestToolsGoBuildsOnlyAToolThatFailsItsPinsAndRemovesItFirst (X107; the
-// loop's own rules): a go tool that holds its pins, here the
+// TestToolsGoBuildsOnlyAToolThatFailsItsPinsAndRemovesItFirst: a go tool that holds its pins, here the
 // clone's task held by the lock alone, is not built; one that is missing and one that
 // is not built from the lock are each built, the second removed before its build, with
 // the row's ldflags from tools.yaml and in the tools module. A build that fails names
@@ -155,8 +154,7 @@ func TestToolsGoBuildsOnlyAToolThatFailsItsPinsAndRemovesItFirst(t *testing.T) {
 	}
 }
 
-// TestToolsGoHoldsAWindowsToolByItsExeNameWithoutAnExecuteBit (W-2 B and C,
-// held in Go since the loop left the Taskfile): on windows/amd64 the tool is
+// TestToolsGoHoldsAWindowsToolByItsExeNameWithoutAnExecuteBit: on windows/amd64 the tool is
 // task.exe and carries no execute bit, and built from the lock it holds, so nothing is
 // built; a bare dupl with no .exe is not the program Windows runs, so dupl.exe is built.
 func TestToolsGoHoldsAWindowsToolByItsExeNameWithoutAnExecuteBit(t *testing.T) {
