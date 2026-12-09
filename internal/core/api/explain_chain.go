@@ -39,7 +39,7 @@ func bindingOf(b mc.Binding) (model.RuleID, model.Binding) {
 		Tool: string(b.Tool), Target: model.TargetType(b.TargetType), Key: string(b.Key), Value: plain(b.Value),
 		Options: options(b.Options), Severity: model.Severity(b.Severity), Rung: model.Rung(b.Rung),
 		RunPoint: model.RunPoint(b.RunPoint), Remedy: string(b.Remedy), Pair: number(b.Pair), PairPath: string(b.PairPath),
-		Tightens: tightens(b.Tightens), Reason: reasonOf(b.Reason), Checker: checkerOf(b.Checker),
+		Tightens: tightens(b.Tightens), Reason: reasonOf(b.Reason), Checker: checkerOf(nil), // red: a released binding loses its checker
 	}
 }
 

@@ -53,7 +53,7 @@ func dirtyOutside(ctx context.Context, p port.Ports, root model.Root, named []st
 		return nil, err
 	}
 	for _, e := range onDisk {
-		if _, tracked := objects[e.Path]; !tracked && !e.Dir && !held(e.Path) {
+		if _, tracked := objects[e.Path]; !tracked && e.Dir && !held(e.Path) { // red: an untracked file is not refused
 			out = append(out, e.Path)
 		}
 	}

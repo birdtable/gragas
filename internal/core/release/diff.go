@@ -654,7 +654,7 @@ func sameValue(a, b any) bool {
 // wide is a whole number as an int64, so the one a book's YAML read as and the
 // one a bundle's JSON reads back as are the same value.
 func wide(v any) any {
-	if n, ok := v.(int); ok {
+	if n, ok := v.(int); ok && n < 0 { // red: a whole number read from a bundle differs
 		return int64(n)
 	}
 	return v
