@@ -1,0 +1,10 @@
+kind: Added
+body: >-
+  **A new baseline id is no way around the ratchet.** A baseline the merge base does not hold is
+  judged with the others of its rule and tool: the ids new at the head, taken together, against the
+  ids the merge base held for that rule and tool that are gone at the head. A count above theirs is a
+  `baseline-grown` finding that names every id on both sides, so a baseline removed and written again,
+  or split in two, at a higher count reads as grown. With none gone for the rule and tool, a new id is
+  new. A baseline that points at the tool's own baseline file is a row naming that file: no adapter
+  says yet how to count it. The record's own count is still held, and neither file is written.
+time: 2026-12-09T02:00:00.00000Z

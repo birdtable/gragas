@@ -18,7 +18,12 @@ const baselinesFile = ".gragas/baselines.yaml"
 // baselineRow is one baseline of the fixture file, with its id, count and
 // zero-by.
 func baselineRow(id string, count int, zeroBy string) string {
-	return "  - id: " + id + "\n    rule: go.errors.1\n    tool: golangci-lint\n    count: " + strconv.Itoa(count) + "\n    owner: o\n" +
+	return baselineFor(id, "go.errors.1", "golangci-lint", count, zeroBy)
+}
+
+// baselineFor is one baseline of the fixture file for a rule and a tool.
+func baselineFor(id, rule, tool string, count int, zeroBy string) string {
+	return "  - id: " + id + "\n    rule: " + rule + "\n    tool: " + tool + "\n    count: " + strconv.Itoa(count) + "\n    owner: o\n" +
 		"    zero_by: " + zeroBy + "\n    created: {who: o, when: 2026-01-01}\n    last_counted: {who: o, when: 2026-11-01}\n"
 }
 
@@ -87,7 +92,8 @@ func growthRows(got model.ProjectCheck) []model.NotChecked {
 // TestCheckFindsAGrownBaselineAndOnePastItsZeroBy: each baseline fact has
 // its plant and its clean control. A count above the one the merge base holds
 // for the same id is grown; the same count, a smaller one, or an id the base
-// does not hold is not, nor is a file the base lacks. A count past its zero-by
+// does not hold for a tool it held none for is not, nor is a file the base
+// lacks. A count past its zero-by
 // is a finding; one on or before it, or a count of 0, is not. The check still
 // ends done.
 // Planted failure: a grown count or one past its zero-by is passed over, or a
@@ -102,7 +108,7 @@ func TestCheckFindsAGrownBaselineAndOnePastItsZeroBy(t *testing.T) {
 			[]string{"baseline-grown baseline b-1"}},
 		{"the same", baselinesOf(baselineRow("b-1", 4, "2027-06-01")), baselinesOf(baselineRow("b-1", 4, "2027-06-01")), nil},
 		{"shrunk", baselinesOf(baselineRow("b-1", 3, "2027-06-01")), baselinesOf(baselineRow("b-1", 4, "2027-06-01")), nil},
-		{"new since the base", baselinesOf(baselineRow("b-2", 9, "2027-06-01")), baselinesOf(baselineRow("b-1", 4, "2027-06-01")), nil},
+		{"new since the base", baselinesOf(baselineFor("b-2", "go.errors.1", "staticcheck", 9, "2027-06-01")), baselinesOf(baselineRow("b-1", 4, "2027-06-01")), nil},
 		{"no file at the base", baselinesOf(baselineRow("b-1", 9, "2027-06-01")), "", nil},
 		{"past its zero-by", baselinesOf(baselineRow("b-1", 2, "2026-11-21")), baselinesOf(baselineRow("b-1", 2, "2026-11-21")),
 			[]string{"baseline-past-zero-by baseline b-1"}},
@@ -140,6 +146,98 @@ func TestAGrownBaselineNamesItsCounts(t *testing.T) {
 	}
 	if got.FailOn(nil) || !got.FailOn([]model.GateKind{model.GateBaselineGrown}) || got.FailOn([]model.GateKind{model.GateBaselinePastZeroBy}) {
 		t.Error("a grown baseline ends the run other than when --fail-on names baseline-grown")
+	}
+}
+
+// TestANewIDIsNoWayAroundTheRatchet: a baseline the merge base lacks is
+// judged with the others of its rule and tool. The ids new at the head, taken
+// together, are grown when they count more than the ids the base held for the
+// same rule and tool that are gone at the head; an id both sides hold is
+// judged by its own count and in neither sum. A new id with no gone one of its
+// rule and tool is new.
+// Planted failure: a baseline removed and written again, or split, at a
+// higher count passes, or one written again at the same or a lower count, or
+// for another rule or tool, is reported.
+func TestANewIDIsNoWayAroundTheRatchet(t *testing.T) {
+	t.Parallel()
+	was := baselineRow("b-1", 10, "2027-06-01")
+	for _, c := range []struct {
+		name      string
+		now, base []string
+		want      []string
+	}{
+		{"written again higher", []string{baselineRow("b-2", 11, "2027-06-01")}, []string{was}, []string{"baseline-grown baseline b-2"}},
+		{"written again the same", []string{baselineRow("b-2", 10, "2027-06-01")}, []string{was}, nil},
+		{"written again lower", []string{baselineRow("b-2", 9, "2027-06-01")}, []string{was}, nil},
+		{"split higher", []string{baselineRow("b-2", 6, "2027-06-01"), baselineRow("b-3", 6, "2027-06-01")}, []string{was},
+			[]string{"baseline-grown baselines b-2, b-3"}},
+		{"split the same", []string{baselineRow("b-2", 5, "2027-06-01"), baselineRow("b-3", 5, "2027-06-01")}, []string{was}, nil},
+		{"two gone, one written again", []string{baselineRow("b-3", 12, "2027-06-01")},
+			[]string{was, baselineRow("b-2", 2, "2027-06-01")}, nil},
+		{"for another tool", []string{baselineFor("b-2", "go.errors.1", "staticcheck", 12, "2027-06-01")}, []string{was}, nil},
+		{"for another rule", []string{baselineFor("b-2", "go.errors.2", "golangci-lint", 12, "2027-06-01")}, []string{was}, nil},
+		{"a kept id is not new", []string{baselineRow("b-2", 4, "2027-06-01"), was},
+			[]string{was, baselineRow("b-9", 5, "2027-06-01")}, nil},
+		{"a kept id is not gone", []string{baselineRow("b-5", 7, "2027-06-01"), baselineRow("b-2", 6, "2027-06-01")},
+			[]string{baselineRow("b-9", 3, "2027-06-01"), baselineRow("b-5", 7, "2027-06-01")}, []string{"baseline-grown baseline b-2"}},
+	} {
+		got := baselinedCheck(t, "2026-11-22", baselinesOf(c.now...), baselinesOf(c.base...), true)
+		if kinds := baselineFindings(got); !slices.Equal(kinds, c.want) {
+			t.Errorf("%s: baseline findings %q, want %q", c.name, kinds, c.want)
+		}
+		if got.Word() != model.Done {
+			t.Errorf("%s: the check ends %q, want done", c.name, got.Word())
+		}
+	}
+}
+
+// TestAGrowthAcrossIDsNamesEveryID: the finding names the ids on both sides,
+// the rule, the tool and both counts, since a reviewer may not read them.
+func TestAGrowthAcrossIDsNamesEveryID(t *testing.T) {
+	t.Parallel()
+	got := baselinedCheck(t, "2026-11-22",
+		baselinesOf(baselineRow("b-3", 6, "2027-06-01"), baselineRow("b-4", 6, "2027-06-01")),
+		baselinesOf(baselineRow("b-1", 7, "2027-06-01"), baselineRow("b-2", 3, "2027-06-01")), true)
+	f := ofKind(got, model.GateBaselineGrown)
+	if len(f) != 1 {
+		t.Fatalf("grown findings %+v", got.Findings)
+	}
+	for _, say := range []string{"b-3, b-4", "b-1, b-2", "go.errors.1", "golangci-lint", "count 12", "the 10"} {
+		if !strings.Contains(f[0].Msg, say) {
+			t.Errorf("the finding %q does not say %q", f[0].Msg, say)
+		}
+	}
+}
+
+// TestAToolsOwnBaselineFileIsARow: a baseline that points at the tool's own
+// baseline file (S60) gets a row naming the file and the baseline, since no
+// adapter says how to count it; the row names no tool, so the check still
+// ends done, and the record's own count is still ratcheted.
+// Planted failure: the tool's file passes in silence as counted, or its row
+// leaves the file out.
+func TestAToolsOwnBaselineFileIsARow(t *testing.T) {
+	t.Parallel()
+	pointer := "    tool_file: .golangci-baseline.json\n"
+	got := baselinedCheck(t, "2026-11-22", baselinesOf(baselineRow("b-1", 5, "2027-06-01")+pointer),
+		baselinesOf(baselineRow("b-1", 4, "2027-06-01")+pointer), true)
+	var rows []model.NotChecked
+	for _, n := range got.NotChecked {
+		if strings.Contains(n.Msg, "own baseline file") {
+			rows = append(rows, n)
+		}
+	}
+	if len(rows) != 1 || rows[0].Tool != "" || !strings.Contains(rows[0].Msg, ".golangci-baseline.json") || !strings.Contains(rows[0].Msg, "baseline b-1") {
+		t.Errorf("tool file rows %+v, want one naming .golangci-baseline.json and baseline b-1", rows)
+	}
+	if kinds := baselineFindings(got); !slices.Equal(kinds, []string{"baseline-grown baseline b-1"}) {
+		t.Errorf("findings %q, want the record's own growth", kinds)
+	}
+	if got.Word() != model.Done {
+		t.Errorf("the check ends %q, want done", got.Word())
+	}
+	clean := baselinedCheck(t, "2026-11-22", baselinesOf(baselineRow("b-1", 4, "2027-06-01")), "", true)
+	if slices.ContainsFunc(clean.NotChecked, func(n model.NotChecked) bool { return strings.Contains(n.Msg, "own baseline file") }) {
+		t.Errorf("a baseline with no tool file has a tool file row: %+v", clean.NotChecked)
 	}
 }
 
@@ -184,10 +282,12 @@ func TestBaselineGrowthNotCheckedIsARow(t *testing.T) {
 }
 
 // TestCheckWritesNoBaselineFile: the check reads the baselines file and
-// writes nothing, whatever it finds.
+// writes nothing, whatever it finds, neither it nor the tool's own file a
+// baseline points at.
 func TestCheckWritesNoBaselineFile(t *testing.T) {
 	t.Parallel()
-	files := map[string]string{baselinesFile: baselinesOf(baselineRow("b-1", 5, "2026-01-01")), "Taskfile.yml": taskfileWith}
+	files := map[string]string{baselinesFile: baselinesOf(baselineRow("b-1", 5, "2026-01-01") + "    tool_file: .golangci-baseline.json\n"),
+		".golangci-baseline.json": "{}\n", "Taskfile.yml": taskfileWith}
 	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint")), files, "go")
 	names := coreapi.ProjectNames{Baselines: baselinesFile}
 	var err error

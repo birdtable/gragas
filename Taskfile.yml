@@ -879,7 +879,8 @@ tasks:
 
   # gragas's own project held to the rulebook release .gragas/pin.yaml names, by the gragas this tree builds:
   # gragas-dev approves the plugins tools.yaml pins and fetches the release with gragas fetch --apply, in a state and a
-  # cache folder made for this run, never the account's, then runs gragas check here, red unless it ends done. The
+  # cache folder made for this run, never the account's, then runs gragas check --fail-on here, naming every kind of
+  # finding, red unless it ends done with no finding. The
   # fetch reaches the release's source, as task tools does. It is the full tier's check of the pinned project the
   # exemption self-gates-command-1-full-check waited for.
   self-check:
