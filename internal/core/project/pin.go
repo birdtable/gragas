@@ -52,6 +52,17 @@ type PinError struct{ Finding }
 
 func (e *PinError) Error() string { return e.String() }
 
+// CopyRefused is a PinError for a release copy in the cache that is not the
+// one the pin or the lock names: its tree's sum is not the pin's
+// content_hash, or the lock's digest refuses it. The copy changed after it
+// was fetched, or the file names another tree. A command that reads the
+// release says it as a pin refused; upgrade, which moves the lock, ends
+// refused on it (spec 15.4).
+type CopyRefused struct{ PinError }
+
+// Unwrap is the PinError, so a reader that knows only a pin refused finds it.
+func (e *CopyRefused) Unwrap() error { return &e.PinError }
+
 // PinNotReady is a pin written in a format newer than this gragas reads. It
 // names both, and the line of the format key.
 type PinNotReady struct {

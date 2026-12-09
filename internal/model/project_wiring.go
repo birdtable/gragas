@@ -52,6 +52,22 @@ type WiringLine struct {
 	// Where is the place the line goes, in words a person can find: a file, a
 	// hook, or a place in a config as a JSON pointer.
 	Where string `json:"where"`
+	// Files are the project's files, relative to the folder that holds
+	// .gragas/, that a check of the project reads for this line alone: the
+	// line is present when one of them holds it. None where gragas names no
+	// file the line goes in, and then no check reads for it.
+	Files []string `json:"files,omitempty"`
+}
+
+// WiringSeen is one line of the wiring a check of the project read for: the
+// line, the file it was read in, and whether that file holds it.
+type WiringSeen struct {
+	// Line is the line as the wiring prints it.
+	Line string `json:"line"`
+	// File is the file it was read in, relative to the repository's root.
+	File string `json:"file"`
+	// Present says the file holds the line.
+	Present bool `json:"present"`
 }
 
 // ProjectWiringSchema is the schema number of ProjectWiring, the document

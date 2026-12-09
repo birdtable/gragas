@@ -99,7 +99,36 @@ func TestEachSharedImportRowIsRedOutsideItsOwner(t *testing.T) {
 				if ok || !strings.Contains(out, outside+"/plant.go") || !strings.Contains(out, says) || strings.Contains(out, "spared_test.go") {
 					t.Errorf("a product file of %s importing %s gave ok=%v, want it refused saying %q and the test file spared:\n%s", outside, imp, ok, says, out)
 				}
+				delete(files, outside+"/plant.go")
+				files[outside+"/plant_test.go"] = mainFile(imp, false)
+				delete(files, outside+"/spared_test.go")
+				out, ok = lint(t, bin, writeModule(t, files), depguard())
+				if c.Tests == nil && (ok || !strings.Contains(out, outside+"/plant_test.go") || !strings.Contains(out, says)) {
+					t.Errorf("a test file of %s importing %s gave ok=%v, want it refused saying %q, as no row spares a test file:\n%s", outside, imp, ok, says, out)
+				}
 			})
 		}
+	}
+}
+
+// TestTheArchiveAndFetchRowsSpareNoTestFile holds the two rows whose test files go through a helper
+// (internal/repo/archivetest and internal/repo/nettest) to no reprieve: a test file builds an archive or
+// serves over HTTP through the helper, so the import-row test's planted test file is refused for both.
+// Risk: a reprieve put back on either row, so a test file imports archive/tar or net/http again.
+func TestTheArchiveAndFetchRowsSpareNoTestFile(t *testing.T) {
+	t.Parallel()
+	s, _ := sharedRegistry(t)
+	seen := 0
+	for _, c := range s.Rows {
+		if c.Name != "archive" && c.Name != "fetch" {
+			continue
+		}
+		seen++
+		if c.Tests != nil {
+			t.Errorf("the %s row spares test files again; they go through its helper", c.Name)
+		}
+	}
+	if seen != 2 {
+		t.Fatalf("found %d of the archive and fetch rows, want 2", seen)
 	}
 }

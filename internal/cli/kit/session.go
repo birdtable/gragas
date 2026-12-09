@@ -201,6 +201,10 @@ type Plans interface {
 	// printed and the run ends on usage. The decision flags of cmd are asked
 	// for when a renumber is picked.
 	Fix(ctx context.Context, cmd Cmd, picks []string) int
+	// Upgrade shows the plan of moving the project's lock from the release
+	// it holds to the one its pin names, both from the releases cache. This
+	// build writes nothing: the plan is shown and the run ends declined.
+	Upgrade(ctx context.Context, cmd Cmd) int
 	// Waive plans adding one waiver of a rule for a path to the project's
 	// waivers file, against the release the lock names. A request with a
 	// field missing is refused, and an active waiver of the same rule and

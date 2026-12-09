@@ -65,8 +65,8 @@ $ gragas --help
     gragas check --json                        as one JSON document
     gragas waive <id> --path <p> ...           show the plan
     gragas waive <id> ... --apply              record the waiver
-    gragas baseline <id> --count <n>           show the plan
-    gragas baseline <id> --count <n> --apply   lower the count
+    gragas upgrade                             show the plan
+    gragas upgrade --json                      the plan as JSON
     gragas fetch                               say what it would fetch
     gragas fetch --apply                       fetch it
     gragas contract validate <file>            check a document
@@ -101,8 +101,6 @@ $ gragas --help
 
     attention                         List what needs the owner's attention
                                       first
-    baseline <id> [--flags]           Record today's findings so only new ones
-                                      fail
     bind <id> [--flags]               Bind a rule to the tool setting that holds
                                       it
     cache [command]                   List or clear what gragas keeps in its
@@ -155,6 +153,8 @@ $ gragas --help
     unbind <id> [--flags]             Remove a rule's binding
     undo [--flags]                    Take back the last change the history
                                       records, with a new entry
+    upgrade                           Show the plan of moving a project's lock
+                                      to the release its pin names
     validate [--flags]                Check a rulebook and list what is wrong in
                                       it
     version                           Print this build

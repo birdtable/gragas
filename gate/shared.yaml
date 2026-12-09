@@ -92,8 +92,8 @@ shared:
   # download, and the git adapter unpacks a rulebook release from git
   # archive's tar, the two packages allowed beside it. Each import is denied
   # whole, so compress covers gzip and every other compress package. Test
-  # files build the archives they feed both readers, until they are put
-  # behind one helper.
+  # files build the archives they feed the readers through one helper,
+  # internal/repo/archivetest, and are spared nothing.
   - capability: archive
     owner: cmd/gragas-release
     export: ReadArchive
@@ -104,24 +104,21 @@ shared:
     allow:
       - {package: cmd/gragas-dev, why: "fetch unpacks a pinned tool's download, a gzipped tar or a zip, to the one member it checks"}
       - {package: internal/host/git, why: "a fetch unpacks a release from git archive's tar, since one release file may pass the 4 MiB a blob read may print; each entry is held to the tag's listing and placed by go-files' confine", decision: release-unpacked-from-git-archive}
-    tests:
-      spared: "test files build tar, zip and gzip archives to feed the readers they test"
-      until: "the test files' archive and compress uses go through one helper"
+      - {package: internal/repo/archivetest, why: "the one helper that builds the gzipped tars the tests of the readers feed them, imported from test files only", decision: archive-test-helper}
     status: local
     since: 0.1.0
   # A download over the network: gragas-dev's fetch
   # takes a pinned tool's archive over https alone, on every redirect, with
   # a cap on the body. net/http is denied whole, so httptest and httputil
-  # are too. Test files serve and fetch from httptest servers, until their
-  # net/http uses go through one helper.
+  # are too. Test files serve and fetch from httptest servers through one
+  # helper, internal/repo/nettest, and are spared nothing.
   - capability: fetch
     owner: cmd/gragas-dev
     export: FetchHTTPS
     primitives:
       - import: net/http
-    tests:
-      spared: "test files serve and fetch from httptest servers"
-      until: "the test files' net/http uses go through one helper"
+    allow:
+      - {package: internal/repo/nettest, why: "the one helper that names net/http's values and starts the servers the tests serve and fetch from, imported from test files only", decision: fetch-test-helper}
     status: local
     since: 0.1.0
   # Walking a folder by its path: host/fs lists a tree inside a root, judged
