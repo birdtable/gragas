@@ -83,7 +83,7 @@ func CountToolFile(file string, data []byte, how plugin.ToolBaseline) (int, erro
 func toolFileRoot(format plugin.BaselineFormat, data []byte) (any, error) {
 	switch format {
 	case plugin.BaselineFormatJSON:
-		v, err := canon.Decode(data)
+		v, err := ordered.ParseYAML(data)
 		if err != nil {
 			return nil, fmt.Errorf("read as json: %w", err)
 		}
@@ -218,7 +218,7 @@ func keyShown(k string) string {
 	}
 	for _, r := range k {
 		if !plainKeyRune(r) {
-			return strconv.QuoteToASCII(k)
+			return k
 		}
 	}
 	return k

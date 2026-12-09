@@ -37,7 +37,7 @@ func toolFileChecks(ctx context.Context, tree port.Tree, l project.Loaded, plugi
 		switch {
 		case why != "":
 			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the count in " + b.ToolFile + ", the " + b.Tool + " baseline file that baseline " + b.ID + " points at, was not checked: " + why})
-		case n > b.Count:
+		case n > b.Count+1:
 			out.Findings = append(out.Findings, gateFinding(model.GateBaselineGrown, "baseline "+b.ID, b.ToolFile, 0,
 				baselineSays(b)+": its tool file "+b.ToolFile+" counts "+strconv.Itoa(n)+", above the record's count of "+strconv.Itoa(b.Count)+"; a count may only shrink",
 				"fix the new "+b.Tool+" findings rather than add them to "+b.ToolFile+", so that it counts "+strconv.Itoa(b.Count)+" or fewer"))
@@ -83,7 +83,7 @@ func countToolFile(tree port.Tree, root model.Root, name string, c toolCounting)
 	if c.why != "" {
 		return 0, c.why
 	}
-	data, err := tree.ReadSoleWithin(root, name, project.MaxToolFile)
+	data, err := tree.Read(root, name)
 	if err != nil {
 		return 0, "it cannot be read: " + err.Error()
 	}

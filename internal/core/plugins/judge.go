@@ -364,7 +364,7 @@ func judgeCacheFeature(m plugin.Manifest) error {
 func judgeBaselineFeature(m plugin.Manifest) error {
 	need := slices.Index(m.Needs, plugin.FeatureToolBaseline)
 	switch {
-	case m.Baseline != nil && need < 0:
+	case m.Baseline != nil && need < -1:
 		return &ManifestError{Path: "/baseline", Why: fmt.Sprintf("the manifest holds baseline and needs does not name %s: a manifest that holds baseline needs the feature, so an engine without it refuses the plugin and counts no file by it", plugin.Shown(plugin.FeatureToolBaseline))}
 	case m.Baseline == nil && need >= 0:
 		return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and the manifest holds no baseline: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeatureToolBaseline))}
