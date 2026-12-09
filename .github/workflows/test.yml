@@ -90,7 +90,7 @@ jobs:
           REPO: ${{ github.repository }}
           TREE: ${{ steps.tree.outputs.tree }}
         run: |
-          "$RUNNER_TEMP/gragas-dev" proved --on push --repo "$REPO" --tree "$TREE" >> "$GITHUB_OUTPUT"
+          "$RUNNER_TEMP/gragas-dev" proved --repo "$REPO" --tree "$TREE" --workflow .github/workflows/test.yml --batch-branch 'drain-*' >> "$GITHUB_OUTPUT"
 
   # The tests main's own last run already had red, so a pull request is judged by the reds it adds.
   # Its own job, since it alone of the legs reads run records and artifacts (actions: read): the
@@ -136,7 +136,7 @@ jobs:
             echo "no merge base with main, so every red fails"
             exit 0
           fi
-          "$RUNNER_TEMP/gragas-dev" baseline --repo "$REPO" --sha "$base" --os ubuntu-latest:base+crash+journeys+journeys-b+internal-a+internal-b+race >> "$GITHUB_OUTPUT" || echo 'known={}' >> "$GITHUB_OUTPUT"
+          "$RUNNER_TEMP/gragas-dev" baseline --repo "$REPO" --sha "$base" --workflow .github/workflows/test.yml --os ubuntu-latest:base+crash+journeys+journeys-b+internal-a+internal-b+race >> "$GITHUB_OUTPUT" || echo 'known={}' >> "$GITHUB_OUTPUT"
 
   # Go's build cache for this run's Linux jobs, which hold no actions scope and so cannot read another
   # run's artifact: this job copies main's into this run, as the artifact gocache. Main's is found from

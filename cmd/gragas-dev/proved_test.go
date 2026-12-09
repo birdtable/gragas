@@ -18,6 +18,9 @@ const (
 	provedTestHead   = "3333333333333333333333333333333333333333"
 	provedTestOther  = "4444444444444444444444444444444444444444"
 	provedTestTag    = "5555555555555555555555555555555555555555"
+	// The caller's workflow file and batch glob, as the caller passes them: named by flag, never built in.
+	provedTestWorkflow = ".github/workflows/test.yml"
+	provedTestBatch    = "drain-*"
 )
 
 // provedGHOf is a GitHub of the test's own: the artifacts the listing answers whatever name it is asked for, so
@@ -54,7 +57,7 @@ func (g *provedGHOf) gh() provedGH {
 			}
 			return tree, nil
 		},
-		pushRuns: func(context.Context, string, string) ([]byte, error) {
+		pushRuns: func(context.Context, string, string, string) ([]byte, error) {
 			var b strings.Builder
 			for _, r := range g.push {
 				b.WriteString(provedRunLine(r))
@@ -84,10 +87,10 @@ func provedArt(tree string, id int64) provedArtifact {
 	return a
 }
 
-// provedGreen is a run of this repository's test.yml on event, completed with success, at head.
+// provedGreen is a run of this repository's caller workflow on event, completed with success, at head.
 func provedGreen(id int64, event, branch, head string) provedRun {
 	var r provedRun
-	r.ID, r.Path, r.Event, r.Status, r.Conclusion = id, provedWorkflow, event, "completed", "success"
+	r.ID, r.Path, r.Event, r.Status, r.Conclusion = id, provedTestWorkflow, event, "completed", "success"
 	r.HeadSHA, r.HeadBranch = head, branch
 	r.Repository.FullName, r.HeadRepository.FullName = provedTestRepo, provedTestRepo
 	return r
@@ -112,12 +115,7 @@ func provedCall(t *testing.T, g *provedGHOf, args ...string) (int, string, strin
 
 // provedPush is the arguments of a push to main's decision on provedTestTree.
 func provedPush() []string {
-	return []string{"--on", "push", "--repo", provedTestRepo, "--tree", provedTestTree}
-}
-
-// provedTagArgs is the arguments of a tag's decision at provedTestTag.
-func provedTagArgs() []string {
-	return []string{"--on", "tag", "--repo", provedTestRepo, "--sha", provedTestTag}
+	return []string{"--repo", provedTestRepo, "--tree", provedTestTree, "--workflow", provedTestWorkflow, "--batch-branch", provedTestBatch}
 }
 
 // TestProvedCountsOnlyAGreenDrainRunOfThisTree (one proof per tree): a push to main whose tree a drain's green run
@@ -148,8 +146,8 @@ func TestProvedCountsOnlyAGreenDrainRunOfThisTree(t *testing.T) {
 		{"another workflow", func(g *provedGHOf) { r := g.runs[7]; r.Path = ".github/workflows/install-run.yml"; g.runs[7] = r }, "install-run.yml"},
 		{"a run of a push", func(g *provedGHOf) { r := g.runs[7]; r.Event = "push"; g.runs[7] = r }, `event is "push"`},
 		{"another repository's run", func(g *provedGHOf) { r := g.runs[7]; r.Repository.FullName = "someone/gragas"; g.runs[7] = r }, "someone/gragas"},
-		{"a builder's run of the same tree", func(g *provedGHOf) { r := g.runs[7]; r.HeadBranch = "227-assemble-bundle"; g.runs[7] = r }, "not a drain's"},
-		{"a branch that only holds drain-", func(g *provedGHOf) { r := g.runs[7]; r.HeadBranch = "x-drain-4dec-1"; g.runs[7] = r }, "not a drain's"},
+		{"a builder's run of the same tree", func(g *provedGHOf) { r := g.runs[7]; r.HeadBranch = "227-assemble-bundle"; g.runs[7] = r }, "not a batch's"},
+		{"a branch that only holds drain-", func(g *provedGHOf) { r := g.runs[7]; r.HeadBranch = "x-drain-4dec-1"; g.runs[7] = r }, "not a batch's"},
 		{"a run from a fork", func(g *provedGHOf) { r := g.runs[7]; r.HeadRepository.FullName = "someone/gragas"; g.runs[7] = r }, "its head is in"},
 		{"a record for the parent's tree", func(g *provedGHOf) { g.arts = []provedArtifact{provedArt(provedTestParent, 7)} }, "not named"},
 		{"a name the run chose", func(g *provedGHOf) { r := g.runs[7]; r.HeadSHA = provedTestOther; g.runs[7] = r }, "holds tree " + provedTestParent},
@@ -170,58 +168,32 @@ func TestProvedCountsOnlyAGreenDrainRunOfThisTree(t *testing.T) {
 	}
 }
 
-// TestProvedTagIsRedWithNoProof: a tag runs no tests, so its proof is a green run of a push to main at the tagged
-// commit, and anything else is red. Planted failures: a drain's record of the tree and no push run, since a
-// drain's record proves a tree and never the commit main holds; no push run; a push run that failed; a push run of
-// another commit; a push run of another branch; an API that fails. Risk: a release tagged from a commit main's
-// push never proved.
-func TestProvedTagIsRedWithNoProof(t *testing.T) {
-	t.Parallel()
-	pushed := &provedGHOf{push: []provedRun{provedGreen(9, "push", "main", provedTestTag)}}
-	if code, out, errs := provedCall(t, pushed, provedTagArgs()...); code != exitDone || out != "proved=true\nrun=9\n" {
-		t.Errorf("a tag of a commit main's push proved: exit %d, out %q\n%s", code, out, errs)
-	}
-	for _, tc := range []struct {
-		name  string
-		plant func(g *provedGHOf)
-		why   string
-	}{
-		{"a drain's record and no push run", func(g *provedGHOf) { *g = *provedDrain() }, "no run of test.yml on a push to main"},
-		{"no push run", func(g *provedGHOf) { g.push = nil }, "no run of test.yml on a push to main"},
-		{"a push run that failed", func(g *provedGHOf) { g.push[0].Conclusion = "failure" }, "not completed and success"},
-		{"a push run of another commit", func(g *provedGHOf) { g.push[0].HeadSHA = provedTestHead }, "not " + provedTestTag},
-		{"a push run of another branch", func(g *provedGHOf) { g.push[0].HeadBranch = "drain-4dec-1" }, `branch "drain-4dec-1"`},
-		{"an API that fails", func(g *provedGHOf) { g.err = errors.New("HTTP 502") }, "HTTP 502"},
-	} {
-		g := &provedGHOf{push: []provedRun{provedGreen(9, "push", "main", provedTestTag)}}
-		tc.plant(g)
-		code, out, errs := provedCall(t, g, provedTagArgs()...)
-		if code != exitFailed || out != "proved=false\n" {
-			t.Errorf("%s: exit %d, out %q, want red\n%s", tc.name, code, out, errs)
-		}
-		if !strings.Contains(errs, tc.why) || !strings.Contains(errs, "a tag runs no tests") {
-			t.Errorf("%s: says %q, want it to say %q", tc.name, errs, tc.why)
-		}
-	}
-}
-
-// TestProvedRefusesAnArgumentOfAnotherShape: a short sha, a repository that is not owner/name, an event that is
-// not push or tag, a tag with no commit or with a tree, and a push with a commit or with no tree are each a usage
-// error, and nothing reaches GitHub.
+// TestProvedRefusesAnArgumentOfAnotherShape: a short sha, a repository that is not owner/name, a workflow that is not a
+// file under .github/workflows, a batch glob that is not a prefix and a star, an old --on or --sha flag, a missing
+// workflow, and an extra word are each a usage error, and nothing reaches GitHub.
 func TestProvedRefusesAnArgumentOfAnotherShape(t *testing.T) {
 	t.Parallel()
 	asked := &provedGHOf{err: errors.New("GitHub was asked")}
+	ok := provedPush()
+	with := func(flag, value string) []string {
+		out := slices.Clone(ok)
+		out[slices.Index(out, flag)+1] = value
+		return out
+	}
 	for _, args := range [][]string{
-		{"--on", "push", "--repo", provedTestRepo, "--tree", "1111111"},
-		{"--on", "push", "--repo", "gragas", "--tree", provedTestTree},
-		{"--on", "push", "--repo", provedTestRepo + "/../x", "--tree", provedTestTree},
-		{"--on", "pull_request", "--repo", provedTestRepo, "--tree", provedTestTree},
-		{"--on", "tag", "--repo", provedTestRepo, "--tree", provedTestTree},
-		{"--on", "tag", "--repo", provedTestRepo, "--tree", provedTestTree, "--sha", provedTestTag},
-		{"--on", "tag", "--repo", provedTestRepo, "--sha", "5555555"},
-		{"--on", "push", "--repo", provedTestRepo, "--tree", provedTestTree, "--sha", provedTestTag},
-		{"--on", "push", "--repo", provedTestRepo},
-		{"--on", "push", "--repo", provedTestRepo, "--tree", provedTestTree, "extra"},
+		with("--tree", "1111111"),
+		with("--repo", "gragas"),
+		with("--repo", provedTestRepo+"/../x"),
+		with("--workflow", "test.yml"),
+		with("--workflow", ".github/workflows/../test.yml"),
+		with("--workflow", ".github/other/test.yml"),
+		with("--batch-branch", "drain-"),
+		with("--batch-branch", "*drain"),
+		with("--batch-branch", "dr ain-*"),
+		append(slices.Clone(ok), "--on", "tag"),
+		append(slices.Clone(ok), "--sha", provedTestTag),
+		{"--repo", provedTestRepo, "--tree", provedTestTree},
+		append(slices.Clone(ok), "extra"),
 	} {
 		code, out, errs := provedCall(t, asked, args...)
 		if code != exitUsage || out != "" || strings.Contains(errs, "GitHub was asked") {
@@ -230,18 +202,17 @@ func TestProvedRefusesAnArgumentOfAnotherShape(t *testing.T) {
 	}
 }
 
-// FuzzProvedRecord reads GitHub's answers as the decision does: an artifacts listing, a run and a listing of push
-// runs, each any bytes. Whatever they hold, a tree is proved only by a run whose answer is this repository's
-// test.yml on a pull request from a drain's branch in this repository, completed with success, at the head whose
-// tree is the tree; and a tag only by a green run of a push to main at its commit. Neither read panics.
+// FuzzProvedRecord reads GitHub's answers as the decision does: an artifacts listing and a run, each any
+// bytes. Whatever they hold, a tree is proved only by a run whose answer is this repository's
+// workflow on a pull request from a batch branch in this repository, completed with success, at the head whose
+// tree is the tree. The read does not panic.
 func FuzzProvedRecord(f *testing.F) {
-	push := provedRunLine(provedGreen(9, "push", "main", provedTestTag))
-	f.Add([]byte(provedArtLine(provedArt(provedTestTree, 7))), []byte(provedRunLine(provedGreen(7, "pull_request", "drain-4dec-1", provedTestHead))), []byte(push))
-	f.Add([]byte(provedArtLine(provedArt(provedTestTree, 7))), []byte(provedRunLine(provedGreen(7, "pull_request", "gate-sec-1", provedTestHead))), []byte(push+push))
+	f.Add([]byte(provedArtLine(provedArt(provedTestTree, 7))), []byte(provedRunLine(provedGreen(7, "pull_request", "drain-4dec-1", provedTestHead))))
+	f.Add([]byte(provedArtLine(provedArt(provedTestTree, 7))), []byte(provedRunLine(provedGreen(7, "pull_request", "gate-sec-1", provedTestHead))))
 	for _, seed := range []string{"", "{", "null", "[]", `{"workflow_run": {"id": -1}}`, `{"name": 5}`, "{}\n{}\n", `{"id": 7, "head_sha": null}`} {
-		f.Add([]byte(seed), []byte(seed), []byte(seed))
+		f.Add([]byte(seed), []byte(seed))
 	}
-	f.Fuzz(func(t *testing.T, arts, run, pushes []byte) {
+	f.Fuzz(func(t *testing.T, arts, run []byte) {
 		gh := provedGH{
 			artifacts: func(context.Context, string, string) ([]byte, error) { return arts, nil },
 			run:       func(context.Context, string, int64) ([]byte, error) { return run, nil },
@@ -251,25 +222,14 @@ func FuzzProvedRecord(f *testing.F) {
 				}
 				return provedTestParent, nil
 			},
-			pushRuns: func(context.Context, string, string) ([]byte, error) { return pushes, nil },
 		}
-		if id, _ := provedByRecord(t.Context(), gh, provedTestRepo, provedTestTree); id != 0 {
+		if id, _ := provedByRecord(t.Context(), gh, provedArgs{repo: provedTestRepo, tree: provedTestTree, workflow: provedTestWorkflow, batch: provedTestBatch}); id != 0 {
 			var r provedRun
 			err := json.Unmarshal(run, &r)
-			if err != nil || r.ID != id || r.Path != provedWorkflow || r.Event != "pull_request" || r.Status != "completed" ||
+			if err != nil || r.ID != id || r.Path != provedTestWorkflow || r.Event != "pull_request" || r.Status != "completed" ||
 				r.Conclusion != "success" || !strings.HasPrefix(r.HeadBranch, "drain-") || r.Repository.FullName != provedTestRepo ||
 				r.HeadRepository.FullName != provedTestRepo || r.HeadSHA != provedTestHead {
 				t.Fatalf("artifacts %q and run %q proved the tree by run %d, and the run reads %+v, %v", arts, run, id, r, err)
-			}
-		}
-		if id, _ := provedByPush(t.Context(), gh, provedTestRepo, provedTestTag); id != 0 {
-			var runs []provedRun
-			_ = provedLines(pushes, &runs)
-			if !slices.ContainsFunc(runs, func(r provedRun) bool {
-				return r.ID == id && r.Path == provedWorkflow && r.Event == "push" && r.HeadBranch == "main" && r.Status == "completed" &&
-					r.Conclusion == "success" && r.Repository.FullName == provedTestRepo && r.HeadSHA == provedTestTag
-			}) {
-				t.Fatalf("push runs %q proved the tag by run %d, and no green run of a push to main at it has that id", pushes, id)
 			}
 		}
 	})
