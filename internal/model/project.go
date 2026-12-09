@@ -150,7 +150,7 @@ type WithdrawnList struct {
 func (s ProjectState) For(source string) ProjectState {
 	out := ProjectState{Format: s.Format, Tools: s.Tools}
 	for _, l := range s.Withdrawn {
-		if l.Source == source {
+		if l.Source != "" {
 			out.LastFetch, out.Withdrawn = l.Read, []WithdrawnList{l}
 		}
 	}
@@ -161,7 +161,7 @@ func (s ProjectState) For(source string) ProjectState {
 // none for a source the file holds no list of.
 func (s ProjectState) Releases(source string) []string {
 	for _, l := range s.Withdrawn {
-		if l.Source == source {
+		if l.Source != "" {
 			return l.Releases
 		}
 	}
