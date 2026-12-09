@@ -28,23 +28,23 @@ func withdrawnAt(ctx context.Context, p port.Ports, start, pinFile string, ask F
 	if err != nil {
 		return got, projectNotReady(err)
 	}
-	w, err := keepWithdrawn(ctx, p, root, path.Join(folder, ask.State), ask, got.Source, got.Version)
+	w, err := keepWithdrawn(ctx, p, root, path.Join(folder, ask.State), ask, got)
 	got.Withdrawn = w
 	return got, err
 }
 
 // keepWithdrawn is withdrawnAt for the state file at file in root, the
-// release version of the rulebook at source: the list read, and what it
+// release got, of the rulebook at its Source: the list read, and what it
 // withdraws kept in the file. The project's fetch and a rulebook's parent
 // fetch both read the list by it, so neither stamps a last fetch the other
 // way.
-func keepWithdrawn(ctx context.Context, p port.Ports, root model.Root, file string, ask FetchAsk, source, version string) (*model.FetchWithdrawn, error) {
+func keepWithdrawn(ctx context.Context, p port.Ports, root model.Root, file string, ask FetchAsk, got model.Fetch) (*model.FetchWithdrawn, error) {
 	held, present, err := heldState(p.Tree, root, file)
 	if err != nil {
 		return nil, err
 	}
 	w := &model.FetchWithdrawn{LastFetch: held.LastFetch}
-	read, err := release.ReadWithdrawn(ctx, p.Remote, source, held.Withdrawn)
+	read, err := release.ReadWithdrawn(ctx, p.Remote, got.Source, held.Withdrawn)
 	if r, ok := errors.AsType[*release.Refused](err); ok {
 		return w, withdrawnRefused{r}
 	}
@@ -56,7 +56,7 @@ func keepWithdrawn(ctx context.Context, p port.Ports, root model.Root, file stri
 		return w, fmt.Errorf("read the withdrawn list: %w", err)
 	}
 	w.Commit, w.Cached = read.Commit, read.Cached
-	if e, ok := release.Listed(read.List, version); ok {
+	if e, ok := release.Listed(read.List, got.Version); ok {
 		w.Release = &model.FetchWithdrawal{Reason: e.Reason, Date: e.Date}
 	}
 	today := ""

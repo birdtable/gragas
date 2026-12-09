@@ -80,7 +80,7 @@ func FetchParent(ctx context.Context, p port.Ports, root model.Root, rs Releases
 	if ask.State == "" {
 		return out, nil
 	}
-	w, err := keepWithdrawn(ctx, p, root, ask.State, ask, out.Source, out.Version)
+	w, err := keepWithdrawn(ctx, p, root, ask.State, ask, out)
 	out.Withdrawn = w
 	return out, err
 }
