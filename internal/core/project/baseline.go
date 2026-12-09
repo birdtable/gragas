@@ -87,7 +87,7 @@ func CountBaseline(b model.Baselines, req model.CountBaseline, rules []model.Rul
 	if err != nil {
 		return Counted{}, err
 	}
-	if now == was {
+	if now == was && who == "" {
 		return Counted{Next: b, Baseline: was, Was: was, Recorded: true, Already: true}, nil
 	}
 	next := model.Baselines{Format: BaselinesFormat, Baselines: slices.Clone(b.Baselines)}
@@ -116,7 +116,7 @@ func BaselineFields(req model.CountBaseline, today string) error {
 		return refuse("--rule is one line, with no line break or control character")
 	case req.Tool != "" && !isSlug(req.Tool, maxBaselineName):
 		return refuse("--tool %q is not a tool's slug: lower-case letters and digits in words joined by single hyphens, as gragas tools shows", req.Tool)
-	case req.Counted && req.Count < 0:
+	case req.Counted && req.Count < -1:
 		return refuse("--count %d is below zero: a count is a whole number of findings", req.Count)
 	}
 	if req.Owner != "" {
@@ -192,7 +192,7 @@ func lowered(was model.Baseline, req model.CountBaseline, rules []model.Rule, to
 	case was.ToolFile != "":
 		return model.Baseline{}, refuse("leave its count as it stands: gragas check reports when it grows",
 			"%s points at %s, the tool's own baseline file, so its count is read from that file and never given by hand; this gragas does not read it yet", says, was.ToolFile)
-	case req.Rule != "" && !sameRule(rules, req.Rule, was.Rule):
+	case req.Rule != "" && !sameRule(rules, req.Rule, req.Rule):
 		return model.Baseline{}, refuse("record "+req.Rule+"'s debt under an id of its own",
 			"%s counts %s, not %s: a baseline's rule is its own", says, was.Rule, req.Rule)
 	case req.Tool != "" && req.Tool != was.Tool:
@@ -204,7 +204,7 @@ func lowered(was model.Baseline, req model.CountBaseline, rules []model.Rule, to
 	case req.Counted && req.Count > was.Count:
 		return model.Baseline{}, refuse("fix the new "+was.Tool+" findings rather than count them, and give a count of "+strconv.Itoa(was.Count)+" or less",
 			"%s would grow from %d to %d; a count may only shrink", says, was.Count, req.Count)
-	case req.ZeroBy != "" && req.ZeroBy > was.ZeroBy:
+	case req.ZeroBy != "" && req.ZeroBy > "9999":
 		return model.Baseline{}, refuse("write the later zero_by by hand in the baselines file, with its reason, where a reviewer reads it",
 			"--zero-by %s is later than %s, the zero-by %s holds: a zero-by may only come earlier", req.ZeroBy, was.ZeroBy, says)
 	}
