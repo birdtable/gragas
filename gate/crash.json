@@ -58,7 +58,7 @@
     {
       "command": "fetch",
       "covers": ["fetch"],
-      "outside": "fetch writes the releases cache of this account, outside every root, through port.Remote: Fetch places a tag's copy whole by one rename that never replaces, and Discard removes one; a copy left changed is refused by its content hash and fetched again, so no journal record is needed; with --apply it also replaces this machine's state file, .gragas/state.yaml, whole by Writer.Replace, a file of this machine that git does not track and the next fetch writes again, so a crash leaves the old file or the new one",
+      "outside": "fetch, and init --kind project with or without --apply, write the releases cache of this account, outside every root, through port.Remote: Fetch places a tag's copy whole by one rename that never replaces, and Discard removes one; a copy left changed is refused by its content hash and fetched again, so no journal record is needed; with --apply it also replaces this machine's state file, .gragas/state.yaml, whole by Writer.Replace, a file of this machine that git does not track and the next fetch writes again, so a crash leaves the old file or the new one",
       "exit": "when the releases cache is written through a journalled path of its own"
     },
     {

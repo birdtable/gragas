@@ -1,0 +1,62 @@
+package coreapi
+
+// What init's questions read from the release the form names, and the plan's
+// summary of the rules that apply.
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// ProjectChoices is what the form's questions are offered from the release it
+// names: its layers with their parts, ticked as the files show, and the book
+// the summary counts over.
+type ProjectChoices struct {
+	Layers []model.LayerChoice
+	Book   model.Book
+}
+
+// TickedParts is the slugs of the parts ticked, in the order the layers list them.
+func TickedParts(cs []model.LayerChoice) []string { return project.Ticked(cs) }
+
+// PickParts ticks the numbers an answer names, counted from 1 down the layers,
+// keeping the always-on parts; a number outside the list is returned as the
+// second value, and an empty answer keeps what was ticked.
+func PickParts(cs []model.LayerChoice, answer []int) ([]model.LayerChoice, int) {
+	return project.Pick(cs, answer)
+}
+
+// ReadProjectChoices reads the release the form names, as the plan does: by the
+// path that fetches into the releases cache only when f.Releases says so, and
+// verifies the release by its hash. The form needs its release, its source and
+// its content hash; kinds are the ones the files show.
+func ReadProjectChoices(ctx context.Context, p port.Ports, f ProjectInit, kinds []string) (ProjectChoices, error) {
+	got, err := readRelease(ctx, p, f)
+	if err != nil {
+		return ProjectChoices{}, err
+	}
+	book := releaseBook(got)
+	return ProjectChoices{Layers: project.Choices(book.Structure, kinds), Book: book}, nil
+}
+
+// Summary is the rules of the book that apply to the form's parts and kinds,
+// as the plan says them before the yes.
+func (c ProjectChoices) Summary(parts, kinds []string) model.Counts {
+	return project.Count(c.Book, parts, kinds)
+}
+
+// summarySection is the plan's line of how many rules apply, how many a tool
+// holds and how many only review text holds.
+func summarySection(f ProjectInit, book model.Book) model.Section {
+	c := project.Count(book, f.Parts, f.Kinds)
+	return model.Section{Title: "the rules that apply", Lines: []string{
+		fmt.Sprintf("%d rules apply to the parts followed", c.Apply),
+		fmt.Sprintf("%d are held by a tool", c.Tool),
+		fmt.Sprintf("%d are held only by review text", c.Review),
+		"the release is placed in the releases cache, outside this folder, then verified before any use; a mismatch is discarded",
+	}}
+}
