@@ -141,12 +141,12 @@ func AtLock(ctx context.Context, tree port.Tree, remote port.Remote, l Loaded, l
 	}
 	// The copy is opened before it is held: hold reads its digest list and
 	// files through the tree, which reads no root it has not opened.
+	if err := hold(book); err != nil {
+		return Loaded{}, &PinError{Finding{Path: l.PinPath, Msg: fmt.Sprintf("the cached release %s of %s is not held to the lock, and is not read: %v", held, l.Pin.Rulebook, err)}}
+	}
 	root, err := tree.Open(string(book))
 	if err != nil {
 		return Loaded{}, fmt.Errorf("%s: open the cached copy of release %s of %s: %w", l.PinPath, held, l.Pin.Rulebook, err)
-	}
-	if err := hold(root); err != nil {
-		return Loaded{}, &PinError{Finding{Path: l.PinPath, Msg: fmt.Sprintf("the cached release %s of %s is not held to the lock, and is not read: %v", held, l.Pin.Rulebook, err)}}
 	}
 	sum, err := remote.Sum(ctx, book)
 	if err != nil {
