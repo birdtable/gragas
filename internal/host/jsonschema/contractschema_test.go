@@ -17,7 +17,7 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// The contract schemas of v1 (M1-16, docs/architecture.md section 7.3): one
+// The contract schemas of v1 (docs/architecture.md section 7.3): one
 // per emitted document and one per entity, each field with the contract
 // version it came in and its default. They are read where they stand beside
 // host/assets, which embeds them, and compiled through the same adapter the

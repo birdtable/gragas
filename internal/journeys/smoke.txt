@@ -1,5 +1,5 @@
 # The push's journey tests (gragas#970): one per command in the tree, as
-# docs/commands.md lists them under "In the tree", each line a command and
+# docs/commands.md lists them, each line a command and
 # the one test of internal/journeys that runs it with the built binary. The
 # push member journeys-smoke runs these and no other (task journeys-smoke); the
 # release member tests-heavy runs every journey test.

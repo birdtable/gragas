@@ -244,28 +244,15 @@ func tree(t *testing.T) *cobra.Command {
 	return (&session{}).newRoot(t.Context())
 }
 
-// TestTheTreeIsTheRegistrysBuiltAndLegacyRowsAndNothingElse: the tree holds
-// the rows that are built or legacy, and a command on the not-built list is
-// absent from it.
-func TestTheTreeIsTheRegistrysBuiltAndLegacyRowsAndNothingElse(t *testing.T) {
+// TestTheTreeIsTheRegistrysRowsAndNothingElse: the tree holds the rows of the
+// registry and nothing else.
+func TestTheTreeIsTheRegistrysRowsAndNothingElse(t *testing.T) {
 	t.Parallel()
 	reg := commands()
 	if bad := reg.TreeProblems(treeNames(tree(t))); len(bad) > 0 {
 		t.Errorf("the tree and the registry disagree: %v", bad)
 	}
-	if len(reg.NotBuilt()) == 0 {
-		t.Fatal("the not-built list is empty, so the plant below proves nothing")
-	}
-	// Plant a listed verb in the tree: the check fails and names it.
-	for _, c := range reg.NotBuilt() {
-		planted := tree(t)
-		planted.AddCommand(&cobra.Command{Use: c.Name})
-		bad := reg.TreeProblems(treeNames(planted))
-		if len(bad) != 1 || !strings.Contains(bad[0], c.Name+" is on the not-built list and in the tree") {
-			t.Fatalf("a planted %s was not told: %v", c.Name, bad)
-		}
-	}
-	// A command the registry never heard of, and a built row the tree lacks.
+	// A command the registry never heard of, and a row the tree lacks.
 	stranger := tree(t)
 	stranger.AddCommand(&cobra.Command{Use: "frobnicate"})
 	if bad := reg.TreeProblems(treeNames(stranger)); len(bad) != 1 || !strings.Contains(bad[0], "not in the registry") {
@@ -328,12 +315,6 @@ func TestHelpTheMenuAndTheReadmeTableAreTheRegistrysAsGoldens(t *testing.T) {
 	reg := commands()
 	configtest.Golden(t, "help-commands.golden", []byte(helpCommands(reg)+"\n"))
 	configtest.Golden(t, "readme-table.golden", []byte(readmeTable(reg)))
-	// The menu and the help offer nothing that is not in the tree.
-	for _, c := range reg.NotBuilt() {
-		if strings.Contains(helpCommands(reg), "gragas "+c.Name+" ") || strings.HasSuffix(helpCommands(reg), "gragas "+c.Name) {
-			t.Errorf("help lists %s, which is not built", c.Name)
-		}
-	}
 }
 
 // TestTheCommittedDocumentsAreWhatTheRegistryMakes: docs/commands.md, the
@@ -388,44 +369,6 @@ func TestARowWithAnEmptyFieldIsRefused(t *testing.T) {
 				t.Errorf("a row with no %s was taken: %v", name, err)
 			}
 		})
-	}
-}
-
-// TestAWordNotBuiltYetIsOnTheListAndOffTheHelpAndTheTree: a family whose last
-// word ships after its first lists that word as typed on the not-built list,
-// leaves it off the help and the tree, and the README says so. journal and
-// cache are built in full now, so the row is a planted one. Risk: a command
-// offered before it works (cli.commands.9).
-func TestAWordNotBuiltYetIsOnTheListAndOffTheHelpAndTheTree(t *testing.T) {
-	t.Parallel()
-	rows := commands().Rows()
-	for i := range rows {
-		if rows[i].Name == "cache" {
-			rows[i].NotYet = []string{"clear"}
-		}
-	}
-	reg, err := kit.NewRegistry(rows)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Contains(reg.NotBuiltWords(), "cache clear") {
-		t.Errorf("the not-built list is %v, want cache clear on it", reg.NotBuiltWords())
-	}
-	if strings.Contains(helpCommands(reg), "cache clear") || !strings.Contains(helpCommands(reg), "cache list") {
-		t.Errorf("help is\n%s\nwant cache list and not cache clear", helpCommands(reg))
-	}
-	if !strings.Contains(readmeTable(reg), "yes, except clear") {
-		t.Error("the README table does not say clear is not built")
-	}
-	// A word that is not one of the row's words cannot be marked.
-	bad := commands().Rows()
-	for i := range bad {
-		if bad[i].Name == "cache" {
-			bad[i].NotYet = []string{"nonsense"}
-		}
-	}
-	if _, err := kit.NewRegistry(bad); err == nil || !strings.Contains(err.Error(), "nonsense") {
-		t.Errorf("a NotYet word outside Then was accepted: %v", err)
 	}
 }
 
@@ -494,21 +437,16 @@ func TestNoCommandReplacesTheRootsRunHook(t *testing.T) {
 }
 
 // TestJournalAndCacheAreBuiltAndInTheTree: the real registry has journal and
-// cache built with every word, none of them on the not-built list, each word
-// a command of the tree, and the help offers each example. Risk: a command in
-// the tree the registry calls not built, or the reverse (cli.commands.9).
+// cache built with every word, each word a command of the tree, and the help
+// offers each example. Risk: a command in the tree the registry lacks, or the
+// reverse (cli.commands.9).
 func TestJournalAndCacheAreBuiltAndInTheTree(t *testing.T) {
 	t.Parallel()
 	reg := commands()
 	for _, name := range []string{"journal", "cache"} {
 		row, ok := reg.Find(name)
-		if !ok || row.State != kit.Built || len(row.NotYet) != 0 {
-			t.Errorf("%s: row %+v, want built with no word not built", name, row)
-		}
-	}
-	for _, w := range reg.NotBuiltWords() {
-		if strings.HasPrefix(w, "journal") || strings.HasPrefix(w, "cache") {
-			t.Errorf("%q is on the not-built list", w)
+		if !ok || row.State != kit.Built {
+			t.Errorf("%s: row %+v, want built", name, row)
 		}
 	}
 	for _, path := range [][]string{{"journal", "list"}, {"journal", "recover"}, {"journal", "restore"}, {"cache", "list"}, {"cache", "clear"}} {
