@@ -8,6 +8,7 @@ package root
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/spf13/cobra"
 
@@ -21,8 +22,6 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if !ok {
 		return 1
 	}
-	versionAsked := s.askProject(ctx, cmd, root, &f)
-	s.applied = applyGiven(cmd)
 	run := s.rec.id()
 	if run == "" {
 		run = "init-preview"
@@ -31,6 +30,21 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
+	// The questions and the plan read the release the answers name, and a dry
+	// run may fetch it into the releases cache, held to the hash given, as
+	// --apply does: nothing is written under the project, and the copy is
+	// placed in the cache, then verified before any use, a mismatch being
+	// discarded.
+	read := func(f initFlags, kinds []string) (coreapi.ProjectChoices, error) {
+		form := coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, Version: f.version, ContentHash: f.contentHash, Kinds: kinds}
+		form.Releases = s.releases(true, "")
+		if err := form.CheckRelease(); err != nil {
+			return coreapi.ProjectChoices{}, fmt.Errorf("read the release: %w", err)
+		}
+		return coreapi.ReadProjectChoices(ctx, world, form, kinds)
+	}
+	versionAsked := s.askProject(ctx, cmd, root, &f, read)
+	s.applied = applyGiven(cmd)
 	// the version is the release's, so a default of the rulebook form is no
 	// answer: only one given is read
 	version := ""
@@ -50,7 +64,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
-	form.Releases = s.releases(s.applied, line)
+	form.Releases = s.releases(true, line)
 	if form.Wiring, err = s.projectWiring(ctx, root, f.tools); err != nil {
 		return s.wiringEnded(cmd, err)
 	}

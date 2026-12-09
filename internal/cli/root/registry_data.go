@@ -79,7 +79,7 @@ func rows() []draft {
 	return []draft{
 		state(row("init", kit.Anywhere, kit.EndsPlan, "Set up a project or a rulebook").
 			with(ex("gragas init --kind rulebook", "show the plan for a rulebook"), ex("gragas init --kind rulebook --apply", "write it")).
-			says("done; declined; refused; not ready", "plan", "the pin and the presets of a project", "rulebook.yaml, structure.yaml and the first line of history.jsonl for a rulebook"), kit.Built, false).at(390),
+			says("done; declined; refused; not ready", "plan", "the pin and the presets of a project", "the release placed in the releases cache, then verified before any use (a mismatch is discarded), outside the folder, a dry run too", "rulebook.yaml, structure.yaml and the first line of history.jsonl for a rulebook"), kit.Built, false).at(390),
 		state(family(row("rule", kit.InRulebook, kit.EndsPlan, "Add or change a rule, with its history").
 			with(ex("gragas rule new", "add a draft rule"), ex("gragas rule retire <id>", "retire a rule and keep its id")).
 			says("done; declined; refused", "plan", "the concern's rules file", "history.jsonl"),

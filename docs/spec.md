@@ -827,7 +827,7 @@ Per machine, outside version control; the handbook says so and init prints the i
 |---|---|
 | tool versions found | what init, check or verify last saw on this machine, against the tested set |
 | last fetch | when releases and the withdrawn list were last read |
-| withdrawn seen | the withdrawn list as of the last fetch |
+| withdrawn seen | the withdrawn list as of the last fetch, one for each source: the releases it withdraws and, when the list says the rulebook is archived, that archive (its successor and its date, shown and never followed); once recorded, a release or the archive is kept, and a list that drops it is refused |
 
 ### 16.5 The manifest
 

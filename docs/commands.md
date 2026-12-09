@@ -36,7 +36,7 @@ Every command gragas has decided on, from the one registry the program is built 
 | preset | B | plan | presets/<tool>/ files, the lint file in a project | done, findings, declined, refused, not ready | plan |
 | prove | R | report | proof/grid.json | done, findings, declined, not ready, busy | report |
 | withdraw | R | plan | the withdrawn list, history.jsonl | done, declined, refused, not ready | plan |
-| init | A | plan | the pin and the presets of a project, rulebook.yaml, structure.yaml and the first line of history.jsonl for a rulebook | done, declined, refused, not ready | plan |
+| init | A | plan | the pin and the presets of a project, the release placed in the releases cache, then verified before any use (a mismatch is discarded), outside the folder, a dry run too, rulebook.yaml, structure.yaml and the first line of history.jsonl for a rulebook | done, declined, refused, not ready | plan |
 | status | P | listing | nothing | done, not ready | status |
 | check | B | listing | nothing | done, findings, refused | check |
 | waive | P | plan | .gragas/waivers.yaml | done, declined, refused, not ready | plan |
