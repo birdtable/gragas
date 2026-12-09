@@ -99,6 +99,13 @@ func TestEachSharedImportRowIsRedOutsideItsOwner(t *testing.T) {
 				if ok || !strings.Contains(out, outside+"/plant.go") || !strings.Contains(out, says) || strings.Contains(out, "spared_test.go") {
 					t.Errorf("a product file of %s importing %s gave ok=%v, want it refused saying %q and the test file spared:\n%s", outside, imp, ok, says, out)
 				}
+				delete(files, outside+"/plant.go")
+				files[outside+"/plant_test.go"] = mainFile(imp, false)
+				delete(files, outside+"/spared_test.go")
+				out, ok = lint(t, bin, writeModule(t, files), depguard())
+				if c.Tests == nil && (ok || !strings.Contains(out, outside+"/plant_test.go") || !strings.Contains(out, says)) {
+					t.Errorf("a test file of %s importing %s gave ok=%v, want it refused saying %q, as no row spares a test file:\n%s", outside, imp, ok, says, out)
+				}
 			})
 		}
 	}
