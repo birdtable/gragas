@@ -8,5 +8,5 @@ body: >-
   waiver. A waiver is recorded for any rule, a must rule too, and an active waiver of the same
   rule and path ends "done, nothing to do". A waivers file not in gragas's own form, with a
   comment of its own, is refused and left as it is, since a waive writes the file whole. The
-  tool's own suppression is not printed yet: write it by hand, citing the waiver's id.
+  tool's own suppression is not printed: write it by hand, citing the waiver's id.
 time: 2026-12-09T00:30:00.00000Z

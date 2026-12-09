@@ -5,7 +5,7 @@ body: >-
   to its digest, and shows the step it crosses, each rule added, re-keyed, retired, replaced or
   tightened, the consumer actions of the releases between, the waivers the releases' own rules
   leave redundant or re-key, the checker code that changes, and whether this machine's withdrawn
-  list names the target. It fetches nothing and writes nothing, and takes no `--apply` yet. A
+  list names the target. It fetches nothing and writes nothing, and takes no `--apply`. A
   lock at the pin's release, or a folder pin, is done. A pin older than the lock, a lock of
   another rulebook, and a cached copy that is not the one the pin or the lock names are refused.
 time: 2026-12-09T02:00:00.00000Z

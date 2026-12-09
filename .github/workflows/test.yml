@@ -229,7 +229,7 @@ jobs:
         # go test of one small package, so its counts judge a plain run as every job's do.
         # The Windows leg is two jobs: crash, the same journeys, and base, whose go test runs every
         # package less them (gragas-dev test-shard rest). Behind the rest of internal/journeys
-        # they waited past go test's 15 minutes on a Windows runner (gragas#2655). Windows runs on
+        # they waited past go test's 15 minutes on a Windows runner. Windows runs on
         # main's push, a tag's run and a full-matrix pull request alone, never on a builder's or a
         # drain's, so the second job costs no drain time. Each macOS leg is one job, base, whose go
         # test runs every package (gragas-dev test-shard all). The jobs are named test (<os>, <shard>).
@@ -313,11 +313,11 @@ jobs:
       # tree exactly once. On Windows it gives rest or crash, on macOS ./... alone. VACUOUS_CHECK
       # runs the root internal's check that no package's tests pass with its code emptied on the
       # ubuntu leg alone: an emptied package is the same on every system, and its go test of each
-      # package took the root internal past 15 minutes on Windows and macOS (gragas#2655).
+      # package took the root internal past 15 minutes on Windows and macOS.
       # internal/isolation_test.go reads it, and elsewhere the check passes and logs why.
       # -timeout 30m: the root internal runs whole on the Windows base leg and the macOS legs, and on
-      # Windows and the Intel pool it passed go test's 15 minutes even with -short (900 s on both,
-      # 6 Dec), where the ubuntu leg's two halves of it end in 2 and 4 minutes. A shard that hangs
+      # Windows and the Intel pool it passed go test's 15 minutes even with -short (900 s on both),
+      # where the ubuntu leg's two halves of it end in 2 and 4 minutes. A shard that hangs
       # still ends inside the job's timeout-minutes.
       - name: go test
         id: test

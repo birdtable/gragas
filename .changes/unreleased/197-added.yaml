@@ -3,7 +3,7 @@ body: >-
   **A binding can switch its tool's entry off, with a reason.** `gragas bind --severity off --off-reason
   "<why>"` records that a rule wants the entry off; a bare off is refused, and `gragas rebind` takes
   `--off-reason` too. An off binding holds nothing: it never counts toward the rule's standing, so a rule
-  whose only bindings are off stays planned. It ranks below info, so moving a binding to off loosens it,
+  whose only bindings are off keeps the standing `planned`. It ranks below info, so moving a binding to off loosens it,
   and an entry bound at error by one rule and off by another is a conflict. The audit finds an entry that
   is on against a binding at off, and holds one that is absent or off. A plugin is sent an entry that is
   off only when its manifest needs the new feature `off-entries`, and gragas refuses to write the preset
