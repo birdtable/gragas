@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:eafb386207966b2b39eba40cc328b8cec71352c74cbe14f9b551bad19e9afd99`
+Listing digest: `sha256:8a08de8ae5862e4a5a9290cdf4ee9ed4d72e344c1b0b37b0e16ee7d5603c3c3f`
 
-Listing sum: `27920278f428850a11310bd1ba317c94a8fa08843e7eb855a422eacdebbd491c`
+Listing sum: `ce7d84311ca580bbbb36fbb6dac424b92d67fe95fdd51184349cb1ec492740a7`
 
 ## internal/port
 
@@ -189,7 +189,7 @@ Listing sum: `27920278f428850a11310bd1ba317c94a8fa08843e7eb855a422eacdebbd491c`
 
 ## internal/model
 
-741 exported names.
+742 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -333,6 +333,7 @@ Listing sum: `27920278f428850a11310bd1ba317c94a8fa08843e7eb855a422eacdebbd491c`
 - `Correction` (type) **experimental**: `string` - Correction is one way fix mends a finding: the name a pick gives it.
 - `Correction.Field` (method) **experimental**: `func() string` - Field is the field of the rule the correction sets: two picks that set one field of one rule are one too many.
 - `Count` (func) **experimental**: `func(n int) string` - Count is n as a person reads it, 165,440 and not 165440 (cli.look.3).
+- `CountBaseline` (type) **experimental**: `struct{ID string; Rule string; Tool string; Count int; Counted bool; Owner string; ZeroBy string}` - CountBaseline is the request of gragas baseline: one baseline of the project's baselines file recorded, or its count lowered (spec 16.7).
 - `Counts` (type) **experimental**: `struct{Apply int; Tool, Review int}` - Counts is what the summary says of a choice.
 - `CoverEntry` (type) **experimental**: `` struct{Tool string `json:"tool"`; Entry string `json:"entry"`; Rules []RuleID `json:"rules"`; Set string `json:"set,omitempty"`; Members []string `json:"members,omitempty"`} `` - CoverEntry is one entry, or one adopted upstream set, on the entries-to-rules side.
 - `CoverRule` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Standing Standing `json:"standing"`; Held bool `json:"held"`; Entries []string `json:"entries"`; ZeroBy string `json:"zero_by,omitempty"`} `` - CoverRule is one rule on the rules-to-entries side.
@@ -1883,6 +1884,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `15208530884f0c1436b052059708d4ba3fd57a97a6156e6dd005c8606737c229` the wiring the project form of init prints, in one value: model gains ProjectWiring, WiringLine, WiringKind with its six kinds and the three hook tiers, so a check of the project reads the same lines init prints, experimental
 - step `a5a25aa2b7a75f3ed2121182c4820aa9c7b5eecc3980d6f3465cc443cf2d073a` the state file's format 2: model.ProjectState keeps one withdrawn list for each source (WithdrawnList, with For, Releases and Read), so a rulebook that is also a project keeps the parent's list and the project's apart; experimental
 - step `2aff763ea511c8a5b20e6ef22c5cc353d3a9a2bb5c6eacac5b3ec0bf652d4c85` model gains ProjectLock.CopiedPresets, the presets a lock holds as copied, or none with no lock, so the edited-copy check reads them without testing the lock for nil, as ReleaseVersion does. Experimental, before release 1 ships.
+- step `a6eb81b8287cfbb1aa05efe52092a824846df611bf56592e9079c71e5d69f78b` model.CountBaseline, the request of gragas baseline: the id of one baseline and the rule, tool, count, owner and zero-by it records or changes; experimental
 - step `79f9e03d0a45ba72d14362e887dfeda75a76748e2301b64176d03fd9efd59223` The contract goes 1.4 to 1.5, a minor: the report schema's per_rule observation gains the values as-set and excluded, the two observations a project sees beside held, not held and not observed; a reader that does not know a value reads the entry as not observed, never as held.
 - step `ec074141b5549c7483ae2c702991a02bb19967eddbea2daf25d1749d0b5fea87` the parts picker of the project form of init: model gains PartChoice, LayerChoice and Counts, the picker's rows and the summary's counts of the rules that apply, and coreapi gains ReadProjectChoices, ProjectChoices, TickedParts and PickParts, experimental
 - step `e304fd811ec1a09775708c53cdbb2d16dddc1efd55d5f1d31c2127a1a417fb5a` the state file keeps a rulebook's archive in its source's withdrawn list, still format 2: model gains StateArchive, WithdrawnList gains Archived, ProjectState gains List, and ProjectState.Read takes the archive read. Experimental, before release 1 ships.

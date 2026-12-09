@@ -653,6 +653,25 @@ linters:
             - github.com/birdtable/gragas/internal/repo/gatetest$
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
+        layer-cli-cmd-baseline:
+          list-mode: lax
+          files: ["**/internal/cli/cmd/baseline/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.ports.2: a command package reaches the core through its operations and the run through the kit's session; no adapter, no context, no root and no other command"
+          allow:
+            - github.com/birdtable/gragas/internal/cli/cmd/baseline$
+            - github.com/birdtable/gragas/internal/cli/kit$
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/core/api$
+            - github.com/birdtable/gragas/internal/exit$
+            - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
         layer-cli-cmd-bind:
           list-mode: lax
           files: ["**/internal/cli/cmd/bind/**"]
