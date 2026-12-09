@@ -673,13 +673,9 @@ jobs:
             echo "::warning::browser system libraries: try $try did not finish in 3 minutes"
           done
           exit 1
-      # gragas starts git only as a settings file names it, and a runner holds none, so
-      # the job writes one in its account's home that neither a group nor another account can write.
-      - name: settings
-        run: |
-          umask 022
-          mkdir -p "$HOME/.config/gragas"
-          printf 'version: 1\nprograms:\n  git: %s\n' "$(command -v git)" > "$HOME/.config/gragas/settings.yaml"
+      # gragas starts git only as it is named, and a runner names none, so GRAGAS_GIT names the runner's.
+      - name: git
+        run: echo "GRAGAS_GIT=$(command -v git)" >> "$GITHUB_ENV"
       - name: task landing-group, the group's members
         env:
           BASE: ${{ github.base_ref }}

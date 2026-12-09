@@ -19,18 +19,31 @@ import (
 // withdrawn list is read.
 func releaseWorld(t *testing.T, identity, found, engine string) (projWorld, project.Loaded, coreapi.ProjectAsk) {
 	t.Helper()
+	return releaseWorldOf(t, identity, found, engine, map[string]string{"a.json": "{}\n"})
+}
+
+// releaseBook is the files of a book with the identity given whose one rule
+// binds key of lint-a.
+func releaseBook(identity, key string) map[string]string {
+	return map[string]string{
+		"rulebook.yaml":                 identity,
+		"structure.yaml":                projStructure,
+		"sources.yaml":                  projSources,
+		"language/go/rules/errors.yaml": goRules(rule("go.errors.1", "active", "lint-a", key)),
+		"language/ts/rules/style.yaml":  "format: 3\npart: ts\nconcern: style\nrules: []\n",
+	}
+}
+
+// releaseWorldOf is releaseWorld with the project's files given, which hold
+// a.json, the file the plugin reads.
+func releaseWorldOf(t *testing.T, identity, found, engine string, files map[string]string) (projWorld, project.Loaded, coreapi.ProjectAsk) {
+	t.Helper()
 	const tool = "lint-a"
 	w := porttest.NewWorld(t)
 	w.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
-	book := w.Seed("/book", map[string]string{
-		"rulebook.yaml":                 identity,
-		"structure.yaml":                projStructure,
-		"sources.yaml":                  projSources,
-		"language/go/rules/errors.yaml": goRules(rule("go.errors.1", "active", tool, "k")),
-		"language/ts/rules/style.yaml":  "format: 3\npart: ts\nconcern: style\nrules: []\n",
-	})
-	root := w.Seed("/proj", map[string]string{"a.json": "{}\n"})
+	book := w.Seed("/book", releaseBook(identity, "k"))
+	root := w.Seed("/proj", files)
 	w.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: found})
 	w.SeedStep(tool, plugin.Result{Kind: plugin.KindRun})
 	p := servedBy(w, root, "a-lint", "1.0.0", tool)
@@ -167,6 +180,7 @@ func TestCheckFindsALockBehindThePin(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name, lock, pin string
+		bumped          string // the pin's own version where AtLock moved it to the lock's
 		how             string // "" when no finding
 	}{
 		{name: "behind", lock: "0.9.0", pin: "1.0.0", how: "is behind"},
@@ -174,11 +188,13 @@ func TestCheckFindsALockBehindThePin(t *testing.T) {
 		{name: "the same", lock: "1.0.0", pin: "1.0.0"},
 		{name: "no lock", pin: "1.0.0"},
 		{name: "a folder pin", lock: "0.9.0"},
+		{name: "a pin moved to the lock", lock: "0.9.0", pin: "0.9.0", bumped: "1.0.0", how: "is behind"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			w, l, a := releaseWorld(t, testedAt("0.1.0"), "2.5.0", "v1.0.0")
 			l.Pin.Version = c.pin
+			l.Bumped = c.bumped
 			if c.lock != "" {
 				l.Records.Lock = &model.ProjectLock{Release: model.LockRelease{Rulebook: "example", Version: c.lock}}
 			}
@@ -190,7 +206,11 @@ func TestCheckFindsALockBehindThePin(t *testing.T) {
 			if (c.how != "") != (len(f) == 1) || len(f) > 1 {
 				t.Fatalf("findings = %+v, want one: %v", got.Findings, c.how != "")
 			}
-			if c.how != "" && (f[0].File != ".gragas/lock.yaml" || !strings.Contains(f[0].Msg, "release "+c.lock+", which "+c.how+" the pin's "+c.pin)) {
+			own := c.pin
+			if c.bumped != "" {
+				own = c.bumped
+			}
+			if c.how != "" && (f[0].File != ".gragas/lock.yaml" || !strings.Contains(f[0].Msg, "release "+c.lock+", which "+c.how+" the pin's "+own)) {
 				t.Errorf("finding = %+v, want it at the lock, saying %q", f[0], c.how)
 			}
 		})
