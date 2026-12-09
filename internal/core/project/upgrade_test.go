@@ -42,16 +42,6 @@ func upgradeIn() project.UpgradeInput {
 	return project.UpgradeInput{Rulebook: "acme", From: "1.2.0", To: "1.3.0", Old: upgradeFrom(), New: upgradeTo()}
 }
 
-func sectionOf(t *testing.T, secs []model.Section, title string) []string {
-	t.Helper()
-	for _, s := range secs {
-		if s.Title == title {
-			return s.Lines
-		}
-	}
-	return nil
-}
-
 // TestAnUpgradePlanSaysWhatEachRuleDoesAndWritesNothing: the plan's delta is
 // the lock's release, its first line the step it crosses, then each rule
 // that moves, read from the two releases' own rules, and what is written
