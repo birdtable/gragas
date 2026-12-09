@@ -980,6 +980,28 @@ func TestOnlyABuildersPullRequestCancelsItsSupersededRun(t *testing.T) {
 	}
 }
 
+// TestAPushToMainSharesItsRefsGroupAndNeverCancels: test.yml, the one workflow that runs on every push
+// to main, groups a push by its ref and never cancels one in progress, so GitHub keeps the run in
+// progress and only the newest one waiting, and the last commit on main always gets its own run.
+// Planted failure: the group back on github.run_id, a group for each run, which queues a full run for
+// every push. Risk: superseded main runs piling up, or a main run cancelled and a tag left without the
+// green run of its commit.
+func TestAPushToMainSharesItsRefsGroupAndNeverCancels(t *testing.T) {
+	t.Parallel()
+	group, cancel := concurrencyOf(t, ".github/workflows/test.yml")
+	if group != "test-${{ github.ref }}" {
+		t.Errorf("test.yml's group is %q, want one to a ref, test-${{ github.ref }}", group)
+	}
+	if strings.Contains(group, "run_id") {
+		t.Errorf("test.yml's group %q names the run, so every push is a group of its own", group)
+	}
+	for _, e := range []ciEvent{ciMain(), ciRedPush()} {
+		if cancelOf(t, cancel, e) {
+			t.Errorf("test.yml cancels a run in progress on %s, want never", e.name)
+		}
+	}
+}
+
 // timesStep is a step of the test job with what the slowest-tests steps are judged on.
 type timesStep struct {
 	Name string         `json:"name"`
