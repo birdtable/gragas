@@ -1,13 +1,17 @@
 package coreapi_test
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // pickerBundle is the stand-in bundle with a structure of two layers and
@@ -97,7 +101,7 @@ func TestADryRunReadsTheReleaseIntoTheCacheAndWritesNothingUnderTheProject(t *te
 			lines = s.Lines
 		}
 	}
-	if want := "5 rules apply to the parts followed"; len(lines) != 3 || lines[0] != want {
+	if want := "5 rules apply to the parts followed"; len(lines) != 4 || lines[0] != want {
 		t.Errorf("summary = %q, want it to open %q", strings.Join(lines, " | "), want)
 	}
 	if !strings.Contains(strings.Join(lines, " "), "2 are held by a tool") || !strings.Contains(strings.Join(lines, " "), "3 are held only by review text") {
@@ -105,5 +109,45 @@ func TestADryRunReadsTheReleaseIntoTheCacheAndWritesNothingUnderTheProject(t *te
 	}
 	if _, err := w.Ports().Remote.Fetched(t.Context(), bookFrom, "v0.9.0"); err != nil {
 		t.Errorf("the release is not in the releases cache: %v", err)
+	}
+}
+
+// diesAfterTheStore is a remote whose fetch places the copy in the cache and
+// then ends in an error, as a run killed once the store was done.
+type diesAfterTheStore struct{ port.Remote }
+
+func (d diesAfterTheStore) Fetch(ctx context.Context, from, tag string) (model.Root, error) {
+	if _, err := d.Remote.Fetch(ctx, from, tag); err != nil {
+		return "", err
+	}
+	return "", errors.New("killed after the store")
+}
+
+// TestAKillDuringTheDryRunsStoreLeavesTheProjectAsItWasAndTheNextRunWhole: a
+// dry run that ends once the release is stored writes nothing under the
+// project, and the next dry run reads the stored copy, held to its hash, and
+// plans.
+// Planted failure: a file under the project after the kill, or a next run
+// that refuses the copy the first stored.
+func TestAKillDuringTheDryRunsStoreLeavesTheProjectAsItWasAndTheNextRunWhole(t *testing.T) {
+	t.Parallel()
+	w, root, f := projectInitWorld(t, pickerBundle(t))
+	f.Parts = []string{"std"}
+	f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}
+	p := w.Ports()
+	p.Remote = diesAfterTheStore{p.Remote}
+	l := coreapi.Lines{Command: "gragas init --kind project", Applies: "gragas init --kind project --apply", Who: "gragas init"}
+	c, err := coreapi.InitProject(p, root, f, l, "run-1", "v0.0.0-test")
+	if err == nil {
+		if out, _ := c.Preview(t.Context()); out.Word == "" && out.Cause == nil {
+			t.Fatal("a dry run whose fetch was killed ended in a plan")
+		}
+	}
+	if got := filesOf(t, w, root); len(got) != 0 {
+		t.Errorf("a killed dry run left %v under the project", got)
+	}
+	out, ok := newProjectInit(t, w, root, f, true).Preview(t.Context())
+	if !ok {
+		t.Fatalf("the run after the kill = %+v, want a plan from the stored copy", out)
 	}
 }
