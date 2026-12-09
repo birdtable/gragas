@@ -194,6 +194,15 @@ const (
 	// GateWithdrawn is a pinned release that the rulebook's withdrawn list
 	// names, as fetched on this machine.
 	GateWithdrawn GateKind = "withdrawn"
+	// GateExpiredWaiver is a waiver of the project's that is written as expired,
+	// or whose expiry is before today, and is not closed (spec 16.6).
+	GateExpiredWaiver GateKind = "expired-waiver"
+	// GateOrphanedWaiver is a waiver a switch could not re-key to a rule, until
+	// a person closes it or re-keys it (S71).
+	GateOrphanedWaiver GateKind = "orphaned-waiver"
+	// GateWaiverSuppression is a waiver whose suppression text does not carry
+	// its id, so the tool's comment or entry cannot be traced to it.
+	GateWaiverSuppression GateKind = "waiver-suppression"
 	// GateArchived is a pin that names a rulebook the release marks archived:
 	// it takes no further changes.
 	GateArchived GateKind = "archived"
@@ -209,6 +218,7 @@ const (
 // groups them.
 func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn,
+		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression,
 		GateArchived, GateUpgradeOwed, GateUntestedVersion}
 }
 
