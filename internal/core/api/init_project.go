@@ -136,11 +136,6 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, err
 		}
-		for _, in := range inputs {
-			if in.Digest != "" {
-				return model.Plan{}, fmt.Errorf("%s is already there: init sets up a folder that follows no rulebook, and moving a pin is upgrade and switch", in.Path)
-			}
-		}
 		got, err := readRelease(ctx, p, f)
 		if err != nil {
 			return model.Plan{}, err
@@ -153,7 +148,15 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, err
 		}
+		same, err := heldAlready(p.Tree, root, inputs, lock, targets)
+		if err != nil {
+			return model.Plan{}, err
+		}
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: l.Command}
+		if same {
+			// a plan with nothing to change, so the run ends done and writes no yes
+			pl, targets = model.Plan{Inputs: inputs, Yes: pl.Yes}, nil
+		}
 		return pl, nil
 	}
 	render := func(model.Delta) ([]model.Target, error) { return targets, nil }

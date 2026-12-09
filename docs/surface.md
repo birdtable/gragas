@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:ba881fca512cf16e3fcd0580159c6b6275cf29e19e8e848c2504ecdf5514ba49`
+Listing digest: `sha256:3f5d479fa29ca3a8185850b735f1d9a6f5a5bca2c1565ea8b21e5172efe65d3d`
 
-Listing sum: `6a044e463eed02a14df524d9088943d206b22021d9f895b2aaea2637bd0b6cda`
+Listing sum: `560b8f87f4419f15d1a35149321ae3fdb84b880fb5e2c361d0bb9ad4c86b5761`
 
 ## internal/port
 
@@ -189,7 +189,7 @@ Listing sum: `6a044e463eed02a14df524d9088943d206b22021d9f895b2aaea2637bd0b6cda`
 
 ## internal/model
 
-732 exported names.
+735 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -333,6 +333,7 @@ Listing sum: `6a044e463eed02a14df524d9088943d206b22021d9f895b2aaea2637bd0b6cda`
 - `Correction` (type) **experimental**: `string` - Correction is one way fix mends a finding: the name a pick gives it.
 - `Correction.Field` (method) **experimental**: `func() string` - Field is the field of the rule the correction sets: two picks that set one field of one rule are one too many.
 - `Count` (func) **experimental**: `func(n int) string` - Count is n as a person reads it, 165,440 and not 165440 (cli.look.3).
+- `Counts` (type) **experimental**: `struct{Apply int; Tool, Review int}` - Counts is what the summary says of a choice.
 - `CoverEntry` (type) **experimental**: `` struct{Tool string `json:"tool"`; Entry string `json:"entry"`; Rules []RuleID `json:"rules"`; Set string `json:"set,omitempty"`; Members []string `json:"members,omitempty"`} `` - CoverEntry is one entry, or one adopted upstream set, on the entries-to-rules side.
 - `CoverRule` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Standing Standing `json:"standing"`; Held bool `json:"held"`; Entries []string `json:"entries"`; ZeroBy string `json:"zero_by,omitempty"`} `` - CoverRule is one rule on the rules-to-entries side.
 - `CoverUnmapped` (type) **experimental**: `` struct{Tool string `json:"tool"`; Entry string `json:"entry"`} `` - CoverUnmapped is an entry the upstream config holds that no rule explains.
@@ -543,6 +544,7 @@ Listing sum: `6a044e463eed02a14df524d9088943d206b22021d9f895b2aaea2637bd0b6cda`
 - `Known` (func) **experimental**: `func(w Word) bool` - Known says whether w is one of the eight.
 - `KnownKind` (func) **experimental**: `func(kind string) bool` - KnownKind is whether kind is one of the kinds of a record.
 - `Layer` (type) **experimental**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Aliases []string `json:"aliases,omitempty"`; Parts []Part `json:"parts"`} `` - Layer is a group of parts.
+- `LayerChoice` (type) **experimental**: `struct{Slug, Name string; Parts []PartChoice}` - A LayerChoice is one layer of the picker, with its parts in order.
 - `LayerEmbedded` (const) **experimental**: `AdapterLayer = "embedded"` - LayerEmbedded is the adapters the engine embeds.
 - `LayerProject` (const) **experimental**: `AdapterLayer = "project"` - LayerProject is a project's adapters/ folder.
 - `LayerRulebook` (const) **experimental**: `AdapterLayer = "rulebook"` - LayerRulebook is a rulebook's adapters/ folder.
@@ -624,6 +626,7 @@ Listing sum: `6a044e463eed02a14df524d9088943d206b22021d9f895b2aaea2637bd0b6cda`
 - `Pair` (type) **experimental**: `` struct{Number int `json:"number"`; Target TargetType `json:"target"`} `` - Pair is a rule's example pair: a good and a bad example in the folder pairs/<rule id>/<number>/.
 - `ParseRange` (func) **experimental**: `func(s string) (VersionRange, error)` - ParseRange parses a tool version range.
 - `Part` (type) **experimental**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Aliases []string `json:"aliases,omitempty"`; Owners []string `json:"owners,omitempty"`; Concerns []Concern `json:"concerns"`} `` - Part is a group of concerns with one guide.
+- `PartChoice` (type) **experimental**: `struct{Slug, Name string; On bool; Always bool}` - A PartChoice is one part in the picker.
 - `Pin` (type) **experimental**: `struct{Rulebook string; Source string; Parts []string; Format int; Version string; ContentHash string; Kinds []string; KeyFingerprint string}` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.yaml).
 - `PlaceConfig` (const) **experimental**: `Placeholder = "{config}"` - PlaceConfig is the config path.
 - `PlaceFixtures` (const) **experimental**: `Placeholder = "{fixtures}"` - PlaceFixtures is the fixture paths, one element each.
@@ -1872,3 +1875,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `15208530884f0c1436b052059708d4ba3fd57a97a6156e6dd005c8606737c229` the wiring the project form of init prints, in one value: model gains ProjectWiring, WiringLine, WiringKind with its six kinds and the three hook tiers, so a check of the project reads the same lines init prints, experimental
 - step `a5a25aa2b7a75f3ed2121182c4820aa9c7b5eecc3980d6f3465cc443cf2d073a` the state file's format 2: model.ProjectState keeps one withdrawn list for each source (WithdrawnList, with For, Releases and Read), so a rulebook that is also a project keeps the parent's list and the project's apart; experimental
 - step `2aff763ea511c8a5b20e6ef22c5cc353d3a9a2bb5c6eacac5b3ec0bf652d4c85` model gains ProjectLock.CopiedPresets, the presets a lock holds as copied, or none with no lock, so the edited-copy check reads them without testing the lock for nil, as ReleaseVersion does. Experimental, before release 1 ships.
+- step `ec074141b5549c7483ae2c702991a02bb19967eddbea2daf25d1749d0b5fea87` the parts picker of the project form of init: model gains PartChoice, LayerChoice and Counts, the picker's rows and the summary's counts of the rules that apply, and coreapi gains ReadProjectChoices, ProjectChoices, TickedParts and PickParts, experimental

@@ -648,7 +648,16 @@ func sameValue(a, b any) bool {
 		}
 		return true
 	}
-	return fmt.Sprintf("%T %v", a, a) == fmt.Sprintf("%T %v", b, b)
+	return fmt.Sprintf("%T %v", wide(a), wide(a)) == fmt.Sprintf("%T %v", wide(b), wide(b))
+}
+
+// wide is a whole number as an int64, so the one a book's YAML read as and the
+// one a bundle's JSON reads back as are the same value.
+func wide(v any) any {
+	if n, ok := v.(int); ok {
+		return int64(n)
+	}
+	return v
 }
 
 func withoutKey(b model.Binding) model.Binding {
