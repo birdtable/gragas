@@ -620,16 +620,24 @@ func ciBuildCacheFlowFaults(flows ciFlows) []string {
 	if steps[tools].With["restore"] != "false" {
 		f = append(f, "the cache job's tools step restores; what it packs must be what main's tree built cold")
 	}
-	for _, st := range steps[tools+1 : p] {
+	f = append(f, ciCacheBetweenFaults(steps[tools+1:p])...)
+	if !strings.HasPrefix(steps[p].Run, `tar -C "$(go env GOCACHE)" -cf - . | zstd `) {
+		f = append(f, fmt.Sprintf("the cache job's pack is %q, not a tar of GOCACHE", steps[p].Run))
+	}
+	return f
+}
+
+// ciCacheBetweenFaults is a fault for each step of the cache job between its cold tools step and its
+// pack that is neither a cache save nor the warm step with its exact command.
+func ciCacheBetweenFaults(between []ciFlowStep) []string {
+	var f []string
+	for _, st := range between {
 		if st.Name == ciWarmStep && st.Uses == "" && strings.TrimSpace(st.Run) == ciWarmRun {
 			continue
 		}
 		if !strings.HasPrefix(st.Uses, "actions/cache/save@") {
 			f = append(f, fmt.Sprintf("the cache job runs %q between its cold tools step and the pack; what main keeps is what the tools step built and the warm step (%q running %q) left", st.Name, ciWarmStep, ciWarmRun))
 		}
-	}
-	if !strings.HasPrefix(steps[p].Run, `tar -C "$(go env GOCACHE)" -cf - . | zstd `) {
-		f = append(f, fmt.Sprintf("the cache job's pack is %q, not a tar of GOCACHE", steps[p].Run))
 	}
 	return f
 }
