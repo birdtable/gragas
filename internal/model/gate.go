@@ -203,6 +203,15 @@ const (
 	// GateWaiverSuppression is a waiver whose suppression text does not carry
 	// its id, so the tool's comment or entry cannot be traced to it.
 	GateWaiverSuppression GateKind = "waiver-suppression"
+	// GateArchived is a pin that names a rulebook the release marks archived:
+	// it takes no further changes.
+	GateArchived GateKind = "archived"
+	// GateUpgradeOwed is a lock that holds another release than the pin's: the
+	// pin moved and no upgrade's yes has moved the lock with it.
+	GateUpgradeOwed GateKind = "upgrade-owed"
+	// GateUntestedVersion is a tool the run found at a version the pinned
+	// release's tested set does not hold.
+	GateUntestedVersion GateKind = "untested-version"
 	// GateBaselinePastZeroBy is a baseline of the project's that still counts
 	// something past its zero-by (spec 16.7).
 	GateBaselinePastZeroBy GateKind = "baseline-past-zero-by"
@@ -219,8 +228,9 @@ const (
 // groups them.
 func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn,
-		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression, GateBaselinePastZeroBy, GateBaselineGrown,
-		GateEditedCopy}
+		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression,
+		GateArchived, GateUpgradeOwed, GateUntestedVersion,
+		GateBaselinePastZeroBy, GateBaselineGrown, GateEditedCopy}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind

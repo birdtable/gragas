@@ -292,7 +292,7 @@
           "name": "fail-on",
           "type": "stringSlice",
           "default": "[]",
-          "usage": "end on findings when one is of this kind, below a pin (the kinds are tool-config, tier-contract, exemption, names, tracked-files, counts, withdrawn, expired-waiver, orphaned-waiver, waiver-suppression, baseline-past-zero-by, baseline-grown, edited-copy)"
+          "usage": "end on findings when one is of this kind, below a pin (the kinds are tool-config, tier-contract, exemption, names, tracked-files, counts, withdrawn, expired-waiver, orphaned-waiver, waiver-suppression, archived, upgrade-owed, untested-version, baseline-past-zero-by, baseline-grown, edited-copy)"
         },
         {
           "name": "sarif",

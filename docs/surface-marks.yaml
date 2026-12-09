@@ -441,6 +441,8 @@ changes:
     reason: "model.NotChecked.Contract, the row of the tier contract's own, which ends the run whatever the bindings of its tool say, and ProjectCheck.Unjudged, which now keeps a row with a tool and a binding or the contract's own, experimental"
   - step: "e90bfb250c2e9605225c0bc04589c2424e68f9eb8d2c307166ef3ce5deed5456"
     reason: "model.EditRule gains ExemptKind and ExemptReason, the one exemption of a kind rule edit --exempt-kind and --exempt-reason add to a rule, experimental"
+  - step: "1ede7551256456507821e2f0fd658d075bc145918e808894a533a54cd29da4dd"
+    reason: "the release state in a project check: model gains GateArchived, GateUpgradeOwed and GateUntestedVersion, after GateWithdrawn in ProjectKinds, which --fail-on reads; coreapi.ProjectAsk gains Engine, the build's version a pinned release's engine minimum is held to. Experimental, before release 1 ships."
   - step: "d831518787a616d19f083220f4c65f71ea7e1e614f01017bf87149459f2139d9"
     reason: "the waivers in a project check: model gains GateExpiredWaiver, GateOrphanedWaiver and GateWaiverSuppression, a waiver expired by its state or its expiry, one a switch left orphaned, and one whose suppression text does not carry its id, after withdrawn in ProjectKinds, which --fail-on reads. Experimental, before release 1 ships."
   - step: "ca38bf5729f05669e6b7351a9a8b3d18c17a2cff037fde7419350681013f9bf8"
