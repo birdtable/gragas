@@ -110,8 +110,10 @@ func notOwn(file string, tracked bool, err error) string {
 	return ""
 }
 
-// withdrawnChecks holds the pinned release to the withdrawn list. A list this
-// machine fetched recently enough (project.Stale) speaks as it is. Otherwise
+// withdrawnChecks holds the release read to the withdrawn list, and the
+// release the pin's file names where AtLock read the lock's in its place
+// (l.Bumped), so a bumped pin drops no finding. A list this machine fetched
+// recently enough (project.Stale) speaks as it is. Otherwise
 // the list is read at the tip of the pin's source (release.ReadWithdrawn),
 // held to the releases this machine's own file keeps: a list that drops one is
 // refused, and a refused list or one that could not be read is a row that says
@@ -131,9 +133,11 @@ func withdrawnChecks(ctx context.Context, p port.Ports, l project.Loaded, s stat
 			return notCheckedWithdrawn(out, why)
 		}
 	}
-	if slices.Contains(list, version) {
-		out.Findings = append(out.Findings, gateFinding(model.GateWithdrawn, "release "+version, s.file, 0,
-			"warning: release "+version+" is withdrawn, "+asOf, "upgrade to a release the withdrawn list does not name"))
+	for _, v := range []string{version, l.Bumped} {
+		if v != "" && slices.Contains(list, v) {
+			out.Findings = append(out.Findings, gateFinding(model.GateWithdrawn, "release "+v, s.file, 0,
+				"warning: release "+v+" is withdrawn, "+asOf, "upgrade to a release the withdrawn list does not name"))
+		}
 	}
 	return out
 }

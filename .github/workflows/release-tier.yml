@@ -121,16 +121,11 @@ jobs:
       - name: browser system libraries
         if: runner.os == 'Linux'
         run: ./.tools/bin/node explorer/node_modules/playwright/cli.js install-deps chromium-headless-shell webkit
-      # gragas starts git only as a settings file names it, and a runner holds none, so
-      # the job writes one in its account's home that neither a group nor another account can write.
-      # Windows gets none: a settings file there ends a run not ready, since nothing says who may
-      # write it.
-      - name: settings
+      # gragas starts git only as it is named, and a runner names none, so GRAGAS_GIT names the runner's.
+      # Windows gets none: `command -v git` prints a path of the shell's there, not an absolute one of the system's.
+      - name: git
         if: runner.os != 'Windows'
-        run: |
-          umask 022
-          mkdir -p "$HOME/.config/gragas"
-          printf 'version: 1\nprograms:\n  git: %s\n' "$(command -v git)" > "$HOME/.config/gragas/settings.yaml"
+        run: echo "GRAGAS_GIT=$(command -v git)" >> "$GITHUB_ENV"
       # CALL_LIMIT is CI's call limit, as the landing sets it: three members run at once on a hosted runner, and a plugin call
       # that takes a person's 5 s alone goes over it there (generated-presets on ubuntu, run 48069606608).
       - name: task release

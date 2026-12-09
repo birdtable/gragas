@@ -29,6 +29,10 @@ const (
 	// against. It is the base-ref key's environment source, and wins over
 	// the file, so a CI job names its target branch without a settings file.
 	BaseRefVar = "GRAGAS_BASE_REF"
+	// GitVar names git by its absolute path. It is the programs.git key's
+	// environment source, and wins over the file, so a CI runner names its git
+	// without a settings file. It is no lookup on PATH: an empty value is unset.
+	GitVar = "GRAGAS_GIT"
 	// ShellVar names the shell the lines to paste are written for. It is the
 	// shell key's environment source, and wins over the file, so a journey
 	// or a script fixes the dialect whatever shell it was started from.
@@ -105,6 +109,8 @@ type Config struct {
 	// over the shell key. It is kept apart from Settings so a run that falls
 	// back to the defaults still carries it, as it carries NamesFile.
 	shellEnv string
+	// gitEnv is GRAGAS_GIT as it is set, "" when unset: it is programs.git over the file's.
+	gitEnv string
 }
 
 // FromEnv reads the environment through getenv, so tests pass their own.
@@ -122,6 +128,7 @@ func FromEnv(getenv func(string) string) Config {
 	c.NamesFile = getenv(NamesFileVar)
 	c.BaseRef = getenv(BaseRefVar)
 	c.shellEnv = getenv(ShellVar)
+	c.gitEnv = getenv(GitVar)
 	c.mountsVar = getenv(MountsVar)
 	c.Columns = columnsOf(getenv("COLUMNS"))
 	c.NoColor, c.DumbTerm, c.Accessible = getenv("NO_COLOR") != "", getenv("TERM") == "dumb", getenv("ACCESSIBLE") != ""
@@ -203,11 +210,13 @@ func Load(getenv func(string) string, flag string, read func(path string, mounts
 		return c, refused("%s %s", by, why)
 	}
 	if c.SettingsFile == "" {
+		c.withGitEnv()
 		return c, nil
 	}
 	if err := c.readSettings(read, by, envNames, envRef, envMounts); err != nil {
 		return c, err
 	}
+	c.withGitEnv()
 	if err := c.readTools(read, envNames, envRef, envMounts); err != nil {
 		return c, err
 	}
@@ -230,6 +239,9 @@ func (c *Config) fromEnv() *Problem {
 	}
 	if why := badRev(c.BaseRef); c.BaseRef != "" && why != "" {
 		return refused("%s %s", BaseRefVar, why)
+	}
+	if why := unclean(c.gitEnv); c.gitEnv != "" && why != "" {
+		return refused("%s %s", GitVar, why)
 	}
 	if why := badShell(c.shellEnv); c.shellEnv != "" && why != "" {
 		p := refused("%s %s", ShellVar, why)
@@ -290,15 +302,24 @@ func (c *Config) readTools(read func(path string, mounts []string) ([]byte, erro
 		return nil
 	case err != nil:
 		c.Settings, c.NamesFile, c.BaseRef, c.Mounts = Defaults(), envNames, envRef, envMounts
+		c.withGitEnv()
 		return readProblem("the tools file", tools, err)
 	}
 	m, err := ParseTools(tools, data)
 	if err != nil {
 		c.Settings, c.NamesFile, c.BaseRef, c.Mounts = Defaults(), envNames, envRef, envMounts
+		c.withGitEnv()
 		return err
 	}
 	c.Machine = m
 	return nil
+}
+
+// withGitEnv puts GRAGAS_GIT over the programs.git the settings hold, when it is set.
+func (c *Config) withGitEnv() {
+	if c.gitEnv != "" {
+		c.Settings.Programs.Git = c.gitEnv
+	}
 }
 
 // Colour is how the settings file asks for colour: "auto", "always" or
@@ -330,6 +351,8 @@ func Vars() []Var {
 			"a path that is not absolute and clean; a file that cannot be read or holds a bad pattern is not ready"},
 		{BaseRefVar, "unset: the base-ref key, else check in a rulebook is not ready", "the base ref check in a rulebook holds HEAD's history against, over the base-ref key",
 			refRefused},
+		{GitVar, "unset: the programs.git key, else no git", "git's absolute path, over the programs.git key: how a CI runner names git, such as the one `command -v git` prints; gragas looks up no program on PATH",
+			"an empty value is unset; a path that is not absolute and clean is refused; a git that is unsafe to run is refused as programs.git's is"},
 		{ShellVar, "unset: the shell key, else auto", "the shell the lines to paste are written for, over the shell key: " + either(shellNames()) + ", in any case",
 			shellRefused},
 		{MountsVar, "unset: the mounts key, else none", "the folders root mounted a disk on for this machine, over the mounts key, in the system's list form (: on Unix); the one source the settings and tools files are read with",

@@ -3,6 +3,7 @@ package journeys
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -25,8 +26,16 @@ func presetOf(dir string) string {
 // the repository, so the lock names it by a relative path.
 func servePresets(t *testing.T, dir string, do func(args ...string) result) {
 	t.Helper()
+	servePresetsExtending(t, dir, do, false)
+}
+
+// servePresetsExtending is servePresets with the manifest's extends given: a
+// project's preset is the file of a plugin that extends, and a plugin that
+// does not has its file copied once, which a project's preset does not make.
+func servePresetsExtending(t *testing.T, dir string, do func(args ...string) result, extends bool) {
+	t.Helper()
 	module := configtest.StandinWasm(t)
-	manifest := "contract: 1\nneeds: []\nname: standin\nversion: 1.0.0\ntool: golangci-lint\ntool_versions: \">=1.0.0 <2.0.0\"\ntargets: [source]\nprovides: [preset]\nextends: false\nwarning: false\n" +
+	manifest := "contract: 1\nneeds: []\nname: standin\nversion: 1.0.0\ntool: golangci-lint\ntool_versions: \">=1.0.0 <2.0.0\"\ntargets: [source]\nprovides: [preset]\nextends: " + strconv.FormatBool(extends) + "\nwarning: false\n" +
 		manifestPrograms + "\n  - id: golangci-lint\n    path: bin/golangci-lint\n    version_argv: [--version]\n    versions: \">=1.0.0 <2.0.0\"\npreset:\n  path: " + presetFile + "\n  inputs: []\n  mark: true\nwasm: " + sha256Of(module) + "\n"
 	folder := filepath.Join(dir, authorFolder)
 	if err := os.MkdirAll(folder, 0o755); err != nil {

@@ -47,7 +47,8 @@ type ciFlows map[string]map[string][]ciFlowStep
 const ciToolsActionJob = "the action's steps"
 
 // TestGoBuildCacheComesFromMainsPushRunAlone: Go's build cache reaches a job of test.yml only as
-// the artifact of main's push. Its cache job packs what its cold tools step built and nothing else,
+// the artifact of main's push. Its cache job packs what its cold tools step built and the one warm
+// step, which runs the static members' vet and lint from main's tree, left, and nothing else,
 // and uploads it as gocache-main, the one upload of a build cache in any workflow; no step of any
 // workflow puts it in the Actions cache. buildcache, which holds actions: read alone, has no
 // condition, checks nothing out and builds nothing, finds main's run from GitHub's record (test.yml,
@@ -59,7 +60,8 @@ const ciToolsActionJob = "the action's steps"
 // its script without the check of the run, which then takes a dispatch's; the download off Linux,
 // from another run or repository, or after the build; the unpack that does not clear; a gocache-main
 // upload in landing, a go-build path in an Actions cache, a gh run download or a gocache-main download
-// in the static job, and a build in the cache job before the pack. release.yml's goreleaser alone,
+// in the static job, a build in the cache job before the pack, and the warm step given any command
+// but task's vet-linux vet-other lint. release.yml's goreleaser alone,
 // by name, may point GOCACHE at a new folder under RUNNER_TEMP for its cold second build; red are
 // that step pointed at gocache or at RUNNER_TEMP's parent, a tar into its GOCACHE or its folder, an
 // unpack, a download or a fill by the bare name into the folder before it, and its form in the
@@ -465,6 +467,15 @@ func ciBuildCacheFlowHeld(t *testing.T, flows ciFlows) {
 	plant("a download into the cold folder before the cold build", before(ciFlowStep{Name: "fetch", Uses: "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
 		With: ciTexts{"name": "objects", "path": "${{ runner.temp }}/cache-b"}}))
 	plant("the cold build's form in the static job", add("static", ciFlowStep{Name: ciColdStep, Run: "GOCACHE=\"$RUNNER_TEMP/cache-b\"\nexport GOCACHE\n"}))
+	plant("the warm step with another command", func(c ciFlows) {
+		s := slices.Clone(c[test]["cache"])
+		for i := range s {
+			if s[i].Name == ciWarmStep {
+				s[i].Run += "\ngo build ./...\n"
+			}
+		}
+		c[test]["cache"] = s
+	})
 	plant("a build in the cache job before the pack", func(c ciFlows) {
 		s := c[test]["cache"]
 		if p := slices.IndexFunc(s, func(st ciFlowStep) bool { return st.Name == "pack Go's build cache" }); p >= 0 {
@@ -472,6 +483,18 @@ func ciBuildCacheFlowHeld(t *testing.T, flows ciFlows) {
 		}
 	})
 }
+
+// The cache job's one step between its cold tools step and its pack: the static members' go vet of
+// five systems and its lint, run once from main's tree, so the artifact holds their objects.
+//
+// ciWarmTool is the pinned task program as the workflow's step names it, with the step's leading dot and slash apart:
+// the tests' scan for a bare lookup of a pinned tool reads source for a quoted path of that form, and this is workflow
+// text the guard compares, not a lookup.
+const (
+	ciWarmTool = ".tools/bin/task"
+	ciWarmStep = "warm Go's build cache with the static members' builds"
+	ciWarmRun  = "./" + ciWarmTool + " vet-linux vet-other lint"
+)
 
 // The cold build is the one step but find, the pack and the unpack whose script may name GOCACHE:
 // release.yml's goreleaser, whose second build points it at a new folder so the two builds share
@@ -542,8 +565,8 @@ func ciColdGoCache(run string, names *regexp.Regexp) (string, []string) {
 // gocache-main and buildcache's gocache, a download of it in a workflow, a step but find, the pack
 // and the unpack that runs with it or with main's copy (the cold build may point GOCACHE at a new
 // folder, ciColdBuildFaults, which no step of its job fills), or a gh run download anywhere but find;
-// and in the cache job, a pack of other than GOCACHE, or anything but a cache save between the cold
-// tools step and the pack.
+// and in the cache job, a pack of other than GOCACHE, or anything but a cache save and the one warm
+// step (ciWarmStep, running ciWarmRun) between the cold tools step and the pack.
 func ciBuildCacheFlowFaults(flows ciFlows) []string {
 	const test = ".github/workflows/test.yml"
 	type place struct{ file, job, step string }
@@ -602,13 +625,24 @@ func ciBuildCacheFlowFaults(flows ciFlows) []string {
 	if steps[tools].With["restore"] != "false" {
 		f = append(f, "the cache job's tools step restores; what it packs must be what main's tree built cold")
 	}
-	for _, st := range steps[tools+1 : p] {
-		if !strings.HasPrefix(st.Uses, "actions/cache/save@") {
-			f = append(f, fmt.Sprintf("the cache job runs %q between its cold tools step and the pack; what main keeps is what the tools step built alone", st.Name))
-		}
-	}
+	f = append(f, ciCacheBetweenFaults(steps[tools+1:p])...)
 	if !strings.HasPrefix(steps[p].Run, `tar -C "$(go env GOCACHE)" -cf - . | zstd `) {
 		f = append(f, fmt.Sprintf("the cache job's pack is %q, not a tar of GOCACHE", steps[p].Run))
+	}
+	return f
+}
+
+// ciCacheBetweenFaults is a fault for each step of the cache job between its cold tools step and its
+// pack that is neither a cache save nor the warm step with its exact command.
+func ciCacheBetweenFaults(between []ciFlowStep) []string {
+	var f []string
+	for _, st := range between {
+		if st.Name == ciWarmStep && st.Uses == "" && strings.TrimSpace(st.Run) == ciWarmRun {
+			continue
+		}
+		if !strings.HasPrefix(st.Uses, "actions/cache/save@") {
+			f = append(f, fmt.Sprintf("the cache job runs %q between its cold tools step and the pack; what main keeps is what the tools step built and the warm step (%q running %q) left", st.Name, ciWarmStep, ciWarmRun))
+		}
 	}
 	return f
 }
