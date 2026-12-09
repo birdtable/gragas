@@ -71,7 +71,7 @@ Answered by: nothing.
 
 ```text
   refused   release 1.1.0 has a blocked entry
-    gragas release plan
+    gragas withdraw
 ```
 
 Ends: refused, exit 5.
