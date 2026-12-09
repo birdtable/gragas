@@ -945,8 +945,11 @@ tasks:
       - cmd: "{{.GATE}} boards check --node {{.TOOLS}}/node{{exeExt}} -C {{.BOARDS_ROOT}}"
         timeout: 2m
 
+  # tidy holds the two modules: go mod tidy would change nothing, which keeps each // indirect mark the one go
+  # writes, and then, read from the files alone, no require that is not // indirect and no replace names a
+  # pseudo-version, a commit and not a tag, or a prerelease (supply.health.2, cmd/gragas-dev/pseudo.go).
   tidy:
-    desc: go mod tidy would change nothing in the root and tools modules
+    desc: go mod tidy would change nothing in the root and tools modules, and neither requires a pseudo-version or a prerelease directly
     vars:
       INPUTS: "{{.STAGED_GO_INPUTS}}"
     status:
@@ -962,6 +965,8 @@ tasks:
         timeout: 2m
       - cmd: cd tools && go mod tidy -diff
         timeout: 2m
+      - cmd: "{{.GATE}} pseudo-versions"
+        timeout: 1m
 
   # gragas carries no operating-system code. The check reads every Go file as text and
   # fails a name that ends in a system, a //go:build line that names one, runtime.GOOS, a /proc/ path or a sysctl call,
