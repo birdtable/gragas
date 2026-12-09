@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"fmt"
 	"maps"
 	"os"
 	"slices"
@@ -8,8 +9,8 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -26,13 +27,9 @@ func planAsk(t *testing.T, root model.Root, rs coreapi.Releases) coreapi.Release
 	if err != nil {
 		t.Fatal(err)
 	}
-	actions, err := release.ReadActions(data)
-	if err != nil {
-		t.Fatalf("the embedded action table: %v", err)
-	}
 	return coreapi.ReleaseAsk{
 		Root: root, Engine: string(doc.Versions.Engine), Date: string(doc.Release.Date), Releases: rs,
-		Actions: actions,
+		Actions: data,
 		Named:   []string{"release/", "rulebook.yaml", "history.jsonl"},
 	}
 }
@@ -50,7 +47,7 @@ func TestAFirstReleaseIsPlannedWithTheVersionIdentityDeclares(t *testing.T) {
 	}
 	doc := fixtureBundleDoc(t)
 	if !got.First || got.Nothing || got.Previous != "" || got.Level != "" {
-		t.Errorf("plan = first %v, nothing %v, previous %q, level %q; want a first release with no previous and no bump", got.First, got.Nothing, got.Previous, got.Level)
+		t.Fatalf("plan = first %v, nothing %v, previous %q, level %q; want a first release with no previous and no bump", got.First, got.Nothing, got.Previous, got.Level)
 	}
 	if want := string(doc.Release.Version); got.Version != want || got.Tag != "v"+want {
 		t.Errorf("version %q, tag %q; want the declared %q and its tag", got.Version, got.Tag, want)
@@ -106,6 +103,7 @@ func TestAPlanIsRefusedOverATreeThatDiffersOutsideTheNamedPaths(t *testing.T) {
 			work := maps.Clone(base)
 			maps.Copy(work, c.change)
 			p, root := fixtureWorldIn(t, "repo", unblocked(t, work), repo)
+			p.Tree = everyOnly{p.Tree}
 			got, err := coreapi.PlanRelease(t.Context(), p, planAsk(t, root, coreapi.Releases{Contracts: p.Schema}))
 			if err != nil {
 				t.Fatalf("PlanRelease: %v", err)
@@ -157,7 +155,8 @@ func unblocked(t *testing.T, change map[string]string) map[string]string {
 
 // TestALaterReleaseIsPlannedFromTheLastTagsBundle: with a release tag the plan
 // is not a first release, holds the version it is bumped to above the tag, and
-// is a plan of a change when an entry differs from the bundle at the tag.
+// has nothing to release when no entry differs from the bundle at the tag, and
+// is a plan of a change when one does.
 func TestALaterReleaseIsPlannedFromTheLastTagsBundle(t *testing.T) {
 	t.Parallel()
 	const layout = "language/go/rules/layout.yaml"
@@ -181,6 +180,7 @@ func TestALaterReleaseIsPlannedFromTheLastTagsBundle(t *testing.T) {
 		change  map[string]string
 		nothing bool
 	}{
+		"nothing changed": {nil, true},
 		"a rule reworded": {map[string]string{layout: reworded}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -194,7 +194,7 @@ func TestALaterReleaseIsPlannedFromTheLastTagsBundle(t *testing.T) {
 				t.Fatalf("PlanRelease: %v", err)
 			}
 			if got.First || got.Previous != first.Version || got.Nothing != c.nothing {
-				t.Fatalf("plan = first %v, previous %q, nothing %v; want a later release from %q, nothing %v", got.First, got.Previous, got.Nothing, first.Version, c.nothing)
+				t.Errorf("plan = first %v, previous %q, nothing %v; want a later release from %q, nothing %v", got.First, got.Previous, got.Nothing, first.Version, c.nothing)
 			}
 			if c.nothing {
 				if got.Digest != "" || got.Version != "" {
@@ -210,4 +210,15 @@ func TestALaterReleaseIsPlannedFromTheLastTagsBundle(t *testing.T) {
 			}
 		})
 	}
+}
+
+// everyOnly is a tree that lists as the disk does: every file, and no other
+// scope, since the disk cannot say which files a history holds.
+type everyOnly struct{ port.Tree }
+
+func (t everyOnly) List(root model.Root, dir string, scope model.Scope) ([]model.Entry, error) {
+	if scope != model.Every {
+		return nil, fmt.Errorf("list %q: the disk lists only %s files, not %s ones", dir, model.Every, scope)
+	}
+	return t.Tree.List(root, dir, scope)
 }
