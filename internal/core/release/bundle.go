@@ -91,7 +91,7 @@ func AssembleBundle(in Inputs) model.Bundle {
 		TrialShipped: in.TrialShipped,
 	}
 	if in.Derive == nil {
-		b.Gaps = Gaps()
+		b.Gaps = Underived()
 	}
 	// the checker code by digest, and what it is refused over, under the
 	// governance identity holds and the reviews the history records
@@ -156,12 +156,12 @@ func healthNumbers(h Health) []model.BundleNumber {
 	return out
 }
 
-// Gaps are the fields of 16.9 whose input is not built yet, in the bundle's
-// order, each with what it waits for. A field leaves the list in the change
-// that builds its input, and the writer refuses a bundle while one is here.
-func Gaps() []model.BundleGap {
+// Underived are the fields a bundle assembled with no derivation names as
+// gaps: the bump, the changelog and the rule maps, which a derivation gives.
+// The writer refuses such a bundle, naming each.
+func Underived() []model.BundleGap {
 	return []model.BundleGap{
-		{Field: "release.bump", Why: "the bump the release's changelog decides"},
+		{Field: "release.bump", Why: "the bump the release's changelog decides, which no derivation was handed in for"},
 		{Field: "changelog", Why: "this release's changelog entries with their consumer actions"},
 		{Field: "rule_map", Why: "the map toward each mapped rulebook"},
 	}

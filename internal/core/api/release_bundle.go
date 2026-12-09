@@ -22,6 +22,16 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
+// BundleWords are the text a person wrote over the proposed changelog: a field
+// left empty keeps the proposal.
+type BundleWords struct {
+	// Note is the release note.
+	Note string
+	// Sentences are each entry's sentence, by the entry's entity, a newline and
+	// its change kind.
+	Sentences map[string]string
+}
+
 // BundleAsk is what a bundle is built from beyond the rulebook.
 type BundleAsk struct {
 	// Root is the repository the rulebook is in.
@@ -34,6 +44,18 @@ type BundleAsk struct {
 	Released bool
 	// Contracts is the contract's schemas, which read the proof grid.
 	Contracts port.Schema
+	// Derive asks for the bump, the changelog and the rule maps to be derived
+	// from Previous, Words and Toward. Without it the bundle names them as gaps,
+	// for a caller that derives them itself.
+	Derive bool
+	// Previous is the last release's bundle, as its bytes, nil for a first
+	// release. The caller reads it from the last tag; nothing here opens it.
+	Previous []byte
+	// Words is the person's note and sentences over the proposed changelog.
+	Words BundleWords
+	// Toward are the books of the rulebooks the book declares a rule map
+	// toward, by their own names; the caller reads each.
+	Toward []model.Book
 }
 
 // AssembleBundle is the bundle of the rulebook at ask.Root: its book, the
@@ -54,6 +76,13 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	}
 	if len(rep.Findings) > 0 {
 		return model.Bundle{}, fmt.Errorf("%w: the rulebook has %d finding(s), the first: %s: %s; run gragas check", ErrNotReady, len(rep.Findings), rep.Findings[0].Entity, rep.Findings[0].Msg)
+	}
+	var derive *release.Derivation
+	if ask.Derive {
+		var err error
+		if derive, err = bundleDerivationOf(p, ask); err != nil {
+			return model.Bundle{}, err
+		}
 	}
 	book := rep.Book
 	rk := newRankers(p.Plugins, ask.Root).reading(book.Identity)
@@ -127,6 +156,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		Adapters:     adapters,
 		Presets:      presets,
 		TrialShipped: trial,
+		Derive:       derive,
 	}), nil
 }
 
@@ -186,6 +216,9 @@ func EncodeBundle(p port.Ports, b model.Bundle, contracts port.Schema) ([]byte, 
 	if contracts == nil {
 		return nil, errors.New("this build has no contract schemas, so no bundle can be written")
 	}
+	// the writer judges the checker code again from the bundle itself, so a
+	// list of refusals handed in is never the only one
+	b.Refusals = withRefusals(b.Refusals, release.RecheckCode(b))
 	data, err := contract.EncodeBundle(b, contract.Schemas{Check: contracts, Files: p.Assets})
 	if err != nil {
 		return nil, fmt.Errorf("encode the bundle: %w", err)
