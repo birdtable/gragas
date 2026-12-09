@@ -1,6 +1,6 @@
 package internal
 
-// One path to a pinned release (M5-13): every command that reads the parent
+// One path to a pinned release: every command that reads the parent
 // or an import a rulebook pins reads it through one function, coreapi's
 // readPinned. It alone fetches a release (release.Fetch), reads the cache
 // alone (release.Held) and reads a bundle (contract.ReadBundle), so each

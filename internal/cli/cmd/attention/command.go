@@ -21,7 +21,7 @@ import (
 const Order = 130
 
 // OverrideLine is the line the listing says about the override rate until
-// batches are given (the batches are M9's).
+// batches are given: no command records them yet.
 const OverrideLine = "override rate: no batches given"
 
 // Row is the one declaration of attention (cli.commands.20, .26).

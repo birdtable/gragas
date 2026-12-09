@@ -63,7 +63,7 @@ func TestRuleMapOfTakesTheComputedMarkAndTheDeclaredOneOnlyWhereItCannotCompare(
 	}
 }
 
-// TestARowToARetiredOrMissingRuleIsAFinding: done-when of M5-05. A row whose
+// TestARowToARetiredOrMissingRuleIsAFinding: A row whose
 // rule arrived at is retired or absent, or whose rule left is retired with
 // nothing to replace it or absent, is a finding; the row is still published,
 // with the declared mark. Risk: a switch that lands a project on a rule the
@@ -132,8 +132,7 @@ func TestARetiredRuleTakesTheRowItsReplacedByChainReaches(t *testing.T) {
 	}
 }
 
-// TestTheMapIsTheSameBytesWhateverTheOrderOfItsInputs: done-when of M5-05,
-// the map is deterministic and canonical. For generated books and
+// TestTheMapIsTheSameBytesWhateverTheOrderOfItsInputs: the map is deterministic and canonical. For generated books and
 // declarations, shuffling the rules and the declared rows changes no byte of
 // the file, the rows are in id order with no left twice, and the file opens
 // with its format version. Risk: a release whose map differs between two

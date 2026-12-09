@@ -69,7 +69,7 @@ type HealthNumber struct {
 }
 
 // HealthSet is one set of the seven numbers, labelled. An overlay publishes
-// two, its own and the resolved chain (S54, M5-18); a rulebook publishes one.
+// two, its own and the resolved chain (S54); a rulebook publishes one.
 type HealthSet struct {
 	// Label names the set: "release" for the one a rulebook publishes.
 	Label string

@@ -14,7 +14,7 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// The format schemas of v3 (M1-01) as main hands them to the Schema port: read
+// The format schemas of v3 as main hands them to the Schema port: read
 // through the Assets port, never from the file system. The planted breaks run
 // in internal/host/jsonschema, which may write JSON; here the valid examples
 // are checked as the bytes they are.

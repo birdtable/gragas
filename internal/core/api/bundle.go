@@ -40,7 +40,7 @@ type Releases struct {
 	Contracts port.Schema
 	// Fetch says a release the cache does not hold is fetched into it.
 	// False reads the cache alone: check, validate and resolve, which write
-	// nothing, and a plan without --apply fetch nothing (M5-13, A10).
+	// nothing, and a plan without --apply fetch nothing (A10).
 	Fetch bool
 	// Again is the line to type to read the release again: the same
 	// command with --apply, for a command that writes. "" is a command
@@ -140,8 +140,8 @@ type pinnedRelease struct {
 	held release.Fetched
 }
 
-// unwithdrawn says what readPinned does not read (M5-13 leaves it to the
-// withdrawn list's own change).
+// unwithdrawn says what readPinned does not read (the withdrawn list's own change
+// reads it).
 const unwithdrawn = "no withdrawn list was read, so whether this release is withdrawn is not known"
 
 // section is the plan's account of the release: fetched, when fresh says a

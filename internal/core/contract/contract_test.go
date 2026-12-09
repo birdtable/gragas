@@ -26,7 +26,7 @@ const realSchemas = "../../host/assets/contract/schema/v1"
 
 // golden is the minimal document of kind k, by hand: the fewest fields its
 // schema of contract 1.0 takes, in canon's Document layout. The fixture
-// rulebook's documents (M1-20) replace them when they land.
+// rulebook's documents replace them when they land.
 func golden(t testing.TB, k Kind) []byte {
 	t.Helper()
 	b, err := os.ReadFile(path.Join("testdata", string(k)+".json"))

@@ -44,7 +44,7 @@ func twiceFindings(fs []model.GateFinding) []model.GateFinding {
 	return out
 }
 
-// TestOneChangeMadeOnTwoBranchesIsListed (A38, M2-17): one rule
+// TestOneChangeMadeOnTwoBranchesIsListed (A38): one rule
 // promoted on each side of a merge, the two lines kept, is one finding that
 // names the rule, both entries by number and line, and the change; the
 // shared number itself is not a finding.
@@ -72,7 +72,7 @@ func TestOneChangeMadeOnTwoBranchesIsListed(t *testing.T) {
 	}
 }
 
-// TestOneMoveTwoCommandsMakeOnTwoBranchesIsListed (A38, M2-17): a rule the
+// TestOneMoveTwoCommandsMakeOnTwoBranchesIsListed (A38): a rule the
 // base demoted, promoted on one side and its demote undone on the other, is
 // moved from proposed to active twice. The command is no part of the change,
 // so that is one finding, and it names each entry's command.

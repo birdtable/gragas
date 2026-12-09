@@ -90,7 +90,7 @@ func TestTheGuardEditGoldens(t *testing.T) {
 
 // TestTheGuardRefusesAStatusEditAndTheRetirePlanMakesIt: the same change of
 // a status is refused by guard edit when an agent makes it by hand, and made
-// by rule retire with its history entry, in one test (M2-03).
+// by rule retire with its history entry, in one test.
 // Risk: the guard refuses what the CLI writes, or lets a hand edit through
 // that the CLI would have recorded.
 func TestTheGuardRefusesAStatusEditAndTheRetirePlanMakesIt(t *testing.T) {

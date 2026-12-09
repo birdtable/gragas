@@ -18,7 +18,7 @@ import (
 // of lifecycle fields, tail included, is the one the priorities lead gives its
 // columns make: the lowest first, the later of equals first, the first column
 // in no order. The narrow pty runs of the owner journey exercise only the
-// prefix (M2-17). Risk: a priority in lead moves, the file does
+// prefix. Risk: a priority in lead moves, the file does
 // not, and the narrow check bounds a column that no longer goes when it says.
 func TestTheFieldsTableDropsColumnsInTheOrderTheMeasuresFileLists(t *testing.T) {
 	t.Parallel()
