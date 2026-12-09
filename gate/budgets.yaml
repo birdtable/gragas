@@ -93,7 +93,7 @@ budgets:
 
   # A CI job's row (kind: job): the job of .github/workflows/test.yml named in its scope, from the push runs to main of
   # 4 Dec 2026, CI runs 47328249949, 47302216239 and 47285695540, the job's wall time from its own start to its end
-  # (a leg that ended red ran to its end, so its time counts). The limit is the worst of the three with a margin of half
+  # (a leg that ended red ran to its end, so its time counts). Only Linux's job is listed: test.yml runs Linux alone. The limit is the worst of the three with a margin of half
   # again; the floor is the best. The workflow's timeout-minutes of the job is that limit rounded up to whole minutes
   # (internal/ci_timeouts_test.go holds that a job has one). landing, static, release-tier and long-runs have no
   # measured run, so their timeouts are set by hand.
@@ -103,27 +103,6 @@ budgets:
     unit: seconds
     limit: 1676
     floor: 968
-    floor_by: the three push runs above
-  - id: job-test-macos
-    kind: job
-    scope: "test (macos-latest)"
-    unit: seconds
-    limit: 2052
-    floor: 469
-    floor_by: the three push runs above
-  - id: job-test-windows
-    kind: job
-    scope: "test (windows-latest)"
-    unit: seconds
-    limit: 2445
-    floor: 1289
-    floor_by: the three push runs above
-  - id: job-test-macos-intel
-    kind: job
-    scope: "test (macos-26-intel)"
-    unit: seconds
-    limit: 3086
-    floor: 1538
     floor_by: the three push runs above
   - id: job-decide
     kind: job

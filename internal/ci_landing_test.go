@@ -151,7 +151,7 @@ const testShort = `${{ github.event_name == 'pull_request' && '-short' || '' }}`
 // over the kinds of run es: wherever landing runs, the job test runs and has the leg test (ubuntu-latest), and that
 // leg's step go test has no condition, is testShardedRun, and has SHORT, as testShort, and SHARD, which reads the
 // matrix's shard on every ubuntu-latest job, for its whole env; neither the workflow's env nor the job's sets GOFLAGS,
-// which would reach go test unseen. The job's matrix is os, shard and exclude alone, so no include or other axis adds
+// which would reach go test unseen. The job's matrix is os and shard alone, so no include or other axis adds
 // a job this does not read; that the shards hold every test of the tree once is TestEveryTestOfTheTreeRunsInExactlyOneShard's.
 // journeys holds the text of internal/journeys' Go files by name: a drain's go test passes -short, so none of them
 // may read testing.Short. workflow is test.yml's text.
@@ -172,8 +172,8 @@ func testProvesProblems(t *testing.T, workflow string, journeys map[string]strin
 	}
 	ciDocInto(t, workflow, &raw)
 	var out []string
-	if axes := slices.Sorted(maps.Keys(raw.Jobs.Test.Strategy.Matrix)); !slices.Equal(axes, []string{"exclude", "os", "shard"}) {
-		out = append(out, fmt.Sprintf("the test job's matrix has %v, want exclude, os and shard alone, so that no include or axis adds a job the shards do not read", axes))
+	if axes := slices.Sorted(maps.Keys(raw.Jobs.Test.Strategy.Matrix)); !slices.Equal(axes, []string{"os", "shard"}) {
+		out = append(out, fmt.Sprintf("the test job's matrix has %v, want os and shard alone, so that no include or axis adds a job the shards do not read", axes))
 	}
 	step := stepOf(t, w.Jobs["test"], "go test")
 	if step.If != "" {
@@ -207,7 +207,7 @@ func testProvesProblems(t *testing.T, workflow string, journeys map[string]strin
 		if !truthy(ciExpr(t, w.Jobs["test"].If, e, "")) {
 			out = append(out, e.name+": landing runs and the test job does not")
 		}
-		if legs, _ := ciExpr(t, w.Jobs["test"].Strategy.Matrix.OS, e, "").([]string); !slices.Contains(legs, "ubuntu-latest") {
+		if legs := w.Jobs["test"].Strategy.Matrix.OS.of(t, e); !slices.Contains(legs, "ubuntu-latest") {
 			out = append(out, fmt.Sprintf("%s: landing runs and the test job's legs %q have no test (ubuntu-latest)", e.name, legs))
 		}
 	}
@@ -245,8 +245,9 @@ func TestTheTestJobProvesWhatLandingLeavesIt(t *testing.T) {
 	const stepEnv = "        continue-on-error: true\n        env:\n          SHORT: " + testShort + "\n"
 	const jobKey = "    # No GOFLAGS or GOPROXY"
 	for _, p := range []struct{ name, from, to string }{
-		{"a third axis", "      matrix:\n        # macOS runs", "      matrix:\n        flavor: [1, 2]\n        # macOS runs"},
-		{"an include", "      matrix:\n        # macOS runs", "      matrix:\n        include:\n          - os: ubuntu-latest\n        # macOS runs"},
+		{"a third axis", "      matrix:\n        # Linux alone", "      matrix:\n        flavor: [1, 2]\n        # Linux alone"},
+		{"an include", "      matrix:\n        # Linux alone", "      matrix:\n        include:\n          - os: ubuntu-latest\n        # Linux alone"},
+		{"an exclude", "      matrix:\n        # Linux alone", "      matrix:\n        exclude:\n          - os: ubuntu-latest\n            shard: race\n        # Linux alone"},
 		{"every package but the journeys", args, instead("$(go list ./... | grep -v /internal/journeys)")},
 		{"one folder", args, instead("./internal")},
 		{"a go test step that reads its arguments with mapfile", "args=()\n          while IFS= read -r arg; do args+=(\"$arg\"); done <<< \"$list\"\n", "mapfile -t args <<< \"$list\"\n"},
@@ -259,7 +260,7 @@ func TestTheTestJobProvesWhatLandingLeavesIt(t *testing.T) {
 		{"GOFLAGS on the step", stepEnv, stepEnv + "          GOFLAGS: -run=TestX\n"},
 		{"GOFLAGS on the test job", jobKey, "    env:\n      GOFLAGS: -run=TestX\n" + jobKey},
 		{"GOFLAGS on the workflow", "\njobs:\n", "\nenv:\n  GOFLAGS: -run=TestX\njobs:\n"},
-		{"a drain with no ubuntu leg", `|| '["ubuntu-latest"]') }}`, `|| '["windows-latest"]') }}`},
+		{"a drain with no ubuntu leg", "        os: [ubuntu-latest]\n", "        os: [windows-latest]\n"},
 	} {
 		planted := strings.Replace(workflow, p.from, p.to, 1)
 		if planted == workflow {

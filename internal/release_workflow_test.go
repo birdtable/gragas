@@ -238,8 +238,8 @@ func releaseBuildProblems(w releaseWorkflow, cross []string) []string {
 
 // releaseReadProblems: the record job asks gragas-dev proved --on tag for main's push verdict at the
 // tagged commit, with no drain run standing in, from a gragas-dev built in a step that holds no token; it says
-// what main's run ran, and when it ran no leg, that Windows and macOS were not proved for the tag and how the
-// last nightly's Windows and macOS jobs ended, for information alone; it reads the nightly's vuln job at the
+// what main's run ran (Linux, the one system test.yml runs), and always, that Windows and macOS are the
+// nightly's and how the last nightly's Windows and macOS jobs ended, for information alone; it reads the nightly's vuln job at the
 // tag's module graph, failing closed; and the compare job waits for it and both builds, then compares, checks
 // and verifies.
 func releaseReadProblems(w releaseWorkflow) []string {
@@ -252,7 +252,7 @@ func releaseReadProblems(w releaseWorkflow) []string {
 	for _, want := range []string{
 		`if ! out=$("$RUNNER_TEMP/gragas-dev" proved --on tag --repo "$REPO" --sha "$SHA"); then`,
 		`select(.name == "test" or (.name | startswith("test (")))`, "Linux was proved by the drain's run",
-		"Windows and macOS were not proved for this tag", `select((.name | startswith("os (")) or .name == "race-macos")`,
+		"Windows and macOS are the nightly's", "Linux was proved by this run", `select((.name | startswith("os (")) or .name == "race-macos")`,
 		"for information alone and no condition of this tag",
 		"for ev in schedule workflow_dispatch; do", "long-runs.yml/runs?event=$ev&branch=main&status=completed",
 		"sort -k2 | tail -n 1", "-le 172800", `--jq .display_title`, `"long runs at $night"`, `[ "$a" = "$b" ]`, `--jq .head_sha`, "for f in go.mod go.sum tools/go.mod tools/go.sum; do",
@@ -509,13 +509,13 @@ func TestTheRecordJobSaysWhatMainsRunRan(t *testing.T) {
 		return
 	}
 	leg := recordLegRead(t, read(t, releaseWorkflowFile))
-	const drain, unproved, every = "Linux was proved by the drain's run", "Windows and macOS were not proved for this tag", "proved every system"
+	const drain, unproved, every = "Linux was proved by the drain's run", "Windows and macOS are the nightly's", "Linux was proved by this run"
 	others := []string{"decide=success", "baseline=success", "cache=success", "verdict=success"}
 	jobs := func(more ...string) string { return recordLegJobs(t, append(slices.Clone(others), more...)...) }
 	legs := []string{
 		"test (ubuntu-latest, base)=success", "test (ubuntu-latest, crash)=success", "test (ubuntu-latest, internal-a)=success",
-		"test (ubuntu-latest, internal-b)=success", "test (windows-latest, base)=success", "test (macos-latest, base)=success",
-		"test (macos-26-intel, base)=success", "static=skipped", "landing=skipped",
+		"test (ubuntu-latest, internal-b)=success", "test (ubuntu-latest, journeys)=success", "test (ubuntu-latest, race)=success",
+		"static=skipped", "landing=skipped",
 	}
 	with := func(name, end string) []string {
 		out := slices.Clone(legs)
@@ -535,8 +535,8 @@ func TestTheRecordJobSaysWhatMainsRunRan(t *testing.T) {
 		"a proved push, its test job skipped whole": {jobs("test=skipped", "static=skipped", "landing=skipped"), []string{drain, unproved}, true},
 		"every leg run, every shard green":          {jobs(legs...), []string{every}, true},
 		"a shard red":                               {jobs(with("test (ubuntu-latest, internal-b)", "failure")...), []string{"ended 'failure'"}, false},
-		"a leg unfinished":                          {jobs(with("test (macos-26-intel, base)", "")...), []string{"ended 'unfinished'"}, false},
-		"legs run beside legs skipped":              {jobs(with("test (windows-latest, base)", "skipped")...), []string{"skipped 1, neither every leg"}, false},
+		"a leg unfinished":                          {jobs(with("test (ubuntu-latest, race)", "")...), []string{"ended 'unfinished'"}, false},
+		"legs run beside legs skipped":              {jobs(with("test (ubuntu-latest, crash)", "skipped")...), []string{"skipped 1, neither every leg"}, false},
 		"no test job listed":                        {jobs("static=skipped", "landing=skipped"), []string{"lists no test job"}, false},
 	}
 	for name, c := range cases {
