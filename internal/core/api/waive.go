@@ -29,7 +29,7 @@ type WaiveAsk struct {
 // waiver of the same rule and path is a plan with nothing to do.
 func Waive(ctx context.Context, p port.Ports, ask model.ChangeAsk, wa WaiveAsk) (*Change, *model.Refusal, error) {
 	at := ledgerAt{start: wa.Start, pinFile: wa.PinFile, pask: wa.Project, name: wa.Project.Files.Waivers, label: "waive " + wa.Rule.Rule}
-	return ledgerChange(ctx, p, ask, waiversLedger(), at, wa.Rule, ledgerWrite[project.Waived]{
+	return ledgerChange(ctx, p, ask, ledgerAsk[model.Waivers, model.WaiveRule, project.Waived]{kind: waiversLedger(), at: at, req: wa.Rule}, ledgerWrite[project.Waived]{
 		plan:   planWaive,
 		render: func(g project.Waived) []byte { return project.RenderWaivers(g.Next) },
 		closing: func(g project.Waived) string {

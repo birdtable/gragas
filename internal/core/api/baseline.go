@@ -33,7 +33,7 @@ type BaselineAsk struct {
 // to do.
 func Baseline(ctx context.Context, p port.Ports, ask model.ChangeAsk, ba BaselineAsk) (*Change, *model.Refusal, error) {
 	at := ledgerAt{start: ba.Start, pinFile: ba.PinFile, pask: ba.Project, name: ba.Project.Files.Baselines, label: "baseline " + ba.Count.ID}
-	return ledgerChange(ctx, p, ask, baselinesLedger(), at, ba.Count, ledgerWrite[project.Counted]{
+	return ledgerChange(ctx, p, ask, ledgerAsk[model.Baselines, model.CountBaseline, project.Counted]{kind: baselinesLedger(), at: at, req: ba.Count}, ledgerWrite[project.Counted]{
 		plan:   planBaseline,
 		render: func(g project.Counted) []byte { return project.RenderBaselines(g.Next) },
 		closing: func(g project.Counted) string {

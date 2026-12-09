@@ -85,13 +85,22 @@ type ledgerRead[G any] struct {
 	got G
 }
 
-// readLedger reads the ledger k at at, and what req makes of it: the project
+// ledgerAsk is one ledger command's ask: the ledger kind, where it is
+// read, and the request req.
+type ledgerAsk[F, Q any, G interface{ Unchanged() bool }] struct {
+	kind ledgerKind[F, Q, G]
+	at   ledgerAt
+	req  Q
+}
+
+// readLedger reads the ledger la asks for, and what its request makes of it: the project
 // at its lock, the rules of the release the lock names and the ledger as the
 // tree holds it. A file that does not parse is not ready, as for every
 // command that reads it; an absent one holds no records. A change writes the
 // file whole, so a file not in gragas's own form is refused; a request that
 // changes nothing writes nothing.
-func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, p port.Ports, ask model.ChangeAsk, k ledgerKind[F, Q, G], at ledgerAt, req Q) (ledgerRead[G], error) {
+func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, p port.Ports, ask model.ChangeAsk, la ledgerAsk[F, Q, G]) (ledgerRead[G], error) {
+	k, at, req := la.kind, la.at, la.req
 	var got G
 	var none ledgerRead[G]
 	if err := ctx.Err(); err != nil {
@@ -150,11 +159,11 @@ type ledgerWrite[G any] struct {
 	closing func(G) string
 }
 
-// ledgerChange is the change req makes of the ledger k at at, as rw plans
-// and writes it: read once to find the root and the file, and again inside
+// ledgerChange is the change la asks of its ledger, as rw plans and writes
+// it: read once to find the root and the file, and again inside
 // the plan, so the plan is the file as it stands at the lock. A refusal of the request ends it before any plan.
-func ledgerChange[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, p port.Ports, ask model.ChangeAsk, k ledgerKind[F, Q, G], at ledgerAt, req Q, rw ledgerWrite[G]) (*Change, *model.Refusal, error) {
-	first, err := readLedger(ctx, p, ask, k, at, req)
+func ledgerChange[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, p port.Ports, ask model.ChangeAsk, la ledgerAsk[F, Q, G], rw ledgerWrite[G]) (*Change, *model.Refusal, error) {
+	first, err := readLedger(ctx, p, ask, la)
 	if r, refused, err := ledgerRefusal(err); refused || err != nil {
 		return nil, r, err
 	}
@@ -163,7 +172,7 @@ func ledgerChange[F, Q any, G interface{ Unchanged() bool }](ctx context.Context
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
 		Scope: []string{first.file},
 		Plan: func(ctx context.Context) (model.Plan, error) {
-			r, err := readLedger(ctx, p, ask, k, at, req)
+			r, err := readLedger(ctx, p, ask, la)
 			if err != nil {
 				return model.Plan{}, err
 			}
