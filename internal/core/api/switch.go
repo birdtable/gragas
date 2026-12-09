@@ -132,6 +132,12 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 		return switching{}, heldOr(err, toPin)
 	}
 	fromBook, toBook := bundleBook(from.doc), bundleBook(to.doc)
+	if err := heldAs(fromBook.Identity.Name, fromPin); err != nil {
+		return switching{}, err
+	}
+	if err := heldAs(toBook.Identity.Name, toPin); err != nil {
+		return switching{}, err
+	}
 	rank := newRankers(p.Plugins, l.Root).reading(fromBook.Identity).of(ctx)
 	s := switching{root: l.Root, pin: l.PinPath, in: project.SwitchInput{
 		From: project.SwitchSide{Rulebook: l.Pin.Rulebook, Version: l.Pin.Version, Rules: fromBook.Rules, Maps: contract.RuleMapsOf(from.doc)},
@@ -169,6 +175,20 @@ func heldOr(err error, pin pinned) error {
 		return err
 	}
 	return &switchStop{word: model.Refused, msg: err.Error(),
+		hint: "hold " + pin.field + " to the content hash the maintainer of " + pin.rulebook + " gives for release " + pin.version}
+}
+
+// heldAs is nil when the release read for pin is the rulebook pin names: a
+// stop, refused, when its bundle names another. The name picks the map a
+// switch reads and is the rulebook its pin will name, so it is held to the
+// bundle's identity, never taken as typed; with both sides held, the stop
+// for the same rulebook (switchable) holds of the identities too.
+func heldAs(name string, pin pinned) error {
+	if name == pin.rulebook {
+		return nil
+	}
+	return &switchStop{word: model.Refused,
+		msg:  fmt.Sprintf("the %s read for %s %s is the rulebook %s", pin.role, pin.rulebook, pin.version, name),
 		hint: "hold " + pin.field + " to the content hash the maintainer of " + pin.rulebook + " gives for release " + pin.version}
 }
 
