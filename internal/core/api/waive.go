@@ -7,12 +7,7 @@ package coreapi
 
 import (
 	"context"
-	"errors"
-	"fmt"
-	"io/fs"
-	"path"
 
-	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -26,14 +21,11 @@ type WaiveAsk struct {
 	Rule           model.WaiveRule
 }
 
-// waiving is one reading of the project for a waive: where the waivers file
-// is, the bytes it was read from and what the request makes of it.
+// waiving is one reading of the project for a waive: the waivers file as it
+// was read and what the request makes of it.
 type waiving struct {
-	root   model.Root
-	file   string
-	data   []byte
-	exists bool
-	got    project.Waived
+	ledgerFile
+	got project.Waived
 }
 
 // Waive is the change that adds the waiver wa.Rule asks for to the project
@@ -43,56 +35,14 @@ type waiving struct {
 // gragas's own form when a waiver is to be added; neither reads further. An active
 // waiver of the same rule and path is a plan with nothing to do.
 func Waive(ctx context.Context, p port.Ports, ask model.ChangeAsk, wa WaiveAsk) (*Change, *model.Refusal, error) {
-	first, err := readWaiving(ctx, p, ask, wa)
-	if r, refused, err := waiveRefusal(err); refused || err != nil {
-		return nil, r, err
-	}
-	var cur waiving
-	spec := Spec{
-		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
-		Scope: []string{first.file},
-		Plan: func(ctx context.Context) (model.Plan, error) {
-			w, err := readWaiving(ctx, p, ask, wa)
-			if err != nil {
-				return model.Plan{}, err
-			}
-			cur = w
-			return w.plan(ask.Command), nil
+	return ledgerChange(ctx, p, ask, ledgerWrite[waiving]{
+		read:   func(ctx context.Context) (waiving, error) { return readWaiving(ctx, p, ask, wa) },
+		plan:   func(w waiving) model.Plan { return w.plan(ask.Command) },
+		render: func(w waiving) []byte { return project.RenderWaivers(w.got.Next) },
+		closing: func(w waiving) string {
+			return "waiver " + w.got.Waiver.ID + " is recorded for " + w.got.Waiver.Rule
 		},
-		Render: func(d model.Delta) ([]model.Target, error) {
-			if len(d.Changes) == 0 {
-				return nil, nil
-			}
-			t := model.Target{Path: cur.file, Data: project.RenderWaivers(cur.got.Next)}
-			if cur.exists {
-				t.Before = apply.DigestBytes(cur.data)
-			}
-			return []model.Target{t}, nil
-		},
-	}
-	ch := NewChange(p, first.root, spec)
-	ch.closing = func() (string, string) {
-		return "waiver " + cur.got.Waiver.ID + " is recorded for " + cur.got.Waiver.Rule, ""
-	}
-	return ch, nil, nil
-}
-
-// waiveRefusal is err as the refusal a waive ends on: a field of the request
-// is usage, and a rule the release does not hold refused.
-func waiveRefusal(err error) (*model.Refusal, bool, error) {
-	wr, ok := errors.AsType[*project.WaiveRefused](err)
-	if !ok {
-		return nil, false, err
-	}
-	w := model.Refused
-	if wr.Field {
-		w = model.Usage
-	}
-	r, nerr := model.NewRefusal(w, wr.Msg, nil, wr.Hint)
-	if nerr != nil {
-		nerr = fmt.Errorf("make the refusal: %w", nerr)
-	}
-	return &r, true, nerr
+	})
 }
 
 // readWaiving reads what the waive wa asks plans against: the project at its
@@ -100,55 +50,19 @@ func waiveRefusal(err error) (*model.Refusal, bool, error) {
 // tree holds it. A waivers file that does not parse is not ready, as for every
 // command that reads it; an absent one holds no waivers.
 func readWaiving(ctx context.Context, p port.Ports, ask model.ChangeAsk, wa WaiveAsk) (waiving, error) {
-	pask, req := wa.Project, wa.Rule
-	if err := ctx.Err(); err != nil {
-		return waiving{}, err
-	}
-	who, err := recorded(ask.Who)
-	if err != nil {
-		return waiving{}, err
-	}
-	if pask.Files.Waivers == "" {
-		return waiving{}, errors.New("the command names no waivers file")
-	}
-	today := p.Clock.Now().UTC().Format("2006-01-02")
-	// the fields first: a request that cannot be a waiver reads nothing
-	if err := project.WaiveFields(req, today); err != nil {
-		return waiving{}, fmt.Errorf("waive %s: %w", req.Rule, err)
-	}
-	l, err := loadAtLock(ctx, p, wa.Start, wa.PinFile, pask)
-	if err != nil {
-		return waiving{}, err
-	}
-	book, err := bookAtLock(ctx, p, l, pask)
-	if err != nil {
-		return waiving{}, err
-	}
-	w := waiving{root: l.Root, file: path.Join(l.Folder, pask.Files.Waivers)}
-	var have model.Waivers
-	w.data, err = p.Tree.Read(l.Root, w.file)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		w.data = nil
-	case err == nil:
-		w.exists = true
-		if have, err = project.ParseWaivers(w.file, w.data); err != nil {
-			return waiving{}, projectNotReady(err)
-		}
-	default:
-		return waiving{}, fmt.Errorf("read %s: %w", w.file, err)
-	}
-	if w.got, err = project.Waive(have, req, book.Rules, today, who); err != nil {
-		return waiving{}, fmt.Errorf("waive %s: %w", req.Rule, err)
-	}
-	// a waiver to add writes the file whole, so a file not in gragas's own
-	// form is refused; one already there writes nothing
-	if w.exists && !w.got.Already {
-		if err := project.WaiversInForm(w.file, w.data, have); err != nil {
-			return waiving{}, fmt.Errorf("waive %s: %w", req.Rule, err)
-		}
-	}
-	return w, nil
+	req := wa.Rule
+	r, got, err := readLedger(ctx, p, ask, ledgerAsk[model.Waivers, project.Waived]{
+		start: wa.Start, pinFile: wa.PinFile, pask: wa.Project, name: wa.Project.Files.Waivers, what: "waivers",
+		label:  "waive " + req.Rule,
+		fields: func(today string) error { return project.WaiveFields(req, today) },
+		parse:  project.ParseWaivers,
+		apply: func(have model.Waivers, rules []model.Rule, today, who string) (project.Waived, error) {
+			return project.Waive(have, req, rules, today, who)
+		},
+		already: func(g project.Waived) bool { return g.Already },
+		inForm:  project.WaiversInForm,
+	})
+	return waiving{ledgerFile: r, got: got}, err
 }
 
 // plan is the plan of w: nothing to do when an active waiver covers the rule
@@ -156,11 +70,7 @@ func readWaiving(ctx context.Context, p port.Ports, ask model.ChangeAsk, wa Waiv
 // the waiver by its id and rule, never its path: a path names the project's
 // files, and the delta is what the journal keeps (S13).
 func (w waiving) plan(command string) model.Plan {
-	in := model.Input{Path: w.file}
-	if w.exists {
-		in.Digest = apply.DigestBytes(w.data)
-	}
-	out := model.Plan{Command: command, Inputs: []model.Input{in}}
+	out := model.Plan{Command: command, Inputs: []model.Input{w.input()}}
 	if w.got.Already {
 		return out
 	}

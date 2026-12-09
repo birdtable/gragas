@@ -8,13 +8,8 @@ package coreapi
 
 import (
 	"context"
-	"errors"
-	"fmt"
-	"io/fs"
-	"path"
 	"strconv"
 
-	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -28,15 +23,11 @@ type BaselineAsk struct {
 	Count          model.CountBaseline
 }
 
-// baselining is one reading of the project for a baseline: where the
-// baselines file is, the bytes it was read from and what the request makes
-// of it.
+// baselining is one reading of the project for a baseline: the baselines
+// file as it was read and what the request makes of it.
 type baselining struct {
-	root   model.Root
-	file   string
-	data   []byte
-	exists bool
-	got    project.Counted
+	ledgerFile
+	got project.Counted
 }
 
 // Baseline is the change that records the baseline ba.Count asks for in the
@@ -48,60 +39,18 @@ type baselining struct {
 // none reads further. A request that changes nothing is a plan with nothing
 // to do.
 func Baseline(ctx context.Context, p port.Ports, ask model.ChangeAsk, ba BaselineAsk) (*Change, *model.Refusal, error) {
-	first, err := readBaselining(ctx, p, ask, ba)
-	if r, refused, err := baselineRefusal(err); refused || err != nil {
-		return nil, r, err
-	}
-	var cur baselining
-	spec := Spec{
-		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
-		Scope: []string{first.file},
-		Plan: func(ctx context.Context) (model.Plan, error) {
-			b, err := readBaselining(ctx, p, ask, ba)
-			if err != nil {
-				return model.Plan{}, err
+	return ledgerChange(ctx, p, ask, ledgerWrite[baselining]{
+		read:   func(ctx context.Context) (baselining, error) { return readBaselining(ctx, p, ask, ba) },
+		plan:   func(b baselining) model.Plan { return b.plan(ask.Command) },
+		render: func(b baselining) []byte { return project.RenderBaselines(b.got.Next) },
+		closing: func(b baselining) string {
+			x := b.got.Baseline
+			if b.got.Closed() {
+				return "baseline " + x.ID + " is closed at zero for " + x.Rule
 			}
-			cur = b
-			return b.plan(ask.Command), nil
+			return "baseline " + x.ID + " is recorded at " + strconv.Itoa(x.Count) + " for " + x.Rule
 		},
-		Render: func(d model.Delta) ([]model.Target, error) {
-			if len(d.Changes) == 0 {
-				return nil, nil
-			}
-			t := model.Target{Path: cur.file, Data: project.RenderBaselines(cur.got.Next)}
-			if cur.exists {
-				t.Before = apply.DigestBytes(cur.data)
-			}
-			return []model.Target{t}, nil
-		},
-	}
-	ch := NewChange(p, first.root, spec)
-	ch.closing = func() (string, string) {
-		x := cur.got.Baseline
-		if cur.got.Closed() {
-			return "baseline " + x.ID + " is closed at zero for " + x.Rule, ""
-		}
-		return "baseline " + x.ID + " is recorded at " + strconv.Itoa(x.Count) + " for " + x.Rule, ""
-	}
-	return ch, nil, nil
-}
-
-// baselineRefusal is err as the refusal a baseline ends on: a field of the
-// request is usage, and the rest refused.
-func baselineRefusal(err error) (*model.Refusal, bool, error) {
-	br, ok := errors.AsType[*project.BaselineRefused](err)
-	if !ok {
-		return nil, false, err
-	}
-	w := model.Refused
-	if br.Field {
-		w = model.Usage
-	}
-	r, nerr := model.NewRefusal(w, br.Msg, nil, br.Hint)
-	if nerr != nil {
-		nerr = fmt.Errorf("make the refusal: %w", nerr)
-	}
-	return &r, true, nerr
+	})
 }
 
 // readBaselining reads what the baseline ba asks plans against: the project
@@ -109,55 +58,19 @@ func baselineRefusal(err error) (*model.Refusal, bool, error) {
 // as the tree holds it. A baselines file that does not parse is not ready,
 // as for every command that reads it; an absent one holds no baselines.
 func readBaselining(ctx context.Context, p port.Ports, ask model.ChangeAsk, ba BaselineAsk) (baselining, error) {
-	pask, req := ba.Project, ba.Count
-	if err := ctx.Err(); err != nil {
-		return baselining{}, err
-	}
-	who, err := recorded(ask.Who)
-	if err != nil {
-		return baselining{}, err
-	}
-	if pask.Files.Baselines == "" {
-		return baselining{}, errors.New("the command names no baselines file")
-	}
-	today := p.Clock.Now().UTC().Format("2006-01-02")
-	// the fields first: a request that cannot be a baseline reads nothing
-	if err := project.BaselineFields(req, today); err != nil {
-		return baselining{}, fmt.Errorf("baseline %s: %w", req.ID, err)
-	}
-	l, err := loadAtLock(ctx, p, ba.Start, ba.PinFile, pask)
-	if err != nil {
-		return baselining{}, err
-	}
-	book, err := bookAtLock(ctx, p, l, pask)
-	if err != nil {
-		return baselining{}, err
-	}
-	b := baselining{root: l.Root, file: path.Join(l.Folder, pask.Files.Baselines)}
-	var have model.Baselines
-	b.data, err = p.Tree.Read(l.Root, b.file)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		b.data = nil
-	case err == nil:
-		b.exists = true
-		if have, err = project.ParseBaselines(b.file, b.data); err != nil {
-			return baselining{}, projectNotReady(err)
-		}
-	default:
-		return baselining{}, fmt.Errorf("read %s: %w", b.file, err)
-	}
-	if b.got, err = project.CountBaseline(have, req, book.Rules, today, who); err != nil {
-		return baselining{}, fmt.Errorf("baseline %s: %w", req.ID, err)
-	}
-	// a change writes the file whole, so a file not in gragas's own form is
-	// refused; a request that changes nothing writes nothing
-	if b.exists && !b.got.Already {
-		if err := project.BaselinesInForm(b.file, b.data, have); err != nil {
-			return baselining{}, fmt.Errorf("baseline %s: %w", req.ID, err)
-		}
-	}
-	return b, nil
+	req := ba.Count
+	r, got, err := readLedger(ctx, p, ask, ledgerAsk[model.Baselines, project.Counted]{
+		start: ba.Start, pinFile: ba.PinFile, pask: ba.Project, name: ba.Project.Files.Baselines, what: "baselines",
+		label:  "baseline " + req.ID,
+		fields: func(today string) error { return project.BaselineFields(req, today) },
+		parse:  project.ParseBaselines,
+		apply: func(have model.Baselines, rules []model.Rule, today, who string) (project.Counted, error) {
+			return project.CountBaseline(have, req, rules, today, who)
+		},
+		already: func(g project.Counted) bool { return g.Already },
+		inForm:  project.BaselinesInForm,
+	})
+	return baselining{ledgerFile: r, got: got}, err
 }
 
 // plan is the plan of b: nothing to do when the request changes nothing the
@@ -165,11 +78,7 @@ func readBaselining(ctx context.Context, p port.Ports, ask model.ChangeAsk, ba B
 // names the baseline by its id and what changed, never a path: a path names
 // the project's files, and the delta is what the journal keeps (S13).
 func (b baselining) plan(command string) model.Plan {
-	in := model.Input{Path: b.file}
-	if b.exists {
-		in.Digest = apply.DigestBytes(b.data)
-	}
-	out := model.Plan{Command: command, Inputs: []model.Input{in}}
+	out := model.Plan{Command: command, Inputs: []model.Input{b.input()}}
 	if b.got.Already {
 		return out
 	}
