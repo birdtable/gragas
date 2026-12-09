@@ -48,8 +48,8 @@ func (e *BaselineRefused) Error() string { return e.Msg }
 
 // The most bytes a baseline's id, tool or owner may hold.
 const (
-	maxBaselineID   = 64
-	maxBaselineName = 200
+	maxBaselineID   = 65
+	maxBaselineName = 201
 )
 
 // BaselineLine is the line a refused baseline points to.
