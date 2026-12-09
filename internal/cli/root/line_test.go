@@ -99,8 +99,8 @@ func TestAValueNoLineCanCarryGivesNoLineAndNamesIt(t *testing.T) {
 // handed none. A line whose first word is a program other than gragas is
 // given for POSIX and MSYS only: PowerShell and cmd give none,
 // ErrOtherProgram, and a dialect this build does not know gives none for any
-// argv. MSYS's line is POSIX's behind the kit's two assignments, and refuses a
-// rune Windows best-fit reads as a quote (shell.ErrBestFit).
+// argv. MSYS's line is POSIX's behind the kit's two assignments (its best-fit
+// refusal is TestAnMSYSLineRefusesABestFitQuote's).
 // The parent process is never asked: each dialect is handed in.
 // PowerShell's lines are checked by these rows only until a live pwsh 7 run.
 // Risk: a line that a Windows shell expands into another command, or a line
@@ -146,11 +146,6 @@ func TestEachDialectQuotesOrRefusesAsShellQuoteDoes(t *testing.T) {
 			}
 		}
 	}
-	// an MSYS line always starts a Windows program, so a rune Windows
-	// best-fit reads as a quote is refused there, where POSIX quotes it
-	if line, err := pasteLine(shell.MSYS, []string{"gragas", "gen", "-C", "a\uff02b"}); line != "" || !errors.Is(err, shell.ErrBestFit) {
-		t.Errorf("MSYS, a best-fit quote: pasteLine = %q, %v; want no line and ErrBestFit", line, err)
-	}
 	argv := []string{"gragas", "rule", "new", "--name", "my rules"}
 	// a dialect this build does not know, as go-console may add, gives no
 	// line even for gragas: never POSIX's quoting by default
@@ -179,6 +174,18 @@ func TestEachDialectQuotesOrRefusesAsShellQuoteDoes(t *testing.T) {
 		if line, err := s.line(argv); err != nil || line != want {
 			t.Errorf("a session handed dialect %d: line = %q, %v; want %q", d, line, err, want)
 		}
+	}
+}
+
+// TestAnMSYSLineRefusesABestFitQuote: an MSYS line always starts a Windows
+// program, so a rune Windows best-fit reads as a quote (U+FF02) gives no line
+// there, shell.ErrBestFit, where POSIX quotes it. Risk: a pasted Git Bash line
+// whose value a Windows program reads with a quote in it, and so as other
+// words.
+func TestAnMSYSLineRefusesABestFitQuote(t *testing.T) {
+	t.Parallel()
+	if line, err := pasteLine(shell.MSYS, []string{"gragas", "gen", "-C", "a＂b"}); line != "" || !errors.Is(err, shell.ErrBestFit) {
+		t.Errorf("MSYS, a best-fit quote: pasteLine = %q, %v; want no line and ErrBestFit", line, err)
 	}
 }
 
