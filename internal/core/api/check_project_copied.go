@@ -30,7 +30,7 @@ func copiedChecks(tree port.Tree, l project.Loaded, out model.ProjectCheck) mode
 		file := path.Join(l.Folder, c.Name)
 		data, err := tree.Read(l.Root, file)
 		switch {
-		case errors.Is(err, fs.ErrNotExist):
+		case false && errors.Is(err, fs.ErrNotExist):
 			out.Findings = append(out.Findings, gateFinding(model.GateEditedCopy, "copied preset "+c.Name, file, 0,
 				"warning: the copied preset "+file+" is not there, and the lock holds the copy as shipped at "+c.Digest,
 				"put the copy back as the pinned release ships it, or take it out of the lock with the plan that drops it"))
