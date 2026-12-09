@@ -294,7 +294,7 @@ func TestAnOlderFormatIsMovedForwardByItsSteps(t *testing.T) {
 		t.Errorf("format = %v after the step", n)
 	}
 	_, bad, err = parse(p.Schema, IdentityFile, []byte(old), identitySchema, map[int]step{})
-	if err != nil || len(bad) != 1 || bad[0].Line != 1 || !strings.Contains(bad[0].Msg, "not ready: format 2 is moved forward by gragas migrate") {
+	if err != nil || len(bad) != 1 || bad[0].Line != 1 || !strings.Contains(bad[0].Msg, "not ready: format 2 is not read by this build") || strings.Contains(bad[0].Msg, "migrate") {
 		t.Fatalf("with no step: %v, %v", bad, err)
 	}
 	_, bad, err = parse(p.Schema, IdentityFile, []byte(strings.Replace(identityYAML, "format: 3", "format: 1", 1)), identitySchema, steps)
