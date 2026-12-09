@@ -38,11 +38,11 @@ func wiredCheck(t *testing.T, files map[string]string, agents []string) model.Pr
 	return got
 }
 
-// wiringRows are the rows of got that say a wiring file was not read.
+// wiringRows are the rows of got that say a named wiring file was not read.
 func wiringRows(got model.ProjectCheck) []model.NotChecked {
 	var out []model.NotChecked
 	for _, n := range got.NotChecked {
-		if strings.Contains(n.Msg, "wiring") {
+		if strings.Contains(n.Msg, "holds the wiring line") {
 			out = append(out, n)
 		}
 	}
@@ -166,5 +166,42 @@ func TestAMissingWiringLineEndsTheRunOnlyWhenFailOnNamesIt(t *testing.T) {
 	}
 	if !got.FailOn([]model.GateKind{model.GateWiringMissing}) {
 		t.Error("--fail-on wiring-missing passes a missing wiring line by")
+	}
+}
+
+// unnamedRow is the one row that says the hook and CI lines that name no file
+// were not checked.
+const unnamedRow = "wiring not checked: the pre-commit hook, the pre-push hook, the CI line, as the wiring names no file for them"
+
+// TestTheLinesThatNameNoFileAreOneRowNamingNoTool: the pre-commit, pre-push
+// and CI lines name no file, so they are not read for, and one row naming no
+// tool says so on every check, with an agent folder allowed or not. The
+// agent's hook is never in it: allowed, it is read for; not allowed, the
+// project wires no agent. The run still ends done. Risk: lines not read for
+// pass as if checked. Planted failure: the row dropped, a row for each line,
+// or the agent's hook named in it.
+func TestTheLinesThatNameNoFileAreOneRowNamingNoTool(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name   string
+		agents []string
+	}{
+		{"no lock", nil},
+		{"no agent folder", []string{}},
+		{".claude allowed", []string{".claude"}},
+	} {
+		got := wiredCheck(t, map[string]string{agentSettings: settingsWired}, c.agents)
+		var rows []model.NotChecked
+		for _, n := range got.NotChecked {
+			if strings.HasPrefix(n.Msg, "wiring not checked") {
+				rows = append(rows, n)
+			}
+		}
+		if len(rows) != 1 || rows[0].Msg != unnamedRow || rows[0].Tool != "" {
+			t.Errorf("%s: rows %+v, want the one %q naming no tool", c.name, rows, unnamedRow)
+		}
+		if got.Word() != model.Done {
+			t.Errorf("%s: the check ends %q, want done", c.name, got.Word())
+		}
 	}
 }

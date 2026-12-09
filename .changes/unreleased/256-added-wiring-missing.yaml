@@ -6,6 +6,6 @@ body: >-
   folder; a file without it, or no file, is a `wiring-missing` finding whose fix is the line to
   paste. The file is read for that line alone, and nothing of it is printed. It is a fidelity fact:
   the run still ends done unless `--fail-on` names the kind. A file that cannot be read is a row. A
-  line with no file named (the pre-commit, pre-push and CI lines) is not read for. Under
+  line with no file named (the pre-commit, pre-push and CI lines) is not read for, and one row says so. Under
   `--sarif`, the kind is the check `gragas.project.17`.
 time: 2026-12-09T08:00:00.00000Z

@@ -23,8 +23,9 @@ import (
 // named file holds it, the line is a wiring-missing finding whose fix is the
 // line to paste. A named file that is not there holds nothing. One that
 // cannot be read (not a regular file, past the read cap, refused) is a row
-// naming no tool, and the line is not said to be missing. A line that names no
-// file gets no row: gragas does not guess where a person keeps it.
+// naming no tool, and the line is not said to be missing. The hook and CI
+// lines that name no file are not read for, since gragas does not guess where a
+// person keeps them, and one row naming no tool says they were not checked.
 func wiringChecks(ctx context.Context, p port.Ports, repo fs.FS, l project.Loaded, line LineMaker, out model.ProjectCheck) model.ProjectCheck {
 	var agents []string
 	if l.Records.Lock != nil {
@@ -38,10 +39,18 @@ func wiringChecks(ctx context.Context, p port.Ports, repo fs.FS, l project.Loade
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the wiring was not checked: " + err.Error()})
 		return out
 	}
+	var unnamed []string
 	for _, wl := range w.Lines {
-		if len(wl.Files) > 0 && wl.Text != "" {
+		switch {
+		case len(wl.Files) > 0 && wl.Text != "":
 			out = wiringLine(repo, l.Folder, wl, out)
+		case wl.Kind == model.WiringHook && wl.Tier != model.TierAgent, wl.Kind == model.WiringCI:
+			unnamed = append(unnamed, wiringEntity(wl))
 		}
+	}
+	if len(unnamed) > 0 {
+		out.NotChecked = append(out.NotChecked, model.NotChecked{
+			Msg: "wiring not checked: " + joinNames(unnamed) + ", as the wiring names no file for them"})
 	}
 	return out
 }
@@ -92,6 +101,9 @@ func holdsLine(text, want string) bool {
 func wiringEntity(wl model.WiringLine) string {
 	if wl.Kind == model.WiringHook {
 		return "the " + wl.Tier + " hook"
+	}
+	if wl.Kind == model.WiringCI {
+		return "the CI line"
 	}
 	return "the " + string(wl.Kind) + " line"
 }
