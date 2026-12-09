@@ -136,6 +136,8 @@ type pinnedRelease struct {
 	doc    mc.BundleDocument
 	// fresh says this read fetched it.
 	fresh bool
+	// held is the release as the cache holds it: its digest list.
+	held release.Fetched
 }
 
 // unwithdrawn says what readPinned does not read (M5-13 leaves it to the
@@ -231,7 +233,7 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	if err != nil {
 		return pinnedRelease{}, fmt.Errorf("the bundle of the %s %s in the releases cache: %w", pin.role, pin.name(), err)
 	}
-	return pinnedRelease{pin: pin, source: source, doc: doc, fresh: got.Fresh}, nil
+	return pinnedRelease{pin: pin, source: source, doc: doc, fresh: got.Fresh, held: got}, nil
 }
 
 // listedBundle is the bytes of the release's bundle, read again as the
