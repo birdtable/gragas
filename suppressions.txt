@@ -78,7 +78,6 @@ nolint internal/cli/cmd/check/command.go wrapcheck # the exit code of the comman
 nolint internal/cli/cmd/check/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 nolint internal/cli/cmd/check/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 nolint internal/cli/cmd/check/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
-nolint internal/cli/cmd/check/command.go wrapcheck # the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 nolint internal/cli/root/root.go wrapcheck # the cobra tree's own error, classified by onError and the exit code, so its identity stays
 nolint internal/core/link/version.go wrapcheck # ErrRange is the package's documented result, returned as the model makes it
 nolint internal/core/link/version.go wrapcheck # ErrRange is the package's documented result, returned as the model makes it

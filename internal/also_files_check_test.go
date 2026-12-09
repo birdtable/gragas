@@ -118,3 +118,75 @@ func TestAnAlsoFileThatIsGoneOrDroppedItsImportFails(t *testing.T) {
 		})
 	}
 }
+
+// testsOnlyFindings holds each tests: only row to its word: the owner has a
+// test file that imports the library and no other file does, and an also that
+// covers its test files alone imports it in no other file. A package's
+// non-test imports are the product files', so a library only tests import is
+// one no product file of those packages names.
+func testsOnlyFindings(tb *layers.Table, w world) []string {
+	var out []string
+	uses := func(imps []string, e layers.External) bool {
+		return slices.ContainsFunc(imps, func(imp string) bool { return isLibrary(tb, w, imp, e) })
+	}
+	for _, e := range tb.External {
+		if !e.TestsOnly {
+			continue
+		}
+		if p := w.pkgs[e.Owner]; p == nil || !uses(p.testImports, e) {
+			out = append(out, e.Path+" is tests only in "+layers.File+", and no test file of its owner "+e.Owner+" imports it: drop tests: only")
+		}
+		owners := []string{e.Owner}
+		for _, a := range e.Also {
+			if slices.Equal(a.Files, []string{layers.TestsOnly}) {
+				owners = append(owners, a.Owner)
+			}
+		}
+		for _, o := range owners {
+			if p := w.pkgs[o]; p != nil && uses(p.imports, e) {
+				out = append(out, o+" imports "+e.Path+" in a product file, and "+layers.File+" has it for test files only")
+			}
+		}
+	}
+	return out
+}
+
+// TestEveryTestsOnlyLibraryIsImportedByTestFilesAlone: the real layers.yaml
+// holds each tests: only row to its word.
+func TestEveryTestsOnlyLibraryIsImportedByTestFilesAlone(t *testing.T) {
+	t.Parallel()
+	tb, w := tree(t)
+	if got := testsOnlyFindings(tb, w); len(got) != 0 {
+		t.Fatalf("the tree: %q", got)
+	}
+}
+
+// TestATestsOnlyLibraryAProductFileImportsFails: planted, a product file of the
+// owner that imports a tests only library, one of an also that covers its test
+// files, and a row whose owner has no test file that imports it.
+func TestATestsOnlyLibraryAProductFileImportsFails(t *testing.T) {
+	t.Parallel()
+	const lib = "github.com/birdtable/go-files/trust/trusttest"
+	for _, c := range []struct {
+		claim, owner string
+		plant        func(p *pkg)
+		want         string
+	}{
+		{"a product file of the owner", "internal/host/sandbox", func(p *pkg) { p.imports = append(p.imports, lib) },
+			"imports " + lib + " in a product file"},
+		{"a product file of an also that covers test files", "internal/host/git", func(p *pkg) { p.imports = append(p.imports, lib) },
+			"imports " + lib + " in a product file"},
+		{"an owner no test imports", "internal/host/sandbox", func(p *pkg) { p.testImports = nil },
+			"no test file of its owner internal/host/sandbox imports it"},
+	} {
+		t.Run(c.claim, func(t *testing.T) {
+			t.Parallel()
+			tb, w := tree(t)
+			c.plant(w.pkgs[c.owner])
+			got := testsOnlyFindings(tb, w)
+			if !slices.ContainsFunc(got, func(f string) bool { return strings.Contains(f, c.want) }) {
+				t.Errorf("no finding names %s and says %q; found %q", c.owner, c.want, got)
+			}
+		})
+	}
+}

@@ -109,7 +109,7 @@ func TestACopyThatCannotBeReadIsARow(t *testing.T) {
 	t.Parallel()
 	got := copiedCheck(t, map[string]string{copyPath + "/inner": "x"}, true)
 	rows := copyRows(got)
-	if len(rows) != 1 || rows[0].Tool != "" || !strings.Contains(rows[0].Msg, copyPath) || !strings.Contains(rows[0].Msg, "cannot be read") {
+	if len(rows) != 1 || rows[0].Tool != "" || !strings.Contains(rows[0].Msg, "copied preset "+copyPath) || !strings.Contains(rows[0].Msg, "cannot be read") {
 		t.Errorf("copy rows %+v, want one naming the copy", rows)
 	}
 	if f := ofKind(got, model.GateEditedCopy); len(f) != 0 {

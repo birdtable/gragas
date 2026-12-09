@@ -207,6 +207,19 @@ type External struct {
 	// banned by name in every file, and the failure says what to import
 	// instead (supply.intake.1).
 	Replaces []string
+	// TestsOnly is a library nothing but a test file imports (tests: only):
+	// the owner and each also that names no files are spared in their test
+	// files alone, so a non-test file that imports it is refused.
+	TestsOnly bool
+}
+
+// OwnerGlob is the depguard file glob of the owner, to be spared the ban:
+// its whole folder, or its test files when the row is tests only.
+func (e External) OwnerGlob() string {
+	if e.TestsOnly {
+		return "!**/" + e.Owner + "/*_test.go"
+	}
+	return "!**/" + e.Owner + "/*.go"
 }
 
 // Ports are the port package's ports.
@@ -805,7 +818,7 @@ func (p *parser) sourceTable(doc *ordered.Map) Source {
 func (p *parser) externals(doc *ordered.Map, t *Table) {
 	seen := map[string]bool{}
 	for _, m := range ordered.Maps(doc.List("external")) {
-		p.keys(m, []string{"path", "owner", "also", "within", "why", "pure", "replaces"}, []string{"path"})
+		p.keys(m, []string{"path", "owner", "also", "within", "why", "pure", "replaces", "tests"}, []string{"path"})
 		if path := m.Str("path"); seen[path] {
 			p.add(m.Line, "external: %s is listed twice: a library has one owner row, and a second owner is an also of it with its why", path)
 		} else {
@@ -813,9 +826,34 @@ func (p *parser) externals(doc *ordered.Map, t *Table) {
 		}
 		ext := External{Path: m.Str("path"), Owner: m.Str("owner"), Why: m.Str("why"), Pure: m.Val("pure") == true, Within: ordered.Strings(m.List("within")), Replaces: ordered.Strings(m.List("replaces"))}
 		p.also(m, &ext)
+		p.testsOnly(m, &ext)
 		t.External = append(t.External, ext)
 		if m.Str("owner") == "" && m.Str("why") == "" {
 			p.add(m.Line, "%s: a library with no owner says why", m.Str("path"))
+		}
+	}
+}
+
+// testsOnly reads the tests key of a library: only, and no other word, for a
+// library nothing but a test file imports. The also that names no files is
+// then its owner's test files, as files: [tests] says.
+func (p *parser) testsOnly(m *ordered.Map, ext *External) {
+	v, present := m.Get("tests")
+	if !present {
+		return
+	}
+	if s, ok := v.(string); !ok || s != "only" {
+		p.add(m.KeyLine("tests"), "%s: tests is only, or the key is left out", m.Str("path"))
+		return
+	}
+	if ext.Owner == "" {
+		p.add(m.KeyLine("tests"), "%s: tests: only needs an owner, whose test files import it", m.Str("path"))
+		return
+	}
+	ext.TestsOnly = true
+	for i := range ext.Also {
+		if len(ext.Also[i].Files) == 0 {
+			ext.Also[i].Files = []string{TestsOnly}
 		}
 	}
 }

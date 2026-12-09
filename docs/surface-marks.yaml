@@ -447,3 +447,5 @@ changes:
     reason: "the baselines in a project check: model gains GateBaselinePastZeroBy and GateBaselineGrown, a baseline that still counts past its zero-by and one whose count is above the merge base's, after the waiver kinds in ProjectKinds, which --fail-on reads. Experimental, before release 1 ships."
   - step: "d9d8e075dea1f1a8fda990f9199381f19a0ca1e39506209a411d74120a9aab65"
     reason: "the edited copies in a project check: model gains GateEditedCopy, a copied preset whose file no longer has the digest the lock holds for it as shipped, or is gone (S42), after the baseline kinds in ProjectKinds, which --fail-on reads. Experimental, before release 1 ships."
+  - step: "93b2a3bc6f28ef03092746b653818ef7cc2fde3414dc160420e5db621d1990d1"
+    reason: "check below a pin writes SARIF: model gains ProjectCheckID, contract gains ProjectChecks and ProjectResults, and coreapi gains ProjectSARIF, the project check's findings under one check for each kind, experimental"
