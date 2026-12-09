@@ -70,7 +70,7 @@ func stateRecordWorld(t *testing.T, state string, index map[string]string) (proj
 // file that already says the same.
 func TestCheckRecordsTheToolsItFoundInTheStateFile(t *testing.T) {
 	t.Parallel()
-	const state = "format: 1\nlast_fetch: \"2026-11-21\"\nwithdrawn:\n  - 0.9.0\n"
+	const state = "format: 2\nwithdrawn:\n  - {source: book, read: \"2026-11-21\", releases: [0.9.0]}\n"
 	row := model.StateTool{Name: "lint-a", Version: "2.5.0", Tested: true}
 	for _, c := range []struct {
 		name    string
@@ -99,7 +99,7 @@ func TestCheckRecordsTheToolsItFoundInTheStateFile(t *testing.T) {
 				return
 			}
 			held, err := project.ParseState(stateFile, []byte(now))
-			if err != nil || !slices.Equal(held.Tools, []model.StateTool{row}) || !slices.Equal(held.Withdrawn, []string{"0.9.0"}) || held.LastFetch != "2026-11-21" {
+			if err != nil || !slices.Equal(held.Tools, []model.StateTool{row}) || !slices.Equal(held.Releases("book"), []string{"0.9.0"}) || held.LastFetch != "2026-11-21" {
 				t.Fatalf("the state file is %q (%v), want the row %+v, the withdrawn list and the fetch day kept", now, err, row)
 			}
 			writes := len(w.Writes)

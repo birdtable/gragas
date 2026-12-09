@@ -1,4 +1,4 @@
-format: 1
+format: 2
 tools:
   -
     name: golangci-lint
@@ -9,6 +9,12 @@ tools:
     name: eslint
     version: 9.30.0
     tested: false
-last_fetch: "2026-12-01"
 withdrawn:
-  - 1.0.1
+  -
+    source: "https://example.com/base.git"
+    read: "2026-12-01"
+    releases:
+      - 1.0.1
+  -
+    source: "https://example.com/parent.git"
+    read: "2026-11-20"
