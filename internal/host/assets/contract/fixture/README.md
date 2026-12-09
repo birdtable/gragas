@@ -3,7 +3,7 @@
 Hand-authored goldens of the contract (v1.0), written from the input in
 `internal/host/assets/fixture/` (the YAML of `base/`, `other/` and
 `projects/*`; every name in it is a stand-in from `gate/standins.txt`). They
-are the spec the encoders (M4, M5) reproduce byte for byte. Nothing here is
+are the spec the encoders reproduce byte for byte. Nothing here is
 generated: the meaning of each field was written by hand, and `jq -S --indent
 2` only sorted keys and laid the bytes out.
 
@@ -50,7 +50,7 @@ decimal of num/den to 4 places, rounded half to even; no denominator is empty,
 because the fixture holds an item of every set a ratio divides by.
 
 *Live rules* are those with status `active` or `trial` (13: 11 active and 2
-trial). A `proposed` rule is not yet a rule of the release and a `retired`
+trial). A `proposed` rule is not a rule of the release and a `retired`
 one no longer is.
 
 | Name | Derivation | num | den | Value |

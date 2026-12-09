@@ -8,23 +8,19 @@ as-of: 2026-11-09
 
 This is the format spec of S25: the files of a rulebook, written in prose beside the schemas that hold them and the fixture rulebook that exercises them. A second implementation needs this folder, the schemas and the fixture, and nothing of the engine's code. Where the engine does something the prose and the fixture do not say, that is a gap in this spec and is added here.
 
-The files of a rulebook are listed in [section 7.1 of the architecture](../architecture.md#71-a-rulebooks-files-the-format-spec). This folder has one page per file kind, and each page keeps one section per schema, so a later milestone adds rows to a table and never rewrites a page.
+The files of a rulebook are listed in [section 7.1 of the architecture](../architecture.md#71-a-rulebooks-files-the-format-spec). This folder has one page per file kind, and each page keeps one section per schema.
 
-## What is built and what is only designed
+## What the spec covers
 
-| Part of the format | State | Where |
-|---|---|---|
-| The v3 schemas of identity, structure, terms, rule files, the Markdown block, sources, decisions, exclusions, translations, history and proposals | built (M1-01) | `internal/host/assets/format/schema/v3/` |
-| The fixture rulebooks, the conformance suite | built (M1-02) | `internal/host/assets/fixture/` |
-| The rule map toward another rulebook, `rulemap/<name>.yaml` | built (M5-05) | [rule maps](rulemap.md) |
-| These pages and the checks that hold them to the schemas | built (M1-22) | this folder |
-| The overlay's rebind records under `bindings/` | designed, M3: no schema takes it yet | [rules](rules.md) shows the one record the fixture has |
-| The adapter and docs-profile overrides under `adapters/` and `profiles/` | designed, M3 and M6: the adapter schema exists and is not described here yet | [section 4.1 of the architecture](../architecture.md) |
-| the preset, checker, proof and release folders | designed, M3 to M5: files the engine writes, not files an author writes | [section 7.1 of the architecture](../architecture.md#71-a-rulebooks-files-the-format-spec) |
-| `.gragas/state.yaml` | designed: local state, kept out of version control | [section 7.1 of the architecture](../architecture.md#71-a-rulebooks-files-the-format-spec) |
-| `migrate`, which moves a rulebook from one format version to the next | designed, M6 | [section 7.1 of the architecture](../architecture.md#71-a-rulebooks-files-the-format-spec) |
+| Part of the format | Where |
+|---|---|
+| The v3 schemas of identity, structure, terms, rule files, the Markdown block, sources, decisions, exclusions, translations, history and proposals | `internal/host/assets/format/schema/v3/` |
+| The fixture rulebooks, the conformance suite | `internal/host/assets/fixture/` |
+| The rule map toward another rulebook, `rulemap/<name>.yaml` | [rule maps](rulemap.md) |
+| These pages and the checks that hold them to the schemas | this folder |
+| The overlay's rebind records under `bindings/` | [rules](rules.md) shows the one record the fixture has |
 
-A page says nothing about a file that is only designed beyond the row above. The prose grows with every milestone.
+No schema takes the `bindings/` records, and no page describes the `adapters/` and `profiles/` overrides, the preset, checker, proof and release folders, `.gragas/state.yaml` or a `migrate` command.
 
 ## The pages
 
@@ -68,7 +64,7 @@ These shapes appear in many files, and a page uses them by name.
 
 ## Versions
 
-The format has its own version, apart from the engine's. The engine reads the current and the previous major version and migrates forward (S25); a file that names a newer version stops the reader, and the message names both.
+The format has its own version, apart from the engine's. The engine reads format 3 (S25); a file that names a newer version stops the reader, and the message names both.
 
 | Version | Shape | State |
 |---|---|---|
@@ -86,7 +82,7 @@ What moves between them, by file:
 | a tool's `checks` | a rule's `bindings` | a binding names its tool, target, key, severity, rung and run point |
 | none | `terms.yaml`, `decisions.yaml`, `exclusions.yaml`, the translations folder, `history.jsonl` | new in v3 |
 
-The move is a plan the engine makes (`migrate`, designed, M6). The table says what moves and is not the algorithm.
+The table says what moves from format 2 to format 3 and is not an algorithm. No command makes the move.
 
 ## The conformance suite
 

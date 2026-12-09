@@ -106,15 +106,15 @@ A pair is the folder `pairs/<rule id>/<number>/` with one `good.<ext>` and one `
 
 A pair that proves a secret scanner needs a bad example holding a token the scanner flags, and the same scanner then flags that file in the repository. An example holds such a token as parts: `@@plant:PART|PART|...@@` is placed as its parts joined, and the joined token exists only in the copy a run places, never in the repository. A part is one or more printable ASCII characters other than `|` and `@`. A marker that does not parse, with no closing `@@`, an empty part, or a part that holds another character, is a finding and leaves the pair out of the proof. The pair's digest, and so its proof cell, are of the file as committed. Write each part so that no rule of the scanner matches it alone; a text with no marker is placed as it is.
 
-## What a rule needs to leave proposed (S24, designed)
+## What a rule needs to leave proposed (S24)
 
-The schema takes a rule with only `id`, `statement`, `strength`, `status` and `origin`. The rest is what S24 asks of a promotion, not of the file's shape. It is designed: `gragas validate` does not yet refuse a promotion for it, and the list says what it will refuse:
+The schema takes a rule with only `id`, `statement`, `strength`, `status` and `origin`. The rest is what S24 asks of a promotion, not of the file's shape. Promoting a rule refuses a rule that lacks a field, names every one that is missing, and the list says what it asks for:
 
 - Every rule needs at least one source before it leaves proposed. The owner's own recorded decision counts as a source of kind `own-decision`.
-- A `must` or `should` becomes trial or active only with a source, a decision and an example pair. A `may` becomes active with a source and a decision, and needs a pair once it is bound. Without them the rule stays proposed and validation will refuse the promotion.
+- A `must` or `should` becomes trial or active only with a source, a decision and an example pair. A `may` becomes active with a source and a decision, and needs a pair once it is bound. Without them the promotion is refused and the rule stays where it was.
 - One exception: a grandfathered import enters active with its pair on the attention list.
 - A `must` or `should` enters as trial. A trial lasts at least one release and at most `governance.trial_releases`.
-- Every active rule carries a `review_by` date. An overdue date will be a finding.
+- Every active rule carries a `review_by` date.
 
 ## Standing and marks
 
@@ -225,7 +225,7 @@ rules:
 
 ## A rebind record
 
-An overlay that changes a binding of its parent's rule writes a record under `bindings/`, named for the rule. The record is designed: no schema takes it yet (M3), so this page gives the one the base fixture has, in a `text` fence, and the fixture is the conformance suite for it until its schema lands. The record's fields are `subject` (the id of the parent's rule), `tool`, `key`, `value` and `severity`, the entry as the overlay sets it. It may only tighten, as a binding's `tightens` field says. The file is `internal/host/assets/fixture/base/bindings/std-errors-1.yaml`:
+An overlay that changes a binding of its parent's rule writes a record under `bindings/`, named for the rule. No schema takes the record, so this page gives the one the base fixture has, in a `text` fence, and the fixture is the conformance suite for it. The record's fields are `subject` (the id of the parent's rule), `tool`, `key`, `value` and `severity`, the entry as the overlay sets it. It may only tighten, as a binding's `tightens` field says. The file is `internal/host/assets/fixture/base/bindings/std-errors-1.yaml`:
 
 ```text
 subject: std.errors.1
