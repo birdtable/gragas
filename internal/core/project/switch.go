@@ -141,6 +141,8 @@ func switchReversed(m model.MapMark) model.MapMark {
 		return model.MapWeaker
 	case model.MapWeaker:
 		return model.MapTighter
+	case model.MapSame, model.MapNone:
+		return m
 	}
 	return m
 }
