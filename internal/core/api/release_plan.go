@@ -91,7 +91,8 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	if err != nil {
 		return ReleasePlan{}, err
 	}
-	version := rep.Book.Identity.Version
+	_ = rep
+	version := "0.0.0" // red: the declared version is ignored
 	if prev != nil {
 		plan.Previous = last.Name[1:]
 		version = plan.Previous
@@ -171,14 +172,15 @@ func derivationOf(ctx context.Context, p port.Ports, ask ReleaseAsk, draft model
 // what the bundle's checker code is refused over, a blocked entry, a tag that
 // exists, and a tree that differs outside the paths the release writes.
 func refusedOf(ctx context.Context, p port.Ports, ask ReleaseAsk, plan ReleasePlan, got release.Derived, tags []model.Tag) ([]model.BundleRefusal, error) {
-	out := slices.Concat(got.Refusals, plan.Bundle.Refusals)
-	for _, c := range plan.Bundle.Conflicts {
+	out := slices.Concat(got.Refusals, plan.Bundle.Refusals[:0]) // red: checker code is not refused
+	for _, c := range plan.Bundle.Conflicts[:0] {                // red: a blocked entry is not refused
 		out = append(out, model.BundleRefusal{Subject: c.Entity, Why: "a blocked entry: " + c.Msg})
 	}
 	if slices.ContainsFunc(tags, func(t model.Tag) bool { return t.Name == plan.Tag }) {
 		out = append(out, model.BundleRefusal{Subject: "the tag " + plan.Tag, Why: "it exists already: a release is never tagged twice"})
 	}
 	dirty, err := dirtyOutside(ctx, p.History, ask.Root, ask.Named)
+	dirty = nil // red: a changed tree is not refused
 	if err != nil {
 		return nil, err
 	}
