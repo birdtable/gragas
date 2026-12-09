@@ -28,6 +28,7 @@ import (
 	toolscmd "github.com/birdtable/gragas/internal/cli/cmd/tools"
 	unbindcmd "github.com/birdtable/gragas/internal/cli/cmd/unbind"
 	undocmd "github.com/birdtable/gragas/internal/cli/cmd/undo"
+	upgradecmd "github.com/birdtable/gragas/internal/cli/cmd/upgrade"
 	validatecmd "github.com/birdtable/gragas/internal/cli/cmd/validate"
 	versioncmd "github.com/birdtable/gragas/internal/cli/cmd/version"
 	withdrawcmd "github.com/birdtable/gragas/internal/cli/cmd/withdraw"
@@ -62,6 +63,7 @@ func built() []builtCommand {
 		{Row: toolscmd.Row(), New: toolscmd.New},
 		{Row: unbindcmd.Row(), New: unbindcmd.New},
 		{Row: undocmd.Row(), New: undocmd.New},
+		{Row: upgradecmd.Row(), New: upgradecmd.New},
 		{Row: validatecmd.Row(), New: validatecmd.New},
 		{Row: versioncmd.Row(), New: versioncmd.New},
 		{Row: withdrawcmd.Row(), New: withdrawcmd.New},

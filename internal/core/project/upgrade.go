@@ -1,0 +1,226 @@
+package project
+
+// gragas upgrade's plan (spec 15.3, S43, S71): what moving a project's lock
+// from the release it holds to the release its pin names changes. Every
+// field of a release's changelog and of its checker code is display only, so
+// the plan shows them and they decide nothing. What decides is the two
+// releases' own rules: a waiver is redundant only when the rule it waives is
+// retired, replaced or gone in the release the pin names.
+
+import (
+	"strings"
+
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// The sections of an upgrade's plan, in the order of spec 15.3. A section
+// with nothing in it is left out.
+const (
+	UpgradeChanges   = "What changes"
+	UpgradeConsumers = "Consumer actions"
+	UpgradeWritten   = "What is written where"
+	UpgradeRekeyed   = "Re-keyed or orphaned"
+	UpgradeCode      = "Checker-code changes"
+)
+
+// UpgradeInput is what an upgrade's plan is made of: the rulebook, the
+// lock's release From and the pin's release To, a newer one; each release's
+// rules and checker code; To's changelog; the project's waivers; and what
+// this machine's withdrawn list says of To.
+type UpgradeInput struct {
+	Rulebook, From, To string
+	Old, New           []model.Rule
+	Changelog          []model.ChangelogEntry
+	OldCode, NewCode   []CheckerCode
+	Waivers            []model.Waiver
+	// Withdrawn is what this machine's withdrawn list says of To, in the
+	// plan's words: withdrawn, not withdrawn, or not checked and why.
+	Withdrawn string
+}
+
+// CheckerCode is one checker-code artifact a release ships, by name,
+// publisher and digest. Display only.
+type CheckerCode struct{ Name, Publisher, Digest string }
+
+// PlanUpgrade is the plan of in: the lock moving from From to To, the rules
+// that change between them, the consumer actions To's changelog names for
+// the releases after From, the waivers the move makes redundant or re-keys,
+// and the checker code that changes. It writes nothing, so what is written
+// where says so.
+func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
+	delta := model.Delta{Changes: []model.Change{{Entity: "lock", Field: "release", Before: in.From, After: in.To}}}
+	changes := []string{"the lock moves from release " + in.From + " to " + in.To + " of " + in.Rulebook + ": " + step(in.From, in.To)}
+	if in.Withdrawn != "" {
+		changes = append(changes, in.Withdrawn)
+	}
+	changes = append(changes, ruleChanges(in)...)
+	out := []model.Section{{Title: UpgradeChanges, Lines: changes}}
+	if lines := consumerActions(in); len(lines) > 0 {
+		out = append(out, model.Section{Title: UpgradeConsumers, Lines: lines})
+	}
+	out = append(out, model.Section{Title: UpgradeWritten, Lines: []string{"nothing: this build plans an upgrade and does not apply it yet"}})
+	if lines := waiverChanges(in); len(lines) > 0 {
+		out = append(out, model.Section{Title: UpgradeRekeyed, Lines: lines})
+	}
+	if lines := codeChanges(in.OldCode, in.NewCode); len(lines) > 0 {
+		out = append(out, model.Section{Title: UpgradeCode, Lines: lines})
+	}
+	return delta, out
+}
+
+// step names the release a move from one version to a newer one crosses: a
+// major, a minor or a patch release.
+func step(from, to string) string {
+	f, t := strings.SplitN(from, ".", 3), strings.SplitN(to, ".", 3)
+	switch {
+	case len(f) < 2 || len(t) < 2 || f[0] != t[0]:
+		return "a major release"
+	case f[1] != t[1]:
+		return "a minor release"
+	}
+	return "a patch release"
+}
+
+// ruleIndex finds a release's rules by id, and by an alias a rule keeps
+// from before it was renumbered.
+type ruleIndex struct {
+	byID, byAlias map[model.RuleID]*model.Rule
+}
+
+func indexRules(rules []model.Rule) ruleIndex {
+	ix := ruleIndex{byID: map[model.RuleID]*model.Rule{}, byAlias: map[model.RuleID]*model.Rule{}}
+	for i := range rules {
+		r := &rules[i]
+		ix.byID[r.ID] = r
+		for _, a := range r.Aliases {
+			ix.byAlias[a] = r
+		}
+	}
+	return ix
+}
+
+// find is the rule id names, by its id first and then by an alias; nil when
+// the release holds neither.
+func (ix ruleIndex) find(id model.RuleID) *model.Rule {
+	if r, ok := ix.byID[id]; ok {
+		return r
+	}
+	return ix.byAlias[id]
+}
+
+// ruleChanges are the rules the move changes, read from the two releases'
+// own rules: each rule of To added, re-keyed, retired, replaced or with a new
+// status or strength, in To's order, then each rule of From that To holds by
+// no id and no alias.
+func ruleChanges(in UpgradeInput) []string {
+	old, now := indexRules(in.Old), indexRules(in.New)
+	var out []string
+	for _, r := range in.New {
+		was := old.byID[r.ID]
+		if was == nil {
+			for _, a := range r.Aliases {
+				if w := old.byID[a]; w != nil {
+					was = w
+					out = append(out, "rule "+string(a)+": re-keyed as "+string(r.ID))
+					break
+				}
+			}
+		}
+		switch {
+		case was == nil:
+			out = append(out, "rule "+string(r.ID)+": added")
+			continue
+		case was.Status != model.Retired && r.Status == model.Retired && r.ReplacedBy != "":
+			out = append(out, "rule "+string(r.ID)+": replaced by "+string(r.ReplacedBy))
+		case was.Status != r.Status:
+			out = append(out, "rule "+string(r.ID)+": "+string(was.Status)+" to "+string(r.Status))
+		}
+		if was.Strength != r.Strength {
+			out = append(out, "rule "+string(r.ID)+": "+string(was.Strength)+" to "+string(r.Strength))
+		}
+	}
+	for _, r := range in.Old {
+		if now.find(r.ID) == nil {
+			out = append(out, "rule "+string(r.ID)+": gone from "+in.To)
+		}
+	}
+	return out
+}
+
+// consumerActions are the entries of To's changelog for the releases after
+// From, up to To, that name an action for a project, each with its remedy
+// and its diff when the entry gives them. Display only.
+func consumerActions(in UpgradeInput) []string {
+	var out []string
+	for _, e := range in.Changelog {
+		if e.ConsumerAction == "" || model.CompareVersions(e.Release, in.From) <= 0 || model.CompareVersions(e.Release, in.To) > 0 {
+			continue
+		}
+		line := e.Release + " " + e.Entity + " " + string(e.Change) + ": " + e.ConsumerAction
+		if e.Remedy != "" {
+			line += "; remedy: " + e.Remedy
+		}
+		if e.Diff != "" {
+			line += "; diff: " + e.Diff
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
+// waiverChanges are the open waivers the move makes redundant or re-keys
+// (S71): the rule a waiver names, by id or alias, live in From and retired,
+// replaced or gone in To makes it redundant; one To holds under another id
+// re-keys it. A waiver closed, or of a rule From does not hold or holds
+// retired, is not the move's to judge.
+func waiverChanges(in UpgradeInput) []string {
+	old, now := indexRules(in.Old), indexRules(in.New)
+	var out []string
+	for _, w := range in.Waivers {
+		was := old.find(model.RuleID(w.Rule))
+		if w.State == model.WaiverClosed || was == nil || was.Status == model.Retired {
+			continue
+		}
+		head := "waiver " + w.ID + " of " + w.Rule + " for " + w.Path + ": "
+		r := now.find(was.ID)
+		switch {
+		case r == nil:
+			out = append(out, head+"redundant: "+string(was.ID)+" is gone from "+in.To)
+		case r.Status == model.Retired && r.ReplacedBy != "":
+			out = append(out, head+"redundant: "+string(was.ID)+" is replaced by "+string(r.ReplacedBy)+" in "+in.To)
+		case r.Status == model.Retired:
+			out = append(out, head+"redundant: "+string(was.ID)+" is retired in "+in.To)
+		case r.ID != was.ID:
+			out = append(out, head+"re-keyed: "+string(was.ID)+" is "+string(r.ID)+" in "+in.To)
+		}
+	}
+	return out
+}
+
+// codeChanges are the checker code added, changed or removed between the
+// two releases, by name: a new digest or publisher is a change. Display only.
+func codeChanges(old, now []CheckerCode) []string {
+	had := map[string]CheckerCode{}
+	for _, c := range old {
+		had[c.Name] = c
+	}
+	var out []string
+	for _, c := range now {
+		w, ok := had[c.Name]
+		delete(had, c.Name)
+		switch {
+		case !ok:
+			out = append(out, "checker code "+c.Name+": added, by "+c.Publisher+", digest "+c.Digest)
+		case w.Publisher != c.Publisher:
+			out = append(out, "checker code "+c.Name+": publisher "+w.Publisher+" to "+c.Publisher+", digest "+w.Digest+" to "+c.Digest)
+		case w.Digest != c.Digest:
+			out = append(out, "checker code "+c.Name+" by "+c.Publisher+": digest "+w.Digest+" to "+c.Digest)
+		}
+	}
+	for _, c := range old {
+		if _, ok := had[c.Name]; ok {
+			out = append(out, "checker code "+c.Name+" by "+c.Publisher+": removed")
+		}
+	}
+	return out
+}

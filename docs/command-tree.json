@@ -3497,6 +3497,39 @@
       "json_kind": "plan"
     },
     {
+      "path": "gragas upgrade",
+      "state": "built",
+      "positionals": "",
+      "flags": null,
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
+    },
+    {
       "path": "gragas validate",
       "state": "built",
       "positionals": "",
@@ -3629,7 +3662,6 @@
     "explorer",
     "waive",
     "baseline",
-    "upgrade",
     "switch",
     "report",
     "agents",

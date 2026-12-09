@@ -201,6 +201,10 @@ type Plans interface {
 	// printed and the run ends on usage. The decision flags of cmd are asked
 	// for when a renumber is picked.
 	Fix(ctx context.Context, cmd Cmd, picks []string) int
+	// Upgrade shows the plan of moving the project's lock from the release
+	// it holds to the one its pin names, both from the releases cache. This
+	// build writes nothing: the plan is shown and the run ends declined.
+	Upgrade(ctx context.Context, cmd Cmd) int
 }
 
 // Sources are the plans of the sources a rule cites, each through the one

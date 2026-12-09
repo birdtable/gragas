@@ -135,7 +135,7 @@ func AtLock(ctx context.Context, tree port.Tree, remote port.Remote, l Loaded, l
 		return Loaded{}, errors.New("AtLock was given no check of the lock's release: a copy is never read unheld")
 	}
 	if err := hold(book); err != nil {
-		return Loaded{}, &PinError{Finding{Path: l.PinPath, Msg: fmt.Sprintf("the cached release %s of %s is not held to the lock, and is not read: %v", held, l.Pin.Rulebook, err)}}
+		return Loaded{}, &CopyRefused{PinError{Finding{Path: l.PinPath, Msg: fmt.Sprintf("the cached release %s of %s is not held to the lock, and is not read: %v", held, l.Pin.Rulebook, err)}}}
 	}
 	sum, err := remote.Sum(ctx, book)
 	if err != nil {
@@ -272,7 +272,7 @@ func cached(ctx context.Context, remote port.Remote, r pinReader, pin model.Pin)
 		return "", fmt.Errorf("%s: sum the cached release %s of %s: %w", r.file, pin.Version, pin.Rulebook, err)
 	}
 	if sum != pin.ContentHash {
-		return "", r.refuse(r.line("content_hash"), "the cached release %s of %s has content hash %s, and the pin's content_hash is %s: the copy changed after it was fetched, or the pin names another tree, and it is not read", pin.Version, pin.Rulebook, sum, pin.ContentHash)
+		return "", &CopyRefused{PinError{Finding{Path: r.file, Line: r.line("content_hash"), Msg: fmt.Sprintf("the cached release %s of %s has content hash %s, and the pin's content_hash is %s: the copy changed after it was fetched, or the pin names another tree, and it is not read", pin.Version, pin.Rulebook, sum, pin.ContentHash)}}}
 	}
 	return book, nil
 }

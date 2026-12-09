@@ -102,6 +102,11 @@ type Plan struct {
 	// Ask is whether a person can answer, so not under --json, in CI or off a
 	// terminal.
 	Ask bool
+	// Shown is a plan this build shows and does not apply yet: its command
+	// takes no --apply, so nothing is asked, the plan prints and the run ends
+	// "declined" with no line to type. A command that takes no --apply and
+	// is not shown is a wiring fault.
+	Shown bool
 	// Name is the thing a step that cannot be taken back removes, which is
 	// asked for besides the yes (cli.commands.3): typed at a terminal, or given
 	// by --confirm, whose words are Confirmed. What says what it is, as
@@ -128,6 +133,9 @@ type confirmer interface{ Confirm(name string) }
 // No lock is held while a person reads: the change takes it inside Apply and
 // puts it back before it answers.
 func Run(ctx context.Context, h Host, p Plan) int {
+	if p.Shown && !p.Takes {
+		return shown(ctx, h, p.Change)
+	}
 	f, err := NewForm(p.Takes, p.Path, "apply?", ApplyFlag)
 	if err != nil {
 		return h.Die(err.Error())
@@ -373,4 +381,20 @@ func fileWord(n int) string {
 		return "file"
 	}
 	return "files"
+}
+
+// shown is the run of a plan this build shows and does not apply: the plan,
+// then "declined" with nothing changed and no line to type, since there is
+// no flag that applies it. A run that ends before the plan, nothing to do or
+// a refusal, ends as the form ends it. A plan that names a file to write
+// is a wiring fault: what is written where would claim a write never made.
+func shown(ctx context.Context, h Host, c Changer) int {
+	out, ok := c.Preview(ctx)
+	if !ok {
+		return endOutcome(h, out)
+	}
+	if len(out.Plan.Files) > 0 || out.Plan.Record != nil {
+		return h.Die("a plan this build shows and does not apply lists a file to write")
+	}
+	return h.End(Ending{Word: model.Declined, What: "nothing was changed: this build shows the plan and does not apply it"}, planBlocks(out.Plan)...)
 }
