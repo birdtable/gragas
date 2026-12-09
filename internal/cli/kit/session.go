@@ -201,6 +201,11 @@ type Plans interface {
 	// printed and the run ends on usage. The decision flags of cmd are asked
 	// for when a renumber is picked.
 	Fix(ctx context.Context, cmd Cmd, picks []string) int
+	// Waive plans adding one waiver of a rule for a path to the project's
+	// waivers file, against the release the lock names. A request with a
+	// field missing is refused, and an active waiver of the same rule and
+	// path ends done, with nothing to do.
+	Waive(ctx context.Context, cmd Cmd, req model.WaiveRule) int
 }
 
 // Sources are the plans of the sources a rule cites, each through the one
