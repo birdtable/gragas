@@ -580,12 +580,8 @@ func TestGragasGitNamesGitOverTheFile(t *testing.T) {
 	files := map[string]string{file: "version: 1\nprograms:\n  git: " + filepath.Join(dir, "file", "git") + "\n"}
 	with := func(extra map[string]string) map[string]string {
 		m := map[string]string{"PATH": filepath.Join(dir, "bin")}
-		for k, v := range h {
-			m[k] = v
-		}
-		for k, v := range extra {
-			m[k] = v
-		}
+		maps.Copy(m, h)
+		maps.Copy(m, extra)
 		return m
 	}
 	for _, tc := range []struct {
