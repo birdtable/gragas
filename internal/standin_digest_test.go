@@ -1,6 +1,6 @@
 package internal
 
-// The stand-in's digest (gragas#2041): standin.wasm is never committed, so the tree holds its
+// The stand-in's digest: standin.wasm is never committed, so the tree holds its
 // sha256 in gate/standin.digest, and the push builds the module from the source in the tree with the one
 // builder (configtest.StandinWasm: the pinned Go, -trimpath -buildvcs=false -ldflags=-buildid=) and holds
 // the two equal. The member `standin` runs these with -count=1, since Go's test cache keys on the files a

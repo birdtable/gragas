@@ -1,6 +1,6 @@
 package internal
 
-// The one caller of Plugins.Try (gragas#2039): Try runs a module no person approved, so only plugin test,
+// The one caller of Plugins.Try: Try runs a module no person approved, so only plugin test,
 // which holds the module to the conformance checks and runs nothing it
 // answers, may reach it. This test type-checks every non-test package of the
 // module that depends on the port. A reach is counted by what it yields: any

@@ -10,7 +10,7 @@ import (
 	"github.com/birdtable/gragas/internal/digest"
 )
 
-// TestTheLicencesMemberIsRedOnAnEmptyListAndOnAListThatFailsTheTree holds gragas#1228: an empty
+// TestTheLicencesMemberIsRedOnAnEmptyListAndOnAListThatFailsTheTree: an empty
 // allowlist made go-licenses fall back to the weaker check and exit 0, and the pinned binary
 // (built -trimpath) took every package for the standard library and checked none. The member
 // reads the list with its exit status, sets GOROOT, and is red when the report lists no known
@@ -50,11 +50,11 @@ func sourceRows(t *testing.T, path string) [][]string {
 	return rows
 }
 
-// TestEachModuleTheLicencesMemberPassesOverIsSourcedAndStillHasNoLicenceFile holds gragas#1265:
+// TestEachModuleTheLicencesMemberPassesOverIsSourcedAndStillHasNoLicenceFile:
 // a row stays only while its module's zip in the module cache holds no LICENSE (the row goes when
 // the tag carries one), at the version go.mod pins; its id is on the allowlist; and the licence
 // text it names, committed beside the file as gate/<name>-LICENSE, is the one its sha256 says.
-// The file may hold no row: every module the build takes carries its LICENSE since #909.
+// The file may hold no row: every module the build takes carries its LICENSE.
 func TestEachModuleTheLicencesMemberPassesOverIsSourcedAndStillHasNoLicenceFile(t *testing.T) {
 	rows := sourceRows(t, filepath.Join(root, "gate", "licence-sources.txt"))
 	copies, err := filepath.Glob(filepath.Join(root, "gate", "*-LICENSE"))
@@ -233,7 +233,7 @@ func underARowsPath(rows [][]string, listing string) (int, []string) {
 
 // TestNoPackageButTheRowsModuleLiesUnderARowsPath holds the --ignore of the licences member over the
 // build's real packages on every system the member checks, and plants a package of another module
-// under a row's path. The rows are the sources file's and the allowlist's takes rows (gragas#1455):
+// under a row's path. The rows are the sources file's and the allowlist's takes rows:
 // libcap's psx is in the Linux builds alone, so the host's listing would never read it.
 func TestNoPackageButTheRowsModuleLiesUnderARowsPath(t *testing.T) {
 	rows := sourceRows(t, filepath.Join(root, "gate", "licence-sources.txt"))
@@ -328,7 +328,7 @@ func notABareID(side string) bool {
 	return false
 }
 
-// TestEachModuleTheListTakesOneSideOfStillOffersThatSide holds gragas#1455: the takes row of
+// TestEachModuleTheListTakesOneSideOfStillOffersThatSide: the takes row of
 // gate/licences.txt passes its module over whole, so its licence file, at the version go.mod
 // pins, must still offer the id taken as one side of an SPDX OR. A tag that drops the choice turns
 // this red, and the row goes or changes. Plants: the id alone, an OR without the id, an id taken

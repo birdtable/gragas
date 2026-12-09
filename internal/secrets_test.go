@@ -1,6 +1,6 @@
 package internal
 
-// The plants of the secret scan (gragas#1156). Each case clones a small
+// The plants of the secret scan. Each case clones a small
 // repository, puts a throwaway key made by the test into it, and runs the
 // gate's own members through the Taskfile: task secrets-staged on the stage,
 // task secrets on the commits past origin/main, and task secrets-scan with
@@ -86,7 +86,7 @@ func runSecretsFrom(t *testing.T, taskfile, dir, name string, settings ...string
 	cmd := exec.CommandContext(t.Context(), "task")
 	cmd.Path, cmd.Err = pinnedTask(t), nil // the clone's own, set after the call: the constant above is what the rule reads
 	if taskfile != "" {
-		// TOOLS is slash-separated, as the Taskfile's own default is, since sh reads a member's command (gragas#1391).
+		// TOOLS is slash-separated, as the Taskfile's own default is, since sh reads a member's command.
 		copied := []string{"--taskfile", taskfile, "TOOLS=" + filepath.ToSlash(bin), "SMOKE_RUN=^$"}
 		if !slices.ContainsFunc(settings, func(s string) bool { return strings.HasPrefix(s, "GATE=") }) {
 			copied = append(copied, `GATE="`+filepath.ToSlash(builtGate(t))+`"`)
@@ -106,7 +106,7 @@ func runSecretsFrom(t *testing.T, taskfile, dir, name string, settings ...string
 // runs. It is never go run: each go run links gragas-dev into Go's shared
 // build cache and execs it there, and Windows refuses a run of that file
 // while another test's go run holds it open, so the run fails before the scan
-// starts (gragas#1655 ran the gate that way).
+// starts (the gate once ran that way).
 func builtGate(t *testing.T) string {
 	t.Helper()
 	gate := pinnedPath(t, "gragas-dev")
@@ -179,7 +179,7 @@ func secretsPlants() []secretsPlant {
 	// in two parts so this file holds no such comment of its own.
 	allow := "gitleaks" + ":allow"
 	plants := []secretsPlant{}
-	// The paths of #1156: build output git ignores here, files gitleaks'
+	// The paths: build output git ignores here, files gitleaks'
 	// default allow-list exempts by name or extension, and its own config.
 	for _, p := range []string{"tool", "site/dist/x", "go.sum", "a.svg", "a.png", ".gitleaks.toml"} {
 		plants = append(plants, secretsPlant{name: p, path: p, want: "private-key"})
@@ -213,7 +213,7 @@ func secretsPlants() []secretsPlant {
 			put(t, dir, "k.txt", private)
 			put(t, dir, ".gitleaksignore", []byte("k.txt:private-key:1\n"))
 		}},
-		// gragas#2334: the default config's global allow-list skips any path holding gitleaks.toml, and the
+		// the default config's global allow-list skips any path holding gitleaks.toml, and the
 		// second pass reads the private-key rule alone, so an access key at one was read by neither pass.
 		// The scan refuses the path, in every pass, and names it.
 		secretsPlant{name: "gitleaks.toml in a folder", path: "docs/gitleaks.toml", want: "docs/gitleaks.toml", write: func(t *testing.T, dir string, _, _ []byte) {

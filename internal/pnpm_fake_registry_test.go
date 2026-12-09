@@ -85,7 +85,7 @@ func npmRegistry(t *testing.T, pkgs map[string]npmPackage) (string, bool) {
 
 // loopback is a listener on 127.0.0.1, or false when the gate's network
 // block refuses it: a refusal of permission, EPERM or EACCES on Unix, which
-// the standard library matches to fs.ErrPermission (gragas#1605, row X 174).
+// the standard library matches to fs.ErrPermission (row X 174).
 func loopback(t *testing.T) (net.Listener, bool) {
 	t.Helper()
 	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp4", "127.0.0.1:0")
@@ -218,8 +218,8 @@ func (p pnpmRun) as(t *testing.T, dir string, cmd *exec.Cmd, registry, px string
 	// pnpm that stalls fails its own case with what it printed, where an
 	// unbounded one held the package's whole -timeout once (PR 1388's push).
 	// It has no Grace: a stopped pnpm is killed at once, with no TERM first,
-	// which go-proc refuses on a system that sends none it can catch
-	// (gragas#1590). pnpm needs none to stop cleanly here: its home, store,
+	// which go-proc refuses on a system that sends none it can catch.
+	// Pnpm needs none to stop cleanly here: its home, store,
 	// cache and project are the test's own temporary folders, dropped with
 	// the case, so a run killed mid-install leaves nothing a later run reads.
 	res, err := proc.Run(t.Context(), proc.Cmd{

@@ -13,8 +13,8 @@ import (
 
 // cpuBudget runs the Taskfile's own BUDGET, through the pinned go-task and hatch, on a tier x whose
 // command is the task named by body, against a row of the given wall limit (the hang guard) and
-// cpu_limit, both in seconds, and answers hatch's words and whether the tier ended green
-// (gragas#1779). The tier starts when it is called, so no clock of 1970 stands in for it.
+// cpu_limit, both in seconds, and answers hatch's words and whether the tier ended green.
+// The tier starts when it is called, so no clock of 1970 stands in for it.
 func cpuBudget(t *testing.T, body string, wall, cpu int) (string, bool) {
 	t.Helper()
 	text := read(t, "Taskfile.yml")
@@ -37,7 +37,7 @@ func cpuBudget(t *testing.T, body string, wall, cpu int) (string, bool) {
 	return taskIn(t, dir, "--silent")
 }
 
-// TestATierIsJudgedByItsOwnCPUTime holds gragas#1779's three plants against the Taskfile's own BUDGET:
+// TestATierIsJudgedByItsOwnCPUTime holds the three plants against the Taskfile's own BUDGET:
 // a tier that burns CPU past its cpu_limit is red on a quiet machine, a tier that only waits is
 // green however long it takes, and the same tier is as green while the machine is loaded by
 // another job, so the room never decides. The numbers that hatch prints are CPU time, not wall time.
@@ -80,7 +80,7 @@ func closed(ch <-chan struct{}) bool {
 	}
 }
 
-// TestATierIsAsGreenUnderAnOutsideLoadAsOnAQuietMachine holds the second plant of gragas#1779: while
+// TestATierIsAsGreenUnderAnOutsideLoadAsOnAQuietMachine holds the second plant: while
 // every CPU is held by another job (this test's own spinning goroutines, which are no part of the
 // tier's tree), a tier that costs little CPU is green, and its CPU time is the tier's own.
 func TestATierIsAsGreenUnderAnOutsideLoadAsOnAQuietMachine(t *testing.T) {
@@ -102,7 +102,7 @@ func TestATierIsAsGreenUnderAnOutsideLoadAsOnAQuietMachine(t *testing.T) {
 	}
 }
 
-// TestEveryTierRunsItsMembersUnderTheCPUBudget holds gragas#1779's wiring: each tier's own line is the
+// TestEveryTierRunsItsMembersUnderTheCPUBudget holds the wiring: each tier's own line is the
 // BUDGET with its members as the command, nothing of the old load excuse is left in the Taskfile, and
 // every tier row of gate/budgets.yaml has a cpu_limit beside its wall limit.
 func TestEveryTierRunsItsMembersUnderTheCPUBudget(t *testing.T) {

@@ -9,14 +9,14 @@ import (
 	"testing"
 )
 
-// blockedMains lists the programs whose main starts the blocked child first
-// (gragas#1759, #1769): go-proc's block leaves open a descriptor another
+// blockedMains lists the programs whose main starts the blocked child first:
+// go-proc's block leaves open a descriptor another
 // goroutine makes without syscall.ForkLock, so sandbox.Run is called from a
 // process that has started no such goroutine. cmd/gragas is one since
-// gragas#923: its held child calls sandbox.RunHolding.
+// its held child calls sandbox.RunHolding.
 func blockedMains() []string { return []string{"cmd/gragas-dev", "cmd/gragas-release", "cmd/gragas"} }
 
-// blockedFirst holds the order of each blocked main (gragas#1769): the first
+// blockedFirst holds the order of each blocked main: the first
 // statement of main that does work is the dispatch, an if whose init calls
 // blockedChild. A defer, a declaration or an assignment with no call in it may
 // come before; any other statement, or a call, may not. A main that has no
@@ -53,7 +53,7 @@ func blockedFirst(all []source) []string {
 // descriptor), as the sentinel errors and the compiled patterns do.
 func pureInitCalls() []string { return []string{"errors.New", "regexp.MustCompile"} }
 
-// beforeMain is what of pkg runs before main's dispatch (gragas#1769): every
+// beforeMain is what of pkg runs before main's dispatch: every
 // non-test file is walked for an init function, and for a package-level
 // variable whose initialiser calls anything but a pureInitCalls call. Both run
 // before main starts, so each would start work ahead of the blocked child.
@@ -196,7 +196,7 @@ func withFile(all []source, planted source) []source {
 	return out
 }
 
-// TestEachBlockedMainStartsTheBlockedChildFirst (gragas#1769): the real
+// TestEachBlockedMainStartsTheBlockedChildFirst: the real
 // commands hold, and each of these is red in a copy of either: a call put
 // before the dispatch in main, a main with no dispatch or none, a dispatch
 // after a non-call statement, an init function, and a package-level variable

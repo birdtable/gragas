@@ -15,7 +15,7 @@ import (
 // closurePlatforms mirrors internal/dev/gate's ShippedPlatforms(): the systems
 // the shipped binary is built for, whose linked modules gate/closure.txt is the
 // union of, read with cgo off and joined, so the list is the same on every host
-// (A67, gragas#909). The repository's tests may not link the gate
+// (A67). The repository's tests may not link the gate
 // (arch.layers.1), so they hold the same list here; a change to
 // gate.ShippedPlatforms() moves gate/closure.txt, and the union this reads no
 // longer matching it fails this test until the list is brought back in step.
@@ -142,8 +142,8 @@ const closureFile = "gate/closure.txt"
 // shippedModules are the external modules the shipped binary links, as go list
 // reads them for each of closurePlatforms with cgo off, joined, so the set is
 // the same on every host and holds a module one platform links and another does
-// not (A67): mousetrap on Windows, termios on Unix (gragas#1371), the flock
-// library go-files' lock takes on Windows (gragas#909). It reads the same
+// not (A67): mousetrap on Windows, termios on Unix, the flock
+// library go-files' lock takes on Windows. It reads the same
 // platforms, the same way, as gragas-dev's own gate check (cmd/gragas-dev
 // closureHosts reads gate.ShippedPlatforms()), so the two never disagree on the
 // list.
@@ -272,7 +272,7 @@ func goModReplaces(file string) ([]string, error) {
 // replaceFindings refuses every replace line: a replace swaps the source of a
 // module under the path gate/closure.txt names, so the list would hold while
 // the code it stands for changed, a fork or a local folder in its place
-// (supply.intake.2, go.layout.3, gragas#918).
+// (supply.intake.2, go.layout.3).
 func replaceFindings(replaces []string) []string {
 	var out []string
 	for _, r := range replaces {

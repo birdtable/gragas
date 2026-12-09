@@ -140,14 +140,14 @@ const testShardedRun = "list=$(go run ./cmd/gragas-dev test-shard \"$SHARD\")\n"
 	`go test -json ${SHORT:+"$SHORT"} -shuffle=on -count=1 -timeout 30m "${args[@]}" > "$RUNNER_TEMP/go-test.json"`
 
 // testVacuous is VACUOUS_CHECK in that step's env: here on the ubuntu leg, where the root internal's check that no
-// package's tests pass emptied runs, elsewhere on the others (gragas#2655).
+// package's tests pass emptied runs, elsewhere on the others.
 const testVacuous = `${{ matrix.os == 'ubuntu-latest' && 'here' || 'elsewhere' }}`
 
 // testShort is SHORT in that step's env: a drain's -short. The step's env holds it and SHARD, and nothing else that
 // could narrow the run.
 const testShort = `${{ github.event_name == 'pull_request' && '-short' || '' }}`
 
-// testProvesProblems is what is wrong with CI's landing leaving test and the journeys to the test job (gragas#2655),
+// testProvesProblems is what is wrong with CI's landing leaving test and the journeys to the test job,
 // over the kinds of run es: wherever landing runs, the job test runs and has the leg test (ubuntu-latest), and that
 // leg's step go test has no condition, is testShardedRun, and has SHORT, as testShort, and SHARD, which reads the
 // matrix's shard on every ubuntu-latest job, for its whole env; neither the workflow's env nor the job's sets GOFLAGS,

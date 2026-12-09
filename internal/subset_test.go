@@ -14,7 +14,7 @@ import (
 // subset build, cmd/gragas-subset, is the shipped command tree with the Assets
 // port filled by an adapter that answers port.ErrUnavailable, and the gate
 // builds it in every run. What each Go subset must never link is data,
-// gate/subsets.json's rows of build "go" (gragas#341): its forbidden packages,
+// gate/subsets.json's rows of build "go": its forbidden packages,
 // and with no_embeds no package of the module that embeds a file, past those
 // it allows, each on a decision record. The TypeScript rows are
 // explorer/test/subset-builds.test.ts's.

@@ -1,7 +1,7 @@
 package internal
 
 // gragas carries no operating-system-specific code, and the
-// commit tier refuses a change that adds any (gragas#1447). A Go file carries
+// commit tier refuses a change that adds any. A Go file carries
 // some when it has any of these:
 //
 //   - a name that ends in a system (_linux, _darwin, _windows, _unix, _other,
@@ -13,8 +13,8 @@ package internal
 //   - a call to sysctl, or the program of that name.
 //
 // The files that already do are listed by path in gate/os-code-allowlist.txt,
-// each with the row of gragas#1446 that deletes it. The list only shrinks, and
-// its base is git, not a number (gragas#1494): a listed path that the list at
+// each with the row that deletes it. The list only shrinks, and
+// its base is git, not a number: a listed path that the list at
 // the merge base with origin/main does not hold is red, so an addition, a swap
 // and a rename are refused, and a removal always passes. A listed file that no
 // longer matches is red until its line is taken off, so no slack is left for a
@@ -45,7 +45,7 @@ import (
 // osCodeAllowlist is the one file the check and its test read.
 const osCodeAllowlist = "gate/os-code-allowlist.txt"
 
-// osCodeBase is the allowlist as it stands at the merge base of HEAD in dir (during a merge, the newer of the merge bases of HEAD and MERGE_HEAD, gragas#1538)
+// osCodeBase is the allowlist as it stands at the merge base of HEAD in dir (during a merge, the newer of the merge bases of HEAD and MERGE_HEAD)
 // with origin/main, or why it cannot be read: dir is not in git (a tarball),
 // the clone is shallow, there is no origin/main or no history in common with
 // it, or the list is not at that commit. git looks no higher than dir's
@@ -57,10 +57,10 @@ func osCodeBase(t *testing.T, dir string) (string, string) {
 }
 
 // osListBase is osCodeBase for any list file: the list at the merge base, or why it cannot be read, and
-// whether the one reason is that the list is not at the merge base (the kinds list of gragas#1591 is held to a
+// whether the one reason is that the list is not at the merge base (the kinds list is held to a
 // base only once main has it).
 //
-// also is the other branches of origin the list is held to as well (gragas#2038: a list a release branch
+// also is the other branches of origin the list is held to as well (a list a release branch
 // holds before main does): the merge base with each that resolves is a base too, and a base that is an
 // ancestor of another is dropped, so the newest holds the list. Two that are not in line both stand, and
 // the list is the places either holds (linesInAny): a place is new only where every base lacks it, so a
@@ -85,7 +85,7 @@ func osListBase(t *testing.T, dir, file string, also ...string) (string, string,
 		return "", "HEAD has no merge base with origin/main (no origin/main, or no history in common), so the list has none to be held to: " + err.Error(), false
 	}
 	// During a merge, pre-commit runs before the merge commit exists, so HEAD is still the branch's old tip and
-	// its merge base is the old fork point, where a list that main brought in later is not (gragas#1538). The
+	// its merge base is the old fork point, where a list that main brought in later is not. The
 	// commit being made has two parents, so its base is the newer of the two merge bases: the one the other is
 	// an ancestor of. A list missing at that base is still red, and outside a merge nothing changes.
 	ancestor := func(a, b string) bool {
@@ -266,7 +266,7 @@ func osCodeReasons(name string, body []byte) []string {
 func osCodeFiles(repo fs.FS) (map[string][]string, error) { return osFilesBy(repo, osCodeReasons) }
 
 // osFilesBy is each Go file of repo that why gives a reason for, by slash path, under the walk osCodeFiles
-// describes; the kinds check of gragas#1591 walks the same way.
+// describes; the kinds check walks the same way.
 func osFilesBy(repo fs.FS, reasons func(name string, body []byte) []string) (map[string][]string, error) {
 	found := map[string][]string{}
 	err := fs.WalkDir(repo, ".", func(p string, d fs.DirEntry, err error) error {
@@ -296,7 +296,7 @@ func osFilesBy(repo fs.FS, reasons func(name string, body []byte) []string) (map
 }
 
 // parseOsCodeAllowlist is the paths of the list text, each with its row: a
-// line is "<path> <row of gragas#1446>", and a line that starts with # or is
+// line is "<path> <row>", and a line that starts with # or is
 // empty is a comment. A line with no row, or a path twice, is a problem.
 func parseOsCodeAllowlist(text string) (paths []string, problems []string) {
 	seen := map[string]bool{}
@@ -350,8 +350,8 @@ func osCodeProblems(repo fs.FS, list, base string) []string {
 }
 
 // TestNoNewOsCode is the check the commit tier runs: the tree, with the
-// allowlist held to the allowlist at its merge base with origin/main, is green
-// (gragas#1447, gragas#1494). With no merge base it is red and says why.
+// allowlist held to the allowlist at its merge base with origin/main, is green.
+// With no merge base it is red and says why.
 func TestNoNewOsCode(t *testing.T) {
 	t.Parallel()
 	list, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(osCodeAllowlist)))
@@ -426,7 +426,7 @@ func TestTheOsCodeCheckSeesEachKindRed(t *testing.T) {
 }
 
 // TestTheOsCodeAllowlistOnlyShrinks plants the list's failures against the
-// list at the merge base (gragas#1494), each red for its own reason: an added
+// list at the merge base, each red for its own reason: an added
 // line, a swapped line, a rename of a listed file (an addition, and the
 // message says so), a listed file with no system's code left, a line with no
 // row, a path twice and a listed file that is gone. Each message of an
@@ -519,7 +519,7 @@ func TestTheOsCodeAllowlistOnlyShrinks(t *testing.T) {
 }
 
 // TestTheOsCodeAllowlistNamesItsRows holds each line of the list to a row of
-// gragas#1446 (a number or "row" and its number), and the list to its order.
+// the os-code rows (a number or "row" and its number), and the list to its order.
 func TestTheOsCodeAllowlistNamesItsRows(t *testing.T) {
 	t.Parallel()
 	text, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(osCodeAllowlist)))
@@ -540,7 +540,7 @@ func TestTheOsCodeAllowlistNamesItsRows(t *testing.T) {
 	}
 }
 
-// TestTheOsCodeBaseOfAMergeIsTheNewerOfItsTwoParentsBases holds gragas#1538: a branch cut before the
+// TestTheOsCodeBaseOfAMergeIsTheNewerOfItsTwoParentsBases: a branch cut before the
 // list existed can merge main without a bypass, a merge that adds a row is still red, and so is a plain
 // commit that adds one.
 func TestTheOsCodeBaseOfAMergeIsTheNewerOfItsTwoParentsBases(t *testing.T) {
@@ -595,7 +595,7 @@ func TestTheOsCodeBaseOfAMergeIsTheNewerOfItsTwoParentsBases(t *testing.T) {
 	}
 }
 
-// TestAListIsHeldToTheNewestBaseOfMainAndARelease holds the also of osListBase (gragas#2038): a list a
+// TestAListIsHeldToTheNewestBaseOfMainAndARelease holds the also of osListBase: a list a
 // release branch brought in, which main lacks, is held to the merge base with that branch; a base that is
 // an ancestor of the other is dropped, so the newer list holds, though the older holds fewer lines; a branch
 // that does not resolve leaves main's base alone; two bases not in line hold the lines either has; and a
@@ -696,7 +696,7 @@ func TestAListIsHeldToTheNewestBaseOfMainAndARelease(t *testing.T) {
 	held("two bases that word a's reason differently, the list holding a once", aReworded+c+d, base, true)
 }
 
-// TestTheOsCodeBaseOfAMergeKeepsTheNewerOfTwoBases holds the choice of gragas#1538 that the base of a merge is
+// TestTheOsCodeBaseOfAMergeKeepsTheNewerOfTwoBases holds the choice that the base of a merge is
 // the newer of its two parents' bases: a branch that has merged a newer main and then merges a branch cut from
 // an older main is held to the newer list, so a row main has since removed cannot come back through the merge.
 func TestTheOsCodeBaseOfAMergeKeepsTheNewerOfTwoBases(t *testing.T) {
