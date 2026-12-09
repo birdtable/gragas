@@ -247,7 +247,8 @@ func TestTheAgentHookLineNamesTheFileTheLockNamesForAnAllowedFolder(t *testing.T
 		{"a file above the project", allow(claude, hook(".claude", "../.claude/settings.json")), nil},
 		{"an absolute file", allow(claude, hook(".claude", "/.claude/settings.json")), nil},
 		{"a file beside the folder", allow(claude, hook(".claude", ".claudex/settings.json")), nil},
-		{"a file with a backslash", allow(claude, hook(".claude", `.claude\..\..\settings.json`)), nil},
+		{"a file with a backslash", allow(claude, hook(".claude", ".claude/.."+`\`+"settings.json")), nil},
+		{"a file with a colon", allow(claude, hook(".claude", ".claude/x:settings.json")), nil},
 	} {
 		got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
 			Root: root, Ignore: ".gragas/state.yaml", Line: markedLine, Agents: c.agents,
