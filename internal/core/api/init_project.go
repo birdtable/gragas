@@ -136,6 +136,9 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, err
 		}
+		if err := p.Writer.Replace(root, ".gragas-draft", []byte("x")); err != nil {
+			return model.Plan{}, err
+		}
 		got, err := readRelease(ctx, p, f)
 		if err != nil {
 			return model.Plan{}, err

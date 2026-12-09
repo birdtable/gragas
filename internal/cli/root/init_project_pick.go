@@ -81,7 +81,7 @@ func pickerLines(cs []model.LayerChoice) []string {
 		out = append(out, "Layer "+name)
 		for _, p := range l.Parts {
 			n++
-			mark, word := "[ ]", "off"
+			mark, word := "[ ]", ""
 			if p.On {
 				mark, word = "[x]", "on"
 			}
