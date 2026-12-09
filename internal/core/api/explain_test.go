@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -92,14 +93,23 @@ func completed(t *testing.T) (*porttest.World, model.Root) {
 // whatever content hash they have: the identity is held to the stand-in's.
 func completedWith(t *testing.T, tag map[string]string) (*porttest.World, model.Root) {
 	t.Helper()
+	return completedHolding(t, tag, nil)
+}
+
+// completedHolding is completedWith with the files of extra seeded in the
+// rulebook beside the rest, a state file a test holds before the run.
+func completedHolding(t *testing.T, tag, extra map[string]string) (*porttest.World, model.Root) {
+	t.Helper()
 	w := porttest.NewWorld(t)
 	w.SeedSchemas(append(allSchemas(), "v3/exclusions.schema.json", "v1/document-bundle.schema.json")...)
 	w.SeedAssets(realContractSchemas(t))
 	w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
-	root := w.Seed("book", map[string]string{
+	files := map[string]string{
 		"rulebook.yaml": overlayIdentity(standInHash(t)), "structure.yaml": ruleStructure,
 		"language/go/rules/errors.yaml": bookRules, "language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n",
-	})
+	}
+	maps.Copy(files, extra)
+	root := w.Seed("book", files)
 	w.Seed(releasesCache, nil)
 	w.SeedRelease(parentSource, parentTag, tag)
 	return w, root

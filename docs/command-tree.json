@@ -1227,10 +1227,22 @@
           "usage": "Write the files"
         },
         {
+          "name": "content-hash",
+          "type": "string",
+          "default": "",
+          "usage": "A project: the hash the release's tree must have, t2:\u003c64 hex digits\u003e, as the maintainer states it"
+        },
+        {
           "name": "docs-url",
           "type": "string",
           "default": "",
           "usage": "The base URL of the published pages"
+        },
+        {
+          "name": "from",
+          "type": "string",
+          "default": "",
+          "usage": "A project: where the release is fetched from"
         },
         {
           "name": "import",
@@ -1243,6 +1255,12 @@
           "type": "string",
           "default": "",
           "usage": "What the folder is: project or rulebook"
+        },
+        {
+          "name": "kinds",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "A project: the kinds of its files (comma separated)"
         },
         {
           "name": "language",
@@ -1299,10 +1317,22 @@
           "usage": "The slug of the first part"
         },
         {
+          "name": "parts",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "A project: the parts of the rulebook it follows (comma separated)"
+        },
+        {
           "name": "presets-licence",
           "type": "string",
           "default": "MIT",
           "usage": "The licence of the presets"
+        },
+        {
+          "name": "rulebook",
+          "type": "string",
+          "default": "",
+          "usage": "A project: the short name of the rulebook it follows"
         },
         {
           "name": "rulebook-kind",

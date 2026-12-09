@@ -149,10 +149,10 @@ func TestProjectInitNamesTheFlagOfAFormThatIsWrong(t *testing.T) {
 	w, root, f := projectInitWorld(t, standIn(t))
 	for flag, edit := range map[string]func(*coreapi.ProjectInit){
 		"--rulebook":     func(f *coreapi.ProjectInit) { f.Rulebook = "" },
-		"--source":       func(f *coreapi.ProjectInit) { f.Source = "" },
+		"--from":         func(f *coreapi.ProjectInit) { f.Source = "" },
 		"--version":      func(f *coreapi.ProjectInit) { f.Version = "v1" },
 		"--content-hash": func(f *coreapi.ProjectInit) { f.ContentHash = "" },
-		"--part":         func(f *coreapi.ProjectInit) { f.Parts = nil },
+		"--parts":        func(f *coreapi.ProjectInit) { f.Parts = nil },
 	} {
 		g := f
 		edit(&g)
