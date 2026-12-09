@@ -158,7 +158,7 @@ func (t *Table) pureRow(w *block, r Row, pkg string) {
 func (t *Table) ownerRow(w *block, e External) {
 	files := []string{"$all"}
 	if e.Owner != "" {
-		files = append(files, "!**/"+e.Owner+"/*.go")
+		files = append(files, e.OwnerGlob())
 	}
 	for _, a := range e.Also {
 		files = append(files, a.Globs()...)
@@ -215,7 +215,7 @@ func (t *Table) sparingBelow(e External, files []string) []string {
 		if !strings.HasPrefix(o.Path, e.Path+"/") {
 			continue
 		}
-		globs := []string{"!**/" + o.Owner + "/*.go"}
+		globs := []string{o.OwnerGlob()}
 		for _, a := range o.Also {
 			globs = append(globs, a.Globs()...)
 		}

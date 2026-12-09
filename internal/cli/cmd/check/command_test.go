@@ -254,17 +254,27 @@ func TestUnderSARIFTheDocumentIsEveryFinding(t *testing.T) {
 	}
 }
 
-// TestSARIFOutsideARulebookIsRefused: the project check writes no SARIF, so
-// --sarif there ends on usage and runs nothing, never taking its words for a
-// document; with no rulebook and no pin there is nothing to check, and the
-// run ends refused (refusal case).
-func TestSARIFOutsideARulebookIsRefused(t *testing.T) {
+// TestUnderSARIFAProjectWritesEveryFindingWhateverFailOnNames: --sarif below
+// a pin writes one SARIF document holding every finding under the check of
+// its kind and draws nothing; --fail-on still decides the closing word, and
+// with no rulebook and no pin there is nothing to check, so the run ends
+// refused and writes nothing.
+func TestUnderSARIFAProjectWritesEveryFindingWhateverFailOnNames(t *testing.T) {
 	t.Parallel()
 	project := newInBook()
 	project.sarif, project.pinned = true, true
-	runCheck(t, project)
-	if e := *project.ended; e.Word != model.Usage || e.Next == "" || *project.projectAsked || len(*project.encoded) != 0 {
-		t.Errorf("a project: ended %+v, project asked %t; want usage and nothing run", e, *project.projectAsked)
+	project.project = model.ProjectCheck{Findings: []model.GateFinding{
+		{Kind: model.GateToolConfig, Msg: "lint holds the rule weaker", File: ".golangci.yml", Line: 4},
+		{Kind: model.GateCounts, Msg: "a debt marker is new", File: "main.go", Line: 9}}}
+	runCheck(t, project, "--fail-on", string(model.GateCounts))
+	doc := string(*project.encoded)
+	for _, want := range []string{model.ProjectCheckID(model.GateToolConfig), model.ProjectCheckID(model.GateCounts), ".golangci.yml", "a debt marker is new"} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("the SARIF does not hold %q: %s", want, doc)
+		}
+	}
+	if e := *project.ended; e.Word != model.Findings || len(e.Lead) != 0 {
+		t.Errorf("ended %+v; want findings (--fail-on names counts), and nothing drawn", e)
 	}
 	none := newInBook()
 	none.sarif, none.err = true, coreapi.ErrNoBook

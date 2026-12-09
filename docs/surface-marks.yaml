@@ -443,3 +443,5 @@ changes:
     reason: "model.EditRule gains ExemptKind and ExemptReason, the one exemption of a kind rule edit --exempt-kind and --exempt-reason add to a rule, experimental"
   - step: "485ded2f8b820ed45ae2ca20782b163e228246fa2b9b7fac6b7601fe966fd3f6"
     reason: "model.WaiveRule, the request of gragas waive: the rule, the path, the reason, the kind, the owner, the expiry and an optional ticket of one waiver; experimental"
+  - step: "93b2a3bc6f28ef03092746b653818ef7cc2fde3414dc160420e5db621d1990d1"
+    reason: "check below a pin writes SARIF: model gains ProjectCheckID, contract gains ProjectChecks and ProjectResults, and coreapi gains ProjectSARIF, the project check's findings under one check for each kind, experimental"

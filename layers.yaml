@@ -1129,20 +1129,20 @@ external:
     # Links itself, which skip with testenv.NoLinks on a system that refuses
     # this account one; configtest keeps no forwarding name of them.
     also:
-      - {owner: cmd/gragas, why: "its tests plant links through testenv.Link"}
-      - {owner: cmd/gragas-dev, why: "its tests plant links through testenv.Link"}
-      - {owner: cmd/gragas-docs, why: "its tests plant links through testenv.Link"}
-      - {owner: cmd/gragas-generate, why: "its tests plant links through testenv.Link"}
-      - {owner: cmd/gragas-tmp, why: "its tests plant links through testenv.Link"}
-      - {owner: internal, why: "the tracked-links test plants links through testenv.Link"}
-      - {owner: internal/host/fs, why: "its tests plant links through testenv.Link"}
-      - {owner: internal/host/git, why: "its tests plant links through testenv.Link"}
-      - {owner: internal/host/sandbox, why: "its tests plant links through testenv.Link"}
-      - {owner: internal/host/tool, why: "its tests plant links through testenv.Link"}
-      - {owner: internal/host/treepin, why: "its tests plant links through testenv.Link"}
-      - {owner: internal/host/trust, why: "its tests plant links through testenv.Link"}
-      - {owner: internal/journeys, why: "its tests plant links through testenv.Link"}
-      - {owner: internal/journeys/overflow, why: "its one test builds the binary through testenv.Build, as the journeys do"}
+      - {owner: cmd/gragas, why: "its tests plant links through testenv.Link", files: [tests]}
+      - {owner: cmd/gragas-dev, why: "its tests plant links through testenv.Link", files: [tests]}
+      - {owner: cmd/gragas-docs, why: "its tests plant links through testenv.Link", files: [tests]}
+      - {owner: cmd/gragas-generate, why: "its tests plant links through testenv.Link", files: [tests]}
+      - {owner: cmd/gragas-tmp, why: "its tests plant links through testenv.Link", files: [tests]}
+      - {owner: internal, why: "the tracked-links test plants links through testenv.Link", files: [tests]}
+      - {owner: internal/host/fs, why: "its tests plant links through testenv.Link", files: [tests]}
+      - {owner: internal/host/git, why: "its tests plant links through testenv.Link", files: [tests]}
+      - {owner: internal/host/sandbox, why: "its tests plant links through testenv.Link", files: [tests]}
+      - {owner: internal/host/tool, why: "its tests plant links through testenv.Link", files: [tests]}
+      - {owner: internal/host/treepin, why: "its tests plant links through testenv.Link", files: [tests]}
+      - {owner: internal/host/trust, why: "its tests plant links through testenv.Link", files: [tests]}
+      - {owner: internal/journeys, why: "its tests plant links through testenv.Link", files: [tests]}
+      - {owner: internal/journeys/overflow, why: "its one test builds the binary through testenv.Build, as the journeys do", files: [tests]}
   - path: github.com/birdtable/go-testkit/contain
     owner: internal/config/testing
     # Test-only: contain runs a test binary again in a user and
@@ -1221,11 +1221,13 @@ external:
       - {owner: internal/host/tool, why: "whether the system starts a chain of programs for a script, and which, is go-files' answer through trust.Interpreters, not a #! reader of ours; a grant's cache folder, made by handle, is held to this account through trust.OwnerOf and trust.Account directly, as the sandbox's scratch parent is, since a make by handle keeps the mode and owner of a folder that was there"}
   - path: github.com/birdtable/go-files/trust/trusttest
     owner: internal/host/sandbox
+    tests: only
     # Who may write the base the sandbox's tests loosen: mode
     # bits on Unix and an access list on Windows, one intent, so no test
     # names a system. go-files asks that a test import it itself.
-    # Nothing but a test file imports it, but for configtest's isolate.go,
-    # whose Main gives every package's tests a plain token through trusttest.First.
+    # Nothing but a test file imports it (tests: only, so a product file that does is
+    # refused), but for configtest's isolate.go, which an also names, and whose Main
+    # gives every package's tests a plain token through trusttest.First.
     also:
       - {owner: internal/config/testing, why: "Main gives testenv.Main testenv.Before(trusttest.First), so every package's tests run on a token with the backup and restore privileges disabled, where a Windows hosted runner's holds them enabled and a read passes over the access list trusttest.Deny sets; its test holds that through trusttest.Held", files: [isolate.go, tests]}
       - {owner: internal/host/git, why: "its tests plant who may write a folder or a program through go-files' trusttest, the mode bits on Unix and the access list on Windows, not os.Chmod, which on Windows touches only the read-only bit"}

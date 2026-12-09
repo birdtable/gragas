@@ -185,6 +185,9 @@ forbid-extra: |
   - pattern: ^os\.(Symlink|Root\.(Chmod|Link|Readlink|RemoveAll|Rename|Symlink))$
     pkg: ^os$
     msg: "arch.ports.24: a link, a mode, a rename and a tree's removal differ by system; go-files' confine and write make them"
+  - pattern: ^os\.File\.Chown$
+    pkg: ^os$
+    msg: "arch.ports.24: a file's owner differs by system, and a handle's Chown is the same call as os.Chown on it; ask the platform library that covers the need (go-files' trust)"
   - pattern: ^os\.(Chdir|File\.Chdir|Clearenv|ExpandEnv|Hostname|Unsetenv)$
     pkg: ^os$
     msg: "arch.ports.24: a run keeps the folder it started in and the environment it was given, and reads no host name"

@@ -202,6 +202,15 @@ func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn}
 }
 
+// ProjectCheckID is the id SARIF names a finding of the project check of kind
+// k by, one for each kind of ProjectKinds, and "" for a kind that is not one.
+func ProjectCheckID(k GateKind) string {
+	if i := slices.Index(ProjectKinds(), k); i >= 0 {
+		return EnginePart + ".project." + strconv.Itoa(i+1)
+	}
+	return ""
+}
+
 // The kinds of a proof finding of check in a rulebook (S13, S32): a closed
 // set, declared once here and listed by ProofKinds. proof.Classify sets them,
 // from the book and the cells of its proof grid.
