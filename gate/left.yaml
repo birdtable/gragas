@@ -33,3 +33,8 @@ left:
     catch: ticket
     ticket: "the whole-tree lint member fails on an exclusion that no longer matches"
     why: "linters.exclusions.warn-unused with the whole-tree lint member failing on its warning; its own ticket, after release 1"
+  - class: "a suppression left behind once its finding is gone"
+    count: 2
+    catch: test
+    rule: TestAnUnusedDirectiveFailsTheLint
+    why: "a planted //nolint that silences nothing is refused by nolintlint under the generated config, and the same module with no directive passes"
