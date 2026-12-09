@@ -72,8 +72,10 @@ snapshot:
   version_template: "0.0.0-snapshot"
 
 # The notes are changie's (.changes/<tag>.md), passed with --release-notes.
+# goreleaser reads that file in its changelog step, so the step stays on
+# (supply.release.5): turned off, it would drop the notes a person wrote.
 changelog:
-  disable: true
+  disable: false
 
 # A draft is made, and replaces any draft an earlier run left for the tag, so
 # the repository holds one draft of it: the one release-undraft holds to the

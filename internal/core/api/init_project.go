@@ -30,6 +30,10 @@ type ProjectInit struct {
 	Parts, Kinds []string
 	// Releases is where the release is read from or fetched into.
 	Releases Releases
+	// Wiring is the lines the run prints (ProjectWiringOf). The plan carries
+	// only the one row that names the tools it made no line for; init writes
+	// none of it.
+	Wiring model.ProjectWiring
 }
 
 const (
@@ -208,5 +212,8 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) (mode
 		fmt.Sprintf("the project follows %s %s, fetched from %s and held to %s", f.Rulebook, f.Version, f.Source, f.ContentHash),
 		"its parts are " + strings.Join(f.Parts, ", "),
 	}}}
+	if row := WithoutAdapter(f.Wiring); row != "" {
+		pl.Sections = append(pl.Sections, model.Section{Title: "wiring", Lines: []string{row}})
+	}
 	return lock, targets, pl, nil
 }
