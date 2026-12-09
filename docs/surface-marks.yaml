@@ -457,3 +457,5 @@ changes:
     reason: "the state file's format 2: model.ProjectState keeps one withdrawn list for each source (WithdrawnList, with For, Releases and Read), so a rulebook that is also a project keeps the parent's list and the project's apart; experimental"
   - step: "2aff763ea511c8a5b20e6ef22c5cc353d3a9a2bb5c6eacac5b3ec0bf652d4c85"
     reason: "model gains ProjectLock.CopiedPresets, the presets a lock holds as copied, or none with no lock, so the edited-copy check reads them without testing the lock for nil, as ReleaseVersion does. Experimental, before release 1 ships."
+  - step: "e304fd811ec1a09775708c53cdbb2d16dddc1efd55d5f1d31c2127a1a417fb5a"
+    reason: "the state file keeps a rulebook's archive in its source's withdrawn list, still format 2: model gains StateArchive, WithdrawnList gains Archived, ProjectState gains List, and ProjectState.Read takes the archive read. Experimental, before release 1 ships."
