@@ -1,9 +1,12 @@
 package root
 
 import (
+	"context"
 	"strings"
+	"sync/atomic"
 	"testing"
 
+	"github.com/birdtable/go-console/shell"
 	"github.com/birdtable/gragas/internal/port"
 
 	"github.com/birdtable/gragas/internal/exit"
@@ -94,12 +97,98 @@ func TestInitInARulebookOrAProjectIsNotReady(t *testing.T) {
 	}
 }
 
-// TestInitOfAProjectIsRefusedForNow: the project form is M6's.
-func TestInitOfAProjectIsRefusedForNow(t *testing.T) {
+// TestInitOfAProjectNamesTheFlagItLacks: each flag the project form needs, left
+// out, ends usage naming that flag, and nothing is written.
+// Planted failure: a project form that takes a default for the release.
+func TestInitOfAProjectNamesTheFlagItLacks(t *testing.T) {
 	t.Parallel()
-	j := initProcess(t, map[string]string{"a.txt": "x"}, "--kind", "project")
-	if code := j.run(); code != exit.Refused {
-		t.Fatalf("exit %d, want refused", code)
+	full := map[string]string{"--rulebook": "demo", "--from": "https://example.test/demo.git", "--version": "1.0.0", "--content-hash": "t2:" + strings.Repeat("ab", 32), "--parts": "core"}
+	for omit := range full {
+		args := []string{"--kind", "project"}
+		for flag, v := range full {
+			if flag != omit {
+				args = append(args, flag, v)
+			}
+		}
+		j := initProcess(t, map[string]string{"a.txt": "x"}, args...)
+		if code := j.run(); code != exit.Usage || j.sc.closing() != model.Usage {
+			t.Errorf("without %s: exit %d, word %q; want usage", omit, code, j.sc.closing())
+		}
+		if said := strings.Join(j.sc.out.Said, "\n") + sayOf(j); !strings.Contains(said, omit) {
+			t.Errorf("without %s the usage does not name it:\n%s", omit, said)
+		}
+		if j.has(".gragas/pin.yaml") {
+			t.Errorf("without %s a pin was written", omit)
+		}
+	}
+}
+
+// TestInitOfAProjectNeverPrintsASecretInItsSource: a source that holds a
+// password, or a word no line of the dialect can carry, ends usage with the
+// password in nothing the run says, on either stream, or in its ending.
+// Planted failure: the lines made from the arguments before the source is judged.
+func TestInitOfAProjectNeverPrintsASecretInItsSource(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		d    shell.Dialect
+		from string
+	}{
+		{"plain", shell.POSIX, "https://u:hunter2@example.test/x"},
+		{"a tab in POSIX", shell.POSIX, "https://u:hunter2@example.test/x\t"},
+		{"a percent in cmd", shell.Cmd, "https://u:hunter2%w@example.test/x"},
+	} {
+		j := initProcess(t, map[string]string{"a.txt": "x"}, "--kind", "project", "--rulebook", "demo", "--from", c.from,
+			"--version", "1.0.0", "--content-hash", "t2:"+strings.Repeat("ab", 32), "--parts", "core")
+		j.p.Dialect = c.d
+		if code := j.run(); code != exit.Usage {
+			t.Errorf("%s: exit %d, want usage\n%s", c.name, code, j.told())
+		}
+		if all := j.told() + sayOf(j); strings.Contains(all, "hunter2") {
+			t.Errorf("%s: the run printed the password:\n%s", c.name, all)
+		}
+	}
+}
+
+// fetchCounter is a Remote whose cache holds nothing and which counts the
+// fetches tried through it: a read of the cache says the release is not
+// fetched, so only a run that asks for the fetch reaches Fetch.
+type fetchCounter struct {
+	port.Remote
+	n *atomic.Int32
+}
+
+func (c fetchCounter) Fetch(ctx context.Context, from, tag string) (model.Root, error) {
+	c.n.Add(1)
+	return c.Remote.Fetch(ctx, from, tag)
+}
+
+func (c fetchCounter) Fetched(context.Context, string, string) (model.Root, error) {
+	return "", port.ErrNotFetched
+}
+
+// TestInitOfAProjectPlansWithoutFetchingOrWriting: a run without --apply over a
+// release the cache does not hold tries no fetch and writes nothing.
+// Planted failure: the command asks for the fetch with no --apply.
+func TestInitOfAProjectPlansWithoutFetchingOrWriting(t *testing.T) {
+	t.Parallel()
+	j := initProcess(t, map[string]string{"a.txt": "x"}, "--kind", "project", "--rulebook", "demo", "--from", "https://example.test/demo.git",
+		"--version", "1.0.0", "--content-hash", "t2:"+strings.Repeat("ab", 32), "--parts", "core")
+	var fetches atomic.Int32
+	j.p.Config.CacheDir = fakeCache()
+	j.p.Remote = func(string) (port.Remote, error) {
+		return fetchCounter{Remote: NoRemote{}, n: &fetches}, nil
+	}
+	if code := j.run(); code == exit.Done {
+		t.Fatalf("exit %d: a plan with no release held ended done", code)
+	}
+	if fetches.Load() != 0 {
+		t.Errorf("a run without --apply tried %d fetches", fetches.Load())
+	}
+	for _, p := range []string{".gragas/pin.yaml", ".gragas/lock.yaml", ".gragas/state.yaml"} {
+		if j.has(p) {
+			t.Errorf("the dry run wrote %s", p)
+		}
 	}
 }
 

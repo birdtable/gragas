@@ -59,6 +59,13 @@ func initFlags() []string {
 	return []string{"--kind", "rulebook", "--name", "demo", "--owner", "team-a"}
 }
 
+// projectUsageFlags is the project form with every flag it takes and a hash no
+// release has: it ends usage, naming the flag, and fetches and writes nothing.
+func projectUsageFlags() []string {
+	return []string{"--kind", "project", "--rulebook", "demo", "--from", "https://example.test/demo.git", "--version", "1.0.0",
+		"--content-hash", "t2:short", "--parts", "core", "--kinds", "go"}
+}
+
 // TestInitThenValidateEndsDoneWithZeroRules: in an empty folder init --apply
 // writes identity, structure and a first history line, validate reads them
 // back and ends done with no rule, and a second init ends not ready, already a
@@ -94,6 +101,7 @@ func TestInitGoldens(t *testing.T) {
 		{"init-declined", initFlags(), 6},
 		{"init-done", append(append([]string{}, initFlags()...), "--apply"), 0},
 		{"init-usage", nil, 2},
+		{"init-project-usage", projectUsageFlags(), 2},
 	}
 	for _, cols := range []string{"80", "60", "40"} {
 		for _, tc := range cases {
