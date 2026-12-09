@@ -83,7 +83,8 @@ func toolLines(tool string, m modelplugin.Manifest, line LineMaker) ([]model.Wir
 		})
 	}
 	if len(m.Wiring.Install) > 0 {
-		text, _ := line(m.Wiring.Install)
+		text, lerr2 := line(m.Wiring.Install)
+		_ = lerr2
 		out = append(out, model.WiringLine{Kind: model.WiringInstall, Tool: tool, Text: text, Where: "a shell, run once, to get " + tool})
 	}
 	return out, nil
