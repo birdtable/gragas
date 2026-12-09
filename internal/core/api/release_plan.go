@@ -13,7 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/release"
@@ -30,16 +29,19 @@ type ReleaseAsk struct {
 	Engine, Date string
 	// Releases reads the releases the rulebook pins and the contract.
 	Releases Releases
-	// Actions is the closed table of consumer actions.
-	Actions release.ActionTable
-	// Words are the person's rewrite of the proposed release note and of the
-	// sentence of each change; the plan's digest covers them.
-	Words release.Words
+	// Actions is the file of the closed table of consumer actions.
+	Actions []byte
+	// Note and Sentences are the person's rewrite of the proposed release note
+	// and of the sentence of each change, by the entry's entity, a newline and
+	// its change kind; the plan's digest covers them.
+	Note      string
+	Sentences map[string]string
 	// Named are the paths a yes writes, slash paths relative to Root, a
 	// folder ending in a slash: a tree that differs outside them is refused.
 	Named []string
-	// Expected is the size of bump the person expects, nil for none.
-	Expected *release.Level
+	// Expected is the size of bump the person expects, patch, minor or major,
+	// and empty for none.
+	Expected string
 }
 
 // ReleasePlan is a release as a yes would publish it.
@@ -80,6 +82,15 @@ type ReleasePlan struct {
 // Told: a binding that ships unproven, a bump larger than expected, and a
 // tested-set version no proof column holds.
 func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan, error) {
+	actions, err := release.ReadActions(ask.Actions)
+	if err != nil {
+		return ReleasePlan{}, fmt.Errorf("read the consumer actions: %w", err)
+	}
+	expected, err := expectedLevel(ask.Expected)
+	if err != nil {
+		return ReleasePlan{}, err
+	}
+	base := release.Derivation{Actions: actions, Words: release.Words{Note: ask.Note, Sentences: ask.Sentences}}
 	tags, err := p.History.Tags(ctx, ask.Root)
 	if err != nil {
 		return ReleasePlan{}, err
@@ -100,13 +111,14 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 		plan.Previous = last.Name[1:] + "0" // red: the previous version is not the tag's
 		version = plan.Previous
 	}
+	base.Previous, base.First = prev, plan.First
 	bundleAsk := BundleAsk{Root: ask.Root, Engine: ask.Engine, Released: true, Contracts: ask.Releases.Contracts}
-	bundleAsk.Release = model.BundleRelease{Version: version, Date: ask.Date, Note: ask.Words.Note}
+	bundleAsk.Release = model.BundleRelease{Version: version, Date: ask.Date, Note: ask.Note}
 	draft, err := AssembleBundle(ctx, p, bundleAsk)
 	if err != nil {
 		return ReleasePlan{}, err
 	}
-	derive, err := derivationOf(ctx, p, ask, draft, prev, plan.First)
+	derive, err := derivationOf(ctx, p, ask, draft, base)
 	if err != nil {
 		return ReleasePlan{}, err
 	}
@@ -138,7 +150,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	if plan.Refused, err = refusedOf(ctx, p, ask, plan, got); err != nil {
 		return ReleasePlan{}, err
 	}
-	plan.Told = told(plan.Bundle, got.Bumped, ask.Expected)
+	plan.Told = told(plan.Bundle, got.Bumped, expected)
 	if len(plan.Refused) > 0 {
 		// a refused release has nothing a yes could publish, so no digest
 		return plan, nil
@@ -158,10 +170,10 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 // derivationOf is what the release's change is derived from: how bindings
 // compare by the rank of the plugins that serve their tools, and the books the
 // rule maps are made toward. A tool no plugin serves is compared as written.
-func derivationOf(ctx context.Context, p port.Ports, ask ReleaseAsk, draft model.Bundle, prev *model.Bundle, first bool) (release.Derivation, error) {
+func derivationOf(ctx context.Context, p port.Ports, ask ReleaseAsk, draft model.Bundle, d release.Derivation) (release.Derivation, error) {
 	rk := newRankers(p.Plugins, ask.Root).reading(draft.Book.Identity)
 	rk.open(ctx)
-	d := release.Derivation{Previous: prev, First: first, Compare: bindingCompare(rk.of(ctx)), Actions: ask.Actions, Words: ask.Words}
+	d.Compare = bindingCompare(rk.of(ctx))
 	toward, err := towardBooks(ctx, p, ask.Releases, draft.Book, ruleMapCompare(rk.of(ctx)))
 	cerr := rk.close()
 	if _, unserved := errors.AsType[*UnservedTools](cerr); cerr != nil && !unserved {
@@ -206,56 +218,6 @@ func bindingCompare(rank func(tool string) link.Rank) release.CompareBinding {
 	}
 }
 
-// dirtyOutside is the paths the last commit does not hold as the work tree
-// does, and that no named path holds, in path order: a tracked file whose
-// bytes differ or that is gone, and a file the history does not hold at all,
-// since the release reads every file of the rulebook and its commit holds
-// only the named paths. A repository with no commit has none. A tracked link
-// is not compared, since the port gives no object of a link in the work tree.
-func dirtyOutside(ctx context.Context, p port.Ports, root model.Root, named []string) ([]string, error) {
-	files, err := p.History.Files(ctx, root, "HEAD")
-	if errors.Is(err, port.ErrNoRev) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	paths := make([]string, 0, len(files))
-	for _, f := range files {
-		if !f.Link && !f.Dir {
-			paths = append(paths, f.Path)
-		}
-	}
-	now, err := p.History.WorkObjects(ctx, root, paths)
-	if err != nil {
-		return nil, err
-	}
-	objects := map[string]string{}
-	for _, f := range files {
-		objects[f.Path] = f.Object
-	}
-	held := func(path string) bool {
-		return slices.ContainsFunc(named, func(n string) bool { return path == n || strings.HasSuffix(n, "/") && strings.HasPrefix(path, n) })
-	}
-	var out []string
-	for i, path := range paths {
-		if now[i] != objects[path] && !held(path) {
-			out = append(out, path)
-		}
-	}
-	untracked, err := p.Tree.List(root, "", model.Untracked)
-	if err != nil {
-		return nil, err
-	}
-	for _, e := range untracked {
-		if e.Dir && !held(e.Path) { // red: an untracked file is not refused
-			out = append(out, e.Path)
-		}
-	}
-	slices.Sort(out)
-	return out, nil
-}
-
 // told is what a release is listed with and not refused over.
 func told(b model.Bundle, bumped release.Bumped, expected *release.Level) []string {
 	var out []string
@@ -277,4 +239,17 @@ func told(b model.Bundle, bumped release.Bumped, expected *release.Level) []stri
 		}
 	}
 	return out
+}
+
+// expectedLevel is the size of bump named, nil for none.
+func expectedLevel(name string) (*release.Level, error) {
+	for _, l := range []release.Level{release.LevelPatch, release.LevelMinor, release.LevelMajor} {
+		if l.String() == name {
+			return &l, nil
+		}
+	}
+	if name != "" {
+		return nil, fmt.Errorf("the bump expected is %q, which is not patch, minor or major", name)
+	}
+	return nil, nil
 }
