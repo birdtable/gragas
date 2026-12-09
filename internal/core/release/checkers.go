@@ -66,14 +66,8 @@ func CheckerCode(in CheckerInputs) ([]model.CheckerRecord, []model.BundleRefusal
 		}
 		r.Digest, r.TestsPresent = d, c.Tests != ""
 		r.ReviewedBy = reviewersOf(in.History, c.Name, d)
-		if !r.TestsPresent {
-			refuse(c.Name, "it has no tests: its declaration names none")
-		}
-		if !slices.Contains(in.Governance.CheckerPublishers, c.Publisher) {
-			refuse(c.Name, "its publisher %s is not among the governance's checker publishers", c.Publisher)
-		}
-		if in.Governance.CheckerSecondReviewer && len(r.ReviewedBy) == 0 {
-			refuse(c.Name, "the governance requires a second reviewer, and no %s entry records one at %s", model.CheckerReviewKind, d)
+		for _, why := range ownWhys(c, d, in.Governance, r.ReviewedBy) {
+			refuse(c.Name, "%s", why)
 		}
 		out = append(out, r)
 	}
@@ -101,6 +95,73 @@ func reviewersOf(history []model.HistoryEntry, name, d string) []string {
 		}
 	}
 	return out
+}
+
+// ownWhys are the reasons the rulebook's own artifact c, at the digest d and
+// reviewed by reviewers, is refused: no tests named, a publisher the
+// governance does not name, and no second reviewer where it requires one. The
+// one place these are worded, for the assembler and the writer both.
+func ownWhys(c model.Checker, d string, gov model.Governance, reviewers []string) []string {
+	var out []string
+	if c.Tests == "" {
+		out = append(out, "it has no tests: its declaration names none")
+	}
+	if !slices.Contains(gov.CheckerPublishers, c.Publisher) {
+		out = append(out, fmt.Sprintf("its publisher %s is not among the governance's checker publishers", c.Publisher))
+	}
+	if gov.CheckerSecondReviewer && len(reviewers) == 0 {
+		out = append(out, fmt.Sprintf("the governance requires a second reviewer, and no %s entry records one at %s", model.CheckerReviewKind, d))
+	}
+	return out
+}
+
+// RecheckCode is what a bundle's checker code is refused over, judged again
+// from the bundle alone: its declarations, the governance and the history it
+// holds, and the records it lists. The files are not in a bundle, so a digest
+// is taken as listed, and the rest is judged as CheckerCode judges it: a
+// record the declarations do not name, a declaration with no record, a record
+// that says what its declaration does not (another publisher, tests its
+// declaration does not name, reviewers the history does not record at its
+// digest), a digest that is not one, and the refusals CheckerCode gives. The
+// writer calls it, so a list of refusals handed with a bundle is never the
+// only judge.
+func RecheckCode(b model.Bundle) []model.BundleRefusal {
+	var refused []model.BundleRefusal
+	refuse := func(name, why string) {
+		refused = append(refused, model.BundleRefusal{Subject: "checker code " + name, Why: why})
+	}
+	gov, history := b.Book.Identity.Governance, b.Book.History
+	for _, c := range b.Checkers {
+		i := slices.IndexFunc(b.Code, func(r model.CheckerRecord) bool { return r.Name == c.Name })
+		if i < 0 {
+			refuse(c.Name, "it is declared, and the bundle lists no code for it")
+			continue
+		}
+		r := b.Code[i]
+		if r.Publisher != c.Publisher || r.From != c.From || r.Tool != c.Tool {
+			refuse(c.Name, "its record names a publisher, tool or source other than its declaration's")
+		}
+		if !IsDigest(r.Digest) {
+			refuse(c.Name, "the bundle gives no digest for it, so the release cannot say which code a consumer's tools would load")
+			continue
+		}
+		if c.From != "" {
+			continue
+		}
+		reviewers := reviewersOf(history, c.Name, r.Digest)
+		if r.TestsPresent != (c.Tests != "") || !slices.Equal(r.ReviewedBy, reviewers) {
+			refuse(c.Name, "its record says tests or reviewers that the declaration and the history do not")
+		}
+		for _, why := range ownWhys(c, r.Digest, gov, reviewers) {
+			refuse(c.Name, why)
+		}
+	}
+	for _, r := range b.Code {
+		if !slices.ContainsFunc(b.Checkers, func(c model.Checker) bool { return c.Name == r.Name }) {
+			refuse(r.Name, "the bundle lists code no declaration names")
+		}
+	}
+	return refused
 }
 
 // CodeDigest is the digest of an artifact's files, each path relative to its
