@@ -3,8 +3,6 @@ package project
 import (
 	"errors"
 	"fmt"
-	"maps"
-	"slices"
 	"strconv"
 
 	"github.com/birdtable/gragas/internal/canon"
@@ -50,7 +48,7 @@ func CountToolFile(file string, data []byte, how plugin.ToolBaseline) (int, erro
 	}
 	root, err := toolFileRoot(how.Format, data)
 	if err != nil {
-		return 0, fmt.Errorf("%w: %s, read as %s: %w", errNotCounted, file, how.Format, err)
+		return 0, fmt.Errorf("%w: %s, %w", errNotCounted, file, err)
 	}
 	if root == nil {
 		return 0, nil
@@ -84,12 +82,20 @@ func CountToolFile(file string, data []byte, how plugin.ToolBaseline) (int, erro
 // toolFileRoot is data parsed as format: nil for an empty yaml document.
 func toolFileRoot(format plugin.BaselineFormat, data []byte) (any, error) {
 	switch format {
-	case plugin.BaselineFormatJson:
-		return canon.Decode(data)
-	case plugin.BaselineFormatYaml:
-		return ordered.ParseStrict(data)
+	case plugin.BaselineFormatJSON:
+		v, err := canon.Decode(data)
+		if err != nil {
+			return nil, fmt.Errorf("read as json: %w", err)
+		}
+		return v, nil
+	case plugin.BaselineFormatYAML:
+		v, err := ordered.ParseStrict(data)
+		if err != nil {
+			return nil, fmt.Errorf("read as yaml: %w", err)
+		}
+		return v, nil
 	default:
-		return nil, fmt.Errorf("%q is no format the engine reads", format)
+		return nil, fmt.Errorf("read as %q, no format the engine reads", format)
 	}
 }
 
@@ -111,7 +117,7 @@ func everyOf(e reached) ([]reached, error) {
 	var out []reached
 	switch x := e.v.(type) {
 	case canon.Object:
-		for _, k := range slices.Sorted(maps.Keys(x)) {
+		for _, k := range canon.SortedKeys(x) {
 			out = append(out, reached{v: x[k], at: e.at + "/" + keyShown(k)})
 		}
 	case *ordered.Map:
@@ -211,11 +217,17 @@ func keyShown(k string) string {
 		return `""`
 	}
 	for _, r := range k {
-		if !(r == '_' || r == '.' || r == '-' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z') {
+		if !plainKeyRune(r) {
 			return strconv.QuoteToASCII(k)
 		}
 	}
 	return k
+}
+
+// plainKeyRune says whether r stands unquoted in a shown key: a letter or a
+// digit of ASCII, _, . or -.
+func plainKeyRune(r rune) bool {
+	return r == '_' || r == '.' || r == '-' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z'
 }
 
 // shownAt is where a value stands, the root shown as such.

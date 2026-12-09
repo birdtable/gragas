@@ -11,12 +11,14 @@ import (
 )
 
 // byRule is the shape of a file -> rule -> {count} file, as JSON.
-var byRule = plugin.ToolBaseline{Format: plugin.BaselineFormatJson, Each: []string{"*", "*"}, Count: []string{"count"}}
+func byRule() plugin.ToolBaseline {
+	return plugin.ToolBaseline{Format: plugin.BaselineFormatJSON, Each: []string{"*", "*"}, Count: []string{"count"}}
+}
 
 // listed is the shape of a list of entries under two keys, as YAML, each
 // entry one finding or the number of them its count says.
 func listed(count ...string) plugin.ToolBaseline {
-	return plugin.ToolBaseline{Format: plugin.BaselineFormatYaml, Each: []string{"parameters", "ignoreErrors", "*"}, Count: count}
+	return plugin.ToolBaseline{Format: plugin.BaselineFormatYAML, Each: []string{"parameters", "ignoreErrors", "*"}, Count: count}
 }
 
 // TestCountToolFileCountsAsTheAdapterSays: each shape an adapter can name
@@ -30,16 +32,16 @@ func TestCountToolFileCountsAsTheAdapterSays(t *testing.T) {
 		data string
 		want int
 	}{
-		"a count under each rule of each file": {byRule, `{"src/a.js":{"no-unused-vars":{"count":2},"eqeqeq":{"count":1}},"src/b.js":{"no-undef":{"count":3}}}`, 6},
-		"a whole count spelt with a point":     {byRule, `{"a.js":{"r":{"count":2.0}}}`, 2},
-		"a count of 0":                         {byRule, `{"a.js":{"r":{"count":0}}}`, 0},
-		"no file":                              {byRule, `{}`, 0},
-		"a file with no rule":                  {byRule, `{"a.js":{}}`, 0},
+		"a count under each rule of each file": {byRule(), `{"src/a.js":{"no-unused-vars":{"count":2},"eqeqeq":{"count":1}},"src/b.js":{"no-undef":{"count":3}}}`, 6},
+		"a whole count spelt with a point":     {byRule(), `{"a.js":{"r":{"count":2.0}}}`, 2},
+		"a count of 0":                         {byRule(), `{"a.js":{"r":{"count":0}}}`, 0},
+		"no file":                              {byRule(), `{}`, 0},
+		"a file with no rule":                  {byRule(), `{"a.js":{}}`, 0},
 		"a list, by count":                     {listed("count"), yamlList, 7},
 		"a list, 1 each":                       {listed(), yamlList, 2},
 		"an empty list":                        {listed(), "parameters:\n  ignoreErrors: []\n", 0},
 		"an empty yaml document":               {listed(), "", 0},
-		"the items of a json list":             {plugin.ToolBaseline{Format: plugin.BaselineFormatJson, Each: []string{"*"}}, `[{"a":1},{"b":2},3]`, 3},
+		"the items of a json list":             {plugin.ToolBaseline{Format: plugin.BaselineFormatJSON, Each: []string{"*"}}, `[{"a":1},{"b":2},3]`, 3},
 	} {
 		got, err := project.CountToolFile("tool.baseline", []byte(row.data), row.how)
 		if err != nil || got != row.want {
@@ -61,20 +63,20 @@ func TestCountToolFileRefusesWhatItCannotCount(t *testing.T) {
 		how        plugin.ToolBaseline
 		data, says string
 	}{
-		"a json key written twice": {byRule, `{"a.js":{"r":{"count":1}},"a.js":{"r":{"count":9}}}`, "a.js"},
+		"a json key written twice": {byRule(), `{"a.js":{"r":{"count":1}},"a.js":{"r":{"count":9}}}`, "a.js"},
 		"a yaml key written twice": {listed(), "parameters:\n  ignoreErrors: []\n  ignoreErrors:\n    - a\n    - b\n", "ignoreErrors"},
 		"a yaml alias":             {listed(), "x: &e\n  - a\nparameters:\n  ignoreErrors: *e\n", "line"},
-		"yaml as json":             {byRule, "a.js:\n  r:\n    count: 1\n", "read as json"},
+		"yaml as json":             {byRule(), "a.js:\n  r:\n    count: 1\n", "read as json"},
 		"no member a key names":    {listed(), "parameters: {}\n", "each step 1 (ignoreErrors), at /parameters: the mapping has no member ignoreErrors"},
 		"* over a text":            {listed(), "parameters:\n  ignoreErrors: none\n", "each step 2 (*), at /parameters/ignoreErrors: * steps into a mapping or a list, and this is a text"},
 		"* over null":              {listed(), "parameters:\n  ignoreErrors:\n", "this is null"},
 		"a key over a list":        {listed(), "parameters:\n  - ignoreErrors\n", "a key steps into a mapping, and this is a list"},
-		"a json null root":         {byRule, `null`, "at the root"},
-		"a count that is no whole": {byRule, `{"a.js":{"r":{"count":1.5}}}`, "the count of the entry at /a.js/r: a count is a whole number, and this is a number that is not whole"},
-		"a negative count":         {byRule, `{"a.js":{"r":{"count":-1}}}`, "from 0 to"},
-		"a count in a text":        {byRule, `{"a.js":{"r":{"count":"3"}}}`, "this is a text"},
-		"no count member":          {byRule, `{"a.js":{"r":{"n":3}}}`, "count key count: the mapping has no member count"},
-		"a count of true":          {byRule, `{"a.js":{"r":{"count":true}}}`, "true or false"},
+		"a json null root":         {byRule(), `null`, "at the root"},
+		"a count that is no whole": {byRule(), `{"a.js":{"r":{"count":1.5}}}`, "the count of the entry at /a.js/r: a count is a whole number, and this is a number that is not whole"},
+		"a negative count":         {byRule(), `{"a.js":{"r":{"count":-1}}}`, "from 0 to"},
+		"a count in a text":        {byRule(), `{"a.js":{"r":{"count":"3"}}}`, "this is a text"},
+		"no count member":          {byRule(), `{"a.js":{"r":{"n":3}}}`, "count key count: the mapping has no member count"},
+		"a count of true":          {byRule(), `{"a.js":{"r":{"count":true}}}`, "true or false"},
 	} {
 		got, err := project.CountToolFile("tool.baseline", []byte(row.data), row.how)
 		if !errors.Is(err, project.ErrNotCounted) || got != 0 {
@@ -92,7 +94,7 @@ func TestCountToolFileRefusesWhatItCannotCount(t *testing.T) {
 // terminal as one, and a / in it reads as no step.
 func TestCountToolFileShowsAFilesKeyEscaped(t *testing.T) {
 	t.Parallel()
-	_, err := project.CountToolFile("tool.baseline", []byte("{\"a\\u001b[31m/b\":{\"r\":{}}}"), byRule)
+	_, err := project.CountToolFile("tool.baseline", []byte("{\"a\\u001b[31m/b\":{\"r\":{}}}"), byRule())
 	if err == nil {
 		t.Fatal("CountToolFile counted an entry with no count")
 	}
@@ -115,21 +117,21 @@ func TestCountToolFileHoldsItsCaps(t *testing.T) {
 		return `{"a.js":{"r":{"count":` + strconv.Itoa(a) + `}},"b.js":{"r":{"count":` + strconv.Itoa(b) + `}}}`
 	}
 	padded := func(n int) string { return "[" + strings.Repeat(" ", n-2) + "]" }
-	each := plugin.ToolBaseline{Format: plugin.BaselineFormatJson, Each: []string{"*"}}
+	each := plugin.ToolBaseline{Format: plugin.BaselineFormatJSON, Each: []string{"*"}}
 	for name, row := range map[string]struct {
 		how     plugin.ToolBaseline
 		data    string
 		want    int
 		refused bool
 	}{
-		"one count at the cap":     {byRule, one(most), most, false},
-		"one count past the cap":   {byRule, one(most + 1), 0, true},
-		"a sum at the cap":         {byRule, two(most-1, 1), most, false},
-		"a sum past the cap":       {byRule, two(most, 1), 0, true},
+		"one count at the cap":     {byRule(), one(most), most, false},
+		"one count past the cap":   {byRule(), one(most + 1), 0, true},
+		"a sum at the cap":         {byRule(), two(most-1, 1), most, false},
+		"a sum past the cap":       {byRule(), two(most, 1), 0, true},
 		"a file at the cap":        {each, padded(project.MaxToolFile), 0, false},
 		"a file a byte past it":    {each, padded(project.MaxToolFile + 1), 0, true},
 		"a file a byte under it":   {each, padded(project.MaxToolFile - 1), 0, false},
-		"a count a unit under cap": {byRule, one(most - 1), most - 1, false},
+		"a count a unit under cap": {byRule(), one(most - 1), most - 1, false},
 	} {
 		got, err := project.CountToolFile("tool.baseline", []byte(row.data), row.how)
 		switch {

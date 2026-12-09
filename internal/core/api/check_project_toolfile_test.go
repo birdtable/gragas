@@ -21,7 +21,7 @@ const (
 
 // byRuleCount is how the fixture's plugin says to count toolFile.
 func byRuleCount() *plugin.ToolBaseline {
-	return &plugin.ToolBaseline{Format: plugin.BaselineFormatJson, Each: []string{"*", "*"}, Count: []string{"count"}}
+	return &plugin.ToolBaseline{Format: plugin.BaselineFormatJSON, Each: []string{"*", "*"}, Count: []string{"count"}}
 }
 
 // toolFileWorld is a project whose baseline b-1, for golangci-lint at count,

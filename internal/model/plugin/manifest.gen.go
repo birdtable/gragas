@@ -626,16 +626,16 @@ func (x *Counted) read(v canon.Value, p string) error {
 type BaselineFormat string
 
 const (
-	// BaselineFormatJson is "json".
-	BaselineFormatJson BaselineFormat = "json"
-	// BaselineFormatYaml is "yaml".
-	BaselineFormatYaml BaselineFormat = "yaml"
+	// BaselineFormatJSON is "json".
+	BaselineFormatJSON BaselineFormat = "json"
+	// BaselineFormatYAML is "yaml".
+	BaselineFormatYAML BaselineFormat = "yaml"
 )
 
 // Valid says whether BaselineFormat is one of the values.
 func (e BaselineFormat) Valid() bool {
 	switch e {
-	case BaselineFormatJson, BaselineFormatYaml:
+	case BaselineFormatJSON, BaselineFormatYAML:
 		return true
 	}
 	return false

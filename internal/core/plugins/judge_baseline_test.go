@@ -13,7 +13,7 @@ import (
 func counting() plugin.Manifest {
 	m := good()
 	m.Needs = []string{plugin.FeatureToolBaseline}
-	m.Baseline = &plugin.ToolBaseline{Format: plugin.BaselineFormatJson, Each: []string{"*", "*"}, Count: []string{"count"}}
+	m.Baseline = &plugin.ToolBaseline{Format: plugin.BaselineFormatJSON, Each: []string{"*", "*"}, Count: []string{"count"}}
 	return m
 }
 

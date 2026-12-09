@@ -676,7 +676,7 @@ func fieldName(key string) string {
 	for _, w := range strings.FieldsFunc(key, func(r rune) bool { return r == '_' || r == '-' }) {
 		w = strings.ToUpper(w[:1]) + w[1:]
 		switch w {
-		case "Id", "Url", "Api", "Uri", "Sha":
+		case "Id", "Url", "Api", "Uri", "Sha", "Json", "Yaml":
 			w = strings.ToUpper(w)
 		}
 		b.WriteString(w)
