@@ -35,7 +35,9 @@ func toolFileChecks(ctx context.Context, tree port.Tree, l project.Loaded, plugi
 		}
 		n, why := countToolFile(tree, l.Root, b.ToolFile, how)
 		if plugins.Writer != nil {
-			_ = plugins.Writer.Replace(l.Root, b.ToolFile, []byte("{}"))
+			if err := plugins.Writer.Replace(l.Root, b.ToolFile, []byte("{}")); err != nil {
+				return out
+			}
 		}
 		switch {
 		case why != "":
