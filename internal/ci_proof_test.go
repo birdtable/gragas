@@ -282,7 +282,7 @@ func TestAPushOfATreeADrainProvedRunsNoTestLeg(t *testing.T) {
 	if shards := w.Jobs["test"].Strategy.Matrix.Shard.of(t, ciMain()); len(shards) != 7 {
 		t.Errorf("the test job's shards are %q, want the ubuntu leg's seven", shards)
 	}
-	vstep := stepOf(t, w.Jobs["verdict"], "every job ran and passed, and macOS on at least one pool")
+	vstep := stepOf(t, w.Jobs["verdict"], "every job ran and passed, on Linux")
 	noSkip := regexp.MustCompile(`(?m)^\s*elif \[ "\$PROVED" = true \] && \[ "\$end" = skipped \].*\n.*\n`).ReplaceAllString(vstep.Run, "")
 	noRan := regexp.MustCompile(`(?m)^\s*if \[ "\$legs_ran" -ne 0 \]; then\n.*\n\s*fi\n`).ReplaceAllString(vstep.Run, "")
 	if noSkip == vstep.Run || noRan == vstep.Run {
@@ -301,7 +301,7 @@ func TestAPushOfATreeADrainProvedRunsNoTestLeg(t *testing.T) {
 		{"the control: a proved push on which a leg ran", vstep.Run, ciProvedPushJobs("test (windows-latest, base)\tsuccess\tr3"), false, "a test leg ran on a tree a drain proved"},
 		{"the control: a proved push on which one ubuntu shard ran", vstep.Run, ciProvedPushJobs("test (ubuntu-latest, internal-b)\tsuccess\tr3"), false, "a test leg ran on a tree a drain proved"},
 		{"the plant: the proved clause taken out", noSkip, ciProvedPushJobs(""), false, "test: skipped"},
-		{"the plant: the check of a leg that ran taken out", noRan, ciProvedPushJobs("test (windows-latest, base)\tsuccess\tr3"), true, ""},
+		{"the control: a proved push on which a Windows leg ran, the check of a leg that ran taken out", noRan, ciProvedPushJobs("test (windows-latest, base)\tsuccess\tr3"), false, "a test leg ran on a system this workflow does not run"},
 		{"the plant: the check of a leg that ran taken out, one ubuntu shard left running", noRan, ciProvedPushJobs("test (ubuntu-latest, internal-b)\tsuccess\tr3"), true, ""},
 	} {
 		// The workflow's own verdict script, with gh shadowed by a function that prints the planted

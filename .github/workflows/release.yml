@@ -9,11 +9,11 @@
 # - the verdict: a green test.yml run of main's push at the tagged commit, as gragas-dev proved
 #   --on tag says. This is the one verdict on a tag: test.yml runs on no tag, so there is one
 #   definition of proved and no second verdict to disagree. A run on main that is red or
-#   unfinished, or no such run, is red for the tag; no drain run stands in. When a drain had proved
-#   the tree (gragas-dev proved --on push), main's push ran no test leg and its verdict is green on
-#   the drain's proof: the drain's run proved Linux, and Windows and macOS were not proved for this
-#   tag. The step summary says so plainly, and names the last nightly's Windows and macOS jobs and
-#   how they ended, for information alone and never as a condition of the tag.
+#   unfinished, or no such run, is red for the tag; no drain run stands in. test.yml runs Linux
+#   alone, so the verdict proves Linux: by main's own legs, or, when a drain had proved the tree
+#   (gragas-dev proved --on push), by the drain's run, main's push then running no test leg. The
+#   step summary says which, and names the last nightly's Windows and macOS jobs and how they
+#   ended, for information alone and never as a condition of the tag.
 # - the known vulnerabilities: the vuln job of the last long-runs.yml run on main that a schedule or
 #   a dispatch started (never a pull request's), which ran in the last two days. It read main's module graph at its own commit, so that commit's go.mod
 #   and go.sum, the root's and tools/'s, must be the tag's, blob for blob. A run with no vuln job, or
@@ -113,11 +113,9 @@ jobs:
             esac
           done <<< "$legs"
           if [ "$ran" -eq 0 ] && [ "$skipped" -gt 0 ]; then
-            os=unproved
-            echo "- verdict: main's push at $SHA, run $run, ran no test leg and is green on a drain's proof of its tree: Linux was proved by the drain's run of the same tree, which that run's verdict names (gragas-dev proved --on push); Windows and macOS were not proved for this tag" >> "$GITHUB_STEP_SUMMARY"
+            echo "- verdict: main's push at $SHA, run $run, ran no test leg and is green on a drain's proof of its tree: Linux was proved by the drain's run of the same tree, which that run's verdict names (gragas-dev proved --on push); Windows and macOS are the nightly's, listed below" >> "$GITHUB_STEP_SUMMARY"
           elif [ "$ran" -gt 0 ] && [ "$skipped" -eq 0 ]; then
-            os=proved
-            echo "- verdict: main's push at $SHA, run $run, ran $ran test jobs and each passed: it proved every system, Linux, Windows and macOS" >> "$GITHUB_STEP_SUMMARY"
+            echo "- verdict: main's push at $SHA, run $run, ran $ran test jobs and each passed: Linux was proved by this run, the one system test.yml runs; Windows and macOS are the nightly's, listed below" >> "$GITHUB_STEP_SUMMARY"
           elif [ "$ran" -eq 0 ]; then
             fail "main's run $run at $SHA lists no test job, so what it proved is unknown"
           else
@@ -147,13 +145,12 @@ jobs:
             title=$(gh api "repos/$REPO/actions/runs/$id" --jq .display_title)
             [ "$title" = "long runs at $night" ] || fail "long-runs run $id, event $ev, read another commit than its head $night ($title), so its vuln job says nothing of the tag's graph"
           fi
-          # For information alone, never a condition of the tag: when main's push ran no test leg,
-          # the last nightly's Windows and macOS jobs and how they ended. A failed read says so.
-          if [ "$os" = unproved ]; then
-            nightly_os=$(gh api "repos/$REPO/actions/runs/$id/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select((.name | startswith("os (")) or .name == "race-macos") | "\(.name) \(.conclusion // "unfinished")"] | join(", ")') ||
-              nightly_os="unknown, its jobs could not be read"
-            echo "- Windows and macOS, for information alone and no condition of this tag: long-runs run $id of $at, at $night: ${nightly_os:-no Windows or macOS job}" >> "$GITHUB_STEP_SUMMARY"
-          fi
+          # For information alone, never a condition of the tag: the last nightly's Windows and macOS
+          # jobs and how they ended, whatever main's push ran, since test.yml runs Linux alone. A
+          # failed read says so.
+          nightly_os=$(gh api "repos/$REPO/actions/runs/$id/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select((.name | startswith("os (")) or .name == "race-macos") | "\(.name) \(.conclusion // "unfinished")"] | join(", ")') ||
+            nightly_os="unknown, its jobs could not be read"
+          echo "- Windows and macOS, for information alone and no condition of this tag: long-runs run $id of $at, at $night: ${nightly_os:-no Windows or macOS job}" >> "$GITHUB_STEP_SUMMARY"
           # blob PATH REF: the file's blob sha, or absent when the API answers 404; any other error is
           # red, so two errors never compare equal. Each is assigned on its own line, so set -e ends
           # the step on a red one.
