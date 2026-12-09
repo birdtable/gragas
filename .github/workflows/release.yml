@@ -12,10 +12,10 @@
 #   outputs, never a job name. A tree no run proved is red for the tag. test.yml runs Linux alone, so the
 #   verdict proves Linux, and the step summary names the nightly's Windows and macOS legs and how they
 #   ended (os-proof), for information alone and never as a condition of the tag.
-# - the known vulnerabilities: the nightly's deps job, in one step of the record job. It reads the newest
+# - the known vulnerabilities: the nightly's vuln job, in one step of the record job. It reads the newest
 #   completed run of long-runs.yml on main that a schedule or a dispatch started, which ran in the last two
 #   days. Its head commit's go.mod and go.sum, the root's and tools/'s, must be the tag's, blob for blob. A run
-#   with no deps job, or at a different graph, is red: the tag fails closed.
+#   with no vuln job, or at a different graph, is red: the tag fails closed.
 # Beside it, goreleaser builds the tag twice, a and b, on two runners at once, each from its own clean
 # checkout with the module proxy off, b with a cold build cache. The compare job then holds the two
 # checksum files to each other (supply.release.11), holds a's folder to its checksum file both ways with
@@ -122,7 +122,7 @@ jobs:
       # The nightly's vulnerability scan. go-nightly gives vuln and vuln-sha as outputs of its own run, and a
       # job's output is not readable from another run, so this step reads what a run keeps: the newest completed
       # run of the nightly (long-runs.yml) on main that a schedule or a dispatch started, its head_sha as the commit the scan read,
-      # and the conclusion of its job ending ' / deps'. It is the whole of the read, so that an artifact the
+      # and the conclusion of its job named vuln. It is the whole of the read, so that an artifact the
       # nightly publishes in its place changes this step and no other.
       - name: the nightly found no known vulnerability at the tag's module graph
         env:
@@ -166,11 +166,11 @@ jobs:
             b=$(blob "$f" "$SHA")
             [ "$a" = "$b" ] || fail "$f at the nightly's commit $night is not the tag's: run $id read another module graph, so the tag fails closed"
           done
-          vuln=$(gh api "repos/$REPO/actions/runs/$id/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select(.name | endswith(" / deps")) | .conclusion] | join(",")')
+          vuln=$(gh api "repos/$REPO/actions/runs/$id/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select(.name == "vuln") | .conclusion] | join(",")')
           case "$vuln" in
             success) echo "- vuln: passed in run $id of $NIGHTLY, $at, at $night, whose go.mod and go.sum, the root's and tools/'s, are the tag's" >> "$GITHUB_STEP_SUMMARY" ;;
-            '') fail "run $id (event $ev) of $NIGHTLY has no job ending ' / deps', so the tag fails closed" ;;
-            *) fail "the deps job of run $id (event $ev) ended $vuln" ;;
+            '') fail "run $id (event $ev) of $NIGHTLY has no job named vuln, so the tag fails closed" ;;
+            *) fail "the vuln job of run $id (event $ev) ended $vuln" ;;
           esac
 
   build:

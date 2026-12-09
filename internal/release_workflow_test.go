@@ -135,8 +135,8 @@ func installCallProblems(text string) []string {
 	return out
 }
 
-// releaseTokenProblems: the workflow's token reads contents alone, the record job's the
-// Actions runs too, and the publish job's writes contents; no other job is given one of its own.
+// releaseTokenProblems: the workflow's token reads contents alone, the record job's and the proof job's
+// the Actions runs too (a called workflow gets no more than the job that calls it holds), and the publish job's writes contents; no other job is given one of its own.
 func releaseTokenProblems(w releaseWorkflow) []string {
 	var out []string
 	if !maps.Equal(w.Permissions, map[string]string{"contents": "read"}) {
@@ -145,13 +145,13 @@ func releaseTokenProblems(w releaseWorkflow) []string {
 	for name, j := range w.Jobs {
 		want := map[string]string(nil)
 		switch name {
-		case "record":
+		case "record", "proof":
 			want = map[string]string{"contents": "read", "actions": "read"}
 		case "publish":
 			want = map[string]string{"contents": "write"}
 		}
 		if (j.Permissions != nil || want != nil) && !maps.Equal(j.Permissions, want) {
-			out = append(out, "release.yml's "+name+" job is given a token other than its own: only record reads the Actions runs, and only publish writes contents")
+			out = append(out, "release.yml's "+name+" job is given a token other than its own: only record and proof read the Actions runs, and only publish writes contents")
 		}
 	}
 	return out
@@ -239,7 +239,7 @@ func releaseBuildProblems(w releaseWorkflow, cross []string) []string {
 // releaseReadProblems: the record job waits for the proof job, which calls go-release-proof.yml, and
 // reads its outputs (proved, proved-tree, proof-run, proof-source, proof-jobs, os-proof), never a job
 // name and never gragas-dev; Windows and macOS are named for information alone; it reads the nightly's
-// deps job at the tag's module graph in one step, failing closed; and the compare job waits for it and
+// vuln job at the tag's module graph in one step, failing closed; and the compare job waits for it and
 // both builds, then compares, checks and verifies.
 func releaseReadProblems(w releaseWorkflow) []string {
 	var out []string
@@ -255,7 +255,7 @@ func releaseReadProblems(w releaseWorkflow) []string {
 		`[ "$PROVED" = true ] || fail`, "case \"$PROOF_SOURCE\" in", "for information alone and no condition of this tag",
 		"for ev in schedule workflow_dispatch; do", "long-runs.yml", "status=completed",
 		"sort -k2 | tail -n 1", "-le 172800", `[ "$a" = "$b" ]`, `--jq .head_sha`, "for f in go.mod go.sum tools/go.mod tools/go.sum; do",
-		`endswith(" / deps")`, "fails closed",
+		`select(.name == "vuln")`, "fails closed",
 	} {
 		if !strings.Contains(record, want) {
 			out = append(out, "release.yml's record job does not read "+want)
@@ -373,10 +373,12 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		"a snapshot build":          {plant(release, "--clean --skip=publish", "--clean --snapshot"), "goreleaser is not the tag's build"},
 		"a system dropped":          {plant(release, ",freebsd/amd64\n", "\n"), "not the Taskfile's CROSS"},
 		"compare skips record":      {plant(release, "needs: [record, build]", "needs: [build]"), "does not wait for record"},
-		"no vuln read":              {plant(release, `endswith(" / deps")`, `endswith(" / fuzz")`), `does not read endswith(" / deps")`},
+		"no vuln read":              {plant(release, `select(.name == "vuln")`, `select(.name == "fuzz")`), `does not read select(.name == "vuln")`},
 		"a drain stands in":         {plant(release, `[ "$PROVED" = true ] || fail`, `[ "$PROVED" = true ] || gragas-dev proved --tree x || fail`), "reads or runs gragas-dev"},
 		"a red proof passes":        {plant(release, `[ "$PROVED" = true ] || fail`, `[ -n "$PROVED" ] || fail`), `does not read [ "$PROVED" = true ] || fail`},
 		"test jobs read by name":    {plant(release, "          set -euo pipefail\n          fail() { echo \"::error::$1\"; echo \"- red: $1\" >> \"$GITHUB_STEP_SUMMARY\"; exit 1; }\n          if ! [[", "          set -euo pipefail\n          gh api x --jq 'select(.name | startswith(\"test (\"))'\n          fail() { echo \"::error::$1\"; echo \"- red: $1\" >> \"$GITHUB_STEP_SUMMARY\"; exit 1; }\n          if ! [["), "reads or runs"},
+		"proof drops actions":       {plant(release, "    permissions:\n      contents: read\n      actions: read\n    with:\n      workflow-paths", "    permissions:\n      contents: read\n    with:\n      workflow-paths"), "proof job is given a token other than its own"},
+		"proof drops contents":      {plant(release, "    permissions:\n      contents: read\n      actions: read\n    with:\n      workflow-paths", "    permissions:\n      actions: read\n    with:\n      workflow-paths"), "proof job is given a token other than its own"},
 		"record skips the proof":    {plant(release, "  record:\n    needs: [proof]\n", "  record:\n    needs: [build]\n"), "does not wait for the proof job alone"},
 		"the graph by go.mod alone": {plant(release, "for f in go.mod go.sum tools/go.mod tools/go.sum; do", "for f in go.mod; do"), "does not read for f in go.mod go.sum"},
 		"no install":                {plant(release, "uses: ./.github/workflows/install-run.yml", "uses: ./.github/workflows/test.yml"), "install job does not call install-run.yml"},

@@ -285,10 +285,10 @@ release.yml's publish job publishes a release, after every proving job; a person
   verdict on a tag, since the test workflow runs on no tag; a tree no whole-tree run proved
   is red for the tag. The run's summary names the proving run and its source, and says that Windows and
   macOS are the nightly's and how the proof job's `os-proof` reports them, for information alone and never as a condition
-  of the tag. It also reads the deps job of the last long-runs workflow run on main that a schedule or a
+  of the tag. It also reads the vuln job of the last long-runs workflow run on main that a schedule or a
   dispatch started (never a pull request's), at most two days old, in one step. That job read main's module graph at its own commit, so the
   root's and `tools/`'s `go.mod` and `go.sum` there must be the tag's, blob for
-  blob; with no deps job, or another graph, the tag is red. Beside it, goreleaser
+  blob; with no vuln job, or another graph, the tag is red. Beside it, goreleaser
   builds the tag twice on two runners at once, each from a clean checkout with the module proxy
   off and its sources first held to plain files, the second with a cold build
   cache. Its compare job then runs `compare`, `hatch release check` and `verify`
