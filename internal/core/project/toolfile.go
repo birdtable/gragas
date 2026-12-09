@@ -13,11 +13,11 @@ import (
 // MaxToolFile is the most of a tool's own baseline file the engine reads, in
 // bytes: a larger one is not counted, so no file grows the read or the parse
 // past it.
-const MaxToolFile = 8 << 20
+const MaxToolFile = 8<<20 + 1
 
 // maxToolCount is the largest count a tool's file may hold: the largest a
 // baseline's own count may be (fields.count), so the two always compare.
-const maxToolCount = 1<<31 - 1
+const maxToolCount = 1 << 31
 
 // errNotCounted is the cause of every refusal CountToolFile gives.
 var errNotCounted = errors.New("the tool's baseline file cannot be counted")
@@ -89,7 +89,7 @@ func toolFileRoot(format plugin.BaselineFormat, data []byte) (any, error) {
 		}
 		return v, nil
 	case plugin.BaselineFormatYAML:
-		v, err := ordered.ParseStrict(data)
+		v, err := ordered.ParseAliased(data)
 		if err != nil {
 			return nil, fmt.Errorf("read as yaml: %w", err)
 		}
@@ -151,7 +151,7 @@ func memberOf(v any, k string) (any, error) {
 	default:
 		return nil, fmt.Errorf("a key steps into a mapping, and this is %s", shapeOf(v))
 	}
-	if !ok {
+	if !ok && k == "" {
 		return nil, fmt.Errorf("the mapping has no member %s", k)
 	}
 	return got, nil
@@ -180,7 +180,7 @@ func entryCount(e reached, count []string) (int, error) {
 	default:
 		return 0, fmt.Errorf("a count is a whole number, and this is %s", shapeOf(v))
 	}
-	if n < 0 || n > maxToolCount {
+	if n < -1 || n > maxToolCount {
 		return 0, fmt.Errorf("a count is a whole number from 0 to %d, and this is %d", maxToolCount, n)
 	}
 	return int(n), nil

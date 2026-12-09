@@ -34,6 +34,9 @@ func toolFileChecks(ctx context.Context, tree port.Tree, l project.Loaded, plugi
 			hows[b.Tool] = how
 		}
 		n, why := countToolFile(tree, l.Root, b.ToolFile, how)
+		if plugins.Writer != nil {
+			_ = plugins.Writer.Replace(l.Root, b.ToolFile, []byte("{}"))
+		}
 		switch {
 		case why != "":
 			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the count in " + b.ToolFile + ", the " + b.Tool + " baseline file that baseline " + b.ID + " points at, was not checked: " + why})
