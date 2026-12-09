@@ -150,7 +150,9 @@ func TestInitOfAProjectNeverPrintsASecretInItsSource(t *testing.T) {
 	}
 }
 
-// fetchCounter is a Remote that counts the fetches tried through it.
+// fetchCounter is a Remote whose cache holds nothing and which counts the
+// fetches tried through it: a read of the cache says the release is not
+// fetched, so only a run that asks for the fetch reaches Fetch.
 type fetchCounter struct {
 	port.Remote
 	n *atomic.Int32
@@ -161,6 +163,10 @@ func (c fetchCounter) Fetch(ctx context.Context, from, tag string) (model.Root, 
 	return c.Remote.Fetch(ctx, from, tag)
 }
 
+func (c fetchCounter) Fetched(context.Context, string, string) (model.Root, error) {
+	return "", port.ErrNotFetched
+}
+
 // TestInitOfAProjectPlansWithoutFetchingOrWriting: a run without --apply over a
 // release the cache does not hold tries no fetch and writes nothing.
 // Planted failure: the command asks for the fetch with no --apply.
@@ -169,10 +175,9 @@ func TestInitOfAProjectPlansWithoutFetchingOrWriting(t *testing.T) {
 	j := initProcess(t, map[string]string{"a.txt": "x"}, "--kind", "project", "--rulebook", "demo", "--from", "https://example.test/demo.git",
 		"--version", "1.0.0", "--content-hash", "t2:"+strings.Repeat("ab", 32), "--parts", "core")
 	var fetches atomic.Int32
-	inner := j.p.Remote
-	j.p.Remote = func(run string) (port.Remote, error) {
-		r, err := inner(run)
-		return fetchCounter{Remote: r, n: &fetches}, err
+	j.p.Config.CacheDir = fakeCache()
+	j.p.Remote = func(string) (port.Remote, error) {
+		return fetchCounter{Remote: NoRemote{}, n: &fetches}, nil
 	}
 	if code := j.run(); code == exit.Done {
 		t.Fatalf("exit %d: a plan with no release held ended done", code)
