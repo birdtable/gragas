@@ -76,10 +76,10 @@ func landingUnder(t *testing.T, environ []string, gh landingGH, args ...string) 
 	return code, out.String() + errs.String()
 }
 
-// TestLandingRunGivesTaskNoSwitchOfATool (gragas#2169): landing run starts the clone's task landing, and a red
+// TestLandingRunGivesTaskNoSwitchOfATool: landing run starts the clone's task landing, and a red
 // landing is red, under a variable of each kind that switches a tool of the tiers. The stand-in task, as go-task
 // does, exits 0 for any task under TASK_DRY, and logs each switch it is given; nor is task given any of plantedLeaks,
-// which the allowlist drops (gragas#2181). Planted failure: run started with the caller's environment whole
+// which the allowlist drops. Planted failure: run started with the caller's environment whole
 // is green over the red tree and logs every switch and leak.
 func TestLandingRunGivesTaskNoSwitchOfATool(t *testing.T) {
 	t.Parallel()
@@ -99,7 +99,7 @@ func TestLandingRunGivesTaskNoSwitchOfATool(t *testing.T) {
 	}
 }
 
-// TestLandingRunGivesTaskNoIndexOfTheCallers (gragas#2181): a GIT_INDEX_FILE in the lander's environment is the
+// TestLandingRunGivesTaskNoIndexOfTheCallers: a GIT_INDEX_FILE in the lander's environment is the
 // lander's, never git's, and an index at the base, or an empty one, would make every member's inputs read as
 // unchanged or list no file; landing run hands task landing none. Planted failure: GIT_INDEX_FILE back in gateKept,
 // and task is given the lander's index.
@@ -115,7 +115,7 @@ func TestLandingRunGivesTaskNoIndexOfTheCallers(t *testing.T) {
 	}
 }
 
-// TestLandingRefusesAnEnvironmentThatHoldsASwitch (gragas#2169): begin, check and merge refuse while a tool's
+// TestLandingRefusesAnEnvironmentThatHoldsASwitch: begin, check and merge refuse while a tool's
 // switch is set, naming it, so a lander who ran task landing under TASK_DRY, not landing run, never merges; and
 // merge asks GitHub for nothing. Each of plantedSwitches is held, one name of every prefix the run cuts, and a
 // lower-case name too. Planted failures: no refusal, and merge merges; a prefix left out of switchPrefixes.
@@ -143,7 +143,7 @@ func TestLandingRefusesAnEnvironmentThatHoldsASwitch(t *testing.T) {
 	}
 }
 
-// TestLandingMergeRefusesAMainThatMovedAfterTheRun (gragas#1819): the tree was merged with main at one commit,
+// TestLandingMergeRefusesAMainThatMovedAfterTheRun: the tree was merged with main at one commit,
 // another lander merged a second commit before this one's merge, and merge refuses, naming the sha it tested on
 // and the one origin/main now holds, and asks GitHub for no merge. Planted failures: a merge that never fetches,
 // compares nothing, or merges first.
@@ -245,7 +245,7 @@ func TestLandingCheckAndUsage(t *testing.T) {
 	}
 }
 
-// TestLandingIsNotRefusedForTheEnvironmentLandingRunBuilds (gragas#2389): landing run gives the landing the
+// TestLandingIsNotRefusedForTheEnvironmentLandingRunBuilds: landing run gives the landing the
 // environment allowed builds, which holds GOENV=off, and the Taskfile's first step, landing begin, then judges that
 // environment; so begin, check and merge are not refused for a switch under it. Planted failure: isSwitch refusing
 // GOENV=off, as it did, and every landing stops at its first step.
@@ -272,7 +272,7 @@ func TestLandingIsNotRefusedForTheEnvironmentLandingRunBuilds(t *testing.T) {
 	}
 }
 
-// TestLandingMembersRunsEveryMemberPastARedOne (gragas#2600): task landing's run of its members runs each in order
+// TestLandingMembersRunsEveryMemberPastARedOne: task landing's run of its members runs each in order
 // whatever the one before it ended, names each red one as it ends and in the closing line, and ends failed when any
 // was red, done when none was. The plant is a known red early on, pre-push, and a red goldens after it: the goldens
 // still run, and both reds are named. Planted failure: a run that stops at the first red member, as go-task's cmds
@@ -330,7 +330,7 @@ func (s *stopOnWords) String() string {
 	return s.buf.String()
 }
 
-// TestLandingMembersStopsWhenItIsStopped (gragas#2600): when the context ends (Ctrl+C or SIGTERM) while a member
+// TestLandingMembersStopsWhenItIsStopped: when the context ends (Ctrl+C or SIGTERM) while a member
 // runs, landing members starts no member after it and names those not run, never red, in a closing line of their
 // own; the member it cut is red, and the run ends failed. The plant is warm hanging, the context ended once warm has
 // started. Planted failure: the loop goes on, go-proc starts nothing on the ended context and answers an error,

@@ -12,11 +12,11 @@ import (
 // root as it is on disk, with one fixed account. No git is started, which the
 // trust walk refuses inside the PID namespace the crash journeys run in (its
 // / belongs to the overflow account; go-files' Who.Overflow, which trusts it
-// there, is a test binary's alone and refused in this program, gragas#1607).
+// there, is a test binary's alone and refused in this program).
 // The account is fixed, so the history line a command records is the same on
 // every run and the crash journey can hold every end to a golden; a plan
-// records its command's name as who (gragas#1977). The one commit is what
-// history restart's check reads (gragas#2603): every rev is it, so the merge
+// records its command's name as who. The one commit is what
+// history restart's check reads: every rev is it, so the merge
 // base is HEAD, no commit lies past it, and its tree is the disk's, which a
 // command is not yet writing when check reads it. Its tags are the ones -tag
 // names, each on the one commit: withdraw holds a release to its tag

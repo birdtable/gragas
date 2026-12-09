@@ -61,7 +61,7 @@ func plantedRepeat(t *testing.T, id string) (dir string, first, second int) {
 	return dir, start + 1, end + 1
 }
 
-// TestAToolIdWrittenTwiceIsRefusedOnceWhereTheFileIsRead (gragas#1488): a
+// TestAToolIdWrittenTwiceIsRefusedOnceWhereTheFileIsRead: a
 // tools.yaml that names an id twice is red, naming the id and both lines, for a
 // release tool and for a go tool, and every reader of the file shares the one
 // refusal: fetch and tools-check each read the file through it. The real file
@@ -98,7 +98,7 @@ func TestAToolIdWrittenTwiceIsRefusedOnceWhereTheFileIsRead(t *testing.T) {
 	}
 }
 
-// TestTheRealToolsFileWritesNoToolIdTwice (gragas#1488): the repository's own
+// TestTheRealToolsFileWritesNoToolIdTwice: the repository's own
 // tools.yaml reads through the refusal, and the two lines it names are the
 // two rows' own.
 func TestTheRealToolsFileWritesNoToolIdTwice(t *testing.T) {

@@ -16,8 +16,8 @@ import (
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 )
 
-// TestTheSettingsAndToolsFilesAreReadOnlyBelowFoldersThisAccountHolds
-// (gragas#1800): the settings file and the
+// TestTheSettingsAndToolsFilesAreReadOnlyBelowFoldersThisAccountHolds:
+// the settings file and the
 // tools file name the programs gragas runs, and main reads both through
 // host/trust's ReadOwned, which judges every folder on the way. For each
 // file, the four rows each end the run refused, with the folder

@@ -184,12 +184,12 @@ func main() {
 	// The blocked child is dispatched before anything else of gragas's runs, as
 	// gragas-release's is: go-proc's block leaves open a descriptor another
 	// goroutine makes without syscall.ForkLock, so sandbox.Run is called from a
-	// process that has started no such goroutine (gragas#1759).
+	// process that has started no such goroutine.
 	if code, ok := blockedChild(); ok {
 		os.Exit(code)
 	}
 	// Ctrl+C and SIGTERM are the kit's: its Main cancels the context the run is
-	// given, on every system (gragas#1614).
+	// given, on every system.
 	os.Exit(term.Main(context.Background(), "gragas-dev", os.Stderr, func(ctx context.Context, args []string) int {
 		return run(ctx, args, os.Stdout, os.Stderr)
 	}))
@@ -198,7 +198,7 @@ func main() {
 // blockedChild is gragas-dev started as the blocked child, when its first
 // argument is exit.BlockedWord: it sets go-proc's block and execs the member.
 // ok is false when it was started as anything else. The journeys run the
-// block through this word (internal/journeys/blocked_test.go, gragas#1455); #911 took the runner that used the word, not the word.
+// block through this word (internal/journeys/blocked_test.go); the runner that used the word was removed, not the word.
 // main and TestMain call it first; the command switch has no case for the word.
 func blockedChild() (code int, ok bool) {
 	if len(os.Args) < 2 || os.Args[1] != exit.BlockedWord {
@@ -328,7 +328,7 @@ type rendered struct {
 
 // layersCommand renders the files of the table in dir and writes the ones
 // that differ, or under check lists them and writes none. A check that finds
-// them current ends on its count line (gragas#695): the files it compared.
+// them current ends on its count line: the files it compared.
 func layersCommand(dir string, check bool, out *say.Speaker) (err error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
@@ -419,7 +419,7 @@ func staleFiles(root *os.Root) (stale []rendered, compared int, wide []string, e
 // a file beside it, then a rename, so an interrupted run leaves the old file
 // or the new one. Every step walks from root again, so a path that leaves
 // root, or a link or folder that leads out of it at any moment, is refused
-// and nothing is written outside it (gragas#837, amending A71's check before
+// and nothing is written outside it (amending A71's check before
 // the write). The file keeps the mode of the one it replaces, or is 0644.
 // What it writes is made again from its sources, so neither the file nor the
 // folder is flushed (whole.NoSync).
@@ -469,5 +469,5 @@ func goPackages(fsys fs.FS) ([]string, error) {
 }
 
 // countLine is the last line a check prints when it passes: what it read,
-// n of unit (gragas#695).
+// n of unit.
 func countLine(n int, unit string) string { return fmt.Sprintf("count: %d %s", n, unit) }

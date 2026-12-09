@@ -36,7 +36,7 @@ const usage = `usage: gragas-generate [--check] [-C dir]
 
 func main() {
 	// Ctrl+C and SIGTERM are the kit's: its Main cancels the context the run is
-	// given, on every system (gragas#1614). The generators take no context.
+	// given, on every system. The generators take no context.
 	os.Exit(term.Main(context.Background(), "gragas-generate", os.Stderr, func(_ context.Context, args []string) int {
 		return run(args, os.Stdout, os.Stderr)
 	}))
@@ -51,7 +51,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 // a file beside it, then a rename, so an interrupted run leaves the old file
 // or the new one. Every step walks from root again, so a path that leaves
 // root, or a link or folder that leads out of it at any moment, is refused
-// and nothing is written outside it (gragas#837, amending A71's check before
+// and nothing is written outside it (amending A71's check before
 // the write). The file keeps the mode of the one it replaces, or is 0644.
 // What it writes is made again from its sources, so neither the file nor the
 // folder is flushed (whole.NoSync).
@@ -131,7 +131,7 @@ func generateCommand(dir string, check bool, out *say.Speaker) (err error) {
 	if len(stale)+len(gone) == 0 {
 		out.Text("the generated files are current\n")
 		if check {
-			// The count line (gragas#695): the files it compared, which the
+			// The count line: the files it compared, which the
 			// gate runner holds to the generated-files member's floor.
 			out.Text(fmt.Sprintf("count: %d files\n", len(paths)))
 		}

@@ -56,7 +56,7 @@ func fetches(archive []byte, n *int) func(context.Context, string) ([]byte, erro
 	return func(context.Context, string) ([]byte, error) { *n++; return archive, nil }
 }
 
-// TestAFetchPlacesTheProgramThePinNamesAndRefusesAnyOther (gragas#911): the
+// TestAFetchPlacesTheProgramThePinNamesAndRefusesAnyOther: the
 // archive and the program are each held to tools.yaml's sha256 before a byte
 // is placed in .tools/bin. A program of another sha256, or an archive of
 // another, is refused and never placed; a program already pinned is not
@@ -220,7 +220,7 @@ func windowsRepo(t *testing.T, url, member string, program, archive []byte) stri
 	return dir
 }
 
-// TestAWindowsZipIsFetchedFromItsFolderAndAnyOtherIsRefused (gragas#1088): a
+// TestAWindowsZipIsFetchedFromItsFolderAndAnyOtherIsRefused: a
 // windows pin is a zip whose program is an .exe, at its top or in a folder; it
 // is held to both sums like a .tar.gz and placed as the id and .exe. A planted
 // zip of the wrong sum, a program of the wrong sum, a member that is missing,
@@ -347,7 +347,7 @@ func TestEveryToolPinsWindowsOrSaysWhyNot(t *testing.T) {
 	}
 }
 
-// TestValeIsFetchedOnlyAsThePublishersArchive (gragas#1119): the real
+// TestValeIsFetchedOnlyAsThePublishersArchive: the real
 // tools.yaml pins vale 3.26.0 on darwin and linux, amd64 and arm64, and on
 // windows/amd64 as the release's zip, each from errata-ai's release of the
 // tag. On each platform the fetch asks for the pinned url alone, and an

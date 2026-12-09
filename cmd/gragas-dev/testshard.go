@@ -70,8 +70,8 @@ func lightBPackages() []string {
 }
 
 // windowsParts is the Windows leg's shards: rest, its base job's, and crash. The crash journeys
-// wait past go test's 15 minutes behind the rest of internal/journeys on a Windows runner
-// (gragas#2655), so they run in a job of their own there too.
+// wait past go test's 15 minutes behind the rest of internal/journeys on a Windows runner,
+// so they run in a job of their own there too.
 func windowsParts() []string {
 	return []string{shardRest, shardCrash}
 }

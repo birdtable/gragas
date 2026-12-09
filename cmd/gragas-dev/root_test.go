@@ -11,8 +11,8 @@ import (
 // prints the line count of its path and an exemption's exit is checked for
 // existence, so a row naming a file outside the repository, by a path that
 // climbs out, starts at a root or goes through a committed link, would tell
-// a head that count or that existence on the machine that runs the gate
-// (gragas#498). Every read goes through the repository's root, so the gate
+// a head that count or that existence on the machine that runs the gate.
+// Every read goes through the repository's root, so the gate
 // says the same whether the file outside is there or not.
 func TestARegistryRowLearnsNothingOfAFileOutsideTheRepository(t *testing.T) {
 	t.Parallel()

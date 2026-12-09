@@ -178,8 +178,8 @@ func TestTheMembersCallLimitIsStampedOnTheGragasItBuilds(t *testing.T) {
 	}
 }
 
-// The pins of tools.yaml's plugins: block and the plugin lock held to them
-// (gragas#2340): a pin that cannot be read pins nothing, and a lock that is
+// The pins of tools.yaml's plugins: block and the plugin lock held to them:
+// a pin that cannot be read pins nothing, and a lock that is
 // not the pins is named, so the member is red before any plugin is approved.
 
 const (
@@ -546,8 +546,8 @@ func TestTheLockIsHeldToThePins(t *testing.T) {
 	}
 }
 
-// The member builds gragas under the toolchain go.mod pins, not the host's
-// (gragas#2515): `local` ran the machine's own go, and Homebrew's 1.24 fails
+// The member builds gragas under the toolchain go.mod pins, not the host's:
+// `local` ran the machine's own go, and Homebrew's 1.24 fails
 // a module that asks for 1.27 in every push tier.
 
 func TestTheToolchainPinIsTheModulesToolchainLine(t *testing.T) {

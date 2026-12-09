@@ -19,7 +19,7 @@ var licenceID = regexp.MustCompile(`^[A-Za-z0-9.+-]+$`)
 // runLicences is the licences command. list prints the ids of the allowlist file as the one
 // comma-joined value go-licenses takes, and is red when the file names none: an empty
 // allowlist is no list. It replaces a grep piped into paste in the Taskfile, which is not the
-// same program on every system (gragas#1228).
+// same program on every system.
 func runLicences(_ context.Context, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	listed := len(args) == 2 && args[0] == "list"
@@ -110,7 +110,7 @@ func takesRows(text string) ([]string, error) {
 
 // runIgnore prints the modules go-licenses passes over, comma-joined as its --ignore takes them:
 // the modules of the sources file, then each module the allowlist takes one side of a choice for,
-// since go-licenses names the other side (gragas#1455: libcap's psx, by go-landlock under
+// since go-licenses names the other side (libcap's psx, by go-landlock under
 // go-proc's sandbox, is "BSD-3-Clause OR GPL-2.0-only" and is reported GPL-2.0, as go-proc's own
 // check passes it over, go-proc#28). Joined here and never in the shell, so no empty entry, a
 // prefix of every path, can reach --ignore. Two empty files print nothing and pass.
