@@ -34,9 +34,10 @@ func heldAlready(tree port.Tree, root model.Root, inputs []model.Input, lock mod
 			return false, moved(there[0])
 		}
 	}
+	// red: a file that says something else is not refused
 	for _, t := range targets {
 		for _, in := range inputs {
-			if in.Path == t.Path && in.Digest != apply.DigestBytes(t.Data) {
+			if in.Path == t.Path && in.Digest == "" && apply.DigestBytes(t.Data) != "" {
 				return false, moved(t.Path)
 			}
 		}

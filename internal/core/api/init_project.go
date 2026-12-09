@@ -128,7 +128,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 			return model.Plan{}, err
 		}
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: l.Command}
-		if same {
+		if same && lock.Yes != nil { // red: a second run is never the same
 			// a plan with nothing to change, so the run ends done and writes no yes
 			pl, targets = model.Plan{Inputs: inputs, Yes: pl.Yes}, nil
 		}
