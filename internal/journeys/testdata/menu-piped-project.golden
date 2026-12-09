@@ -58,6 +58,8 @@ $ gragas
     gragas status --json                       as one JSON document
     gragas check                               list the findings
     gragas check --json                        as one JSON document
+    gragas waive <id> --path <p> ...           show the plan
+    gragas waive <id> ... --apply              record the waiver
     gragas fetch                               say what it would fetch
     gragas fetch --apply                       fetch it
     gragas contract validate <file>            check a document
@@ -119,6 +121,7 @@ $ gragas
     undo [--flags]                    Take back the last change the history records, with a new entry
     validate [--flags]                Check a rulebook and list what is wrong in it
     version                           Print this build
+    waive <rule> [--flags]            Waive a rule for a path, with a reason and an end date
     withdraw <release> [--flags]      Withdraw a release, with the reason, for good
          
   FLAGS  

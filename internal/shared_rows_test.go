@@ -110,3 +110,25 @@ func TestEachSharedImportRowIsRedOutsideItsOwner(t *testing.T) {
 		}
 	}
 }
+
+// TestTheArchiveAndFetchRowsSpareNoTestFile holds the two rows whose test files go through a helper
+// (internal/repo/archivetest and internal/repo/nettest) to no reprieve: a test file builds an archive or
+// serves over HTTP through the helper, so the import-row test's planted test file is refused for both.
+// Risk: a reprieve put back on either row, so a test file imports archive/tar or net/http again.
+func TestTheArchiveAndFetchRowsSpareNoTestFile(t *testing.T) {
+	t.Parallel()
+	s, _ := sharedRegistry(t)
+	seen := 0
+	for _, c := range s.Rows {
+		if c.Name != "archive" && c.Name != "fetch" {
+			continue
+		}
+		seen++
+		if c.Tests != nil {
+			t.Errorf("the %s row spares test files again; they go through its helper", c.Name)
+		}
+	}
+	if seen != 2 {
+		t.Fatalf("found %d of the archive and fetch rows, want 2", seen)
+	}
+}
