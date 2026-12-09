@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -44,7 +45,7 @@ func TestAWaiverIsPlannedThenRecordedOnceEvenForAMustRule(t *testing.T) {
 			t.Fatalf("%s wrote the waivers file (%v)", what, err)
 		}
 	}
-	args := waiveArgs("2099-12-31")
+	args := waiveArgs("2099-12-31", "--ticket", "TEAM-12")
 	plan := run(t, dir, env, args...)
 	ends(t, "waive without --apply", plan, 6, "waiver w-1", "go.errors.1 waived for internal/legacy", "no plugin of this release gives the text", ".gragas/waivers.yaml")
 	unwritten("a dry run")
@@ -67,12 +68,15 @@ func TestAWaiverIsPlannedThenRecordedOnceEvenForAMustRule(t *testing.T) {
 		unwritten(tc.what)
 	}
 
-	ends(t, "waive --apply", run(t, dir, env, append(args, "--apply")...), 0, "waiver w-1 is recorded for go.errors.1")
+	applyArgs := slices.Concat(args, []string{"--apply"})
+	applied := run(t, dir, env, applyArgs...)
+	ends(t, "waive --apply", applied, 0, "waiver w-1 is recorded for go.errors.1")
+	goldenShown(t, "waive-apply-80", createdOn.ReplaceAllString(scrub(transcript(applyArgs, applied), dir), "<today>"))
 	written, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"id: w-1", "rule: go.errors.1", "path: internal/legacy", "kind: planned-fix", "2099-12-31", "gragas waive", "state: active"} {
+	for _, want := range []string{"id: w-1", "rule: go.errors.1", "path: internal/legacy", "kind: planned-fix", "ticket: TEAM-12", "2099-12-31", "gragas waive", "state: active"} {
 		if !strings.Contains(string(written), want) {
 			t.Errorf("the waivers file lacks %q:\n%s", want, written)
 		}
@@ -80,7 +84,7 @@ func TestAWaiverIsPlannedThenRecordedOnceEvenForAMustRule(t *testing.T) {
 	if !createdOn.Match(written) {
 		t.Errorf("the waivers file names no day it was made on:\n%s", written)
 	}
-	ends(t, "a second identical waive", run(t, dir, env, append(args, "--apply")...), 0, "nothing to do")
+	ends(t, "a second identical waive", run(t, dir, env, applyArgs...), 0, "nothing to do")
 	if again, _ := os.ReadFile(file); string(again) != string(written) {
 		t.Errorf("a second waive left\n%s\nwant\n%s", again, written)
 	}
