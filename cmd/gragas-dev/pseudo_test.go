@@ -23,9 +23,10 @@ const (
 )
 
 // TestAPseudoVersionOnADirectRequireIsRefused holds supply.health.2 at the
-// commit: a pseudo-version on a direct
-// require of either file is red, in each of its three forms, as is a replace
-// to one; a tag, and a pseudo-version reached only indirectly, are green; a
+// commit: a pseudo-version on a direct require of either file is red, in each
+// of its three forms, as is a prerelease tag and a replace to either; a
+// release tag, and a pseudo-version or prerelease reached only indirectly,
+// are green; a
 // file the check expects that is missing or does not parse is red, never
 // green.
 func TestAPseudoVersionOnADirectRequireIsRefused(t *testing.T) {
@@ -63,6 +64,24 @@ func TestAPseudoVersionOnADirectRequireIsRefused(t *testing.T) {
 			[]string{"go.mod:10: example.com/i is replaced by example.com/fork v0.0.0-20250305212735-054e65f0b394, a pseudo-version"},
 		},
 		{"a replace to a tag", pseudoMod("r", pseudoRootTag) + "\nreplace example.com/a => example.com/fork v1.4.1\n", pseudoMod("t", pseudoToolsTag), nil},
+		{
+			"a prerelease in the root module",
+			pseudoMod("r", pseudoRootTag, "example.com/p v1.3.0-rc.1"), pseudoMod("t", pseudoToolsTag),
+			[]string{"go.mod:7: example.com/p requires v1.3.0-rc.1, a prerelease"},
+		},
+		{
+			"a prerelease in the tools module",
+			pseudoMod("r", pseudoRootTag), pseudoMod("t", pseudoToolsTag, "example.com/p v0.4.0-beta.2"),
+			[]string{"tools/go.mod:7: example.com/p requires v0.4.0-beta.2, a prerelease"},
+		},
+		{
+			"a replace to a prerelease",
+			pseudoMod("r", pseudoRootTag) + "\nreplace example.com/a => example.com/fork v1.4.1-rc.1\n", pseudoMod("t", pseudoToolsTag),
+			[]string{"go.mod:9: example.com/a is replaced by example.com/fork v1.4.1-rc.1, a prerelease"},
+		},
+		{"an indirect prerelease", pseudoMod("r", pseudoRootTag, "example.com/i v0.4.0-beta.2 // indirect"), pseudoMod("t", pseudoToolsTag), nil},
+		{"a release tag marked +incompatible", pseudoMod("r", pseudoRootTag, "example.com/q v2.0.0+incompatible"), pseudoMod("t", pseudoToolsTag), nil},
+		{"a replace by a local directory", pseudoMod("r", pseudoRootTag) + "\nreplace example.com/a => ../a\n", pseudoMod("t", pseudoToolsTag), nil},
 		{"no root go.mod", "", pseudoMod("t", pseudoToolsTag), []string{"go.mod: missing, so nothing it requires is held"}},
 		{"no tools go.mod", pseudoMod("r", pseudoRootTag), "", []string{"tools/go.mod: missing, so nothing it requires is held"}},
 		{"neither file", "", "", []string{"go.mod: missing", "tools/go.mod: missing"}},
@@ -159,7 +178,7 @@ func TestPseudoVersionsEndsOnItsCount(t *testing.T) {
 	if code := run(t.Context(), []string{"pseudo-versions", "-C", dir}, &stdout, &stderr); code != exitDone {
 		t.Fatalf("exit %d, want %d; stdout %q, stderr %q", code, exitDone, stdout.String(), stderr.String())
 	}
-	if want := "no module requires a pseudo-version directly\ncount: 2 requires\n"; stdout.String() != want {
+	if want := "no module requires a pseudo-version or a prerelease directly\ncount: 2 requires\n"; stdout.String() != want {
 		t.Errorf("stdout %q, want %q", stdout.String(), want)
 	}
 	stdout.Reset()

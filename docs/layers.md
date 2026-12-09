@@ -164,7 +164,7 @@ arch.ports.1: the core reaches the operating system, the network and other progr
 | `github.com/birdtable/go-files/lock` | `internal/host/fs`, and `internal/host/sandbox` in `sandbox.go`, `inuse.go`, `inuse_test.go` (each scratch folder holds its own lock for its life, taken in Prepare inside the folder's parent, and cache clear takes it without waiting to skip a folder in use; the lock is the folder's, not a root's, so it is not a kind of port.Lock) |
 | `github.com/birdtable/go-run/runlog` | `internal/host/fs` |
 | `github.com/santhosh-tekuri/jsonschema` | `internal/host/jsonschema` |
-| `golang.org/x/mod/semver` | `internal/model`, a pure library |
+| `golang.org/x/mod/semver` | `internal/model`, and `cmd/gragas-dev` in `pseudo.go` (the commit tier's hold on go.mod (supply.health.2) reads a prerelease of a module version as go does, beside modfile and module, where model's helpers read versions without the v), a pure library |
 | `golang.org/x/mod/modfile` | `cmd/gragas-dev` |
 | `golang.org/x/mod/module` | `cmd/gragas-dev` |
 | `golang.org/x/text` | `internal/host/jsonschema` |

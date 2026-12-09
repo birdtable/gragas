@@ -1327,6 +1327,8 @@ external:
   - path: golang.org/x/mod/semver
     owner: internal/model
     pure: true
+    also:
+      - {owner: cmd/gragas-dev, files: [pseudo.go], why: "the commit tier's hold on go.mod (supply.health.2) reads a prerelease of a module version as go does, beside modfile and module, where model's helpers read versions without the v"}
     # The version compare of a tool range, not a hand-written one.
     # It is model's, so an adapter's tool range (core/link) and a plugin
     # grant's versions (host/tool's step runner) are one reading.

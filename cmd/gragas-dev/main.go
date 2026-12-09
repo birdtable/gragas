@@ -175,8 +175,8 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            of main's one completed push run there; any doubt names none, so every red fails
   test-reds  say which failed tests of go-test -json files main's list excuses ("known on main")
            and which are new; red on any new one
-  pseudo-versions  red when go.mod or tools/go.mod requires a pseudo-version directly, or
-           replaces a module by one (supply.health.2); a require marked // indirect is left out;
+  pseudo-versions  red when go.mod or tools/go.mod requires a pseudo-version or a prerelease
+           directly, or replaces a module by one (supply.health.2); a require marked // indirect is left out;
            a file missing or not parsed is red; it reads the files alone, with no network
 `
 

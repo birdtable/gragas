@@ -4675,7 +4675,7 @@ linters:
             - pkg: github.com/santhosh-tekuri/jsonschema/
               desc: "arch.ports.6: github.com/santhosh-tekuri/jsonschema is imported by internal/host/jsonschema only"
         own-x-mod-semver:
-          files: ["$all", "!**/internal/model/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/model/*.go", "!**/cmd/gragas-dev/pseudo.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: golang.org/x/mod/semver$
               desc: "arch.ports.6: golang.org/x/mod/semver is imported by internal/model only"

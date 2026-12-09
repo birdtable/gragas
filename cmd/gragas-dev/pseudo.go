@@ -12,10 +12,11 @@ import (
 
 	"golang.org/x/mod/modfile"
 	modversion "golang.org/x/mod/module"
+	"golang.org/x/mod/semver"
 )
 
 // errPseudo is the pseudo-version check finding something wrong.
-var errPseudo = errors.New("a module pins a commit, not a tag")
+var errPseudo = errors.New("a module pins a commit or a prerelease, not a release tag")
 
 // pseudoModules are the go.mod files the pseudo-version check holds, by path
 // from the repository's root: the root module's and the tools module's. Each
@@ -57,7 +58,7 @@ func pseudoCommand(dir string, out *say.Speaker) (err error) {
 	if len(findings) != 0 {
 		return errors.Join(fmt.Errorf("%w: %d findings", errPseudo, len(findings)), out.Err)
 	}
-	out.Text("no module requires a pseudo-version directly\n")
+	out.Text("no module requires a pseudo-version or a prerelease directly\n")
 	out.Text(countLine(held, "requires") + "\n")
 	return out.Err
 }
@@ -70,17 +71,19 @@ func pseudoCommand(dir string, out *say.Speaker) (err error) {
 // entry in the allow file; indirect lines are left out because the module
 // graph brings them in". So a require marked // indirect is left out, and
 // every other require is held: a pseudo-version there pins a commit, which a
-// tag's history does not hold and which may be a pull request never merged.
+// tag's history does not hold and which may be a pull request never merged,
+// and a prerelease tag pins a version its makers have not released.
 // The // indirect mark cannot hide a direct require: the tidy member runs
 // go mod tidy -diff over both modules before this check, and it is red when a
 // mark is not the one tidy writes. A replace is held too, indirect or not: it
 // is written by hand, never brought in by the graph, and a replace to a
-// pseudo-version pins a commit in place of the tag the require names.
+// pseudo-version or a prerelease pins one in place of the tag the require
+// names.
 //
 // A file that is missing, cannot be read or does not parse is a finding: what
 // is not read is not held. The versions are read by golang.org/x/mod, as go
-// reads them, and a pseudo-version is module.IsPseudoVersion's, in all three
-// of its forms.
+// reads them: a pseudo-version is module.IsPseudoVersion's, in all three of
+// its forms, and a prerelease is golang.org/x/mod/semver's.
 func pseudoFindings(fsys fs.FS) (findings []string, held int) {
 	for _, name := range pseudoModules() {
 		data, err := fs.ReadFile(fsys, name)
@@ -102,16 +105,30 @@ func pseudoFindings(fsys fs.FS) (findings []string, held int) {
 				continue
 			}
 			held++
-			if modversion.IsPseudoVersion(r.Mod.Version) {
-				findings = append(findings, fmt.Sprintf("%s:%d: %s requires %s, a pseudo-version: a commit, not a tag (supply.health.2); require a tag", name, r.Syntax.Start.Line, r.Mod.Path, r.Mod.Version))
+			if what := pinsWhat(r.Mod.Version); what != "" {
+				findings = append(findings, fmt.Sprintf("%s:%d: %s requires %s, %s (supply.health.2); require a release tag", name, r.Syntax.Start.Line, r.Mod.Path, r.Mod.Version, what))
 			}
 		}
 		for _, r := range f.Replace {
 			held++
-			if modversion.IsPseudoVersion(r.New.Version) {
-				findings = append(findings, fmt.Sprintf("%s:%d: %s is replaced by %s %s, a pseudo-version: a commit, not a tag (supply.health.2); replace it by a tag", name, r.Syntax.Start.Line, r.Old.Path, r.New.Path, r.New.Version))
+			if what := pinsWhat(r.New.Version); what != "" {
+				findings = append(findings, fmt.Sprintf("%s:%d: %s is replaced by %s %s, %s (supply.health.2); replace it by a release tag", name, r.Syntax.Start.Line, r.Old.Path, r.New.Path, r.New.Version, what))
 			}
 		}
 	}
 	return findings, held
+}
+
+// pinsWhat says what a version the check refuses pins, or "" for a release tag.
+// A pseudo-version is named first, so one after a prerelease
+// (v1.3.0-rc.1.0.2024…) is a pseudo-version, a commit. A replace by a local
+// directory has no version, and is not a pin.
+func pinsWhat(version string) string {
+	switch {
+	case modversion.IsPseudoVersion(version):
+		return "a pseudo-version: a commit, not a tag"
+	case semver.Prerelease(version) != "":
+		return "a prerelease: a tag its makers have not released"
+	}
+	return ""
 }
