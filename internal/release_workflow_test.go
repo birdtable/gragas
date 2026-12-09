@@ -254,11 +254,22 @@ func releaseReadProblems(w releaseWorkflow) []string {
 		`select(.name == "test" or (.name | startswith("test (")))`, "Linux was proved by the drain's run",
 		"Windows and macOS were not proved for this tag", `select((.name | startswith("os (")) or .name == "race-macos")`,
 		"for information alone and no condition of this tag",
-		"long-runs.yml/runs?event=schedule&branch=main", `--jq .head_sha`, "for f in go.mod go.sum tools/go.mod tools/go.sum; do",
+		"for ev in schedule workflow_dispatch; do", "long-runs.yml/runs?event=$ev&branch=main&status=completed",
+		"sort -k2 | tail -n 1", "-le 172800", `[ "$a" = "$b" ]`, `--jq .head_sha`, "for f in go.mod go.sum tools/go.mod tools/go.sum; do",
 		`select(.name == "vuln")`, "fails closed",
 	} {
 		if !strings.Contains(record, want) {
 			out = append(out, "release.yml's record job does not read "+want)
+		}
+	}
+	// The long-runs query accepts a schedule and a dispatch and nothing else: no other event name
+	// (a pull request's labelled run above all) and no query without an event.
+	if strings.Count(record, "long-runs.yml/runs?") != 1 {
+		out = append(out, "release.yml's record job does not read long-runs.yml runs by one query")
+	}
+	for _, ev := range []string{"pull_request", "push", "repository_dispatch"} {
+		if strings.Contains(record, "event="+ev) {
+			out = append(out, "release.yml's record job reads long-runs.yml runs of event "+ev)
 		}
 	}
 	out = append(out, releaseProofProblems(w, record)...)
@@ -439,7 +450,7 @@ func recordLegRead(t *testing.T, release string) string {
 		t.Fatal(err)
 	}
 	record := runsOf(w, "record")
-	i, j := strings.Index(record, "legs=$(gh api"), strings.Index(record, "last=$(gh api")
+	i, j := strings.Index(record, "legs=$(gh api"), strings.Index(record, "cands=")
 	if i < 0 || j < i {
 		t.Fatalf("the record job has no read of main's test jobs ahead of the nightly's:\n%s", record)
 	}
