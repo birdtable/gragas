@@ -45,7 +45,7 @@ func TestFetchParentPlansWithoutFetchingThenFetchesTheParentResolveReads(t *test
 		t.Errorf("resolve before the fetch: next %q (err %v), want %q", got, err, coreapi.FetchParentLine)
 	}
 
-	got, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w))
+	got, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
 	if err != nil || got.State != model.FetchPlaced || !cachedParent(t, w) {
 		t.Fatalf("fetch = %+v, %v; want the parent placed in the cache", got, err)
 	}
@@ -53,7 +53,7 @@ func TestFetchParentPlansWithoutFetchingThenFetchesTheParentResolveReads(t *test
 	if err != nil || strings.Join(r.Resolved.Layers, ",") != "fixture-parent,house" {
 		t.Fatalf("resolve after the fetch: %v, %v; want the parent then the overlay", r.Resolved.Layers, err)
 	}
-	again, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w))
+	again, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
 	if err != nil || again.State != model.FetchHeld {
 		t.Errorf("a second fetch = %+v, %v; want held", again, err)
 	}
@@ -77,7 +77,7 @@ func TestFetchParentRefusesAReleaseAtAnotherHashAndKeepsNothing(t *testing.T) {
 	if err != nil || plan.State != model.FetchMissing {
 		t.Errorf("plan = %+v, %v; want missing", plan, err)
 	}
-	_, err = coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w))
+	_, err = coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
 	ref, ok := coreapi.AsRefusal(err)
 	if !ok || ref.Word() != model.Refused || !strings.Contains(ref.Hint(), "extends.content_hash") || !strings.Contains(ref.Hint(), coreapi.FetchParentLine) {
 		t.Fatalf("fetch of a release at another hash: %v; want a refusal naming the pin", err)
@@ -106,7 +106,7 @@ func TestFetchParentOfARulebookWithNoParentHasNothingToFetch(t *testing.T) {
 			return coreapi.FetchParentPlan(ctx, w.Ports(), r, parentReleases(w))
 		},
 		"apply": func(ctx context.Context, w *porttest.World, r model.Root) (model.Fetch, error) {
-			return coreapi.FetchParent(ctx, w.Ports(), r, parentReleases(w))
+			return coreapi.FetchParent(ctx, w.Ports(), r, parentReleases(w), coreapi.FetchAsk{})
 		},
 	} {
 		if got, err := op(ctx, w, root); err != nil || got.State != model.FetchNone || got.Rulebook != "" {
@@ -162,7 +162,7 @@ func TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike(t *testing.T) 
 		"language/go/rules/errors.yaml": bookRules, "language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n",
 	})
 	_, planErr := coreapi.FetchParentPlan(ctx, w.Ports(), root, parentReleases(w))
-	_, applyErr := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w))
+	_, applyErr := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
 	for name, err := range map[string]error{"plan": planErr, "apply": applyErr} {
 		ref, ok := coreapi.AsRefusal(err)
 		if !ok || ref.Word() != model.Refused || !strings.Contains(ref.Observed(), "hash-empty") ||
@@ -201,5 +201,76 @@ func TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike(t *testing.T) 
 	if got := parentRefusals(v); len(got) != 1 || !strings.Contains(got[0].Msg, "refused (hash-empty)") ||
 		!strings.Contains(got[0].Fix, "extends.content_hash") || len(parentNotices(v)) != 0 {
 		t.Errorf("validate with the release held: findings %+v, notices %q; want one finding naming the empty hash and the field", v.Findings, parentNotices(v))
+	}
+}
+
+// TestFetchParentKeepsTheDayInTheRulebooksStateFileOnlyWhenItDiffers: a parent
+// placed makes the day the state file's last fetch and leaves the rows it
+// holds; a file that already says that day keeps its bytes; a parent held,
+// which reached no source, and an ask with no state file or no day write
+// nothing. Risk: a state file rewritten by every fetch, a held fetch that
+// claims a read it did not make, or a day guessed.
+func TestFetchParentKeepsTheDayInTheRulebooksStateFileOnlyWhenItDiffers(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tag, _ := parentRelease(standIn(t))
+	day := func(d string) coreapi.FetchAsk {
+		return coreapi.FetchAsk{State: stateFile, Today: func() string { return d }}
+	}
+	rows := "format: 1\nlast_fetch: \"2026-11-20\"\nwithdrawn:\n  - \"0.8.0\"\ntools:\n  - name: golangci-lint\n    version: 2.1.6\n    tested: true\n"
+	// hand-written, in a form the renderer does not write
+	const same = "# this machine\nformat: 1\nlast_fetch: \"2026-12-09\"\n"
+
+	w, root := completedWith(t, tag)
+	got, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), day("2026-12-09"))
+	if now, _ := w.File(root, stateFile); err != nil || got.State != model.FetchPlaced || !strings.Contains(now, "2026-12-09") {
+		t.Fatalf("placed with no file: %+v, %v, file %q; want the day kept", got, err, now)
+	}
+	held, _ := w.File(root, stateFile)
+	got, err = coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), day("2026-12-10"))
+	if now, _ := w.File(root, stateFile); err != nil || got.State != model.FetchHeld || now != held {
+		t.Errorf("a held parent: %+v, %v, file %q; want %q untouched", got, err, now, held)
+	}
+
+	w, root = completedHolding(t, tag, map[string]string{stateFile: rows})
+	if _, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), day("2026-12-09")); err != nil {
+		t.Fatal(err)
+	}
+	now, _ := w.File(root, stateFile)
+	for _, want := range []string{"2026-12-09", "0.8.0", "golangci-lint"} {
+		if !strings.Contains(now, want) {
+			t.Errorf("file %q lacks %q; want the day replaced and the rows kept", now, want)
+		}
+	}
+
+	w, root = completedHolding(t, tag, map[string]string{stateFile: same})
+	if _, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), day("2026-12-09")); err != nil {
+		t.Fatal(err)
+	}
+	if now, _ := w.File(root, stateFile); now != same {
+		t.Errorf("a file that says the day: %q; want its bytes kept", now)
+	}
+
+	for name, ask := range map[string]coreapi.FetchAsk{
+		"no state file": {Today: func() string { return "2026-12-09" }},
+		"no clock":      {State: stateFile},
+		"no day":        {State: stateFile, Today: func() string { return "" }},
+	} {
+		w, root = completedWith(t, tag)
+		if _, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), ask); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if now, ok := w.File(root, stateFile); ok {
+			t.Errorf("%s: wrote %q", name, now)
+		}
+	}
+
+	w, root = completedHolding(t, tag, map[string]string{stateFile: "format: 99\n"})
+	_, err = coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), day("2026-12-09"))
+	if _, ok := coreapi.AsRefusal(err); err == nil || ok {
+		t.Errorf("a newer file: %v; want it not ready and left", err)
+	}
+	if now, _ := w.File(root, stateFile); now != "format: 99\n" {
+		t.Errorf("a newer file was written over: %q", now)
 	}
 }
