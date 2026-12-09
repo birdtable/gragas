@@ -32,12 +32,6 @@ type ProjectWiringAsk struct {
 	Line LineMaker
 }
 
-// The words the printed lines run: gragas's own, made by the line maker.
-var (
-	checkArgv   = []string{"gragas", "check"}
-	pointerArgv = []string{"gragas", "status"}
-)
-
 // ProjectWiringOf is every line the project form of init prints: for each
 // tool the import and the install line of its adapter, read from the plugin
 // host, then the hook lines per tier, the CI line, the pointer line for
@@ -102,11 +96,12 @@ func toolLines(tool string, m modelplugin.Manifest, line LineMaker) ([]model.Wir
 // ownLines are gragas's own lines: the hook per tier, the CI step, the
 // pointer and the ignore line.
 func ownLines(ask ProjectWiringAsk) ([]model.WiringLine, error) {
-	check, err := ask.Line(checkArgv)
+	// the words the printed lines run are gragas's own, made by the line maker
+	check, err := ask.Line([]string{"gragas", "check"})
 	if err != nil {
 		return nil, fmt.Errorf("the line that runs check: %w", err)
 	}
-	pointer, err := ask.Line(pointerArgv)
+	pointer, err := ask.Line([]string{"gragas", "status"})
 	if err != nil {
 		return nil, fmt.Errorf("the line that points at the rules: %w", err)
 	}

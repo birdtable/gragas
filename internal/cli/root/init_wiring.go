@@ -7,6 +7,7 @@ package root
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/config"
@@ -18,9 +19,13 @@ import (
 // maker. The adapters are read from the plugin host through the world's
 // ports; a tool with none is named in the value, and the plan says so.
 func (s *session) projectWiring(ctx context.Context, root model.Root, tools []string) (model.ProjectWiring, error) {
-	return coreapi.ProjectWiringOf(ctx, s.p.World, coreapi.ProjectWiringAsk{
+	w, err := coreapi.ProjectWiringOf(ctx, s.p.World, coreapi.ProjectWiringAsk{
 		Root: root, Tools: tools, Ignore: config.StateFile, Line: s.line,
 	})
+	if err != nil {
+		return w, fmt.Errorf("the wiring of the project could not be made: %w", err)
+	}
+	return w, nil
 }
 
 // sayProjectWiring holds w as the run's document and says its lines, in the
