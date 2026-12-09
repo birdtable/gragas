@@ -143,6 +143,13 @@
       "seed": "project",
       "args": ["waive", "go.errors.1", "--path", "internal/legacy", "--reason", "old code, rewritten next quarter", "--waiver-kind", "planned-fix", "--waiver-owner", "team-a", "--expiry", "2099-12-31", "--apply"],
       "points": 4
+    },
+    {
+      "command": "baseline",
+      "covers": ["baseline"],
+      "seed": "project",
+      "args": ["baseline", "legacy-errors", "--rule", "go.errors.1", "--tool", "linter", "--count", "3", "--baseline-owner", "team-a", "--zero-by", "2099-12-31", "--apply"],
+      "points": 4
     }
   ]
 }
