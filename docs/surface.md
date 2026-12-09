@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:8c6a30fea40858659716f214cc896173b09cadf206f12586e23e4ed231db43de`
+Listing digest: `sha256:32fa4300668ce9930918280b7fe290a242b3f9efec50e4539512ba036245e776`
 
-Listing sum: `e030586751528695aec38c4acc82e20fcff64520056da496def65e41159f0f95`
+Listing sum: `af416e72fef6974e4532c150acfe646dff26b6bdfa6250519487999386a6a377`
 
 ## internal/port
 
@@ -189,7 +189,7 @@ Listing sum: `e030586751528695aec38c4acc82e20fcff64520056da496def65e41159f0f95`
 
 ## internal/model
 
-709 exported names.
+713 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -437,6 +437,8 @@ Listing sum: `e030586751528695aec38c4acc82e20fcff64520056da496def65e41159f0f95`
 - `FormatVersion` (const) **experimental**: `= 3` - FormatVersion is the format version these types and schemas describe.
 - `Found` (type) **experimental**: `struct{Path string; Script string; Version string; Step string}` - Found is a tool that was located.
 - `GateArchived` (const) **experimental**: `GateKind = "archived"` - GateArchived is a pin that names a rulebook the release marks archived: it takes no further changes.
+- `GateBaselineGrown` (const) **experimental**: `GateKind = "baseline-grown"` - GateBaselineGrown is a baseline whose count is above the one it holds at the merge base: a count may only shrink (spec 16.7).
+- `GateBaselinePastZeroBy` (const) **experimental**: `GateKind = "baseline-past-zero-by"` - GateBaselinePastZeroBy is a baseline of the project's that still counts something past its zero-by (spec 16.7).
 - `GateBook` (const) **experimental**: `GateKind = "rulebook gone or doubled"` - GateBook is a HEAD or a working folder that holds no rulebook.yaml, or more than one, where the merge base holds one: the gate is never switched off by what the branch holds.
 - `GateBroken` (const) **experimental**: `GateKind = "history chain broken"` - GateBroken is an entry whose previous digest names no entry before it, or an entry after the first that names none.
 - `GateCause` (type) **experimental**: `string` - GateCause is why a row of the project check ends the run "not ready", as a word a caller switches on: what cures the run follows the cause.
@@ -444,6 +446,7 @@ Listing sum: `e030586751528695aec38c4acc82e20fcff64520056da496def65e41159f0f95`
 - `GateConflict` (const) **experimental**: `GateKind = "entry conflict"` - GateConflict is a tool entry two bindings name with different values, options or severity, which no decision settles (S8).
 - `GateCounts` (const) **experimental**: `GateKind = "counts"` - GateCounts is a debt marker or a lint directive that is new since the merge base, when the count of its kind rose.
 - `GateDiverged` (const) **experimental**: `GateKind = "lifecycle field moved two ways"` - GateDiverged is one lifecycle field moved two ways on two branches since the merge base: two entries, neither on the other's chain, that change the same entity's same field from the same value to different values, such as one rule promoted on one side and retired on the other.
+- `GateEditedCopy` (const) **experimental**: `GateKind = "edited-copy"` - GateEditedCopy is a copied preset whose file no longer has the digest the lock holds for it as shipped, or is gone (S42).
 - `GateExemption` (const) **experimental**: `GateKind = "exemption"` - GateExemption is a row of the project's exemptions that is expired, names a retired rule, or names no rule.
 - `GateExpiredWaiver` (const) **experimental**: `GateKind = "expired-waiver"` - GateExpiredWaiver is a waiver of the project's that is written as expired, or whose expiry is before today, and is not closed (spec 16.6).
 - `GateFinding` (type) **experimental**: `` struct{Kind GateKind `json:"kind"`; Rule RuleID `json:"rule,omitempty"`; Finding} `` - GateFinding is one finding of the gate.
@@ -665,6 +668,7 @@ Listing sum: `e030586751528695aec38c4acc82e20fcff64520056da496def65e41159f0f95`
 - `ProjectExplained` (type) **experimental**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`} `` - ProjectExplained is the answer to one explain in a project.
 - `ProjectKinds` (func) **experimental**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
 - `ProjectLock` (type) **experimental**: `struct{Format int; Release LockRelease; BundleDigest string; Presets []Digested; Copied []Digested; Checkers []LockChecker; Adapters []LockAdapter; Agents LockAgents; Renderings []Digested; Yes []LockYes; Provenance *LockProvenance}` - ProjectLock is a project's lock (.gragas/lock.yaml, spec 16.3): what a yes decided and what the release fixed, committed beside the pin (S66).
+- `ProjectLock.CopiedPresets` (method) **experimental**: `func() []Digested` - CopiedPresets are the presets the lock holds as copied into the project, or none when there is no lock.
 - `ProjectLock.ReleaseVersion` (method) **experimental**: `func() string` - ReleaseVersion is the release the lock holds, or "" when there is no lock.
 - `ProjectState` (type) **experimental**: `struct{Format int; Tools []StateTool; LastFetch string; Withdrawn []string}` - ProjectState is a project's state file on one machine (.gragas/state.yaml, spec 16.4), kept out of version control.
 - `ProjectStatus` (type) **experimental**: `` struct{Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Release Told `json:"release"`; Parts []string `json:"parts"`; Kinds []string `json:"kinds"`; Groups []StatusGroup `json:"standings"`; Tools []StatusTool `json:"tools"`; LastFetch Told `json:"last_fetch"`; Warnings []StatusWarning `json:"warnings"`; NotChecked []string `json:"not_checked"`} `` - ProjectStatus is what applies to a project, and which versions are in play, read from its pin, the rulebook the pin names, and the files beside the pin.
@@ -1843,4 +1847,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `1ede7551256456507821e2f0fd658d075bc145918e808894a533a54cd29da4dd` the release state in a project check: model gains GateArchived, GateUpgradeOwed and GateUntestedVersion, after GateWithdrawn in ProjectKinds, which --fail-on reads; coreapi.ProjectAsk gains Engine, the build's version a pinned release's engine minimum is held to. Experimental, before release 1 ships.
 - step `485ded2f8b820ed45ae2ca20782b163e228246fa2b9b7fac6b7601fe966fd3f6` model.WaiveRule, the request of gragas waive: the rule, the path, the reason, the kind, the owner, the expiry and an optional ticket of one waiver; experimental
 - step `d831518787a616d19f083220f4c65f71ea7e1e614f01017bf87149459f2139d9` the waivers in a project check: model gains GateExpiredWaiver, GateOrphanedWaiver and GateWaiverSuppression, a waiver expired by its state or its expiry, one a switch left orphaned, and one whose suppression text does not carry its id, after withdrawn in ProjectKinds, which --fail-on reads. Experimental, before release 1 ships.
+- step `ca38bf5729f05669e6b7351a9a8b3d18c17a2cff037fde7419350681013f9bf8` the baselines in a project check: model gains GateBaselinePastZeroBy and GateBaselineGrown, a baseline that still counts past its zero-by and one whose count is above the merge base's, after the waiver kinds in ProjectKinds, which --fail-on reads. Experimental, before release 1 ships.
+- step `d9d8e075dea1f1a8fda990f9199381f19a0ca1e39506209a411d74120a9aab65` the edited copies in a project check: model gains GateEditedCopy, a copied preset whose file no longer has the digest the lock holds for it as shipped, or is gone (S42), after the baseline kinds in ProjectKinds, which --fail-on reads. Experimental, before release 1 ships.
 - step `93b2a3bc6f28ef03092746b653818ef7cc2fde3414dc160420e5db621d1990d1` check below a pin writes SARIF: model gains ProjectCheckID, contract gains ProjectChecks and ProjectResults, and coreapi gains ProjectSARIF, the project check's findings under one check for each kind, experimental
+- step `2aff763ea511c8a5b20e6ef22c5cc353d3a9a2bb5c6eacac5b3ec0bf652d4c85` model gains ProjectLock.CopiedPresets, the presets a lock holds as copied, or none with no lock, so the edited-copy check reads them without testing the lock for nil, as ReleaseVersion does. Experimental, before release 1 ships.
