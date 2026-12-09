@@ -29,7 +29,10 @@ const fixtureToday = "2026-11-22"
 // pin, against the base fixture as the release the pin names, with the files
 // beside the pin read as CheckProjectAt reads them. The project's
 // own files are its git index, all but the state file, which is this
-// machine's own and so is taken at its word. No tool config is read (the
+// machine's own and so is taken at its word. The merge base with the base
+// ref holds the same files but the baselines, which are the clean
+// project's: the weakened project is the clean one after it let go, so a
+// count above the clean one's grew. No tool config is read (the
 // suite holds no plugin), so the tool rows say so, and the build is the
 // engine the contract fixture's bundle names, as a build records it, which
 // meets the release's engine minimum.
@@ -49,14 +52,17 @@ func fixtureChecked(t *testing.T, name string) model.ProjectCheck {
 	}
 	index := maps.Clone(files)
 	delete(index, ".gragas/state.yaml")
+	base := maps.Clone(index)
+	base[".gragas/baselines.yaml"] = filesBelow(t, path.Join(fixtureProjects, "clean"))[".gragas/baselines.yaml"]
 	w.SeedRepo(root, porttest.Repo{Index: index,
 		Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0"},
-		Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: index}}})
+		Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: base}}})
 	l := project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.yaml", Folder: ".", Pin: pin}
 	a := coreapi.ProjectAsk{
 		Today:         func() string { return fixtureToday },
 		Readers:       coreapi.Readers{Refused: "the conformance suite holds no plugin"},
 		OpenHistory:   func() (port.History, error) { return w.Ports().History, nil },
+		BaseRef:       "origin/main",
 		Files:         coreapi.ProjectNames{Lock: ".gragas/lock.yaml", Waivers: ".gragas/waivers.yaml", Baselines: ".gragas/baselines.yaml", State: ".gragas/state.yaml"},
 		WithdrawnDays: 30,
 		Engine:        "v" + string(fixtureBundleDoc(t).Versions.Engine),
@@ -90,8 +96,10 @@ func listed(p model.ProjectCheck) string {
 // control of every kind the weakened one plants: a kind the weakened list
 // holds is never in the clean one, and the clean one holds no finding.
 // Planted failure: the weakened project's state file names its release
-// withdrawn and its waiver file holds an expired waiver; the clean one's do
-// not. A kind the check learns to find in the weakened project joins its list
+// withdrawn, its waiver file holds an expired waiver, its baseline counts
+// past its zero-by and above the count at the merge base, and its copied
+// preset is not the copy as shipped that the lock's digest names; the clean
+// one's do not. A kind the check learns to find in the weakened project joins its list
 // and this one.
 // Risk: a fixture the suite calls weakened that the check passes, or a clean
 // one it finds fault with.
@@ -103,7 +111,7 @@ func TestTheFixtureProjectsGiveTheirCommittedFindings(t *testing.T) {
 	if len(clean.Findings) != 0 {
 		t.Errorf("the clean fixture project has findings:\n%s", listed(clean))
 	}
-	for _, k := range []model.GateKind{model.GateWithdrawn, model.GateExpiredWaiver} {
+	for _, k := range []model.GateKind{model.GateWithdrawn, model.GateExpiredWaiver, model.GateBaselinePastZeroBy, model.GateBaselineGrown, model.GateEditedCopy} {
 		if len(ofKind(weakened, k)) == 0 {
 			t.Errorf("the weakened fixture project plants %s and the check does not find it:\n%s", k, listed(weakened))
 		}
