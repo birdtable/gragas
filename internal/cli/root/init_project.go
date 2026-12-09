@@ -63,7 +63,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
-	form.Releases = s.releases(true, line)
+	form.Releases = s.releases(s.applied, line)
 	if form.Wiring, err = s.projectWiring(ctx, root, f.tools); err != nil {
 		return s.wiringEnded(cmd, err)
 	}
