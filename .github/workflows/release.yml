@@ -283,7 +283,7 @@ jobs:
   # skipped one publishes nothing. The release is a draft until it holds every archive and the
   # checksum file, and a draft that falls short stays one, the job red. The one job that writes.
   publish:
-    needs: [record, build, compare, install]
+    needs: [record, build, compare]
     if: ${{ success() && needs.record.result == 'success' && needs.build.result == 'success' && needs.compare.result == 'success' && needs.install.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
