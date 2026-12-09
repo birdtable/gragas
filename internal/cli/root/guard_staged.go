@@ -97,7 +97,7 @@ func (s *session) replayer() coreapi.Replayer {
 // hands it, which read the commit's tree. Of the other commands that carry
 // writes, gen reads the folder -C names through the old ports, contract
 // fixture writes the folder --out names, and cache clear and journal recover
-// change the host's own state, and preset writes the presets from the bindings and records no line: none of them is a plan a line records, and
+// change the host's own state, preset writes the presets from the bindings and records no line, and waive writes the project's waivers file: none of them is a plan a line records, and
 // none is replayed. A command added to the tree is refused here
 // until it is listed.
 func replays() []string {

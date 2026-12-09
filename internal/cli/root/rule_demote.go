@@ -12,7 +12,7 @@ import (
 
 // reasonUsage is --reason's one meaning in every command (cli.commands.11):
 // why the change is made, on one line, as its history line keeps it.
-const reasonUsage = "Why it is done, on one line, as the history line keeps it"
+const reasonUsage = "Why it is done, on one line, as the record keeps it"
 
 // ruleDemote is `gragas rule demote`: an active or trial rule back to
 // proposed, on a reason the history line keeps in the command it records.
