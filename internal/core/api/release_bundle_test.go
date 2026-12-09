@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"path"
 	"reflect"
 	"slices"
@@ -43,11 +44,12 @@ func fixtureAssembledIn(t *testing.T, dir string, released bool, change map[stri
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
 		"v3/proposals.schema.json", "v3/block.schema.json", "v3/translations.schema.json", "v3/checker.schema.json",
-		"v3/rulemap.schema.json", "v1/document-grid.schema.json")
+		"v3/rulemap.schema.json", "v1/document-grid.schema.json", "v1/document-bundle.schema.json")
 	assets := map[string]string{}
 	for name, body := range filesBelow(t, bundleSchemas) {
 		assets[path.Join(contract.SchemaDir, "v1", name)] = body
 	}
+	assets["release/actions.json"] = actionsTable(t)
 	w.SeedAssets(assets)
 	p := w.Ports()
 	files := filesBelow(t, fixtureBase)
@@ -61,11 +63,40 @@ func fixtureAssembledIn(t *testing.T, dir string, released bool, change map[stri
 		Release:   model.BundleRelease{Version: string(golden.Release.Version), Date: string(golden.Release.Date), Note: string(golden.Release.ReleaseNote)},
 		Released:  released,
 		Contracts: p.Schema,
+		Toward:    fixtureToward(golden),
 	})
 	if err != nil {
 		t.Fatalf("AssembleBundle of the base fixture at %s: %v", dir, err)
 	}
 	return b, p
+}
+
+// actionsTable is the engine's closed table of consumer actions, as its
+// embedded folder holds it.
+func actionsTable(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile("../../host/assets/release/actions.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// fixtureToward is the rulebook the base fixture's map is toward, as far as
+// the map reads it: its name and a live rule for each row's arrival, which
+// is what the contract's fixture bundle says of it.
+func fixtureToward(golden mc.BundleDocument) []model.Book {
+	var out []model.Book
+	for _, m := range golden.RuleMap {
+		book := model.Book{Identity: model.RulebookIdentity{Name: string(m.Rulebook)}}
+		for _, r := range m.Rows {
+			if r.Arrived != nil {
+				book.Rules = append(book.Rules, model.Rule{ID: model.RuleID(*r.Arrived), Status: model.Active})
+			}
+		}
+		out = append(out, book)
+	}
+	return out
 }
 
 // fixtureGrid is the proof grid file of the base fixture: the cells and the
@@ -232,17 +263,13 @@ func TestAnUnreleasedBundleSaysSo(t *testing.T) {
 func TestABundleWithAGapIsRefusedNamingEach(t *testing.T) {
 	t.Parallel()
 	b, p := fixtureAssembled(t, "repo", true)
-	gaps := release.Gaps()
-	if len(gaps) == 0 || !reflect.DeepEqual(b.Gaps, gaps) {
-		t.Fatalf("the bundle's gaps are %v; want release.Gaps(), %d of them", b.Gaps, len(gaps))
+	if len(b.Gaps) != 0 || !b.Derived || len(contract.BundleUnwritten()) != 0 {
+		t.Fatalf("the assembled bundle has gaps %v, derived %v, and the writer lists %q unwritten; want none, derived, none", b.Gaps, b.Derived, contract.BundleUnwritten())
 	}
-	var fields []string
-	for _, g := range gaps {
-		fields = append(fields, g.Field)
-	}
-	if want := contract.BundleUnwritten(); !slices.Equal(fields, want) {
-		t.Fatalf("release.Gaps() are the fields %q; want the writer's own list, %q", fields, want)
-	}
+	// the bundle assembled with no derivation names the three fields, and the
+	// writer refuses it naming each
+	gaps := release.Underived()
+	b.Gaps, b.Derived = gaps, false
 	out, err := coreapi.EncodeBundle(p, b, p.Schema)
 	r, ok := errors.AsType[*contract.Refused](err)
 	if !ok || out != nil {
@@ -513,6 +540,15 @@ func knownDifferences() map[string]string {
 	return out
 }
 
+// gapFields are the fields b names as gaps.
+func gapFields(b model.Bundle) []string {
+	var out []string
+	for _, g := range b.Gaps {
+		out = append(out, g.Field)
+	}
+	return out
+}
+
 // fieldOf is a path differ writes as the field it is of, its list indexes
 // dropped: rules[8].trial_shipped is rules.trial_shipped, as a gap names it.
 func fieldOf(at string) string {
@@ -536,7 +572,10 @@ func fieldOf(at string) string {
 
 // TestTheAssembledBundleIsTheFixtureBundle: the base fixture rulebook,
 // assembled, is the contract's fixture bundle in every field whose input is
-// built, but the known differences; a gap's field is not compared.
+// built, but the known differences. The three fields derived from the last
+// release are not compared: the fixture bundle's changelog tells three
+// releases and its map was written by hand, while the assembled ones are of
+// a first release, held by the golden of TestTheBundleWrittenFromTheBaseFixtureIsTheGolden.
 func TestTheAssembledBundleIsTheFixtureBundle(t *testing.T) {
 	t.Parallel()
 	b, _ := fixtureAssembled(t, "repo", true)
@@ -549,8 +588,9 @@ func TestTheAssembledBundleIsTheFixtureBundle(t *testing.T) {
 	assembled, fixture := asJSON(t, doc), asJSON(t, fixtureBundleDoc(t))
 	differ("", assembled, fixture, func(at string) bool {
 		f := fieldOf(at)
-		return slices.ContainsFunc(b.Gaps, func(g model.BundleGap) bool {
-			return f == g.Field || strings.HasPrefix(f, g.Field+".")
+		derived := []string{"release.bump", "changelog", "rule_map"}
+		return slices.ContainsFunc(append(derived, gapFields(b)...), func(g string) bool {
+			return f == g || strings.HasPrefix(f, g+".")
 		})
 	}, &got)
 	for _, at := range got {

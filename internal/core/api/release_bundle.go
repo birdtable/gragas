@@ -34,6 +34,14 @@ type BundleAsk struct {
 	Released bool
 	// Contracts is the contract's schemas, which read the proof grid.
 	Contracts port.Schema
+	// Previous is the last release's bundle, as its bytes, nil for a first
+	// release. The caller reads it from the last tag; nothing here opens it.
+	Previous []byte
+	// Words is the person's note and sentences over the proposed changelog.
+	Words release.Words
+	// Toward are the books of the rulebooks the book declares a rule map
+	// toward, by their own names; the caller reads each.
+	Toward []model.Book
 }
 
 // AssembleBundle is the bundle of the rulebook at ask.Root: its book, the
@@ -54,6 +62,10 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	}
 	if len(rep.Findings) > 0 {
 		return model.Bundle{}, fmt.Errorf("%w: the rulebook has %d finding(s), the first: %s: %s; run gragas check", ErrNotReady, len(rep.Findings), rep.Findings[0].Entity, rep.Findings[0].Msg)
+	}
+	derive, err := derivationOf(p, ask)
+	if err != nil {
+		return model.Bundle{}, err
 	}
 	book := rep.Book
 	rk := newRankers(p.Plugins, ask.Root).reading(book.Identity)
@@ -127,6 +139,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		Adapters:     adapters,
 		Presets:      presets,
 		TrialShipped: trial,
+		Derive:       derive,
 	}), nil
 }
 
@@ -186,6 +199,9 @@ func EncodeBundle(p port.Ports, b model.Bundle, contracts port.Schema) ([]byte, 
 	if contracts == nil {
 		return nil, errors.New("this build has no contract schemas, so no bundle can be written")
 	}
+	// the writer judges the checker code again from the bundle itself, so a
+	// list of refusals handed in is never the only one
+	b.Refusals = withRefusals(b.Refusals, release.RecheckCode(b))
 	data, err := contract.EncodeBundle(b, contract.Schemas{Check: contracts, Files: p.Assets})
 	if err != nil {
 		return nil, fmt.Errorf("encode the bundle: %w", err)
