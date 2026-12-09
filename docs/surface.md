@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:29916d81c4dce32cca44bad530f3c0c89e78a29cc2a5bc6f257ca39b29044a3c`
+Listing digest: `sha256:e8ae52978009192e1bdc4fbf60777635b20c193c6b035e62c933007b6845f017`
 
-Listing sum: `78f3f5e6a06c2170dbbedf3956f23eca51b2b8944b519c55ce4cb6f5ac9196c2`
+Listing sum: `1e965089581380afadd0f0bc1b7449741968a76084d2734914a97b397bbe9dfc`
 
 ## internal/port
 
@@ -189,7 +189,7 @@ Listing sum: `78f3f5e6a06c2170dbbedf3956f23eca51b2b8944b519c55ce4cb6f5ac9196c2`
 
 ## internal/model
 
-705 exported names.
+709 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -663,7 +663,10 @@ Listing sum: `78f3f5e6a06c2170dbbedf3956f23eca51b2b8944b519c55ce4cb6f5ac9196c2`
 - `ProjectKinds` (func) **experimental**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
 - `ProjectLock` (type) **experimental**: `struct{Format int; Release LockRelease; BundleDigest string; Presets []Digested; Copied []Digested; Checkers []LockChecker; Adapters []LockAdapter; Agents LockAgents; Renderings []Digested; Yes []LockYes; Provenance *LockProvenance}` - ProjectLock is a project's lock (.gragas/lock.yaml, spec 16.3): what a yes decided and what the release fixed, committed beside the pin (S66).
 - `ProjectLock.ReleaseVersion` (method) **experimental**: `func() string` - ReleaseVersion is the release the lock holds, or "" when there is no lock.
-- `ProjectState` (type) **experimental**: `struct{Format int; Tools []StateTool; LastFetch string; Withdrawn []string}` - ProjectState is a project's state file on one machine (.gragas/state.yaml, spec 16.4), kept out of version control.
+- `ProjectState` (type) **experimental**: `struct{Format int; Tools []StateTool; LastFetch string; Withdrawn []WithdrawnList}` - ProjectState is a project's state file on one machine (.gragas/state.yaml, spec 16.4), kept out of version control.
+- `ProjectState.For` (method) **experimental**: `func(source string) ProjectState` - For is s as the list of source speaks: the last fetch is the day that list was read, and the releases are its releases, in one row.
+- `ProjectState.Read` (method) **experimental**: `func(source, day string, releases []string) ProjectState` - Read is s with the list of source made the releases read on day: the list of another source stays, the rows are sorted by source, and the last fetch is the latest day any of them was read.
+- `ProjectState.Releases` (method) **experimental**: `func(source string) []string` - Releases are the releases source's list withdrew when it was last read, none for a source the file holds no list of.
 - `ProjectStatus` (type) **experimental**: `` struct{Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Release Told `json:"release"`; Parts []string `json:"parts"`; Kinds []string `json:"kinds"`; Groups []StatusGroup `json:"standings"`; Tools []StatusTool `json:"tools"`; LastFetch Told `json:"last_fetch"`; Warnings []StatusWarning `json:"warnings"`; NotChecked []string `json:"not_checked"`} `` - ProjectStatus is what applies to a project, and which versions are in play, read from its pin, the rulebook the pin names, and the files beside the pin.
 - `ProjectTool` (type) **experimental**: `` struct{Tool string `json:"tool"`; Files []string `json:"files"`; Observations []ObservedEntry `json:"observations"`; Unknown string `json:"unknown,omitempty"`} `` - ProjectTool is one tool of a project: its config files and the observation of each entry, the entries no rule explains among them.
 - `ProjectTools` (type) **experimental**: `` struct{Release string `json:"release"`; Tools []ProjectTool `json:"tools"`} `` - ProjectTools is the tools of a project, against the release its lock names.
@@ -893,6 +896,7 @@ Listing sum: `78f3f5e6a06c2170dbbedf3956f23eca51b2b8944b519c55ce4cb6f5ac9196c2`
 - `Why` (type) **experimental**: `struct{Cite string; New *NewDecision}` - Why is the decision a change of a rule's life stands on: one already in the book, cited by its slug, or a new one taken with the change.
 - `Wiring` (type) **experimental**: `` struct{Import *ImportAt `json:"import,omitempty"`; Install []string `json:"install,omitempty"`} `` - Wiring is how a project comes to use a preset.
 - `WithdrawRelease` (type) **experimental**: `struct{Release string; Reason string}` - WithdrawRelease is the request of gragas withdraw: one release of this rulebook, added to its withdrawn list with the reason (S11).
+- `WithdrawnList` (type) **experimental**: `struct{Source string; Read string; Releases []string}` - WithdrawnList is the releases one rulebook's withdrawn list named when this machine last read it.
 - `Word` (type) **experimental**: `string` - A Word is how a run ends, one of eight and nothing else (cli.look.5, S19).
 - `Words` (func) **experimental**: `func() []Word` - Words returns the closed set, in the order the spec lists the codes.
 - `Yes` (type) **experimental**: `struct{Who string; At int64; Command string; Plan Digest}` - A Yes is the record of the yes a plan adds: a history line in a rulebook, a lock entry in a project (architecture 5.1).
@@ -1838,3 +1842,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `e90bfb250c2e9605225c0bc04589c2424e68f9eb8d2c307166ef3ce5deed5456` model.EditRule gains ExemptKind and ExemptReason, the one exemption of a kind rule edit --exempt-kind and --exempt-reason add to a rule, experimental
 - step `d831518787a616d19f083220f4c65f71ea7e1e614f01017bf87149459f2139d9` the waivers in a project check: model gains GateExpiredWaiver, GateOrphanedWaiver and GateWaiverSuppression, a waiver expired by its state or its expiry, one a switch left orphaned, and one whose suppression text does not carry its id, after withdrawn in ProjectKinds, which --fail-on reads. Experimental, before release 1 ships.
 - step `93b2a3bc6f28ef03092746b653818ef7cc2fde3414dc160420e5db621d1990d1` check below a pin writes SARIF: model gains ProjectCheckID, contract gains ProjectChecks and ProjectResults, and coreapi gains ProjectSARIF, the project check's findings under one check for each kind, experimental
+- step `a5a25aa2b7a75f3ed2121182c4820aa9c7b5eecc3980d6f3465cc443cf2d073a` the state file's format 2: model.ProjectState keeps one withdrawn list for each source (WithdrawnList, with For, Releases and Read), so a rulebook that is also a project keeps the parent's list and the project's apart; experimental

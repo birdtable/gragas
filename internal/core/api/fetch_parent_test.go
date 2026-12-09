@@ -2,11 +2,13 @@ package coreapi_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -281,5 +283,43 @@ func TestFetchParentKeepsTheParentsWithdrawnListAndTheDayItWasReadLive(t *testin
 	}
 	if now, _ := w.File(root, stateFile); now != "format: 99\n" {
 		t.Errorf("a newer file was written over: %q", now)
+	}
+}
+
+// TestAParentsListAndAProjectsListShareOneStateFileWithoutSpeakingForEachOther:
+// in a folder that is a rulebook and a project the one state file holds a list
+// for each source. A parent fetch keeps the project's list as it was and adds
+// its own; the project's list is not the parent's, so a parent not yet read
+// reads live whatever day the project's list says. A format 1 file, with one
+// list and one day for nobody, reads as none and is written again as format 2.
+// Risk: the project's recent list standing in for the parent's, so a withdrawal
+// of the parent is hidden for the age of the setting.
+func TestAParentsListAndAProjectsListShareOneStateFileWithoutSpeakingForEachOther(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tag, _ := parentRelease(standIn(t))
+	ask := coreapi.FetchAsk{State: stateFile, Today: func() string { return "2026-12-09" }, WithdrawnDays: 7}
+	const other = "format: 2\nwithdrawn:\n  - source: elsewhere\n    read: \"2026-12-08\"\n    releases:\n      - 1.0.1\n"
+
+	w, root := completedHolding(t, tag, map[string]string{stateFile: other})
+	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	if got, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), ask); err != nil || got.Withdrawn == nil || got.Withdrawn.Cached || got.Withdrawn.Commit == "" {
+		t.Fatalf("a project's list read yesterday: %+v, %v; want the parent's list read live", got, err)
+	}
+	now, _ := w.File(root, stateFile)
+	held, err := project.ParseState(stateFile, []byte(now))
+	if err != nil || !slices.Equal(held.Releases(parentSource), []string{"0.8.0"}) || !slices.Equal(held.Releases("elsewhere"), []string{"1.0.1"}) ||
+		held.For("elsewhere").LastFetch != "2026-12-08" || held.For(parentSource).LastFetch != "2026-12-09" {
+		t.Errorf("the state file = %q (%v); want each source's list and its own day", now, err)
+	}
+
+	w, root = completedHolding(t, tag, map[string]string{stateFile: "format: 1\nlast_fetch: \"2026-12-08\"\nwithdrawn:\n  - 0.8.0\n"})
+	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	if _, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), ask); err != nil {
+		t.Fatal(err)
+	}
+	now, _ = w.File(root, stateFile)
+	if !strings.HasPrefix(now, "format: 2\n") || strings.Contains(now, "last_fetch") || !strings.Contains(now, parentSource) {
+		t.Errorf("a format 1 file is %q; want it written again as format 2 with the parent's list", now)
 	}
 }

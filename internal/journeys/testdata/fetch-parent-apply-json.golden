@@ -19,7 +19,11 @@ $ gragas fetch --apply --json
     "source": "<parent>",
     "state": "placed",
     "content_hash": "sha256:6c9c91f92c5fcfffae4d89638b32ffbb541bd6c736cd60dbebea7ead98acd571",
-    "parent": true
+    "parent": true,
+    "withdrawn": {
+      "commit": "<commit>",
+      "last_fetch": "<last_fetch>"
+    }
   }
 }
 --- stderr

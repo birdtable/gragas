@@ -43,8 +43,11 @@ func keepWithdrawn(ctx context.Context, p port.Ports, root model.Root, file stri
 	if err != nil {
 		return nil, err
 	}
-	w := &model.FetchWithdrawn{LastFetch: held.LastFetch}
-	read, err := release.ReadWithdrawn(ctx, p.Remote, got.Source, held.Withdrawn)
+	// the list of this rulebook alone: a file that is also another's holds
+	// one list for each source, and neither speaks for the other
+	own := held.For(got.Source)
+	w := &model.FetchWithdrawn{LastFetch: own.LastFetch}
+	read, err := release.ReadWithdrawn(ctx, p.Remote, got.Source, held.Releases(got.Source))
 	if r, ok := errors.AsType[*release.Refused](err); ok {
 		return w, withdrawnRefused{r}
 	}
@@ -63,16 +66,20 @@ func keepWithdrawn(ctx context.Context, p port.Ports, root model.Root, file stri
 	if ask.Today != nil {
 		today = ask.Today()
 	}
-	next := held
-	next.Withdrawn = release.Releases(read.List)
+	day := own.LastFetch
 	if read.Cached {
-		w.Days = daysSince(held.LastFetch, today)
-		if why := project.Stale(file, held, present, today, ask.WithdrawnDays); why != "" {
+		w.Days = daysSince(own.LastFetch, today)
+		if why := project.Stale(file, own, present, today, ask.WithdrawnDays); why != "" {
 			w.NotChecked = project.NotCheckedWithdrawn + ": " + why
 		}
 	} else {
-		next.LastFetch, w.LastFetch = today, today
+		day, w.LastFetch = today, today
 	}
+	if day == "" {
+		// a list with no day to say it was read on is not kept
+		return w, nil
+	}
+	next := held.Read(got.Source, day, release.Releases(read.List))
 	if _, err := WriteState(p.Tree, p.Writer, root, file, next); err != nil {
 		return w, projectNotReady(err)
 	}

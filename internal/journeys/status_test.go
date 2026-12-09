@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -98,6 +99,16 @@ func stateFileOf(t *testing.T, dir, body string) string {
 	return p
 }
 
+// stateRead is a state file (format 2) holding the list read at source on day,
+// naming releases withdrawn.
+func stateRead(source, day string, releases ...string) string {
+	s := "format: 2\nwithdrawn:\n  - source: " + strconv.Quote(source) + "\n    read: \"" + day + "\"\n"
+	if len(releases) > 0 {
+		s += "    releases: [" + strings.Join(releases, ", ") + "]\n"
+	}
+	return s
+}
+
 // withdrawAtSource adds a withdrawn list that names release 1.0.0 to the tip
 // of the bare repository source.
 func withdrawAtSource(t *testing.T, env map[string]string, source string) {
@@ -144,8 +155,8 @@ func TestStatusOfAReleaseThatAListWithdrawsWarnsAndEndsDone(t *testing.T) {
 	t.Parallel()
 	env := ruleEnv(t)
 	withdrawnAgeAtItsMost(t, env)
-	dir, _ := releaseProject(t, env)
-	stateFileOf(t, dir, "format: 1\nlast_fetch: \"2026-12-01\"\nwithdrawn:\n  - 1.0.0\n")
+	dir, source := releaseProject(t, env)
+	stateFileOf(t, dir, stateRead(source, "2026-12-01", "1.0.0"))
 	before := filesBelow(t, dir)
 	ends(t, "status", run(t, dir, env, "status"), 0,
 		"warning: release 1.0.0 is withdrawn, as the list read on 2026-12-01 says", "last fetch: 2026-12-01", "1 warning")
@@ -167,7 +178,7 @@ func TestStatusReadsTheListAgainWhenTheLastFetchIsOldAndWritesOnlyTheStateFile(t
 	env := ruleEnv(t)
 	dir, source := releaseProject(t, env)
 	withdrawAtSource(t, env, source)
-	state := stateFileOf(t, dir, "format: 1\nlast_fetch: \"2020-01-01\"\n")
+	state := stateFileOf(t, dir, stateRead(source, "2020-01-01"))
 	before := filesBelow(t, dir)
 	ends(t, "status", run(t, dir, env, "status"), 0, "warning: release 1.0.0 is withdrawn, as the list read on ", "1 warning")
 	after := filesBelow(t, dir)
@@ -199,7 +210,7 @@ func TestStatusOfAReleaseWhoseSourceIsOutOfReachSaysWithdrawnIsNotChecked(t *tes
 	t.Parallel()
 	env := ruleEnv(t)
 	dir, source := releaseProject(t, env)
-	stateFileOf(t, dir, "format: 1\nlast_fetch: \"2020-01-01\"\n")
+	stateFileOf(t, dir, stateRead(source, "2020-01-01"))
 	if err := os.RemoveAll(source); err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +240,7 @@ func TestStatusDoesNotTakeTheWordOfAStateFileGitTracks(t *testing.T) {
 	withdrawnAgeAtItsMost(t, env)
 	dir, source := releaseProject(t, env)
 	withdrawAtSource(t, env, source)
-	const body = "format: 1\nlast_fetch: \"2026-12-01\"\n"
+	body := stateRead(source, "2026-12-01")
 	state := stateFileOf(t, dir, body)
 	gitIn(t, dir, env, "add", ".gragas/state.yaml")
 	ends(t, "status", run(t, dir, env, "status"), 0, "warning: release 1.0.0 is withdrawn", "1 warning")
@@ -247,7 +258,7 @@ func TestStatusOfAListThatTakesAWithdrawalBackIsNotCheckedAndWritesNothing(t *te
 	env := ruleEnv(t)
 	dir, source := releaseProject(t, env)
 	withdrawAtSource(t, env, source)
-	const body = "format: 1\nlast_fetch: \"2020-01-01\"\nwithdrawn:\n  - 0.9.0\n"
+	body := stateRead(source, "2020-01-01", "0.9.0")
 	state := stateFileOf(t, dir, body)
 	r := run(t, dir, env, "status")
 	ends(t, "status", r, 0, "withdrawn: not checked on this machine", "refused", "0 warnings")
