@@ -158,7 +158,7 @@ func TestCheckReadsTheWithdrawnList(t *testing.T) {
 				w.CommitTip(l.Pin.Source, release.WithdrawnPath, tipList(c.tip...))
 			}
 			if c.offline {
-				if _, err := release.ReadWithdrawn(t.Context(), w.Ports().Remote, l.Pin.Source, nil); err != nil {
+				if _, err := release.ReadWithdrawn(t.Context(), w.Ports().Remote, l.Pin.Source, model.WithdrawnList{}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -232,5 +232,86 @@ func TestCheckSaysNothingOfTheListWithNoReleasePinned(t *testing.T) {
 	got, err := checkIn(t, w, l, a)
 	if rows := withdrawnRows(got); err != nil || rows != nil || len(ofKind(got, model.GateWithdrawn)) != 0 {
 		t.Errorf("%v: rows %q, findings %+v; want none", err, rows, got.Findings)
+	}
+}
+
+// archivedTip is the withdrawn list at a source's tip that withdraws 0.9.0
+// and says the rulebook is archived, with successor as its unsigned word.
+func archivedTip(successor string) string {
+	return tipList("0.9.0") + "archived:\n  successor: \"" + successor + "\"\n  date: 2026-11-10\n"
+}
+
+// stateArchived is stateOf with the archive the list named kept.
+func stateArchived(day, successor string) string {
+	return stateOf(day, "0.9.0") + "    archived: {successor: \"" + successor + "\", date: \"2026-11-10\"}\n"
+}
+
+// TestCheckWarnsOfTheArchiveTheListNames: a rulebook whose withdrawn list
+// says it is archived is a warning finding at the pin, as of the list: one
+// the state file keeps, or one read at the tip, which the file then keeps.
+// Its successor is shown quoted, never followed. A list taken that names no
+// archive says nothing of one, and a list not taken leaves the row that says
+// the archive was not checked. A list that drops the archive the file keeps
+// is refused in a row, so nothing is written and no finding speaks of it.
+//
+// Risk: a project kept on a rulebook nobody changes any more, unwarned though
+// its list says so; or an archive, once read, taken back by a rewritten list.
+// Planted: the archive case of releaseChecks taken out, or StillArchived taken
+// out of ReadWithdrawn.
+func TestCheckWarnsOfTheArchiveTheListNames(t *testing.T) {
+	t.Parallel()
+	const next = "https://example.com/next.git"
+	for _, c := range []struct {
+		name, state, tip string // tip "": the source is not seeded, so a read fails the test
+		finding, says    string
+		recorded         bool // the file keeps the archive after the run
+		row, refused     bool // the archive not checked; the list refused
+	}{
+		{name: "kept in a recent file", state: stateArchived("2026-11-21", next), recorded: true,
+			finding: "warning: the rulebook example is archived, as the list read on 2026-11-21 says", says: "the successor \"" + next + "\", archived on 2026-11-10"},
+		{name: "read at the tip", state: stateOf("2026-11-01"), tip: archivedTip(next), recorded: true,
+			finding: "warning: the rulebook example is archived, as the list read on 2026-11-22 says", says: "the successor \"" + next + "\", archived on 2026-11-10"},
+		{name: "a successor that would steer a terminal", state: stateOf("2026-11-01"), tip: archivedTip(`next\x1b[2J`), recorded: true,
+			finding: "warning: the rulebook example is archived", says: `the successor "next\x1b[2J", archived on 2026-11-10`},
+		{name: "a list with no archive", state: stateOf("2026-11-01"), tip: tipList("0.9.0")},
+		{name: "a list that takes the archive back", state: stateArchived("2026-11-01", next), tip: tipList("0.9.0"), row: true, refused: true, recorded: true},
+		{name: "a list that names another successor", state: stateArchived("2026-11-01", next), tip: archivedTip("https://example.com/other.git"), row: true, refused: true, recorded: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			w, l := projectOf(t, goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck")), map[string]string{stateFile: c.state}, "go")
+			l.Pin.Version = "1.0.0"
+			if c.tip != "" {
+				w.CommitTip(l.Pin.Source, release.WithdrawnPath, c.tip)
+			}
+			a := tracked(t, w, l, nil)
+			a.Files, a.WithdrawnDays = coreapi.ProjectNames{State: stateFile}, 7
+			got, err := checkIn(t, w, l, a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f := ofKind(got, model.GateArchived)
+			switch {
+			case c.finding == "" && len(f) != 0, c.finding != "" && len(f) != 1:
+				t.Fatalf("archived findings %+v, want one: %v", f, c.finding != "")
+			case c.finding != "" && (f[0].File != l.PinPath || !strings.HasPrefix(f[0].Msg, c.finding) || !strings.HasSuffix(f[0].Msg, c.says)):
+				t.Errorf("finding %+v, want at %s %q ... %q", f[0], l.PinPath, c.finding, c.says)
+			}
+			if rows := notCheckedWith(got, project.NotCheckedArchived); c.row != (len(rows) == 1) || len(rows) > 1 {
+				t.Errorf("archived rows %+v, want one: %v", rows, c.row)
+			}
+			refused := slices.ContainsFunc(withdrawnRows(got), func(r string) bool { return strings.Contains(r, "the withdrawn list was refused: ") })
+			if refused != c.refused {
+				t.Errorf("withdrawn rows %q, want the list refused: %v", withdrawnRows(got), c.refused)
+			}
+			if c.refused && len(w.Writes) != 0 {
+				t.Errorf("%d writes after a refused list, want none", len(w.Writes))
+			}
+			now, _ := w.File(l.Root, stateFile)
+			held, err := project.ParseState(stateFile, []byte(now))
+			if err != nil || (held.List("book").Archived != nil) != c.recorded {
+				t.Errorf("file %q (%v), want the archive kept: %v", now, err, c.recorded)
+			}
+		})
 	}
 }
