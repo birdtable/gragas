@@ -15,25 +15,17 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// BaselineAsk is what a baseline is asked: the project found from Start, its
-// pin at PinFile, read through Project, and the count Count asks for.
-type BaselineAsk struct {
-	Start, PinFile string
-	Project        ProjectAsk
-	Count          model.CountBaseline
-}
-
-// Baseline is the change that records the baseline ba.Count asks for in the
-// project ba names, or lowers the one of its id. A request with a field
+// Baseline is the change that records the baseline count asks for in the
+// project la names, or lowers the one of its id. A request with a field
 // missing or not what the baselines file holds is refused as usage; a rule
 // no id or alias of the locked release names, a count above the recorded
 // one, a later zero-by, a baseline the tool's own file counts and a
 // baselines file not in gragas's own form when it is to change are refused;
 // none reads further. A request that changes nothing is a plan with nothing
 // to do.
-func Baseline(ctx context.Context, p port.Ports, ask model.ChangeAsk, ba BaselineAsk) (*Change, *model.Refusal, error) {
-	at := ledgerAt{start: ba.Start, pinFile: ba.PinFile, pask: ba.Project, name: ba.Project.Files.Baselines, label: "baseline " + ba.Count.ID}
-	return ledgerChange(ctx, p, ask, ledgerAsk[model.Baselines, model.CountBaseline, project.Counted]{kind: baselinesLedger(), at: at, req: ba.Count}, ledgerWrite[project.Counted]{
+func Baseline(ctx context.Context, p port.Ports, ask model.ChangeAsk, la LedgerAsk, count model.CountBaseline) (*Change, *model.Refusal, error) {
+	at := la.at(la.Project.Files.Baselines, "baseline "+count.ID)
+	return ledgerChange(ctx, p, ask, ledgerAsk[model.Baselines, model.CountBaseline, project.Counted]{kind: baselinesLedger(), at: at, req: count}, ledgerWrite[project.Counted]{
 		plan:   planBaseline,
 		render: func(g project.Counted) []byte { return project.RenderBaselines(g.Next) },
 		closing: func(g project.Counted) string {

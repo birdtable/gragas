@@ -69,6 +69,20 @@ func baselinesLedger() ledgerKind[model.Baselines, model.CountBaseline, project.
 	}
 }
 
+// LedgerAsk is where a ledger command is asked to change the project: the
+// project found from Start, its pin at PinFile, read through Project. Waive
+// and Baseline each take one, with the entry they are asked for.
+type LedgerAsk struct {
+	Start, PinFile string
+	Project        ProjectAsk
+}
+
+// at is where la reads for the ledger whose file the project names name,
+// each refusal's error beginning with label.
+func (la LedgerAsk) at(name, label string) ledgerAt {
+	return ledgerAt{start: la.Start, pinFile: la.PinFile, pask: la.Project, name: name, label: label}
+}
+
 // ledgerAt is where a ledger command reads: the project found from start, its
 // pin at pinFile, read through pask, and the ledger's file name there. label
 // begins every refusal's error ("waive go.errors.1").

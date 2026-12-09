@@ -16,17 +16,15 @@ import (
 // releases cache as the lock names it. The words live in
 // internal/cli/cmd/waive.
 func (k kitSession) Waive(ctx context.Context, cmd kit.Cmd, req model.WaiveRule) int {
-	return k.ledgerChange(ctx, cmd, "waive", req.Rule, func(ctx context.Context, w port.Ports, ask model.ChangeAsk, start string, pask coreapi.ProjectAsk) (*coreapi.Change, *model.Refusal, error) {
-		return coreapi.Waive(ctx, w, ask, coreapi.WaiveAsk{Start: start, PinFile: pinPath, Project: pask, Rule: req})
-	})
+	return ledgerChange(ctx, k, cmd, "waive", req.Rule, req, coreapi.Waive)
 }
 
-// ledgerChange plans the change mk makes of a ledger of the project around
-// the working folder, the waivers or the baselines file, through the one
-// form every plan ends in: the command named, its one word arg, and mk given
-// the ports with the remote, the change asked, the working folder and the
-// project ask.
-func (k kitSession) ledgerChange(ctx context.Context, cmd kit.Cmd, name, arg string, mk func(context.Context, port.Ports, model.ChangeAsk, string, coreapi.ProjectAsk) (*coreapi.Change, *model.Refusal, error)) int {
+// ledgerChange plans req, the change plan makes of a ledger of the project
+// around the working folder, the waivers or the baselines file, through the
+// one form every plan ends in: the command named, its one word arg, and plan
+// given the ports with the remote, the change asked and where the ledger is
+// (the working folder, the pin and the project ask).
+func ledgerChange[R any](ctx context.Context, k kitSession, cmd kit.Cmd, name, arg string, req R, plan func(context.Context, port.Ports, model.ChangeAsk, coreapi.LedgerAsk, R) (*coreapi.Change, *model.Refusal, error)) int {
 	s := k.s
 	c, ok := cmd.(*cobra.Command)
 	if !ok {
@@ -36,13 +34,13 @@ func (k kitSession) ledgerChange(ctx context.Context, cmd kit.Cmd, name, arg str
 	if err != nil {
 		return s.end(ending{word: model.Failed, what: "the working folder could not be opened: " + err.Error()})
 	}
-	pask := k.projectAsk(string(here))
+	at := coreapi.LedgerAsk{Start: string(here), PinFile: pinPath, Project: k.projectAsk(string(here))}
 	s.applied = applyGiven(c)
 	return s.ruleChange(ctx, c, []string{arg}, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
 		w, err := s.withRemote(w, name)
 		if err != nil {
 			return nil, nil, err
 		}
-		return mk(ctx, w, ask, string(here), pask)
+		return plan(ctx, w, ask, at, req)
 	})
 }

@@ -13,23 +13,15 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// WaiveAsk is what a waive is asked: the project found from Start, its pin at
-// PinFile, read through Project, and the waiver Rule asks for.
-type WaiveAsk struct {
-	Start, PinFile string
-	Project        ProjectAsk
-	Rule           model.WaiveRule
-}
-
-// Waive is the change that adds the waiver wa.Rule asks for to the project
-// wa names. A request with a field missing or not what
+// Waive is the change that adds the waiver rule asks for to the project
+// la names. A request with a field missing or not what
 // the waivers file holds is refused as usage, and a rule no id or alias of
 // the locked release names is refused, as is a waivers file not in
 // gragas's own form when a waiver is to be added; neither reads further. An active
 // waiver of the same rule and path is a plan with nothing to do.
-func Waive(ctx context.Context, p port.Ports, ask model.ChangeAsk, wa WaiveAsk) (*Change, *model.Refusal, error) {
-	at := ledgerAt{start: wa.Start, pinFile: wa.PinFile, pask: wa.Project, name: wa.Project.Files.Waivers, label: "waive " + wa.Rule.Rule}
-	return ledgerChange(ctx, p, ask, ledgerAsk[model.Waivers, model.WaiveRule, project.Waived]{kind: waiversLedger(), at: at, req: wa.Rule}, ledgerWrite[project.Waived]{
+func Waive(ctx context.Context, p port.Ports, ask model.ChangeAsk, la LedgerAsk, rule model.WaiveRule) (*Change, *model.Refusal, error) {
+	at := la.at(la.Project.Files.Waivers, "waive "+rule.Rule)
+	return ledgerChange(ctx, p, ask, ledgerAsk[model.Waivers, model.WaiveRule, project.Waived]{kind: waiversLedger(), at: at, req: rule}, ledgerWrite[project.Waived]{
 		plan:   planWaive,
 		render: func(g project.Waived) []byte { return project.RenderWaivers(g.Next) },
 		closing: func(g project.Waived) string {
